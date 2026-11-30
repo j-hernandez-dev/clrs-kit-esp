@@ -145,8 +145,18 @@ export function validJavaScriptProjectLock(lock, manifest) {
         }));
         console.error("[CLRS_DEBUG_EXPORT_LOCK]", JSON.stringify({
             identityValid, metadataValid, graphValid, legacyValid,
-            lockfileVersion: lock?.lockfileVersion, hasLegacyDependencies: lock?.dependencies !== undefined,
-            rootValid: identityValid && validRoot(root, manifest), packageCount: summary.length, packages: summary
+            lockType: lock === null ? "null" : typeof lock, lockKeys: Object.keys(lock ?? {}),
+            lockfileVersion: lock?.lockfileVersion, topLevelNameMatches: lock?.name === manifest?.name,
+            topLevelVersionMatches: lock?.version === manifest?.version,
+            hasLegacyDependencies: lock?.dependencies !== undefined,
+            root: root ? {
+                nameMatches: root.name === manifest?.name, versionMatches: root.version === manifest?.version,
+                dependenciesMatch: JSON.stringify(root.dependencies) === JSON.stringify(manifest?.dependencies),
+                devDependenciesMatch: JSON.stringify(root.devDependencies ?? {}) === JSON.stringify(manifest?.devDependencies ?? {}),
+                enginesMatch: JSON.stringify(root.engines) === JSON.stringify(manifest?.engines),
+                binKeys: Object.keys(root.bin ?? {})
+            } : null,
+            packageCount: summary.length, packages: summary
         }));
     }
     return valid;

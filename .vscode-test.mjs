@@ -72,6 +72,7 @@ export default defineConfig({
         timeout: 30000
     },
     env: {
-        CLRS_EXTENSION_TEST: "1"
+        CLRS_EXTENSION_TEST: "1",
+        CLRS_DEBUG_EXPORT_LOCK: "1"
     }
 });
