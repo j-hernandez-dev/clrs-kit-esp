@@ -248,15 +248,21 @@ test("lock Windows: normaliza EPERM de creación exclusiva si el archivo competi
     const releaseFirst = await acquireExclusiveFileLock(layout, { platform: "win32", pollMs: 5 });
     let observedContention;
     const contentionObserved = new Promise(resolve => { observedContention = resolve; });
+    let transientLstatDenied = true;
     let simulate = true;
     const openFile = async (candidate, flags) => {
         if (simulate && candidate === lock && flags === "wx") {
             simulate = false;
+            observedContention();
             throw Object.assign(new Error("Windows exclusive create collision"), { code: "EPERM" });
         }
         return fs.open(candidate, flags);
     };
     const lstatFile = async candidate => {
+        if (candidate === lock && transientLstatDenied) {
+            transientLstatDenied = false;
+            throw Object.assign(new Error("Transient Windows lstat access denied"), { code: "EPERM" });
+        }
         const info = await fs.lstat(candidate);
         if (candidate === lock) { observedContention(); }
         return info;

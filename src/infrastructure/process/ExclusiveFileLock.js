@@ -73,15 +73,31 @@ async function openExclusive(filePath, { openFile, lstatFile, platform }) {
             // Windows puede reportar ERROR_ACCESS_DENIED como EPERM cuando otro
             // proceso ganó la carrera de creación exclusiva del archivo.
             if (platform === "win32" && error.code === "EPERM") {
+                let competingFile = false;
                 try {
                     const current = await lstatFile(filePath);
                     if (current.isFile() && !current.isSymbolicLink()) {
-                        throw Object.assign(new Error("El archivo de bloqueo ya existe.", { cause: error }), {
-                            code: "EEXIST"
-                        });
+                        competingFile = true;
                     }
                 } catch (inspectionError) {
-                    if (inspectionError.code !== "ENOENT") { throw inspectionError; }
+                    if (inspectionError.code === "EPERM") {
+                        // En algunos Windows el mismo bloqueo transitorio afecta lstat.
+                        // La lectura sólo confirma contención; la ruta vuelve a validarse
+                        // antes de cada intento de adquisición.
+                        try { await readFile(filePath); competingFile = true; }
+                        catch (readError) {
+                            if (readError.code === "EPERM" && attempt < 20) {
+                                await delay(10);
+                                continue;
+                            }
+                            if (readError.code !== "ENOENT") { throw readError; }
+                        }
+                    } else if (inspectionError.code !== "ENOENT") { throw inspectionError; }
+                }
+                if (competingFile) {
+                    throw Object.assign(new Error("El archivo de bloqueo ya existe.", { cause: error }), {
+                        code: "EEXIST"
+                    });
                 }
                 // Una limpieza concurrente puede retirar el archivo entre el
                 // EPERM y la comprobación. Reintenta sólo ese caso transitorio.
