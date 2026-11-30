@@ -69,6 +69,9 @@ export class JavaScriptProjectTransaction {
             phase = "LOCK_INVALID";
             const actual = await this.fs.readdir(stage);
             if (actual.length !== files.length || files.some(file => !actual.includes(file))) {
+                if (process.env.CLRS_DEBUG_EXPORT_LOCK === "1") {
+                    console.error("[CLRS_DEBUG_EXPORT_STAGE_FILES]", JSON.stringify({ expected: files, actual }));
+                }
                 throw new JavaScriptExportError("LOCK_INVALID");
             }
             for (const file of files) {

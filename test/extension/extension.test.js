@@ -303,6 +303,9 @@ suite("CLRS Kit Extension Host", () => {
     });
 
     test("abre un documento CLRS y genera JavaScript", async () => {
+        console.error("[CLRS_DEBUG_TEST_ENV]", JSON.stringify({
+            extension: process.env.CLRS_EXTENSION_TEST, lock: process.env.CLRS_DEBUG_EXPORT_LOCK
+        }));
         const document =
             await vscode.workspace
                 .openTextDocument(
