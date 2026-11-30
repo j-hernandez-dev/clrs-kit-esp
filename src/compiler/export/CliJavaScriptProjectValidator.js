@@ -31,7 +31,7 @@ export function validCliJavaScriptProjectLock(lock, manifest) {
     const pkgKey = `node_modules/${portable.dependency.name}`;
     const pkg = lock.packages[pkgKey];
     if (buildDependency !== portable.dependency.version || !validVersionForRange(pkg?.version, buildDependency)
-        || pkg?.dev !== true) { return false; }
+        || (pkg?.dev !== true && pkg?.devOptional !== true)) { return false; }
 
     if (FORBIDDEN_GUI_TEXT.test(JSON.stringify(lock))) { return false; }
     return validNpmLockGraph(lock.packages, { roots: root.devDependencies, developmentOnly: true,

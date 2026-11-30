@@ -36,6 +36,16 @@ test("lock CLI: conserva dependencias devOptional alcanzables desde la raíz de 
     assert.equal(validCliJavaScriptProjectLock(lock, descriptor.manifest), true);
 });
 
+test("lock CLI: acepta el empaquetador raíz marcado devOptional por npm", () => {
+    const descriptor = createCliJavaScriptProjectDescriptor("Herramienta.clrs");
+    const lock = canonicalLock(descriptor.manifest);
+    const pkg = lock.packages["node_modules/@yao-pkg/pkg"];
+    pkg.devOptional = true;
+    delete pkg.dev;
+
+    assert.equal(validCliJavaScriptProjectLock(lock, descriptor.manifest), true);
+});
+
 test("lock CLI estricto: rechaza versiones, raíz, pkg, integridad y transportes divergentes", () => {
     const descriptor = createCliJavaScriptProjectDescriptor("Herramienta.clrs");
     const changes = [

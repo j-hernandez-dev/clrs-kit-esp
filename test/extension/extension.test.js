@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 
 import * as vscode from "vscode";
 import { getDiagramNodes } from "../../src/api/shared/visualization.js";
@@ -1328,10 +1331,16 @@ suite("CLRS Kit Extension Host", () => {
     test("una edición estructural conserva el rango, se deshace y rechaza la revisión anterior", async () => {
         application ??= await extension.activate();
         const original = "PRINCIPAL()\n    activo = VERDAD\n    escribir activo";
-        const document = await vscode.workspace.openTextDocument({ language: "clrs-es", content: original });
-        await vscode.window.showTextDocument(document);
-        const diagram = application.controllers.diagram;
+        let temporaryDirectory;
+        let document;
+        let diagram;
         try {
+            temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "clrs-undo-"));
+            const documentPath = path.join(temporaryDirectory, "programa.clrs");
+            await writeFile(documentPath, original, "utf8");
+            document = await vscode.workspace.openTextDocument(vscode.Uri.file(documentPath));
+            await vscode.window.showTextDocument(document);
+            diagram = application.controllers.diagram;
             const opened = await vscode.commands.executeCommand("CLRS.toggleDiagram");
             assert.equal(opened.ok, true);
             const { panel, document: session } = opened.value;
@@ -1344,7 +1353,7 @@ suite("CLRS Kit Extension Host", () => {
             assert.equal((await diagram.handlePanelMessage(message, panel)).ok, true);
             assert.equal(document.getText(), original.replace("activo = VERDAD", "activo = FALSO"));
 
-            await vscode.window.showTextDocument(document);
+            await vscode.window.showTextDocument(document, { preserveFocus: false });
             assert.equal(vscode.window.activeTextEditor?.document.uri.toString(), document.uri.toString());
             await vscode.commands.executeCommand("undo");
             assert.equal(document.getText(), original);
@@ -1352,13 +1361,11 @@ suite("CLRS Kit Extension Host", () => {
             assert.equal(stale.errors?.[0]?.code, "CLRS_DIAGRAM_EDIT_STALE_DOCUMENT");
             assert.equal(document.getText(), original);
         } finally {
-            diagram.disposePanel();
-            if (!document.isClosed && document.isUntitled) {
-                const editor = await vscode.window.showTextDocument(document);
-                if (editor.document === document && vscode.window.activeTextEditor?.document === document) {
-                    await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
-                }
+            diagram?.disposePanel();
+            if (document && vscode.window.activeTextEditor?.document.uri.toString() === document.uri.toString()) {
+                await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
             }
+            if (temporaryDirectory) { await rm(temporaryDirectory, { recursive: true, force: true }); }
         }
     });
 
