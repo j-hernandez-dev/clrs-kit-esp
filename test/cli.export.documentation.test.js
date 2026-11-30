@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const projectRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 test("exportación CLI/GUI: la guía operativa describe los perfiles y el flujo público", async () => {
-    const guide = await source("docs/gui/javascript-export.md");
+    const guide = (await source("docs/gui/javascript-export.md")).replace(/\r\n/gu, "\n");
 
     assert.match(guide, /^# Exportación JavaScript y proyectos ejecutables CLI\/GUI$/mu);
     assert.match(guide, /app\/<programa>\/\n├── <programa>\.js\n├── package\.json\n└── package-lock\.json/u);

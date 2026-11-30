@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
 
 import {
     CLRS_GETTING_STARTED_COMMANDS,
@@ -29,10 +30,12 @@ import {
     JavaScriptGenerator
 } from "../src/compiler/JavaScriptGenerator.js";
 
+const definitionPath = fileURLToPath(new URL("./ejemplo/programa.clrs-tests.json", import.meta.url));
+
 test("el proyecto CLI es mínimo y aprueba su comparación exacta", async () => {
     const suite = parseCLRSTestDocument(
         CLRS_CLI_TEST_SUITE_SOURCE,
-        "C:/ejemplo/programa.clrs-tests.json"
+        definitionPath
     );
     const executor = new CLRSTestExecutor({
         documentAnalysisService:
@@ -88,7 +91,7 @@ test("el proyecto GUI conserva el programa solicitado y una suite válida", () =
             .analyze(CLRS_GUI_PROGRAM_SOURCE);
     const suite = parseCLRSTestDocument(
         CLRS_GUI_TEST_SUITE_SOURCE,
-        "C:/ejemplo/programa.clrs-tests.json"
+        definitionPath
     );
 
     assert.equal(analysis.ok, true);
