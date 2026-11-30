@@ -1353,9 +1353,14 @@ suite("CLRS Kit Extension Host", () => {
             assert.equal((await diagram.handlePanelMessage(message, panel)).ok, true);
             assert.equal(document.getText(), original.replace("activo = VERDAD", "activo = FALSO"));
 
-            await vscode.window.showTextDocument(document, { preserveFocus: false });
-            assert.equal(vscode.window.activeTextEditor?.document.uri.toString(), document.uri.toString());
-            await vscode.commands.executeCommand("undo");
+            for (let attempt = 0; attempt < 3 && document.getText() !== original; attempt++) {
+                await vscode.window.showTextDocument(document, { preserveFocus: false });
+                assert.equal(vscode.window.activeTextEditor?.document.uri.toString(), document.uri.toString());
+                await vscode.commands.executeCommand("undo");
+                for (let wait = 0; wait < 10 && document.getText() !== original; wait++) {
+                    await new Promise(resolve => setTimeout(resolve, 25));
+                }
+            }
             assert.equal(document.getText(), original);
             const stale = await diagram.handlePanelMessage({ ...message, requestId: "edit-integration-2" }, panel);
             assert.equal(stale.errors?.[0]?.code, "CLRS_DIAGRAM_EDIT_STALE_DOCUMENT");

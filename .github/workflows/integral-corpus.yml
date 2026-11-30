@@ -61,6 +61,8 @@ jobs:
       - name: Ejecutar corpus integral
         if: runner.os != 'Linux'
         run: npm run release:check
+        env:
+          CLRS_DEBUG_EXPORT_LOCK: '1'
 
       # La compilación y el corpus ya pasaron en este mismo job.
       - name: Empaquetar VSIX

@@ -116,18 +116,40 @@ export function validJavaScriptProjectLock(lock, manifest) {
     const root = lock?.packages?.[""], gtk = lock?.packages?.[`node_modules/${dependency.name}`];
     const buildDependency = manifest?.devDependencies?.[portable.dependency.name];
     const pkg = lock?.packages?.[`node_modules/${portable.dependency.name}`];
-    if (!isRecord(lock) || !isRecord(manifest) || !isRecord(root)
-        || ![2, 3].includes(lock.lockfileVersion) || lock.name !== manifest.name || lock.version !== manifest.version
-        || root.name !== manifest.name || root.version !== manifest.version) { return false; }
-    return JSON.stringify(root.dependencies) === JSON.stringify(manifest.dependencies)
+    const identityValid = isRecord(lock) && isRecord(manifest) && isRecord(root)
+        && [2, 3].includes(lock.lockfileVersion) && lock.name === manifest.name && lock.version === manifest.version
+        && root.name === manifest.name && root.version === manifest.version;
+    const metadataValid = identityValid
+        && JSON.stringify(root.dependencies) === JSON.stringify(manifest.dependencies)
         && JSON.stringify(root.devDependencies ?? {}) === JSON.stringify(manifest.devDependencies ?? {})
         && ["optionalDependencies", "peerDependencies"].every(field => root[field] === undefined
             || (isRecord(root[field]) && Object.keys(root[field]).length === 0))
         && gtk?.version === dependency.version
         && (buildDependency === undefined || (buildDependency === portable.dependency.version
-            && validVersionForRange(pkg?.version, buildDependency) && isDevelopmentPackageEntry(pkg)))
-        && validNpmLockGraph(lock.packages, { roots: { ...manifest.dependencies, ...manifest.devDependencies } })
-        && (lock.lockfileVersion === 2 ? validLegacyNpmLockTree(lock.dependencies, lock.packages) : lock.dependencies === undefined);
+            && validVersionForRange(pkg?.version, buildDependency) && isDevelopmentPackageEntry(pkg)));
+    const graphValid = identityValid && validNpmLockGraph(lock.packages,
+        { roots: { ...manifest.dependencies, ...manifest.devDependencies } });
+    const legacyValid = identityValid && (lock.lockfileVersion === 2
+        ? validLegacyNpmLockTree(lock.dependencies, lock.packages) : lock.dependencies === undefined);
+    const valid = identityValid && metadataValid && graphValid && legacyValid;
+    if (!valid && process.env.CLRS_DEBUG_EXPORT_LOCK === "1") {
+        const packages = lock?.packages ?? {};
+        const summary = Object.entries(packages).filter(([key]) => key !== "").map(([key, entry]) => ({
+            key, name: entry?.name ?? null, version: entry?.version ?? null,
+            dev: entry?.dev === true, devOptional: entry?.devOptional === true, optional: entry?.optional === true,
+            httpsResolved: typeof entry?.resolved === "string" && entry.resolved.startsWith("https://"),
+            hasIntegrity: typeof entry?.integrity === "string",
+            dependencies: Object.keys(entry?.dependencies ?? {}),
+            optionalDependencies: Object.keys(entry?.optionalDependencies ?? {}),
+            peerDependencies: Object.keys(entry?.peerDependencies ?? {})
+        }));
+        console.error("[CLRS_DEBUG_EXPORT_LOCK]", JSON.stringify({
+            identityValid, metadataValid, graphValid, legacyValid,
+            lockfileVersion: lock?.lockfileVersion, hasLegacyDependencies: lock?.dependencies !== undefined,
+            rootValid: identityValid && validRoot(root, manifest), packageCount: summary.length, packages: summary
+        }));
+    }
+    return valid;
 }
 
 function deepFreeze(value) {
