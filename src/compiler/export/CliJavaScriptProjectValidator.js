@@ -1,7 +1,7 @@
 import { PORTABLE_PACKAGING_CONTRACT as portable } from "./PortablePackagingContract.js";
 import { validCliJavaScriptProjectManifest } from "./JavaScriptProjectDescriptor.js";
 
-import { isRecord, validVersionForRange, validNpmLockGraph } from "../../infrastructure/npm/NpmLockGraph.js";
+import { isRecord, isDevelopmentPackageEntry, validVersionForRange, validNpmLockGraph } from "../../infrastructure/npm/NpmLockGraph.js";
 
 const FORBIDDEN_GUI_TEXT = /node-gtk|bootstrap\.cjs|prepare-packable\.cjs|\.packable\.js|gtk-binding/iu;
 
@@ -31,7 +31,7 @@ export function validCliJavaScriptProjectLock(lock, manifest) {
     const pkgKey = `node_modules/${portable.dependency.name}`;
     const pkg = lock.packages[pkgKey];
     if (buildDependency !== portable.dependency.version || !validVersionForRange(pkg?.version, buildDependency)
-        || (pkg?.dev !== true && pkg?.devOptional !== true)) { return false; }
+        || !isDevelopmentPackageEntry(pkg)) { return false; }
 
     if (FORBIDDEN_GUI_TEXT.test(JSON.stringify(lock))) { return false; }
     return validNpmLockGraph(lock.packages, { roots: root.devDependencies, developmentOnly: true,

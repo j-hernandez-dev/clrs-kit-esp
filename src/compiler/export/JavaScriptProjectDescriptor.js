@@ -1,5 +1,5 @@
 import path from "node:path";
-import { isRecord, validLegacyNpmLockTree, validNpmLockGraph,
+import { isRecord, isDevelopmentPackageEntry, validLegacyNpmLockTree, validNpmLockGraph,
     validVersionForRange } from "../../infrastructure/npm/NpmLockGraph.js";
 import { NODE_GTK_RUNTIME_DEPENDENCY as dependency } from "../../standard-library/gui/GuiContract.js";
 import { PORTABLE_PACKAGING_CONTRACT as portable, createCliBuildScripts,
@@ -125,7 +125,7 @@ export function validJavaScriptProjectLock(lock, manifest) {
             || (isRecord(root[field]) && Object.keys(root[field]).length === 0))
         && gtk?.version === dependency.version
         && (buildDependency === undefined || (buildDependency === portable.dependency.version
-            && validVersionForRange(pkg?.version, buildDependency) && pkg.dev === true))
+            && validVersionForRange(pkg?.version, buildDependency) && isDevelopmentPackageEntry(pkg)))
         && validNpmLockGraph(lock.packages, { roots: { ...manifest.dependencies, ...manifest.devDependencies } })
         && (lock.lockfileVersion === 2 ? validLegacyNpmLockTree(lock.dependencies, lock.packages) : lock.dependencies === undefined);
 }

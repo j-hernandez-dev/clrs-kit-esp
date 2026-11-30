@@ -1362,10 +1362,14 @@ suite("CLRS Kit Extension Host", () => {
             assert.equal(document.getText(), original);
         } finally {
             diagram?.disposePanel();
-            if (document && vscode.window.activeTextEditor?.document.uri.toString() === document.uri.toString()) {
-                await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+            if (document) {
+                const tabs = vscode.window.tabGroups.all.flatMap(group => group.tabs)
+                    .filter(tab => tab.input?.uri?.toString() === document.uri.toString());
+                if (tabs.length) { await vscode.window.tabGroups.close(tabs); }
             }
-            if (temporaryDirectory) { await rm(temporaryDirectory, { recursive: true, force: true }); }
+            if (temporaryDirectory) {
+                await rm(temporaryDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+            }
         }
     });
 

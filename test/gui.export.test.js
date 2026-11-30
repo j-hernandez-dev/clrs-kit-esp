@@ -308,6 +308,16 @@ test("GUI exportación: valida versiones y rechaza locks locales o con credencia
     }
 });
 
+test("GUI exportación: acepta el empaquetador raíz marcado devOptional por npm", () => {
+    const manifest = createJavaScriptProjectDescriptor("programa.clrs").manifest;
+    const lock = lockDouble(manifest);
+    const pkg = lock.packages["node_modules/@yao-pkg/pkg"];
+    pkg.devOptional = true;
+    delete pkg.dev;
+
+    assert.equal(validJavaScriptProjectLock(lock, manifest), true);
+});
+
 test("GUI exportación: el lock exige grafo cerrado y rechaza transportes en la variante v2", () => {
     const manifest = createJavaScriptProjectDescriptor("programa.clrs").manifest;
     const original = lockDouble(manifest);

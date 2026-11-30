@@ -6,6 +6,11 @@ const VERSION = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)
 const INTEGRITY_LENGTH = Object.freeze({ sha256: 32, sha384: 48, sha512: 64 });
 const MAP_FIELDS = ["dependencies", "optionalDependencies", "peerDependencies"];
 
+/** npm puede expresar una dependencia simultáneamente dev y opcional con esta marca exclusiva. */
+export function isDevelopmentPackageEntry(entry) {
+    return entry?.dev === true || entry?.devOptional === true;
+}
+
 /** Grafo npm cerrado y transportable: sólo registros npm con HTTPS e integridad. */
 export function validNpmLockGraph(packages, { roots, developmentOnly = false, rejectPackage = () => false }) {
     if (!isRecord(packages) || !validDependencyMap(roots, rejectPackage)) { return false; }
@@ -13,7 +18,7 @@ export function validNpmLockGraph(packages, { roots, developmentOnly = false, re
         if (key === "") { continue; }
         if (!PACKAGE_KEY.test(key) || key.includes("..") || rejectPackage(key)
             || !isRecord(entry) || entry.link === true
-            || (developmentOnly && entry.dev !== true && entry.devOptional !== true)
+            || (developmentOnly && !isDevelopmentPackageEntry(entry))
             || (entry.name !== undefined && (typeof entry.name !== "string" || !PACKAGE_NAME.test(entry.name)))
             || typeof entry.version !== "string" || !VERSION.test(entry.version) || !validResolvedUrl(entry.resolved)
             || !validIntegrity(entry.integrity)
