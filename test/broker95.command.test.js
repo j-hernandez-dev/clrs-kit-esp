@@ -2,6 +2,7 @@ import { trustedTestCapabilities } from "./support/trusted-workspace.js";
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
 
 import {
     BrokerHostMessageType,
@@ -218,10 +219,18 @@ test("titula BROKER.95 con el documento CLRS inicial y revela el mismo panel", (
                 document: {
                     languageId: "clrs-es",
                     fileName:
-                        "C:\\workspace\\reto.clrs",
+                        path.join(
+                            path.sep,
+                            "workspace",
+                            "reto.clrs"
+                        ),
                     uri: {
                         fsPath:
-                            "C:\\workspace\\reto.clrs"
+                            path.join(
+                                path.sep,
+                                "workspace",
+                                "reto.clrs"
+                            )
                     }
                 }
             },

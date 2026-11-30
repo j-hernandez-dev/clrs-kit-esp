@@ -320,7 +320,11 @@ suite("CLRS Kit Extension Host", () => {
                     "CLRS.generateCode"
                 );
 
-        assert.equal(result.ok, true);
+        assert.equal(
+            result.ok,
+            true,
+            `La exportación falló: ${JSON.stringify(result)}`
+        );
 
         const generated =
             await vscode.workspace.fs
@@ -2024,11 +2028,16 @@ suite("CLRS Kit Extension Host", () => {
         }
     });
 
-    test("devuelve un error estructurado sin editor activo", async () => {
-        await vscode.commands
-            .executeCommand(
-                "workbench.action.closeAllEditors"
-            );
+    test("devuelve un error estructurado sin documento CLRS activo", async () => {
+        const nonClrsDocument =
+            await vscode.workspace
+                .openTextDocument({
+                    language: "plaintext",
+                    content: "sin documento CLRS activo"
+                });
+
+        await vscode.window
+            .showTextDocument(nonClrsDocument);
 
         const result =
             await vscode.commands
