@@ -85,8 +85,8 @@ async function openExclusive(filePath, { openFile, lstatFile, platform }) {
                 }
                 // Una limpieza concurrente puede retirar el archivo entre el
                 // EPERM y la comprobación. Reintenta sólo ese caso transitorio.
-                if (attempt < 2) {
-                    await delay(5);
+                if (attempt < 20) {
+                    await delay(10);
                     continue;
                 }
             }

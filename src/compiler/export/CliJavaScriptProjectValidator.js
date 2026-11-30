@@ -30,12 +30,30 @@ export function validCliJavaScriptProjectLock(lock, manifest) {
     const buildDependency = manifest.devDependencies?.[portable.dependency.name];
     const pkgKey = `node_modules/${portable.dependency.name}`;
     const pkg = lock.packages[pkgKey];
-    if (buildDependency !== portable.dependency.version || !validVersionForRange(pkg?.version, buildDependency)
-        || !isDevelopmentPackageEntry(pkg)) { return false; }
-
-    if (FORBIDDEN_GUI_TEXT.test(JSON.stringify(lock))) { return false; }
-    return validNpmLockGraph(lock.packages, { roots: root.devDependencies, developmentOnly: true,
+    const buildDependencyValid = buildDependency === portable.dependency.version;
+    const buildVersionValid = validVersionForRange(pkg?.version, buildDependency);
+    const developmentFlagValid = isDevelopmentPackageEntry(pkg);
+    const guiFree = !FORBIDDEN_GUI_TEXT.test(JSON.stringify(lock));
+    const graphValid = validNpmLockGraph(lock.packages, { roots: root.devDependencies, developmentOnly: true,
         rejectPackage: name => FORBIDDEN_GUI_TEXT.test(name) });
+    const valid = buildDependencyValid && buildVersionValid && developmentFlagValid && guiFree && graphValid;
+    if (!valid && process.env.CLRS_DEBUG_EXPORT_LOCK === "1") {
+        const packages = Object.entries(lock.packages).filter(([key]) => key !== "").map(([key, entry]) => ({
+            key, name: entry?.name ?? null, version: entry?.version ?? null,
+            dev: entry?.dev === true, devOptional: entry?.devOptional === true, optional: entry?.optional === true,
+            httpsResolved: typeof entry?.resolved === "string" && entry.resolved.startsWith("https://"),
+            hasIntegrity: typeof entry?.integrity === "string",
+            dependencies: Object.keys(entry?.dependencies ?? {}),
+            optionalDependencies: Object.keys(entry?.optionalDependencies ?? {}),
+            peerDependencies: Object.keys(entry?.peerDependencies ?? {})
+        }));
+        console.error("[CLRS_DEBUG_EXPORT_LOCK_CLI]", JSON.stringify({
+            buildDependencyValid, buildVersionValid, developmentFlagValid, guiFree, graphValid,
+            lockfileVersion: lock.lockfileVersion, rootValid: validRoot(root, manifest),
+            packageCount: packages.length, packages
+        }));
+    }
+    return valid;
 }
 
 function validRoot(root, manifest) {

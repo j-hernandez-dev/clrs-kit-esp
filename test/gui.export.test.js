@@ -275,16 +275,21 @@ test("lock Windows: reintenta un EPERM transitorio cuando el archivo aún no exi
     const root = await workspace(t);
     const lock = path.join(root, "programa.export.lock");
     const layout = { lock, async assertSafe() {} };
-    let attempts = 0;
+    let attempts = 0, missingChecks = 0;
     const openFile = async (candidate, flags) => {
-        if (candidate === lock && flags === "wx" && attempts++ === 0) {
+        if (candidate === lock && flags === "wx" && attempts++ < 8) {
             throw Object.assign(new Error("Transient Windows exclusive create collision"), { code: "EPERM" });
         }
         return fs.open(candidate, flags);
     };
-    const release = await acquireExclusiveFileLock(layout, { platform: "win32", openFile, pollMs: 5 });
+    const lstatFile = async candidate => {
+        if (candidate === lock) { missingChecks++; throw Object.assign(new Error("Not found"), { code: "ENOENT" }); }
+        return fs.lstat(candidate);
+    };
+    const release = await acquireExclusiveFileLock(layout, { platform: "win32", openFile, lstatFile, pollMs: 5 });
 
-    assert.equal(attempts, 2);
+    assert.equal(attempts, 9);
+    assert.equal(missingChecks, 8);
     await release();
 });
 
