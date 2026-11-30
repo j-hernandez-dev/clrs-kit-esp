@@ -246,42 +246,37 @@ test("lock Windows: normaliza EPERM de creación exclusiva si el archivo competi
     const lock = path.join(root, "programa.export.lock");
     const layout = { lock, async assertSafe() {} };
     const releaseFirst = await acquireExclusiveFileLock(layout, { platform: "win32", pollMs: 5 });
-    let observedContention;
-    const contentionObserved = new Promise(resolve => { observedContention = resolve; });
-    let transientLstatDenied = true;
-    let simulate = true;
+    let attempts = 0, confirmed = 0;
     const openFile = async (candidate, flags) => {
-        if (simulate && candidate === lock && flags === "wx") {
-            simulate = false;
-            observedContention();
+        if (candidate === lock && flags === "wx" && attempts++ === 0) {
             throw Object.assign(new Error("Windows exclusive create collision"), { code: "EPERM" });
         }
         return fs.open(candidate, flags);
     };
     const lstatFile = async candidate => {
-        if (candidate === lock && transientLstatDenied) {
-            transientLstatDenied = false;
-            throw Object.assign(new Error("Transient Windows lstat access denied"), { code: "EPERM" });
-        }
         const info = await fs.lstat(candidate);
-        if (candidate === lock) { observedContention(); }
+        if (candidate === lock) {
+            assert.ok(info.isFile() && !info.isSymbolicLink());
+            confirmed++;
+            await releaseFirst();
+        }
         return info;
     };
-    const secondLock = acquireExclusiveFileLock(layout, {
-        platform: "win32", openFile, lstatFile, pollMs: 5, timeoutMs: 2_000
-    });
-
-    await contentionObserved;
-    await releaseFirst();
-    const releaseSecond = await secondLock;
-    await releaseSecond();
+    try {
+        const releaseSecond = await acquireExclusiveFileLock(layout, {
+            platform: "win32", openFile, lstatFile, pollMs: 5, timeoutMs: 2_000
+        });
+        try { assert.equal(confirmed, 1); }
+        finally { await releaseSecond(); }
+    } finally { await releaseFirst(); }
 });
 
-test("lock Windows: reintenta un EPERM transitorio cuando el archivo aún no existe", async t => {
+test("lock Windows: reintenta si lstat devuelve EPERM o ENOENT tras un EPERM de creación", async t => {
     const root = await workspace(t);
     const lock = path.join(root, "programa.export.lock");
     const layout = { lock, async assertSafe() {} };
-    let attempts = 0, missingChecks = 0;
+    let attempts = 0, checks = 0, validations = 0;
+    layout.assertSafe = async () => { validations++; };
     const openFile = async (candidate, flags) => {
         if (candidate === lock && flags === "wx" && attempts++ < 8) {
             throw Object.assign(new Error("Transient Windows exclusive create collision"), { code: "EPERM" });
@@ -289,14 +284,19 @@ test("lock Windows: reintenta un EPERM transitorio cuando el archivo aún no exi
         return fs.open(candidate, flags);
     };
     const lstatFile = async candidate => {
-        if (candidate === lock) { missingChecks++; throw Object.assign(new Error("Not found"), { code: "ENOENT" }); }
+        if (candidate === lock) {
+            const code = checks++ < 4 ? "EPERM" : "ENOENT";
+            throw Object.assign(new Error("Transient Windows lock inspection"), { code });
+        }
         return fs.lstat(candidate);
     };
     const release = await acquireExclusiveFileLock(layout, { platform: "win32", openFile, lstatFile, pollMs: 5 });
 
-    assert.equal(attempts, 9);
-    assert.equal(missingChecks, 8);
-    await release();
+    try {
+        assert.equal(attempts, 9);
+        assert.equal(checks, 8);
+        assert.equal(validations, 10);
+    } finally { await release(); }
 });
 
 test("GUI exportación: rechaza enlaces y artefactos ligados al binding privado", async t => {
@@ -317,16 +317,6 @@ test("GUI exportación: valida versiones y rechaza locks locales o con credencia
         const lock = lockDouble(manifest); Object.assign(lock.packages["node_modules/node-gtk"], patch);
         assert.equal(validJavaScriptProjectLock(lock, manifest), false);
     }
-});
-
-test("GUI exportación: acepta el empaquetador raíz marcado devOptional por npm", () => {
-    const manifest = createJavaScriptProjectDescriptor("programa.clrs").manifest;
-    const lock = lockDouble(manifest);
-    const pkg = lock.packages["node_modules/@yao-pkg/pkg"];
-    pkg.devOptional = true;
-    delete pkg.dev;
-
-    assert.equal(validJavaScriptProjectLock(lock, manifest), true);
 });
 
 test("GUI exportación: el lock exige grafo cerrado y rechaza transportes en la variante v2", () => {

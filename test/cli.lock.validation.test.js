@@ -24,28 +24,6 @@ test("lock CLI estricto: acepta un grafo npm v3 cerrado, íntegro y exclusivamen
     assert.equal(validCliJavaScriptProjectLock(withoutOptional, descriptor.manifest), true);
 });
 
-test("lock CLI: conserva dependencias devOptional alcanzables desde la raíz de desarrollo", () => {
-    const descriptor = createCliJavaScriptProjectDescriptor("Herramienta.clrs");
-    const lock = canonicalLock(descriptor.manifest);
-    const optionalHelper = lock.packages["node_modules/optional-helper"];
-    lock.packages["node_modules/pkg-fetch"].dependencies["optional-helper"] = "^1.0.0";
-    optionalHelper.devOptional = true;
-    delete optionalHelper.dev;
-    delete optionalHelper.optional;
-
-    assert.equal(validCliJavaScriptProjectLock(lock, descriptor.manifest), true);
-});
-
-test("lock CLI: acepta el empaquetador raíz marcado devOptional por npm", () => {
-    const descriptor = createCliJavaScriptProjectDescriptor("Herramienta.clrs");
-    const lock = canonicalLock(descriptor.manifest);
-    const pkg = lock.packages["node_modules/@yao-pkg/pkg"];
-    pkg.devOptional = true;
-    delete pkg.dev;
-
-    assert.equal(validCliJavaScriptProjectLock(lock, descriptor.manifest), true);
-});
-
 test("lock CLI estricto: rechaza versiones, raíz, pkg, integridad y transportes divergentes", () => {
     const descriptor = createCliJavaScriptProjectDescriptor("Herramienta.clrs");
     const changes = [
@@ -54,6 +32,7 @@ test("lock CLI estricto: rechaza versiones, raíz, pkg, integridad y transportes
         lock => { lock.dependencies = {}; },
         lock => { lock.name = "otro"; },
         lock => { lock.packages[""].dependencies = { "node-gtk": "4.1.1" }; },
+        lock => { lock.packages[""].dependencies = { [lock.name]: "file:" }; },
         lock => { lock.packages[""].devDependencies.extra = "1.0.0"; },
         lock => { lock.packages[""].bin = { herramienta: "bootstrap.cjs" }; },
         lock => { lock.packages[""].engines.node = ">=22"; },
@@ -107,7 +86,7 @@ test("proyecto CLI estricto: liga byte a byte JS y manifest con el lock validado
     assert.equal(validCliJavaScriptProjectSnapshot({ ...snapshot, lockText: "no-json" }), false);
 });
 
-test("generador de lock: usa una receta npm inmutable, sin instalación ni scripts", async () => {
+test("generador de lock: usa el staging como cwd sin --prefix, sin instalación ni scripts", async () => {
     const calls = [];
     const adapter = new NpmPackageLockAdapter({ cache: "C:/cache-clrs", findCli: async () => "C:/npm/npm-cli.js",
         inspector: { async inspect() { return { executable: process.execPath }; } },
@@ -115,13 +94,14 @@ test("generador de lock: usa una receta npm inmutable, sin instalación ni scrip
             calls.push({ executable, args, options });
             return { code: 0 };
         } } });
-    await adapter.generate({ cwd: "C:/proyecto-stage" });
+    await adapter.generate({ cwd: "C:/proyecto stage" });
 
     assert.equal(Object.isFrozen(NPM_PACKAGE_LOCK_FLAGS), true);
     assert.deepEqual(calls, [{ executable: process.execPath,
         args: ["C:/npm/npm-cli.js", "install", ...NPM_PACKAGE_LOCK_FLAGS,
-            "--prefix", "C:/proyecto-stage", "--cache", "C:/cache-clrs"],
-        options: { cwd: "C:/proyecto-stage", signal: undefined, timeoutMs: 120_000 } }]);
+            "--cache", "C:/cache-clrs"],
+        options: { cwd: "C:/proyecto stage", signal: undefined, timeoutMs: 120_000 } }]);
+    assert.equal(calls[0].args.some(arg => /^--prefix(?:=|$)/u.test(arg)), false);
     for (const flag of ["--package-lock-only", "--ignore-scripts", "--include=dev",
         "--install-strategy=hoisted", "--global=false", "--workspaces=false"]) {
         assert.ok(NPM_PACKAGE_LOCK_FLAGS.includes(flag));

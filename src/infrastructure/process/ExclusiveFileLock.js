@@ -2,6 +2,9 @@ import { lstat, open, readFile, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
+const WINDOWS_OPEN_RETRIES = 20;
+const WINDOWS_OPEN_RETRY_MS = 10;
+
 function alive(pid) {
     try { process.kill(pid, 0); return true; }
     catch (error) { return error.code !== "ESRCH"; }
@@ -18,6 +21,7 @@ export async function acquireExclusiveFileLock(layout, { signal, timeoutMs = 120
     const started = Date.now();
     const owner = JSON.stringify({ pid: process.pid, startedAt: Date.now(), token: randomUUID() });
     const reapPath = layout.lock + ".reaping";
+    const openOptions = { openFile, lstatFile, platform, layout, assertActive, signal };
     while (true) {
         assertActive();
         await layout.assertSafe(layout.lock, { kind: "file" });
@@ -28,7 +32,7 @@ export async function acquireExclusiveFileLock(layout, { signal, timeoutMs = 120
             let reaping = false;
             try { await readFile(reapPath); reaping = true; } catch (error) { if (error.code !== "ENOENT") { throw error; } }
             if (reaping) { throw Object.assign(new Error("Recuperación en curso."), { code: "EEXIST" }); }
-            handle = await openExclusive(layout.lock, { openFile, lstatFile, platform });
+            handle = await openExclusive(layout.lock, openOptions);
             await handle.writeFile(owner); await handle.close(); handle = null;
             try {
                 await readFile(reapPath);
@@ -45,7 +49,7 @@ export async function acquireExclusiveFileLock(layout, { signal, timeoutMs = 120
             if (error.code !== "EEXIST") { throw error; }
             let reaper;
             try {
-                reaper = await openExclusive(reapPath, { openFile, lstatFile, platform });
+                reaper = await openExclusive(reapPath, openOptions);
                 await reaper.writeFile(owner);
                 const text = await readFile(layout.lock, "utf8");
                 const previous = JSON.parse(text);
@@ -65,48 +69,32 @@ export async function acquireExclusiveFileLock(layout, { signal, timeoutMs = 120
     }
 }
 
-async function openExclusive(filePath, { openFile, lstatFile, platform }) {
+async function openExclusive(filePath, { openFile, lstatFile, platform, layout, assertActive, signal }) {
     for (let attempt = 0; ; attempt++) {
+        assertActive();
         try {
+            if (attempt > 0) { await layout.assertSafe(filePath, { kind: "file" }); }
             return await openFile(filePath, "wx");
         } catch (error) {
             // Windows puede reportar ERROR_ACCESS_DENIED como EPERM cuando otro
-            // proceso ganó la carrera de creación exclusiva del archivo.
-            if (platform === "win32" && error.code === "EPERM") {
-                let competingFile = false;
-                try {
-                    const current = await lstatFile(filePath);
-                    if (current.isFile() && !current.isSymbolicLink()) {
-                        competingFile = true;
-                    }
-                } catch (inspectionError) {
-                    if (inspectionError.code === "EPERM") {
-                        // En algunos Windows el mismo bloqueo transitorio afecta lstat.
-                        // La lectura sólo confirma contención; la ruta vuelve a validarse
-                        // antes de cada intento de adquisición.
-                        try { await readFile(filePath); competingFile = true; }
-                        catch (readError) {
-                            if (readError.code === "EPERM" && attempt < 20) {
-                                await delay(10);
-                                continue;
-                            }
-                            if (readError.code !== "ENOENT") { throw readError; }
-                        }
-                    } else if (inspectionError.code !== "ENOENT") { throw inspectionError; }
-                }
-                if (competingFile) {
-                    throw Object.assign(new Error("El archivo de bloqueo ya existe.", { cause: error }), {
-                        code: "EEXIST"
-                    });
-                }
-                // Una limpieza concurrente puede retirar el archivo entre el
-                // EPERM y la comprobación. Reintenta sólo ese caso transitorio.
-                if (attempt < 20) {
-                    await delay(10);
-                    continue;
-                }
+            // proceso ganó la carrera de creación o está retirando el archivo.
+            if (platform !== "win32" || error.code !== "EPERM") { throw error; }
+            let current;
+            try { current = await lstatFile(filePath); }
+            catch (inspectionError) {
+                if (!["ENOENT", "EPERM"].includes(inspectionError.code)) { throw inspectionError; }
             }
-            throw error;
+            if (current?.isFile() && !current.isSymbolicLink()) {
+                throw Object.assign(new Error("El archivo de bloqueo ya existe.", { cause: error }), { code: "EEXIST" });
+            }
+            // Si no se pudo confirmar contención, no se toca ningún archivo.
+            // Se revalida la ruta y se vuelve a intentar por un tiempo acotado.
+            if (current || attempt >= WINDOWS_OPEN_RETRIES) { throw error; }
+            try { await delay(WINDOWS_OPEN_RETRY_MS, undefined, { signal }); }
+            catch (delayError) {
+                assertActive();
+                throw delayError;
+            }
         }
     }
 }

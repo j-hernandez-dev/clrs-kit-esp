@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -303,9 +303,6 @@ suite("CLRS Kit Extension Host", () => {
     });
 
     test("abre un documento CLRS y genera JavaScript", async () => {
-        console.error("[CLRS_DEBUG_TEST_ENV]", JSON.stringify({
-            extension: process.env.CLRS_EXTENSION_TEST, lock: process.env.CLRS_DEBUG_EXPORT_LOCK
-        }));
         const document =
             await vscode.workspace
                 .openTextDocument(
@@ -351,6 +348,13 @@ suite("CLRS Kit Extension Host", () => {
             source,
             /Línea \$\{location\.startLine\}/
         );
+
+        const [manifest, lock] = await Promise.all(["package.json", "package-lock.json"].map(async name =>
+            JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(generatedProjectUri, name))))));
+        // npm 10 con --prefix en Windows agregaba una autodependencia file:.
+        assert.equal(manifest.dependencies, undefined);
+        assert.equal(Object.hasOwn(lock.packages[""].dependencies ?? {}, manifest.name), false);
+        assert.equal(Object.hasOwn(lock.packages, `node_modules/${manifest.name}`), false);
     });
 
     test("publica diagnósticos en línea y los elimina al corregir el documento", async () => {
@@ -1334,11 +1338,13 @@ suite("CLRS Kit Extension Host", () => {
     test("una edición estructural conserva el rango, se deshace y rechaza la revisión anterior", async () => {
         application ??= await extension.activate();
         const original = "PRINCIPAL()\n    activo = VERDAD\n    escribir activo";
+        const temporaryRoot = await realpath(os.tmpdir());
+        const temporaryPrefix = "clrs-undo-";
         let temporaryDirectory;
         let document;
         let diagram;
         try {
-            temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "clrs-undo-"));
+            temporaryDirectory = await mkdtemp(path.join(temporaryRoot, temporaryPrefix));
             const documentPath = path.join(temporaryDirectory, "programa.clrs");
             await writeFile(documentPath, original, "utf8");
             document = await vscode.workspace.openTextDocument(vscode.Uri.file(documentPath));
@@ -1371,12 +1377,17 @@ suite("CLRS Kit Extension Host", () => {
         } finally {
             diagram?.disposePanel();
             if (document) {
+                if (document.isDirty) { await document.save(); }
                 const tabs = vscode.window.tabGroups.all.flatMap(group => group.tabs)
                     .filter(tab => tab.input?.uri?.toString() === document.uri.toString());
                 if (tabs.length) { await vscode.window.tabGroups.close(tabs); }
             }
             if (temporaryDirectory) {
-                await rm(temporaryDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+                const resolvedDirectory = await realpath(temporaryDirectory);
+                assert.equal(resolvedDirectory, temporaryDirectory);
+                assert.equal(path.dirname(resolvedDirectory), temporaryRoot);
+                assert.ok(path.basename(resolvedDirectory).startsWith(temporaryPrefix));
+                await rm(resolvedDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
             }
         }
     });

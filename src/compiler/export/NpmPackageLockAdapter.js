@@ -37,7 +37,9 @@ export class NpmPackageLockAdapter {
             throw new JavaScriptExportError("NPM_NOT_FOUND", cause);
         }
         try {
-            const result = await this.process.run(runtime.executable, [cli, "install", ...NPM_PACKAGE_LOCK_FLAGS, "--prefix", cwd,
+            // El manifiesto del staging fija la raíz mediante cwd. En Windows,
+            // npm 10 toma --prefix como prefijo local y global y se añade a sí mismo.
+            const result = await this.process.run(runtime.executable, [cli, "install", ...NPM_PACKAGE_LOCK_FLAGS,
                 ...(this.cache ? ["--cache", this.cache] : [])], { cwd, signal, timeoutMs: 120_000 });
             checkExportCancellation(signal);
             // No adjuntar stdout/stderr de npm: podrían incluir credenciales del registry.
