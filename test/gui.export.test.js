@@ -271,6 +271,23 @@ test("lock Windows: normaliza EPERM de creación exclusiva si el archivo competi
     await releaseSecond();
 });
 
+test("lock Windows: reintenta un EPERM transitorio cuando el archivo aún no existe", async t => {
+    const root = await workspace(t);
+    const lock = path.join(root, "programa.export.lock");
+    const layout = { lock, async assertSafe() {} };
+    let attempts = 0;
+    const openFile = async (candidate, flags) => {
+        if (candidate === lock && flags === "wx" && attempts++ === 0) {
+            throw Object.assign(new Error("Transient Windows exclusive create collision"), { code: "EPERM" });
+        }
+        return fs.open(candidate, flags);
+    };
+    const release = await acquireExclusiveFileLock(layout, { platform: "win32", openFile, pollMs: 5 });
+
+    assert.equal(attempts, 2);
+    await release();
+});
+
 test("GUI exportación: rechaza enlaces y artefactos ligados al binding privado", async t => {
     const root = await workspace(t), elsewhere = await workspace(t);
     await fs.symlink(elsewhere, path.join(root, "app"), process.platform === "win32" ? "junction" : "dir");

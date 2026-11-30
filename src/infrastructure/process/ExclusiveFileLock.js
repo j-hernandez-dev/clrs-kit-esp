@@ -66,23 +66,31 @@ export async function acquireExclusiveFileLock(layout, { signal, timeoutMs = 120
 }
 
 async function openExclusive(filePath, { openFile, lstatFile, platform }) {
-    try {
-        return await openFile(filePath, "wx");
-    } catch (error) {
-        // Windows puede reportar ERROR_ACCESS_DENIED como EPERM cuando otro
-        // proceso ganó la carrera de creación exclusiva del archivo.
-        if (platform === "win32" && error.code === "EPERM") {
-            try {
-                const current = await lstatFile(filePath);
-                if (current.isFile() && !current.isSymbolicLink()) {
-                    throw Object.assign(new Error("El archivo de bloqueo ya existe.", { cause: error }), {
-                        code: "EEXIST"
-                    });
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await openFile(filePath, "wx");
+        } catch (error) {
+            // Windows puede reportar ERROR_ACCESS_DENIED como EPERM cuando otro
+            // proceso ganó la carrera de creación exclusiva del archivo.
+            if (platform === "win32" && error.code === "EPERM") {
+                try {
+                    const current = await lstatFile(filePath);
+                    if (current.isFile() && !current.isSymbolicLink()) {
+                        throw Object.assign(new Error("El archivo de bloqueo ya existe.", { cause: error }), {
+                            code: "EEXIST"
+                        });
+                    }
+                } catch (inspectionError) {
+                    if (inspectionError.code !== "ENOENT") { throw inspectionError; }
                 }
-            } catch (inspectionError) {
-                if (inspectionError.code !== "ENOENT") { throw inspectionError; }
+                // Una limpieza concurrente puede retirar el archivo entre el
+                // EPERM y la comprobación. Reintenta sólo ese caso transitorio.
+                if (attempt < 2) {
+                    await delay(5);
+                    continue;
+                }
             }
+            throw error;
         }
-        throw error;
     }
 }

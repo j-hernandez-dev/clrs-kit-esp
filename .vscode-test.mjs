@@ -42,10 +42,9 @@ const profile = createVSCodeTestProfile();
 process.once("exit", () => profile.dispose());
 const workspace = createVSCodeTestWorkspace(profile);
 
-// @vscode/test-electron pasa sus argumentos mediante cmd en Windows.
-const pathArgument = value => process.platform === "win32" ? `"${value}"` : value;
-const profileArgument = (flag, value) =>
-    `--${flag}=${pathArgument(value)}`;
+// El runner pasa los valores como argumentos independientes; comillas manuales
+// se convertirían en parte literal de la ruta en Windows.
+const profileArgument = (flag, value) => `--${flag}=${value}`;
 
 export default defineConfig({
     label: "extension-host",
@@ -62,7 +61,7 @@ export default defineConfig({
             }
             : undefined,
     launchArgs: [
-        pathArgument(workspace),
+        workspace,
         "--disable-workspace-trust",
         "--disable-extensions",
         "--skip-add-to-recently-opened",

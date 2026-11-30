@@ -1345,7 +1345,7 @@ suite("CLRS Kit Extension Host", () => {
             assert.equal(document.getText(), original.replace("activo = VERDAD", "activo = FALSO"));
 
             await vscode.window.showTextDocument(document);
-            await vscode.commands.executeCommand("undo");
+            await vscode.commands.executeCommand("workbench.action.undo");
             assert.equal(document.getText(), original);
             const stale = await diagram.handlePanelMessage({ ...message, requestId: "edit-integration-2" }, panel);
             assert.equal(stale.errors?.[0]?.code, "CLRS_DIAGRAM_EDIT_STALE_DOCUMENT");
