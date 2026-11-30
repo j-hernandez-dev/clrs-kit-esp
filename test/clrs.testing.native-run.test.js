@@ -1,3 +1,5 @@
+import { trustedTestCapabilities } from "./support/trusted-workspace.js";
+
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
@@ -145,6 +147,7 @@ test("registra el perfil Ejecutar y publica estados, diferencias y salida nativo
     );
     assert.equal(fixture.requests[0].sourceCode, "programa");
     assert.equal(fixture.requests[0].sourceVersion, 7);
+    assert.equal(fixture.requests[0].sourceUri, "file:///programa.clrs");
     assert.equal(fixture.requests[0].seed, 0);
     assert.equal(
         fixture.requests[0].signal instanceof AbortSignal,
@@ -638,6 +641,7 @@ function createRunFixture(options) {
         testController,
         create() {
             return new CLRSTestRunController({
+                capabilities: trustedTestCapabilities,
                 vscodeApi: fakeVSCode(),
                 discoveryController: {
                     controller: testController,
@@ -654,18 +658,15 @@ function createRunFixture(options) {
                     }
                 },
                 workspace: {
-                    async readText() {
+                    async captureSource() {
                         if (options.readError != null) {
                             throw options.readError;
                         }
 
-                        return "programa";
+                        return { sourceCode: "programa", sourceVersion: 7, sourceUri: "file:///programa.clrs" };
                     },
                     toUri(sourcePath) {
                         return { fsPath: sourcePath };
-                    },
-                    getDocumentVersion() {
-                        return 7;
                     }
                 },
                 executor: {
@@ -714,6 +715,7 @@ function createInvalidFixture(executor) {
         testController,
         create() {
             return new CLRSTestRunController({
+                capabilities: trustedTestCapabilities,
                 vscodeApi: fakeVSCode(),
                 discoveryController: {
                     controller: testController,
@@ -730,8 +732,8 @@ function createInvalidFixture(executor) {
                     }
                 },
                 workspace: {
-                    async readText() {
-                        return "";
+                    async captureSource() {
+                        return { sourceCode: "", sourceVersion: null };
                     },
                     toUri(sourcePath) {
                         return { fsPath: sourcePath };

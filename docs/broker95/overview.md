@@ -31,20 +31,39 @@ BROKER.95 está integrado en la extensión. No es una aplicación independiente,
 
 ```mermaid
 flowchart LR
-    UI["Webview BROKER.95"] -->|"mensajes tipados"| CTRL["BrokerCommandController"]
-    CTRL --> SESSION["BrokerGameSession"]
-    CTRL --> CONTRACTS["Contratos"]
-    CTRL --> SUBMISSION["Review / Ask / Push"]
-    CTRL --> CONFIG["Configuración privada"]
+    UI["Paneles React"] -->|"mensajes tipados"| CTRL["BrokerCommandController"]
+    CTRL --> GAME["BrokerGameMessageHandler"]
+    GAME --> CONTRACTS["Contratos / Aprendizaje"]
+    GAME --> SUBMISSION["Review / Ask / Push"]
+    GAME --> LOCAL["Economía / mantenimiento"]
+    CONTRACTS --> SESSION["BrokerGameSession"]
+    SUBMISSION --> SESSION
+    LOCAL --> SESSION
+    CTRL --> CIPHER["BrokerCipherMessageHandler"]
+    CIPHER --> CONFIG["Configuración privada"]
+    CIPHER --> LLM
     CONTRACTS --> LLM["Registry de proveedores"]
     SUBMISSION --> DOC["Documento CLRS activo"]
     SUBMISSION --> TESTS["Ejecutor determinista"]
     SUBMISSION --> LLM
+    LLM --> HTTP["Adaptadores HTTP del Host"]
     SESSION --> GLOBAL["VS Code globalState"]
     CONFIG --> SECRET["VS Code SecretStorage"]
 ```
 
 El Webview sólo recibe proyecciones públicas. Credenciales, filesystem, ejecución CLRS, llamadas de red, validación, puntuaciones, pagos y persistencia permanecen en el Host. La interfaz y la salida de terminal emplean de forma consistente el término «requisito»; el nombre técnico interno `requirements` permanece estable para no alterar el esquema de contratos ni los adaptadores de proveedores.
+
+El controlador del panel valida y enruta mensajes. El manejador de juego adapta
+las intenciones a los casos de uso; no decide el saldo ni el progreso. La
+sesión persistente es la única que confirma y comunica una nueva revisión.
+Los paneles de React de Terminal, Contrato, Aprendizaje, Economía y Estadísticas
+presentan esa revisión y no pueden reemplazarla con una respuesta anterior de
+la misma sesión.
+
+Configuración y las sondas de CIPHER tienen un manejador separado. El panel
+React sólo envía mensajes tipados y no puede resolver credenciales ni invocar
+proveedores. Al cerrar el panel se cancelan sus sondas de conexión y de
+descubrimiento, y se descartan resultados atrasados.
 
 ### Módulos de dominio
 
@@ -121,7 +140,12 @@ El flujo de una entrega combina dos fuentes:
 1. **Host determinista:** documento exacto, parser, AST, diagnósticos, casos de prueba, comparación de salida, métricas estáticas y reglas de puntuación/paga.
 2. **CIPHER:** evaluación semántica, Diseño, tutoría y explicación, siempre dentro de un esquema validado.
 
-`ai -push` fija una captura documental, ejecuta las pruebas, valida la respuesta del LLM, recalcula agregados y sólo después liquida una transición. Una modificación del documento durante la evaluación invalida la liquidación.
+`ai -push` fija el contrato activo, su revisión de partida y la captura
+documental. Ejecuta las pruebas, valida la respuesta del LLM y recalcula
+agregados antes de liquidar. Cambiar la partida o el documento invalida la
+entrega; una cancelación antes del guardado tampoco liquida el contrato.
+Una solicitud correlacionada comparte el resultado de una sola liquidación.
+Tras restaurar una partida, un contrato ya cerrado no vuelve a pagar.
 
 `ai -ask` utiliza texto natural en lugar del JSON rígido de review/push y nunca muta puntuación, dinero, alerta, contrato ni progreso.
 
@@ -143,11 +167,20 @@ El flujo de una entrega combina dos fuentes:
 
 `BrokerLLMProviderRegistry` selecciona un adaptador sin filtrar su protocolo al dominio. El contrato conserva seis operaciones: `generateContract`, `reviewSubmission`, `askSubmission`, `evaluateSubmission`, `chat` y `testConnection`. Cada descriptor declara el tipo de credencial, destino local/remoto y soporte de streaming, JSON Object, JSON Schema estricto y prueba de conexión; una capacidad dependiente del modelo no se presenta como una garantía universal. La normalización compartida unifica uso de tokens, finalización, IDs, fallos y disponibilidad. Anthropic no forma parte del catálogo ni de la composición.
 
+Para incorporar un proveedor, declara su descriptor y registra su adaptador en
+`extension/composition/registerBrokerProviderAdapters.js`. El adaptador
+implementa el puerto neutral y sólo recibe acceso al perfil que le corresponde.
+Prueba con un transporte inyectado el dominio de destino y la credencial,
+la salida estructurada, la cancelación, los límites y los errores recuperables.
+Agrega estas pruebas al [corpus de proveedores](../../test/fixtures/broker95-providers-corpus.v1.json)
+y cubre el cuerpo de Aprendizaje en [la matriz de presupuesto](../../test/broker95.learning.context-budget.test.js).
+No es necesario modificar los casos de uso del juego.
+
 Los endpoints configurables de Ollama y LM Studio sólo admiten HTTP de loopback (`127.0.0.1`, `localhost` o `::1`) con puerto explícito, sin credenciales embebidas, consultas ni fragmentos. Los valores iniciales son `http://127.0.0.1:11434/api` y `http://127.0.0.1:1234/v1`, respectivamente. Los Webviews tienen `connect-src 'none'`; incluso los proveedores remotos se invocan únicamente desde el Extension Host.
 
 #### Transporte OpenAI-compatible y conexión
 
-`extension/adapters/OpenAICompatibleBroker95LLMAdapter.js` implementa Chat Completions para los seis proveedores nuevos, sin añadir SDKs ni modificar los adaptadores anteriores. Los perfiles remotos no aceptan un origen proporcionado por el usuario y el transporte rechaza redirecciones.
+`extension/adapters/OpenAICompatibleBroker95LLMAdapter.js` implementa Chat Completions para seis proveedores, sin añadir SDKs. Los perfiles remotos no aceptan un origen proporcionado por el usuario y el transporte rechaza redirecciones.
 
 | Perfil | URL base | Prueba de conexión |
 |---|---|---|
@@ -169,6 +202,11 @@ Las operaciones estructuradas solicitan JSON Object y pasan por la validación n
 #### Resiliencia y experiencia educativa
 
 `BrokerLLMResiliencePolicy` permite como máximo dos intentos, con una espera inicial de 250 ms, para fallos transitorios no transmitidos en streaming: red, timeout, respuesta inválida y determinados errores HTTP recuperables. No reintenta automáticamente autenticación, cuota, modelo ausente, cancelación ni operaciones con entrega de deltas. No cambia de proveedor como recuperación: así se conserva la elección de destino y credencial. El transporte compatible mantiene un timeout de 120 segundos también durante la lectura del cuerpo, limita el JSON HTTP a 2.097.152 caracteres y aplica los límites del protocolo al contenido y sus deltas.
+
+El transporte compartido conserva el plazo durante la lectura del cuerpo y
+detiene cuerpos JSON no incrementales que superan 4 MiB. Ese exceso no se
+reintenta. Se mantienen los límites específicos de cada perfil y los lectores
+acotados de SSE y NDJSON.
 
 `frontend/src/broker95/panels/Broker95ProviderExperience.js` deriva el estado de presentación sin efectuar llamadas de red. El panel agrupa motores locales y proveedores remotos, guía por proveedor/modelo/credencial/conexión y distingue **configurado** de **conexión comprobada**. Guardar ajustes no prueba conectividad. Los cambios de proveedor o configuración invalidan resultados anteriores y limpian el borrador de credencial; mientras hay cambios sin guardar, la UI no permite probarlos como si ya estuvieran persistidos. Un fallo anterior no bloquea una nueva prueba con una configuración válida.
 
@@ -199,6 +237,60 @@ Ambas rutas consumen el mismo modelo editorial:
 - categoría y recompensa potencial.
 
 Los catálogos canónicos son `BrokerLearningCatalogData.js` y `BrokerAlgorithmsLearningCatalogData.js`. El contenido curricular es estático; el LLM sólo genera el ejercicio de práctica restringido por ese contenido.
+
+#### Contexto de generación a 8K
+
+El Host conserva el currículo completo y sigue validando conceptos futuros,
+alineación, herramientas opcionales, límites de la lección y casos de prueba.
+Para generar el ejercicio, el adaptador envía una proyección de ese currículo:
+objetivo, práctica, todos los conceptos nuevos, una selección acotada de
+conocimientos previos relevantes y ejemplos breves de cosas que quedan fuera.
+Lo omitido no es un requisito permitido. Antes de enseñar entrada con `leer`
+se pide dejar `stdin` vacío, en vez de introducir ejercicios de eco. El
+validador reconoce la redacción del catálogo sobre `retornar` desde su lección
+y lo sigue bloqueando antes. La reparación conserva el alcance y
+envía sólo el código del error y una pauta breve, no el borrador anterior.
+Los otros contratos y las operaciones de tutoría y evaluación no cambian.
+
+En el corpus de 107 lecciones, el mayor mensaje neutro de entrada pasó de
+71.602 a 2.524 bytes, sin contar instrucciones ni esquema nativo. Al incluir la
+envoltura final y la reparación, estos son los máximos observados:
+
+| Proveedor o protocolo | JSON HTTP (bytes) | Presupuesto conservador (8.192) |
+|---|---:|---:|
+| Groq con esquema JSON estricto | 5.313 | 8.013 |
+| OpenAI | 5.236 | 8.013 |
+| Ollama | 5.231 | 8.013 |
+| Gemini | 4.242 | 7.026 |
+| DeepSeek, LM Studio, xAI, Together AI, Z.AI y Hugging Face | 4.215 | 7.026 |
+| OpenRouter | 4.254 | 7.026 |
+
+El presupuesto cuenta bytes UTF-8 del texto y del esquema visible, 512 unidades
+de margen para la plantilla del chat y 2.560 tokens reservados para la salida.
+Es una estimación, no el contador de tokens de cada modelo. Si no cabe, falla
+antes de abrir la conexión sin recortar objetivo ni conceptos nuevos. Ollama
+recibe `num_ctx: 8192` para esta operación. En LM Studio la ventana se configura
+al cargar el modelo. El resultado del modelo siempre pasa por los validadores
+del Host.
+
+Para reproducir la comprobación real, con Ollama disponible en el PATH y el
+modelo ya instalado, ejecuta:
+
+```powershell
+node scripts/architecture/verify-broker-learning-ollama.mjs qwen3.5:4b both
+```
+
+El comando abre un servidor de loopback efímero y no descarga modelos ni
+modifica una partida. Comprueba la primera lección de Programación y la
+solicitud inicial más grande, registra los tokens que reporta la
+[API de Ollama](https://docs.ollama.com/api/chat) y verifica el currículo del
+resultado. Las pruebas normales no necesitan modelos ni red.
+
+En la validación local de esta implementación, Qwen3.5 4B aceptó la primera
+lección con 504 tokens de entrada y 174 de salida. La inferencia de la
+solicitud más grande de Algoritmia agotó el plazo del ensayo en este equipo;
+su presupuesto de contexto sí quedó cubierto por la matriz determinista.
+El tamaño del contexto y el tiempo de inferencia son límites distintos.
 
 Los contratos educativos reutilizan el contrato general con `contractType = learning` y una identidad inmutable de ruta, sección, lección, intento y contrato. Son de riesgo bajo, evalúan sólo Funcionalidad y progresan con `score >= 60`.
 

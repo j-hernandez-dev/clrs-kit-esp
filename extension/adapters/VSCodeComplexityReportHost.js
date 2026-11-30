@@ -1,4 +1,6 @@
 import path from "node:path";
+import { WebviewMode } from "../../src/api/shared/webview.js";
+import { createVSCodeWebviewPanel } from "./VSCodeWebviewPanel.js";
 
 export class VSCodeComplexityReportHost {
 
@@ -32,50 +34,9 @@ export class VSCodeComplexityReportHost {
     }
 
     createPanel(context, document) {
-        const panel =
-            this.vscode.window
-                .createWebviewPanel(
-                    this.viewType,
-                    `${this.titlePrefix} - ${document.fileName}`,
-                    this.vscode.ViewColumn.Beside,
-                    {
-                        enableScripts: true,
-                        retainContextWhenHidden:
-                            true,
-                        localResourceRoots: [
-                            this.vscode.Uri.joinPath(
-                                context.extensionUri,
-                                "frontend",
-                                "dist"
-                            )
-                        ]
-                    }
-                );
-
-        panel.webview.html =
-            this.loadWebviewHtml(
-                panel.webview,
-                context.extensionUri
-            );
-
-        return {
-            postMessage: message =>
-                panel.webview
-                    .postMessage(message),
-            onMessage: listener =>
-                panel.webview
-                    .onDidReceiveMessage(
-                        listener
-                    ),
-            onDispose: listener =>
-                panel.onDidDispose(listener),
-            reveal: () =>
-                panel.reveal(
-                    panel.viewColumn,
-                    true
-                ),
-            dispose: () => panel.dispose()
-        };
+        return createVSCodeWebviewPanel(this.vscode, this.loadWebviewHtml, {
+            context, viewType: this.viewType, title: `${this.titlePrefix} - ${document.fileName}`, mode: WebviewMode.REPORT
+        });
     }
 
     onDocumentChange(document, listener) {

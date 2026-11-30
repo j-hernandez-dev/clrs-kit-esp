@@ -83,6 +83,18 @@ test("CLI real: ESCRIBIR y LEER sucesivos preservan texto/número sin ANSI en pi
     assert.doesNotMatch(result.stdout, /\u001b|Preparando entorno gráfico|⠋/u);
 });
 
+test("CLI real: los globales JavaScript y Node reconocidos conservan su compatibilidad", async t => {
+    const result = await execute(t, [
+        'escribir Number("4") + 1',
+        'escribir process["platform"]',
+        'escribir Buffer["name"]',
+        'escribir globalThis["Number"]["name"]'
+    ].join("\n"));
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.stderr, "");
+    assert.ok(result.stdout.replaceAll("\r\n", "\n").includes(`5\n${process.platform}\nBuffer\nNumber\n`));
+});
+
 for (const [name, source, title, runtime] of [
     ["léxico", "dato = @", "Error léxico", false],
     ["sintáctico", "escribir ,", "Error de sintaxis", false],

@@ -1,18 +1,14 @@
 import {
     LanguageError
-} from "../../../src/errors/LanguageError.js";
+} from "../../../src/api/shared/diagnostics.js";
 import {
-    DiagramGenerationError
-} from "../../../src/errors/DiagramGenerationError.js";
+    DiagramGenerationError,
+    DiagramModelProjector,
+    createDefaultDiagram
+} from "../../../src/api/shared/visualization.js";
 import {
     tryParseSource
-} from "../../../src/language/LanguageFrontend.js";
-import {
-    createDefaultDiagram
-} from "../config/DefaultDiagram.js";
-import {
-    DiagramVisitor
-} from "../visitor/DiagramVisitor.js";
+} from "../../../src/api/shared/language.js";
 
 /**
  * Convierte código fuente en AST y modelo de diagrama sin depender de React.
@@ -23,15 +19,10 @@ export class DiagramService {
         this.parseSource =
             options.parseSource ??
             tryParseSource;
-        this.diagramVisitorFactory =
-            options.diagramVisitorFactory ??
-            (visitorOptions =>
-                new DiagramVisitor(
-                    visitorOptions
-                ));
-        this.defaultDiagramFactory =
-            options.defaultDiagramFactory ??
-            createDefaultDiagram;
+        this.projector = new DiagramModelProjector({
+            diagramVisitorFactory: options.diagramVisitorFactory,
+            defaultDiagramFactory: options.defaultDiagramFactory ?? createDefaultDiagram
+        });
     }
 
     buildFromSource(
@@ -46,7 +37,7 @@ export class DiagramService {
                 sourceCode,
                 ast: null,
                 diagram:
-                    this.defaultDiagramFactory(),
+                    this.projector.build(null, { empty: true }),
                 empty: true
             });
         }
@@ -64,12 +55,11 @@ export class DiagramService {
             const ast =
                 frontendResult.value.ast;
             const diagram =
-                this.diagramVisitorFactory({
+                this.projector.build(ast, {
                     sourceOrigin:
                         options.sourceOrigin ??
                         null
-                })
-                    .build(ast);
+                });
 
             return success({
                 sourceCode,

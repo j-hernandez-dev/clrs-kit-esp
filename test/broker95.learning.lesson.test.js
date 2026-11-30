@@ -157,13 +157,17 @@ test("el estado ocupado y una proyección cruzada se manejan de forma segura", (
 });
 
 test("la vista representa contenido pedagógico y solicita únicamente el lessonId", async () => {
-    const [application, formula, katexLoader, styles] =
+    const [application, panel, formula, katexLoader, formulaRenderer, styles] =
         await Promise.all([
             readFile(
                 new URL(
-                    "../frontend/src/broker95/Broker95App.jsx",
+                    "../frontend/src/broker95/panels/Broker95LearningLessonView.jsx",
                     import.meta.url
                 ),
+                "utf8"
+            ),
+            readFile(
+                new URL("../frontend/src/broker95/panels/Broker95LearningPanel.jsx", import.meta.url),
                 "utf8"
             ),
             readFile(
@@ -179,6 +183,9 @@ test("la vista representa contenido pedagógico y solicita únicamente el lesson
                     import.meta.url
                 ),
                 "utf8"
+            ),
+            readFile(
+                new URL("../frontend/src/math/RenderFormula.js", import.meta.url), "utf8"
             ),
             readFile(
                 new URL(
@@ -210,9 +217,10 @@ test("la vista representa contenido pedagógico y solicita únicamente el lesson
         /SUGERENCIA DE EXPLORACIÓN[\s\S]*OPCIONAL/u
     );
     assert.match(formula, /useKaTeXHtml/u);
-    assert.match(katexLoader, /katex\.renderToString/u);
+    assert.match(katexLoader, /renderClrsFormula\(katex, source, displayMode\)/u);
+    assert.match(formulaRenderer, /katex\.renderToString/u);
     assert.match(katexLoader, /import\("katex"\)/u);
-    assert.match(formula, /trust:\s*false/u);
+    assert.match(formulaRenderer, /trust:\s*false/u);
     assert.match(formula, /role="img"/u);
     assert.match(
         styles,
@@ -235,7 +243,7 @@ test("la vista representa contenido pedagógico y solicita únicamente el lesson
         /\.broker95-learning-notice-context[\s\S]*grid-template-columns/u
     );
     assert.match(
-        application,
+        panel,
         /dismissLearningContractNotice/u
     );
     assert.match(

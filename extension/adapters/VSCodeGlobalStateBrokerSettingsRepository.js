@@ -1,56 +1,18 @@
-import {
-    requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+import { VSCodeGlobalStateBrokerSnapshotRepository } from "./VSCodeGlobalStateBrokerSnapshotRepository.js";
 
 export const BROKER95_GLOBAL_SETTINGS_KEY =
     "broker95.settings";
 export const BROKER95_CORRUPT_SETTINGS_KEY =
     "broker95.settings.corrupt";
 
-export class VSCodeGlobalStateBrokerSettingsRepository {
-
+export class VSCodeGlobalStateBrokerSettingsRepository extends VSCodeGlobalStateBrokerSnapshotRepository {
     constructor(globalState, options = {}) {
-        this.globalState = requirePort(
-            globalState,
-            "extensionContext.globalState",
-            ["get", "update"]
-        );
-        this.settingsKey =
-            options.settingsKey ??
-            BROKER95_GLOBAL_SETTINGS_KEY;
-        this.corruptSettingsKey =
-            options.corruptSettingsKey ??
-            BROKER95_CORRUPT_SETTINGS_KEY;
-    }
-
-    async read() {
-        return this.globalState.get(
-            this.settingsKey
-        );
-    }
-
-    async write(snapshot) {
-        await this.globalState.update(
-            this.settingsKey,
-            snapshot
-        );
-    }
-
-    async quarantine(
-        snapshot,
-        errorCode
-    ) {
-        await this.globalState.update(
-            this.corruptSettingsKey,
-            Object.freeze({
-                format:
-                    "broker95-corrupt-settings",
-                formatVersion: 1,
-                errorCode,
-                snapshotMetadata:
-                    describeSnapshot(snapshot)
-            })
-        );
+        super(globalState, {
+            key: options.settingsKey ?? BROKER95_GLOBAL_SETTINGS_KEY,
+            corruptKey: options.corruptSettingsKey ?? BROKER95_CORRUPT_SETTINGS_KEY,
+            format: "broker95-corrupt-settings",
+            quarantineData: snapshot => ({ snapshotMetadata: describeSnapshot(snapshot) })
+        });
     }
 }
 

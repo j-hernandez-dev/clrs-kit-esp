@@ -1,0 +1,380 @@
+{
+  "schemaVersion": 1,
+  "sourceRevision": "f22981580429acc2dcc7126bda9c9c8d6e86b9fa",
+  "version": "2.0.4",
+  "capturedOn": "2026-11-28",
+  "environment": {
+    "node": "v24.16.0",
+    "platform": "win32",
+    "arch": "x64",
+    "osRelease": "10.0.26300",
+    "cpu": "Intel(R) Core(TM) Ultra 7 155H",
+    "npm": "12.0.2",
+    "vscode": "1.145.2"
+  },
+  "releaseCheck": {
+    "command": "npm run release:check",
+    "exitCode": 0,
+    "wallSeconds": 132.4,
+    "nodeTestExecutions": 1769,
+    "nodeGroups": {
+      "test:corpus:integrity": 72,
+      "test:broker95:learning": 233,
+      "test:terminal": 35,
+      "pretest:unit": 98,
+      "test:unit": 1193,
+      "posttest:unit": 8,
+      "test:broker95:corpus": 10,
+      "test:broker95:economy": 5,
+      "test:broker95:statistics": 3,
+      "test:broker95:conversation": 5,
+      "test:broker95:audio": 5,
+      "test:broker95:providers": 53,
+      "test:broker95:credentials": 7,
+      "test:broker95:normalization": 5,
+      "test:broker95:gemini": 8,
+      "test:broker95:deepseek": 7,
+      "test:broker95:ollama": 8,
+      "test:broker95:openai": 6,
+      "test:broker95:resilience": 4,
+      "test:trajectory": 4
+    },
+    "nodeFailures": 0,
+    "extensionHostPassing": 25,
+    "lintErrors": 0,
+    "lintWarnings": 6
+  },
+  "dependencyGraph": {
+    "moduleCount": 631,
+    "filesByRoot": {
+      "extension": 76,
+      "frontend/src": 93,
+      "src": 462
+    },
+    "localEdgeCount": 1797,
+    "edgesBetweenRoots": {
+      "extension -> src": 149,
+      "frontend/src -> src": 34,
+      "src -> frontend/src": 1
+    },
+    "edgesBetweenAreas": {
+      "extension -> extension/composition": 1,
+      "extension/adapters -> extension/presentation": 1,
+      "extension/adapters -> src/application": 11,
+      "extension/adapters -> src/broker95": 21,
+      "extension/commands -> extension/getting-started": 2,
+      "extension/commands -> extension/providers": 1,
+      "extension/commands -> src/application": 14,
+      "extension/commands -> src/copilot": 1,
+      "extension/composition -> extension/adapters": 18,
+      "extension/composition -> extension/application": 1,
+      "extension/composition -> extension/commands": 15,
+      "extension/composition -> extension/config": 1,
+      "extension/composition -> extension/controllers": 5,
+      "extension/composition -> extension/debug": 2,
+      "extension/composition -> extension/presenters": 1,
+      "extension/composition -> extension/providers": 11,
+      "extension/composition -> extension/testing": 1,
+      "extension/composition -> src/application": 3,
+      "extension/composition -> src/broker95": 10,
+      "extension/composition -> src/compiler": 2,
+      "extension/composition -> src/complex": 1,
+      "extension/composition -> src/infrastructure": 1,
+      "extension/composition -> src/language": 8,
+      "extension/composition -> src/performance": 1,
+      "extension/composition -> src/runtime": 1,
+      "extension/composition -> src/testing": 1,
+      "extension/config -> src/errors": 1,
+      "extension/controllers -> src/application": 10,
+      "extension/controllers -> src/broker95": 12,
+      "extension/controllers -> src/diagram": 1,
+      "extension/controllers -> src/errors": 6,
+      "extension/debug -> src/ast": 1,
+      "extension/debug -> src/language": 2,
+      "extension/presentation -> src/compiler": 1,
+      "extension/presenters -> src/errors": 1,
+      "extension/providers -> src/application": 10,
+      "extension/providers -> src/errors": 9,
+      "extension/providers -> src/language": 2,
+      "extension/providers -> src/semantic": 3,
+      "extension/testing -> src/application": 7,
+      "extension/testing -> src/broker95": 1,
+      "extension/testing -> src/runtime": 1,
+      "extension/testing -> src/testing": 6,
+      "frontend/src -> frontend/src/broker95": 1,
+      "frontend/src -> frontend/src/composition": 1,
+      "frontend/src -> frontend/src/execution": 1,
+      "frontend/src -> frontend/src/hooks": 1,
+      "frontend/src -> frontend/src/interaction": 1,
+      "frontend/src -> frontend/src/preview": 2,
+      "frontend/src -> frontend/src/report": 1,
+      "frontend/src -> frontend/src/visitor": 1,
+      "frontend/src/broker95 -> frontend/src/math": 1,
+      "frontend/src/broker95 -> src/broker95": 7,
+      "frontend/src/composition -> frontend/src/config": 2,
+      "frontend/src/composition -> frontend/src/extension": 1,
+      "frontend/src/composition -> frontend/src/services": 1,
+      "frontend/src/composition -> frontend/src/state": 1,
+      "frontend/src/composition -> src/application": 2,
+      "frontend/src/config -> frontend/src/visitor": 1,
+      "frontend/src/config -> src/errors": 1,
+      "frontend/src/editor -> frontend/src/visitor": 2,
+      "frontend/src/editor -> src/diagram": 3,
+      "frontend/src/execution -> frontend/src/interaction": 2,
+      "frontend/src/execution -> frontend/src/visitor": 1,
+      "frontend/src/execution -> src/runtime": 1,
+      "frontend/src/extension -> frontend/src/renderer": 1,
+      "frontend/src/extension -> src/application": 1,
+      "frontend/src/hooks -> src/application": 1,
+      "frontend/src/interaction -> frontend/src/execution": 1,
+      "frontend/src/interaction -> frontend/src/visitor": 1,
+      "frontend/src/navigation -> frontend/src/interaction": 1,
+      "frontend/src/preview -> frontend/src/builders": 1,
+      "frontend/src/preview -> frontend/src/config": 4,
+      "frontend/src/preview -> frontend/src/editor": 4,
+      "frontend/src/preview -> frontend/src/execution": 5,
+      "frontend/src/preview -> frontend/src/interaction": 2,
+      "frontend/src/preview -> frontend/src/navigation": 2,
+      "frontend/src/preview -> frontend/src/renderer": 1,
+      "frontend/src/preview -> frontend/src/themes": 3,
+      "frontend/src/preview -> frontend/src/visitor": 1,
+      "frontend/src/preview -> src/errors": 1,
+      "frontend/src/renderer -> frontend/src/config": 1,
+      "frontend/src/renderer -> frontend/src/navigation": 1,
+      "frontend/src/renderer -> frontend/src/themes": 1,
+      "frontend/src/report -> frontend/src/math": 1,
+      "frontend/src/services -> frontend/src/config": 1,
+      "frontend/src/services -> frontend/src/visitor": 1,
+      "frontend/src/services -> src/errors": 2,
+      "frontend/src/services -> src/language": 1,
+      "frontend/src/state -> src/application": 1,
+      "frontend/src/visitor -> frontend/src/config": 1,
+      "frontend/src/visitor -> frontend/src/interaction": 1,
+      "frontend/src/visitor -> src/ast": 7,
+      "frontend/src/visitor -> src/diagram": 1,
+      "frontend/src/visitor -> src/errors": 5,
+      "src/application -> src/compiler": 3,
+      "src/application -> src/errors": 11,
+      "src/application -> src/infrastructure": 1,
+      "src/ast -> src/errors": 2,
+      "src/broker95 -> src/application": 18,
+      "src/broker95 -> src/ast": 3,
+      "src/broker95 -> src/errors": 6,
+      "src/broker95 -> src/semantic": 1,
+      "src/broker95 -> src/testing": 5,
+      "src/compiler -> frontend/src/visitor": 1,
+      "src/compiler -> src/application": 2,
+      "src/compiler -> src/ast": 7,
+      "src/compiler -> src/complex": 1,
+      "src/compiler -> src/errors": 12,
+      "src/compiler -> src/infrastructure": 6,
+      "src/compiler -> src/language": 4,
+      "src/compiler -> src/lexer": 1,
+      "src/compiler -> src/runtime": 2,
+      "src/compiler -> src/semantic": 3,
+      "src/compiler -> src/standard-library": 8,
+      "src/complex -> src/ast": 14,
+      "src/complex -> src/call-graph": 1,
+      "src/complex -> src/errors": 6,
+      "src/complex -> src/language": 1,
+      "src/complex -> src/semantic": 6,
+      "src/complex -> src/standard-library": 19,
+      "src/diagram -> src/ast": 1,
+      "src/diagram -> src/errors": 1,
+      "src/diagram -> src/language": 2,
+      "src/errors -> src/application": 1,
+      "src/infrastructure -> src/errors": 1,
+      "src/infrastructure -> src/standard-library": 6,
+      "src/language -> src/ast": 2,
+      "src/language -> src/errors": 4,
+      "src/language -> src/lexer": 3,
+      "src/language -> src/parser": 1,
+      "src/language -> src/semantic": 7,
+      "src/language -> src/standard-library": 3,
+      "src/lexer -> src/errors": 2,
+      "src/lexer -> src/language": 2,
+      "src/parser -> src/language": 1,
+      "src/parser -> src/lexer": 24,
+      "src/semantic -> src/ast": 7,
+      "src/semantic -> src/call-graph": 1,
+      "src/semantic -> src/errors": 4,
+      "src/semantic -> src/language": 1,
+      "src/semantic -> src/standard-library": 6,
+      "src/testing -> src/errors": 5,
+      "src/testing -> src/infrastructure": 1,
+      "src/testing -> src/runtime": 2,
+      "src/testing -> src/standard-library": 1
+    },
+    "cycles": [],
+    "unresolvedCount": 0,
+    "computedCount": 1,
+    "browserEntry": "frontend/src/main.jsx",
+    "browserReachableModuleCount": 255,
+    "browserPlatformReferences": [],
+    "knownReverseEdges": [
+      {
+        "source": "src/compiler/test/diagram_test.js",
+        "target": "frontend/src/visitor/DiagramVisitor.js"
+      }
+    ],
+    "computedReferences": [
+      {
+        "file": "src/standard-library/gui/runtime/GuiEnvironmentProbe.js",
+        "line": 56,
+        "kind": "dynamic-import",
+        "specifier": null,
+        "category": "computed"
+      }
+    ]
+  },
+  "performance": {
+    "activationMs": {
+      "fullExtensionHostSuite": 22.5,
+      "focusedSessions": [
+        18.5,
+        17,
+        22,
+        13.5
+      ],
+      "median": 17.75
+    },
+    "documentAnalysisMethod": {
+      "warmup": 20,
+      "samples": 80,
+      "cacheHitsPerSample": 256
+    },
+    "analysis": [
+      {
+        "id": "test/fixtures/cli/export-control-flow.clrs",
+        "sourceSha256": "ee513a2cd3ff68c921ecca6169a826e91a306dbabaae7461891cc8f2e2b7371d",
+        "lines": 13,
+        "sourceBytes": 240,
+        "first": {
+          "analysisMs": 7.881,
+          "costMs": 46.329
+        },
+        "analysisMs": {
+          "p50": 0.746,
+          "p95": 1.7
+        },
+        "costMs": {
+          "p50": 5.239,
+          "p95": 8.551
+        },
+        "cacheHitUs": {
+          "p50": 0.048,
+          "p95": 0.112
+        }
+      },
+      {
+        "id": "test/fixtures/gui/scenarios/callback-and-containment.clrs",
+        "sourceSha256": "331b2ca921ca035e8bb8aa0148430153c01e0a472a50680acc8379700638b127",
+        "lines": 14,
+        "sourceBytes": 347,
+        "first": {
+          "analysisMs": 2.729,
+          "costMs": 7.513
+        },
+        "analysisMs": {
+          "p50": 0.849,
+          "p95": 1.839
+        },
+        "costMs": {
+          "p50": 1.653,
+          "p95": 3.666
+        },
+        "cacheHitUs": {
+          "p50": 0.07,
+          "p95": 0.254
+        }
+      },
+      {
+        "id": "sintético: 20 funciones y ciclos",
+        "sourceSha256": "880438dac2cdf09aeb68a7098d8fa223d76294484fae8ee2195b9d11f3b14caa",
+        "lines": 142,
+        "sourceBytes": 2348,
+        "first": {
+          "analysisMs": 17.408,
+          "costMs": 396.237
+        },
+        "analysisMs": {
+          "p50": 19.877,
+          "p95": 26.447
+        },
+        "costMs": {
+          "p50": 256.877,
+          "p95": 279.653
+        },
+        "cacheHitUs": {
+          "p50": 0.205,
+          "p95": 0.322
+        }
+      }
+    ]
+  },
+  "artifacts": {
+    "extension": {
+      "file": "./extension-dist/extension.js",
+      "bytes": 4210800,
+      "gzipBytes": 816508,
+      "sha256": "46df434e36dd7b5348497a9aef3da7f47812cd9a557b8a47648132ed89babdb7"
+    },
+    "cli": {
+      "file": "extension-dist/clrs-cli.js",
+      "bytes": 1297686,
+      "gzipBytes": 264214,
+      "sha256": "9231f3086c48fe4b04b653edaf206157dbfa7df58e9802d2fe044952f07dcfa5"
+    },
+    "webview": {
+      "files": 173,
+      "bytes": 11535488,
+      "javascriptFiles": 106,
+      "entryAndLazyBundles": [
+        {
+          "file": "frontend/dist/assets/Broker95App-EV_lZfPc.js",
+          "bytes": 651492,
+          "gzipBytes": 173230,
+          "sha256": "78202f325f2f37c377b782cb4c43d9388f47e672f29467d7170b57330d8b0029"
+        },
+        {
+          "file": "frontend/dist/assets/ComplexityReportApp-BxEYs7WG.js",
+          "bytes": 183924,
+          "gzipBytes": 63154,
+          "sha256": "4f32d2db63ed6128fd697f718e2c4197ca5e7818c7ac58fc516641e0750852ec"
+        },
+        {
+          "file": "frontend/dist/assets/DiagramRoot-C8hYjtdL.js",
+          "bytes": 338955,
+          "gzipBytes": 95224,
+          "sha256": "a088784a021d72e5f05495c837df48c78cbcdaabbbf2ddeee924c3e98eec8ed3"
+        },
+        {
+          "file": "frontend/dist/assets/index-BUevAzHB.js",
+          "bytes": 193470,
+          "gzipBytes": 60756,
+          "sha256": "0638e69231c26ef2f11e4149c692078cfc30ab368e6eeb72d74a0ef3ec2640f2"
+        }
+      ]
+    },
+    "vsceInventory": {
+      "files": 200
+    },
+    "localVsix": {
+      "file": "dist/clrs-kit-esp-2.0.4.vsix",
+      "bytes": 10158822,
+      "sha256": "55ff08288176257771d4033a499fed178853d0ba322b7a19c23f1d5550a07be1",
+      "manifestVersion": "2.0.4",
+      "archiveEntries": 202,
+      "payloadEntries": 200,
+      "matchedBundles": [
+        "extension-dist/extension.js",
+        "extension-dist/clrs-cli.js"
+      ],
+      "matchedWebviewFiles": 173,
+      "smokeCli": {
+        "expectedStdoutLine": "3",
+        "exitCode": 0
+      }
+    }
+  }
+}

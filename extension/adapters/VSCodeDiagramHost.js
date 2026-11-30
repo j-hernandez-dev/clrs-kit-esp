@@ -1,4 +1,10 @@
 import path from "node:path";
+import { WebviewMode } from "../../src/api/shared/webview.js";
+import { createVSCodeWebviewPanel } from "./VSCodeWebviewPanel.js";
+import {
+    createWorkspaceCapabilities,
+    WorkspaceCapability
+} from "../security/WorkspaceCapabilities.js";
 
 export class VSCodeDiagramHost {
 
@@ -8,6 +14,7 @@ export class VSCodeDiagramHost {
         options
     ) {
         this.vscode = vscodeApi;
+        this.capabilities = options.capabilities ?? createWorkspaceCapabilities(vscodeApi.workspace);
         this.loadWebviewHtml =
             loadWebviewHtml;
         this.viewType =
@@ -42,57 +49,9 @@ export class VSCodeDiagramHost {
     }
 
     createPanel(context, document) {
-        const panel =
-            this.vscode.window
-                .createWebviewPanel(
-                    this.viewType,
-                    `${this.titlePrefix} - ${document.fileName}`,
-                    this.vscode.ViewColumn.Beside,
-                    {
-                        enableScripts: true,
-                        enableCommandUris: false,
-                        retainContextWhenHidden:
-                            true,
-                        portMapping: [],
-                        localResourceRoots: [
-                            this.vscode.Uri
-                                .joinPath(
-                                    context
-                                        .extensionUri,
-                                    "frontend",
-                                    "dist"
-                                )
-                        ]
-                    }
-                );
-
-        panel.webview.html =
-            this.loadWebviewHtml(
-                panel.webview,
-                context.extensionUri
-            );
-
-        return {
-            postMessage: message =>
-                panel.webview
-                    .postMessage(message),
-            onMessage: listener =>
-                panel.webview
-                    .onDidReceiveMessage(
-                        listener
-                    ),
-            onDispose: listener =>
-                panel.onDidDispose(
-                    listener
-                ),
-            reveal: () =>
-                panel.reveal(
-                    panel.viewColumn,
-                    true
-                ),
-            dispose: () =>
-                panel.dispose()
-        };
+        return createVSCodeWebviewPanel(this.vscode, this.loadWebviewHtml, {
+            context, viewType: this.viewType, title: `${this.titlePrefix} - ${document.fileName}`, mode: WebviewMode.DIAGRAM
+        });
     }
 
     onDocumentChange(
@@ -152,7 +111,9 @@ export class VSCodeDiagramHost {
         };
     }
 
-    async saveSvg(svg) {
+    async saveSvg(svg, { isCurrent = () => true } = {}) {
+        this.capabilities.require(WorkspaceCapability.WRITE_FILES);
+        if (!isCurrent()) { return false; }
         const uri =
             await this.vscode.window
                 .showSaveDialog({
@@ -163,10 +124,11 @@ export class VSCodeDiagramHost {
                     }
                 });
 
-        if (!uri) {
+        if (!uri || !isCurrent()) {
             return false;
         }
 
+        this.capabilities.require(WorkspaceCapability.WRITE_FILES);
         await this.vscode.workspace
             .fs.writeFile(
                 uri,
@@ -457,9 +419,13 @@ export class DiagramDocumentSession {
     }
 
     async applyEdits(plan) {
+        const origin = this.getSourceOrigin();
         if (
             plan?.expectedDocumentVersion !==
                 this.version ||
+            plan.sourceOrigin?.startLine !== origin.startLine ||
+            plan.sourceOrigin?.startColumn !== origin.startColumn ||
+            this.document.isClosed === true ||
             !Array.isArray(plan?.edits) ||
             plan.edits.length === 0
         ) {
@@ -510,51 +476,20 @@ export class DiagramDocumentSession {
     }
 
     async save() {
-        const initialDocument =
-            this.document;
+        const initialDocument = this.document;
+        if (!initialDocument.isUntitled) { return initialDocument.save(); }
 
-        if (initialDocument.isUntitled) {
-            await this.vscode.window
-                .showTextDocument(
-                    initialDocument,
-                    {
-                        preview: false,
-                        preserveFocus: false
-                    }
-                );
-        }
-
-        const saved =
-            await initialDocument.save();
-
-        if (!saved) {
-            return false;
-        }
-
-        const currentEditor =
-            this.documentResolver
-                ?.getEditor?.() ??
-            this.vscode.window
-                .activeTextEditor;
-
-        if (
-            currentEditor?.document
-                ?.languageId ===
-                initialDocument.languageId
-        ) {
-            this.editor = currentEditor;
-            this.document =
-                currentEditor.document;
-            this.fileName = path.basename(
-                this.document.uri.fsPath
-            );
-            this.filePath =
-                this.document.uri.fsPath ??
-                this.document.fileName;
-            this.documentUri =
-                this.document.uri.toString();
-        }
-
+        // workspace.save devuelve la URI realmente guardada por VS Code.
+        // El editor activo puede haber cambiado durante el diálogo de Guardar como.
+        const uri = await this.vscode.workspace.save(initialDocument.uri);
+        if (!uri || uri.scheme !== "file") { return false; }
+        const saved = await this.vscode.workspace.openTextDocument(uri);
+        if (saved.languageId !== initialDocument.languageId || saved.isUntitled || saved.isClosed) { return false; }
+        this.document = saved;
+        this.documentUri = uri.toString();
+        this.filePath = uri.fsPath;
+        this.fileName = path.basename(uri.fsPath);
+        this.resolveEditor();
         return true;
     }
 

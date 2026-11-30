@@ -12,14 +12,14 @@ El módulo `src/complex/` no es un único clasificador: construye y transforma e
 
 | Capa | Carpetas o archivos |
 |---|---|
-| Costos exactos | `CostAnalysisVisitor`, `algebra/` |
-| Estado abstracto | `abstract-domain/`, `control-flow/` |
-| Escenarios | `scenario/`, `soundness/` |
-| Ciclos | `iteration/`, `summation/` |
-| Funciones | `function-summary/`, `function-semantics/`, `call-graph/` |
-| Recurrencias | `recurrence/` |
-| Clasificación | `asymptotic/` |
-| Proveniencia | `provenance/` |
+| Costos exactos y llamadas en expresiones | `CostAnalysisVisitor`, `CostCallExpressions`, `algebra/` |
+| Flujo de control y estado abstracto | `soundness/FunctionControlFlowPaths`, `control-flow/`, `abstract-domain/` |
+| Ciclos | `iteration/LoopBodyPathAnalysis`, `LoopControlUpdates` y `LoopProgressionAnalysis`: caminos, actualizaciones y cotas de iteración |
+| Sumatorias | `summation/LoopCostAggregation`: usa la trayectoria demostrada para acumular el trabajo; conserva el costo desconocido si no puede justificar la suma |
+| Funciones | `function-summary/`, `function-semantics/`, `call-graph/`; `FunctionCostCallResolution` y `FunctionOrderComposition` resuelven llamadas y aplican los argumentos del llamador |
+| Recurrencias | `recurrence/`: escala de guardas y caminos, perfil de escenarios y solvers; `FunctionRecurrenceResolution` conecta estos modelos con el análisis de llamadas |
+| Clasificación | `asymptotic/CostTreeClassification`, `AsymptoticClassifier` y `scenario/`: órdenes, condiciones y confianza por escenario |
+| Proveniencia | `provenance/`: registra sustituciones, métodos y motivos; la caché y la cadena de llamadas son propias de cada análisis |
 | Cobertura | `coverage/`, `unknown/` |
 | Presentación | `report/` |
 
@@ -52,7 +52,7 @@ flowchart TD
 
 Un literal de arreglo pertenece a la expresión que lo contiene y no crea por sí mismo una dimensión asintótica variable: su cantidad de elementos está escrita en la fuente. `CostAnalysisVisitor` conserva el costo local de la instrucción y recorre el literal completo para incorporar llamadas anidadas, incluidas las ubicadas dentro de matrices. Cuando el dominio no puede demostrar la relación entre una colección y una medida de entrada, mantiene el valor simbólico desconocido en lugar de inferir una complejidad a partir de su forma visual.
 
-El informe se construye en `ComplexityReportBuilder` y se presenta mediante `frontend/src/report/`. Incluye mejor/peor caso, LaTeX, grafo local, condiciones, cadena interprocedimental y una gráfica adaptativa de crecimiento para cada escenario. El perfil asintótico parte del origen, emplea una escala verde–naranja según la complejidad demostrada y deja el lienzo sin curva cuando el orden es desconocido.
+El informe se construye en `ComplexityReportBuilder` y se presenta mediante `frontend/src/report/`. El constructor sólo lee el resultado: no recibe el AST, no ejecuta el programa y no vuelve a clasificar. Los metadatos de análisis siguen fuera del JSON histórico del costo. Incluye mejor/peor caso, LaTeX, grafo local, condiciones, cadena interprocedimental y una gráfica adaptativa de crecimiento para cada escenario. El perfil asintótico parte del origen, emplea una escala verde–naranja según la complejidad demostrada y deja el lienzo sin curva cuando el orden es desconocido.
 
 `ComplexityReportController` mantiene una única sesión por informe enlazado. Si el foco está en el propio Webview y ya no existe un editor de texto activo, ejecutar de nuevo `CLRS.showComplexityReport` revela y actualiza el panel existente en su grupo actual, en lugar de crear otra pestaña o devolver un falso error de documento ausente. La sesión puede adoptar otra instancia visible del mismo documento sin perder su URI ni sus listeners.
 

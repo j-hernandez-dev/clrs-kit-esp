@@ -36,9 +36,11 @@ flowchart LR
 
 ### Principios estructurales
 
+- **Límites verificables:** los consumidores cruzan hacia el núcleo mediante las [entradas compartidas y de host](module-boundaries.md); el corpus integral comprueba direcciones, ciclos y compatibilidad del navegador.
+- **Capacidades del Host:** las operaciones sensibles consultan la [confianza de VS Code](../platform/workspace-trust.md). La política no cambia la semántica CLRS ni concede permisos al Webview.
 - **Un frontend compartido:** `src/language/LanguageFrontend.js` es la entrada común para Node.js, VS Code y los consumidores del navegador.
 - **AST como frontera estable:** los consumidores operan sobre nodos validados y recorren el árbol mediante visitantes especializados.
-- **Composición en los bordes:** `extension/composition/createExtensionApplication.js` es el único punto que conoce simultáneamente VS Code y las implementaciones concretas.
+- **Composición en los bordes:** [la raíz de la extensión](extension-composition.md) conecta las capacidades. Cada una posee sus adaptadores, registros y recursos.
 - **Puertos verificables:** las dependencias externas se validan mediante `src/application/ports/ApplicationPorts.js`.
 - **Estado inmutable:** especialmente en BROKER.95, cada transición produce una nueva revisión validada antes de persistirse.
 - **Webview sin autoridad:** la UI solicita acciones y proyecta estado; no decide puntuaciones, pagos, progreso, contratos ni acceso a archivos.
@@ -57,6 +59,7 @@ clrs-kit-esp-gpt/
 │   ├── src/
 │   └── dist/               # Build publicado dentro del VSIX
 ├── src/                    # Dominio y lógica independiente de VS Code
+│   ├── api/                # Entradas nombradas shared/ y host/
 │   ├── application/
 │   ├── ast/
 │   ├── broker95/
@@ -133,15 +136,11 @@ La extensión se activa por el lenguaje `clrs-es`, por sus comandos o por una se
 3. conserva una única aplicación activa;
 4. libera todos los recursos en `deactivate()`.
 
-[`extension/composition/createExtensionApplication.js`](../../extension/composition/createExtensionApplication.js) construye y conecta:
-
-- compilador y frontend;
-- análisis documental compartido;
-- controladores de código, diagrama, complejidad, depuración y BROKER.95;
-- proveedores nativos de VS Code;
-- repositorios de `globalState` y `SecretStorage`;
-- adaptadores LLM;
-- ciclo de vida mediante `DisposableStore`.
+[`extension/composition/createExtensionApplication.js`](../../extension/composition/createExtensionApplication.js)
+conecta editor, ejecución, pruebas, vistas, BROKER.95 e inicio mediante
+puertos explícitos. Cada módulo registra su propio ámbito de `DisposableStore`;
+la raíz libera esos ámbitos en orden inverso. El mapa de propietarios y el
+procedimiento de extensión están en [Composición y ciclo de vida](extension-composition.md).
 
 Las implementaciones de dominio no deben importar `vscode`. Si una capacidad requiere el editor, un archivo, una terminal o un Webview, se expone mediante un adaptador en `extension/adapters/`.
 

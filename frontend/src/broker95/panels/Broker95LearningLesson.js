@@ -1,6 +1,6 @@
 import {
     calculateBrokerPayout
-} from "../../../../src/broker95/core/index.js";
+} from "../../../../src/api/shared/broker95.js";
 
 export const Broker95LearningLessonAction =
     Object.freeze({

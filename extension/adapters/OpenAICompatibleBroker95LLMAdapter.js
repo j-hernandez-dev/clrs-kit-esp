@@ -1,7 +1,12 @@
 import {
+    createBrokerHttpAbortScope,
+    finalizeBrokerCompletionPayload,
+    readBrokerHttpResponseText
+} from "./BrokerHttpTransport.js";
+import {
     requireFunction,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     BrokerLLMCredentialKind,
     BrokerLLMEndpointKind,
@@ -20,16 +25,12 @@ import {
     normalizeBrokerLLMResponseId,
     normalizeBrokerLLMUsage,
     normalizeBrokerLocalLlmBaseUrl,
-    parseBrokerLLMProviderJson
-} from "../../src/broker95/llm/index.js";
-import {
+    parseBrokerLLMProviderJson,
     brokerLLMCompletionTokenBudget,
     createBrokerLLMOperationMessage,
-    createBrokerLLMSystemInstruction
-} from "../../src/broker95/llm/BrokerLLMPrompt.js";
-import {
+    createBrokerLLMSystemInstruction,
     BrokerLlmAvailabilityError
-} from "../../src/broker95/llm/BrokerLlmAvailability.js";
+} from "../../src/api/host/broker95-llm.js";
 import {
     BrokerSSEReaderError,
     brokerSSEReader
@@ -625,7 +626,7 @@ export class OpenAICompatibleBroker95LLMAdapter
         parentSignal,
         operation
     ) {
-        const scope = createAbortScope(
+        const scope = createBrokerHttpAbortScope(
             parentSignal,
             this.timeoutMs
         );
@@ -834,7 +835,7 @@ export function createOpenAICompatibleChatPayload(
     model,
     providerId = null
 ) {
-    return Object.freeze({
+    return finalizeBrokerCompletionPayload(request, {
         model,
         messages: Object.freeze([
             Object.freeze({
@@ -868,7 +869,7 @@ export function createOpenAICompatibleChatPayload(
             }),
         max_tokens:
             brokerLLMCompletionTokenBudget(
-                request.operation
+                request
             ),
         ...(providerId === BrokerLLMProviderId.OPENROUTER &&
             request.responseFormat !== BrokerLLMResponseFormat.TEXT
@@ -1052,7 +1053,7 @@ async function readJson(
     operation
 ) {
     try {
-        const source = await response.text();
+        const source = await readBrokerHttpResponseText(response);
 
         if (
             typeof source !== "string" ||
@@ -1312,7 +1313,7 @@ async function readProviderError(response) {
             return null;
         }
 
-        const source = await response.text();
+        const source = await readBrokerHttpResponseText(response);
 
         if (
             typeof source !== "string" ||
@@ -1423,44 +1424,4 @@ function requireTimeout(value) {
     }
 
     return value;
-}
-
-function createAbortScope(
-    parentSignal,
-    timeoutMs
-) {
-    const controller = new AbortController();
-    let timedOut = false;
-    const abortFromParent = () => {
-        controller.abort(parentSignal?.reason);
-    };
-
-    if (parentSignal) {
-        parentSignal.addEventListener(
-            "abort",
-            abortFromParent,
-            { once: true }
-        );
-
-        if (parentSignal.aborted) {
-            abortFromParent();
-        }
-    }
-
-    const timeout = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-    }, timeoutMs);
-
-    return Object.freeze({
-        signal: controller.signal,
-        timedOut: () => timedOut,
-        dispose() {
-            clearTimeout(timeout);
-            parentSignal?.removeEventListener?.(
-                "abort",
-                abortFromParent
-            );
-        }
-    });
 }

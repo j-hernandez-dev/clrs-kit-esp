@@ -54,7 +54,7 @@ export function buildASTFromTokens(tokens) {
     }
 
     try {
-        const builder = new ASTBuilder(parser);
+        const builder = new ASTBuilder();
         const ast = builder.build(cst);
 
         validateAST(ast);

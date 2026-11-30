@@ -1,14 +1,14 @@
 import {
     findDiagramNodeAtLocation,
     getDiagramNodes
-} from "./DiagramSelection.js";
+} from "../../../src/api/shared/visualization.js";
 import {
     DIAGRAM_ENTITY_TYPES,
     findDiagramEntityByIdentity,
     getDiagramEdges,
     isEditableDiagramEntity
-} from "../visitor/DiagramEditableIdentity.js";
-import { findDiagramExecutionNode, projectDiagramExecutionEdges } from "../execution/DiagramExecutionProjection.js";
+} from "../../../src/api/shared/visualization.js";
+import { findDiagramExecutionNode, projectDiagramExecutionEdges } from "../../../src/api/shared/visualization.js";
 
 const INTERACTIVE_CLASS =
     "clrs-diagram-node-interactive";

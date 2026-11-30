@@ -1,6 +1,6 @@
 import {
     ApplicationError
-} from "../../src/errors/ApplicationError.js";
+} from "../../src/api/shared/application.js";
 
 export const DEFAULT_EXTENSION_CONFIGURATION =
     Object.freeze({

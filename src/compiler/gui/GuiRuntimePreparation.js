@@ -1,4 +1,4 @@
-import { getGuiRuntimeFactorySource } from "../../standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../../runtime/gui/GuiRuntimeSource.js";
 
 /** Puerto del pipeline: infraestructura prepara dependencia; la biblioteca aporta su fuente. */
 export class GuiRuntimePreparation {

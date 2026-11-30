@@ -8,31 +8,32 @@ y se verifica en el [corpus GUI](../gui/acceptance.md).
 
 ## Diagramas de flujo
 
-El diagrama se genera dentro del Webview; el Host entrega código/AST y conserva la integración con VS Code.
+El Extension Host construye el modelo estructural. El Webview recibe el modelo de una revisión, lo serializa para Mermaid y monta el SVG. No recibe el texto fuente ni vuelve a ejecutar el parser.
 
 `DiagramDocumentSession` enlaza cada panel con la URI, el `TextDocument` y, cuando corresponde, el alcance seleccionado que originó el diagrama. El enlace no depende de que el `TextEditor` original siga siendo la instancia visible: al mover el archivo o el Webview entre grupos o ventanas, la sesión adopta el editor visible del mismo documento. El panel conserva su contexto al ocultarse, responde a cada nueva señal `webview-ready` y se reutiliza al volver a ejecutar el comando sobre el mismo documento y alcance.
 
-El Host reutiliza `DocumentAnalysisService` para adjuntar los diagnósticos semánticos de la versión documental exacta. Estos avisos se presentan en español dentro del Webview sin invalidar el modelo Mermaid ni bloquear la navegación o edición del diagrama; los errores léxicos, sintácticos o de generación continúan utilizando el estado bloqueante existente. Los diagramas de fragmentos omiten el análisis semántico aislado para no producir falsos positivos al perder el contexto exterior de la selección.
+[`DiagramDocumentProjection`](../../src/diagram/document/DiagramDocumentProjection.js) reutiliza el AST y los diagnósticos del snapshot de `DocumentAnalysisService` para documentos completos. Una selección se analiza una vez por revisión y alcance: sus límites pueden no coincidir con un subárbol del archivo y no se ejecuta semántica aislada. El Host conserva sólo la captura vigente de cada sesión; reenviar el estado o mover el cursor no reconstruye el modelo. Si existe el AST, se muestra con sus diagnósticos semánticos. Ante un error sintáctico, el visor conserva el último modelo válido sin tratarlo como editable para esa revisión.
 
 `DiagramDomInteraction` proyecta además los errores sintácticos y semánticos localizables sobre el SVG renderizado. La ubicación 1-based del diagnóstico se relaciona con el nodo más específico del modelo vigente y la figura recibe `clrs-diagram-diagnostic-error`, `aria-invalid` y el número de diagnósticos asociados. La presentación reutiliza el contorno rojo y el brillo exterior de un fallo de ejecución, pero conserva un estado independiente para que reproducir una traza, buscar, seleccionar o editar no borre el aviso. El resaltado se reconstruye después de cada render, cambio de alcance o actualización documental y se limpia al desaparecer el diagnóstico. Si una fuente sintácticamente inválida todavía no posee una figura segura en el último modelo válido, se mantiene el reporte textual y no se señala un nodo aproximado.
 
 | Parte | Implementación |
 |---|---|
 | Controlador y panel | `DiagramCommandController`, `VSCodeDiagramHost` |
-| Modelo | `frontend/src/builders/`, `frontend/src/visitor/` |
+| Modelo de flujo | `src/diagram/model/`: visitantes, identidades, coordenadas y proyección del AST |
+| Captura y transporte | `DiagramDocumentProjection`, `DiagramModelPacket`, `diagram-model` |
 | Identidad editable | `DiagramEditableIdentity`, `DiagramContext` |
 | Editor flotante | `DiagramNodeEditor`, `DiagramNodeEditorModel` |
 | Inserción estructural | `DiagramInsertionEditor`, `DiagramInsertionEditorModel` |
 | Creación de funciones | `DiagramFunctionEditor`, `DiagramFunctionEditorModel` |
 | Esquema compartido de edición | `src/diagram/editing/DiagramEditSchema.js` |
-| Transformación autoritativa | `DiagramSourceEditService` |
+| Transformación autoritativa | `DiagramSourceEditService`: intención, destinos AST, edición de texto y envolvente de funciones |
 | Errores de edición | `DiagramEditingError` |
 | Corpus de regresión | `test/diagram.editing.corpus.test.js`, `test/fixtures/diagram-editing-corpus.v1.json` |
 | Estado | `DiagramModelStore` |
-| Mermaid | `MermaidInitializer`, `MermaidRenderer` |
+| Renderizado | `DiagramRenderJob`, `MermaidRenderer`, `frontend/src/builders/` |
 | Navegación | `DiagramViewport`, `DiagramNavigation`, `DiagramMinimap` |
-| Sincronización | `Bridge`, `DiagramSelection`, `DiagramDomInteraction` |
-| Trazas | `ExecutionTraceState`, `ExecutionToolbar`, `DiagramExecutionProjection` |
+| Sincronización | `Bridge`, `DiagramLocations`, `DiagramDomInteraction` |
+| Trazas | Reductor de mensajes en `ExecutionTraceState`; secuencia visual pura en `src/diagram/execution/` |
 | Animación de reproducción | `DiagramPlaybackAnimation` |
 | Exportación | `SvgExporter`, `DiagramSvgStyler` |
 | Temas | `ThemeManager` y `themes/presets/` |
@@ -41,7 +42,7 @@ Cada modelo generado asigna una identidad determinista e inmutable a sus nodos y
 
 `DiagramExpressionVisitor` traduce la estructura del AST a etiquetas legibles sin convertirla en otra sintaxis. Los operadores internos `&&` y `||` se proyectan como `y` y `o`, la negación como `no` y los literales lógicos conservan exactamente `VERDAD` y `FALSO`; los arreglos se proyectan recursivamente con sus corchetes, comas, llamadas y dimensiones. Así las condiciones y asignaciones visibles, junto con sus valores iniciales de edición, conservan la sintaxis CLRS mientras el AST y el documento permanecen intactos. Aceptar un editor sin cambiar un literal lógico vuelve a materializar el mismo literal válido. Si una asignación contiene un arreglo multilínea, `DiagramSourceEditService` reemplaza el rango completo de la sentencia al aceptar una edición, evitando dejar filas o cierres residuales.
 
-La propiedad `identity` es deliberadamente no enumerable: está disponible en memoria para interacción, búsqueda y futuras ediciones, pero no altera el contrato JSON histórico ni contamina la exportación. Cada conexión sí emite su `modelId` como identificador Mermaid explícito, de modo que el SVG puede relacionar una flecha concreta con el descriptor del modelo sin inferirla por posición o por sus extremos.
+`identity`, `location` y `synthetic` siguen siendo no enumerables en el modelo de dominio. `DiagramModelPacket` las incluye expresamente en el canal, comprueba las referencias del grafo y las restaura como no enumerables en la vista. El JSON histórico del modelo y la definición Mermaid no cambian. Cada conexión emite su `modelId` como identificador Mermaid para relacionar la flecha con su descriptor sin inferirlo por geometría.
 
 `DiagramDomInteraction` proyecta esas identidades sobre el SVG ya renderizado. Las figuras editables y las conexiones que poseen un punto de inserción son operables mediante puntero, `Enter` o barra espaciadora; `Escape` y el fondo del lienzo limpian la selección. El estado seleccionado permanece en React por identidad, por lo que sobrevive a un nuevo render del tema sin almacenar nodos DOM obsoletos. Los elementos incorporan rol, orden de tabulación, estado `aria-pressed` y etiquetas descriptivas. La interacción detiene el inicio accidental del paneo, mientras CSS aumenta el contorno de la geometría Mermaid o el grosor de la flecha durante hover, foco y selección, respetando `prefers-reduced-motion`. Para que la punta acompañe al trazo sin colorear otras conexiones que Mermaid haga compartir, cada flecha recibe un clon aislado de su marcador; su punta conserva el color temático o el verde de ejecución y crece de forma sutil durante hover, foco o selección, y el marcador original se restaura al desmontar la interacción. El contorno rectangular nativo del grupo SVG se suprime para no superponer una caja ajena a la figura. Cada conexión incorpora además una copia SVG transparente situada detrás del trazo visible: ofrece una zona de selección de 18 px —24 px en dispositivos de puntero grueso— sin alterar la geometría, las puntas ni la exportación visual de Mermaid.
 
@@ -59,7 +60,7 @@ El editor conserva la acción `Ir` como navegación explícita al rango fuente, 
 
 `Eliminar` utiliza una confirmación en dos etapas. El formulario calcula únicamente la presentación del impacto —una instrucción, una rama alternativa, un bloque de control o una función completa— y explica que el cambio será una sola operación compatible con Deshacer de VS Code. La intención incluye esa confirmación, pero el Host no confía en ella: vuelve a obtener el tipo de impacto desde la identidad AST y rechaza cualquier discrepancia. `Escape` regresa del aviso al formulario sin modificar el código.
 
-`DiagramSourceEditService` vuelve a analizar el texto vigente y reconstruye la identidad determinista desde el AST. Antes de producir un cambio comprueba la versión exacta del documento, la existencia y tipo de la figura, su rango desplazado, ámbito, bloque y rama, además de admitir exclusivamente los campos declarados por `DiagramEditSchema`. Los valores se limitan a una sola sentencia: se rechazan saltos de línea, caracteres nulos, campos adicionales o cargas excesivas, evitando que un formulario pueda inyectar bloques CLRS arbitrarios.
+`DiagramSourceEditService` reutiliza la captura exacta del Host. Comprueba la revisión y la identidad de la figura o flecha visible; obtiene los rangos, ámbitos y ramas del AST del Host. Admite exclusivamente los campos de `DiagramEditSchema`, sin saltos de línea, caracteres nulos ni cargas excesivas. Sólo vuelve a analizar el texto candidato y verifica la envolvente de funciones que corresponde a la operación.
 
 Una actualización sustituye únicamente la sentencia o encabezado correspondiente y conserva la indentación y el cuerpo de `si`, `mientras` y `para`. Una eliminación simple retira su línea completa; eliminar una estructura de control utiliza el rango completo del AST, incluidas sus ramas asociadas. Una rama `sino si` puede retirarse sin afectar el `si`, otras alternativas ni el `sino` posterior. Si se elimina la última sentencia directa de la rama `No`, el rango autoritativo incluye también su encabezado `sino`, evitando conservar un bloque alternativo vacío; mientras existan sentencias hermanas sólo se retira la seleccionada. Entre varias terminales explícitas de una función, únicamente la última terminal estructural queda protegida: los retornos anteriores pueden eliminarse como sentencias, pero el cierre siempre conserva un `Retornar` o un `Fin`. Vaciar la expresión del retorno final elimina la sentencia completa y proyecta un `Fin` sintético, editable y no eliminable; escribir una expresión en ese `Fin` materializa nuevamente una sentencia `retornar`. Cuando el retorno era la única instrucción raíz, un comentario canónico no ejecutable conserva el bloque de la declaración sin introducir un retorno sin expresión. El terminal de inicio sí puede eliminar una función mediante el rango completo de su declaración y cuerpo. Los demás cuerpos obligatorios de decisión o ciclo no pueden quedar vacíos y producen `CLRS_DIAGRAM_EDIT_EMPTY_BLOCK`.
 
@@ -67,11 +68,11 @@ Una inserción resuelve el `scopeId`, contenedor, rama e índice contra el AST n
 
 Las inserciones desde un diagrama de fragmento sólo se permiten cuando la selección comienza al inicio de una línea. Esta restricción evita separar accidentalmente la sangría que permanece fuera del alcance seleccionado; para cualquier selección parcial insegura, el Host solicita abrir el diagrama completo en lugar de inferir offsets.
 
-La aplicación posee un segundo cortafuegos en `DiagramDocumentSession.applyEdits`: inmediatamente antes de crear el `WorkspaceEdit`, vuelve a comparar la versión y el fragmento fuente esperado. Si el usuario escribió, cambió el alcance o regeneró el diagrama durante la operación, el cambio se rechaza como obsoleto en lugar de aplicarse sobre otra sentencia. Los fallos vuelven al formulario como errores estructurados en español y no modifican el archivo.
+`DiagramDocumentSession.applyEdits` vuelve a comprobar versión, origen de la selección y texto esperado antes de crear un solo `WorkspaceEdit`. Si el documento o el alcance ya no corresponden, no se modifica el archivo. Deshacer revierte toda la operación como una sola edición de VS Code.
 
 El botón de guardado no depende del editor que tenga el foco. El Webview emite `save-document`, `DiagramCommandController` verifica que la solicitud pertenezca al panel vigente y `VSCodeDiagramHost` delega en `DiagramDocumentSession.save()`, que guarda exactamente el `TextDocument` enlazado al diagrama.
 
-El corpus versionado de edición visual reúne 31 requisitos trazables en nueve áreas: identidad, interacción, actualización, eliminación, inserción, funciones, seguridad, Host y regresión. Además de enlazar cada requisito con su prueba concreta, ejecuta un recorrido integral sobre código CLRS real que actualiza una figura, inserta desde una flecha, elimina ramas y retornos, crea, edita o elimina funciones y comprueba que el programa final continúa siendo analizable.
+El corpus de edición visual reúne 31 requisitos trazables. Su recorrido integral aplica cambios a partir de identidades serializadas. El [corpus A–Q](../../test/diagram.execution.corpus.test.js) serializa y restaura el modelo antes de verificar nodos, aristas y pasos. Las [pruebas de proyección](../../test/diagram.projection.contract.test.js) cuentan los análisis de la revisión y del candidato; el Extension Host comprueba rangos, `VERDAD`/`FALSO`, Deshacer y rechazo de una revisión antigua.
 
 El SVG exportado debe ser autónomo: no puede depender de `foreignObject`, estilos exclusivos del navegador ni el fondo general del Webview. Los fondos internos de subgraphs sí forman parte del diagrama.
 

@@ -198,7 +198,7 @@ const CONCEPT_GATES = Object.freeze([
     ),
     conceptGate(
         "return-values",
-        [/devolver un resultado/u],
+        [/devolver un resultado/u, /utilizar retornar para entregar un valor/u],
         [
             /\bretornar\b/u,
             /valor de retorno/u,

@@ -1,3 +1,5 @@
+import { trustedTestCapabilities } from "./support/trusted-workspace.js";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -626,6 +628,7 @@ test("el controlador delega la generación al Host y publica su resultado", asyn
     let state = createBrokerGameState();
     const controller =
         new BrokerCommandController({
+            capabilities: trustedTestCapabilities,
             host: {
                 createPanel() {
                     return panel;

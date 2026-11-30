@@ -1,4 +1,5 @@
 import fs from "fs";
+import { WebviewMode } from "../../../src/api/shared/webview.js";
 
 /**
  * Carga el index.html generado por Vite
@@ -100,48 +101,35 @@ function buildWebviewHtml(
             webview,
             options
         );
-
-    html = html.replace(
-        "</head>",
-        `<meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer"></head>`
-    );
-
-    if (options.mode != null) {
-        const mode = escapeHtmlAttribute(
-            String(options.mode)
-        );
-
-        html = html.replace(
-            "</head>",
-            `<meta name="clrs-webview-mode" content="${mode}"></head>`
-        );
-    }
-
-    return html;
+    const mode = options.mode ?? WebviewMode.DIAGRAM;
+    // La CSP debe estar delante de todos los recursos del build.
+    if (!/<head(?:\s[^>]*)?>/iu.test(html)) { throw new Error("El build no contiene el encabezado del webview."); }
+    return html.replace(/<head(?:\s[^>]*)?>/iu, head => head +
+        `<meta http-equiv="Content-Security-Policy" content="${escapeHtmlAttribute(csp)}">` +
+        '<meta name="referrer" content="no-referrer">' +
+        `<meta name="clrs-webview-mode" content="${mode}">`);
 }
 
 export function createWebviewContentSecurityPolicy(
     webview,
     options = {}
 ) {
-    const source = String(
-        webview?.cspSource ?? ""
-    ).trim();
-
-    if (source.length === 0) {
+    // VS Code puede devolver varias expresiones (por ejemplo 'self' y su
+    // CDN de recursos). No se admiten directivas ni keywords de ejecución.
+    const sources = String(webview?.cspSource ?? "").trim().split(/\s+/u);
+    const validSource = /^(?:'self'|file:|(?:https?|vscode-webview):\/\/(?:\*\.)?(?:[a-z0-9.-]+|\[[a-f0-9:]+\])(?::\d+)?(?:\/[^\s,;'"<>\u0000-\u001f]*)?)$/iu;
+    if (!sources.every(source => validSource.test(source))) {
         throw new TypeError(
             "A Webview CSP source is required."
         );
     }
+    const source = sources.join(" ");
 
-    const brokerMode =
-        options.mode === "broker95";
-    const imageSources = brokerMode
-        ? source
-        : `${source} data: blob:`;
-    const connectionSources = brokerMode
-        ? "'none'"
-        : source;
+    const mode = options.mode ?? WebviewMode.DIAGRAM;
+    if (!Object.values(WebviewMode).includes(mode)) { throw new TypeError("Modo de webview no admitido."); }
+    const diagram = mode === WebviewMode.DIAGRAM;
+    const imageSources = diagram ? `${source} data: blob:` : source;
+    const connectionSources = diagram ? source : "'none'";
 
     return [
         "default-src 'none'",

@@ -1,7 +1,12 @@
 import {
+    createBrokerHttpAbortScope,
+    finalizeBrokerCompletionPayload,
+    readBrokerHttpResponseText
+} from "./BrokerHttpTransport.js";
+import {
     requireFunction,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     BrokerLLMFinishReason,
     BrokerLLMCredentialKind,
@@ -16,17 +21,13 @@ import {
     normalizeBrokerLLMModel,
     normalizeBrokerLLMResponseId,
     normalizeBrokerLLMUsage,
-    parseBrokerLLMProviderJson
-} from "../../src/broker95/llm/index.js";
-import {
-    BrokerLlmAvailabilityError
-} from "../../src/broker95/llm/BrokerLlmAvailability.js";
-import {
+    parseBrokerLLMProviderJson,
+    BrokerLlmAvailabilityError,
     brokerLLMCompletionTokenBudget,
     createBrokerLLMOperationMessage,
     createBrokerLLMStructuredResponseDefinition,
     createBrokerLLMSystemInstruction
-} from "../../src/broker95/llm/BrokerLLMPrompt.js";
+} from "../../src/api/host/broker95-llm.js";
 import {
     BrokerSSEReader,
     BrokerSSEReaderError,
@@ -441,7 +442,7 @@ export class GroqBroker95LLMAdapter
         parentSignal,
         operation
     ) {
-        const scope = createAbortScope(
+        const scope = createBrokerHttpAbortScope(
             parentSignal,
             this.timeoutMs
         );
@@ -616,7 +617,7 @@ export function createGroqCompletionPayload(request, model) {
         model
     );
 
-    return Object.freeze({
+    return finalizeBrokerCompletionPayload(request, {
         model,
         messages: Object.freeze([
             Object.freeze({
@@ -643,7 +644,7 @@ export function createGroqCompletionPayload(request, model) {
             : { response_format: responseFormat }),
         max_completion_tokens:
             brokerLLMCompletionTokenBudget(
-                request.operation
+                request
             ),
         temperature: 0.2,
         stream: request.stream
@@ -807,7 +808,7 @@ async function readJsonResponse(response, operation) {
     let source;
 
     try {
-        source = await response.text();
+        source = await readBrokerHttpResponseText(response);
         return parseBrokerLLMProviderJson(
             source,
             {
@@ -858,43 +859,6 @@ function responseIdentifier(response, payload) {
             "x-request-id"
         )
     );
-}
-
-function createAbortScope(parentSignal, timeoutMs) {
-    const controller = new AbortController();
-    let timedOut = false;
-    const abortFromParent = () => {
-        controller.abort(parentSignal?.reason);
-    };
-
-    if (parentSignal) {
-        parentSignal.addEventListener(
-            "abort",
-            abortFromParent,
-            { once: true }
-        );
-
-        if (parentSignal.aborted) {
-            abortFromParent();
-        }
-    }
-
-    const timeout = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-    }, timeoutMs);
-
-    return Object.freeze({
-        signal: controller.signal,
-        timedOut: () => timedOut,
-        dispose() {
-            clearTimeout(timeout);
-            parentSignal?.removeEventListener?.(
-                "abort",
-                abortFromParent
-            );
-        }
-    });
 }
 
 function requireSSEReader(value) {

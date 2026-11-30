@@ -16,6 +16,7 @@ const projectRoot = path.resolve(
 );
 const requiredCategories = [
     "parser-semantics",
+    "document-analysis",
     "execution",
     "testing",
     "comparison",
@@ -29,7 +30,10 @@ const requiredCategories = [
     "gui",
     "cli-export-architecture",
     "portable-export",
-    "multiplatform"
+    "multiplatform",
+    "module-boundaries",
+    "workspace-trust",
+    "activation-lifecycle"
 ];
 
 test("el manifiesto del corpus integral cubre todas las áreas obligatorias", async () => {
@@ -103,8 +107,26 @@ test("el cierre de release ejecuta el corpus integral y conserva versiones aline
     );
     assert.equal(
         manifest.scripts["release:check"],
-        "npm run test:corpus"
+        "npm run check:release-contracts && npm run test:corpus"
     );
+    assert.match(manifest.scripts["check:release-contracts"], /contracts --check-release docs\/architecture\/baselines\/2\.0\.4\.contracts\.json/u);
+    assert.equal(manifest.scripts["prepackage:vsix"], "npm run release:check");
+    assert.equal(manifest.scripts["postpackage:vsix"], "npm run release:verify-vsix");
+    assert.equal(manifest.scripts["release:verify-vsix"], "node scripts/architecture/verify-installed-vsix.mjs");
+    assert.match(
+        manifest.scripts["test:all"],
+        /(?:^| && )npm run check:architecture(?:$| && )/u
+    );
+    assert.match(manifest.scripts["check:architecture"], /node scripts\/architecture\/check-boundaries\.mjs/u);
+    assert.match(manifest.scripts["check:architecture"], /node --test test\/architecture\.boundaries\.test\.js/u);
+    assert.match(manifest.scripts["check:architecture"], /npm run typecheck:contracts/u);
+    assert.match(manifest.scripts["test:all"], /(?:^| && )npm run test:trust(?:$| && )/u);
+    assert.match(manifest.scripts["test:all"], /(?:^| && )npm run test:extension:trust(?:$| && )/u);
+    assert.match(manifest.scripts["pretest:unit"], /test\/extension\.lifecycle\.test\.js/u);
+    assert.match(manifest.scripts["pretest:unit"], /test\/document\.analysis\.service\.test\.js/u);
+    assert.match(manifest.scripts["pretest:unit"], /test\/process\.architecture\.test\.js/u);
+    assert.match(manifest.scripts["pretest:unit"], /test\/portable\.manifest\.lock\.test\.js/u);
+    assert.match(manifest.scripts["pretest:unit"], /test\/bootstrap\.generator\.test\.js/u);
     assert.equal(
         lockfile.version,
         manifest.version
@@ -160,8 +182,11 @@ test("la automatización declara la matriz Windows, Linux y macOS", async () => 
 
     assert.match(
         workflow,
-        /npm run test:corpus/u
+        /npm run release:check/u
     );
+    assert.match(workflow, /node scripts\/package-vsix\.mjs/u);
+    assert.match(workflow, /xvfb-run -a npm run release:verify-vsix/u);
+    assert.match(workflow, /npm run release:verify-vsix/u);
 });
 
 async function json(relativePath) {

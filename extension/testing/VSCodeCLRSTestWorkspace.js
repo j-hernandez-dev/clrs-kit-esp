@@ -3,10 +3,11 @@ import path from "node:path";
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     CLRS_TEST_DOCUMENT_SUFFIX
-} from "../../src/testing/index.js";
+} from "../../src/api/host/testing.js";
+import { createDisposableGroup } from "../application/DisposableStore.js";
 
 const TEST_DEFINITION_GLOB =
     `**/*${CLRS_TEST_DOCUMENT_SUFFIX}`;
@@ -71,26 +72,35 @@ export class VSCodeCLRSTestWorkspace {
     }
 
     async readText(sourcePath) {
+        return (await this.captureSource(sourcePath)).sourceCode;
+    }
+
+    /** Vincula el texto del buffer con su revisión; una lectura de disco no tiene revisión de editor. */
+    async captureSource(sourcePath) {
         const uri = this.toUri(sourcePath);
-        const openDocument = (
-            this.workspace.textDocuments ?? []
-        ).find(document =>
-            sameUri(document.uri, uri)
-        );
+        const openDocument = this.#findOpenDocument(uri);
 
         if (
             openDocument != null &&
             typeof openDocument.getText ===
                 "function"
         ) {
-            return openDocument.getText();
+            const sourceVersion = openDocument.version;
+            return Object.freeze({
+                sourceUri: openDocument.uri.toString(),
+                sourceVersion: Number.isSafeInteger(sourceVersion) ? sourceVersion : null,
+                sourceCode: openDocument.getText()
+            });
         }
 
         const bytes = await this.fileSystem
             .readFile(uri);
 
-        return new TextDecoder("utf-8")
-            .decode(bytes);
+        return Object.freeze({
+            sourceUri: uri.toString(),
+            sourceVersion: null,
+            sourceCode: new TextDecoder("utf-8").decode(bytes)
+        });
     }
 
     async isFile(sourcePath) {
@@ -162,18 +172,14 @@ export class VSCodeCLRSTestWorkspace {
     }
 
     getDocumentVersion(sourcePath) {
-        const uri = this.toUri(sourcePath);
-        const document = (
-            this.workspace.textDocuments ?? []
-        ).find(candidate =>
-            sameUri(candidate.uri, uri)
-        );
+        const version = this.#findOpenDocument(this.toUri(sourcePath))?.version;
+        return Number.isSafeInteger(version) ? version : null;
+    }
 
-        return Number.isSafeInteger(
-            document?.version
-        )
-            ? document.version
-            : null;
+    #findOpenDocument(uri) {
+        return (this.workspace.textDocuments ?? []).find(document =>
+            document.isClosed !== true && sameUri(document.uri, uri)
+        );
     }
 
     describePath(sourcePath) {
@@ -210,103 +216,28 @@ export class VSCodeCLRSTestWorkspace {
             );
         }
 
-        const definitionWatcher = this.workspace
-            .createFileSystemWatcher(
-                TEST_DEFINITION_GLOB
-            );
-        const programWatcher = this.workspace
-            .createFileSystemWatcher(
-                CLRS_PROGRAM_GLOB
-            );
-        const resources = [
-            definitionWatcher,
-            programWatcher,
-            definitionWatcher.onDidCreate(uri => {
-                this.#emitDefinition(
-                    listener,
-                    CLRSTestWorkspaceEventKind
-                        .DEFINITION_CREATED,
-                    uri
-                );
-            }),
-            definitionWatcher.onDidChange(uri => {
-                this.#emitDefinition(
-                    listener,
-                    CLRSTestWorkspaceEventKind
-                        .DEFINITION_CHANGED,
-                    uri
-                );
-            }),
-            definitionWatcher.onDidDelete(uri => {
-                this.#emitDefinition(
-                    listener,
-                    CLRSTestWorkspaceEventKind
-                        .DEFINITION_DELETED,
-                    uri
-                );
-            }),
-            programWatcher.onDidCreate(uri => {
-                emitProgramEvent(
-                    listener,
-                    CLRSTestWorkspaceEventKind
-                        .PROGRAM_CREATED,
-                    uri
-                );
-            }),
-            programWatcher.onDidDelete(uri => {
-                emitProgramEvent(
-                    listener,
-                    CLRSTestWorkspaceEventKind
-                        .PROGRAM_DELETED,
-                    uri
-                );
-            })
-        ];
-        const documentSubscription =
-            this.workspace
-                .onDidChangeTextDocument?.(
-                    event => {
-                        const uri = event?.document?.uri;
+        return createDisposableGroup(scope => {
+            const definitionWatcher = scope.add(this.workspace.createFileSystemWatcher(TEST_DEFINITION_GLOB));
+            const programWatcher = scope.add(this.workspace.createFileSystemWatcher(CLRS_PROGRAM_GLOB));
+            const definitionEvent = kind => uri => this.#emitDefinition(listener, kind, uri);
+            const programEvent = kind => uri => emitProgramEvent(listener, kind, uri);
 
-                        if (
-                            uri != null &&
-                            isDefinitionPath(
-                                uri.fsPath
-                            )
-                        ) {
-                            this.#emitDefinition(
-                                listener,
-                                CLRSTestWorkspaceEventKind
-                                    .DEFINITION_CHANGED,
-                                uri
-                            );
-                        }
-                    }
-                );
-        const foldersSubscription =
-            this.workspace
-                .onDidChangeWorkspaceFolders?.(
-                    () => {
-                        this.uriByPath.clear();
-                        listener(Object.freeze({
-                            kind:
-                                CLRSTestWorkspaceEventKind
-                                    .WORKSPACE_CHANGED,
-                            definitionPath: null
-                        }));
-                    }
-                );
-
-        for (const resource of [
-            documentSubscription,
-            foldersSubscription
-        ]) {
-            if (resource?.dispose) {
-                resources.push(resource);
-            }
-        }
-
-        return disposableGroup(resources);
+            scope.add(definitionWatcher.onDidCreate(definitionEvent(CLRSTestWorkspaceEventKind.DEFINITION_CREATED)));
+            scope.add(definitionWatcher.onDidChange(definitionEvent(CLRSTestWorkspaceEventKind.DEFINITION_CHANGED)));
+            scope.add(definitionWatcher.onDidDelete(definitionEvent(CLRSTestWorkspaceEventKind.DEFINITION_DELETED)));
+            scope.add(programWatcher.onDidCreate(programEvent(CLRSTestWorkspaceEventKind.PROGRAM_CREATED)));
+            scope.add(programWatcher.onDidDelete(programEvent(CLRSTestWorkspaceEventKind.PROGRAM_DELETED)));
+            scope.add(this.workspace.onDidChangeTextDocument?.(event => {
+                const uri = event?.document?.uri;
+                if (uri != null && isDefinitionPath(uri.fsPath)) {
+                    definitionEvent(CLRSTestWorkspaceEventKind.DEFINITION_CHANGED)(uri);
+                }
+            }));
+            scope.add(this.workspace.onDidChangeWorkspaceFolders?.(() => {
+                this.uriByPath.clear();
+                listener(Object.freeze({ kind: CLRSTestWorkspaceEventKind.WORKSPACE_CHANGED, definitionPath: null }));
+            }));
+        });
     }
 
     #remember(uri) {
@@ -383,6 +314,10 @@ function sameUri(left, right) {
 
     return leftValue === rightValue ||
         (
+            left?.scheme === right?.scheme &&
+            left?.authority === right?.authority &&
+            left?.query === right?.query &&
+            left?.fragment === right?.fragment &&
             typeof left?.fsPath === "string" &&
             typeof right?.fsPath === "string" &&
             pathKey(left.fsPath) ===
@@ -402,22 +337,4 @@ function isMissingFile(error) {
     return error?.code === "ENOENT" ||
         error?.code === "FileNotFound" ||
         error?.name === "EntryNotFound (FileSystemError)";
-}
-
-function disposableGroup(resources) {
-    let disposed = false;
-
-    return Object.freeze({
-        dispose() {
-            if (disposed) {
-                return;
-            }
-
-            disposed = true;
-
-            for (const resource of resources.reverse()) {
-                resource?.dispose?.();
-            }
-        }
-    });
 }

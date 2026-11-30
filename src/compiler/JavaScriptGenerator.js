@@ -1,12 +1,7 @@
-import "./utils/ProgramKey.js";
-
 import { NodeTypes } from "../ast/core/NodeTypes.js";
 import { TranspilerError } from "../errors/TranspilerError.js";
-import {
-    dependencies,
-    endProgram,
-    standartLibrary
-} from "./StandartLibrary.js";
+import { normalizeGenerationContext } from "./GenerationContext.js";
+import { buildProgramRuntime } from "./runtime/ProgramRuntimeSource.js";
 import {
     JavaScriptExpressionVisitor
 } from "./visitors/JavaScriptExpressionVisitor.js";
@@ -30,13 +25,15 @@ import { assembleGuiJavaScript } from "./gui/GuiJavaScriptAssembly.js";
 export class JavaScriptGenerator {
 
     constructor(options = {}) {
+        this.generationContext = normalizeGenerationContext(options.generationContext);
         this.expressionVisitor =
             options.expressionVisitor ??
             new JavaScriptExpressionVisitor();
         this.statementVisitor =
             options.statementVisitor ??
             new JavaScriptStatementVisitor(
-                this.expressionVisitor
+                this.expressionVisitor,
+                { generationContext: this.generationContext }
             );
         this.semanticAnalyzer =
             options.semanticAnalyzer ??
@@ -56,6 +53,7 @@ export class JavaScriptGenerator {
     emitProgram(ast, options = {}) {
         this.assertProgram(ast);
 
+        const generationContext = normalizeGenerationContext(options.generationContext ?? this.generationContext);
         const semanticModel =
             options.semanticModel ??
             this.semanticAnalyzer.analyze(ast);
@@ -63,6 +61,7 @@ export class JavaScriptGenerator {
             this.identifierResolverFactory(
                 semanticModel
             );
+        const restoreContext = this.statementVisitor.setGenerationContext?.(generationContext);
         const previousResolver =
             this.statementVisitor
                 .setIdentifierResolver(
@@ -80,6 +79,7 @@ export class JavaScriptGenerator {
                 .setIdentifierResolver(
                     previousResolver
                 );
+            restoreContext?.();
         }
     }
 
@@ -90,21 +90,23 @@ export class JavaScriptGenerator {
      */
     assembleProgram(ast, userCode = null, options = {}) {
         const semanticModel = options.semanticModel ?? this.semanticAnalyzer.analyze(ast);
+        const generationContext = normalizeGenerationContext(options.generationContext ?? this.generationContext);
         const emittedCode =
-            userCode ?? this.emitProgram(ast, { semanticModel });
+            userCode ?? this.emitProgram(ast, { semanticModel, generationContext });
 
         if (userCode != null) {
             this.assertProgram(ast);
         }
 
+        const { dependencies, library, endProgram } = buildProgramRuntime(generationContext);
         if (semanticModel.gui?.usage.requiresGui) {
-            return assembleGuiJavaScript({ dependencies, library: standartLibrary, userCode: emittedCode,
-                endProgram, gui: semanticModel.gui, runtimeContext: options.runtimeContext });
+            return assembleGuiJavaScript({ dependencies, library, userCode: emittedCode,
+                endProgram, gui: semanticModel.gui, runtimeContext: options.runtimeContext, generationContext });
         }
 
         return (
             dependencies +
-            standartLibrary +
+            library +
             emittedCode +
             endProgram
         );
@@ -114,16 +116,17 @@ export class JavaScriptGenerator {
      * @param {import("../ast/core/ASTTypes.js").ProgramNode} ast
      */
     generate(ast, options = {}) {
+        const generationContext = normalizeGenerationContext(options.generationContext ?? this.generationContext);
         const semanticModel = options.semanticModel ?? this.semanticAnalyzer.analyze(ast);
         const userCode = this.emitProgram(
             ast,
-            { ...options, semanticModel }
+            { ...options, semanticModel, generationContext }
         );
 
         return {
             userCode,
             generatedCode:
-                this.assembleProgram(ast, userCode, { ...options, semanticModel }),
+                this.assembleProgram(ast, userCode, { ...options, semanticModel, generationContext }),
             requiredCapabilities: semanticModel.gui?.usage.capabilities ?? Object.freeze([]),
             coveragePoints:
                 collectRuntimeCoveragePoints(ast)

@@ -55,15 +55,15 @@ test("conserva nombres CLRS públicos en la instrumentación del runtime", () =>
 
     assert.match(
         generated,
-        /enterRuntimeFrame_\d+\("function".*\["var"\], \["class"\]/
+        /enterRuntimeFrame_[a-zA-Z0-9_]+\("function".*\["var"\], \["class"\]/
     );
     assert.match(
         generated,
-        /enterRuntimeFrame_\d+\("PRINCIPAL".*\[\], \["console","await"\]/
+        /enterRuntimeFrame_[a-zA-Z0-9_]+\("PRINCIPAL".*\[\], \["console","await"\]/
     );
     assert.doesNotMatch(
         generated,
-        /enterRuntimeFrame_\d+\("\$clrs\$/
+        /enterRuntimeFrame_[a-zA-Z0-9_]+\("\$clrs\$/
     );
 });
 

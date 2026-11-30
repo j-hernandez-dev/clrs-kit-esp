@@ -12,7 +12,8 @@ export const NPM_PACKAGE_LOCK_FLAGS = Object.freeze([
     "--no-fund",
     "--global=false",
     "--workspaces=false",
-    "--package-lock=true"
+    "--package-lock=true",
+    "--lockfile-version=3"
 ]);
 
 /** Sólo metadatos npm: no instala node_modules, addons ni dependencias del SO. */

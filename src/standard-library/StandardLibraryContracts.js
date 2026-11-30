@@ -3,9 +3,8 @@ import { GUI_FUNCTION_DEFINITIONS } from "./gui/GuiFunctionCatalog.js";
 import { getGuiOwnEntry } from "./gui/GuiContract.js";
 
 /**
- * Catálogo completo de contratos estándar. La proyección ejecutable histórica
- * continúa en CLRS_STANDARD_LIBRARY hasta integrar el runtime GUI completo.
- * No usar esta lista como prueba de que una función ya se puede ejecutar.
+ * Catálogo declarativo de contratos estándar de CLI y GUI. La presencia de un
+ * contrato no indica que las dependencias necesarias para ejecutarlo estén instaladas.
  */
 export const CLRS_STANDARD_LIBRARY_CONTRACTS = Object.freeze({
     ...CLRS_STANDARD_LIBRARY,

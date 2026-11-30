@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
     DocumentAnalysisService
 } from "../src/language/analysis/DocumentAnalysisService.js";
+import { isDocumentAnalysisCancelled } from "../src/api/host/language.js";
 import {
     LanguageDiagnosticsService
 } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
@@ -252,6 +253,155 @@ test("un snapshot inválido conserva diagnósticos y no calcula costo", () => {
     assert.equal(costCount, 0);
 });
 
+test("las capturas de pruebas no cambian la revisión abierta, incluso tras una expulsión LRU", () => {
+    const service = createRevisionService({ maximumSnapshots: 1 });
+    const document = createDocument("dato = 4");
+    document.version = 4;
+    const key = document.uri.toString();
+    const current = service.analyzeDocument(document);
+    assert.equal(service.analyze({ key, version: 4, sourceCode: "dato = 4" }), current);
+
+    for (const version of [null, 2, 4, 99]) {
+        const captured = service.analyze({ key, version, sourceCode: "dato = 0" });
+        assert.equal(captured.sourceCode, "dato = 0");
+        assert.equal(captured.version, version);
+        assert.equal(service.peek(key), current);
+    }
+
+    service.analyze({ key: "file:///otro.clrs", sourceCode: "otro = 1" });
+    const old = service.analyze({ key, version: 3, sourceCode: "dato = 3" });
+    assert.equal(old.sourceCode, "dato = 3");
+    assert.equal(service.peek(key), null);
+    assert.equal(service.analyzeDocument(document).sourceCode, "dato = 4");
+    service.dispose();
+});
+
+test("una edición cancela una revisión en cola antes de que entre al frontend", async () => {
+    const scheduled = Promise.withResolvers();
+    const run = Promise.withResolvers();
+    const parses = [];
+    const service = createRevisionService({
+        scheduleAnalysis(signal) {
+            scheduled.resolve(signal);
+            return run.promise;
+        },
+        languageDiagnosticsService: {
+            analyze(sourceCode) {
+                parses.push(sourceCode);
+                return successfulAnalysis(sourceCode);
+            }
+        }
+    });
+    const document = createDocument("dato = 1");
+    const obsolete = assert.rejects(service.analyzeDocumentAsync(document), isDocumentAnalysisCancelled);
+    const oldSignal = await scheduled.promise;
+
+    document.version = 2;
+    document.sourceCode = "dato = 2";
+    assert.equal(service.observeDocument(document), true);
+    assert.equal(oldSignal.aborted, true);
+    await obsolete;
+    run.resolve();
+
+    const current = await service.analyzeDocumentAsync(document);
+    assert.deepEqual(parses, ["dato = 2"]);
+    assert.equal(current.version, 2);
+    assert.equal(service.peek(document.uri), current);
+    service.dispose();
+});
+
+test("un análisis que termina tarde no sobrescribe el snapshot de la revisión actual", async () => {
+    const started = Promise.withResolvers();
+    const finishOld = Promise.withResolvers();
+    const service = createRevisionService({
+        languageDiagnosticsService: {
+            analyze(sourceCode, { signal }) {
+                if (sourceCode === "escribir anterior") {
+                    started.resolve(signal);
+                    return finishOld.promise;
+                }
+                return successfulAnalysis(sourceCode);
+            }
+        }
+    });
+    const document = createDocument("escribir anterior");
+    const obsolete = assert.rejects(service.analyzeDocumentAsync(document), isDocumentAnalysisCancelled);
+    const oldSignal = await started.promise;
+
+    document.version += 1;
+    document.sourceCode = "dato = 2";
+    const current = await service.analyzeDocumentAsync(document);
+    assert.equal(oldSignal.aborted, true);
+    await obsolete;
+    finishOld.resolve({
+        ok: false,
+        diagnostics: [{ code: "CLRS_UNDEFINED_IDENTIFIER" }],
+        frontend: null,
+        semanticModel: null
+    });
+    await new Promise(setImmediate);
+
+    assert.equal(service.analyzeDocument(document), current);
+    assert.deepEqual(current.diagnostics, []);
+    service.dispose();
+});
+
+test("dos lectores comparten una revisión y pueden cancelar su espera por separado", async () => {
+    const started = Promise.withResolvers();
+    const finish = Promise.withResolvers();
+    const caller = new AbortController();
+    let parses = 0;
+    const service = createRevisionService({
+        languageDiagnosticsService: {
+            analyze(_sourceCode, { signal }) {
+                parses += 1;
+                started.resolve(signal);
+                return finish.promise;
+            }
+        }
+    });
+    const document = createDocument("dato = 1");
+    const first = assert.rejects(service.analyzeDocumentAsync(document, { signal: caller.signal }), isDocumentAnalysisCancelled);
+    const second = service.analyzeDocumentAsync(document);
+    const workSignal = await started.promise;
+    caller.abort();
+
+    await first;
+    assert.equal(workSignal.aborted, false);
+    finish.resolve(successfulAnalysis(document.sourceCode));
+    const snapshot = await second;
+    assert.equal(service.analyzeDocument(document), snapshot);
+    assert.equal(parses, 1);
+    service.dispose();
+});
+
+test("cerrar, reabrir y disponer no dejan que una sesión anterior recupere la misma URI", async () => {
+    const suspended = Promise.withResolvers();
+    const service = createRevisionService({ scheduleAnalysis: () => suspended.promise });
+    const previous = createDocument("dato = 8");
+    previous.version = 8;
+    const previousJob = assert.rejects(service.analyzeDocumentAsync(previous), isDocumentAnalysisCancelled);
+    previous.isClosed = true;
+    service.invalidateDocument(previous);
+
+    const reopened = createDocument("dato = 1");
+    const current = service.analyzeDocument(reopened);
+    assert.equal(current.key, previous.uri.toString());
+    assert.equal(current.version, 1);
+    assert.equal(service.invalidateDocument(previous), false);
+    assert.equal(service.peek(reopened.uri), current);
+    assert.throws(() => service.analyzeDocument(previous), isDocumentAnalysisCancelled);
+    await previousJob;
+
+    reopened.version += 1;
+    const pending = assert.rejects(service.analyzeDocumentAsync(reopened), isDocumentAnalysisCancelled);
+    service.dispose();
+    suspended.resolve();
+    await pending;
+    assert.equal(service.peek(reopened.uri), null);
+    assert.equal(service.size, 0);
+});
+
 test("integra el frontend y el costo reales sin repetir la semántica", () => {
     const compilationService =
         new CompilationService();
@@ -421,6 +571,67 @@ test("diagnósticos, costos y navegación comparten el mismo snapshot", async ()
     codeLens.dispose();
     service.dispose();
 });
+
+test("una edición cancela el diagnóstico activo antes del debounce y evita que se publique o registre su error", async () => {
+    const fake = createFakeVSCode();
+    const started = Promise.withResolvers();
+    const oldAnalysis = Promise.withResolvers();
+    const language = new LanguageDiagnosticsService();
+    const service = createRevisionService({
+        languageDiagnosticsService: {
+            analyze(sourceCode, { signal }) {
+                if (sourceCode === "escribir viejo") {
+                    started.resolve(signal);
+                    return oldAnalysis.promise;
+                }
+                return language.analyze(sourceCode, { signal });
+            }
+        }
+    });
+    const messages = [];
+    const provider = new CLRSStaticDiagnosticsProvider({
+        vscodeApi: fake.api,
+        diagnosticsService: language,
+        documentAnalysisService: service,
+        developerLogger: { error: message => messages.push(message) },
+        languageId: "clrs-es"
+    });
+    const document = createDocument("escribir viejo");
+    try {
+        const stale = provider.refresh(document);
+        const workSignal = await started.promise;
+        document.version += 1;
+        document.sourceCode = "escribir nuevo";
+        provider.schedule(document);
+        assert.equal(workSignal.aborted, true);
+        assert.equal(await provider.refresh(document), true);
+
+        oldAnalysis.reject(new Error("Error de la revisión anterior"));
+        assert.equal(await stale, false);
+        await new Promise(setImmediate);
+        assert.equal(fake.collection.values.length, 1);
+        assert.equal(fake.collection.values[0].code, "CLRS_UNDEFINED_IDENTIFIER");
+        assert.match(fake.collection.values[0].message, /«nuevo»/u);
+        assert.deepEqual(fake.collection.values[0].range.start, { line: 0, character: 9 });
+        assert.deepEqual(messages, []);
+    } finally {
+        provider.dispose();
+        service.dispose();
+    }
+});
+
+function createRevisionService(overrides) {
+    return new DocumentAnalysisService({
+        scheduleAnalysis: () => undefined,
+        analyzeCost: () => ({ statementsCost: [] }),
+        languageDiagnosticsService: { analyze: successfulAnalysis },
+        ...overrides
+    });
+}
+
+function successfulAnalysis(sourceCode) {
+    return { ok: true, frontend: { sourceCode }, diagnostics: [], semanticModel: null };
+}
 
 function createDocument(sourceCode) {
     const uri = {

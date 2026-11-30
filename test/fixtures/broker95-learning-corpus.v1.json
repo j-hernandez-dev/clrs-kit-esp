@@ -217,7 +217,7 @@
       "requirement": "Programación conserva contenido, contratos esperados, progresión, review, push y presentación compartida.",
       "evidence": [
         { "file": "test/broker95.learning.catalog.test.js", "testNeedle": "mantiene contenido curricular completo, estructurado e inmutable" },
-        { "file": "test/broker95.learning.request.test.js", "testNeedle": "prepara la solicitud curricular compacta sin filtrar estado ni recompensa" },
+        { "file": "test/broker95.learning.request.test.js", "testNeedle": "prepara la solicitud curricular interna sin filtrar estado ni recompensa" },
         { "file": "test/broker95.submission.evaluation.test.js", "testNeedle": "ai -push limita la evaluación educativa a Funcionalidad y al conocimiento acumulado" }
       ]
     }

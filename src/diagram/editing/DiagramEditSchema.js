@@ -1,3 +1,5 @@
+// @ts-check
+
 export const DIAGRAM_ENTITY_TYPES =
     Object.freeze({
         NODE: "node",
@@ -39,6 +41,9 @@ export const DIAGRAM_DELETE_IMPACTS =
         FUNCTION: "function"
     });
 
+/** @typedef {Readonly<{name: string, required: boolean}>} DiagramEditField */
+
+/** @type {Readonly<Partial<Record<string, readonly DiagramEditField[]>>>} */
 export const DIAGRAM_EDIT_FIELD_SCHEMA =
     deepFreeze({
         [DIAGRAM_EDITABLE_FIGURES.RETURN]: [
@@ -80,6 +85,7 @@ export const DIAGRAM_EDIT_FIELD_SCHEMA =
         ]
     });
 
+/** @param {string} figure */
 export function getDiagramEditFields(figure) {
     const fields =
         DIAGRAM_EDIT_FIELD_SCHEMA[figure];
@@ -93,10 +99,12 @@ export function getDiagramEditFields(figure) {
     return fields;
 }
 
+/** @param {string} name @returns {DiagramEditField} */
 function field(name, required = true) {
     return { name, required };
 }
 
+/** @template T @param {T} value @returns {Readonly<T>} */
 function deepFreeze(value) {
     if (
         value == null ||

@@ -31,6 +31,24 @@ La incorporación no crea un segundo compilador, runner o frontend. Su función 
 
 Un programa que no utiliza GUI debe conservar el comportamiento actual y **no debe instalar, resolver ni cargar `node-gtk`**.
 
+### Frontera de implementación
+
+El catálogo declarativo continúa en `src/standard-library/gui/` y no importa
+GTK. La implementación serializable se mantiene en `src/runtime/gui/`.
+`GuiRuntimePreparation` sólo solicita un binding privado para ejecutar o
+probar; la exportación usa un contexto separado, con el identificador npm
+`node-gtk` en lugar de la ruta del editor.
+
+La infraestructura en `src/infrastructure/gui/` prepara la instalación
+privada. Selecciona Node y `npm-cli.js` por rutas absolutas, sin buscar
+ejecutables en el directorio de trabajo ni lanzar wrappers de shell. Si
+falta un lock válido, primero resuelve metadatos, valida el grafo y luego
+ejecuta `npm ci --ignore-scripts`. Antes de lanzar `node-pre-gyp` verifica
+los manifiestos, las versiones y las rutas físicas del paquete y su helper.
+El helper sólo busca el precompilado, sin fallback a compilación. La
+instalación debe superar un probe hijo en staging y en el destino definitivo;
+un fallo o cancelación antes de finalizar restaura la anterior.
+
 ---
 
 ## 1. Autoridad técnica

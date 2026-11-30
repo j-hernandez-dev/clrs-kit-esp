@@ -1,3 +1,5 @@
+import { trustedTestCapabilities } from "./support/trusted-workspace.js";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
@@ -14,7 +16,7 @@ import { JAVASCRIPT_EXPORT_ROOT_DIRECTORY, createJavaScriptProjectDescriptor,
     createJavaScriptProjectIdentity, validJavaScriptProjectLock } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
 import { JavaScriptExportError } from "../src/compiler/export/JavaScriptExportError.js";
 import { GuiDependencyError } from "../src/infrastructure/gui/GuiDependencyError.js";
-import { getGuiRuntimeFactorySource } from "../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 import { VSCodeCodeHost } from "../extension/adapters/VSCodeCodeHost.js";
 import { CodeCommandController } from "../extension/controllers/CodeCommandController.js";
 import { GenerateJavaScriptUseCase } from "../src/application/usecases/GenerateJavaScriptUseCase.js";
@@ -258,6 +260,25 @@ test("GUI exportación: valida versiones y rechaza locks locales o con credencia
     }
 });
 
+test("GUI exportación: el lock exige grafo cerrado y rechaza transportes en la variante v2", () => {
+    const manifest = createJavaScriptProjectDescriptor("programa.clrs").manifest;
+    const original = lockDouble(manifest);
+    const gtk = original.packages["node_modules/node-gtk"];
+    const child = { version: "1.0.0", resolved: "https://registry.example/dependencia.tgz", integrity: gtk.integrity };
+    original.packages["node_modules/dependencia"] = child;
+    assert.equal(validJavaScriptProjectLock(original, manifest), false, "No admite paquetes huérfanos.");
+    gtk.dependencies = { dependencia: "^1.0.0" };
+    assert.equal(validJavaScriptProjectLock(original, manifest), true);
+    gtk.dependencies.dependencia = "../local";
+    assert.equal(validJavaScriptProjectLock(original, manifest), false);
+    gtk.dependencies.dependencia = "^1.0.0";
+    original.lockfileVersion = 2;
+    original.dependencies = { dependencia: { ...child } };
+    assert.equal(validJavaScriptProjectLock(original, manifest), true);
+    original.dependencies.dependencia.resolved = "https://registry.example/dependencia.tgz?token=oculto";
+    assert.equal(validJavaScriptProjectLock(original, manifest), false);
+});
+
 test("GUI exportación: npm sólo resuelve metadatos y no filtra credenciales", async () => {
     const calls = [];
     const adapter = new NpmPackageLockAdapter({ findCli: async () => "/npm/npm-cli.js", inspector: { async inspect() { return { executable: process.execPath }; } }, processAdapter: { async run(...args) {
@@ -316,7 +337,7 @@ test("GUI exportación: Generar código JavaScript decide proyecto o archivo y p
     const host = { getActiveDocument: () => ({ filePath: path.join(root, "programa.clrs"), getText: () => text }),
         getWorkspaceRoot: documentPath => { assert.equal(documentPath, path.join(root, "programa.clrs")); return root; }, runCli() { assert.fail("Exportar no ejecuta el programa"); }, stopExecution() {}, writeClipboard() {},
         showGeneratedPath(...args) { shown = args; }, async withExportProgress(operation) { progressCalls++; return operation(abort.signal); } };
-    const controller = new CodeCommandController({ host, path, presenter: { info() {}, present() {} },
+    const controller = new CodeCommandController({ capabilities: trustedTestCapabilities, host, path, presenter: { info() {}, present() {} },
         generateJavaScriptUseCase: new GenerateJavaScriptUseCase({ compilationService: service }) });
     assert.equal((await controller.generateJavaScript()).ok, true);
     assert.equal(shown[1].kind, "node-project");

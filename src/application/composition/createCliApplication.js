@@ -51,7 +51,16 @@ export function createCliApplication(
         options.compilationService ??
         new CompilationService({
             runtimeSignal: options.signal,
-            ...(options.nodeCommand ? { programRunner: new NodeProgramRunner({ command: options.nodeCommand }) } : {}),
+            programRunner: options.programRunner ?? new NodeProgramRunner({
+                command: options.nodeCommand,
+                environment: options.environment,
+                logger: options.logger,
+                developerLogger: options.developerLogger,
+                standardOutput: options.standardOutput,
+                debug: options.debug,
+                // El entrypoint ya convierte las señales del padre en una cancelación explícita.
+                ...(options.signal ? { signalSource: null } : {})
+            }),
             runtimePreparation: options.runtimePreparation ?? (options.extensionRoot ? new GuiRuntimePreparation({
                 dependencyManager: new NodeGtkDependencyManager({ extensionRoot: options.extensionRoot,
                     nodeCommand: options.nodeCommand,

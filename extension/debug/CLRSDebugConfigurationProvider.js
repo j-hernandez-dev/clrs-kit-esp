@@ -1,8 +1,11 @@
 import path from "node:path";
+import { requirePort } from "../../src/api/shared/application.js";
+import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 
 export class CLRSDebugConfigurationProvider {
 
     constructor(options) {
+        this.capabilities = requirePort(options.capabilities, "workspaceCapabilities", ["check"]);
         this.host = options.host;
         this.presenter = options.presenter;
         this.debugType = options.debugType;
@@ -10,6 +13,8 @@ export class CLRSDebugConfigurationProvider {
     }
 
     provideDebugConfigurations() {
+        if (this.capabilities.check(WorkspaceCapability.DEBUG_PROGRAM)) { return []; }
+
         const document =
             this.host.getActiveDocument();
 
@@ -45,6 +50,12 @@ export class CLRSDebugConfigurationProvider {
     }
 
     resolve(configuration = {}) {
+        const denied = this.capabilities.check(WorkspaceCapability.DEBUG_PROGRAM);
+        if (denied) {
+            this.presenter.error(denied.message);
+            return undefined;
+        }
+
         const activeDocument =
             this.host.getActiveDocument();
         const program =

@@ -2,6 +2,7 @@ import {
     createExecutionCoveragePoint,
     ExecutionCoverageKind
 } from "../../runtime/ExecutionCoverageEvent.js";
+import { DEFAULT_GENERATION_CONTEXT } from "../GenerationContext.js";
 
 /**
  * Emite evidencia de cobertura sin conservar estado en el código generado.
@@ -12,7 +13,7 @@ export class RuntimeCoverageInstrumentation {
     constructor(options = {}) {
         const programKey =
             options.programKey ??
-            globalThis.ProgramKey;
+            DEFAULT_GENERATION_CONTEXT.programKey;
 
         this.markerName =
             options.markerName ??

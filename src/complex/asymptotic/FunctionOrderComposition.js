@@ -1,0 +1,411 @@
+import { CostExpressionKind } from "../algebra/CostExpression.js";
+import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
+import { substituteCostExpression } from "../algebra/CostExpressionSubstitution.js";
+import { createUnknownOrder } from "./AsymptoticOrder.js";
+import { asymptoticOrderVariables } from "./AsymptoticOrderComposer.js";
+
+function expressionUsesAnySymbol(
+    expression,
+    names,
+    bound = new Set()
+) {
+    if (
+        expression == null ||
+        names.size === 0
+    ) {
+        return false;
+    }
+
+    if (Array.isArray(expression)) {
+        return expression.some(item =>
+            expressionUsesAnySymbol(
+                item,
+                names,
+                bound
+            )
+        );
+    }
+
+    if (typeof expression !== "object") {
+        return false;
+    }
+
+    if (expression.kind === CostExpressionKind.SYMBOL) {
+        return (
+            !bound.has(expression.name) &&
+            names.has(expression.name)
+        );
+    }
+
+    if (
+        expression.kind ===
+        CostExpressionKind.SUMMATION
+    ) {
+        const termBound = new Set(bound);
+        termBound.add(expression.index);
+
+        return (
+            expressionUsesAnySymbol(
+                expression.lower,
+                names,
+                bound
+            ) ||
+            expressionUsesAnySymbol(
+                expression.upper,
+                names,
+                bound
+            ) ||
+            expressionUsesAnySymbol(
+                expression.term,
+                names,
+                termBound
+            )
+        );
+    }
+
+    return Object.values(expression).some(value =>
+        expressionUsesAnySymbol(
+            value,
+            names,
+            bound
+        )
+    );
+}
+
+function missingArgumentOrder(
+    definition,
+    names
+) {
+    const missing = [...names]
+        .filter(name =>
+            definition.summary
+                .parameters.includes(name)
+        )
+        .sort();
+
+    return createUnknownOrder(
+        "CLRS_ASYMPTOTIC_CALL_ARGUMENT_MISSING",
+        `Faltan argumentos relevantes para ${definition.summary.name}: ${missing.join(", ")}.`
+    );
+}
+
+function costExpressionSymbols(
+    expression,
+    result = new Set(),
+    bound = new Set()
+) {
+    if (expression == null) {
+        return result;
+    }
+
+    if (Array.isArray(expression)) {
+        expression.forEach(item =>
+            costExpressionSymbols(
+                item,
+                result,
+                bound
+            )
+        );
+        return result;
+    }
+
+    if (typeof expression !== "object") {
+        return result;
+    }
+
+    if (expression.kind === CostExpressionKind.SYMBOL) {
+        if (!bound.has(expression.name)) {
+            result.add(expression.name);
+        }
+
+        return result;
+    }
+
+    if (
+        expression.kind ===
+        CostExpressionKind.SUMMATION
+    ) {
+        costExpressionSymbols(
+            expression.lower,
+            result,
+            bound
+        );
+        costExpressionSymbols(
+            expression.upper,
+            result,
+            bound
+        );
+        const termBound = new Set(bound);
+        termBound.add(expression.index);
+        costExpressionSymbols(
+            expression.term,
+            result,
+            termBound
+        );
+        return result;
+    }
+
+    Object.values(expression).forEach(value =>
+        costExpressionSymbols(
+            value,
+            result,
+            bound
+        )
+    );
+
+    return result;
+}
+
+function measureCostExpression(measure) {
+    const affine =
+        measure?.affine;
+
+    if (affine == null) {
+        return Cost.unknown(
+            "recurrence measure unavailable"
+        );
+    }
+
+    const terms = [];
+
+    if (affine.constant !== 0) {
+        terms.push(
+            Cost.constant(
+                affine.constant
+            )
+        );
+    }
+
+    for (
+        const [name, coefficient]
+        of Object.entries(
+            affine.coefficients
+        )
+    ) {
+        const symbol =
+            Cost.symbol(name);
+
+        terms.push(
+            coefficient === 1
+                ? symbol
+                : Cost.product([
+                    Cost.constant(
+                        coefficient
+                    ),
+                    symbol
+                ])
+        );
+    }
+
+    if (terms.length === 0) {
+        return Cost.constant(0);
+    }
+
+    return terms.length === 1
+        ? terms[0]
+        : Cost.sum(terms);
+}
+
+export function buildOrderReplacements(
+    classifier,
+    definition,
+    instantiation,
+    callerContext,
+    measureOverride = null,
+    abstractOrder = null,
+    provenanceBuilder = null,
+    provenanceRecord = null
+) {
+    const replacements =
+        new Map();
+    const bindings =
+        instantiation.bindings;
+    const bindingByName = new Map(
+        bindings.map(binding => [
+            binding.name,
+            binding.expression
+        ])
+    );
+    const missing = new Set(
+        instantiation.missing
+    );
+    const required = new Set(
+        asymptoticOrderVariables(
+            abstractOrder
+        )
+    );
+    const requiredParameters =
+        new Set();
+    const measure =
+        measureOverride ??
+        definition
+            .recurrenceDefinition
+            ?.measure ??
+        null;
+
+    if (
+        measure != null &&
+        required.has("n")
+    ) {
+        const abstractMeasure =
+            measureCostExpression(
+                measure
+            );
+
+        for (
+            const parameter
+            of costExpressionSymbols(
+                abstractMeasure
+            )
+        ) {
+            if (
+                definition.summary
+                    .parameters.includes(
+                        parameter
+                    )
+            ) {
+                requiredParameters.add(
+                    parameter
+                );
+            }
+        }
+
+        replacements.set(
+            "n",
+            expressionUsesAnySymbol(
+                abstractMeasure,
+                missing
+            )
+                ? missingArgumentOrder(
+                    definition,
+                    missing
+                )
+                : classifier.classify(
+                    substituteCostExpression(
+                        abstractMeasure,
+                        bindings
+                    ),
+                    callerContext
+                )
+        );
+    }
+
+    for (const name of required) {
+        if (
+            replacements.has(name) ||
+            !definition.summary
+                .parameters.includes(name)
+        ) {
+            continue;
+        }
+
+        const expression =
+            bindingByName.get(name);
+
+        requiredParameters.add(name);
+
+        replacements.set(
+            name,
+            expression == null
+                ? missingArgumentOrder(
+                    definition,
+                    new Set([name])
+                )
+                : classifier.classify(
+                    expression,
+                    callerContext
+                )
+        );
+    }
+
+    for (
+        const entry
+        of definition.sizeNormalizer
+            .entries()
+    ) {
+        if (
+            !required.has(
+                entry.alias
+            ) ||
+            replacements.has(
+                entry.alias
+            )
+        ) {
+            continue;
+        }
+
+        for (
+            const parameter
+            of costExpressionSymbols(
+                entry.expression
+            )
+        ) {
+            if (
+                definition.summary
+                    .parameters.includes(
+                        parameter
+                    )
+            ) {
+                requiredParameters.add(
+                    parameter
+                );
+            }
+        }
+
+        replacements.set(
+            entry.alias,
+            expressionUsesAnySymbol(
+                entry.expression,
+                missing
+            )
+                ? missingArgumentOrder(
+                    definition,
+                    missing
+                )
+                : classifier.classify(
+                    substituteCostExpression(
+                        entry.expression,
+                        bindings
+                    ),
+                    callerContext
+                )
+        );
+    }
+
+    provenanceBuilder?.transfer(
+        provenanceRecord,
+        {
+            orderVariables:
+                [...required].sort(),
+            requiredParameters:
+                [...requiredParameters]
+                    .sort(),
+            ignoredParameters:
+                definition.summary
+                    .parameters.filter(
+                        parameter =>
+                            !requiredParameters
+                                .has(parameter)
+                    ),
+            ignoredMissing:
+                instantiation.missing
+                    .filter(parameter =>
+                        !requiredParameters
+                            .has(parameter)
+                    ),
+            replacements
+        }
+    );
+
+    return replacements;
+}
+
+export function firstUnknownReplacement(replacements) {
+    for (const replacement of replacements.values()) {
+        if (!replacement.known) {
+            return replacement;
+        }
+    }
+
+    return null;
+}

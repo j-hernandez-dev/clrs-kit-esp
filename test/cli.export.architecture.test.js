@@ -134,16 +134,17 @@ test("exportación CLI/GUI: la identidad app no invade los artefactos temporales
 });
 
 test("exportación CLI/GUI: la clasificación explícita está localizada fuera del AST", async () => {
-    const [service, router, cliExporter, cliValidator, exporter, transaction, descriptor, lockAdapter,
+    const [service, router, cliExporter, cliValidator, exporter, transaction, descriptor, lockAdapter, lockGraph,
         output, host] = await Promise.all([
         source("src/compiler/services/CompilationService.js"),
         source("src/compiler/export/JavaScriptProjectExportRouter.js"),
         source("src/compiler/export/CliJavaScriptProjectExporter.js"),
         source("src/compiler/export/CliJavaScriptProjectValidator.js"),
-        source("src/compiler/export/JavaScriptProjectExporter.js"),
+        source("src/compiler/export/GuiJavaScriptProjectExporter.js"),
         source("src/compiler/export/JavaScriptProjectTransaction.js"),
         source("src/compiler/export/JavaScriptProjectDescriptor.js"),
         source("src/compiler/export/NpmPackageLockAdapter.js"),
+        source("src/infrastructure/npm/NpmLockGraph.js"),
         source("extension/presentation/JavaScriptProjectOutput.js"),
         source("extension/adapters/VSCodeCodeHost.js")
     ]);
@@ -155,10 +156,11 @@ test("exportación CLI/GUI: la clasificación explícita está localizada fuera 
     assert.match(router, /artifact\.exportProfile === JavaScriptExportProfiles\.GUI/u);
     assert.match(exporter, /artifact\.exportProfile !== JavaScriptExportProfiles\.GUI/u);
     assert.match(cliExporter, /createCliJavaScriptProjectDescriptor/u);
-    assert.match(cliExporter, /validCliJavaScriptProjectSnapshot/u);
+    assert.match(cliExporter, /validCliJavaScriptProjectLock/u);
     assert.match(cliValidator, /validCliJavaScriptProjectLock/u);
-    assert.match(cliValidator, /validReachableGraph/u);
-    assert.match(cliValidator, /validStrongIntegrity/u);
+    assert.match(cliValidator, /validNpmLockGraph/u);
+    assert.match(descriptor, /validNpmLockGraph/u);
+    assert.match(lockGraph, /validIntegrity/u);
     assert.match(transaction, /class JavaScriptProjectTransaction/u);
     assert.match(transaction, /\.backup-/u);
     assert.match(descriptor, /JAVASCRIPT_EXPORT_ROOT_DIRECTORY = "app"/u);

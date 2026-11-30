@@ -4,9 +4,9 @@ import {
 import {
     TranspilerError
 } from "../../errors/TranspilerError.js";
-import {
-    parseSource
-} from "../../language/LanguageFrontend.js";
+import { LanguageAnalysis } from "../../language/analysis/LanguageAnalysis.js";
+import { normalizeGenerationContext } from "../GenerationContext.js";
+import { createExecutionGenerationContext, materializeArtifact } from "./ArtifactMaterialization.js";
 import {
     CostAnalysisVisitor
 } from "../../complex/CostAnalysisVisitor.js";
@@ -18,14 +18,11 @@ import {
 } from "../JavaScriptGenerator.js";
 import {
     FileSystemEmitter
-} from "../adapters/FileSystemEmitter.js";
+} from "../../infrastructure/process/FileSystemEmitter.js";
 import {
     NodeProgramRunner
 } from "../adapters/NodeProgramRunner.js";
-import {
-    SemanticAnalyzer
-} from "../../semantic/SemanticAnalyzer.js";
-import { getGuiRuntimeFactorySource } from "../../standard-library/gui/runtime/GuiRuntimeSource.js";
+import { createGuiExportContext } from "../gui/GuiExportContext.js";
 import { JavaScriptExportProfiles, classifyJavaScriptExportProfile } from "../export/JavaScriptExportProfile.js";
 import { JavaScriptProjectExportRouter } from "../export/JavaScriptProjectExportRouter.js";
 import { checkExportCancellation } from "../export/JavaScriptExportError.js";
@@ -50,11 +47,12 @@ export class CompilationService {
         this.costAnalyzerFactory =
             options.costAnalyzerFactory ??
             (() => new CostAnalysisVisitor());
-        this.semanticAnalyzer =
-            options.semanticAnalyzer ??
-            new SemanticAnalyzer();
+        this.languageAnalysis = options.languageAnalysis ?? new LanguageAnalysis({
+            semanticAnalyzer: options.semanticAnalyzer
+        });
         this.runtimePreparation = options.runtimePreparation ?? null;
         this.runtimeSignal = options.runtimeSignal;
+        this.createRunFiles = options.createRunFiles;
         this.projectExporter = options.projectExporter ?? new JavaScriptProjectExportRouter();
     }
 
@@ -69,6 +67,7 @@ export class CompilationService {
         const generator =
             options.generator ??
             this.generator;
+        const generationContext = normalizeGenerationContext(options.generationContext ?? generator.generationContext);
         const {
             userCode,
             generatedCode,
@@ -76,7 +75,8 @@ export class CompilationService {
         } = generator.generate(ast, {
             semanticModel:
                 options.semanticModel,
-            runtimeContext: options.runtimeContext
+            runtimeContext: options.runtimeContext,
+            generationContext
         });
 
         return new CompilationArtifact({
@@ -86,6 +86,7 @@ export class CompilationService {
                 options.temporary ?? false,
             userCode,
             generatedCode,
+            generationContext,
             requiredCapabilities,
             exportProfile: options.exportProfile,
             exportProject: options.exportProject === true,
@@ -113,23 +114,26 @@ export class CompilationService {
         const exportGui = exportProfile === JavaScriptExportProfiles.GUI;
         if (exportGui) {
             // Exportar nunca aprovisiona ni arrastra la instalación privada del editor.
-            runtimeContext = { gui: { moduleUrl: "node-gtk", factorySource: getGuiRuntimeFactorySource() } };
+            runtimeContext = createGuiExportContext();
         }
         if (options.prepareRuntime && semanticModel.gui?.usage.requiresGui && !runtimeContext?.gui && this.runtimePreparation) {
             runtimeContext = await this.runtimePreparation.prepare({ semanticModel, signal: options.signal });
         }
-        if (options.signal?.aborted) {
+        const assertActive = () => {
+            if (!options.signal?.aborted) { return; }
             if (exportGui) { checkExportCancellation(options.signal); }
             throw new LanguageError("La ejecución fue cancelada.", "RuntimeExecutionError", null, {
                 phase: "runtime", code: semanticModel.gui?.usage.requiresGui ? "CLRS_GUI_DEP_CANCELLED" : "CLRS_RUNTIME_CANCELLED"
             });
-        }
+        };
+        assertActive();
 
         const artifact = this.createArtifact(
             ast,
             sourcePath,
             {
                 ...options,
+                generationContext: options.generationContext ?? (options.temporary ? createExecutionGenerationContext() : undefined),
                 semanticModel,
                 runtimeContext,
                 exportProfile
@@ -137,9 +141,7 @@ export class CompilationService {
         );
 
         if (exportProfile) { return this.projectExporter.export(artifact, { signal: options.signal }); }
-        await this.writeArtifact(artifact);
-
-        return artifact;
+        return materializeArtifact(artifact, this.fileEmitter, { createRunFiles: this.createRunFiles, assertActive });
     }
 
     /**
@@ -150,7 +152,7 @@ export class CompilationService {
         sourcePath,
         options = {}
     ) {
-        const { ast } = parseSource(sourceCode);
+        const { ast } = this.languageAnalysis.parse(sourceCode);
 
         return this.compileAST(
             ast,
@@ -172,7 +174,7 @@ export class CompilationService {
             { ...options, signal, temporary: true, prepareRuntime: true }
         );
         const execution =
-            await this.runArtifact(artifact, { signal });
+            await this.runArtifact(artifact, { signal, environment: options.environment });
 
         return {
             artifact,
@@ -180,19 +182,20 @@ export class CompilationService {
         };
     }
 
-    async runArtifact(artifact, { signal } = {}) {
-        return this.programRunner.run({
-            ...(signal ? { signal } : {}),
-            ...(artifact.runtimeNodeCommand ? { command: artifact.runtimeNodeCommand, gui: true } : {}),
-            displayName:
-                artifact.sourceFileName,
-            programPath:
-                artifact.outputPath,
-            cleanupPath:
-                artifact.temporary
-                    ? artifact.outputPath
-                    : null
-        });
+    async runArtifact(artifact, { signal, environment } = {}) {
+        try {
+            return await this.programRunner.run({
+                ...(signal ? { signal } : {}),
+                ...(environment ? { environment } : {}),
+                ...(artifact.runtimeNodeCommand ? { command: artifact.runtimeNodeCommand } : {}),
+                ...(artifact.requiredCapabilities?.includes("gui") ? { gui: true } : {}),
+                displayName: artifact.sourceFileName,
+                programPath: artifact.outputPath,
+                cleanupPath: artifact.temporary && !artifact.ownsTemporaryFiles ? artifact.outputPath : null
+            });
+        } finally {
+            await artifact.releaseTemporaryFiles?.();
+        }
     }
 
     analyzeAST(ast) {
@@ -211,12 +214,11 @@ export class CompilationService {
     }
 
     analyzeSemantics(ast) {
-        return this.semanticAnalyzer
-            .analyze(ast);
+        return this.languageAnalysis.analyzeAST(ast);
     }
 
     analyzeSource(sourceCode) {
-        const { ast } = parseSource(sourceCode);
+        const { ast } = this.languageAnalysis.parse(sourceCode);
 
         return this.analyzeAST(ast);
     }

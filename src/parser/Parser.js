@@ -71,14 +71,14 @@ export class GaddisParser extends CstParser {
   parse(tokens) {
     this.input = tokens;
 
-    const cst = this.program();
-
-    this.reportTrailingInput();
-
-    return {
-      cst,
-      errors: [...this.errors]
-    };
+    try {
+      const cst = this.program();
+      this.reportTrailingInput();
+      return { cst, errors: [...this.errors] };
+    } finally {
+      // El parser compartido conserva las reglas, no los tokens de la última revisión.
+      this.input = [];
+    }
   }
 
   /**

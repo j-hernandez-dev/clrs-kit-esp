@@ -1,12 +1,12 @@
 import {
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     BrokerContractState
-} from "../../src/broker95/core/BrokerContract.js";
+} from "../../src/api/host/broker95.js";
 import {
     createCLRSTestSuite
-} from "../../src/testing/index.js";
+} from "../../src/api/host/testing.js";
 
 export const BROKER_TEST_SOURCE_ID = "broker95";
 
@@ -52,18 +52,17 @@ export class BrokerCLRSTestIntegration {
             return this.ready;
         }
 
-        this.ready = this.gameSession.initialize()
-            .then(() => {
-                this.gameSubscription =
-                    this.gameSession.subscribe(
-                        state => this.#refresh(state)
-                    );
-                return this.#refresh(
-                    this.gameSession.getState()
-                );
-            });
-
-        return this.ready;
+        // El registro se hace una vez: una carga fallida no impide observar
+        // la revisión que la sesión publique al recuperar el almacenamiento.
+        this.gameSubscription ??= this.gameSession.subscribe(state => this.#refresh(state));
+        const attempt = this.gameSession.initialize().then(() => this.disposed
+            ? this.snapshot
+            : this.#refresh(this.gameSession.getState()));
+        this.ready = attempt;
+        void attempt.catch(() => {
+            if (this.ready === attempt) { this.ready = null; }
+        });
+        return attempt;
     }
 
     getSnapshot() {
@@ -98,6 +97,7 @@ export class BrokerCLRSTestIntegration {
             suite: prepared.suite,
             sourceCode: prepared.source.sourceCode,
             sourceVersion: prepared.source.version,
+            sourceUri: prepared.source.documentId,
             caseIds,
             seed: 0,
             signal
@@ -144,6 +144,10 @@ export class BrokerCLRSTestIntegration {
 
     async #prepare(sourceKey) {
         await this.start();
+        if (this.disposed) {
+            throw integrationError("BROKER95_TEST_SOURCE_CLOSED", "Se cerró la fuente de pruebas de BROKER.95.");
+        }
+
         const contract = activeContract(
             this.gameSession.getState()
         );

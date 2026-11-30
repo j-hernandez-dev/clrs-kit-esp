@@ -1,7 +1,8 @@
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
+import { trackDisposable } from "../application/DisposableStore.js";
 
 /**
  * Registra las capacidades de asistencia interactiva del lenguaje.
@@ -34,42 +35,10 @@ export function registerLanguageIntelligence(
     const selector = {
         language: options.languageId
     };
-    const registrations =
-        Object.freeze({
-            completion:
-                vscode.languages
-                    .registerCompletionItemProvider(
-                        selector,
-                        provider
-                    ),
-            hover:
-                vscode.languages
-                    .registerHoverProvider(
-                        selector,
-                        provider
-                    ),
-            signatureHelp:
-                vscode.languages
-                    .registerSignatureHelpProvider(
-                        selector,
-                        provider,
-                        "(",
-                        ","
-                    ),
-            inlayHints:
-                vscode.languages
-                    .registerInlayHintsProvider(
-                        selector,
-                        provider
-                    )
-        });
-
-    lifecycle.add(
-        registrations.completion,
-        registrations.hover,
-        registrations.signatureHelp,
-        registrations.inlayHints
-    );
-
-    return registrations;
+    return Object.freeze({
+        completion: trackDisposable(lifecycle, vscode.languages.registerCompletionItemProvider(selector, provider)),
+        hover: trackDisposable(lifecycle, vscode.languages.registerHoverProvider(selector, provider)),
+        signatureHelp: trackDisposable(lifecycle, vscode.languages.registerSignatureHelpProvider(selector, provider, "(", ",")),
+        inlayHints: trackDisposable(lifecycle, vscode.languages.registerInlayHintsProvider(selector, provider))
+    });
 }

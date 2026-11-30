@@ -1,5 +1,6 @@
 import { buildNode } from "./NodeBuilder.js";
 import { buildEdge } from "./EdgeBuilder.js";
+import { escapeMermaidLabel } from "./MermaidLabel.js";
 
 
 /**
@@ -32,7 +33,7 @@ export function buildSubgraph({
 
     const output = [
 
-        `subgraph ${id}["${title}"]`,
+        `subgraph ${id}["${escapeMermaidLabel(title)}"]`,
 
         `    direction ${direction}`
 
@@ -64,21 +65,6 @@ export function buildSubgraph({
 
 }
 
-
-
-/**
- * Escapa caracteres especiales para Mermaid.
- */
-function escapeLabel(text) {
-
-    return String(text)
-
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "#quot;");
-
-}
 
 
 /**

@@ -1,7 +1,7 @@
 import {
     BROKER_DEFAULT_AUDIO_PREFERENCES,
     normalizeBrokerAudioPreferences
-} from "../../../../src/broker95/configuration/BrokerSettings.js";
+} from "../../../../src/api/shared/broker95.js";
 import {
     getBroker95SoundRecipe
 } from "./Broker95SoundCatalog.js";

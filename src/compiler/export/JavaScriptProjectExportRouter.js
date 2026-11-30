@@ -1,7 +1,7 @@
 import { CliJavaScriptProjectExporter } from "./CliJavaScriptProjectExporter.js";
 import { JavaScriptExportError } from "./JavaScriptExportError.js";
 import { JavaScriptExportProfiles } from "./JavaScriptExportProfile.js";
-import { JavaScriptProjectExporter } from "./JavaScriptProjectExporter.js";
+import { GuiJavaScriptProjectExporter } from "./GuiJavaScriptProjectExporter.js";
 
 /**
  * Frontera única de exportación permanente con implementaciones transaccionales
@@ -10,7 +10,7 @@ import { JavaScriptProjectExporter } from "./JavaScriptProjectExporter.js";
 export class JavaScriptProjectExportRouter {
     constructor(options = {}) {
         this.cliExporter = options.cliExporter ?? new CliJavaScriptProjectExporter(options);
-        this.guiExporter = options.guiExporter ?? new JavaScriptProjectExporter(options);
+        this.guiExporter = options.guiExporter ?? new GuiJavaScriptProjectExporter(options);
     }
 
     async export(artifact, options = {}) {

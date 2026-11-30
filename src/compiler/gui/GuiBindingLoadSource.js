@@ -1,4 +1,4 @@
-import { getGuiEnvironmentSource } from "../../standard-library/gui/runtime/GuiEnvironmentProbe.js";
+import { getGuiEnvironmentSource } from "../../runtime/gui/GuiEnvironmentProbe.js";
 import { GUI_ERROR_MESSAGES } from "../../standard-library/gui/GuiErrors.js";
 
 const START_MARKER = "/* CLRS_GUI_BINDING_LOAD:v1:start */";

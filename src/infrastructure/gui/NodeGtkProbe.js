@@ -1,5 +1,5 @@
 import { GuiDependencyError, checkGuiCancellation } from "./GuiDependencyError.js";
-import { createGuiProbeRequest, decodeGuiProbeResult } from "../../standard-library/gui/runtime/GuiEnvironmentProbe.js";
+import { createGuiProbeRequest, decodeGuiProbeResult } from "../../runtime/gui/GuiEnvironmentProbe.js";
 
 export class NodeGtkProbe {
     constructor(processAdapter) { this.process = processAdapter; }

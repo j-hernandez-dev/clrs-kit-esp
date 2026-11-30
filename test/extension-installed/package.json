@@ -1,0 +1,7 @@
+{
+  "name": "clrs-release-probe",
+  "publisher": "clrs-test",
+  "version": "0.0.0",
+  "private": true,
+  "engines": { "vscode": "^1.125.0" }
+}

@@ -27,12 +27,7 @@ import {
     createDocumentColorResolver,
     getColorAppearance
 } from "../themes/presets/VSCodeTheme.js";
-import {
-    renderMermaid
-} from "../renderer/MermaidRenderer.js";
-import {
-    generateDiagram
-} from "../builders/DiagramGenerator.js";
+import { startMermaidDiagramRender } from "../renderer/MermaidRenderer.js";
 import {
     DEFAULT_DIRECTION
 } from "../config/Directions.js";
@@ -52,11 +47,11 @@ import {
 import {
     findDiagramNodeAtLocation,
     getDiagramNodes
-} from "../interaction/DiagramSelection.js";
+} from "../../../src/api/shared/visualization.js";
 import {
     DIAGRAM_ENTITY_TYPES,
     findDiagramEntityByIdentity
-} from "../visitor/DiagramEditableIdentity.js";
+} from "../../../src/api/shared/visualization.js";
 import {
     ALL_DIAGRAM_SCOPE,
     focusDiagram,
@@ -71,12 +66,13 @@ import {
     createDiagramPlaybackTrace,
     findDiagramExecutionNode,
     projectDiagramExecutionEdges
-} from "../execution/DiagramExecutionProjection.js";
+} from "../../../src/api/shared/visualization.js";
 import { createDiagramPlaybackAnimation, getDiagramPlaybackDuration } from "../execution/DiagramPlaybackAnimation.js";
 import { moveDiagramPlaybackIndex } from "../execution/DiagramPlaybackNavigation.js";
 
 export default function DiagramPreview({
     model,
+    renderedDocumentVersion,
     activeLocation = null,
     onNodeSelect = null,
     selectedEntityId = null,
@@ -295,27 +291,14 @@ export default function DiagramPreview({
             ?.ownerDocument ??
         globalThis.document ??
         null;
-    const themeConfig = getTheme(
-        themeName,
-        {
-            resolveColor:
-                createDocumentColorResolver(
-                    ownerDocument
-                )
-        }
-    );
+    const theme = useMemo(() => ({ revision: themeRevision, config: getTheme(themeName, {
+        resolveColor: createDocumentColorResolver(ownerDocument)
+    }) }), [themeName, ownerDocument, themeRevision]);
+    const themeConfig = theme.config;
     const canvasBackground =
         themeConfig.theme
             ?.canvas?.background ??
         "#FFFFFF";
-    const themeKey =
-        `${themeRevision}:` +
-        JSON.stringify(themeConfig);
-    const diagram = generateDiagram({
-        ...focusedModel,
-        direction,
-        theme: themeConfig.theme
-    });
 
     useEffect(() => {
         if (
@@ -460,85 +443,38 @@ export default function DiagramPreview({
 
     useEffect(() => {
         if (
-            !diagram ||
+            !focusedModel ||
             !containerRef.current
         ) {
             return undefined;
         }
 
-        let cancelled = false;
-        let renderedViewport = null;
-
-        disposeRenderedBindings();
-
-        void renderMermaid({
+        const render = startMermaidDiagramRender({
             container: containerRef.current,
-            diagram,
+            model: focusedModel,
             themeConfig,
             connectionStyle,
-            direction
-        }).then(result => {
-            if (cancelled) {
-                result?.viewport?.dispose();
-                return;
-            }
-
-            if (!result) {
-                return;
-            }
-
-            const {
-                svgElement,
-                viewport
-            } = result;
-
-            renderedViewport = viewport;
-            svgElementRef.current =
-                svgElement;
-            viewportRef.current = viewport;
-            interactionRef.current =
-                bindDiagramInteractions({
+            direction,
+            documentVersion: renderedDocumentVersion,
+            onRendered({ svgElement, viewport }) {
+                svgElementRef.current = svgElement;
+                viewportRef.current = viewport;
+                interactionRef.current = bindDiagramInteractions({
                     svgElement,
                     diagram: focusedModel,
                     onNodeSelect,
                     onEntitySelect
                 });
-
-            highlightDiagramLocation({
-                svgElement,
-                diagram: focusedModel,
-                location:
-                    activeLocationRef.current
-            });
-            highlightDiagramSearch({
-                svgElement,
-                ...searchStateRef.current
-            });
-            highlightDiagramEntitySelection({
-                svgElement,
-                diagram: focusedModel,
-                identityId:
-                    selectedEntityIdRef.current
-            });
-            highlightDiagramDiagnostics({
-                svgElement,
-                diagram: focusedModel,
-                diagnostics:
-                    diagnosticsRef.current
-            });
-            highlightDiagramCoverage({
-                svgElement,
-                diagram: focusedModel,
-                coverage:
-                    testCoverageRef.current
-            });
-            setRenderRevision(
-                revision => revision + 1
-            );
+                highlightDiagramLocation({ svgElement, diagram: focusedModel, location: activeLocationRef.current });
+                highlightDiagramSearch({ svgElement, ...searchStateRef.current });
+                highlightDiagramEntitySelection({ svgElement, diagram: focusedModel, identityId: selectedEntityIdRef.current });
+                highlightDiagramDiagnostics({ svgElement, diagram: focusedModel, diagnostics: diagnosticsRef.current });
+                highlightDiagramCoverage({ svgElement, diagram: focusedModel, coverage: testCoverageRef.current });
+                setRenderRevision(revision => revision + 1);
+            }
         });
 
         return () => {
-            cancelled = true;
             playbackAnimationRef.current?.cancel();
             interactionRef.current
                 ?.dispose?.();
@@ -546,24 +482,18 @@ export default function DiagramPreview({
             minimapBindingRef.current
                 ?.dispose?.();
             minimapBindingRef.current = null;
-            renderedViewport?.dispose();
-
-            if (
-                viewportRef.current ===
-                    renderedViewport
-            ) {
-                viewportRef.current = null;
-                svgElementRef.current = null;
-            }
+            render.dispose();
+            viewportRef.current = null;
+            svgElementRef.current = null;
         };
     }, [
-        diagram,
-        themeKey,
+        themeConfig,
         focusedModel,
         onNodeSelect,
         onEntitySelect,
         connectionStyle,
-        direction
+        direction,
+        renderedDocumentVersion
     ]);
 
     useEffect(() => {
@@ -1063,19 +993,6 @@ export default function DiagramPreview({
         </div>
     );
 
-    function disposeRenderedBindings() {
-        playbackAnimationRef.current?.cancel();
-        interactionRef.current
-            ?.dispose?.();
-        interactionRef.current = null;
-        minimapBindingRef.current
-            ?.dispose?.();
-        minimapBindingRef.current = null;
-        viewportRef.current
-            ?.dispose?.();
-        viewportRef.current = null;
-        svgElementRef.current = null;
-    }
 }
 
 const EMPTY_EXECUTION_TRACE = Object.freeze({

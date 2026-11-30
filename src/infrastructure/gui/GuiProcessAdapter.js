@@ -1,17 +1,15 @@
 import { spawn } from "node:child_process";
-import path from "node:path";
 import { GuiDependencyError, checkGuiCancellation } from "./GuiDependencyError.js";
+import { createProgramEnvironment } from "../process/ProcessEnvironment.js";
+import { appendProcessOutput, spawnProcess, terminateProcess } from "../process/NodeProcessLifecycle.js";
 
-export function guiProcessEnvironment(environment = process.env) {
-    return Object.fromEntries(Object.entries(environment).filter(([key]) =>
-        !["NODE_PATH", "NODE_OPTIONS", "ELECTRON_RUN_AS_NODE"].includes(key.toUpperCase())));
-}
+export { createProgramEnvironment as guiProcessEnvironment };
 
 /** Procesos acotados; no ejecuta comandos construidos para un shell. */
 export class GuiProcessAdapter {
     constructor(options = {}) {
         this.spawn = options.spawn ?? spawn;
-        this.environment = guiProcessEnvironment(options.environment);
+        this.environment = createProgramEnvironment(options.environment);
         this.platform = options.platform ?? process.platform;
     }
 
@@ -31,25 +29,26 @@ export class GuiProcessAdapter {
             const stop = error => {
                 if (settled || terminationError) { return; }
                 terminationError = error;
-                if (this.platform === "win32" && child.pid) {
-                    const killer = this.spawn(path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"),
-                        ["/PID", String(child.pid), "/T", "/F"], { shell: false, windowsHide: true, stdio: "ignore" });
-                    killer.on("error", () => child.kill("SIGKILL"));
-                    killer.on("close", code => { if (code !== 0) { child.kill("SIGKILL"); } });
+                const terminate = (signal, treeOnWindows = false) => terminateProcess(child, {
+                    signal, grouped: this.platform !== "win32", treeOnWindows,
+                    platform: this.platform, environment: this.environment
+                });
+                if (this.platform === "win32") {
+                    terminate("SIGKILL", true);
                 } else {
-                    try { process.kill(-child.pid, "SIGTERM"); } catch { child.kill("SIGTERM"); }
-                    forced = setTimeout(() => {
-                        try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); }
-                    }, 500);
+                    forced = setTimeout(() => terminate("SIGKILL"), 500);
+                    terminate("SIGTERM");
                 }
             };
             const abort = () => stop(new GuiDependencyError("CLRS_GUI_DEP_CANCELLED"));
             try {
-                child = this.spawn(command, args, { cwd, env: this.environment, shell: false,
+                child = spawnProcess(this.spawn, command, args, { cwd, env: this.environment,
                     windowsHide: true, detached: this.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
             } catch (error) { finish(error); return; }
-            child.stdout.on("data", chunk => { stdout = (stdout + chunk).slice(-65_536); });
-            child.stderr.on("data", chunk => { stderr = (stderr + chunk).slice(-65_536); });
+            child.stdout?.setEncoding?.("utf8");
+            child.stderr?.setEncoding?.("utf8");
+            child.stdout?.on("data", chunk => { stdout = appendProcessOutput(stdout, chunk, 65_536, undefined, true); });
+            child.stderr?.on("data", chunk => { stderr = appendProcessOutput(stderr, chunk, 65_536, undefined, true); });
             child.once("error", error => finish(error));
             child.once("close", code => finish(null, code));
             signal?.addEventListener("abort", abort, { once: true });

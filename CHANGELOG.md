@@ -4,6 +4,14 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+## [2.0.5] - 2026-11-29
+
+- Reorganized the extension, language analysis, and execution, debugging, and testing services into modules with explicit boundaries and isolated lifecycles. Existing CLRS syntax, commands, and project formats are preserved.
+- Hardened Workspace Trust, Host–Webview messages, SVG handling, and transactional export and persistence. Kept CLI and GUI export layouts and existing BROKER.95 snapshots compatible.
+- Separated flowchart editing and playback from rendering and split cost and complexity analysis into focused modules. Added regression checks for source revisions, concurrent sessions, and incomplete analysis evidence.
+- Isolated CIPHER transport and provider credentials, connected LM Studio model discovery, and reduced the Learning request size for 8K local contexts while retaining the full curriculum in the Host.
+- Added release checks against the public-contract baseline and verified the VSIX from a clean VS Code profile.
+
 ## [2.0.4] - 2026-09-17
 
 - Preserved the canonical CLRS literals `VERDAD` and `FALSO` in flowchart labels and editable node values. Accepting an unchanged assignment, condition, loop or return no longer reintroduces the invalid presentation-only words `Verdadero` or `Falso` into source code.

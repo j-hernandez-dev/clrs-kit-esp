@@ -1,3 +1,6 @@
+import { trustedTestCapabilities } from "./support/trusted-workspace.js";
+import { parseSource } from "../src/language/LanguageFrontend.js";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -286,6 +289,7 @@ test("CodeCommandController coordina terminal, generación y portapapeles", asyn
     };
     const controller =
         new CodeCommandController({
+            capabilities: trustedTestCapabilities,
             host,
             presenter,
             generateJavaScriptUseCase: {
@@ -376,6 +380,7 @@ test("CodeCommandController ejecuta un documento enlazado sin depender del edito
     };
     const controller =
         new CodeCommandController({
+            capabilities: trustedTestCapabilities,
             host: {
                 getActiveDocument: () => null,
                 getWorkspaceRoot: () => null,
@@ -435,6 +440,7 @@ test("CodeCommandController ejecuta un documento enlazado sin depender del edito
 
 test("DiagramCommandController gestiona panel, mensajes y limpieza", async () => {
     const messages = [];
+    const validSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
     const resources = [];
     const panel = {
         revealCount: 0,
@@ -512,7 +518,7 @@ test("DiagramCommandController gestiona panel, mensajes y limpieza", async () =>
         async saveSvg(svg) {
             assert.equal(
                 svg,
-                "<svg></svg>"
+                validSvg
             );
             return true;
         }
@@ -528,6 +534,7 @@ test("DiagramCommandController gestiona panel, mensajes y limpieza", async () =>
     };
     const controller =
         new DiagramCommandController({
+            capabilities: trustedTestCapabilities,
             host,
             presenter,
             executionTraceService: {
@@ -557,6 +564,7 @@ test("DiagramCommandController gestiona panel, mensajes y limpieza", async () =>
 
     const opened =
         await controller.toggleDiagram({});
+    const request = message => controller.handlePanelMessage({ documentVersion: null, ...message }, panel);
     await panel.messageListener({
         type: "webview-ready"
     });
@@ -565,40 +573,13 @@ test("DiagramCommandController gestiona panel, mensajes y limpieza", async () =>
     });
     const exported =
         await controller.exportSvg();
-    const navigated =
-        await controller
-            .handlePanelMessage({
-                type: "navigate",
-                location: selection
-            });
-    const saved =
-        await controller
-            .handlePanelMessage({
-                type: "svg",
-                svg:
-                    "<svg></svg>"
-            });
-    const savedDocument =
-        await controller
-            .handlePanelMessage({
-                type: "save-document"
-            });
-    const executedDocument =
-        await controller
-            .handlePanelMessage({
-                type: "execute-document"
-            });
-    const stoppedDocument =
-        await controller
-            .handlePanelMessage({
-                type: "stop-document"
-            });
-    const ignoredDebugCommand =
-        await controller
-            .handlePanelMessage({
-                type: "debug-command",
-                action: "next"
-            });
+    const ticket = messages.find(message => message.type === "export-svg");
+    const navigated = await request({ type: "navigate", location: selection });
+    const saved = await request({ type: "svg", requestId: ticket.requestId, svg: validSvg });
+    const savedDocument = await request({ type: "save-document" });
+    const executedDocument = await request({ type: "execute-document" });
+    const stoppedDocument = await request({ type: "stop-document" });
+    const ignoredDebugCommand = await request({ type: "debug-command", action: "next" });
     panel.disposeListener();
     controller.dispose();
 
@@ -633,38 +614,12 @@ test("DiagramCommandController gestiona panel, mensajes y limpieza", async () =>
         executedDocuments[0].fileName,
         "programa.clrs"
     );
-    assert.deepEqual(
-        messages,
-        [
-            {
-                type: "source",
-                source: sourceCode,
-                sourceOrigin: {
-                    startLine: 1,
-                    startColumn: 1
-                },
-                documentVersion: null,
-                wholeDocument: true,
-                semanticDiagnostics: [],
-                selection
-            },
-            {
-                type: "source",
-                source: sourceCode,
-                sourceOrigin: {
-                    startLine: 1,
-                    startColumn: 1
-                },
-                documentVersion: null,
-                wholeDocument: true,
-                semanticDiagnostics: [],
-                selection
-            },
-            {
-                type: "export-svg"
-            }
-        ]
-    );
+    assert.deepEqual(messages.map(message => message.type), ["diagram-model", "diagram-model", "export-svg"]);
+    assert.equal(messages[0].projection, messages[1].projection, "La misma revisión reutiliza la proyección.");
+    assert.equal(messages[0].projection.status, "ready");
+    assert.equal(Object.hasOwn(messages[0], "source"), false);
+    assert.deepEqual(messages[0].selection, selection);
+    assert.deepEqual(messages[2], { type: "export-svg", documentVersion: null, requestId: ticket.requestId });
     assert.deepEqual(
         notices,
         [
@@ -718,6 +673,7 @@ test("DiagramCommandController conserva el panel vinculado al documento", async 
     };
     const controller =
         new DiagramCommandController({
+            capabilities: trustedTestCapabilities,
             host: {
                 getActiveDocument: () =>
                     activeDocument,
@@ -769,7 +725,8 @@ test("DiagramCommandController conserva el panel vinculado al documento", async 
     controller.dispose();
 });
 
-test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear la fuente", () => {
+test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear el modelo", () => {
+    let analysisVersion = 7;
     const messages = [];
     const resources = [];
     const rawDocument = {
@@ -783,7 +740,7 @@ test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear la
     };
     const document = {
         document: rawDocument,
-        version: 7,
+        get version() { return rawDocument.version; },
         getSource: () => rawDocument.getText(),
         getSourceOrigin: () => ({
             startLine: 1,
@@ -794,6 +751,7 @@ test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear la
     };
     const controller =
         new DiagramCommandController({
+            capabilities: trustedTestCapabilities,
             host: {
                 getActiveDocument: () => document,
                 createPanel: () => null,
@@ -824,6 +782,9 @@ test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear la
                     );
 
                     return {
+                        version: analysisVersion,
+                        sourceCode: rawDocument.getText(),
+                        ast: parseSource(rawDocument.getText()).ast,
                         diagnostics: [
                             {
                                 code:
@@ -834,7 +795,9 @@ test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear la
                                 severity: "error",
                                 location: {
                                     startLine: 2,
-                                    startColumn: 14
+                                    startColumn: 14,
+                                    endLine: 2,
+                                    endColumn: 20
                                 }
                             },
                             {
@@ -849,23 +812,23 @@ test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear la
             initialSourceDelay: 0
         });
 
-    controller.postSource(
-        {
-            postMessage(message) {
-                messages.push(message);
-            }
-        },
-        document
-    );
+    const panel = {
+        postMessage(message) {
+            messages.push(message);
+        }
+    };
+    controller.panel = panel;
+    controller.document = document;
+    controller.postDiagramModel(panel, document);
+    rawDocument.version = 8;
+    analysisVersion = 6;
+    assert.equal(controller.postDiagramModel(panel, document), false);
     controller.dispose();
 
     assert.equal(messages.length, 1);
-    assert.equal(
-        messages[0].source,
-        rawDocument.getText()
-    );
+    assert.equal(messages[0].projection.status, "ready");
     assert.deepEqual(
-        messages[0].semanticDiagnostics,
+        messages[0].projection.semanticDiagnostics,
         [{
             code: "CLRS_SEMANTIC_UNDEFINED",
             message:
@@ -874,7 +837,9 @@ test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear la
             severity: "error",
             location: {
                 startLine: 2,
-                startColumn: 14
+                startColumn: 14,
+                endLine: 2,
+                endColumn: 20
             }
         }]
     );
@@ -945,6 +910,7 @@ test("DiagramCommandController aplica una edición correlacionada y responde al 
     };
     const controller =
         new DiagramCommandController({
+            capabilities: trustedTestCapabilities,
             host,
             presenter: {
                 info(message) {
@@ -955,9 +921,9 @@ test("DiagramCommandController aplica una edición correlacionada y responde al 
                 }
             },
             editingService: {
-                plan(request) {
+                planFromProjection(capture, request) {
                     assert.equal(
-                        request.documentVersion,
+                        capture.documentVersion,
                         9
                     );
                     assert.equal(
@@ -1039,6 +1005,7 @@ test("DiagramCommandController agrupa y reenvía pasos de ejecución", async () 
     };
     const controller =
         new DiagramCommandController({
+            capabilities: trustedTestCapabilities,
             host: {
                 getActiveDocument: () =>
                     document,
@@ -1166,6 +1133,7 @@ test("DiagramCommandController publica y descarta cobertura según la versión e
         }
     };
     const controller = new DiagramCommandController({
+        capabilities: trustedTestCapabilities,
         host: {
             getActiveDocument: () => document,
             createPanel: () => panel,

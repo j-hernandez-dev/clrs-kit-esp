@@ -14,7 +14,7 @@ import { AsymptoticSizeNormalizer } from "../src/complex/asymptotic/AsymptoticSi
 import { guiPropertyCost, GUI_VOLUME_MEASURE } from "../src/standard-library/gui/GuiCostCatalog.js";
 import { GUI_DATA_VALUE } from "../src/complex/gui/GuiCostMeasures.js";
 import { simplifyCostExpression } from "../src/complex/algebra/CostExpressionSimplifier.js";
-import { getGuiRuntimeFactorySource } from "../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 import { getStandardLibraryContractHelp } from "../src/standard-library/index.js";
 
 const analyze = source => new CostAnalysisVisitor().costAnalysis(parseSource(source).ast);

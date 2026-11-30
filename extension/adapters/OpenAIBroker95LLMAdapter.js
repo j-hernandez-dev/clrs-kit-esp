@@ -1,7 +1,12 @@
 import {
+    createBrokerHttpAbortScope,
+    finalizeBrokerCompletionPayload,
+    readBrokerHttpResponseText
+} from "./BrokerHttpTransport.js";
+import {
     requireFunction,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     BrokerLLMCredentialKind,
     BrokerLLMFinishReason,
@@ -13,17 +18,13 @@ import {
     BrokerLLMProtocolError,
     createBrokerLLMTransportResult,
     normalizeBrokerLLMFinishReason,
-    parseBrokerLLMProviderJson
-} from "../../src/broker95/llm/index.js";
-import {
+    parseBrokerLLMProviderJson,
     brokerLLMCompletionTokenBudget,
     createBrokerLLMOperationMessage,
     createBrokerLLMStructuredResponseDefinition,
-    createBrokerLLMSystemInstruction
-} from "../../src/broker95/llm/BrokerLLMPrompt.js";
-import {
+    createBrokerLLMSystemInstruction,
     BrokerLlmAvailabilityError
-} from "../../src/broker95/llm/BrokerLlmAvailability.js";
+} from "../../src/api/host/broker95-llm.js";
 import {
     BrokerSSEReaderError,
     brokerSSEReader
@@ -336,7 +337,7 @@ export class OpenAIBroker95LLMAdapter extends BrokerLLMPort {
     }
 
     async #fetch(url, init, parentSignal, operation) {
-        const scope = createAbortScope(
+        const scope = createBrokerHttpAbortScope(
             parentSignal,
             this.timeoutMs
         );
@@ -496,13 +497,13 @@ export function createOpenAIResponsePayload(request, model) {
             schema: structured.schema
         });
 
-    return Object.freeze({
+    return finalizeBrokerCompletionPayload(request, {
         model,
         instructions: createBrokerLLMSystemInstruction(request),
         input: createBrokerLLMOperationMessage(request),
         text: Object.freeze({ format }),
         max_output_tokens:
-            brokerLLMCompletionTokenBudget(request.operation),
+            brokerLLMCompletionTokenBudget(request),
         stream: request.stream,
         store: false
     });
@@ -606,7 +607,7 @@ async function readOpenAIJson(response, operation) {
         );
     }
 
-    const text = await response.text();
+    const text = await readBrokerHttpResponseText(response);
     return parseBrokerLLMProviderJson(text, {
         providerId: BrokerLLMProviderId.OPENAI,
         operation,
@@ -670,39 +671,6 @@ function responseIdentifier(response, payload) {
     return payload?.id ??
         response?.headers?.get?.("x-request-id") ??
         null;
-}
-
-function createAbortScope(parentSignal, timeoutMs) {
-    const controller = new AbortController();
-    let timedOut = false;
-    const abortFromParent = () => controller.abort();
-
-    if (parentSignal?.aborted) {
-        controller.abort();
-    } else {
-        parentSignal?.addEventListener?.(
-            "abort",
-            abortFromParent,
-            { once: true }
-        );
-    }
-
-    const timeout = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-    }, timeoutMs);
-
-    return Object.freeze({
-        signal: controller.signal,
-        timedOut: () => timedOut,
-        dispose() {
-            clearTimeout(timeout);
-            parentSignal?.removeEventListener?.(
-                "abort",
-                abortFromParent
-            );
-        }
-    });
 }
 
 function httpError(status, operation) {

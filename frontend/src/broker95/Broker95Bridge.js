@@ -2,7 +2,8 @@ import {
     BrokerWebviewMessageType,
     createBrokerWebviewMessage,
     parseBrokerHostMessage
-} from "../../../src/broker95/protocol/index.js";
+} from "../../../src/api/shared/broker95-protocol.js";
+import { isWebviewHostEvent } from "../extension/WebviewHostEvents.js";
 
 export class Broker95Bridge {
 
@@ -41,7 +42,7 @@ export class Broker95Bridge {
         this.onMessage = null;
         this.onError = null;
         this.messageListener = event => {
-            this.#acceptHostMessage(event?.data);
+            if (isWebviewHostEvent(event, this.eventTarget)) { this.#acceptHostMessage(event.data); }
         };
     }
 

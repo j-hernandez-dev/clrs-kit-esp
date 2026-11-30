@@ -1,3 +1,4 @@
+import { BrokerPersistenceQueue } from "../persistence/BrokerPersistenceQueue.js";
 import {
     requireFunction,
     requirePort
@@ -56,8 +57,7 @@ export class BrokerGameSession {
             console;
         this.state = null;
         this.loadResult = null;
-        this.initialization = null;
-        this.queue = Promise.resolve();
+        this.persistence = new BrokerPersistenceQueue();
         this.listeners = new Set();
         this.disposed = false;
     }
@@ -65,14 +65,10 @@ export class BrokerGameSession {
     initialize() {
         this.#requireActive();
 
-        if (!this.initialization) {
-            this.initialization =
-                this.#enqueue(
-                    () => this.#load()
-                );
-        }
-
-        return this.initialization;
+        return this.persistence.initialize(() => {
+            this.#requireActive();
+            return this.#load();
+        });
     }
 
     getState() {
@@ -107,7 +103,7 @@ export class BrokerGameSession {
         );
         await this.initialize();
 
-        return this.#enqueue(async () => {
+        return this.persistence.run(async () => {
             this.#requireActive();
             const current = this.state;
 
@@ -366,20 +362,6 @@ export class BrokerGameSession {
                 }
             }
         }
-    }
-
-    #enqueue(operation) {
-        const result = this.queue.then(
-            operation,
-            operation
-        );
-
-        this.queue = result.then(
-            () => undefined,
-            () => undefined
-        );
-
-        return result;
     }
 
     #requireActive() {

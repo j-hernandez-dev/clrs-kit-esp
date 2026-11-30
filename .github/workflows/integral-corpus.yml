@@ -56,11 +56,32 @@ jobs:
 
       - name: Ejecutar corpus integral en Linux
         if: runner.os == 'Linux'
-        run: xvfb-run -a npm run test:corpus
+        run: xvfb-run -a npm run release:check
 
       - name: Ejecutar corpus integral
         if: runner.os != 'Linux'
-        run: npm run test:corpus
+        run: npm run release:check
+
+      # La compilación y el corpus ya pasaron en este mismo job.
+      - name: Empaquetar VSIX
+        if: matrix.node == 24
+        run: node scripts/package-vsix.mjs
+
+      - name: Instalar y probar el VSIX en un perfil limpio (Linux)
+        if: matrix.node == 24 && runner.os == 'Linux'
+        run: xvfb-run -a npm run release:verify-vsix
+
+      - name: Instalar y probar el VSIX en un perfil limpio
+        if: matrix.node == 24 && runner.os != 'Linux'
+        run: npm run release:verify-vsix
+
+      - name: Conservar VSIX validado como artefacto de CI
+        if: matrix.node == 24
+        uses: actions/upload-artifact@v4
+        with:
+          name: vsix-${{ matrix.os }}-node24
+          path: dist/*.vsix
+          if-no-files-found: error
 
   gui-native:
     name: GTK real · Windows x64 · Node.js 24
@@ -136,6 +157,18 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Preparar GTK 4 del host Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libgirepository1.0-dev xvfb xauth
+      - name: Preparar GTK 4 del host macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install gtk4 libadwaita adwaita-icon-theme
+          brew_prefix="$(brew --prefix)"
+          echo "GI_TYPELIB_PATH=$brew_prefix/lib/girepository-1.0" >> "$GITHUB_ENV"
+          echo "XDG_DATA_DIRS=$brew_prefix/share:/usr/local/share:/usr/share" >> "$GITHUB_ENV"
       - name: Build y dos arranques del portable en Windows/macOS
         if: runner.os != 'Linux'
         run: npm run test:gui:portable-build:native -- test/fixtures/gui/portable-build-ci.json

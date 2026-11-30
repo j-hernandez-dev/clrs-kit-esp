@@ -1,3 +1,5 @@
+import { trustedTestCapabilities } from "./support/trusted-workspace.js";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -72,7 +74,7 @@ test("la sesión DAP controla breakpoints, avance y frame fuente", () => {
             messageEmitter: emitter,
             executionTraceService:
                 traceService,
-            launchProgram(configuration) {
+            launchProgram(configuration, owner) {
                 launchedConfiguration =
                     configuration;
                 trace = traceService.start({
@@ -81,7 +83,7 @@ test("la sesión DAP controla breakpoints, avance y frame fuente", () => {
                     documentVersion:
                         configuration
                             .__clrsDocumentVersion
-                });
+                }, { owner });
                 return { controlSession };
             },
             logger: silentLogger()
@@ -372,7 +374,7 @@ test("valida breakpoints avanzados y conserva IDs entre reconfiguraciones", () =
             createMessageEmitter(messages),
         executionTraceService:
             traceService,
-        launchProgram(configuration) {
+        launchProgram(configuration, owner) {
             launchedConfiguration =
                 configuration;
             traceService.start({
@@ -380,7 +382,7 @@ test("valida breakpoints avanzados y conserva IDs entre reconfiguraciones", () =
                     configuration.program,
                 documentVersion: 1,
                 debug: true
-            });
+            }, { owner });
 
             return {
                 controlSession: {
@@ -508,7 +510,7 @@ test("una fuente ajena no borra los breakpoints del programa activo", () => {
             createMessageEmitter(messages),
         executionTraceService:
             traceService,
-        launchProgram(configuration) {
+        launchProgram(configuration, owner) {
             launchedConfiguration =
                 configuration;
             traceService.start({
@@ -516,7 +518,7 @@ test("una fuente ajena no borra los breakpoints del programa activo", () => {
                     configuration.program,
                 documentVersion: 1,
                 debug: true
-            });
+            }, { owner });
 
             return {
                 controlSession: {
@@ -596,13 +598,13 @@ test("detener DAP cancela la traza y espera el cierre real del runtime", () => {
             createMessageEmitter(messages),
         executionTraceService:
             traceService,
-        launchProgram(configuration) {
+        launchProgram(configuration, owner) {
             trace = traceService.start({
                 sourcePath:
                     configuration.program,
                 documentVersion: 1,
                 debug: true
-            });
+            }, { owner });
 
             return {
                 controlSession: {
@@ -704,6 +706,7 @@ test("el proveedor crea y completa configuraciones CLRS sin launch.json", () => 
     };
     const provider =
         new CLRSDebugConfigurationProvider({
+            capabilities: trustedTestCapabilities,
             host: {
                 getActiveDocument() {
                     return activeDocument;
@@ -788,6 +791,7 @@ test("el comando guarda el documento y solicita una sesión CLRS", async () => {
     };
     const controller =
         new DebugCommandController({
+            capabilities: trustedTestCapabilities,
             host: {
                 getActiveDocument() {
                     return document;

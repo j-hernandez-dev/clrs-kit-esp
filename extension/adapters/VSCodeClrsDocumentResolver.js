@@ -1,3 +1,5 @@
+import { createDisposableGroup } from "../application/DisposableStore.js";
+
 /**
  * Conserva el último editor CLRS mientras una vista nativa de VS Code, como
  * un Walkthrough, ocupa el área del editor y activeTextEditor queda vacío.
@@ -8,41 +10,20 @@ export class VSCodeClrsDocumentResolver {
         this.vscode = vscodeApi;
         this.languageId = languageId;
         this.lastEditor = null;
-        this.resources = [];
-
         this.#remember(
             this.vscode.window.activeTextEditor
         );
 
-        const editorSubscription =
-            this.vscode.window
-                .onDidChangeActiveTextEditor?.(
-                    editor => this.#remember(
-                        editor,
-                        { clearForOtherLanguage: true }
-                    )
-                );
-        const closeSubscription =
-            this.vscode.workspace
-                .onDidCloseTextDocument?.(
-                    document => {
-                        if (
-                            this.lastEditor?.document ===
-                                document
-                        ) {
-                            this.lastEditor = null;
-                        }
-                    }
-                );
-
-        for (const resource of [
-            editorSubscription,
-            closeSubscription
-        ]) {
-            if (resource?.dispose) {
-                this.resources.push(resource);
-            }
-        }
+        this.resources = createDisposableGroup(scope => {
+            scope.add(this.vscode.window.onDidChangeActiveTextEditor?.(
+                editor => this.#remember(editor, { clearForOtherLanguage: true })
+            ));
+            scope.add(this.vscode.workspace.onDidCloseTextDocument?.(document => {
+                if (this.lastEditor?.document === document) {
+                    this.lastEditor = null;
+                }
+            }));
+        });
     }
 
     getEditor() {
@@ -71,12 +52,8 @@ export class VSCodeClrsDocumentResolver {
     }
 
     dispose() {
-        for (const resource of this.resources) {
-            resource.dispose();
-        }
-
-        this.resources = [];
         this.lastEditor = null;
+        this.resources.dispose();
     }
 
     #remember(editor, options = {}) {

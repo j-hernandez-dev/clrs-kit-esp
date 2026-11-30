@@ -7,8 +7,8 @@ import { spawnSync } from "node:child_process";
 import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
-import { getGuiRuntimeFactorySource } from "../src/standard-library/gui/runtime/GuiRuntimeSource.js";
-import { checkGuiRuntimeCompatibility, guiEnvironmentMessage, probeGuiEnvironment } from "../src/standard-library/gui/runtime/GuiEnvironmentProbe.js";
+import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
+import { checkGuiRuntimeCompatibility, guiEnvironmentMessage, probeGuiEnvironment } from "../src/runtime/gui/GuiEnvironmentProbe.js";
 import { GUI_COMPONENTS, GUI_ERROR_MESSAGES } from "../src/standard-library/index.js";
 import { GUI_FUNCTION_DEFINITIONS } from "../src/standard-library/gui/GuiFunctionCatalog.js";
 

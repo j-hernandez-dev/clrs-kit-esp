@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 
 import * as vscode from "vscode";
+import { getDiagramNodes } from "../../src/api/shared/visualization.js";
+import { createDiagramNodeEditIntent, createDiagramNodeEditorDraft, updateDiagramNodeEditorDraft } from "../../frontend/src/editor/DiagramNodeEditorModel.js";
 
 const extensionId =
     "j-hernandez-dev.clrs-kit-esp";
@@ -272,6 +274,31 @@ suite("CLRS Kit Extension Host", () => {
         );
     });
 
+    test("publica cobertura de un caso real mediante la Testing API", async () => {
+        const document = await vscode.workspace.openTextDocument(sourceUri);
+        const testing = application.testing;
+        await testing.ready;
+        const profile = testing.runController.coverageProfile;
+        const leaves = [];
+        testing.controller.controller.items.forEach(suite => suite.children.forEach(item => leaves.push(item)));
+        const selected = leaves.find(item => testing.controller.getMetadata(item)?.caseId === "case:entrada-base");
+        assert.ok(selected);
+        assert.equal(profile.kind, vscode.TestRunProfileKind.Coverage);
+
+        const cancellation = new vscode.CancellationTokenSource();
+        try {
+            await profile.runHandler(new vscode.TestRunRequest([selected], [], profile), cancellation.token);
+        } finally {
+            cancellation.dispose();
+        }
+
+        const snapshot = testing.coverageStore.getSnapshot(sourceUri.fsPath);
+        assert.equal(snapshot.documentVersion, document.version);
+        assert.equal(snapshot.coverage.complete, true);
+        assert.equal(snapshot.coverage.testCount, 1);
+        assert.ok(snapshot.coverage.points.some(point => point.location.startLine === 3 && point.hitCount === 1));
+    });
+
     test("abre un documento CLRS y genera JavaScript", async () => {
         const document =
             await vscode.workspace
@@ -308,7 +335,7 @@ suite("CLRS Kit Extension Host", () => {
         );
         assert.match(
             source,
-            /function setRuntimeLocation_\d+/
+            /function setRuntimeLocation_[a-zA-Z0-9_]+/
         );
         assert.match(
             source,
@@ -1202,6 +1229,8 @@ suite("CLRS Kit Extension Host", () => {
     });
 
     test("abre el informe de complejidad desde el comando del editor", async () => {
+        application ??= await extension.activate();
+        const previousReady = webviewReadyCount(application, "complexity-report");
         const document =
             await vscode.workspace
                 .openTextDocument(sourceUri);
@@ -1220,6 +1249,7 @@ suite("CLRS Kit Extension Host", () => {
                 );
 
         assert.equal(opened.ok, true);
+        await waitForWebviewReady(application, "complexity-report", previousReady);
         assert.equal(
             application.controllers
                 .complexityReport
@@ -1238,7 +1268,9 @@ suite("CLRS Kit Extension Host", () => {
             .disposePanel();
     });
 
-    test("abre el diagrama y acepta la solicitud de exportación", async () => {
+    test("abre el diagrama y valida el SVG devuelto por la vista real", async () => {
+        application ??= await extension.activate();
+        const previousReady = webviewReadyCount(application, "diagram");
         const document =
             await vscode.workspace
                 .openTextDocument(
@@ -1253,53 +1285,76 @@ suite("CLRS Kit Extension Host", () => {
                 .executeCommand(
                     "CLRS.toggleDiagram"
                 );
-        const navigated =
-            await application.controllers
-                .diagram
-                .handlePanelMessage({
-                    type: "navigate",
-                    location: {
-                        startLine: 2,
-                        startColumn: 5,
-                        endLine: 2,
-                        endColumn: 13
-                    },
-                    nodeId: "N2"
-                });
-        const exported =
-            await vscode.commands
-                .executeCommand(
-                    "CLRS.exportSVG"
-                );
-
         assert.equal(opened.ok, true);
-        assert.equal(
-            navigated.value.navigated,
-            true
-        );
-        assert.equal(exported.ok, true);
-        assert.equal(
-            vscode.window.activeTextEditor
-                ?.document.uri.toString(),
-            sourceUri.toString()
-        );
-        assert.deepEqual(
-            [
-                vscode.window
-                    .activeTextEditor
-                    .selection.active.line,
-                vscode.window
-                    .activeTextEditor
-                    .selection.active
-                    .character
-            ],
-            [1, 4]
-        );
+        const diagram = application.controllers.diagram;
+        const host = application.hosts.diagram;
+        const save = host.saveSvg;
+        let savedSvg;
+        const replies = [];
+        const requests = [];
+        const responseSubscription = opened.value.panel.onMessage(message => { replies.push(message.type); });
+        // Prueba el transporte real y el validador sin abrir un diálogo ni escribir un archivo.
+        host.saveSvg = async svg => { savedSvg = svg; return false; };
+        try {
+            await waitForWebviewReady(application, "diagram", previousReady);
+            const postedModel = await diagram.postDiagramModel(opened.value.panel, opened.value.document);
+            assert.notEqual(postedModel, false, "El Host envió el modelo validado al panel.");
+            const deadline = Date.now() + 8000;
+            while (!savedSvg && Date.now() < deadline) {
+                const requested = await vscode.commands.executeCommand("CLRS.exportSVG");
+                assert.equal(requested.ok, true);
+                requests.push(requested.value.requested);
+                if (!savedSvg) { await new Promise(resolve => setTimeout(resolve, 350)); }
+            }
+            assert.match(savedSvg ?? "", /<svg\b[^>]*\bviewBox=/u,
+                `El Host recibió el SVG real (solicitudes: ${requests}; respuestas: ${replies}).`);
+            const navigated = await diagram.handlePanelMessage({ type: "navigate", nodeId: "N2", documentVersion: document.version,
+                location: { startLine: 2, startColumn: 5, endLine: 2, endColumn: 13 } }, opened.value.panel);
+            assert.equal(navigated.value.navigated, true);
+            const editor = vscode.window.activeTextEditor;
+            assert.equal(editor?.document.uri.toString(), sourceUri.toString());
+            assert.deepEqual([editor.selection.active.line, editor.selection.active.character], [1, 4]);
+        } finally {
+            responseSubscription.dispose();
+            host.saveSvg = save;
+            diagram.disposePanel();
+        }
+    });
 
-        await vscode.commands
-            .executeCommand(
-                "workbench.action.closeActiveEditor"
-            );
+    test("una edición estructural conserva el rango, se deshace y rechaza la revisión anterior", async () => {
+        application ??= await extension.activate();
+        const original = "PRINCIPAL()\n    activo = VERDAD\n    escribir activo";
+        const document = await vscode.workspace.openTextDocument({ language: "clrs-es", content: original });
+        await vscode.window.showTextDocument(document);
+        const diagram = application.controllers.diagram;
+        try {
+            const opened = await vscode.commands.executeCommand("CLRS.toggleDiagram");
+            assert.equal(opened.ok, true);
+            const { panel, document: session } = opened.value;
+            const capture = diagram.projection.read(session);
+            const node = getDiagramNodes(capture.model).find(item => item.identity?.figure === "assignment");
+            assert.equal(node.location.startLine, 2);
+            assert.equal(node.location.startColumn, 5);
+            const intent = createDiagramNodeEditIntent(updateDiagramNodeEditorDraft(createDiagramNodeEditorDraft(node), "expression", "FALSO"));
+            const message = { type: "diagram-edit", requestId: "edit-integration-1", intent, expectedDocumentVersion: document.version };
+            assert.equal((await diagram.handlePanelMessage(message, panel)).ok, true);
+            assert.equal(document.getText(), original.replace("activo = VERDAD", "activo = FALSO"));
+
+            await vscode.window.showTextDocument(document);
+            await vscode.commands.executeCommand("undo");
+            assert.equal(document.getText(), original);
+            const stale = await diagram.handlePanelMessage({ ...message, requestId: "edit-integration-2" }, panel);
+            assert.equal(stale.errors?.[0]?.code, "CLRS_DIAGRAM_EDIT_STALE_DOCUMENT");
+            assert.equal(document.getText(), original);
+        } finally {
+            diagram.disposePanel();
+            if (!document.isClosed && document.isUntitled) {
+                const editor = await vscode.window.showTextDocument(document);
+                if (editor.document === document && vscode.window.activeTextEditor?.document === document) {
+                    await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+                }
+            }
+        }
     });
 
     test("controla un breakpoint y avanza desde VS Code", async () => {
@@ -1886,6 +1941,89 @@ suite("CLRS Kit Extension Host", () => {
         }
     });
 
+    test("dos sesiones DAP del mismo archivo conservan pila y cancelación independientes", async () => {
+        const document = await vscode.workspace.openTextDocument(sourceUri);
+        await vscode.window.showTextDocument(document);
+        const traces = application.debugExecutionTraceService;
+        const finalEvents = [];
+        const subscription = traces.subscribe(event => { if (event.type === "end") { finalEvents.push(event); } });
+        const remaining = new Set();
+        const launched = [];
+        try {
+            const a = await launchCLRSSession(sourceUri, document.version, true, "Aislamiento DAP A");
+            launched.push(a);
+            remaining.add(a.session);
+            await waitForStackLine(a.session, 2);
+            const first = traces.getSnapshot().traceId;
+
+            const b = await launchCLRSSession(sourceUri, document.version, true, "Aislamiento DAP B");
+            launched.push(b);
+            remaining.add(b.session);
+            await waitForStackLine(b.session, 2);
+            const second = traces.getSnapshot().traceId;
+            assert.notEqual(first, second);
+            assert.equal(traces.getSnapshot(first).debug.status, "paused");
+            assert.equal(traces.getSnapshot(second).debug.status, "paused");
+
+            await vscode.debug.stopDebugging(a.session);
+            assert.equal((await withTimeout(a.ended, 10_000, "No terminó DAP A.")).id, a.session.id);
+            remaining.delete(a.session);
+            assert.equal(finalEvents.find(event => event.traceId === first)?.status, "cancelled");
+            assert.equal(finalEvents.some(event => event.traceId === second), false);
+            await waitForStackLine(b.session, 2);
+            await b.session.customRequest("next", { threadId: 1 });
+            await waitForStackLine(b.session, 3);
+            await b.session.customRequest("continue", { threadId: 1 });
+            assert.equal((await withTimeout(b.ended, 10_000, "No terminó DAP B.")).id, b.session.id);
+            remaining.delete(b.session);
+            assert.equal(finalEvents.find(event => event.traceId === second)?.status, "correct");
+        } finally {
+            for (const session of remaining) { await vscode.debug.stopDebugging(session); }
+            for (const launch of launched) { launch.dispose(); }
+            subscription.dispose();
+        }
+    });
+
+    test("el perfil Depurar de Testing recibe el resultado de su proceso DAP", async () => {
+        const testing = application.testing;
+        const leaves = [];
+        testing.controller.controller.items.forEach(suite => suite.children.forEach(item => leaves.push(item)));
+        const selected = leaves.find(item => testing.controller.getMetadata(item)?.caseId === "case:entrada-base");
+        assert.ok(selected);
+
+        const observer = observeDebugSession(candidate =>
+            candidate.type === "clrs" && candidate.configuration.__clrsTest?.caseId === "case:entrada-base");
+        const traces = application.debugExecutionTraceService;
+        let traceId;
+        let resolveResult;
+        const completed = new Promise(resolve => { resolveResult = resolve; });
+        const subscription = traces.subscribe(event => {
+            if (event.type === "start" && event.binding?.testRunId?.startsWith("clrs-test-debug-")) {
+                traceId = event.trace.traceId;
+            } else if (event.type === "test-result" && event.traceId === traceId) {
+                resolveResult(event);
+            }
+        });
+        const cancellation = new vscode.CancellationTokenSource();
+        const profile = testing.debugProfile;
+        const run = profile.runHandler(new vscode.TestRunRequest([selected], [], profile), cancellation.token);
+        try {
+            const session = await withTimeout(observer.started, 7000, "La prueba no inició su DAP.");
+            await waitForStackLine(session, 2);
+            await session.customRequest("continue", { threadId: 1 });
+            const result = await withTimeout(completed, 10_000, "No llegó el resultado de la prueba depurada.");
+            assert.equal(result.status, "correct");
+            assert.equal(result.stdout, "1\n");
+            assert.equal((await withTimeout(observer.ended, 10_000, "No terminó el DAP de la prueba.")).id, session.id);
+            await withTimeout(run, 3000, "No cerró el TestRun de depuración.");
+        } finally {
+            cancellation.cancel();
+            cancellation.dispose();
+            subscription.dispose();
+            observer.dispose();
+        }
+    });
+
     test("devuelve un error estructurado sin editor activo", async () => {
         await vscode.commands
             .executeCommand(
@@ -1922,6 +2060,18 @@ suite("CLRS Kit Extension Host", () => {
     });
 });
 
+function webviewReadyCount(application, mode) {
+    return application.performance.getSnapshot().stages[`webview.${mode}.ready`]?.count ?? 0;
+}
+
+async function waitForWebviewReady(application, mode, before) {
+    const deadline = Date.now() + 8000;
+    while (webviewReadyCount(application, mode) <= before && Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert.ok(webviewReadyCount(application, mode) > before, `No llegó la señal de la vista real ${mode}.`);
+}
+
 async function waitForDiagnostics(
     uri,
     predicate
@@ -1955,7 +2105,8 @@ async function waitForDiagnostics(
 async function launchCLRSSession(
     uri,
     documentVersion,
-    stopOnEntry
+    stopOnEntry,
+    name = "Prueba DAP avanzada"
 ) {
     const runId =
         `clrs-extension-test-${nextDebugRunId++}`;
@@ -1973,8 +2124,7 @@ async function launchCLRSSession(
                 {
                     type: "clrs",
                     request: "launch",
-                    name:
-                        "Prueba DAP avanzada",
+                    name,
                     program: uri.fsPath,
                     __clrsDocumentVersion:
                         documentVersion,

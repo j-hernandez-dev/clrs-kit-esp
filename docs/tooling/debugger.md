@@ -23,15 +23,29 @@ El tipo de depuración contribuido es `clrs`. La configuración inicial equivale
 
 | Componente | Responsabilidad |
 |---|---|
-| `CLRSDebugAdapter` | Implementa las solicitudes DAP. |
+| `CLRSDebugAdapter` | Implementa solicitudes, respuestas y eventos DAP. |
+| `CLRSDebugExecutionSession` | Vincula un adaptador con el control y la traza de su propio lanzamiento. |
 | `CLRSDebugAdapterFactory` | Crea una sesión por lanzamiento. |
 | `CLRSDebugConfigurationProvider` | Completa y valida configuración. |
 | `CLRSDebugStateStore` | Pila, ámbitos, variables y referencias expandibles. |
 | `BreakpointExpressionCompiler` | Condiciones, hit counts, triggers y logpoints. |
 | `ExecutionControlFileSession` | Canal de control con el proceso instrumentado. |
-| `VSCodeCodeHost` | Inicia el intérprete depurado como proceso raíz de una terminal integrada y enlaza sus archivos de traza y control. |
+| `VSCodeCodeHost` y `VSCodeExecutionSessions` | El primero inicia la terminal; el segundo posee sus archivos, control, lector y limpieza por sesión. |
+| `ExecutionTraceProtocol` y `ExecutionTraceService` | El protocolo lee y valida los eventos JSONL. El servicio conserva y publica el estado por identificador de traza. |
 
 Se admiten pausa inicial, continue, Step Into, Step Over, Step Out, cancelación, breakpoints básicos, condicionales, por impacto, disparados y logpoints. Las ubicaciones visibles siempre deben volver a líneas CLRS.
+
+Pueden coexistir varias sesiones DAP, incluso del mismo archivo CLRS.
+La ruta identifica el programa para los breakpoints, no el lanzamiento.
+Cada sesión tiene su propia terminal, identificador de traza y canal de
+control. Al cerrar una terminal se consume su traza pendiente y se retiran
+sus archivos sin afectar a las otras sesiones. La ejecución interactiva
+normal mantiene una sola terminal activa y se reemplaza al volver a ejecutar.
+
+El archivo lateral no lleva la identidad de VS Code ni del TestRun: el Host
+asocia esa información al registrar la traza. El cierre del programa puede
+preceder al evento `test-result`; en ese caso el lector se mantiene abierto
+hasta recibir el resultado o hasta que cierre la terminal.
 
 El lanzamiento DAP no escribe un comando sobre un shell recién creado. La terminal de depuración inicia directamente `node`, `CliEntry.js` y el documento CLRS con sus argumentos privados de traza/control; así conserva entrada y salida interactivas, pero elimina la carrera entre la creación del terminal, la aparición del prompt y el primer evento `stopped`.
 

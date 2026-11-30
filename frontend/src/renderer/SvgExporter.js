@@ -23,6 +23,7 @@ export function setExportSource(source) {
                     null,
                 direction:
                     source.direction ?? null,
+                documentVersion: source.documentVersion,
                 // La instantánea se toma antes de que svg-pan-zoom añada su
                 // viewport. Así conserva exactamente el layout que Mermaid
                 // calculó para el editor, sin exportar el paneo, el zoom ni
@@ -112,7 +113,8 @@ export function capturePreviewSvg(
  */
 export async function exportSvg(options = {}) {
 
-    if (!exportSource) {
+    if (!exportSource || (Object.hasOwn(options, "expectedDocumentVersion") &&
+        exportSource.documentVersion !== options.expectedDocumentVersion)) {
         throw new Error(
             "No rendered diagram is available for SVG export."
         );
@@ -141,7 +143,8 @@ export async function exportSvg(options = {}) {
                 previewSvg,
                 themeConfig,
                 presentation
-            )
+            ),
+            { fromPreview: true }
         );
     }
 
@@ -284,7 +287,8 @@ export function convertHtmlLabelsToSvgText(
  * subgrafos continúan siendo parte del contenido generado por Mermaid.
  */
 export function createStandaloneSvg(
-    source
+    source,
+    { fromPreview = false } = {}
 ) {
 
     const svg = String(source ?? "").trim();
@@ -351,10 +355,8 @@ export function createStandaloneSvg(
             ' version="1.1">'
         );
 
-    const content =
-        normalizeSvgTextEntities(
-            svg.slice(openingTag.length)
-        );
+    const inner = svg.slice(openingTag.length);
+    const content = fromPreview ? inner.replace(/&nbsp;/giu, "&#160;") : normalizeSvgTextEntities(inner);
 
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n' +

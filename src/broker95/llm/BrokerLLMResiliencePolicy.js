@@ -140,14 +140,14 @@ export class BrokerLLMResiliencePolicy {
 }
 
 export function isBrokerLLMRetryableFailure(error) {
-    for (const candidate of errorChain(error)) {
-        if (
-            candidate?.code ===
-                "BROKER95_LLM_REQUEST_ABORTED"
-        ) {
-            return false;
-        }
+    const chain = errorChain(error);
+    if (chain.some(candidate => [
+        "BROKER95_LLM_REQUEST_ABORTED", "BROKER95_LLM_HTTP_BODY_LIMIT"
+    ].includes(candidate?.code))) {
+        return false;
+    }
 
+    for (const candidate of chain) {
         if (
             RETRYABLE_FAILURE_KINDS.has(
                 candidate?.failureKind

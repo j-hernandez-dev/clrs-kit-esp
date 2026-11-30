@@ -1,7 +1,7 @@
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 
 export function registerComplexityReportCommands(
     context,

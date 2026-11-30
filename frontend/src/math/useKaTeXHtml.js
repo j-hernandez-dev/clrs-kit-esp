@@ -2,6 +2,7 @@ import {
     useEffect,
     useState
 } from "react";
+import { renderClrsFormula } from "./RenderFormula.js";
 
 let katexLoader = null;
 
@@ -24,10 +25,6 @@ export function useKaTeXHtml(
         latex ?? "\\text{?}";
     const displayMode =
         options.displayMode !== false;
-    const strict =
-        options.strict ?? "ignore";
-    const trust =
-        options.trust === true;
     const [html, setHtml] = useState(null);
 
     useEffect(() => {
@@ -42,16 +39,7 @@ export function useKaTeXHtml(
                 }
 
                 setHtml(
-                    katex.renderToString(
-                        source,
-                        {
-                            displayMode,
-                            throwOnError: false,
-                            strict,
-                            trust,
-                            output: "html"
-                        }
-                    )
+                    renderClrsFormula(katex, source, displayMode)
                 );
             })
             .catch(() => {
@@ -65,9 +53,7 @@ export function useKaTeXHtml(
         };
     }, [
         source,
-        displayMode,
-        strict,
-        trust
+        displayMode
     ]);
 
     return html;

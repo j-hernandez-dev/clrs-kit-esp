@@ -5,6 +5,8 @@ import {
 import {
     BreakpointExpressionCompiler
 } from "./BreakpointExpressionCompiler.js";
+import { WORKSPACE_TRUST_REQUIRED } from "../security/WorkspaceCapabilities.js";
+import { CLRSDebugExecutionSession } from "./CLRSDebugExecutionSession.js";
 
 export class CLRSDebugAdapter {
 
@@ -13,10 +15,11 @@ export class CLRSDebugAdapter {
             options.messageEmitter;
         this.onDidSendMessage =
             this.messageEmitter.event;
-        this.executionTraceService =
-            options.executionTraceService;
-        this.launchProgram =
-            options.launchProgram;
+        this.execution = new CLRSDebugExecutionSession({
+            traceService: options.executionTraceService,
+            launch: options.launchProgram,
+            onEvent: event => this.handleTraceEvent(event)
+        });
         this.logger =
             options.logger ?? console;
         this.onDispose =
@@ -29,15 +32,11 @@ export class CLRSDebugAdapter {
             new BreakpointExpressionCompiler();
         this.sequence = 1;
         this.launchConfiguration = null;
-        this.traceId = null;
-        this.traceResource = null;
-        this.controlSession = null;
         this.breakpoints = [];
         this.breakpointIds = new Map();
         this.nextBreakpointId = 1;
         this.currentLocation = null;
         this.stopped = false;
-        this.terminationRequested = false;
         this.terminated = false;
         this.initializedSent = false;
         this.disposed = false;
@@ -282,7 +281,7 @@ export class CLRSDebugAdapter {
         if (sourceMatches) {
             this.breakpoints =
                 runtimeBreakpoints;
-            this.controlSession
+            this.execution.control
                 ?.setBreakpoints(
                     this.breakpoints
                 );
@@ -409,7 +408,7 @@ export class CLRSDebugAdapter {
     }
 
     resumeExecution(request, command) {
-        if (!this.controlSession) {
+        if (!this.execution.control) {
             this.sendErrorResponse(
                 request,
                 "El proceso CLRS todavía no está disponible para continuar."
@@ -426,7 +425,7 @@ export class CLRSDebugAdapter {
 
         if (
             method == null ||
-            typeof this.controlSession[
+            typeof this.execution.control[
                 method
             ] !== "function"
         ) {
@@ -437,7 +436,7 @@ export class CLRSDebugAdapter {
             return;
         }
 
-        this.controlSession[method]();
+        this.execution.control[method]();
 
         this.stopped = false;
         this.sendResponse(
@@ -458,7 +457,7 @@ export class CLRSDebugAdapter {
     }
 
     pauseExecution(request) {
-        if (!this.controlSession) {
+        if (!this.execution.control) {
             this.sendErrorResponse(
                 request,
                 "El proceso CLRS todavía no está disponible para pausarse."
@@ -466,25 +465,18 @@ export class CLRSDebugAdapter {
             return;
         }
 
-        this.controlSession.pause();
+        this.execution.control.pause();
         this.sendResponse(request);
     }
 
     terminateExecution(request) {
-        this.terminationRequested = true;
-        this.executionTraceService
-            .requestCancellation?.(
-                this.traceId
-            );
-        this.controlSession?.terminate();
+        const waitingForEnd = this.execution.terminate();
         this.sendResponse(request);
         this.sendOutput(
             "Deteniendo la ejecución CLRS.\n"
         );
 
-        if (
-            !this.controlSession
-        ) {
+        if (!waitingForEnd) {
             this.sendTerminated();
         }
     }
@@ -503,63 +495,31 @@ export class CLRSDebugAdapter {
         }
 
         this.stateStore.reset();
-        this.traceResource =
-            this.executionTraceService
-                .subscribe(event =>
-                    this.handleTraceEvent(event)
-                );
 
         try {
-            const launchResult =
-                this.launchProgram({
-                    ...this.launchConfiguration,
-                    __clrsBreakpoints:
-                        this.breakpoints.map(
-                            cloneBreakpoint
-                        )
-                });
+            this.execution.start({
+                ...this.launchConfiguration,
+                __clrsBreakpoints: this.breakpoints.map(cloneBreakpoint)
+            });
 
-            this.controlSession =
-                launchResult
-                    ?.controlSession ?? null;
             this.sendResponse(request);
             this.sendOutput(
                 "Depurador CLRS iniciado. La entrada y salida permanecen en la terminal integrada.\n"
             );
         } catch (error) {
-            this.logger.error?.(
-                "CLRS debug launch failed:",
-                error
-            );
+            const restricted = error?.code === WORKSPACE_TRUST_REQUIRED;
+            if (!restricted) {
+                this.logger.error?.("CLRS debug launch failed:", error);
+            }
             this.sendErrorResponse(
                 request,
-                "No fue posible iniciar el programa CLRS."
+                restricted ? error.message : "No fue posible iniciar el programa CLRS."
             );
             this.sendTerminated();
         }
     }
 
     handleTraceEvent(event) {
-        if (event?.type === "start") {
-            const trace = event.trace;
-
-            if (
-                samePath(
-                    trace?.sourcePath,
-                    this.launchConfiguration
-                        ?.program
-                )
-            ) {
-                this.traceId = trace.traceId;
-            }
-
-            return;
-        }
-
-        if (event?.traceId !== this.traceId) {
-            return;
-        }
-
         if (event.type === "step") {
             this.currentLocation =
                 event.step?.location ??
@@ -662,9 +622,9 @@ export class CLRSDebugAdapter {
             );
         } else if (status === "cancelled") {
             this.sendOutput(
-                this.terminationRequested
+                this.execution.terminationRequested
                     ? "La ejecución CLRS fue detenida.\n"
-                    : "La ejecución CLRS fue reemplazada por otra sesión.\n"
+                    : "La ejecución CLRS fue cancelada.\n"
             );
         } else {
             this.sendOutput(
@@ -724,9 +684,7 @@ export class CLRSDebugAdapter {
 
         this.terminated = true;
         this.sendEvent("terminated");
-        this.traceResource?.dispose?.();
-        this.traceResource = null;
-        this.controlSession = null;
+        this.execution.release();
     }
 
     sendEvent(event, body = undefined) {
@@ -752,9 +710,7 @@ export class CLRSDebugAdapter {
         }
 
         this.disposed = true;
-        this.traceResource?.dispose?.();
-        this.traceResource = null;
-        this.controlSession = null;
+        this.execution.dispose();
         this.messageEmitter.dispose?.();
         this.onDispose(this);
     }

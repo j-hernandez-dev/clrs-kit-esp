@@ -2,7 +2,7 @@ import {
     formatDeveloperError,
     formatLanguageError,
     shouldLogDeveloperError
-} from "../../src/errors/ErrorFormatter.js";
+} from "../../src/api/shared/diagnostics.js";
 
 export class VSCodeNotificationPresenter {
 

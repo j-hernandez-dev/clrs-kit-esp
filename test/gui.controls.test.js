@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGuiModelsAdapter } from "../src/standard-library/gui/runtime/GuiModelsAdapter.js";
-import { createGuiControlsAdapter } from "../src/standard-library/gui/runtime/GuiControlsAdapter.js";
+import { createGuiModelsAdapter } from "../src/runtime/gui/GuiModelsAdapter.js";
+import { createGuiControlsAdapter } from "../src/runtime/gui/GuiControlsAdapter.js";
 import { GuiContractError } from "../src/standard-library/gui/GuiErrors.js";
-import { getGuiRuntimeFactorySource } from "../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 import { fakeModels } from "./fixtures/gui/FakeModels.js";
 import { fakeGtk } from "./fixtures/gui/FakeGtk.js";
 

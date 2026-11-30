@@ -1,7 +1,7 @@
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 
 export function registerDiagramCommands(
     context,
@@ -31,7 +31,9 @@ export function registerDiagramCommands(
             () =>
                 controller
                     .toggleDiagram(context)
-        ),
+        )
+    );
+    lifecycle.add(
         vscode.commands.registerCommand(
             "CLRS.exportSVG",
             () =>

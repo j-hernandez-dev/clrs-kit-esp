@@ -4,8 +4,8 @@
   "hashNormalization": "utf8-lf",
   "sources": [
     { "name": "docs/gui/architecture.md", "sha256": "b46bc721447d77be71e429a44e91eb31abb394289cbf9accbb14bfe11d384adb" },
-    { "name": "docs/gui/runtime-pipeline.md", "sha256": "53d316ad9de4943c87fbf0d2f38131c115eebccfefc3800538efc21df4e6295d" },
-    { "name": "docs/gui/javascript-export.md", "sha256": "83a81501cba295f77141783b2f10102b9b4eb45262efd050c75de4cab859ed5f" },
+    { "name": "docs/gui/runtime-pipeline.md", "sha256": "84893586f2fe8e5b62b0d83ee65c6be226575e70a818d163957ac7fd0542dcb9" },
+    { "name": "docs/gui/javascript-export.md", "sha256": "e18ea2216857fe1ec60876a1170309354a01c3bc752e76a1658e5e7e1a96cef1" },
     { "name": "docs/gui/api-catalog.md", "sha256": "db2f83ce2c65f343631bcd0efd99005a1001f220a8477b1cf8a3464c6d6c076e" }
   ],
   "requirements": [
@@ -103,7 +103,7 @@
       "id": "GUI-15", "source": "docs/gui/runtime-pipeline.md", "sections": ["30", "31", "35", "36", "37", "38", "41", "42", "43", "44", "45", "46"],
       "requirement": "Completar eventos públicos, diálogos y operaciones pendientes sobre el runtime base y sus controles.",
       "status": "runtime-tested", "blocks": [7],
-      "implementation": "src/standard-library/gui/runtime/GuiEventsAdapter.js",
+      "implementation": "src/runtime/gui/GuiEventsAdapter.js",
       "testFile": "test/gui.events.test.js",
       "test": "GUI eventos: todos los eventos del catálogo tienen conexión implementada y limpieza",
       "evidence": "test/fixtures/gui/events-dialogs.win32-x64.node24.json",
@@ -153,7 +153,7 @@
       "id": "GUI-20", "source": "docs/gui/runtime-pipeline.md", "sections": ["30", "31", "35", "36", "41", "42", "43", "44"],
       "requirement": "Runtime base productivo: registro privado, ventanas, Box/Grid/ScrolledWindow, propiedades, contención, tema, cerrar síncrono y limpieza.",
       "status": "runtime-tested", "blocks": [5],
-      "implementation": "src/standard-library/gui/runtime/GuiBaseRuntime.js",
+      "implementation": "src/runtime/gui/GuiBaseRuntime.js",
       "testFile": "test/gui.runtime.test.js",
       "test": "GUI base: contención única/múltiple, orden, cuadrícula, ciclos y retiro explícito",
       "evidence": "test/fixtures/gui/base-runtime-validation.win32-x64.node24.json",
@@ -163,7 +163,7 @@
       "id": "GUI-21", "source": "docs/gui/api-catalog.md", "sections": ["9.3", "9.22", "13", "14", "15"],
       "requirement": "Controles GTK, grupos, rangos, texto, modelos reales, selección normalizada, fechas, imágenes y limpieza de recursos.",
       "status": "runtime-tested", "blocks": [6],
-      "implementation": "src/standard-library/gui/runtime/GuiControlsAdapter.js",
+      "implementation": "src/runtime/gui/GuiControlsAdapter.js",
       "testFile": "test/gui.controls.test.js",
       "test": "GUI controles: ColumnView copia filas, valida ancho antes de mutar y usa factories reales",
       "evidence": "test/fixtures/gui/controls-without-media.win32-x64.node24.json",

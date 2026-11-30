@@ -1,30 +1,24 @@
-import path from "node:path";
-
 import {
-    CLRS_TEST_LIMITS,
-    CLRSTestFailureKind,
-    CLRSTestResultStatus,
-    createCLRSTestResult,
-    createCompletedCLRSTestResult,
+    createCLRSTestResultFromDebug,
     deriveCLRSTestCaseSeed
-} from "../../src/testing/index.js";
+} from "../../src/api/host/testing.js";
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     CLRSTestResultPresenter
 } from "./CLRSTestResultPresenter.js";
 import {
     selectCLRSTestTargets
 } from "./CLRSTestSelection.js";
+import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
+import { CLRSTestDebugSession } from "./CLRSTestDebugSession.js";
 
 export const CLRS_TEST_DEBUG_PROFILE_LABEL =
     "Depurar";
 export const CLRS_TEST_DEBUG_RUN_NAME =
     "Depurar prueba CLRS";
-
-const DEBUG_RESULT_GRACE_MS = 750;
 
 /**
  * Inicia un caso del Explorador de pruebas mediante el DAP de CLRS. El Host
@@ -33,6 +27,7 @@ const DEBUG_RESULT_GRACE_MS = 750;
 export class CLRSTestDebugController {
 
     constructor(options = {}) {
+        this.capabilities = requirePort(options.capabilities, "workspaceCapabilities", ["check"]);
         this.vscode = requireObject(
             options.vscodeApi,
             "vscodeApi"
@@ -93,6 +88,7 @@ export class CLRSTestDebugController {
         this.profile = null;
         this.externalSources = new Map();
         this.active = null;
+        this.preparing = false;
         this.nextRunId = 1;
         this.started = false;
         this.disposed = false;
@@ -209,7 +205,8 @@ export class CLRSTestDebugController {
             return null;
         }
 
-        const testRun = this.controller.createTestRun(
+        const controller = this.controller;
+        const testRun = controller.createTestRun(
             request,
             CLRS_TEST_DEBUG_RUN_NAME,
             true
@@ -217,7 +214,7 @@ export class CLRSTestDebugController {
 
         try {
             const targets = selectCLRSTestTargets({
-                roots: this.controller.items,
+                roots: controller.items,
                 included: request.include,
                 excluded: request.exclude,
                 resolveMetadata: item =>
@@ -227,6 +224,12 @@ export class CLRSTestDebugController {
 
             for (const target of targets) {
                 testRun.enqueued(target.item);
+            }
+
+            const denied = this.capabilities.check(WorkspaceCapability.DEBUG_PROGRAM);
+            if (denied) {
+                this.#errorTargets(testRun, targets, denied.message);
+                return testRun;
             }
 
             if (targets.length !== 1) {
@@ -255,7 +258,7 @@ export class CLRSTestDebugController {
                 return testRun;
             }
 
-            if (this.active != null) {
+            if (this.active != null || this.preparing) {
                 this.#errorTargets(
                     testRun,
                     targets,
@@ -266,6 +269,7 @@ export class CLRSTestDebugController {
 
             let prepared;
 
+            this.preparing = true;
             try {
                 prepared = await this.#prepareTarget(
                     target.metadata
@@ -278,6 +282,19 @@ export class CLRSTestDebugController {
                     error?.publicMessage ??
                         "La suite ya no está disponible."
                 );
+                return testRun;
+            } finally {
+                this.preparing = false;
+            }
+
+            if (this.disposed) {
+                testRun.skipped(target.item);
+                return testRun;
+            }
+
+            const launchDenied = this.capabilities.check(WorkspaceCapability.DEBUG_PROGRAM);
+            if (launchDenied) {
+                this.#errorTargets(testRun, targets, launchDenied.message);
                 return testRun;
             }
 
@@ -292,13 +309,12 @@ export class CLRSTestDebugController {
             );
             const startedAt = this.now();
             const outcome = await this.#startDebugging({
-                target,
                 suite,
                 testCase,
                 seed,
                 token
             });
-            const result = this.#createResult({
+            const result = createCLRSTestResultFromDebug({
                 outcome,
                 suite,
                 testCase,
@@ -321,7 +337,7 @@ export class CLRSTestDebugController {
             this.#report(error);
 
             const targets = selectCLRSTestTargets({
-                roots: this.controller.items,
+                roots: controller.items,
                 included: request.include,
                 excluded: request.exclude,
                 resolveMetadata: item =>
@@ -348,7 +364,7 @@ export class CLRSTestDebugController {
         }
 
         this.disposed = true;
-        this.#cancelActive();
+        this.active?.cancel();
         this.externalSources.clear();
         this.activationSubscription?.dispose?.();
         this.activationSubscription = null;
@@ -404,153 +420,16 @@ export class CLRSTestDebugController {
         });
     }
 
-    #startDebugging({
-        suite,
-        testCase,
-        seed,
-        token
-    }) {
-        const runId =
-            `clrs-test-debug-${this.nextRunId++}`;
-        let settle;
-        const promise = new Promise(resolve => {
-            settle = resolve;
-        });
-        const active = {
-            runId,
-            programPath: suite.programPath,
-            session: null,
-            traceId: null,
-            fallbackTimer: null,
-            settled: false,
-            cancelled: false,
-            startSettled: false,
-            resources: [],
-            finish: outcome => {
-                if (active.settled) {
-                    return;
-                }
-
-                active.settled = true;
-
-                if (active.fallbackTimer != null) {
-                    this.cancelSchedule(
-                        active.fallbackTimer
-                    );
-                }
-
-                for (const resource of active.resources) {
-                    resource?.dispose?.();
-                }
-
-                if (this.active === active) {
-                    this.active = null;
-                }
-
-                settle(outcome);
-            },
-            cancel: () => {
-                if (active.settled) {
-                    return;
-                }
-
-                active.cancelled = true;
-
-                if (active.session != null) {
-                    this.#stopSession(active.session);
-                    active.finish({ kind: "cancelled" });
-                } else if (active.startSettled) {
-                    active.finish({ kind: "cancelled" });
-                }
-            }
-        };
-
-        active.resources.push(
-            this.executionTraceService.subscribe(event => {
-                if (event?.type === "start") {
-                    if (
-                        samePath(
-                            event.trace?.sourcePath,
-                            active.programPath
-                        )
-                    ) {
-                        active.traceId =
-                            event.trace.traceId;
-                    }
-                    return;
-                }
-
-                if (
-                    event?.type === "test-result" &&
-                    event.traceId === active.traceId
-                ) {
-                    active.finish({
-                        kind: "result",
-                        event
-                    });
-                }
-            }),
-            this.debug.onDidStartDebugSession(session => {
-                if (
-                    session?.configuration
-                        ?.__clrsTestRunId === runId
-                ) {
-                    active.session = session;
-
-                    if (active.cancelled) {
-                        this.#stopSession(session);
-                        active.finish({
-                            kind: "cancelled"
-                        });
-                    }
-                }
-            }),
-            this.debug.onDidTerminateDebugSession(session => {
-                if (
-                    session?.configuration
-                        ?.__clrsTestRunId !== runId ||
-                    active.settled
-                ) {
-                    return;
-                }
-
-                active.fallbackTimer = this.schedule(
-                    () => active.finish({
-                        kind: "error",
-                        message:
-                            "La sesión terminó sin producir un resultado de prueba."
-                    }),
-                    DEBUG_RESULT_GRACE_MS
-                );
-            })
-        );
-
-        const cancellation = token
-            ?.onCancellationRequested?.(() => {
-                active.cancel();
-            });
-
-        if (cancellation?.dispose) {
-            active.resources.push(cancellation);
-        }
-
-        this.active = active;
-
-        if (token?.isCancellationRequested === true) {
-            active.finish({ kind: "cancelled" });
-            return promise;
-        }
-
+    #startDebugging({ suite, testCase, seed, token }) {
+        const runId = `clrs-test-debug-${this.nextRunId++}`;
+        const folder = this.workspace.getWorkspaceFolder(suite.programPath);
         const configuration = {
             type: this.debugType,
             request: "launch",
             name: `Depurar prueba CLRS: ${testCase.name}`,
             program: suite.programPath,
             stopOnEntry: true,
-            __clrsDocumentVersion:
-                this.workspace.getDocumentVersion(
-                    suite.programPath
-                ),
+            __clrsDocumentVersion: this.workspace.getDocumentVersion(suite.programPath),
             __clrsTestRunId: runId,
             __clrsTest: {
                 suiteId: suite.id,
@@ -559,176 +438,18 @@ export class CLRSTestDebugController {
                 seed
             }
         };
-
-        Promise.resolve(
-            this.debug.startDebugging(
-                this.workspace.getWorkspaceFolder(
-                    suite.programPath
-                ),
-                configuration
-            )
-        ).then(started => {
-            active.startSettled = true;
-
-            if (active.settled) {
-                return;
+        const session = new CLRSTestDebugSession({
+            debug: this.debug,
+            traces: this.executionTraceService,
+            schedule: this.schedule,
+            cancelSchedule: this.cancelSchedule,
+            onError: error => this.#report(error),
+            onFinish: () => {
+                if (this.active === session) { this.active = null; }
             }
-
-            if (active.cancelled) {
-                if (active.session != null) {
-                    this.#stopSession(
-                        active.session
-                    );
-                }
-                active.finish({
-                    kind: "cancelled"
-                });
-                return;
-            }
-
-            if (started !== true) {
-                active.finish({
-                    kind: "error",
-                    message:
-                        "VS Code no pudo iniciar la sesión de depuración."
-                });
-            }
-        }).catch(error => {
-            active.startSettled = true;
-
-            if (active.settled) {
-                return;
-            }
-
-            if (active.cancelled) {
-                active.finish({
-                    kind: "cancelled"
-                });
-                return;
-            }
-
-            this.#report(error);
-            active.finish({
-                kind: "error",
-                message:
-                    "VS Code no pudo iniciar la sesión de depuración."
-            });
         });
-
-        return promise;
-    }
-
-    #createResult({
-        outcome,
-        suite,
-        testCase,
-        seed,
-        durationMs
-    }) {
-        if (outcome.kind === "cancelled") {
-            return createCLRSTestResult({
-                suiteId: suite.id,
-                caseId: testCase.id,
-                status:
-                    CLRSTestResultStatus.CANCELLED,
-                durationMs,
-                seed
-            });
-        }
-
-        if (outcome.kind === "error") {
-            return createCLRSTestResult({
-                suiteId: suite.id,
-                caseId: testCase.id,
-                status: CLRSTestResultStatus.ERRORED,
-                durationMs,
-                seed,
-                failure: {
-                    kind:
-                        CLRSTestFailureKind.START_FAILURE,
-                    code:
-                        "CLRS_TEST_DEBUG_SESSION_FAILED",
-                    message: outcome.message
-                }
-            });
-        }
-
-        const event = outcome.event;
-
-        if (event.status === "cancelled") {
-            return createCLRSTestResult({
-                suiteId: suite.id,
-                caseId: testCase.id,
-                status:
-                    CLRSTestResultStatus.CANCELLED,
-                durationMs,
-                seed,
-                stdout: event.stdout,
-                stderr: event.stderr,
-                exitCode: event.exitCode,
-                signal: event.signal
-            });
-        }
-
-        if (event.outputTruncated === true) {
-            return createCLRSTestResult({
-                suiteId: suite.id,
-                caseId: testCase.id,
-                status: CLRSTestResultStatus.ERRORED,
-                durationMs,
-                seed,
-                stdout: event.stdout.slice(
-                    0,
-                    CLRS_TEST_LIMITS
-                        .maximumCapturedOutputCharacters
-                ),
-                stderr: event.stderr,
-                exitCode: event.exitCode,
-                signal: event.signal,
-                failure: {
-                    kind:
-                        CLRSTestFailureKind.OUTPUT_LIMIT,
-                    code: "CLRS_TEST_OUTPUT_LIMIT",
-                    message:
-                        "La prueba produjo más salida de la permitida."
-                }
-            });
-        }
-
-        return createCompletedCLRSTestResult({
-            suite,
-            testCase,
-            durationMs,
-            seed,
-            stdout: event.stdout,
-            stderr: event.stderr,
-            exitCode: event.status === "correct"
-                ? event.exitCode ?? 0
-                : event.exitCode === 0
-                    ? 1
-                    : event.exitCode ?? 1,
-            signal: event.signal
-        });
-    }
-
-    #cancelActive() {
-        const active = this.active;
-
-        if (active == null) {
-            return;
-        }
-
-        active.cancel();
-    }
-
-    #stopSession(session) {
-        if (session == null) {
-            return;
-        }
-
-        Promise.resolve(
-            this.debug.stopDebugging(session)
-        ).catch(error => this.#report(error));
+        this.active = session;
+        return session.start({ token, folder, configuration });
     }
 
     #errorTargets(
@@ -759,20 +480,6 @@ export class CLRSTestDebugController {
             // El registro técnico no altera la sesión ni el TestRun.
         }
     }
-}
-
-function samePath(left, right) {
-    if (!left || !right) {
-        return false;
-    }
-
-    const normalizedLeft = path.resolve(left);
-    const normalizedRight = path.resolve(right);
-
-    return process.platform === "win32"
-        ? normalizedLeft.toLocaleLowerCase("en-US") ===
-            normalizedRight.toLocaleLowerCase("en-US")
-        : normalizedLeft === normalizedRight;
 }
 
 function elapsed(startedAt, now) {

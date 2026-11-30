@@ -1,0 +1,99 @@
+// Imports y cierre de un programa JavaScript autónomo.
+export const runtimeDependencies = `
+// @ts-nocheck
+import { createInterface } from 'node:readline/promises'
+import { stdin as input, stdout as output } from 'node:process'
+import { readFile, stat, writeFile, appendFile, unlink } from 'fs/promises';
+import { appendFileSync, readFileSync } from 'node:fs';
+
+`;
+
+export function buildRuntimeEnd(programKey) {
+    return `
+finishRuntimeTrace_${programKey}("correct");
+process.exit(0);
+} catch (error) {
+finishRuntimeTrace_${programKey}(error?.clrsInputCancelled === true ? "cancelled" : "error");
+printError_${programKey}(error);
+process.exit(70);
+}
+
+function printError_${programKey}(error) {
+    if (error?.clrsInputCancelled === true) {
+        console.error("■ Ejecución cancelada durante la entrada.");
+        return;
+    }
+    const message = runtimeErrorMessage_${programKey}(error);
+    const location = error?.location ?? runtimeLocation_${programKey};
+    const locationMessage = runtimeLocationMessage_${programKey}(location);
+
+    console.error(
+        \`✕ Error de ejecución\\n\\n\` +
+        \`  \${message}\` +
+        locationMessage
+    );
+
+    if (process.env.CLRS_DEBUG === "1") {
+        const developerLocation = developerRuntimeLocation_${programKey}(location);
+
+        console.error(
+            \`\\n\\n[developer][runtime]\\n\` +
+            developerLocation +
+            // @ts-ignore
+            \`\${error?.stack ?? String(error)}\`
+        );
+    }
+}
+
+function runtimeErrorMessage_${programKey}(error) {
+    switch (error?.code) {
+        case "ENOENT":
+            return "El archivo solicitado no existe.";
+        case "EACCES":
+        case "EPERM":
+            return "No hay permisos suficientes para completar la operación.";
+    }
+
+    switch (error?.name) {
+        case "CLRSUserError":
+            return String(error.message);
+        case "TypeError":
+            return "El programa intentó realizar una operación con un valor incompatible.";
+        case "ReferenceError":
+            return "El programa intentó utilizar un identificador que no está disponible.";
+        case "RangeError":
+            return "El programa utilizó un valor fuera del rango permitido.";
+        case "SyntaxError":
+            return "El programa contiene una operación que no pudo interpretarse.";
+        case "URIError":
+            return "El programa utilizó una dirección con formato inválido.";
+        default:
+            return "El programa terminó inesperadamente.";
+    }
+}
+
+function runtimeLocationMessage_${programKey}(location) {
+    if (location?.startLine == null) {
+        return "";
+    }
+
+    const column = location.startColumn == null
+        ? ""
+        : \`, columna \${location.startColumn}\`;
+
+    return \`\\n  Línea \${location.startLine}\${column}\`;
+}
+
+function developerRuntimeLocation_${programKey}(location) {
+    if (location?.startLine == null) {
+        return "";
+    }
+
+    const column = location.startColumn == null
+        ? ""
+        : \`, column \${location.startColumn}\`;
+
+    return \`CLRS location: line \${location.startLine}\${column}\\n\`;
+}
+`;
+}

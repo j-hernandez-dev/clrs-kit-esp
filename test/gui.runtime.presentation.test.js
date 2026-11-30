@@ -19,6 +19,7 @@ import {
 import {
     NodeGtkDependencyManager
 } from "../src/infrastructure/gui/NodeGtkDependencyManager.js";
+import { privateGuiLockFixture } from "./support/private-gui-lock.js";
 
 test("GUI presentación: un programa sin GUI no consulta ni presenta preparación", async () => {
     const output = [];
@@ -223,20 +224,7 @@ test("GUI presentación: manager real integra instalación, READY silencioso y r
         platform: process.platform,
         arch: process.arch
     };
-    const lock = {
-        lockfileVersion: 3,
-        packages: {
-            "": {
-                dependencies: {
-                    "node-gtk": "4.1.1"
-                }
-            },
-            "node_modules/node-gtk": {
-                version: "4.1.1",
-                integrity: "sha512-fixture"
-            }
-        }
-    };
+    const lock = privateGuiLockFixture();
     const manager =
         new NodeGtkDependencyManager({
             extensionRoot: root,

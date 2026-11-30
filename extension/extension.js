@@ -13,6 +13,8 @@ let activeApplication = null;
  * @param {vscode.ExtensionContext} context
  */
 export function activate(context) {
+    if (activeApplication != null) { return activeApplication; }
+
     const startedAt = performance.now();
 
     activeApplication =
@@ -37,6 +39,7 @@ export function activate(context) {
 }
 
 export function deactivate() {
-    activeApplication?.dispose();
+    const application = activeApplication;
     activeApplication = null;
+    application?.dispose();
 }

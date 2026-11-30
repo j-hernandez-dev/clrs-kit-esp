@@ -3,7 +3,8 @@ import path from "node:path";
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
+import { DisposableStore } from "../application/DisposableStore.js";
 import {
     CLRSTestWorkspaceEventKind
 } from "./VSCodeCLRSTestWorkspace.js";
@@ -58,7 +59,7 @@ export class CLRSTestDiscoveryController {
         this.discoverySnapshot =
             this.discovery.getSnapshot();
         this.changeTimers = new Map();
-        this.resources = [];
+        this.resources = new DisposableStore();
         this.ready = null;
         this.started = false;
         this.disposed = false;
@@ -77,10 +78,12 @@ export class CLRSTestDiscoveryController {
         }
 
         this.started = true;
-        this.resources.push(
+        this.resources.add(
             this.discovery.subscribe(
                 snapshot => this.render(snapshot)
-            ),
+            )
+        );
+        this.resources.add(
             this.workspace.subscribe(
                 event => {
                     void this.#handleWorkspaceEvent(
@@ -124,6 +127,8 @@ export class CLRSTestDiscoveryController {
     }
 
     attachExternalSource(source) {
+        if (this.disposed) { return Promise.resolve(null); }
+
         const normalized = requirePort(
             source,
             "externalTestSource",
@@ -150,6 +155,8 @@ export class CLRSTestDiscoveryController {
         );
         const subscription = normalized.subscribe(
             snapshot => {
+                if (this.disposed) { return; }
+
                 this.externalSnapshots.set(
                     sourceId,
                     snapshot
@@ -158,11 +165,13 @@ export class CLRSTestDiscoveryController {
             }
         );
 
-        this.resources.push(subscription);
+        this.resources.add(subscription);
         this.#renderAll();
 
         return Promise.resolve(normalized.start())
             .then(snapshot => {
+                if (this.disposed) { return snapshot; }
+
                 this.externalSnapshots.set(
                     sourceId,
                     snapshot
@@ -268,17 +277,17 @@ export class CLRSTestDiscoveryController {
 
         this.changeTimers.clear();
 
-        for (const resource of this.resources.reverse()) {
-            resource.dispose();
-        }
-
-        this.resources = [];
         this.metadata.clear();
         this.externalSnapshots.clear();
         this.externalSources.clear();
         this.activationListeners.clear();
-        this.controller?.dispose();
+        const controller = this.controller;
         this.controller = null;
+        try {
+            this.resources.dispose();
+        } finally {
+            controller?.dispose();
+        }
     }
 
     #hasTests() {
@@ -506,6 +515,8 @@ export class CLRSTestDiscoveryController {
     }
 
     async #handleWorkspaceEvent(event) {
+        if (this.disposed) { return; }
+
         switch (event?.kind) {
             case CLRSTestWorkspaceEventKind
                 .DEFINITION_CREATED:
@@ -551,6 +562,7 @@ export class CLRSTestDiscoveryController {
             this.changeTimers.delete(
                 definitionPath
             );
+            if (this.disposed) { return; }
             void this.discovery.refresh(
                 definitionPath
             ).catch(error => {

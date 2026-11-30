@@ -1,3 +1,5 @@
+// @ts-check
+
 import {
     ApplicationError
 } from "../errors/ApplicationError.js";
@@ -5,6 +7,15 @@ import {
     LanguageError
 } from "../errors/LanguageError.js";
 
+/** @template T @typedef {{ok: true, value: T, errors: [], metadata: object}} ApplicationSuccess */
+/** @typedef {{ok: false, value: null, errors: LanguageError[], metadata: object}} ApplicationFailure */
+
+/**
+ * @template T
+ * @param {T} value
+ * @param {object} [metadata]
+ * @returns {ApplicationSuccess<T>}
+ */
 export function applicationSuccess(
     value,
     metadata = {}
@@ -17,6 +28,11 @@ export function applicationSuccess(
     };
 }
 
+/**
+ * @param {unknown} errors
+ * @param {object} [metadata]
+ * @returns {ApplicationFailure}
+ */
 export function applicationFailure(
     errors,
     metadata = {}
@@ -36,6 +52,7 @@ export function applicationFailure(
     };
 }
 
+/** @param {unknown} error */
 export function normalizeApplicationError(
     error
 ) {
@@ -56,6 +73,12 @@ export function normalizeApplicationError(
     );
 }
 
+/**
+ * @template T
+ * @param {() => T} operation
+ * @param {object} [metadata]
+ * @returns {Promise<ApplicationSuccess<Awaited<T>> | ApplicationFailure>}
+ */
 export async function tryApplicationOperation(
     operation,
     metadata = {}
@@ -73,6 +96,12 @@ export async function tryApplicationOperation(
     }
 }
 
+/**
+ * @template T
+ * @param {() => T} operation
+ * @param {object} [metadata]
+ * @returns {ApplicationSuccess<T> | ApplicationFailure}
+ */
 export function tryApplicationOperationSync(
     operation,
     metadata = {}

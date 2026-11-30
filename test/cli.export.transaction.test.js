@@ -8,6 +8,7 @@ import { CompilationArtifact } from "../src/compiler/CompilationArtifact.js";
 import { CliJavaScriptProjectExporter } from "../src/compiler/export/CliJavaScriptProjectExporter.js";
 import { validCliJavaScriptProjectLock } from "../src/compiler/export/CliJavaScriptProjectValidator.js";
 import { JavaScriptExportError } from "../src/compiler/export/JavaScriptExportError.js";
+import { JavaScriptProjectTransaction } from "../src/compiler/export/JavaScriptProjectTransaction.js";
 import { createCliJavaScriptProjectDescriptor,
     validCliJavaScriptProjectManifest } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
 
@@ -112,6 +113,75 @@ test("exportación CLI: rechaza temporales y cualquier contaminación GUI antes 
     ]) {
         await assert.rejects(exporter.export(input), error => error.code === "CLRS_JS_EXPORT_PRIVATE_PATH_LEAK");
     }
+});
+
+test("exportación CLI: una cancelación entre respaldo y commit restaura el proyecto íntegro", async t => {
+    const root = await workspace(t);
+    const sourcePath = path.join(root, "programa.clrs");
+    const first = await new CliJavaScriptProjectExporter({ lockGenerator: deterministicLock })
+        .export(artifact(sourcePath, "anterior\n"));
+    const target = await fs.realpath(first.projectDirectory);
+    const previousNotes = path.join(target, "notas.txt");
+    await fs.writeFile(previousNotes, "datos anteriores");
+    const cancel = new AbortController();
+    let offeredStage = false;
+    const fileSystem = { ...fs, async rename(from, to) {
+        await fs.rename(from, to);
+        if (from === target) { cancel.abort(); }
+        if (path.basename(from).includes(".stage-")) { offeredStage = true; }
+    } };
+    const exporter = new CliJavaScriptProjectExporter({ fs: fileSystem, lockGenerator: deterministicLock });
+    await assert.rejects(exporter.export(artifact(sourcePath, "nuevo\n"), { signal: cancel.signal }),
+        { code: "CLRS_JS_EXPORT_CANCELLED" });
+    assert.equal(offeredStage, false);
+    assert.equal(await fs.readFile(first.outputPath, "utf8"), "anterior\n");
+    assert.equal(await fs.readFile(previousNotes, "utf8"), "datos anteriores");
+    assert.deepEqual(await fs.readdir(path.dirname(target)), ["programa"]);
+});
+
+test("exportación: el destino siempre deriva de la identidad de la fuente y recibe sólo archivos propios", async t => {
+    const root = await workspace(t);
+    const sourcePath = path.join(root, "programa.clrs");
+    const input = artifact(sourcePath, "programa");
+    const descriptor = createCliJavaScriptProjectDescriptor(sourcePath);
+    const files = [descriptor.entryFile, "package.json", "package-lock.json"];
+    const publication = new JavaScriptProjectTransaction({
+        acquireLock() { assert.fail("No tomar cerrojo para un destino inválido."); }
+    });
+    for (const [modifiedDescriptor, modifiedFiles] of [
+        [{ ...descriptor, name: "../otro" }, files],
+        [{ ...descriptor, projectDirectory: path.join(root, "otro") }, files],
+        [{ ...descriptor, entryPath: path.join(root, "programa.js") }, files],
+        [descriptor, [...files, ".."]],
+        [descriptor, [...files, "archivo.json:otro"]]
+    ]) {
+        await assert.rejects(publication.publish({ artifact: input, descriptor: modifiedDescriptor, files: modifiedFiles,
+            writeStage() { assert.fail("No escribir destinos inválidos."); }, validateStage() {} }),
+        { code: "CLRS_JS_EXPORT_INVALID_TARGET" });
+    }
+    assert.deepEqual(await fs.readdir(root), []);
+});
+
+test("exportación: no reemplaza un staging que perdió la identidad de su directorio", async t => {
+    const root = await workspace(t);
+    const sourcePath = path.join(root, "programa.clrs");
+    const first = await new CliJavaScriptProjectExporter({ lockGenerator: deterministicLock })
+        .export(artifact(sourcePath, "anterior"));
+    let movedStage, replacement;
+    const exporter = new CliJavaScriptProjectExporter({ lockGenerator: { async generate(request) {
+        await deterministicLock.generate(request);
+        const stage = request.cwd;
+        movedStage = stage + ".original";
+        await fs.rename(stage, movedStage);
+        await fs.mkdir(stage);
+        replacement = path.join(stage, "conservar.txt");
+        await fs.writeFile(replacement, "no pertenece al publicador");
+    } } });
+    await assert.rejects(exporter.export(artifact(sourcePath, "nuevo")), { code: "CLRS_JS_EXPORT_INVALID_TARGET" });
+    assert.equal(await fs.readFile(first.outputPath, "utf8"), "anterior");
+    assert.equal(await fs.readFile(replacement, "utf8"), "no pertenece al publicador");
+    assert.equal(await fs.readFile(path.join(movedStage, "programa.js"), "utf8"), "nuevo");
+    assert.ok((await fs.readdir(path.dirname(first.projectDirectory))).every(name => !name.endsWith(".export.lock")));
 });
 
 function artifact(sourcePath, generatedCode, extra = {}) {

@@ -6,14 +6,15 @@ import {
     createDiagramPlaybackTrace,
     findDiagramExecutionNode,
     projectDiagramExecutionEdges
-} from "../frontend/src/execution/DiagramExecutionProjection.js";
+} from "../src/diagram/execution/DiagramExecutionProjection.js";
 import { generateDiagram } from "../frontend/src/builders/DiagramGenerator.js";
 import {
     DIAGRAM_NODE_ROLES,
     getDiagramEdges
-} from "../frontend/src/visitor/DiagramEditableIdentity.js";
-import { build } from "../frontend/src/visitor/DiagramVisitor.js";
-import { getDiagramNodes } from "../frontend/src/interaction/DiagramSelection.js";
+} from "../src/diagram/model/DiagramEditableIdentity.js";
+import { build } from "../src/diagram/model/DiagramVisitor.js";
+import { createDiagramModelPacket, isDiagramModelPacket, restoreDiagramModel } from "../src/diagram/model/DiagramModelPacket.js";
+import { getDiagramNodes } from "../src/diagram/model/DiagramLocations.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 
@@ -100,7 +101,12 @@ for (const fixture of corpus.cases) {
         const { ast } = parseSource(source);
 
         new SemanticAnalyzer().analyze(ast);
-        const diagram = build(ast);
+        const original = build(ast);
+        const packet = JSON.parse(JSON.stringify(createDiagramModelPacket(original)));
+        assert.equal(isDiagramModelPacket(packet), true);
+        const diagram = restoreDiagramModel(packet);
+        assert.deepEqual(diagram, original);
+        assert.equal(generateDiagram(diagram), generateDiagram(original));
         const modelBefore = JSON.stringify(diagram);
         const mermaidBefore = generateDiagram(diagram);
         const rawSteps = fixture.runtime.map(

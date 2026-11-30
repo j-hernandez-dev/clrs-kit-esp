@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { getGuiRuntimeFactorySource } from "../../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../../src/runtime/gui/GuiRuntimeSource.js";
 import { invokeGuiCallback, createGuiCallbackReference } from "../../src/compiler/gui/GuiCallbackBridge.js";
 import { GUI_COMPONENTS } from "../../src/standard-library/gui/GuiComponentCatalog.js";
 import { spawnSync } from "node:child_process";

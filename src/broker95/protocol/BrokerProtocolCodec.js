@@ -1,6 +1,7 @@
 import {
     BrokerProtocolError
 } from "./BrokerProtocolError.js";
+import { fitsWebviewData } from "../../webview/WebviewData.js";
 import {
     BROKER_PROTOCOL_ID,
     BROKER_PROTOCOL_VERSION,
@@ -158,6 +159,12 @@ function parseEnvelope(
             "La dirección del mensaje de BROKER.95 no es válida.",
             "direction"
         );
+    }
+
+    if (!fitsWebviewData(envelope.payload, direction === BrokerProtocolDirection.WEBVIEW_TO_HOST
+        ? { units: 64 * 1024, items: 64, depth: 8 }
+        : { units: 16 * 1024 * 1024, items: 1_000_000, depth: 64 })) {
+        protocolError("BROKER95_PROTOCOL_PAYLOAD_SIZE", "El mensaje de BROKER.95 supera los límites del canal.", "payload");
     }
 
     const requestId = requireRequestId(

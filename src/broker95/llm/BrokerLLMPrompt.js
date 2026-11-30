@@ -3,6 +3,11 @@ import {
     BrokerLLMResponseFormat
 } from "./BrokerLLMProtocol.js";
 import {
+    isBrokerLearningGeneration,
+    learningContractPromptInstruction,
+    projectBrokerLearningPrompt
+} from "./BrokerLearningPromptProjection.js";
+import {
     createBrokerContractDraftExample,
     createBrokerContractDraftJsonSchema
 } from "../contracts/BrokerContractDraftSchema.js";
@@ -19,6 +24,11 @@ import {
  * remoto correspondiente; no poseen reglas de dominio propias.
  */
 export function createBrokerLLMSystemInstruction(request) {
+    if (isBrokerLearningGeneration(request)) {
+        return learningContractPromptInstruction(request);
+    }
+
+
     const responseInstruction = request.responseFormat ===
         BrokerLLMResponseFormat.TEXT
         ? "Respond with natural Spanish plain text. Do not wrap the answer in JSON or markdown fences."
@@ -35,6 +45,14 @@ export function createBrokerLLMSystemInstruction(request) {
 }
 
 export function createBrokerLLMOperationMessage(request) {
+    if (isBrokerLearningGeneration(request)) {
+        return JSON.stringify({
+            operation: request.operation,
+            input: projectBrokerLearningPrompt(request)
+        });
+    }
+
+
     return JSON.stringify({
         operation: request.operation,
         input: request.input,
@@ -85,8 +103,12 @@ export function createBrokerLLMStructuredResponseDefinition(request) {
     return null;
 }
 
-export function brokerLLMCompletionTokenBudget(operation) {
-    switch (operation) {
+export function brokerLLMCompletionTokenBudget(operationOrRequest) {
+    if (isBrokerLearningGeneration(operationOrRequest)) {
+        return 2_560;
+    }
+
+    switch (typeof operationOrRequest === "string" ? operationOrRequest : operationOrRequest?.operation) {
         case BrokerLLMOperation.EVALUATE_SUBMISSION:
             return 8_192;
         case BrokerLLMOperation.REVIEW_SUBMISSION:
@@ -140,11 +162,7 @@ function responseShapeInstruction(request) {
             ].filter(Boolean).join(" ");
         case BrokerLLMOperation.GENERATE_CONTRACT:
             return hasContractDraftShape(request)
-                ? isLearningContractRequest(request)
-                    ? learningContractDraftInstruction(
-                        request
-                    )
-                    : contractDraftInstruction(request)
+                ? contractDraftInstruction(request)
                 : "Return one non-empty contract JSON object without markdown.";
         default:
             return "Return a non-empty JSON object; its domain fields will be validated by BROKER.95.";
@@ -187,11 +205,6 @@ function hasContractDraftShape(request) {
     return ["named", "anonymous"].includes(request.input?.clientPolicy) &&
         Array.isArray(request.input?.responseShape?.required) &&
         Array.isArray(request.input?.responseShape?.testCases?.comparisons);
-}
-
-function isLearningContractRequest(request) {
-    return request.input?.generationMode ===
-        "generate_learning_contract";
 }
 
 function learningReviewInstruction(request) {
@@ -280,24 +293,6 @@ function contractDraftInstruction(request) {
         "For easy exercises, use only scalar values read sequentially, formulas, conditionals, validation, accumulators, counters, or simple loops; do not require arrays or collection algorithms.",
         "For intermediate exercises, elementary collection traversal and recognized basic algorithms are allowed, but dynamic structures, significant recursion, divide-and-conquer, trees, graphs, and advanced numerical methods are not.",
         "For hard and extreme exercises, ensure the requested strategy actually reaches the supplied level instead of merely adding a longer story or more input fields.",
-        ...contractDraftShapeInstructions(request)
-    ].join(" ");
-}
-
-function learningContractDraftInstruction(request) {
-    return [
-        "Generate one very simple programming practice contract in Spanish for a beginner.",
-        "This is a learning contract for input.learningRouteId. input.lessonObjective is the single pedagogical target and input.expectedPractice defines the intended practical shape of the exercise.",
-        "The union of input.prerequisiteKnowledge[*].knowledge and input.accumulatedRouteKnowledge is the complete authoritative list of concepts that may be required.",
-        "The exercise must be solvable exclusively with that union. Every concept in input.forbiddenFutureKnowledge is explicitly forbidden as a requirement, test condition, or assumed technique.",
-        "Keep the logic tightly aligned with input.lessonObjective, input.expectedPractice, and input.category.categoryId; difficulty is easy and simplicity is very_high.",
-        "Respect input.pedagogicalDifficulty: do not exceed its maximumRequirements or maximumTestCases and keep the task proportional to the concepts accumulated at that stage.",
-        "Require one main task, few inputs, few outputs, short requirements, and direct logic. Do not add architecture, classes, premature optimization, efficiency constraints, Big O, or artificial design requirements.",
-        "Equivalent or nearly identical variants are welcome. Do not try to avoid similarity with previous exercises; no previous-exercise history was supplied.",
-        "Evaluate only observable functionality. Do not introduce Robustness or Design requirements unless that exact concept belongs to the authoritative allowed-knowledge union.",
-        "input.optionalTools contains only formative suggestions that CIPHER may mention as optional help. Never require opening or using a tool, never test tool usage, and never make it affect acceptance, evaluation, score, or payment. If the list is empty, do not invent a mandatory tool.",
-        "The response must define an observable CLRS programming task, not a theoretical questionnaire, essay, or request for an out-of-scope formal proof.",
-        "If the contract refers to CLRS syntax, assignment uses = and equality comparison uses ==; never use the historical assignment arrow.",
         ...contractDraftShapeInstructions(request)
     ].join(" ");
 }

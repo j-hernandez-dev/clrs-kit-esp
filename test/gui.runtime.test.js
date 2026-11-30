@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fakeGtk } from "./fixtures/gui/FakeGtk.js";
-import { getGuiRuntimeFactorySource } from "../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 import { GuiRuntimePreparation } from "../src/compiler/gui/GuiRuntimePreparation.js";
 import { createGuiCallbackReference, invokeGuiCallback } from "../src/compiler/gui/GuiCallbackBridge.js";
 import { build } from "esbuild";
@@ -17,7 +17,7 @@ async function setup(t) {
 }
 
 test("GUI base: fábrica autocontenida también después del bundling del Host", async () => {
-    const result = await build({ entryPoints: ["src/standard-library/gui/runtime/GuiRuntimeSource.js"],
+    const result = await build({ entryPoints: ["src/runtime/gui/GuiRuntimeSource.js"],
         bundle: true, platform: "node", format: "esm", target: "node22", minifySyntax: true, write: false });
     const bundled = await import("data:text/javascript;base64," + Buffer.from(result.outputFiles[0].text).toString("base64"));
     const native = fakeGtk();

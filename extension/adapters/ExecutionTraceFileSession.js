@@ -3,6 +3,7 @@ import {
     readFileSync,
     unlinkSync
 } from "node:fs";
+import { decodeExecutionTraceLine, isFinalExecutionTraceEvent } from "../../src/api/host/execution.js";
 
 export class ExecutionTraceFileSession {
 
@@ -107,17 +108,11 @@ export class ExecutionTraceFileSession {
 
     consumeLine(line) {
         try {
-            const event = JSON.parse(line);
+            const event = decodeExecutionTraceLine(line);
 
             this.onEvent(event);
 
-            if (
-                event.type === "test-result" ||
-                (
-                    event.type === "end" &&
-                    event.awaitProcess !== true
-                )
-            ) {
+            if (isFinalExecutionTraceEvent(event)) {
                 this.dispose({
                     cleanupDelayMs: 1000
                 });

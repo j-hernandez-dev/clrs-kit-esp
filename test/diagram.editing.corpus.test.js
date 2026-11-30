@@ -22,7 +22,7 @@ import {
 } from "../frontend/src/editor/DiagramNodeEditorModel.js";
 import {
     getDiagramEntities
-} from "../frontend/src/visitor/DiagramEditableIdentity.js";
+} from "../src/diagram/model/DiagramEditableIdentity.js";
 import {
     DIAGRAM_EDITABLE_FIGURES,
     DIAGRAM_NODE_EDIT_OPERATIONS,
@@ -34,6 +34,8 @@ import {
 import {
     DiagramService
 } from "../frontend/src/services/DiagramService.js";
+import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocumentProjection.js";
+import { createDiagramModelPacket, restoreDiagramModel } from "../src/diagram/model/DiagramModelPacket.js";
 
 const corpus = JSON.parse(
     readFileSync(
@@ -241,6 +243,9 @@ test("recorre actualización, inserción, eliminación y creación de función",
         new DiagramSourceEditService();
     let source = SOURCE;
     let version = 1;
+    const projections = new DiagramDocumentProjection();
+    const session = { get version() { return version; }, getSource: () => source, getSourceOrigin: origin, isWholeDocument: () => true };
+    const plan = intent => service.planFromProjection(projections.read(session), { expectedDocumentVersion: version, intent });
 
     const assignment = findNode(
         source,
@@ -260,17 +265,7 @@ test("recorre actualización, inserción, eliminación y creación de función",
 
     source = applyPlan(
         source,
-        service.plan({
-            sourceCode: source,
-            sourceOrigin: origin(),
-            wholeDocument: true,
-            documentVersion: version,
-            expectedDocumentVersion: version,
-            intent:
-                createDiagramNodeEditIntent(
-                    assignmentDraft
-                )
-        })
+        plan(createDiagramNodeEditIntent(assignmentDraft))
     );
     version += 1;
 
@@ -291,17 +286,7 @@ test("recorre actualización, inserción, eliminación y creación de función",
 
     source = applyPlan(
         source,
-        service.plan({
-            sourceCode: source,
-            sourceOrigin: origin(),
-            wholeDocument: true,
-            documentVersion: version,
-            expectedDocumentVersion: version,
-            intent:
-                createDiagramInsertionIntent(
-                    insertionDraft
-                )
-        })
+        plan(createDiagramInsertionIntent(insertionDraft))
     );
     version += 1;
 
@@ -311,17 +296,7 @@ test("recorre actualización, inserción, eliminación y creación de función",
     );
     source = applyPlan(
         source,
-        service.plan({
-            sourceCode: source,
-            sourceOrigin: origin(),
-            wholeDocument: true,
-            documentVersion: version,
-            expectedDocumentVersion: version,
-            intent:
-                createDiagramNodeDeleteIntent(
-                    whileNode
-                )
-        })
+        plan(createDiagramNodeDeleteIntent(whileNode))
     );
     version += 1;
 
@@ -341,17 +316,7 @@ test("recorre actualización, inserción, eliminación y creación de función",
         );
     source = applyPlan(
         source,
-        service.plan({
-            sourceCode: source,
-            sourceOrigin: origin(),
-            wholeDocument: true,
-            documentVersion: version,
-            expectedDocumentVersion: version,
-            intent:
-                createDiagramFunctionIntent(
-                    functionDraft
-                )
-        })
+        plan(createDiagramFunctionIntent(functionDraft))
     );
 
     assert.match(source, /    dato = 2/u);
@@ -423,7 +388,7 @@ function buildDiagram(source) {
 
     assert.equal(result.ok, true);
 
-    return result.value.diagram;
+    return restoreDiagramModel(JSON.parse(JSON.stringify(createDiagramModelPacket(result.value.diagram))));
 }
 
 function findNode(

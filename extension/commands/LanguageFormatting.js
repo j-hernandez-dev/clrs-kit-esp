@@ -1,7 +1,7 @@
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 
 /**
  * Registra el formateador documental nativo de CLRS.
@@ -32,18 +32,15 @@ export function registerLanguageFormatting(
                 },
                 provider
             );
-    const commandRegistration =
+    lifecycle.add(registration);
+    lifecycle.add(
         vscode.commands.registerCommand(
             "CLRS.formatDocument",
             () =>
                 vscode.commands.executeCommand(
                     "editor.action.formatDocument"
                 )
-        );
-
-    lifecycle.add(
-        registration,
-        commandRegistration
+        )
     );
 
     return registration;

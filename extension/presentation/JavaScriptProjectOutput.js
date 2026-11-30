@@ -1,4 +1,4 @@
-import { JavaScriptExportProfiles } from "../../src/compiler/export/JavaScriptExportProfile.js";
+import { JavaScriptExportProfiles } from "../../src/api/host/execution.js";
 
 const profileEnding = Object.freeze({
     [JavaScriptExportProfiles.CLI]: Object.freeze([

@@ -19,19 +19,27 @@ import {
 import {
     CLRS_STANDARD_LIBRARY,
     CLRS_STANDARD_LIBRARY_NAMES,
+    CLRS_STANDARD_LIBRARY_HELP,
+    GUI_FUNCTION_DEFINITIONS,
     StandardLibraryReturnType,
     StandardLibrarySymbolicEffect,
-    getStandardLibraryDefinition
-} from "../src/standard-library/StandardLibraryCatalog.js";
+    getStandardLibraryContract,
+    getStandardLibraryDefinition,
+    getStandardLibraryHelp
+} from "../src/api/shared/standard-library.js";
 import {
     CLRS_STANDARD_SYMBOLS
 } from "../src/semantic/StandardSymbols.js";
-import {
-    CLRS_STANDARD_LIBRARY_HELP,
-    getStandardLibraryHelp
-} from "../src/standard-library/StandardLibraryHelpCatalog.js";
 
 const N = Cost.symbol("n");
+
+test("la fachada comparte metadatos estándar y GUI sin acoplarlos al runtime", () => {
+    assert.equal(getStandardLibraryContract("LONG"), getStandardLibraryDefinition("LONG"));
+    assert.equal(getStandardLibraryContract("VENTANA"), GUI_FUNCTION_DEFINITIONS.VENTANA);
+    assert.equal(GUI_FUNCTION_DEFINITIONS.VENTANA.requiresGui, true);
+    assert.ok(Object.isFrozen(GUI_FUNCTION_DEFINITIONS.VENTANA));
+    assert.equal(getStandardLibraryContract("constructor"), null);
+});
 
 test("el catálogo comparte nombres, costos y funciones del runtime", () => {
     assert.deepEqual(

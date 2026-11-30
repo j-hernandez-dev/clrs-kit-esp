@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { getGuiRuntimeFactorySource } from "../../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../../src/runtime/gui/GuiRuntimeSource.js";
 import { GUI_COMPONENTS } from "../../src/standard-library/gui/GuiComponentCatalog.js";
 import { invokeGuiCallback } from "../../src/compiler/gui/GuiCallbackBridge.js";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";

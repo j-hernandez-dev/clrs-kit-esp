@@ -1,17 +1,15 @@
 import {
-    ApplicationError
-} from "../../src/errors/ApplicationError.js";
-import {
+    ApplicationError,
     applicationFailure,
-    applicationSuccess
-} from "../../src/application/ApplicationResult.js";
-import {
+    applicationSuccess,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
+import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 
 export class DebugCommandController {
 
     constructor(options) {
+        this.capabilities = requirePort(options.capabilities, "workspaceCapabilities", ["check"]);
         this.host = requirePort(
             options.host,
             "debugHost",
@@ -31,6 +29,9 @@ export class DebugCommandController {
     }
 
     async startDebugging() {
+        const denied = this.capabilities.check(WorkspaceCapability.DEBUG_PROGRAM);
+        if (denied) { return this.presentFailure(denied); }
+
         const document =
             this.host.getActiveDocument();
 
@@ -49,6 +50,9 @@ export class DebugCommandController {
                 cancelled: true
             });
         }
+
+        const launchDenied = this.capabilities.check(WorkspaceCapability.DEBUG_PROGRAM);
+        if (launchDenied) { return this.presentFailure(launchDenied); }
 
         const configuration = {
             type: this.debugType,

@@ -1,3 +1,5 @@
+import { DEFAULT_GENERATION_CONTEXT } from "../GenerationContext.js";
+
 /**
  * Emite puntos de seguimiento que enlazan la ejecución de JavaScript con
  * ubicaciones 1-based del código CLRS. No conserva estado de ejecución: solo
@@ -8,7 +10,7 @@ export class RuntimeLocationInstrumentation {
     constructor(options = {}) {
         const programKey =
             options.programKey ??
-            globalThis.ProgramKey;
+            DEFAULT_GENERATION_CONTEXT.programKey;
 
         this.markerName =
             options.markerName ??

@@ -6,7 +6,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { build } from "esbuild";
 import { probeGuiEnvironment, guiEnvironmentMessage, decodeGuiProbeResult, getGuiEnvironmentSource, checkGuiRuntimeCompatibility,
-    checkGuiEnvironmentIsolated } from "../src/standard-library/gui/runtime/GuiEnvironmentProbe.js";
+    checkGuiEnvironmentIsolated } from "../src/runtime/gui/GuiEnvironmentProbe.js";
 import { GUI_ERROR_MESSAGES } from "../src/standard-library/gui/GuiErrors.js";
 import { GUI_COMPONENTS } from "../src/standard-library/gui/GuiComponentCatalog.js";
 import { GUI_FUNCTION_DEFINITIONS } from "../src/standard-library/gui/GuiFunctionCatalog.js";
@@ -14,7 +14,7 @@ import { getStandardLibraryContract, getStandardLibraryContractHelp } from "../s
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
-import { getGuiRuntimeFactorySource } from "../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 import { GuiRuntimePreparation } from "../src/compiler/gui/GuiRuntimePreparation.js";
 import { fakeGtk } from "./fixtures/gui/FakeGtk.js";
 
@@ -131,7 +131,7 @@ test("GUI Windows: probe configura sólo su entorno privado y no acepta rutas ex
             ? {getMajorVersion:()=>4,getMinorVersion:()=>10,getMicroVersion:()=>0}
             : {SettingsSchemaSource:{getDefault:()=>({lookup:()=>({})})}}}};`);
     const { pathToFileURL } = await import("node:url");
-    const { guiProbeSource } = await import("../src/standard-library/gui/runtime/GuiEnvironmentProbe.js");
+    const { guiProbeSource } = await import("../src/runtime/gui/GuiEnvironmentProbe.js");
     const before = { schema: process.env.GSETTINGS_SCHEMA_DIR, xdg: process.env.XDG_DATA_DIRS };
     const child = spawnSync(process.execPath, ["--input-type=module", "-e", guiProbeSource(pathToFileURL(entry).href, ["gui"])], {
         env: { ...process.env, GSETTINGS_SCHEMA_DIR: "external-schema", XDG_DATA_DIRS: "external-data" },

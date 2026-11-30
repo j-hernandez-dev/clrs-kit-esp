@@ -1,3 +1,5 @@
+import { trustedTestCapabilities } from "./support/trusted-workspace.js";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -56,6 +58,7 @@ test("abre una sola instancia de BROKER.95 y completa el handshake tipado", asyn
     let configurationListener;
     const controller =
         new BrokerCommandController({
+            capabilities: trustedTestCapabilities,
             host: {
                 createPanel() {
                     return panel;
@@ -506,6 +509,37 @@ test("aplica contrapresión mientras una operación del Webview sigue pendiente"
     controller.dispose();
 });
 
+test("descarta operaciones en cola si su panel fue cerrado antes de comenzar", async () => {
+    const panel = createPanel();
+    const started = Promise.withResolvers();
+    const finish = Promise.withResolvers();
+    let purchases = 0;
+    const controller = createController(panel, {
+        economy: {
+            purchase() {
+                purchases += 1;
+                started.resolve();
+                return finish.promise;
+            }
+        }
+    });
+    controller.open({});
+    const purchase = requestId => controller.handleMessage(createBrokerWebviewMessage({
+        type: BrokerWebviewMessageType.PURCHASE_COUNTERMEASURE,
+        requestId,
+        payload: { countermeasureId: "scrub" }
+    }));
+
+    const first = purchase("request:first");
+    await started.promise;
+    const queued = purchase("request:queued");
+    controller.dispose();
+    finish.resolve();
+    await first;
+    assert.deepEqual((await queued).value, { ignored: true, reason: "stale-panel" });
+    assert.equal(purchases, 1);
+});
+
 test("bloquea los comandos LLM sin modelo antes de alterar la partida", async () => {
     const panel = createPanel();
     const controller = createController(panel);
@@ -579,6 +613,7 @@ test("ejecuta el ciclo de contratos y publica una respuesta de terminal correlac
     const state = createBrokerGameState();
     const commands = [];
     const controller = new BrokerCommandController({
+        capabilities: trustedTestCapabilities,
         host: {
             createPanel() {
                 return panel;
@@ -683,6 +718,7 @@ test("ejecuta ai -review como tutoría CIPHER correlacionada y no definitiva", a
     );
     const calls = [];
     const controller = new BrokerCommandController({
+        capabilities: trustedTestCapabilities,
         host: {
             createPanel() {
                 return panel;
@@ -828,6 +864,7 @@ test("ejecuta ai -ask como tutoría abierta contextual", async () => {
     );
     const calls = [];
     const controller = new BrokerCommandController({
+        capabilities: trustedTestCapabilities,
         host: {
             createPanel() {
                 return panel;
@@ -937,6 +974,7 @@ test("ejecuta ai -push como entrega definitiva correlacionada", async () => {
     );
     const calls = [];
     const controller = new BrokerCommandController({
+        capabilities: trustedTestCapabilities,
         host: {
             createPanel() {
                 return panel;
@@ -1026,6 +1064,7 @@ test("guarda modelo y credencial sin devolver secretos al Webview", async () => 
     let baseUrl = null;
     let snapshot = publicConfiguration;
     const controller = new BrokerCommandController({
+        capabilities: trustedTestCapabilities,
         host: {
             createPanel() {
                 return panel;
@@ -1264,6 +1303,7 @@ test("atiende las acciones de datos locales desde los paneles", async () => {
         }
     });
     const controller = new BrokerCommandController({
+        capabilities: trustedTestCapabilities,
         host: {
             createPanel() {
                 return panel;
@@ -1629,6 +1669,32 @@ test("descubre modelos de LM Studio sin exigir una selección previa", async () 
     controller.dispose();
 });
 
+test("al cerrar el panel cancela el descubrimiento y descarta resultados atrasados", async () => {
+    const panel = createPanel();
+    const configuration = createLmStudioConfiguration();
+    const controller = createController(panel, {
+        configuration: { getSnapshot: () => configuration, subscribe: () => disposable() },
+        lmStudioLocalService: {
+            discoverModels({ signal }) {
+                assert.equal(signal.aborted, false);
+                return new Promise(resolve => signal.addEventListener("abort", () => resolve({
+                    providerId: "lm-studio", baseUrl: "http://127.0.0.1:1234/v1", models: ["modelo-tardío"]
+                }), { once: true }));
+            }
+        }
+    });
+    controller.open({});
+    const pending = controller.handleMessage(createBrokerWebviewMessage({
+        type: BrokerWebviewMessageType.DISCOVER_LM_STUDIO_MODELS,
+        requestId: "discovery-disposed",
+        payload: {}
+    }));
+    controller.dispose();
+    const result = await pending;
+    assert.equal(result.value.ignored, true);
+    assert.deepEqual(panel.messages.map(message => message.type), [BrokerHostMessageType.OPERATION_STATUS]);
+});
+
 function createController(
     panel,
     options = {}
@@ -1636,6 +1702,7 @@ function createController(
     const state = createBrokerGameState();
 
     return new BrokerCommandController({
+        capabilities: trustedTestCapabilities,
         host: {
             createPanel() {
                 return panel;

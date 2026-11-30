@@ -1,0 +1,1017 @@
+{
+  "schemaVersion": 1,
+  "extension": {
+    "id": "j-hernandez-dev.clrs-kit-esp",
+    "version": "2.0.4",
+    "engine": "^1.125.0",
+    "main": "./extension-dist/extension.js",
+    "activationEvents": [
+      "onLanguage:clrs-es",
+      "onCommand:CLRS.runCode",
+      "onCommand:CLRS.stopCode",
+      "onCommand:CLRS.copyCostExpression",
+      "onCommand:CLRS.toggleCost",
+      "onCommand:CLRS.showComplexityReport",
+      "onCommand:CLRS.generateCodeDiagram",
+      "onCommand:CLRS.generateCode",
+      "onCommand:CLRS.toggleDiagram",
+      "onCommand:CLRS.exportSVG",
+      "onCommand:CLRS.debugCode",
+      "onCommand:CLRS.playBroker95",
+      "onCommand:CLRS.formatDocument",
+      "onCommand:CLRS.openWalkthrough",
+      "onCommand:CLRS.createFirstProgram",
+      "onCommand:CLRS.createFirstTestSuite",
+      "onCommand:CLRS.createExampleProject",
+      "onCommand:CLRS.createGuiProject",
+      "onCommand:CLRS.openContextualStart",
+      "onCommand:CLRS.installCopilotCliSupport",
+      "workspaceContains:**/*.clrs-tests.json",
+      "onDebug:clrs"
+    ],
+    "languages": [
+      {
+        "id": "clrs-es",
+        "aliases": [
+          "CLRS Español",
+          "clrs-es"
+        ],
+        "extensions": [
+          ".clrs"
+        ],
+        "configuration": "./extension/language-config/language-configuration.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "CLRS.runCode",
+        "title": "Ejecutar código CLRS"
+      },
+      {
+        "command": "CLRS.stopCode",
+        "title": "Detener ejecución de código CLRS"
+      },
+      {
+        "command": "CLRS.toggleCost",
+        "title": "Mostrar/ocultar costo algorítmico"
+      },
+      {
+        "command": "CLRS.showComplexityReport",
+        "title": "Mostrar complejidad algorítmica"
+      },
+      {
+        "command": "CLRS.toggleDiagram",
+        "title": "Mostrar diagrama de flujo"
+      },
+      {
+        "command": "CLRS.generateCode",
+        "title": "Generar código JavaScript"
+      },
+      {
+        "command": "CLRS.exportSVG",
+        "title": "Exportar diagrama de flujo SVG"
+      },
+      {
+        "command": "CLRS.debugCode",
+        "title": "Depurar código CLRS"
+      },
+      {
+        "command": "CLRS.playBroker95",
+        "title": "Jugar BROKER.95"
+      },
+      {
+        "command": "CLRS.formatDocument",
+        "title": "Formatear documento CLRS"
+      },
+      {
+        "command": "CLRS.openWalkthrough",
+        "title": "Abrir inicio guiado CLRS"
+      },
+      {
+        "command": "CLRS.createFirstProgram",
+        "title": "Crear programa CLRS"
+      },
+      {
+        "command": "CLRS.createFirstTestSuite",
+        "title": "Crear suite de pruebas CLRS"
+      },
+      {
+        "command": "CLRS.createExampleProject",
+        "title": "Crear proyecto CLRS de CLI"
+      },
+      {
+        "command": "CLRS.createGuiProject",
+        "title": "Crear proyecto CLRS de GUI"
+      },
+      {
+        "command": "CLRS.openContextualStart",
+        "title": "Abrir inicio contextual de CLRS"
+      },
+      {
+        "command": "CLRS.installCopilotCliSupport",
+        "title": "Instalar soporte para Copilot CLI"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "CLRS.formatDocument",
+          "group": "1_modification@100",
+          "when": "editorLangId == clrs-es"
+        }
+      ],
+      "editor/title": [
+        {
+          "submenu": "clrs.editor.execute",
+          "group": "navigation@0",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "submenu": "clrs.editor.analyze",
+          "group": "navigation@1",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "submenu": "clrs.editor.diagram",
+          "group": "navigation@2",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "command": "CLRS.playBroker95",
+          "group": "navigation@3",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "submenu": "clrs.editor.create",
+          "group": "navigation@4",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "submenu": "clrs.editor.start",
+          "group": "navigation@5",
+          "when": "resourceLangId == clrs-es"
+        }
+      ],
+      "clrs.editor.execute": [
+        {
+          "command": "CLRS.runCode",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.stopCode",
+          "group": "navigation@2"
+        },
+        {
+          "command": "CLRS.debugCode",
+          "group": "navigation@3"
+        },
+        {
+          "command": "CLRS.generateCode",
+          "group": "generation@1"
+        }
+      ],
+      "clrs.editor.start": [
+        {
+          "command": "CLRS.openWalkthrough",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.openContextualStart",
+          "group": "navigation@2"
+        },
+        {
+          "command": "CLRS.installCopilotCliSupport",
+          "group": "copilot@1"
+        }
+      ],
+      "clrs.editor.create": [
+        {
+          "command": "CLRS.createExampleProject",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.createGuiProject",
+          "group": "navigation@2"
+        },
+        {
+          "command": "CLRS.createFirstProgram",
+          "group": "navigation@3"
+        },
+        {
+          "command": "CLRS.createFirstTestSuite",
+          "group": "navigation@4"
+        }
+      ],
+      "clrs.editor.analyze": [
+        {
+          "command": "CLRS.showComplexityReport",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.toggleCost",
+          "group": "navigation@2"
+        }
+      ],
+      "clrs.editor.diagram": [
+        {
+          "command": "CLRS.toggleDiagram",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.exportSVG",
+          "group": "navigation@2"
+        }
+      ]
+    },
+    "grammars": [
+      {
+        "language": "clrs-es",
+        "scopeName": "source.clrs-es",
+        "path": "./extension/syntaxes/clrs.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-core.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-math.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-file.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-string.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-array.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-type.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-error.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-gui.code-snippets"
+      }
+    ],
+    "configurationDefaults": {
+      "[clrs-es]": {
+        "editor.detectIndentation": false,
+        "editor.defaultFormatter": "j-hernandez-dev.clrs-kit-esp",
+        "editor.insertSpaces": true,
+        "editor.tabSize": 4,
+        "editor.semanticHighlighting.enabled": true,
+        "editor.inlayHints.enabled": "on"
+      }
+    },
+    "walkthroughs": [
+      {
+        "id": "clrsGettingStarted",
+        "steps": [
+          {
+            "id": "createProgram",
+            "completionEvents": [
+              "onCommand:CLRS.createFirstProgram",
+              "onCommand:CLRS.openContextualStart"
+            ]
+          },
+          {
+            "id": "runProgram",
+            "completionEvents": [
+              "onCommand:CLRS.runCode"
+            ]
+          },
+          {
+            "id": "openDiagram",
+            "completionEvents": [
+              "onCommand:CLRS.toggleDiagram"
+            ]
+          },
+          {
+            "id": "debugProgram",
+            "completionEvents": [
+              "onCommand:CLRS.debugCode"
+            ]
+          },
+          {
+            "id": "createTests",
+            "completionEvents": [
+              "onCommand:CLRS.createFirstTestSuite"
+            ]
+          },
+          {
+            "id": "openLearning",
+            "completionEvents": [
+              "onCommand:CLRS.playBroker95"
+            ]
+          }
+        ]
+      }
+    ],
+    "chatInstructions": [
+      {
+        "path": "./copilot/clrs.instructions.md",
+        "when": "editorLangId == clrs-es"
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "clrs-es"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "clrs",
+        "languages": [
+          "clrs-es"
+        ],
+        "initialConfigurations": [
+          {
+            "type": "clrs",
+            "request": "launch",
+            "name": "Depurar programa CLRS",
+            "program": "${file}",
+            "stopOnEntry": true
+          }
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Archivo CLRS que se iniciará en la sesión de depuración.",
+                "default": "${file}"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Detiene la ejecución en el primer punto ejecutable.",
+                "default": true
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "language": {
+    "sampleDiagnostics": {
+      "lexical": {
+        "source": "escribir @",
+        "diagnostics": [
+          {
+            "code": "CLRS_LEXICAL_ERROR",
+            "message": "Carácter no reconocido: «@».",
+            "phase": "lexer",
+            "severity": "error",
+            "location": {
+              "startLine": 1,
+              "startColumn": 10,
+              "endLine": 1,
+              "endColumn": 10
+            }
+          }
+        ]
+      },
+      "syntactic": {
+        "source": "escribir )",
+        "diagnostics": [
+          {
+            "code": "CLRS_PARSER_ERROR",
+            "message": "Se esperaba una de las siguientes secuencias:\n  1. [no]\n  2. [-]\n  3. [+]\n  4. [numeroCientifico]\n  5. [numero]\n  6. [cadena]\n  7. [VERDAD]\n  8. [FALSO]\n  9. [NULO]\n  10. [[]\n  11. [identificador]\n  12. [(]\npero se encontró: «)».",
+            "phase": "parser",
+            "severity": "error",
+            "location": {
+              "startLine": 1,
+              "startColumn": 10,
+              "endLine": 1,
+              "endColumn": 10
+            }
+          }
+        ]
+      },
+      "semantic": {
+        "source": "escribir variableAusente",
+        "diagnostics": [
+          {
+            "code": "CLRS_UNDEFINED_IDENTIFIER",
+            "message": "El identificador «variableAusente» no está definido.",
+            "phase": "semantic",
+            "severity": "error",
+            "location": {
+              "startLine": 1,
+              "startColumn": 10,
+              "endLine": 1,
+              "endColumn": 24
+            }
+          }
+        ]
+      }
+    },
+    "standardFunctions": [
+      "ABS",
+      "AGREGA",
+      "ALEAT",
+      "ARC",
+      "ARCOCOS",
+      "A_CAD",
+      "A_LOG",
+      "A_NUM",
+      "CAR_EN",
+      "CONT",
+      "COPIA",
+      "COS",
+      "CREAR_ARCHIVO",
+      "DIV",
+      "E",
+      "ELIM",
+      "ELIMINAR_ARCHIVO",
+      "EMP_CON",
+      "ESCRIBIR_ARCHIVO",
+      "ES_CAD",
+      "ES_CAD_NUM",
+      "ES_LOG",
+      "ES_NUM",
+      "ES_VAC",
+      "EXISTE_ARCHIVO",
+      "EXP",
+      "GRAD",
+      "INDICE",
+      "INSER",
+      "INVER",
+      "LANZAR_ERROR",
+      "LEER_ARCHIVO",
+      "LOG10",
+      "LOG2",
+      "LOGN",
+      "LONG",
+      "MAX",
+      "MAYUS",
+      "MED",
+      "MIN",
+      "MINUS",
+      "ORDENA",
+      "PESO_ARCHIVO",
+      "PI",
+      "PISO",
+      "PROM",
+      "RAD",
+      "RAIZ",
+      "RAIZCUB",
+      "RECORTA",
+      "REDONDEA",
+      "REEMP",
+      "SEN",
+      "SUBCAD",
+      "SUM",
+      "TAN",
+      "TERM_CON",
+      "UNE",
+      "VAR"
+    ],
+    "guiFunctions": [
+      "ABRIR_ARCHIVO",
+      "ABRIR_ARCHIVOS",
+      "ANEXAR",
+      "ANEXAR_FILA",
+      "AREA_TEXTO",
+      "BARRA_PROGRESO",
+      "BOTON",
+      "BOTON_ALTERNABLE",
+      "BOTON_ENLACE",
+      "CAJA",
+      "CALENDARIO",
+      "CASILLA",
+      "CERRAR",
+      "COLOCAR",
+      "CONECTAR",
+      "CONTENEDOR_DESPLAZABLE",
+      "CONTENER",
+      "CUADRICULA",
+      "DESLIZADOR",
+      "DESMARCAR_DIA",
+      "DIALOGO_ALERTA",
+      "DIALOGO_ARCHIVO",
+      "ELEGIR_ALERTA",
+      "ELEGIR_CARPETA",
+      "ELEGIR_CARPETAS",
+      "ENFOCAR",
+      "ENTRADA",
+      "ENTRADA_CONTRASENA",
+      "ENTRADA_NUMERICA",
+      "ESTABLECER",
+      "ESTABLECER_MODO_TEMA",
+      "ESTABLECER_TEMA",
+      "ETIQUETA",
+      "GUARDAR_ARCHIVO",
+      "IMAGEN",
+      "INDICADOR_CARGA",
+      "INICIAR",
+      "LIMPIAR_FILAS",
+      "LIMPIAR_IMAGEN",
+      "LIMPIAR_MARCAS",
+      "LISTA_DESPLEGABLE",
+      "LISTA_VISUAL",
+      "MARCAR_DIA",
+      "MAXIMIZAR",
+      "MINIMIZAR",
+      "MOSTRAR",
+      "MOSTRAR_ALERTA",
+      "OBTENER",
+      "OBTENER_MODO_TEMA",
+      "OBTENER_TEMA",
+      "OCULTAR",
+      "PANTALLA_COMPLETA",
+      "PARAR",
+      "PREPONER",
+      "PULSAR_PROGRESO",
+      "QUITAR",
+      "QUITAR_FILA",
+      "RESTAURAR",
+      "VENTANA",
+      "VENTANA_APLICACION",
+      "VISTA_COLUMNAS"
+    ],
+    "recognizedJavaScriptGlobals": [
+      "AggregateError",
+      "Array",
+      "ArrayBuffer",
+      "Atomics",
+      "BigInt",
+      "BigInt64Array",
+      "BigUint64Array",
+      "Boolean",
+      "Buffer",
+      "DataView",
+      "Date",
+      "Error",
+      "EvalError",
+      "FinalizationRegistry",
+      "Float32Array",
+      "Float64Array",
+      "Function",
+      "Infinity",
+      "Int16Array",
+      "Int32Array",
+      "Int8Array",
+      "Intl",
+      "JSON",
+      "Map",
+      "Math",
+      "NaN",
+      "Number",
+      "Object",
+      "Promise",
+      "Proxy",
+      "RangeError",
+      "ReferenceError",
+      "Reflect",
+      "RegExp",
+      "Set",
+      "SharedArrayBuffer",
+      "String",
+      "Symbol",
+      "SyntaxError",
+      "TypeError",
+      "URIError",
+      "URL",
+      "URLSearchParams",
+      "Uint16Array",
+      "Uint32Array",
+      "Uint8Array",
+      "Uint8ClampedArray",
+      "WeakMap",
+      "WeakRef",
+      "WeakSet",
+      "clearInterval",
+      "clearTimeout",
+      "console",
+      "decodeURI",
+      "decodeURIComponent",
+      "encodeURI",
+      "encodeURIComponent",
+      "globalThis",
+      "isFinite",
+      "isNaN",
+      "parseFloat",
+      "parseInt",
+      "process",
+      "queueMicrotask",
+      "setInterval",
+      "setTimeout",
+      "structuredClone",
+      "undefined"
+    ],
+    "guiContractVersion": 1,
+    "guiDependency": {
+      "package": "node-gtk",
+      "version": "4.1.1",
+      "minimumGtkVersion": "4.10",
+      "supportedNodeMajors": [
+        22,
+        24,
+        26
+      ]
+    }
+  },
+  "runtime": {
+    "cliExitCodes": {
+      "successExitCode": 0,
+      "failureExitCode": 1
+    },
+    "traceStatuses": [
+      "running",
+      "correct",
+      "error",
+      "cancelled"
+    ]
+  },
+  "diagramEditing": {
+    "operations": [
+      "update-node",
+      "delete-node",
+      "insert-node",
+      "create-function"
+    ],
+    "fieldsByFigure": {
+      "return": [
+        {
+          "name": "expression",
+          "required": true
+        }
+      ],
+      "assignment": [
+        {
+          "name": "target",
+          "required": true
+        },
+        {
+          "name": "expression",
+          "required": true
+        }
+      ],
+      "read": [
+        {
+          "name": "variables",
+          "required": true
+        }
+      ],
+      "write": [
+        {
+          "name": "expressions",
+          "required": true
+        }
+      ],
+      "if": [
+        {
+          "name": "condition",
+          "required": true
+        }
+      ],
+      "while": [
+        {
+          "name": "condition",
+          "required": true
+        }
+      ],
+      "for-to": [
+        {
+          "name": "variable",
+          "required": true
+        },
+        {
+          "name": "initialValue",
+          "required": true
+        },
+        {
+          "name": "finalValue",
+          "required": true
+        }
+      ],
+      "for-downto": [
+        {
+          "name": "variable",
+          "required": true
+        },
+        {
+          "name": "initialValue",
+          "required": true
+        },
+        {
+          "name": "finalValue",
+          "required": true
+        }
+      ],
+      "function-call": [
+        {
+          "name": "identifier",
+          "required": true
+        },
+        {
+          "name": "arguments",
+          "required": false
+        }
+      ],
+      "function-declaration": [
+        {
+          "name": "identifier",
+          "required": true
+        },
+        {
+          "name": "parameters",
+          "required": false
+        }
+      ]
+    }
+  },
+  "testing": {
+    "suffix": ".clrs-tests.json",
+    "version": 1,
+    "schemaPath": "./extension/schemas/clrs-tests.schema.json",
+    "schemaSha256": "37a77dc6bd3cf5edeff9190af8f80603df37756813bcd8345a78e9929bb01bdd",
+    "comparisons": [
+      "exact",
+      "trimmed",
+      "normalized-whitespace",
+      "lines",
+      "unordered-lines",
+      "number",
+      "number-tolerance",
+      "json",
+      "array-ordered",
+      "array-unordered",
+      "boolean",
+      "contains",
+      "regex-safe"
+    ],
+    "resultStatuses": [
+      "passed",
+      "failed",
+      "errored",
+      "skipped",
+      "cancelled"
+    ],
+    "failureKinds": [
+      "assertion",
+      "definition",
+      "syntax",
+      "semantic",
+      "runtime",
+      "timeout",
+      "output-limit",
+      "start-failure",
+      "internal"
+    ],
+    "limits": {
+      "maximumIdentifierCharacters": 128,
+      "maximumNameCharacters": 256,
+      "maximumPathCharacters": 32768,
+      "maximumInputCharacters": 1048576,
+      "maximumExpectedCharacters": 1048576,
+      "maximumCapturedOutputCharacters": 4194304,
+      "maximumCasesPerSuite": 10000,
+      "maximumSeed": 4294967295,
+      "minimumTimeoutMs": 1,
+      "maximumTimeoutMs": 60000,
+      "defaultTimeoutMs": 5000
+    }
+  },
+  "javascriptExport": {
+    "profiles": [
+      "cli",
+      "gui"
+    ],
+    "parentDirectory": "app",
+    "exampleCli": {
+      "directoryName": "programa-de-ejemplo",
+      "files": [
+        "programa-de-ejemplo.js",
+        "package.json",
+        "package-lock.json"
+      ],
+      "manifest": {
+        "name": "programa-de-ejemplo",
+        "version": "1.0.0",
+        "private": true,
+        "type": "module",
+        "bin": "./programa-de-ejemplo.js",
+        "scripts": {
+          "start": "node ./programa-de-ejemplo.js",
+          "build:win": "pkg . --targets host --output ./dist/programa-de-ejemplo.exe",
+          "build:unix": "pkg . --targets host --output ./dist/programa-de-ejemplo"
+        },
+        "engines": {
+          "node": ">=22 <23 || >=24 <25 || >=26 <27"
+        },
+        "devDependencies": {
+          "@yao-pkg/pkg": "^6.22.0"
+        }
+      }
+    },
+    "exampleGui": {
+      "directoryName": "programa-de-ejemplo",
+      "files": [
+        "programa-de-ejemplo.js",
+        "prepare-packable.cjs",
+        "bootstrap.cjs",
+        "package.json",
+        "package-lock.json"
+      ],
+      "manifest": {
+        "name": "programa-de-ejemplo",
+        "version": "1.0.0",
+        "private": true,
+        "type": "module",
+        "bin": "./bootstrap.cjs",
+        "scripts": {
+          "start": "node ./programa-de-ejemplo.js",
+          "build:win": "node ./prepare-packable.cjs && pkg . --targets host --output ./dist/programa-de-ejemplo/programa-de-ejemplo.exe",
+          "build:unix": "node ./prepare-packable.cjs && pkg . --targets host --output ./dist/programa-de-ejemplo/programa-de-ejemplo"
+        },
+        "engines": {
+          "node": ">=22 <23 || >=24 <25 || >=26 <27"
+        },
+        "dependencies": {
+          "node-gtk": "4.1.1"
+        },
+        "allowScripts": {
+          "node-gtk@4.1.1": true
+        },
+        "devDependencies": {
+          "@yao-pkg/pkg": "^6.22.0"
+        },
+        "pkg": {
+          "assets": [
+            "node_modules/node-gtk/lib/binding/**/*",
+            "programa-de-ejemplo.packable.js"
+          ]
+        }
+      }
+    }
+  },
+  "broker95": {
+    "storage": {
+      "game": {
+        "key": "broker95.gameState",
+        "modelVersion": 4,
+        "snapshotVersion": 4
+      },
+      "settings": {
+        "key": "broker95.settings",
+        "modelVersion": 5,
+        "snapshotVersion": 5
+      },
+      "conversation": {
+        "key": "broker95.conversation",
+        "modelVersion": 1,
+        "snapshotVersion": 1
+      },
+      "credentialKeyPrefix": "broker95.llm.credentials"
+    },
+    "webviewProtocol": {
+      "id": "broker95",
+      "version": 8,
+      "webviewToHost": [
+        "webview/ready",
+        "game/request-state",
+        "learning/obtain-contract",
+        "terminal/submit",
+        "alert/purchase-countermeasure",
+        "settings/set-provider",
+        "settings/set-model",
+        "settings/set-base-url",
+        "settings/set-audio",
+        "settings/set-api-key",
+        "settings/delete-api-key",
+        "settings/test-llm-connection",
+        "settings/discover-lm-studio-models",
+        "settings/clear-category-history",
+        "settings/reset-game-progress"
+      ],
+      "hostToWebview": [
+        "host/ready",
+        "game/state-updated",
+        "terminal/append",
+        "operation/status",
+        "settings/updated",
+        "llm/status",
+        "llm/connection-result",
+        "llm/lm-studio-models",
+        "learning/contract-created",
+        "cipher/stream",
+        "host/error"
+      ]
+    },
+    "llmProtocol": {
+      "id": "broker95-llm",
+      "version": 1,
+      "operations": {
+        "generateContract": {
+          "responseFormat": "json",
+          "responseSchema": "broker95.contract-draft/1",
+          "supportsStreaming": false,
+          "streamingByDefault": false
+        },
+        "reviewSubmission": {
+          "responseFormat": "json",
+          "responseSchema": "broker95.submission-review/1",
+          "supportsStreaming": true,
+          "streamingByDefault": true
+        },
+        "askSubmission": {
+          "responseFormat": "text",
+          "responseSchema": "broker95.submission-answer/1",
+          "supportsStreaming": true,
+          "streamingByDefault": true
+        },
+        "evaluateSubmission": {
+          "responseFormat": "json",
+          "responseSchema": "broker95.submission-evaluation/1",
+          "supportsStreaming": false,
+          "streamingByDefault": false
+        },
+        "chat": {
+          "responseFormat": "json",
+          "responseSchema": "broker95.chat-message/1",
+          "supportsStreaming": true,
+          "streamingByDefault": true
+        },
+        "testConnection": {
+          "responseFormat": "json",
+          "responseSchema": "broker95.connection-test/1",
+          "supportsStreaming": false,
+          "streamingByDefault": false
+        }
+      },
+      "providers": [
+        {
+          "id": "groq",
+          "credentialKind": "api-key",
+          "endpointKind": "remote"
+        },
+        {
+          "id": "gemini",
+          "credentialKind": "api-key",
+          "endpointKind": "remote"
+        },
+        {
+          "id": "deepseek",
+          "credentialKind": "api-key",
+          "endpointKind": "remote"
+        },
+        {
+          "id": "ollama",
+          "credentialKind": "none",
+          "endpointKind": "local"
+        },
+        {
+          "id": "openai",
+          "credentialKind": "api-key",
+          "endpointKind": "remote"
+        },
+        {
+          "id": "lm-studio",
+          "credentialKind": "optional-api-key",
+          "endpointKind": "local"
+        },
+        {
+          "id": "xai",
+          "credentialKind": "api-key",
+          "endpointKind": "remote"
+        },
+        {
+          "id": "together",
+          "credentialKind": "api-key",
+          "endpointKind": "remote"
+        },
+        {
+          "id": "zai",
+          "credentialKind": "api-key",
+          "endpointKind": "remote"
+        },
+        {
+          "id": "hugging-face",
+          "credentialKind": "api-key",
+          "endpointKind": "remote"
+        },
+        {
+          "id": "openrouter",
+          "credentialKind": "api-key",
+          "endpointKind": "remote"
+        }
+      ]
+    }
+  }
+}

@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { GUI_COMPONENTS } from "../src/standard-library/gui/GuiComponentCatalog.js";
 import { isGuiValueInDomain } from "../src/standard-library/gui/GuiContractValidation.js";
 import { GuiContractError } from "../src/standard-library/gui/GuiErrors.js";
-import { createGuiEventsAdapter } from "../src/standard-library/gui/runtime/GuiEventsAdapter.js";
-import { createGuiEventLoop } from "../src/standard-library/gui/runtime/GuiEventLoop.js";
+import { createGuiEventsAdapter } from "../src/runtime/gui/GuiEventsAdapter.js";
+import { createGuiEventLoop } from "../src/runtime/gui/GuiEventLoop.js";
 import { createGuiCallbackReference, invokeGuiCallback } from "../src/compiler/gui/GuiCallbackBridge.js";
 import { fakeGtk } from "./fixtures/gui/FakeGtk.js";
-import { getGuiRuntimeFactorySource } from "../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 
 class Signals {
     listeners = new Map();

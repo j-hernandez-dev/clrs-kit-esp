@@ -1,7 +1,7 @@
 // Sólo proceso hijo de ensayo; los diálogos visibles pertenecen a esta prueba.
 import assert from "node:assert/strict";
-import { configureGuiPrivateEnvironment } from "../../src/standard-library/gui/runtime/GuiEnvironmentProbe.js";
-import { getGuiRuntimeFactorySource } from "../../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { configureGuiPrivateEnvironment } from "../../src/runtime/gui/GuiEnvironmentProbe.js";
+import { getGuiRuntimeFactorySource } from "../../src/runtime/gui/GuiRuntimeSource.js";
 await configureGuiPrivateEnvironment(process.argv[2]);
 const { default: gi } = await import(process.argv[2]);
 const Gtk = gi.require("Gtk", "4.0"), Gio = gi.require("Gio", "2.0");

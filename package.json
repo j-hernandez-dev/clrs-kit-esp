@@ -2,7 +2,7 @@
   "name": "clrs-kit-esp",
   "displayName": "CLRS Kit Español",
   "description": "Soporte y herramientas del lenguaje de programación tipo pseudocódigo CLRS.",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "publisher": "j-hernandez-dev",
   "icon": "./extension/images/icon.png",
   "engines": {
@@ -40,6 +40,12 @@
     "onDebug:clrs"
   ],
   "main": "./extension-dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "El modo restringido permite editar y analizar CLRS y consultar sus diagramas e informes. Se necesita confianza para ejecutar, depurar, correr pruebas, preparar la GUI, guardar o generar archivos desde CLRS y usar BROKER.95."
+    }
+  },
   "contributes": {
     "chatInstructions": [
       {
@@ -281,6 +287,7 @@
       {
         "command": "CLRS.runCode",
         "title": "Ejecutar código CLRS",
+        "enablement": "isWorkspaceTrusted",
         "icon": "$(play)"
       },
       {
@@ -306,21 +313,25 @@
       {
         "command": "CLRS.generateCode",
         "title": "Generar código JavaScript",
+        "enablement": "isWorkspaceTrusted",
         "icon": "$(file-code)"
       },
       {
         "command": "CLRS.exportSVG",
         "title": "Exportar diagrama de flujo SVG",
+        "enablement": "isWorkspaceTrusted",
         "icon": "$(file-media)"
       },
       {
         "command": "CLRS.debugCode",
         "title": "Depurar código CLRS",
+        "enablement": "isWorkspaceTrusted",
         "icon": "$(debug-alt)"
       },
       {
         "command": "CLRS.playBroker95",
         "title": "Jugar BROKER.95",
+        "enablement": "isWorkspaceTrusted",
         "icon": "$(game)"
       },
       {
@@ -346,11 +357,13 @@
       {
         "command": "CLRS.createExampleProject",
         "title": "Crear proyecto CLRS de CLI",
+        "enablement": "isWorkspaceTrusted",
         "icon": "$(diff-added)"
       },
       {
         "command": "CLRS.createGuiProject",
         "title": "Crear proyecto CLRS de GUI",
+        "enablement": "isWorkspaceTrusted",
         "icon": "$(window)"
       },
       {
@@ -361,6 +374,7 @@
       {
         "command": "CLRS.installCopilotCliSupport",
         "title": "Instalar soporte para Copilot CLI",
+        "enablement": "isWorkspaceTrusted",
         "icon": "$(github)"
       }
     ],
@@ -479,9 +493,10 @@
     "lint": "eslint .",
     "pretest": "npm run lint",
     "test": "npm run test:extension",
-    "pretest:unit": "node --test test/javascript.identifier.resolution.test.js test/clrs.testing.comparison.test.js test/clrs.testing.explanation.test.js test/clrs.testing.declarative.test.js test/clrs.testing.discovery.test.js test/clrs.testing.execution.test.js test/clrs.testing.native-run.test.js test/clrs.testing.results.test.js test/clrs.testing.debug-run.test.js test/clrs.testing.broker95.test.js test/semantic.call.diagnostics.test.js test/getting.started.commands.test.js test/getting.started.project.test.js test/getting.started.context.test.js test/asymptotic.growth.profile.test.js test/performance.monitor.test.js test/document.analysis.service.test.js test/lazy.loading.test.js",
+    "pretest:unit": "node --test test/javascript.identifier.resolution.test.js test/clrs.testing.comparison.test.js test/clrs.testing.explanation.test.js test/clrs.testing.declarative.test.js test/clrs.testing.discovery.test.js test/clrs.testing.execution.test.js test/clrs.testing.native-run.test.js test/clrs.testing.results.test.js test/clrs.testing.debug-run.test.js test/clrs.testing.broker95.test.js test/semantic.call.diagnostics.test.js test/getting.started.commands.test.js test/getting.started.project.test.js test/getting.started.context.test.js test/asymptotic.growth.profile.test.js test/performance.monitor.test.js test/document.analysis.service.test.js test/lazy.loading.test.js test/extension.lifecycle.test.js test/process.architecture.test.js test/portable.manifest.lock.test.js test/bootstrap.generator.test.js",
     "test:unit": "node --test test/gui.export.test.js test/gui.packable.runtime.test.js test/prepare.packable.generator.test.js test/gui.testing.test.js test/gui.cost.test.js test/gui.editor.test.js test/gui.diagram.trace.test.js test/gui.debug.test.js test/gui.events.test.js test/gui.dialogs.test.js test/gui.environment.test.js test/null.literal.test.js test/gui.controls.test.js test/gui.runtime.test.js test/gui.contract.test.js test/gui.pipeline.test.js test/gui.dependencies.test.js test/clrs.testing.domain.test.js test/broker95.game.domain.test.js test/broker95.category.selection.test.js test/broker95.terminal.parser.test.js test/broker95.protocol.test.js test/broker95.concurrency.test.js test/broker95.persistence.test.js test/broker95.configuration.test.js test/broker95.conversation.test.js test/broker95.command.test.js test/broker95.webview.test.js test/broker95.learning.route.test.js test/broker95.learning.accessibility.test.js test/broker95.learning.lesson.test.js test/broker95.kaplay.test.js test/broker95.llm.port.test.js test/broker95.groq.adapter.test.js test/broker95.gemini.adapter.test.js test/broker95.deepseek.adapter.test.js test/broker95.ollama.adapter.test.js test/broker95.openai.adapter.test.js test/broker95.openai-compatible.adapter.test.js test/broker95.remote-openai-compatible.adapter.test.js test/broker95.lmstudio.adapter.test.js test/broker95.llm.resilience.test.js test/broker95.llm.availability.test.js test/broker95.contract.generation.test.js test/broker95.test.cases.test.js test/broker95.contract.cycle.test.js test/broker95.document.capture.test.js test/broker95.test.execution.test.js test/broker95.test.comparison.test.js test/broker95.static.evidence.test.js test/broker95.submission.review.test.js test/broker95.submission.evaluation.test.js test/broker95.submission.push.test.js test/webview.security.test.js test/frontend.characterization.test.js test/ast.validation.test.js test/ast.consumers.test.js test/ast.visitor.test.js test/cost.algebra.test.js test/complexity.domain.test.js test/symbolic.summation.test.js test/scenario.cost.test.js test/function.cost.propagation.test.js test/interprocedural.provenance.test.js test/function.semantic.summary.test.js test/call.graph.analysis.test.js test/semantic.call.graph.test.js test/call.hierarchy.provider.test.js test/recurrence.system.test.js test/unknown.complexity.test.js test/complexity.coverage.test.js test/complexity.soundness.test.js test/control.flow.ssa.test.js test/abstract.domain.test.js test/cost.presentation.test.js test/complexity.report.test.js test/complexity.report.application.test.js test/standard.library.catalog.test.js test/iteration.analysis.test.js test/symbolic.environment.test.js test/termination.analysis.test.js test/asymptotic.analysis.test.js test/asymptotic.conditions.test.js test/recurrence.analysis.test.js test/transpiler.characterization.test.js test/transpiler.visitors.test.js test/pipeline.characterization.test.js test/compilation.service.test.js test/semantic.analysis.test.js test/semantic.navigation.test.js test/language.diagnostics.test.js test/language.corrections.catalog.test.js test/language.corrections.inequivocal.test.js test/language.corrections.explanatory.test.js test/code.action.provider.test.js test/language.formatting.test.js test/language.intelligence.test.js test/semantic.tokens.test.js test/rename.service.test.js test/error.localization.test.js test/execution.trace.test.js test/diagram.characterization.test.js test/diagram.editing.corpus.test.js test/diagram.execution.corpus.test.js test/diagram.visitors.test.js test/diagram.application.test.js test/diagram.synchronization.test.js test/diagram.navigation.test.js test/diagram.themes.test.js test/svg.export.test.js test/application.controllers.test.js test/application.composition.test.js test/debug.breakpoints.test.js test/debug.session.test.js test/debug.execution.control.test.js test/debug.program.state.test.js test/copilot.instructions.test.js test/copilot.cli.installer.test.js",
-    "posttest:unit": "node --test test/bootstrap.generator.test.js test/portable.manifest.lock.test.js",
+    "posttest:unit": "node --test test/bootstrap.generator.test.js test/portable.manifest.lock.test.js test/webview.contracts.test.js test/diagram.projection.contract.test.js",
+    "test:webview:chromium": "node scripts/architecture/verify-webview-render.mjs",
     "test:gui:export": "node --test test/gui.export.test.js",
     "test:gui:packable": "node --test test/gui.packable.runtime.test.js",
     "test:gui:prepare-packable": "node --test test/prepare.packable.generator.test.js",
@@ -504,7 +519,7 @@
     "test:gui:debug": "node --test test/gui.debug.test.js",
     "test:gui:editor": "node --test test/gui.editor.test.js test/gui.diagram.trace.test.js",
     "test:gui:debug:native": "node scripts/gui/validate-debug.mjs",
-    "test:broker95:learning": "node --test test/broker95.learning.corpus.test.js test/broker95.learning.model.test.js test/broker95.learning.catalog.test.js test/broker95.learning.taxonomy.test.js test/broker95.learning.progress.test.js test/broker95.learning.routes-progress.test.js test/broker95.learning.multiroute-transitions.test.js test/broker95.learning.contract.test.js test/broker95.learning.atomic-transitions.test.js test/broker95.learning.game-integration.test.js test/broker95.learning.route.test.js test/broker95.learning.accessibility.test.js test/broker95.learning.lesson.test.js test/broker95.learning.request.test.js test/broker95.learning.validation.test.js test/broker95.learning.service.test.js test/broker95.learning.protocol.test.js test/broker95.learning.terminal.test.js test/broker95.submission.review.test.js test/broker95.submission.evaluation.test.js test/broker95.submission.push.test.js test/broker95.persistence.test.js test/broker95.webview.test.js",
+    "test:broker95:learning": "node --test test/broker95.learning.corpus.test.js test/broker95.learning.model.test.js test/broker95.learning.catalog.test.js test/broker95.learning.taxonomy.test.js test/broker95.learning.progress.test.js test/broker95.learning.routes-progress.test.js test/broker95.learning.multiroute-transitions.test.js test/broker95.learning.contract.test.js test/broker95.learning.atomic-transitions.test.js test/broker95.learning.game-integration.test.js test/broker95.learning.route.test.js test/broker95.learning.accessibility.test.js test/broker95.learning.lesson.test.js test/broker95.learning.request.test.js test/broker95.learning.context-budget.test.js test/broker95.learning.validation.test.js test/broker95.learning.service.test.js test/broker95.learning.protocol.test.js test/broker95.learning.terminal.test.js test/broker95.submission.review.test.js test/broker95.submission.evaluation.test.js test/broker95.submission.push.test.js test/broker95.persistence.test.js test/broker95.webview.test.js",
     "test:broker95:learning:corpus": "node --test test/broker95.learning.corpus.test.js",
     "test:broker95:corpus": "node --test test/broker95.acceptance.corpus.test.js",
     "test:broker95:economy": "node --test test/broker95.economy.test.js",
@@ -523,13 +538,17 @@
     "test:broker95:resilience": "node --test test/broker95.llm.resilience.test.js",
     "test:broker95:credentials": "node --test test/broker95.credentials.test.js",
     "test:trajectory": "node --test test/loop.trajectory.test.js",
-    "test:diagram:corpus": "node --test test/diagram.editing.corpus.test.js test/diagram.execution.corpus.test.js",
+    "test:diagram:corpus": "node --test test/diagram.editing.corpus.test.js test/diagram.execution.corpus.test.js test/diagram.projection.contract.test.js",
     "pretest:extension": "npm run build:extension",
     "test:extension": "vscode-test",
     "build:extension": "node scripts/build-extension.mjs",
     "build:webview": "npm --prefix frontend run build",
     "build": "npm run build:extension && npm run build:webview",
-    "test:all": "npm run lint && npm run test:terminal && npm run test:unit && npm run test:broker95:corpus && npm run test:broker95:economy && npm run test:broker95:statistics && npm run test:broker95:conversation && npm run test:broker95:audio && npm run test:broker95:providers && npm run test:broker95:credentials && npm run test:broker95:normalization && npm run test:broker95:gemini && npm run test:broker95:deepseek && npm run test:broker95:ollama && npm run test:broker95:openai && npm run test:broker95:resilience && npm run test:trajectory && npm run build:webview && npm run test:extension",
+    "check:architecture": "node scripts/architecture/check-boundaries.mjs && node --test test/architecture.boundaries.test.js && npm run typecheck:contracts",
+    "typecheck:contracts": "tsc --project tsconfig.architecture.json",
+    "test:trust": "node --test test/workspace.capabilities.test.js",
+    "test:extension:trust": "node scripts/architecture/verify-workspace-trust.mjs",
+    "test:all": "npm run check:architecture && npm run lint && npm run test:trust && npm run test:terminal && npm run test:unit && npm run test:broker95:corpus && npm run test:broker95:economy && npm run test:broker95:statistics && npm run test:broker95:conversation && npm run test:broker95:audio && npm run test:broker95:providers && npm run test:broker95:credentials && npm run test:broker95:normalization && npm run test:broker95:gemini && npm run test:broker95:deepseek && npm run test:broker95:ollama && npm run test:broker95:openai && npm run test:broker95:resilience && npm run test:trajectory && npm run build:webview && npm run test:extension && npm run test:extension:trust",
     "test:terminal": "node --test test/terminal.ui.test.js test/terminal.presentation.test.js test/terminal.animation.test.js test/gui.runtime.presentation.test.js test/terminal.cli.integration.test.js",
     "test:corpus:integrity": "node --test test/corpus.integral.test.js test/array.literal.corpus.test.js test/platform.regression.test.js test/gui.corpus.test.js test/cli.export.architecture.test.js test/cli.export.profile.test.js test/cli.manifest.test.js test/cli.export.transaction.test.js test/cli.lock.validation.test.js test/javascript.export.presentation.test.js test/cli.export.corpus.test.js test/cli.export.install.test.js test/cli.export.build.test.js test/cli.export.documentation.test.js test/portable.export.corpus.test.js",
     "test:cli:export-architecture": "node --test test/cli.export.architecture.test.js test/cli.export.profile.test.js test/cli.manifest.test.js test/cli.export.transaction.test.js test/cli.lock.validation.test.js test/javascript.export.presentation.test.js test/cli.export.corpus.test.js test/cli.export.install.test.js test/cli.export.build.test.js test/cli.export.documentation.test.js",
@@ -539,9 +558,12 @@
     "test:cli:install:native": "node scripts/cli/validate-export.mjs",
     "test:cli:build:native": "node scripts/cli/validate-portable-build.mjs",
     "test:corpus": "npm run test:corpus:integrity && npm run test:broker95:learning && npm run test:all",
-    "release:check": "npm run test:corpus",
+    "check:release-contracts": "node scripts/architecture/collect-baseline.mjs contracts --check-release docs/architecture/baselines/2.0.4.contracts.json",
+    "release:check": "npm run check:release-contracts && npm run test:corpus",
     "prepackage:vsix": "npm run release:check",
     "package:vsix": "node scripts/package-vsix.mjs",
+    "postpackage:vsix": "npm run release:verify-vsix",
+    "release:verify-vsix": "node scripts/architecture/verify-installed-vsix.mjs",
     "prepackage:list": "npm run build",
     "package:list": "vsce ls"
   },
@@ -553,10 +575,12 @@
     "@vscode/test-electron": "^2.5.2",
     "@vscode/vsce": "^3.9.2",
     "esbuild": "^0.25.12",
-    "eslint": "^9.39.3"
+    "eslint": "^9.39.3",
+    "typescript": "5.9.3"
   },
   "dependencies": {
-    "chevrotain": "^12.0.0"
+    "chevrotain": "^12.0.0",
+    "sax": "1.6.1"
   },
   "keywords": [],
   "author": "",

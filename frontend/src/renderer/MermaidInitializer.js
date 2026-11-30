@@ -56,7 +56,7 @@ export function initializeMermaid(
 
         startOnLoad:false,
 
-        securityLevel:"loose",
+        securityLevel: "strict",
 
         // Mermaid ha incorporado apariencias alternativas que modifican
         // sombras, bordes y marcadores. El diagramador conserva de forma

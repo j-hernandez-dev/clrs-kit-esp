@@ -25,7 +25,7 @@ import {
 } from "../frontend/src/interaction/DiagramDomInteraction.js";
 import {
     attachDiagramIdentity
-} from "../frontend/src/visitor/DiagramEditableIdentity.js";
+} from "../src/diagram/model/DiagramEditableIdentity.js";
 import {
     createDiagramNodeDeleteIntent,
     createDiagramNodeDeletionPreview,
@@ -38,7 +38,7 @@ import {
     findDiagramNodeAtLocation,
     localizeSourceLocation,
     shiftSourceLocation
-} from "../frontend/src/interaction/DiagramSelection.js";
+} from "../src/diagram/model/DiagramLocations.js";
 import {
     DiagramDocumentSession,
     VSCodeDiagramHost
@@ -298,6 +298,7 @@ test("la sesión aplica únicamente offsets y texto esperados de la versión enl
             .indexOf("dato = 1");
     const applied = await session.applyEdits({
         expectedDocumentVersion: 4,
+        sourceOrigin: { startLine: 1, startColumn: 1 },
         edits: [{
             startOffset,
             endOffset:
@@ -316,6 +317,7 @@ test("la sesión aplica únicamente offsets y texto esperados de la versión enl
     assert.equal(
         await session.applyEdits({
             expectedDocumentVersion: 4,
+            sourceOrigin: { startLine: 1, startColumn: 1 },
             edits: [{
                 startOffset,
                 endOffset:
@@ -326,6 +328,9 @@ test("la sesión aplica únicamente offsets y texto esperados de la versión enl
         }),
         false
     );
+    assert.equal(await session.applyEdits({ expectedDocumentVersion: 5,
+        sourceOrigin: { startLine: 1, startColumn: 2 }, edits: [{ startOffset, endOffset: startOffset + 8,
+            expectedText: "dato = 2", newText: "dato = 3" }] }), false);
 });
 
 test("selecciona el nodo más específico para el cursor del editor", () => {

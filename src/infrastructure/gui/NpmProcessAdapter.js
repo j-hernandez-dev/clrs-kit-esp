@@ -1,13 +1,15 @@
 import path from "node:path";
-import { findNpmCli, NodeRuntimeInspector } from "./NodeRuntimeInspector.js";
+import { readFile, realpath } from "node:fs/promises";
+import { NODE_GTK_RUNTIME_DEPENDENCY as dependency } from "../../standard-library/gui/GuiContract.js";
+import { findNpmCli } from "./NodeRuntimeInspector.js";
 import { requireProcessSuccess } from "./GuiProcessAdapter.js";
-import { inside } from "./PrivateRuntimeLayout.js";
+import { inspectManagedPath, isInsideDirectory } from "../process/ManagedPaths.js";
+import { readPrivateGuiLock } from "./PrivateGuiProject.js";
 import { GuiDependencyError, checkGuiCancellation } from "./GuiDependencyError.js";
 
 export class NpmProcessAdapter {
     constructor(processAdapter, options = {}) {
         this.process = processAdapter;
-        this.inspector = options.inspector ?? new NodeRuntimeInspector(this.process, options.nodeCommand);
         this.findCli = options.findCli ?? findNpmCli;
         this.timeoutMs = options.timeoutMs ?? 300_000;
     }
@@ -16,32 +18,66 @@ export class NpmProcessAdapter {
         const npm = await this.findCli(runtime, this.process.environment);
         checkGuiCancellation(signal);
         try {
-            requireProcessSuccess(await this.process.run(runtime.executable, [npm, locked ? "ci" : "install",
-                "--ignore-scripts", "--no-audit", "--no-fund", "--cache", cache],
-            { cwd: packages, signal, timeoutMs: this.timeoutMs }), "CLRS_GUI_DEP_INSTALL_FAILED");
+            await inspectManagedPath(packages, packages, { kind: "directory" });
+            const root = await realpath(packages);
+            checkGuiCancellation(signal);
+            const runNpm = async (command, extra = []) => requireProcessSuccess(
+                await this.process.run(runtime.executable, [npm, command,
+                    "--ignore-scripts", "--no-audit", "--no-fund", "--global=false", "--workspaces=false",
+                    "--prefix", root, "--cache", cache, ...extra],
+                { cwd: root, signal, timeoutMs: this.timeoutMs }), "CLRS_GUI_DEP_INSTALL_FAILED");
+            if (!locked) {
+                await runNpm("install", ["--package-lock-only", "--package-lock=true", "--lockfile-version=3"]);
+            }
+            // Instalar sólo después de fijar y validar un lock, incluso en el primer arranque.
+            const lock = await readPrivateGuiLock(root);
+            checkGuiCancellation(signal);
+            await runNpm("ci");
+            if (JSON.stringify(lock) !== JSON.stringify(await readPrivateGuiLock(root))) {
+                throw new Error("La instalación modificó el lock privado.");
+            }
+            checkGuiCancellation(signal);
 
             // El install publicado de node-gtk habilita fallback-to-build. No lo ejecutamos.
-            // Localizamos el bin público del instalador oficial y exigimos un precompilado.
+            // Resolvemos el helper sin cargarlo. El Host comprueba su identidad
+            // y su destino físico antes de ejecutarlo.
             const result = requireProcessSuccess(await this.process.run(runtime.executable, ["--input-type=module", "-e", `
                 import {createRequire} from 'node:module';
-                import {readFile} from 'node:fs/promises';
                 import {fileURLToPath} from 'node:url';
-                import path from 'node:path';
                 const manifestUrl=import.meta.resolve('node-gtk/package.json');
                 const resolver=createRequire(manifestUrl);
                 const helperManifest=resolver.resolve('@mapbox/node-pre-gyp/package.json');
-                const helper=JSON.parse(await readFile(helperManifest,'utf8'));
-                const bin=typeof helper.bin==='string'?helper.bin:helper.bin['node-pre-gyp'];
-                console.log(JSON.stringify({root:path.dirname(fileURLToPath(manifestUrl)),bin:path.resolve(path.dirname(helperManifest),bin)}));
-            `], { cwd: packages, signal }), "CLRS_GUI_DEP_INSTALL_FAILED");
-            const helper = JSON.parse(result.stdout);
-            if (!inside(path.join(packages, "node_modules"), helper.root) || !inside(path.join(packages, "node_modules"), helper.bin)) {
-                throw new Error("Instalador fuera de la carpeta privada.");
+                console.log(JSON.stringify({gtkManifest:fileURLToPath(manifestUrl),helperManifest}));
+            `], { cwd: root, signal }), "CLRS_GUI_DEP_INSTALL_FAILED");
+            const { gtkManifest, helperManifest } = JSON.parse(result.stdout);
+            const gtkRoot = path.join(root, "node_modules", dependency.name);
+            if (typeof gtkManifest !== "string" || !path.isAbsolute(gtkManifest)
+                || path.relative(path.join(gtkRoot, "package.json"), gtkManifest) !== ""
+                || typeof helperManifest !== "string" || !path.isAbsolute(helperManifest)
+                || !isInsideDirectory(path.join(root, "node_modules"), helperManifest)
+                || path.basename(helperManifest) !== "package.json") {
+                throw new Error("El instalador no pertenece a la instalación privada.");
             }
-            requireProcessSuccess(await this.process.run(runtime.executable, [helper.bin, "install",
+            await inspectManagedPath(root, gtkManifest, { kind: "file" });
+            await inspectManagedPath(root, helperManifest, { kind: "file" });
+            const helperRoot = path.dirname(helperManifest);
+            const helperKey = path.relative(root, helperRoot).split(path.sep).join("/");
+            const gtk = JSON.parse(await readFile(gtkManifest, "utf8"));
+            const helper = JSON.parse(await readFile(helperManifest, "utf8"));
+            if (gtk.name !== dependency.name || gtk.version !== dependency.version
+                || helper.name !== "@mapbox/node-pre-gyp" || !helperKey.endsWith("node_modules/@mapbox/node-pre-gyp")
+                || helper.version !== lock.packages[helperKey]?.version) {
+                throw new Error("El instalador o su dependencia no coinciden con el lock privado.");
+            }
+            const bin = typeof helper.bin === "string" ? helper.bin : helper.bin?.["node-pre-gyp"];
+            const helperBin = path.resolve(helperRoot, bin);
+            if (!isInsideDirectory(helperRoot, helperBin)) { throw new Error("El ejecutable del instalador sale de su paquete."); }
+            await inspectManagedPath(root, helperBin, { kind: "file" });
+            checkGuiCancellation(signal);
+            requireProcessSuccess(await this.process.run(runtime.executable, [helperBin, "install",
                 "--fallback-to-build=false", "--build-from-source=false", "--runtime=node",
                 `--target=${runtime.version}`, `--target_arch=${runtime.arch}`],
-            { cwd: helper.root, signal, timeoutMs: this.timeoutMs }), "CLRS_GUI_DEP_INSTALL_FAILED");
+            { cwd: gtkRoot, signal, timeoutMs: this.timeoutMs }), "CLRS_GUI_DEP_INSTALL_FAILED");
         } catch (error) {
             checkGuiCancellation(signal);
             if (error instanceof GuiDependencyError) { throw error; }

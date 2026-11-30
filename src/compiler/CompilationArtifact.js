@@ -1,11 +1,15 @@
 import path from "node:path";
 import { createJavaScriptProjectIdentity } from "./export/JavaScriptProjectDescriptor.js";
 import { requireJavaScriptExportProfile } from "./export/JavaScriptExportProfile.js";
+import { normalizeGenerationContext } from "./GenerationContext.js";
 
 /**
  * Resultado inmutable de generar un programa JavaScript.
  */
 export class CompilationArtifact {
+
+    #runFiles;
+    #temporaryKey;
 
     constructor({
         ast,
@@ -18,8 +22,17 @@ export class CompilationArtifact {
         guiBindingSpecifier,
         exportProfile,
         exportProject = false,
-        programKey = globalThis.ProgramKey
+        generationContext,
+        temporaryFiles,
+        programKey
     }) {
+        const context = normalizeGenerationContext(generationContext);
+        const temporaryKey = programKey ?? context.programKey;
+        if (temporary && (typeof temporaryKey !== "string" || !/^[a-zA-Z0-9_-]{1,96}$/u.test(temporaryKey))) {
+            throw new TypeError("La clave del archivo temporal no es válida.");
+        }
+        this.#runFiles = temporary ? temporaryFiles : null;
+        this.#temporaryKey = temporaryKey;
         const sourceFileName =
             path.basename(sourcePath);
         const extension =
@@ -31,17 +44,15 @@ export class CompilationArtifact {
                     extension,
                     ".js"
                 );
-        let outputFileName =
-            temporary
-                ? `${programKey}_${baseOutputFileName}`
-                : baseOutputFileName;
-        // ESM explícito, incluso si el workspace del alumno declara type: commonjs.
-        if (temporary && requiredCapabilities.includes("gui")) {
+        let outputFileName = this.#runFiles ? "program.mjs"
+            : temporary ? `${temporaryKey}_${baseOutputFileName}` : baseOutputFileName;
+        // El hijo temporal es ESM independientemente del package.json de un ancestro.
+        if (temporary && !this.#runFiles && requiredCapabilities.includes("gui")) {
             outputFileName = outputFileName.replace(/\.js$/u, ".mjs");
         }
         let outputDirectory;
         if (temporary) {
-            outputDirectory = ".";
+            outputDirectory = this.#runFiles?.directory ?? ".";
         } else if (exportProject) {
             const identity = createJavaScriptProjectIdentity(sourcePath);
             outputFileName = identity.entryFile;
@@ -55,11 +66,12 @@ export class CompilationArtifact {
         this.sourceFileName = sourceFileName;
         this.outputFileName = outputFileName;
         this.outputDirectory = outputDirectory;
-        this.outputPath = path.join(
+        this.outputPath = this.#runFiles?.file(outputFileName) ?? path.join(
             outputDirectory,
             outputFileName
         );
         this.temporary = temporary;
+        this.generationContext = context;
         this.userCode = userCode;
         this.generatedCode = generatedCode;
         this.requiredCapabilities = Object.freeze([...requiredCapabilities]);
@@ -71,5 +83,20 @@ export class CompilationArtifact {
         if (guiBindingSpecifier) { this.guiBindingSpecifier = guiBindingSpecifier; }
 
         Object.freeze(this);
+    }
+
+    get ownsTemporaryFiles() {
+        return this.#runFiles != null;
+    }
+
+    withTemporaryFiles(temporaryFiles) {
+        if (!this.temporary || this.ownsTemporaryFiles) {
+            throw new TypeError("Sólo un artefacto temporal sin materializar puede recibir sus archivos.");
+        }
+        return new CompilationArtifact({ ...this, programKey: this.#temporaryKey, temporaryFiles });
+    }
+
+    async releaseTemporaryFiles() {
+        await this.#runFiles?.dispose();
     }
 }

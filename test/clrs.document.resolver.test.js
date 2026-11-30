@@ -1,3 +1,5 @@
+import { trustedTestCapabilities } from "./support/trusted-workspace.js";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -184,6 +186,7 @@ test("cancelar Guardar como no ejecuta una ruta Untitled", async () => {
     let executions = 0;
     const controller =
         new CodeCommandController({
+            capabilities: trustedTestCapabilities,
             host: {
                 getActiveDocument() {
                     return {

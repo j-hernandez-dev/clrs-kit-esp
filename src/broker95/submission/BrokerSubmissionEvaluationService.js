@@ -20,6 +20,7 @@ import {
 import {
     assertBrokerLlmAvailable
 } from "../llm/BrokerLlmAvailability.js";
+import { BrokerGamePersistenceError } from "../persistence/BrokerGamePersistenceError.js";
 import {
     createBrokerEvaluationAnchors
 } from "./BrokerEvaluationAnchors.js";
@@ -146,7 +147,7 @@ export class BrokerSubmissionEvaluationService {
     }
 
     async evaluateCapture(capture, options = {}) {
-        const execution = normalizeOptions(options);
+        const execution = normalizeOptions(options, { allowExpectedTarget: true });
         const requestId = execution.requestId ??
             this.createRequestId();
 
@@ -164,7 +165,8 @@ export class BrokerSubmissionEvaluationService {
                         documentVersion:
                             capture.document.version,
                         sourceHash:
-                            capture.sourceHash
+                            capture.sourceHash,
+                        expectedTarget: execution.expectedTarget
                     }),
                 lane: "submission-evaluation"
             },
@@ -186,6 +188,7 @@ export class BrokerSubmissionEvaluationService {
         await this.gameSession.initialize();
 
         const state = this.gameSession.getState();
+        requireExpectedTarget(state, execution.expectedTarget);
         const contract = requireActiveContract(state);
         const availability = this.availability
             .getSnapshot();
@@ -409,16 +412,14 @@ function requireActiveContract(state) {
     return contract;
 }
 
-function normalizeOptions(value) {
+function normalizeOptions(value, { allowExpectedTarget = false } = {}) {
     if (
         value == null ||
         typeof value !== "object" ||
         Array.isArray(value) ||
         Object.keys(value).some(
-            key => ![
-                "requestId",
-                "signal"
-            ].includes(key)
+            key => key !== "requestId" && key !== "signal" &&
+                !(allowExpectedTarget && key === "expectedTarget")
         )
     ) {
         throw BrokerGameError.invalidRule(
@@ -430,8 +431,33 @@ function normalizeOptions(value) {
 
     return Object.freeze({
         requestId: value.requestId ?? null,
-        signal: value.signal ?? null
+        signal: value.signal ?? null,
+        expectedTarget: normalizeExpectedTarget(value.expectedTarget)
     });
+}
+
+function normalizeExpectedTarget(value) {
+    if (value == null) { return null; }
+    const { contractId, stateRevision } = value;
+    if (!Number.isSafeInteger(contractId) || contractId < 1 ||
+        !Number.isSafeInteger(stateRevision) || stateRevision < 0) {
+        throw BrokerGameError.invalidRule("BROKER95_EVALUATION_OPTIONS_INVALID", "No fue posible iniciar la evaluación.", []);
+    }
+    return Object.freeze({ contractId, stateRevision });
+}
+
+function requireExpectedTarget(state, expected) {
+    if (expected == null) { return; }
+    if (expected.stateRevision !== state.revision) {
+        throw BrokerGamePersistenceError.revisionConflict(expected.stateRevision, state.revision);
+    }
+    if (expected.contractId !== state.activeContractId) {
+        throw BrokerGameError.invalidRule(
+            "BROKER95_EVALUATION_TARGET_CHANGED",
+            "La evaluación ya no corresponde al contrato activo. Inténtalo nuevamente.",
+            []
+        );
+    }
 }
 
 function requireEvaluationOutput(result) {

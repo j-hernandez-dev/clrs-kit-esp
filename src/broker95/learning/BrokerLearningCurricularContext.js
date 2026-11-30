@@ -85,6 +85,7 @@ export function createBrokerLearningCurricularContext(
             order: lesson.order,
             title: lesson.title,
             objective: lesson.objective,
+            introducedKnowledge: collectUniqueKnowledge(lesson.introducedKnowledge),
             expectedPractice:
                 lesson.expectedContract ??
                 lesson.objective

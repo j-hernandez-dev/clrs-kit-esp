@@ -4,13 +4,14 @@ import {
 import {
     normalizeJavaScriptIdentifierResolver
 } from "../JavaScriptIdentifierResolver.js";
+import { DEFAULT_GENERATION_CONTEXT } from "../GenerationContext.js";
 
 export class RuntimeStateInstrumentation {
 
     constructor(options = {}) {
         const programKey =
             options.programKey ??
-            globalThis.ProgramKey;
+            DEFAULT_GENERATION_CONTEXT.programKey;
 
         this.registerGlobalsName =
             options.registerGlobalsName ??

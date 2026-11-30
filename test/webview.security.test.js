@@ -74,6 +74,21 @@ test("los otros visores conservan imágenes locales generadas sin abrir red exte
     );
 });
 
+test("el informe no admite conexión ni imágenes de URL de datos", () => {
+    const policy = createWebviewContentSecurityPolicy(webview, { mode: "complexity-report" });
+    assert.match(policy, /connect-src 'none'/u);
+    assert.doesNotMatch(policy, /(?:image|img)-src [^;]*(?:data:|blob:)/u);
+    assert.throws(() => createWebviewContentSecurityPolicy(webview, { mode: "otro" }), /Modo de webview/u);
+});
+
+test("la CSP admite la lista de recursos que devuelve VS Code sin aceptar directivas adicionales", () => {
+    const source = "'self' https://*.vscode-cdn.net";
+    const policy = createWebviewContentSecurityPolicy({ cspSource: source });
+    assert.match(policy, /script-src 'self' https:\/\/\*\.vscode-cdn\.net;/u);
+    assert.throws(() => createWebviewContentSecurityPolicy({ cspSource: `${source}; script-src 'unsafe-inline'` }), /CSP source/u);
+    assert.throws(() => createWebviewContentSecurityPolicy({ cspSource: `${source} 'unsafe-inline'` }), /CSP source/u);
+});
+
 function escapeRegExp(value) {
     return value.replace(
         /[.*+?^${}()|[\]\\]/gu,

@@ -1,0 +1,57 @@
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const FIXTURE_ROOT = fileURLToPath(new URL("../../test/fixtures/extension-workspace/", import.meta.url));
+const BASE_FIXTURES = ["programa.clrs", "programa.clrs-tests.json"];
+const NATIVE_FIXTURES = [
+    ...BASE_FIXTURES, ".vscode/settings.json", "breakpoints-avanzados.clrs",
+    "depuracion-avanzada.clrs", "jerarquia.clrs"
+];
+
+/** Ambos escenarios de confianza arrancan sin datos heredados de otra sesión. */
+export function createVSCodeTestProfile(settings = {}) {
+    const parent = realpathSync(os.tmpdir());
+    const prefix = "clrs-vscode-test-";
+    const root = mkdtempSync(path.join(parent, prefix));
+    const userData = path.join(root, "profile");
+    const extensions = path.join(root, "extensions");
+
+    function dispose() {
+        if (path.dirname(root) !== parent || !path.basename(root).startsWith(prefix)) {
+            throw new Error("Ruta inesperada del perfil desechable de VS Code.");
+        }
+        rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    }
+
+    try {
+        mkdirSync(path.join(userData, "User"), { recursive: true });
+        mkdirSync(extensions);
+        writeFileSync(path.join(userData, "User", "settings.json"), JSON.stringify({
+            "chat.disableAIFeatures": true,
+            "files.autoSave": "off",
+            "telemetry.telemetryLevel": "off",
+            "window.closeWhenEmpty": false,
+            "workbench.startupEditor": "none",
+            ...settings
+        }));
+        return Object.freeze({ root, userData, extensions, dispose });
+    } catch (error) {
+        dispose();
+        throw error;
+    }
+}
+
+/** Los tests pueden guardar y generar archivos, pero únicamente en su copia. */
+export function createVSCodeTestWorkspace(profile, { restricted = false } = {}) {
+    const source = process.env.CLRS_TEST_FIXTURE_ROOT || FIXTURE_ROOT;
+    const workspace = path.join(profile.root, "workspace");
+    mkdirSync(workspace);
+    for (const file of restricted ? BASE_FIXTURES : NATIVE_FIXTURES) {
+        const target = path.join(workspace, file);
+        mkdirSync(path.dirname(target), { recursive: true });
+        copyFileSync(path.join(source, file), target);
+    }
+    return workspace;
+}

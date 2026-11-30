@@ -2,11 +2,16 @@ import path from "node:path";
 
 import {
     CopilotCliInstructionsInstaller
-} from "../../src/copilot/CopilotCliInstructionsInstaller.js";
+} from "../../src/api/host/copilot.js";
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
+import {
+    createWorkspaceCapabilities,
+    WorkspaceCapability,
+    WORKSPACE_TRUST_REQUIRED
+} from "../security/WorkspaceCapabilities.js";
 
 export const CLRS_INSTALL_COPILOT_CLI_COMMAND =
     "CLRS.installCopilotCliSupport";
@@ -23,6 +28,7 @@ export function registerCopilotCommands(
         "extensionLifecycle",
         ["add"]
     );
+    const capabilities = options.capabilities ?? createWorkspaceCapabilities(vscode.workspace);
     const installerFactory =
         options.installerFactory ??
         (() => new CopilotCliInstructionsInstaller({
@@ -36,10 +42,15 @@ export function registerCopilotCommands(
     const registration =
         vscode.commands.registerCommand(
             CLRS_INSTALL_COPILOT_CLI_COMMAND,
-            () => installCopilotCliSupport({
-                vscode,
-                installer: installerFactory()
-            })
+            () => {
+                const denied = capabilities.check(WorkspaceCapability.WRITE_PERSONAL_CONFIGURATION);
+                if (denied) { return installationRestricted(vscode, denied); }
+                return installCopilotCliSupport({
+                    vscode,
+                    installer: installerFactory(),
+                    capabilities
+                });
+            }
         );
 
     lifecycle.add(registration);
@@ -52,14 +63,18 @@ export function registerCopilotCommands(
 
 export async function installCopilotCliSupport({
     vscode,
-    installer
+    installer,
+    capabilities = createWorkspaceCapabilities(vscode.workspace)
 }) {
     try {
+        capabilities.require(WorkspaceCapability.WRITE_PERSONAL_CONFIGURATION);
         const outcome = await installer.install({
-            confirm: plan => confirmInstallation(
-                vscode,
-                plan
-            )
+            confirm: async plan => {
+                capabilities.require(WorkspaceCapability.WRITE_PERSONAL_CONFIGURATION);
+                const confirmed = await confirmInstallation(vscode, plan);
+                if (confirmed) { capabilities.require(WorkspaceCapability.WRITE_PERSONAL_CONFIGURATION); }
+                return confirmed;
+            }
         });
 
         await presentOutcome(
@@ -69,6 +84,10 @@ export async function installCopilotCliSupport({
 
         return outcome;
     } catch (error) {
+        if (error?.code === WORKSPACE_TRUST_REQUIRED) {
+            return installationRestricted(vscode, error);
+        }
+
         await vscode.window.showErrorMessage(
             "No se pudo instalar el soporte de CLRS para Copilot CLI: " +
             userMessage(error)
@@ -79,6 +98,11 @@ export async function installCopilotCliSupport({
             error
         });
     }
+}
+
+function installationRestricted(vscode, error) {
+    void vscode.window.showWarningMessage(error.message);
+    return Object.freeze({ status: "restricted", code: error.code });
 }
 
 async function confirmInstallation(

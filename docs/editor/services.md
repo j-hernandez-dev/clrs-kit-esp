@@ -34,7 +34,9 @@ El contrato del formateador conserva cadenas, secuencias de escape, comentarios,
 
 ### Sesión documental compartida
 
-`DocumentAnalysisService` conserva un único snapshot por documento y versión dentro de una caché LRU global de 16 entradas. El snapshot contiene:
+`DocumentAnalysisService` conserva como máximo un snapshot por URI en una caché
+LRU global de 16 entradas. Un snapshot representa exactamente una versión y su
+texto. Contiene:
 
 - código fuente;
 - resultado del frontend;
@@ -43,7 +45,28 @@ El contrato del formateador conserva cadenas, secuencias de escape, comentarios,
 - diagnósticos;
 - análisis de costo perezoso.
 
-Esto evita que diagnósticos, navegación, inteligencia, CodeLens e informe vuelvan a analizar la misma versión y, al mismo tiempo, impide que una sesión extensa conserve documentos inactivos sin límite. Cualquier nueva capacidad documental debe intentar consumir esta sesión antes de crear un pipeline paralelo.
+Los diagnósticos, la navegación, la inteligencia, CodeLens y el informe
+reutilizan el snapshot. La caché tiene dos formas de lectura:
+
+- **Documento abierto:** `analyzeDocument(document)` atiende consultas
+  inmediatas. `analyzeDocumentAsync(document, { signal })` permite a los
+  diagnósticos y al informe esperar la misma tarea por revisión, con
+  cancelación independiente por lector.
+- **Captura de código:** `analyze({ key, version, sourceCode })` analiza ese
+  texto, aunque el editor haya avanzado. Sólo reutiliza un snapshot que
+  coincida con la clave, versión y texto; nunca desplaza la revisión de un
+  documento abierto. Las capturas de disco no heredan versiones del editor.
+
+Al editar, se registra la nueva versión antes del debounce y se cancela el
+trabajo anterior. Cerrar invalida la sesión; reabrir la misma URI puede empezar
+con una versión menor sin que la sesión previa recupere la caché. Incluso si la
+LRU expulsa un snapshot, el servicio conserva la identidad de la revisión
+abierta hasta que se cierra.
+
+La cancelación retira el análisis en cola y descarta resultados que llegan
+tarde. No interrumpe una llamada síncrona de Chevrotain o del analizador
+semántico que ya está ejecutándose. Los adaptadores comprueban la revisión
+antes de publicar diagnósticos, informes o errores.
 
 `RuntimePerformanceMonitor` registra únicamente tiempos agregados y acotados para activación, análisis documental, costo y preparación de Webviews. No recibe código, rutas ni contenido del usuario; sus métricas se liberan junto con la aplicación.
 

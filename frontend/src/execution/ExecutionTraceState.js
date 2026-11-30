@@ -1,4 +1,4 @@
-import { normalizeExecutionFlow } from "../../../src/runtime/ExecutionFlowEvent.js";
+import { normalizeExecutionFlow } from "../../../src/api/shared/visualization.js";
 
 export function createEmptyExecutionTrace() {
     return {

@@ -1,21 +1,18 @@
 import {
     GenerateDiagramUseCase
-} from "../../../src/application/usecases/GenerateDiagramUseCase.js";
+} from "../../../src/api/shared/visualization.js";
 import {
     requirePort
-} from "../../../src/application/ports/ApplicationPorts.js";
+} from "../../../src/api/shared/application.js";
 import {
     createDefaultDiagram
-} from "../config/DefaultDiagram.js";
+} from "../../../src/api/shared/visualization.js";
 import {
     createWebviewConfiguration
 } from "../config/WebviewConfiguration.js";
 import {
     WebviewBridge
 } from "../extension/Bridge.js";
-import {
-    DiagramService
-} from "../services/DiagramService.js";
 import {
     DiagramModelStore
 } from "../state/DiagramModelStore.js";
@@ -33,16 +30,13 @@ export function createWebviewApplication(
     const defaultDiagramFactory =
         options.defaultDiagramFactory ??
         createDefaultDiagram;
-    const diagramService =
-        options.diagramService ??
-        new DiagramService({
-            defaultDiagramFactory
-        });
+    // El parser local se inyecta sólo al usar el visor fuera del Extension Host.
+    const diagramService = options.diagramService ?? null;
     const generateDiagramUseCase =
         options.generateDiagramUseCase ??
-        new GenerateDiagramUseCase({
+        (diagramService != null ? new GenerateDiagramUseCase({
             diagramService
-        });
+        }) : null);
     const store =
         options.store ??
         new DiagramModelStore({
@@ -61,9 +55,14 @@ export function createWebviewApplication(
         [
             "getState",
             "subscribe",
-            "setSource"
+            "acceptProjection",
+            "rejectProjection"
         ]
     );
+
+    if (config.initialSourceCode !== "") {
+        requirePort(store, "localDiagramPreview", ["setSource"]).setSource(config.initialSourceCode);
+    }
     requirePort(
         bridge,
         "webviewBridge",

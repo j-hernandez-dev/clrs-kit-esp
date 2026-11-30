@@ -1,8 +1,15 @@
 import {
+    createBrokerHttpAbortScope,
+    finalizeBrokerCompletionPayload,
+    readBrokerHttpResponseText
+} from "./BrokerHttpTransport.js";
+import {
     requireFunction,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
+    BROKER_LEARNING_CONTEXT_WINDOW,
+    isBrokerLearningGeneration,
     BrokerLLMCredentialKind,
     BrokerLLMFinishReason,
     BrokerLLMOperation,
@@ -17,17 +24,13 @@ import {
     normalizeBrokerLLMResponseId,
     normalizeBrokerLLMUsage,
     normalizeBrokerLocalLlmBaseUrl,
-    parseBrokerLLMProviderJson
-} from "../../src/broker95/llm/index.js";
-import {
+    parseBrokerLLMProviderJson,
     brokerLLMCompletionTokenBudget,
     createBrokerLLMOperationMessage,
     createBrokerLLMStructuredResponseDefinition,
-    createBrokerLLMSystemInstruction
-} from "../../src/broker95/llm/BrokerLLMPrompt.js";
-import {
+    createBrokerLLMSystemInstruction,
     BrokerLlmAvailabilityError
-} from "../../src/broker95/llm/BrokerLlmAvailability.js";
+} from "../../src/api/host/broker95-llm.js";
 import {
     BrokerNdjsonReaderError,
     brokerNdjsonReader
@@ -291,7 +294,7 @@ export class OllamaBroker95LLMAdapter extends BrokerLLMPort {
     }
 
     async #fetch(url, init, parentSignal, operation) {
-        const scope = createAbortScope(parentSignal, this.timeoutMs);
+        const scope = createBrokerHttpAbortScope(parentSignal, this.timeoutMs);
         let succeeded = false;
 
         try {
@@ -431,9 +434,10 @@ export class OllamaBroker95LLMAdapter extends BrokerLLMPort {
 }
 
 export function createOllamaChatPayload(request, model) {
+    const learning = isBrokerLearningGeneration(request);
     const structured = createBrokerLLMStructuredResponseDefinition(request);
 
-    return Object.freeze({
+    return finalizeBrokerCompletionPayload(request, {
         model: normalizeOllamaModel(model),
         messages: Object.freeze([
             Object.freeze({
@@ -457,9 +461,11 @@ export function createOllamaChatPayload(request, model) {
                     structured?.schema ?? "json"
             }),
         options: Object.freeze({
+            ...(learning ? { num_ctx: BROKER_LEARNING_CONTEXT_WINDOW } : {}),
             temperature: 0.2,
-            num_predict: brokerLLMCompletionTokenBudget(request.operation)
+            num_predict: brokerLLMCompletionTokenBudget(request)
         }),
+        ...(learning ? { think: false } : {}),
         stream: request.stream
     });
 }
@@ -483,7 +489,7 @@ async function readOllamaJson(response, operation) {
     let source;
 
     try {
-        source = await response.text();
+        source = await readBrokerHttpResponseText(response);
     } catch (cause) {
         throw adapterError(
             "BROKER95_OLLAMA_RESPONSE_INVALID",
@@ -565,30 +571,6 @@ function responseIdentifier(response, payload) {
         payload?.digest,
         response?.headers?.get?.("x-request-id")
     );
-}
-
-function createAbortScope(parentSignal, timeoutMs) {
-    const controller = new AbortController();
-    let didTimeout = false;
-    const abortFromParent = () => controller.abort();
-
-    if (parentSignal) {
-        parentSignal.addEventListener("abort", abortFromParent, { once: true });
-    }
-
-    const timeout = setTimeout(() => {
-        didTimeout = true;
-        controller.abort();
-    }, timeoutMs);
-
-    return Object.freeze({
-        signal: controller.signal,
-        timedOut: () => didTimeout,
-        dispose() {
-            clearTimeout(timeout);
-            parentSignal?.removeEventListener?.("abort", abortFromParent);
-        }
-    });
 }
 
 function requireNdjsonReader(value) {

@@ -4,18 +4,16 @@ import {
     BrokerOperationStatus,
     BrokerTerminalEntryKind,
     parseBrokerHostMessage
-} from "../../../src/broker95/protocol/index.js";
+} from "../../../src/api/shared/broker95-protocol.js";
 import {
     Broker95CipherVisualState,
     createBroker95CipherSignal
 } from "./scene/Broker95CipherVisualState.js";
 import {
-    BROKER_DEFAULT_AUDIO_PREFERENCES
-} from "../../../src/broker95/configuration/index.js";
-import {
+    BROKER_DEFAULT_AUDIO_PREFERENCES,
     BROKER_DEFAULT_LLM_PROVIDER_ID,
     listBrokerLLMProviderDescriptors
-} from "../../../src/broker95/llm/index.js";
+} from "../../../src/api/shared/broker95.js";
 import {
     createBroker95LearningNavigation,
     openBroker95LearningRoute,
@@ -432,6 +430,7 @@ export class Broker95ViewStore {
                         repetition:
                             message.payload.repetition
                     });
+                    const acceptedNotice = reconcileLearningContractNotice(notice, synchronizedState);
                     const cipherSignal = stateChanged
                         ? this.#deriveGameStateSignal(
                             previousGameState,
@@ -443,8 +442,8 @@ export class Broker95ViewStore {
                         ...this.state,
                         gameState: synchronizedState,
                         learningContractNotice:
-                            reconcileLearningContractNotice(
-                                notice,
+                            acceptedNotice ?? reconcileLearningContractNotice(
+                                this.state.learningContractNotice,
                                 synchronizedState
                             ),
                         learningNavigation:
@@ -456,7 +455,7 @@ export class Broker95ViewStore {
                         cipherSignal:
                             cipherSignal ??
                             this.state.cipherSignal,
-                        lastError: null
+                        lastError: acceptedNotice == null ? this.state.lastError : null
                     });
                 }
                 break;
@@ -509,20 +508,23 @@ export class Broker95ViewStore {
         const sessionChanged =
             message.payload.sessionId !==
             this.state.sessionId;
+        const gameState = sessionChanged
+            ? message.payload.state
+            : newestPublicGameState(this.state.gameState, message.payload.state);
         const next = {
             ...this.state,
             connection:
                 Broker95ConnectionStatus.READY,
             sessionId:
                 message.payload.sessionId,
-            gameState: message.payload.state,
+            gameState,
             learningContractNotice:
                 sessionChanged
                     ? null
                     : reconcileLearningContractNotice(
                         this.state
                             .learningContractNotice,
-                        message.payload.state
+                        gameState
                     ),
             learningNavigation:
                 sessionChanged
@@ -530,7 +532,7 @@ export class Broker95ViewStore {
                     : reconcileBroker95LearningNavigation(
                         this.state
                             .learningNavigation,
-                        message.payload.state
+                        gameState
                     ),
             settings: message.payload.settings,
             llmStatus:
@@ -543,8 +545,7 @@ export class Broker95ViewStore {
                     ? null
                     : this.state.cipherSignal,
             activePanel:
-                message.payload.state
-                    .gameOver === true
+                gameState.gameOver === true
                     ? Broker95Panel.STATISTICS
                     : this.state.activePanel
         };

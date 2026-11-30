@@ -114,7 +114,9 @@ try {
     assert.match(first.stdout, new RegExp(`\\[${name}\\] Iniciando aplicación empaquetada\\.`, "u"));
     assert.match(first.stdout, /portable-ok\r?\noscuro/u);
     await regularFile(path.join(runtime, "node_gtk.node"), "Binding extraído");
-    await plainDirectory(path.join(runtime, "girepository-1.0"), "Typelibs extraídos");
+    if (process.platform === "win32") {
+        await plainDirectory(path.join(runtime, "girepository-1.0"), "Typelibs extraídos");
+    }
     const markerPath = path.join(runtime, `.${name}-runtime`);
     await regularFile(markerPath, "Marcador de runtime");
     assert.deepEqual(JSON.parse(await fs.readFile(markerPath, "utf8")), {

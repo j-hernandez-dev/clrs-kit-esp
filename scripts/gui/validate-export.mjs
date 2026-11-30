@@ -9,7 +9,7 @@ import { JavaScriptProjectExporter } from "../../src/compiler/export/JavaScriptP
 import { NpmPackageLockAdapter } from "../../src/compiler/export/NpmPackageLockAdapter.js";
 import { GuiProcessAdapter } from "../../src/infrastructure/gui/GuiProcessAdapter.js";
 import { findNpmCli } from "../../src/infrastructure/gui/NodeRuntimeInspector.js";
-import { getGuiRuntimeFactorySource } from "../../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../../src/runtime/gui/GuiRuntimeSource.js";
 import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { JavaScriptGenerator } from "../../src/compiler/JavaScriptGenerator.js";
 

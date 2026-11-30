@@ -9,7 +9,7 @@ import {
 } from "../frontend/src/builders/NodeBuilder.js";
 import {
     build
-} from "../frontend/src/visitor/DiagramVisitor.js";
+} from "../src/diagram/model/DiagramVisitor.js";
 import {
     parseSource
 } from "../src/language/LanguageFrontend.js";

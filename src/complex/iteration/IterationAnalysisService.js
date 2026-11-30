@@ -7,10 +7,8 @@ import {
 import {
     CostExpressionFactory as Cost
 } from "../algebra/CostExpressionFactory.js";
-import {
-    collectWrittenNames,
-    LoopIterationAnalyzer
-} from "./LoopIterationAnalyzer.js";
+import { LoopIterationAnalyzer } from "./LoopIterationAnalyzer.js";
+import { collectWrittenNames } from "./LoopControlVariables.js";
 import {
     IterationAnalysisModel
 } from "./IterationAnalysisModel.js";

@@ -31,13 +31,7 @@ import { LocationHelper } from "../utils/LocationHelper.js";
 export class ASTBuilder {
 
 
-    /**
-     * @param {import("../../parser/Parser.js").GaddisParser} parser
-     */
-    constructor(parser) {
-
-        this.parser = parser;
-
+    constructor() {
         this.context = new ASTContext();
 
 

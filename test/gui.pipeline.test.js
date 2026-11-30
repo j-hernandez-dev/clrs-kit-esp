@@ -9,7 +9,7 @@ import { CompilationService } from "../src/compiler/services/CompilationService.
 import { createGuiCallbackReference, invokeGuiCallback } from "../src/compiler/gui/GuiCallbackBridge.js";
 import { standartLibrary, dependencies, endProgram } from "../src/compiler/StandartLibrary.js";
 import { SYNCHRONOUS_STANDARD_FUNCTIONS } from "../src/standard-library/StandardLibraryInvocation.js";
-import { getGuiRuntimeFactorySource } from "../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 
 function analyze(source) {
     const ast = parseSource(source).ast;
@@ -157,8 +157,12 @@ test("GUI generación: sin contexto falla antes de escribir y sin GUI conserva e
     assert.doesNotMatch(pure.generatedCode, /node-gtk|\$clrs\$gui/u);
     assert.deepEqual(pure.requiredCapabilities, []);
     const artifact = await service.compileSource('BOTON("b", "a")', 'prueba.clrs', { temporary: true, runtimeContext });
-    assert.deepEqual(artifact.requiredCapabilities, ["gui"]);
-    assert.equal(writes, 1);
+    try {
+        assert.deepEqual(artifact.requiredCapabilities, ["gui"]);
+        assert.equal(writes, 1);
+    } finally {
+        await artifact.releaseTemporaryFiles();
+    }
     assert.throws(() => code('BOTON("b", "a")', { runtimeContext: { gui: { ...runtimeContext.gui, moduleUrl: "https://example.com/a.js" } } }), error => error.code === "CLRS_GUI_DEP_RESOLUTION_FAILED");
 });
 

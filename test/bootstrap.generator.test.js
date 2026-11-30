@@ -23,7 +23,7 @@ async function temporaryProject(t, name = "Inventario ñ.clrs") {
 async function fakeNodeGtk(root, options = {}) {
     const packageRoot = path.join(root, "fake-node-gtk");
     const packageJsonPath = path.join(packageRoot, "package.json");
-    const bindingName = `node-v${process.versions.modules}-${process.platform}-${process.arch}`;
+    const bindingName = `node-v${process.versions.modules}-${options.platform ?? process.platform}-${process.arch}`;
     const sourceRuntime = path.join(packageRoot, "lib", "binding", bindingName);
     await fs.mkdir(path.join(sourceRuntime, "girepository-1.0"), { recursive: true });
     await fs.mkdir(path.join(sourceRuntime, "share", "glib-2.0", "schemas"), { recursive: true });
@@ -149,14 +149,14 @@ globalThis.__clrsBootstrapEvidence = { same: first === second, id: first.id };
 
 test("bootstrap: rechaza plataforma, dependencia, runtime e identidades incompatibles", async t => {
     const { root, identity, bootstrap } = await temporaryProject(t, "Programa.clrs");
-    const dependency = await fakeNodeGtk(root);
+    const dependency = await fakeNodeGtk(root, { platform: "win32" });
     const unsupported = await fakeProcess(identity.projectDirectory, { platform: "aix" });
     assert.throws(() => bootstrap.preparePortableRuntime({ appDirectory: identity.projectDirectory,
         packageJsonPath: dependency.packageJsonPath, processObject: unsupported.value }),
     { code: "CLRS_GUI_BOOTSTRAP_UNSUPPORTED_PLATFORM" });
 
     const wrong = await fakeNodeGtk(path.join(root, "wrong"), { version: "0.0.0" });
-    const processDouble = await fakeProcess(identity.projectDirectory);
+    const processDouble = await fakeProcess(identity.projectDirectory, { platform: "win32" });
     assert.throws(() => bootstrap.preparePortableRuntime({ appDirectory: identity.projectDirectory,
         packageJsonPath: wrong.packageJsonPath, processObject: processDouble.value }),
     { code: "CLRS_GUI_BOOTSTRAP_DEPENDENCY_INVALID" });
@@ -177,4 +177,29 @@ test("bootstrap: rechaza plataforma, dependencia, runtime e identidades incompat
         { portableName: "programa", packableFile: "programa.packable.js", bootstrapFile: "otro.cjs", runtimeMarker: ".programa-runtime" },
         { portableName: "programa", packableFile: "programa.packable.js", bootstrapFile: "bootstrap.cjs", runtimeMarker: ".otro-runtime" }
     ]) { assert.throws(() => createBootstrapScript(candidate), TypeError); }
+});
+
+test("bootstrap POSIX: el binding distribuido puede usar GTK del host sin typelibs privados", async t => {
+    for (const platform of ["linux", "darwin"]) {
+        const { root, identity, bootstrap } = await temporaryProject(t, `Programa ${platform}.clrs`);
+        const { sourceRuntime, packageJsonPath } = await fakeNodeGtk(root, { platform });
+        // Un artefacto Unix puede traer sólo el addon, sin biblioteca GTK.
+        for (const child of ["girepository-1.0", "share", "lib", "bin"]) {
+            const childPath = path.join(sourceRuntime, child);
+            assert.equal(path.dirname(childPath), sourceRuntime);
+            await fs.rm(childPath, { recursive: true, force: true });
+        }
+        const processDouble = await fakeProcess(identity.projectDirectory, { platform });
+        processDouble.value.env.PATH = "";
+        processDouble.value.env.GI_TYPELIB_PATH = "/origen-del-host";
+        processDouble.value.env.XDG_DATA_DIRS = "/recursos-del-host";
+        const options = { appDirectory: identity.projectDirectory, packageJsonPath, processObject: processDouble.value };
+        const first = bootstrap.preparePortableRuntime(options);
+        assert.equal(first.reused, false);
+        assert.equal(await fs.readFile(first.addonPath, "utf8"), "addon");
+        assert.equal(processDouble.value.env.GI_TYPELIB_PATH, "/origen-del-host");
+        assert.equal(processDouble.value.env.XDG_DATA_DIRS, "/recursos-del-host");
+        await assert.rejects(fs.access(path.join(first.runtimeDirectory, "girepository-1.0")), { code: "ENOENT" });
+        assert.equal(bootstrap.preparePortableRuntime(options).reused, true);
+    }
 });

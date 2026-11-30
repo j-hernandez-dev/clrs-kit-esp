@@ -1,11 +1,11 @@
 import {
     CLRS_TEST_COMPARISON_LABELS,
     CLRSTestResultStatus
-} from "../../src/testing/index.js";
+} from "../../src/api/host/testing.js";
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 
 export const CLRS_TEST_RESULT_PRESENTATION_LIMITS =
     Object.freeze({

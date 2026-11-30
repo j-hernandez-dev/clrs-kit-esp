@@ -2,6 +2,7 @@ import {
     useCallback,
     useEffect,
     useMemo,
+    useRef,
     useState
 } from "react";
 import {
@@ -17,10 +18,7 @@ import {
 } from "./execution/ExecutionTraceState.js";
 import {
     findDiagramEntityByIdentity
-} from "./visitor/DiagramEditableIdentity.js";
-import {
-    shiftSourceLocation
-} from "./interaction/DiagramSelection.js";
+} from "../../src/api/shared/visualization.js";
 import {
     createDiagramCoverageState
 } from "./coverage/DiagramCoverageState.js";
@@ -28,16 +26,6 @@ import {
 export default function App({
     application
 }) {
-    const [sourceDocument, setSourceDocument] =
-        useState({
-            sourceCode:
-                application.config
-                    .initialSourceCode,
-            sourceOrigin: null,
-            version: null,
-            wholeDocument: true,
-            semanticDiagnostics: []
-        });
     const [selection, setSelection] =
         useState(null);
     const [executionTrace, setExecutionTrace] =
@@ -46,83 +34,58 @@ export default function App({
         useState(null);
     const [selectedEntityId, setSelectedEntityId] =
         useState(null);
-    const [editOperation, setEditOperation] =
+    const [editOperation, setEditOperationState] =
         useState(null);
+    const editOperationRef = useRef(null);
+    const setEditOperation = useCallback(value => {
+        editOperationRef.current = value;
+        setEditOperationState(value);
+    }, []);
     const [functionEditorOpen,
         setFunctionEditorOpen] = useState(false);
     const bridge =
         application.bridge;
-    const diagramState =
-        useDiagramModel(
-            sourceDocument.sourceCode,
-            application.store,
-            sourceDocument.sourceOrigin
-        );
+    const store = application.store;
+    const diagramState = useDiagramModel(store);
+    const renderedDocumentVersion = ["ready", "idle"].includes(diagramState.status) ? diagramState.version : undefined;
     const diagramDiagnostics = useMemo(
         () => [
-            ...(diagramState.errors ?? [])
-                .map(diagnostic => ({
-                    ...diagnostic,
-                    location:
-                        shiftSourceLocation(
-                            diagnostic.location,
-                            sourceDocument
-                                .sourceOrigin
-                        )
-                })),
-            ...sourceDocument
-                .semanticDiagnostics
+            ...diagramState.errors,
+            ...diagramState.semanticDiagnostics
         ],
         [
             diagramState.errors,
-            sourceDocument.sourceOrigin,
-            sourceDocument.semanticDiagnostics
+            diagramState.semanticDiagnostics
         ]
     );
     const diagramCoverage = useMemo(
         () => createDiagramCoverageState(
             testCoverage,
-            sourceDocument.sourceOrigin
+            diagramState.sourceOrigin
         ),
         [
             testCoverage,
-            sourceDocument.sourceOrigin
+            diagramState.sourceOrigin
         ]
     );
 
-    const handleSource = useCallback(
-        (
-            nextSource,
-            sourceOrigin,
-            documentVersion,
-            wholeDocument,
-            semanticDiagnostics
-        ) => {
-            setSourceDocument({
-                sourceCode: nextSource,
-                sourceOrigin,
-                version:
-                    documentVersion ?? null,
-                wholeDocument:
-                    wholeDocument === true,
-                semanticDiagnostics:
-                    Array.isArray(
-                        semanticDiagnostics
-                    )
-                        ? semanticDiagnostics
-                        : []
-            });
-        },
-        []
-    );
+    const acceptProjection = useCallback(message => {
+        const previous = store.getState();
+        const next = store.acceptProjection(message);
+        if (previous.version !== next.version) {
+            setExecutionTrace(createEmptyExecutionTrace());
+            setTestCoverage(null);
+        }
+    }, [store]);
     const handleNodeSelect = useCallback(
         node => {
+            if (renderedDocumentVersion === undefined) { return; }
             bridge.navigateToLocation(
                 node.location,
                 node.id
             );
         },
-        [bridge]
+        [bridge, renderedDocumentVersion]
     );
     const handleEntitySelect = useCallback(
         entity => {
@@ -136,7 +99,7 @@ export default function App({
                 entity?.identity?.id ?? null
             );
         },
-        [editOperation?.pending]
+        [editOperation?.pending, setEditOperation]
     );
     const handleFunctionEditorOpen =
         useCallback(() => {
@@ -147,24 +110,24 @@ export default function App({
             setEditOperation(null);
             setSelectedEntityId(null);
             setFunctionEditorOpen(true);
-        }, [editOperation?.pending]);
+        }, [editOperation?.pending, setEditOperation]);
     const handleFunctionEditorClose =
         useCallback(() => {
             if (!editOperation?.pending) {
                 setEditOperation(null);
                 setFunctionEditorOpen(false);
             }
-        }, [editOperation?.pending]);
+        }, [editOperation?.pending, setEditOperation]);
     const submitDiagramEdit = useCallback(
         intent => {
-            if (editOperation?.pending) {
+            if (editOperationRef.current?.pending || renderedDocumentVersion === undefined) {
                 return;
             }
 
             const requestId =
                 bridge.requestDiagramEdit(
                     intent,
-                    sourceDocument.version
+                    renderedDocumentVersion
                 );
 
             setEditOperation(
@@ -192,12 +155,13 @@ export default function App({
         },
         [
             bridge,
-            editOperation?.pending,
-            sourceDocument.version
+            setEditOperation,
+            renderedDocumentVersion
         ]
     );
     const handleDiagramEditResult = useCallback(
         message => {
+            const editOperation = editOperationRef.current;
             if (
                 editOperation?.requestId !==
                     message.requestId
@@ -231,7 +195,7 @@ export default function App({
                     "No fue posible aplicar el cambio."
             });
         },
-        [editOperation]
+        [setEditOperation]
     );
 
     useEffect(() => {
@@ -252,7 +216,12 @@ export default function App({
     useEffect(
         () =>
             bridge.connect({
-                onSource: handleSource,
+                onDiagramModel: acceptProjection,
+                onSourceUnavailable: message => {
+                    store.rejectProjection(message);
+                    setExecutionTrace(createEmptyExecutionTrace());
+                    setTestCoverage(null);
+                },
                 onSelection: setSelection,
                 onExecutionTrace: message => {
                     setExecutionTrace(
@@ -273,7 +242,8 @@ export default function App({
             }),
         [
             bridge,
-            handleSource,
+            store,
+            acceptProjection,
             handleDiagramEditResult
         ]
     );
@@ -282,6 +252,7 @@ export default function App({
         <main className="flow-app">
             <DiagramPreview
                 model={diagramState.model}
+                renderedDocumentVersion={renderedDocumentVersion}
                 activeLocation={selection}
                 onNodeSelect={
                     handleNodeSelect
@@ -317,7 +288,7 @@ export default function App({
                     bridge.requestDocumentSave()
                 }
                 onExportDiagram={() =>
-                    bridge.handleMessage({ data: { type: "export-svg" } })
+                    bridge.requestSvgExport()
                 }
                 onRunCode={() =>
                     bridge.requestCodeExecution()
@@ -326,7 +297,7 @@ export default function App({
                     bridge.requestCodeStop()
                 }
                 canCreateFunction={
-                    sourceDocument.wholeDocument
+                    diagramState.wholeDocument
                 }
                 nodeEditOperation={
                     editOperation
@@ -348,7 +319,7 @@ export default function App({
                     diagramState.errors
                 }
                 semanticDiagnostics={
-                    sourceDocument
+                    diagramState
                         .semanticDiagnostics
                 }
             />

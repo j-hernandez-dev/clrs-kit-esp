@@ -20,7 +20,7 @@ import {
     resolveBrokerLearningAttempt
 } from "../src/broker95/index.js";
 
-test("prepara la solicitud curricular compacta sin filtrar estado ni recompensa", () => {
+test("prepara la solicitud curricular interna sin filtrar estado ni recompensa", () => {
     const progress =
         createInitialBrokerLearningProgress();
     const lesson = brokerLearningCatalog
@@ -241,24 +241,25 @@ test("la solicitud atraviesa el puerto neutral con esquema estructurado comparti
     );
     assert.match(
         instruction,
-        /complete authoritative list of concepts/u
+        /únicamente técnicas de currentKnowledge o previousKnowledge/u
     );
     assert.match(
         instruction,
-        /union of input\.prerequisiteKnowledge/u
+        /lo no incluido está fuera de alcance/u
     );
     assert.match(
         instruction,
-        /Never require opening or using a tool/u
+        /nunca son requisitos de ejercicios o pruebas/u
     );
     assert.match(
         instruction,
-        /Equivalent or nearly identical variants are welcome/u
+        /Son válidas las variantes equivalentes/u
     );
     assert.match(
         instruction,
-        /assignment uses = and equality comparison uses ==/u
+        /escribir de CLRS; si aplican, = para asignar y == para comparar/u
     );
+    assert.match(instruction, /todas las pruebas llevan stdin:""/u);
 });
 
 test("rechaza preparar contratos para lecciones bloqueadas o ya vinculadas", () => {

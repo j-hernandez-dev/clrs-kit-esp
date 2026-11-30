@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import "../src/compiler/utils/ProgramKey.js";
+import { DEFAULT_GENERATION_CONTEXT } from "../src/compiler/GenerationContext.js";
 import { NodeTypes } from "../src/ast/core/NodeTypes.js";
 import { ASTVisitor } from "../src/ast/visitors/ASTVisitor.js";
 import {
@@ -124,17 +124,17 @@ test("emitProgram produce solo código de usuario", () => {
     assert.equal(
         transpiler.emitProgram(ast),
         "async function $clrs$0$f$5052494e434950414c() {\n" +
-        `\trecordRuntimeCoverage_${globalThis.ProgramKey}({"pointId":"function:1:1:2:19:PRINCIPAL","kind":"function","location":{"startLine":1,"startColumn":1,"endLine":2,"endColumn":19},"name":"PRINCIPAL"});\n` +
-        `\tenterRuntimeFrame_${globalThis.ProgramKey}("PRINCIPAL", {"startLine":1,"startColumn":1,"endLine":2,"endColumn":19}, [], [], () => ({}));\n` +
+        `\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"function:1:1:2:19:PRINCIPAL","kind":"function","location":{"startLine":1,"startColumn":1,"endLine":2,"endColumn":19},"name":"PRINCIPAL"});\n` +
+        `\tenterRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}("PRINCIPAL", {"startLine":1,"startColumn":1,"endLine":2,"endColumn":19}, [], [], () => ({}));\n` +
         "\ttry {\n" +
-        `\t\tsetRuntimeLocation_${globalThis.ProgramKey}(2, 5, 2, 19);\n` +
-        `\t\trecordRuntimeCoverage_${globalThis.ProgramKey}({"pointId":"statement:2:5:2:19","kind":"statement","location":{"startLine":2,"startColumn":5,"endLine":2,"endColumn":19}});\n` +
+        `\t\tsetRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(2, 5, 2, 19);\n` +
+        `\t\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"statement:2:5:2:19","kind":"statement","location":{"startLine":2,"startColumn":5,"endLine":2,"endColumn":19}});\n` +
         "\t\tconsole.log(\"hola\");\n" +
         "\t} finally {\n" +
-        `\t\tleaveRuntimeFrame_${globalThis.ProgramKey}();\n` +
+        `\t\tleaveRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}();\n` +
         "\t}\n" +
         "}\n" +
-        `setRuntimeLocation_${globalThis.ProgramKey}(1, 1, 2, 19, false);\n` +
+        `setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(1, 1, 2, 19, false);\n` +
         "await $clrs$0$f$5052494e434950414c();\n"
     );
 });

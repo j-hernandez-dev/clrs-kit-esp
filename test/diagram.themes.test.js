@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { startDiagramRender } from "../frontend/src/renderer/DiagramRenderJob.js";
+import { createDefaultDiagram } from "../src/diagram/model/DefaultDiagram.js";
 
 import {
     DEFAULT_THEME_ID,
@@ -149,12 +151,33 @@ test("coloca el selector de conexiones después de la dirección y vuelve a rend
     assert.match(toolbar, /↴ Ortogonal/u);
     assert.match(
         preview,
-        /renderMermaid\(\{[\s\S]*?connectionStyle[\s\S]*?\}\)/u
+        /startMermaidDiagramRender\(\{[\s\S]*?connectionStyle[\s\S]*?\}\)/u
     );
     assert.match(
         preview,
         /onConnectionStyleChange=\{[\s\S]*?setConnectionStyle/u
     );
+});
+
+test("una tarea de render conserva dirección y estilo y libera resultados obsoletos", async () => {
+    const pending = Promise.withResolvers();
+    let options, released = 0;
+    const job = startDiagramRender({ model: createDefaultDiagram(), themeConfig: getTheme(), direction: "LR",
+        connectionStyle: CONNECTION_STYLES.ORTHOGONAL, documentVersion: 9,
+        onRendered() { assert.fail("Se intentó montar un resultado obsoleto."); } }, request => {
+        options = request;
+        return pending.promise;
+    });
+    assert.match(options.diagram, /^flowchart LR\b/u);
+    assert.equal(options.connectionStyle, CONNECTION_STYLES.ORTHOGONAL);
+    assert.equal(options.documentVersion, 9);
+    assert.equal(options.isCurrent(), true);
+    job.dispose();
+    assert.equal(options.isCurrent(), false);
+    pending.resolve({ viewport: { dispose() { released += 1; } } });
+    assert.equal(await job.ready, null);
+    job.dispose();
+    assert.equal(released, 1);
 });
 
 test("compensa la altura de figuras y compacta el rombo", () => {

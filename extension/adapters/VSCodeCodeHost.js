@@ -1,20 +1,14 @@
-import os from "node:os";
-import path from "node:path";
-import {
-    rmSync,
-    writeFileSync
-} from "node:fs";
-import {
-    randomUUID
-} from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { createTerminalEnvironment } from "../../src/api/host/execution.js";
 
-import {
-    ExecutionControlFileSession
-} from "./ExecutionControlFileSession.js";
-import {
-    ExecutionTraceFileSession
-} from "./ExecutionTraceFileSession.js";
+import { VSCodeExecutionSessions } from "./VSCodeExecutionSessions.js";
 import { createJavaScriptProjectOutputLines } from "../presentation/JavaScriptProjectOutput.js";
+import {
+    createWorkspaceCapabilities,
+    WorkspaceCapability
+} from "../security/WorkspaceCapabilities.js";
+
+const INTERACTIVE_COMMAND = `node --input-type=commonjs -e "const args=JSON.parse(process.env.CLRS_TERMINAL_ARGUMENTS);delete process.env.CLRS_TERMINAL_ARGUMENTS;process.argv.splice(1,0,...args);import(require('node:url').pathToFileURL(args[0]).href)"`;
 
 export class VSCodeCodeHost {
 
@@ -24,6 +18,7 @@ export class VSCodeCodeHost {
         dependencies = {}
     ) {
         this.vscode = vscodeApi;
+        this.capabilities = dependencies.capabilities ?? createWorkspaceCapabilities(vscodeApi.workspace);
         this.terminalName =
             options.terminalName;
         this.outputChannelName =
@@ -32,35 +27,11 @@ export class VSCodeCodeHost {
         this.documentResolver =
             dependencies.documentResolver ??
             null;
-        this.executionTraceService =
-            dependencies
-                .executionTraceService ??
-            null;
-        this.traceSessionFactory =
-            dependencies
-                .traceSessionFactory ??
-            (traceOptions =>
-                new ExecutionTraceFileSession(
-                    traceOptions
-                ));
-        this.controlSessionFactory =
-            dependencies
-                .controlSessionFactory ??
-            (controlOptions =>
-                new ExecutionControlFileSession(
-                    controlOptions
-                ));
-        this.logger =
-            dependencies.logger ?? console;
-        this.writeTemporaryFile =
-            dependencies.writeFileSync ??
-            writeFileSync;
-        this.removeTemporaryFile =
-            dependencies.rmSync ?? rmSync;
-        this.createTemporaryId =
-            dependencies.randomUUID ??
-            randomUUID;
-        this.traceSession = null;
+        this.sessions = new VSCodeExecutionSessions(dependencies);
+        this.writeTemporaryFile = dependencies.writeFileSync ?? writeFileSync;
+        this.terminalCloseSubscription = this.vscode.window.onDidCloseTerminal?.(
+            terminal => this.sessions.terminalClosed(terminal)
+        );
     }
 
     getActiveDocument() {
@@ -122,138 +93,72 @@ export class VSCodeCodeHost {
             ?.uri.fsPath ?? null;
     }
 
-    runCli(
-        interpreterPath,
-        sourcePath,
-        options = {}
-    ) {
-        if (options.debug === true) {
-            return this.runDebugCli(
-                interpreterPath,
-                sourcePath,
-                options
-            );
-        }
+    runCli(interpreterPath, sourcePath, options = {}) {
+        if (options.debug === true) { return this.runDebugCli(interpreterPath, sourcePath, options); }
+        this.capabilities.require(WorkspaceCapability.RUN_PROGRAM);
 
-        let terminal =
-            this.vscode.window.terminals
-                .find(item =>
-                    item.name ===
-                    this.terminalName
-                );
-
-        if (!terminal) {
-            terminal =
-                this.vscode.window
-                    .createTerminal(
-                        this.terminalName
-                    );
-        }
-
-        const execution =
-            this.startExecutionTrace(
-                sourcePath,
-                options.documentVersion,
-                {
-                    ...options,
-                    terminal
-                }
-            );
-
-        terminal.show();
-        terminal.sendText(
-            process.platform === "win32"
-                ? "cls"
-                : "clear"
-        );
-        terminal.sendText(
-            `node "${interpreterPath}" "${sourcePath}"` +
-            execution.arguments
-        );
-
-        const trace =
-            this.executionTraceService
-            ?.getSnapshot?.() ?? null;
-
-        return trace;
-    }
-
-    runDebugCli(
-        interpreterPath,
-        sourcePath,
-        options
-    ) {
-        const execution =
-            this.startExecutionTrace(
-                sourcePath,
-                options.documentVersion,
-                {
-                    ...options,
-                    terminal: null
-                }
-            );
-        const test = normalizeDebugTest(
-            options.test
-        );
-        let inputPath = null;
-        let terminal;
+        const execution = this.sessions.start(sourcePath, options);
 
         try {
-            if (test != null) {
-                inputPath = path.join(
-                    os.tmpdir(),
-                    `clrs-test-input-${this.createTemporaryId()}.txt`
-                );
-                this.writeTemporaryFile(
-                    inputPath,
-                    test.stdin,
-                    "utf8"
-                );
-                execution.addCleanupPath(
-                    inputPath
-                );
-            }
-
-            terminal = this.vscode.window
-                .createTerminal({
-                    name: this.terminalName,
-                    shellPath: "node",
-                    shellArgs: [
-                        interpreterPath,
-                        sourcePath,
-                        ...execution.argumentList
-                    ],
-                    ...(test == null
-                        ? {}
-                        : {
-                            env: {
-                                CLRS_TEST_MODE: "1",
-                                CLRS_TEST_DEBUG: "1",
-                                CLRS_TEST_SEED:
-                                    String(test.seed),
-                                CLRS_TEST_INPUT_FILE:
-                                    inputPath
-                            }
-                        })
-                });
-        } catch (error) {
-            this.closeTraceSession({
-                terminate: true
+            const terminal = this.vscode.window.createTerminal({
+                name: this.terminalName,
+                isTransient: true,
+                env: {
+                    ...createTerminalEnvironment(),
+                    CLRS_TERMINAL_ARGUMENTS: JSON.stringify([interpreterPath, sourcePath, ...execution.argumentList])
+                }
             });
+            this.sessions.attachTerminal(execution, terminal);
+            terminal.show();
+            // Se mantiene la terminal normal y su salida visible al terminar. La
+            // orden es constante: rutas/argumentos se transportan como datos.
+            terminal.sendText(INTERACTIVE_COMMAND);
+        } catch (error) {
+            this.sessions.close(execution);
             throw error;
         }
 
-        execution.attachTerminal(
-            terminal
-        );
-        terminal.show();
+        return this.sessions.snapshot(execution);
+    }
+
+    runDebugCli(interpreterPath, sourcePath, options) {
+        this.capabilities.require(WorkspaceCapability.DEBUG_PROGRAM);
+        const test = normalizeDebugTest(options.test);
+        const execution = this.sessions.start(sourcePath, {
+            ...options,
+            testRunId: test == null ? null : options.testRunId
+        });
+
+        try {
+            const env = createTerminalEnvironment();
+            if (test != null) {
+                const inputPath = execution.files.file("input.txt");
+                this.writeTemporaryFile(inputPath, test.stdin, { encoding: "utf8", mode: 0o600, flag: "wx" });
+                Object.assign(env, {
+                    CLRS_TEST_MODE: "1",
+                    CLRS_TEST_DEBUG: "1",
+                    CLRS_TEST_SEED: String(test.seed),
+                    CLRS_TEST_INPUT_FILE: inputPath
+                });
+            }
+
+            const terminal = this.vscode.window.createTerminal({
+                name: this.terminalName,
+                shellPath: "node",
+                shellArgs: [interpreterPath, sourcePath, ...execution.argumentList],
+                isTransient: true,
+                env
+            });
+            this.sessions.attachTerminal(execution, terminal);
+            terminal.show();
+        } catch (error) {
+            this.sessions.close(execution);
+            throw error;
+        }
 
         return {
-            trace:
-                this.executionTraceService
-                    ?.getSnapshot?.() ?? null,
-            controlSession:
-                execution.controlSession
+            trace: this.sessions.snapshot(execution),
+            controlSession: execution.controlSession
         };
     }
 
@@ -284,11 +189,8 @@ export class VSCodeCodeHost {
         }
     }
 
-    stopExecution() {
-        return this.forceTerminateExecution(
-            this.traceSession,
-            this.traceSession?.terminal
-        );
+    stopExecution(sourcePath = null) {
+        return this.sessions.stopInteractive(sourcePath);
     }
 
     getOutputChannel() {
@@ -304,239 +206,10 @@ export class VSCodeCodeHost {
     }
 
     dispose() {
-        this.closeTraceSession({
-            terminate: true
-        });
-
+        this.sessions.dispose();
+        this.terminalCloseSubscription?.dispose?.();
         this.outputChannel?.dispose?.();
         this.outputChannel = null;
-    }
-
-    startExecutionTrace(
-        sourcePath,
-        documentVersion,
-        options = {}
-    ) {
-        if (!this.executionTraceService) {
-            return {
-                arguments: "",
-                argumentList: [],
-                controlSession: null,
-                attachTerminal() {}
-            };
-        }
-
-        this.closeTraceSession({
-            terminate: true
-        });
-
-        const trace =
-            this.executionTraceService.start({
-                sourcePath,
-                documentVersion,
-                debug:
-                    options.debug === true
-            });
-        const tracePath = path.join(
-            os.tmpdir(),
-            `clrs-${process.pid}-${trace.traceId}.jsonl`
-        );
-        const controlPath =
-            options.debug === true
-                ? path.join(
-                    os.tmpdir(),
-                    `clrs-${process.pid}-${trace.traceId}.control.json`
-                )
-                : null;
-        let record = null;
-        const controlSession =
-            controlPath == null
-                ? null
-                : this.controlSessionFactory({
-                    controlPath,
-                    logger: this.logger,
-                    onTerminateTimeout: () =>
-                        this.forceTerminateExecution(
-                            record,
-                            record?.terminal
-                        )
-                }).start({
-                    breakpoints:
-                        options.breakpoints,
-                    stopOnEntry:
-                        options.stopOnEntry
-                });
-        const session =
-            this.traceSessionFactory({
-                tracePath,
-                logger: this.logger,
-                onEvent: event => {
-                    this.executionTraceService
-                        .accept(
-                            trace.traceId,
-                            event
-                        );
-                },
-                onFinish: () => {
-                    if (!record?.closing) {
-                        record?.controlSession
-                            ?.dispose();
-                    }
-
-                    this.cleanupTraceArtifacts(
-                        record
-                    );
-
-                    if (
-                        this.traceSession ===
-                            record
-                    ) {
-                        this.traceSession = null;
-                    }
-                }
-            });
-
-        record = {
-            traceId: trace.traceId,
-            tracePath,
-            session,
-            controlPath,
-            controlSession,
-            terminal:
-                options.terminal ?? null,
-            cleanupPaths: new Set(),
-            closing: false
-        };
-        this.traceSession = record;
-        session.start();
-
-        return {
-            arguments:
-                ` --trace-file "${tracePath}"` +
-                (
-                    controlPath == null
-                        ? ""
-                        : ` --control-file "${controlPath}"`
-                ),
-            argumentList: [
-                "--trace-file",
-                tracePath,
-                ...(
-                    controlPath == null
-                        ? []
-                        : [
-                            "--control-file",
-                            controlPath
-                        ]
-                )
-            ],
-            controlSession,
-            traceId: trace.traceId,
-            attachTerminal(terminal) {
-                record.terminal = terminal;
-            },
-            addCleanupPath(cleanupPath) {
-                record.cleanupPaths.add(
-                    cleanupPath
-                );
-            }
-        };
-    }
-
-    forceTerminateExecution(
-        record,
-        terminal
-    ) {
-        if (!record || record.closing) {
-            return false;
-        }
-
-        record.closing = true;
-
-        try {
-            terminal?.sendText?.(
-                "\u0003",
-                false
-            );
-        } catch (error) {
-            this.logger.error?.(
-                "Error interrupting the CLRS terminal process:",
-                error
-            );
-        }
-
-        this.executionTraceService
-            ?.cancel?.(record.traceId);
-        record.session.dispose({
-            cleanupDelayMs: 1000
-        });
-        record.controlSession?.dispose({
-            cleanupDelayMs: 1000
-        });
-        this.cleanupTraceArtifacts(record);
-
-        if (this.traceSession === record) {
-            this.traceSession = null;
-        }
-
-        return true;
-    }
-
-    closeTraceSession(options = {}) {
-        const record = this.traceSession;
-
-        if (!record) {
-            return;
-        }
-
-        record.closing = true;
-
-        if (options.terminate === true) {
-            record.controlSession
-                ?.terminate();
-        }
-
-        this.executionTraceService
-            ?.cancel?.(record.traceId);
-        record.session.dispose({
-            cleanupDelayMs:
-                options.terminate === true
-                    ? 1000
-                    : 0
-        });
-        record.controlSession?.dispose({
-            cleanupDelayMs:
-                options.terminate === true
-                    ? 1000
-                    : 0
-        });
-        this.cleanupTraceArtifacts(record);
-
-        if (this.traceSession === record) {
-            this.traceSession = null;
-        }
-    }
-
-    cleanupTraceArtifacts(record) {
-        if (record?.cleanupPaths == null) {
-            return;
-        }
-
-        for (const cleanupPath of record.cleanupPaths) {
-            try {
-                this.removeTemporaryFile(
-                    cleanupPath,
-                    { force: true }
-                );
-            } catch (error) {
-                this.logger.error?.(
-                    "Error removing CLRS debug test input:",
-                    error
-                );
-            }
-        }
-
-        record.cleanupPaths.clear();
     }
 }
 

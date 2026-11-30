@@ -1,16 +1,18 @@
 import { spawn } from "node:child_process";
-import { guiProcessEnvironment } from "../../infrastructure/gui/GuiProcessAdapter.js";
+import { createDebugTestProcessEnvironment, createProgramEnvironment } from "../../infrastructure/process/ProcessEnvironment.js";
+import { captureProcessStream, spawnProcess, terminateProcess } from "../../infrastructure/process/NodeProcessLifecycle.js";
 import {
     appendFileSync,
     readFileSync
 } from "node:fs";
+import { decodeExecutionTraceLine, encodeExecutionTraceLine } from "../../runtime/ExecutionTraceProtocol.js";
 
 import {
     RuntimeExecutionError
 } from "../../errors/RuntimeExecutionError.js";
 import {
     FileSystemEmitter
-} from "./FileSystemEmitter.js";
+} from "../../infrastructure/process/FileSystemEmitter.js";
 import {
     TerminalUI
 } from "../../application/presenters/TerminalUI.js";
@@ -52,7 +54,7 @@ export class NodeProgramRunner {
             options.standardOutput ??
             process.stdout;
         this.signalSource =
-            options.signalSource ?? process;
+            options.signalSource === undefined ? process : options.signalSource;
         this.clock =
             options.clock ??
             (() => process.hrtime.bigint());
@@ -80,7 +82,11 @@ export class NodeProgramRunner {
      * @param {{
      *   displayName?: string,
      *   programPath: string,
-     *   cleanupPath?: string|null
+     *   cleanupPath?: string|null,
+     *   environment?: Record<string, string|null|undefined>,
+     *   command?: string,
+     *   gui?: boolean,
+     *   signal?: AbortSignal
      * }} request
      */
     run(request) {
@@ -95,21 +101,21 @@ export class NodeProgramRunner {
         if (request.signal?.aborted) {
             return this.cleanup(cleanupPath).then(() => { throw request.signal.reason; });
         }
+        const environment = createProgramEnvironment(this.environment, request.environment);
 
         return new Promise((resolve, reject) => {
             let childProcess;
-            let standardError = "";
-            let standardOutput = "";
-            let outputTruncated = false;
             const captureTestResult =
-                this.shouldCaptureTestResult();
+                this.shouldCaptureTestResult(environment);
 
             try {
-                childProcess = this.spawn(
+                childProcess = spawnProcess(
+                    this.spawn,
                     request.command ?? this.command,
                     [programPath],
                     {
-                        ...(request.gui ? { env: guiProcessEnvironment(this.environment), windowsHide: true, shell: false } : {}),
+                        env: captureTestResult ? createDebugTestProcessEnvironment(environment, request.gui) : environment,
+                        ...(request.gui ? { windowsHide: true } : {}),
                         stdio: captureTestResult
                             ? ["inherit", "pipe", "pipe"]
                             : this.stdio
@@ -127,37 +133,11 @@ export class NodeProgramRunner {
                 return;
             }
 
-            childProcess.stdout?.on?.(
-                "data",
-                chunk => {
-                    const output = String(chunk);
-
-                    standardOutput = appendBounded(
-                        standardOutput,
-                        output,
-                        65_536,
-                        () => {
-                            outputTruncated = true;
-                        }
-                    );
-                    this.standardOutput.write?.(
-                        output
-                    );
-                }
-            );
-            childProcess.stderr?.on?.(
-                "data",
-                chunk => {
-                    standardError = appendBounded(
-                        standardError,
-                        String(chunk),
-                        65_536,
-                        () => {
-                            outputTruncated = true;
-                        }
-                    );
-                }
-            );
+            const stdout = captureProcessStream(childProcess.stdout, {
+                maximum: 65_536,
+                onChunk: output => this.standardOutput.write?.(output)
+            });
+            const stderr = captureProcessStream(childProcess.stderr, { maximum: 65_536 });
 
             let settled = false;
             let cancellationRequested = false;
@@ -187,22 +167,25 @@ export class NodeProgramRunner {
                     this.clock()
                 );
             };
-            const stopObservingProcessSignals =
-                this.observeTerminationSignals(
-                    childProcess,
-                    () => { cancellationRequested = true; }
-                );
-            const abort = () => {
+            let forceStop = null;
+            const cancel = signal => {
+                if (settled || cancellationRequested) { return; }
                 cancellationRequested = true;
-                childProcess.kill?.("SIGTERM");
+                const terminate = signal => terminateProcess(childProcess, {
+                    signal, environment,
+                    treeOnWindows: request.gui === true && signal === "SIGKILL"
+                });
+                forceStop = setTimeout(() => terminate("SIGKILL"), 500);
+                forceStop.unref?.();
+                terminate(signal);
             };
+            const stopObservingProcessSignals = this.observeTerminationSignals(cancel);
+            const abort = () => cancel("SIGTERM");
             const stopObservingSignals = () => {
+                clearTimeout(forceStop);
                 stopObservingProcessSignals();
                 request.signal?.removeEventListener("abort", abort);
             };
-            request.signal?.addEventListener("abort", abort, { once: true });
-            if (request.signal?.aborted) { abort(); }
-
             childProcess.once("error", error => {
                 if (settled) {
                     return;
@@ -243,21 +226,24 @@ export class NodeProgramRunner {
                             cleanupPath,
                             exitCode,
                             signal,
-                            standardOutput,
-                            outputTruncated,
-                            standardError,
+                            standardOutput: stdout.text,
+                            outputTruncated: stdout.truncated || stderr.truncated,
+                            standardError: stderr.text,
                             elapsedTime,
-                            cancellationRequested
+                            cancellationRequested,
+                            environment
                         },
                         resolve,
                         reject
                     );
                 }
             );
+            request.signal?.addEventListener("abort", abort, { once: true });
+            if (request.signal?.aborted) { abort(); }
         });
     }
 
-    observeTerminationSignals(childProcess, onCancel = () => {}) {
+    observeTerminationSignals(onCancel) {
         const signalSource =
             this.signalSource;
 
@@ -274,17 +260,7 @@ export class NodeProgramRunner {
             "SIGINT",
             "SIGTERM"
         ]) {
-            const handler = () => {
-                onCancel();
-                try {
-                    childProcess.kill?.(signal);
-                } catch (error) {
-                    this.developerLogger.error?.(
-                        "Error stopping the generated CLRS program:",
-                        error
-                    );
-                }
-            };
+            const handler = () => onCancel(signal);
 
             handlers.set(signal, handler);
             signalSource.once(
@@ -329,10 +305,11 @@ export class NodeProgramRunner {
             exitCode,
             signal,
             standardError,
-            elapsedTime
+            elapsedTime,
+            environment
         } = result;
         const traceStatus =
-            this.readRuntimeTraceStatus();
+            this.readRuntimeTraceStatus(environment);
         const status =
             traceStatus === "cancelled" ||
             standardError.trim() === "■ Ejecución cancelada durante la entrada." ||
@@ -348,7 +325,7 @@ export class NodeProgramRunner {
                 standardError
             );
 
-        this.writeTestResult({
+        this.writeTestResult(environment, {
             status: traceStatus ??
                 status.toLocaleLowerCase("en-US"),
             stdout: result.standardOutput,
@@ -572,10 +549,9 @@ export class NodeProgramRunner {
         );
     }
 
-    readRuntimeTraceStatus() {
+    readRuntimeTraceStatus(environment = this.environment) {
         const tracePath =
-            this.environment
-                .CLRS_TRACE_FILE;
+            environment.CLRS_TRACE_FILE;
 
         if (!tracePath) {
             return null;
@@ -595,7 +571,7 @@ export class NodeProgramRunner {
                 index -= 1
             ) {
                 const event =
-                    JSON.parse(lines[index]);
+                    decodeExecutionTraceLine(lines[index]);
 
                 if (event.type === "end") {
                     return event.status ?? null;
@@ -608,25 +584,23 @@ export class NodeProgramRunner {
         return null;
     }
 
-    shouldCaptureTestResult() {
-        return this.environment
-            .CLRS_TEST_DEBUG === "1" &&
-            typeof this.environment
-                .CLRS_TRACE_FILE === "string";
+    shouldCaptureTestResult(environment = this.environment) {
+        return environment.CLRS_TEST_DEBUG === "1" &&
+            typeof environment.CLRS_TRACE_FILE === "string";
     }
 
-    writeTestResult(result) {
-        if (!this.shouldCaptureTestResult()) {
+    writeTestResult(environment, result) {
+        if (!this.shouldCaptureTestResult(environment)) {
             return false;
         }
 
         try {
             this.appendFileSync(
-                this.environment.CLRS_TRACE_FILE,
-                JSON.stringify({
+                environment.CLRS_TRACE_FILE,
+                encodeExecutionTraceLine({
                     type: "test-result",
                     ...result
-                }) + "\n",
+                }),
                 "utf8"
             );
             return true;
@@ -634,23 +608,6 @@ export class NodeProgramRunner {
             return false;
         }
     }
-}
-
-function appendBounded(
-    current,
-    chunk,
-    maximum,
-    onLimit
-) {
-    const appended = current + chunk;
-
-    if (appended.length <= maximum) {
-        return appended;
-    }
-
-    onLimit();
-
-    return appended.slice(0, maximum);
 }
 
 function extractRuntimeLocation(output) {

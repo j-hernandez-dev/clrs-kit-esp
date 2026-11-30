@@ -1,7 +1,11 @@
 import {
+    createBrokerHttpAbortScope,
+    readBrokerHttpResponseText
+} from "./BrokerHttpTransport.js";
+import {
     requireFunction,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     BrokerLLMCredentialKind,
     BrokerLLMProviderError,
@@ -9,7 +13,7 @@ import {
     BrokerLLMProviderId,
     BrokerLLMProtocolError,
     normalizeBrokerLocalLlmBaseUrl
-} from "../../src/broker95/llm/index.js";
+} from "../../src/api/host/broker95-llm.js";
 
 export const DEFAULT_LM_STUDIO_DISCOVERY_TIMEOUT_MS =
     10_000;
@@ -55,7 +59,7 @@ export class LMStudioBroker95LocalService {
             normalizeBrokerLocalLlmBaseUrl(
                 settings.baseUrl
             );
-        const scope = createAbortScope(
+        const scope = createBrokerHttpAbortScope(
             parentSignal,
             this.timeoutMs
         );
@@ -176,7 +180,7 @@ function createHeaders(credential) {
 
 async function readPayload(response, operation) {
     try {
-        const text = await response.text();
+        const text = await readBrokerHttpResponseText(response);
 
         if (
             typeof text !== "string" ||
@@ -369,42 +373,4 @@ function requireTimeout(value) {
     }
 
     return value;
-}
-
-function createAbortScope(
-    parentSignal,
-    timeoutMs
-) {
-    const controller = new AbortController();
-    let timedOut = false;
-    const abortFromParent = () => {
-        controller.abort(parentSignal?.reason);
-    };
-
-    parentSignal?.addEventListener?.(
-        "abort",
-        abortFromParent,
-        { once: true }
-    );
-
-    if (parentSignal?.aborted) {
-        abortFromParent();
-    }
-
-    const timeout = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-    }, timeoutMs);
-
-    return Object.freeze({
-        signal: controller.signal,
-        timedOut: () => timedOut,
-        dispose() {
-            clearTimeout(timeout);
-            parentSignal?.removeEventListener?.(
-                "abort",
-                abortFromParent
-            );
-        }
-    });
 }

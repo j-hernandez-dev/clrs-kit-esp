@@ -1,9 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
+import { createDiagramModelPacket, restoreDiagramModel } from "../src/diagram/model/DiagramModelPacket.js";
+
+const fromDiagramHost = message => ({ data: createVisualizationMessage("diagram", "host_to_webview", message) });
+const modelProjection = (source, semanticDiagnostics = []) => ({ status: "ready",
+    model: createDiagramModelPacket(new DiagramService().buildFromSource(source).value.diagram), errors: [], semanticDiagnostics });
+const wireEditIntent = (intent, expectedDocumentVersion) => decodeVisualizationMessage("diagram", "webview_to_host",
+    JSON.parse(JSON.stringify(createVisualizationMessage("diagram", "webview_to_host", {
+        type: "diagram-edit", requestId: "edit-test-1", expectedDocumentVersion, intent
+    })))).intent;
 
 import {
     createDefaultDiagram
-} from "../frontend/src/config/DefaultDiagram.js";
+} from "../src/diagram/model/DefaultDiagram.js";
 import {
     createWebviewApplication
 } from "../frontend/src/composition/createWebviewApplication.js";
@@ -37,7 +47,7 @@ import {
 } from "../frontend/src/editor/DiagramFunctionEditorModel.js";
 import {
     getDiagramEntities
-} from "../frontend/src/visitor/DiagramEditableIdentity.js";
+} from "../src/diagram/model/DiagramEditableIdentity.js";
 import {
     DiagramModelStatus
 } from "../frontend/src/state/DiagramModelStore.js";
@@ -271,9 +281,9 @@ test("DiagramSourceEditService actualiza las nueve figuras desde valores AST", (
             documentVersion: 3,
             expectedDocumentVersion: 3,
             intent:
-                createDiagramNodeEditIntent(
+                wireEditIntent(createDiagramNodeEditIntent(
                     draft
-                )
+                ), 3)
         });
         const nextSource = applyPlan(
             source,
@@ -828,10 +838,10 @@ test("elimina un retorno explícito, muestra Fin y permite materializar otro ret
         ),
         /cannot be deleted/u
     );
-    const removeReturnIntent =
+    const removeReturnIntent = wireEditIntent(
         createDiagramNodeEditIntent(
             emptyReturnDraft
-        );
+        ), 11);
     assert.equal(
         removeReturnIntent.operation,
         "delete-node"
@@ -882,8 +892,7 @@ test("elimina un retorno explícito, muestra Fin y permite materializar otro ret
         "expression",
         "resultado"
     );
-    const materializeIntent =
-        createDiagramNodeEditIntent(draft);
+    const materializeIntent = wireEditIntent(createDiagramNodeEditIntent(draft), 12);
     const insertPlan = service.plan({
         sourceCode: withoutReturn,
         sourceOrigin: {
@@ -1205,9 +1214,9 @@ test("DiagramSourceEditService inserta las nueve figuras en una conexión segura
             documentVersion: 12,
             expectedDocumentVersion: 12,
             intent:
-                createDiagramInsertionIntent(
+                wireEditIntent(createDiagramInsertionIntent(
                     draft
-                )
+                ), 12)
         });
         const nextSource = applyPlan(
             source,
@@ -1943,9 +1952,9 @@ test("el editor de funciones genera una intención estructural para la firma", (
         }
     );
     assert.deepEqual(
-        createDiagramFunctionIntent(
+        wireEditIntent(createDiagramFunctionIntent(
             renamed
-        ),
+        ), 3),
         {
             schemaVersion: 1,
             operation: "create-function",
@@ -2106,7 +2115,7 @@ test("la creación de una función sin parámetros produce un retorno válido", 
 
 test("DiagramModelStore conserva el último modelo válido", () => {
     const store =
-        createWebviewApplication().store;
+        createWebviewApplication({ diagramService: new DiagramService() }).store;
     const statuses = [];
     const unsubscribe = store.subscribe(
         state => {
@@ -2151,7 +2160,7 @@ test("DiagramModelStore conserva el último modelo válido", () => {
 
 test("DiagramModelStore vuelve al estado inicial con fuente vacía", () => {
     const store =
-        createWebviewApplication().store;
+        createWebviewApplication({ diagramService: new DiagramService() }).store;
 
     store.setSource("dato = 1");
     const state = store.setSource("");
@@ -2167,7 +2176,7 @@ test("DiagramModelStore vuelve al estado inicial con fuente vacía", () => {
     );
 });
 
-test("WebviewBridge recibe fuente, exporta SVG y limpia listeners", async () => {
+test("WebviewBridge recibe el modelo, exporta SVG y limpia listeners", async () => {
     const eventTarget =
         new FakeEventTarget();
     const messages = [];
@@ -2179,6 +2188,8 @@ test("WebviewBridge recibe fuente, exporta SVG y limpia listeners", async () => 
     const executionMessages = [];
     const coverageMessages = [];
     const editResults = [];
+    const intent = { schemaVersion: 1, operation: "create-function", identityId: "function:root",
+        figure: "function-declaration", values: { identifier: "F", parameters: "" } };
     let acquireCount = 0;
     const bridge = new WebviewBridge({
         eventTarget,
@@ -2196,14 +2207,8 @@ test("WebviewBridge recibe fuente, exporta SVG y limpia listeners", async () => 
         logger: silentLogger()
     });
     const disconnect = bridge.connect({
-        onSource(
-            source,
-            sourceOrigin,
-            documentVersion,
-            wholeDocument,
-            diagnostics
-        ) {
-            sources.push(source);
+        onDiagramModel({ projection, documentVersion, wholeDocument }) {
+            sources.push(restoreDiagramModel(projection.model).nodes[1].label);
             sourceVersions.push(
                 documentVersion
             );
@@ -2211,7 +2216,7 @@ test("WebviewBridge recibe fuente, exporta SVG y limpia listeners", async () => 
                 wholeDocument
             );
             semanticDiagnostics.push(
-                diagnostics
+                projection.semanticDiagnostics
             );
         },
         onSelection(location) {
@@ -2228,17 +2233,15 @@ test("WebviewBridge recibe fuente, exporta SVG y limpia listeners", async () => 
         }
     });
 
-    eventTarget.dispatch({
-        data: {
-            type: "source",
-            source: "dato = 1",
+    eventTarget.dispatch(fromDiagramHost({
+            type: "diagram-model",
             sourceOrigin: {
                 startLine: 4,
                 startColumn: 5
             },
             documentVersion: 11,
             wholeDocument: true,
-            semanticDiagnostics: [{
+            projection: modelProjection("dato = 1", [{
                 code: "CLRS_SEMANTIC_TEST",
                 message: "Identificador no definido.",
                 phase: "semantic",
@@ -2247,53 +2250,44 @@ test("WebviewBridge recibe fuente, exporta SVG y limpia listeners", async () => 
                     startLine: 4,
                     startColumn: 5
                 }
-            }],
+            }]),
             selection: {
                 startLine: 4,
                 startColumn: 5
             }
-        }
-    });
-    eventTarget.dispatch({
-        data: {
+    }));
+    eventTarget.dispatch(fromDiagramHost({
             type: "test-coverage",
+            documentVersion: 11,
             coverage: {
                 revision: 1,
                 points: []
             }
-        }
-    });
-    eventTarget.dispatch({
-        data: {
+    }));
+    eventTarget.dispatch(fromDiagramHost({
             type: "selection",
+            documentVersion: 11,
             location: {
                 startLine: 5,
                 startColumn: 9
             }
-        }
-    });
-    eventTarget.dispatch({
-        data: {
+    }));
+    eventTarget.dispatch(fromDiagramHost({
             type: "diagram-edit-result",
             requestId: "diagram-edit-1",
-            ok: true
-        }
-    });
-    eventTarget.dispatch({
-        data: {
+            ok: true,
+            operation: "create-function"
+    }));
+    eventTarget.dispatch(fromDiagramHost({
             type: "execution-event",
+            documentVersion: 11,
             event: {
                 type: "steps",
                 traceId: "execution-1",
                 steps: []
             }
-        }
-    });
-    await bridge.handleMessage({
-        data: {
-            type: "export-svg"
-        }
-    });
+    }));
+    await bridge.handleMessage(fromDiagramHost({ type: "export-svg", documentVersion: 11, requestId: "svg-1" }));
     bridge.navigateToLocation(
         {
             startLine: 4,
@@ -2303,10 +2297,7 @@ test("WebviewBridge recibe fuente, exporta SVG y limpia listeners", async () => 
     );
     const editRequestId =
         bridge.requestDiagramEdit(
-            {
-                schemaVersion: 1,
-                operation: "update-node"
-            },
+            intent,
             11
         );
     const saveRequested =
@@ -2318,8 +2309,8 @@ test("WebviewBridge recibe fuente, exporta SVG y limpia listeners", async () => 
     disconnect();
     eventTarget.dispatch({
         data: {
-            type: "source",
-            source: "dato = 2"
+            type: "diagram-model",
+            projection: modelProjection("dato = 2")
         }
     });
 
@@ -2359,6 +2350,7 @@ test("WebviewBridge recibe fuente, exporta SVG y limpia listeners", async () => 
         executionMessages,
         [{
             type: "execution-event",
+            documentVersion: 11,
             event: {
                 type: "steps",
                 traceId: "execution-1",
@@ -2370,6 +2362,7 @@ test("WebviewBridge recibe fuente, exporta SVG y limpia listeners", async () => 
         coverageMessages,
         [{
             type: "test-coverage",
+            documentVersion: 11,
             coverage: {
                 revision: 1,
                 points: []
@@ -2381,7 +2374,8 @@ test("WebviewBridge recibe fuente, exporta SVG y limpia listeners", async () => 
         [{
             type: "diagram-edit-result",
             requestId: "diagram-edit-1",
-            ok: true
+            ok: true,
+            operation: "create-function"
         }]
     );
     assert.equal(
@@ -2392,18 +2386,21 @@ test("WebviewBridge recibe fuente, exporta SVG y limpia listeners", async () => 
     assert.equal(executionRequested, true);
     assert.equal(stopRequested, true);
     assert.deepEqual(
-        messages,
+        messages.map(message => decodeVisualizationMessage("diagram", "webview_to_host", message)),
         [
             {
                 type: "webview-ready"
             },
             {
                 type: "svg",
+                documentVersion: 11,
+                requestId: "svg-1",
                 svg:
                     "<svg></svg>"
             },
             {
                 type: "navigate",
+                documentVersion: 11,
                 location: {
                     startLine: 4,
                     startColumn: 5
@@ -2415,19 +2412,16 @@ test("WebviewBridge recibe fuente, exporta SVG y limpia listeners", async () => 
                 requestId:
                     "diagram-edit-1",
                 expectedDocumentVersion: 11,
-                intent: {
-                    schemaVersion: 1,
-                    operation: "update-node"
-                }
+                intent
             },
             {
-                type: "save-document"
+                type: "save-document", documentVersion: 11
             },
             {
-                type: "execute-document"
+                type: "execute-document", documentVersion: 11
             },
             {
-                type: "stop-document"
+                type: "stop-document", documentVersion: 11
             },
             {
                 type: "webview-ready"
@@ -2458,22 +2452,14 @@ test("WebviewBridge funciona fuera de VS Code", async () => {
     });
 
     bridge.connect({
-        onSource(source) {
-            receivedSource = source;
+        onDiagramModel({ projection }) {
+            receivedSource = restoreDiagramModel(projection.model).nodes[1].label;
         }
     });
-    eventTarget.dispatch({
-        data: {
-            type: "source",
-            source: "dato = 1"
-        }
-    });
+    eventTarget.dispatch(fromDiagramHost({ type: "diagram-model", projection: modelProjection("dato = 1"), sourceOrigin: null,
+        documentVersion: null, wholeDocument: false, selection: null }));
     const exportResult =
-        await bridge.handleMessage({
-            data: {
-                type: "export-svg"
-            }
-        });
+        await bridge.handleMessage(fromDiagramHost({ type: "export-svg", documentVersion: null, requestId: "svg-dev" }));
 
     bridge.disconnect();
 

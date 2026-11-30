@@ -10,10 +10,22 @@
       ]
     },
     {
+      "id": "document-analysis",
+      "name": "Revisiones documentales, cancelación y catálogo declarativo",
+      "tests": [
+        "test/document.analysis.service.test.js",
+        "test/frontend.characterization.test.js",
+        "test/language.diagnostics.test.js",
+        "test/complexity.report.application.test.js",
+        "test/standard.library.catalog.test.js"
+      ]
+    },
+    {
       "id": "execution",
       "name": "Ejecución",
       "tests": [
         "test/compilation.service.test.js",
+        "test/process.architecture.test.js",
         "test/execution.trace.test.js",
         "test/terminal.ui.test.js",
         "test/terminal.presentation.test.js",
@@ -88,6 +100,8 @@
       "tests": [
         "test/diagram.editing.corpus.test.js",
         "test/diagram.execution.corpus.test.js",
+        "test/diagram.projection.contract.test.js",
+        "test/webview.contracts.test.js",
         "test/svg.export.test.js"
       ]
     },
@@ -101,7 +115,7 @@
     {
       "id": "gui",
       "name": "Biblioteca GUI y corpus transversal",
-      "tests": ["test/gui.corpus.test.js"]
+      "tests": ["test/gui.corpus.test.js", "test/gui.dependencies.test.js"]
     },
     {
       "id": "cli-export-architecture",
@@ -122,13 +136,36 @@
     {
       "id": "portable-export",
       "name": "Exportación portable determinista",
-      "tests": ["test/portable.export.corpus.test.js"]
+      "tests": ["test/portable.export.corpus.test.js", "test/portable.manifest.lock.test.js", "test/bootstrap.generator.test.js"]
     },
     {
       "id": "multiplatform",
       "name": "Regresiones multiplataforma",
       "tests": [
         "test/platform.regression.test.js"
+      ]
+    },
+    {
+      "id": "module-boundaries",
+      "name": "Fronteras de módulos y compatibilidad del navegador",
+      "tests": [
+        "test/architecture.boundaries.test.js"
+      ]
+    },
+    {
+      "id": "workspace-trust",
+      "name": "Confianza del espacio de trabajo y capacidades del Host",
+      "tests": [
+        "test/workspace.capabilities.test.js",
+        "test/application.composition.test.js"
+      ]
+    },
+    {
+      "id": "activation-lifecycle",
+      "name": "Composición, carga diferida y ciclo de vida de la extensión",
+      "tests": [
+        "test/extension.lifecycle.test.js",
+        "test/lazy.loading.test.js"
       ]
     }
   ]

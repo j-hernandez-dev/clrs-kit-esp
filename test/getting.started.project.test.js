@@ -256,6 +256,7 @@ function createFixture(options = {}) {
             }
         },
         workspace: {
+            isTrusted: true,
             fs: {
                 async readDirectory() {
                     return options.entries ?? [];

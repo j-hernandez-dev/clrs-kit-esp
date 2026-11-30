@@ -1,7 +1,7 @@
 import {
     DIAGRAM_NODE_EDIT_OPERATIONS,
     DIAGRAM_STRUCTURAL_FIGURES
-} from "../../../src/diagram/editing/DiagramEditSchema.js";
+} from "../../../src/api/shared/visualization.js";
 
 export const DIAGRAM_FUNCTION_IDENTITY =
     "document:functions";

@@ -3,11 +3,11 @@ import {
     DIAGRAM_ENTITY_TYPES,
     DIAGRAM_STRUCTURAL_FIGURES,
     getDiagramIdentity
-} from "../visitor/DiagramEditableIdentity.js";
+} from "../../../src/api/shared/visualization.js";
 import {
     DIAGRAM_DELETE_IMPACTS,
     DIAGRAM_NODE_EDIT_OPERATIONS
-} from "../../../src/diagram/editing/DiagramEditSchema.js";
+} from "../../../src/api/shared/visualization.js";
 
 export {
     DIAGRAM_NODE_EDIT_OPERATIONS

@@ -1,7 +1,7 @@
 import {
     BROKER_DEFAULT_LEARNING_ROUTE_ID,
     BROKER_LEARNING_ROUTE_IDS
-} from "../../../../src/broker95/learning/BrokerLearningRoutesProgress.js";
+} from "../../../../src/api/shared/broker95.js";
 
 export const Broker95LearningScreen =
     Object.freeze({

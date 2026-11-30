@@ -1,3 +1,5 @@
+import { trustedTestCapabilities } from "./support/trusted-workspace.js";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -270,6 +272,7 @@ test("la terminal rechaza mensajes libres sin invocar conversación ni abrir un 
     const panel = createPanel();
     let calls = 0;
     const controller = new BrokerCommandController({
+        capabilities: trustedTestCapabilities,
         host: {
             createPanel() {
                 return panel;

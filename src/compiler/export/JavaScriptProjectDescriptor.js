@@ -1,4 +1,6 @@
 import path from "node:path";
+import { isRecord, validLegacyNpmLockTree, validNpmLockGraph,
+    validVersionForRange } from "../../infrastructure/npm/NpmLockGraph.js";
 import { NODE_GTK_RUNTIME_DEPENDENCY as dependency } from "../../standard-library/gui/GuiContract.js";
 import { PORTABLE_PACKAGING_CONTRACT as portable, createCliBuildScripts,
     createPortableBuildScripts, createPortableNodeEngineRange } from "./PortablePackagingContract.js";
@@ -114,42 +116,18 @@ export function validJavaScriptProjectLock(lock, manifest) {
     const root = lock?.packages?.[""], gtk = lock?.packages?.[`node_modules/${dependency.name}`];
     const buildDependency = manifest?.devDependencies?.[portable.dependency.name];
     const pkg = lock?.packages?.[`node_modules/${portable.dependency.name}`];
-    if (!validLockEnvelope(lock, manifest)) { return false; }
+    if (!isRecord(lock) || !isRecord(manifest) || !isRecord(root)
+        || ![2, 3].includes(lock.lockfileVersion) || lock.name !== manifest.name || lock.version !== manifest.version
+        || root.name !== manifest.name || root.version !== manifest.version) { return false; }
     return JSON.stringify(root.dependencies) === JSON.stringify(manifest.dependencies)
         && JSON.stringify(root.devDependencies ?? {}) === JSON.stringify(manifest.devDependencies ?? {})
-        && gtk?.version === dependency.version && validIntegrity(gtk.integrity)
+        && ["optionalDependencies", "peerDependencies"].every(field => root[field] === undefined
+            || (isRecord(root[field]) && Object.keys(root[field]).length === 0))
+        && gtk?.version === dependency.version
         && (buildDependency === undefined || (buildDependency === portable.dependency.version
-            && validVersionForRange(pkg?.version, buildDependency) && pkg.dev === true && validIntegrity(pkg.integrity)))
-        && validResolvedPackages(lock.packages);
-}
-
-function validLockEnvelope(lock, manifest) {
-    const root = lock?.packages?.[""];
-    return lock != null && typeof lock === "object" && lock.packages != null && typeof lock.packages === "object"
-        && [2, 3].includes(lock.lockfileVersion) && lock.name === manifest?.name && lock.version === manifest?.version
-        && root?.name === manifest?.name && root.version === manifest?.version;
-}
-
-function validResolvedPackages(packages) {
-    return Object.entries(packages).every(([key, value]) => {
-        if (key === "") { return true; }
-        if (!value || typeof value !== "object" || !key.startsWith("node_modules/")
-            || key.split("/").includes("..") || value.link) { return false; }
-        try {
-            const url = new URL(value.resolved);
-            return url.protocol === "https:" && url.hostname.length > 0 && !url.username && !url.password
-                && url.search.length === 0 && url.hash.length === 0 && validIntegrity(value.integrity);
-        } catch { return false; }
-    });
-}
-
-function validVersionForRange(version, range) {
-    const parsed = /^([0-9]+)\.([0-9]+)\.([0-9]+)$/u.exec(version ?? "");
-    const minimum = /^\^([0-9]+)\.([0-9]+)\.([0-9]+)$/u.exec(range ?? "");
-    if (!parsed || !minimum) { return false; }
-    const actual = parsed.slice(1).map(Number), floor = minimum.slice(1).map(Number);
-    if (actual[0] !== floor[0]) { return false; }
-    return actual[1] > floor[1] || (actual[1] === floor[1] && actual[2] >= floor[2]);
+            && validVersionForRange(pkg?.version, buildDependency) && pkg.dev === true))
+        && validNpmLockGraph(lock.packages, { roots: { ...manifest.dependencies, ...manifest.devDependencies } })
+        && (lock.lockfileVersion === 2 ? validLegacyNpmLockTree(lock.dependencies, lock.packages) : lock.dependencies === undefined);
 }
 
 function deepFreeze(value) {
@@ -158,8 +136,4 @@ function deepFreeze(value) {
         Object.freeze(value);
     }
     return value;
-}
-
-function validIntegrity(value) {
-    return typeof value === "string" && /^(?:sha256|sha384|sha512)-[A-Za-z0-9+/]+={0,2}$/u.test(value);
 }

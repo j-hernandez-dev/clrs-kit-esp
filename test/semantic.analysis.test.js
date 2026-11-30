@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import "../src/compiler/utils/ProgramKey.js";
+import { DEFAULT_GENERATION_CONTEXT } from "../src/compiler/GenerationContext.js";
 import {
     CompilationArtifact
 } from "../src/compiler/CompilationArtifact.js";
@@ -391,9 +391,9 @@ test("la integración semántica proyecta bindings seguros al JavaScript", async
     );
     assert.equal(
         artifact.userCode,
-        `registerRuntimeGlobals_${globalThis.ProgramKey}(() => ({"dato": typeof $clrs$0$v$6461746f === "undefined" ? undefined : $clrs$0$v$6461746f}));\n` +
-        `setRuntimeLocation_${globalThis.ProgramKey}(1, 1, 1, 8);\n` +
-        `recordRuntimeCoverage_${globalThis.ProgramKey}({"pointId":"statement:1:1:1:8","kind":"statement","location":{"startLine":1,"startColumn":1,"endLine":1,"endColumn":8}});\n` +
+        `registerRuntimeGlobals_${DEFAULT_GENERATION_CONTEXT.programKey}(() => ({"dato": typeof $clrs$0$v$6461746f === "undefined" ? undefined : $clrs$0$v$6461746f}));\n` +
+        `setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(1, 1, 1, 8);\n` +
+        `recordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"statement:1:1:1:8","kind":"statement","location":{"startLine":1,"startColumn":1,"endLine":1,"endColumn":8}});\n` +
         "var $clrs$0$v$6461746f;\n" +
         "$clrs$0$v$6461746f = 1;\n"
     );

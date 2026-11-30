@@ -1,0 +1,18 @@
+// Esquemas y casos de uso de visualización compartidos.
+export { GenerateDiagramUseCase } from "../../application/usecases/GenerateDiagramUseCase.js";
+export {
+    DIAGRAM_DELETE_IMPACTS,
+    DIAGRAM_EDITABLE_FIGURES,
+    DIAGRAM_ENTITY_TYPES,
+    DIAGRAM_NODE_EDIT_OPERATIONS,
+    DIAGRAM_STRUCTURAL_FIGURES
+} from "../../diagram/editing/DiagramEditSchema.js";
+export { DiagramGenerationError } from "../../errors/DiagramGenerationError.js";
+export { normalizeExecutionFlow } from "../../runtime/ExecutionFlowEvent.js";
+export { createDefaultDiagram } from "../../diagram/model/DefaultDiagram.js";
+export { DiagramModelProjector } from "../../diagram/model/DiagramModelProjector.js";
+export { restoreDiagramModel } from "../../diagram/model/DiagramModelPacket.js";
+export { getDiagramNodes, findDiagramNodeAtLocation, shiftSourceLocation, localizeSourceLocation } from "../../diagram/model/DiagramLocations.js";
+export { DIAGRAM_EDGE_RELATIONS, DIAGRAM_NODE_ROLES, getDiagramIdentity, isEditableDiagramEntity,
+    getDiagramEdges, getDiagramEntities, findDiagramEntityByIdentity } from "../../diagram/model/DiagramEditableIdentity.js";
+export { createDiagramPlaybackTrace, findDiagramExecutionNode, projectDiagramExecutionEdges } from "../../diagram/execution/DiagramExecutionProjection.js";

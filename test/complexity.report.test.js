@@ -7,6 +7,7 @@ import {
 import {
     CostExpressionFactory as Cost
 } from "../src/complex/algebra/CostExpressionFactory.js";
+import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import {
     formatCostExpressionLatex
 } from "../src/complex/report/CostExpressionLatexFormatter.js";
@@ -161,6 +162,33 @@ test("distingue informes conocidos, parciales y desconocidos", () => {
         functionReport.worst
             .reasons.length > 0
     );
+});
+
+test("aísla órdenes y proveniencia entre análisis con las mismas funciones", () => {
+    const analyzer = new CostAnalysisVisitor();
+    const service = new CompilationService({ costAnalyzerFactory: () => analyzer });
+    const builder = new ComplexityReportBuilder();
+    const analyze = start => service.analyzeSource([
+        "RECORRE(n, A)",
+        `    para i = ${start} hasta n - 1`,
+        "        escribir i",
+        "USA(A)",
+        "    RECORRE(LONG(A), A)"
+    ].join("\n"));
+
+    const known = analyze("0");
+    const unknown = analyze("A[0]");
+    const trace = report => report.interproceduralProvenance.traceFor("USA", "worst")[0].children[0];
+    const caller = report => builder.build(report).functions.find(fn => fn.name === "USA");
+
+    assert.equal(trace(known).callee, "TRECORRE");
+    assert.equal(trace(known).notation, "O(n)");
+    assert.equal(trace(unknown).callee, "TRECORRE");
+    assert.equal(trace(unknown).notation, "O(?)");
+    assert.equal(trace(unknown).code, "CLRS_ASYMPTOTIC_UNKNOWN_COST");
+    assert.equal(caller(known).worst.asymptotic.notation, "O(n)");
+    assert.equal(caller(unknown).status, "unknown");
+    assert.ok(caller(unknown).worst.reasons.some(reason => reason.code === trace(unknown).code));
 });
 
 test("expone el método y la seguridad de recurrencias avanzadas", () => {

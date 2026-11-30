@@ -1,13 +1,11 @@
 import {
-    accumulateCLRSTestCoverage
-} from "../../src/testing/index.js";
-import {
+    accumulateCLRSTestCoverage,
     ExecutionCoverageKind
-} from "../../src/runtime/ExecutionCoverageEvent.js";
+} from "../../src/api/host/testing.js";
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 
 const CONDITION_KINDS = new Set([
     ExecutionCoverageKind.BRANCH,

@@ -1,7 +1,12 @@
 import {
+    createBrokerHttpAbortScope,
+    finalizeBrokerCompletionPayload,
+    readBrokerHttpResponseText
+} from "./BrokerHttpTransport.js";
+import {
     requireFunction,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     BrokerLLMCredentialKind,
     BrokerLLMFinishReason,
@@ -16,16 +21,12 @@ import {
     normalizeBrokerLLMModel,
     normalizeBrokerLLMResponseId,
     normalizeBrokerLLMUsage,
-    parseBrokerLLMProviderJson
-} from "../../src/broker95/llm/index.js";
-import {
+    parseBrokerLLMProviderJson,
     brokerLLMCompletionTokenBudget,
     createBrokerLLMOperationMessage,
-    createBrokerLLMSystemInstruction
-} from "../../src/broker95/llm/BrokerLLMPrompt.js";
-import {
+    createBrokerLLMSystemInstruction,
     BrokerLlmAvailabilityError
-} from "../../src/broker95/llm/BrokerLlmAvailability.js";
+} from "../../src/api/host/broker95-llm.js";
 import {
     BrokerSSEReaderError,
     brokerSSEReader
@@ -332,7 +333,7 @@ export class GeminiBroker95LLMAdapter extends BrokerLLMPort {
     }
 
     async #fetch(url, init, parentSignal, operation) {
-        const scope = createAbortScope(parentSignal, this.timeoutMs);
+        const scope = createBrokerHttpAbortScope(parentSignal, this.timeoutMs);
         let succeeded = false;
 
         try {
@@ -488,7 +489,7 @@ export class GeminiBroker95LLMAdapter extends BrokerLLMPort {
 }
 
 export function createGeminiCompletionPayload(request) {
-    return Object.freeze({
+    return finalizeBrokerCompletionPayload(request, {
         systemInstruction: Object.freeze({
             parts: Object.freeze([Object.freeze({
                 text: createBrokerLLMSystemInstruction(request)
@@ -515,7 +516,7 @@ export function createGeminiCompletionPayload(request) {
                     ? "text/plain"
                     : "application/json",
             maxOutputTokens: brokerLLMCompletionTokenBudget(
-                request.operation
+                request
             ),
             temperature: 0.2
         })
@@ -557,7 +558,7 @@ async function readGeminiJson(response, operation) {
     let source;
 
     try {
-        source = await response.text();
+        source = await readBrokerHttpResponseText(response);
     } catch (cause) {
         throw adapterError(
             "BROKER95_GEMINI_RESPONSE_INVALID",
@@ -672,7 +673,7 @@ async function readGeminiHttpError(response) {
             return null;
         }
 
-        const source = await response.text();
+        const source = await readBrokerHttpResponseText(response);
 
         if (
             typeof source !== "string" ||
@@ -706,35 +707,6 @@ function responseIdentifier(response, payload) {
         response?.headers?.get?.("x-request-id"),
         response?.headers?.get?.("x-goog-request-id")
     );
-}
-
-function createAbortScope(parentSignal, timeoutMs) {
-    const controller = new AbortController();
-    let didTimeout = false;
-    const abortFromParent = () => controller.abort();
-
-    if (parentSignal) {
-        parentSignal.addEventListener("abort", abortFromParent, {
-            once: true
-        });
-    }
-
-    const timeout = setTimeout(() => {
-        didTimeout = true;
-        controller.abort();
-    }, timeoutMs);
-
-    return Object.freeze({
-        signal: controller.signal,
-        timedOut: () => didTimeout,
-        dispose() {
-            clearTimeout(timeout);
-            parentSignal?.removeEventListener?.(
-                "abort",
-                abortFromParent
-            );
-        }
-    });
 }
 
 function requireSSEReader(value) {

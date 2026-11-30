@@ -1,13 +1,17 @@
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     CLRS_CLI_PROGRAM_SOURCE,
     CLRS_CLI_PROJECT,
     CLRS_CLI_TEST_SUITE_SOURCE,
     CLRS_GUI_PROJECT
 } from "../getting-started/CLRSExampleProject.js";
+import {
+    createWorkspaceCapabilities,
+    WorkspaceCapability
+} from "../security/WorkspaceCapabilities.js";
 
 export const CLRS_WALKTHROUGH_ID =
     "clrsGettingStarted";
@@ -56,7 +60,8 @@ export function registerGettingStartedCommands(
     const languageId =
         options.languageId ??
         "clrs-es";
-    const registrations = [
+    const capabilities = options.capabilities ?? createWorkspaceCapabilities(vscode.workspace);
+    lifecycle.add(
         vscode.commands.registerCommand(
             CLRS_GETTING_STARTED_COMMANDS
                 .OPEN_WALKTHROUGH,
@@ -67,7 +72,9 @@ export function registerGettingStartedCommands(
                         `${extensionId}#${CLRS_WALKTHROUGH_ID}`,
                         false
                     )
-        ),
+        )
+    );
+    lifecycle.add(
         vscode.commands.registerCommand(
             CLRS_GETTING_STARTED_COMMANDS
                 .CREATE_PROGRAM,
@@ -77,7 +84,9 @@ export function registerGettingStartedCommands(
                 content:
                     CLRS_FIRST_PROGRAM_SOURCE
             })
-        ),
+        )
+    );
+    lifecycle.add(
         vscode.commands.registerCommand(
             CLRS_GETTING_STARTED_COMMANDS
                 .CREATE_TEST_SUITE,
@@ -87,28 +96,32 @@ export function registerGettingStartedCommands(
                 content:
                     CLRS_FIRST_TEST_SUITE_SOURCE
             })
-        ),
+        )
+    );
+    lifecycle.add(
         vscode.commands.registerCommand(
             CLRS_GETTING_STARTED_COMMANDS
                 .CREATE_CLI_PROJECT,
             () => createProject({
                 vscode,
+                capabilities,
                 project:
                     CLRS_CLI_PROJECT
             })
-        ),
+        )
+    );
+    lifecycle.add(
         vscode.commands.registerCommand(
             CLRS_GETTING_STARTED_COMMANDS
                 .CREATE_GUI_PROJECT,
             () => createProject({
                 vscode,
+                capabilities,
                 project:
                     CLRS_GUI_PROJECT
             })
         )
-    ];
-
-    lifecycle.add(...registrations);
+    );
 
     return Object.freeze({
         walkthroughId:
@@ -123,8 +136,12 @@ export function registerGettingStartedCommands(
 
 async function createProject({
     vscode,
+    capabilities,
     project
 }) {
+    const denied = capabilities.check(WorkspaceCapability.WRITE_FILES);
+    if (denied) { return projectRestricted(vscode, denied); }
+
     const selection =
         await vscode.window.showOpenDialog({
             canSelectFiles: false,
@@ -163,6 +180,9 @@ async function createProject({
     const createdFiles = [];
 
     for (const file of project.files) {
+        const writeDenied = capabilities.check(WorkspaceCapability.WRITE_FILES);
+        if (writeDenied) { return projectRestricted(vscode, writeDenied); }
+
         const fileUri = vscode.Uri.joinPath(
             projectUri,
             file.relativePath
@@ -215,6 +235,11 @@ async function createProject({
         projectUri,
         files: Object.freeze(createdFiles)
     });
+}
+
+function projectRestricted(vscode, error) {
+    void vscode.window.showWarningMessage(error.message);
+    return Object.freeze({ status: "restricted", code: error.code });
 }
 
 async function openStarterDocument({

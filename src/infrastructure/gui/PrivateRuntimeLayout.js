@@ -1,14 +1,14 @@
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { GuiDependencyError } from "./GuiDependencyError.js";
+import { GuiDependencyError, checkGuiCancellation } from "./GuiDependencyError.js";
+import { inspectManagedPath, isInsideDirectory } from "../process/ManagedPaths.js";
 
-export function inside(parent, target) {
-    const relative = path.relative(parent, target);
-    return relative !== "" && relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative);
-}
+export { isInsideDirectory as inside };
 
 export class PrivateRuntimeLayout {
+    #ownedStages = new Map();
+
     constructor(extensionRoot) { this.extensionRoot = extensionRoot; }
 
     async prepare() {
@@ -21,58 +21,85 @@ export class PrivateRuntimeLayout {
             this.locks = path.join(this.root, "locks");
             this.lock = path.join(this.locks, "node-gtk-4.1.1.lock");
             for (const directory of [this.root, this.cache, this.staging, this.locks]) {
-                await this.assertSafe(directory);
+                await this.assertSafe(directory, { kind: "directory" });
                 await fs.mkdir(directory, { recursive: true });
-                await this.assertSafe(directory);
+                await this.assertSafe(directory, { kind: "directory", allowMissing: false });
             }
             const probe = path.join(this.root, "write-" + randomUUID());
             const handle = await fs.open(probe, "wx");
-            await handle.close(); await fs.unlink(probe);
+            try { await handle.close(); }
+            finally { await fs.unlink(probe); }
         } catch (error) { throw new GuiDependencyError("CLRS_GUI_DEP_RUNTIME_NOT_WRITABLE", error); }
     }
 
-    async assertSafe(target) {
-        if (target !== this.root && !inside(this.root, path.resolve(target))) { throw new Error("Ruta fuera del runtime privado."); }
-        const relative = path.relative(this.extensionRoot, target);
-        let current = this.extensionRoot;
-        for (const segment of relative.split(path.sep)) {
-            current = path.join(current, segment);
-            try {
-                if ((await fs.lstat(current)).isSymbolicLink()) { throw new Error("Enlace simbólico en una ruta administrada."); }
-            } catch (error) { if (error.code !== "ENOENT") { throw error; } }
+    async assertSafe(target, options = {}) {
+        if (path.relative(this.root, target) !== "" && !isInsideDirectory(this.root, target)) {
+            throw new Error("Ruta fuera del runtime privado.");
         }
+        return inspectManagedPath(this.extensionRoot, target, { allowMissing: true, ...options });
     }
 
     async createStage() {
-        await this.assertSafe(this.staging);
-        return fs.mkdtemp(path.join(this.staging, "packages-"));
+        await this.assertSafe(this.staging, { kind: "directory", allowMissing: false });
+        const stage = await fs.mkdtemp(path.join(this.staging, "packages-"));
+        this.#ownedStages.set(stage, await this.assertSafe(stage, { kind: "directory", allowMissing: false }));
+        return stage;
     }
 
     async removeStage(target) {
-        await this.assertSafe(target);
-        if (path.dirname(target) !== this.staging || !/^(packages-|previous-)/u.test(path.basename(target))) {
+        if (!this.#ownedStages.has(target) || path.dirname(target) !== this.staging) {
             throw new Error("Sólo se pueden retirar artefactos transaccionales privados.");
         }
-        await fs.rm(target, { recursive: true, force: true });
+        const info = await this.assertSafe(target, { kind: "directory" });
+        if (info) {
+            const owned = this.#ownedStages.get(target);
+            if (info.dev !== owned.dev || info.ino !== owned.ino) {
+                throw new Error("La carpeta ya no pertenece a la instalación privada.");
+            }
+            await fs.rm(target, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+        }
+        this.#ownedStages.delete(target);
     }
 
-    async publish(stage, validate) {
-        await this.assertSafe(stage); await this.assertSafe(this.packages);
+    async publish(stage, validate, { signal } = {}) {
+        if (!this.#ownedStages.has(stage)) { throw new Error("Staging privado desconocido."); }
+        const owned = this.#ownedStages.get(stage);
+        const currentStage = await this.assertSafe(stage, { kind: "directory", allowMissing: false });
+        if (currentStage.dev !== owned.dev || currentStage.ino !== owned.ino) {
+            throw new Error("La carpeta temporal ya no pertenece a esta instalación.");
+        }
         const backup = path.join(this.staging, "previous-" + randomUUID());
         let backedUp = false, published = false;
         try {
-            try { await fs.rename(this.packages, backup); backedUp = true; }
-            catch (error) { if (error.code !== "ENOENT") { throw error; } }
+            const installed = await this.assertSafe(this.packages, { kind: "directory" });
+            checkGuiCancellation(signal);
+            if (installed) {
+                if (await this.assertSafe(backup)) { throw new Error("Ya existe la ruta de respaldo del runtime."); }
+                await fs.rename(this.packages, backup);
+                backedUp = true;
+                this.#ownedStages.set(backup, installed);
+            }
+            checkGuiCancellation(signal);
             await fs.rename(stage, this.packages); published = true;
             const result = await validate(this.packages);
+            checkGuiCancellation(signal);
             if (backedUp) {
                 // En Windows un proceso anterior puede conservar DLLs abiertas.
                 await this.removeStage(backup).catch(() => {});
             }
             return result;
         } catch (error) {
-            if (published) { await fs.rename(this.packages, stage); }
-            if (backedUp) { await fs.rename(backup, this.packages); }
+            if (published) {
+                await this.assertSafe(this.packages, { kind: "directory", allowMissing: false });
+                if (await this.assertSafe(stage)) { throw new Error("El staging cambió antes de retirar la instalación.", { cause: error }); }
+                await fs.rename(this.packages, stage);
+            }
+            if (backedUp) {
+                await this.assertSafe(backup, { kind: "directory", allowMissing: false });
+                if (await this.assertSafe(this.packages)) { throw new Error("El destino cambió antes de restaurar el runtime.", { cause: error }); }
+                await fs.rename(backup, this.packages);
+                this.#ownedStages.delete(backup);
+            }
             throw error;
         }
     }

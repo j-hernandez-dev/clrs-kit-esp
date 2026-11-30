@@ -1,3 +1,5 @@
+import { trustedTestCapabilities } from "./support/trusted-workspace.js";
+
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
@@ -27,6 +29,7 @@ test("registra Depurar e inicia el DAP con la entrada y semilla del caso", async
     fixture.debug.onStart = configuration => {
         fixture.traces.emit({
             type: "start",
+            binding: { testRunId: configuration.__clrsTestRunId },
             trace: {
                 traceId: "debug-test-1",
                 sourcePath: PROGRAM_PATH
@@ -91,9 +94,10 @@ test("compara la salida depurada mediante el mismo resultado nativo", async () =
     const fixture = createFixture();
     const controller = fixture.create();
 
-    fixture.debug.onStart = () => {
+    fixture.debug.onStart = configuration => {
         fixture.traces.emit({
             type: "start",
+            binding: { testRunId: configuration.__clrsTestRunId },
             trace: {
                 traceId: "debug-test-diff",
                 sourcePath: PROGRAM_PATH
@@ -132,6 +136,48 @@ test("compara la salida depurada mediante el mismo resultado nativo", async () =
         messages[1].actualOutput,
         "6\n"
     );
+});
+
+test("ignora resultados de otro lanzamiento del mismo archivo CLRS", async () => {
+    const fixture = createFixture();
+    fixture.debug.onStart = configuration => {
+        fixture.traces.emit({
+            type: "start",
+            binding: { testRunId: configuration.__clrsTestRunId },
+            trace: { traceId: "propio", sourcePath: PROGRAM_PATH }
+        });
+        fixture.traces.emit({
+            type: "start",
+            binding: { testRunId: "otro-lanzamiento" },
+            trace: { traceId: "ajeno", sourcePath: PROGRAM_PATH }
+        });
+        fixture.traces.emit({
+            type: "test-result", traceId: "ajeno",
+            status: "correct", stdout: "incorrecto\n", stderr: "", exitCode: 0
+        });
+        fixture.traces.emit({
+            type: "test-result", traceId: "propio",
+            status: "correct", stdout: "5\n", stderr: "", exitCode: 0
+        });
+    };
+
+    await fixture.create().start().runHandler({ include: [fixture.items.cases[0]] }, cancellationToken());
+    assert.equal(fixture.testController.runs[0].passedItems.length, 1);
+    assert.equal(fixture.testController.runs[0].failedItems.length, 0);
+});
+
+test("un fallo síncrono al iniciar DAP no bloquea la siguiente prueba", async () => {
+    const fixture = createFixture();
+    const profile = fixture.create().start();
+    const run = () => profile.runHandler({ include: [fixture.items.cases[0]] }, cancellationToken());
+    fixture.debug.startDebugging = () => { throw new Error("Puerto de prueba"); };
+    await run();
+    fixture.debug.startDebugging = () => false;
+    await run();
+    for (const result of fixture.testController.runs) {
+        assert.match(result.erroredItems[0].message.message, /no pudo iniciar/u);
+        assert.equal(result.ended, true);
+    }
 });
 
 test("exige un único caso y no abre sesiones ambiguas", async () => {
@@ -249,9 +295,10 @@ test("depura un caso de BROKER.95 sin depender de una definición declarativa", 
             };
         }
     });
-    fixture.debug.onStart = () => {
+    fixture.debug.onStart = configuration => {
         fixture.traces.emit({
             type: "start",
+            binding: { testRunId: configuration.__clrsTestRunId },
             trace: {
                 traceId: "broker-debug",
                 sourcePath: PROGRAM_PATH
@@ -327,6 +374,7 @@ function createFixture(options = {}) {
         testController,
         create() {
             return new CLRSTestDebugController({
+                capabilities: trustedTestCapabilities,
                 vscodeApi: vscode,
                 discoveryController: {
                     controller: testController,

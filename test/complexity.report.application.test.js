@@ -31,7 +31,8 @@ test("el panel comparte el snapshot documental y conserva su versión exacta", (
         {
             type: "complexity-report",
             report: fixture.presentation,
-            selectedFunctionId: "TF"
+            selectedFunctionId: "TF",
+            documentVersion: 3
         }
     );
 
@@ -63,13 +64,64 @@ test("el panel navega al código mediante el host", async () => {
         await fixture.controller
             .handlePanelMessage({
                 type: "navigate",
-                location
-            });
+                location,
+                documentVersion: 3
+            }, fixture.panel);
     assert.equal(navigation.ok, true);
     assert.deepEqual(
         fixture.navigated,
         [location]
     );
+});
+
+test("el informe cancela el análisis anterior y sólo muestra resultados de la revisión actual", async () => {
+    const requests = [];
+    const fixture = createFixture({
+        analyzeDocumentAsync(document, { signal }) {
+            const result = Promise.withResolvers();
+            requests.push({ version: document.version, signal, ...result });
+            return result.promise;
+        }
+    });
+    const { controller, rawDocument, messages } = fixture;
+    controller.openReport({ extensionUri: {} });
+    rawDocument.version = 4;
+    fixture.documentChange();
+    assert.equal(requests[0].signal.aborted, true);
+    assert.equal(requests[1].version, 4);
+
+    requests[1].resolve(costSnapshot(4, { ok: true, value: {} }));
+    await new Promise(setImmediate);
+    assert.deepEqual(fixture.buildMetadata.map(metadata => metadata.version), [4]);
+    assert.deepEqual(messages.map(message => message.type), ["complexity-report"]);
+
+    requests[0].reject(new Error("Fallo anterior fuera de orden"));
+    const closing = controller.postReport();
+    controller.dispose();
+    assert.equal(requests[2].signal.aborted, true);
+    requests[2].resolve(costSnapshot(4, { ok: false, errors: [new Error("Panel cerrado")] }));
+    assert.equal(await closing, false);
+    assert.equal(messages.length, 1);
+    assert.deepEqual(fixture.loggedErrors, []);
+});
+
+test("un error de costo de una revisión anterior no se publica con la versión nueva", () => {
+    const fixture = createFixture({
+        analyzeDocument(document) {
+            return {
+                version: document.version,
+                getCostAnalysisResult() {
+                    document.version += 1;
+                    return { ok: false, errors: [new Error("Error de costo anterior")] };
+                }
+            };
+        }
+    });
+    fixture.controller.openReport({ extensionUri: {} });
+    assert.equal(fixture.rawDocument.version, 4);
+    assert.deepEqual(fixture.messages, []);
+    assert.deepEqual(fixture.loggedErrors, []);
+    fixture.controller.dispose();
 });
 
 test("revela el informe enlazado cuando el Webview deja al editor sin documento activo", () => {
@@ -153,11 +205,12 @@ test("el host revela el informe en su grupo actual", () => {
     );
 });
 
-function createFixture() {
+function createFixture(analysisOverrides) {
     const messages = [];
     const analysisRequests = [];
     const buildMetadata = [];
     const navigated = [];
+    const loggedErrors = [];
     const presentation = Object.freeze({
         kind: "complexity-report",
         document: {
@@ -261,7 +314,8 @@ function createFixture() {
                             };
                         }
                     };
-                }
+                },
+                ...analysisOverrides
             },
             reportBuilder: {
                 build(_report, metadata) {
@@ -273,7 +327,9 @@ function createFixture() {
             },
             updateDelay: 0,
             developerLogger: {
-                error() {}
+                error(...args) {
+                    loggedErrors.push(args);
+                }
             }
         });
 
@@ -287,6 +343,7 @@ function createFixture() {
         analysisRequests,
         buildMetadata,
         navigated,
+        loggedErrors,
         setActiveDocument(value) {
             activeDocument = value;
         },
@@ -294,6 +351,10 @@ function createFixture() {
             documentChange();
         }
     };
+}
+
+function costSnapshot(version, result) {
+    return { version, getCostAnalysisResult: () => result };
 }
 
 function disposable() {

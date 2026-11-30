@@ -372,6 +372,43 @@ test("el adaptador de VS Code busca, lee y publica cambios relevantes", async ()
     );
 });
 
+test("la captura asocia texto, URI y versión sólo cuando vienen del mismo buffer", async () => {
+    const fake = createWorkspaceApi();
+    const adapter = new VSCodeCLRSTestWorkspace(fake.api);
+    const disk = Promise.withResolvers();
+    const uri = adapter.toUri(SUM_PROGRAM);
+    fake.api.workspace.fs.readFile = () => disk.promise;
+    const reading = adapter.captureSource(SUM_PROGRAM);
+
+    const buffer = {
+        uri,
+        version: 7,
+        getText: () => 'escribir "sin guardar"'
+    };
+    fake.api.workspace.textDocuments.push(buffer);
+    disk.resolve(new TextEncoder().encode('escribir "guardado"'));
+    assert.deepEqual(await reading, {
+        sourceUri: uri.toString(),
+        sourceVersion: null,
+        sourceCode: 'escribir "guardado"'
+    });
+    assert.deepEqual(await adapter.captureSource(SUM_PROGRAM), {
+        sourceUri: uri.toString(),
+        sourceVersion: 7,
+        sourceCode: 'escribir "sin guardar"'
+    });
+
+    buffer.isClosed = true;
+    fake.api.workspace.textDocuments.push({
+        uri: { ...uri, scheme: "git", toString: () => `git://${uri.fsPath}` },
+        version: 10,
+        getText: () => "No es el documento del programa"
+    });
+    const detached = await adapter.captureSource(SUM_PROGRAM);
+    assert.equal(detached.sourceVersion, null);
+    assert.equal(detached.sourceCode, 'escribir "guardado"');
+});
+
 test("proyecta suites, casos e incidencias en TestItem nativos", async () => {
     const definitions = new Map([[
         FIRST_DEFINITION,

@@ -19,6 +19,7 @@ el usuario final lo instale.
 | Tipo | Paquete | Propósito |
 |---|---|---|
 | Producción | `chevrotain` | Lexer y parser. |
+| Producción | `sax` | Analizador XML estricto del Extension Host para validar el SVG antes de guardarlo. |
 | Desarrollo | `@vscode/test-cli`, `@vscode/test-electron` | Integración real con VS Code. |
 | Desarrollo | `@vscode/vsce` | Inspección y empaquetado VSIX. |
 | Desarrollo | `esbuild` | Bundling reproducible del Extension Host y del CLI de producción. |

@@ -1,4 +1,6 @@
 import path from "node:path";
+import { WebviewMode } from "../../src/api/shared/webview.js";
+import { createVSCodeWebviewPanel } from "./VSCodeWebviewPanel.js";
 
 export class VSCodeBrokerHost {
 
@@ -24,51 +26,8 @@ export class VSCodeBrokerHost {
         const panelTitle = documentName
             ? `${this.title} - ${documentName}`
             : this.title;
-        const panel =
-            this.vscode.window
-                .createWebviewPanel(
-                    this.viewType,
-                    panelTitle,
-                    this.vscode.ViewColumn.Beside,
-                    {
-                        enableScripts: true,
-                        enableCommandUris: false,
-                        retainContextWhenHidden:
-                            true,
-                        portMapping: [],
-                        localResourceRoots: [
-                            this.vscode.Uri.joinPath(
-                                    context.extensionUri,
-                                    "frontend",
-                                    "dist"
-                            )
-                        ]
-                    }
-                );
-
-        panel.webview.html =
-            this.loadWebviewHtml(
-                panel.webview,
-                context.extensionUri
-            );
-
-        return Object.freeze({
-            postMessage: message =>
-                panel.webview
-                    .postMessage(message),
-            onMessage: listener =>
-                panel.webview
-                    .onDidReceiveMessage(
-                        listener
-                    ),
-            onDispose: listener =>
-                panel.onDidDispose(listener),
-            reveal: () =>
-                panel.reveal(
-                    panel.viewColumn,
-                    true
-                ),
-            dispose: () => panel.dispose()
+        return createVSCodeWebviewPanel(this.vscode, this.loadWebviewHtml, {
+            context, viewType: this.viewType, title: panelTitle, mode: WebviewMode.BROKER
         });
     }
 

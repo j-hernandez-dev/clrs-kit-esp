@@ -1,12 +1,10 @@
 import {
     NodeTypes
-} from "../../src/ast/core/NodeTypes.js";
+} from "../../src/api/shared/syntax.js";
 import {
-    parseSource
-} from "../../src/language/LanguageFrontend.js";
-import {
+    parseSource,
     decodeLanguageStringLiteral
-} from "../../src/language/StringLiteralSemantics.js";
+} from "../../src/api/shared/language.js";
 
 const DEBUG_BINDING =
     "__CLRS_DEBUG_EXPRESSION__";

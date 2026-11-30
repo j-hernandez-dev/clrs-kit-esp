@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fakeDialogs } from "./fixtures/gui/FakeDialogs.js";
 import { fakeGtk } from "./fixtures/gui/FakeGtk.js";
-import { getGuiRuntimeFactorySource } from "../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 import { invokeGuiCallback, createGuiCallbackReference } from "../src/compiler/gui/GuiCallbackBridge.js";
 
 async function setup(t) {

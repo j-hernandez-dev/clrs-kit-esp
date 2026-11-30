@@ -6,7 +6,8 @@ frontend/node_modules/
 dist/
 extension-dist/
 frontend/dist/
-coverage/
+/coverage/
+/frontend/coverage/
 .nyc_output/
 *.vsix
 *.tgz

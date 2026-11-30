@@ -15,6 +15,7 @@ export {
     createCompletedCLRSTestResult,
     parseCLRSTestRuntimeEvidence
 } from "./CLRSTestCompletedResult.js";
+export { createCLRSTestResultFromDebug } from "./CLRSTestProcessResult.js";
 export {
     deriveCLRSTestCaseSeed
 } from "./CLRSTestSeed.js";

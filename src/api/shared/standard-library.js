@@ -1,0 +1,23 @@
+// Metadatos públicos de CLRS. Consultarlos no prepara ni carga ningún runtime.
+export {
+    CLRS_STANDARD_LIBRARY,
+    CLRS_STANDARD_LIBRARY_NAMES,
+    CLRS_STANDARD_LIBRARY_HELP,
+    CLRS_STANDARD_LIBRARY_CONTRACTS,
+    CLRS_STANDARD_LIBRARY_CONTRACT_NAMES,
+    CLRS_STANDARD_LIBRARY_CONTRACT_HELP,
+    GUI_COMPONENTS,
+    GUI_CONTRACT,
+    GUI_DOMAINS,
+    GUI_ENUMS,
+    StandardLibraryCost,
+    StandardLibraryReturnType,
+    StandardLibrarySymbolicEffect,
+    getGuiComponentDefinition,
+    getStandardLibraryCapability,
+    getStandardLibraryContract,
+    getStandardLibraryContractHelp,
+    getStandardLibraryDefinition,
+    getStandardLibraryHelp
+} from "../../standard-library/index.js";
+export { GUI_FUNCTION_DEFINITIONS } from "../../standard-library/gui/GuiFunctionCatalog.js";

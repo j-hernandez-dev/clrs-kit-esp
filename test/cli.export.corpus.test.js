@@ -14,7 +14,8 @@ import { createCliJavaScriptProjectDescriptor, createJavaScriptProjectDescriptor
 import { JavaScriptProjectExporter } from "../src/compiler/export/JavaScriptProjectExporter.js";
 import { JavaScriptProjectExportRouter } from "../src/compiler/export/JavaScriptProjectExportRouter.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
-import { getGuiRuntimeFactorySource } from "../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { createTemporaryRunFiles } from "../src/infrastructure/process/TemporaryRunFiles.js";
+import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 
 const projectRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const corpus = await readJson("test/fixtures/cli/export-corpus.v1.json");
@@ -115,6 +116,7 @@ test("corpus CLI/GUI: ejecutar temporalmente no crea proyectos npm ni usa el rou
     const root = await temporaryWorkspace(t);
     const writes = [], runs = [], prepared = [];
     const service = new CompilationService({
+        createRunFiles: () => createTemporaryRunFiles({ tmpdir: () => root }),
         projectExporter: { async export() { assert.fail("La ejecución temporal no exporta proyectos."); } },
         fileEmitter: { async writeArtifact(artifact) { writes.push(artifact); return artifact; } },
         runtimePreparation: { async prepare() {
@@ -139,9 +141,12 @@ test("corpus CLI/GUI: ejecutar temporalmente no crea proyectos npm ni usa el rou
     assert.equal(runs[0].command, undefined);
     assert.equal(runs[1].command, "private-node");
     assert.equal(await exists(path.join(root, "app")), false);
+    assert.notEqual(cli.artifact.outputDirectory, gui.artifact.outputDirectory);
     for (const artifact of writes) {
         assert.equal(artifact.temporary, true);
-        assert.equal(path.dirname(artifact.outputPath), ".");
+        assert.equal(path.dirname(artifact.outputDirectory), root);
+        assert.equal(artifact.outputFileName, "program.mjs");
+        assert.equal(await exists(artifact.outputDirectory), false);
     }
 });
 

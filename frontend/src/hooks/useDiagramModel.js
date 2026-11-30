@@ -1,42 +1,17 @@
-import {
-    useEffect,
-    useState
-} from "react";
+import { useSyncExternalStore } from "react";
 
 import {
     requirePort
-} from "../../../src/application/ports/ApplicationPorts.js";
+} from "../../../src/api/shared/application.js";
 
-export function useDiagramModel(
-    sourceCode,
-    modelStore,
-    sourceOrigin = null
-) {
+export function useDiagramModel(modelStore) {
     const store = requirePort(
         modelStore,
         "diagramModelStore",
         [
             "getState",
-            "subscribe",
-            "setSource"
+            "subscribe"
         ]
     );
-    const [state, setState] = useState(
-        store.getState
-    );
-
-    useEffect(() => {
-        setState(store.getState());
-
-        return store.subscribe(setState);
-    }, [store]);
-
-    useEffect(() => {
-        store.setSource(
-            sourceCode,
-            { sourceOrigin }
-        );
-    }, [store, sourceCode, sourceOrigin]);
-
-    return state;
+    return useSyncExternalStore(store.subscribe, store.getState, store.getState);
 }

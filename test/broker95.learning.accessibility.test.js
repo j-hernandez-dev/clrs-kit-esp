@@ -175,14 +175,17 @@ test("rechaza proyecciones accesibles invalidas en vez de anunciar datos ambiguo
 });
 
 test("conserva las salvaguardas declarativas de accesibilidad y render diferido", async () => {
-    const [app, css] = await Promise.all([
+    const [panel, route, lesson, css] = await Promise.all([
         readFile(
             new URL(
-                "../frontend/src/broker95/Broker95App.jsx",
+                "../frontend/src/broker95/panels/Broker95LearningPanel.jsx",
                 import.meta.url
             ),
             "utf8"
         ),
+
+        readFile(new URL("../frontend/src/broker95/panels/Broker95LearningRouteView.jsx", import.meta.url), "utf8"),
+        readFile(new URL("../frontend/src/broker95/panels/Broker95LearningLessonView.jsx", import.meta.url), "utf8"),
         readFile(
             new URL(
                 "../frontend/src/broker95/broker95.css",
@@ -193,15 +196,15 @@ test("conserva las salvaguardas declarativas de accesibilidad y render diferido"
     ]);
 
     assert.match(
-        app,
+        route,
         /memo\(function LearningRouteShell/u
     );
     assert.match(
-        app,
+        lesson,
         /memo\(function LearningExample/u
     );
-    assert.match(app, /aria-valuetext=/u);
-    assert.match(app, /broker95-learning-route-help/u);
+    assert.match(panel, /aria-valuetext=/u);
+    assert.match(route, /broker95-learning-route-help/u);
     assert.match(css, /content-visibility:\s*auto/u);
     assert.match(
         css,
@@ -211,11 +214,11 @@ test("conserva las salvaguardas declarativas de accesibilidad y render diferido"
     assert.match(css, /forced-colors:\s*active/u);
     assert.match(css, /pointer:\s*coarse/u);
     assert.match(
-        app,
+        route,
         /broker95-learning-route-viewport/u
     );
     assert.doesNotMatch(
-        app,
+        route,
         /--broker-learning-lesson-count/u
     );
     assert.doesNotMatch(

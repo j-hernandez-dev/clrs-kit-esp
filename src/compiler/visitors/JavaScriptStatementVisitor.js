@@ -2,6 +2,7 @@ import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { ASTVisitor } from "../../ast/visitors/ASTVisitor.js";
 import { TranspilerError } from "../../errors/TranspilerError.js";
 import * as Tokens from "../../lexer/tokens/Index.js";
+import { normalizeGenerationContext } from "../GenerationContext.js";
 import {
     JavaScriptExpressionVisitor
 } from "./JavaScriptExpressionVisitor.js";
@@ -41,15 +42,22 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
 
         this.expressionVisitor =
             expressionVisitor;
+        this.generationContext = normalizeGenerationContext(options.generationContext);
+        const { programKey } = this.generationContext;
         this.runtimeLocations =
             options.runtimeLocations ??
-            new RuntimeLocationInstrumentation();
+            new RuntimeLocationInstrumentation({ programKey });
         this.runtimeCoverage =
             options.runtimeCoverage ??
-            new RuntimeCoverageInstrumentation();
+            new RuntimeCoverageInstrumentation({ programKey });
         this.runtimeState =
             options.runtimeState ??
-            new RuntimeStateInstrumentation();
+            new RuntimeStateInstrumentation({ programKey });
+        this.instrumentation = {
+            locations: options.runtimeLocations,
+            coverage: options.runtimeCoverage,
+            state: options.runtimeState
+        };
         this.identifierResolver =
             normalizeJavaScriptIdentifierResolver(
                 options.identifierResolver
@@ -88,6 +96,26 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         );
     }
 
+    setGenerationContext(generationContext) {
+        const { programKey } = generationContext;
+        if (programKey === this.generationContext.programKey) { return () => {}; }
+
+        const previous = {
+            generationContext: this.generationContext,
+            runtimeLocations: this.runtimeLocations,
+            runtimeCoverage: this.runtimeCoverage,
+            runtimeState: this.runtimeState
+        };
+        this.generationContext = generationContext;
+        this.runtimeLocations = this.instrumentation.locations ?? new RuntimeLocationInstrumentation({ programKey });
+        this.runtimeCoverage = this.instrumentation.coverage ?? new RuntimeCoverageInstrumentation({ programKey });
+        this.runtimeState = this.instrumentation.state ?? new RuntimeStateInstrumentation({
+            programKey,
+            identifierResolver: this.identifierResolver
+        });
+        return () => Object.assign(this, previous);
+    }
+
     generateVariable(identifier, dimensions) {
         const emittedIdentifier =
             this.identifierResolver.resolve(
@@ -98,7 +126,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             return `var ${emittedIdentifier};\n`;
         }
 
-        return `var ${emittedIdentifier} = cre_array_${globalThis.ProgramKey}(${emittedIdentifier}, ${dimensions});\n`;
+        return `var ${emittedIdentifier} = cre_array_${this.generationContext.programKey}(${emittedIdentifier}, ${dimensions});\n`;
     }
 
     assignment(statement) {
@@ -189,7 +217,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
                 )
             );
         if (this.expressionVisitor.gui?.usage.requiresGui) {
-            instruction += `\t} catch ($clrs$gui$error) {\n\t\tthrow locateRuntimeError_${globalThis.ProgramKey}($clrs$gui$error);\n`;
+            instruction += `\t} catch ($clrs$gui$error) {\n\t\tthrow locateRuntimeError_${this.generationContext.programKey}($clrs$gui$error);\n`;
         }
         instruction += "\t} finally {\n";
         instruction +=
@@ -254,7 +282,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
                     );
 
                 return `
-${expression} = String(await inputData_${globalThis.ProgramKey}());
+${expression} = String(await inputData_${this.generationContext.programKey}());
 
 if (${expression}.trim() !== "" && !Number.isNaN(Number(${expression}))) {
     ${expression} = Number(${expression});

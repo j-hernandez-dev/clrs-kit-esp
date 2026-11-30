@@ -2,7 +2,7 @@ import path from "node:path";
 
 import {
     BrokerGameError
-} from "../../src/broker95/core/BrokerGameError.js";
+} from "../../src/api/host/broker95.js";
 
 /**
  * Frontera de lectura para BROKER.95. Lee una sola vez el documento activo

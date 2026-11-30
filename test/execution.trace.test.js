@@ -890,8 +890,12 @@ test("el host conserva la terminal interactiva y añade el canal lateral", () =>
     };
     const host = new VSCodeCodeHost(
         {
+            workspace: { isTrusted: true },
             window: {
-                terminals: [terminal]
+                createTerminal(options) {
+                    terminal.options = options;
+                    return terminal;
+                }
             }
         },
         {
@@ -901,6 +905,8 @@ test("el host conserva la terminal interactiva y añade el canal lateral", () =>
         {
             executionTraceService: service,
             logger: silentLogger(),
+            createRunFiles: () => fakeTerminalRunFiles(),
+            setTimeout: callback => callback(),
             traceSessionFactory(options) {
                 traceOptions = options;
 
@@ -914,16 +920,20 @@ test("el host conserva la terminal interactiva y añade el canal lateral", () =>
 
     const trace = host.runCli(
         "interpreter.js",
-        "programa.clrs",
+        "programa con espacios y $precio.clrs",
         { documentVersion: 8 }
     );
 
     assert.equal(trace.status, "running");
     assert.equal(trace.documentVersion, 8);
-    assert.match(
-        commands[1],
-        /--trace-file ".+\.jsonl"/
-    );
+    assert.equal(commands.length, 1);
+    assert.match(commands[0], /^node --input-type=commonjs -e /u);
+    assert.doesNotMatch(commands[0], /programa|interpreter\.js|trace\.jsonl/u);
+    assert.deepEqual(JSON.parse(terminal.options.env.CLRS_TERMINAL_ARGUMENTS), [
+        "interpreter.js", "programa con espacios y $precio.clrs", "--trace-file", traceOptions.tracePath
+    ]);
+    assert.equal(terminal.options.env.NODE_OPTIONS, null);
+    assert.equal(terminal.options.env.CLRS_CONTROL_FILE, null);
 
     traceOptions.onEvent({
         type: "location",
@@ -964,8 +974,9 @@ test("el host detiene la ejecución interactiva y cancela su traza", () => {
     };
     const host = new VSCodeCodeHost(
         {
+            workspace: { isTrusted: true },
             window: {
-                terminals: [terminal]
+                createTerminal: () => terminal
             }
         },
         {
@@ -975,6 +986,8 @@ test("el host detiene la ejecución interactiva y cancela su traza", () => {
         {
             executionTraceService: service,
             logger: silentLogger(),
+            createRunFiles: () => fakeTerminalRunFiles(),
+            setTimeout: callback => callback(),
             traceSessionFactory() {
                 return {
                     start() {},
@@ -1016,6 +1029,7 @@ test("el depurador inicia el intérprete como proceso raíz de la terminal", () 
         new ExecutionTraceService();
     const host = new VSCodeCodeHost(
         {
+            workspace: { isTrusted: true },
             window: {
                 terminals: [],
                 createTerminal(options) {
@@ -1041,6 +1055,8 @@ test("el depurador inicia el intérprete como proceso raíz de la terminal", () 
         {
             executionTraceService: service,
             logger: silentLogger(),
+            createRunFiles: () => fakeTerminalRunFiles(),
+            setTimeout: callback => callback(),
             traceSessionFactory() {
                 return {
                     start() {},
@@ -1112,6 +1128,7 @@ test("el host entrega entrada y semilla de prueba al proceso depurado", () => {
     const service = new ExecutionTraceService();
     const host = new VSCodeCodeHost(
         {
+            workspace: { isTrusted: true },
             window: {
                 terminals: [],
                 createTerminal(options) {
@@ -1132,14 +1149,12 @@ test("el host entrega entrada y semilla de prueba al proceso depurado", () => {
         {
             executionTraceService: service,
             logger: silentLogger(),
-            randomUUID() {
-                return "test-input";
+            createRunFiles() {
+                return fakeTerminalRunFiles(directory => removals.push(directory));
             },
+            setTimeout: callback => callback(),
             writeFileSync(...args) {
                 writes.push(args);
-            },
-            rmSync(...args) {
-                removals.push(args);
             },
             traceSessionFactory(options) {
                 traceOptions = options;
@@ -1179,22 +1194,136 @@ test("el host entrega entrada y semilla de prueba al proceso depurado", () => {
     assert.equal(environment.CLRS_TEST_SEED, "91");
     assert.match(
         environment.CLRS_TEST_INPUT_FILE,
-        /clrs-test-input-test-input\.txt$/u
+        /[\\/]input\.txt$/u
     );
+    assert.equal(path.dirname(environment.CLRS_TEST_INPUT_FILE), path.dirname(traceOptions.tracePath));
     assert.deepEqual(writes[0], [
         environment.CLRS_TEST_INPUT_FILE,
         "8\n13\n",
-        "utf8"
+        { encoding: "utf8", mode: 0o600, flag: "wx" }
     ]);
 
     traceOptions.onFinish();
 
-    assert.deepEqual(removals, [[
-        environment.CLRS_TEST_INPUT_FILE,
-        { force: true }
-    ]]);
+    assert.deepEqual(removals, [path.dirname(environment.CLRS_TEST_INPUT_FILE)]);
+    host.dispose();
     service.dispose();
 });
+
+test("cerrar una terminal consume su último evento y una terminal reemplazada no cancela la actual", () => {
+    let closed;
+    const records = [];
+    const removed = [];
+    const terminals = [];
+    const service = new ExecutionTraceService();
+    const host = new VSCodeCodeHost({
+        workspace: { isTrusted: true },
+        window: {
+            onDidCloseTerminal(listener) {
+                closed = listener;
+                return { dispose() {} };
+            },
+            createTerminal() {
+                const terminal = {
+                    show() {}, sendText() {},
+                    dispose() { closed(terminal); }
+                };
+                terminals.push(terminal);
+                return terminal;
+            }
+        }
+    }, { terminalName: "CLRS" }, {
+        executionTraceService: service,
+        createRunFiles() { return fakeTerminalRunFiles(directory => removed.push(directory), records.length); },
+        setTimeout: callback => callback(),
+        traceSessionFactory(options) {
+            records.push(options);
+            return {
+                start() {}, dispose() {},
+                poll() {
+                    options.onEvent({ type: "end", status: "correct" });
+                    options.onFinish();
+                }
+            };
+        }
+    });
+
+    const first = host.runCli("cli.js", "programa.clrs");
+    const second = host.runCli("cli.js", "programa.clrs");
+    assert.notEqual(first.traceId, second.traceId);
+    assert.notEqual(records[0].tracePath, records[1].tracePath);
+    closed(terminals[0]);
+    records[0].onEvent({ type: "end", status: "error" });
+    assert.equal(service.getSnapshot().status, "running");
+
+    closed(terminals[1]);
+    assert.equal(service.getSnapshot().status, "correct");
+    assert.deepEqual(removed, records.map(record => path.dirname(record.tracePath)));
+    host.dispose();
+    service.dispose();
+});
+
+test("la terminal DAP y los archivos de cada sesión se liberan sólo por su identidad", () => {
+    const readers = [];
+    const controls = [];
+    const terminals = [];
+    const removed = [];
+    const service = new ExecutionTraceService({ parallel: true });
+    let onClose;
+    const host = new VSCodeCodeHost({
+        workspace: { isTrusted: true },
+        window: {
+            onDidCloseTerminal(listener) { onClose = listener; return { dispose() {} }; },
+            createTerminal() {
+                const terminal = { show() {}, dispose() { onClose(terminal); } };
+                terminals.push(terminal);
+                return terminal;
+            }
+        }
+    }, { terminalName: "CLRS" }, {
+        executionTraceService: service,
+        createRunFiles: () => fakeTerminalRunFiles(directory => removed.push(directory), readers.length),
+        setTimeout: run => run(),
+        traceSessionFactory(options) {
+            readers.push(options);
+            return { start() {}, dispose() {} };
+        },
+        controlSessionFactory(options) {
+            controls.push(options);
+            return { start() {}, dispose() {}, terminate() { options.onTerminateTimeout(); } };
+        }
+    });
+    const start = () => host.runCli("cli.js", "programa.clrs", { debug: true });
+    const a = start();
+    const b = start();
+    assert.notEqual(a.trace.traceId, b.trace.traceId);
+    assert.notEqual(readers[0].tracePath, readers[1].tracePath);
+    assert.notEqual(controls[0].controlPath, controls[1].controlPath);
+    assert.deepEqual(removed, []);
+
+    readers[0].onEvent({ type: "location", location: location(2) });
+    readers[1].onEvent({ type: "location", location: location(3) });
+    assert.equal(service.getSnapshot(a.trace.traceId).steps[0].location.startLine, 2);
+    assert.equal(service.getSnapshot(b.trace.traceId).steps[0].location.startLine, 3);
+
+    a.controlSession.terminate();
+    assert.deepEqual(removed, [path.dirname(readers[0].tracePath)]);
+    assert.equal(readers[0].onEvent({ type: "test-result", status: "correct", stdout: "", stderr: "" }), false);
+    onClose(terminals[0]);
+    assert.equal(service.getSnapshot(a.trace.traceId), null);
+    assert.equal(service.getSnapshot(b.trace.traceId).status, "running");
+
+    readers[1].onEvent({ type: "end", status: "correct" });
+    readers[1].onFinish();
+    assert.equal(service.getSnapshot().status, "correct");
+    assert.deepEqual(removed, readers.map(reader => path.dirname(reader.tracePath)));
+    host.dispose();
+});
+
+function fakeTerminalRunFiles(remove = () => {}, id = 0) {
+    const directory = path.join("temp", "clrs-terminal-" + id);
+    return { directory, file: name => path.join(directory, name), dispose: () => remove(directory) };
+}
 
 function location(startLine) {
     return {

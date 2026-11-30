@@ -2,13 +2,13 @@ import {
     spawn
 } from "node:child_process";
 import {
-    mkdtemp,
     readFile,
-    rm,
     writeFile
 } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
+import { createTemporaryRunFiles } from "../../infrastructure/process/TemporaryRunFiles.js";
+import { createTestProcessEnvironment } from "../../infrastructure/process/ProcessEnvironment.js";
+import { captureProcessStream, spawnProcess, terminateProcess } from "../../infrastructure/process/NodeProcessLifecycle.js";
 
 import {
     CLRS_TEST_LIMITS
@@ -16,17 +16,10 @@ import {
 import {
     CLRSTestExecutionError
 } from "./CLRSTestExecutionError.js";
-import {
-    normalizeExecutionCoverageEvent
-} from "../../runtime/ExecutionCoverageEvent.js";
+import { collectCLRSTestTraceEvidence } from "./CLRSTestTraceEvidence.js";
+import { CLRSTestProcessStatus } from "./CLRSTestProcessResult.js";
 
-export const CLRSTestProcessStatus = Object.freeze({
-    COMPLETED: "completed",
-    TIMED_OUT: "timed-out",
-    OUTPUT_LIMIT: "output-limit",
-    START_FAILED: "start-failed",
-    CANCELLED: "cancelled"
-});
+export { CLRSTestProcessStatus } from "./CLRSTestProcessResult.js";
 
 export const CLRS_TEST_PROCESS_LIMITS =
     Object.freeze({
@@ -71,17 +64,15 @@ export class CLRSNodeTestProcessRunner {
 
     constructor(options = {}) {
         this.spawn = options.spawn ?? spawn;
-        this.mkdtemp = options.mkdtemp ?? mkdtemp;
         this.writeFile = options.writeFile ?? writeFile;
         this.readFile = options.readFile ?? readFile;
-        this.remove = options.remove ?? rm;
-        this.tmpdir = options.tmpdir ?? os.tmpdir;
-        this.path = options.path ?? path;
+        this.createRunFiles = options.createRunFiles ?? (() => createTemporaryRunFiles({
+            mkdtemp: options.mkdtemp, remove: options.remove, tmpdir: options.tmpdir,
+            path: options.path, prefix: options.temporaryPrefix ?? "clrs-tests-"
+        }));
         this.command = options.command ?? "node";
         this.now = options.now ?? Date.now;
         this.environment = options.environment ?? process.env;
-        this.temporaryPrefix =
-            options.temporaryPrefix ?? "clrs-tests-";
         this.limits = Object.freeze({
             ...CLRS_TEST_PROCESS_LIMITS,
             ...(options.limits ?? {})
@@ -98,50 +89,22 @@ export class CLRSNodeTestProcessRunner {
             return cancelledResult(normalized.seed);
         }
 
-        const directory = await this.mkdtemp(
-            this.path.join(
-                this.tmpdir(),
-                this.temporaryPrefix
-            )
-        );
-        const programPath = this.path.join(
-            directory,
-            PROGRAM_FILE_NAME
-        );
-        const runnerPath = this.path.join(
-            directory,
-            RUNNER_FILE_NAME
-        );
-        const tracePath = this.path.join(
-            directory,
-            TRACE_FILE_NAME
-        );
-
+        const files = await this.createRunFiles();
         try {
-            await Promise.all([
-                this.writeFile(
-                    programPath,
-                    normalized.programCode,
-                    "utf8"
-                ),
-                this.writeFile(
-                    runnerPath,
-                    DETERMINISTIC_BOOTSTRAP,
-                    "utf8"
-                )
-            ]);
+            if (normalized.signal?.aborted) { return cancelledResult(normalized.seed); }
+            const runnerPath = files.file(RUNNER_FILE_NAME);
+            await this.writeFile(files.file(PROGRAM_FILE_NAME), normalized.programCode, "utf8");
+            await this.writeFile(runnerPath, DETERMINISTIC_BOOTSTRAP, "utf8");
+            if (normalized.signal?.aborted) { return cancelledResult(normalized.seed); }
 
             return await this.#runProcess({
                 ...normalized,
-                directory,
+                directory: files.directory,
                 runnerPath,
-                tracePath
+                tracePath: files.file(TRACE_FILE_NAME)
             });
         } finally {
-            await this.remove(directory, {
-                recursive: true,
-                force: true
-            });
+            await files.dispose();
         }
     }
 
@@ -151,19 +114,14 @@ export class CLRSNodeTestProcessRunner {
             let child;
 
             try {
-                child = this.spawn(
+                child = spawnProcess(
+                    this.spawn,
                     request.nodeExecutable ?? this.command,
                     [request.runnerPath],
                     {
                         cwd: request.directory,
-                        env: createTestEnvironment(
-                            this.environment,
-                            request.seed,
-                            request.tracePath,
-                            request.gui
-                        ),
+                        env: createTestProcessEnvironment(this.environment, request),
                         stdio: ["pipe", "pipe", "pipe"],
-                        shell: false,
                         windowsHide: true,
                         // Aísla también los probes hijos del programa GUI para poder cancelarlos.
                         detached: request.gui === true && process.platform !== "win32"
@@ -179,16 +137,18 @@ export class CLRSNodeTestProcessRunner {
                 return;
             }
 
-            let stdout = "";
-            let stderr = "";
             let outcome = null;
             let settled = false;
             let timer = null;
+            const stopChild = () => terminateProcess(child, {
+                signal: "SIGKILL", grouped: request.gui, treeOnWindows: request.gui,
+                environment: this.environment
+            });
             const onAbort = () => {
                 if (outcome == null) {
                     outcome =
                         CLRSTestProcessStatus.CANCELLED;
-                    terminate(child, request.gui);
+                    stopChild();
                 }
             };
             const finish = async result => {
@@ -215,8 +175,8 @@ export class CLRSNodeTestProcessRunner {
 
                 resolve(Object.freeze({
                     ...result,
-                    stdout,
-                    stderr,
+                    stdout: stdout.text,
+                    stderr: stderr.text,
                     elapsedMs: elapsed(
                         startedAt,
                         this.now
@@ -230,28 +190,15 @@ export class CLRSNodeTestProcessRunner {
                     outcome =
                         CLRSTestProcessStatus
                             .OUTPUT_LIMIT;
-                    terminate(child, request.gui);
+                    stopChild();
                 }
             };
 
-            child.stdout?.on("data", chunk => {
-                stdout = appendBounded(
-                    stdout,
-                    chunk,
-                    this.limits
-                        .maximumOutputCharacters,
-                    limitOutput
-                );
+            const stdout = captureProcessStream(child.stdout, {
+                maximum: this.limits.maximumOutputCharacters,
+                onLimit: limitOutput
             });
-            child.stderr?.on("data", chunk => {
-                stderr = appendBounded(
-                    stderr,
-                    chunk,
-                    this.limits
-                        .maximumErrorCharacters,
-                    () => {}
-                );
-            });
+            const stderr = captureProcessStream(child.stderr, { maximum: this.limits.maximumErrorCharacters });
             child.once("error", error => {
                 finish({
                     status:
@@ -275,22 +222,15 @@ export class CLRSNodeTestProcessRunner {
                 });
             });
 
-            request.signal?.addEventListener(
-                "abort",
-                onAbort,
-                { once: true }
-            );
-            if (request.signal?.aborted === true) {
-                onAbort();
-            }
-
             timer = setTimeout(() => {
                 if (outcome == null) {
                     outcome =
                         CLRSTestProcessStatus.TIMED_OUT;
-                    terminate(child, request.gui);
+                    stopChild();
                 }
             }, request.timeoutMs);
+            request.signal?.addEventListener("abort", onAbort, { once: true });
+            if (request.signal?.aborted === true) { onAbort(); }
 
             child.stdin?.on?.("error", () => {
                 // El proceso puede cerrar antes de consumir toda la entrada.
@@ -410,60 +350,6 @@ function requireText(
     return value;
 }
 
-function appendBounded(current, chunk, maximum, onLimit) {
-    const appended = current + String(chunk);
-
-    if (appended.length <= maximum) {
-        return appended;
-    }
-
-    onLimit();
-
-    return appended.slice(0, maximum);
-}
-
-function createTestEnvironment(
-    source,
-    seed,
-    tracePath,
-    gui = false
-) {
-    const environment = {};
-
-    for (const key of [
-        "SystemRoot",
-        "ComSpec",
-        "PATHEXT",
-        "PATH",
-        "Path",
-        "TEMP",
-        "TMP",
-        "TMPDIR",
-        "HOME",
-        "USERPROFILE"
-    ]) {
-        if (typeof source?.[key] === "string") {
-            environment[key] = source[key];
-        }
-    }
-
-    environment.LANG = "C";
-    // Sólo transporte gráfico de la sesión; nunca copiar credenciales,
-    // NODE_OPTIONS, NODE_PATH ni rutas de plugins/esquemas externas. El runtime
-    // configura sus recursos GTK privados en el proceso de ejecución.
-    if (gui) {
-        for (const key of ["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "XDG_DATA_DIRS"]) {
-            if (typeof source?.[key] === "string") { environment[key] = source[key]; }
-        }
-    }
-    environment.LC_ALL = "C";
-    environment.CLRS_TEST_MODE = "1";
-    environment.CLRS_TEST_SEED = String(seed);
-    environment.CLRS_TRACE_FILE = tracePath;
-
-    return environment;
-}
-
 async function readCoverageEvidence({
     tracePath,
     readFile: read,
@@ -479,81 +365,7 @@ async function readCoverageEvidence({
         return null;
     }
 
-    let truncated = source.length >
-        limits.maximumTraceCharacters;
-
-    if (truncated) {
-        source = source.slice(
-            0,
-            limits.maximumTraceCharacters
-        );
-    }
-
-    const events = [];
-    let started = false;
-    let complete = false;
-
-    for (const line of source.split("\n")) {
-        if (line.trim() === "") {
-            continue;
-        }
-
-        let event;
-
-        try {
-            event = JSON.parse(line);
-        } catch {
-            truncated = true;
-            continue;
-        }
-
-        if (event?.type === "start") {
-            started = true;
-            continue;
-        }
-
-        if (event?.type === "end") {
-            complete = true;
-            continue;
-        }
-
-        if (event?.type === "coverage-truncated") {
-            truncated = true;
-            continue;
-        }
-
-        if (event?.type !== "coverage") {
-            continue;
-        }
-
-        const normalized =
-            normalizeExecutionCoverageEvent(
-                event
-            );
-
-        if (normalized == null) {
-            truncated = true;
-            continue;
-        }
-
-        if (
-            events.length >=
-                limits.maximumCoverageEvents
-        ) {
-            truncated = true;
-            continue;
-        }
-
-        events.push(normalized);
-    }
-
-    return started
-        ? Object.freeze({
-            events: Object.freeze(events),
-            complete,
-            truncated
-        })
-        : null;
+    return collectCLRSTestTraceEvidence(source, limits);
 }
 
 function cancelledResult(seed) {
@@ -603,29 +415,6 @@ function normalizeExitCode(value) {
 
 function normalizeSignal(value) {
     return typeof value === "string" ? value : null;
-}
-
-function terminate(child, gui = false) {
-    // Un programa GUI puede estar esperando su probe Node aislado. Matar sólo
-    // al coordinador dejaría ese hijo vivo tras cancelar o agotar el tiempo.
-    if (gui && child.pid) {
-        if (process.platform === "win32") {
-            try {
-                const killer = spawn(path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"),
-                    ["/PID", String(child.pid), "/T", "/F"], { shell: false, windowsHide: true, stdio: "ignore" });
-                killer.once("error", () => terminate(child));
-                killer.once("close", code => { if (code !== 0) { terminate(child); } });
-                return;
-            } catch { /* Conserva el cierre directo si no puede iniciarse taskkill. */ }
-        } else {
-            try { process.kill(-child.pid, "SIGKILL"); return; } catch { /* El grupo puede haber terminado. */ }
-        }
-    }
-    try {
-        child.kill();
-    } catch {
-        // El cierre del proceso determinará el resultado final.
-    }
 }
 
 function technicalMessage(error) {

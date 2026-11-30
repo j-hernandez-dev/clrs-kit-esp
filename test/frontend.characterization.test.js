@@ -3,18 +3,18 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { NodeTypes } from "../src/ast/core/NodeTypes.js";
+import { parser } from "../src/parser/Parser.js";
 import {
     parseSource,
     tokenizeSource,
     tryParseSource
-} from "../src/language/LanguageFrontend.js";
+} from "../src/api/shared/language.js";
 import {
     FrontendInputError,
     IndentationError,
     LexicalError,
     ParserError
 } from "../src/errors/FrontendErrors.js";
-import { getAST } from "../src/compiler/BrowserPipeline.js";
 import {
     parserCode as parseNodeTokens,
     tokenizeCode as tokenizeNodeCode
@@ -41,6 +41,21 @@ test("la indentación se caracteriza mediante tokens Indent y Dedent", () => {
         "StringLiteral"
     ]);
     assert.equal(tokenNames.includes("NewLine"), false);
+});
+
+test("el parser no retiene la revisión anterior y el frontend conserva sus rangos", () => {
+    const failed = tryParseSource("escribir ,");
+    assert.equal(failed.ok, false);
+    assert.equal(failed.errors[0].location.startColumn, 10);
+    assert.deepEqual(parser.input, []);
+    assert.deepEqual(parser.errors, []);
+
+    const parsed = parseSource("dato = VERDAD");
+    assert.equal(parsed.ast.statements.length, 1);
+    assert.equal(parsed.tokens.at(-1).image, "VERDAD");
+    assert.equal(parsed.ast.statements[0].location.endColumn, 13);
+    assert.equal(failed.errors[0].location.startColumn, 10);
+    assert.deepEqual(parser.input, []);
 });
 
 test("una función sin instrucciones conserva una declaración inequívoca", () => {
@@ -273,16 +288,15 @@ test("funciones y control de flujo conservan su forma y ubicación", () => {
     assert.equal(conditional.location.startLine, 6);
 });
 
-test("el pipeline de navegador conserva el AST del frontend compartido", () => {
+test("el frontend compartido y el pipeline Node conservan el mismo AST", () => {
     const sourceCode = [
         "PRINCIPAL()",
         "    escribir \"hola\""
     ].join("\n");
 
-    assert.deepEqual(
-        getAST(sourceCode),
-        parseSource(sourceCode).ast
-    );
+    const result = tryParseSource(sourceCode);
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.value.ast, parseSource(sourceCode).ast);
 
     assert.deepEqual(
         parseNodeTokens(tokenizeNodeCode(sourceCode)),

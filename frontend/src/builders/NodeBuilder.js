@@ -1,4 +1,5 @@
 import { NODE_CLASSES, NODE_SHAPES } from "./NodeTypes.js";
+import { escapeMermaidLabel } from "./MermaidLabel.js";
 
 /**
  * Delimitadores Mermaid para cada figura.
@@ -73,21 +74,6 @@ function normalizeId(id) {
 }
 
 /**
- * Escapa caracteres especiales para Mermaid.
- */
-function escapeLabel(text) {
-
-    return String(text)
-
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-
-}
-
-
-/**
  * Construye un nodo Mermaid.
  */
 export function buildNode(node) {
@@ -123,7 +109,7 @@ export function buildNode(node) {
         SHAPE_DELIMITERS[shape];
 
     const label =
-        escapeLabel(
+        escapeMermaidLabel(
             normalizeLabelSize(
                 node,
                 node.label ?? ""

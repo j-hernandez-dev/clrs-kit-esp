@@ -1,7 +1,12 @@
 import {
+    createBrokerHttpAbortScope,
+    finalizeBrokerCompletionPayload,
+    readBrokerHttpResponseText
+} from "./BrokerHttpTransport.js";
+import {
     requireFunction,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     BrokerLLMCredentialKind,
     BrokerLLMFinishReason,
@@ -16,16 +21,12 @@ import {
     normalizeBrokerLLMModel,
     normalizeBrokerLLMResponseId,
     normalizeBrokerLLMUsage,
-    parseBrokerLLMProviderJson
-} from "../../src/broker95/llm/index.js";
-import {
+    parseBrokerLLMProviderJson,
     brokerLLMCompletionTokenBudget,
     createBrokerLLMOperationMessage,
-    createBrokerLLMSystemInstruction
-} from "../../src/broker95/llm/BrokerLLMPrompt.js";
-import {
+    createBrokerLLMSystemInstruction,
     BrokerLlmAvailabilityError
-} from "../../src/broker95/llm/BrokerLlmAvailability.js";
+} from "../../src/api/host/broker95-llm.js";
 import {
     BrokerSSEReader,
     BrokerSSEReaderError,
@@ -412,7 +413,7 @@ export class DeepSeekBroker95LLMAdapter
         parentSignal,
         operation
     ) {
-        const scope = createAbortScope(
+        const scope = createBrokerHttpAbortScope(
             parentSignal,
             this.timeoutMs
         );
@@ -586,7 +587,7 @@ export function createDeepSeekChatPayload(
     request,
     model
 ) {
-    return Object.freeze({
+    return finalizeBrokerCompletionPayload(request, {
         model,
         messages: Object.freeze([
             Object.freeze({
@@ -617,7 +618,7 @@ export function createDeepSeekChatPayload(
                 })
             }),
         max_tokens: brokerLLMCompletionTokenBudget(
-            request.operation
+            request
         ),
         stream: request.stream
     });
@@ -651,7 +652,7 @@ function createHeaders(apiKey, json = false) {
 async function readDeepSeekJson(response, operation) {
     try {
         return parseBrokerLLMProviderJson(
-            await response.text(),
+            await readBrokerHttpResponseText(response),
             {
                 providerId:
                     BrokerLLMProviderId.DEEPSEEK,
@@ -787,43 +788,6 @@ function httpError(status, operation) {
                 [{ status }]
             );
     }
-}
-
-function createAbortScope(parentSignal, timeoutMs) {
-    const controller = new AbortController();
-    let timedOut = false;
-    const abortFromParent = () => {
-        controller.abort(parentSignal?.reason);
-    };
-
-    if (parentSignal) {
-        parentSignal.addEventListener(
-            "abort",
-            abortFromParent,
-            { once: true }
-        );
-
-        if (parentSignal.aborted) {
-            abortFromParent();
-        }
-    }
-
-    const timeout = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-    }, timeoutMs);
-
-    return Object.freeze({
-        signal: controller.signal,
-        timedOut: () => timedOut,
-        dispose() {
-            clearTimeout(timeout);
-            parentSignal?.removeEventListener?.(
-                "abort",
-                abortFromParent
-            );
-        }
-    });
 }
 
 function requireSSEReader(value) {

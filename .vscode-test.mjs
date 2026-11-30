@@ -9,6 +9,7 @@ import {
 import {
     defineConfig
 } from "@vscode/test-cli";
+import { createVSCodeTestProfile, createVSCodeTestWorkspace } from "./scripts/architecture/vscode-test-profile.mjs";
 
 const projectRoot =
     fileURLToPath(
@@ -37,18 +38,21 @@ const vscodeExecutable =
             existsSync(candidate)
     );
 
+const profile = createVSCodeTestProfile();
+process.once("exit", () => profile.dispose());
+const workspace = createVSCodeTestWorkspace(profile);
+
+// @vscode/test-electron pasa sus argumentos mediante cmd en Windows.
+const pathArgument = value => process.platform === "win32" ? `"${value}"` : value;
+const profileArgument = (flag, value) =>
+    `--${flag}=${pathArgument(value)}`;
+
 export default defineConfig({
     label: "extension-host",
     files:
         "test/extension/**/*.test.js",
     extensionDevelopmentPath:
         projectRoot,
-    workspaceFolder: path.join(
-        projectRoot,
-        "test",
-        "fixtures",
-        "extension-workspace"
-    ),
     version: "stable",
     useInstallation:
         vscodeExecutable
@@ -58,7 +62,12 @@ export default defineConfig({
             }
             : undefined,
     launchArgs: [
-        "--disable-workspace-trust"
+        pathArgument(workspace),
+        "--disable-workspace-trust",
+        "--disable-extensions",
+        "--skip-add-to-recently-opened",
+        profileArgument("user-data-dir", profile.userData),
+        profileArgument("extensions-dir", profile.extensions)
     ],
     mocha: {
         timeout: 30000

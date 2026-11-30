@@ -7,7 +7,7 @@ import { GUI_FUNCTION_DEFINITIONS } from "../standard-library/gui/GuiFunctionCat
 export const CLRS_GUI_STANDARD_SYMBOLS = Object.freeze(Object.keys(GUI_FUNCTION_DEFINITIONS));
 
 /**
- * Funciones incluidas por StandartLibrary.js antes del código del usuario.
+ * Funciones estándar del lenguaje; sus implementaciones se ensamblan aparte.
  */
 export const CLRS_STANDARD_SYMBOLS =
     CLRS_STANDARD_LIBRARY_NAMES;

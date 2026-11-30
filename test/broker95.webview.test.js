@@ -135,7 +135,7 @@ test("el expediente activo muestra los casos de prueba debajo de los requisitos"
         await Promise.all([
             readFile(
                 new URL(
-                    "../frontend/src/broker95/Broker95App.jsx",
+                    "../frontend/src/broker95/panels/Broker95ContractPanel.jsx",
                     import.meta.url
                 ),
                 "utf8"
@@ -463,7 +463,7 @@ test("la configuración visual de LM Studio ofrece descubrimiento y selección d
         await Promise.all([
             readFile(
                 new URL(
-                    "../frontend/src/broker95/Broker95App.jsx",
+                    "../frontend/src/broker95/panels/Broker95SettingsPanel.jsx",
                     import.meta.url
                 ),
                 "utf8"
@@ -789,7 +789,7 @@ test("el selector de rutas es responsivo y anuncia sus estados", async () => {
         await Promise.all([
             readFile(
                 new URL(
-                    "../frontend/src/broker95/Broker95App.jsx",
+                    "../frontend/src/broker95/panels/Broker95LearningPanel.jsx",
                     import.meta.url
                 ),
                 "utf8"
@@ -860,15 +860,17 @@ test("mantiene contenidos, contadores y desplazamiento dentro del panel", async 
 });
 
 test("reordena rutas estadísticas y la señal de audio dentro de sus paneles", async () => {
-    const [application, styleSheet] =
+    const [application, statisticsPanel, styleSheet] =
         await Promise.all([
             readFile(
                 new URL(
-                    "../frontend/src/broker95/Broker95App.jsx",
+                    "../frontend/src/broker95/panels/Broker95SettingsPanel.jsx",
                     import.meta.url
                 ),
                 "utf8"
             ),
+
+            readFile(new URL("../frontend/src/broker95/panels/Broker95StatisticsPanel.jsx", import.meta.url), "utf8"),
             readFile(
                 new URL(
                     "../frontend/src/broker95/broker95.css",
@@ -879,11 +881,11 @@ test("reordena rutas estadísticas y la señal de audio dentro de sus paneles", 
         ]);
 
     assert.match(
-        application,
+        statisticsPanel,
         /className="broker95-learning-statistics"/u
     );
     assert.match(
-        application,
+        statisticsPanel,
         /broker95-stat-row broker95-learning-stat-row/u
     );
     assert.match(
@@ -1299,6 +1301,18 @@ test("abre las estadísticas finales al entrar o restaurar un game over", () => 
         restoredStore.getState().activePanel,
         Broker95Panel.STATISTICS
     );
+});
+
+test("un READY atrasado de la misma sesión no reemplaza una partida más reciente", () => {
+    const store = new Broker95ViewStore();
+    const initial = createBrokerGameState({ money: 20, revision: 0 });
+    const newer = createBrokerGameState({ money: 75, revision: 1 });
+    store.applyHostMessage(createReadyMessage(initial));
+    store.applyHostMessage(stateUpdatedMessage(newer));
+    const confirmed = store.getState().gameState;
+    store.applyHostMessage(createReadyMessage(initial));
+    assert.equal(store.getState().gameState, confirmed);
+    assert.equal(store.getState().gameState.money, 75);
 });
 
 function createReadyMessage(

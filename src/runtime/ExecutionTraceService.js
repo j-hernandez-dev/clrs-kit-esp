@@ -4,13 +4,17 @@ import {
 } from "./ExecutionCoverageEvent.js";
 import { normalizeExecutionFlow } from "./ExecutionFlowEvent.js";
 
-export const ExecutionTraceStatus =
-    Object.freeze({
-        RUNNING: "running",
-        CORRECT: "correct",
-        ERROR: "error",
-        CANCELLED: "cancelled"
-    });
+import {
+    ExecutionTraceStatus,
+    normalizeBreakpointIds,
+    normalizeExecutionTestResult,
+    normalizeLocation,
+    normalizeOutputCategory,
+    normalizeStatus,
+    normalizeStopReason
+} from "./ExecutionTraceProtocol.js";
+
+export { ExecutionTraceStatus } from "./ExecutionTraceProtocol.js";
 
 export class ExecutionTraceService {
 
@@ -29,11 +33,13 @@ export class ExecutionTraceService {
             ) ?? "execution";
         this.listeners = new Set();
         this.currentTrace = null;
+        this.traces = new Map();
+        this.parallel = options.parallel === true;
         this.nextTraceId = 1;
         this.disposed = false;
     }
 
-    start(request) {
+    start(request, binding = null) {
         const trace = {
             traceId:
                 `${this.traceIdPrefix}-${this.nextTraceId++}`,
@@ -59,21 +65,25 @@ export class ExecutionTraceService {
                     : null
         };
 
+        if (!this.parallel) {
+            this.traces.clear();
+        }
+        this.traces.set(trace.traceId, trace);
         this.currentTrace = trace;
         this.emit({
             type: "start",
-            trace: cloneTrace(trace)
+            trace: cloneTrace(trace),
+            ...(binding == null ? {} : { binding })
         });
 
         return cloneTrace(trace);
     }
 
     accept(traceId, event) {
-        const trace = this.currentTrace;
+        const trace = this.traces.get(traceId);
 
         if (
-            !trace ||
-            trace.traceId !== traceId
+            !trace
         ) {
             return false;
         }
@@ -154,11 +164,10 @@ export class ExecutionTraceService {
     }
 
     cancel(traceId) {
-        const trace = this.currentTrace;
+        const trace = this.traces.get(traceId);
 
         if (
             !trace ||
-            trace.traceId !== traceId ||
             trace.status !==
                 ExecutionTraceStatus.RUNNING
         ) {
@@ -172,11 +181,10 @@ export class ExecutionTraceService {
     }
 
     requestCancellation(traceId) {
-        const trace = this.currentTrace;
+        const trace = this.traces.get(traceId);
 
         if (
             !trace ||
-            trace.traceId !== traceId ||
             trace.status !==
                 ExecutionTraceStatus.RUNNING
         ) {
@@ -207,10 +215,17 @@ export class ExecutionTraceService {
         return true;
     }
 
-    getSnapshot() {
-        return this.currentTrace
-            ? cloneTrace(this.currentTrace)
-            : null;
+    getSnapshot(traceId = this.currentTrace?.traceId) {
+        const trace = traceId === this.currentTrace?.traceId
+            ? this.currentTrace
+            : this.traces.get(traceId);
+        return trace ? cloneTrace(trace) : null;
+    }
+
+    // El dueño del archivo llama al liberar su canal. Se retiene únicamente
+    // el último snapshot para las vistas; los IDs liberados no aceptan eventos.
+    release(traceId) {
+        return this.traces.delete(traceId);
     }
 
     subscribe(listener) {
@@ -230,6 +245,7 @@ export class ExecutionTraceService {
 
         this.disposed = true;
         this.listeners.clear();
+        this.traces.clear();
         this.currentTrace = null;
     }
 
@@ -517,36 +533,15 @@ export class ExecutionTraceService {
     }
 
     addTestResult(trace, event) {
-        if (
-            typeof event.stdout !== "string" ||
-            typeof event.stderr !== "string" ||
-            !["correct", "error", "cancelled"]
-                .includes(event.status) ||
-            (
-                event.exitCode != null &&
-                !Number.isInteger(event.exitCode)
-            ) ||
-            (
-                event.signal != null &&
-                typeof event.signal !== "string"
-            )
-        ) {
-            return false;
-        }
+        const result = normalizeExecutionTestResult(event);
+        if (result == null) { return false; }
 
         this.emit({
             type: "test-result",
             traceId: trace.traceId,
             sourcePath: trace.sourcePath,
-            documentVersion:
-                trace.documentVersion,
-            status: event.status,
-            stdout: event.stdout,
-            stderr: event.stderr,
-            exitCode: event.exitCode ?? null,
-            signal: event.signal ?? null,
-            outputTruncated:
-                event.outputTruncated === true
+            documentVersion: trace.documentVersion,
+            ...result
         });
 
         return true;
@@ -629,10 +624,12 @@ function clonePlainValue(value, seen = new WeakMap()) {
     seen.set(value, clone);
 
     for (const [key, item] of Object.entries(value)) {
-        clone[key] = clonePlainValue(
-            item,
-            seen
-        );
+        Object.defineProperty(clone, key, {
+            value: clonePlainValue(item, seen),
+            enumerable: true,
+            writable: true,
+            configurable: true
+        });
     }
 
     return clone;
@@ -646,89 +643,6 @@ function cloneStep(step) {
         } : null,
         ...(step.flow ? { flow: { ...step.flow } } : {})
     };
-}
-
-function normalizeLocation(location) {
-    const startLine =
-        positiveInteger(
-            location?.startLine
-        );
-
-    if (startLine == null) {
-        return null;
-    }
-
-    const startColumn =
-        positiveInteger(
-            location?.startColumn
-        ) ?? 1;
-    const endLine =
-        positiveInteger(
-            location?.endLine
-        ) ?? startLine;
-    const endColumn =
-        positiveInteger(
-            location?.endColumn
-        ) ?? startColumn;
-
-    return {
-        startLine,
-        startColumn,
-        endLine: Math.max(
-            startLine,
-            endLine
-        ),
-        endColumn:
-            endLine < startLine
-                ? startColumn
-                : endColumn
-    };
-}
-
-function normalizeStatus(status) {
-    switch (status) {
-        case ExecutionTraceStatus.CORRECT:
-            return ExecutionTraceStatus.CORRECT;
-        case ExecutionTraceStatus.CANCELLED:
-            return ExecutionTraceStatus.CANCELLED;
-        default:
-            return ExecutionTraceStatus.ERROR;
-    }
-}
-
-function normalizeStopReason(reason) {
-    switch (reason) {
-        case "entry":
-        case "pause":
-        case "step":
-        case "breakpoint":
-            return reason;
-        default:
-            return "pause";
-    }
-}
-
-function normalizeBreakpointIds(value) {
-    return [...new Set(
-        (Array.isArray(value)
-            ? value
-            : [])
-            .filter(identifier =>
-                Number.isInteger(identifier) &&
-                identifier > 0
-            )
-    )];
-}
-
-function normalizeOutputCategory(value) {
-    switch (value) {
-        case "stdout":
-        case "stderr":
-        case "important":
-            return value;
-        default:
-            return "console";
-    }
 }
 
 function positiveInteger(value) {

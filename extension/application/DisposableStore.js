@@ -1,5 +1,7 @@
 export class DisposableStore {
 
+    #registered = new WeakSet();
+
     constructor() {
         this.resources = [];
         this.disposed = false;
@@ -9,11 +11,15 @@ export class DisposableStore {
         for (const resource of resources) {
             if (
                 !resource ||
+                (typeof resource !== "object" && typeof resource !== "function") ||
                 typeof resource.dispose !==
                     "function"
             ) {
                 continue;
             }
+
+            if (this.#registered.has(resource)) { continue; }
+            this.#registered.add(resource);
 
             if (this.disposed) {
                 resource.dispose();
@@ -32,14 +38,40 @@ export class DisposableStore {
         }
 
         this.disposed = true;
-
-        for (
-            const resource
-            of this.resources.reverse()
-        ) {
-            resource.dispose();
+        const resources = this.resources.splice(0).reverse();
+        const errors = [];
+        for (const resource of resources) {
+            try {
+                resource.dispose();
+            } catch (error) {
+                errors.push(error);
+            }
         }
 
-        this.resources = [];
+        if (errors.length > 0) {
+            throw new AggregateError(errors, "CLRS could not dispose all resources cleanly.");
+        }
+    }
+}
+
+/** Adopta cada registro antes de adquirir el siguiente. */
+export function trackDisposable(lifecycle, resource) {
+    lifecycle.add(resource);
+    return resource;
+}
+
+/** Construye un grupo que todavía no se ha entregado a su propietario. */
+export function createDisposableGroup(register) {
+    const lifecycle = new DisposableStore();
+    try {
+        register(lifecycle);
+        return lifecycle;
+    } catch (error) {
+        try {
+            lifecycle.dispose();
+        } catch (cleanupError) {
+            throw new AggregateError([error, cleanupError], "CLRS resource registration failed.", { cause: error });
+        }
+        throw error;
     }
 }

@@ -8,6 +8,7 @@ export function createBootstrapScript(identity) {
     return `"use strict";
 const fs = require("node:fs");
 const path = require("node:path");
+const { randomUUID } = require("node:crypto");
 const descriptor = Object.freeze(${JSON.stringify(descriptor)});
 const supportedPlatforms = new Set(${JSON.stringify(PACKABLE_SUPPORTED_PLATFORMS)});
 const loaderProperty = ${JSON.stringify(GUI_BINDING_LOAD_PROTOCOL.packagedLoaderProperty)};
@@ -76,6 +77,9 @@ function dependencyRoot(options) {
     catch (cause) {
         throw failure("CLRS_GUI_BOOTSTRAP_DEPENDENCY_NOT_FOUND", "No se encontró node-gtk dentro del ejecutable.", cause);
     }
+    if (!options.packageJsonPath && (options.processObject ?? process).pkg && !isSnapshotPath(packageJsonPath)) {
+        throw failure("CLRS_GUI_BOOTSTRAP_DEPENDENCY_INVALID", "El ejecutable no puede usar un node-gtk externo a su snapshot.");
+    }
     requirePlainFile(packageJsonPath, "node-gtk/package.json");
     let manifest;
     try { manifest = JSON.parse(fs.readFileSync(packageJsonPath, "utf8")); }
@@ -94,7 +98,7 @@ function markerContent(bindingName) {
         dependency: descriptor.dependencyName, version: descriptor.dependencyVersion, bindingName });
 }
 
-function runtimeIsReusable(runtimeDirectory, bindingName) {
+function runtimeIsReusable(runtimeDirectory, bindingName, needsTypelibs) {
     const runtimeStat = safeStat(runtimeDirectory);
     if (!runtimeStat) { return false; }
     if (!runtimeStat.isDirectory() || runtimeStat.isSymbolicLink()) {
@@ -105,15 +109,16 @@ function runtimeIsReusable(runtimeDirectory, bindingName) {
     const marker = checkedChild(runtimeDirectory, descriptor.runtimeMarker);
     const addonStat = safeStat(addon), typelibsStat = safeStat(typelibs), markerStat = safeStat(marker);
     if (!addonStat?.isFile() || addonStat.isSymbolicLink()
-        || !typelibsStat?.isDirectory() || typelibsStat.isSymbolicLink()
+        || (needsTypelibs && !typelibsStat)
+        || (typelibsStat && (!typelibsStat.isDirectory() || typelibsStat.isSymbolicLink()))
         || !markerStat?.isFile() || markerStat.isSymbolicLink()) { return false; }
     try { return fs.readFileSync(marker, "utf8") === markerContent(bindingName); }
     catch { return false; }
 }
 
-function copyRuntimeTree(sourceRoot, targetRoot) {
+function copyRuntimeTree(sourceRoot, targetRoot, createDirectory = true) {
     requirePlainDirectory(sourceRoot, "El runtime GTK empaquetado");
-    fs.mkdirSync(targetRoot, { recursive: false });
+    if (createDirectory) { fs.mkdirSync(targetRoot, { recursive: false }); }
     for (const entry of fs.readdirSync(sourceRoot, { withFileTypes: true })) {
         if (entry.name === "." || entry.name === ".." || entry.name.includes("\0")) {
             throw failure("CLRS_GUI_BOOTSTRAP_RUNTIME_SOURCE_INVALID", "El runtime contiene una entrada no segura.");
@@ -134,10 +139,19 @@ function preparePortableRuntime(options = {}) {
     const processObject = options.processObject ?? process;
     const binding = bindingIdentity(processObject);
     const packageRoot = dependencyRoot(options);
-    const sourceRuntime = checkedChild(packageRoot, "lib", "binding", binding.bindingName);
+    const lib = checkedChild(packageRoot, "lib");
+    const bindings = checkedChild(lib, "binding");
+    requirePlainDirectory(packageRoot, "El paquete node-gtk");
+    requirePlainDirectory(lib, "lib");
+    requirePlainDirectory(bindings, "lib/binding");
+    const sourceRuntime = checkedChild(bindings, binding.bindingName);
     requirePlainDirectory(sourceRuntime, "El binding " + binding.bindingName);
     requirePlainFile(checkedChild(sourceRuntime, "node_gtk.node"), "node_gtk.node");
-    requirePlainDirectory(checkedChild(sourceRuntime, "girepository-1.0"), "girepository-1.0");
+    const sourceTypelibs = checkedChild(sourceRuntime, "girepository-1.0");
+    // Windows distribuye GTK con el addon. En Unix el host puede proveer
+    // los typelibs, sin copiar recursos del sistema al proyecto exportado.
+    const needsTypelibs = binding.platform === "win32" || safeStat(sourceTypelibs) != null;
+    if (needsTypelibs) { requirePlainDirectory(sourceTypelibs, "girepository-1.0"); }
 
     const defaultAppDirectory = processObject.pkg ? path.dirname(processObject.execPath) : __dirname;
     const appDirectory = path.resolve(options.appDirectory ?? defaultAppDirectory);
@@ -147,24 +161,67 @@ function preparePortableRuntime(options = {}) {
     if (binStat && (!binStat.isDirectory() || binStat.isSymbolicLink())) {
         throw failure("CLRS_GUI_BOOTSTRAP_RUNTIME_TARGET_INVALID", "bin no es un directorio físico administrable.");
     }
-    if (!binStat) { fs.mkdirSync(binDirectory); }
+    if (!binStat) {
+        try { fs.mkdirSync(binDirectory); }
+        catch (cause) { if (cause?.code !== "EEXIST") { throw cause; } }
+        requirePlainDirectory(binDirectory, "bin");
+    }
     const runtimeDirectory = checkedChild(binDirectory, binding.bindingName);
-    let reused = runtimeIsReusable(runtimeDirectory, binding.bindingName);
+    const reusable = directory => runtimeIsReusable(directory, binding.bindingName, needsTypelibs);
+    let reused = reusable(runtimeDirectory);
     if (!reused) {
-        const stage = checkedChild(binDirectory, "." + binding.bindingName + ".stage-" + processObject.pid + "-" + Date.now());
+        let stage, backup;
         try {
-            if (safeStat(stage)) { fs.rmSync(stage, { recursive: true, force: true }); }
-            copyRuntimeTree(sourceRuntime, stage);
+            stage = fs.mkdtempSync(checkedChild(binDirectory, "." + binding.bindingName + ".stage-"));
+            copyRuntimeTree(sourceRuntime, stage, false);
             fs.writeFileSync(checkedChild(stage, descriptor.runtimeMarker), markerContent(binding.bindingName), { encoding: "utf8", flag: "wx" });
-            if (!runtimeIsReusable(stage, binding.bindingName)) {
+            if (!reusable(stage)) {
                 throw failure("CLRS_GUI_BOOTSTRAP_EXTRACTION_FAILED", "El runtime extraído no superó la validación.");
             }
-            if (safeStat(runtimeDirectory)) { fs.rmSync(runtimeDirectory, { recursive: true, force: true }); }
-            fs.renameSync(stage, runtimeDirectory);
+            // Otro arranque pudo publicar mientras se copiaba. No tocar un
+            // runtime válido; si está incompleto, conservarlo hasta el commit.
+            reused = reusable(runtimeDirectory);
+            if (!reused) {
+                const installed = safeStat(runtimeDirectory);
+                if (installed) {
+                    if (!installed.isDirectory() || installed.isSymbolicLink()) {
+                        throw failure("CLRS_GUI_BOOTSTRAP_RUNTIME_TARGET_INVALID", "El destino del runtime cambió.");
+                    }
+                    const candidate = checkedChild(binDirectory, "." + binding.bindingName + ".previous-" + randomUUID());
+                    try {
+                        fs.renameSync(runtimeDirectory, candidate);
+                        backup = candidate;
+                    } catch (cause) { if (cause?.code !== "ENOENT") { throw cause; } }
+                }
+                try {
+                    fs.renameSync(stage, runtimeDirectory);
+                    stage = null;
+                } catch (cause) {
+                    if (!reusable(runtimeDirectory)) { throw cause; }
+                    reused = true;
+                }
+                if (backup) {
+                    const previous = safeStat(backup);
+                    if (previous?.isDirectory() && !previous.isSymbolicLink()) {
+                        try { fs.rmSync(backup, { recursive: true, force: true }); }
+                        catch { /* El runtime publicado ya es utilizable. */ }
+                    }
+                }
+            }
         } catch (cause) {
-            try { if (safeStat(stage)) { fs.rmSync(stage, { recursive: true, force: true }); } } catch { /* conserva el error original */ }
+            if (backup && !safeStat(runtimeDirectory)) {
+                try { fs.renameSync(backup, runtimeDirectory); }
+                catch { /* Se conserva la copia para recuperación. */ }
+            }
             if (cause?.name === "CLRSPortableBootstrapError") { throw cause; }
             throw failure("CLRS_GUI_BOOTSTRAP_EXTRACTION_FAILED", "No fue posible materializar el runtime GTK junto al ejecutable.", cause);
+        } finally {
+            try {
+                const temporary = stage ? safeStat(stage) : null;
+                if (temporary?.isDirectory() && !temporary.isSymbolicLink()) {
+                    fs.rmSync(stage, { recursive: true, force: true });
+                }
+            } catch { /* conserva el resultado original */ }
         }
     }
     const addonPath = checkedChild(runtimeDirectory, "node_gtk.node");
@@ -192,11 +249,13 @@ function prependEnvironment(env, key, values, delimiter) {
     const current = String(env[key] ?? "").split(delimiter).filter(value => value && !isSnapshotPath(value));
     const combined = [...values, ...current];
     const seen = new Set();
-    env[key] = combined.filter(value => {
+    const result = combined.filter(value => {
         const canonical = delimiter === ";" ? value.toLowerCase() : value;
         if (seen.has(canonical)) { return false; }
         seen.add(canonical); return true;
     }).join(delimiter);
+    if (result) { env[key] = result; }
+    else { delete env[key]; }
 }
 
 function configureGtkEnvironment(runtime, env) {

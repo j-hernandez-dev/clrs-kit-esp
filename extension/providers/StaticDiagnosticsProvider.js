@@ -1,10 +1,11 @@
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     formatDeveloperError
-} from "../../src/errors/ErrorFormatter.js";
+} from "../../src/api/shared/diagnostics.js";
+import { isDocumentAnalysisCancelled } from "../../src/api/host/language.js";
 
 const DIAGNOSTIC_SOURCE = "CLRS";
 
@@ -85,7 +86,9 @@ export class CLRSStaticDiagnosticsProvider {
                             document
                         );
                     }
-                ),
+                )
+        );
+        this.disposables.push(
             workspace
                 .onDidChangeTextDocument(
                     event => {
@@ -93,7 +96,9 @@ export class CLRSStaticDiagnosticsProvider {
                             event.document
                         );
                     }
-                ),
+                )
+        );
+        this.disposables.push(
             workspace
                 .onDidSaveTextDocument(
                     document => {
@@ -101,7 +106,9 @@ export class CLRSStaticDiagnosticsProvider {
                             document
                         );
                     }
-                ),
+                )
+        );
+        this.disposables.push(
             workspace
                 .onDidCloseTextDocument(
                     document => {
@@ -123,99 +130,46 @@ export class CLRSStaticDiagnosticsProvider {
     }
 
     schedule(document) {
-        if (
-            !this.isSupported(document) ||
-            this.disposed
-        ) {
-            return;
-        }
-
-        const key =
-            document.uri.toString();
-        const request =
-            this.nextRequest(key);
-
-        this.cancelTimer(key);
+        const request = this.beginRequest(document);
+        if (!request) { return; }
 
         const timer = setTimeout(
             () => {
-                this.timers.delete(key);
-                void this.analyze(
-                    document,
-                    request
-                );
+                if (this.timers.get(request.key) !== timer) { return; }
+                this.timers.delete(request.key);
+                void this.analyze(request);
             },
             this.debounceMs
         );
 
-        this.timers.set(key, timer);
+        this.timers.set(request.key, timer);
     }
 
     async refresh(document) {
-        if (
-            !this.isSupported(document) ||
-            this.disposed
-        ) {
-            return false;
-        }
-
-        const key =
-            document.uri.toString();
-        const request =
-            this.nextRequest(key);
-
-        this.cancelTimer(key);
-
-        return this.analyze(
-            document,
-            request
-        );
+        const request = this.beginRequest(document);
+        return request ? this.analyze(request) : false;
     }
 
-    async analyze(document, request) {
-        const key =
-            document.uri.toString();
-        const version =
-            document.version;
+    async analyze(request) {
+        const { document, version, controller: { signal } } = request;
 
         try {
-            const snapshot =
-                this.documentAnalysisService ==
-                    null
-                    ? null
-                    : this
-                        .documentAnalysisService
-                        .analyzeDocument(
-                            document
-                        );
-            const languageDiagnostics =
-                snapshot == null
-                    ? await Promise.resolve(
-                        this.diagnosticsService
-                            .diagnose(
-                                document
-                                    .getText()
-                            )
-                    )
-                    : [
-                        ...snapshot.diagnostics,
-                        ...this
-                            .deriveDiagnostics(
-                                snapshot
-                            )
-                    ];
+            if (this.isStale(request)) { return false; }
 
-            if (
-                this.isStale(
-                    document,
-                    key,
-                    request,
-                    version
-                )
-            ) {
-                return false;
+            const service = this.documentAnalysisService;
+            let languageDiagnostics;
+            if (service) {
+                const snapshot = typeof service.analyzeDocumentAsync === "function"
+                    ? await service.analyzeDocumentAsync(document, { signal })
+                    : service.analyzeDocument(document);
+                if (this.isStale(request) ||
+                    (snapshot.version !== undefined && snapshot.version !== version)) { return false; }
+                languageDiagnostics = [...snapshot.diagnostics, ...this.deriveDiagnostics(snapshot)];
+            } else {
+                languageDiagnostics = await this.diagnosticsService.diagnose(document.getText());
             }
 
+            if (this.isStale(request)) { return false; }
             const diagnostics =
                 languageDiagnostics.map(
                     diagnostic =>
@@ -226,6 +180,7 @@ export class CLRSStaticDiagnosticsProvider {
                         )
                 );
 
+            if (this.isStale(request)) { return false; }
             this.collection.set(
                 document.uri,
                 diagnostics
@@ -233,14 +188,7 @@ export class CLRSStaticDiagnosticsProvider {
 
             return true;
         } catch (error) {
-            if (
-                !this.isStale(
-                    document,
-                    key,
-                    request,
-                    version
-                )
-            ) {
+            if (!this.isStale(request) && !isDocumentAnalysisCancelled(error)) {
                 this.collection.delete(
                     document.uri
                 );
@@ -256,10 +204,13 @@ export class CLRSStaticDiagnosticsProvider {
     }
 
     clear(document) {
+        if (this.disposed) { return; }
         const key =
             document.uri.toString();
-
-        this.nextRequest(key);
+        const request = this.requests.get(key);
+        if (request && request.document !== document) { return; }
+        this.requests.delete(key);
+        request?.controller.abort();
         this.cancelTimer(key);
         this.documentAnalysisService
             ?.invalidateDocument(
@@ -292,28 +243,28 @@ export class CLRSStaticDiagnosticsProvider {
         );
     }
 
-    isStale(
-        document,
-        key,
-        request,
-        version
-    ) {
+    isStale(request) {
+        const { document, key, version, controller } = request;
         return (
             this.disposed ||
+            controller.signal.aborted ||
             document.isClosed === true ||
             this.requests.get(key) !==
                 request ||
-            document.version !== version
+            (document.version ?? null) !== version
         );
     }
 
-    nextRequest(key) {
-        const request =
-            (this.requests.get(key) ?? 0) +
-            1;
+    beginRequest(document) {
+        if (this.disposed || !this.isSupported(document) || document.isClosed === true ||
+            this.documentAnalysisService?.observeDocument?.(document) === false) { return null; }
 
+        const key = document.uri.toString();
+        const previous = this.requests.get(key);
+        const request = { key, document, version: document.version ?? null, controller: new AbortController() };
         this.requests.set(key, request);
-
+        previous?.controller.abort();
+        this.cancelTimer(key);
         return request;
     }
 
@@ -339,6 +290,9 @@ export class CLRSStaticDiagnosticsProvider {
         }
 
         this.timers.clear();
+        for (const request of this.requests.values()) {
+            request.controller.abort();
+        }
         this.requests.clear();
 
         for (

@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { NODE_GTK_RUNTIME_DEPENDENCY as dependency } from "../../standard-library/gui/GuiContract.js";
 import { GuiDependencyError, checkGuiCancellation } from "./GuiDependencyError.js";
@@ -9,17 +9,11 @@ import { acquirePrivateRuntimeLock } from "./PrivateRuntimeLock.js";
 import { NodeGtkResolver } from "./NodeGtkResolver.js";
 import { NodeGtkProbe } from "./NodeGtkProbe.js";
 import { NpmProcessAdapter } from "./NpmProcessAdapter.js";
+import { PRIVATE_GUI_MANIFEST, readPrivateGuiLock } from "./PrivateGuiProject.js";
 
-export const PRIVATE_GUI_MANIFEST = Object.freeze({ name: "clrs-private-gui-runtime", private: true,
-    version: "1.0.0", type: "module", dependencies: Object.freeze({ "node-gtk": dependency.version }) });
+export { PRIVATE_GUI_MANIFEST, validPrivateGuiLock } from "./PrivateGuiProject.js";
 const flights = new Map();
 const nativeSystemFailures = new Set(["CLRS_GUI_DEP_GTK_NOT_FOUND", "CLRS_GUI_DEP_GTK_TOO_OLD", "CLRS_GUI_DEP_GTK_RESOURCES_UNAVAILABLE"]);
-
-export function validPrivateGuiLock(lock) {
-    return [2, 3].includes(lock?.lockfileVersion) && lock.packages?.[""]?.dependencies?.["node-gtk"] === dependency.version &&
-        lock.packages?.["node_modules/node-gtk"]?.version === dependency.version &&
-        typeof lock.packages["node_modules/node-gtk"].integrity === "string";
-}
 
 export class NodeGtkDependencyManager {
     constructor(options) {
@@ -41,6 +35,11 @@ export class NodeGtkDependencyManager {
         checkGuiCancellation(signal);
         const key = path.resolve(this.layout.extensionRoot) + "\0" + (this.inspector.command ?? "node");
         let flight = flights.get(key);
+        if (flight?.controller.signal.aborted) {
+            // Un cliente nuevo no hereda la cancelación de un trabajo que ya
+            // está liberando sus temporales y cerrojo.
+            return flight.promise.catch(() => {}).then(() => this.ensure({ signal }));
+        }
         if (!flight) {
             flight = { controller: new AbortController(), clients: new Set() };
             flights.set(key, flight);
@@ -80,13 +79,8 @@ export class NodeGtkDependencyManager {
             release = await this.acquireLock(this.layout, { ...this.lockOptions, signal });
             let previousLock;
             try {
-                await this.layout.assertSafe(this.layout.packages);
-                const manifest = JSON.parse(await readFile(path.join(this.layout.packages, "package.json"), "utf8"));
-                previousLock = JSON.parse(await readFile(path.join(this.layout.packages, "package-lock.json"), "utf8"));
-                if (manifest.private !== true || manifest.type !== "module" ||
-                    manifest.dependencies?.["node-gtk"] !== dependency.version || !validPrivateGuiLock(previousLock)) {
-                    throw new GuiDependencyError("CLRS_GUI_DEP_RESOLUTION_FAILED");
-                }
+                await this.layout.assertSafe(this.layout.packages, { kind: "directory" });
+                previousLock = await readPrivateGuiLock(this.layout.packages);
                 const ready = await this.validate(this.layout.packages, runtime, signal);
                 this.transition("READY");
                 return ready;
@@ -99,18 +93,20 @@ export class NodeGtkDependencyManager {
             // Una sola instalación/reparación, siempre fuera de packages hasta superar el probe.
             stage = await this.layout.createStage();
             await writeFile(path.join(stage, "package.json"), JSON.stringify(PRIVATE_GUI_MANIFEST, null, 2) + "\n", { flag: "wx" });
-            const locked = validPrivateGuiLock(previousLock);
+            const locked = previousLock != null;
             if (locked) { await writeFile(path.join(stage, "package-lock.json"), JSON.stringify(previousLock) + "\n", { flag: "wx" }); }
             this.transition("INSTALLING");
             await this.npm.install({ packages: stage, cache: this.layout.cache, runtime, locked, signal });
             checkGuiCancellation(signal);
-            const lock = JSON.parse(await readFile(path.join(stage, "package-lock.json"), "utf8"));
-            if (!validPrivateGuiLock(lock)) { throw new GuiDependencyError("CLRS_GUI_DEP_INSTALL_FAILED"); }
+            try {
+                await this.layout.assertSafe(stage, { kind: "directory", allowMissing: false });
+                await readPrivateGuiLock(stage);
+            } catch (error) { throw new GuiDependencyError("CLRS_GUI_DEP_INSTALL_FAILED", error); }
             this.transition("DEPENDENCIES_READY");
             this.transition("CHECKING");
             await this.validate(stage, runtime, signal);
             checkGuiCancellation(signal);
-            const ready = await this.layout.publish(stage, packages => this.validate(packages, runtime, signal));
+            const ready = await this.layout.publish(stage, packages => this.validate(packages, runtime, signal), { signal });
             checkGuiCancellation(signal);
             this.transition("READY");
             return ready;

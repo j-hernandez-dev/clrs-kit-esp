@@ -3,10 +3,11 @@ import {
     existsSync,
     readFileSync
 } from "node:fs";
+import { decodeExecutionTraceLine, encodeExecutionTraceLine } from "../../runtime/ExecutionTraceProtocol.js";
 
 export function configureRuntimeTrace(
     args,
-    environment = process.env
+    environment = {}
 ) {
     const sourceArgs = [];
     let traceFile = null;
@@ -83,7 +84,7 @@ export function completeRuntimeTrace(
                     continue;
                 }
 
-                const event = JSON.parse(line);
+                const event = decodeExecutionTraceLine(line);
 
                 hasStart ||= event.type === "start";
                 hasEnd ||= event.type === "end";
@@ -142,11 +143,7 @@ export function completeRuntimeTrace(
     try {
         fileSystem.appendFileSync(
             traceFile,
-            events
-                .map(event =>
-                    JSON.stringify(event)
-                )
-                .join("\n") + "\n",
+            events.map(encodeExecutionTraceLine).join(""),
             "utf8"
         );
         return true;

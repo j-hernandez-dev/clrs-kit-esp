@@ -1,7 +1,7 @@
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 
 export function registerDebugCommands(
     options = {}
@@ -25,18 +25,21 @@ export function registerDebugCommands(
         vscode.commands.registerCommand(
             "CLRS.debugCode",
             () => controller.startDebugging()
-        ),
+        )
+    );
+    lifecycle.add(
         vscode.debug
             .registerDebugConfigurationProvider(
                 options.debugType,
                 options.configurationProvider
-            ),
+            )
+    );
+    lifecycle.add(
         vscode.debug
             .registerDebugAdapterDescriptorFactory(
                 options.debugType,
                 options.adapterFactory
-            ),
-        options.adapterFactory
+            )
     );
 
     return {

@@ -42,6 +42,10 @@ import {
     VSCodeGlobalStateBrokerGameRepository
 } from "../extension/adapters/VSCodeGlobalStateBrokerGameRepository.js";
 import {
+    BROKER95_GLOBAL_SETTINGS_KEY,
+    VSCodeGlobalStateBrokerSettingsRepository
+} from "../extension/adapters/VSCodeGlobalStateBrokerSettingsRepository.js";
+import {
     activateAlgorithmsLesson,
     completeActiveAlgorithmsLesson,
     createAlgorithmsLearningCatalogsFixture,
@@ -734,6 +738,79 @@ test("una escritura fallida no publica ni cambia el estado en memoria", async ()
     );
     assert.equal(session.getState().money, 0);
     assert.deepEqual(observed, [0]);
+});
+
+test("reintenta una carga fallida y publica sólo después de recuperar el almacenamiento", async () => {
+    const memento = new FakeGlobalMemento();
+    const session = createSession(memento);
+    const revisions = [];
+    session.subscribe(state => revisions.push(state.revision));
+    memento.failOnKey = BROKER95_GLOBAL_STATE_KEY;
+    const first = session.initialize();
+    assert.equal(session.initialize(), first);
+    await assert.rejects(first, { code: "BROKER95_PERSISTENCE_STORAGE_ERROR" });
+    assert.throws(() => session.getState(), { code: "BROKER95_SESSION_NOT_READY" });
+    assert.deepEqual(revisions, []);
+
+    memento.failOnKey = null;
+    const retried = session.initialize();
+    assert.notEqual(retried, first);
+    assert.equal(await retried, await session.initialize());
+    assert.deepEqual(revisions, [0]);
+    assert.equal(memento.get(BROKER95_GLOBAL_STATE_KEY).state.revision, 0);
+});
+
+test("un guardado interrumpido revierte la caché antes de guardar otras claves del perfil", async () => {
+    let cache = new Map();
+    let disk = new Map();
+    let rejectWrite;
+    let writeStarted;
+    let failRollback = false;
+    const started = new Promise(resolve => { writeStarted = resolve; });
+    const interrupted = new Promise((_, reject) => { rejectWrite = reject; });
+    const memento = {
+        get(key) { return structuredClone(cache.get(key)); },
+        async update(key, value) {
+            if (value == null) { cache.delete(key); }
+            else { cache.set(key, structuredClone(value)); }
+            if (key === BROKER95_GLOBAL_STATE_KEY && value?.state.money === 90) {
+                failRollback = true;
+                writeStarted();
+                await interrupted;
+            }
+            if (key === BROKER95_GLOBAL_STATE_KEY && failRollback) {
+                failRollback = false;
+                throw new Error("restauración todavía no confirmada");
+            }
+            disk = structuredClone(cache); // El commit guarda el Memento completo, no sólo una clave.
+        }
+    };
+    const session = createSession(memento);
+    const repository = new VSCodeGlobalStateBrokerSettingsRepository(memento);
+    const loaded = await session.initialize();
+    const observed = [];
+    session.subscribe(state => observed.push(state.revision));
+    const attempt = assert.rejects(
+        session.transact(state => evolveBrokerGameState(state, { money: 90 })),
+        { code: "BROKER95_PERSISTENCE_STORAGE_ERROR" }
+    );
+    await started;
+    assert.equal(cache.get(BROKER95_GLOBAL_STATE_KEY).state.money, 90);
+    assert.equal(disk.get(BROKER95_GLOBAL_STATE_KEY).state.money, 0);
+    const settingsWrite = repository.write({ formatVersion: 5 });
+    assert.equal(cache.has(BROKER95_GLOBAL_SETTINGS_KEY), false);
+    rejectWrite(new Error("guardado interrumpido"));
+    await attempt;
+    await settingsWrite;
+
+    assert.deepEqual(observed, []);
+    assert.equal(session.getState(), loaded.state);
+    assert.equal(disk.get(BROKER95_GLOBAL_STATE_KEY).state.money, 0);
+    assert.deepEqual(disk.get(BROKER95_GLOBAL_SETTINGS_KEY), { formatVersion: 5 });
+    cache = structuredClone(disk);
+    const restored = await createSession(memento).initialize();
+    assert.equal(restored.source, BrokerGameLoadSource.RESTORED);
+    assert.equal(restored.state.revision, 0);
 });
 
 test("publica una revisión únicamente después de persistirla", async () => {

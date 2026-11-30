@@ -2,12 +2,8 @@ import { ReportNode } from "./ReportNode.js";
 import { CostNode } from "./CostNode.js";
 import { BlockCostNode } from "./BlockCostNode.js";
 import { ComplexAnalysisError } from "../errors/ComplexAnalysisError.js";
-import { costSubstitution } from "./LibrarySubstitution.js";
 import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.js";
 import { formatCostExpression } from "./algebra/CostExpressionFormatter.js";
-import {
-    simplifyCostExpression
-} from "./algebra/CostExpressionSimplifier.js";
 import {
     IterationAnalysisService
 } from "./iteration/IterationAnalysisService.js";
@@ -17,9 +13,6 @@ import {
 import {
     AsymptoticAnalysisService
 } from "./asymptotic/AsymptoticAnalysisService.js";
-import {
-    attachRecurrenceCallMetadata
-} from "./recurrence/RecurrenceCallMetadata.js";
 import {
     RecurrenceInputAnalysisService
 } from "./recurrence/RecurrenceInputAnalysisService.js";
@@ -41,11 +34,10 @@ import { ASTVisitor } from "../ast/visitors/ASTVisitor.js";
 import {
     ComplexityControlFlowAnalysisService
 } from "./soundness/index.js";
-import {
-    sumCostAlongTrajectory
-} from "./summation/index.js";
 
 import { analyzeGuiCosts } from "./gui/GuiCostAnalysis.js";
+import { buildCallCostExpression, collectCallCostExpressions } from "./CostCallExpressions.js";
+import { aggregateLoopIterations } from "./summation/LoopCostAggregation.js";
 
 const C = Cost.symbol("c");
 
@@ -202,105 +194,19 @@ export class CostAnalysisVisitor extends ASTVisitor {
     }
 
     getFunctionCall(statement) {
-        const guiCost = this.guiCostAnalysis?.get(statement);
-        if (guiCost) { return guiCost.expression; }
-        const functionName =
-            statement.identifier.name;
-        const libraryCost =
-            // GUI se sustituye sólo si la resolución semántica la reconoció.
-            // Una función de usuario homónima conserva su propia función de costo.
-            this.guiCostAnalysis?.isGuiName(functionName)
-                ? null : costSubstitution(functionName);
-
-        if (libraryCost !== null) {
-            return libraryCost;
-        }
-
-        const recurrenceMetadata =
-            this.recurrenceInputAnalysis
-                ?.getCall(statement) ??
-            null;
-        const expression =
-            Cost.call(
-                "T" + functionName,
-                this.buildCallArguments(
-                    statement,
-                    recurrenceMetadata
-                )
-            );
-
-        if (recurrenceMetadata != null) {
-            attachRecurrenceCallMetadata(
-                expression,
-                recurrenceMetadata
-            );
-        }
-
-        return expression;
-    }
-
-    buildCallArguments(
-        statement,
-        recurrenceMetadata
-    ) {
-        const argumentsList =
-            statement.arguments ?? [];
-        const resolvedArguments =
-            recurrenceMetadata
-                ?.arguments;
-
-        if (
-            Array.isArray(
-                resolvedArguments
-            ) &&
-            resolvedArguments.length ===
-                argumentsList.length
-        ) {
-            return resolvedArguments.map((argument, index) =>
-                this.guiCostAnalysis?.argumentValue?.(statement, index, argument) ?? argument);
-        }
-
-        return argumentsList.map(
-            (argument, index) => {
-                const resolved = this.callArgumentResolver.resolve(argument);
-                return this.guiCostAnalysis?.argumentValue?.(statement, index, resolved) ?? resolved;
-            }
-        );
+        return buildCallCostExpression(statement, this.callCostContext());
     }
 
     getFunctionCalls(statement) {
-        const expressions = [];
+        return collectCallCostExpressions(statement, this.callCostContext());
+    }
 
-        if (
-            !statement ||
-            typeof statement !== "object"
-        ) {
-            return expressions;
-        }
-
-        if (
-            statement.type ===
-            NodeTypes.FUNCTION_CALL
-        ) {
-            expressions.push(
-                this.getFunctionCall(
-                    statement
-                )
-            );
-        }
-
-        for (
-            const value
-            of Object.values(statement)
-        ) {
-            expressions.push(
-                ...this.getFunctionCalls(
-                    value
-                )
-            );
-        }
-
-        return expressions;
+    callCostContext() {
+        return {
+            guiCostAnalysis: this.guiCostAnalysis,
+            recurrenceInputAnalysis: this.recurrenceInputAnalysis,
+            callArgumentResolver: this.callArgumentResolver
+        };
     }
 
     buildInstructionExpression(
@@ -826,111 +732,13 @@ export class CostAnalysisVisitor extends ASTVisitor {
 
         return Cost.sum([
             conditionCost,
-            this.aggregateLoopIterations(
+            aggregateLoopIterations(
                 iterations,
                 iterationWork,
-                iterationAnalysis
+                iterationAnalysis,
+                this.functionSemanticSummaryAnalysis
             )
         ]);
-    }
-
-    aggregateLoopIterations(
-        iterations,
-        iterationWork,
-        iterationAnalysis
-    ) {
-        const transition =
-            iterationAnalysis?.transition;
-        const trajectory =
-            iterationAnalysis?.trajectory;
-        const update = transition?.update;
-        const dependsOnTrajectory =
-            transition?.variable != null &&
-            this.containsTrajectorySymbol(
-                iterationWork,
-                transition.variable
-            );
-        const trajectorySum =
-            dependsOnTrajectory
-                ? sumCostAlongTrajectory({
-                    trajectory,
-                    term: iterationWork
-                })
-                : null;
-
-        if (trajectorySum != null) {
-            return trajectorySum.expression;
-        }
-
-        const preservesBoundIndex =
-            transition?.start?.kind ===
-                "constant" &&
-            transition.start.value !== 0;
-        const supportsSummation =
-            iterationAnalysis?.boundKind ===
-                "tight" &&
-            transition?.start?.kind ===
-                "constant" &&
-            update?.progression ===
-                "additive" &&
-            update.amount === 1 &&
-            dependsOnTrajectory &&
-            (
-                transition.condition.operator === "<" ||
-                transition.condition.operator === "<="
-            );
-
-        if (!supportsSummation) {
-            if (
-                dependsOnTrajectory
-            ) {
-                return Cost.unknown(
-                    "El trabajo depende de una trayectoria de la variable de control que todavía no se ha sumado de forma segura."
-                );
-            }
-
-            return Cost.product([
-                iterations,
-                Cost.group(iterationWork)
-            ]);
-        }
-
-        const upper =
-            transition.condition.operator === "<"
-                ? Cost.difference(
-                    transition.bound,
-                    Cost.constant(1)
-                )
-                : transition.bound;
-        const summation = Cost.summation(
-            transition.variable,
-            transition.start,
-            upper,
-            iterationWork
-        );
-        const closed = simplifyCostExpression(
-            summation
-        );
-
-        return closed.kind === "summation"
-            ? preservesBoundIndex
-                ? summation
-                : Cost.product([
-                    iterations,
-                    Cost.group(iterationWork)
-                ])
-            : closed;
-    }
-
-    containsTrajectorySymbol(
-        expression,
-        name
-    ) {
-        return containsCostSymbol(
-            expression,
-            name,
-            this.functionSemanticSummaryAnalysis
-        );
     }
 
     buildLoopNode(
@@ -1086,13 +894,14 @@ export class CostAnalysisVisitor extends ASTVisitor {
                     conditionCost
                 )
             ]),
-            this.aggregateLoopIterations(
+            aggregateLoopIterations(
                 iterations,
                 Cost.sum([
                     incrementCost,
                     Cost.group(bodyExpression)
                 ]),
-                iterationAnalysis
+                iterationAnalysis,
+                this.functionSemanticSummaryAnalysis
             )
         ]);
     }
@@ -1381,58 +1190,5 @@ function containsCostCall(
                 value,
                 name
             );
-        });
-}
-
-function containsCostSymbol(
-    expression,
-    name,
-    semanticSummaries = null
-) {
-    if (
-        expression?.kind === "symbol" &&
-        expression.name === name
-    ) {
-        return true;
-    }
-
-    if (
-        expression == null ||
-        typeof expression !== "object"
-    ) {
-        return false;
-    }
-
-    if (
-        expression.kind === "call" &&
-        expression.name?.startsWith("T") &&
-        semanticSummaries
-            ?.get(
-                expression.name.slice(1)
-            )
-            ?.transparent === true
-    ) {
-        return false;
-    }
-
-    return Object.entries(expression)
-        .some(([key, value]) => {
-            if (key === "kind" || key === "name") {
-                return false;
-            }
-
-            return Array.isArray(value)
-                ? value.some(item =>
-                    containsCostSymbol(
-                        item,
-                        name,
-                        semanticSummaries
-                    )
-                )
-                : containsCostSymbol(
-                    value,
-                    name,
-                    semanticSummaries
-                );
         });
 }

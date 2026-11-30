@@ -1,14 +1,14 @@
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     formatDeveloperError
-} from "../../src/errors/ErrorFormatter.js";
+} from "../../src/api/shared/diagnostics.js";
 import {
     CLRS_SEMANTIC_TOKEN_MODIFIERS,
     CLRS_SEMANTIC_TOKEN_TYPES
-} from "../../src/language/intelligence/SemanticTokenService.js";
+} from "../../src/api/host/language.js";
 
 /**
  * Convierte los tokens neutrales al formato delta de VS Code.

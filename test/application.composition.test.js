@@ -19,9 +19,14 @@ import {
 import {
     BROKER_GAME_SCHEMA_VERSION
 } from "../src/broker95/core/index.js";
+import { evolveBrokerGameState } from "../src/broker95/core/BrokerGameState.js";
 import {
     createExtensionApplication
 } from "../extension/composition/createExtensionApplication.js";
+import { DisposableStore } from "../extension/application/DisposableStore.js";
+import {
+    BrokerHostMessageType, BrokerWebviewMessageType, createBrokerWebviewMessage
+} from "../src/api/shared/broker95-protocol.js";
 import {
     createWebviewApplication
 } from "../frontend/src/composition/createWebviewApplication.js";
@@ -43,6 +48,169 @@ const IMPLEMENTED_BROKER_PROVIDER_IDS =
         "hugging-face",
         "openrouter"
     ]);
+
+test("la composición conecta Configuración con LM Studio sin exponer la credencial local", async t => {
+    const fake = createFakeVSCode();
+    const secrets = createFakeSecrets();
+    const secret = "test-local-only";
+    const secretReads = [];
+    const readSecret = secrets.get;
+    secrets.get = async key => { secretReads.push(key); return readSecret(key); };
+    const calls = [];
+    const application = createExtensionApplication({
+        vscodeApi: fake.api,
+        context: {
+            extensionPath: "/extension",
+            extensionUri: fake.api.Uri.file("/extension"),
+            subscriptions: [],
+            globalState: createFakeGlobalState(),
+            secrets
+        },
+        developerLogger: silentLogger(),
+        loadBrokerWebviewHtml: () => "<!doctype html>",
+        brokerLmStudioFetch: async (url, options) => {
+            calls.push({ url, options });
+            return Response.json({ data: [{ id: "qwen3.5:9b" }] });
+        }
+    });
+    t.after(() => application.dispose());
+    await application.broker95.configurationReady;
+    const opened = fake.commandHandlers.get("CLRS.playBroker95")();
+    assert.equal(opened.ok, true);
+    const posted = [];
+    fake.webviewPanels.at(-1).webview.postMessage = async message => { posted.push(message); return true; };
+    function handle(type, requestId, payload) {
+        return application.controllers.broker.handleMessage(createBrokerWebviewMessage({ type, requestId, payload }));
+    }
+    const selection = await handle(BrokerWebviewMessageType.SET_PROVIDER, "select-local", { providerId: "lm-studio" });
+    assert.equal(selection.ok, true);
+    const credential = await handle(BrokerWebviewMessageType.SET_API_KEY, "key-local", { apiKey: secret });
+    assert.equal(credential.ok, true);
+    const readsBeforeDiscovery = secretReads.length;
+    const result = await handle(BrokerWebviewMessageType.DISCOVER_LM_STUDIO_MODELS, "discover-local", {});
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.value.models, ["qwen3.5:9b"]);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, "http://127.0.0.1:1234/v1/models");
+    assert.equal(calls[0].options.redirect, "error");
+    assert.equal(calls[0].options.headers.Authorization, `Bearer ${secret}`);
+    assert.deepEqual(secretReads.slice(readsBeforeDiscovery), ["broker95.llm.credentials.lm-studio.apiKey"]);
+    assert.ok(!JSON.stringify(posted).includes(secret));
+    assert.equal(posted.find(message => message.type === BrokerHostMessageType.LM_STUDIO_MODELS)?.requestId, "discover-local");
+});
+
+test("la raíz de VS Code difiere BROKER.95 y protege los puertos hasta recibir confianza", async t => {
+    const fixture = createFakeVSCode();
+    const workspace = fixture.api.workspace;
+    workspace.isTrusted = false;
+    let grant = null;
+    workspace.onDidGrantWorkspaceTrust = listener => {
+        grant = listener;
+        return { dispose() { grant = null; } };
+    };
+
+    const globalState = createFakeGlobalState();
+    const originalGet = globalState.get;
+    const accesses = [];
+    globalState.get = key => {
+        accesses.push(key);
+        return originalGet(key);
+    };
+    let secretsRead = 0;
+    const secrets = createFakeSecrets();
+    const originalReadSecret = secrets.get;
+    secrets.get = key => {
+        secretsRead += 1;
+        return originalReadSecret(key);
+    };
+    let unexpectedNetwork = 0;
+    const application = createExtensionApplication({
+        vscodeApi: fixture.api,
+        context: {
+            extensionPath: "/extension",
+            extensionUri: fixture.api.Uri.file("/extension"),
+            subscriptions: [],
+            globalState,
+            secrets
+        },
+        developerLogger: silentLogger(),
+        testRuntimePreparation: { async prepare() { return "gui-ready"; } },
+        clrsTestProcessRunner: { async run() { return "program-ran"; } },
+        brokerFetch: () => { unexpectedNetwork += 1; },
+        brokerLmStudioLocalService: { async discoverModels() { assert.fail("No debe consultar modelos."); } }
+    });
+    t.after(() => application.dispose());
+
+    assert.equal(await application.broker95.ready, null);
+    assert.equal(await application.broker95.configurationReady, null);
+    assert.equal(await application.broker95.conversationReady, null);
+    await application.testing.ready;
+    assert.deepEqual(accesses, []);
+    assert.equal(globalState.values.size, 0);
+    assert.equal(secretsRead, 0);
+
+    const denial = { code: "CLRS_WORKSPACE_TRUST_REQUIRED" };
+    await assert.rejects(application.testing.executor.runtimePreparation.prepare({}), denial);
+    await assert.rejects(application.testing.processRunner.run({}), denial);
+    await assert.rejects(application.broker95.lmStudioLocalService.discoverModels(), denial);
+    assert.throws(() => application.broker95.providerRegistry.testConnection({}), denial);
+    assert.equal(unexpectedNetwork, 0);
+
+    const descriptor = application.providers.debugAdapterFactory.createDebugAdapterDescriptor();
+    const messages = [];
+    const adapter = descriptor.implementation;
+    adapter.messageEmitter.fire = message => messages.push(message);
+    adapter.handleMessage({
+        seq: 1, type: "request", command: "launch", arguments: { program: "/workspace/programa.clrs" }
+    });
+    adapter.handleMessage({ seq: 2, type: "request", command: "configurationDone" });
+    const response = messages.find(message => message.type === "response" && message.request_seq === 2);
+    assert.equal(response.success, false);
+    assert.match(response.message, /modo restringido no permite depurar programas CLRS/u);
+    assert.equal(application.debugExecutionTraceService.getSnapshot(), null);
+
+    workspace.isTrusted = true;
+    grant();
+    await Promise.all([
+        application.broker95.ready, application.broker95.configurationReady,
+        application.broker95.conversationReady, application.testing.ready
+    ]);
+    assert.equal(globalState.values.has("broker95.settings"), true);
+    assert.equal(await application.testing.executor.runtimePreparation.prepare({}), "gui-ready");
+    assert.equal(await application.testing.processRunner.run({}), "program-ran");
+    assert.equal(unexpectedNetwork, 0);
+});
+
+test("la composición permite volver a abrir BROKER.95 después de un fallo de carga", async t => {
+    const fixture = createFakeVSCode();
+    const globalState = createFakeGlobalState();
+    let fail = true;
+    const application = createExtensionApplication({
+        vscodeApi: fixture.api,
+        context: {
+            extensionPath: "/extension",
+            extensionUri: fixture.api.Uri.file("/extension"),
+            subscriptions: [],
+            globalState,
+            secrets: createFakeSecrets()
+        },
+        brokerGameRepository: {
+            async read() { if (fail) { throw new Error("lectura interrumpida"); } },
+            async write() {},
+            async quarantine() {}
+        },
+        developerLogger: silentLogger()
+    });
+    t.after(() => application.dispose());
+    await assert.rejects(application.broker95.ready, { code: "BROKER95_PERSISTENCE_STORAGE_ERROR" });
+    fail = false;
+    assert.equal((await application.broker95.ready).state.revision, 0);
+    await application.testing.ready;
+    await application.broker95.session.transact((state, options) =>
+        evolveBrokerGameState(state, { money: 10 }, options));
+    assert.equal(application.testing.brokerIntegration.getSnapshot().revision, 1);
+    assert.equal(fixture.testControllers.length, 0);
+});
 
 test("la raíz CLI comparte dependencias y aplica su configuración", async () => {
     const requests = [];
@@ -121,12 +289,22 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
         secrets,
         subscriptions: []
     };
+    const webviewLoads = [];
     const application =
         createExtensionApplication({
             vscodeApi: fake.api,
             context,
             loadBrokerWebviewHtml() {
+                webviewLoads.push("broker95");
                 return "<!doctype html><html><body>BROKER.95</body></html>";
+            },
+            loadWebviewHtml() {
+                webviewLoads.push("diagram");
+                return "";
+            },
+            loadComplexityReportHtml() {
+                webviewLoads.push("complexity-report");
+                return "";
             },
             config: {
                 initialShowCost: false,
@@ -138,7 +316,7 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
         });
 
     assert.deepEqual(
-        [...fake.commandHandlers.keys()],
+        [...fake.commandHandlers.keys()].sort(),
         [
             "CLRS.runCode",
             "CLRS.stopCode",
@@ -160,8 +338,10 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
             "CLRS.createGuiProject",
             "CLRS.openContextualStart",
             "CLRS.installCopilotCliSupport"
-        ]
+        ].sort()
     );
+    assert.deepEqual(webviewLoads, []);
+    assert.equal(fake.webviewPanels.length, 0);
     assert.equal(
         application
             .providers
@@ -317,7 +497,7 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
     );
     assert.equal(
         application.hosts.code
-            .executionTraceService,
+            .sessions.traceService,
         application.executionTraceService
     );
     assert.equal(
@@ -350,7 +530,7 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
     );
     assert.equal(
         application.controllers.broker
-            .economy,
+            .gameMessages.economy,
         application.broker95.economy
     );
     assert.equal(
@@ -424,7 +604,7 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
     );
     assert.equal(
         application.controllers.broker
-            .submissionReview,
+            .gameMessages.review,
         application.broker95.submissionReview
     );
     assert.equal(
@@ -459,7 +639,7 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
     );
     assert.equal(
         application.controllers.broker
-            .submissionPush,
+            .gameMessages.push,
         application.broker95.submissionPush
     );
     assert.equal(
@@ -480,7 +660,7 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
     );
     assert.equal(
         application.hosts.debugCode
-            .executionTraceService,
+            .sessions.traceService,
         application.debugExecutionTraceService
     );
     await application.testing.ready;
@@ -606,7 +786,7 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
         "undefined"
     );
     assert.equal(
-        application.lifecycle.resources
+        scopedResources(application.lifecycle)
             .some(resource =>
                 typeof resource
                     .resolvePrivateLlmSettings ===
@@ -666,7 +846,7 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
         undefined
     );
     assert.equal(
-        application.lifecycle.resources
+        scopedResources(application.lifecycle)
             .some(resource =>
                 typeof resource.appendTurn ===
                     "function"
@@ -679,6 +859,8 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
         ),
         true
     );
+    assert.deepEqual(webviewLoads, [], "Inicializar el estado del juego no crea paneles ni lee HTML.");
+
     const brokerOpen =
         fake.commandHandlers
             .get("CLRS.playBroker95")();
@@ -692,6 +874,8 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
         fake.webviewPanels.length,
         1
     );
+    assert.deepEqual(webviewLoads, ["broker95"]);
+    assert.equal(application.controllers.broker.extensionContext.secrets, undefined);
     assert.equal(
         fake.webviewPanels[0].viewType,
         "clrsBroker95"
@@ -734,6 +918,8 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
     application.dispose();
     application.dispose();
 
+    assert.equal(fake.webviewPanels[0].disposed, true);
+    assert.equal(application.lifecycle.resources.length, 0);
     assert.ok(
         fake.disposables.every(
             item => item.disposed
@@ -755,6 +941,46 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
     );
 });
 
+test("un fallo de registro DAP libera la capacidad incompleta y las previas sin ocultar la causa", () => {
+    const fake = createFakeVSCode();
+    const failure = new Error("registro DAP interrumpido");
+    fake.api.debug.registerDebugAdapterDescriptorFactory = () => { throw failure; };
+    const reported = [];
+    let factoryDisposals = 0;
+    const context = {
+        extensionPath: "/extension",
+        extensionUri: { path: "/extension" },
+        subscriptions: [],
+        globalState: createFakeGlobalState(),
+        secrets: createFakeSecrets()
+    };
+
+    assert.throws(() => createExtensionApplication({
+        vscodeApi: fake.api,
+        context,
+        debugAdapterFactory: {
+            dispose() {
+                factoryDisposals += 1;
+                throw new Error("limpieza de la fábrica");
+            }
+        },
+        developerLogger: { error(...args) { reported.push(args); } }
+    }), error => error === failure);
+
+    assert.equal(context.subscriptions.length, 0);
+    assert.equal(factoryDisposals, 1);
+    assert.ok(fake.disposables.every(item => item.disposed));
+    assert.ok(fake.emitters.every(item => item.disposed));
+    assert.equal(reported.length, 1);
+    assert.ok(reported[0][1] instanceof AggregateError);
+});
+
+function scopedResources(scope) {
+    return scope.resources.flatMap(resource => resource instanceof DisposableStore
+        ? scopedResources(resource)
+        : [resource]);
+}
+
 function implementedBrokerProviders() {
     return listBrokerLLMProviderDescriptors()
         .filter(provider =>
@@ -763,7 +989,7 @@ function implementedBrokerProviders() {
         );
 }
 
-test("la raíz webview comparte caso de uso, store y bridge", () => {
+test("la raíz webview sólo usa un analizador local cuando se inyecta explícitamente", () => {
     let disconnectCount = 0;
     const bridge = {
         connect() {
@@ -785,6 +1011,7 @@ test("la raíz webview comparte caso de uso, store y bridge", () => {
     const application =
         createWebviewApplication({
             bridge,
+            diagramService: { buildFromSource: () => ({ ok: true, value: { diagram: { nodes: [], edges: [], subgraphs: [] }, empty: false } }) },
             config: {
                 initialSourceCode:
                     "dato = 1"
@@ -814,6 +1041,7 @@ test("la raíz webview comparte caso de uso, store y bridge", () => {
     application.dispose();
 
     assert.equal(disconnectCount, 1);
+    assert.equal(createWebviewApplication({ bridge }).generateDiagramUseCase, null);
 });
 
 test("una composición incompleta falla con error estructurado", () => {
@@ -1189,6 +1417,7 @@ function createFakeVSCode() {
                 }
             },
             workspace: {
+                isTrusted: true,
                 workspaceFolders: [],
                 textDocuments: [],
                 fs: {

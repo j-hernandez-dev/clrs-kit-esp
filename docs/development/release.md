@@ -1,5 +1,64 @@
 # Build, VSIX y publicación
 
+### Integración de la refactorización 2.0.5 — 2026-11-29
+
+CLRS Kit Español 2.0.5 es una entrega de mantenimiento. Consolida las
+fronteras entre el núcleo del lenguaje, las capacidades de la extensión,
+la ejecución y los Webviews. No cambia la sintaxis, los comandos públicos,
+el formato de las suites ni los proyectos JavaScript CLI/GUI. Los snapshots
+de BROKER.95 se mantienen compatibles. Los cambios visibles incluyen la
+política de espacios restringidos y la solicitud compacta de Aprendizaje.
+
+El cierre compara los contratos con la [línea base de 2.0.4](../architecture/baseline-2.0.4.md).
+Sólo se excluye de la comparación la versión del paquete, que se verifica
+contra el lockfile, el README y el changelog. Se retiró `BrowserPipeline.js`
+porque el Webview consume el modelo del Host y ya no analiza el documento.
+Las APIs por módulo y las fachadas con consumidores vigentes se conservan.
+
+Artefacto: `dist/clrs-kit-esp-2.0.5.vsix` (10.173.256 bytes, 219 entradas).
+SHA-256: `607697ba51052f01a972956834dc6b1040fc20237659c09f504f901a700ed566`.
+
+#### Validación del cierre
+
+- **Automatizada, Windows x64 / Node 24.16.0 / VS Code 1.145.2:**
+  `npm run package:vsix` terminó sin errores. Pasaron 1.876 ejecuciones
+  de pruebas Node, 29 pruebas de Extension Host, Workspace Trust y la
+  compilación del Host, el CLI y el frontend. La instalación aislada abrió
+  un documento `.clrs` y su diagrama desde el paquete instalado; también
+  comprobó sus comandos y ejecutó el CLI empaquetado.
+- **Nativa, Windows x64:** los builds CLI y GUI terminaron correctamente.
+  El binario CLI se ejecutó fuera de su proyecto conservando entrada, salida,
+  argumentos y código de salida. El GUI arrancó con GTK, extrajo el runtime
+  y lo reutilizó en un segundo arranque. Linux y macOS están declarados
+  en la matriz; sus jobs no se ejecutaron como parte de este cierre local.
+- **Inspección del artefacto:** el ZIP y su manifiesto declaran 2.0.5 y
+  contienen las instrucciones de Copilot. No se incluyeron fuentes de
+  desarrollo, pruebas, runtimes privados ni dependencias de desarrollo.
+  La apertura del diagrama fue automatizada; no se realizó un recorrido
+  visual interactivo de todas las vistas de VS Code.
+
+#### Comparación con el bloque 1
+
+Se usó el mismo medidor (20 calentamientos, 80 muestras y las mismas
+fuentes, comprobadas por hash). Los tiempos son observaciones locales,
+no garantías de rendimiento.
+
+| Métrica | 2.0.4 | 2.0.5 |
+|---|---:|---:|
+| Módulos / dependencias locales comprobadas | 631 / 1.797 | 746 / 2.123 |
+| Bundle Host (bytes) | 4.210.800 | 4.389.422 |
+| Bundle CLI (bytes) | 1.297.686 | 1.319.852 |
+| Frontend empaquetado (bytes) | 11.535.488 | 11.337.211 |
+| VSIX (bytes) | 10.158.822 | 10.173.256 |
+| Análisis CLI, mediana (ms) | 0,746 | 0,795 |
+| Análisis GUI, mediana (ms) | 0,849 | 0,903 |
+| Análisis sintético, mediana (ms) | 19,877 | 7,628 |
+| Costo de la muestra sintética, mediana (ms) | 256,877 | 104,214 |
+
+La activación registrada en la suite del Host fue de 22,5 ms en la línea
+base y 25,4 ms en este cierre. La prueba del VSIX ya instalado registró
+30,2 ms; es un escenario distinto y no se usa para atribuir una regresión.
+
 La entrega 2.0.4 conserva `VERDAD` y `FALSO` como literales canónicos en las
 etiquetas y formularios del diagramador. La representación visual y el valor
 editable proceden de la misma proyección del AST, por lo que aceptar una figura
@@ -116,7 +175,11 @@ La frontera está definida en `.vscodeignore`. Se excluyen pruebas, workflows, f
 npm run release:check
 ```
 
-Este comando delega en `npm run test:corpus`; no existe una ruta de release más corta que omita una de las áreas del cierre.
+Este comando comprueba primero los contratos y la versión sincronizada
+(`npm run check:release-contracts`), y después ejecuta `npm run test:corpus`,
+incluidos los builds y las comprobaciones del Extension Host. La matriz de
+CI usa la misma entrada. En la variante Node.js 24 de cada sistema también
+empaqueta, instala y prueba el VSIX y conserva el artefacto de ese job.
 
 ### Generar el VSIX
 
@@ -124,7 +187,10 @@ Este comando delega en `npm run test:corpus`; no existe una ruta de release más
 npm run package:vsix
 ```
 
-El script ejecuta su prehook `prepackage:vsix`, por lo que la validación de release ocurre antes de empaquetar. El archivo resultante es:
+El prehook `prepackage:vsix` ejecuta la validación antes de empaquetar.
+El posthook `postpackage:vsix` instala el resultado en un perfil desechable,
+comprueba su manifiesto y recursos, ejecuta el CLI empaquetado y abre un
+documento y su diagramador en VS Code. El archivo resultante es:
 
 ```text
 dist/clrs-kit-esp-<version>.vsix
@@ -132,15 +198,26 @@ dist/clrs-kit-esp-<version>.vsix
 
 `scripts/package-vsix.mjs` invoca la copia local de `vsce` y evita depender de una instalación global.
 
+Para repetir sólo la comprobación de un paquete ya generado:
+
+```powershell
+npm run release:verify-vsix
+```
+
+El perfil habitual no se toca. Se puede pasar la ruta del ejecutable de
+VS Code mediante `VSCODE_EXECUTABLE_PATH`; en Windows se detecta la
+instalación de usuario si existe y en CI se reutiliza la descarga de
+`@vscode/test-electron`.
+
 ### Checklist de versión
 
 1. Actualizar `version` en `package.json` y lockfiles correspondientes.
 2. Documentar cambios técnicos en `CHANGELOG.md` y en el documento responsable dentro de `docs/` cuando aplique.
 3. No modificar `README.md` salvo decisión explícita de su mantenedor.
-4. Ejecutar `npm run release:check`.
-5. Ejecutar `npm run package:list` y revisar la frontera publicada.
-6. Ejecutar `npm run package:vsix`.
-7. Instalar el VSIX en un perfil limpio y hacer una prueba manual breve.
+4. Ejecutar `npm run package:vsix`: valida, construye, empaqueta e instala el VSIX en un perfil limpio.
+5. Revisar el resultado de la prueba del paquete y la evidencia nativa de las plataformas disponibles.
+6. Confirmar qué archivos se incluyen en el commit de la versión y etiquetar ese commit.
+7. Adjuntar el VSIX al GitHub Release, separado del historial del código.
 
 La subida al Marketplace es una acción posterior del mantenedor; generar el
 VSIX no publica remotamente. Las evidencias distinguen la matriz CI declarada

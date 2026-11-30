@@ -3,7 +3,9 @@ import {
 } from "../renderer/SvgExporter.js";
 import {
     requirePort
-} from "../../../src/application/ports/ApplicationPorts.js";
+} from "../../../src/api/shared/application.js";
+import { createVisualizationMessage, decodeVisualizationMessage, WebviewDirection, WebviewMode } from "../../../src/api/shared/webview.js";
+import { isWebviewHostEvent } from "./WebviewHostEvents.js";
 
 /**
  * Adaptador entre la aplicación web y el webview de VS Code.
@@ -30,13 +32,17 @@ export class WebviewBridge {
         this.apiResolved = false;
         this.connected = false;
         this.warnedOutsideVsCode = false;
-        this.onSource = null;
+        this.onDiagramModel = null;
         this.onSelection = null;
         this.onExecutionTrace = null;
         this.onTestCoverage = null;
         this.onDiagramEditResult = null;
+        this.onSourceUnavailable = null;
         this.onError = null;
         this.editRequestCounter = 0;
+        this.documentVersion = null;
+        this.receivedSource = false;
+        this.exportRequests = new Set();
         this.messageListener = event => {
             void this.handleMessage(event)
                 .catch(error => {
@@ -46,9 +52,7 @@ export class WebviewBridge {
     }
 
     connect(options = {}) {
-        this.onSource =
-            options.onSource ??
-            this.onSource;
+        this.onDiagramModel = options.onDiagramModel ?? this.onDiagramModel;
         this.onError =
             options.onError ??
             this.onError;
@@ -64,6 +68,7 @@ export class WebviewBridge {
         this.onDiagramEditResult =
             options.onDiagramEditResult ??
             this.onDiagramEditResult;
+        this.onSourceUnavailable = options.onSourceUnavailable ?? this.onSourceUnavailable;
 
         if (this.connected) {
             return () => this.disconnect();
@@ -108,32 +113,33 @@ export class WebviewBridge {
     }
 
     async handleMessage(event) {
-        const message = event?.data;
+        if (!isWebviewHostEvent(event, this.eventTarget)) { return { handled: false, type: null }; }
+        let message;
+        try { message = decodeVisualizationMessage(WebviewMode.DIAGRAM, WebviewDirection.RESPONSE, event.data); }
+        catch { return { handled: false, type: null }; }
+        const hasRevision = Object.hasOwn(message, "documentVersion");
+        const isSource = message.type === "diagram-model" || message.type === "source-unavailable";
+        if (isSource) {
+            if (this.documentVersion != null && (message.documentVersion == null || message.documentVersion < this.documentVersion)) {
+                return { handled: false, type: message.type };
+            }
+            this.documentVersion = message.documentVersion;
+            this.receivedSource = message.type === "diagram-model";
+        } else if (hasRevision && (!this.receivedSource || message.documentVersion !== this.documentVersion)) {
+            if (message.type === "export-svg") { this.finishSvgExport(message, null); }
+            return { handled: false, type: message.type };
+        }
 
         switch (message?.type) {
-            case "source":
-                this.onSource?.(
-                    message.source,
-                    message.sourceOrigin ??
-                        null,
-                    message.documentVersion ??
-                        null,
-                    message.wholeDocument ===
-                        true,
-                    Array.isArray(
-                        message.semanticDiagnostics
-                    )
-                        ? message
-                            .semanticDiagnostics
-                        : []
-                );
+            case "diagram-model":
+                this.onDiagramModel?.(message);
                 this.onSelection?.(
                     message.selection ?? null
                 );
 
                 return {
                     handled: true,
-                    type: "source"
+                    type: message.type
                 };
 
             case "selection":
@@ -145,6 +151,11 @@ export class WebviewBridge {
                     handled: true,
                     type: "selection"
                 };
+
+            case "source-unavailable":
+                this.onSourceUnavailable?.(message);
+                this.onSelection?.(null);
+                return { handled: true, type: message.type };
 
             case "execution-trace":
             case "execution-event":
@@ -183,7 +194,7 @@ export class WebviewBridge {
                     };
                 }
 
-                return this.exportDiagram();
+                return this.exportDiagram(message);
 
             default:
                 return {
@@ -194,108 +205,83 @@ export class WebviewBridge {
         }
     }
 
-    async exportDiagram() {
-        const svg = await this.exportSvg();
+    async exportDiagram(ticket) {
+        if (this.exportRequests.has(ticket.requestId)) { return { handled: false, type: "export-svg" }; }
+        this.exportRequests.add(ticket.requestId);
+        try {
+            const svg = await this.exportSvg({ expectedDocumentVersion: ticket.documentVersion });
+            const accepted = this.receivedSource && ticket.documentVersion === this.documentVersion && this.finishSvgExport(ticket, svg);
+            if (!accepted) { this.finishSvgExport(ticket, null); }
+            return { handled: accepted, type: "export-svg", ...(accepted ? { svg } : {}) };
+        } catch (error) {
+            this.finishSvgExport(ticket, null);
+            this.reportError(error);
+            return { handled: false, type: "export-svg" };
+        } finally {
+            this.exportRequests.delete(ticket.requestId);
+        }
+    }
 
-        this.vscodeApi.postMessage({
-            type: "svg",
-            svg
-        });
+    finishSvgExport({ requestId, documentVersion }, svg) {
+        return this.post(svg == null ? { type: "svg-error", requestId, documentVersion }
+            : { type: "svg", requestId, documentVersion, svg });
+    }
 
-        return {
-            handled: true,
-            type: "export-svg",
-            svg
-        };
+    requestSvgExport() {
+        return this.requestForSource("request-export-svg");
     }
 
     navigateToLocation(location, nodeId = null) {
-        if (!this.vscodeApi) {
-            return false;
-        }
-
-        this.vscodeApi.postMessage({
-            type: "navigate",
-            location,
-            nodeId
-        });
-
-        return true;
+        return this.receivedSource && this.post({ type: "navigate", location, nodeId, documentVersion: this.documentVersion });
     }
 
     requestDiagramEdit(
         intent,
         expectedDocumentVersion
     ) {
-        if (!this.vscodeApi) {
+        if (!this.receivedSource || expectedDocumentVersion !== this.documentVersion) {
             return null;
         }
 
         const requestId =
             `diagram-edit-${++this.editRequestCounter}`;
 
-        this.vscodeApi.postMessage({
+        return this.post({
             type: "diagram-edit",
             requestId,
             expectedDocumentVersion,
             intent
-        });
-
-        return requestId;
+        }) ? requestId : null;
     }
 
     requestDocumentSave() {
-        if (!this.vscodeApi) {
-            return false;
-        }
-
-        this.vscodeApi.postMessage({
-            type: "save-document"
-        });
-
-        return true;
+        return this.requestForSource("save-document");
     }
 
     requestCodeExecution() {
-        if (!this.vscodeApi) {
-            return false;
-        }
-
-        this.vscodeApi.postMessage({
-            type: "execute-document"
-        });
-
-        return true;
+        return this.requestForSource("execute-document");
     }
 
     requestCodeStop() {
-        if (!this.vscodeApi) {
-            return false;
-        }
-
-        this.vscodeApi.postMessage({
-            type: "stop-document"
-        });
-
-        return true;
+        return this.requestForSource("stop-document");
     }
 
-    notifyReady() {
-        if (!this.vscodeApi) {
-            return false;
-        }
+    requestForSource(type) {
+        return this.receivedSource && this.post({ type, documentVersion: this.documentVersion });
+    }
 
+    post(message) {
+        if (!this.vscodeApi) { return false; }
         try {
-            this.vscodeApi.postMessage({
-                type: "webview-ready"
-            });
-
+            this.vscodeApi.postMessage(createVisualizationMessage(WebviewMode.DIAGRAM, WebviewDirection.REQUEST, message));
             return true;
         } catch (error) {
             this.reportError(error);
             return false;
         }
     }
+
+    notifyReady() { return this.post({ type: "webview-ready" }); }
 
     resolveVsCodeApi() {
         if (this.apiResolved) {

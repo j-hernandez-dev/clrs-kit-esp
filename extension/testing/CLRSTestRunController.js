@@ -1,7 +1,7 @@
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     CLRSTestResultPresenter
 } from "./CLRSTestResultPresenter.js";
@@ -11,6 +11,7 @@ import {
 import {
     selectCLRSTestTargets
 } from "./CLRSTestSelection.js";
+import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 
 export const CLRS_TEST_RUN_PROFILE_LABEL =
     "Ejecutar";
@@ -28,6 +29,7 @@ export const CLRS_TEST_COVERAGE_RUN_NAME =
 export class CLRSTestRunController {
 
     constructor(options = {}) {
+        this.capabilities = requirePort(options.capabilities, "workspaceCapabilities", ["check"]);
         this.vscode = requireObject(
             options.vscodeApi,
             "vscodeApi"
@@ -46,7 +48,7 @@ export class CLRSTestRunController {
         this.workspace = requirePort(
             options.workspace,
             "testWorkspace",
-            ["readText", "toUri"]
+            ["captureSource", "toUri"]
         );
         this.executor = requirePort(
             options.executor,
@@ -280,6 +282,12 @@ export class CLRSTestRunController {
                 testRun.enqueued(target.item);
             }
 
+            const denied = this.capabilities.check(WorkspaceCapability.RUN_TESTS);
+            if (denied) {
+                this.#errorTargets(testRun, targets, denied.message);
+                return testRun;
+            }
+
             const runnableGroups = new Map();
 
             for (const target of targets) {
@@ -321,6 +329,12 @@ export class CLRSTestRunController {
                     for (const target of group) {
                         testRun.skipped(target.item);
                     }
+                    continue;
+                }
+
+                const groupDenied = this.capabilities.check(WorkspaceCapability.RUN_TESTS);
+                if (groupDenied) {
+                    this.#errorTargets(testRun, group, groupDenied.message);
                     continue;
                 }
 
@@ -411,11 +425,10 @@ export class CLRSTestRunController {
             return;
         }
 
-        let sourceCode;
+        let source;
 
         try {
-            sourceCode = await this.workspace
-                .readText(entry.suite.programPath);
+            source = await this.workspace.captureSource(entry.suite.programPath);
         } catch (error) {
             this.#report(error);
             this.#errorTargets(
@@ -423,6 +436,12 @@ export class CLRSTestRunController {
                 targets,
                 "No fue posible leer el programa CLRS asociado."
             );
+            return;
+        }
+
+        const denied = this.capabilities.check(WorkspaceCapability.RUN_TESTS);
+        if (denied) {
+            this.#errorTargets(testRun, targets, denied.message);
             return;
         }
 
@@ -435,12 +454,9 @@ export class CLRSTestRunController {
         try {
             execution = await this.executor.execute({
                 suite: entry.suite,
-                sourceCode,
-                sourceVersion:
-                    this.workspace
-                        .getDocumentVersion?.(
-                            entry.suite.programPath
-                        ) ?? null,
+                sourceCode: source.sourceCode,
+                sourceVersion: source.sourceVersion,
+                sourceUri: source.sourceUri,
                 caseIds: targets.map(
                     target =>
                         target.metadata.caseId

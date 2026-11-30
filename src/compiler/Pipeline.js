@@ -1,5 +1,3 @@
-import "./utils/ProgramKey.js";
-
 import {
   buildASTFromTokens,
   tokenizeSource,
@@ -83,7 +81,7 @@ export async function transpileCode(ast, absolutePath, runProgram) {
         }
       );
 
-    transpiler.lastArtifact = artifact;
+      transpiler.useArtifact(artifact);
 
     return transpiler;
   } catch (error) {

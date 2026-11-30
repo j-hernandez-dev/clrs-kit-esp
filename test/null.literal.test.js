@@ -11,7 +11,7 @@ import { Transpiler } from "../src/compiler/Transpiler.js";
 import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { guiConstantValue } from "../src/semantic/gui/GuiSemanticAnalysis.js";
-import { DiagramExpressionVisitor } from "../frontend/src/visitor/DiagramExpressionVisitor.js";
+import { DiagramExpressionVisitor } from "../src/diagram/model/DiagramExpressionVisitor.js";
 import { BreakpointExpressionCompiler } from "../extension/debug/BreakpointExpressionCompiler.js";
 import { LanguageIntelligenceService } from "../src/language/intelligence/LanguageIntelligenceService.js";
 import { SemanticTokenService } from "../src/language/intelligence/SemanticTokenService.js";

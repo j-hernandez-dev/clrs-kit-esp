@@ -7,6 +7,7 @@ import {
     BrokerLearningToolId,
     assertBrokerLearningCurricularContract,
     assertBrokerLearningKnowledgeScope,
+    brokerLearningCatalog,
     createBrokerLearningCurricularContext,
     createBrokerLearningContractGenerationRequest,
     createInitialBrokerLearningProgress,
@@ -258,6 +259,20 @@ test("acepta un concepto cuando ya pertenece al conocimiento acumulado", () => {
             error.code ===
             "BROKER95_LEARNING_CONTRACT_FUTURE_KNOWLEDGE"
     );
+});
+
+test("retornar queda permitido justo al enseñarse con la redacción real del catálogo", () => {
+    const lessons = brokerLearningCatalog.listLessons();
+    const index = lessons.findIndex(lesson => lesson.introducedKnowledge
+        .includes("utilizar retornar para entregar un valor desde una función"));
+    assert.ok(index > 0);
+    const scopes = [lessons[index - 1], lessons[index]].map(lesson =>
+        brokerLearningCatalog.getAccumulatedKnowledge(lesson.id));
+    const requirements = [{ field: "requirements[0]", text: "Implementa una función que debe retornar el resultado." }];
+    assert.throws(() => assertBrokerLearningKnowledgeScope(requirements, scopes[0]), error =>
+        error.code === "BROKER95_LEARNING_CONTRACT_FUTURE_KNOWLEDGE" &&
+        error.diagnostics.some(value => value.concept === "return-values"));
+    assert.doesNotThrow(() => assertBrokerLearningKnowledgeScope(requirements, scopes[1]));
 });
 
 test("conserva los errores estructurados del contenido y casos de prueba", () => {

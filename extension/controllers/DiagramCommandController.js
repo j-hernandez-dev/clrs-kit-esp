@@ -1,26 +1,29 @@
+import { randomUUID } from "node:crypto";
 import {
-    ApplicationError
-} from "../../src/errors/ApplicationError.js";
-import {
+    ApplicationError,
     applicationFailure,
-    applicationSuccess
-} from "../../src/application/ApplicationResult.js";
-import {
+    applicationSuccess,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     getPublicMessage
-} from "../../src/errors/ErrorFormatter.js";
+} from "../../src/api/shared/diagnostics.js";
+import { isDocumentAnalysisCancelled } from "../../src/api/host/language.js";
 import {
-    DiagramEditingError
-} from "../../src/errors/DiagramEditingError.js";
-import {
+    DiagramEditingError,
+    DiagramDocumentProjection,
     DiagramSourceEditService
-} from "../../src/diagram/editing/DiagramSourceEditService.js";
+} from "../../src/api/host/visualization.js";
+import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
+import { MAX_DIAGRAM_SOURCE_UNITS } from "../../src/api/shared/webview.js";
+import { assertStandaloneDiagramSvg } from "../security/StandaloneDiagramSvg.js";
+
+const SVG_EXPORT_TIMEOUT_MS = 30_000;
 
 export class DiagramCommandController {
 
     constructor(options) {
+        this.capabilities = requirePort(options.capabilities, "workspaceCapabilities", ["check", "require"]);
         this.host = requirePort(
             options.host,
             "diagramHost",
@@ -57,14 +60,10 @@ export class DiagramCommandController {
                     "testCoverageStore",
                     ["getSnapshot", "subscribe"]
                 );
-        this.documentAnalysisService =
-            options.documentAnalysisService == null
-                ? null
-                : requirePort(
-                    options.documentAnalysisService,
-                    "documentAnalysisService",
-                    ["analyzeDocument"]
-                );
+        this.projection = options.projection ?? new DiagramDocumentProjection({
+            documentAnalysisService: options.documentAnalysisService,
+            performanceMonitor: options.performanceMonitor
+        });
         this.developerLogger =
             options.developerLogger ??
             console;
@@ -107,6 +106,10 @@ export class DiagramCommandController {
 
         this.panel = null;
         this.document = null;
+        this.panelContext = null;
+        this.exportTicket = null;
+        this.savingSvg = false;
+        this.editInFlight = null;
         this.panelResources = [];
         this.pendingExecutionSteps = [];
         this.executionFlushTimer = null;
@@ -188,6 +191,7 @@ export class DiagramCommandController {
 
         this.panel = panel;
         this.document = document;
+        this.panelContext = context;
         this.webviewOpenedAt =
             this.performanceMonitor?.now() ??
             null;
@@ -212,7 +216,7 @@ export class DiagramCommandController {
             this.host.onDocumentChange(
                 document,
                 () => {
-                    this.postSource(
+                    this.postDiagramModel(
                         panel,
                         document
                     );
@@ -238,11 +242,11 @@ export class DiagramCommandController {
 
         this.panelResources.push(
             panel.onDispose(() => {
-                this.disposePanelResources();
-
                 if (this.panel === panel) {
                     this.panel = null;
                     this.document = null;
+                    this.panelContext = null;
+                    this.disposePanelResources();
                 }
             })
         );
@@ -255,7 +259,12 @@ export class DiagramCommandController {
     }
 
     async exportSvg() {
-        if (!this.panel) {
+        const denied = this.capabilities.check(WorkspaceCapability.WRITE_FILES);
+        if (denied) { return this.presentFailure(denied); }
+
+        const panel = this.panel;
+        const document = this.document;
+        if (!panel || !document || document.document?.isClosed === true) {
             return this.presentFailure(
                 ApplicationError
                     .invalidRequest(
@@ -264,30 +273,38 @@ export class DiagramCommandController {
             );
         }
 
-        await this.panel.postMessage({
-            type: "export-svg"
-        });
+        if (this.savingSvg || (this.exportTicket && this.exportTicket.expiresAt > Date.now())) {
+            return applicationSuccess({ requested: false });
+        }
+        const ticket = {
+            panel, document, documentVersion: document.version ?? null, requestId: randomUUID(),
+            expiresAt: Date.now() + SVG_EXPORT_TIMEOUT_MS
+        };
+        this.exportTicket = ticket;
+        let posted;
+        try {
+            posted = await panel.postMessage({ type: "export-svg", requestId: ticket.requestId, documentVersion: ticket.documentVersion });
+        } catch (error) {
+            if (this.exportTicket === ticket) { this.exportTicket = null; }
+            return this.presentFailure(error, "Error al exportar");
+        }
+        if (posted === false && this.exportTicket === ticket) { this.exportTicket = null; }
 
         return applicationSuccess({
-            requested: true
+            requested: posted !== false
         });
     }
 
     async handlePanelMessage(
         message,
-        panel = null
+        panel
     ) {
+        const document = this.document;
+        if (!document || panel == null || panel !== this.panel || document.document?.isClosed === true) {
+            return applicationSuccess({ ignored: true, reason: "stale-panel" });
+        }
 
         if (message?.type === "webview-ready") {
-            if (
-                panel == null ||
-                panel !== this.panel
-            ) {
-                return applicationSuccess({
-                    ready: false
-                });
-            }
-
             this.recordWebviewReady();
 
             this.postInitialState(
@@ -300,18 +317,26 @@ export class DiagramCommandController {
             });
         }
 
-        if (message?.type === "navigate") {
-            if (!this.document) {
-                return applicationSuccess({
-                    navigated: false
-                });
+        if (message?.type === "diagram-edit") { return this.handleDiagramEdit(message, panel); }
+        if (message?.type === "svg" || message?.type === "svg-error") { return this.finishSvgExport(message, panel, document); }
+        if (message?.documentVersion !== (document.version ?? null)) {
+            return applicationSuccess({ ignored: true, reason: "stale-document" });
+        }
+        const documentUri = document.documentUri;
+        const rebindAfterSave = () => {
+            if (this.panel === panel && this.document === document && document.documentUri !== documentUri) {
+                // Guardar como crea otra identidad documental y otra secuencia de versiones.
+                this.openDiagram(this.panelContext, document);
             }
+        };
+        if (message.type === "request-export-svg") { return this.exportSvg(); }
 
+        if (message.type === "navigate") {
             try {
                 const navigated =
                     await this.host
                         .revealLocation(
-                            this.document,
+                            document,
                             message.location
                         );
 
@@ -325,19 +350,8 @@ export class DiagramCommandController {
             }
         }
 
-        if (message?.type === "diagram-edit") {
-            return this.handleDiagramEdit(
-                message,
-                panel
-            );
-        }
-
-        if (message?.type === "execute-document") {
-            if (
-                !this.document ||
-                (panel != null && panel !== this.panel) ||
-                this.executeDocument == null
-            ) {
+        if (message.type === "execute-document") {
+            if (this.executeDocument == null) {
                 return this.presentFailure(
                     ApplicationError
                         .invalidRequest(
@@ -347,9 +361,13 @@ export class DiagramCommandController {
             }
 
             try {
-                return await this.executeDocument(
-                    this.document
+                this.capabilities.require(WorkspaceCapability.RUN_PROGRAM);
+                const result = await this.executeDocument(
+                    document, () => this.panel === panel && this.document === document && document.document?.isClosed !== true &&
+                        (document.documentUri !== documentUri || (document.version ?? null) === message.documentVersion)
                 );
+                rebindAfterSave();
+                return result;
             } catch (error) {
                 return this.presentFailure(
                     error,
@@ -358,11 +376,8 @@ export class DiagramCommandController {
             }
         }
 
-        if (message?.type === "stop-document") {
-            if (
-                (panel != null && panel !== this.panel) ||
-                this.stopDocument == null
-            ) {
+        if (message.type === "stop-document") {
+            if (this.stopDocument == null) {
                 return this.presentFailure(
                     ApplicationError
                         .invalidRequest(
@@ -372,7 +387,7 @@ export class DiagramCommandController {
             }
 
             try {
-                return await this.stopDocument();
+                return await this.stopDocument(document);
             } catch (error) {
                 return this.presentFailure(
                     error,
@@ -381,27 +396,17 @@ export class DiagramCommandController {
             }
         }
 
-        if (message?.type === "save-document") {
-            if (
-                !this.document ||
-                (panel != null && panel !== this.panel)
-            ) {
-                return this.presentFailure(
-                    ApplicationError
-                        .invalidRequest(
-                            "No hay un archivo CLRS enlazado al diagrama."
-                        )
-                );
-            }
-
+        if (message.type === "save-document") {
             try {
+                this.capabilities.require(WorkspaceCapability.WRITE_FILES);
                 const saved =
                     await this.host
                         .saveDocument(
-                            this.document
+                            document
                         );
 
                 if (saved) {
+                    rebindAfterSave();
                     this.presenter.info(
                         "Archivo CLRS guardado."
                     );
@@ -418,16 +423,27 @@ export class DiagramCommandController {
             }
         }
 
-        if (message?.type !== "svg") {
-            return applicationSuccess({
-                ignored: true
-            });
-        }
+        return applicationSuccess({ ignored: true });
+    }
 
+    async finishSvgExport(message, panel, document) {
+        const ticket = this.exportTicket;
+        if (!ticket || ticket.panel !== panel || ticket.document !== document || message.requestId !== ticket.requestId ||
+            message.documentVersion !== ticket.documentVersion) { return applicationSuccess({ ignored: true }); }
+        this.exportTicket = null;
+        const isCurrent = () => this.panel === panel && this.document === document && document.document?.isClosed !== true &&
+            (document.version ?? null) === ticket.documentVersion;
+        if (ticket.expiresAt <= Date.now() || !isCurrent()) { return applicationSuccess({ ignored: true }); }
+        if (message.type === "svg-error") {
+            return this.presentFailure(ApplicationError.invalidRequest("No hay un diagrama renderizado para la revisión actual."), "Error al exportar");
+        }
         try {
+            this.capabilities.require(WorkspaceCapability.WRITE_FILES);
+            assertStandaloneDiagramSvg(message.svg);
+            this.savingSvg = true;
             const saved =
                 await this.host
-                    .saveSvg(message.svg);
+                    .saveSvg(message.svg, { isCurrent });
 
             if (saved) {
                 this.presenter.info(
@@ -443,6 +459,8 @@ export class DiagramCommandController {
                 error,
                 "Error al exportar"
             );
+        } finally {
+            this.savingSvg = false;
         }
     }
 
@@ -468,13 +486,13 @@ export class DiagramCommandController {
     }
 
     async handleDiagramEdit(message, panel) {
-        const responsePanel =
-            panel ?? this.panel;
+        const responsePanel = panel;
         const requestId =
             validRequestId(message.requestId)
                 ? message.requestId
                 : null;
 
+        const lease = {};
         try {
             if (
                 !this.document ||
@@ -497,28 +515,23 @@ export class DiagramCommandController {
                     .applyFailed();
             }
 
-            const plan =
-                this.editingService.plan({
-                    sourceCode:
-                        this.document.getSource(),
-                    sourceOrigin:
-                        this.document
-                            .getSourceOrigin(),
-                    wholeDocument:
-                        this.document
-                            .isWholeDocument?.() ??
-                        false,
-                    documentVersion:
-                        this.document.version,
-                    expectedDocumentVersion:
-                        message
-                            .expectedDocumentVersion,
-                    intent: message.intent
-                });
+            this.capabilities.require(WorkspaceCapability.EDIT_DIAGRAM_SOURCE);
+            if (this.editInFlight != null) { throw DiagramEditingError.invalidIntent("Ya hay una edición del diagrama en curso."); }
+            this.editInFlight = lease;
+            const document = this.document;
+            if (document.version !== message.expectedDocumentVersion) { throw DiagramEditingError.staleDocument(); }
+            const source = document.getSource();
+            if (source.length > MAX_DIAGRAM_SOURCE_UNITS) { throw DiagramEditingError.invalidIntent("La fuente supera el límite del diagramador."); }
+            const capture = this.projection.read(document, source);
+            const plan = this.editingService.planFromProjection(capture, {
+                expectedDocumentVersion: message.expectedDocumentVersion, intent: message.intent
+            });
+            if (this.panel !== responsePanel || this.document !== document || document.document !== capture.rawDocument ||
+                document.version !== capture.documentVersion) { throw DiagramEditingError.staleDocument(); }
             const applied =
                 await this.host
                     .applySourceEdits(
-                        this.document,
+                        document,
                         plan
                     );
 
@@ -544,70 +557,48 @@ export class DiagramCommandController {
                 operation: plan.operation
             });
         } catch (error) {
-            await responsePanel?.postMessage?.({
+            const reported = isDocumentAnalysisCancelled(error) ? DiagramEditingError.staleDocument() : error;
+            if (this.panel === responsePanel && requestId != null) { await responsePanel.postMessage({
                 type: "diagram-edit-result",
                 requestId,
                 ok: false,
-                code: error?.code ?? null,
-                error: getPublicMessage(error)
-            });
+                code: reported?.code ?? null,
+                error: getPublicMessage(reported)
+            }); }
 
             return this.presentFailure(
-                error,
+                reported,
                 "Edición del diagrama"
             );
+        } finally {
+            if (this.editInFlight === lease) { this.editInFlight = null; }
         }
     }
 
-    postSource(panel, document) {
-        return panel.postMessage({
-            type: "source",
-            source:
-                document.getSource(),
-            sourceOrigin:
-                document.getSourceOrigin(),
-            documentVersion:
-                document.version ?? null,
-            wholeDocument:
-                document.isWholeDocument?.() ??
-                false,
-            semanticDiagnostics:
-                this.getSemanticDiagnostics(
-                    document
-                ),
-            selection:
-                document.getSelection()
-        });
-    }
-
-    getSemanticDiagnostics(document) {
-        if (
-            this.documentAnalysisService == null ||
-            document.isWholeDocument?.() !== true ||
-            document.document == null
-        ) {
-            return [];
+    postDiagramModel(panel, document) {
+        if (this.panel !== panel || this.document !== document) { return false; }
+        const version = document.version ?? null;
+        if (this.exportTicket && this.exportTicket.documentVersion !== version) { this.exportTicket = null; }
+        const source = document.getSource();
+        if (source.length > MAX_DIAGRAM_SOURCE_UNITS) {
+            return panel.postMessage({ type: "source-unavailable", documentVersion: version,
+                error: "La fuente supera el tamaño máximo admitido por el diagramador (512 KiB de unidades de texto)." });
         }
-
+        const active = () => this.panel === panel && this.document === document &&
+            document.document?.isClosed !== true && (document.version ?? null) === version;
         try {
-            const snapshot =
-                this.documentAnalysisService
-                    .analyzeDocument(
-                        document.document
-                    );
-
-            return (snapshot.diagnostics ?? [])
-                .filter(diagnostic =>
-                    diagnostic?.phase ===
-                        "semantic"
-                );
+            const capture = this.projection.read(document, source);
+            if (!active() || document.document !== capture.rawDocument) { return false; }
+            const posted = panel.postMessage({ type: "diagram-model", projection: capture.presentation,
+                sourceOrigin: capture.sourceOrigin, documentVersion: version, wholeDocument: capture.wholeDocument,
+                selection: document.getSelection() ?? null });
+            return posted === false ? panel.postMessage({ type: "source-unavailable", documentVersion: version,
+                error: "El modelo del diagrama supera los límites de la vista." }) : posted;
         } catch (error) {
-            this.developerLogger?.error?.(
-                "Could not analyze diagram semantics.",
-                error
-            );
-
-            return [];
+            if (!active() || isDocumentAnalysisCancelled(error)) { return false; }
+            this.developerLogger?.error?.("No se pudo construir el modelo del diagrama.", error);
+            return panel.postMessage({ type: "source-unavailable", documentVersion: version,
+                error: "No se pudo construir el diagrama de la revisión actual." });
         }
     }
 
@@ -622,7 +613,7 @@ export class DiagramCommandController {
             return false;
         }
 
-        const source = this.postSource(
+        const source = this.postDiagramModel(
             panel,
             document
         );
@@ -640,14 +631,17 @@ export class DiagramCommandController {
     }
 
     postSelection(panel, document) {
+        if (panel !== this.panel || document !== this.document) { return false; }
         return panel.postMessage({
             type: "selection",
+            documentVersion: document.version ?? null,
             location:
                 document.getSelection()
         });
     }
 
     postExecutionTrace(panel, document) {
+        if (panel !== this.panel || document !== this.document) { return false; }
         const trace =
             this.executionTraceService
                 .getSnapshot();
@@ -658,6 +652,7 @@ export class DiagramCommandController {
 
         return panel.postMessage({
             type: "execution-trace",
+            documentVersion: document.version ?? null,
             trace:
                 documentMatchesTrace(
                     document,
@@ -669,7 +664,7 @@ export class DiagramCommandController {
     }
 
     postTestCoverage(panel, document) {
-        if (this.testCoverageStore == null) {
+        if (this.testCoverageStore == null || panel !== this.panel || document !== this.document) {
             return false;
         }
 
@@ -689,6 +684,7 @@ export class DiagramCommandController {
 
         return panel.postMessage({
             type: "test-coverage",
+            documentVersion: document.version ?? null,
             coverage: matches
                 ? createDiagramCoveragePayload(
                     snapshot
@@ -774,7 +770,7 @@ export class DiagramCommandController {
         const first = events[0];
         const panel = this.panel;
 
-        if (!panel) {
+        if (!panel || !this.document || !documentMatchesTrace(this.document, first)) {
             return;
         }
 
@@ -798,6 +794,7 @@ export class DiagramCommandController {
         Promise.resolve(
             panel.postMessage({
                 type: "execution-event",
+                documentVersion: this.document?.version ?? null,
                 event
             })
         ).catch(error => {
@@ -821,12 +818,15 @@ export class DiagramCommandController {
 
         this.panel = null;
         this.document = null;
+        this.panelContext = null;
         this.webviewOpenedAt = null;
         this.disposePanelResources();
         panel?.dispose?.();
     }
 
     disposePanelResources() {
+        this.exportTicket = null;
+        this.editInFlight = null;
         if (this.executionFlushTimer != null) {
             clearTimeout(
                 this.executionFlushTimer

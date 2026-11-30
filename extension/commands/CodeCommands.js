@@ -1,7 +1,7 @@
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 
 /**
  * Registra los comandos públicos conservando sus identificadores históricos.
@@ -76,24 +76,34 @@ export function registerCodeCommands(
                 controller.runProgram(
                     context.extensionPath
                 )
-        ),
+        )
+    );
+    lifecycle.add(
         vscode.commands.registerCommand(
             "CLRS.stopCode",
             () => controller.stopProgram()
-        ),
+        )
+    );
+    lifecycle.add(
         vscode.languages
             .registerCodeLensProvider(
                 { language: languageId },
                 codeLensProvider
-            ),
+            )
+    );
+    lifecycle.add(
         vscode.window
             .onDidChangeActiveTextEditor(
                 updateDecorations
-            ),
+            )
+    );
+    lifecycle.add(
         vscode.workspace
             .onDidChangeTextDocument(
                 updateDecorations
-            ),
+            )
+    );
+    lifecycle.add(
         vscode.window
             .onDidChangeVisibleTextEditors(
                 editors => {
@@ -111,7 +121,9 @@ export function registerCodeCommands(
                         }
                     }
                 }
-            ),
+            )
+    );
+    lifecycle.add(
         vscode.commands.registerCommand(
             "CLRS.copyCostExpression",
             text =>
@@ -119,7 +131,9 @@ export function registerCodeCommands(
                     .copyCostExpression(
                         text
                     )
-        ),
+        )
+    );
+    lifecycle.add(
         vscode.commands.registerCommand(
             "CLRS.toggleCost",
             () =>
@@ -128,11 +142,15 @@ export function registerCodeCommands(
                     codeLensProvider,
                     updateDecorations
                 )
-        ),
+        )
+    );
+    lifecycle.add(
         vscode.commands.registerCommand(
             "CLRS.generateCodeDiagram",
             async () => {}
-        ),
+        )
+    );
+    lifecycle.add(
         vscode.commands.registerCommand(
             "CLRS.generateCode",
             () =>

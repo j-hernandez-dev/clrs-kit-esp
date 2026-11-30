@@ -1,56 +1,18 @@
-import {
-    requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+import { VSCodeGlobalStateBrokerSnapshotRepository } from "./VSCodeGlobalStateBrokerSnapshotRepository.js";
 
 export const BROKER95_GLOBAL_CONVERSATION_KEY =
     "broker95.conversation";
 export const BROKER95_CORRUPT_CONVERSATION_KEY =
     "broker95.conversation.corrupt";
 
-export class VSCodeGlobalStateBrokerConversationRepository {
-
+export class VSCodeGlobalStateBrokerConversationRepository extends VSCodeGlobalStateBrokerSnapshotRepository {
     constructor(globalState, options = {}) {
-        this.globalState = requirePort(
-            globalState,
-            "extensionContext.globalState",
-            ["get", "update"]
-        );
-        this.conversationKey =
-            options.conversationKey ??
-            BROKER95_GLOBAL_CONVERSATION_KEY;
-        this.corruptConversationKey =
-            options.corruptConversationKey ??
-            BROKER95_CORRUPT_CONVERSATION_KEY;
-    }
-
-    async read() {
-        return this.globalState.get(
-            this.conversationKey
-        );
-    }
-
-    async write(snapshot) {
-        await this.globalState.update(
-            this.conversationKey,
-            snapshot
-        );
-    }
-
-    async quarantine(
-        snapshot,
-        errorCode
-    ) {
-        await this.globalState.update(
-            this.corruptConversationKey,
-            Object.freeze({
-                format:
-                    "broker95-corrupt-conversation",
-                formatVersion: 1,
-                errorCode,
-                snapshotMetadata:
-                    describeSnapshot(snapshot)
-            })
-        );
+        super(globalState, {
+            key: options.conversationKey ?? BROKER95_GLOBAL_CONVERSATION_KEY,
+            corruptKey: options.corruptConversationKey ?? BROKER95_CORRUPT_CONVERSATION_KEY,
+            format: "broker95-corrupt-conversation",
+            quarantineData: snapshot => ({ snapshotMetadata: describeSnapshot(snapshot) })
+        });
     }
 }
 

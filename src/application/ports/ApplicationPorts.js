@@ -1,3 +1,5 @@
+// @ts-check
+
 import {
     ApplicationError
 } from "../../errors/ApplicationError.js";
@@ -36,7 +38,7 @@ import {
  * @template T
  * @param {T} dependency
  * @param {string} name
- * @param {string[]} methods
+ * @param {readonly string[]} methods
  * @returns {T}
  */
 export function requirePort(
@@ -44,10 +46,14 @@ export function requirePort(
     name,
     methods
 ) {
+    const members =
+        /** @type {Record<string, unknown> | null | undefined} */ (
+            /** @type {unknown} */ (dependency)
+        );
     const missingMethods =
         methods.filter(
             method =>
-                typeof dependency?.[method] !==
+                typeof members?.[method] !==
                 "function"
         );
 

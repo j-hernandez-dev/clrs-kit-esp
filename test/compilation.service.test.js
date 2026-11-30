@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-import "../src/compiler/utils/ProgramKey.js";
+import { DEFAULT_GENERATION_CONTEXT } from "../src/compiler/GenerationContext.js";
 import {
     CompilationArtifact
 } from "../src/compiler/CompilationArtifact.js";
@@ -46,9 +46,9 @@ test("JavaScriptGenerator genera código sin conocer archivos", () => {
 
     assert.equal(
         result.userCode,
-        `registerRuntimeGlobals_${globalThis.ProgramKey}(() => ({"dato": typeof $clrs$0$v$6461746f === "undefined" ? undefined : $clrs$0$v$6461746f}));\n` +
-        `setRuntimeLocation_${globalThis.ProgramKey}(1, 1, 1, 8);\n` +
-        `recordRuntimeCoverage_${globalThis.ProgramKey}({"pointId":"statement:1:1:1:8","kind":"statement","location":{"startLine":1,"startColumn":1,"endLine":1,"endColumn":8}});\n` +
+        `registerRuntimeGlobals_${DEFAULT_GENERATION_CONTEXT.programKey}(() => ({"dato": typeof $clrs$0$v$6461746f === "undefined" ? undefined : $clrs$0$v$6461746f}));\n` +
+        `setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(1, 1, 1, 8);\n` +
+        `recordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"statement:1:1:1:8","kind":"statement","location":{"startLine":1,"startColumn":1,"endLine":1,"endColumn":8}});\n` +
         "var $clrs$0$v$6461746f;\n" +
         "$clrs$0$v$6461746f = 1;\n"
     );
@@ -254,6 +254,7 @@ test("NodeProgramRunner devuelve el código de salida y limpia el temporal", asy
     const removedPaths = [];
     const childProcess = new EventEmitter();
     const runner = new NodeProgramRunner({
+        environment: { PATH: "bin", NODE_OPTIONS: "inherited-host-preload" },
         spawn(command, args, options) {
             assert.equal(command, "node");
             assert.deepEqual(
@@ -263,6 +264,8 @@ test("NodeProgramRunner devuelve el código de salida y limpia el temporal", asy
             assert.deepEqual(
                 options,
                 {
+                    env: { PATH: "bin" },
+                    shell: false,
                     stdio: [
                         "inherit",
                         "inherit",
@@ -395,11 +398,17 @@ test("NodeProgramRunner captura la evidencia de una prueba depurada", async () =
     const runner = new NodeProgramRunner({
         environment: {
             CLRS_TEST_DEBUG: "1",
-            CLRS_TRACE_FILE: "trace.jsonl"
+            CLRS_TRACE_FILE: "trace.jsonl",
+            CLRS_CONTROL_FILE: "control.json",
+            CLRS_TEST_INPUT_FILE: "input.txt",
+            PERSONAL: "no heredada por la prueba"
         },
         spawn(command, args, options) {
             assert.equal(command, "node");
             assert.deepEqual(args, ["temporal.js"]);
+            assert.equal(options.env.CLRS_CONTROL_FILE, "control.json");
+            assert.equal(options.env.CLRS_TEST_INPUT_FILE, "input.txt");
+            assert.equal(options.env.PERSONAL, undefined);
             assert.deepEqual(options.stdio, [
                 "inherit",
                 "pipe",

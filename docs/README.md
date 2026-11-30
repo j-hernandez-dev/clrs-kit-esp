@@ -8,7 +8,7 @@ interna. El manual orientado a usuarios permanece en
 | Dato | Valor actual |
 |---|---|
 | Paquete | `clrs-kit-esp` |
-| Versión | **2.0.4** |
+| Versión | **2.0.5** |
 | Lenguaje de VS Code | `clrs-es` |
 | Entrada publicada | `extension-dist/extension.js` |
 | Frontend compartido | React + Vite, en `frontend/` |
@@ -18,6 +18,9 @@ interna. El manual orientado a usuarios permanece en
 | Ámbito | Documento |
 |---|---|
 | Arquitectura, repositorio, activación y composición | [architecture/overview.md](architecture/overview.md) |
+| Línea base 2.0.4 para la refactorización | [architecture/baseline-2.0.4.md](architecture/baseline-2.0.4.md) |
+| APIs internas y límites entre módulos | [architecture/module-boundaries.md](architecture/module-boundaries.md) |
+| Composición y ciclo de vida de las capacidades | [architecture/extension-composition.md](architecture/extension-composition.md) |
 | Lexer, parser, AST, semántica y sintaxis | [language/frontend.md](language/frontend.md) |
 | Compilación, transpilación, artefactos y ejecución | [language/compilation.md](language/compilation.md) |
 | Exportación CLI compilable (auditoría y contrato 2.0.3) | [language/cli-executable-export.md](language/cli-executable-export.md) |
@@ -35,6 +38,7 @@ interna. El manual orientado a usuarios permanece en
 | Dominio, economía, CIPHER y aprendizaje de BROKER.95 | [broker95/overview.md](broker95/overview.md) |
 | Persistencia, versiones y cuarentena | [platform/persistence.md](platform/persistence.md) |
 | CSP, protocolo, secretos y logs | [platform/security.md](platform/security.md) |
+| Confianza de VS Code y capacidades de ejecución | [platform/workspace-trust.md](platform/workspace-trust.md) |
 | Dependencias y entorno de desarrollo | [development/environment.md](development/environment.md) |
 | Estrategia y comandos de pruebas | [development/testing.md](development/testing.md) |
 | Build, release y VSIX | [development/release.md](development/release.md) |

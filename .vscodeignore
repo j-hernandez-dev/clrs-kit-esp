@@ -21,4 +21,5 @@ node_modules/**
 *.clrs
 eslint.config.mjs
 jsconfig.json
+tsconfig.architecture.json
 package-lock.json

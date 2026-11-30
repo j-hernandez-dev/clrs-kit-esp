@@ -8,7 +8,6 @@ import {
 import os from "node:os";
 import path from "node:path";
 
-import "../src/compiler/utils/ProgramKey.js";
 import {
     transpileCode
 } from "../src/compiler/Pipeline.js";
@@ -51,7 +50,7 @@ test("Transpiler conserva las rutas temporales de ejecución", () => {
     );
     assert.equal(
         transpiler.JSFile,
-        `${globalThis.ProgramKey}_algoritmo.js`
+        `${transpiler.generationContext.programKey}_algoritmo.js`
     );
     assert.equal(transpiler.JSDir, ".");
 });

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { access } from "node:fs/promises";
 import test from "node:test";
 
 import { CompilationArtifact } from "../src/compiler/CompilationArtifact.js";
@@ -6,7 +7,7 @@ import { JavaScriptExportProfiles, classifyJavaScriptExportProfile,
     requireJavaScriptExportProfile } from "../src/compiler/export/JavaScriptExportProfile.js";
 import { JavaScriptProjectExportRouter } from "../src/compiler/export/JavaScriptProjectExportRouter.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
-import { getGuiRuntimeFactorySource } from "../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 
 const cliSource = [
     "PRINCIPAL()",
@@ -80,8 +81,12 @@ test("perfil de exportación: temporales no declaran perfil ni atraviesan el exp
     assert.deepEqual(prepared, ["gui"]);
     assert.deepEqual(emitted, [cli.artifact, gui.artifact]);
     assert.equal(executed.length, 2);
-    assert.equal(executed[0].cleanupPath, cli.artifact.outputPath);
-    assert.equal(executed[1].cleanupPath, gui.artifact.outputPath);
+    for (const [artifact, request] of [[cli.artifact, executed[0]], [gui.artifact, executed[1]]]) {
+        assert.equal(request.programPath, artifact.outputPath);
+        assert.equal(request.cleanupPath, null);
+        assert.equal(artifact.ownsTemporaryFiles, true);
+        await assert.rejects(access(artifact.outputDirectory), { code: "ENOENT" });
+    }
     assert.equal(executed[1].command, "private-node");
 });
 

@@ -75,8 +75,7 @@ test("exportación CLI/GUI: README y Salida ofrecen una experiencia concisa y co
     assert.match(presenter, /"  npm start"/u);
     assert.match(presenter, /"  Windows:\s+npm run build:win"/u);
     assert.match(presenter, /"  Linux\/macOS:\s+npm run build:unix"/u);
-    assert.equal(manifest.version, "2.0.4");
-    assert.match(readme, /Estado actual \(versión 2\.0\.4\)/u);
+    assert.equal(readme.match(/Estado actual \(versión ([\d.]+)\)/u)?.[1], manifest.version);
 });
 
 test("exportación CLI/GUI: la prueba documental pertenece al corpus determinista", async () => {

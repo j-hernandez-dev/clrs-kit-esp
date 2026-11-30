@@ -1,7 +1,8 @@
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
+import { trackDisposable } from "../application/DisposableStore.js";
 
 /**
  * Registra las capacidades nativas de símbolos y navegación del lenguaje.
@@ -43,40 +44,10 @@ export function registerLanguageNavigation(
     const selector = {
         language: options.languageId
     };
-    const registrations =
-        Object.freeze({
-            documentSymbols:
-                vscode.languages
-                    .registerDocumentSymbolProvider(
-                        selector,
-                        provider
-                    ),
-            definition:
-                vscode.languages
-                    .registerDefinitionProvider(
-                        selector,
-                        provider
-                    ),
-            references:
-                vscode.languages
-                    .registerReferenceProvider(
-                        selector,
-                        provider
-                    ),
-            callHierarchy:
-                vscode.languages
-                    .registerCallHierarchyProvider(
-                        selector,
-                        callHierarchyProvider
-                    )
-        });
-
-    lifecycle.add(
-        registrations.documentSymbols,
-        registrations.definition,
-        registrations.references,
-        registrations.callHierarchy
-    );
-
-    return registrations;
+    return Object.freeze({
+        documentSymbols: trackDisposable(lifecycle, vscode.languages.registerDocumentSymbolProvider(selector, provider)),
+        definition: trackDisposable(lifecycle, vscode.languages.registerDefinitionProvider(selector, provider)),
+        references: trackDisposable(lifecycle, vscode.languages.registerReferenceProvider(selector, provider)),
+        callHierarchy: trackDisposable(lifecycle, vscode.languages.registerCallHierarchyProvider(selector, callHierarchyProvider))
+    });
 }

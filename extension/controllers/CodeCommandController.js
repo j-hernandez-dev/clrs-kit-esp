@@ -1,17 +1,15 @@
 import {
-    ApplicationError
-} from "../../src/errors/ApplicationError.js";
-import {
+    ApplicationError,
     applicationFailure,
-    applicationSuccess
-} from "../../src/application/ApplicationResult.js";
-import {
+    applicationSuccess,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
+import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 
 export class CodeCommandController {
 
     constructor(options) {
+        this.capabilities = requirePort(options.capabilities, "workspaceCapabilities", ["check"]);
         this.host = requirePort(
             options.host,
             "codeHost",
@@ -62,8 +60,11 @@ export class CodeCommandController {
 
     async runDocument(
         extensionPath,
-        document
+        document,
+        { isCurrent = () => true } = {}
     ) {
+        const denied = this.capabilities.check(WorkspaceCapability.RUN_PROGRAM);
+        if (denied) { return this.presentFailure(denied); }
 
         if (!document) {
             return this.presentFailure(
@@ -74,7 +75,7 @@ export class CodeCommandController {
 
         const saved = await document.save();
 
-        if (saved === false) {
+        if (saved === false || !isCurrent()) {
             return applicationSuccess({
                 cancelled: true
             });
@@ -86,14 +87,20 @@ export class CodeCommandController {
                 this.cliEntryRelativePath
             );
 
-        this.host.runCli(
-            interpreterPath,
-            document.filePath,
-            {
-                documentVersion:
-                    document.version
-            }
-        );
+        const launchDenied = this.capabilities.check(WorkspaceCapability.RUN_PROGRAM);
+        if (launchDenied) { return this.presentFailure(launchDenied); }
+        try {
+            this.host.runCli(
+                interpreterPath,
+                document.filePath,
+                {
+                    documentVersion:
+                        document.version
+                }
+            );
+        } catch (error) {
+            return this.presentFailure(error);
+        }
         this.presenter.info(
             "Ejecutando código.",
             3000
@@ -107,6 +114,9 @@ export class CodeCommandController {
     }
 
     async generateJavaScript() {
+        const denied = this.capabilities.check(WorkspaceCapability.WRITE_FILES);
+        if (denied) { return this.presentFailure(denied); }
+
         const document =
             this.host.getActiveDocument();
 
@@ -137,8 +147,12 @@ export class CodeCommandController {
         // archivos homónimos de subcarpetas o workspaces múltiples.
         const sourcePath = document.filePath;
         const sourceCode = document.getText();
-        const generate = signal => this.generateJavaScriptUseCase.execute({ sourceCode, sourcePath,
-            ...(signal ? { signal } : {}) });
+        const generate = signal => {
+            const exportDenied = this.capabilities.check(WorkspaceCapability.WRITE_FILES);
+            return exportDenied
+                ? applicationFailure(exportDenied)
+                : this.generateJavaScriptUseCase.execute({ sourceCode, sourcePath, ...(signal ? { signal } : {}) });
+        };
         const result = this.host.withExportProgress
             ? await this.host.withExportProgress(generate) : await generate();
 
@@ -157,9 +171,9 @@ export class CodeCommandController {
         return result;
     }
 
-    stopProgram() {
+    stopProgram(sourcePath = null) {
         const stopped =
-            this.host.stopExecution();
+            this.host.stopExecution(sourcePath);
 
         this.presenter.info(
             stopped

@@ -1,6 +1,6 @@
 import { LanguageError } from "../../errors/LanguageError.js";
 import { GUI_ERROR_MESSAGES } from "../../standard-library/gui/GuiErrors.js";
-import { guiEnvironmentMessage } from "../../standard-library/gui/runtime/GuiEnvironmentProbe.js";
+import { guiEnvironmentMessage } from "../../runtime/gui/GuiEnvironmentProbe.js";
 
 export class GuiDependencyError extends LanguageError {
     constructor(code, cause, platform = process.platform) {

@@ -6,7 +6,7 @@ import { Transpiler } from "../src/compiler/Transpiler.js";
 import {
     CostAnalysisVisitor
 } from "../src/complex/CostAnalysisVisitor.js";
-import { build } from "../frontend/src/visitor/DiagramVisitor.js";
+import { build } from "../src/diagram/model/DiagramVisitor.js";
 
 test("los consumidores aceptan expresiones científicas y unarias del contrato", () => {
     const { ast } = parseSource([

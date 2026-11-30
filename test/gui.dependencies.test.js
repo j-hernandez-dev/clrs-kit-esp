@@ -5,7 +5,8 @@ import path from "node:path";
 import os from "node:os";
 import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { NodeGtkDependencyManager, PRIVATE_GUI_MANIFEST } from "../src/infrastructure/gui/NodeGtkDependencyManager.js";
+import { NodeGtkDependencyManager, PRIVATE_GUI_MANIFEST, validPrivateGuiLock }
+    from "../src/infrastructure/gui/NodeGtkDependencyManager.js";
 import { GuiDependencyError } from "../src/infrastructure/gui/GuiDependencyError.js";
 import { PrivateRuntimeLayout } from "../src/infrastructure/gui/PrivateRuntimeLayout.js";
 import { acquirePrivateRuntimeLock } from "../src/infrastructure/gui/PrivateRuntimeLock.js";
@@ -14,14 +15,16 @@ import { NodeRuntimeInspector } from "../src/infrastructure/gui/NodeRuntimeInspe
 import { NodeGtkResolver } from "../src/infrastructure/gui/NodeGtkResolver.js";
 import { NodeGtkProbe } from "../src/infrastructure/gui/NodeGtkProbe.js";
 import { NpmProcessAdapter } from "../src/infrastructure/gui/NpmProcessAdapter.js";
+import { resolveNodeExecutable, resolveNpmCli } from "../src/infrastructure/process/NodeToolchain.js";
 import { GuiRuntimePreparation } from "../src/compiler/gui/GuiRuntimePreparation.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { NodeProgramRunner } from "../src/compiler/adapters/NodeProgramRunner.js";
+import { privateGuiLockFixture } from "./support/private-gui-lock.js";
 
 const runtime = { executable: process.execPath, version: process.versions.node, abi: process.versions.modules,
     platform: process.platform, arch: process.arch };
-const lock = { lockfileVersion: 3, packages: { "": { dependencies: { "node-gtk": "4.1.1" } },
-    "node_modules/node-gtk": { version: "4.1.1", integrity: "sha512-fixture" } } };
+const lock = privateGuiLockFixture();
+const { integrity } = lock.packages["node_modules/node-gtk"];
 const failure = code => error => error.code === code;
 
 async function fixture(t) {
@@ -201,6 +204,31 @@ test("GUI dependencias: cancelar todos los clientes espera limpieza y no publica
     assert.deepEqual(await fs.readdir(path.join(root, ".runtime/locks")), []);
 });
 
+test("GUI dependencias: una nueva solicitud no hereda el aborto de la anterior", async t => {
+    const { manager, options } = await fixture(t);
+    const started = Promise.withResolvers(), aborted = Promise.withResolvers(), finish = Promise.withResolvers();
+    const original = options.npm.install;
+    let installs = 0;
+    options.npm.install = async request => {
+        if (installs++ === 0) {
+            request.signal.addEventListener("abort", () => aborted.resolve(), { once: true });
+            started.resolve();
+            await finish.promise;
+        }
+        return original(request);
+    };
+    const controller = new AbortController();
+    const first = assert.rejects(manager.ensure({ signal: controller.signal }), failure("CLRS_GUI_DEP_CANCELLED"));
+    await started.promise;
+    controller.abort();
+    await aborted.promise;
+    const second = manager.ensure();
+    finish.resolve();
+    await first;
+    assert.equal((await second).version, "4.1.1");
+    assert.equal(installs, 2);
+});
+
 test("GUI dependencias: offline deja un diagnóstico estable sin valores secretos", async t => {
     const { manager, options, root } = await fixture(t);
     options.npm.install = async () => { throw new GuiDependencyError("CLRS_GUI_DEP_REGISTRY_UNAVAILABLE"); };
@@ -243,6 +271,21 @@ test("GUI layout: publicación fallida restaura packages anterior", async t => {
     assert.equal(await fs.readFile(path.join(layout.packages, "marker"), "utf8"), "anterior");
 });
 
+test("GUI layout: cancelar durante la comprobación definitiva restaura la instalación anterior", async t => {
+    const { root } = await fixture(t);
+    const layout = new PrivateRuntimeLayout(root); await layout.prepare();
+    await fs.mkdir(layout.packages);
+    await fs.writeFile(path.join(layout.packages, "marker"), "instalación anterior");
+    const stage = await layout.createStage();
+    await fs.writeFile(path.join(stage, "marker"), "nueva instalación");
+    const controller = new AbortController();
+    await assert.rejects(layout.publish(stage, async () => { controller.abort(); }, { signal: controller.signal }),
+        failure("CLRS_GUI_DEP_CANCELLED"));
+    await layout.removeStage(stage);
+    assert.equal(await fs.readFile(path.join(layout.packages, "marker"), "utf8"), "instalación anterior");
+    assert.deepEqual(await fs.readdir(layout.staging), []);
+});
+
 test("GUI lock: exclusión entre procesos, propietario vivo no caduca y propietario muerto se recupera", async t => {
     const { root } = await fixture(t);
     const layout = new PrivateRuntimeLayout(root); await layout.prepare();
@@ -261,6 +304,37 @@ test("GUI inspector: utiliza el Node seleccionado y rechaza Electron/major no so
     for (const info of [{ ...runtime, version: "20.1.0" }, { ...runtime, electron: true }]) {
         const inspector = new NodeRuntimeInspector({ async run() { return { code: 0, stdout: JSON.stringify(info) }; } });
         await assert.rejects(inspector.inspect(), failure("CLRS_GUI_DEP_NODE_UNSUPPORTED"));
+    }
+});
+
+test("toolchain de Node y npm: sólo rutas absolutas en Windows, Linux y macOS", async () => {
+    for (const [platform, absolute, api] of [
+        ["win32", "C:/node herramientas", path.win32],
+        ["linux", "/opt/node herramientas", path.posix],
+        ["darwin", "/opt/homebrew/bin", path.posix]
+    ]) {
+        const executable = api.join(absolute, platform === "win32" ? "node.exe" : "node");
+        const npm = api.join(absolute, "node_modules", "npm", "bin", "npm-cli.js");
+        const hits = [];
+        const fileSystem = {
+            async realpath(candidate) {
+                hits.push(candidate);
+                if (candidate !== executable && candidate !== npm) { throw new Error("ausente"); }
+                return candidate;
+            },
+            async stat() { return { isFile: () => true }; },
+            async access() {}
+        };
+        const environment = { PATH: ["", ".", "proyecto/bin", absolute].join(api.delimiter) };
+        assert.equal(await resolveNodeExecutable("node", { environment, platform, fileSystem }), executable);
+        assert.equal(await resolveNpmCli(executable, environment, { platform, fileSystem }), npm);
+        assert.deepEqual(hits, [executable, npm]);
+        await assert.rejects(resolveNodeExecutable("./node", { environment, platform, fileSystem }));
+        await assert.rejects(resolveNodeExecutable("node --version", { environment, platform, fileSystem }));
+        if (platform === "win32") {
+            await assert.rejects(resolveNodeExecutable("C:/node herramientas/node.cmd", { environment, platform, fileSystem }));
+        }
+        assert.deepEqual(hits, [executable, npm]);
     }
 });
 
@@ -323,24 +397,78 @@ test("GUI probe: clasificación de GTK ausente, antiguo y addon defectuoso en pr
     }
 });
 
-test("GUI npm: npm-cli con shell false, ci/install sin scripts y precompilado sin fallback", async () => {
+test("GUI npm: npm-cli con shell false, ci/install sin scripts y precompilado sin fallback", async t => {
+    const { root } = await fixture(t);
     for (const locked of [false, true]) {
         const calls = [];
-        const packages = path.resolve("fixture private packages");
+        const packages = path.join(await fs.realpath(root), "fixture private packages " + locked);
+        const { gtkManifest, helperManifest } = await createInstallerTree(packages);
         const adapter = { environment: {}, async run(command, args, options) {
             calls.push({ command, args, options });
-            return { code: 0, stdout: JSON.stringify({ root: path.join(packages, "node_modules/node-gtk"),
-                bin: path.join(packages, "node_modules/helper/bin.js") }), stderr: "" };
+            return { code: 0, stdout: JSON.stringify({ gtkManifest, helperManifest }), stderr: "" };
         } };
         await new NpmProcessAdapter(adapter, { findCli: async () => "npm-cli.js" }).install({ packages, cache: "private-cache", runtime, locked });
         assert.equal(calls[0].command, process.execPath);
         assert.equal(calls[0].args[1], locked ? "ci" : "install");
         assert.ok(calls[0].args.includes("--ignore-scripts"));
-        assert.ok(calls[2].args.includes("--fallback-to-build=false"));
-        assert.ok(calls[2].args.includes("--build-from-source=false"));
+        if (!locked) {
+            assert.ok(calls[0].args.includes("--package-lock-only"));
+            assert.equal(calls[1].args[1], "ci");
+        }
+        assert.ok(calls.at(-1).args.includes("--fallback-to-build=false"));
+        assert.ok(calls.at(-1).args.includes("--build-from-source=false"));
         assert.equal(calls.some(call => call.args.includes("-g")), false);
     }
 });
+
+test("GUI npm: un lock inválido o un binario fuera del paquete impiden lanzar el instalador", async t => {
+    const { root } = await fixture(t);
+    const packages = path.join(await fs.realpath(root), "paquetes");
+    const { gtkManifest, helperManifest } = await createInstallerTree(packages);
+    const lockPath = path.join(packages, "package-lock.json");
+    const goodLock = await fs.readFile(lockPath, "utf8");
+    const invalid = JSON.parse(goodLock);
+    invalid.packages["node_modules/@mapbox/node-pre-gyp"].resolved = "file:///otro-paquete.tgz";
+    assert.equal(validPrivateGuiLock(invalid), false);
+    await fs.writeFile(lockPath, JSON.stringify(invalid));
+    let calls = 0;
+    const addonInstaller = new NpmProcessAdapter({
+        async run() {
+            calls += 1;
+            return { code: 0, stdout: JSON.stringify({ gtkManifest, helperManifest }) };
+        }
+    }, { findCli: async () => "npm-cli.js" });
+    const request = { packages, cache: "cache-prueba", runtime, locked: true };
+    await assert.rejects(addonInstaller.install(request));
+    assert.equal(calls, 0, "Ni npm ci puede consumir un lock privado no validado.");
+
+    await fs.writeFile(lockPath, goodLock);
+    const manifest = JSON.parse(await fs.readFile(helperManifest, "utf8"));
+    manifest.bin = { "node-pre-gyp": "../../../fuera.js" };
+    await fs.writeFile(helperManifest, JSON.stringify(manifest));
+    await assert.rejects(addonInstaller.install(request), failure("CLRS_GUI_DEP_INSTALL_FAILED"));
+    assert.equal(calls, 2, "El tercer proceso (helper) nunca se lanzó.");
+});
+
+async function createInstallerTree(packages) {
+    const gtkRoot = path.join(packages, "node_modules", "node-gtk");
+    const helperRoot = path.join(packages, "node_modules", "@mapbox", "node-pre-gyp");
+    await fs.mkdir(gtkRoot, { recursive: true });
+    await fs.mkdir(path.join(helperRoot, "bin"), { recursive: true });
+    const gtkManifest = path.join(gtkRoot, "package.json");
+    const helperManifest = path.join(helperRoot, "package.json");
+    const fixtureLock = structuredClone(lock);
+    fixtureLock.packages["node_modules/node-gtk"].dependencies = { "@mapbox/node-pre-gyp": "^1.0.0" };
+    fixtureLock.packages["node_modules/@mapbox/node-pre-gyp"] = { version: "1.0.11", integrity,
+        resolved: "https://registry.npmjs.org/@mapbox/node-pre-gyp/-/node-pre-gyp-1.0.11.tgz" };
+    await fs.writeFile(path.join(packages, "package.json"), JSON.stringify(PRIVATE_GUI_MANIFEST));
+    await fs.writeFile(path.join(packages, "package-lock.json"), JSON.stringify(fixtureLock));
+    await fs.writeFile(gtkManifest, JSON.stringify({ name: "node-gtk", version: "4.1.1" }));
+    await fs.writeFile(helperManifest, JSON.stringify({ name: "@mapbox/node-pre-gyp", version: "1.0.11",
+        bin: { "node-pre-gyp": "bin/node-pre-gyp" } }));
+    await fs.writeFile(path.join(helperRoot, "bin", "node-pre-gyp"), "// prueba");
+    return { gtkManifest, helperManifest };
+}
 
 test("GUI procesos: entorno sin NODE_PATH, cancelación y timeout terminan el hijo", async () => {
     assert.deepEqual(guiProcessEnvironment({ Node_Path: "x", NODE_OPTIONS: "x", PATH: "ok", HTTPS_PROXY: "proxy" }), { PATH: "ok", HTTPS_PROXY: "proxy" });
@@ -352,7 +480,7 @@ test("GUI procesos: entorno sin NODE_PATH, cancelación y timeout terminan el hi
     await assert.rejects(processes.run(process.execPath, ["-e", "setInterval(()=>{},1000)"], { timeoutMs: 30 }), failure("ETIMEDOUT"));
 });
 
-test("GUI npm: ausencia de npm y registry inaccesible conservan códigos sin exponer credenciales", async () => {
+test("GUI npm: ausencia de npm y registry inaccesible conservan códigos sin exponer credenciales", async t => {
     let ran = false;
     const noNpm = new NpmProcessAdapter({ async run() { ran = true; } }, {
         findCli: async () => { throw new GuiDependencyError("CLRS_GUI_DEP_NPM_NOT_FOUND"); }
@@ -362,7 +490,8 @@ test("GUI npm: ausencia de npm y registry inaccesible conservan códigos sin exp
     const offline = new NpmProcessAdapter({ async run() {
         return { code: 1, stderr: "ENOTFOUND https://user:private-token@example.invalid", stdout: "" };
     } }, { findCli: async () => "npm-cli.js" });
-    await assert.rejects(offline.install({ runtime, packages: "private" }), error => {
+    const { root } = await fixture(t);
+    await assert.rejects(offline.install({ runtime, packages: root, cache: path.join(root, "cache") }), error => {
         assert.equal(error.code, "CLRS_GUI_DEP_REGISTRY_UNAVAILABLE");
         assert.doesNotMatch(JSON.stringify(error) + error.message + error.cause.message, /private-token/u);
         return true;

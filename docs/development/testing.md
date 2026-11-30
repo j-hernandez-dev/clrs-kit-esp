@@ -28,8 +28,12 @@ Estas pruebas utilizan respuestas HTTP/SSE simuladas, sin claves reales ni gasto
 | Comando | Alcance |
 |---|---|
 | `npm run lint` | ESLint sobre código fuente y pruebas. |
-| `npm run pretest:unit` | Infraestructura crítica del lenguaje, comparadores, explicación pedagógica y diagnósticos derivados del grafo. |
+| `npm run check:architecture` | Límites del grafo, ciclos, compatibilidad del navegador y corpus de infracciones. Incluye los tipos de contratos. |
+| `npm run typecheck:contracts` | Comprobación estricta e incremental de contratos JSDoc, sin emitir código. |
+| `npm run test:trust` | Política de capacidades, cambios de confianza, confirmación de escrituras y rechazo de mensajes BROKER.95. |
+| `npm run pretest:unit` | Núcleo del lenguaje, snapshots, aislamiento de procesos, lock portable y bootstrap GUI. |
 | `npm run test:unit` | Suite Node principal. |
+| `npm run test:webview:chromium -- "<ruta absoluta a Edge o Chromium>"` | Ensayo opt-in con perfil temporal: renderizado real del diagrama, texto no confiable y validación del SVG exportado. |
 | `npm run test:gui:export` | Exportación GUI portable de cinco archivos, lock, staging, respaldo y publicación transaccional. |
 | `npm run test:gui:packable` | Región canónica de carga GUI, recorrido Node normal intacto, loader obligatorio en la variante `pkg` y validaciones estructurales. |
 | `npm run test:gui:prepare-packable` | Generador CJS, nombres dinámicos, plataformas, regeneración y preservación del JavaScript fuente. |
@@ -59,9 +63,10 @@ Estas pruebas utilizan respuestas HTTP/SSE simuladas, sin claves reales ni gasto
 | `npm run test:broker95:lmstudio` | Descubrimiento de modelos y seguridad local. |
 | `npm run test:broker95:resilience` | Reintentos y clasificación de fallos. |
 | `npm run test:trajectory` | Trayectorias de ciclos. |
-| `npm run test:diagram:corpus` | Corpus versionado de edición visual del diagrama. |
+| `npm run test:diagram:corpus` | Edición, contrato y reutilización de la proyección, y recorridos A–Q a través del modelo serializado. |
 | `npm run test:extension` | Extension Host real mediante `vscode-test`. |
-| `npm run test:all` | Lint, suites Node, corpus, build y Extension Host. |
+| `npm run test:extension:trust` | Extension Host con Workspace Trust habilitado y perfil restringido desechable. Requiere ejecutar `npm run build` si los bundles aún no existen. |
+| `npm run test:all` | Arquitectura, lint, suites Node, corpus, build y Extension Host. |
 | `npm run test:corpus:integrity` | Integridad de la matriz, metadatos de release, rutas Windows/POSIX y frontera publicable. |
 | `npm run test:corpus` | Cierre integral: integridad, Aprendizaje y `test:all`. |
 | `npm run release:check` | Alias obligatorio del corpus integral para publicación. |
@@ -88,6 +93,11 @@ o de los streams TTY simulados.
 - **Testing API:** descubrimiento, selección, exclusión, ejecución, presentación, depuración y reconciliación del contrato BROKER.95 activo.
 
 `.vscode-test.mjs` utiliza una instalación local de VS Code cuando la encuentra o descarga/usa la estable gestionada por `@vscode/test-electron`. Puede forzarse una instalación mediante `VSCODE_EXECUTABLE_PATH`.
+
+Las pruebas de Extension Host y Workspace Trust copian sus archivos de prueba
+a un workspace temporal por ejecución; no guardan ni generan artefactos en
+el fixture versionado. `CLRS_TEST_FIXTURE_ROOT` permite seleccionar un
+directorio alternativo del que leer esos archivos.
 
 `.github/workflows/integral-corpus.yml` declara la misma ejecución en `windows-latest`, `ubuntu-latest` y `macos-latest`; Linux utiliza `xvfb-run` para el Extension Host. La entrada manual `portable_build_native` habilita además el smoke test de ejecutable host con Node 24 y conserva una evidencia separada por plataforma. La prueba local de rutas mantiene cobertura determinista aunque la matriz remota aún no se haya ejecutado para una revisión concreta.
 La entrada manual `cli_native` ejecuta por separado la instalación y el arranque

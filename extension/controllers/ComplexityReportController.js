@@ -1,13 +1,10 @@
 import {
-    ApplicationError
-} from "../../src/errors/ApplicationError.js";
-import {
+    ApplicationError,
     applicationFailure,
-    applicationSuccess
-} from "../../src/application/ApplicationResult.js";
-import {
+    applicationSuccess,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
+import { isDocumentAnalysisCancelled } from "../../src/api/host/language.js";
 
 export class ComplexityReportController {
 
@@ -56,7 +53,9 @@ export class ComplexityReportController {
         this.document = null;
         this.resources = [];
         this.pendingUpdate = null;
+        this.pendingAnalysis = null;
         this.selectedFunctionId = null;
+        this.publishedReport = null;
         this.webviewOpenedAt = null;
     }
 
@@ -118,20 +117,21 @@ export class ComplexityReportController {
         this.resources.push(
             panel.onMessage(message =>
                 this.handlePanelMessage(
-                    message
+                    message, panel
                 )
             ),
             panel.onDispose(() => {
                 if (this.panel === panel) {
                     this.panel = null;
                     this.document = null;
+                    this.disposeResources();
                 }
-
-                this.disposeResources();
             }),
             this.host.onDocumentChange(
                 document,
-                () => this.scheduleUpdate()
+                () => {
+                    if (this.panel === panel && this.document === document) { this.scheduleUpdate(); }
+                }
             )
         );
 
@@ -145,6 +145,7 @@ export class ComplexityReportController {
     }
 
     scheduleUpdate() {
+        this.cancelPendingAnalysis();
         this.pendingUpdate?.dispose?.();
         this.pendingUpdate =
             this.host.schedule(() => {
@@ -161,70 +162,84 @@ export class ComplexityReportController {
             return false;
         }
 
+        this.pendingUpdate?.dispose?.();
+        this.pendingUpdate = null;
+        this.cancelPendingAnalysis();
         const analysisDocument =
             document.getAnalysisDocument();
+        if (analysisDocument.isClosed === true) { return false; }
         const requestedVersion =
             analysisDocument.version ?? null;
+        const controller = new AbortController();
+        this.pendingAnalysis = controller;
+
+        const isCurrent = () => this.pendingAnalysis === controller &&
+            !controller.signal.aborted && this.panel === panel && this.document === document &&
+            analysisDocument.isClosed !== true && document.getAnalysisDocument() === analysisDocument &&
+            (document.version ?? null) === requestedVersion;
+        const finish = () => {
+            if (this.pendingAnalysis === controller) { this.pendingAnalysis = null; }
+        };
+        const postError = error => {
+            this.publishedReport = null;
+            return panel.postMessage({ type: "report-error", documentVersion: requestedVersion, error: presentableError(error) });
+        };
+        const fail = error => {
+            try {
+                if (!isCurrent() || isDocumentAnalysisCancelled(error)) { return false; }
+                this.developerLogger.error?.("Error building CLRS complexity report:", error);
+                return postError(error);
+            } finally {
+                finish();
+            }
+        };
+        const publish = snapshot => {
+            try {
+                if (!isCurrent() ||
+                    (snapshot.version !== undefined && snapshot.version !== requestedVersion)) { return false; }
+                const result = snapshot.getCostAnalysisResult();
+                if (!isCurrent()) { return false; }
+                if (!result.ok) { return postError(result.errors[0]); }
+
+                const report = this.reportBuilder.build(result.value, document.metadata());
+                if (!isCurrent()) { return false; }
+                const posted = panel.postMessage({
+                    type: "complexity-report",
+                    report,
+                    selectedFunctionId: this.selectedFunctionId,
+                    documentVersion: requestedVersion
+                });
+                if (posted === false) { return postError(new Error("El informe supera los límites de la vista.")); }
+                this.publishedReport = { documentVersion: requestedVersion, functionIds: new Set(report.functions.map(item => item.id)) };
+                return posted;
+            } catch (error) {
+                return fail(error);
+            } finally {
+                finish();
+            }
+        };
 
         try {
-            const snapshot =
-                this.documentAnalysisService
-                    .analyzeDocument(
-                        analysisDocument
-                    );
-            const result =
-                snapshot
-                    .getCostAnalysisResult();
-
-            if (!result.ok) {
-                return panel.postMessage({
-                    type: "report-error",
-                    documentVersion:
-                        snapshot.version,
-                    error:
-                        presentableError(
-                            result.errors[0]
-                        )
-                });
-            }
-
-            if (
-                requestedVersion !==
-                document.version
-            ) {
-                this.scheduleUpdate();
-                return false;
-            }
-
-            const report =
-                this.reportBuilder.build(
-                    result.value,
-                    document.metadata()
-                );
-
-            return panel.postMessage({
-                type: "complexity-report",
-                report,
-                selectedFunctionId:
-                    this.selectedFunctionId
-            });
+            const service = this.documentAnalysisService;
+            return typeof service.analyzeDocumentAsync === "function"
+                ? service.analyzeDocumentAsync(analysisDocument, { signal: controller.signal }).then(publish, fail)
+                : publish(service.analyzeDocument(analysisDocument));
         } catch (error) {
-            this.developerLogger.error?.(
-                "Error building CLRS complexity report:",
-                error
-            );
-
-            return panel.postMessage({
-                type: "report-error",
-                documentVersion:
-                    document.version,
-                error:
-                    presentableError(error)
-            });
+            return fail(error);
         }
     }
 
-    async handlePanelMessage(message) {
+    cancelPendingAnalysis() {
+        const controller = this.pendingAnalysis;
+        this.pendingAnalysis = null;
+        controller?.abort();
+    }
+
+    async handlePanelMessage(message, panel) {
+        const document = this.document;
+        if (!document || panel == null || panel !== this.panel || document.getAnalysisDocument().isClosed === true) {
+            return applicationSuccess({ ignored: true, reason: "stale-panel" });
+        }
         if (message?.type === "ready") {
             this.recordWebviewReady();
             this.postReport();
@@ -233,9 +248,14 @@ export class ComplexityReportController {
             });
         }
 
+        if (this.publishedReport == null || message?.documentVersion !== (document.version ?? null) ||
+            message?.documentVersion !== this.publishedReport.documentVersion) {
+            return applicationSuccess({ ignored: true, reason: "stale-document" });
+        }
+
         if (message?.type === "select-function") {
-            this.selectedFunctionId =
-                message.functionId ?? null;
+            if (!this.publishedReport.functionIds.has(message.functionId)) { return applicationSuccess({ ignored: true }); }
+            this.selectedFunctionId = message.functionId;
 
             return applicationSuccess({
                 selectedFunctionId:
@@ -244,16 +264,10 @@ export class ComplexityReportController {
         }
 
         if (message?.type === "navigate") {
-            const navigated =
-                await this.host
-                    .revealLocation(
-                        this.document,
-                        message.location
-                    );
-
-            return applicationSuccess({
-                navigated
-            });
+            try {
+                const navigated = await this.host.revealLocation(document, message.location);
+                return applicationSuccess({ navigated });
+            } catch (error) { return this.presentFailure(error); }
         }
 
         return applicationSuccess({
@@ -297,6 +311,8 @@ export class ComplexityReportController {
     }
 
     disposeResources() {
+        this.publishedReport = null;
+        this.cancelPendingAnalysis();
         this.pendingUpdate?.dispose?.();
         this.pendingUpdate = null;
 

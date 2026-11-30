@@ -8,9 +8,7 @@ export default function Broker95LearningFormula({
     const html = useKaTeXHtml(
         formula.latex,
         {
-            displayMode: true,
-            strict: "ignore",
-            trust: false
+            displayMode: true
         }
     );
     const accessibleLabel = [

@@ -243,6 +243,7 @@ export function createBrokerLearningContractGenerationRequest(
                 learnerLevel: "beginner",
                 allowedKnowledgeOnly: true,
                 lessonAlignmentRequired: true,
+                currentKnowledge: curriculum.lesson.introducedKnowledge,
                 equivalentVariantsAllowed: true,
                 exerciseHistoryIncluded: false,
                 toolPolicy:

@@ -8,14 +8,16 @@ import { createPortableJavaScriptProjectDescriptor,
 import { NpmPackageLockAdapter } from "../src/compiler/export/NpmPackageLockAdapter.js";
 import { PORTABLE_PACKAGING_CONTRACT, createPortableBuildScripts } from "../src/compiler/export/PortablePackagingContract.js";
 
+const integrity = `sha512-${Buffer.alloc(64, 3).toString("base64")}`;
+
 function lockDouble(manifest, version = "6.22.0") {
     return { name: manifest.name, version: manifest.version, lockfileVersion: 3, packages: {
         "": { name: manifest.name, version: manifest.version, dependencies: { ...manifest.dependencies },
             devDependencies: { ...manifest.devDependencies } },
         "node_modules/node-gtk": { version: "4.1.1", resolved: "https://registry.npmjs.org/node-gtk/-/node-gtk-4.1.1.tgz",
-            integrity: "sha512-YWJj" },
+            integrity },
         "node_modules/@yao-pkg/pkg": { version, resolved: `https://registry.npmjs.org/@yao-pkg/pkg/-/pkg-${version}.tgz`,
-            integrity: "sha512-YWJj", dev: true }
+            integrity, dev: true }
     } };
 }
 

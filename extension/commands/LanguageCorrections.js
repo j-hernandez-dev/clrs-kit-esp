@@ -1,7 +1,7 @@
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     CLRS_EXPLAIN_CORRECTION_COMMAND
 } from "../providers/CodeActionProvider.js";
@@ -44,7 +44,8 @@ export function registerLanguageCorrections(
                     ]
                 }
             );
-    const commandRegistration =
+    lifecycle.add(registration);
+    lifecycle.add(
         vscode.commands.registerCommand(
             CLRS_EXPLAIN_CORRECTION_COMMAND,
             explanation =>
@@ -52,11 +53,7 @@ export function registerLanguageCorrections(
                     .presentExplanation(
                         explanation
                     )
-        );
-
-    lifecycle.add(
-        registration,
-        commandRegistration
+        )
     );
 
     return registration;

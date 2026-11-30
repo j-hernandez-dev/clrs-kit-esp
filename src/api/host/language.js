@@ -1,0 +1,27 @@
+// Servicios documentales del host y navegación semántica.
+export { DocumentAnalysisService } from "../../language/analysis/DocumentAnalysisService.js";
+export { isDocumentAnalysisCancelled } from "../../language/analysis/DocumentAnalysisCancellation.js";
+export { LanguageAnalysis } from "../../language/analysis/LanguageAnalysis.js";
+export {
+    CLRSCorrectionExplanationPlanner,
+    CLRSCorrectionPlanner
+} from "../../language/corrections/index.js";
+export { LanguageDiagnosticsService } from "../../language/diagnostics/LanguageDiagnosticsService.js";
+export { SemanticCallDiagnosticsService } from "../../language/diagnostics/SemanticCallDiagnosticsService.js";
+export { CLRSFormatter } from "../../language/formatting/CLRSFormatter.js";
+export {
+    LanguageCompletionKind,
+    LanguageIntelligenceService
+} from "../../language/intelligence/LanguageIntelligenceService.js";
+export {
+    CLRS_SEMANTIC_TOKEN_MODIFIERS,
+    CLRS_SEMANTIC_TOKEN_TYPES,
+    SemanticTokenService
+} from "../../language/intelligence/SemanticTokenService.js";
+export { RenameService } from "../../language/refactoring/RenameService.js";
+export {
+    getSemanticCallGraph,
+    SemanticCallVertexKind
+} from "../../semantic/SemanticCallGraph.js";
+export { getSemanticNavigationIndex } from "../../semantic/SemanticNavigationIndex.js";
+export { SemanticSymbolKind } from "../../semantic/SemanticSymbol.js";

@@ -15,10 +15,8 @@ import {
 import {
     RecurrenceSystemSolver
 } from "./RecurrenceSystemSolver.js";
-import {
-    analyzeRecurrenceScenarios,
-    hasEffectiveMeasureGuard
-} from "./RecurrenceScenarioAnalysis.js";
+import { analyzeRecurrenceScenarios } from "./RecurrenceScenarioAnalysis.js";
+import { hasEffectiveMeasureGuard } from "./RecurrencePathScaleAnalysis.js";
 
 const MAX_MEASURE_COMBINATIONS = 256;
 

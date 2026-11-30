@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseSource } from "../../../src/language/LanguageFrontend.js";
 import { JavaScriptGenerator } from "../../../src/compiler/JavaScriptGenerator.js";
-import { getGuiRuntimeFactorySource } from "../../../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../../../src/runtime/gui/GuiRuntimeSource.js";
 import { ExecutionControlFileSession } from "../../../extension/adapters/ExecutionControlFileSession.js";
 import { ExecutionTraceFileSession } from "../../../extension/adapters/ExecutionTraceFileSession.js";
 import { ExecutionTraceService } from "../../../src/runtime/ExecutionTraceService.js";
@@ -26,8 +26,8 @@ export async function guiDapHarness(source, options = {}) {
     let child, closed = false, stdout = "", stderr = "", traceSession, finish;
     const completion = new Promise(resolve => { finish = resolve; });
     const adapter = new CLRSDebugAdapter({ messageEmitter: { event() {}, fire: message => messages.push(message), dispose() {} },
-        executionTraceService: traceService, launchProgram(configuration) {
-            const trace = traceService.start({ sourcePath: program, debug: options.debug !== false });
+        executionTraceService: traceService, launchProgram(configuration, owner) {
+            const trace = traceService.start({ sourcePath: program, debug: options.debug !== false }, { owner });
             control.start({ stopOnEntry: configuration.stopOnEntry, breakpoints: configuration.__clrsBreakpoints });
             traceSession = new ExecutionTraceFileSession({ tracePath: path.join(root, "trace.jsonl"), intervalMs: 5,
                 onEvent(event) { events.push(event); traceService.accept(trace.traceId, event); }

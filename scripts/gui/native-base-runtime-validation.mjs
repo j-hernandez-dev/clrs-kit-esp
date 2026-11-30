@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { getGuiRuntimeFactorySource } from "../../src/standard-library/gui/runtime/GuiRuntimeSource.js";
+import { getGuiRuntimeFactorySource } from "../../src/runtime/gui/GuiRuntimeSource.js";
 import { createGuiCallbackReference, invokeGuiCallback } from "../../src/compiler/gui/GuiCallbackBridge.js";
 import { spawnSync } from "node:child_process";
 import { parseSource } from "../../src/language/LanguageFrontend.js";

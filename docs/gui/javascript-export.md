@@ -197,13 +197,14 @@ genérica, `dangerously-allow-all-scripts`, configuración global de npm,
 una operación equivalente a:
 
 ```text
-npm install --package-lock-only --ignore-scripts --include=dev
+npm install --package-lock-only --ignore-scripts --include=dev --lockfile-version=3
 ```
 
 La exportación no ejecuta el install. Antes de publicar, cada perfil aplica su
-validador estricto. CLI exige un grafo de desarrollo cerrado para `pkg` y
-prohíbe residuos GUI. GUI valida además `node-gtk@4.1.1`, URLs HTTPS,
-integridades y ausencia de enlaces o rutas locales. El usuario ejecuta después
+validador estricto. Ambos verifican dependencias alcanzables, URLs HTTPS sin
+credenciales ni parámetros, integridad y ausencia de enlaces o rutas locales.
+CLI sólo admite el grafo de desarrollo de `pkg` y no incorpora GTK. GUI valida
+además la versión de `node-gtk@4.1.1`. El usuario ejecuta después
 un `npm ci` real; sólo GUI prepara el binding autorizado.
 
 ## 7. Construcción del ejecutable por perfil
@@ -255,7 +256,7 @@ El ejecutable debe poder copiarse como archivo aislado fuera del proyecto.
 Durante su primer arranque, `bootstrap.cjs`:
 
 1. valida plataforma, arquitectura y ABI de Node;
-2. localiza en el snapshot el binding y los typelibs empaquetados;
+2. localiza en el snapshot el binding y los recursos que el paquete nativo contiene;
 3. materializa un runtime físico confinado junto al ejecutable;
 4. configura las variables GTK/GI con rutas físicas;
 5. redirige únicamente la carga de `node_gtk.node` esperada;
@@ -274,9 +275,12 @@ El layout resultante es conceptual:
         └── recursos GI/GTK empaquetados
 ```
 
-Un segundo arranque reutiliza el runtime sólo si el marcador, el addon, los
-typelibs y la identidad completa coinciden. Un runtime incompleto se repara por
-medio de staging; no se acepta silenciosamente.
+Un segundo arranque reutiliza el runtime sólo si coinciden el marcador, el
+addon, la identidad y los recursos privados que se esperan para ese host.
+Windows exige el directorio de typelibs del paquete. En Linux y macOS, si el
+paquete sólo incluye el addon, se usan los typelibs y esquemas del sistema.
+Un runtime incompleto se repara mediante staging sin borrar el anterior antes
+de publicar el reemplazo.
 
 ## 9. Plataforma, recursos y límites reales
 
@@ -300,12 +304,29 @@ las rutas que utilice el programa o declararse explícitamente cuando exista un
 contrato de assets. Un archivo creado o leído durante la ejecución no se vuelve
 un asset embebido por ese solo hecho.
 
-La evidencia nativa actual certifica Windows x64, Node 24.16.0, ABI 137,
-`node-gtk@4.1.1`, `@yao-pkg/pkg@6.22.0` y GTK 4.22.4. Linux y macOS están
-declarados en un workflow manual opt-in, pero no cuentan aún con evidencia real
-equivalente en este repositorio.
+La evidencia nativa local alcanza Windows x64, Node 24.16.0, ABI 137,
+`node-gtk@4.1.1` y GTK 4.22.4. El workflow manual opt-in ejecuta el binario
+CLI y el portable GUI en la matriz Windows/Linux/macOS. Prepara GTK sólo en
+los runners de Linux y macOS para el ensayo GUI; la extensión no instala
+software del sistema. Las reglas de layout Unix se prueban con dobles
+de filesystem, pero no sustituyen el ensayo nativo en esos hosts.
+
+Referencias de instalación del host: [node-gtk](https://github.com/romgrk/node-gtk#installing),
+[Ubuntu](https://packages.ubuntu.com/noble/libgtk-4-dev) y [Homebrew](https://formulae.brew.sh/formula/gtk4).
 
 ## 10. Transacción, cancelación y seguridad
+
+El destino deriva de la identidad de la fuente y se revisa bajo el `app`
+físico. No se siguen enlaces en directorios, cerrojos ni archivos
+administrados. El staging tiene identidad propia: si es sustituido, no se
+publica ni se elimina el reemplazo. Un cerrojo por proyecto separa
+publicaciones concurrentes.
+
+La segunda renombrada —de staging al destino— es el commit. Si llega una
+cancelación después de mover el destino anterior al respaldo, pero antes
+de iniciar ese commit, se restaura el anterior. Si el sistema no permite
+restaurar el nombre original, se conserva el respaldo. Una cancelación
+posterior al commit no vuelve fallida una publicación ya completada.
 
 Cada exportación es una unidad indivisible:
 

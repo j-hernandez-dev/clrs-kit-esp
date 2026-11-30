@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
     BrokerContractState,
+    BrokerGameSession,
     BrokerGamePersistenceError,
     BrokerRisk,
     BrokerSubmissionPushService,
@@ -10,9 +11,11 @@ import {
     acceptBrokerContract,
     addBrokerContract,
     addBrokerLearningContract,
+    brokerGameStateSerializer,
     createBrokerClrsDocumentCapture,
     createBrokerGameState,
     formatBrokerSubmissionPush,
+    resetBrokerGameProgress,
     settleBrokerContract
 } from "../src/broker95/index.js";
 import {
@@ -104,6 +107,91 @@ test("un push correlacionado comparte evaluación y liquidación sin pagar dos v
     );
     assert.equal(observed.evaluationCalls, 1);
     assert.equal(session.getState().money, 90);
+});
+
+test("un guardado interrumpido no publica pago ni progreso; reintentar y restaurar paga sólo una vez", async () => {
+    const initialState = activeLearningState();
+    let persisted = brokerGameStateSerializer.encode(initialState);
+    let fail = true;
+    const repository = {
+        async read() { return persisted; },
+        async write(value) {
+            if (fail) { throw new Error("guardado interrumpido"); }
+            persisted = value;
+        },
+        async quarantine() { assert.fail("Un snapshot válido no debe entrar en cuarentena."); }
+    };
+    const session = new BrokerGameSession({ repository });
+    await session.initialize();
+    const observed = [];
+    session.subscribe(state => observed.push(state));
+    const capture = documentCapture();
+    const service = createPushService({ session, captures: [capture, capture], score: 85 });
+    const options = { requestId: "push:retry-after-interruption" };
+    await assert.rejects(() => service.push(options), { code: "BROKER95_PERSISTENCE_STORAGE_ERROR" });
+    assert.equal(session.getState().revision, initialState.revision);
+    assert.equal(session.getState().money, initialState.money);
+    assert.deepEqual(session.getState().learningProgress, initialState.learningProgress);
+    assert.deepEqual(observed, []);
+
+    fail = false;
+    const succeeded = await service.push(options);
+    assert.ok(succeeded.contract.payout > 0);
+    assert.equal(observed.length, 1);
+    assert.equal(observed[0].money, initialState.money + succeeded.contract.payout);
+    assert.equal(succeeded.learning.completedLessons, 1);
+    assert.equal(await service.push(options), succeeded);
+    assert.equal(observed.length, 1);
+
+    const restored = new BrokerGameSession({ repository });
+    await restored.initialize();
+    const fresh = createPushService({ session: restored, captures: [capture] });
+    await assert.rejects(() => fresh.push(options), { code: "BROKER95_PUSH_ACTIVE_CONTRACT_REQUIRED" });
+    assert.deepEqual(restored.getState(), observed[0]);
+});
+
+test("un cambio de contrato durante la captura no redirige la entrega", async () => {
+    const initial = activeState();
+    const session = createSession(initial);
+    const capture = documentCapture();
+    const service = new BrokerSubmissionPushService({
+        gameSession: session,
+        documentCapture: {
+            capture() { return capture; },
+            async captureSelected() {
+                await session.transact(resetBrokerGameProgress);
+                const replacement = activeState();
+                session.state = createBrokerGameState({ ...replacement, revision: session.getState().revision + 2 });
+                return capture;
+            }
+        },
+        evaluation: {
+            async evaluateCapture() { assert.fail("No debe evaluar un contrato distinto al seleccionado."); }
+        }
+    });
+    await assert.rejects(() => service.push(), { code: "BROKER95_SESSION_REVISION_CONFLICT" });
+    assert.equal(session.getState().activeContractId, 1);
+    assert.equal(session.getState().money, 0);
+});
+
+test("una evaluación que termina tras cancelar no liquida el contrato", async () => {
+    const state = activeState();
+    const session = createSession(state);
+    const capture = documentCapture();
+    const controller = new AbortController();
+    const service = new BrokerSubmissionPushService({
+        gameSession: session,
+        documentCapture: { capture: () => capture },
+        evaluation: {
+            async evaluateCapture(value, options) {
+                assert.deepEqual(options.expectedTarget, { contractId: 1, stateRevision: state.revision });
+                controller.abort();
+                return evaluationResult({ capture: value, score: 90, stateRevision: state.revision });
+            }
+        }
+    });
+    await assert.rejects(service.push({ signal: controller.signal }), { code: "BROKER95_PUSH_CANCELLED" });
+    assert.equal(session.getState(), state);
 });
 
 test("ai -push propaga el selector y recaptura exactamente el documento evaluado", async () => {

@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { guiDapHarness } from "./fixtures/gui/GuiDapHarness.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
-import { build } from "../frontend/src/visitor/DiagramVisitor.js";
+import { build } from "../src/diagram/model/DiagramVisitor.js";
 import { generateDiagram } from "../frontend/src/builders/DiagramGenerator.js";
-import { findDiagramNodeAtLocation, getDiagramNodes } from "../frontend/src/interaction/DiagramSelection.js";
+import { findDiagramNodeAtLocation, getDiagramNodes } from "../src/diagram/model/DiagramLocations.js";
 import { highlightDiagramExecution } from "../frontend/src/interaction/DiagramDomInteraction.js";
 import { createEmptyExecutionTrace, describeExecutionStep, reduceExecutionTrace } from "../frontend/src/execution/ExecutionTraceState.js";
 import { ExecutionTraceService } from "../src/runtime/ExecutionTraceService.js";
@@ -12,11 +12,11 @@ import {
     createDiagramPlaybackTrace,
     findDiagramExecutionNode,
     projectDiagramExecutionEdges
-} from "../frontend/src/execution/DiagramExecutionProjection.js";
+} from "../src/diagram/execution/DiagramExecutionProjection.js";
 import {
     DIAGRAM_NODE_ROLES,
     getDiagramEdges
-} from "../frontend/src/visitor/DiagramEditableIdentity.js";
+} from "../src/diagram/model/DiagramEditableIdentity.js";
 
 const base = ['PRINCIPAL()', '    VENTANA_APLICACION("v", "Traza")', '    ENTRADA("e")',
     '    CONTENER("v", "e")', '    MOSTRAR("v")', '    DIALOGO_ARCHIVO("f")', '    CONECTAR("e", "cambio", CAMBIO)'];

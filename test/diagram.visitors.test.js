@@ -12,25 +12,25 @@ import {
 } from "../src/errors/DiagramGenerationError.js";
 import {
     DiagramContext
-} from "../frontend/src/visitor/DiagramContext.js";
+} from "../src/diagram/model/DiagramContext.js";
 import {
     DiagramControlFlowVisitor
-} from "../frontend/src/visitor/DiagramControlFlowVisitor.js";
+} from "../src/diagram/model/DiagramControlFlowVisitor.js";
 import {
     DiagramDeclarationVisitor
-} from "../frontend/src/visitor/DiagramDeclarationVisitor.js";
+} from "../src/diagram/model/DiagramDeclarationVisitor.js";
 import {
     DiagramExpressionVisitor
-} from "../frontend/src/visitor/DiagramExpressionVisitor.js";
+} from "../src/diagram/model/DiagramExpressionVisitor.js";
 import {
     DiagramStatementVisitor
-} from "../frontend/src/visitor/DiagramStatementVisitor.js";
+} from "../src/diagram/model/DiagramStatementVisitor.js";
 import {
     DiagramVisitor
-} from "../frontend/src/visitor/DiagramVisitor.js";
+} from "../src/diagram/model/DiagramVisitor.js";
 import {
     DIAGRAM_NODE_ROLES
-} from "../frontend/src/visitor/DiagramEditableIdentity.js";
+} from "../src/diagram/model/DiagramEditableIdentity.js";
 import {
     parseSource
 } from "../src/language/LanguageFrontend.js";

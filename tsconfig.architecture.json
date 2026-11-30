@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "ES2022",
+    "types": []
+  },
+  "files": [
+    "src/application/ApplicationResult.js",
+    "src/application/ports/ApplicationPorts.js",
+    "src/diagram/editing/DiagramEditSchema.js",
+    "src/diagram/model/DiagramModelPacket.js",
+    "src/runtime/ExecutionFlowEvent.js",
+    "src/webview/WebviewData.js",
+    "src/webview/VisualizationProtocol.js",
+    "test/architecture.contract-types.js"
+  ]
+}

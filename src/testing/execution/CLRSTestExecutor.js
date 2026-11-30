@@ -12,14 +12,12 @@ import {
     CLRSTestExecutionError
 } from "./CLRSTestExecutionError.js";
 import {
-    createCompletedCLRSTestResult
-} from "./CLRSTestCompletedResult.js";
-import {
     deriveCLRSTestCaseSeed
 } from "./CLRSTestSeed.js";
 import {
-    CLRSTestProcessStatus
-} from "./CLRSNodeTestProcessRunner.js";
+    CLRSTestProcessStatus,
+    createCLRSTestResultFromProcess
+} from "./CLRSTestProcessResult.js";
 import { prepareCLRSTestRuntime, guiTestPreparationDiagnostic } from "./CLRSTestRuntimePreparation.js";
 
 export const CLRS_TEST_EXECUTION_VERSION = 1;
@@ -75,7 +73,7 @@ export class CLRSTestExecutor {
         }
         const analysis = this.documentAnalysisService
             .analyze({
-                key: normalized.suite.programPath,
+                key: normalized.sourceUri ?? normalized.suite.programPath,
                 version: normalized.sourceVersion,
                 sourceCode: normalized.sourceCode
             });
@@ -273,6 +271,11 @@ function normalizeRequest(source) {
     }
 
     const sourceVersion = source.sourceVersion ?? null;
+    const sourceUri = source.sourceUri ?? null;
+
+    if (sourceUri != null && (typeof sourceUri !== "string" || sourceUri.length === 0)) {
+        invalid("CLRS_TEST_EXECUTION_SOURCE_URI_INVALID", "sourceUri");
+    }
 
     if (
         sourceVersion != null &&
@@ -306,6 +309,7 @@ function normalizeRequest(source) {
         suite,
         sourceCode,
         sourceVersion,
+        sourceUri,
         caseIds: normalizeCaseIds(
             source.caseIds
         ),
@@ -381,90 +385,26 @@ function selectCases(suite, caseIds) {
     );
 }
 
-function caseResult(
-    suite,
-    testCase,
-    processResult,
-    coverageCatalog
-) {
-    const common = {
-        suiteId: suite.id,
-        caseId: testCase.id,
+function caseResult(suite, testCase, processResult, coverageCatalog) {
+    const coverage = processResult.coverage == null
+        ? null
+        : aggregateCLRSTestCoverage({
+            sourcePath: suite.programPath,
+            catalog: coverageCatalog,
+            ...processResult.coverage
+        });
+    return createCLRSTestResultFromProcess({
+        suite,
+        testCase,
+        status: processResult.status,
         durationMs: processResult.elapsedMs,
         seed: processResult.seed,
         stdout: processResult.stdout,
         stderr: processResult.stderr,
         exitCode: processResult.exitCode,
         signal: processResult.signal,
-        coverage:
-            processResult.coverage == null
-                ? null
-                : aggregateCLRSTestCoverage({
-                    sourcePath:
-                        suite.programPath,
-                    catalog: coverageCatalog,
-                    ...processResult.coverage
-                })
-    };
-
-    switch (processResult.status) {
-        case CLRSTestProcessStatus.CANCELLED:
-            return createCLRSTestResult({
-                ...common,
-                status:
-                    CLRSTestResultStatus.CANCELLED
-            });
-
-        case CLRSTestProcessStatus.TIMED_OUT:
-            return createCLRSTestResult({
-                ...common,
-                status:
-                    CLRSTestResultStatus.ERRORED,
-                failure: {
-                    kind: CLRSTestFailureKind.TIMEOUT,
-                    code: "CLRS_TEST_CASE_TIMEOUT",
-                    message:
-                        "La prueba excedió el tiempo máximo de ejecución."
-                }
-            });
-
-        case CLRSTestProcessStatus.OUTPUT_LIMIT:
-            return createCLRSTestResult({
-                ...common,
-                status:
-                    CLRSTestResultStatus.ERRORED,
-                failure: {
-                    kind:
-                        CLRSTestFailureKind
-                            .OUTPUT_LIMIT,
-                    code: "CLRS_TEST_OUTPUT_LIMIT",
-                    message:
-                        "La prueba produjo más salida de la permitida."
-                }
-            });
-
-        case CLRSTestProcessStatus.START_FAILED:
-            return createCLRSTestResult({
-                ...common,
-                status:
-                    CLRSTestResultStatus.ERRORED,
-                failure: {
-                    kind:
-                        CLRSTestFailureKind
-                            .START_FAILURE,
-                    code: "CLRS_TEST_PROCESS_START_FAILED",
-                    message:
-                        "No fue posible iniciar el programa para esta prueba."
-                }
-            });
-
-        default:
-            return createCompletedCLRSTestResult({
-                suite,
-                testCase,
-                ...common
-            });
-    }
+        coverage
+    });
 }
 
 function sourceInvalidResult(

@@ -12,6 +12,12 @@ import {
 import {
     initializeMermaid
 } from "./MermaidInitializer.js";
+import { parseDiagramSvgPreview } from "./DiagramSvgPreview.js";
+import { startDiagramRender } from "./DiagramRenderJob.js";
+
+export function startMermaidDiagramRender(options) {
+    return startDiagramRender(options, renderMermaid);
+}
 
 /**
  * Renderiza un diagrama Mermaid.
@@ -26,7 +32,9 @@ export async function renderMermaid({
 
     connectionStyle,
 
-    direction
+    direction,
+    documentVersion,
+    isCurrent = () => true
 
 }) {
 
@@ -43,6 +51,7 @@ export async function renderMermaid({
     try {
 
         await startRender(container);
+        if (!isCurrent()) { return null; }
 
         // Mermaid conserva su configuraciÃ³n en un singleton. Inicializar
         // aquÃ­, inmediatamente antes de renderizar, evita que un cambio de
@@ -62,10 +71,12 @@ export async function renderMermaid({
 
                 id,
 
-                diagram
+                diagram,
+                isCurrent
 
             });
 
+        if (!isCurrent()) { return null; }
         if (!svgElement) {
             finishRender(container);
             return null;
@@ -76,14 +87,12 @@ export async function renderMermaid({
             themeConfig
         );
 
-        const viewport =
-            initializePanZoom(svgElement);
-
         setExportSource({
             diagram,
             themeConfig,
             connectionStyle,
             direction,
+            documentVersion,
             svgElement,
             presentation:
                 readDiagramPresentation(
@@ -91,7 +100,9 @@ export async function renderMermaid({
                 )
         });
 
-        finishRender(container);
+        const viewport = initializePanZoom(svgElement);
+
+        if (isCurrent()) { finishRender(container); }
 
         return {
             svgElement,
@@ -148,15 +159,14 @@ async function startRender(container) {
 async function renderSvg({
     container,
     id,
-    diagram
+    diagram,
+    isCurrent
 }) {
 
     const { svg } = await mermaid.render(id, diagram);
-
-    container.innerHTML = svg;
-
-    const svgElement = container.querySelector("svg");
-
+    if (!isCurrent()) { return null; }
+    const svgElement = parseDiagramSvgPreview(container.ownerDocument, svg, id);
+    if (svgElement) { container.replaceChildren(svgElement); }
     return svgElement;
 }
 

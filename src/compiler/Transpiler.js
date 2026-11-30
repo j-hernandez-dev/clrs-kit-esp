@@ -3,10 +3,11 @@ import {
 } from "./CompilationArtifact.js";
 import {
     FileSystemEmitter
-} from "./adapters/FileSystemEmitter.js";
+} from "../infrastructure/process/FileSystemEmitter.js";
 import {
     JavaScriptGenerator
 } from "./JavaScriptGenerator.js";
+import { createExecutionGenerationContext, materializeArtifact } from "./services/ArtifactMaterialization.js";
 
 /**
  * Fachada histórica que añade rutas y persistencia al generador puro.
@@ -23,7 +24,10 @@ export class Transpiler extends JavaScriptGenerator {
         run,
         options = {}
     ) {
-        super(options);
+        super({
+            ...options,
+            generationContext: options.generationContext ?? (run ? createExecutionGenerationContext() : undefined)
+        });
 
         this.sourcePath = absolutePath;
         this.runProgram = run;
@@ -37,9 +41,14 @@ export class Transpiler extends JavaScriptGenerator {
             sourcePath: absolutePath,
             temporary: run,
             userCode: "",
-            generatedCode: ""
+            generatedCode: "",
+            generationContext: this.generationContext
         });
 
+        this.updatePaths(paths);
+    }
+
+    updatePaths(paths) {
         this.CLRSFile = paths.sourceFileName;
         this.JSFile = paths.outputFileName;
         this.JSDir = paths.outputDirectory;
@@ -65,14 +74,14 @@ export class Transpiler extends JavaScriptGenerator {
      * @returns {Promise<CompilationArtifact>}
      */
     async transpile(ast) {
-        const artifact = this.createArtifact(ast);
-
-        await this.fileEmitter
-            .writeArtifact(artifact);
-
-        this.lastArtifact = artifact;
-
+        const artifact = await materializeArtifact(this.createArtifact(ast), this.fileEmitter);
+        this.useArtifact(artifact);
         return artifact;
+    }
+
+    useArtifact(artifact) {
+        this.updatePaths(artifact);
+        this.lastArtifact = artifact;
     }
 
     /**
@@ -82,7 +91,8 @@ export class Transpiler extends JavaScriptGenerator {
     createArtifact(ast) {
         const {
             userCode,
-            generatedCode
+            generatedCode,
+            requiredCapabilities
         } = this.generate(ast);
 
         return new CompilationArtifact({
@@ -90,7 +100,9 @@ export class Transpiler extends JavaScriptGenerator {
             sourcePath: this.sourcePath,
             temporary: this.runProgram,
             userCode,
-            generatedCode
+            generatedCode,
+            requiredCapabilities,
+            generationContext: this.generationContext
         });
     }
 }

@@ -2,10 +2,10 @@ import {
     DIAGRAM_EDITABLE_FIGURES,
     DIAGRAM_ENTITY_TYPES,
     getDiagramIdentity
-} from "../visitor/DiagramEditableIdentity.js";
+} from "../../../src/api/shared/visualization.js";
 import {
     DIAGRAM_NODE_EDIT_OPERATIONS
-} from "../../../src/diagram/editing/DiagramEditSchema.js";
+} from "../../../src/api/shared/visualization.js";
 import {
     getDiagramNodeFigureDefinition
 } from "./DiagramNodeEditorModel.js";

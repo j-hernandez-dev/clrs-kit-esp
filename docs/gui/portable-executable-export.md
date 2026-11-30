@@ -111,7 +111,7 @@ migró ambos recorridos a `app/`.
 | Identidad pública normalizada | `src/compiler/export/JavaScriptProjectDescriptor.js` | `createJavaScriptProjectIdentity` resuelve nombre, raíz `app`, directorio, entrada y ruta final para ambos recorridos. |
 | Ruta no GUI | `src/compiler/CompilationArtifact.js` | Consume la identidad canónica sólo con `exportProject`; temporales y modo legado permanecen separados. |
 | Ensamblado GUI | `src/compiler/gui/GuiJavaScriptAssembly.js` | Contiene el único bloque de resolución, probe, configuración y carga de `node-gtk`. |
-| Runtime GUI canónico | `src/standard-library/gui/runtime/GuiRuntimeSource.js` | Es compartido entre ejecución y exportación; no debe bifurcarse por distribución. |
+| Runtime GUI canónico | `src/runtime/gui/GuiRuntimeSource.js` | Es compartido entre ejecución y exportación; no debe bifurcarse por distribución. |
 | Versiones GUI | `src/standard-library/gui/GuiContract.js` | `NODE_GTK_RUNTIME_DEPENDENCY` fija `node-gtk@4.1.1`, Node 22/24/26 y GTK 4.10. |
 | Manifest y validación de lock | `src/compiler/export/JavaScriptProjectDescriptor.js` | Debe ampliarse con la autoridad de `@yao-pkg/pkg`, scripts, `bin` y assets. |
 | Lockfile | `src/compiler/export/NpmPackageLockAdapter.js` | Ya escribe sólo metadatos con `npm install --package-lock-only --ignore-scripts`; no instala ni ejecuta addons. |

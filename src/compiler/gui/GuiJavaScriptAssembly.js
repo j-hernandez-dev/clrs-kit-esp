@@ -6,7 +6,8 @@ import { createGuiExecutionFlow } from "./GuiExecutionFlow.js";
 import { GUI_BINDING_LOAD_PROTOCOL, createGuiBindingLoadSource } from "./GuiBindingLoadSource.js";
 
 /** Contexto interno preparado por infraestructura; no resuelve/instala paquetes aquí. */
-export function assembleGuiJavaScript({ dependencies, library, userCode, endProgram, gui, runtimeContext }) {
+export function assembleGuiJavaScript({ dependencies, library, userCode, endProgram, gui, runtimeContext, generationContext }) {
+    const { programKey } = generationContext;
     const context = runtimeContext?.gui;
     if (!context || typeof context.factorySource !== "string" || !context.factorySource.trim()) {
         throw new TranspilerError("El código usa GUI, pero el runtime gráfico aún no está preparado. Se requiere el contexto de ejecución GUI.", gui.usage.calls[0]?.node.location ?? null,
@@ -27,47 +28,47 @@ ${createGuiBindingLoadSource({
         moduleSpecifier: context.moduleUrl === "node-gtk" ? "node-gtk" : url.href,
         capabilities: gui.usage.capabilities
     })}
-runtimeGuiContext_${globalThis.ProgramKey} = new $clrs$gui$AsyncLocalStorage();
+runtimeGuiContext_${programKey} = new $clrs$gui$AsyncLocalStorage();
 let $clrs$gui$scopeSequence = 1;
-const $clrs$gui$rootScope = { id: 1, frames: runtimeFrames_${globalThis.ProgramKey}, location: null };
-runtimeGuiFlow_${globalThis.ProgramKey} = (${createGuiExecutionFlow.toString()})(event => {
-    if (!runtimeTracePath_${globalThis.ProgramKey} || runtimeGuiCancellation_${globalThis.ProgramKey}) { return; }
-    if (runtimeTraceCount_${globalThis.ProgramKey} < runtimeTraceLimit_${globalThis.ProgramKey}) {
-        writeRuntimeTrace_${globalThis.ProgramKey}(event); runtimeTraceCount_${globalThis.ProgramKey}++;
-    } else if (!runtimeTraceTruncated_${globalThis.ProgramKey}) {
-        runtimeTraceTruncated_${globalThis.ProgramKey} = true;
-        writeRuntimeTrace_${globalThis.ProgramKey}({ type: "truncated", limit: runtimeTraceLimit_${globalThis.ProgramKey} });
+const $clrs$gui$rootScope = { id: 1, frames: runtimeFrames_${programKey}, location: null };
+runtimeGuiFlow_${programKey} = (${createGuiExecutionFlow.toString()})(event => {
+    if (!runtimeTracePath_${programKey} || runtimeGuiCancellation_${programKey}) { return; }
+    if (runtimeTraceCount_${programKey} < runtimeTraceLimit_${programKey}) {
+        writeRuntimeTrace_${programKey}(event); runtimeTraceCount_${programKey}++;
+    } else if (!runtimeTraceTruncated_${programKey}) {
+        runtimeTraceTruncated_${programKey} = true;
+        writeRuntimeTrace_${programKey}({ type: "truncated", limit: runtimeTraceLimit_${programKey} });
     }
-}, () => runtimeGuiContext_${globalThis.ProgramKey}.getStore() ?? $clrs$gui$rootScope, $clrs$gui$rootScope);
-runtimeGuiTerminate_${globalThis.ProgramKey} = () => {
+}, () => runtimeGuiContext_${programKey}.getStore() ?? $clrs$gui$rootScope, $clrs$gui$rootScope);
+runtimeGuiTerminate_${programKey} = () => {
     const error = new Error("La ejecución CLRS fue detenida.");
     error.name = "CLRSUserError"; error.code = "CLRS_GUI_DEBUG_CANCELLED"; return error;
 };
 const $clrs$gui$invokeCallback = ${invokeGuiCallback.toString()};
-const $clrs$gui$pollDebug = () => runtimeGuiContext_${globalThis.ProgramKey}.run($clrs$gui$rootScope, () =>
-    handleRuntimeDebug_${globalThis.ProgramKey}($clrs$gui$rootScope.location ?? runtimeLocation_${globalThis.ProgramKey}, true));
+const $clrs$gui$pollDebug = () => runtimeGuiContext_${programKey}.run($clrs$gui$rootScope, () =>
+    handleRuntimeDebug_${programKey}($clrs$gui$rootScope.location ?? runtimeLocation_${programKey}, true));
 function $clrs$gui$dispatch(reference, id, args, immediate) {
     // GTK exige el retorno en esta misma pila. Sólo un llamador CLRS activo
     // comparte sus frames; un evento externo no hereda funciones suspendidas.
-    if (immediate && runtimeGuiContext_${globalThis.ProgramKey}.getStore()?.frames.length) {
+    if (immediate && runtimeGuiContext_${programKey}.getStore()?.frames.length) {
         return $clrs$gui$invokeCallback(reference, id, args, true);
     }
-    const parent = runtimeGuiContext_${globalThis.ProgramKey}.getStore();
+    const parent = runtimeGuiContext_${programKey}.getStore();
     const scope = { id: ++$clrs$gui$scopeSequence, frames: [], location: reference.location };
-    return runtimeGuiContext_${globalThis.ProgramKey}.run(scope, () => {
+    return runtimeGuiContext_${programKey}.run(scope, () => {
         const located = { ...reference, callback: (...values) => {
             try {
                 const result = reference.callback(...values);
-                return result?.then ? result.catch(error => { throw locateRuntimeError_${globalThis.ProgramKey}(error); }) : result;
-            } catch (error) { throw locateRuntimeError_${globalThis.ProgramKey}(error); }
+                return result?.then ? result.catch(error => { throw locateRuntimeError_${programKey}(error); }) : result;
+            } catch (error) { throw locateRuntimeError_${programKey}(error); }
         } };
         const result = $clrs$gui$invokeCallback(located, id, args, immediate);
         // Un callback separado no inventa un llamador. Step Out puede detenerse
         // al volver a la espera de eventos, conservando la última ubicación CLRS.
         const finish = value => {
-            runtimeGuiFlow_${globalThis.ProgramKey}.callbackFinished(scope, parent);
-            if (runtimeControlPath_${globalThis.ProgramKey}) {
-                handleRuntimeDebug_${globalThis.ProgramKey}(scope.location, true);
+            runtimeGuiFlow_${programKey}.callbackFinished(scope, parent);
+            if (runtimeControlPath_${programKey}) {
+                handleRuntimeDebug_${programKey}(scope.location, true);
             }
             return value;
         };
@@ -75,24 +76,24 @@ function $clrs$gui$dispatch(reference, id, args, immediate) {
     });
 }
 const $clrs$gui$session = await (${context.factorySource})($clrs$gui$binding, {
-    programKey: ${JSON.stringify(String(globalThis.ProgramKey))} + ":" + $clrs$gui$executionKey(),
+    programKey: ${JSON.stringify(programKey)} + ":" + $clrs$gui$executionKey(),
     dependency: ${JSON.stringify(NODE_GTK_RUNTIME_DEPENDENCY)},
     invokeCallback: $clrs$gui$dispatch,
-    pollDebug: runtimeControlPath_${globalThis.ProgramKey} ? $clrs$gui$pollDebug : undefined,
-    onWaitForIdle: state => runtimeGuiFlow_${globalThis.ProgramKey}.idle(state)
+    pollDebug: runtimeControlPath_${programKey} ? $clrs$gui$pollDebug : undefined,
+    onWaitForIdle: state => runtimeGuiFlow_${programKey}.idle(state)
 });
 const $clrs$gui$callback = ${createGuiCallbackReference.toString()};
 const $clrs$gui$awaitedFunctions = new Set(${JSON.stringify(gui.usage.functionNames.filter(name => GUI_FUNCTION_DEFINITIONS[name]?.asynchronous))});
 function $clrs$gui$invoke(name, args) {
-    if (runtimeGuiCancellation_${globalThis.ProgramKey}) { throw runtimeGuiCancellation_${globalThis.ProgramKey}; }
-    const location = runtimeGuiContext_${globalThis.ProgramKey}.getStore()?.location ?? runtimeLocation_${globalThis.ProgramKey};
-    const locate = error => { runtimeGuiFlow_${globalThis.ProgramKey}.fail(); if (error instanceof Error && !error.location) { error.location = location; } throw error; };
+    if (runtimeGuiCancellation_${programKey}) { throw runtimeGuiCancellation_${programKey}; }
+    const location = runtimeGuiContext_${programKey}.getStore()?.location ?? runtimeLocation_${programKey};
+    const locate = error => { runtimeGuiFlow_${programKey}.fail(); if (error instanceof Error && !error.location) { error.location = location; } throw error; };
     try {
         const result = $clrs$gui$session.invoke(name, args);
         if (result?.then && $clrs$gui$awaitedFunctions.has(name)) {
-            const resume = runtimeGuiFlow_${globalThis.ProgramKey}.wait(runtimeGuiContext_${globalThis.ProgramKey}.getStore() ?? $clrs$gui$rootScope, location, name);
+            const resume = runtimeGuiFlow_${programKey}.wait(runtimeGuiContext_${programKey}.getStore() ?? $clrs$gui$rootScope, location, name);
             return result.then(value => { resume(); return value; }, error => {
-                runtimeGuiFlow_${globalThis.ProgramKey}.fail(); resume(); return locate(error);
+                runtimeGuiFlow_${programKey}.fail(); resume(); return locate(error);
             });
         }
         return result?.then ? result.catch(locate) : result;
@@ -100,9 +101,9 @@ function $clrs$gui$invoke(name, args) {
 }
 ${gui.usage.functionNames.map(name => `function ${name}(...args) { return $clrs$gui$invoke(${JSON.stringify(name)}, args); }`).join("\n")}
 try {
-await runtimeGuiContext_${globalThis.ProgramKey}.run($clrs$gui$rootScope, async () => {
+await runtimeGuiContext_${programKey}.run($clrs$gui$rootScope, async () => {
 ${userCode}
-if (runtimeControlPath_${globalThis.ProgramKey}) { $clrs$gui$pollDebug(); }
+if (runtimeControlPath_${programKey}) { $clrs$gui$pollDebug(); }
 await $clrs$gui$session.waitForIdle();
 });
 } finally {
@@ -112,8 +113,8 @@ await $clrs$gui$session.dispose();
     const guiEndProgram = endProgram.replace('const message = runtimeErrorMessage_',
         'const message = (typeof error?.code === "string" && error.code.startsWith("CLRS_GUI_") && !String(error.message).includes("[" + error.code + "]") ? "[" + error.code + "] " : "") + runtimeErrorMessage_')
         .replace('} catch (error) {', `} catch (error) {
-if (error === runtimeGuiCancellation_${globalThis.ProgramKey}) {
-    finishRuntimeTrace_${globalThis.ProgramKey}("cancelled"); process.exit(0);
+if (error === runtimeGuiCancellation_${programKey}) {
+    finishRuntimeTrace_${programKey}("cancelled"); process.exit(0);
 }`);
     return GUI_BINDING_LOAD_PROTOCOL.moduleImportsStartMarker + dependencies
         + '\nimport { randomUUID as $clrs$gui$executionKey } from "node:crypto";\n'

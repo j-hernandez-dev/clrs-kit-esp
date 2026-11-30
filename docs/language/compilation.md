@@ -31,12 +31,13 @@ sequenceDiagram
     F-->>C: AST validado
     C->>S: analyze(ast)
     S-->>C: modelo semántico
-    C->>G: generate(ast, semanticModel)
-    G-->>C: CompilationArtifact
+    C->>G: generate(ast, semanticModel, generationContext)
+    G-->>C: JS y capacidades, sin escritura
     C->>E: writeArtifact(artifact)
     opt ejecutar
         C->>R: run(artifact)
         R-->>C: salida o error localizado
+        C->>E: liberar archivos privados
     end
 ```
 
@@ -45,23 +46,32 @@ sequenceDiagram
 | Archivo | Responsabilidad |
 |---|---|
 | `CompilationArtifact.js` | Une AST, origen, JavaScript generado y destino. |
-| `JavaScriptGenerator.js` | Generador moderno basado en visitantes. |
+| `JavaScriptGenerator.js` y `GenerationContext.js` | Emisión sin IO; el contexto inmutable nombra los helpers de cada artefacto. |
 | `JavaScriptIdentifierResolver.js` | Proyecta bindings CLRS a identificadores JavaScript internos y libres de colisiones. |
 | `Transpiler.js` | Fachada histórica conservada para consumidores existentes. |
-| `FileSystemEmitter.js` | Escritura de artefactos permanentes o temporales. |
-| `NodeProgramRunner.js` | Ejecución aislada como proceso Node.js. |
+| `ArtifactMaterialization.js` y `FileSystemEmitter.js` | Persistencia posterior a la generación. La ejecución posee su directorio temporal. |
+| `NodeProgramRunner.js` | Lanza el hijo Node.js con argumentos separados y adapta el resultado a la terminal. |
 | `RuntimeLocationInstrumentation.js` | Mapea errores JavaScript a ubicaciones CLRS. |
 | `RuntimeStateInstrumentation.js` | Captura estado para trazas y DAP. |
-| `StandartLibrary.js` | Runtime JavaScript inyectado de la biblioteca estándar. |
+| `ProgramRuntimeSource.js` | Ensambla código autónomo: biblioteca estándar, arreglos, entrada, estado, cobertura, traza y depuración. `StandartLibrary.js` conserva la fachada histórica. |
 
 Las exportaciones permanentes solicitadas por **Generar código JavaScript** se
 ubican bajo `app/<nombre-del-programa>/`. El nombre de carpeta y el archivo de
 entrada comparten un identificador legible y portable derivado del nombre del
 documento. La misma identidad canónica resuelve la raíz `app`, el directorio del
 proyecto, el archivo de entrada y su ruta final para las ramas GUI y no GUI, sin
-la clave interna que protege a los temporales. Una ejecución
-temporal conserva su ruta privada y se limpia al finalizar cuando el artefacto
-fue marcado como temporal.
+la clave interna de la ejecución. Las exportaciones usan una clave léxica
+estable dentro del entry para que repetir la generación no cambie el código.
+En cambio, cada ejecución temporal tiene una identidad propia y un
+`program.mjs` de creación exclusiva dentro de un directorio creado por
+`mkdtemp`. No se escribe ese archivo en el proyecto ni se cambia el
+directorio de trabajo del programa interactivo.
+
+El [adaptador temporal](../../src/infrastructure/process/TemporaryRunFiles.js)
+valida que el directorio y sus archivos pertenezcan al lanzamiento.
+`runSource` libera el directorio en éxito, error o cancelación. Quien llama a
+`compileSource` con `temporary: true` para inspeccionar un artefacto sin
+ejecutarlo debe liberarlo con `releaseTemporaryFiles()`.
 
 Una exportación CLI publica el entry normal, `package.json` y
 `package-lock.json`. Tras `npm ci`, `npm start` ejecuta directamente el mismo
@@ -82,11 +92,15 @@ host.
 
 `JavaScriptExpressionVisitor` transpila recursivamente cada `ArrayExpression` a un literal JavaScript equivalente. Esto permite usar arreglos vacíos, valores anidados y expresiones en asignaciones, argumentos, retornos y llamadas de biblioteca sin introducir una ruta de ejecución especial. Cada evaluación materializa las colecciones internas como arreglos independientes y conserva la instrumentación de ubicación, estado y cobertura del código CLRS original.
 
-`src/compiler/Pipeline.js` y `BrowserPipeline.js` mantienen APIs históricas; las nuevas capacidades deben preferir `LanguageFrontend` y `CompilationService`.
+El Webview consume el modelo de diagrama del Host; no necesita una fachada propia de parsing. `src/compiler/Pipeline.js` se conserva para los consumidores internos que aún usan su contrato histórico. Las nuevas capacidades deben preferir `LanguageFrontend` y `CompilationService`.
 
 ### Presentación de terminal y tiempo de ejecución
 
-La terminal integrada ejecuta `node clrs-cli.js archivo.clrs`. La capa
+La terminal integrada inicia el mismo CLI con una orden fija de Node y pasa
+las rutas como datos; no interpola el nombre del archivo en el comando del
+shell. Así conserva `leer` y deja visible el resultado al terminar. DAP
+inicia Node directamente como proceso raíz de una terminal, con argumentos
+separados. La capa
 `src/application/presenters/TerminalUI.js` centraliza símbolos, separadores,
 colores y controles de línea. `ConsolePresenter` presenta errores anteriores
 al lanzamiento; `NodeProgramRunner` presenta el encabezado y resultado del
@@ -117,6 +131,31 @@ incluyendo inicialización, entrada humana y ventanas GUI abiertas. Excluye
 lexer, parser, semántica, transpilación, preparación del runtime privado y
 limpieza posterior. Se presenta en éxito, error de runtime o cancelación
 cuando el proceso comenzó; los errores previos o de arranque no tienen tiempo.
+
+### Procesos, entorno y cancelación
+
+Los lanzadores Node no invocan un shell para el programa generado. Cada
+lanzamiento recibe una copia de su entorno. El CLI y los probes retiran
+`NODE_OPTIONS`, `NODE_PATH` y `ELECTRON_RUN_AS_NODE`; el modo interactivo
+conserva el resto del entorno de usuario. Las pruebas conservan su lista
+reducida de variables, la semilla y la entrada controlada. Sólo las pruebas
+GUI conservan además las variables necesarias de la sesión gráfica.
+Una prueba depurada añade sus archivos explícitos de control y entrada;
+no vuelve al entorno general de la consola.
+
+El CLI pasa la traza y el control al hijo sin modificar `process.env`.
+VS Code y Testing API asignan rutas privadas a cada lanzamiento. La vista
+del diagrama sigue mostrando la sesión activa; esto no cambia el formato de
+eventos ni convierte al proceso hijo en una sandbox. Si se invoca el CLI
+directamente con `--trace-file`, el llamador debe elegir una ruta distinta
+por ejecución.
+
+Detener un lanzamiento cancela su propio hijo. El recorrido interactivo
+envía una señal de terminación y escala si no cierra; las pruebas mantienen
+sus límites de tiempo y salida. Los procesos no interactivos que pueden
+crear probes gestionan el grupo de procesos en POSIX o el árbol en Windows.
+Los límites de captura no recortan la salida que el usuario ve en una
+terminal interactiva.
 
 `GuiRuntimeProgressPresenter` y `TerminalSpinner` presentan la preparación
 anterior al proceso, según el [contrato GUI](../gui/runtime-pipeline.md#61-experiencia-de-primera-ejecución).

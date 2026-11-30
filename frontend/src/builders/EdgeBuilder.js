@@ -1,3 +1,5 @@
+import { escapeMermaidLabel } from "./MermaidLabel.js";
+
 /**
  * Tipos de conexión Mermaid.
  */
@@ -99,7 +101,7 @@ export function buildEdge(edge) {
         return (
 
             `${source} ` +
-            `${identifiedConnector}|${label}| ` +
+            `${identifiedConnector}|${escapeMermaidLabel(label).replaceAll("|", "#124;")}| ` +
             `${target}`
 
         );

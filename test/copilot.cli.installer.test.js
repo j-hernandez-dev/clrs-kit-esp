@@ -364,6 +364,7 @@ function createCommandFixture() {
         }
     };
     const vscode = {
+        workspace: { isTrusted: true },
         commands: {
             registerCommand(command, handler) {
                 handlers.set(command, handler);

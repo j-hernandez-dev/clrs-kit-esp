@@ -1,13 +1,13 @@
 import {
     requireObject,
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     formatDeveloperError
-} from "../../src/errors/ErrorFormatter.js";
+} from "../../src/api/shared/diagnostics.js";
 import {
     LanguageCompletionKind
-} from "../../src/language/intelligence/LanguageIntelligenceService.js";
+} from "../../src/api/host/language.js";
 import {
     createVSCodeRange
 } from "./StaticDiagnosticsProvider.js";

@@ -8,9 +8,7 @@ export default function Formula({
 }) {
     const source = latex ?? "\\text{?}";
     const html = useKaTeXHtml(source, {
-        displayMode: display,
-        strict: "ignore",
-        trust: false
+        displayMode: display
     });
 
     return (

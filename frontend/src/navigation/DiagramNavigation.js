@@ -1,6 +1,6 @@
 import {
     getDiagramNodes
-} from "../interaction/DiagramSelection.js";
+} from "../../../src/api/shared/visualization.js";
 
 export const ALL_DIAGRAM_SCOPE = "__all__";
 
@@ -53,10 +53,11 @@ export function focusDiagram(
     }
 
     if (scopeId === "__main__") {
-        return {
+        const focused = {
             ...diagram,
             subgraphs: []
         };
+        return freezeFocusedDiagram(diagram, focused);
     }
 
     const subgraph =
@@ -69,12 +70,18 @@ export function focusDiagram(
         return diagram;
     }
 
-    return {
+    return freezeFocusedDiagram(diagram, {
         ...diagram,
         nodes: [],
         edges: [],
         subgraphs: [subgraph]
-    };
+    });
+}
+
+function freezeFocusedDiagram(model, focused) {
+    if (!Object.isFrozen(model)) { return focused; }
+    for (const key of ["nodes", "edges", "subgraphs"]) { Object.freeze(focused[key]); }
+    return Object.freeze(focused);
 }
 
 export function searchDiagramNodes(

@@ -1,7 +1,7 @@
 import {
     formatLanguageError,
     formatLocation
-} from "../../../src/errors/ErrorFormatter.js";
+} from "../../../src/api/shared/diagnostics.js";
 
 export default function DiagramDiagnostics({
     status,

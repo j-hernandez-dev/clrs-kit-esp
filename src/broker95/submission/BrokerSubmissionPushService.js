@@ -24,6 +24,7 @@ import {
 import {
     settleBrokerContract
 } from "../core/BrokerStateTransition.js";
+import { BrokerGamePersistenceError } from "../persistence/BrokerGamePersistenceError.js";
 import {
     brokerLearningCatalog
 } from "../learning/BrokerLearningCatalog.js";
@@ -106,16 +107,24 @@ export class BrokerSubmissionPushService {
         const activeContract = requireActiveContract(
             initialState
         );
+        const target = Object.freeze({ contractId: activeContract.id, stateRevision: initialState.revision });
+        requirePendingPush(execution.signal);
 
         const capture = await captureSelectedDocument(
             this.documentCapture,
             execution.documentSelector
         );
+        requirePendingPush(execution.signal);
+        requireRevision(target.stateRevision, this.gameSession.getState().revision);
         const evaluation = await this.evaluation
             .evaluateCapture(capture, {
                 requestId: execution.requestId,
-                signal: execution.signal
+                signal: execution.signal,
+                expectedTarget: target
             });
+        requirePendingPush(execution.signal);
+        requireMatchingEvaluation(initialState, evaluation);
+        requireRevision(evaluation.stateRevision, target.stateRevision);
         const submittedAt = requireTimestamp(
             this.now()
         );
@@ -123,6 +132,7 @@ export class BrokerSubmissionPushService {
 
         const state = await this.gameSession.transact(
             current => {
+                requirePendingPush(execution.signal);
                 requireMatchingEvaluation(
                     current,
                     evaluation
@@ -159,7 +169,7 @@ export class BrokerSubmissionPushService {
             },
             {
                 expectedRevision:
-                    evaluation.stateRevision
+                    target.stateRevision
             }
         );
 
@@ -397,6 +407,16 @@ function requireMatchingEvaluation(state, evaluation) {
             "BROKER95_PUSH_EVALUATION_MISMATCH",
             "La evaluación ya no corresponde al contrato activo. Inténtalo nuevamente."
         );
+    }
+}
+
+function requireRevision(expected, actual) {
+    if (expected !== actual) { throw BrokerGamePersistenceError.revisionConflict(expected, actual); }
+}
+
+function requirePendingPush(signal) {
+    if (signal?.aborted === true) {
+        invalid("BROKER95_PUSH_CANCELLED", "La entrega definitiva se canceló antes de liquidar el contrato.");
     }
 }
 

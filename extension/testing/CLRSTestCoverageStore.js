@@ -2,7 +2,7 @@ import path from "node:path";
 
 import {
     createCLRSTestCoverage
-} from "../../src/testing/index.js";
+} from "../../src/api/host/testing.js";
 
 /**
  * Conserva la cobertura acumulada más reciente por programa CLRS. Es un

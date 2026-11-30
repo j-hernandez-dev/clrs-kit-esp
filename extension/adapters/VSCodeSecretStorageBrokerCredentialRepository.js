@@ -1,11 +1,11 @@
 import {
     requirePort
-} from "../../src/application/ports/ApplicationPorts.js";
+} from "../../src/api/shared/application.js";
 import {
     BrokerLLMProviderId,
     normalizeBrokerLLMCredentialValue,
     normalizeBrokerLLMProviderId
-} from "../../src/broker95/llm/index.js";
+} from "../../src/api/host/broker95-llm.js";
 
 export const BROKER95_PROVIDER_API_KEY_SECRET_PREFIX =
     "broker95.llm.credentials";

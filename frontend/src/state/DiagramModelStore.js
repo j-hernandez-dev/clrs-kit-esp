@@ -1,7 +1,8 @@
 import {
     requireFunction,
     requirePort
-} from "../../../src/application/ports/ApplicationPorts.js";
+} from "../../../src/api/shared/application.js";
+import { restoreDiagramModel } from "../../../src/api/shared/visualization.js";
 
 export const DiagramModelStatus =
     Object.freeze({
@@ -17,8 +18,8 @@ export const DiagramModelStatus =
 export class DiagramModelStore {
 
     constructor(options = {}) {
-        this.generateDiagramUseCase =
-            requirePort(
+        this.generateDiagramUseCase = options.generateDiagramUseCase == null ? null
+            : requirePort(
                 options
                     .generateDiagramUseCase,
                 "generateDiagramUseCase",
@@ -36,6 +37,9 @@ export class DiagramModelStore {
         this.state = this.createState({
             status:
                 DiagramModelStatus.IDLE,
+            version: null,
+            wholeDocument: true,
+            semanticDiagnostics: [],
             sourceCode: "",
             sourceOrigin: null,
             model: this.lastValidModel,
@@ -54,10 +58,30 @@ export class DiagramModelStore {
         };
     };
 
+    acceptProjection({ projection, sourceOrigin, documentVersion, wholeDocument }) {
+        const previous = this.state;
+        if (isOlderRevision(previous.version, documentVersion)) { return previous; }
+        if (previous.fromHost && previous.version === documentVersion && previous.status === projection.status &&
+            previous.wholeDocument === wholeDocument && sameOrigin(previous.sourceOrigin, sourceOrigin)) { return previous; }
+        this.lastValidModel = projection.model == null ? this.lastValidModel : restoreDiagramModel(projection.model);
+        this.updateState({ fromHost: true, status: projection.status, version: documentVersion, wholeDocument, sourceOrigin,
+            model: this.lastValidModel, errors: projection.errors, semanticDiagnostics: projection.semanticDiagnostics });
+        return this.state;
+    }
+
+    rejectProjection({ documentVersion, error }) {
+        if (isOlderRevision(this.state.version, documentVersion)) { return this.state; }
+        this.updateState({ fromHost: false, status: DiagramModelStatus.ERROR, version: documentVersion,
+            wholeDocument: false, sourceOrigin: null, model: this.lastValidModel, semanticDiagnostics: [],
+            errors: [{ code: "CLRS_DIAGRAM_SOURCE_UNAVAILABLE", message: error }] });
+        return this.state;
+    }
+
     setSource(
         sourceCode,
         options = {}
     ) {
+        const generator = requirePort(this.generateDiagramUseCase, "localDiagramPreview", ["execute"]);
         const sourceOrigin =
             options.sourceOrigin ?? null;
 
@@ -71,8 +95,7 @@ export class DiagramModelStore {
         });
 
         const result =
-            this.generateDiagramUseCase
-                .execute({
+            generator.execute({
                     sourceCode,
                     sourceOrigin
                 });
@@ -83,6 +106,9 @@ export class DiagramModelStore {
                     DiagramModelStatus.ERROR,
                 sourceCode,
                 sourceOrigin,
+                version: null,
+                wholeDocument: true,
+                semanticDiagnostics: [],
                 model: this.lastValidModel,
                 ast: null,
                 errors: result.errors
@@ -105,6 +131,9 @@ export class DiagramModelStore {
                     : DiagramModelStatus.READY,
             sourceCode,
             sourceOrigin,
+            version: null,
+            wholeDocument: true,
+            semanticDiagnostics: [],
             model: diagram,
             ast,
             errors: []
@@ -127,7 +156,16 @@ export class DiagramModelStore {
             ...state,
             errors: Object.freeze([
                 ...(state.errors ?? [])
-            ])
+            ]),
+            semanticDiagnostics: Object.freeze([...(state.semanticDiagnostics ?? [])])
         });
     }
+}
+
+function isOlderRevision(previous, next) {
+    return previous != null && (next == null || next < previous);
+}
+
+function sameOrigin(left, right) {
+    return left?.startLine === right?.startLine && left?.startColumn === right?.startColumn;
 }
