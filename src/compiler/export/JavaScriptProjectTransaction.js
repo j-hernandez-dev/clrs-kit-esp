@@ -75,8 +75,21 @@ export class JavaScriptProjectTransaction {
                 throw new JavaScriptExportError("LOCK_INVALID");
             }
             for (const file of files) {
-                const info = await this.fs.lstat(path.join(stage, file));
-                if (!info.isFile() || info.isSymbolicLink()) { throw new JavaScriptExportError("LOCK_INVALID"); }
+                let info;
+                try { info = await this.fs.lstat(path.join(stage, file)); }
+                catch (error) {
+                    if (process.env.CLRS_DEBUG_EXPORT_LOCK === "1") {
+                        console.error("[CLRS_DEBUG_EXPORT_STAGE_STAT]", JSON.stringify({ file, code: error?.code ?? null }));
+                    }
+                    throw error;
+                }
+                if (!info.isFile() || info.isSymbolicLink()) {
+                    if (process.env.CLRS_DEBUG_EXPORT_LOCK === "1") {
+                        console.error("[CLRS_DEBUG_EXPORT_STAGE_TYPE]", JSON.stringify({ file,
+                            regularFile: info.isFile(), symbolicLink: info.isSymbolicLink() }));
+                    }
+                    throw new JavaScriptExportError("LOCK_INVALID");
+                }
             }
             if (await validateStage(stage) !== true) { throw new JavaScriptExportError("LOCK_INVALID"); }
 
