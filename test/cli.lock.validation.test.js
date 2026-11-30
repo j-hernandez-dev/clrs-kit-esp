@@ -24,6 +24,18 @@ test("lock CLI estricto: acepta un grafo npm v3 cerrado, íntegro y exclusivamen
     assert.equal(validCliJavaScriptProjectLock(withoutOptional, descriptor.manifest), true);
 });
 
+test("lock CLI: conserva dependencias devOptional alcanzables desde la raíz de desarrollo", () => {
+    const descriptor = createCliJavaScriptProjectDescriptor("Herramienta.clrs");
+    const lock = canonicalLock(descriptor.manifest);
+    const optionalHelper = lock.packages["node_modules/optional-helper"];
+    lock.packages["node_modules/pkg-fetch"].dependencies["optional-helper"] = "^1.0.0";
+    optionalHelper.devOptional = true;
+    delete optionalHelper.dev;
+    delete optionalHelper.optional;
+
+    assert.equal(validCliJavaScriptProjectLock(lock, descriptor.manifest), true);
+});
+
 test("lock CLI estricto: rechaza versiones, raíz, pkg, integridad y transportes divergentes", () => {
     const descriptor = createCliJavaScriptProjectDescriptor("Herramienta.clrs");
     const changes = [

@@ -20,6 +20,7 @@ import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.
 import { VSCodeCodeHost } from "../extension/adapters/VSCodeCodeHost.js";
 import { CodeCommandController } from "../extension/controllers/CodeCommandController.js";
 import { GenerateJavaScriptUseCase } from "../src/application/usecases/GenerateJavaScriptUseCase.js";
+import { acquireExclusiveFileLock } from "../src/infrastructure/process/ExclusiveFileLock.js";
 
 const strongIntegrity = `sha512-${Buffer.alloc(64, 3).toString("base64")}`;
 
@@ -238,6 +239,36 @@ test("GUI exportación: serializa el mismo destino y no mezcla manifests", async
     await Promise.all([1, 2].map(() => exportGui(makeService({ lockGenerator: concurrentLock }), source, sourcePath)));
     assert.equal(maximum, 1);
     assert.ok((await fs.readdir(path.join(root, "app"))).every(name => !name.includes(".stage-") && !name.includes(".lock")));
+});
+
+test("lock Windows: normaliza EPERM de creación exclusiva si el archivo competidor existe", async t => {
+    const root = await workspace(t);
+    const lock = path.join(root, "programa.export.lock");
+    const layout = { lock, async assertSafe() {} };
+    const releaseFirst = await acquireExclusiveFileLock(layout, { platform: "win32", pollMs: 5 });
+    let observedContention;
+    const contentionObserved = new Promise(resolve => { observedContention = resolve; });
+    let simulate = true;
+    const openFile = async (candidate, flags) => {
+        if (simulate && candidate === lock && flags === "wx") {
+            simulate = false;
+            throw Object.assign(new Error("Windows exclusive create collision"), { code: "EPERM" });
+        }
+        return fs.open(candidate, flags);
+    };
+    const lstatFile = async candidate => {
+        const info = await fs.lstat(candidate);
+        if (candidate === lock) { observedContention(); }
+        return info;
+    };
+    const secondLock = acquireExclusiveFileLock(layout, {
+        platform: "win32", openFile, lstatFile, pollMs: 5, timeoutMs: 2_000
+    });
+
+    await contentionObserved;
+    await releaseFirst();
+    const releaseSecond = await secondLock;
+    await releaseSecond();
 });
 
 test("GUI exportación: rechaza enlaces y artefactos ligados al binding privado", async t => {

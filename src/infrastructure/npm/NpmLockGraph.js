@@ -12,7 +12,8 @@ export function validNpmLockGraph(packages, { roots, developmentOnly = false, re
     for (const [key, entry] of Object.entries(packages)) {
         if (key === "") { continue; }
         if (!PACKAGE_KEY.test(key) || key.includes("..") || rejectPackage(key)
-            || !isRecord(entry) || entry.link === true || (developmentOnly && entry.dev !== true)
+            || !isRecord(entry) || entry.link === true
+            || (developmentOnly && entry.dev !== true && entry.devOptional !== true)
             || (entry.name !== undefined && (typeof entry.name !== "string" || !PACKAGE_NAME.test(entry.name)))
             || typeof entry.version !== "string" || !VERSION.test(entry.version) || !validResolvedUrl(entry.resolved)
             || !validIntegrity(entry.integrity)

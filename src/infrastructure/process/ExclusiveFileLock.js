@@ -1,4 +1,4 @@
-import { open, readFile, unlink } from "node:fs/promises";
+import { lstat, open, readFile, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -9,7 +9,8 @@ function alive(pid) {
 
 /** Adquisición exclusiva entre procesos; un PID vivo jamás caduca por tiempo. */
 export async function acquireExclusiveFileLock(layout, { signal, timeoutMs = 120_000,
-    staleMs = 30_000, pollMs = 100, isAlive = alive,
+    staleMs = 30_000, pollMs = 100, isAlive = alive, openFile = open, lstatFile = lstat,
+    platform = process.platform,
     assertActive = () => signal?.throwIfAborted(),
     timeoutError = () => Object.assign(new Error("Se agotó la espera del cerrojo de archivos."),
         { code: "CLRS_FILE_LOCK_TIMEOUT" })
@@ -27,7 +28,7 @@ export async function acquireExclusiveFileLock(layout, { signal, timeoutMs = 120
             let reaping = false;
             try { await readFile(reapPath); reaping = true; } catch (error) { if (error.code !== "ENOENT") { throw error; } }
             if (reaping) { throw Object.assign(new Error("Recuperación en curso."), { code: "EEXIST" }); }
-            handle = await open(layout.lock, "wx");
+            handle = await openExclusive(layout.lock, { openFile, lstatFile, platform });
             await handle.writeFile(owner); await handle.close(); handle = null;
             try {
                 await readFile(reapPath);
@@ -44,7 +45,7 @@ export async function acquireExclusiveFileLock(layout, { signal, timeoutMs = 120
             if (error.code !== "EEXIST") { throw error; }
             let reaper;
             try {
-                reaper = await open(reapPath, "wx");
+                reaper = await openExclusive(reapPath, { openFile, lstatFile, platform });
                 await reaper.writeFile(owner);
                 const text = await readFile(layout.lock, "utf8");
                 const previous = JSON.parse(text);
@@ -61,5 +62,27 @@ export async function acquireExclusiveFileLock(layout, { signal, timeoutMs = 120
         if (Date.now() - started >= timeoutMs) { throw timeoutError(); }
         try { await delay(pollMs, undefined, { signal }); }
         catch { assertActive(); }
+    }
+}
+
+async function openExclusive(filePath, { openFile, lstatFile, platform }) {
+    try {
+        return await openFile(filePath, "wx");
+    } catch (error) {
+        // Windows puede reportar ERROR_ACCESS_DENIED como EPERM cuando otro
+        // proceso ganó la carrera de creación exclusiva del archivo.
+        if (platform === "win32" && error.code === "EPERM") {
+            try {
+                const current = await lstatFile(filePath);
+                if (current.isFile() && !current.isSymbolicLink()) {
+                    throw Object.assign(new Error("El archivo de bloqueo ya existe.", { cause: error }), {
+                        code: "EEXIST"
+                    });
+                }
+            } catch (inspectionError) {
+                if (inspectionError.code !== "ENOENT") { throw inspectionError; }
+            }
+        }
+        throw error;
     }
 }
