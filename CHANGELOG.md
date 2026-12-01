@@ -4,6 +4,11 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+## [2.0.6] - 2026-11-30
+
+- Resized the extension icon to 1024 × 1024 pixels to meet the Visual Studio Marketplace upload limit.
+- Preserved the behavior and public contracts of 2.0.5.
+
 ## [2.0.5] - 2026-11-29
 
 - Reorganized the extension, language analysis, and execution, debugging, and testing services into modules with explicit boundaries and isolated lifecycles. Existing CLRS syntax, commands, and project formats are preserved.
