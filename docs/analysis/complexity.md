@@ -50,6 +50,27 @@ flowchart TD
 4. causa estructurada para los casos aún no resueltos;
 5. actualización del corpus de cobertura.
 
+### Banco de referencia y oráculo empírico
+
+El catálogo de referencia mide cuántos algoritmos analiza correctamente el módulo y detecta afirmaciones falsas. Es la métrica de cualquier ampliación del analizador.
+
+| Pieza | Responsabilidad |
+|---|---|
+| [`complexity-reference-catalog.js`](../../test/fixtures/complexity-reference-catalog.js) | 83 algoritmos (recorridos, ordenamientos, búsquedas, divide y vencerás, recursión, programación dinámica, grafos) con su Θ conocido de mejor y peor caso, entradas que realizan cada caso y el bloque del plan que debe resolverlos. |
+| [`EmpiricalComplexityOracle.js`](../../test/support/EmpiricalComplexityOracle.js) | Compila la función con el generador JavaScript real y la ejecuta en el proceso de pruebas. Cada marcador de ubicación (instrucción, condición o incremento de ciclo) es un paso, la misma unidad que el costo `c` por línea. Un presupuesto de pasos permite contrastar también la no terminación. |
+| [`AsymptoticNotation.js`](../../test/support/AsymptoticNotation.js) | Interpreta las notaciones del analizador y del catálogo y las evalúa en escala logarítmica para comparar órdenes, incluidos los exponenciales y factoriales. |
+| [`complexity-reference-baseline.json`](../../test/fixtures/complexity-reference-baseline.json) | Resultado registrado del analizador para cada entrada y el tablero resumido. |
+
+`npm run test:complexity:reference` (incluido en `test:unit`) comprueba que:
+
+1. el orden esperado de cada entrada explica los pasos medidos; así se valida el propio catálogo;
+2. ninguna conclusión contradice el orden esperado ni la ejecución. Las afirmaciones falsas ya conocidas se declaran con `knownUnsound` y su bloque. La prueba exige que sigan siendo falsas hasta corregirlas, para que la marca se retire en el mismo cambio;
+3. el analizador conserva la línea base registrada.
+
+Cada conclusión se clasifica como Θ correcto, O del orden exacto (falta Ω), O holgada, Ω, condicionada, no determinada, no verificable (usa una variable que no es una medida de la entrada) o afirmación falsa. Para ver el tablero se usa `npm run report:complexity-reference`. Cuando una mejora cambia resultados, la línea base se regenera con `npm run report:complexity-reference -- --write-baseline` y se revisa su diff.
+
+La comparación empírica sólo contrasta el crecimiento entre el menor y el mayor tamaño medidos, con una tolerancia de 1.6. Detecta errores de grado y de factores logarítmicos amplios, pero no sustituye una demostración. La comparación simbólica contra el Θ del catálogo es la que decide la clasificación.
+
 Un literal de arreglo pertenece a la expresión que lo contiene y no crea por sí mismo una dimensión asintótica variable: su cantidad de elementos está escrita en la fuente. `CostAnalysisVisitor` conserva el costo local de la instrucción y recorre el literal completo para incorporar llamadas anidadas, incluidas las ubicadas dentro de matrices. Cuando el dominio no puede demostrar la relación entre una colección y una medida de entrada, mantiene el valor simbólico desconocido en lugar de inferir una complejidad a partir de su forma visual.
 
 El informe se construye en `ComplexityReportBuilder` y se presenta mediante `frontend/src/report/`. El constructor sólo lee el resultado: no recibe el AST, no ejecuta el programa y no vuelve a clasificar. Los metadatos de análisis siguen fuera del JSON histórico del costo. Incluye mejor/peor caso, LaTeX, grafo local, condiciones, cadena interprocedimental y una gráfica adaptativa de crecimiento para cada escenario. El perfil asintótico parte del origen, emplea una escala verde–naranja según la complejidad demostrada y deja el lienzo sin curva cuando el orden es desconocido.

@@ -1,0 +1,1035 @@
+{
+  "version": 1,
+  "summary": {
+    "entries": 83,
+    "thetaBoth": 19,
+    "thetaBothPercent": 22.9,
+    "scenarios": {
+      "best": {
+        "theta": 30,
+        "upper-tight": 12,
+        "upper-loose": 3,
+        "lower": 0,
+        "conditional": 8,
+        "unknown": 25,
+        "unverifiable": 1,
+        "unsound": 4
+      },
+      "worst": {
+        "theta": 19,
+        "upper-tight": 25,
+        "upper-loose": 1,
+        "lower": 0,
+        "conditional": 8,
+        "unknown": 25,
+        "unverifiable": 1,
+        "unsound": 4
+      }
+    },
+    "unsound": [
+      "has-duplicates",
+      "halving-to-zero",
+      "count-digits",
+      "iterative-fast-power",
+      "sieve-of-eratosthenes"
+    ]
+  },
+  "entries": {
+    "first-and-last": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
+      }
+    },
+    "swap": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
+      }
+    },
+    "array-sum": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "maximum": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
+      }
+    },
+    "prefix-sums": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "reverse-in-place": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "horner": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "step-two": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "countdown": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "iterative-factorial": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "iterative-fibonacci": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "kadane": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
+      }
+    },
+    "majority-vote": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
+      }
+    },
+    "counting": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n + k)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n + k)",
+        "classification": "theta"
+      }
+    },
+    "two-pointers": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
+      }
+    },
+    "merge-two-sorted": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "stairs-dp": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "linear-search": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-loose"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
+      }
+    },
+    "sentinel-search": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "palindrome": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "is-sorted": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-loose"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
+      }
+    },
+    "insertion-sort": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "selection-sort": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
+      }
+    },
+    "bubble-sort": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
+      }
+    },
+    "bubble-sort-flag": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "triangular-loops": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      }
+    },
+    "inversions-brute-force": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
+      }
+    },
+    "has-duplicates": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-loose"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "unsound"
+      }
+    },
+    "matrix-sum": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      }
+    },
+    "transpose": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      }
+    },
+    "rotate-one-by-one": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n k)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n k)",
+        "classification": "theta"
+      }
+    },
+    "maximum-subarray-quadratic": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
+      }
+    },
+    "loop-calling-linear": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      }
+    },
+    "bfs-adjacency-matrix": {
+      "best": {
+        "outcome": "conditional",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "conditional",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "staircase-search": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "knapsack-01": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "longest-common-subsequence": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n m)",
+        "classification": "upper-tight"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n m)",
+        "classification": "upper-tight"
+      }
+    },
+    "matrix-multiplication": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^3)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^3)",
+        "classification": "theta"
+      }
+    },
+    "ordered-triples": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "maximum-subarray-cubic": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n^3)",
+        "classification": "upper-tight"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n^3)",
+        "classification": "upper-tight"
+      }
+    },
+    "floyd-warshall": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n^3)",
+        "classification": "upper-tight"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n^3)",
+        "classification": "upper-tight"
+      }
+    },
+    "quadratic-with-logarithmic-inner": {
+      "best": {
+        "outcome": "conditional",
+        "notation": "O(n^2 log k)",
+        "classification": "unverifiable"
+      },
+      "worst": {
+        "outcome": "conditional",
+        "notation": "O(n^2 log k)",
+        "classification": "unverifiable"
+      }
+    },
+    "doubling-loop": {
+      "best": {
+        "outcome": "conditional",
+        "notation": "O(log n)",
+        "classification": "conditional"
+      },
+      "worst": {
+        "outcome": "conditional",
+        "notation": "O(log n)",
+        "classification": "conditional"
+      }
+    },
+    "tripling-loop": {
+      "best": {
+        "outcome": "conditional",
+        "notation": "O(log n)",
+        "classification": "conditional"
+      },
+      "worst": {
+        "outcome": "conditional",
+        "notation": "O(log n)",
+        "classification": "conditional"
+      }
+    },
+    "halving-to-one": {
+      "best": {
+        "outcome": "conditional",
+        "notation": "O(log n)",
+        "classification": "conditional"
+      },
+      "worst": {
+        "outcome": "conditional",
+        "notation": "O(log n)",
+        "classification": "conditional"
+      }
+    },
+    "halving-to-zero": {
+      "best": {
+        "outcome": "non-terminating",
+        "notation": "O(?)",
+        "classification": "unsound"
+      },
+      "worst": {
+        "outcome": "non-terminating",
+        "notation": "O(?)",
+        "classification": "unsound"
+      }
+    },
+    "count-digits": {
+      "best": {
+        "outcome": "non-terminating",
+        "notation": "O(?)",
+        "classification": "unsound"
+      },
+      "worst": {
+        "outcome": "non-terminating",
+        "notation": "O(?)",
+        "classification": "unsound"
+      }
+    },
+    "binary-search": {
+      "best": {
+        "outcome": "conditional",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "conditional",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "lower-bound-search": {
+      "best": {
+        "outcome": "conditional",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "conditional",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "iterative-fast-power": {
+      "best": {
+        "outcome": "non-terminating",
+        "notation": "O(?)",
+        "classification": "unsound"
+      },
+      "worst": {
+        "outcome": "non-terminating",
+        "notation": "O(?)",
+        "classification": "unsound"
+      }
+    },
+    "iterative-sift-down": {
+      "best": {
+        "outcome": "conditional",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "conditional",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "log-squared": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "integer-square-root": {
+      "best": {
+        "outcome": "conditional",
+        "notation": "O(n^0.5)",
+        "classification": "conditional"
+      },
+      "worst": {
+        "outcome": "conditional",
+        "notation": "O(n^0.5)",
+        "classification": "conditional"
+      }
+    },
+    "repeated-squaring": {
+      "best": {
+        "outcome": "conditional",
+        "notation": "O(log log n)",
+        "classification": "conditional"
+      },
+      "worst": {
+        "outcome": "conditional",
+        "notation": "O(log log n)",
+        "classification": "conditional"
+      }
+    },
+    "linear-times-halving": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "harmonic-sum": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n log n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n log n)",
+        "classification": "theta"
+      }
+    },
+    "geometric-outer-linear-inner": {
+      "best": {
+        "outcome": "conditional",
+        "notation": "O(n)",
+        "classification": "conditional"
+      },
+      "worst": {
+        "outcome": "conditional",
+        "notation": "O(n)",
+        "classification": "conditional"
+      }
+    },
+    "two-phase-trajectory": {
+      "best": {
+        "outcome": "conditional",
+        "notation": "O(n)",
+        "classification": "conditional"
+      },
+      "worst": {
+        "outcome": "conditional",
+        "notation": "O(n)",
+        "classification": "conditional"
+      }
+    },
+    "sieve-of-eratosthenes": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "unsound"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "iterative-gcd": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "recursive-gcd": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "recursive-factorial": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
+      }
+    },
+    "recursive-array-sum": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "naive-power": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
+      }
+    },
+    "decreasing-recursion-linear-work": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
+      }
+    },
+    "recursive-binary-search": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-loose"
+      }
+    },
+    "recursive-fast-power": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "recursive-sift-down": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "two-halves-constant": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
+      }
+    },
+    "half-plus-linear": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
+      }
+    },
+    "abstract-merge-sort": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n log n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n log n)",
+        "classification": "upper-tight"
+      }
+    },
+    "merge": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "merge-sort": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "partition": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(p + r)",
+        "classification": "upper-tight"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(p + r)",
+        "classification": "upper-tight"
+      }
+    },
+    "quicksort": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "karatsuba-shape": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^1.584963)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n^1.584963)",
+        "classification": "upper-tight"
+      }
+    },
+    "strassen-shape": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^2.807355)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n^2.807355)",
+        "classification": "upper-tight"
+      }
+    },
+    "integer-square-root-recursion": {
+      "best": {
+        "outcome": "conditional",
+        "notation": "O(log log n)",
+        "classification": "conditional"
+      },
+      "worst": {
+        "outcome": "conditional",
+        "notation": "O(log log n)",
+        "classification": "conditional"
+      }
+    },
+    "heapsort": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "recursive-fibonacci": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(1.618034^n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(1.618034^n)",
+        "classification": "upper-tight"
+      }
+    },
+    "towers-of-hanoi": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(2^n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(2^n)",
+        "classification": "upper-tight"
+      }
+    },
+    "subset-enumeration": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(2^n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(2^n)",
+        "classification": "upper-tight"
+      }
+    },
+    "permutations": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    }
+  }
+}

@@ -4,6 +4,8 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+- Added a reference catalog of 83 algorithms with known best- and worst-case Θ orders, plus an empirical oracle that runs each one through the real JavaScript generator and counts executed steps. The test records the analyzer's current results as a baseline and fails on any new claim that contradicts the expected order or the measured growth. It found false claims in five entries, caused by three defects that are now tracked as known: non-termination reported for loops that divide down to 0 with `PISO`, a single iteration counted for nested loops that contain `retornar`, and a structural best case for the sieve of Eratosthenes that underestimates its cost.
+
 ## [2.0.6] - 2026-11-30
 
 - Resized the extension icon to 1024 × 1024 pixels to meet the Visual Studio Marketplace upload limit.
