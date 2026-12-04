@@ -2,12 +2,12 @@
   "version": 1,
   "summary": {
     "entries": 83,
-    "thetaBoth": 19,
-    "thetaBothPercent": 22.9,
+    "thetaBoth": 41,
+    "thetaBothPercent": 49.4,
     "scenarios": {
       "best": {
-        "theta": 30,
-        "upper-tight": 12,
+        "theta": 41,
+        "upper-tight": 1,
         "upper-loose": 4,
         "lower": 0,
         "conditional": 11,
@@ -16,8 +16,8 @@
         "unsound": 1
       },
       "worst": {
-        "theta": 19,
-        "upper-tight": 28,
+        "theta": 41,
+        "upper-tight": 6,
         "upper-loose": 1,
         "lower": 0,
         "conditional": 11,
@@ -69,14 +69,14 @@
     },
     "maximum": {
       "best": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "prefix-sums": {
@@ -165,26 +165,26 @@
     },
     "kadane": {
       "best": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "majority-vote": {
       "best": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "counting": {
@@ -201,14 +201,14 @@
     },
     "two-pointers": {
       "best": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "merge-two-sorted": {
@@ -297,26 +297,26 @@
     },
     "selection-sort": {
       "best": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2)",
-        "classification": "upper-tight"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "bubble-sort": {
       "best": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2)",
-        "classification": "upper-tight"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "bubble-sort-flag": {
@@ -345,14 +345,14 @@
     },
     "inversions-brute-force": {
       "best": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2)",
-        "classification": "upper-tight"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "has-duplicates": {
@@ -405,14 +405,14 @@
     },
     "maximum-subarray-quadratic": {
       "best": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2)",
-        "classification": "upper-tight"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "loop-calling-linear": {
@@ -465,14 +465,14 @@
     },
     "longest-common-subsequence": {
       "best": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n m)",
-        "classification": "upper-tight"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n m)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "matrix-multiplication": {
@@ -501,26 +501,26 @@
     },
     "maximum-subarray-cubic": {
       "best": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^3)",
-        "classification": "upper-tight"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^3)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "floyd-warshall": {
       "best": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^3)",
-        "classification": "upper-tight"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^3)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "quadratic-with-logarithmic-inner": {
@@ -770,9 +770,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "recursive-array-sum": {
@@ -794,9 +794,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "decreasing-recursion-linear-work": {
@@ -806,9 +806,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "recursive-binary-search": {
@@ -854,9 +854,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "half-plus-linear": {
@@ -866,9 +866,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "abstract-merge-sort": {
@@ -878,9 +878,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n log n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "merge": {
@@ -938,9 +938,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^1.584963)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "strassen-shape": {
@@ -950,9 +950,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2.807355)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "integer-square-root-recursion": {
@@ -986,9 +986,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(1.618034^n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "towers-of-hanoi": {
@@ -998,9 +998,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(2^n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "subset-enumeration": {
@@ -1010,9 +1010,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(2^n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "permutations": {

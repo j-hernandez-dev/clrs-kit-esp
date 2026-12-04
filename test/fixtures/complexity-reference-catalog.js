@@ -1204,8 +1204,8 @@ CRIBA(n)
         targetBlock: 5,
         knownUnsound: {
             scenarios: ["best"],
-            block: 2,
-            reason: "El mejor caso sintáctico toma la rama de si P[i] que no marca múltiplos, aunque P lo calcula el propio algoritmo: O(n) no acota Θ(n log log n)."
+            block: 3,
+            reason: "El mejor caso sintáctico toma la rama de si P[i] que no marca múltiplos, aunque P lo calcula el propio algoritmo: O(n) no acota Θ(n log log n). Requiere saber si la rama barata es alcanzable (controlabilidad)."
         }
     }),
 
@@ -1478,7 +1478,7 @@ ORDENA_MEZCLA(A[], p, r)
         },
         sizes: SIZES.linear,
         variables: size => ({ n: size, p: 0, r: size - 1 }),
-        targetBlock: 2
+        targetBlock: 4
     }),
     reference({
         id: "quicksort",

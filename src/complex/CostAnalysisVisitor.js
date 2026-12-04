@@ -38,6 +38,7 @@ import {
 import { analyzeGuiCosts } from "./gui/GuiCostAnalysis.js";
 import { buildCallCostExpression, collectCallCostExpressions } from "./CostCallExpressions.js";
 import { aggregateLoopIterations } from "./summation/LoopCostAggregation.js";
+import { haveUniformTightOrder } from "./asymptotic/UniformOrder.js";
 
 const C = Cost.symbol("c");
 
@@ -662,6 +663,32 @@ export class CostAnalysisVisitor extends ASTVisitor {
                         .scenarioCost
                         .evidence
             );
+        // Si ninguna rama sale de la función, todas continúan con las mismas
+        // instrucciones; y si además todas tienen el mismo orden ajustado, el
+        // máximo y el mínimo conservan ese orden sin importar qué rama se
+        // tome. Una rama con `retornar` omite lo que sigue, por lo que la suma
+        // secuencial sólo acota por arriba.
+        const sharedContinuation =
+            !branchesMayReturn(statement);
+        const fallthroughExpressions =
+            fallthrough == null
+                ? []
+                : [fallthrough];
+        const worstUniform =
+            sharedContinuation &&
+            haveUniformTightOrder([
+                ...expressions,
+                ...fallthroughExpressions
+            ]);
+        const bestUniform =
+            sharedContinuation &&
+            haveUniformTightOrder(
+                bestExpressions
+            );
+        const fallthroughConfidence =
+            fallthrough == null
+                ? []
+                : [ScenarioCostConfidence.EXACT];
         const scenarioCost =
             createScenarioCost({
                 best:
@@ -673,20 +700,48 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 worst:
                     blockExpression,
                 assumptions: [
-                    "Las rutas sintácticas se consideran potencialmente alcanzables hasta incorporar análisis de caminos.",
+                    ...(
+                        bestUniform && worstUniform
+                            ? []
+                            : [
+                                "Las rutas sintácticas se consideran potencialmente alcanzables hasta incorporar análisis de caminos."
+                            ]
+                    ),
                     ...branchAssumptions
                 ],
                 evidence: [
-                    "El mejor caso usa la ruta sintáctica de menor costo y el peor conserva el máximo histórico.",
+                    bestUniform && worstUniform
+                        ? "Todas las rutas tienen el mismo orden ajustado y continúan con las mismas instrucciones: el máximo y el mínimo conservan ese orden."
+                        : "El mejor caso usa la ruta sintáctica de menor costo y el peor conserva el máximo histórico.",
                     ...branchEvidence
                 ],
                 confidence: {
                     best:
-                        ScenarioCostConfidence
-                            .SYNTACTIC_BOUND,
+                        bestUniform
+                            ? combineScenarioConfidence([
+                                ...branches.map(
+                                    branch =>
+                                        branch
+                                            .scenarioCost
+                                            .confidence.best
+                                ),
+                                ...fallthroughConfidence
+                            ])
+                            : ScenarioCostConfidence
+                                .SYNTACTIC_BOUND,
                     worst:
-                        ScenarioCostConfidence
-                            .UPPER_BOUND
+                        worstUniform
+                            ? combineScenarioConfidence([
+                                ...branches.map(
+                                    branch =>
+                                        branch
+                                            .scenarioCost
+                                            .confidence.worst
+                                ),
+                                ...fallthroughConfidence
+                            ])
+                            : ScenarioCostConfidence
+                                .UPPER_BOUND
                 }
             });
 
@@ -788,19 +843,17 @@ export class CostAnalysisVisitor extends ASTVisitor {
                     ],
                 confidence: {
                     best:
-                        iterationAnalysis?.kind ===
-                            "unknown"
-                            ? ScenarioCostConfidence
-                                .UNKNOWN
-                            : body.scenarioCost
+                        loopConfidence(
+                            body.scenarioCost
                                 .confidence.best,
+                            iterationAnalysis
+                        ),
                     worst:
-                        iterationAnalysis?.kind ===
-                            "unknown"
-                            ? ScenarioCostConfidence
-                                .UNKNOWN
-                            : body.scenarioCost
-                                .confidence.worst
+                        loopConfidence(
+                            body.scenarioCost
+                                .confidence.worst,
+                            iterationAnalysis
+                        )
                 }
             });
         const costExpression =
@@ -977,19 +1030,17 @@ export class CostAnalysisVisitor extends ASTVisitor {
                     ],
                 confidence: {
                     best:
-                        iterationAnalysis?.kind ===
-                            "unknown"
-                            ? ScenarioCostConfidence
-                                .UNKNOWN
-                            : body.scenarioCost
+                        loopConfidence(
+                            body.scenarioCost
                                 .confidence.best,
+                            iterationAnalysis
+                        ),
                     worst:
-                        iterationAnalysis?.kind ===
-                            "unknown"
-                            ? ScenarioCostConfidence
-                                .UNKNOWN
-                            : body.scenarioCost
-                                .confidence.worst
+                        loopConfidence(
+                            body.scenarioCost
+                                .confidence.worst,
+                            iterationAnalysis
+                        )
                 }
             });
         const forNode =
@@ -1073,6 +1124,83 @@ function attachIterationAnalysis(
     );
 
     return node;
+}
+
+/**
+ * Confianza de un ciclo: no puede superar la de su número de iteraciones.
+ * Un conteo que sólo acota por arriba (salidas tempranas, caminos con pasos
+ * distintos) limita el ciclo a una cota superior.
+ */
+function loopConfidence(
+    bodyConfidence,
+    iterationAnalysis
+) {
+    if (
+        iterationAnalysis?.kind === "unknown" ||
+        bodyConfidence ===
+            ScenarioCostConfidence.UNKNOWN
+    ) {
+        return ScenarioCostConfidence.UNKNOWN;
+    }
+
+    const iterationsTight =
+        iterationAnalysis == null ||
+        (
+            (iterationAnalysis.boundKind ?? "tight") ===
+                "tight" &&
+            iterationAnalysis.pathAnalysis
+                ?.hasEarlyExit !== true
+        );
+
+    if (
+        iterationsTight ||
+        bodyConfidence ===
+            ScenarioCostConfidence.SYNTACTIC_BOUND
+    ) {
+        return bodyConfidence;
+    }
+
+    return ScenarioCostConfidence.UPPER_BOUND;
+}
+
+/**
+ * Indica si alguna rama del condicional puede salir de la función.
+ */
+function branchesMayReturn(statement) {
+    return [
+        statement.thenBlock?.statements,
+        ...(statement.elseIfBranches ?? []).map(
+            branch => branch.block?.statements
+        ),
+        statement.elseBlock?.statements
+    ].some(statements =>
+        containsReturn(statements ?? [])
+    );
+}
+
+function containsReturn(value) {
+    if (Array.isArray(value)) {
+        return value.some(containsReturn);
+    }
+
+    if (value == null || typeof value !== "object") {
+        return false;
+    }
+
+    if (value.type === NodeTypes.RETURN_STATEMENT) {
+        return true;
+    }
+
+    if (value.type === NodeTypes.FUNCTION_DECLARATION) {
+        return false;
+    }
+
+    return Object.entries(value).some(([key, item]) =>
+        key !== "location" &&
+        item != null &&
+        typeof item === "object" &&
+        containsReturn(item)
+    );
 }
 
 function combineScenarioConfidence(values) {

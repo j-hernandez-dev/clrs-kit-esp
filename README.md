@@ -1543,6 +1543,12 @@ Cada resultado indica además si se trata de:
 * una cota conservadora;
 * un resultado no determinado.
 
+El analizador presenta una cota ajustada (Θ) en tres situaciones:
+
+* **Ramas del mismo orden:** las ramas de un `si` tienen el mismo orden de crecimiento y ninguna sale con `retornar`. Por ejemplo, en el ordenamiento por selección cada comparación cuesta lo mismo tome la rama que tome, así que el algoritmo es Θ(n²) en ambos casos.
+* **Ciclos con número de iteraciones exacto:** un ciclo que puede terminar antes con `retornar` sólo admite una cota superior, porque podría hacer menos vueltas.
+* **El mejor caso encierra al peor:** el peor caso nunca es menor que el mejor. Si el mejor caso es Θ(f) y el peor es O(f), el peor también es Θ(f). Así se demuestra, por ejemplo, que las torres de Hanói son Θ(2ⁿ): para entradas grandes la recursión es inevitable.
+
 ## **Alcance del análisis**
 
 El análisis es deliberadamente conservador.

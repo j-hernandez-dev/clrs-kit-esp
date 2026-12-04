@@ -1,6 +1,6 @@
 import { createAsymptoticAnalysis } from "./AsymptoticAnalysis.js";
 import { analyzeAsymptoticConditions } from "./AsymptoticCondition.js";
-import { createUnknownOrder } from "./AsymptoticOrder.js";
+import { createUnknownOrder, orderKey } from "./AsymptoticOrder.js";
 import { createScenarioAsymptoticAnalysis } from "../scenario/index.js";
 import { recursiveBestUnknown } from "./RecursiveCostPolicy.js";
 import { attachNodeAnalysis, attachNodeScenarioAnalysis } from "./CostAnalysisMetadata.js";
@@ -36,7 +36,7 @@ function analyzeNodeScenarios(
     const bestRecurrence =
         node.bestRecurrenceAnalysis ??
         null;
-    const confidence = {
+    const scenarioConfidence = {
         ...cost.confidence,
         best:
             bestRecurrence?.tight === true &&
@@ -45,22 +45,82 @@ function analyzeNodeScenarios(
                 ? "exact"
                 : cost.confidence.best
     };
+    const enclosed = encloseWorstCase(
+        bestAnalysis,
+        worstAnalysis,
+        scenarioConfidence
+    );
 
     return createScenarioAsymptoticAnalysis({
         best: bestAnalysis,
         worst: worstAnalysis,
-        confidence,
+        confidence: enclosed.confidence,
         assumptions:
             cost.assumptions,
         evidence: [
             ...cost.evidence,
             ...(node
                 .recurrenceScenarioProfile
-                ?.evidence ?? [])
+                ?.evidence ?? []),
+            ...enclosed.evidence
         ],
         location:
             node.location
     });
+}
+
+/**
+ * El mejor caso nunca supera al peor caso con el mismo tamaño de entrada. Si
+ * el mejor caso es Θ(f) demostrado y el peor caso es O(f), el peor caso queda
+ * encerrado: también es Θ(f). La regla sólo fortalece la conclusión cuando
+ * ambas clasificaciones son órdenes completos del mismo término y la cota
+ * inferior no depende de condiciones que el peor caso no declare.
+ */
+function encloseWorstCase(
+    bestAnalysis,
+    worstAnalysis,
+    confidence
+) {
+    const unchanged = {
+        confidence,
+        evidence: []
+    };
+
+    if (
+        confidence.best !== "exact" ||
+        confidence.worst !== "upper-bound" ||
+        bestAnalysis?.order?.known !== true ||
+        worstAnalysis?.order?.known !== true ||
+        bestAnalysis.boundKind !== "tight" ||
+        worstAnalysis.boundKind !== "tight" ||
+        orderKey(bestAnalysis.order) !==
+            orderKey(worstAnalysis.order)
+    ) {
+        return unchanged;
+    }
+
+    const worstConditions = new Set(
+        worstAnalysis.assumptions ?? []
+    );
+
+    if (
+        !(bestAnalysis.assumptions ?? []).every(
+            condition =>
+                worstConditions.has(condition)
+        )
+    ) {
+        return unchanged;
+    }
+
+    return {
+        confidence: {
+            ...confidence,
+            worst: "exact"
+        },
+        evidence: [
+            `El mejor caso es ${bestAnalysis.notation.replace(/^O/u, "Θ")} y el peor caso no puede ser menor; como el peor caso es ${worstAnalysis.notation}, ambos tienen el mismo orden ajustado.`
+        ]
+    };
 }
 
 function createAnalysis(

@@ -50,6 +50,16 @@ flowchart TD
 4. causa estructurada para los casos aún no resueltos;
 5. actualización del corpus de cobertura.
 
+### Confianza por escenario: cuándo se afirma Θ
+
+Cada nodo del árbol de costo conserva una expresión de mejor y de peor caso y una confianza para cada una (`ScenarioCost`). La confianza decide si el informe presenta Θ, O, Ω o una cota estructural. Tres reglas sólidas permiten afirmar Θ sin conocer qué rama ejecuta cada entrada:
+
+1. **Ramas uniformes** (`CostAnalysisVisitor.ifStatement`). Si ninguna rama del `si` contiene `retornar`, todas continúan con las mismas instrucciones. Si además todas las rutas, incluida la falsa implícita, tienen el mismo orden ajustado (`haveUniformTightOrder`, en [`UniformOrder.js`](../../src/complex/asymptotic/UniformOrder.js)), el máximo y el mínimo conservan ese orden. Entonces la confianza del condicional es la combinación de la de sus ramas, en lugar de `upper-bound` (peor caso) y `syntactic-bound` (mejor caso). La clasificación no usa contexto: una llamada o un costo desconocido hace fallar la comparación.
+2. **Ciclos limitados por su conteo** (`loopConfidence`). La confianza de un ciclo no puede superar la de su número de iteraciones. Un conteo que sólo acota por arriba (salida temprana o caminos con pasos distintos) limita el ciclo a `upper-bound`, aunque su cuerpo sea uniforme.
+3. **Encierro del peor caso** (`encloseWorstCase`, en `CostTreeClassification`). El mejor caso nunca supera al peor con el mismo tamaño. Si el mejor caso es Θ(f) demostrado y el peor es O(f) con el mismo orden completo, el peor caso también es Θ(f). La regla exige que las condiciones de la cota inferior estén incluidas en las del peor caso. Así se resuelve el peor caso de las recursiones cuyo camino recursivo es forzado a escala (Hanói, Fibonacci, factorial, divide y vencerás).
+
+El mejor caso sintáctico (`syntactic-bound`) elige la ruta más barata de cada `si` sin comprobar que sea alcanzable. Por eso todavía puede subestimar el costo cuando la condición depende de datos calculados por el propio algoritmo, como en la criba de Eratóstenes. Corregirlo requiere el análisis de controlabilidad de las guardas.
+
 ### Semántica entera y no terminación
 
 `PISO` y `REDONDEA` producen enteros. La aproximación real de una actualización (`i · 0.5`) no distingue `PISO(i / 2)`, que alcanza 0, de `REDONDEA(i / 2)`, que se detiene en el punto fijo 1. Por eso las actualizaciones redondeadas se deciden con aritmética entera exacta en [`IntegerProgression.js`](../../src/complex/iteration/IntegerProgression.js):

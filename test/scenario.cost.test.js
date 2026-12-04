@@ -162,15 +162,78 @@ test("un si sin sino incorpora la ruta falsa implícita", () => {
         conditional.scenarioCost.worst,
         conditional.costExpression
     );
+    // Ambas rutas son constantes y continúan igual: el mínimo es ajustado.
     assert.equal(
         conditional
             .scenarioCost
             .confidence.best,
         ScenarioCostConfidence
-            .SYNTACTIC_BOUND
+            .EXACT
     );
     assert.equal(conditional.bestBigO, "O(1)");
     assert.equal(conditional.worstBigO, "O(1)");
+});
+
+test("las ramas de distinto orden o con retornar conservan cotas sintácticas", () => {
+    const [different, returning] = analyze([
+        "DISTINTO(n, x)",
+        "    si x > 0",
+        "        para i = 1 hasta n",
+        "            escribir i",
+        "SALE(n, x)",
+        "    si x > 0",
+        "        retornar 0",
+        "    escribir n"
+    ]).statementsCost.map(node =>
+        node.instructions[0].scenarioCost.confidence
+    );
+
+    assert.deepEqual(
+        { ...different },
+        {
+            best: ScenarioCostConfidence.SYNTACTIC_BOUND,
+            worst: ScenarioCostConfidence.UPPER_BOUND
+        }
+    );
+    // Aunque ambas rutas son constantes, retornar omite lo que sigue.
+    assert.deepEqual(
+        { ...returning },
+        {
+            best: ScenarioCostConfidence.SYNTACTIC_BOUND,
+            worst: ScenarioCostConfidence.UPPER_BOUND
+        }
+    );
+});
+
+test("un ciclo con salida temprana sólo acota por arriba aunque su cuerpo sea uniforme", () => {
+    const [early, full] = analyze([
+        "TEMPRANO(A[], x)",
+        "    i = 0",
+        "    mientras i < LONG(A)",
+        "        si A[i] == x",
+        "            retornar i",
+        "        i = i + 1",
+        "    retornar -1",
+        "COMPLETO(A[], x)",
+        "    c = 0",
+        "    para i = 0 hasta LONG(A) - 1",
+        "        si A[i] == x",
+        "            c = c + 1",
+        "    retornar c"
+    ]).statementsCost;
+
+    assert.equal(
+        early.scenarioAsymptoticAnalysis.confidence.worst,
+        "upper-bound"
+    );
+    assert.equal(
+        full.scenarioAsymptoticAnalysis.confidence.worst,
+        "exact"
+    );
+    assert.equal(
+        full.scenarioAsymptoticAnalysis.confidence.best,
+        "exact"
+    );
 });
 
 test("condicionales combinan mínimos y máximos sin alterar la fachada", () => {

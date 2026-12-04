@@ -81,9 +81,9 @@ const determinedCases = [
             "    retornar 0"
         ],
         expectedCurrentOutcome:
-            Outcome.UPPER_BOUND,
+            Outcome.EXACT,
         expectedNotation: "O(n)",
-        targetBlock: "baseline"
+        targetBlock: "scenario-bounds"
     }),
     coverageCase({
         id: "mixed-scc-upper-bound",
@@ -246,7 +246,7 @@ const determinedCases = [
             "    retornar TERCIOS(PISO(n / 3)) + 1"
         ],
         expectedCurrentOutcome:
-            Outcome.UPPER_BOUND,
+            Outcome.EXACT,
         expectedNotation: "O(log n)",
         resolvedCodes: [
             "CLRS_RECURRENCE_BASE_LATTICE_UNPROVEN"

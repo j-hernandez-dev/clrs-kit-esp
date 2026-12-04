@@ -237,7 +237,7 @@ test("las trayectorias sumadas y sus postestados producen órdenes demostrables"
     );
 });
 
-test("una recurrencia ajustada no fortalece una extracción sintáctica", () => {
+test("una recurrencia ajustada sólo se fortalece con un mejor caso demostrado", () => {
     const { report } = analyze([
         "LINEAL(n)",
         "    si n > 1",
@@ -249,10 +249,39 @@ test("una recurrencia ajustada no fortalece una extracción sintáctica", () => 
             .build(report);
     const worst = built.functions[0].worst;
 
+    // Para entradas grandes sólo el camino recursivo es alcanzable: el mejor
+    // caso es Θ(n) y encierra al peor caso, que es O(n).
     assert.equal(
         worst.recurrence.tight,
         true
     );
+    assert.equal(
+        worst.confidence,
+        "exact"
+    );
+    assert.equal(
+        worst.conclusion.operator,
+        "Θ"
+    );
+});
+
+test("sin un mejor caso demostrado la extracción sintáctica sigue siendo una cota superior", () => {
+    const { report } = analyze([
+        "OPCIONAL(n, detener)",
+        "    si n > 1",
+        "        si detener > 0",
+        "            retornar 0",
+        "        retornar OPCIONAL(n - 1, detener)",
+        "    retornar 0"
+    ]);
+    const worst =
+        new ComplexityReportBuilder()
+            .build(report)
+            .functions[0]
+            .worst;
+
+    // Una entrada puede evitar la recursión: el mejor caso no está demostrado
+    // y nada impide que el peor caso sea menor que la recurrencia.
     assert.equal(
         worst.confidence,
         "upper-bound"

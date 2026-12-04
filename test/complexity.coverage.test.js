@@ -140,11 +140,11 @@ test("la matriz mide el catálogo caracterizado y los pendientes", () => {
         summary.outcomes,
         {
             conditional: 10,
-            exact: 3,
+            exact: 5,
             "non-terminating": 2,
             "semantic-error": 1,
             "unknown": 11,
-            "upper-bound": 4
+            "upper-bound": 2
         }
     );
 });

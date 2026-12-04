@@ -4,6 +4,7 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+- Proved tight bounds (Θ) in three new situations. When every branch of an `if` has the same order and none returns, the bound is now tight, so selection, bubble and brute-force algorithms are Θ in both cases. When a loop's iteration count is exact, its bound is now tight. When the best case is proven Θ(f) and the worst case is O(f), the worst case is now Θ(f) as well; recursions whose recursive path is unavoidable for large inputs (Hanoi, Fibonacci, factorial, divide and conquer) are now Θ in their worst case. A loop that can exit early through `retornar` now yields only an upper bound, even when its body is uniform.
 - Decided rounded loop updates with exact integer arithmetic. `PISO` divisions that reach 0 (for example, counting digits or fast exponentiation) now terminate with a logarithmic cost instead of being reported as non-terminating. Updates that stall at a fixed point inside the guard, such as `REDONDEA(i / 2)` with `i > 0` or `PISO(i * 1.5)` starting from 1, are now reported as non-terminating with their witness value.
 - Non-termination is now claimed only with a witness. A real division that approaches 0 without reaching it is left undetermined, and exceeding the simulation limit no longer counts as non-termination.
 - Two unknown or opaque values are no longer treated as equal. Comparisons such as `A[i] == A[j]` no longer discard real paths, so a nested loop that returns early is no longer counted as a single iteration.

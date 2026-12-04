@@ -85,13 +85,15 @@ test("construye un informe serializable con escenarios, pasos y navegación", ()
         linear.worst.asymptotic.notation,
         "O(n)"
     );
+    // El mejor caso es Θ(n) por una recursión forzada a escala y el peor
+    // caso es O(n): el peor caso queda encerrado en Θ(n).
     assert.equal(
         linear.worst.conclusion.notation,
-        "O(n)"
+        "Θ(n)"
     );
     assert.equal(
         linear.worst.conclusion.kind,
-        "upper-bound"
+        "tight"
     );
     assert.equal(
         linear.worst.conclusion
@@ -246,10 +248,12 @@ test("expone el método y la seguridad de recurrencias avanzadas", () => {
             .asymptotic.latex,
         /\\log_\{2\}/
     );
+    // CUASI sólo puede seguir su camino recursivo para entradas grandes: el
+    // mejor caso es el mismo producto y encierra al peor caso.
     assert.match(
         quasiPolynomial
             .conclusion.latex,
-        /^\\mathcal\{O\}/
+        /^\\Theta/
     );
 });
 
