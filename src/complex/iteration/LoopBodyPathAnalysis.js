@@ -1,6 +1,7 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { areCostExpressionsEquivalent } from "../algebra/CostExpressionCanonicalizer.js";
+import { denotesDefiniteValue } from "../abstract-domain/index.js";
 import { createIterationPathAnalysis, IterationPathOutcome } from "./IterationPathAnalysis.js";
 import {
     identifierName,
@@ -643,6 +644,8 @@ export function evaluateBooleanCondition(
             expression.operator === "!="
         ) {
             const equivalent =
+                denotesDefiniteValue(left) &&
+                denotesDefiniteValue(right) &&
                 areCostExpressionsEquivalent(
                     left,
                     right

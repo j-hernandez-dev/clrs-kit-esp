@@ -50,6 +50,20 @@ flowchart TD
 4. causa estructurada para los casos aún no resueltos;
 5. actualización del corpus de cobertura.
 
+### Semántica entera y no terminación
+
+`PISO` y `REDONDEA` producen enteros. La aproximación real de una actualización (`i · 0.5`) no distingue `PISO(i / 2)`, que alcanza 0, de `REDONDEA(i / 2)`, que se detiene en el punto fijo 1. Por eso las actualizaciones redondeadas se deciden con aritmética entera exacta en [`IntegerProgression.js`](../../src/complex/iteration/IntegerProgression.js):
+
+- `LoopControlUpdates` conserva la expresión que cada camino asigna a la variable de control. `createControlUpdateFunction` evalúa cada expresión distinta con la semántica del runtime y le calcula una envolvente afín: `g(v) = k · v + e(v)`, con `e` acotado, para expresiones monótonas formadas por sumas, productos y cocientes por constantes, `PISO` y `REDONDEA`. Esto incluye composiciones anidadas como `PISO(PISO(i / 2) / 2)`.
+- Con inicio y límite numéricos, el ciclo se recorre exactamente. Con un extremo simbólico, la envolvente da un umbral a partir del cual la actualización avanza al menos una unidad, y se recorren los enteros por debajo de él. Si todos salen de la guarda, el ciclo termina. Si todos quedan en un ciclo dentro de ella, no termina. En cualquier otro caso, el resultado queda condicionado.
+- Si los caminos aplican actualizaciones redondeadas distintas, el ciclo termina sólo cuando ninguna elección de camino puede repetir un valor dentro de la guarda. El número de iteraciones se acota con el factor más lento.
+- La no terminación sólo se afirma con un testigo, que la evidencia publica: un punto fijo o ciclo dentro de la guarda (`i >= 0` con `PISO`), un valor límite que cumple la guarda (`i > -1` con `i / 2`) o un inicio que no puede avanzar (`i = 0` con `i · 2`). Una división real que se acerca a 0 sin alcanzarlo produce `CLRS_ITERATION_LIMIT_UNREACHABLE`: en el programa sólo terminaría por el límite de precisión del punto flotante. Superar el límite de simulación no se presenta como no terminación.
+- La suposición de positividad se omite cuando el extremo fijo es un número positivo y el simbólico crece con las entradas.
+
+En recurrencias, una llamada `F(PISO(m / b))` con b > 1 lleva cualquier entero positivo a otro menor y no negativo. Por eso un caso base exacto `m == 0` es compatible con la medida, como ya lo era con `F(m - 1)`. Una guarda de residuo `m % c == d`, con 0 ≤ d < c, se cumple tanto como su negación para medidas arbitrariamente grandes y no acota la recursión. Esto resuelve, por ejemplo, la exponenciación rápida.
+
+Dos expresiones idénticas sólo prueban igualdad si denotan un valor definido (`denotesDefiniteValue`). Dos lecturas desconocidas de un arreglo (`A[i] == A[j]`), dos llamadas a `ALEAT` o dos resultados de funciones del usuario no se consideran iguales. Antes de esta regla, un ciclo anidado con `si A[i] == A[j] retornar` se contaba como una sola iteración.
+
 ### Banco de referencia y oráculo empírico
 
 El catálogo de referencia mide cuántos algoritmos analiza correctamente el módulo y detecta afirmaciones falsas. Es la métrica de cualquier ampliación del analizador.

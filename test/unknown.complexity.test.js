@@ -27,8 +27,8 @@ test("cataloga todas las causas de O(?) sin incluir errores de API", () => {
             )
         );
 
-    assert.equal(definitions.length, 48);
-    assert.equal(codes.size, 48);
+    assert.equal(definitions.length, 49);
+    assert.equal(codes.size, 49);
     assert.equal(
         codes.has(
             "CLRS_INVALID_COST_EXPRESSION"

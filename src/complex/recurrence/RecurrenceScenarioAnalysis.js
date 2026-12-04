@@ -123,7 +123,8 @@ export function analyzeRecurrenceScenarios({
     const boundaryCompatible =
         isBoundaryCompatible(
             basePaths,
-            transitions
+            transitions,
+            measure
         );
     const unboundedRecursivePaths =
         recursivePaths.filter(path =>

@@ -4,6 +4,10 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+- Decided rounded loop updates with exact integer arithmetic. `PISO` divisions that reach 0 (for example, counting digits or fast exponentiation) now terminate with a logarithmic cost instead of being reported as non-terminating. Updates that stall at a fixed point inside the guard, such as `REDONDEA(i / 2)` with `i > 0` or `PISO(i * 1.5)` starting from 1, are now reported as non-terminating with their witness value.
+- Non-termination is now claimed only with a witness. A real division that approaches 0 without reaching it is left undetermined, and exceeding the simulation limit no longer counts as non-termination.
+- Two unknown or opaque values are no longer treated as equal. Comparisons such as `A[i] == A[j]` no longer discard real paths, so a nested loop that returns early is no longer counted as a single iteration.
+- Recursions that divide their measure with `PISO` now reach an exact base case at 0. Parity guards such as `n % 2 == 0` no longer block the recurrence.
 - Added a reference catalog of 83 algorithms with known best- and worst-case Θ orders, plus an empirical oracle that runs each one through the real JavaScript generator and counts executed steps. The test records the analyzer's current results as a baseline and fails on any new claim that contradicts the expected order or the measured growth. It found false claims in five entries, caused by three defects that are now tracked as known: non-termination reported for loops that divide down to 0 with `PISO`, a single iteration counted for nested loops that contain `retornar`, and a structural best case for the sieve of Eratosthenes that underestimates its cost.
 
 ## [2.0.6] - 2026-11-30

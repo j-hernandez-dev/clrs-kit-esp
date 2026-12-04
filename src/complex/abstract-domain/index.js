@@ -7,6 +7,7 @@ export {
     constantAbstractValue,
     createAbstractInterval,
     createAbstractValue,
+    denotesDefiniteValue,
     evaluateAbstractCostExpression,
     intersectIntervals,
     joinAbstractValues,

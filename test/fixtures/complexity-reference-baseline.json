@@ -8,29 +8,25 @@
       "best": {
         "theta": 30,
         "upper-tight": 12,
-        "upper-loose": 3,
+        "upper-loose": 4,
         "lower": 0,
-        "conditional": 8,
-        "unknown": 25,
+        "conditional": 11,
+        "unknown": 24,
         "unverifiable": 1,
-        "unsound": 4
+        "unsound": 1
       },
       "worst": {
         "theta": 19,
-        "upper-tight": 25,
+        "upper-tight": 28,
         "upper-loose": 1,
         "lower": 0,
-        "conditional": 8,
-        "unknown": 25,
+        "conditional": 11,
+        "unknown": 23,
         "unverifiable": 1,
-        "unsound": 4
+        "unsound": 0
       }
     },
     "unsound": [
-      "has-duplicates",
-      "halving-to-zero",
-      "count-digits",
-      "iterative-fast-power",
       "sieve-of-eratosthenes"
     ]
   },
@@ -265,14 +261,14 @@
     },
     "palindrome": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-loose"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-tight"
       }
     },
     "is-sorted": {
@@ -362,13 +358,13 @@
     "has-duplicates": {
       "best": {
         "outcome": "upper-bound",
-        "notation": "O(n)",
+        "notation": "O(n^2)",
         "classification": "upper-loose"
       },
       "worst": {
         "outcome": "upper-bound",
-        "notation": "O(n)",
-        "classification": "unsound"
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
       }
     },
     "matrix-sum": {
@@ -577,26 +573,26 @@
     },
     "halving-to-zero": {
       "best": {
-        "outcome": "non-terminating",
-        "notation": "O(?)",
-        "classification": "unsound"
+        "outcome": "conditional",
+        "notation": "O(log n)",
+        "classification": "conditional"
       },
       "worst": {
-        "outcome": "non-terminating",
-        "notation": "O(?)",
-        "classification": "unsound"
+        "outcome": "conditional",
+        "notation": "O(log n)",
+        "classification": "conditional"
       }
     },
     "count-digits": {
       "best": {
-        "outcome": "non-terminating",
-        "notation": "O(?)",
-        "classification": "unsound"
+        "outcome": "conditional",
+        "notation": "O(log n)",
+        "classification": "conditional"
       },
       "worst": {
-        "outcome": "non-terminating",
-        "notation": "O(?)",
-        "classification": "unsound"
+        "outcome": "conditional",
+        "notation": "O(log n)",
+        "classification": "conditional"
       }
     },
     "binary-search": {
@@ -625,14 +621,14 @@
     },
     "iterative-fast-power": {
       "best": {
-        "outcome": "non-terminating",
-        "notation": "O(?)",
-        "classification": "unsound"
+        "outcome": "conditional",
+        "notation": "O(log n)",
+        "classification": "conditional"
       },
       "worst": {
-        "outcome": "non-terminating",
-        "notation": "O(?)",
-        "classification": "unsound"
+        "outcome": "conditional",
+        "notation": "O(log n)",
+        "classification": "conditional"
       }
     },
     "iterative-sift-down": {
@@ -834,9 +830,9 @@
         "classification": "unknown"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "upper-bound",
+        "notation": "O(log n)",
+        "classification": "upper-tight"
       }
     },
     "recursive-sift-down": {

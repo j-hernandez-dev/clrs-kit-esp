@@ -336,6 +336,52 @@ export const unknownComplexityCorpus =
             targetOutcome:
                 Outcome.UPPER_BOUND,
             expectedFuture: "upper-bound"
+        }),
+        corpusCase({
+            id: "real-division-limit-unreachable",
+            name:
+                "división real que nunca alcanza cero",
+            source: [
+                "LIMITE_CERO(n)",
+                "    i = n",
+                "    mientras i > 0",
+                "        i = i / 2"
+            ],
+            expectedCurrentCodes: [
+                "CLRS_ASYMPTOTIC_UNKNOWN_COST",
+                "CLRS_ITERATION_LIMIT_UNREACHABLE"
+            ],
+            targetBlock:
+                "integer-semantics",
+            expectedCurrentOutcome:
+                Outcome.UNKNOWN,
+            targetOutcome:
+                Outcome.UNKNOWN,
+            expectedFuture:
+                "sin conclusión: con aritmética real no alcanza 0; PISO lo resuelve"
+        }),
+        corpusCase({
+            id: "equality-base-skipped",
+            name:
+                "caso base exacto que la división puede saltar",
+            source: [
+                "TRES(n)",
+                "    si n == 3",
+                "        retornar 0",
+                "    retornar TRES(PISO(n / 2))"
+            ],
+            expectedCurrentCodes: [
+                "CLRS_ASYMPTOTIC_RECURRENCE_UNRESOLVED",
+                "CLRS_RECURRENCE_BASE_LATTICE_UNPROVEN"
+            ],
+            targetBlock:
+                "integer-semantics",
+            expectedCurrentOutcome:
+                Outcome.UNKNOWN,
+            targetOutcome:
+                Outcome.UNKNOWN,
+            expectedFuture:
+                "sin conclusión: desde 8 la medida salta de 4 a 2 y no termina"
         })
     ]);
 

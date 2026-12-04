@@ -26,6 +26,7 @@ import {
     multiplicativeUpdate
 } from "./LoopAffineUpdate.js";
 import { numericValue } from "./LoopCostValues.js";
+import { createControlUpdateFunction } from "./IntegerProgression.js";
 
 function analyzeControlUpdates(
     body,
@@ -93,11 +94,13 @@ function analyzeControlUpdates(
         const transform = {};
 
         for (const variable of variables) {
+            const expression =
+                path.resolver.get(
+                    variable
+                );
             const affine =
                 affineUpdateFromExpression(
-                    path.resolver.get(
-                        variable
-                    ),
+                    expression,
                     variables
                 );
 
@@ -109,12 +112,20 @@ function analyzeControlUpdates(
                 );
             }
 
-            transform[variable] =
+            const variableUpdate =
                 affineForVariable(
                     affine,
                     variable,
                     variables
                 );
+
+            transform[variable] =
+                variableUpdate == null
+                    ? null
+                    : {
+                        ...variableUpdate,
+                        expression
+                    };
 
             if (
                 transform[variable] ==
@@ -921,6 +932,12 @@ export function findWhileControl(node, resolver) {
             continue;
         }
 
+        const variableUpdates =
+            result.transforms.map(
+                transform =>
+                    transform[variable]
+            );
+
         analyzed.push({
             variable,
             condition,
@@ -937,7 +954,20 @@ export function findWhileControl(node, resolver) {
             pathAnalysis:
                 result.pathAnalysis,
             updates:
-                collapsed.updates
+                collapsed.updates,
+            rounded:
+                variableUpdates.some(
+                    update =>
+                        update.rounded
+                ),
+            controlUpdate:
+                createControlUpdateFunction(
+                    variableUpdates.map(
+                        update =>
+                            update.expression
+                    ),
+                    variable
+                )
         });
     }
 

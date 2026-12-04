@@ -113,12 +113,12 @@ test("la matriz mide el catálogo caracterizado y los pendientes", () => {
     );
 
     assert.equal(summary.verified, true);
-    assert.equal(summary.cases, 26);
-    assert.equal(summary.catalog.total, 48);
-    assert.equal(summary.catalog.characterized, 17);
+    assert.equal(summary.cases, 31);
+    assert.equal(summary.catalog.total, 49);
+    assert.equal(summary.catalog.characterized, 19);
     assert.equal(summary.catalog.resolved, 4);
-    assert.equal(summary.catalog.unresolved, 13);
-    assert.equal(summary.catalog.pending, 30);
+    assert.equal(summary.catalog.unresolved, 15);
+    assert.equal(summary.catalog.pending, 29);
     assert.deepEqual(
         summary.catalog.resolvedCodes,
         [
@@ -139,12 +139,12 @@ test("la matriz mide el catálogo caracterizado y los pendientes", () => {
     assert.deepEqual(
         summary.outcomes,
         {
-            conditional: 9,
+            conditional: 10,
             exact: 3,
-            "non-terminating": 1,
+            "non-terminating": 2,
             "semantic-error": 1,
-            "unknown": 9,
-            "upper-bound": 3
+            "unknown": 11,
+            "upper-bound": 4
         }
     );
 });

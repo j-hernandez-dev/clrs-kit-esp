@@ -9,6 +9,10 @@ import {
     areCostExpressionsEquivalent,
     canonicalizeCostExpression
 } from "../algebra/CostExpressionCanonicalizer.js";
+import {
+    getStandardLibraryDefinition,
+    StandardLibrarySymbolicEffect
+} from "../../standard-library/StandardLibraryCatalog.js";
 
 export const AbstractSign =
     Object.freeze({
@@ -592,6 +596,64 @@ export function evaluateAbstractCostExpression(
     return evaluate(expression);
 }
 
+/**
+ * Indica si una expresión simbólica denota un único valor en el punto donde se
+ * evalúa. Las expresiones desconocidas, las textuales y las llamadas opacas o
+ * definidas por el usuario no lo hacen: su igualdad estructural no implica
+ * igualdad de valores.
+ *
+ * @param {object} expression
+ * @returns {boolean}
+ */
+export function denotesDefiniteValue(expression) {
+    requireCostExpression(expression);
+
+    switch (expression.kind) {
+        case CostExpressionKind.UNKNOWN:
+        case CostExpressionKind.RAW:
+        case CostExpressionKind.RECURRENCE:
+        case CostExpressionKind.EQUATION:
+            return false;
+        case CostExpressionKind.CALL: {
+            const effect =
+                getStandardLibraryDefinition(
+                    expression.name
+                )?.symbolicEffect.kind;
+
+            if (
+                effect == null ||
+                effect ===
+                    StandardLibrarySymbolicEffect
+                        .OPAQUE
+            ) {
+                return false;
+            }
+
+            break;
+        }
+        default:
+            break;
+    }
+
+    return Object.values(expression).every(value => {
+        if (Array.isArray(value)) {
+            return value.every(item =>
+                item == null ||
+                typeof item !== "object" ||
+                typeof item.kind !== "string" ||
+                denotesDefiniteValue(item)
+            );
+        }
+
+        return (
+            value == null ||
+            typeof value !== "object" ||
+            typeof value.kind !== "string" ||
+            denotesDefiniteValue(value)
+        );
+    });
+}
+
 export function joinAbstractValues(
     values,
     fallbackExpression = Cost.unknown()
@@ -666,10 +728,17 @@ export function compareAbstractValues(
         operator === "==" ||
         operator === "!="
     ) {
+        // Dos expresiones idénticas sólo prueban igualdad si denotan un valor
+        // definido: dos lecturas desconocidas (`?`), dos llamadas a ALEAT o
+        // dos resultados opacos pueden ser distintos aunque se escriban igual.
         const equal =
-            areCostExpressionsEquivalent(
-                left.expression,
-                right.expression
+            (
+                denotesDefiniteValue(left.expression) &&
+                denotesDefiniteValue(right.expression) &&
+                areCostExpressionsEquivalent(
+                    left.expression,
+                    right.expression
+                )
             ) || singletonEqual(
                 left.interval,
                 right.interval

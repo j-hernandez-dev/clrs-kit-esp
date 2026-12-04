@@ -305,7 +305,9 @@ export class LoopIterationAnalyzer {
             updateExact,
             updateBoundKind,
             pathAnalysis,
-            updates
+            updates,
+            controlUpdate = null,
+            rounded = false
         } = discovery.candidate;
 
         if (
@@ -361,7 +363,9 @@ export class LoopIterationAnalyzer {
             boundKind:
                 updateBoundKind,
             pathAnalysis,
-            updates
+            updates,
+            controlUpdate,
+            rounded
         });
     }
 }

@@ -190,6 +190,30 @@ test("mientras reconoce divisiones constantes como costo logarítmico", () => {
         analysis.exact,
         false
     );
+    // El límite 1 es positivo y el inicio n crece con la entrada: la fórmula
+    // vale para todo tamaño suficientemente grande sin suponer positividad.
+    assert.deepEqual(
+        analysis.assumptions,
+        []
+    );
+});
+
+test("la positividad sigue siendo un supuesto cuando ambos extremos son simbólicos", () => {
+    const ast =
+        parse([
+            "REDUCE(n, m)",
+            "    i = n",
+            "    mientras i > m",
+            "        i = i / 2"
+        ]);
+    const loop =
+        ast.statements[0]
+            .body.statements[1];
+    const analysis =
+        new IterationAnalysisService()
+            .analyze(ast)
+            .get(loop);
+
     assert.deepEqual(
         analysis.assumptions,
         [
@@ -301,7 +325,7 @@ test("los casos no demostrables conservan un motivo estructurado", () => {
         ],
         [
             zeroBoundAst,
-            "CLRS_ITERATION_NON_TERMINATING"
+            "CLRS_ITERATION_LIMIT_UNREACHABLE"
         ]
     ];
 

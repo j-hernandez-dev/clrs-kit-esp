@@ -19,6 +19,13 @@ import {
     RecurrenceInputAnalysisModel
 } from "./RecurrenceInputAnalysisModel.js";
 import {
+    CostExpressionKind
+} from "../algebra/CostExpression.js";
+import {
+    StandardLibrarySymbolicEffect,
+    getStandardLibraryDefinition
+} from "../../standard-library/StandardLibraryCatalog.js";
+import {
     analyzeRecurrenceScenarios
 } from "./RecurrenceScenarioAnalysis.js";
 
@@ -692,6 +699,10 @@ function combineRelations(relations) {
                     relation =>
                         relation.ratio
                 )
+            ),
+            floor: relations.every(
+                relation =>
+                    relation.floor === true
             )
         });
     }
@@ -768,17 +779,69 @@ function relationForCall(
     parameters,
     argumentsList
 ) {
-    return compareAffineReduction(
+    const relation = compareAffineReduction(
         measure.affine,
         substituteAffine(
             measure.affine,
             parameters,
             argumentsList
         )
-    ) ?? generalizedReductionForCall(
-        measure,
-        parameters,
-        argumentsList
+    );
+
+    if (relation == null) {
+        return generalizedReductionForCall(
+            measure,
+            parameters,
+            argumentsList
+        );
+    }
+
+    return relation.kind === "division" &&
+        floorsMeasuredArgument(
+            measure,
+            parameters,
+            argumentsList
+        )
+        ? Object.freeze({
+            ...relation,
+            floor: true
+        })
+        : relation;
+}
+
+/**
+ * Una división de la medida es entera cuando el argumento del parámetro medido
+ * es `PISO(...)`: entonces la medida recorre enteros no negativos y alcanza
+ * exactamente 0.
+ */
+function floorsMeasuredArgument(
+    measure,
+    parameters,
+    argumentsList
+) {
+    if (measure?.kind !== "parameter") {
+        return false;
+    }
+
+    let argument =
+        argumentsList[
+            parameters.indexOf(measure.parameter)
+        ];
+
+    while (argument?.kind === CostExpressionKind.GROUP) {
+        argument = argument.expression;
+    }
+
+    const effect =
+        argument?.kind === CostExpressionKind.CALL
+            ? getStandardLibraryDefinition(argument.name)
+                ?.symbolicEffect
+            : null;
+
+    return (
+        effect?.kind ===
+            StandardLibrarySymbolicEffect.ROUNDING &&
+        effect.direction === "floor"
     );
 }
 

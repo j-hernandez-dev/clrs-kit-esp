@@ -1259,6 +1259,15 @@ i = PISO(i / 2)
 i = REDONDEA(i / 2)
 ```
 
+`PISO` y `REDONDEA` producen números enteros, y el analizador lo tiene en cuenta. Con `PISO` la variable llega exactamente a 0, así que este ciclo termina en un número logarítmico de pasos:
+
+```clrs-es
+mientras n > 0
+    n = PISO(n / 10)
+```
+
+En cambio, `REDONDEA(1 / 2)` vale 1: con la guarda `i > 0` y la actualización `i = REDONDEA(i / 2)`, la variable se queda en 1 y el ciclo no termina. El analizador lo detecta e indica el valor en el que se queda. Sin redondeo, `i = i / 2` nunca alcanza 0, por lo que un ciclo `mientras i > 0` queda como **No determinado**. Si quieres trabajar con enteros, usa `PISO`.
+
 ## **Cuando el costo no puede determinarse**
 
 El analizador utiliza un criterio conservador.

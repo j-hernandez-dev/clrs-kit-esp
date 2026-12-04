@@ -194,6 +194,65 @@ const determinedCases = [
         ],
         targetBlock:
             "loop-trajectories"
+    }),
+    coverageCase({
+        id: "floor-division-to-zero",
+        name:
+            "división entera hasta cero",
+        source: [
+            "CONTAR_DIGITOS(n)",
+            "    c = 0",
+            "    mientras n > 0",
+            "        n = PISO(n / 10)",
+            "        c = c + 1",
+            "    retornar c"
+        ],
+        expectedCurrentOutcome:
+            Outcome.CONDITIONAL,
+        expectedNotation: "O(log n)",
+        resolvedCodes: [
+            "CLRS_ITERATION_NON_TERMINATING"
+        ],
+        targetBlock:
+            "integer-semantics"
+    }),
+    coverageCase({
+        id: "rounded-fixed-point",
+        name:
+            "punto fijo de REDONDEA dentro de la guarda",
+        source: [
+            "MITADES(n)",
+            "    i = n",
+            "    mientras i > 0",
+            "        i = REDONDEA(i / 2)"
+        ],
+        expectedCurrentOutcome:
+            Outcome.NON_TERMINATING,
+        expectedCurrentCodes: [
+            "CLRS_ASYMPTOTIC_UNKNOWN_COST",
+            "CLRS_ITERATION_NON_TERMINATING"
+        ],
+        targetBlock:
+            "integer-semantics"
+    }),
+    coverageCase({
+        id: "floor-recursion-equality-base",
+        name:
+            "recursión con PISO y caso base exacto en cero",
+        source: [
+            "TERCIOS(n)",
+            "    si n == 0",
+            "        retornar 0",
+            "    retornar TERCIOS(PISO(n / 3)) + 1"
+        ],
+        expectedCurrentOutcome:
+            Outcome.UPPER_BOUND,
+        expectedNotation: "O(log n)",
+        resolvedCodes: [
+            "CLRS_RECURRENCE_BASE_LATTICE_UNPROVEN"
+        ],
+        targetBlock:
+            "integer-semantics"
     })
 ];
 

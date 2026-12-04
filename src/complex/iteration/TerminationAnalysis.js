@@ -78,6 +78,7 @@ export function unresolvedTermination({
     code,
     message,
     pathAnalysis = null,
+    evidence = [],
     location = null
 }) {
     const status =
@@ -105,6 +106,7 @@ export function unresolvedTermination({
         code,
         message,
         pathAnalysis,
+        evidence,
         location
     });
 }

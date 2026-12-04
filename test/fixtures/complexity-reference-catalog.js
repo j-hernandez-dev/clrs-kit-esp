@@ -578,12 +578,7 @@ HAY_DUPLICADOS(A[])
             worst: size => [ascending(size)]
         },
         sizes: SIZES.quadratic,
-        targetBlock: 3,
-        knownUnsound: {
-            scenarios: ["worst"],
-            block: 1,
-            reason: "Un para interno cuyo cuerpo contiene si … retornar se cuenta como una sola iteración; el peor caso real es Θ(n²)."
-        }
+        targetBlock: 3
     }),
     reference({
         id: "matrix-sum",
@@ -909,7 +904,7 @@ DUPLICACION(n)
         expected: { best: "log n", worst: "log n" },
         input: size => [size],
         sizes: SIZES.logarithmic,
-        targetBlock: 1
+        targetBlock: 8
     }),
     reference({
         id: "tripling-loop",
@@ -924,7 +919,7 @@ TRIPLICACION(n)
         expected: { best: "log n", worst: "log n" },
         input: size => [size],
         sizes: SIZES.logarithmic,
-        targetBlock: 1
+        targetBlock: 8
     }),
     reference({
         id: "halving-to-one",
@@ -939,7 +934,7 @@ MITADES(n)
         expected: { best: "log n", worst: "log n" },
         input: size => [size],
         sizes: SIZES.logarithmic,
-        targetBlock: 1
+        targetBlock: 8
     }),
     reference({
         id: "halving-to-zero",
@@ -954,12 +949,7 @@ MITADES_HASTA_CERO(n)
         expected: { best: "log n", worst: "log n" },
         input: size => [size],
         sizes: SIZES.logarithmic,
-        targetBlock: 1,
-        knownUnsound: {
-            scenarios: ["best", "worst"],
-            block: 1,
-            reason: "La progresión multiplicativa con cota 0 se declara no terminante aunque PISO alcanza 0."
-        }
+        targetBlock: 8
     }),
     reference({
         id: "count-digits",
@@ -975,12 +965,7 @@ CONTAR_DIGITOS(n)
         expected: { best: "log n", worst: "log n" },
         input: size => [size],
         sizes: SIZES.logarithmic,
-        targetBlock: 1,
-        knownUnsound: {
-            scenarios: ["best", "worst"],
-            block: 1,
-            reason: "La progresión multiplicativa con cota 0 se declara no terminante aunque PISO alcanza 0."
-        }
+        targetBlock: 8
     }),
     reference({
         id: "binary-search",
@@ -1043,12 +1028,7 @@ POTENCIA_ITERATIVA(x, n)
         expected: { best: "log n", worst: "log n" },
         input: size => [1, size],
         sizes: SIZES.logarithmic,
-        targetBlock: 2,
-        knownUnsound: {
-            scenarios: ["best", "worst"],
-            block: 1,
-            reason: "La progresión multiplicativa con cota 0 se declara no terminante aunque PISO alcanza 0."
-        }
+        targetBlock: 8
     }),
     reference({
         id: "iterative-sift-down",
@@ -1109,7 +1089,7 @@ RAIZ_ENTERA(n)
         expected: { best: "n^0.5", worst: "n^0.5" },
         input: size => [size],
         sizes: Object.freeze([256, 4096, 65536, 1048576]),
-        targetBlock: 4
+        targetBlock: 8
     }),
     reference({
         id: "repeated-squaring",
@@ -1126,7 +1106,7 @@ CUADRADOS(n)
         expected: { best: "log log n", worst: "log log n" },
         input: size => [size],
         sizes: SIZES.doublyLogarithmic,
-        targetBlock: 4
+        targetBlock: 8
     }),
 
     // -----------------------------------------------------------------
@@ -1183,7 +1163,7 @@ GEOMETRICA(n)
         expected: { best: "n", worst: "n" },
         input: size => [size],
         sizes: SIZES.linear,
-        targetBlock: 5
+        targetBlock: 8
     }),
     reference({
         id: "two-phase-trajectory",
@@ -1200,7 +1180,7 @@ DOS_FASES(n)
         expected: { best: "n", worst: "n" },
         input: size => [size],
         sizes: SIZES.linear,
-        targetBlock: 5
+        targetBlock: 8
     }),
     reference({
         id: "sieve-of-eratosthenes",
@@ -1370,7 +1350,7 @@ POTENCIA_RAPIDA(x, n)
         expected: { best: "log n", worst: "log n" },
         input: size => [1, size],
         sizes: SIZES.logarithmic,
-        targetBlock: 2
+        targetBlock: 7
     }),
     reference({
         id: "recursive-sift-down",
@@ -1574,7 +1554,7 @@ RAIZ_RECURSIVA(n)
         expected: { best: "log log n", worst: "log log n" },
         input: size => [size],
         sizes: SIZES.doublyLogarithmic,
-        targetBlock: 1
+        targetBlock: 8
     }),
     reference({
         id: "heapsort",

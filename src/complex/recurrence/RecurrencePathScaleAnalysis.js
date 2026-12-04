@@ -251,6 +251,16 @@ function conditionPossibilitiesAtScale(
         );
     }
 
+    const residue = residueConditionAtScale(
+        node,
+        measure,
+        resolver
+    );
+
+    if (residue != null) {
+        return residue;
+    }
+
     const classification = conditionAtScale(
         node,
         measure,
@@ -272,6 +282,76 @@ function conditionPossibilitiesAtScale(
         classification.value,
         classification.related
     );
+}
+
+/**
+ * `(m + b) % c == d` con c >= 2 y 0 <= d < c, enteros: tanto la igualdad como
+ * su negación se cumplen para medidas m arbitrariamente grandes (cada residuo
+ * se repite cada c valores). Una guarda de paridad no acota la recursión.
+ */
+function residueConditionAtScale(
+    node,
+    measure,
+    resolver
+) {
+    if (
+        node?.type !== NodeTypes.BINARY_EXPRESSION ||
+        (node.operator !== "==" && node.operator !== "!=") ||
+        measure?.affine == null
+    ) {
+        return null;
+    }
+
+    const [modulo, residue] =
+        node.left?.type === NodeTypes.BINARY_EXPRESSION &&
+        node.left.operator === "%"
+            ? [node.left, node.right]
+            : node.right?.type === NodeTypes.BINARY_EXPRESSION &&
+                node.right.operator === "%"
+                ? [node.right, node.left]
+                : [null, null];
+
+    if (modulo == null) {
+        return null;
+    }
+
+    const dividend = affineFromAst(modulo.left, resolver);
+    const divisor = constantFromAst(modulo.right, resolver);
+    const value = constantFromAst(residue, resolver);
+    const relation = dividend == null
+        ? null
+        : proportionalToMeasure(dividend, measure.affine);
+
+    if (
+        relation == null ||
+        Math.abs(relation.scale - 1) >= EPSILON ||
+        !Number.isInteger(normalizeZero(relation.offset)) ||
+        !Number.isInteger(divisor) ||
+        divisor < 2 ||
+        !Number.isInteger(value) ||
+        value < 0 ||
+        value >= divisor
+    ) {
+        return null;
+    }
+
+    return {
+        related: true,
+        understood: true,
+        canTrue: true,
+        canFalse: true
+    };
+}
+
+function constantFromAst(node, resolver) {
+    const affine = affineFromAst(node, resolver);
+
+    return affine != null &&
+        Object.values(affine.coefficients).every(coefficient =>
+            Math.abs(coefficient) < EPSILON
+        )
+        ? normalizeZero(affine.constant)
+        : null;
 }
 
 function definiteCondition(value, related) {
@@ -332,7 +412,8 @@ export function pathBoundaryKind(
 
 export function isBoundaryCompatible(
     basePaths,
-    transitions
+    transitions,
+    measure = null
 ) {
     if (
         basePaths.some(path =>
@@ -353,8 +434,11 @@ export function isBoundaryCompatible(
         return false;
     }
 
-    return (
-        transitions.length > 0 &&
+    if (transitions.length === 0) {
+        return false;
+    }
+
+    if (
         transitions.every(transition =>
             transition?.kind ===
                 "decrement" &&
@@ -362,7 +446,81 @@ export function isBoundaryCompatible(
                 transition.amount - 1
             ) < EPSILON
         )
+    ) {
+        return true;
+    }
+
+    // PISO(m / b), b > 1, lleva cualquier entero positivo a un entero menor y
+    // no negativo: la medida termina exactamente en 0 sin saltarlo.
+    return (
+        transitions.every(transition =>
+            transition?.kind === "division" &&
+            transition.floor === true &&
+            transition.ratio > 0 &&
+            transition.ratio < 1 &&
+            Math.abs(transition.offset ?? 0) < EPSILON
+        ) &&
+        equalityBoundaryValues(
+            basePaths,
+            measure
+        ).has(0)
     );
+}
+
+/**
+ * Valores de la medida en los que un camino base se detiene por igualdad
+ * (`medida == c`).
+ */
+function equalityBoundaryValues(basePaths, measure) {
+    const values = new Set();
+
+    if (measure?.affine == null) {
+        return values;
+    }
+
+    for (const path of basePaths) {
+        if (path.boundaryKind !== "equality") {
+            continue;
+        }
+
+        for (const constraint of path.constraints ?? []) {
+            const condition = constraint.condition;
+            const equality =
+                condition?.type === NodeTypes.BINARY_EXPRESSION &&
+                (
+                    (condition.operator === "==" && constraint.truth) ||
+                    (condition.operator === "!=" && !constraint.truth)
+                );
+
+            if (!equality) {
+                continue;
+            }
+
+            const left = affineFromAst(condition.left);
+            const right = affineFromAst(condition.right);
+
+            if (left == null || right == null) {
+                continue;
+            }
+
+            const relation = proportionalToMeasure(
+                addAffine(left, scaleAffine(right, -1)),
+                measure.affine
+            );
+
+            if (relation != null) {
+                values.add(
+                    normalizeZero(-relation.offset / relation.scale)
+                );
+            }
+        }
+    }
+
+    return values;
+}
+
+function normalizeZero(value) {
+    return Math.abs(value) < EPSILON ? 0 : value;
 }
 
 function measureBoundaryKind(node, measure) {
