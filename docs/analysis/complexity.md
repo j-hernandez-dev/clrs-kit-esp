@@ -69,7 +69,23 @@ El mínimo sintáctico de cada `si` no es una cota sólida del mejor caso: puede
 - **Conclusiones** (`boundByWitnesses`). El mejor caso es el costo del testigo más barato (`boundedBest`, que reemplaza al mínimo sintáctico en el resumen de la función). Es Θ cuando la cota inferior de toda ejecución (`boundedLower`) alcanza su orden. Si no tiene un orden conocido, se comunica esa cota inferior (Ω). El peor caso pasa a Θ cuando el costo mínimo de algún testigo alcanza su cota superior.
 - **Llamadas.** Las cotas inferiores resuelven las llamadas con el escenario `lower`: el resumen `lower` del llamado si no es recursivo, su mejor caso si es una recursión con mejor caso demostrado, y su costo constante en otro caso.
 
-Así se demuestran, por ejemplo, la búsqueda lineal (Θ(1) / Θ(n)), el mejor caso de inserción (Θ(n)), la burbuja con bandera (mejor caso Θ(n)) y el mejor caso del ordenamiento por montículos (Θ(n)). Los testigos son constantes, por lo que no producen comparaciones estrictas verdaderas entre elementos del pool. El peor caso de inserción (Θ(n²)) o el mejor caso de un palíndromo necesitarían testigos ordenados o con valores distintos.
+Así se demuestran, por ejemplo, la búsqueda lineal (Θ(1) / Θ(n)), el mejor caso de inserción (Θ(n)), la burbuja con bandera (mejor caso Θ(n)) y el mejor caso del ordenamiento por montículos (Θ(n)).
+
+### Testigos ordenados y hechos sobre índices
+
+Los testigos constantes no producen comparaciones estrictas verdaderas entre elementos. Para los arreglos de entrada que la función sólo lee (no los escribe, no los pasa a otra función ni les crea un alias), hay dos testigos más: **ascendente** (`A[k] = H + k`) y **descendente** (`A[k] = H + LONG(A) - 1 - k`), con `H` mayor que todo literal. Sus valores son distintos, así que comparar dos elementos equivale a comparar sus índices.
+
+Los índices se comparan con un **contexto de hechos** ([`FactContext.js`](../../src/complex/scenario/FactContext.js)) que el visitante propaga en orden de ejecución:
+
+- definiciones afines, como `n = LONG(A)` o, al entrar a un `para`, `i = 0`;
+- la guarda de cada ciclo al inicio de su cuerpo, la condición de un `si` en su rama verdadera y las negaciones de las anteriores en las demás;
+- el avance de un `para` (`j ≥ i + 1` en `para j = i + 1 hasta ...`).
+
+Asignar o leer una variable elimina los hechos que la mencionan, y al entrar a un ciclo se eliminan los de toda variable que el ciclo asigna. Lo que el contexto no decide se combina con el razonamiento a escala de las medidas.
+
+Además, la **primera vuelta** de un ciclo se especializa ([`FirstIteration.js`](../../src/complex/scenario/FirstIteration.js)): si con los valores iniciales la primera vuelta sale de la función con seguridad, el ciclo cuesta a lo más una vuelta. Así, en la detección de duplicados, el ciclo interno de la primera vuelta del externo (`i = 0`) entra y, con un testigo constante, retorna.
+
+Con esto, el palíndromo y la comprobación de orden tienen mejor caso Θ(1) y la detección de duplicados, Θ(1) / Θ(n²). El peor caso de inserción (Θ(n²)) sigue acotado sólo por arriba: el arreglo se escribe, y demostrarlo exige seguir de dónde viene cada valor desplazado.
 
 ### Semántica entera y no terminación
 

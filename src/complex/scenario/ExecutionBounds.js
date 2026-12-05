@@ -159,13 +159,16 @@ export function alternativePaths(paths) {
  *   Costo total del ciclo para un número de iteraciones y un costo de cuerpo;
  *   `side` indica si se construye la cota inferior o la superior.
  * @param {object} options.body Cotas del cuerpo por oráculo.
+ * @param {(oracle: object) => boolean} [options.firstIterationExits]
+ *   Si la primera vuelta, cuando ocurre, sale de la función con seguridad.
  */
 export function loopExecutionBounds(
     oracles,
     {
         iterationsFor,
         costWith,
-        body
+        body,
+        firstIterationExits = () => false
     }
 ) {
     return createExecutionBounds(oracles, oracle => {
@@ -187,7 +190,10 @@ export function loopExecutionBounds(
                 ? costWith(one, bodyPath.low, "low")
                 : costWith(zero, zero, "low");
 
-        if (bodyPath.exit === ExecutionExit.ALWAYS) {
+        if (
+            bodyPath.exit === ExecutionExit.ALWAYS ||
+            firstIterationExits(oracle)
+        ) {
             return {
                 low: firstIteration,
                 high: costWith(

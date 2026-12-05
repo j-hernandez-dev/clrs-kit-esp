@@ -410,7 +410,7 @@ ES_PALINDROMO(A[])
         },
         sizes: SIZES.linear,
         targetBlock: 3,
-        notes: "El mejor caso requiere un testigo con valores distintos (A[0] != A[n - 1]); los testigos constantes no lo producen."
+        notes: "El mejor caso usa un testigo ordenado y la guarda i < j para afirmar A[i] != A[j]."
     }),
     reference({
         id: "is-sorted",
@@ -429,7 +429,7 @@ ESTA_ORDENADO(A[])
         },
         sizes: SIZES.linear,
         targetBlock: 3,
-        notes: "El mejor caso requiere un testigo ordenado (A[0] > A[1])."
+        notes: "El mejor caso usa el testigo descendente: A[i - 1] > A[i] en la primera vuelta."
     }),
 
     // -----------------------------------------------------------------
@@ -456,7 +456,7 @@ INSERCION(A[])
         },
         sizes: SIZES.quadratic,
         targetBlock: 3,
-        notes: "El peor caso requiere un testigo de orden (arreglo descendente) y seguir los desplazamientos."
+        notes: "El peor caso requiere un testigo descendente que sobreviva a las escrituras: hay que seguir la procedencia de los valores desplazados (bloque 3b-2)."
     }),
     reference({
         id: "selection-sort",
@@ -528,7 +528,7 @@ BURBUJA_BANDERA(A[])
         },
         sizes: SIZES.quadratic,
         targetBlock: 3,
-        notes: "El peor caso requiere acotar el número de pasadas, que depende de que cada pasada ordene un elemento."
+        notes: "El peor caso requiere acotar el número de pasadas, que depende de que cada pasada ordene un elemento (bloque 3b-2)."
     }),
     reference({
         id: "triangular-loops",
@@ -584,7 +584,7 @@ HAY_DUPLICADOS(A[])
         },
         sizes: SIZES.quadratic,
         targetBlock: 3,
-        notes: "El mejor caso requiere especializar el ciclo interno a la primera vuelta del externo; el peor, un testigo con valores distintos."
+        notes: "El mejor caso especializa la primera vuelta del ciclo externo; el peor usa un testigo ascendente con j >= i + 1."
     }),
     reference({
         id: "matrix-sum",

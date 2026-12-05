@@ -2,13 +2,13 @@
   "version": 1,
   "summary": {
     "entries": 83,
-    "thetaBoth": 43,
-    "thetaBothPercent": 51.8,
+    "thetaBoth": 46,
+    "thetaBothPercent": 55.4,
     "scenarios": {
       "best": {
-        "theta": 47,
+        "theta": 50,
         "upper-tight": 1,
-        "upper-loose": 3,
+        "upper-loose": 0,
         "lower": 2,
         "conditional": 14,
         "unknown": 15,
@@ -16,8 +16,8 @@
         "unsound": 0
       },
       "worst": {
-        "theta": 45,
-        "upper-tight": 4,
+        "theta": 46,
+        "upper-tight": 3,
         "upper-loose": 1,
         "lower": 0,
         "conditional": 11,
@@ -259,9 +259,9 @@
     },
     "palindrome": {
       "best": {
-        "outcome": "upper-bound",
-        "notation": "O(n)",
-        "classification": "upper-loose"
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
       },
       "worst": {
         "outcome": "exact",
@@ -271,9 +271,9 @@
     },
     "is-sorted": {
       "best": {
-        "outcome": "upper-bound",
-        "notation": "O(n)",
-        "classification": "upper-loose"
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
       },
       "worst": {
         "outcome": "exact",
@@ -355,14 +355,14 @@
     },
     "has-duplicates": {
       "best": {
-        "outcome": "upper-bound",
-        "notation": "O(n)",
-        "classification": "upper-loose"
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "matrix-sum": {

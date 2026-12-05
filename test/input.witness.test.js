@@ -7,6 +7,11 @@ import {
     analyzeFunctionInputs,
     createInputWitnessOracles
 } from "../src/complex/scenario/InputWitness.js";
+import {
+    FactContext,
+    subtractAffine,
+    toAffine
+} from "../src/complex/scenario/FactContext.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { parseAsymptoticNotation } from "./support/AsymptoticNotation.js";
@@ -33,6 +38,33 @@ const LINEAR_SEARCH = [
     "        si A[i] == x",
     "            retornar i",
     "    retornar -1"
+];
+const PALINDROME = [
+    "ES_PALINDROMO(A[])",
+    "    i = 0",
+    "    j = LONG(A) - 1",
+    "    mientras i < j",
+    "        si A[i] != A[j]",
+    "            retornar FALSO",
+    "        i = i + 1",
+    "        j = j - 1",
+    "    retornar VERDAD"
+];
+const IS_SORTED = [
+    "ESTA_ORDENADO(A[])",
+    "    para i = 1 hasta LONG(A) - 1",
+    "        si A[i - 1] > A[i]",
+    "            retornar FALSO",
+    "    retornar VERDAD"
+];
+const HAS_DUPLICATES = [
+    "HAY_DUPLICADOS(A[])",
+    "    n = LONG(A)",
+    "    para i = 0 hasta n - 1",
+    "        para j = i + 1 hasta n - 1",
+    "            si A[i] == A[j]",
+    "                retornar VERDAD",
+    "    retornar FALSO"
 ];
 
 test("el análisis de entradas separa valores copiados, escalares libres y medidas", () => {
@@ -62,6 +94,172 @@ test("el análisis de entradas separa valores copiados, escalares libres y medid
 
     assert.deepEqual([...pure.poolArrays], ["A"]);
     assert.deepEqual([...pure.poolVariables], ["clave"]);
+    // INSERCION escribe A: sus elementos no conservan un orden por posición.
+    assert.deepEqual([...pure.readOnlyArrays], []);
+
+    const readOnly = analyzeFunctionInputs(parse([
+        "F(A[], B[], C[])",
+        "    D = B",
+        "    C[0] = A[0]",
+        "    retornar A[1]"
+    ]).statements[0]);
+
+    // B tiene un alias y C se escribe; sólo A se lee.
+    assert.deepEqual([...readOnly.readOnlyArrays], ["A"]);
+});
+
+test("el contexto de hechos decide con definiciones, guardas y medidas a escala", () => {
+    const isMeasure = name => name === "LONG(A)";
+    const affine = text => toAffine(expression(text));
+    const context = FactContext.empty()
+        .assign(expression("n"), expression("LONG(A)"))
+        .assign(expression("i"), expression("0"));
+
+    // n = LONG(A) e i = 0: `i < n - 1` vale para entradas grandes.
+    assert.equal(
+        context.decide("<", subtractAffine(affine("i"), affine("n - 1")), isMeasure),
+        true
+    );
+
+    const guarded = FactContext.empty().assume(expression("i < j"));
+
+    assert.equal(guarded.decide("!=", affine("i - j"), isMeasure), true);
+    assert.equal(guarded.decide("<=", affine("i - j"), isMeasure), true);
+    assert.equal(guarded.decide("<", affine("i + 1 - j"), isMeasure), null);
+
+    // Asignar una variable elimina los hechos que la mencionan.
+    const moved = guarded.assign(expression("i"), expression("i + 1"));
+
+    assert.equal(moved.decide("!=", affine("i - j"), isMeasure), null);
+
+    // Una negación aporta el hecho complementario.
+    const negated = FactContext.empty().assume(expression("no (j <= i)"));
+
+    assert.equal(negated.decide(">", affine("j - i"), isMeasure), true);
+});
+
+test("los testigos ordenados comparan elementos por la posición de sus índices", () => {
+    const declaration = parse([
+        "F(A[])",
+        "    n = LONG(A)",
+        "    para i = 1 hasta n - 1",
+        "        si A[i - 1] > A[i]",
+        "            escribir 1",
+        "        si A[i] == A[n - 1]",
+        "            escribir 2",
+        "        si A[i] > 3",
+        "            escribir 3"
+    ]).statements[0];
+    const conditions = declaration.body.statements[1].body.statements
+        .map(statement => statement.condition);
+    const oracles = Object.fromEntries(
+        createInputWitnessOracles(declaration)
+            .map(oracle => [oracle.id, oracle])
+    );
+    const inLoop = FactContext.empty()
+        .assume(expression("i >= 1"))
+        .assume(expression("i <= n - 1"));
+    const evaluate = (id, context) =>
+        conditions.map(condition =>
+            oracles[id].evaluate(condition, context)
+        );
+
+    assert.deepEqual(
+        evaluate("orden-ascendente", inLoop),
+        [false, null, true]
+    );
+    assert.deepEqual(
+        evaluate("orden-descendente", inLoop),
+        [true, null, true]
+    );
+    // Con `i < n - 1` los índices de la segunda comparación difieren.
+    assert.deepEqual(
+        evaluate(
+            "orden-ascendente",
+            inLoop.assume(expression("i < n - 1"))
+        ),
+        [false, false, true]
+    );
+});
+
+test("palíndromo, comprobación de orden y duplicados obtienen Θ con testigos ordenados", () => {
+    for (const [lines, best, worst] of [
+        [PALINDROME, "O(1)", "O(n)"],
+        [IS_SORTED, "O(1)", "O(n)"],
+        [HAS_DUPLICATES, "O(1)", "O(n^2)"]
+    ]) {
+        assert.deepEqual(
+            scenario(lines, "best"),
+            { outcome: "exact", notation: best },
+            lines[0]
+        );
+        assert.deepEqual(
+            scenario(lines, "worst"),
+            { outcome: "exact", notation: worst },
+            lines[0]
+        );
+    }
+});
+
+test("los testigos ordenados no se usan cuando los hechos no alcanzan", () => {
+    // El ciclo interno empieza en i: A[i] == A[j] es verdadera en su primera
+    // vuelta, así que el peor caso real es Θ(1) y no puede afirmarse Θ(n²).
+    assert.notDeepEqual(
+        scenario([
+            "F(A[])",
+            "    n = LONG(A)",
+            "    para i = 0 hasta n - 1",
+            "        para j = i hasta n - 1",
+            "            si A[i] == A[j]",
+            "                retornar 1",
+            "    retornar 0"
+        ], "worst"),
+        { outcome: "exact", notation: "O(n^2)" }
+    );
+
+    // Copiar elementos rompe el orden por posición: no hay mejor caso Θ(1).
+    for (const lines of [
+        [
+            "F(A[])",
+            "    para i = 1 hasta LONG(A) - 1",
+            "        A[i] = A[i - 1]",
+            "        si A[i - 1] > A[i]",
+            "            retornar 1",
+            "    retornar 0"
+        ],
+        [
+            "F(A[])",
+            "    B = A",
+            "    B[0] = 5",
+            "    para i = 1 hasta LONG(A) - 1",
+            "        si A[i - 1] > A[i]",
+            "            retornar 1",
+            "    retornar 0"
+        ]
+    ]) {
+        assert.deepEqual(
+            scenario(lines, "best"),
+            { outcome: "upper-bound", notation: "O(n)" },
+            lines[2]
+        );
+    }
+
+    // i avanza antes de comparar: en la primera vuelta i = 1 y j = n - 1
+    // difieren, pero en general no se sabe si i < j.
+    assert.deepEqual(
+        scenario([
+            "F(A[])",
+            "    i = 0",
+            "    j = LONG(A) - 1",
+            "    mientras i < j",
+            "        i = i + 1",
+            "        si A[i] != A[j]",
+            "            retornar 1",
+            "        j = j - 1",
+            "    retornar 0"
+        ], "worst"),
+        { outcome: "exact", notation: "O(n)" }
+    );
 });
 
 test("cada testigo decide las comparaciones que controla y deja el resto abiertas", () => {
@@ -239,6 +437,34 @@ test("el oráculo empírico confirma los testigos constantes", async () => {
         "consistent"
     );
 });
+
+test("el oráculo empírico confirma los testigos ordenados", async () => {
+    const sizes = [16, 64, 256];
+    const ascending = size => [Array.from({ length: size }, (_, k) => k)];
+    const descending = size => [
+        Array.from({ length: size }, (_, k) => size - k)
+    ];
+    const growth = async (lines, input, notation) =>
+        checkGrowth({
+            measurements: await measureSteps(
+                await compileMeasuredFunction(lines, lines[0].split("(")[0]),
+                { sizes, input }
+            ),
+            notation: parseAsymptoticNotation(notation),
+            variables: size => ({ n: size }),
+            direction: "tight"
+        }).verdict;
+
+    assert.equal(await growth(IS_SORTED, descending, "1"), "consistent");
+    assert.equal(await growth(PALINDROME, ascending, "1"), "consistent");
+    assert.equal(await growth(HAS_DUPLICATES, ascending, "n^2"), "consistent");
+});
+
+function expression(text) {
+    const { ast } = parseSource(`F(A[])\n    x = ${text}`);
+
+    return ast.statements[0].body.statements[0].right;
+}
 
 function parse(lines) {
     const { ast } = parseSource(lines.join("\n"));

@@ -1,4 +1,11 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import {
+    FactContext,
+    isConstant,
+    lengthSymbol,
+    scaleAffine,
+    subtractAffine
+} from "./FactContext.js";
 
 /**
  * Entradas testigo para el mejor y el peor caso.
@@ -22,21 +29,32 @@ import { NodeTypes } from "../../ast/core/NodeTypes.js";
  * ejecución. Una comparación entre valores del pool, escalares libres y
  * literales tiene entonces el mismo resultado en cada evaluación.
  *
- * Las comparaciones entre medidas de entrada (parámetros usados como tamaños,
- * longitudes de arreglos) se deciden a escala: para entradas grandes `n > 0`
- * es verdadera. Cualquier otra comparación queda indeterminada.
+ * Los testigos ordenados (ascendente y descendente) asignan a cada arreglo de
+ * entrada que la función sólo lee valores distintos que dependen de la
+ * posición: `A[k] = H + k` o `A[k] = H + LONG(A) - 1 - k`, con `H` mayor que
+ * cualquier literal. Una comparación entre dos de esos elementos se decide
+ * comparando sus índices con los hechos del contexto (guardas, rangos de
+ * ciclos, definiciones como `n = LONG(A)`).
+ *
+ * Las comparaciones entre expresiones afines (medidas de entrada, variables
+ * con hechos conocidos) se deciden con el contexto y a escala: para entradas
+ * grandes `n > 0` es verdadera. Cualquier otra comparación queda
+ * indeterminada.
  */
 
 export const NO_WITNESS_ID = "none";
 
-const READ_ONLY_CALLS = new Set(["LONG"]);
+export const READ_ONLY_CALL_NAMES = Object.freeze(["LONG"]);
+
+const READ_ONLY_CALLS = new Set(READ_ONLY_CALL_NAMES);
 
 const OFFSET = 10;
 
 /**
  * @param {object} functionNode Declaración de función del AST.
- * @returns {ReadonlyArray<{ id: string, label: string, evaluate: (condition: object) => boolean | null }>}
- *   El primer oráculo (`none`) no fija valores de entrada: sólo decide a escala.
+ * @returns {ReadonlyArray<{ id: string, label: string, evaluate: (condition: object, context?: FactContext) => boolean | null }>}
+ *   El primer oráculo (`none`) no fija valores de entrada: sólo decide con el
+ *   contexto y a escala.
  */
 export function createInputWitnessOracles(functionNode) {
     const facts = analyzeFunctionInputs(functionNode);
@@ -68,6 +86,32 @@ export function createInputWitnessOracles(functionNode) {
                         {
                             pool: poolValue,
                             scalar: poolValue + delta,
+                            flag: flagValue
+                        }
+                    )
+                );
+            }
+        }
+    }
+
+    if (facts.readOnlyArrays.size > 0) {
+        for (const [orderLabel, order] of [
+            ["ascendente", 1],
+            ["descendente", -1]
+        ]) {
+            for (const [flagLabel, flagValue] of flags) {
+                oracles.push(
+                    createOracle(
+                        [
+                            `orden-${orderLabel}`,
+                            ...(flagLabel == null ? [] : [`banderas-${flagLabel}`])
+                        ].join("-"),
+                        `arreglos de lectura en orden ${orderLabel} con valores distintos` +
+                            (flagLabel == null ? "" : ` y banderas ${flagLabel}`),
+                        facts,
+                        {
+                            order,
+                            pool: high,
                             flag: flagValue
                         }
                     )
@@ -154,6 +198,15 @@ export function analyzeFunctionInputs(functionNode) {
 
     const poolArrays = new Set(
         [...arrayParameters].filter(name => !calledArrays.has(name))
+    );
+    const readOnlyArrays = new Set(
+        [...poolArrays].filter(name =>
+            !readTargets.has(name) &&
+            assignments.every(assignment =>
+                targetName(assignment.left) !== name &&
+                !isIdentifier(assignment.right, name)
+            )
+        )
     );
     const poolVariables = new Set();
 
@@ -251,6 +304,7 @@ export function analyzeFunctionInputs(functionNode) {
 
     return Object.freeze({
         arrayParameters,
+        readOnlyArrays,
         poolArrays,
         poolVariables,
         freeScalars,
@@ -265,22 +319,23 @@ function createOracle(id, label, facts, values) {
     return Object.freeze({
         id,
         label,
-        evaluate: condition => evaluateCondition(condition, facts, values)
+        evaluate: (condition, context = FactContext.empty()) =>
+            evaluateCondition(condition, facts, values, context)
     });
 }
 
-function evaluateCondition(node, facts, values) {
+function evaluateCondition(node, facts, values, context) {
     switch (node?.type) {
         case NodeTypes.GROUP_EXPRESSION:
-            return evaluateCondition(node.expression, facts, values);
+            return evaluateCondition(node.expression, facts, values, context);
         case NodeTypes.LOGICAL_NOT: {
-            const operand = evaluateCondition(node.operand, facts, values);
+            const operand = evaluateCondition(node.operand, facts, values, context);
 
             return operand == null ? null : !operand;
         }
         case NodeTypes.LOGICAL_EXPRESSION: {
-            const left = evaluateCondition(node.left, facts, values);
-            const right = evaluateCondition(node.right, facts, values);
+            const left = evaluateCondition(node.left, facts, values, context);
+            const right = evaluateCondition(node.right, facts, values, context);
 
             if (node.operator === "&&") {
                 return left === false || right === false
@@ -310,8 +365,11 @@ function evaluateCondition(node, facts, values) {
             return COMPARISONS.has(node.operator)
                 ? compareTerms(
                     node.operator,
-                    termValue(node.left, facts, values),
-                    termValue(node.right, facts, values)
+                    termValue(node.left, facts, values, context),
+                    termValue(node.right, facts, values, context),
+                    facts,
+                    values,
+                    context
                 )
                 : null;
         default:
@@ -322,39 +380,81 @@ function evaluateCondition(node, facts, values) {
 const COMPARISONS = new Set(["<", "<=", ">", ">=", "==", "!="]);
 
 /**
- * Valor de un operando: finito (pool, escalar libre o literal) o una medida
- * afín de las entradas que crece sin límite.
+ * Valor de un operando:
+ *
+ * - `finite`: un número fijo (valor del pool o escalar libre de un testigo
+ *   constante, o una constante);
+ * - `position`: un elemento de un arreglo de sólo lectura bajo un testigo
+ *   ordenado, identificado por su índice afín;
+ * - `affine`: una expresión afín en variables y medidas.
  */
-function termValue(node, facts, values) {
-    if (
-        isPoolValue(node, facts.poolArrays, facts.poolVariables)
-    ) {
-        return values == null ? null : finite(values.pool);
+function termValue(node, facts, values, context) {
+    const ordered = values?.order != null;
+
+    if (ordered) {
+        const position = positionOf(node, facts, context);
+
+        if (position != null) {
+            return position;
+        }
+    }
+
+    if (isPoolValue(node, facts.poolArrays, facts.poolVariables)) {
+        return values == null || ordered ? null : finite(values.pool);
     }
 
     if (
         node?.type === NodeTypes.IDENTIFIER &&
         facts.freeScalars.has(node.name)
     ) {
-        return values == null ? null : finite(values.scalar);
+        return values == null || ordered ? null : finite(values.scalar);
     }
 
-    const affine = sizeAffine(node, facts);
+    if (
+        node?.type === NodeTypes.IDENTIFIER &&
+        facts.freeFlags.has(node.name)
+    ) {
+        return null;
+    }
+
+    const affine = context.affineOf(node);
 
     if (affine == null) {
         return null;
     }
 
-    return Object.keys(affine.coefficients).length === 0
+    return isConstant(affine)
         ? finite(affine.constant)
-        : { kind: "measure", affine };
+        : { kind: "affine", affine };
+}
+
+function positionOf(node, facts, context) {
+    let current = node;
+
+    while (current?.type === NodeTypes.GROUP_EXPRESSION) {
+        current = current.expression;
+    }
+
+    if (
+        current?.type !== NodeTypes.ACCESS ||
+        current.indexes?.length !== 1 ||
+        !facts.readOnlyArrays.has(current.identifier?.name)
+    ) {
+        return null;
+    }
+
+    const index = context.affineOf(current.indexes[0]);
+
+    return index == null
+        ? null
+        : { kind: "position", index };
 }
 
 function finite(value) {
     return { kind: "finite", value };
 }
 
-function compareTerms(operator, left, right) {
+function compareTerms(operator, left, right, facts, values, context) {
     if (left == null || right == null) {
         return null;
     }
@@ -363,29 +463,40 @@ function compareTerms(operator, left, right) {
         return compareNumbers(operator, left.value, right.value);
     }
 
-    const difference = subtractAffine(
-        asAffine(left),
-        asAffine(right)
-    );
-    const signs = new Set(
-        Object.values(difference.coefficients)
-            .filter(value => value !== 0)
-            .map(Math.sign)
-    );
+    const isMeasure = name => isInputMeasure(name, facts);
 
-    if (signs.size === 0) {
-        return compareNumbers(operator, difference.constant, 0);
+    if (left.kind === "position" || right.kind === "position") {
+        if (left.kind === "position" && right.kind === "position") {
+            // Los valores difieren en `order · (i - j)`.
+            return context.decide(
+                operator,
+                scaleAffine(
+                    subtractAffine(left.index, right.index),
+                    values.order
+                ),
+                isMeasure
+            );
+        }
+
+        // Todo elemento ordenado vale al menos H, mayor que las constantes
+        // menores que H.
+        const other = left.kind === "position" ? right : left;
+
+        if (other.kind !== "finite" || other.value >= values.pool) {
+            return null;
+        }
+
+        return compareNumbers(
+            operator,
+            left.kind === "position" ? 1 : -1,
+            0
+        );
     }
 
-    if (signs.size > 1) {
-        return null;
-    }
-
-    // Para entradas grandes la diferencia tiende a ±∞.
-    return compareNumbers(
+    return context.decide(
         operator,
-        [...signs][0] > 0 ? Infinity : -Infinity,
-        0
+        subtractAffine(asAffine(left), asAffine(right)),
+        isMeasure
     );
 }
 
@@ -409,106 +520,23 @@ function compareNumbers(operator, left, right) {
 }
 
 function asAffine(term) {
-    return term.kind === "measure"
+    return term.kind === "affine"
         ? term.affine
         : { coefficients: {}, constant: term.value };
 }
 
-function subtractAffine(left, right) {
-    const coefficients = { ...left.coefficients };
-
-    for (const [name, value] of Object.entries(right.coefficients)) {
-        coefficients[name] = (coefficients[name] ?? 0) - value;
-    }
-
-    return {
-        coefficients,
-        constant: left.constant - right.constant
-    };
-}
-
 /**
- * Forma afín de una expresión sobre medidas de entrada (parámetros usados como
- * tamaños y LONG de arreglos de entrada) y literales.
+ * Medidas de entrada: parámetros usados como tamaños y longitudes de los
+ * arreglos de entrada. Crecen sin límite con la entrada.
  */
-function sizeAffine(node, facts) {
-    switch (node?.type) {
-        case NodeTypes.NUMBER_LITERAL: {
-            const value = Number(node.value);
-
-            return Number.isFinite(value)
-                ? { coefficients: {}, constant: value }
-                : null;
-        }
-        case NodeTypes.IDENTIFIER:
-            return facts.sizeParameters.has(node.name)
-                ? { coefficients: { [node.name]: 1 }, constant: 0 }
-                : null;
-        case NodeTypes.GROUP_EXPRESSION:
-            return sizeAffine(node.expression, facts);
-        case NodeTypes.UNARY: {
-            const operand = sizeAffine(node.operand ?? node.argument, facts);
-
-            return operand == null || node.operator !== "-"
-                ? null
-                : scaleAffine(operand, -1);
-        }
-        case NodeTypes.FUNCTION_CALL: {
-            const argument = node.arguments?.[0];
-
-            return node.identifier?.name === "LONG" &&
-                node.arguments?.length === 1 &&
-                argument?.type === NodeTypes.IDENTIFIER &&
-                facts.arrayParameters.has(argument.name)
-                ? {
-                    coefficients: { [`LONG(${argument.name})`]: 1 },
-                    constant: 0
-                }
-                : null;
-        }
-        case NodeTypes.BINARY_EXPRESSION: {
-            const left = sizeAffine(node.left, facts);
-            const right = sizeAffine(node.right, facts);
-
-            if (left == null || right == null) {
-                return null;
-            }
-
-            if (node.operator === "+") {
-                return subtractAffine(left, scaleAffine(right, -1));
-            }
-
-            if (node.operator === "-") {
-                return subtractAffine(left, right);
-            }
-
-            if (node.operator === "*") {
-                if (Object.keys(left.coefficients).length === 0) {
-                    return scaleAffine(right, left.constant);
-                }
-
-                if (Object.keys(right.coefficients).length === 0) {
-                    return scaleAffine(left, right.constant);
-                }
-            }
-
-            return null;
-        }
-        default:
-            return null;
+function isInputMeasure(name, facts) {
+    if (facts.sizeParameters.has(name)) {
+        return true;
     }
-}
 
-function scaleAffine(affine, factor) {
-    return {
-        coefficients: Object.fromEntries(
-            Object.entries(affine.coefficients).map(([name, value]) => [
-                name,
-                value * factor
-            ])
-        ),
-        constant: affine.constant * factor
-    };
+    return [...facts.arrayParameters].some(array =>
+        lengthSymbol(array) === name
+    );
 }
 
 function isPoolValue(node, poolArrays, poolVariables) {

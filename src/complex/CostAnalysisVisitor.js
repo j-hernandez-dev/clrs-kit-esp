@@ -49,8 +49,22 @@ import {
 } from "./scenario/ExecutionBounds.js";
 import {
     analyzeFunctionInputs,
-    createInputWitnessOracles
+    createInputWitnessOracles,
+    READ_ONLY_CALL_NAMES
 } from "./scenario/InputWitness.js";
+import {
+    assignedVariables,
+    changedSymbols,
+    FactContext,
+    lengthSymbol,
+    resizedArrays,
+    scaleAffine,
+    subtractAffine,
+    toAffine
+} from "./scenario/FactContext.js";
+import { exitsOnFirstIteration } from "./scenario/FirstIteration.js";
+
+const READ_ONLY_CALLS = new Set(READ_ONLY_CALL_NAMES);
 
 const C = Cost.symbol("c");
 
@@ -137,6 +151,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
             createInputWitnessOracles(null).slice(0, 1);
         this.inputFacts =
             analyzeFunctionInputs(null);
+        this.factContext =
+            FactContext.empty();
         this.functionSemanticSummaryAnalysis =
             this.functionSemanticSummaryAnalyzer
                 .analyze(ast);
@@ -260,17 +276,21 @@ export class CostAnalysisVisitor extends ASTVisitor {
     functionsDeclaration(statement) {
         const previousOracles = this.oracles;
         const previousFacts = this.inputFacts;
+        const previousContext = this.factContext;
 
         this.oracles =
             createInputWitnessOracles(statement);
         this.inputFacts =
             analyzeFunctionInputs(statement);
+        this.factContext =
+            FactContext.empty();
 
         try {
             return this.buildFunctionNode(statement);
         } finally {
             this.oracles = previousOracles;
             this.inputFacts = previousFacts;
+            this.factContext = previousContext;
         }
     }
 
@@ -449,12 +469,73 @@ export class CostAnalysisVisitor extends ASTVisitor {
     }
 
     buildInstructions(statements = []) {
-        return this.visitMany(
+        const reachable =
             statements.filter(statement =>
                 this.controlFlowAnalysis
                     ?.isReachable(statement) ??
                 true
-            )
+            );
+
+        return reachable.map(statement => {
+            const node = this.visit(statement);
+
+            this.advanceFacts(statement);
+
+            return node;
+        });
+    }
+
+    /**
+     * Actualiza los hechos después de ejecutar una instrucción simple. Las
+     * instrucciones compuestas (`si`, ciclos) ya dejaron su propio contexto
+     * de salida.
+     */
+    advanceFacts(statement) {
+        if (
+            statement?.type === NodeTypes.IF_STATEMENT ||
+            statement?.type === NodeTypes.WHILE_STATEMENT ||
+            statement?.type === NodeTypes.FOR_STATEMENT
+        ) {
+            return;
+        }
+
+        const resized =
+            [...resizedArrays(
+                statement,
+                this.inputFacts.arrayParameters,
+                READ_ONLY_CALLS
+            )].map(lengthSymbol);
+        const context =
+            statement?.type === NodeTypes.ASSIGNMENT
+                ? this.factContext.assign(
+                    statement.left,
+                    statement.right
+                )
+                : this.factContext.kill(
+                    assignedVariables(statement)
+                );
+
+        this.factContext = context.kill(resized);
+    }
+
+    /**
+     * Símbolos cuyos hechos deja de valer un fragmento (un cuerpo de ciclo,
+     * las ramas de un `si`).
+     */
+    changedIn(node) {
+        return changedSymbols(
+            node,
+            this.inputFacts.arrayParameters,
+            READ_ONLY_CALLS
+        );
+    }
+
+    /**
+     * Oráculos que evalúan las condiciones con un contexto de hechos fijo.
+     */
+    oraclesIn(context) {
+        return this.oracles.map(oracle =>
+            bindOracle(oracle, context)
         );
     }
 
@@ -622,6 +703,12 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 ifConditionCalls
             );
         let branchNumber = 1;
+        const factsBefore = this.factContext;
+        const previousConditions = [];
+
+        this.factContext =
+            factsBefore.assume(statement.condition);
+        previousConditions.push(statement.condition);
 
         const ifBranch =
             this.buildBlockNode(
@@ -658,6 +745,13 @@ export class CostAnalysisVisitor extends ASTVisitor {
                         ...accumulatedConditionCalls
                     ]
                 );
+            this.factContext =
+                assumeAll(
+                    factsBefore,
+                    previousConditions.map(negateCondition)
+                ).assume(elseIf.condition);
+            previousConditions.push(elseIf.condition);
+
             const branch =
                 this.buildBlockNode(
                     "ElseIfStatement",
@@ -686,6 +780,12 @@ export class CostAnalysisVisitor extends ASTVisitor {
                         ...accumulatedConditionCalls
                     ]
                 );
+            this.factContext =
+                assumeAll(
+                    factsBefore,
+                    previousConditions.map(negateCondition)
+                );
+
             const branch =
                 this.buildBlockNode(
                     "ElseStatement",
@@ -840,10 +940,15 @@ export class CostAnalysisVisitor extends ASTVisitor {
             )
         ];
 
+        this.factContext =
+            factsBefore.kill(
+                this.changedIn(statement)
+            );
+
         attachExecutionBounds(
             ifBlock,
             alternativeExecutionBounds(
-                this.oracles,
+                this.oraclesIn(factsBefore),
                 [
                     ...branches.map((branch, index) => ({
                         condition:
@@ -917,7 +1022,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
         headerCost,
         statements,
         iterationAnalysis = null,
-        statement = null
+        statement = null,
+        contexts = null
     ) {
         const body =
             this.buildBlock(statements);
@@ -994,7 +1100,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
                             : headerCost,
                         bodyExpression,
                         iterationAnalysis
-                    )
+                    ),
+                contexts
             );
 
         attachExecutionBounds(node, executionBounds);
@@ -1027,6 +1134,23 @@ export class CostAnalysisVisitor extends ASTVisitor {
             this.buildInstructionExpression(
                 statement.condition
             );
+        const factsBefore = this.factContext;
+        const invariant =
+            factsBefore.kill(
+                this.changedIn(statement)
+            );
+        const contexts = {
+            entry: factsBefore,
+            invariant,
+            first:
+                factsBefore.assume(
+                    statement.condition
+                )
+        };
+
+        this.factContext =
+            invariant.assume(statement.condition);
+
         const loop =
             this.buildLoopNode(
                 NodeTypes.WHILE_STATEMENT,
@@ -1037,8 +1161,11 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 conditionCost,
                 statement.body.statements,
                 iterationAnalysis,
-                statement
+                statement,
+                contexts
             );
+
+        this.factContext = invariant;
         const block =
             this.blockNodeFactory(
                 "WhileBlock",
@@ -1124,10 +1251,40 @@ export class CostAnalysisVisitor extends ASTVisitor {
             this.buildInstructionExpression(
                 statement.increment
             );
+        const factsBefore = this.factContext;
+        const initialized =
+            factsBefore.assign(
+                statement.initializer?.left,
+                statement.initializer?.right
+            );
+        const changed = this.changedIn(statement);
+        const invariant = initialized.kill(changed);
+        const contexts = {
+            entry: initialized,
+            invariant,
+            first:
+                initialized.assume(
+                    statement.condition
+                )
+        };
+
+        this.factContext =
+            invariant
+                .withInequalities(
+                    forProgressFacts(
+                        statement,
+                        factsBefore,
+                        changed
+                    )
+                )
+                .assume(statement.condition);
+
         const body =
             this.buildBlock(
                 statement.body.statements
             );
+
+        this.factContext = invariant;
         const fullExpression =
             this.buildForExpression(
                 initializerCost,
@@ -1218,7 +1375,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
                         bodyExpression,
                         iterationAnalysis
                     );
-                }
+                },
+                contexts
             );
 
         attachExecutionBounds(forNode, forBounds);
@@ -1310,7 +1468,19 @@ export class CostAnalysisVisitor extends ASTVisitor {
         );
     }
 
-    loopBounds(statement, iterationAnalysis, body, costWith) {
+    loopBounds(
+        statement,
+        iterationAnalysis,
+        body,
+        costWith,
+        contexts = null
+    ) {
+        const facts = contexts ?? {
+            entry: FactContext.empty(),
+            invariant: FactContext.empty(),
+            first: null
+        };
+
         return loopExecutionBounds(
             this.oracles,
             {
@@ -1318,7 +1488,25 @@ export class CostAnalysisVisitor extends ASTVisitor {
                     this.iterationsFor(
                         statement,
                         iterationAnalysis,
-                        oracle
+                        oracle,
+                        facts
+                    ),
+                // Si la primera vuelta sale de la función con seguridad, el
+                // ciclo cuesta a lo más una vuelta.
+                firstIterationExits: oracle =>
+                    facts.first != null &&
+                    statement?.body != null &&
+                    exitsOnFirstIteration(
+                        statement.body.statements,
+                        oracle,
+                        facts.first,
+                        {
+                            changedIn: node => this.changedIn(node),
+                            isReachable: node =>
+                                this.controlFlowAnalysis
+                                    ?.isReachable(node) ??
+                                true
+                        }
                     ),
                 costWith,
                 body
@@ -1330,13 +1518,20 @@ export class CostAnalysisVisitor extends ASTVisitor {
      * Iteraciones de un ciclo bajo un oráculo: mínimo, máximo y si se sabe
      * que entra al menos una vez.
      */
-    iterationsFor(statement, analysis, oracle) {
+    iterationsFor(statement, analysis, baseOracle, contexts) {
         const zero = Cost.constant(0);
         const one = Cost.constant(1);
+        // Las condiciones que valen en toda vuelta se evalúan sólo con los
+        // hechos que el ciclo no modifica.
+        const oracle =
+            bindOracle(baseOracle, contexts.invariant);
         const entry =
             statement?.condition == null
                 ? null
-                : oracle.evaluate(statement.condition);
+                : baseOracle.evaluate(
+                    statement.condition,
+                    contexts.entry
+                );
 
         if (entry === false) {
             return { low: zero, high: zero, atLeastOne: false };
@@ -1416,6 +1611,79 @@ export class CostAnalysisVisitor extends ASTVisitor {
             scenarioCost
         );
     }
+}
+
+/**
+ * Hechos de avance de un `para`: con incremento positivo la variable nunca
+ * baja de su valor inicial (y con negativo nunca sube), siempre que el cuerpo
+ * no la asigne ni cambie lo que mide su valor inicial.
+ */
+function forProgressFacts(statement, factsBefore, changed) {
+    const variable = statement.initializer?.left;
+    const increment = statement.increment;
+
+    if (
+        variable?.type !== NodeTypes.IDENTIFIER ||
+        increment?.left?.type !== NodeTypes.IDENTIFIER ||
+        increment.left.name !== variable.name ||
+        assignedVariables(statement.body).has(variable.name)
+    ) {
+        return [];
+    }
+
+    const start = factsBefore.affineOf(statement.initializer.right);
+    const step = toAffine(increment.right);
+
+    if (start == null || step == null) {
+        return [];
+    }
+
+    const stepCoefficients = Object.entries(step.coefficients);
+
+    if (
+        stepCoefficients.length !== 1 ||
+        stepCoefficients[0][0] !== variable.name ||
+        stepCoefficients[0][1] !== 1 ||
+        step.constant === 0 ||
+        Object.keys(start.coefficients).some(name => changed.has(name))
+    ) {
+        return [];
+    }
+
+    const difference = subtractAffine(
+        { coefficients: { [variable.name]: 1 }, constant: 0 },
+        start
+    );
+
+    return [{
+        affine: step.constant > 0
+            ? difference
+            : scaleAffine(difference, -1),
+        strict: false
+    }];
+}
+
+function bindOracle(oracle, context) {
+    return Object.freeze({
+        id: oracle.id,
+        label: oracle.label,
+        evaluate: condition =>
+            oracle.evaluate(condition, context)
+    });
+}
+
+function negateCondition(condition) {
+    return {
+        type: NodeTypes.LOGICAL_NOT,
+        operand: condition
+    };
+}
+
+function assumeAll(context, conditions) {
+    return conditions.reduce(
+        (current, condition) => current.assume(condition),
+        context
+    );
 }
 
 function attachExecutionBounds(node, bounds) {
