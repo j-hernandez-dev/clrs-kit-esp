@@ -1,5 +1,6 @@
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
-import { IterationProgression } from "./IterationAnalysis.js";
+import { createIterationAnalysis, IterationProgression } from "./IterationAnalysis.js";
+import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { analyzeRelationalLoop } from "./RelationalLoopAnalysis.js";
 import { analyzeNonlinearLoop } from "./NonlinearLoopAnalysis.js";
 import {
@@ -128,23 +129,26 @@ export class LoopIterationAnalyzer {
                 condition.bound
             );
 
-        return analyzeProgression({
-            node,
-            variable,
-            condition,
-            update,
-            start: startValue.expression,
-            bound: boundValue.expression,
-            startValue,
-            boundValue,
-            updateExact:
-                !bodyPaths.hasEarlyExit,
-            boundKind:
-                bodyPaths.hasEarlyExit
-                    ? "upper"
-                    : "tight",
-            pathAnalysis: bodyPaths
-        });
+        return withExitFreeTightness(
+            analyzeProgression({
+                node,
+                variable,
+                condition,
+                update,
+                start: startValue.expression,
+                bound: boundValue.expression,
+                startValue,
+                boundValue,
+                updateExact:
+                    !bodyPaths.hasEarlyExit,
+                boundKind:
+                    bodyPaths.hasEarlyExit
+                        ? "upper"
+                        : "tight",
+                pathAnalysis: bodyPaths
+            }),
+            true
+        );
     }
 
     analyzeWhile(node, resolver) {
@@ -282,17 +286,30 @@ export class LoopIterationAnalyzer {
             );
 
         if (discovery.candidate == null) {
-            return createUnknownIteration(
-                node,
-                discovery.code,
-                discovery.message,
-                null,
-                {
-                    pathAnalysis:
-                        discovery
-                            .pathAnalysis ??
-                        bodyPaths
-                }
+            const conjunction =
+                this.analyzeConjunction(
+                    node,
+                    resolver
+                );
+
+            if (conjunction != null) {
+                return conjunction;
+            }
+
+            return withEntryGuard(
+                createUnknownIteration(
+                    node,
+                    discovery.code,
+                    discovery.message,
+                    null,
+                    {
+                        pathAnalysis:
+                            discovery
+                                .pathAnalysis ??
+                            bodyPaths
+                    }
+                ),
+                conditionValue
             );
         }
 
@@ -368,6 +385,92 @@ export class LoopIterationAnalyzer {
             rounded
         });
     }
+
+    /**
+     * `mientras a y b y ...`: si alguno de los átomos, como guarda única,
+     * tiene un número de iteraciones demostrado, el ciclo completo itera a lo
+     * sumo esa cantidad, porque los demás átomos sólo pueden detenerlo antes.
+     */
+    analyzeConjunction(node, resolver) {
+        const atoms = conjunctionAtoms(node.condition);
+
+        if (atoms.length < 2) {
+            return null;
+        }
+
+        for (const atom of atoms) {
+            const partial = this.analyzeWhile(
+                {
+                    ...node,
+                    condition: atom
+                },
+                resolver
+            );
+
+            if (
+                partial.kind === "unknown" ||
+                partial.guard != null
+            ) {
+                continue;
+            }
+
+            return createIterationAnalysis({
+                ...partial,
+                exact: false,
+                boundKind: "upper",
+                exitFreeTight: false,
+                guard: Object.freeze({
+                    kind: "conjunction",
+                    controlAtom: atom,
+                    atoms: Object.freeze([...atoms]),
+                    controlIterations:
+                        partial.iterations,
+                    controlTight:
+                        partial.exitFreeTight === true
+                })
+            });
+        }
+
+        return null;
+    }
+}
+
+function conjunctionAtoms(condition) {
+    let node = condition;
+
+    while (node?.type === NodeTypes.GROUP_EXPRESSION) {
+        node = node.expression;
+    }
+
+    if (
+        node?.type === NodeTypes.LOGICAL_EXPRESSION &&
+        node.operator === "&&"
+    ) {
+        return [
+            ...conjunctionAtoms(node.left),
+            ...conjunctionAtoms(node.right)
+        ];
+    }
+
+    return node == null ? [] : [node];
+}
+
+function withExitFreeTightness(analysis, exitFreeTight) {
+    return analysis.kind === "unknown"
+        ? analysis
+        : createIterationAnalysis({
+            ...analysis,
+            exitFreeTight
+        });
+}
+
+function withEntryGuard(analysis, entryGuard) {
+    return entryGuard == null
+        ? analysis
+        : createIterationAnalysis({
+            ...analysis,
+            entryGuard
+        });
 }
 
 // Las utilidades siguen disponibles desde el punto de entrada anterior.

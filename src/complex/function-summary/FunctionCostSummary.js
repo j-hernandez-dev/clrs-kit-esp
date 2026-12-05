@@ -15,7 +15,9 @@ import {
 export const FunctionCostScenario =
     Object.freeze({
         BEST: "best",
-        WORST: "worst"
+        WORST: "worst",
+        // Cota inferior demostrada del costo de cualquier ejecución.
+        LOWER: "lower"
     });
 
 export function createFunctionCostSummary({
@@ -23,6 +25,7 @@ export function createFunctionCostSummary({
     parameters = [],
     best,
     worst,
+    lower = null,
     measure = null,
     location = null
 }) {
@@ -58,6 +61,10 @@ export function createFunctionCostSummary({
         );
     const canonicalWorst =
         canonicalizeCostExpression(worst);
+    const canonicalLower =
+        lower == null
+            ? null
+            : canonicalizeCostExpression(lower);
 
     return Object.freeze({
         kind: "function-cost-summary",
@@ -68,6 +75,7 @@ export function createFunctionCostSummary({
             ]),
         best: canonicalBest,
         worst: canonicalWorst,
+        lower: canonicalLower,
         directRecursion:
             Object.freeze({
                 best:
@@ -112,10 +120,8 @@ export function instantiateFunctionCostSummary(
     }
 
     if (
-        scenario !==
-            FunctionCostScenario.BEST &&
-        scenario !==
-            FunctionCostScenario.WORST
+        !Object.values(FunctionCostScenario)
+            .includes(scenario)
     ) {
         throw new TypeError(
             `Unknown function cost scenario: ${scenario}.`
@@ -124,7 +130,8 @@ export function instantiateFunctionCostSummary(
 
     const instantiation =
         instantiateCostParameters(
-            summary[scenario],
+            summary[scenario] ??
+                summary.best,
             summary.parameters,
             args,
             options

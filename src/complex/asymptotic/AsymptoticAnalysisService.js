@@ -175,6 +175,35 @@ export class AsymptoticAnalysisService {
                         scenario:
                             FunctionCostScenario
                                 .BEST
+                    }),
+                lower:
+                    resolution.createContext({
+                        bounds,
+                        functionName: null,
+                        functionLocation:
+                            definition?.node.location ??
+                            null,
+                        measure:
+                            definitionMeasure(
+                                definition
+                            ),
+                        sizeNormalizer:
+                            definition
+                                ?.sizeNormalizer ??
+                            globalSizeNormalizer,
+                        allowedSymbols:
+                            definition == null
+                                ? null
+                                : allowedFunctionSymbols(
+                                    definition
+                                ),
+                        relationalContext:
+                            definition
+                                ?.relationalContext ??
+                            null,
+                        scenario:
+                            FunctionCostScenario
+                                .LOWER
                     })
             };
             const formalArguments =

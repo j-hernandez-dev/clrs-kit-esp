@@ -37,6 +37,9 @@ export function createIterationAnalysis({
     invariants = null,
     relational = null,
     nonlinear = null,
+    guard = null,
+    entryGuard = null,
+    exitFreeTight = null,
     location = null
 }) {
     requireCostExpression(
@@ -73,6 +76,17 @@ export function createIterationAnalysis({
         invariants,
         relational,
         nonlinear,
+        // Guarda compuesta `a y b`: átomo de control y átomos restantes.
+        guard,
+        // Valor de la guarda al entrar al ciclo, si se conoce.
+        entryGuard,
+        // El conteo es exacto mientras ningún camino salga de la función.
+        exitFreeTight:
+            exitFreeTight ??
+            (
+                boundKind === "tight" &&
+                kind !== IterationAnalysisKind.UNKNOWN
+            ),
         location:
             location == null
                 ? null

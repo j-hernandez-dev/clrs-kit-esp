@@ -89,6 +89,81 @@ function visitCostNodes(node, visitor) {
     }
 }
 
+/**
+ * Funciones que participan en un ciclo de llamadas (recursión directa o
+ * mutua), según las llamadas de su costo de peor caso.
+ */
+function findRecursiveFunctions(roots) {
+    const calls = new Map();
+
+    for (const root of roots) {
+        const name = functionNameFromNode(root);
+
+        if (name != null) {
+            const worst = root.scenarioCost?.worst;
+
+            // El costo es una ecuación T(...) = cuerpo: sólo cuenta el cuerpo.
+            calls.set(
+                name,
+                collectUserCalls(worst?.right ?? worst)
+            );
+        }
+    }
+
+    const recursive = new Set();
+
+    for (const name of calls.keys()) {
+        const pending = [...(calls.get(name) ?? [])];
+        const seen = new Set();
+
+        while (pending.length > 0) {
+            const next = pending.pop();
+
+            if (next === name) {
+                recursive.add(name);
+                break;
+            }
+
+            if (seen.has(next) || !calls.has(next)) {
+                continue;
+            }
+
+            seen.add(next);
+            pending.push(...calls.get(next));
+        }
+    }
+
+    return recursive;
+}
+
+function collectUserCalls(expression, names = new Set()) {
+    if (expression == null || typeof expression !== "object") {
+        return names;
+    }
+
+    if (
+        expression.kind === CostExpressionKind.CALL &&
+        typeof expression.name === "string" &&
+        expression.name.startsWith("T")
+    ) {
+        names.add(expression.name.slice(1));
+    }
+
+    for (const [key, value] of Object.entries(expression)) {
+        if (key === "kind") {
+            continue;
+        }
+
+        if (Array.isArray(value)) {
+            value.forEach(item => collectUserCalls(item, names));
+        } else if (value != null && typeof value === "object") {
+            collectUserCalls(value, names);
+        }
+    }
+
+    return names;
+}
+
 export function collectFunctions(
     roots,
     recurrenceInput,
@@ -96,6 +171,8 @@ export function collectFunctions(
 ) {
     const functions =
         new Map();
+    const recursiveNames =
+        findRecursiveFunctions(roots);
 
     for (const root of roots) {
         const name =
@@ -127,10 +204,15 @@ export function collectFunctions(
                         .SAME_RECURRENCE
                         ? root.scenarioCost
                             .worst
-                        : root.scenarioCost
-                            .best,
+                        : !recursiveNames.has(name) &&
+                            root.boundedBest != null
+                            ? root.boundedBest
+                            : root.scenarioCost
+                                .best,
                 worst:
                     root.scenarioCost.worst,
+                lower:
+                    root.boundedLower ?? null,
                 measure:
                     recurrenceDefinition
                         ?.measure ??

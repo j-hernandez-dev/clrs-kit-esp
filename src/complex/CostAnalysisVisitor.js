@@ -38,7 +38,19 @@ import {
 import { analyzeGuiCosts } from "./gui/GuiCostAnalysis.js";
 import { buildCallCostExpression, collectCallCostExpressions } from "./CostCallExpressions.js";
 import { aggregateLoopIterations } from "./summation/LoopCostAggregation.js";
-import { haveUniformTightOrder } from "./asymptotic/UniformOrder.js";
+import { growsWithInput, haveUniformTightOrder } from "./asymptotic/UniformOrder.js";
+import { CostExpressionKind } from "./algebra/CostExpression.js";
+import {
+    alternativeExecutionBounds,
+    ExecutionExit,
+    leafExecutionBounds,
+    loopExecutionBounds,
+    sequenceExecutionBounds
+} from "./scenario/ExecutionBounds.js";
+import {
+    analyzeFunctionInputs,
+    createInputWitnessOracles
+} from "./scenario/InputWitness.js";
 
 const C = Cost.symbol("c");
 
@@ -121,6 +133,10 @@ export class CostAnalysisVisitor extends ASTVisitor {
         }
 
         this.guiCostAnalysis = analyzeGuiCosts(ast);
+        this.oracles =
+            createInputWitnessOracles(null).slice(0, 1);
+        this.inputFacts =
+            analyzeFunctionInputs(null);
         this.functionSemanticSummaryAnalysis =
             this.functionSemanticSummaryAnalyzer
                 .analyze(ast);
@@ -242,6 +258,23 @@ export class CostAnalysisVisitor extends ASTVisitor {
      * @param {any} statement
      */
     functionsDeclaration(statement) {
+        const previousOracles = this.oracles;
+        const previousFacts = this.inputFacts;
+
+        this.oracles =
+            createInputWitnessOracles(statement);
+        this.inputFacts =
+            analyzeFunctionInputs(statement);
+
+        try {
+            return this.buildFunctionNode(statement);
+        } finally {
+            this.oracles = previousOracles;
+            this.inputFacts = previousFacts;
+        }
+    }
+
+    buildFunctionNode(statement) {
         const body =
             this.buildBlock(
                 statement.body.statements
@@ -263,13 +296,48 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 body.scenarioCost
             );
 
-        return this.blockNodeFactory(
+        const node = this.blockNodeFactory(
             NodeTypes.FUNCTION_DECLARATION,
             statement.location,
             scenarioCost.worst,
             body.instructions,
             scenarioCost
         );
+        const bounds = body.executionBounds;
+        const highs = this.oracles.map(
+            oracle => bounds[oracle.id].high
+        );
+
+        attachExecutionBounds(node, bounds);
+        Object.defineProperties(node, {
+            // Mejor caso acotado: el costo de la entrada testigo más barata.
+            // A diferencia del mínimo sintáctico, no elige ramas cuya
+            // condición no puede controlarse con la entrada.
+            boundedBest: {
+                value:
+                    this.buildFunctionExpression(
+                        statement.identifier.name,
+                        parameters,
+                        highs.length === 1
+                            ? highs[0]
+                            : Cost.minimum(highs)
+                    )
+            },
+            // Cota inferior de toda ejecución (sin entrada testigo).
+            boundedLower: {
+                value:
+                    this.buildFunctionExpression(
+                        statement.identifier.name,
+                        parameters,
+                        bounds[this.oracles[0].id].low
+                    )
+            },
+            executionOracles: {
+                value: this.oracles
+            }
+        });
+
+        return node;
     }
 
     buildFunctionScenarioCost(
@@ -480,6 +548,11 @@ export class CostAnalysisVisitor extends ASTVisitor {
             instructions,
             costExpression,
             scenarioCost,
+            executionBounds:
+                this.sequenceBounds(
+                    null,
+                    instructions
+                ),
             expression:
                 formatCostExpression(
                     costExpression
@@ -516,6 +589,14 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 instructions,
                 scenarioCost
             );
+
+        attachExecutionBounds(
+            node,
+            this.sequenceBounds(
+                prefixExpression,
+                instructions
+            )
+        );
 
         return {
             node,
@@ -745,13 +826,46 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 }
             });
 
-        return this.blockNodeFactory(
+        const ifBlock = this.blockNodeFactory(
             "IfBlock",
             statement.location,
             blockExpression,
             branches,
             scenarioCost
         );
+        const conditions = [
+            statement.condition,
+            ...statement.elseIfBranches.map(
+                branch => branch.condition
+            )
+        ];
+
+        attachExecutionBounds(
+            ifBlock,
+            alternativeExecutionBounds(
+                this.oracles,
+                [
+                    ...branches.map((branch, index) => ({
+                        condition:
+                            conditions[index] ?? null,
+                        bounds: this.boundsOf(branch)
+                    })),
+                    ...(
+                        fallthrough == null
+                            ? []
+                            : [{
+                                condition: null,
+                                bounds:
+                                    this.leafBounds(
+                                        fallthrough
+                                    )
+                            }]
+                    )
+                ]
+            )
+        );
+
+        return ifBlock;
     }
 
     buildConditionCost(
@@ -802,7 +916,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
         iterations,
         headerCost,
         statements,
-        iterationAnalysis = null
+        iterationAnalysis = null,
+        statement = null
     ) {
         const body =
             this.buildBlock(statements);
@@ -866,9 +981,27 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 body.instructions,
                 scenarioCost
             );
+        const executionBounds =
+            this.loopBounds(
+                statement,
+                iterationAnalysis,
+                body.executionBounds,
+                (count, bodyExpression, side) =>
+                    this.buildLoopExpression(
+                        count,
+                        side === "low"
+                            ? this.lowerCost(headerCost)
+                            : headerCost,
+                        bodyExpression,
+                        iterationAnalysis
+                    )
+            );
+
+        attachExecutionBounds(node, executionBounds);
 
         return {
             node,
+            executionBounds,
             costExpression,
             expression:
                 formatCostExpression(
@@ -903,7 +1036,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
                     Cost.unknown(),
                 conditionCost,
                 statement.body.statements,
-                iterationAnalysis
+                iterationAnalysis,
+                statement
             );
         const block =
             this.blockNodeFactory(
@@ -913,6 +1047,11 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 [loop.node],
                 loop.scenarioCost
             );
+
+        attachExecutionBounds(
+            block,
+            loop.executionBounds
+        );
 
         attachIterationAnalysis(
             loop.node,
@@ -1060,6 +1199,30 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 [forNode],
                 scenarioCost
             );
+        const forBounds =
+            this.loopBounds(
+                statement,
+                iterationAnalysis,
+                body.executionBounds,
+                (count, bodyExpression, side) => {
+                    const cost = side === "low"
+                        ? expression =>
+                            this.lowerCost(expression)
+                        : expression => expression;
+
+                    return this.buildForExpression(
+                        cost(initializerCost),
+                        cost(conditionCost),
+                        cost(incrementCost),
+                        count,
+                        bodyExpression,
+                        iterationAnalysis
+                    );
+                }
+            );
+
+        attachExecutionBounds(forNode, forBounds);
+        attachExecutionBounds(block, forBounds);
 
         attachIterationAnalysis(
             forNode,
@@ -1082,12 +1245,160 @@ export class CostAnalysisVisitor extends ASTVisitor {
         if (!scenarioCost && this.guiCostAnalysis?.calls.length) {
             scenarioCost = createUniformScenarioCost(expression, { assumptions: this.guiCostAnalysis.assumptions });
         }
-        return new CostNode(
+        const node = new CostNode(
             type,
             location,
             expression,
             scenarioCost
         );
+
+        attachExecutionBounds(
+            node,
+            this.leafBounds(
+                expression,
+                type === NodeTypes.RETURN_STATEMENT
+                    ? ExecutionExit.ALWAYS
+                    : ExecutionExit.NEVER
+            )
+        );
+
+        return node;
+    }
+
+    // -----------------------------------------------------------------
+    // Cotas de ejecución por oráculo (ver scenario/ExecutionBounds.js)
+    // -----------------------------------------------------------------
+
+    /**
+     * Costo para una cota inferior. Las llamadas a funciones del usuario se
+     * conservan: la clasificación las resuelve con el escenario `lower`, que
+     * sólo usa cotas inferiores demostradas del llamado.
+     */
+    lowerCost(expression) {
+        return expression;
+    }
+
+    leafBounds(expression, exit = ExecutionExit.NEVER) {
+        return leafExecutionBounds(
+            this.oracles,
+            {
+                low: this.lowerCost(expression),
+                high: expression,
+                exit
+            }
+        );
+    }
+
+    boundsOf(node) {
+        return node.executionBounds ??
+            this.leafBounds(
+                node.costExpression ?? C
+            );
+    }
+
+    sequenceBounds(prefixExpression, nodes) {
+        return sequenceExecutionBounds(
+            this.oracles,
+            prefixExpression == null
+                ? null
+                : {
+                    low: this.lowerCost(prefixExpression),
+                    high: prefixExpression,
+                    exit: ExecutionExit.NEVER
+                },
+            nodes.map(node => this.boundsOf(node))
+        );
+    }
+
+    loopBounds(statement, iterationAnalysis, body, costWith) {
+        return loopExecutionBounds(
+            this.oracles,
+            {
+                iterationsFor: oracle =>
+                    this.iterationsFor(
+                        statement,
+                        iterationAnalysis,
+                        oracle
+                    ),
+                costWith,
+                body
+            }
+        );
+    }
+
+    /**
+     * Iteraciones de un ciclo bajo un oráculo: mínimo, máximo y si se sabe
+     * que entra al menos una vez.
+     */
+    iterationsFor(statement, analysis, oracle) {
+        const zero = Cost.constant(0);
+        const one = Cost.constant(1);
+        const entry =
+            statement?.condition == null
+                ? null
+                : oracle.evaluate(statement.condition);
+
+        if (entry === false) {
+            return { low: zero, high: zero, atLeastOne: false };
+        }
+
+        const entersOnce =
+            entry === true ||
+            analysis?.entryGuard === true;
+
+        if (analysis == null || analysis.kind === "unknown") {
+            if (
+                statement != null &&
+                runsOnceUnderOracle(statement, oracle)
+            ) {
+                return {
+                    low: entersOnce ? one : zero,
+                    high: one,
+                    atLeastOne: entersOnce
+                };
+            }
+
+            return {
+                low: entersOnce ? one : zero,
+                high: Cost.unknown(),
+                atLeastOne: entersOnce
+            };
+        }
+
+        let count = analysis.iterations;
+        let tight = analysis.exitFreeTight === true;
+
+        if (analysis.guard?.kind === "conjunction") {
+            const truths = analysis.guard.atoms
+                .filter(atom =>
+                    atom !== analysis.guard.controlAtom
+                )
+                .map(atom => oracle.evaluate(atom));
+
+            if (truths.includes(false)) {
+                return { low: zero, high: zero, atLeastOne: false };
+            }
+
+            count = analysis.guard.controlIterations;
+            tight =
+                analysis.guard.controlTight &&
+                truths.every(truth => truth === true);
+        }
+
+        return {
+            low: tight ? count : zero,
+            high: count,
+            atLeastOne:
+                entersOnce ||
+                (
+                    tight &&
+                    growsWithInput(count) &&
+                    dependsOnlyOnMeasures(
+                        count,
+                        this.inputFacts
+                    )
+                )
+        };
     }
 
     blockNodeFactory(
@@ -1105,6 +1416,150 @@ export class CostAnalysisVisitor extends ASTVisitor {
             scenarioCost
         );
     }
+}
+
+function attachExecutionBounds(node, bounds) {
+    if (bounds != null) {
+        Object.defineProperty(
+            node,
+            "executionBounds",
+            { value: bounds }
+        );
+    }
+
+    return node;
+}
+
+/**
+ * La expresión sólo depende de medidas de entrada: parámetros usados como
+ * tamaños y longitudes de arreglos de entrada.
+ */
+function dependsOnlyOnMeasures(expression, facts) {
+    if (expression == null || typeof expression !== "object") {
+        return true;
+    }
+
+    if (expression.kind === CostExpressionKind.SYMBOL) {
+        return (
+            facts?.sizeParameters?.has(expression.name) === true ||
+            facts?.arrayParameters?.has(expression.name) === true
+        );
+    }
+
+    if (
+        expression.kind === CostExpressionKind.CALL &&
+        !["LONG", "floor", "ceil"].includes(expression.name)
+    ) {
+        return false;
+    }
+
+    if (expression.kind === CostExpressionKind.UNKNOWN) {
+        return false;
+    }
+
+    return Object.entries(expression).every(([key, value]) =>
+        key === "kind" ||
+        (
+            Array.isArray(value)
+                ? value.every(item =>
+                    dependsOnlyOnMeasures(item, facts)
+                )
+                : value == null ||
+                    typeof value !== "object" ||
+                    dependsOnlyOnMeasures(value, facts)
+        )
+    );
+}
+
+/**
+ * Ciclo con bandera (`mientras cambio`): la primera instrucción del cuerpo
+ * pone la bandera en FALSO y toda asignación que la vuelve a activar está en
+ * una rama que el oráculo descarta. Entonces el ciclo hace una sola vuelta.
+ */
+function runsOnceUnderOracle(statement, oracle) {
+    let condition = statement.condition;
+
+    while (condition?.type === NodeTypes.GROUP_EXPRESSION) {
+        condition = condition.expression;
+    }
+
+    if (condition?.type !== NodeTypes.IDENTIFIER) {
+        return false;
+    }
+
+    const flag = condition.name;
+    const [first, ...rest] = statement.body?.statements ?? [];
+
+    if (
+        first?.type !== NodeTypes.ASSIGNMENT ||
+        first.left?.type !== NodeTypes.IDENTIFIER ||
+        first.left.name !== flag ||
+        first.right?.type !== NodeTypes.BOOLEAN_LITERAL ||
+        first.right.value !== "FALSE"
+    ) {
+        return false;
+    }
+
+    return !reachableAssignment(rest, flag, oracle);
+}
+
+function reachableAssignment(statements, name, oracle) {
+    for (const statement of statements ?? []) {
+        switch (statement?.type) {
+            case NodeTypes.ASSIGNMENT:
+                if (
+                    statement.left?.type === NodeTypes.IDENTIFIER &&
+                    statement.left.name === name
+                ) {
+                    return true;
+                }
+                break;
+            case NodeTypes.IF_STATEMENT: {
+                const branches = [
+                    [statement.condition, statement.thenBlock?.statements],
+                    ...(statement.elseIfBranches ?? []).map(branch => [
+                        branch.condition,
+                        branch.block?.statements
+                    ]),
+                    [null, statement.elseBlock?.statements]
+                ];
+
+                for (const [condition, body] of branches) {
+                    const truth = condition == null
+                        ? true
+                        : oracle.evaluate(condition);
+
+                    if (
+                        truth !== false &&
+                        reachableAssignment(body, name, oracle)
+                    ) {
+                        return true;
+                    }
+
+                    if (truth === true) {
+                        break;
+                    }
+                }
+                break;
+            }
+            case NodeTypes.WHILE_STATEMENT:
+            case NodeTypes.FOR_STATEMENT:
+                if (
+                    reachableAssignment(
+                        statement.body?.statements,
+                        name,
+                        oracle
+                    )
+                ) {
+                    return true;
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    return false;
 }
 
 function attachIterationAnalysis(

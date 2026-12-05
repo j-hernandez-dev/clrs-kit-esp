@@ -1,6 +1,6 @@
 import { createAsymptoticAnalysis } from "./AsymptoticAnalysis.js";
 import { analyzeAsymptoticConditions } from "./AsymptoticCondition.js";
-import { createUnknownOrder, orderKey } from "./AsymptoticOrder.js";
+import { createUnknownOrder, orderKey, withOrderMetadata } from "./AsymptoticOrder.js";
 import { createScenarioAsymptoticAnalysis } from "../scenario/index.js";
 import { recursiveBestUnknown } from "./RecursiveCostPolicy.js";
 import { attachNodeAnalysis, attachNodeScenarioAnalysis } from "./CostAnalysisMetadata.js";
@@ -8,10 +8,11 @@ import { attachNodeAnalysis, attachNodeScenarioAnalysis } from "./CostAnalysisMe
 function analyzeNodeScenarios(
     classifier,
     node,
-    bestContext,
+    contexts,
     worstAnalysis,
     rootBestOrder = null
 ) {
+    const bestContext = contexts.best;
     const cost =
         node.scenarioCost;
     const bestExpression =
@@ -20,7 +21,7 @@ function analyzeNodeScenarios(
         node.functionCostSummary
             ?.best ??
         cost.simplifiedBest;
-    const bestAnalysis = createAnalysis(classifier,
+    const syntacticBestAnalysis = createAnalysis(classifier,
         bestExpression,
         bestContext,
         node.location,
@@ -45,10 +46,19 @@ function analyzeNodeScenarios(
                 ? "exact"
                 : cost.confidence.best
     };
+    const bounded = boundByWitnesses({
+        classifier,
+        node,
+        contexts,
+        bestAnalysis: syntacticBestAnalysis,
+        worstAnalysis,
+        confidence: scenarioConfidence
+    });
+    const bestAnalysis = bounded.bestAnalysis;
     const enclosed = encloseWorstCase(
         bestAnalysis,
         worstAnalysis,
-        scenarioConfidence
+        bounded.confidence
     );
 
     return createScenarioAsymptoticAnalysis({
@@ -62,11 +72,170 @@ function analyzeNodeScenarios(
             ...(node
                 .recurrenceScenarioProfile
                 ?.evidence ?? []),
+            ...bounded.evidence,
             ...enclosed.evidence
         ],
         location:
             node.location
     });
+}
+
+/**
+ * Cotas por entradas testigo (ver `scenario/ExecutionBounds.js`), sólo para
+ * funciones no recursivas:
+ *
+ * - el mejor caso ya es la entrada testigo más barata (cota superior); es
+ *   ajustado cuando coincide con la cota inferior de toda ejecución. Si no
+ *   tiene un orden conocido, se comunica esa cota inferior (Ω);
+ * - el peor caso es ajustado cuando el costo mínimo de alguna entrada testigo
+ *   alcanza su cota superior: esa entrada demuestra la cota inferior.
+ */
+function boundByWitnesses({
+    classifier,
+    node,
+    contexts,
+    bestAnalysis,
+    worstAnalysis,
+    confidence
+}) {
+    const unchanged = {
+        bestAnalysis,
+        confidence,
+        evidence: []
+    };
+    const oracles = node.executionOracles;
+    const bounds = node.executionBounds;
+
+    if (
+        node.type !== "FunctionDeclaration" ||
+        oracles == null ||
+        bounds == null ||
+        contexts.lower == null ||
+        isRecursiveNode(node)
+    ) {
+        return unchanged;
+    }
+
+    const lowers = oracles.map(oracle => ({
+        oracle,
+        analysis: createAnalysis(
+            classifier,
+            bounds[oracle.id].low,
+            contexts.lower,
+            node.location
+        )
+    }));
+    const universal = lowers[0].analysis;
+    const next = { ...confidence };
+    const evidence = [];
+    let best = bestAnalysis;
+
+    if (
+        bestAnalysis?.order?.known === true &&
+        (
+            bestAnalysis.boundKind === "tight" ||
+            bestAnalysis.boundKind === "upper"
+        )
+    ) {
+        // El mejor caso acotado es, por construcción, una cota superior
+        // (el mínimo entre entradas testigo); basta que la cota inferior de
+        // toda ejecución alcance su orden.
+        const upper = withTightBound(bestAnalysis);
+
+        if (boundsMeet(universal, upper)) {
+            best = upper;
+            next.best = "exact";
+            evidence.push(
+                `Toda ejecución cuesta al menos ${universal.notation} y una entrada testigo no cuesta más: el mejor caso es ${bestAnalysis.notation.replace(/^O/u, "Θ")}.`
+            );
+        } else {
+            next.best = "upper-bound";
+        }
+    } else if (
+        bestAnalysis?.order?.known !== true &&
+        universal.order?.known === true &&
+        universal.boundKind === "tight" &&
+        universal.order.terms.some(term =>
+            Object.keys(term.polynomial ?? {}).length > 0 ||
+            Object.keys(term.logarithmic ?? {}).length > 0 ||
+            (term.specialFactors?.length ?? 0) > 0
+        )
+    ) {
+        best = createAnalysis(
+            classifier,
+            bounds[oracles[0].id].low,
+            contexts.lower,
+            node.location,
+            withOrderMetadata(universal.order, {
+                boundKind: "lower"
+            })
+        );
+        next.best = "lower-bound";
+        evidence.push(
+            `Toda ejecución cuesta al menos ${universal.notation}; no se demostró una cota superior del mejor caso.`
+        );
+    }
+
+    if (
+        next.worst !== "exact" &&
+        worstAnalysis?.order?.known === true &&
+        worstAnalysis.boundKind === "tight"
+    ) {
+        const witness = lowers.find(item =>
+            boundsMeet(item.analysis, worstAnalysis)
+        );
+
+        if (witness != null) {
+            next.worst = "exact";
+            evidence.push(
+                witness.oracle.id === oracles[0].id
+                    ? `Toda ejecución cuesta al menos ${worstAnalysis.notation}: el peor caso es ${worstAnalysis.notation.replace(/^O/u, "Θ")}.`
+                    : `Con ${witness.oracle.label} la ejecución cuesta al menos ${worstAnalysis.notation}: el peor caso es ${worstAnalysis.notation.replace(/^O/u, "Θ")}.`
+            );
+        }
+    }
+
+    return {
+        bestAnalysis: best,
+        confidence: next,
+        evidence
+    };
+}
+
+function withTightBound(analysis) {
+    return analysis.boundKind === "tight"
+        ? analysis
+        : Object.freeze({
+            ...analysis,
+            order: withOrderMetadata(analysis.order, {
+                boundKind: "tight"
+            }),
+            boundKind: "tight",
+            tight: true
+        });
+}
+
+/**
+ * La cota inferior alcanza el orden de la cota superior: ambos son órdenes
+ * completos del mismo término y la inferior no requiere condiciones que la
+ * superior no declare.
+ */
+function boundsMeet(lower, upper) {
+    if (
+        lower?.order?.known !== true ||
+        upper?.order?.known !== true ||
+        lower.boundKind !== "tight" ||
+        upper.boundKind !== "tight" ||
+        orderKey(lower.order) !== orderKey(upper.order)
+    ) {
+        return false;
+    }
+
+    const upperConditions = new Set(upper.assumptions ?? []);
+
+    return (lower.assumptions ?? []).every(condition =>
+        upperConditions.has(condition)
+    );
 }
 
 /**
@@ -264,7 +433,7 @@ export function classifyCostTree(
     const scenarioAnalysis =
         analyzeNodeScenarios(classifier,
             node,
-            contexts.best,
+            contexts,
             analysis,
             rootBestOrder
         );

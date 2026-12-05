@@ -2,33 +2,31 @@
   "version": 1,
   "summary": {
     "entries": 83,
-    "thetaBoth": 41,
-    "thetaBothPercent": 49.4,
+    "thetaBoth": 43,
+    "thetaBothPercent": 51.8,
     "scenarios": {
       "best": {
-        "theta": 41,
+        "theta": 47,
         "upper-tight": 1,
-        "upper-loose": 4,
-        "lower": 0,
-        "conditional": 11,
-        "unknown": 24,
+        "upper-loose": 3,
+        "lower": 2,
+        "conditional": 14,
+        "unknown": 15,
         "unverifiable": 1,
-        "unsound": 1
+        "unsound": 0
       },
       "worst": {
-        "theta": 41,
-        "upper-tight": 6,
+        "theta": 45,
+        "upper-tight": 4,
         "upper-loose": 1,
         "lower": 0,
         "conditional": 11,
-        "unknown": 23,
+        "unknown": 21,
         "unverifiable": 1,
         "unsound": 0
       }
     },
-    "unsound": [
-      "sieve-of-eratosthenes"
-    ]
+    "unsound": []
   },
   "entries": {
     "first-and-last": {
@@ -237,26 +235,26 @@
     },
     "linear-search": {
       "best": {
-        "outcome": "upper-bound",
-        "notation": "O(n)",
-        "classification": "upper-loose"
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "sentinel-search": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
       }
     },
     "palindrome": {
@@ -266,9 +264,9 @@
         "classification": "upper-loose"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "is-sorted": {
@@ -278,21 +276,21 @@
         "classification": "upper-loose"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "insertion-sort": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
       }
     },
     "selection-sort": {
@@ -321,9 +319,9 @@
     },
     "bubble-sort-flag": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
       },
       "worst": {
         "outcome": "unknown",
@@ -358,7 +356,7 @@
     "has-duplicates": {
       "best": {
         "outcome": "upper-bound",
-        "notation": "O(n^2)",
+        "notation": "O(n)",
         "classification": "upper-loose"
       },
       "worst": {
@@ -430,8 +428,8 @@
     "bfs-adjacency-matrix": {
       "best": {
         "outcome": "conditional",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "notation": "O(n)",
+        "classification": "conditional"
       },
       "worst": {
         "outcome": "conditional",
@@ -441,9 +439,9 @@
     },
     "staircase-search": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
       },
       "worst": {
         "outcome": "unknown",
@@ -453,9 +451,9 @@
     },
     "knapsack-01": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "lower-bound",
+        "notation": "O(n + W)",
+        "classification": "lower"
       },
       "worst": {
         "outcome": "unknown",
@@ -598,8 +596,8 @@
     "binary-search": {
       "best": {
         "outcome": "conditional",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "notation": "O(1)",
+        "classification": "conditional"
       },
       "worst": {
         "outcome": "conditional",
@@ -634,8 +632,8 @@
     "iterative-sift-down": {
       "best": {
         "outcome": "conditional",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "notation": "O(1)",
+        "classification": "conditional"
       },
       "worst": {
         "outcome": "conditional",
@@ -729,9 +727,9 @@
     },
     "sieve-of-eratosthenes": {
       "best": {
-        "outcome": "upper-bound",
+        "outcome": "lower-bound",
         "notation": "O(n)",
-        "classification": "unsound"
+        "classification": "lower"
       },
       "worst": {
         "outcome": "unknown",
@@ -969,9 +967,9 @@
     },
     "heapsort": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
       },
       "worst": {
         "outcome": "unknown",

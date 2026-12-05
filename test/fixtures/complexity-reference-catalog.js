@@ -329,7 +329,8 @@ MEZCLAR_ORDENADOS(A[], B[])
         input: size => [evens(size), odds(size)],
         sizes: SIZES.linear,
         variables: size => ({ n: size, m: size }),
-        targetBlock: 3
+        targetBlock: 4,
+        notes: "La guarda i < LONG(A) y j < LONG(B) requiere una función de rango que sume ambas distancias."
     }),
     reference({
         id: "stairs-dp",
@@ -408,7 +409,8 @@ ES_PALINDROMO(A[])
             worst: size => [filled(size, 4)]
         },
         sizes: SIZES.linear,
-        targetBlock: 3
+        targetBlock: 3,
+        notes: "El mejor caso requiere un testigo con valores distintos (A[0] != A[n - 1]); los testigos constantes no lo producen."
     }),
     reference({
         id: "is-sorted",
@@ -426,7 +428,8 @@ ESTA_ORDENADO(A[])
             worst: size => [ascending(size)]
         },
         sizes: SIZES.linear,
-        targetBlock: 3
+        targetBlock: 3,
+        notes: "El mejor caso requiere un testigo ordenado (A[0] > A[1])."
     }),
 
     // -----------------------------------------------------------------
@@ -452,7 +455,8 @@ INSERCION(A[])
             worst: size => [descending(size)]
         },
         sizes: SIZES.quadratic,
-        targetBlock: 3
+        targetBlock: 3,
+        notes: "El peor caso requiere un testigo de orden (arreglo descendente) y seguir los desplazamientos."
     }),
     reference({
         id: "selection-sort",
@@ -523,7 +527,8 @@ BURBUJA_BANDERA(A[])
             worst: size => [descending(size)]
         },
         sizes: SIZES.quadratic,
-        targetBlock: 3
+        targetBlock: 3,
+        notes: "El peor caso requiere acotar el número de pasadas, que depende de que cada pasada ordene un elemento."
     }),
     reference({
         id: "triangular-loops",
@@ -578,7 +583,8 @@ HAY_DUPLICADOS(A[])
             worst: size => [ascending(size)]
         },
         sizes: SIZES.quadratic,
-        targetBlock: 3
+        targetBlock: 3,
+        notes: "El mejor caso requiere especializar el ciclo interno a la primera vuelta del externo; el peor, un testigo con valores distintos."
     }),
     reference({
         id: "matrix-sum",
@@ -748,7 +754,8 @@ MOCHILA(P[], V[], W)
         },
         sizes: SIZES.quadratic,
         variables: size => ({ n: size, W: size }),
-        targetBlock: 3
+        targetBlock: 3,
+        notes: "El límite del ciclo interno depende de los datos (P[i])."
     }),
     reference({
         id: "longest-common-subsequence",
@@ -1201,12 +1208,7 @@ CRIBA(n)
         expected: { best: "n log log n", worst: "n log log n" },
         input: size => [size],
         sizes: Object.freeze([64, 256, 1024, 4096]),
-        targetBlock: 5,
-        knownUnsound: {
-            scenarios: ["best"],
-            block: 3,
-            reason: "El mejor caso sintáctico toma la rama de si P[i] que no marca múltiplos, aunque P lo calcula el propio algoritmo: O(n) no acota Θ(n log log n). Requiere saber si la rama barata es alcanzable (controlabilidad)."
-        }
+        targetBlock: 5
     }),
 
     // -----------------------------------------------------------------
@@ -1443,7 +1445,8 @@ MEZCLA_ABSTRACTA(n)
             q: Math.floor((size - 1) / 2),
             r: size - 1
         }),
-        targetBlock: 3
+        targetBlock: 4,
+        notes: "Requiere una función de rango que sume distancias y los valores de i y j al salir del primer ciclo."
     }),
     reference({
         id: "merge-sort",
@@ -1464,7 +1467,8 @@ ORDENA_MEZCLA(A[], p, r)
         },
         sizes: SIZES.linear,
         variables: size => ({ n: size, p: 0, r: size - 1 }),
-        targetBlock: 3
+        targetBlock: 4,
+        notes: "Depende de MEZCLA."
     }),
     reference({
         id: "partition",

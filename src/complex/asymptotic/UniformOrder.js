@@ -46,3 +46,25 @@ export function haveUniformTightOrder(expressions) {
 
     return true;
 }
+
+/**
+ * Indica si la expresión crece sin límite con las entradas (su orden no es
+ * constante). Se usa para saber que un ciclo hace al menos una iteración en
+ * entradas suficientemente grandes.
+ */
+export function growsWithInput(expression) {
+    sharedClassifier ??= new AsymptoticClassifier();
+
+    const order = sharedClassifier.classify(expression, {});
+
+    return (
+        order.known &&
+        (order.boundKind ?? "tight") === "tight" &&
+        order.terms.length > 0 &&
+        order.terms.every(term =>
+            Object.keys(term.polynomial ?? {}).length > 0 ||
+            Object.keys(term.logarithmic ?? {}).length > 0 ||
+            (term.specialFactors?.length ?? 0) > 0
+        )
+    );
+}

@@ -1,5 +1,5 @@
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
-import { createUnknownOrder } from "./AsymptoticOrder.js";
+import { constantOrder, createUnknownOrder } from "./AsymptoticOrder.js";
 import { composeAsymptoticOrder } from "./AsymptoticOrderComposer.js";
 import {
     FunctionCostScenario,
@@ -209,6 +209,47 @@ function resolveFunctionCost({
                         .SUMMARY,
                 method:
                     "best-scenario-soundness-firewall",
+                order
+            }
+        );
+
+        return order;
+    }
+
+    if (
+        scenario === FunctionCostScenario.LOWER &&
+        (
+            isRecursiveDefinition(definition) ||
+            definition.summary.lower == null
+        )
+    ) {
+        // Una recursión sólo aporta su mejor caso como cota inferior cuando
+        // ese mejor caso está demostrado; si no, la llamada cuenta su costo
+        // constante.
+        const order =
+            isRecursiveDefinition(definition) &&
+            canResolveRecursiveBest(definition)
+                ? resolveFunction(
+                    name,
+                    args,
+                    callerContext,
+                    FunctionCostScenario.BEST,
+                    callExpression
+                )
+                : constantOrder();
+
+        state.cache.set(cacheKey, order);
+        state.resolutionByCacheKey.set(
+            cacheKey,
+            provenance.id
+        );
+        state.provenance.complete(
+            provenance,
+            {
+                kind:
+                    InterproceduralResolutionKind
+                        .SUMMARY,
+                method: "lower-bound-summary",
                 order
             }
         );
@@ -489,7 +530,8 @@ export function createFunctionCostResolution({
             new Map(),
         active: {
             best: new Set(),
-            worst: new Set()
+            worst: new Set(),
+            lower: new Set()
         },
         recurrenceCache:
             new Map(),
