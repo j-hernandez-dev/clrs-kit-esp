@@ -4,6 +4,7 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+- Tracked where each value of an input array comes from through element writes, and inferred loop invariants such as "the prefix `A[0..j-1]` only holds values that started in it". Insertion sort's worst case is now Θ(n²), shown with a descending input. Ascending and descending witness inputs now also apply to arrays the function writes, and invertible updates such as `i = i - 1` keep what was known about the variable.
 - Added ascending and descending witness inputs for arrays that a function only reads, together with facts about indices (loop guards, `para` ranges, definitions such as `n = LONG(A)`) and a specialization of a loop's first iteration. The best case of a palindrome check and of an is-sorted check is now Θ(1), and duplicate detection is now Θ(1)/Θ(n²).
 - Bounded the best and worst cases of non-recursive functions with concrete witness inputs, such as constant arrays with a searched value that is equal to or different from them. Linear search (with `para` or `mientras ... y ...`) is now Θ(1)/Θ(n). The best case of insertion sort, of bubble sort with a flag and of heapsort is now Θ(n). Loops with compound guards such as `mientras i >= 0 y A[i] > clave` are now bounded by their control condition.
 - The best case no longer takes a branch that no input can reach. The best case of the sieve of Eratosthenes, previously reported as a false O(n), is now Ω(n). Lower bounds now resolve calls with the callee's proven lower bound.

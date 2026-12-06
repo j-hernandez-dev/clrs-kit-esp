@@ -5,13 +5,16 @@ import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { summarizeComplexityCoverage } from "../src/complex/coverage/index.js";
 import {
     analyzeFunctionInputs,
-    createInputWitnessOracles
+    createInputWitnessOracles,
+    isInputMeasure
 } from "../src/complex/scenario/InputWitness.js";
 import {
     FactContext,
+    factKey,
     subtractAffine,
     toAffine
 } from "../src/complex/scenario/FactContext.js";
+import { createFactEnvironment } from "../src/complex/scenario/FactTransfer.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { parseAsymptoticNotation } from "./support/AsymptoticNotation.js";
@@ -94,18 +97,22 @@ test("el análisis de entradas separa valores copiados, escalares libres y medid
 
     assert.deepEqual([...pure.poolArrays], ["A"]);
     assert.deepEqual([...pure.poolVariables], ["clave"]);
-    // INSERCION escribe A: sus elementos no conservan un orden por posición.
-    assert.deepEqual([...pure.readOnlyArrays], []);
+    // INSERCION escribe elementos de A: el contexto sigue sus orígenes.
+    assert.deepEqual([...pure.orderedArrays], ["A"]);
 
-    const readOnly = analyzeFunctionInputs(parse([
-        "F(A[], B[], C[])",
+    const ordered = analyzeFunctionInputs(parse([
+        "F(A[], B[], C[], E[])",
         "    D = B",
         "    C[0] = A[0]",
-        "    retornar A[1]"
+        "    G(E)",
+        "    retornar A[LONG(B)]",
+        "G(X[])",
+        "    retornar X"
     ]).statements[0]);
 
-    // B tiene un alias y C se escribe; sólo A se lee.
-    assert.deepEqual([...readOnly.readOnlyArrays], ["A"]);
+    // B tiene un alias y E se pasa a otra función: pueden cambiar sin que el
+    // contexto lo vea. C sólo recibe escrituras de elementos.
+    assert.deepEqual([...ordered.orderedArrays], ["A", "C"]);
 });
 
 test("el contexto de hechos decide con definiciones, guardas y medidas a escala", () => {
@@ -157,6 +164,7 @@ test("los testigos ordenados comparan elementos por la posición de sus índices
             .map(oracle => [oracle.id, oracle])
     );
     const inLoop = FactContext.empty()
+        .withIdentity(["A"])
         .assume(expression("i >= 1"))
         .assume(expression("i <= n - 1"));
     const evaluate = (id, context) =>
@@ -329,15 +337,146 @@ test("la búsqueda lineal obtiene Θ(1) y Θ(n) con entradas testigo", () => {
     }
 });
 
-test("inserción: mejor caso Θ(n) demostrado y peor caso sólo acotado", () => {
+test("inserción: mejor caso Θ(n) y peor caso Θ(n²) con el testigo descendente", () => {
     const best = scenario(INSERTION, "best");
     const worst = scenario(INSERTION, "worst");
 
     assert.equal(best.outcome, "exact");
     assert.equal(best.notation, "O(n)");
-    // El peor caso necesita un testigo de orden; no se afirma Θ(n²).
-    assert.equal(worst.outcome, "upper-bound");
+    // El prefijo [0, j - 1] sólo guarda orígenes menores que j = origen(clave):
+    // con el testigo descendente, A[i] > clave en todo el ciclo interno.
+    assert.equal(worst.outcome, "exact");
     assert.equal(worst.notation, "O(n^2)");
+});
+
+test("las regiones de orígenes sobreviven a escrituras que respetan sus cotas", () => {
+    const isMeasure = name => name === "LONG(A)";
+    const region = (from, to, low, high) => ({
+        kind: "region",
+        array: "A",
+        from: toAffine(expression(from)),
+        to: toAffine(expression(to)),
+        low: toAffine(expression(low)),
+        high: toAffine(expression(high))
+    });
+    const prefix = region("0", "j - 1", "0", "j - 1");
+    const context = FactContext.fromFacts(
+        [
+            prefix,
+            { ...FactContext.empty().withIdentity(["A"]).regions[0], from: toAffine(expression("j")) },
+            { kind: "inequality", affine: toAffine(expression("j - 1")), strict: false },
+            { kind: "inequality", affine: toAffine(expression("LONG(A) - 1 - j")), strict: false }
+        ],
+        isMeasure
+    );
+
+    // El prefijo y la celda j (identidad) cubren [0, j] con orígenes ≤ j.
+    assert.equal(context.entails(region("0", "j", "0", "j")), true);
+    assert.equal(context.entails(region("0", "j", "0", "j - 1")), false);
+    // [j + 1, LONG(A) - 1] puede ser vacío; si no lo es, la identidad lo cubre.
+    assert.equal(
+        context.entails({
+            ...context.regions[1],
+            from: toAffine(expression("j + 1"))
+        }),
+        true
+    );
+
+    const clave = context.assign(expression("clave"), expression("A[j]"));
+
+    assert.deepEqual(
+        clave.originOf(expression("clave")).lows,
+        [toAffine(expression("j"))]
+    );
+
+    // Escribir un valor de origen j dentro del prefijo rompe su cota j - 1...
+    const written = clave.assign(expression("A[0]"), expression("clave"));
+
+    assert.equal(written.entails(prefix), false);
+    // ...pero no la de [0, j] si el contexto la guarda como región (así la
+    // propone el invariante de un ciclo).
+    const widened = FactContext.fromFacts(
+        [...clave.facts(), region("0", "j", "0", "j")],
+        isMeasure
+    );
+
+    assert.equal(
+        widened
+            .assign(expression("A[0]"), expression("clave"))
+            .entails(region("0", "j", "0", "j")),
+        true
+    );
+
+    // x = x + 1 reescribe los hechos sobre x en vez de olvidarlos.
+    const moved = FactContext.empty(isMeasure)
+        .assume(expression("i >= 0"))
+        .assign(expression("i"), expression("i - 1"));
+
+    assert.equal(moved.decide(">=", toAffine(expression("i + 1"))), true);
+});
+
+test("el invariante de los ciclos de inserción describe el prefijo ya ordenado", () => {
+    const declaration = parse(INSERTION).statements[0];
+    const facts = analyzeFunctionInputs(declaration);
+    const environment = createFactEnvironment({
+        parameterArrays: facts.arrayParameters,
+        readOnlyCalls: new Set(["LONG"]),
+        measures: name => isInputMeasure(name, facts)
+    });
+    const outer = declaration.body.statements[0];
+    const head = environment.loopHead(
+        outer,
+        environment.empty()
+            .withIdentity(facts.orderedArrays)
+            .assign(outer.initializer.left, outer.initializer.right)
+    );
+    const keys = head.facts().map(factKey);
+
+    // ∀x ∈ [0, j - 1]: origen(A[x]) ∈ [0, j - 1] y la identidad desde j.
+    assert.ok(keys.includes("r:A:+0:1*j+-1:+0:1*j+-1"), keys.join("\n"));
+    assert.ok(keys.includes("r:A:1*j+0:1*LONG(A)+-1:1*@+0:1*@+0"), keys.join("\n"));
+});
+
+test("los testigos ordenados no afirman de más cuando el arreglo se reescribe", () => {
+    // Comparar con A[j], que el desplazamiento sobrescribe: el ciclo interno
+    // hace a lo más una vuelta, así que el peor caso real es Θ(n).
+    assert.notEqual(
+        scenario([
+            "F(A[])",
+            "    para j = 1 hasta LONG(A) - 1",
+            "        clave = A[j]",
+            "        i = j - 1",
+            "        mientras i >= 0 y A[i] > A[j]",
+            "            A[i + 1] = A[i]",
+            "            i = i - 1",
+            "        A[i + 1] = clave",
+            "    retornar A"
+        ], "worst").outcome,
+        "exact"
+    );
+
+    // Un valor de fuera del prefijo entra en él: el ciclo interno se detiene
+    // pronto con el testigo descendente.
+    assert.notEqual(
+        scenario([
+            "F(A[])",
+            "    n = LONG(A)",
+            "    para j = 1 hasta n - 1",
+            "        A[j - 1] = A[n - 1]",
+            "        i = j - 1",
+            "        mientras i >= 0 y A[i] > A[j]",
+            "            i = i - 1",
+            "    retornar A"
+        ], "worst").outcome,
+        "exact"
+    );
+
+    // Sin la inserción final el prefijo conserva sus orígenes: el peor caso
+    // sigue siendo Θ(n²).
+    assert.deepEqual(
+        scenario(INSERTION.filter(line => !line.includes("A[i + 1] = clave")), "worst"),
+        { outcome: "exact", notation: "O(n^2)" }
+    );
 });
 
 test("una condición sobre datos que calcula el algoritmo no permite elegir la rama barata", () => {
@@ -458,6 +597,7 @@ test("el oráculo empírico confirma los testigos ordenados", async () => {
     assert.equal(await growth(IS_SORTED, descending, "1"), "consistent");
     assert.equal(await growth(PALINDROME, ascending, "1"), "consistent");
     assert.equal(await growth(HAS_DUPLICATES, ascending, "n^2"), "consistent");
+    assert.equal(await growth(INSERTION, descending, "n^2"), "consistent");
 });
 
 function expression(text) {

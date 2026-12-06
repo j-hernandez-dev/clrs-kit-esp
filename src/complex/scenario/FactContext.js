@@ -1,35 +1,153 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 
 /**
- * Hechos afines válidos en un punto del programa.
+ * Hechos válidos en un punto del programa.
  *
- * Un contexto conserva dos clases de hechos sobre variables escalares y
- * longitudes de arreglos (`LONG(A)`):
+ * Un contexto conserva cuatro clases de hechos:
  *
  * - definiciones `x = e`, con `e` afín y expresada en símbolos que no tienen
  *   definición (por ejemplo `n = LONG(A)` o, al entrar a un `para`, `i = 0`);
- * - desigualdades `e >= 0` o `e > 0`, que provienen de guardas de ciclos y
- *   condiciones de `si` (en la rama verdadera) y del sentido de avance de un
- *   `para`.
+ * - desigualdades `e >= 0` o `e > 0`, que provienen de guardas de ciclos,
+ *   condiciones de `si`, avances monótonos e invariantes de ciclo;
+ * - orígenes de escalares: `clave` guarda una copia de un elemento de la
+ *   entrada cuyo origen (su posición inicial) está entre dos cotas afines;
+ * - regiones de arreglos: `∀x ∈ [desde, hasta]: bajo(x) ≤ origen(A[x]) ≤
+ *   alto(x)`. Al empezar la función cada arreglo ordenable cumple la
+ *   identidad `origen(A[x]) = x` en `[0, LONG(A) - 1]`.
  *
- * El visitante recorre las instrucciones en orden de ejecución: cada
- * asignación o lectura elimina los hechos que mencionan la variable que
- * cambia, y al entrar a un ciclo se eliminan los de toda variable que el
- * ciclo asigna. Los contextos son inmutables.
+ * El origen de un valor es independiente de los valores concretos de la
+ * entrada: sólo describe cómo la función mueve los elementos. Los testigos
+ * ordenados le dan sentido: en el ascendente el valor crece con el origen y
+ * en el descendente decrece.
+ *
+ * Los contextos son inmutables. La propagación en orden de ejecución, la
+ * unión de ramas y los invariantes de ciclo están en `FactTransfer.js`.
  *
  * Las decisiones combinan los hechos con el razonamiento «a escala» de las
  * medidas de entrada: una expresión afín sólo en medidas, con coeficientes de
  * un mismo signo, tiende a ±∞ para entradas grandes.
  */
+export const INDEX_SYMBOL = "@";
+
+const NO_MEASURES = () => false;
+
 export class FactContext {
-    static empty() {
-        return EMPTY;
+    static empty(measures = NO_MEASURES) {
+        return measures === NO_MEASURES
+            ? EMPTY
+            : new FactContext({ measures });
     }
 
-    constructor(definitions = new Map(), inequalities = []) {
+    /**
+     * Contexto de código que no se ejecuta (después de `retornar`). Implica
+     * cualquier hecho y no aporta a la unión de ramas.
+     */
+    static unreachable(measures = NO_MEASURES) {
+        return new FactContext({ measures, unreachable: true });
+    }
+
+    /**
+     * Construye un contexto a partir de una lista de hechos (ver `facts()`).
+     */
+    static fromFacts(facts, measures = NO_MEASURES) {
+        const definitions = new Map();
+
+        for (const fact of facts) {
+            if (fact.kind === "definition") {
+                definitions.set(fact.name, fact.value);
+            }
+        }
+
+        const resolved = resolveDefinitions(definitions);
+        const base = new FactContext({ definitions: resolved, measures });
+        const inequalities = [];
+        const origins = new Map();
+        const regions = [];
+        const seen = new Set();
+
+        for (const fact of facts) {
+            if (fact.kind === "definition") {
+                continue;
+            }
+
+            const substituted = base.substituteFact(fact);
+            const key = factKey(substituted);
+
+            if (seen.has(key)) {
+                continue;
+            }
+
+            seen.add(key);
+
+            if (substituted.kind === "inequality") {
+                if (!isConstant(substituted.affine)) {
+                    inequalities.push(substituted);
+                }
+            } else if (substituted.kind === "origin") {
+                const previous = origins.get(substituted.name);
+
+                origins.set(substituted.name, {
+                    lows: [...(previous?.lows ?? []), ...substituted.lows],
+                    highs: [...(previous?.highs ?? []), ...substituted.highs]
+                });
+            } else if (substituted.kind === "region") {
+                regions.push(substituted);
+            }
+        }
+
+        return new FactContext({
+            definitions: resolved,
+            inequalities,
+            origins,
+            regions,
+            measures
+        });
+    }
+
+    constructor({
+        definitions = new Map(),
+        inequalities = [],
+        origins = new Map(),
+        regions = [],
+        measures = NO_MEASURES,
+        unreachable = false
+    } = {}) {
         this.definitions = definitions;
         this.inequalities = inequalities;
+        this.origins = origins;
+        this.regions = regions;
+        this.measures = measures;
+        this.unreachable = unreachable;
         Object.freeze(this);
+    }
+
+    with(changes) {
+        return new FactContext({
+            definitions: this.definitions,
+            inequalities: this.inequalities,
+            origins: this.origins,
+            regions: this.regions,
+            measures: this.measures,
+            unreachable: this.unreachable,
+            ...changes
+        });
+    }
+
+    /**
+     * Agrega la identidad `origen(A[x]) = x` en `[0, LONG(A) - 1]` para cada
+     * arreglo.
+     */
+    withIdentity(arrays) {
+        if (this.unreachable) {
+            return this;
+        }
+
+        return this.with({
+            regions: [
+                ...this.regions,
+                ...[...arrays].map(identityRegion)
+            ]
+        });
     }
 
     /**
@@ -43,54 +161,317 @@ export class FactContext {
     }
 
     substitute(affine) {
-        let result = {
-            coefficients: {},
-            constant: affine.constant
-        };
+        return substituteWith(affine, this.definitions);
+    }
 
-        for (const [name, coefficient] of Object.entries(affine.coefficients)) {
-            const definition = this.definitions.get(name);
+    substituteFact(fact) {
+        const substitute = value =>
+            value == null ? null : this.substitute(value);
 
-            result = addAffine(
-                result,
-                scaleAffine(
-                    definition ?? symbolAffine(name),
-                    coefficient
-                )
-            );
+        switch (fact.kind) {
+            case "definition":
+                return { ...fact, value: substitute(fact.value) };
+            case "inequality":
+                return { ...fact, affine: substitute(fact.affine) };
+            case "origin":
+                return {
+                    ...fact,
+                    lows: fact.lows.map(substitute),
+                    highs: fact.highs.map(substitute)
+                };
+            case "region":
+                return {
+                    ...fact,
+                    from: substitute(fact.from),
+                    to: substitute(fact.to),
+                    low: substitute(fact.low),
+                    high: substitute(fact.high)
+                };
+            default:
+                return fact;
+        }
+    }
+
+    /**
+     * Lista de hechos del contexto, en la forma que acepta `fromFacts`.
+     */
+    facts() {
+        if (this.unreachable) {
+            return [];
         }
 
-        return normalize(result);
+        return [
+            ...[...this.definitions].map(([name, value]) => ({
+                kind: "definition",
+                name,
+                value
+            })),
+            ...this.inequalities.map(fact => ({
+                kind: "inequality",
+                affine: fact.affine,
+                strict: fact.strict
+            })),
+            ...[...this.origins].map(([name, origin]) => ({
+                kind: "origin",
+                name,
+                lows: origin.lows,
+                highs: origin.highs
+            })),
+            ...this.regions
+        ];
+    }
+
+    /**
+     * Cotas del origen del valor de una expresión: un elemento de un arreglo
+     * con regiones o un escalar con origen conocido. `null` si no se conoce.
+     *
+     * Se supone que los índices leídos están dentro del arreglo, como en el
+     * resto de los testigos.
+     */
+    originOf(node) {
+        if (this.unreachable) {
+            return null;
+        }
+
+        let current = node;
+
+        while (current?.type === NodeTypes.GROUP_EXPRESSION) {
+            current = current.expression;
+        }
+
+        if (current?.type === NodeTypes.IDENTIFIER) {
+            return this.origins.get(current.name) ?? null;
+        }
+
+        if (
+            current?.type !== NodeTypes.ACCESS ||
+            current.indexes?.length !== 1
+        ) {
+            return null;
+        }
+
+        const index = this.affineOf(current.indexes[0]);
+
+        return index == null
+            ? null
+            : this.originAt(current.identifier?.name, index);
+    }
+
+    originAt(array, index) {
+        const inRange = this.withInequalities([
+            { affine: index, strict: false },
+            {
+                affine: subtractAffine(
+                    addAffine(symbolAffine(lengthSymbol(array)), constantAffine(-1)),
+                    index
+                ),
+                strict: false
+            }
+        ]);
+        const lows = [];
+        const highs = [];
+
+        for (const region of this.regions) {
+            if (
+                region.array !== array ||
+                !inRange.contains(region, index)
+            ) {
+                continue;
+            }
+
+            if (region.low != null) {
+                lows.push(substituteIndex(region.low, index));
+            }
+
+            if (region.high != null) {
+                highs.push(substituteIndex(region.high, index));
+            }
+        }
+
+        return lows.length === 0 && highs.length === 0
+            ? null
+            : { lows, highs };
+    }
+
+    contains(region, index) {
+        return (
+            this.decide(">=", subtractAffine(index, region.from)) === true &&
+            this.decide("<=", subtractAffine(index, region.to)) === true
+        );
     }
 
     /**
      * Contexto después de ejecutar `target = expression`.
      */
     assign(target, expression) {
+        if (this.unreachable) {
+            return this;
+        }
+
+        if (target?.type === NodeTypes.ACCESS) {
+            return this.writeElement(target, expression);
+        }
+
         if (target?.type !== NodeTypes.IDENTIFIER) {
             return this;
         }
 
         const name = target.name;
         const value = this.affineOf(expression);
-        const killed = this.kill([name]);
+        const origin = this.originOf(expression);
 
-        if (value == null || name in value.coefficients) {
-            return killed;
+        // x = x + e es invertible: los hechos sobre el valor anterior se
+        // reescriben con x - e.
+        if (
+            value != null &&
+            value.coefficients[name] === 1
+        ) {
+            const shift = subtractAffine(value, symbolAffine(name));
+
+            return this.renameShift(name, shift);
         }
 
-        const definitions = new Map(killed.definitions);
+        const killed = this.kill([name]);
 
-        definitions.set(name, value);
+        if (value != null && !(name in value.coefficients)) {
+            const definitions = new Map(killed.definitions);
 
-        return new FactContext(definitions, killed.inequalities);
+            definitions.set(name, value);
+
+            return killed.with({ definitions });
+        }
+
+        if (
+            origin != null &&
+            ![...origin.lows, ...origin.highs].some(bound =>
+                name in bound.coefficients
+            )
+        ) {
+            const origins = new Map(killed.origins);
+
+            origins.set(name, origin);
+
+            return killed.with({ origins });
+        }
+
+        return killed;
+    }
+
+    /**
+     * `A[t] = v`: cada región de `A` sigue valiendo si `t` queda fuera de ella
+     * o si el origen de `v` respeta sus cotas en `t`; si no, se descarta.
+     */
+    writeElement(target, expression) {
+        const array = target.identifier?.name;
+
+        if (!this.regions.some(region => region.array === array)) {
+            return this;
+        }
+
+        const index = target.indexes?.length === 1
+            ? this.affineOf(target.indexes[0])
+            : null;
+        const origin = this.originOf(expression);
+        const regions = this.regions.filter(region =>
+            region.array !== array ||
+            (
+                index != null &&
+                (
+                    this.decide("<", subtractAffine(index, region.from)) === true ||
+                    this.decide(">", subtractAffine(index, region.to)) === true
+                )
+            ) ||
+            this.respects(region, origin, index)
+        );
+
+        return regions.length === this.regions.length
+            ? this
+            : this.with({ regions });
+    }
+
+    respects(region, origin, index) {
+        if (origin == null) {
+            return false;
+        }
+
+        const bound = (value, candidates, operator) => {
+            if (value == null) {
+                return true;
+            }
+
+            if (index == null && INDEX_SYMBOL in value.coefficients) {
+                return false;
+            }
+
+            const at = index == null
+                ? value
+                : substituteIndex(value, index);
+
+            return candidates.some(candidate =>
+                this.decide(operator, subtractAffine(candidate, at)) === true
+            );
+        };
+
+        return (
+            bound(region.low, origin.lows, ">=") &&
+            bound(region.high, origin.highs, "<=")
+        );
+    }
+
+    /**
+     * Reemplaza `name` por `name - shift` en todos los hechos (asignación
+     * `name = name + shift`).
+     */
+    renameShift(name, shift) {
+        const replacement = subtractAffine(symbolAffine(name), shift);
+        const rewrite = value =>
+            value == null || !(name in value.coefficients)
+                ? value
+                : substituteWith(value, new Map([[name, replacement]]));
+        const origins = new Map(
+            [...this.origins]
+                .filter(([key]) => key !== name)
+                .map(([key, origin]) => [
+                    key,
+                    {
+                        lows: origin.lows.map(rewrite),
+                        highs: origin.highs.map(rewrite)
+                    }
+                ])
+        );
+
+        return this.with({
+            definitions: new Map(
+                [...this.definitions].map(([key, value]) => [
+                    key,
+                    rewrite(value)
+                ])
+            ),
+            inequalities: this.inequalities.map(fact => ({
+                ...fact,
+                affine: rewrite(fact.affine)
+            })),
+            origins,
+            regions: this.regions.map(region => ({
+                ...region,
+                from: rewrite(region.from),
+                to: rewrite(region.to),
+                low: rewrite(region.low),
+                high: rewrite(region.high)
+            }))
+        });
     }
 
     /**
      * Elimina los hechos que mencionan alguna de las variables (o la longitud
-     * de un arreglo con ese nombre).
+     * de un arreglo con ese nombre). Eliminar la longitud de un arreglo
+     * elimina también sus regiones: el arreglo pudo cambiar.
      */
     kill(names) {
+        if (this.unreachable) {
+            return this;
+        }
+
         const symbols = new Set();
 
         for (const name of names) {
@@ -103,6 +484,7 @@ export class FactContext {
         }
 
         const mentions = affine =>
+            affine != null &&
             Object.keys(affine.coefficients).some(name => symbols.has(name));
         const definitions = new Map(
             [...this.definitions].filter(([name, value]) =>
@@ -112,11 +494,27 @@ export class FactContext {
         const inequalities = this.inequalities.filter(
             fact => !mentions(fact.affine)
         );
+        const origins = new Map(
+            [...this.origins].filter(([name, origin]) =>
+                !symbols.has(name) &&
+                !origin.lows.some(mentions) &&
+                !origin.highs.some(mentions)
+            )
+        );
+        const regions = this.regions.filter(region =>
+            !symbols.has(lengthSymbol(region.array)) &&
+            !mentions(region.from) &&
+            !mentions(region.to) &&
+            !mentions(region.low) &&
+            !mentions(region.high)
+        );
 
         return definitions.size === this.definitions.size &&
-            inequalities.length === this.inequalities.length
+            inequalities.length === this.inequalities.length &&
+            origins.size === this.origins.size &&
+            regions.length === this.regions.length
             ? this
-            : new FactContext(definitions, inequalities);
+            : this.with({ definitions, inequalities, origins, regions });
     }
 
     /**
@@ -135,19 +533,23 @@ export class FactContext {
      * Agrega `affine >= 0` (o `> 0` si `strict`).
      */
     withInequalities(facts) {
+        if (this.unreachable) {
+            return this;
+        }
+
         const useful = facts
             .map(fact => ({
+                kind: "inequality",
                 affine: this.substitute(fact.affine),
                 strict: fact.strict
             }))
-            .filter(fact => Object.keys(fact.affine.coefficients).length > 0);
+            .filter(fact => !isConstant(fact.affine));
 
         return useful.length === 0
             ? this
-            : new FactContext(
-                this.definitions,
-                [...this.inequalities, ...useful]
-            );
+            : this.with({
+                inequalities: [...this.inequalities, ...useful]
+            });
     }
 
     /**
@@ -155,10 +557,14 @@ export class FactContext {
      *
      * @param {string} operator Uno de `<`, `<=`, `>`, `>=`, `==`, `!=`.
      * @param {{ coefficients: object, constant: number }} difference
-     * @param {(symbol: string) => boolean} isMeasure Medidas de entrada.
+     * @param {(symbol: string) => boolean} [isMeasure] Medidas de entrada.
      * @returns {boolean | null}
      */
-    decide(operator, difference, isMeasure) {
+    decide(operator, difference, isMeasure = this.measures) {
+        if (this.unreachable) {
+            return null;
+        }
+
         const value = this.substitute(difference);
         const lower = this.lowerBound(value, isMeasure);
         const upper = negateBound(
@@ -172,28 +578,381 @@ export class FactContext {
      * Mejor cota inferior conocida: `{ value, strict }` significa
      * `expresión > value` (estricta) o `expresión >= value`.
      */
-    lowerBound(affine, isMeasure) {
+    lowerBound(affine, isMeasure = this.measures) {
         let best = scaleLowerBound(affine, isMeasure, false);
 
         for (const fact of this.inequalities) {
-            const residual = addAffine(
-                affine,
-                scaleAffine(fact.affine, -1)
+            best = betterLowerBound(
+                best,
+                residualLowerBound(affine, fact, isMeasure)
             );
-            const candidate = scaleLowerBound(
-                residual,
-                isMeasure,
-                fact.strict
-            );
-
-            best = betterLowerBound(best, candidate);
         }
 
         return best;
     }
+
+    /**
+     * Contexto equivalente sin regiones vacías ni repetidas.
+     *
+     * No se descartan regiones implicadas por otras: una región más débil o
+     * más pequeña puede sobrevivir a una escritura que invalida a las que la
+     * implican. Un rango vacío, en cambio, lo sigue siendo después de
+     * cualquier instrucción.
+     */
+    minimized() {
+        if (this.unreachable || this.regions.length === 0) {
+            return this;
+        }
+
+        const seen = new Set();
+        const kept = this.regions.filter(region => {
+            const key = factKey(region);
+
+            if (
+                seen.has(key) ||
+                this.decide(">", subtractAffine(region.from, region.to)) === true
+            ) {
+                return false;
+            }
+
+            seen.add(key);
+
+            return true;
+        });
+
+        return kept.length === this.regions.length
+            ? this
+            : this.with({ regions: kept });
+    }
+
+    /**
+     * Si el hecho vale en todo estado descrito por el contexto.
+     */
+    entails(fact) {
+        if (this.unreachable) {
+            return true;
+        }
+
+        switch (fact.kind) {
+            case "definition":
+                return this.decide(
+                    "==",
+                    subtractAffine(symbolAffine(fact.name), fact.value)
+                ) === true;
+            case "inequality":
+                return this.decide(
+                    fact.strict ? ">" : ">=",
+                    fact.affine
+                ) === true;
+            case "origin": {
+                const origin = this.origins.get(fact.name);
+
+                return origin != null &&
+                    fact.lows.every(low =>
+                        origin.lows.some(candidate =>
+                            this.decide(">=", subtractAffine(candidate, low)) === true
+                        )
+                    ) &&
+                    fact.highs.every(high =>
+                        origin.highs.some(candidate =>
+                            this.decide("<=", subtractAffine(candidate, high)) === true
+                        )
+                    );
+            }
+            case "region":
+                return this.covers(fact);
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Una región se implica si las regiones del contexto la cubren por
+     * tramos consecutivos y en cada tramo sus cotas son al menos tan
+     * estrechas.
+     */
+    covers(target) {
+        let start = target.from;
+
+        for (let step = 0; step <= this.regions.length; step++) {
+            if (this.decide(">", subtractAffine(start, target.to)) === true) {
+                return true;
+            }
+
+            // Si el tramo restante es vacío, el hecho vale trivialmente; basta
+            // con comprobarlo cuando no lo es.
+            const remaining = this.withInequalities([{
+                affine: subtractAffine(target.to, start),
+                strict: false
+            }]);
+            let advanced = null;
+
+            for (const region of this.regions) {
+                if (
+                    region.array !== target.array ||
+                    remaining.decide("<=", subtractAffine(region.from, start)) !== true ||
+                    remaining.decide(">=", subtractAffine(region.to, start)) !== true
+                ) {
+                    continue;
+                }
+
+                const finishes =
+                    remaining.decide("<=", subtractAffine(target.to, region.to)) === true;
+                const end = finishes ? target.to : region.to;
+
+                if (!remaining.boundsHold(target, region, start, end)) {
+                    continue;
+                }
+
+                if (finishes) {
+                    return true;
+                }
+
+                advanced = addAffine(region.to, constantAffine(1));
+                break;
+            }
+
+            if (advanced == null) {
+                return false;
+            }
+
+            start = advanced;
+        }
+
+        return false;
+    }
+
+    /**
+     * Las cotas de `region` son al menos tan estrechas como las de `target`
+     * en `[from, to]`. Las cotas son afines en el índice, así que basta con
+     * comprobar los extremos.
+     */
+    boundsHold(target, region, from, to) {
+        const holds = (outer, inner, sign) => {
+            if (outer == null) {
+                return true;
+            }
+
+            if (inner == null) {
+                return false;
+            }
+
+            const difference = scaleAffine(
+                subtractAffine(outer, inner),
+                sign
+            );
+
+            return [from, to].every(point =>
+                this.decide(">=", substituteIndex(difference, point)) === true
+            );
+        };
+
+        return (
+            holds(target.high, region.high, 1) &&
+            holds(target.low, region.low, -1)
+        );
+    }
 }
 
 const EMPTY = new FactContext();
+
+/**
+ * Hechos implicados por todos los contextos alcanzables (unión de ramas).
+ */
+export function joinContexts(contexts, measures = NO_MEASURES) {
+    return joinReachable(contexts, measures).minimized();
+}
+
+function joinReachable(contexts, measures) {
+    const reachable = contexts.filter(context => !context.unreachable);
+
+    if (reachable.length === 0) {
+        return FactContext.unreachable(contexts[0]?.measures ?? measures);
+    }
+
+    if (reachable.length === 1) {
+        return reachable[0];
+    }
+
+    const candidates = [];
+    const seen = new Set();
+
+    for (const context of reachable) {
+        for (const fact of context.facts()) {
+            const key = factKey(fact);
+
+            if (!seen.has(key)) {
+                seen.add(key);
+                candidates.push(fact);
+            }
+        }
+    }
+
+    return FactContext.fromFacts(
+        candidates.filter(fact =>
+            reachable.every(context => context.entails(fact))
+        ),
+        reachable[0].measures
+    );
+}
+
+/**
+ * Símbolos (sin el índice de las regiones) que menciona un hecho.
+ */
+export function factSymbols(fact) {
+    const symbols = new Set();
+    const add = value => {
+        if (value == null) {
+            return;
+        }
+
+        for (const name of Object.keys(value.coefficients)) {
+            if (name !== INDEX_SYMBOL) {
+                symbols.add(name);
+            }
+        }
+    };
+
+    switch (fact.kind) {
+        case "definition":
+            symbols.add(fact.name);
+            add(fact.value);
+            break;
+        case "inequality":
+            add(fact.affine);
+            break;
+        case "origin":
+            symbols.add(fact.name);
+            fact.lows.forEach(add);
+            fact.highs.forEach(add);
+            break;
+        case "region":
+            symbols.add(lengthSymbol(fact.array));
+            add(fact.from);
+            add(fact.to);
+            add(fact.low);
+            add(fact.high);
+            break;
+        default:
+            break;
+    }
+
+    return symbols;
+}
+
+export function factKey(fact) {
+    const key = value => value == null ? null : affineKey(value);
+
+    switch (fact.kind) {
+        case "definition":
+            return `d:${fact.name}=${key(fact.value)}`;
+        case "inequality":
+            return `i:${key(fact.affine)}${fact.strict ? ">" : ">="}0`;
+        case "origin":
+            return `o:${fact.name}:${fact.lows.map(key).join(",")}:${fact.highs.map(key).join(",")}`;
+        case "region":
+            return `r:${fact.array}:${key(fact.from)}:${key(fact.to)}:${key(fact.low)}:${key(fact.high)}`;
+        default:
+            return JSON.stringify(fact);
+    }
+}
+
+export function identityRegion(array) {
+    const index = symbolAffine(INDEX_SYMBOL);
+
+    return {
+        kind: "region",
+        array,
+        from: constantAffine(0),
+        to: addAffine(symbolAffine(lengthSymbol(array)), constantAffine(-1)),
+        low: index,
+        high: index
+    };
+}
+
+export function isIdentityRegion(region) {
+    return isIndexOnly(region.low) && isIndexOnly(region.high);
+}
+
+function isIndexOnly(value) {
+    return value != null &&
+        value.constant === 0 &&
+        Object.keys(value.coefficients).length === 1 &&
+        value.coefficients[INDEX_SYMBOL] === 1;
+}
+
+function affineKey(affine) {
+    return Object.entries(affine.coefficients)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([name, value]) => `${value}*${name}`)
+        .join("+") + `+${affine.constant}`;
+}
+
+function substituteIndex(affine, index) {
+    return INDEX_SYMBOL in affine.coefficients
+        ? substituteWith(affine, new Map([[INDEX_SYMBOL, index]]))
+        : affine;
+}
+
+function substituteWith(affine, definitions) {
+    let result = constantAffine(affine.constant);
+
+    for (const [name, coefficient] of Object.entries(affine.coefficients)) {
+        const definition = definitions.get(name);
+
+        result = addAffine(
+            result,
+            scaleAffine(
+                definition ?? symbolAffine(name),
+                coefficient
+            )
+        );
+    }
+
+    return normalize(result);
+}
+
+/**
+ * Deja cada definición en símbolos sin definición. Las que no se resuelven
+ * (ciclos) se descartan.
+ */
+function resolveDefinitions(definitions) {
+    let current = new Map(definitions);
+
+    for (let round = 0; round <= definitions.size; round++) {
+        let changed = false;
+        const next = new Map();
+
+        for (const [name, value] of current) {
+            const substituted = substituteWith(value, current);
+
+            if (affineKey(substituted) !== affineKey(value)) {
+                changed = true;
+            }
+
+            next.set(name, substituted);
+        }
+
+        current = next;
+
+        if (!changed) {
+            break;
+        }
+    }
+
+    return new Map(
+        [...current].filter(([name, value]) =>
+            !(name in value.coefficients) &&
+            Object.keys(value.coefficients).every(symbol =>
+                !current.has(symbol)
+            )
+        )
+    );
+}
+
+function constantAffine(value) {
+    return { coefficients: {}, constant: value };
+}
 
 /**
  * Variables escalares (y arreglos completos) que asigna un fragmento del AST.
@@ -272,6 +1031,46 @@ export function changedSymbols(node, parameterArrays, readOnlyCalls) {
         ...[...resizedArrays(node, parameterArrays, readOnlyCalls)]
             .map(lengthSymbol)
     ]);
+}
+
+/**
+ * Arreglos cuyos elementos puede cambiar un fragmento: destinos de
+ * asignaciones y lecturas, y arreglos pasados a otra función.
+ */
+export function writtenArrays(node, readOnlyCalls) {
+    const names = new Set();
+
+    walk(node, current => {
+        const targets =
+            current.type === NodeTypes.ASSIGNMENT
+                ? [current.left]
+                : current.type === NodeTypes.READ_STATEMENT
+                    ? current.targets ?? current.variables ?? []
+                    : [];
+
+        for (const target of targets) {
+            if (target?.type === NodeTypes.ACCESS) {
+                const name = target.identifier?.name;
+
+                if (name != null) {
+                    names.add(name);
+                }
+            }
+        }
+
+        if (
+            current.type === NodeTypes.FUNCTION_CALL &&
+            !readOnlyCalls.has(current.identifier?.name)
+        ) {
+            for (const argument of current.arguments ?? []) {
+                if (argument?.type === NodeTypes.IDENTIFIER) {
+                    names.add(argument.name);
+                }
+            }
+        }
+    });
+
+    return names;
 }
 
 export function lengthSymbol(name) {
@@ -370,11 +1169,11 @@ export function isConstant(affine) {
     return Object.keys(affine.coefficients).length === 0;
 }
 
-function symbolAffine(name) {
+export function symbolAffine(name) {
     return { coefficients: { [name]: 1 }, constant: 0 };
 }
 
-function addAffine(left, right) {
+export function addAffine(left, right) {
     const coefficients = { ...left.coefficients };
 
     for (const [name, value] of Object.entries(right.coefficients)) {
@@ -419,6 +1218,46 @@ function scaleLowerBound(affine, isMeasure, strict) {
     }
 
     return null;
+}
+
+/**
+ * Cota inferior de `affine` usando `fact` (`fact ≥ 0` o `> 0`): la de
+ * `affine - fact`, calculada sin construir esa expresión.
+ */
+function residualLowerBound(affine, fact, isMeasure) {
+    const constant = affine.constant - fact.affine.constant;
+    let symbolic = false;
+
+    for (const [name, value] of Object.entries(affine.coefficients)) {
+        const residual = value - (fact.affine.coefficients[name] ?? 0);
+
+        if (residual === 0) {
+            continue;
+        }
+
+        if (residual < 0 || !isMeasure(name)) {
+            return null;
+        }
+
+        symbolic = true;
+    }
+
+    for (const [name, value] of Object.entries(fact.affine.coefficients)) {
+        if (name in affine.coefficients || value === 0) {
+            continue;
+        }
+
+        // El residuo es -value: sólo sirve si es positivo y una medida.
+        if (value > 0 || !isMeasure(name)) {
+            return null;
+        }
+
+        symbolic = true;
+    }
+
+    return symbolic
+        ? { value: Infinity, strict: true }
+        : { value: constant, strict: fact.strict };
 }
 
 function betterLowerBound(left, right) {

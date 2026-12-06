@@ -3,7 +3,6 @@ import {
     FactContext,
     isConstant,
     lengthSymbol,
-    scaleAffine,
     subtractAffine
 } from "./FactContext.js";
 
@@ -29,12 +28,16 @@ import {
  * ejecución. Una comparación entre valores del pool, escalares libres y
  * literales tiene entonces el mismo resultado en cada evaluación.
  *
- * Los testigos ordenados (ascendente y descendente) asignan a cada arreglo de
- * entrada que la función sólo lee valores distintos que dependen de la
- * posición: `A[k] = H + k` o `A[k] = H + LONG(A) - 1 - k`, con `H` mayor que
- * cualquier literal. Una comparación entre dos de esos elementos se decide
- * comparando sus índices con los hechos del contexto (guardas, rangos de
- * ciclos, definiciones como `n = LONG(A)`).
+ * Los testigos ordenados (ascendente y descendente) asignan a los arreglos
+ * de entrada valores distintos que dependen de la posición inicial (el
+ * origen) de cada elemento: `H + k` o `H + M - k`, con `H` mayor que
+ * cualquier literal y `M` mayor que toda longitud. Valen para los arreglos
+ * que la función no pasa a otra función ni copia como un todo; puede
+ * escribir sus elementos. Una comparación entre dos valores con origen
+ * conocido se decide comparando sus orígenes con los hechos del contexto:
+ * guardas, rangos de ciclos, definiciones como `n = LONG(A)` y regiones de
+ * orígenes que el contexto sigue a través de las escrituras
+ * (`FactContext.js`).
  *
  * Las comparaciones entre expresiones afines (medidas de entrada, variables
  * con hechos conocidos) se deciden con el contexto y a escala: para entradas
@@ -94,7 +97,7 @@ export function createInputWitnessOracles(functionNode) {
         }
     }
 
-    if (facts.readOnlyArrays.size > 0) {
+    if (facts.orderedArrays.size > 0) {
         for (const [orderLabel, order] of [
             ["ascendente", 1],
             ["descendente", -1]
@@ -106,7 +109,7 @@ export function createInputWitnessOracles(functionNode) {
                             `orden-${orderLabel}`,
                             ...(flagLabel == null ? [] : [`banderas-${flagLabel}`])
                         ].join("-"),
-                        `arreglos de lectura en orden ${orderLabel} con valores distintos` +
+                        `arreglos en orden ${orderLabel} con valores distintos` +
                             (flagLabel == null ? "" : ` y banderas ${flagLabel}`),
                         facts,
                         {
@@ -199,12 +202,19 @@ export function analyzeFunctionInputs(functionNode) {
     const poolArrays = new Set(
         [...arrayParameters].filter(name => !calledArrays.has(name))
     );
-    const readOnlyArrays = new Set(
-        [...poolArrays].filter(name =>
+    // Arreglos cuyos elementos conservan su identidad de origen: no se pasan
+    // a otra función, no se leen completos, no se reasignan ni se copian
+    // como un todo (un alias permitiría escribirlos sin que se note).
+    const orderedArrays = new Set(
+        [...arrayParameters].filter(name =>
+            !calledArrays.has(name) &&
             !readTargets.has(name) &&
             assignments.every(assignment =>
-                targetName(assignment.left) !== name &&
-                !isIdentifier(assignment.right, name)
+                !(
+                    assignment.left?.type === NodeTypes.IDENTIFIER &&
+                    assignment.left.name === name
+                ) &&
+                !containsIdentifier(assignment.right, name)
             )
         )
     );
@@ -304,7 +314,7 @@ export function analyzeFunctionInputs(functionNode) {
 
     return Object.freeze({
         arrayParameters,
-        readOnlyArrays,
+        orderedArrays,
         poolArrays,
         poolVariables,
         freeScalars,
@@ -384,18 +394,18 @@ const COMPARISONS = new Set(["<", "<=", ">", ">=", "==", "!="]);
  *
  * - `finite`: un número fijo (valor del pool o escalar libre de un testigo
  *   constante, o una constante);
- * - `position`: un elemento de un arreglo de sólo lectura bajo un testigo
- *   ordenado, identificado por su índice afín;
+ * - `origin`: bajo un testigo ordenado, un valor copiado de la entrada con
+ *   cotas afines de su origen;
  * - `affine`: una expresión afín en variables y medidas.
  */
 function termValue(node, facts, values, context) {
     const ordered = values?.order != null;
 
     if (ordered) {
-        const position = positionOf(node, facts, context);
+        const origin = context.originOf(node);
 
-        if (position != null) {
-            return position;
+        if (origin != null) {
+            return { kind: "origin", ...origin };
         }
     }
 
@@ -428,28 +438,6 @@ function termValue(node, facts, values, context) {
         : { kind: "affine", affine };
 }
 
-function positionOf(node, facts, context) {
-    let current = node;
-
-    while (current?.type === NodeTypes.GROUP_EXPRESSION) {
-        current = current.expression;
-    }
-
-    if (
-        current?.type !== NodeTypes.ACCESS ||
-        current.indexes?.length !== 1 ||
-        !facts.readOnlyArrays.has(current.identifier?.name)
-    ) {
-        return null;
-    }
-
-    const index = context.affineOf(current.indexes[0]);
-
-    return index == null
-        ? null
-        : { kind: "position", index };
-}
-
 function finite(value) {
     return { kind: "finite", value };
 }
@@ -465,22 +453,22 @@ function compareTerms(operator, left, right, facts, values, context) {
 
     const isMeasure = name => isInputMeasure(name, facts);
 
-    if (left.kind === "position" || right.kind === "position") {
-        if (left.kind === "position" && right.kind === "position") {
-            // Los valores difieren en `order · (i - j)`.
-            return context.decide(
-                operator,
-                scaleAffine(
-                    subtractAffine(left.index, right.index),
-                    values.order
-                ),
+    if (left.kind === "origin" || right.kind === "origin") {
+        if (left.kind === "origin" && right.kind === "origin") {
+            // En el testigo ascendente el valor crece con el origen; en el
+            // descendente, decrece.
+            return compareOrigins(
+                values.order > 0 ? operator : FLIPPED[operator],
+                left,
+                right,
+                context,
                 isMeasure
             );
         }
 
-        // Todo elemento ordenado vale al menos H, mayor que las constantes
+        // Todo valor ordenado vale al menos H, mayor que las constantes
         // menores que H.
-        const other = left.kind === "position" ? right : left;
+        const other = left.kind === "origin" ? right : left;
 
         if (other.kind !== "finite" || other.value >= values.pool) {
             return null;
@@ -488,7 +476,7 @@ function compareTerms(operator, left, right, facts, values, context) {
 
         return compareNumbers(
             operator,
-            left.kind === "position" ? 1 : -1,
+            left.kind === "origin" ? 1 : -1,
             0
         );
     }
@@ -498,6 +486,61 @@ function compareTerms(operator, left, right, facts, values, context) {
         subtractAffine(asAffine(left), asAffine(right)),
         isMeasure
     );
+}
+
+const FLIPPED = Object.freeze({
+    "<": ">",
+    "<=": ">=",
+    ">": "<",
+    ">=": "<=",
+    "==": "==",
+    "!=": "!="
+});
+
+/**
+ * Decide `origen(izquierdo) ⋈ origen(derecho)` con las cotas de ambos. Dos
+ * valores con el mismo origen son iguales y con orígenes distintos, distintos.
+ */
+function compareOrigins(operator, left, right, context, isMeasure) {
+    const holds = (bounds, others, relation) =>
+        bounds.some(bound =>
+            others.some(other =>
+                context.decide(
+                    relation,
+                    subtractAffine(bound, other),
+                    isMeasure
+                ) === true
+            )
+        );
+    const greater = holds(left.lows, right.highs, ">");
+    const greaterOrEqual = holds(left.lows, right.highs, ">=");
+    const less = holds(left.highs, right.lows, "<");
+    const lessOrEqual = holds(left.highs, right.lows, "<=");
+
+    switch (operator) {
+        case ">":
+            return greater ? true : lessOrEqual ? false : null;
+        case ">=":
+            return greaterOrEqual ? true : less ? false : null;
+        case "<":
+            return less ? true : greaterOrEqual ? false : null;
+        case "<=":
+            return lessOrEqual ? true : greater ? false : null;
+        case "==":
+            return greater || less
+                ? false
+                : greaterOrEqual && lessOrEqual
+                    ? true
+                    : null;
+        case "!=":
+            return greater || less
+                ? true
+                : greaterOrEqual && lessOrEqual
+                    ? false
+                    : null;
+        default:
+            return null;
+    }
 }
 
 function compareNumbers(operator, left, right) {
@@ -529,7 +572,7 @@ function asAffine(term) {
  * Medidas de entrada: parámetros usados como tamaños y longitudes de los
  * arreglos de entrada. Crecen sin límite con la entrada.
  */
-function isInputMeasure(name, facts) {
+export function isInputMeasure(name, facts) {
     if (facts.sizeParameters.has(name)) {
         return true;
     }
@@ -697,6 +740,38 @@ function usedOnlyAsCondition(name, statements) {
     visit(statements);
 
     return valid && used;
+}
+
+/**
+ * El arreglo aparece como valor completo (no como `A[...]` ni `LONG(A)`).
+ */
+function containsIdentifier(node, name) {
+    if (node == null || typeof node !== "object") {
+        return false;
+    }
+
+    if (Array.isArray(node)) {
+        return node.some(item => containsIdentifier(item, name));
+    }
+
+    if (node.type === NodeTypes.IDENTIFIER) {
+        return node.name === name;
+    }
+
+    if (node.type === NodeTypes.ACCESS) {
+        return containsIdentifier(node.indexes, name);
+    }
+
+    if (
+        node.type === NodeTypes.FUNCTION_CALL &&
+        READ_ONLY_CALLS.has(node.identifier?.name)
+    ) {
+        return false;
+    }
+
+    return Object.entries(node).some(([key, value]) =>
+        key !== "location" && containsIdentifier(value, name)
+    );
 }
 
 function isIdentifier(node, name) {

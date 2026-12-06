@@ -71,21 +71,38 @@ El mínimo sintáctico de cada `si` no es una cota sólida del mejor caso: puede
 
 Así se demuestran, por ejemplo, la búsqueda lineal (Θ(1) / Θ(n)), el mejor caso de inserción (Θ(n)), la burbuja con bandera (mejor caso Θ(n)) y el mejor caso del ordenamiento por montículos (Θ(n)).
 
-### Testigos ordenados y hechos sobre índices
+### Testigos ordenados, orígenes y hechos sobre índices
 
-Los testigos constantes no producen comparaciones estrictas verdaderas entre elementos. Para los arreglos de entrada que la función sólo lee (no los escribe, no los pasa a otra función ni les crea un alias), hay dos testigos más: **ascendente** (`A[k] = H + k`) y **descendente** (`A[k] = H + LONG(A) - 1 - k`), con `H` mayor que todo literal. Sus valores son distintos, así que comparar dos elementos equivale a comparar sus índices.
+Los testigos constantes no producen comparaciones estrictas verdaderas entre elementos. Hay dos testigos más, **ascendente** y **descendente**, para los arreglos de entrada que la función no pasa a otra función, no lee con `leer`, no reasigna y no copia como un todo. Pueden escribir sus elementos. Cada valor de la entrada se identifica por su **origen**, la posición que ocupaba al empezar: vale `H + k` en el ascendente y `H + M - k` en el descendente, con `H` mayor que todo literal y `M` mayor que toda longitud. Los valores son distintos, así que comparar dos valores copiados de la entrada equivale a comparar sus orígenes.
 
-Los índices se comparan con un **contexto de hechos** ([`FactContext.js`](../../src/complex/scenario/FactContext.js)) que el visitante propaga en orden de ejecución:
+El **contexto de hechos** ([`FactContext.js`](../../src/complex/scenario/FactContext.js)) se propaga en orden de ejecución ([`FactTransfer.js`](../../src/complex/scenario/FactTransfer.js)) y guarda:
 
 - definiciones afines, como `n = LONG(A)` o, al entrar a un `para`, `i = 0`;
-- la guarda de cada ciclo al inicio de su cuerpo, la condición de un `si` en su rama verdadera y las negaciones de las anteriores en las demás;
-- el avance de un `para` (`j ≥ i + 1` en `para j = i + 1 hasta ...`).
+- desigualdades: la guarda de cada ciclo al inicio de su cuerpo, la condición de un `si` en su rama verdadera y las negaciones de las anteriores en las demás;
+- orígenes de escalares: después de `clave = A[j]`, el origen de `clave` es `j`;
+- regiones de arreglos: `∀x ∈ [desde, hasta]: bajo(x) ≤ origen(A[x]) ≤ alto(x)`. Al empezar la función cada arreglo ordenable cumple la identidad en `[0, LONG(A) - 1]`.
 
-Asignar o leer una variable elimina los hechos que la mencionan, y al entrar a un ciclo se eliminan los de toda variable que el ciclo asigna. Lo que el contexto no decide se combina con el razonamiento a escala de las medidas.
+Una escritura `A[t] = v` conserva una región si `t` queda fuera de ella o si el origen de `v` respeta sus cotas en `t`; si no, la descarta. Una asignación invertible (`i = i - 1`) reescribe los hechos sobre `i` en vez de olvidarlos. Al final de un `si` se conservan los hechos que todas las ramas implican.
 
-Además, la **primera vuelta** de un ciclo se especializa ([`FirstIteration.js`](../../src/complex/scenario/FirstIteration.js)): si con los valores iniciales la primera vuelta sale de la función con seguridad, el ciclo cuesta a lo más una vuelta. Así, en la detección de duplicados, el ciclo interno de la primera vuelta del externo (`i = 0`) entra y, con un testigo constante, retorna.
+El **invariante de cada ciclo** se infiere al estilo Houdini. Los candidatos son:
 
-Con esto, el palíndromo y la comprobación de orden tienen mejor caso Θ(1) y la detección de duplicados, Θ(1) / Θ(n²). El peor caso de inserción (Θ(n²)) sigue acotado sólo por arriba: el arreglo se escribe, y demostrarlo exige seguir de dónde viene cada valor desplazado.
+- los hechos de la entrada que el ciclo puede invalidar;
+- el avance de las variables monótonas (con `i = i - 1`, `i ≤ i₀`);
+- guardas relajadas por un paso (`i >= -1`);
+- para cada región identidad y cada variable monótona `v`, la parte aún no recorrida (identidad en `[v, hasta]`) y la ya recorrida, con orígenes dentro de sí misma (`[0, v - 1]` con orígenes en `[0, v - 1]`);
+- cada región recortada o extendida en una posición.
+
+Se descarta todo candidato que una vuelta no preserva hasta llegar a un punto fijo. Los invariantes se memorizan por ciclo y contexto de entrada, y el número de candidatos de región por ciclo está acotado: un invariante con menos candidatos sólo es más débil.
+
+En el ordenamiento por inserción, el invariante del ciclo externo es «`[0, j - 1]` guarda orígenes en `[0, j - 1]` y `[j, LONG(A) - 1]` conserva la identidad». En el ciclo interno, `A[i]` (con `0 ≤ i ≤ j - 1`) tiene origen menor que `j = origen(clave)`. Con el testigo descendente, `A[i] > clave` vale en todo el ciclo interno, que hace exactamente `j` vueltas: el peor caso es Θ(n²).
+
+La **primera vuelta** de un ciclo también se especializa ([`FirstIteration.js`](../../src/complex/scenario/FirstIteration.js)): si con los valores iniciales la primera vuelta sale de la función con seguridad, el ciclo cuesta a lo más una vuelta. Así, en la detección de duplicados, el ciclo interno de la primera vuelta del externo (`i = 0`) entra y, con un testigo constante, retorna.
+
+Con esto, el palíndromo y la comprobación de orden tienen mejor caso Θ(1), la detección de duplicados Θ(1) / Θ(n²) y la inserción Θ(n) / Θ(n²).
+
+Como el resto de los testigos, este análisis supone que los índices de lectura están dentro del arreglo y que las escrituras no cambian la longitud de los arreglos de entrada.
+
+El peor caso de la burbuja con bandera sigue sin determinarse. Acotar el número de pasadas exige demostrar que cada una fija un elemento, un argumento de corrección del ordenamiento que las regiones de orígenes no expresan.
 
 ### Semántica entera y no terminación
 

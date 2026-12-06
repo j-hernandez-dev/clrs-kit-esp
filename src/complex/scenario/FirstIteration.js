@@ -23,37 +23,31 @@ import { NodeTypes } from "../../ast/core/NodeTypes.js";
  * @param {ReadonlyArray<object>} statements
  * @param {{ evaluate: (condition: object, context: object) => boolean | null }} oracle
  * @param {import("./FactContext.js").FactContext} context
- * @param {{ changedIn: (node: object) => Set<string>, isReachable: (node: object) => boolean }} helpers
+ * @param {ReturnType<typeof import("./FactTransfer.js").createFactEnvironment>} environment
  */
-export function exitsOnFirstIteration(statements, oracle, context, helpers) {
-    return certainlyExits(statements, oracle, context, helpers);
+export function exitsOnFirstIteration(statements, oracle, context, environment) {
+    return certainlyExits(statements, oracle, context, environment);
 }
 
-function certainlyExits(statements, oracle, initialContext, helpers) {
+function certainlyExits(statements, oracle, initialContext, environment) {
     let context = initialContext;
 
     for (const statement of statements ?? []) {
-        if (!helpers.isReachable(statement)) {
+        if (context.unreachable) {
+            return true;
+        }
+
+        if (!environment.isReachable(statement)) {
             continue;
         }
 
         switch (statement?.type) {
             case NodeTypes.RETURN_STATEMENT:
                 return true;
-            case NodeTypes.ASSIGNMENT:
-                context =
-                    statement.left?.type === NodeTypes.IDENTIFIER
-                        ? context
-                            .assign(statement.left, statement.right)
-                            .kill(helpers.changedIn(statement.right))
-                        : context.kill(helpers.changedIn(statement));
-                break;
             case NodeTypes.IF_STATEMENT:
-                if (ifExits(statement, oracle, context, helpers)) {
+                if (ifExits(statement, oracle, context, environment)) {
                     return true;
                 }
-
-                context = context.kill(helpers.changedIn(statement));
                 break;
             case NodeTypes.WHILE_STATEMENT:
                 if (
@@ -62,13 +56,11 @@ function certainlyExits(statements, oracle, initialContext, helpers) {
                         statement.body?.statements,
                         oracle,
                         context.assume(statement.condition),
-                        helpers
+                        environment
                     )
                 ) {
                     return true;
                 }
-
-                context = context.kill(helpers.changedIn(statement));
                 break;
             case NodeTypes.FOR_STATEMENT: {
                 const initialized = context.assign(
@@ -82,29 +74,28 @@ function certainlyExits(statements, oracle, initialContext, helpers) {
                         statement.body?.statements,
                         oracle,
                         initialized.assume(statement.condition),
-                        helpers
+                        environment
                     )
                 ) {
                     return true;
                 }
-
-                context = context.kill(helpers.changedIn(statement));
                 break;
             }
             default:
-                context = context.kill(helpers.changedIn(statement));
                 break;
         }
+
+        context = environment.step(statement, context);
     }
 
-    return false;
+    return context.unreachable;
 }
 
 /**
  * Un `si` sale con seguridad si toda rama que el oráculo no descarta sale. Un
  * `si` sin `sino` puede no tomar ninguna rama.
  */
-function ifExits(statement, oracle, context, helpers) {
+function ifExits(statement, oracle, context, environment) {
     const branches = [
         [statement.condition, statement.thenBlock?.statements],
         ...(statement.elseIfBranches ?? []).map(branch => [
@@ -125,7 +116,7 @@ function ifExits(statement, oracle, context, helpers) {
                 ? branchContext
                 : branchContext.assume(condition);
 
-            if (!certainlyExits(body, oracle, taken, helpers)) {
+            if (!certainlyExits(body, oracle, taken, environment)) {
                 return false;
             }
 

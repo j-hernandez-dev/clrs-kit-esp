@@ -50,18 +50,14 @@ import {
 import {
     analyzeFunctionInputs,
     createInputWitnessOracles,
+    isInputMeasure,
     READ_ONLY_CALL_NAMES
 } from "./scenario/InputWitness.js";
 import {
-    assignedVariables,
-    changedSymbols,
     FactContext,
-    lengthSymbol,
-    resizedArrays,
-    scaleAffine,
-    subtractAffine,
-    toAffine
+    joinContexts
 } from "./scenario/FactContext.js";
+import { createFactEnvironment } from "./scenario/FactTransfer.js";
 import { exitsOnFirstIteration } from "./scenario/FirstIteration.js";
 
 const READ_ONLY_CALLS = new Set(READ_ONLY_CALL_NAMES);
@@ -151,6 +147,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
             createInputWitnessOracles(null).slice(0, 1);
         this.inputFacts =
             analyzeFunctionInputs(null);
+        this.factEnvironment =
+            createFactEnvironment();
         this.factContext =
             FactContext.empty();
         this.functionSemanticSummaryAnalysis =
@@ -277,13 +275,34 @@ export class CostAnalysisVisitor extends ASTVisitor {
         const previousOracles = this.oracles;
         const previousFacts = this.inputFacts;
         const previousContext = this.factContext;
+        const previousEnvironment = this.factEnvironment;
 
         this.oracles =
             createInputWitnessOracles(statement);
         this.inputFacts =
             analyzeFunctionInputs(statement);
+
+        const inputFacts = this.inputFacts;
+
+        this.factEnvironment =
+            createFactEnvironment({
+                parameterArrays:
+                    inputFacts.arrayParameters,
+                readOnlyCalls: READ_ONLY_CALLS,
+                isReachable: node =>
+                    this.controlFlowAnalysis
+                        ?.isReachable(node) ??
+                    true,
+                measures: name =>
+                    isInputMeasure(name, inputFacts)
+            });
+        // Cada arreglo ordenable empieza con la identidad de orígenes.
         this.factContext =
-            FactContext.empty();
+            this.factEnvironment
+                .empty()
+                .withIdentity(
+                    inputFacts.orderedArrays
+                );
 
         try {
             return this.buildFunctionNode(statement);
@@ -291,6 +310,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
             this.oracles = previousOracles;
             this.inputFacts = previousFacts;
             this.factContext = previousContext;
+            this.factEnvironment = previousEnvironment;
         }
     }
 
@@ -499,23 +519,11 @@ export class CostAnalysisVisitor extends ASTVisitor {
             return;
         }
 
-        const resized =
-            [...resizedArrays(
+        this.factContext =
+            this.factEnvironment.step(
                 statement,
-                this.inputFacts.arrayParameters,
-                READ_ONLY_CALLS
-            )].map(lengthSymbol);
-        const context =
-            statement?.type === NodeTypes.ASSIGNMENT
-                ? this.factContext.assign(
-                    statement.left,
-                    statement.right
-                )
-                : this.factContext.kill(
-                    assignedVariables(statement)
-                );
-
-        this.factContext = context.kill(resized);
+                this.factContext
+            );
     }
 
     /**
@@ -523,11 +531,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
      * las ramas de un `si`).
      */
     changedIn(node) {
-        return changedSymbols(
-            node,
-            this.inputFacts.arrayParameters,
-            READ_ONLY_CALLS
-        );
+        return this.factEnvironment.changedIn(node);
     }
 
     /**
@@ -704,11 +708,14 @@ export class CostAnalysisVisitor extends ASTVisitor {
             );
         let branchNumber = 1;
         const factsBefore = this.factContext;
-        const previousConditions = [];
+        const branchFacts =
+            this.factEnvironment.branchContexts(
+                statement,
+                factsBefore
+            );
+        const branchEnds = [];
 
-        this.factContext =
-            factsBefore.assume(statement.condition);
-        previousConditions.push(statement.condition);
+        this.factContext = branchFacts[0].context;
 
         const ifBranch =
             this.buildBlockNode(
@@ -719,6 +726,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
             );
 
         branches.push(ifBranch.node);
+        branchEnds.push(this.factContext);
         expressions.push(
             ifBranch.node.costExpression
         );
@@ -746,11 +754,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
                     ]
                 );
             this.factContext =
-                assumeAll(
-                    factsBefore,
-                    previousConditions.map(negateCondition)
-                ).assume(elseIf.condition);
-            previousConditions.push(elseIf.condition);
+                branchFacts[branchNumber - 1].context;
 
             const branch =
                 this.buildBlockNode(
@@ -761,6 +765,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 );
 
             branches.push(branch.node);
+            branchEnds.push(this.factContext);
             expressions.push(
                 branch.node.costExpression
             );
@@ -781,10 +786,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
                     ]
                 );
             this.factContext =
-                assumeAll(
-                    factsBefore,
-                    previousConditions.map(negateCondition)
-                );
+                branchFacts[branchFacts.length - 1].context;
 
             const branch =
                 this.buildBlockNode(
@@ -940,10 +942,14 @@ export class CostAnalysisVisitor extends ASTVisitor {
             )
         ];
 
-        this.factContext =
-            factsBefore.kill(
-                this.changedIn(statement)
+        if (!statement.elseBlock) {
+            branchEnds.push(
+                branchFacts[branchFacts.length - 1].context
             );
+        }
+
+        this.factContext =
+            joinContexts(branchEnds, factsBefore.measures);
 
         attachExecutionBounds(
             ifBlock,
@@ -1136,8 +1142,9 @@ export class CostAnalysisVisitor extends ASTVisitor {
             );
         const factsBefore = this.factContext;
         const invariant =
-            factsBefore.kill(
-                this.changedIn(statement)
+            this.factEnvironment.loopHead(
+                statement,
+                factsBefore
             );
         const contexts = {
             entry: factsBefore,
@@ -1165,7 +1172,11 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 contexts
             );
 
-        this.factContext = invariant;
+        this.factContext =
+            this.factEnvironment.loopExit(
+                statement,
+                invariant
+            );
         const block =
             this.blockNodeFactory(
                 "WhileBlock",
@@ -1257,8 +1268,11 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 statement.initializer?.left,
                 statement.initializer?.right
             );
-        const changed = this.changedIn(statement);
-        const invariant = initialized.kill(changed);
+        const invariant =
+            this.factEnvironment.loopHead(
+                statement,
+                initialized
+            );
         const contexts = {
             entry: initialized,
             invariant,
@@ -1269,22 +1283,18 @@ export class CostAnalysisVisitor extends ASTVisitor {
         };
 
         this.factContext =
-            invariant
-                .withInequalities(
-                    forProgressFacts(
-                        statement,
-                        factsBefore,
-                        changed
-                    )
-                )
-                .assume(statement.condition);
+            invariant.assume(statement.condition);
 
         const body =
             this.buildBlock(
                 statement.body.statements
             );
 
-        this.factContext = invariant;
+        this.factContext =
+            this.factEnvironment.loopExit(
+                statement,
+                invariant
+            );
         const fullExpression =
             this.buildForExpression(
                 initializerCost,
@@ -1500,13 +1510,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
                         statement.body.statements,
                         oracle,
                         facts.first,
-                        {
-                            changedIn: node => this.changedIn(node),
-                            isReachable: node =>
-                                this.controlFlowAnalysis
-                                    ?.isReachable(node) ??
-                                true
-                        }
+                        this.factEnvironment
                     ),
                 costWith,
                 body
@@ -1564,11 +1568,18 @@ export class CostAnalysisVisitor extends ASTVisitor {
         let tight = analysis.exitFreeTight === true;
 
         if (analysis.guard?.kind === "conjunction") {
+            // Los demás átomos se evalúan cuando la guarda de control vale.
+            const guarded =
+                contexts.invariant.assume(
+                    analysis.guard.controlAtom
+                );
             const truths = analysis.guard.atoms
                 .filter(atom =>
                     atom !== analysis.guard.controlAtom
                 )
-                .map(atom => oracle.evaluate(atom));
+                .map(atom =>
+                    baseOracle.evaluate(atom, guarded)
+                );
 
             if (truths.includes(false)) {
                 return { low: zero, high: zero, atLeastOne: false };
@@ -1613,56 +1624,6 @@ export class CostAnalysisVisitor extends ASTVisitor {
     }
 }
 
-/**
- * Hechos de avance de un `para`: con incremento positivo la variable nunca
- * baja de su valor inicial (y con negativo nunca sube), siempre que el cuerpo
- * no la asigne ni cambie lo que mide su valor inicial.
- */
-function forProgressFacts(statement, factsBefore, changed) {
-    const variable = statement.initializer?.left;
-    const increment = statement.increment;
-
-    if (
-        variable?.type !== NodeTypes.IDENTIFIER ||
-        increment?.left?.type !== NodeTypes.IDENTIFIER ||
-        increment.left.name !== variable.name ||
-        assignedVariables(statement.body).has(variable.name)
-    ) {
-        return [];
-    }
-
-    const start = factsBefore.affineOf(statement.initializer.right);
-    const step = toAffine(increment.right);
-
-    if (start == null || step == null) {
-        return [];
-    }
-
-    const stepCoefficients = Object.entries(step.coefficients);
-
-    if (
-        stepCoefficients.length !== 1 ||
-        stepCoefficients[0][0] !== variable.name ||
-        stepCoefficients[0][1] !== 1 ||
-        step.constant === 0 ||
-        Object.keys(start.coefficients).some(name => changed.has(name))
-    ) {
-        return [];
-    }
-
-    const difference = subtractAffine(
-        { coefficients: { [variable.name]: 1 }, constant: 0 },
-        start
-    );
-
-    return [{
-        affine: step.constant > 0
-            ? difference
-            : scaleAffine(difference, -1),
-        strict: false
-    }];
-}
-
 function bindOracle(oracle, context) {
     return Object.freeze({
         id: oracle.id,
@@ -1670,20 +1631,6 @@ function bindOracle(oracle, context) {
         evaluate: condition =>
             oracle.evaluate(condition, context)
     });
-}
-
-function negateCondition(condition) {
-    return {
-        type: NodeTypes.LOGICAL_NOT,
-        operand: condition
-    };
-}
-
-function assumeAll(context, conditions) {
-    return conditions.reduce(
-        (current, condition) => current.assume(condition),
-        context
-    );
 }
 
 function attachExecutionBounds(node, bounds) {

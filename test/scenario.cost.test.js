@@ -206,7 +206,14 @@ test("las ramas de distinto orden o con retornar conservan cotas sintácticas", 
 });
 
 test("un ciclo con salida temprana sólo acota por arriba si la salida no puede controlarse", () => {
-    const [early, witnessed, full] = analyze([
+    const [middle, early, witnessed, full] = analyze([
+        "MEDIO(A[])",
+        "    i = 0",
+        "    mientras i < LONG(A)",
+        "        si A[i] == A[LONG(A) - 1 - i]",
+        "            retornar i",
+        "        i = i + 1",
+        "    retornar -1",
         "TEMPRANO(A[], x)",
         "    i = 0",
         "    mientras i < LONG(A)",
@@ -229,12 +236,20 @@ test("un ciclo con salida temprana sólo acota por arriba si la salida no puede 
         "    retornar c"
     ]).statementsCost;
 
-    // Comparar con el índice no se decide eligiendo la entrada: el ciclo
-    // podría salir en cualquier vuelta.
+    // Con valores distintos, A[i] y su espejo coinciden justo en el centro
+    // (si la longitud es impar): ninguna entrada evita la salida, así que el
+    // peor caso sólo se acota por arriba.
     assert.equal(
-        early.scenarioAsymptoticAnalysis.confidence.worst,
+        middle.scenarioAsymptoticAnalysis.confidence.worst,
         "upper-bound"
     );
+    // Comparar con el índice sí se controla: con un arreglo constante
+    // negativo, A[i] == i nunca vale porque i ≥ 0 en todo el ciclo.
+    assert.equal(
+        early.scenarioAsymptoticAnalysis.confidence.worst,
+        "exact"
+    );
+    assert.equal(early.worstBigO, "O(n)");
     // Con un arreglo constante distinto de x nunca sale: el peor caso es Θ(n);
     // con x igual a esa constante sale en la primera vuelta: el mejor es Θ(1).
     assert.equal(

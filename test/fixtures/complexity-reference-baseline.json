@@ -2,8 +2,8 @@
   "version": 1,
   "summary": {
     "entries": 83,
-    "thetaBoth": 46,
-    "thetaBothPercent": 55.4,
+    "thetaBoth": 47,
+    "thetaBothPercent": 56.6,
     "scenarios": {
       "best": {
         "theta": 50,
@@ -16,8 +16,8 @@
         "unsound": 0
       },
       "worst": {
-        "theta": 46,
-        "upper-tight": 3,
+        "theta": 47,
+        "upper-tight": 2,
         "upper-loose": 1,
         "lower": 0,
         "conditional": 11,
@@ -288,9 +288,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "selection-sort": {

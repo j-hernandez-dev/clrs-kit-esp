@@ -456,7 +456,7 @@ INSERCION(A[])
         },
         sizes: SIZES.quadratic,
         targetBlock: 3,
-        notes: "El peor caso requiere un testigo descendente que sobreviva a las escrituras: hay que seguir la procedencia de los valores desplazados (bloque 3b-2)."
+        notes: "El peor caso usa el testigo descendente y el invariante del prefijo: ∀x ∈ [0, j - 1], origen(A[x]) ≤ j - 1 < origen(clave)."
     }),
     reference({
         id: "selection-sort",
@@ -528,7 +528,7 @@ BURBUJA_BANDERA(A[])
         },
         sizes: SIZES.quadratic,
         targetBlock: 3,
-        notes: "El peor caso requiere acotar el número de pasadas, que depende de que cada pasada ordene un elemento (bloque 3b-2)."
+        notes: "El peor caso requiere acotar el número de pasadas: que cada pasada fije un elemento es un argumento de corrección del ordenamiento, fuera del alcance de las regiones de orígenes."
     }),
     reference({
         id: "triangular-loops",
