@@ -125,6 +125,12 @@ export function analyzeAsymptoticConditions(
                 []
             ),
         resolvingSymbols:
+            new Set(),
+        // Índices de sumatoria en cuyo alcance se recogió cada condición:
+        // `log i > 1` dentro de Σ_i no se vuelve cierta porque crezca n.
+        scopeIndices:
+            new Set(),
+        scopedConditionKeys:
             new Set()
     };
 
@@ -190,17 +196,187 @@ export function isConditionProven(
         return true;
     }
 
+    const proofContext = {
+        ...context,
+        explicit,
+        resolvingSymbols:
+            context.resolvingSymbols ??
+            new Set()
+    };
+
     return proveCondition(
         condition.condition,
         condition.expression,
-        {
-            ...context,
-            explicit,
-            resolvingSymbols:
-                context.resolvingSymbols ??
-                new Set()
-        }
+        proofContext
+    ) || (
+        !context.scopedConditionKeys?.has(condition.key) &&
+        proveConditionAtScale(
+            condition.condition,
+            condition.expression,
+            proofContext
+        )
     );
+}
+
+/**
+ * Una condición de dominio sobre las medidas de entrada vale "a escala" si
+ * la expresión crece sin cota cuando las medidas crecen conjuntamente: desde
+ * algún tamaño es positiva, no nula y mayor que uno. Es la misma semántica
+ * con la que se afirma el orden (Θ(log n) habla de n grande), así que
+ * `n > 1` o `LONG(A) + 1 > 1` no condicionan el resultado.
+ *
+ * Sólo se aceptan parámetros de la función y tamaños de sus arreglos
+ * (`context.scaleSymbols`): una variable local leída o calculada no crece
+ * por sí sola. Tampoco se aceptan segmentos (n - m), cocientes entre medidas
+ * (n/m) ni términos con exponentes negativos, que pueden quedar acotados.
+ */
+function proveConditionAtScale(kind, expression, context) {
+    if (
+        !SCALE_CONDITIONS.has(kind) ||
+        !(context.scaleSymbols instanceof Set) ||
+        typeof context.classifyAtScale !== "function" ||
+        !hasScaleAtoms(expression, context.scaleSymbols)
+    ) {
+        return false;
+    }
+
+    let order;
+
+    try {
+        order = context.classifyAtScale(expression);
+    } catch {
+        return false;
+    }
+
+    return orderDiverges(order);
+}
+
+const SCALE_CONDITIONS = new Set([
+    AsymptoticConditionKind.POSITIVE,
+    AsymptoticConditionKind.NON_NEGATIVE,
+    AsymptoticConditionKind.NON_ZERO,
+    AsymptoticConditionKind.GREATER_THAN_ONE
+]);
+
+const SCALE_CALL_EFFECTS = new Set([
+    StandardLibrarySymbolicEffect.LOGARITHMIC,
+    StandardLibrarySymbolicEffect.ROOT,
+    StandardLibrarySymbolicEffect.ROUNDING,
+    StandardLibrarySymbolicEffect.EXTREMUM
+]);
+
+/**
+ * La expresión sólo mide entradas: parámetros, tamaños de arreglos que son
+ * parámetros y operaciones aritméticas, logaritmos, raíces o redondeos sobre
+ * ellos. Al menos un átomo debe ser una medida.
+ */
+function hasScaleAtoms(expression, scaleSymbols) {
+    let measures = 0;
+    const visit = node => {
+        switch (node.kind) {
+            case CostExpressionKind.CONSTANT:
+                return true;
+            case CostExpressionKind.SYMBOL:
+                measures += 1;
+                return scaleSymbols.has(node.name);
+            case CostExpressionKind.GROUP:
+                return visit(node.expression);
+            case CostExpressionKind.SUM:
+                return node.terms.every(visit);
+            case CostExpressionKind.PRODUCT:
+                return node.factors.every(visit);
+            case CostExpressionKind.DIFFERENCE:
+                return visit(node.left) && visit(node.right);
+            case CostExpressionKind.QUOTIENT:
+                return visit(node.numerator) && visit(node.denominator);
+            case CostExpressionKind.POWER:
+                return visit(node.base) && visit(node.exponent);
+            case CostExpressionKind.LOGARITHM:
+                return visit(node.argument) &&
+                    (node.base == null || visit(node.base));
+            case CostExpressionKind.MAXIMUM:
+            case CostExpressionKind.MINIMUM:
+                return node.expressions.every(visit);
+            case CostExpressionKind.CALL: {
+                const effect =
+                    getStandardLibraryDefinition(node.name)
+                        ?.symbolicEffect ?? null;
+
+                if (effect?.kind === StandardLibrarySymbolicEffect.SIZE) {
+                    measures += 1;
+
+                    return node.args.length > 0 &&
+                        node.args.every(argument =>
+                            argument.kind === CostExpressionKind.SYMBOL &&
+                            scaleSymbols.has(argument.name)
+                        );
+                }
+
+                return SCALE_CALL_EFFECTS.has(effect?.kind) &&
+                    node.args.every(visit);
+            }
+            default:
+                return false;
+        }
+    };
+
+    return visit(expression) && measures > 0;
+}
+
+function orderDiverges(order) {
+    if (
+        order?.known !== true ||
+        !["tight", "lower"].includes(order.boundKind ?? "tight") ||
+        !["positive", "non-negative"].includes(order.eventualSign)
+    ) {
+        return false;
+    }
+
+    return (order.terms ?? []).some(termDiverges);
+}
+
+function termDiverges(term) {
+    const powers = [
+        ...Object.entries(term.polynomial ?? {}),
+        ...Object.entries(term.logarithmic ?? {})
+    ];
+
+    if (
+        powers.some(([name, power]) =>
+            power < 0 || name.includes(" - ")
+        )
+    ) {
+        return false;
+    }
+
+    let growing = powers.some(([, power]) => power > 0);
+
+    for (const factor of term.specialFactors ?? []) {
+        if (!(factor.count > 0) || !specialFactorGrows(factor)) {
+            return false;
+        }
+
+        growing = true;
+    }
+
+    return growing;
+}
+
+function specialFactorGrows(factor) {
+    switch (factor.type) {
+        case "iterated-log":
+        case "factorial":
+            return true;
+        case "quasi-polynomial":
+            return factor.logarithmicCoefficient > 0 || (
+                factor.logarithmicCoefficient === 0 &&
+                factor.polynomialExponent > 0
+            );
+        case "exponential":
+            return Number(factor.base) > 1;
+        default:
+            return false;
+    }
 }
 
 export function requireAsymptoticCondition(
@@ -233,10 +409,16 @@ function collectConditions(
             collectConditions(
                 expression.term,
                 conditions,
-                summationConditionContext(
-                    expression,
-                    context
-                )
+                {
+                    ...summationConditionContext(
+                        expression,
+                        context
+                    ),
+                    scopeIndices: new Set([
+                        ...(context.scopeIndices ?? []),
+                        expression.index
+                    ])
+                }
             );
             return;
         case CostExpressionKind.DIFFERENCE:
@@ -431,12 +613,46 @@ function addCondition(
         return;
     }
 
-    conditions.push(
+    const condition =
         createAsymptoticCondition(
             kind,
             expression,
             reason
-        )
+        );
+
+    if (
+        context.scopeIndices?.size > 0 &&
+        mentionsSymbol(expression, context.scopeIndices)
+    ) {
+        context.scopedConditionKeys?.add(condition.key);
+    }
+
+    conditions.push(condition);
+}
+
+function mentionsSymbol(expression, names) {
+    if (expression == null || typeof expression !== "object") {
+        return false;
+    }
+
+    if (
+        expression.kind === CostExpressionKind.SYMBOL &&
+        names.has(expression.name)
+    ) {
+        return true;
+    }
+
+    if (
+        expression.kind === CostExpressionKind.SUMMATION &&
+        names.has(expression.index)
+    ) {
+        return false;
+    }
+
+    return Object.values(expression).some(value =>
+        Array.isArray(value)
+            ? value.some(item => mentionsSymbol(item, names))
+            : value?.kind != null && mentionsSymbol(value, names)
     );
 }
 

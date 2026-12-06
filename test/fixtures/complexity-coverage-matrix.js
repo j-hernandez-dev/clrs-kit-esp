@@ -46,7 +46,7 @@ const determinedCases = [
             "            j = PISO(j / 2)"
         ],
         expectedCurrentOutcome:
-            Outcome.CONDITIONAL,
+            Outcome.EXACT,
         expectedNotation: "O(n log n)",
         targetBlock: "baseline"
     }),
@@ -63,7 +63,7 @@ const determinedCases = [
             "        i = MITAD(i)"
         ],
         expectedCurrentOutcome:
-            Outcome.CONDITIONAL,
+            Outcome.EXACT,
         expectedNotation: "O(log n)",
         resolvedCodes: [
             "CLRS_ITERATION_UPDATE_NOT_FOUND"
@@ -187,7 +187,7 @@ const determinedCases = [
             "        i = i - 1"
         ],
         expectedCurrentOutcome:
-            Outcome.CONDITIONAL,
+            Outcome.EXACT,
         expectedNotation: "O(n)",
         resolvedCodes: [
             "CLRS_ASYMPTOTIC_INTERNAL_SYMBOL_UNRESOLVED"
@@ -208,7 +208,7 @@ const determinedCases = [
             "    retornar c"
         ],
         expectedCurrentOutcome:
-            Outcome.CONDITIONAL,
+            Outcome.EXACT,
         expectedNotation: "O(log n)",
         resolvedCodes: [
             "CLRS_ITERATION_NON_TERMINATING"

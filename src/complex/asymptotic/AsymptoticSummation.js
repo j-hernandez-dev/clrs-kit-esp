@@ -10,6 +10,8 @@ import {
 } from "../algebra/CostExpressionSimplifier.js";
 import {
     createGrowthTerm,
+    isIteratedLogarithmFactor,
+    iteratedLogarithmFactor,
     multiplyGrowthTerms
 } from "./GrowthTerm.js";
 import {
@@ -610,6 +612,23 @@ function classifySummationTerm({
     classifyExpression,
     context
 }) {
+    const iterated = term.specialFactors.filter(isIteratedLogarithmFactor);
+
+    if (iterated.length > 0) {
+        return iterated.length === term.specialFactors.length
+            ? classifyIteratedSummationTerm({
+                term,
+                iterated,
+                index,
+                lower,
+                boundName,
+                boundExponent,
+                classifyExpression,
+                context
+            })
+            : null;
+    }
+
     const geometric = classifyGeometricTerm({
         term,
         index,
@@ -694,6 +713,88 @@ function classifySummationTerm({
         polynomial,
         logarithmic
     });
+}
+
+/**
+ * Σ i^a log^b i (log log i)^c = Θ(n^{a+1} log^b n (log log n)^c) con a > -1
+ * y c ≥ 0: el factor iterado crece más despacio que cualquier potencia y la
+ * mitad superior del rango ya aporta el orden completo. Los logaritmos
+ * iterados de otras variables salen de la suma como constantes. Con a ≤ -1
+ * (Σ log log i / i) no se afirma nada.
+ */
+function classifyIteratedSummationTerm({
+    term,
+    iterated,
+    index,
+    lower,
+    boundName,
+    boundExponent,
+    classifyExpression,
+    context
+}) {
+    const onIndex = iterated.filter(factor => factor.variable === index);
+    const outside = iterated.filter(factor => factor.variable !== index);
+
+    if (
+        onIndex.length > 0 &&
+        (
+            onIndex.some(factor =>
+                factor.count < 0 ||
+                !(lower > iteratedLogarithmThreshold(factor.iterations))
+            ) ||
+            !((term.polynomial[index] ?? 0) > -1 + EPSILON) ||
+            (term.logarithmic[index] ?? 0) < 0
+        )
+    ) {
+        return null;
+    }
+
+    const plain = classifySummationTerm({
+        term: createGrowthTerm({
+            polynomial: term.polynomial,
+            logarithmic: term.logarithmic
+        }),
+        index,
+        lower,
+        boundName,
+        boundExponent,
+        classifyExpression,
+        context
+    });
+
+    if (plain == null) {
+        return null;
+    }
+
+    return createGrowthTerm({
+        polynomial: plain.polynomial,
+        logarithmic: plain.logarithmic,
+        specialFactors: [
+            ...plain.specialFactors,
+            ...outside,
+            ...onIndex.map(factor =>
+                iteratedLogarithmFactor(
+                    boundName,
+                    factor.iterations,
+                    factor.count
+                )
+            )
+        ]
+    });
+}
+
+/**
+ * log^(depth) i está definido si i supera este umbral: log log i pide
+ * i > 1, log log log i pide i > 2, y así sucesivamente.
+ */
+function iteratedLogarithmThreshold(depth) {
+    let threshold = 1;
+
+    for (let level = 2; level < depth; level++) {
+        threshold = 2 ** threshold;
+    }
+
+    return threshold;
 }
 
 function classifyGeometricTerm({

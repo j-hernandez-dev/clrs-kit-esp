@@ -118,7 +118,7 @@ Por átomo y por camino se registra cuánto puede bajar su holgura. Un testigo q
 
 Si una suma de variables sube exactamente 1 en cada camino (en la mezcla, `i + j`), el ciclo tiene un **contador exacto**: sus vueltas son el avance de esa suma, expresado con los **valores de salida** de las variables. Cada valor de salida es `salida(id, desde, hasta)`, con las cotas que dan la guarda y el avance; los ciclos siguientes lo usan como valor inicial. Al clasificar, [`ExitValueElimination.js`](../../src/complex/asymptotic/ExitValueElimination.js) evalúa el costo en las esquinas de la caja de valores de salida:
 
-- si el costo es multilineal en ellos y todas las esquinas tienen el mismo orden, ese es su orden (Θ si las esquinas lo son). En la mezcla, las vueltas del primer ciclo y los restos de los otros dos suman siempre `n + m`;
+- si el costo es multilineal en ellos y todas las esquinas tienen el mismo orden ajustado y no negativo, ese es su orden (si el orden es constante, cada esquina debe ser además una constante positiva). En la mezcla, las vueltas del primer ciclo y los restos de los otros dos suman siempre `n + m`;
 - si las esquinas difieren, su suma es una cota superior;
 - cualquier otra forma deja el orden desconocido.
 
@@ -182,6 +182,41 @@ Quedan fuera:
 - la suma recursiva con medida `LONG(A) - i`;
 - el hundimiento recursivo, con medida `log(n/(i + 1))`;
 - las permutaciones, cuyo caso base cuesta Θ(n) en un parámetro que no es la medida.
+
+### Álgebra asintótica: condiciones a escala, logaritmos iterados, redondeos y forma en línea
+
+**Condiciones de dominio a escala** ([`AsymptoticCondition.js`](../../src/complex/asymptotic/AsymptoticCondition.js)). Transformar `log x` u otras formas exige que `x > 1`, `x ≥ 0` o `x ≠ 0` a partir de algún tamaño. Si `x` sólo mide entradas y crece sin cota cuando las medidas crecen a la vez, la condición vale a escala. Es la misma semántica con la que se afirma el orden: Θ(log n) habla de `n` grande. Así, `n > 1`, `LONG(A) + 1 > 1` o `0.5n + 1 > 1` ya no condicionan el resultado.
+
+La regla es estrecha:
+
+- Sólo cuentan como medidas los parámetros de la función (`scaleFunctionSymbols`) y los tamaños de sus arreglos (`LONG(A)`). Los alias genéricos (`n`, `m`, `k`…) de `allowedFunctionSymbols` pueden nombrar variables locales: un valor leído con `leer k` no crece por sí solo y `k > 1` sigue siendo una condición.
+- El orden de `x` debe ser ajustado (o una cota inferior), con signo no negativo, y tener un término que crezca: todos los exponentes ≥ 0 y alguno positivo.
+- No se descargan segmentos (`n - m`), cocientes entre medidas (`n/m`) ni nada que tenga exponentes negativos: con medidas que crecen a la vez, pueden quedar acotados.
+- Tampoco se descarga una condición sobre un índice de sumatoria (`log i > 1` dentro de Σ_i), aunque el índice tenga el nombre de un parámetro.
+
+**Logaritmos iterados** ([`GrowthTerm.js`](../../src/complex/asymptotic/GrowthTerm.js)). `log log n`, `log log log n`, … se construyen con `iteratedLogarithmFactor`, una clave canónica por profundidad y variable. Siguen siendo factores especiales, para que los solucionadores de recurrencias que sólo entienden `n^a log^b n` los rechacen. Sin embargo, se comparan como un exponente más: el perfil de cada variable es `(n, log n, log log n, …)` y se ordena lexicográficamente. Esto tiene varias consecuencias:
+
+- `n log n + n log log n` se reduce a `n log n`.
+- `n / log log n` es un orden válido.
+- El logaritmo de un término sube un nivel desde el primer exponente no nulo: `log(n / log n) = Θ(log n)` y `log(log n · log m) = Θ(log log n + log log m)`. Si ese exponente es negativo, sólo queda una cota superior.
+- Σ i^a log^b i (log log i)^c = Θ(n^{a+1} log^b n (log log n)^c) con `a > -1` y `c ≥ 0`, siempre que el límite inferior deje definido el logaritmo iterado.
+
+**Redondeos** ([`ExitValueElimination.js`](../../src/complex/asymptotic/ExitValueElimination.js)). `PISO(x)` está en `[x - 1, x]` y `REDONDEA(x)` en `[x - 1/2, x + 1/2]`. Las cancelaciones entre un valor y su redondeo se deciden en las esquinas de esa caja, como los valores de salida de los ciclos. Por ejemplo, `n - PISO(n/2)` es Θ(n), mientras que `n - 2·PISO(n/2)` (que vale 0 para `n` par) es sólo O(1). Redondear un argumento que no crece (`PISO(1/n)`) puede dar 0, así que deja una cota superior.
+
+La comprobación de esquinas es ahora más estricta, también para los valores de salida. Que todas las esquinas tengan el mismo orden ya no basta. Cada una debe ser ajustada y no negativa. Si el orden es constante, cada esquina debe ser además una constante positiva, porque el clasificador también llama Θ(1) al 0.
+
+**Mínimos de medidas incomparables.** `min(n, m)` no tiene un orden único. El clasificador elige la primera alternativa mínima y deja explícito el supuesto que la hace mínima: Θ(n) si `m - n >= 0`. El resultado se informa como condicionado, en vez de O(?). `max(n, m)` sigue siendo Θ(n + m) sin supuestos.
+
+**Forma en línea** ([`CostExpressionDisplay.js`](../../src/complex/algebra/CostExpressionDisplay.js)). `inlineExpression` es la expresión de cada instrucción con la misma estructura que el código, pero:
+
+- sin grupos redundantes: `(c)` pasa a ser `c` y `c + (c + c)` pasa a ser `3c`;
+- con los términos semejantes agrupados: `max(0, j)(c + (c + c))` pasa a ser `3c max(0, j)`;
+- con el coeficiente al frente de cada producto: `c(max(0, n) + 1)`;
+- con las alternativas iguales de `max` y `min` colapsadas: `max(2c, 2c)` pasa a ser `2c`.
+
+La forma no distribuye ni expande, es idempotente y el decorador del editor la muestra. `expression` conserva el texto histórico.
+
+Las pruebas de [`asymptotic.algebra.test.js`](../../test/asymptotic.algebra.test.js) incluyen pruebas metamórficas: renombrar las medidas, invertir el orden de sumas y productos o multiplicar por una constante no cambia el orden ni su tipo de cota.
 
 ### Semántica entera y no terminación
 

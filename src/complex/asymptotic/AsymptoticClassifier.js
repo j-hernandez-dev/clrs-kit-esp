@@ -29,6 +29,7 @@ import {
     logarithmOfOrder,
     minimumOrders,
     multiplyOrders,
+    orderDominates,
     powerOrder,
     specialOrder,
     sumOrders,
@@ -42,7 +43,11 @@ import {
 import {
     classifyAsymptoticSummation
 } from "./AsymptoticSummation.js";
-import { eliminateExitValues } from "./ExitValueElimination.js";
+import { eliminateExitValues, eliminateRoundingBoxes } from "./ExitValueElimination.js";
+import {
+    AsymptoticConditionKind,
+    createAsymptoticCondition
+} from "./AsymptoticCondition.js";
 import { closedFormSummation, freeSymbols } from "./SummationClosedForm.js";
 
 const INTERNAL_ORDER_PRESERVING_CALLS =
@@ -459,11 +464,50 @@ export class AsymptoticClassifier {
                 }
             );
 
-        return withoutExitValues ??
+        const order =
+            withoutExitValues ??
             this.classifyExpression(
                 simplified,
                 classificationContext
             );
+
+        if (
+            order?.known === true &&
+            (order.boundKind ?? "tight") === "tight"
+        ) {
+            return order;
+        }
+
+        // Una cancelación con un redondeo (n - PISO(n/2)) no es Θ con el
+        // redondeo como átomo; con su caja de una unidad sí puede serlo.
+        const withoutRounding =
+            eliminateRoundingBoxes(
+                simplified,
+                {
+                    classify: item =>
+                        this.classifyExpression(
+                            item,
+                            classificationContext
+                        ),
+                    resolveSymbol:
+                        name => context.resolveSymbol?.(name) ?? null
+                }
+            );
+
+        if (withoutRounding?.known !== true) {
+            return order;
+        }
+
+        if ((withoutRounding.boundKind ?? "tight") === "tight") {
+            return withoutRounding;
+        }
+
+        // Dos cotas superiores: se conserva la menor.
+        return order?.known === true &&
+            orderDominates(order, withoutRounding) &&
+            !orderDominates(withoutRounding, order)
+            ? withoutRounding
+            : order;
     }
 
     classifyExpression(
@@ -635,14 +679,9 @@ export class AsymptoticClassifier {
                     context
                 );
             case CostExpressionKind.MINIMUM:
-                return minimumOrders(
-                    expression.expressions
-                        .map(item =>
-                            this.classifyExpression(
-                                item,
-                                context
-                            )
-                        )
+                return this.classifyMinimum(
+                    expression.expressions,
+                    context
                 );
             case CostExpressionKind.EQUATION:
                 return this.classifyExpression(
@@ -712,6 +751,61 @@ export class AsymptoticClassifier {
                         }
                     )
             ).order;
+    }
+
+    /**
+     * min(a, b) con órdenes comparables es el menor. Con medidas
+     * incomparables (min(n, m)) no hay un orden único, pero sí uno exacto
+     * bajo un supuesto explícito: se toma la primera alternativa mínima y el
+     * resultado queda condicionado a que las demás no sean menores
+     * (m - n >= 0). Así el informe dice "Θ(n) si n ≤ m" en vez de O(?).
+     */
+    classifyMinimum(expressions, context) {
+        const orders = expressions.map(item =>
+            this.classifyExpression(item, context)
+        );
+        const order = minimumOrders(orders);
+
+        if (
+            order.known ||
+            order.code !== "CLRS_ASYMPTOTIC_MINIMUM_INCOMPARABLE" ||
+            !orders.every(item =>
+                item.known &&
+                (item.boundKind ?? "tight") === "tight"
+            )
+        ) {
+            return order;
+        }
+
+        const minimal = orders
+            .map((item, index) => index)
+            .filter(index =>
+                !orders.some((other, otherIndex) =>
+                    otherIndex !== index &&
+                    orderDominates(orders[index], other) &&
+                    !orderDominates(other, orders[index])
+                )
+            );
+        const [chosen, ...others] = minimal;
+
+        return withOrderMetadata(
+            orders[chosen],
+            {
+                conditions: others.map(index =>
+                    createAsymptoticCondition(
+                        AsymptoticConditionKind.NON_NEGATIVE,
+                        Cost.difference(
+                            expressions[index],
+                            expressions[chosen]
+                        ),
+                        "El mínimo de medidas incomparables se resuelve suponiendo cuál es la menor."
+                    )
+                ),
+                evidence: [
+                    "Las alternativas del mínimo tienen órdenes incomparables; el orden vale bajo el supuesto indicado."
+                ]
+            }
+        );
     }
 
     classifyMaximum(expressions, context) {
@@ -1093,6 +1187,14 @@ export class AsymptoticClassifier {
                 return constantOrder();
             case StandardLibrarySymbolicEffect
                 .ROUNDING:
+                return argument == null
+                    ? null
+                    : roundedOrder(
+                        this.classifyExpression(
+                            argument,
+                            context
+                        )
+                    );
             case StandardLibrarySymbolicEffect
                 .ABSOLUTE:
             case StandardLibrarySymbolicEffect
@@ -1151,11 +1253,11 @@ export class AsymptoticClassifier {
                     );
             case StandardLibrarySymbolicEffect
                 .EXTREMUM:
-                return (
-                    effect.operation ===
-                        "maximum" &&
-                    expression.args.length > 0
-                )
+                if (expression.args.length === 0) {
+                    return null;
+                }
+
+                return effect.operation === "maximum"
                     ? sumOrders(
                         expression.args.map(
                             item =>
@@ -1165,13 +1267,56 @@ export class AsymptoticClassifier {
                                 )
                         )
                     )
-                    : null;
+                    : this.classifyMinimum(
+                        expression.args,
+                        context
+                    );
             case StandardLibrarySymbolicEffect
                 .OPAQUE:
             default:
                 return null;
         }
     }
+}
+
+/**
+ * Redondear cambia el valor en menos de una unidad: si el argumento crece sin
+ * cota, PISO(x) = Θ(x). Si no crece (PISO(1/n), PISO(n/(n + 1))) el redondeo
+ * puede valer 0 y sólo queda la cota superior O(x + 1).
+ */
+function roundedOrder(order) {
+    if (
+        !order.known ||
+        (
+            ["positive", "non-negative"].includes(order.eventualSign ?? "non-negative") &&
+            order.terms.some(growsWithoutBound)
+        )
+    ) {
+        return order;
+    }
+
+    return withOrderMetadata(
+        sumOrders([order, constantOrder()]),
+        { boundKind: "upper" }
+    );
+}
+
+function growsWithoutBound(term) {
+    const powers = [
+        ...Object.values(term.polynomial),
+        ...Object.values(term.logarithmic),
+        ...term.specialFactors
+            .filter(factor => factor.type === "iterated-log")
+            .map(factor => factor.count)
+    ];
+
+    return powers.every(power => power >= 0) &&
+        powers.some(power => power > 0) &&
+        term.specialFactors.every(factor =>
+            factor.type === "iterated-log" ||
+            (factor.count > 0 && ["factorial", "exponential"].includes(factor.type) &&
+                (factor.type !== "exponential" || Number(factor.base) > 1))
+        );
 }
 
 function isLinearOrder(order) {

@@ -6,6 +6,9 @@ import {
     formatGrowthTerm,
     growthTermDominates,
     growthTermKey,
+    isIteratedLogarithmFactor,
+    iteratedLogarithmFactor,
+    iteratedProfile,
     logarithmicGrowthTerm,
     multiplyGrowthTerms,
     powerGrowthTerm,
@@ -451,7 +454,7 @@ export function powerOrder(
     if (
         exponent < 0 &&
         order.terms.some(term =>
-            term.specialFactors.length > 0
+            !term.specialFactors.every(isIteratedLogarithmFactor)
         )
     ) {
         return createUnknownOrder(
@@ -535,7 +538,14 @@ export function orderDominates(
 }
 
 function logarithmOfTerm(term) {
+    const profile = iteratedProfile(term);
+
+    if (profile != null) {
+        return logarithmOfProfile(profile);
+    }
+
     const components = [];
+    let dividedIterated = false;
 
     for (
         const factor
@@ -588,24 +598,20 @@ function logarithmOfTerm(term) {
             continue;
         }
 
-        if (
-            factor.type === "iterated-log" &&
-            factor.variable != null
-        ) {
-            const iterations =
-                (factor.iterations ?? 2) + 1;
-            const label =
-                `${"log ".repeat(iterations)}${factor.variable}`;
+        if (isIteratedLogarithmFactor(factor)) {
+            // log((log log n)^c) = c·log log log n: con c < 0 el logaritmo
+            // sólo resta, como log(n/t).
+            if (factor.count < 0) {
+                dividedIterated = true;
+                continue;
+            }
 
             components.push(
                 specialOrder(
-                    createSpecialFactor({
-                        ...factor,
-                        key:
-                            `iterated-log:${iterations}:${factor.variable}`,
-                        label,
-                        iterations
-                    })
+                    iteratedLogarithmFactor(
+                        factor.variable,
+                        factor.iterations + 1
+                    )
                 )
             );
             continue;
@@ -670,46 +676,75 @@ function logarithmOfTerm(term) {
         );
     }
 
-    if (
-        components.length === 0 &&
-        Object.keys(
-            term.logarithmic
-        ).length > 0
-    ) {
-        const names = Object.keys(
-            term.logarithmic
-        ).sort();
-        const label = names
-                .map(name =>
-                    `log log ${name}`
-                )
-                .join(" + ");
+    // log(log^a n · log^b m) = a·log log n + b·log log m: un término por
+    // variable, no un único factor con una suma dentro.
+    let dividedLogarithm = false;
 
-        return createKnownOrder([
-            createGrowthTerm({
-                specialFactors: [
-                    createSpecialFactor({
-                        key:
-                            `iterated-log:${label}`,
-                        label,
-                        rank: 0.5,
-                        type:
-                            "iterated-log",
-                        iterations: 2,
-                        variable:
-                            names.length === 1
-                                ? names[0]
-                                : null,
-                        comparable: true
-                    })
-                ]
-            })
-        ]);
+    for (
+        const [name, exponent]
+        of Object.entries(
+            term.logarithmic
+        )
+    ) {
+        if (exponent > 0) {
+            components.push(
+                specialOrder(
+                    iteratedLogarithmFactor(name, 2)
+                )
+            );
+        } else if (exponent < 0) {
+            dividedLogarithm = true;
+        }
     }
 
-    return components.length === 0
+    const logarithm = components.length === 0
         ? constantOrder()
         : sumOrders(components);
+
+    return dividedLogarithm || dividedIterated
+        ? withOrderMetadata(logarithm, { boundKind: "upper" })
+        : logarithm;
+}
+
+/**
+ * log(n^a · log^b n · (log log n)^c · …) = a·log n + b·log log n + …: por
+ * cada variable manda el primer nivel con exponente distinto de cero. Si es
+ * positivo da el logaritmo de un nivel más (log(n / log n) = Θ(log n)); si
+ * es negativo el factor tiende a cero y su logaritmo sólo resta, así que el
+ * resultado queda como cota superior, igual que log(n/t).
+ */
+function logarithmOfProfile(profile) {
+    const parts = [];
+    let shrinking = false;
+
+    for (const [name, levels] of profile) {
+        const level = levels.findIndex(value =>
+            value != null && Math.abs(value) > 1e-12
+        );
+
+        if (level < 0) {
+            continue;
+        }
+
+        if (levels[level] < 0) {
+            shrinking = true;
+            continue;
+        }
+
+        parts.push(
+            level === 0
+                ? logarithmicOrder(name)
+                : specialOrder(iteratedLogarithmFactor(name, level + 1))
+        );
+    }
+
+    const logarithm = parts.length === 0
+        ? constantOrder()
+        : sumOrders(parts);
+
+    return shrinking
+        ? withOrderMetadata(logarithm, { boundKind: "upper" })
+        : logarithm;
 }
 
 function reduceTerms(terms) {

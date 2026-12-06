@@ -2,6 +2,7 @@ import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
+import { isConstantGrowthTerm } from "./GrowthTerm.js";
 import {
     createUnknownOrder,
     orderKey,
@@ -50,9 +51,10 @@ export function eliminateExitValues(expression, { classify, resolveSymbol }) {
     );
     const corners = cornerAssignments([...exits.entries()]);
     const safe = isMultilinear(resolved, corners);
-    const orders = corners.map(corner =>
-        classify(simplifyCostExpression(substituteExits(resolved, corner)))
+    const values = corners.map(corner =>
+        simplifyCostExpression(substituteExits(resolved, corner))
     );
+    const orders = values.map(classify);
     const unknown = orders.find(order => order?.known !== true);
 
     if (unknown != null) {
@@ -65,12 +67,101 @@ export function eliminateExitValues(expression, { classify, resolveSymbol }) {
 
     const keys = new Set(orders.map(orderKey));
 
-    if (keys.size === 1) {
+    if (keys.size === 1 && cornersBoundedBelow(orders, values)) {
         return orders[0];
     }
 
     // Una cota superior: el máximo está en alguna esquina.
     return withOrderMetadata(sumOrders(orders), { boundKind: "upper" });
+}
+
+/**
+ * Todas las esquinas tienen el mismo orden, pero el mínimo del costo sólo
+ * queda acotado por abajo si cada esquina lo está: un orden ajustado con
+ * signo no negativo. Para el orden constante eso no basta (el clasificador
+ * da Θ(1) también al 0), así que cada esquina debe ser una constante
+ * positiva: entre TECHO y PISO de n/2 la diferencia puede ser 0.
+ */
+function cornersBoundedBelow(orders, values) {
+    if (
+        !orders.every(order =>
+            (order.boundKind ?? "tight") === "tight" &&
+            ["positive", "non-negative"].includes(order.eventualSign ?? "non-negative")
+        )
+    ) {
+        return false;
+    }
+
+    return !orders[0].terms.every(isConstantGrowthTerm) ||
+        values.every(isPositiveConstant);
+}
+
+function isPositiveConstant(node) {
+    switch (node.kind) {
+        case CostExpressionKind.CONSTANT:
+            return node.value > 0;
+        case CostExpressionKind.SYMBOL:
+            // Constantes de costo (c): positivas por definición.
+            return node.name === "c";
+        case CostExpressionKind.GROUP:
+            return isPositiveConstant(node.expression);
+        case CostExpressionKind.SUM:
+            return node.terms.every(isPositiveConstant);
+        case CostExpressionKind.PRODUCT:
+            return node.factors.every(isPositiveConstant);
+        default:
+            return false;
+    }
+}
+
+/**
+ * Redondear cambia un valor en menos de una unidad: PISO(x) ∈ [x - 1, x] y
+ * REDONDEA(x) ∈ [x - 1/2, x + 1/2]. Con esas cajas, las cancelaciones entre
+ * un valor y su redondeo (n - PISO(n/2) = TECHO(n/2)) se deciden en las
+ * esquinas como los valores de salida. Llamadas iguales comparten la caja.
+ */
+const ROUNDING_BOXES = Object.freeze({
+    PISO: [-1, 0],
+    REDONDEA: [-0.5, 0.5]
+});
+
+export function eliminateRoundingBoxes(expression, options) {
+    const boxes = new Map();
+    const boxed = transform(expression, node => {
+        if (
+            node.kind !== CostExpressionKind.CALL ||
+            !Object.hasOwn(ROUNDING_BOXES, node.name) ||
+            node.args?.length !== 1 ||
+            containsExit(node)
+        ) {
+            return null;
+        }
+
+        const key = canonicalCostExpressionKey(node);
+
+        if (!boxes.has(key)) {
+            boxes.set(key, `__redondeo${boxes.size}`);
+        }
+
+        const [low, high] = ROUNDING_BOXES[node.name];
+        const argument = node.args[0];
+
+        return Cost.call(EXIT_VALUE_CALL, [
+            Cost.symbol(boxes.get(key)),
+            shiftBy(argument, low),
+            shiftBy(argument, high)
+        ]);
+    });
+
+    return boxes.size === 0
+        ? null
+        : eliminateExitValues(boxed, options);
+}
+
+function shiftBy(expression, amount) {
+    return amount === 0
+        ? expression
+        : Cost.sum([expression, Cost.constant(amount)]);
 }
 
 function unresolved() {

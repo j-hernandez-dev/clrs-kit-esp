@@ -49,6 +49,33 @@ export function specialGrowthTerm(
     });
 }
 
+/**
+ * Logaritmo iterado `log^(depth) name` (depth ≥ 2: log log n, log log log n).
+ * Se guarda como factor especial para que los solucionadores que sólo
+ * entienden n^a log^b n lo rechacen, pero se compara y divide como un
+ * exponente más: el perfil de cada variable es (n, log n, log log n, …) y se
+ * ordena lexicográficamente.
+ */
+export function iteratedLogarithmFactor(name, depth = 2, count = 1) {
+    return createSpecialFactor({
+        key: `iterated-log:${depth}:${name}`,
+        label: `${"log ".repeat(depth)}${segmentName(name)}`,
+        rank: 0.5,
+        type: "iterated-log",
+        count,
+        iterations: depth,
+        variable: name,
+        comparable: true
+    });
+}
+
+export function isIteratedLogarithmFactor(factor) {
+    return factor?.type === "iterated-log" &&
+        typeof factor.variable === "string" &&
+        Number.isInteger(factor.iterations) &&
+        factor.iterations >= 2;
+}
+
 export function createSpecialFactor({
     key,
     label,
@@ -190,6 +217,13 @@ export function growthTermDominates(
         growthTermKey(right)
     ) {
         return true;
+    }
+
+    const leftProfile = iteratedProfile(left);
+    const rightProfile = iteratedProfile(right);
+
+    if (leftProfile != null && rightProfile != null) {
+        return dominatesProfiles(leftProfile, rightProfile);
     }
 
     const leftRank =
@@ -432,6 +466,20 @@ function subtractSpecialFactors(
         const existing =
             result.get(factor.key);
 
+        if (isIteratedLogarithmFactor(factor)) {
+            // log log n se divide como cualquier exponente: n / log log n.
+            result.set(
+                factor.key,
+                createSpecialFactor({
+                    ...(existing ?? factor),
+                    count:
+                        (existing?.count ?? 0) -
+                        factor.count
+                })
+            );
+            continue;
+        }
+
         if (
             existing == null ||
             existing.count <
@@ -453,7 +501,79 @@ function subtractSpecialFactors(
 
     return [
         ...result.values()
-    ];
+    ].filter(factor => factor.count !== 0);
+}
+
+/**
+ * Perfil (exponente de n, de log n, de log log n, …) de cada variable, o
+ * null si el término tiene un factor especial que no es un logaritmo
+ * iterado.
+ */
+export function iteratedProfile(term) {
+    if (!term.specialFactors.every(isIteratedLogarithmFactor)) {
+        return null;
+    }
+
+    const profile = new Map();
+    const entry = name => {
+        if (!profile.has(name)) {
+            profile.set(name, []);
+        }
+
+        return profile.get(name);
+    };
+
+    for (const [name, exponent] of Object.entries(term.polynomial)) {
+        entry(name)[0] = exponent;
+    }
+
+    for (const [name, exponent] of Object.entries(term.logarithmic)) {
+        entry(name)[1] = exponent;
+    }
+
+    for (const factor of term.specialFactors) {
+        const values = entry(factor.variable);
+
+        values[factor.iterations] =
+            (values[factor.iterations] ?? 0) + factor.count;
+    }
+
+    return profile;
+}
+
+function compareProfiles(left = [], right = []) {
+    const length = Math.max(left.length, right.length);
+
+    for (let index = 0; index < length; index++) {
+        const difference = (left[index] ?? 0) - (right[index] ?? 0);
+
+        if (Math.abs(difference) > 1e-12) {
+            return Math.sign(difference);
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * Como dominatesPowers: ninguna variable crece menos y alguna crece más.
+ */
+function dominatesProfiles(left, right) {
+    let strictlyGreater = false;
+
+    for (const name of new Set([...left.keys(), ...right.keys()])) {
+        const comparison = compareProfiles(left.get(name), right.get(name));
+
+        if (comparison < 0) {
+            return false;
+        }
+
+        if (comparison > 0) {
+            strictlyGreater = true;
+        }
+    }
+
+    return strictlyGreater;
 }
 
 function comparableSpecialRank(term) {

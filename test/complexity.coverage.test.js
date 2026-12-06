@@ -140,12 +140,12 @@ test("la matriz mide el catálogo caracterizado y los pendientes", () => {
     assert.deepEqual(
         summary.outcomes,
         {
-            conditional: 11,
-            exact: 5,
+            conditional: 2,
+            exact: 13,
             "non-terminating": 2,
             "semantic-error": 1,
             "unknown": 10,
-            "upper-bound": 2
+            "upper-bound": 3
         }
     );
 });

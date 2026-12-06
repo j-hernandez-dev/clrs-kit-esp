@@ -14,6 +14,9 @@ import {
     canonicalCostExpressionKey,
     canonicalizeCostExpression
 } from "./CostExpressionCanonicalizer.js";
+import {
+    formatInlineCost
+} from "./CostExpressionDisplay.js";
 
 /**
  * Conserva `expression` como contrato textual y adjunta el nuevo modelo como
@@ -77,6 +80,16 @@ export function attachCostExpression(
                     canonicalCostExpressionKey(
                         canonicalCostExpression
                     )
+            },
+            // Texto para mostrar junto al código: la misma estructura que
+            // `expression`, sin grupos redundantes y con términos agrupados.
+            inlineExpression: {
+                value:
+                    isCostExpression(expression)
+                        ? formatInlineCost(
+                            costExpression
+                        )
+                        : String(expression)
             }
         }
     );

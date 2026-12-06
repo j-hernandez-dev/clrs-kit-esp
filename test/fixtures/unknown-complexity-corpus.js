@@ -213,7 +213,7 @@ export const unknownComplexityCorpus =
             targetBlock:
                 "nonlinear-loop-guards",
             expectedCurrentOutcome:
-                Outcome.CONDITIONAL,
+                Outcome.EXACT,
             targetOutcome:
                 Outcome.EXACT,
             expectedFuture: "Θ(√n)"
@@ -240,7 +240,7 @@ export const unknownComplexityCorpus =
             targetBlock:
                 "relational-loop-analysis",
             expectedCurrentOutcome:
-                Outcome.CONDITIONAL,
+                Outcome.EXACT,
             targetOutcome:
                 Outcome.EXACT,
             expectedFuture: "Θ(log n)"
@@ -262,7 +262,7 @@ export const unknownComplexityCorpus =
             targetBlock:
                 "nonlinear-loop-updates",
             expectedCurrentOutcome:
-                Outcome.CONDITIONAL,
+                Outcome.EXACT,
             targetOutcome:
                 Outcome.EXACT,
             expectedFuture: "Θ(log log n)"
@@ -278,8 +278,8 @@ export const unknownComplexityCorpus =
                 "        a = b",
                 "        b = r"
             ],
-            // Lamé acota el ciclo con O(log b); sólo queda la condición de
-            // dominio del logaritmo (b + 1 > 1).
+            // Lamé acota el ciclo con O(log b); la condición de dominio del
+            // logaritmo (b + 1 > 1) vale a escala.
             expectedCurrentCodes: [],
             resolvedCodes: [
                 "CLRS_ASYMPTOTIC_UNKNOWN_COST",
@@ -288,7 +288,7 @@ export const unknownComplexityCorpus =
             targetBlock:
                 "euclidean-reductions",
             expectedCurrentOutcome:
-                Outcome.CONDITIONAL,
+                Outcome.UPPER_BOUND,
             targetOutcome:
                 Outcome.UPPER_BOUND,
             expectedFuture: "O(log min(a, b))"
@@ -310,7 +310,7 @@ export const unknownComplexityCorpus =
             targetBlock:
                 "generalized-power-recurrences",
             expectedCurrentOutcome:
-                Outcome.CONDITIONAL,
+                Outcome.EXACT,
             targetOutcome:
                 Outcome.EXACT,
             expectedNotation: "O(log log n)",

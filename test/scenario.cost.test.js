@@ -106,10 +106,12 @@ test("el mínimo asintótico elige órdenes comparables y conserva los incompara
         formatOrder(comparable),
         "O(1)"
     );
-    assert.equal(incomparable.known, false);
-    assert.equal(
-        incomparable.code,
-        "CLRS_ASYMPTOTIC_MINIMUM_INCOMPARABLE"
+    // Con medidas incomparables no hay un orden único: se elige una
+    // alternativa y el supuesto que la hace mínima queda explícito.
+    assert.equal(formatOrder(incomparable), "O(n)");
+    assert.deepEqual(
+        incomparable.conditions.map(condition => condition.text),
+        ["m - n >= 0"]
     );
 });
 

@@ -2,25 +2,25 @@
   "version": 1,
   "summary": {
     "entries": 83,
-    "thetaBoth": 55,
-    "thetaBothPercent": 66.3,
+    "thetaBoth": 71,
+    "thetaBothPercent": 85.5,
     "scenarios": {
       "best": {
-        "theta": 57,
+        "theta": 74,
         "upper-tight": 0,
-        "upper-loose": 2,
+        "upper-loose": 3,
         "lower": 2,
-        "conditional": 19,
+        "conditional": 1,
         "unknown": 3,
         "unverifiable": 0,
         "unsound": 0
       },
       "worst": {
-        "theta": 55,
-        "upper-tight": 3,
+        "theta": 71,
+        "upper-tight": 5,
         "upper-loose": 1,
         "lower": 0,
-        "conditional": 18,
+        "conditional": 0,
         "unknown": 6,
         "unverifiable": 0,
         "unsound": 0
@@ -523,170 +523,170 @@
     },
     "quadratic-with-logarithmic-inner": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(n^2 log n)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(n^2 log n)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "doubling-loop": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "tripling-loop": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "halving-to-one": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "halving-to-zero": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "count-digits": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "binary-search": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(1)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "lower-bound-search": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "iterative-fast-power": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "iterative-sift-down": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(1)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "upper-bound",
         "notation": "O(log n)",
-        "classification": "conditional"
+        "classification": "upper-tight"
       }
     },
     "log-squared": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O((log n)^2)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O((log n)^2)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "integer-square-root": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(n^0.5)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(n^0.5)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "repeated-squaring": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log log n)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log log n)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "linear-times-halving": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(n log n)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(n log n)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "harmonic-sum": {
@@ -703,26 +703,26 @@
     },
     "geometric-outer-linear-inner": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "two-phase-trajectory": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "sieve-of-eratosthenes": {
@@ -739,14 +739,14 @@
     },
     "iterative-gcd": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "upper-bound",
         "notation": "O(log b)",
-        "classification": "conditional"
+        "classification": "upper-loose"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "upper-bound",
         "notation": "O(log b)",
-        "classification": "conditional"
+        "classification": "upper-tight"
       }
     },
     "recursive-gcd": {
@@ -955,14 +955,14 @@
     },
     "integer-square-root-recursion": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log log n)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(log log n)",
-        "classification": "conditional"
+        "classification": "theta"
       }
     },
     "heapsort": {

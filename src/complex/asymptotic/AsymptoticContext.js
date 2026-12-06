@@ -46,6 +46,7 @@ export function createContext({
     measure = null,
     sizeNormalizer = null,
     allowedSymbols = null,
+    scaleSymbols = null,
     relationalContext = null,
     scenario,
     state
@@ -64,6 +65,7 @@ export function createContext({
         functionLocation,
         provenanceId,
         allowedSymbols,
+        scaleSymbols,
         // Símbolos de la medida de una recurrencia: un segmento entre ellos
         // es la propia medida, no una medida independiente.
         measureSymbols:

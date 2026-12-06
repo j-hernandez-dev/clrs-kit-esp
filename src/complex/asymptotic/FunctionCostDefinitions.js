@@ -406,6 +406,15 @@ export function allowedFunctionSymbols(definition) {
     ]);
 }
 
+/**
+ * Medidas que crecen por sí solas: los parámetros de la función. Los alias
+ * genéricos (n, m, …) de allowedFunctionSymbols también pueden nombrar
+ * variables locales, que no crecen con la entrada.
+ */
+export function scaleFunctionSymbols(definition) {
+    return new Set(definition?.summary?.parameters ?? []);
+}
+
 export function definitionMeasure(definition) {
     return (
         definition

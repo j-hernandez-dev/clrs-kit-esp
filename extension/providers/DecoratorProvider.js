@@ -151,7 +151,8 @@ export class CLRSCostDecorator {
                         ? node.location.startLine - 1
                         : node.location.endLine - 1,
                     maxLength,
-                    node.expression
+                    node.inlineExpression ??
+                        node.expression
                 );
             }
 

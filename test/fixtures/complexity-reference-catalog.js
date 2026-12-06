@@ -891,7 +891,7 @@ CUADRATICO_LOG(n)
         input: size => [size],
         sizes: Object.freeze([8, 16, 32, 64, 128]),
         targetBlock: 8,
-        notes: "k = n se toma como valor de entrada del ciclo interno: Θ(n² log n), condicionado sólo a n > 1."
+        notes: "k = n se toma como valor de entrada del ciclo interno: Θ(n² log n); la condición n > 1 vale a escala."
     }),
 
     // -----------------------------------------------------------------
@@ -999,7 +999,7 @@ BUSQUEDA_BINARIA(A[], x)
         },
         sizes: SIZES.logarithmicArray,
         targetBlock: 8,
-        notes: "Función de rango por mitades y testigo sin coincidencia: Θ(1)/Θ(log n), condicionado sólo a LONG(A) + 1 > 1."
+        notes: "Función de rango por mitades y testigo sin coincidencia: Θ(1)/Θ(log n); LONG(A) + 1 > 1 vale a escala."
     }),
     reference({
         id: "lower-bound-search",
@@ -1020,7 +1020,7 @@ LIMITE_INFERIOR(A[], x)
         input: size => [ascending(size), size],
         sizes: SIZES.logarithmicArray,
         targetBlock: 8,
-        notes: "Toda ejecución reduce el intervalo entre m/2 - 1 y m/2: Θ(log n) en ambos casos, condicionado sólo a LONG(A) + 1 > 1."
+        notes: "Toda ejecución reduce el intervalo entre m/2 - 1 y m/2: Θ(log n) en ambos casos; LONG(A) + 1 > 1 vale a escala."
     }),
     reference({
         id: "iterative-fast-power",
@@ -1086,7 +1086,7 @@ LOG_CUADRADO(n)
         input: size => [size],
         sizes: SIZES.logarithmic,
         targetBlock: 8,
-        notes: "j = 1 se toma como valor de entrada del ciclo interno: Θ((log n)²), condicionado sólo a n > 1."
+        notes: "j = 1 se toma como valor de entrada del ciclo interno: Θ((log n)²); la condición n > 1 vale a escala."
     }),
     reference({
         id: "integer-square-root",
@@ -1142,7 +1142,7 @@ N_LOG_N(A[])
         input: size => [ascending(size)],
         sizes: SIZES.linear,
         targetBlock: 8,
-        notes: "j = n se toma como valor de entrada del ciclo interno: Θ(n log n), condicionado sólo a n > 1."
+        notes: "j = n se toma como valor de entrada del ciclo interno: Θ(n log n); la condición n > 1 vale a escala."
     }),
     reference({
         id: "harmonic-sum",
@@ -1240,7 +1240,7 @@ MCD_ITERATIVO(a, b)
         sizes: SIZES.logarithmic,
         variables: size => ({ a: 1.618034 * size, b: size }),
         targetBlock: 8,
-        notes: "Lamé: O(log b) como cota superior, condicionada sólo a b + 1 > 1. El mejor caso Θ(1) (b divide a a) requiere un testigo relacional."
+        notes: "Lamé: O(log b) como cota superior (b + 1 > 1 vale a escala). El mejor caso Θ(1) (b divide a a) requiere un testigo relacional que evalúe el residuo."
     }),
     reference({
         id: "recursive-gcd",

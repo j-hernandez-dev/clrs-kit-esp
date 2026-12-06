@@ -409,7 +409,11 @@ function createAnalysis(
     const conditions =
         analyzeAsymptoticConditions(
             expression,
-            context
+            {
+                ...context,
+                classifyAtScale: item =>
+                    classifier.classify(item, context)
+            }
         );
 
     return createAsymptoticAnalysis(
