@@ -64,6 +64,16 @@ export function createContext({
         functionLocation,
         provenanceId,
         allowedSymbols,
+        // Símbolos de la medida de una recurrencia: un segmento entre ellos
+        // es la propia medida, no una medida independiente.
+        measureSymbols:
+            measure?.affine?.coefficients == null
+                ? null
+                : new Set(
+                    Object.keys(
+                        measure.affine.coefficients
+                    )
+                ),
         relationalContext,
         resolveAbstract:
             expression =>

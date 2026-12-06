@@ -2,6 +2,8 @@ import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.
 import { createIterationAnalysis, IterationProgression } from "./IterationAnalysis.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { analyzeRelationalLoop } from "./RelationalLoopAnalysis.js";
+import { analyzeRankingLoop } from "./RankingAnalysis.js";
+import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { analyzeNonlinearLoop } from "./NonlinearLoopAnalysis.js";
 import {
     normalizeCondition,
@@ -151,7 +153,57 @@ export class LoopIterationAnalyzer {
         );
     }
 
+    /**
+     * Si el análisis estructural no reconoce el ciclo, se intenta con una
+     * función de rango sobre todos sus caminos.
+     */
     analyzeWhile(node, resolver) {
+        const structural = this.analyzeWhileStructure(node, resolver);
+
+        if (
+            structural.kind !== "unknown" ||
+            NON_RANKABLE_CODES.has(structural.code)
+        ) {
+            return structural;
+        }
+
+        const ranking = analyzeRankingLoop(
+            node,
+            name => entryValue(name, resolver)
+        );
+
+        if (ranking == null) {
+            return structural;
+        }
+
+        return createIterationAnalysis({
+            ...createKnownIteration({
+                node,
+                variable: null,
+                progression:
+                    ranking.kind === "additive"
+                        ? IterationProgression.ADDITIVE
+                        : IterationProgression.MULTIPLICATIVE,
+                iterations: ranking.iterations,
+                exact: ranking.exact,
+                boundKind: ranking.exact ? "tight" : "upper",
+                assumptions: ranking.assumptions,
+                pathAnalysis: structural.pathAnalysis,
+                terminationEvidence: [
+                    ranking.kind === "additive"
+                        ? "Una combinación de las holguras de la guarda baja al menos 1 en cada camino que continúa."
+                        : ranking.kind === "halving"
+                            ? "La holgura de la guarda queda en a lo más la mitad en cada camino que continúa."
+                            : "La variable de control al menos se duplica en cada camino y la guarda la acota."
+                ],
+                ranking
+            }),
+            exitFreeTight: ranking.exact,
+            entryGuard: structural.entryGuard ?? null
+        });
+    }
+
+    analyzeWhileStructure(node, resolver) {
         const conditionValue =
             evaluateBooleanCondition(
                 node.condition,
@@ -409,7 +461,8 @@ export class LoopIterationAnalyzer {
 
             if (
                 partial.kind === "unknown" ||
-                partial.guard != null
+                partial.guard != null ||
+                partial.ranking != null
             ) {
                 continue;
             }
@@ -433,6 +486,32 @@ export class LoopIterationAnalyzer {
 
         return null;
     }
+}
+
+const NON_RANKABLE_CODES = new Set([
+    "CLRS_ITERATION_NON_TERMINATING",
+    "CLRS_ITERATION_TERMINATION_CONDITIONAL"
+]);
+
+/**
+ * Valor de una variable (o de `LONG(X)`) al entrar al ciclo, o `null` si no
+ * se conoce.
+ */
+function entryValue(name, resolver) {
+    const match = /^LONG\((.+)\)$/u.exec(name);
+    const abstract = match == null
+        ? resolver.getAbstract(name)
+        : resolver.resolveAbstract({
+            type: NodeTypes.FUNCTION_CALL,
+            identifier: { type: NodeTypes.IDENTIFIER, name: "LONG" },
+            arguments: [{ type: NodeTypes.IDENTIFIER, name: match[1] }]
+        });
+    const expression = abstract?.expression;
+
+    return expression == null ||
+        expression.kind === CostExpressionKind.UNKNOWN
+        ? null
+        : expression;
 }
 
 function conjunctionAtoms(condition) {

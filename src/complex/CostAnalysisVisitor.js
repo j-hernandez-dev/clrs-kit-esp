@@ -58,6 +58,7 @@ import {
     joinContexts
 } from "./scenario/FactContext.js";
 import { createFactEnvironment } from "./scenario/FactTransfer.js";
+import { lowerIterations } from "./iteration/RankingAnalysis.js";
 import { exitsOnFirstIteration } from "./scenario/FirstIteration.js";
 
 const READ_ONLY_CALLS = new Set(READ_ONLY_CALL_NAMES);
@@ -1545,6 +1546,16 @@ export class CostAnalysisVisitor extends ASTVisitor {
             entry === true ||
             analysis?.entryGuard === true;
 
+        if (analysis?.ranking != null) {
+            return this.rankedIterationsFor(
+                statement,
+                analysis,
+                baseOracle,
+                contexts,
+                entersOnce
+            );
+        }
+
         if (analysis == null || analysis.kind === "unknown") {
             if (
                 statement != null &&
@@ -1604,6 +1615,60 @@ export class CostAnalysisVisitor extends ASTVisitor {
                         this.inputFacts
                     )
                 )
+        };
+    }
+
+    /**
+     * Ciclo acotado por una función de rango: la cota superior vale para
+     * cualquier oráculo; la inferior sale de los caminos que el oráculo no
+     * descarta. Mientras ninguna holgura de la guarda se agote, el ciclo
+     * sigue, y cada una baja a lo más lo que permiten esos caminos.
+     */
+    rankedIterationsFor(
+        statement,
+        analysis,
+        baseOracle,
+        contexts,
+        entersOnce
+    ) {
+        const zero = Cost.constant(0);
+        const ranking = analysis.ranking;
+        const atHead =
+            contexts.invariant.assume(statement.condition);
+        const dataTruths = ranking.dataAtoms.map(atom =>
+            baseOracle.evaluate(atom, atHead)
+        );
+
+        if (dataTruths.includes(false)) {
+            return { low: zero, high: zero, atLeastOne: false };
+        }
+
+        // Las condiciones de un camino se evalúan a mitad de la vuelta: sólo
+        // valen los hechos que el cuerpo no cambia.
+        const midBody =
+            atHead.kill([
+                ...this.changedIn(statement.body),
+                ...[...this.factEnvironment.writtenIn(statement.body)]
+                    .map(name => `LONG(${name})`)
+            ]);
+        const feasible = ranking.paths.map(path =>
+            path.conditions.every(condition =>
+                baseOracle.evaluate(condition.node, midBody) !==
+                    !condition.truth
+            )
+        );
+        // Un contador exacto da el número de vueltas de toda ejecución.
+        const low =
+            ranking.exact
+                ? analysis.iterations
+                : dataTruths.every(truth => truth === true)
+                    ? lowerIterations(ranking, feasible)
+                    : null;
+
+        return {
+            low: low ?? zero,
+            high: analysis.iterations,
+            atLeastOne: entersOnce
         };
     }
 

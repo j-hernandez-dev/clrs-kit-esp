@@ -376,7 +376,9 @@ function unresolvedOrderSymbols(
 
     const unresolved = [...symbols]
         .filter(name =>
-            !allowedSymbols.has(name)
+            !segmentSymbols(name).every(symbol =>
+                allowedSymbols.has(symbol)
+            )
         )
         .sort();
 
@@ -386,6 +388,16 @@ function unresolvedOrderSymbols(
             "CLRS_ASYMPTOTIC_INTERNAL_SYMBOL_UNRESOLVED",
             `El orden conserva símbolos locales sin una relación demostrada con las entradas: ${unresolved.join(", ")}.`
         );
+}
+
+/**
+ * Símbolos de una medida: el propio nombre o, en una medida de segmento
+ * (`r - p`), los dos extremos.
+ */
+function segmentSymbols(name) {
+    const parts = name.split(" - ");
+
+    return parts.length === 2 ? parts : [name];
 }
 
 function symbolFromExpressionKey(key) {

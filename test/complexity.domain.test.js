@@ -107,11 +107,22 @@ test("el dominio distingue cancelación, signo y cota superior", () => {
             boundKind: "tight"
         },
         {
+            // La diferencia de dos medidas es la longitud de un segmento: su
+            // orden es el del segmento, no el de la suma.
             expression: Cost.difference(
                 N,
                 M
             ),
-            notation: "O(n + m)",
+            notation: "O(n - m)",
+            boundKind: "tight"
+        },
+        {
+            // Con tres medidas no hay segmento: sólo se acota por arriba.
+            expression: Cost.difference(
+                Cost.sum([N, M]),
+                Cost.symbol("k")
+            ),
+            notation: "O(n + k + m)",
             boundKind: "upper"
         },
         {
@@ -225,7 +236,7 @@ test("la jerarquía asintótica satisface propiedades metamórficas", () => {
     );
 });
 
-test("un rango multivariable no se presenta como Theta sin relación probada", () => {
+test("un rango entre dos parámetros se mide con la longitud del segmento", () => {
     const { ast } = parseSource([
         "RANGO(n, m)",
         "    para i = m hasta n",
@@ -239,23 +250,21 @@ test("un rango multivariable no se presenta como Theta sin relación probada", (
         .functions[0]
         .worst;
 
-    assert.equal(node.bigO, "O(n + m)");
+    // Θ(n - m): el costo crece con el segmento, no con n + m (si m = n
+    // ambos pueden ser grandes y el ciclo hace una vuelta).
+    assert.equal(node.bigO, "O(n - m)");
     assert.equal(
         node.asymptoticAnalysis.boundKind,
-        "upper"
+        "tight"
     );
     assert.equal(
         node.scenarioAsymptoticAnalysis
             .confidence.worst,
-        "upper-bound"
-    );
-    assert.equal(
-        built.conclusion.kind,
-        "upper-bound"
+        "exact"
     );
     assert.equal(
         built.conclusion.operator,
-        "O"
+        "Θ"
     );
 });
 

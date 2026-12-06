@@ -290,6 +290,39 @@ export function buildOrderReplacements(
         );
     }
 
+    // Medidas de segmento del llamado (`q - p`): su orden es el de la
+    // diferencia de los argumentos.
+    for (const name of required) {
+        const ends = name.split(" - ");
+
+        if (
+            replacements.has(name) ||
+            ends.length !== 2 ||
+            !ends.every(end =>
+                definition.summary.parameters.includes(end)
+            )
+        ) {
+            continue;
+        }
+
+        ends.forEach(end => requiredParameters.add(end));
+
+        const [high, low] = ends.map(end => bindingByName.get(end));
+
+        replacements.set(
+            name,
+            high == null || low == null
+                ? missingArgumentOrder(
+                    definition,
+                    new Set(ends)
+                )
+                : classifier.classify(
+                    Cost.difference(high, low),
+                    callerContext
+                )
+        );
+    }
+
     for (const name of required) {
         if (
             replacements.has(name) ||

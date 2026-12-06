@@ -255,7 +255,7 @@ export function formatGrowthTerm(term) {
     ) {
         factors.push(
             formatPower(
-                name,
+                segmentName(name),
                 term.polynomial[name]
             )
         );
@@ -269,7 +269,7 @@ export function formatGrowthTerm(term) {
     ) {
         factors.push(
             formatPower(
-                `log ${name}`,
+                `log ${segmentName(name)}`,
                 term.logarithmic[name],
                 true
             )
@@ -292,6 +292,14 @@ export function formatGrowthTerm(term) {
     return factors.length === 0
         ? "1"
         : factors.join(" ");
+}
+
+/**
+ * Una medida de segmento (`r - p`) se escribe entre paréntesis para que no se
+ * confunda con una resta de términos.
+ */
+function segmentName(name) {
+    return name.includes(" - ") ? `(${name})` : name;
 }
 
 function freezePowers(powers) {

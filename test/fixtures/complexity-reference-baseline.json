@@ -2,26 +2,26 @@
   "version": 1,
   "summary": {
     "entries": 83,
-    "thetaBoth": 47,
-    "thetaBothPercent": 56.6,
+    "thetaBoth": 52,
+    "thetaBothPercent": 62.7,
     "scenarios": {
       "best": {
-        "theta": 50,
-        "upper-tight": 1,
+        "theta": 54,
+        "upper-tight": 0,
         "upper-loose": 0,
         "lower": 2,
-        "conditional": 14,
-        "unknown": 15,
+        "conditional": 15,
+        "unknown": 11,
         "unverifiable": 1,
         "unsound": 0
       },
       "worst": {
-        "theta": 47,
-        "upper-tight": 2,
+        "theta": 52,
+        "upper-tight": 1,
         "upper-loose": 1,
         "lower": 0,
-        "conditional": 11,
-        "unknown": 21,
+        "conditional": 14,
+        "unknown": 14,
         "unverifiable": 1,
         "unsound": 0
       }
@@ -211,14 +211,14 @@
     },
     "merge-two-sorted": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n + m)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n + m)",
+        "classification": "theta"
       }
     },
     "stairs-dp": {
@@ -444,9 +444,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
       }
     },
     "knapsack-01": {
@@ -601,20 +601,20 @@
       },
       "worst": {
         "outcome": "conditional",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "notation": "O(log n)",
+        "classification": "conditional"
       }
     },
     "lower-bound-search": {
       "best": {
         "outcome": "conditional",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "notation": "O(log n)",
+        "classification": "conditional"
       },
       "worst": {
         "outcome": "conditional",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "notation": "O(log n)",
+        "classification": "conditional"
       }
     },
     "iterative-fast-power": {
@@ -637,8 +637,8 @@
       },
       "worst": {
         "outcome": "conditional",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "notation": "O(log n)",
+        "classification": "conditional"
       }
     },
     "log-squared": {
@@ -883,38 +883,38 @@
     },
     "merge": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O((q - p) + (r - q))",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O((q - p) + (r - q))",
+        "classification": "theta"
       }
     },
     "merge-sort": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n log n)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n log n)",
+        "classification": "theta"
       }
     },
     "partition": {
       "best": {
-        "outcome": "upper-bound",
-        "notation": "O(p + r)",
-        "classification": "upper-tight"
+        "outcome": "exact",
+        "notation": "O(r - p)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
-        "notation": "O(p + r)",
-        "classification": "upper-tight"
+        "outcome": "exact",
+        "notation": "O(r - p)",
+        "classification": "theta"
       }
     },
     "quicksort": {

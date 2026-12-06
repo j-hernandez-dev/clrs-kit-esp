@@ -40,6 +40,7 @@ export function createIterationAnalysis({
     guard = null,
     entryGuard = null,
     exitFreeTight = null,
+    ranking = null,
     location = null
 }) {
     requireCostExpression(
@@ -87,6 +88,8 @@ export function createIterationAnalysis({
                 boundKind === "tight" &&
                 kind !== IterationAnalysisKind.UNKNOWN
             ),
+        // Función de rango con progreso por camino (RankingAnalysis).
+        ranking,
         location:
             location == null
                 ? null

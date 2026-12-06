@@ -41,6 +41,7 @@ import {
 import {
     classifyAsymptoticSummation
 } from "./AsymptoticSummation.js";
+import { eliminateExitValues } from "./ExitValueElimination.js";
 
 const INTERNAL_ORDER_PRESERVING_CALLS =
     new Set([
@@ -58,6 +59,281 @@ const NORMALIZED_ALGEBRA_KINDS =
         CostExpressionKind.GROUP,
         CostExpressionKind.POWER
     ]);
+
+/**
+ * Medida de segmento: `x - y + c` cuenta los enteros de un intervalo
+ * delimitado por dos parámetros (`para j = p hasta r - 1`). Su orden es el de
+ * la longitud del segmento, `x - y`, que se trata como una medida propia. Sin
+ * esto, `x - y` sólo se acota por arriba con `x + y`.
+ *
+ * Si los segmentos de una expresión ordenan sus extremos en una cadena
+ * (`p < q < r`), cada uno se expresa con los huecos consecutivos:
+ * `r - p = (r - q) + (q - p)`. La identidad es exacta y da a todas las
+ * expresiones de una función la misma forma canónica.
+ *
+ * Sólo se reconocen diferencias de dos símbolos con el mismo coeficiente; los
+ * símbolos internos siguen marcándose como no resueltos al clasificar.
+ */
+function segmentOrder(expressions, constantSymbols, basis, allowed) {
+    if (expressions.length !== 2) {
+        return null;
+    }
+
+    const simplified = expressions.map(simplifyCostExpression);
+    const floorIndex = simplified.findIndex(expression =>
+        expression.kind === CostExpressionKind.CONSTANT &&
+        expression.value <= 0
+    );
+
+    if (floorIndex < 0) {
+        return null;
+    }
+
+    const pair = segmentPair(simplified[1 - floorIndex], constantSymbols, allowed);
+
+    return pair == null ? null : pairOrder(pair, basis);
+}
+
+/**
+ * Los extremos de un segmento deben ser medidas de entrada: un índice de
+ * sumatoria o una variable local no lo son.
+ */
+function segmentPair(expression, constantSymbols, allowed = null) {
+    const form = linearForm(expression, constantSymbols);
+
+    if (form == null) {
+        return null;
+    }
+
+    const entries = Object.entries(form.coefficients)
+        .filter(([, value]) => value !== 0);
+
+    if (entries.length !== 2) {
+        return null;
+    }
+
+    const [[firstName, first], [secondName, second]] = entries;
+
+    if (
+        first !== -second ||
+        (
+            typeof allowed === "function" &&
+            !(allowed(firstName) && allowed(secondName))
+        )
+    ) {
+        return null;
+    }
+
+    return first > 0
+        ? { high: firstName, low: secondName }
+        : { high: secondName, low: firstName };
+}
+
+/**
+ * Símbolos que pueden ser extremos de un segmento: las medidas permitidas del
+ * contexto, sin los índices de sumatoria ligados.
+ */
+function segmentSymbols(context) {
+    const allowed = context?.allowedSymbols;
+    const measure = context?.measureSymbols;
+
+    return name =>
+        (!(allowed instanceof Set) || allowed.has(name)) &&
+        !(measure instanceof Set && measure.has(name));
+}
+
+function pairOrder(pair, basis) {
+    const high = basis?.indexOf(pair.high) ?? -1;
+    const low = basis?.indexOf(pair.low) ?? -1;
+
+    if (high < 0 || low < 0 || low >= high) {
+        return variableOrder(`${pair.high} - ${pair.low}`);
+    }
+
+    const gaps = [];
+
+    for (let index = low; index < high; index++) {
+        gaps.push(variableOrder(`${basis[index + 1]} - ${basis[index]}`));
+    }
+
+    return gaps.length === 1 ? gaps[0] : sumOrders(gaps);
+}
+
+/**
+ * Cadena de extremos de los segmentos de una expresión, de menor a mayor, o
+ * `null` si no forman una cadena única.
+ */
+function segmentBasis(expression, constantSymbols, allowed) {
+    const pairs = [];
+    const visit = node => {
+        if (node == null || typeof node !== "object") {
+            return;
+        }
+
+        if (Array.isArray(node)) {
+            node.forEach(visit);
+            return;
+        }
+
+        if (
+            node.kind === CostExpressionKind.SUM ||
+            node.kind === CostExpressionKind.DIFFERENCE
+        ) {
+            const pair = segmentPair(node, constantSymbols, allowed);
+
+            if (pair != null) {
+                pairs.push(pair);
+            }
+        }
+
+        for (const value of Object.values(node)) {
+            if (value != null && typeof value === "object") {
+                visit(value);
+            }
+        }
+    };
+
+    visit(expression);
+
+    if (pairs.length === 0) {
+        return null;
+    }
+
+    const names = [...new Set(pairs.flatMap(pair => [pair.high, pair.low]))];
+    const below = new Map(names.map(name => [name, new Set()]));
+
+    for (const pair of pairs) {
+        below.get(pair.high).add(pair.low);
+    }
+
+    // Cierre transitivo y orden total.
+    let changed = true;
+
+    while (changed) {
+        changed = false;
+
+        for (const name of names) {
+            for (const lower of [...below.get(name)]) {
+                for (const deeper of below.get(lower)) {
+                    if (!below.get(name).has(deeper)) {
+                        below.get(name).add(deeper);
+                        changed = true;
+                    }
+                }
+            }
+        }
+    }
+
+    if (names.some(name => below.get(name).has(name))) {
+        return null;
+    }
+
+    const sorted = [...names].sort(
+        (left, right) => below.get(left).size - below.get(right).size
+    );
+
+    return sorted.every((name, index) => below.get(name).size === index)
+        ? sorted
+        : null;
+}
+
+function linearForm(expression, constantSymbols) {
+    switch (expression.kind) {
+        case CostExpressionKind.CONSTANT:
+            return { coefficients: {}, constant: expression.value };
+        case CostExpressionKind.SYMBOL:
+            // Las constantes simbólicas (c) son positivas: no cambian qué
+            // símbolos forman la diferencia.
+            return constantSymbols.has(expression.name)
+                ? { coefficients: {}, constant: 1 }
+                : { coefficients: { [expression.name]: 1 }, constant: 0 };
+        case CostExpressionKind.GROUP:
+            return linearForm(expression.expression, constantSymbols);
+        case CostExpressionKind.CALL:
+            // Redondear cambia el valor en menos de 1: no altera qué
+            // símbolos forman la diferencia ni su orden.
+            return ["PISO", "TECHO", "floor", "ceil"].includes(expression.name) &&
+                expression.args.length === 1
+                ? linearForm(expression.args[0], constantSymbols)
+                : null;
+        case CostExpressionKind.QUOTIENT: {
+            const numerator = linearForm(expression.numerator, constantSymbols);
+            const denominator = simplifyCostExpression(expression.denominator);
+
+            return numerator != null &&
+                denominator.kind === CostExpressionKind.CONSTANT &&
+                denominator.value > 0
+                ? scaleLinearForm(numerator, 1 / denominator.value)
+                : null;
+        }
+        case CostExpressionKind.SUM: {
+            const forms = expression.terms.map(term =>
+                linearForm(term, constantSymbols)
+            );
+
+            return forms.includes(null)
+                ? null
+                : forms.reduce(addLinearForms);
+        }
+        case CostExpressionKind.DIFFERENCE: {
+            const left = linearForm(expression.left, constantSymbols);
+            const right = linearForm(expression.right, constantSymbols);
+
+            return left == null || right == null
+                ? null
+                : addLinearForms(left, scaleLinearForm(right, -1));
+        }
+        case CostExpressionKind.PRODUCT: {
+            const forms = expression.factors.map(factor =>
+                linearForm(factor, constantSymbols)
+            );
+
+            if (forms.includes(null)) {
+                return null;
+            }
+
+            const variable = forms.filter(form =>
+                Object.keys(form.coefficients).length > 0
+            );
+
+            if (variable.length > 1) {
+                return null;
+            }
+
+            const factor = forms
+                .filter(form => !variable.includes(form))
+                .reduce((total, form) => total * form.constant, 1);
+
+            return variable.length === 0
+                ? { coefficients: {}, constant: factor }
+                : scaleLinearForm(variable[0], factor);
+        }
+        default:
+            return null;
+    }
+}
+
+function addLinearForms(left, right) {
+    const coefficients = { ...left.coefficients };
+
+    for (const [name, value] of Object.entries(right.coefficients)) {
+        coefficients[name] = (coefficients[name] ?? 0) + value;
+    }
+
+    return { coefficients, constant: left.constant + right.constant };
+}
+
+function scaleLinearForm(form, factor) {
+    return {
+        coefficients: Object.fromEntries(
+            Object.entries(form.coefficients).map(([name, value]) => [
+                name,
+                value * factor
+            ])
+        ),
+        constant: form.constant * factor
+    };
+}
 
 export class AsymptoticClassifier {
 
@@ -77,17 +353,42 @@ export class AsymptoticClassifier {
             expression
         );
 
-        return this.classifyExpression(
+        const simplified =
             simplifyCostExpression(
                 expression
-            ),
-            {
-                ...context,
-                resolvingSymbols:
-                    context.resolvingSymbols ??
-                    new Set()
-            }
-        );
+            );
+        const classificationContext = {
+            ...context,
+            resolvingSymbols:
+                context.resolvingSymbols ??
+                new Set(),
+            segmentBasis:
+                context.segmentBasis ??
+                segmentBasis(
+                    simplified,
+                    this.constantSymbols,
+                    segmentSymbols(context)
+                )
+        };
+        const withoutExitValues =
+            eliminateExitValues(
+                simplified,
+                {
+                    classify: item =>
+                        this.classifyExpression(
+                            item,
+                            classificationContext
+                        ),
+                    resolveSymbol:
+                        name => context.resolveSymbol?.(name) ?? null
+                }
+            );
+
+        return withoutExitValues ??
+            this.classifyExpression(
+                simplified,
+                classificationContext
+            );
     }
 
     classifyExpression(
@@ -101,6 +402,22 @@ export class AsymptoticClassifier {
 
         if (resolved != null) {
             return resolved;
+        }
+
+        if (
+            expression.kind === CostExpressionKind.SUM ||
+            expression.kind === CostExpressionKind.DIFFERENCE ||
+            expression.kind === CostExpressionKind.PRODUCT
+        ) {
+            const pair = segmentPair(
+                expression,
+                this.constantSymbols,
+                segmentSymbols(context)
+            );
+
+            if (pair != null) {
+                return pairOrder(pair, context.segmentBasis);
+            }
         }
 
         const normalized =
@@ -281,6 +598,23 @@ export class AsymptoticClassifier {
     }
 
     classifyMaximum(expressions, context) {
+        // Si la medida del contexto reconoce la expresión, manda la medida.
+        const measured = expressions.some(expression =>
+            context.resolveExpression?.(
+                simplifyCostExpression(expression)
+            ) != null
+        );
+        const segment = measured ? null : segmentOrder(
+            expressions,
+            this.constantSymbols,
+            context.segmentBasis,
+            segmentSymbols(context)
+        );
+
+        if (segment != null) {
+            return segment;
+        }
+
         const orders = expressions.map(
             expression =>
                 this.classifyExpression(

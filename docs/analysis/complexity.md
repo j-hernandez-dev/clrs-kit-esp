@@ -104,6 +104,31 @@ Como el resto de los testigos, este análisis supone que los índices de lectura
 
 El peor caso de la burbuja con bandera sigue sin determinarse. Acotar el número de pasadas exige demostrar que cada una fija un elemento, un argumento de corrección del ordenamiento que las regiones de orígenes no expresan.
 
+### Funciones de rango, valores de salida y medidas de segmento
+
+Cuando el análisis estructural no reconoce un ciclo `mientras`, [`RankingAnalysis.js`](../../src/complex/iteration/RankingAnalysis.js) busca una **función de rango**. Cada camino del cuerpo se ejecuta simbólicamente con intervalos de expresiones afines; `PISO` se aproxima con su error de redondeo. Las medidas candidatas salen de la guarda: la holgura de cada átomo afín (`b - a` para `a < b`, que vale al menos 1 mientras se cumple) y la suma de todas. Una medida acota las iteraciones si en todo camino que continúa:
+
+- baja al menos 1 (aditiva): a lo más `M₀` vueltas. Así se acota la escalera, cuya medida es `(n - i) + (j + 1)`;
+- queda en a lo más la mitad: a lo más `⌈log₂(M₀ + 1)⌉` vueltas. Así se acotan las búsquedas binarias, incluso con salida temprana o con `sino si`;
+- crece geométricamente hacia la cota: `v + k` al menos se duplica en cada camino y una guarda acota `v`. Así se acota el hundimiento iterativo de un montículo (`i + 1` se duplica hacia `n/2`).
+
+Las actualizaciones deben ser enteras: una división real que se acerca a 0 sin alcanzarlo no tiene función de rango.
+
+Por átomo y por camino se registra cuánto puede bajar su holgura. Un testigo que descarta caminos obtiene así una **cota inferior**: el ciclo no termina antes de que alguna holgura se agote. Con un arreglo constante mayor que `x`, la escalera baja una columna por vuelta (Θ(n)). Con `x` mayor que todo, la búsqueda binaria sólo sube `p` y hace Θ(log n) vueltas.
+
+Si una suma de variables sube exactamente 1 en cada camino (en la mezcla, `i + j`), el ciclo tiene un **contador exacto**: sus vueltas son el avance de esa suma, expresado con los **valores de salida** de las variables. Cada valor de salida es `salida(id, desde, hasta)`, con las cotas que dan la guarda y el avance; los ciclos siguientes lo usan como valor inicial. Al clasificar, [`ExitValueElimination.js`](../../src/complex/asymptotic/ExitValueElimination.js) evalúa el costo en las esquinas de la caja de valores de salida:
+
+- si el costo es multilineal en ellos y todas las esquinas tienen el mismo orden, ese es su orden (Θ si las esquinas lo son). En la mezcla, las vueltas del primer ciclo y los restos de los otros dos suman siempre `n + m`;
+- si las esquinas difieren, su suma es una cota superior;
+- cualquier otra forma deja el orden desconocido.
+
+Una diferencia de dos parámetros con el mismo coeficiente (`max(0, r - p)` o `r - p`) es una **medida de segmento**: su orden es el de la longitud `r - p`, no `O(p + r)`. Si los segmentos de una expresión forman una cadena (`p < q < r`), se escriben con los huecos consecutivos (`r - p = (r - q) + (q - p)`), una identidad exacta que da a todas las esquinas la misma forma. Así, la partición es Θ(r - p), la mezcla Θ((q - p) + (r - q)) y el ordenamiento por mezcla, que sustituye los segmentos del llamado por las diferencias de sus argumentos, Θ(n log n). En una recurrencia, los segmentos sobre los símbolos de su medida se resuelven con la propia medida.
+
+Quedan fuera:
+
+- el peor caso del montículo, que necesita sumas de logaritmos (bloque 5) y un testigo que conserve el orden de montículo;
+- el BFS con cola por índices, que necesita un argumento de conteo sobre los vértices marcados.
+
 ### Semántica entera y no terminación
 
 `PISO` y `REDONDEA` producen enteros. La aproximación real de una actualización (`i · 0.5`) no distingue `PISO(i / 2)`, que alcanza 0, de `REDONDEA(i / 2)`, que se detiene en el punto fijo 1. Por eso las actualizaciones redondeadas se deciden con aritmética entera exacta en [`IntegerProgression.js`](../../src/complex/iteration/IntegerProgression.js):

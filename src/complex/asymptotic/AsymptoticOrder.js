@@ -496,13 +496,14 @@ export function formatOrder(order) {
         return "O(?)";
     }
 
-    return (
-        "O(" +
-        order.terms
-            .map(formatGrowthTerm)
-            .join(" + ") +
-        ")"
-    );
+    const body = order.terms
+        .map(formatGrowthTerm)
+        .join(" + ");
+
+    // Un único segmento no necesita paréntesis: O(r - p).
+    return /^\([^()]+ - [^()]+\)$/u.test(body)
+        ? `O${body}`
+        : `O(${body})`;
 }
 
 export function orderKey(order) {

@@ -1871,7 +1871,8 @@ export function createKnownIteration({
     pathAnalysis = null,
     terminationEvidence = [],
     relational = null,
-    nonlinear = null
+    nonlinear = null,
+    ranking = null
 }) {
     const simplified =
         simplifyCostExpression(
@@ -1924,6 +1925,7 @@ export function createKnownIteration({
             }),
         relational,
         nonlinear,
+        ranking,
         location: node.location
     });
 }

@@ -330,7 +330,7 @@ MEZCLAR_ORDENADOS(A[], B[])
         sizes: SIZES.linear,
         variables: size => ({ n: size, m: size }),
         targetBlock: 4,
-        notes: "La guarda i < LONG(A) y j < LONG(B) requiere una función de rango que sume ambas distancias."
+        notes: "La suma de holguras acota el primer ciclo; i + j cuenta sus vueltas y los valores de salida de i y j cierran los restos."
     }),
     reference({
         id: "stairs-dp",
@@ -706,7 +706,7 @@ BFS(G[][], n, s)
         sizes: SIZES.quadratic,
         variables: size => ({ n: size, s: 0 }),
         targetBlock: 4,
-        notes: "La cola avanza con dos índices: requiere razonamiento amortizado (cada vértice entra una vez)."
+        notes: "La cola avanza con dos índices: requiere un argumento de conteo (cada vértice entra una vez, marcado en visitado), fuera del alcance de las funciones de rango."
     }),
     reference({
         id: "staircase-search",
@@ -997,7 +997,8 @@ BUSQUEDA_BINARIA(A[], x)
             worst: size => [ascending(size), size]
         },
         sizes: SIZES.logarithmicArray,
-        targetBlock: 4
+        targetBlock: 8,
+        notes: "Función de rango por mitades y testigo sin coincidencia: Θ(1)/Θ(log n), condicionado sólo a LONG(A) + 1 > 1."
     }),
     reference({
         id: "lower-bound-search",
@@ -1017,7 +1018,8 @@ LIMITE_INFERIOR(A[], x)
         expected: { best: "log n", worst: "log n" },
         input: size => [ascending(size), size],
         sizes: SIZES.logarithmicArray,
-        targetBlock: 4
+        targetBlock: 8,
+        notes: "Toda ejecución reduce el intervalo entre m/2 - 1 y m/2: Θ(log n) en ambos casos, condicionado sólo a LONG(A) + 1 > 1."
     }),
     reference({
         id: "iterative-fast-power",
@@ -1061,7 +1063,8 @@ HUNDIR(A[], n)
             worst: size => [rootAtBottom(size), size]
         },
         sizes: SIZES.logarithmicArray,
-        targetBlock: 4
+        targetBlock: 4,
+        notes: "i + 1 se duplica hacia n/2: O(log n). La cota inferior del peor caso necesita un testigo que conserve el orden de montículo a través de los intercambios."
     }),
     reference({
         id: "log-squared",
@@ -1446,7 +1449,7 @@ MEZCLA_ABSTRACTA(n)
             r: size - 1
         }),
         targetBlock: 4,
-        notes: "Requiere una función de rango que sume distancias y los valores de i y j al salir del primer ciclo."
+        notes: "Con medidas de segmento el costo es Θ((q - p) + (r - q)); los valores de salida de i y j cierran los ciclos de resto."
     }),
     reference({
         id: "merge-sort",
@@ -1594,7 +1597,8 @@ HEAPSORT(A[])
             worst: size => [ascending(size)]
         },
         sizes: SIZES.linear,
-        targetBlock: 4
+        targetBlock: 5,
+        notes: "HUNDIR_EN es O(log(n/(i + 1))); el peor caso necesita las sumas Σ log(n/(i + 1)) = Θ(n) y Σ log fin = Θ(n log n)."
     }),
 
     // -----------------------------------------------------------------

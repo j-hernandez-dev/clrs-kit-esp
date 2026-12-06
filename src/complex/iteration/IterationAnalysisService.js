@@ -430,6 +430,19 @@ export class IterationAnalysisService {
     }
 
     applyLoopPostState(resolver, analysis) {
+        // Valores de salida acotados de un ciclo con función de rango.
+        for (const [variable, value] of analysis?.ranking?.exitValues ?? []) {
+            resolver.define(
+                variable,
+                value,
+                {
+                    dependencies: [variable],
+                    source: "loop-postcondition",
+                    exact: false
+                }
+            );
+        }
+
         const trajectory =
             analysis?.trajectory;
 
@@ -479,11 +492,28 @@ export class IterationAnalysisService {
         const combined = shared.clone();
         const snapshot =
             sequentialResolver.snapshot();
+        const loopWrites =
+            collectWrittenNames(node);
 
         for (const binding of snapshot.bindings) {
+            // El estado compartido puede perder definiciones que el recorrido
+            // secuencial conserva (por ejemplo, n1 = q - p + 1 después de dos
+            // ciclos). Se recuperan sólo las de variables que el ciclo no
+            // escribe y que el estado compartido no conoce.
+            const recovered =
+                binding.source !==
+                    "loop-postcondition" &&
+                !loopWrites.has(binding.name) &&
+                isUnresolved(
+                    combined.getAbstract(binding.name)?.expression,
+                    binding.name
+                ) &&
+                !isUnresolved(binding.expression, binding.name);
+
             if (
                 binding.source !==
-                    "loop-postcondition"
+                    "loop-postcondition" &&
+                !recovered
             ) {
                 continue;
             }
@@ -504,4 +534,10 @@ export class IterationAnalysisService {
 
         return combined;
     }
+}
+
+function isUnresolved(expression, name) {
+    return expression == null ||
+        expression.kind === "unknown" ||
+        (expression.kind === "symbol" && expression.name === name);
 }
