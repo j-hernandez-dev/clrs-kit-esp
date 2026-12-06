@@ -2,26 +2,26 @@
   "version": 1,
   "summary": {
     "entries": 83,
-    "thetaBoth": 53,
-    "thetaBothPercent": 63.9,
+    "thetaBoth": 55,
+    "thetaBothPercent": 66.3,
     "scenarios": {
       "best": {
-        "theta": 55,
+        "theta": 57,
         "upper-tight": 0,
-        "upper-loose": 1,
-        "lower": 1,
-        "conditional": 18,
-        "unknown": 8,
+        "upper-loose": 2,
+        "lower": 2,
+        "conditional": 19,
+        "unknown": 3,
         "unverifiable": 0,
         "unsound": 0
       },
       "worst": {
-        "theta": 53,
-        "upper-tight": 2,
-        "upper-loose": 2,
+        "theta": 55,
+        "upper-tight": 3,
+        "upper-loose": 1,
         "lower": 0,
-        "conditional": 17,
-        "unknown": 9,
+        "conditional": 18,
+        "unknown": 6,
         "unverifiable": 0,
         "unsound": 0
       }
@@ -739,26 +739,26 @@
     },
     "iterative-gcd": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "conditional",
+        "notation": "O(log b)",
+        "classification": "conditional"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "conditional",
+        "notation": "O(log b)",
+        "classification": "conditional"
       }
     },
     "recursive-gcd": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "upper-bound",
+        "notation": "O(log n)",
+        "classification": "upper-loose"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "upper-bound",
+        "notation": "O(log n)",
+        "classification": "upper-tight"
       }
     },
     "recursive-factorial": {
@@ -811,26 +811,26 @@
     },
     "recursive-binary-search": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
-        "notation": "O(n)",
-        "classification": "upper-loose"
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
       }
     },
     "recursive-fast-power": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "recursive-sift-down": {
@@ -919,14 +919,14 @@
     },
     "quicksort": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "lower-bound",
+        "notation": "O(n log n)",
+        "classification": "lower"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
       }
     },
     "karatsuba-shape": {

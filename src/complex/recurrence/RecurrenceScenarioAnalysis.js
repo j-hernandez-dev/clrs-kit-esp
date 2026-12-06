@@ -160,10 +160,26 @@ export function analyzeRecurrenceScenarios({
         measureWellFounded &&
         hasReachableBaseCase &&
         callsGuardedByMeasure;
+    // Una sola llamada recursiva que todo camino recursivo ejecuta (la
+    // potencia rápida decide después de llamar si multiplica una vez más):
+    // los caminos sólo difieren en costo local, no en la recurrencia.
+    const singleRecursiveSite =
+        recursiveSites.length === 1 &&
+        unboundedRecursivePaths.length > 0 &&
+        unboundedRecursivePaths.every(path => path.recursive);
+    // Con un reparto que depende de los datos (pivote), un único camino no
+    // fija la recurrencia: el mejor caso no es el peor.
+    const variableSplit = transitions.some(transition =>
+        transition?.kind === "bounded"
+    );
     const bestStrategy =
         terminationProven &&
         guardSeparatesBase &&
-        unboundedRecursivePaths.length === 1
+        !variableSplit &&
+        (
+            unboundedRecursivePaths.length === 1 ||
+            singleRecursiveSite
+        )
             ? RecurrenceBestStrategy
                 .SAME_RECURRENCE
             : RecurrenceBestStrategy.UNKNOWN;

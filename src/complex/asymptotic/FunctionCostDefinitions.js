@@ -192,23 +192,35 @@ export function collectFunctions(
             functionParametersFromNode(
                 root
             );
+        // Una recursión con una salida temprana que un testigo toma para
+        // cualquier tamaño tiene un mejor caso no recursivo.
+        const selfRecursive =
+            recurrenceDefinition?.calls?.some(call => call.recursive) === true;
+        const earlyExitBest =
+            selfRecursive &&
+            recurrenceDefinition?.soundness?.terminationProven === true
+                ? root.boundedEarlyExit ?? null
+                : null;
         const summary =
             createFunctionCostSummary({
                 name,
                 parameters,
                 best:
-                    recurrenceDefinition
-                        ?.soundness
-                        ?.best?.strategy ===
-                    RecurrenceBestStrategy
-                        .SAME_RECURRENCE
-                        ? root.scenarioCost
-                            .worst
-                        : !recursiveNames.has(name) &&
-                            root.boundedBest != null
-                            ? root.boundedBest
-                            : root.scenarioCost
-                                .best,
+                    earlyExitBest != null
+                        ? earlyExitBest
+                        : recurrenceDefinition
+                            ?.soundness
+                            ?.best?.strategy ===
+                        RecurrenceBestStrategy
+                            .SAME_RECURRENCE
+                            ? root.scenarioCost
+                                .worst
+                            : !recursiveNames.has(name) &&
+                                !selfRecursive &&
+                                root.boundedBest != null
+                                ? root.boundedBest
+                                : root.scenarioCost
+                                    .best,
                 worst:
                     root.scenarioCost.worst,
                 lower:
@@ -239,6 +251,8 @@ export function collectFunctions(
                     recurrenceDefinition
                         ?.soundness ??
                     null,
+                earlyExitBest:
+                    earlyExitBest != null,
                 relationalContext:
                     controlFlowAnalysis
                         ?.getContextBefore(

@@ -278,14 +278,17 @@ export const unknownComplexityCorpus =
                 "        a = b",
                 "        b = r"
             ],
-            expectedCurrentCodes: [
+            // Lamé acota el ciclo con O(log b); sólo queda la condición de
+            // dominio del logaritmo (b + 1 > 1).
+            expectedCurrentCodes: [],
+            resolvedCodes: [
                 "CLRS_ASYMPTOTIC_UNKNOWN_COST",
                 "CLRS_ITERATION_UPDATE_NOT_FOUND"
             ],
             targetBlock:
                 "euclidean-reductions",
             expectedCurrentOutcome:
-                Outcome.UNKNOWN,
+                Outcome.CONDITIONAL,
             targetOutcome:
                 Outcome.UPPER_BOUND,
             expectedFuture: "O(log min(a, b))"

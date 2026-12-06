@@ -116,14 +116,15 @@ test("la matriz mide el catálogo caracterizado y los pendientes", () => {
     assert.equal(summary.cases, 31);
     assert.equal(summary.catalog.total, 50);
     assert.equal(summary.catalog.characterized, 19);
-    assert.equal(summary.catalog.resolved, 4);
-    assert.equal(summary.catalog.unresolved, 15);
+    assert.equal(summary.catalog.resolved, 5);
+    assert.equal(summary.catalog.unresolved, 14);
     assert.equal(summary.catalog.pending, 30);
     assert.deepEqual(
         summary.catalog.resolvedCodes,
         [
             "CLRS_ASYMPTOTIC_EXPRESSION_UNSUPPORTED",
             "CLRS_ASYMPTOTIC_INTERNAL_SYMBOL_UNRESOLVED",
+            "CLRS_ITERATION_UPDATE_NOT_FOUND",
             "CLRS_ITERATION_UPDATE_PATH_INCOMPLETE",
             "CLRS_RECURRENCE_ARGUMENT_UNSUPPORTED"
         ]
@@ -139,11 +140,11 @@ test("la matriz mide el catálogo caracterizado y los pendientes", () => {
     assert.deepEqual(
         summary.outcomes,
         {
-            conditional: 10,
+            conditional: 11,
             exact: 5,
             "non-terminating": 2,
             "semantic-error": 1,
-            "unknown": 11,
+            "unknown": 10,
             "upper-bound": 2
         }
     );

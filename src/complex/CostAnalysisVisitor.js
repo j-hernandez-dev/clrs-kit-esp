@@ -297,17 +297,42 @@ export class CostAnalysisVisitor extends ASTVisitor {
                     this.lengthPreservingCalls,
                 isReachable: node =>
                     this.controlFlowAnalysis
-                        ?.isReachable(node) ??
+                        ?.isReachable(
+                            node?.normalizedFrom ?? node
+                        ) ??
                     true,
                 measures: name =>
                     isInputMeasure(name, inputFacts)
             });
-        // Cada arreglo ordenable empieza con la identidad de orígenes.
+        // Cada arreglo ordenable empieza con la identidad de orígenes. En una
+        // recursión sobre un intervalo [p, r], la medida crece con la entrada:
+        // a escala, r - p ≥ 1 (como n > 0 para una medida simple).
+        const recurrenceMeasure =
+            this.recurrenceInputAnalysis
+                ?.getFunction?.(
+                    "T" + statement.identifier.name
+                )
+                ?.measure ?? null;
+
         this.factContext =
             this.factEnvironment
                 .empty()
                 .withIdentity(
                     inputFacts.orderedArrays
+                )
+                .withInequalities(
+                    recurrenceMeasure?.kind === "interval"
+                        ? [{
+                            affine: {
+                                coefficients: {
+                                    [recurrenceMeasure.upper]: 1,
+                                    [recurrenceMeasure.lower]: -1
+                                },
+                                constant: -1
+                            },
+                            strict: false
+                        }]
+                        : []
                 );
 
         try {
@@ -321,9 +346,16 @@ export class CostAnalysisVisitor extends ASTVisitor {
     }
 
     buildFunctionNode(statement) {
+        // En una recursión, lo que sigue a un `si` cuyas ramas retornan sólo
+        // se ejecuta en las demás ramas: así el peor caso toma el máximo de
+        // las llamadas recursivas exclusivas en vez de sumarlas.
         const body =
             this.buildBlock(
-                statement.body.statements
+                callsItself(statement)
+                    ? normalizeEarlyReturns(
+                        statement.body.statements
+                    )
+                    : statement.body.statements
             );
         const parameters =
             (statement.parameters ?? [])
@@ -355,7 +387,27 @@ export class CostAnalysisVisitor extends ASTVisitor {
         );
 
         attachExecutionBounds(node, bounds);
+
+        // Testigos con los que el cuerpo sale sin llamarse a sí mismo: para
+        // una recursión, su costo es un mejor caso no recursivo.
+        const selfCall = "T" + statement.identifier.name;
+        const exitHighs = highs.filter(high =>
+            !mentionsCall(high, selfCall)
+        );
+
         Object.defineProperties(node, {
+            boundedEarlyExit: {
+                value:
+                    exitHighs.length === 0
+                        ? null
+                        : this.buildFunctionExpression(
+                            statement.identifier.name,
+                            parameters,
+                            exitHighs.length === 1
+                                ? exitHighs[0]
+                                : Cost.minimum(exitHighs)
+                        )
+            },
             // Mejor caso acotado: el costo de la entrada testigo más barata.
             // A diferencia del mínimo sintáctico, no elige ramas cuya
             // condición no puede controlarse con la entrada.
@@ -498,7 +550,10 @@ export class CostAnalysisVisitor extends ASTVisitor {
         const reachable =
             statements.filter(statement =>
                 this.controlFlowAnalysis
-                    ?.isReachable(statement) ??
+                    ?.isReachable(
+                        statement.normalizedFrom ??
+                        statement
+                    ) ??
                 true
             );
 
@@ -1692,6 +1747,133 @@ export class CostAnalysisVisitor extends ASTVisitor {
             scenarioCost
         );
     }
+}
+
+function callsItself(functionNode) {
+    const name = functionNode.identifier?.name;
+    let found = false;
+    const visit = value => {
+        if (found || value == null || typeof value !== "object") {
+            return;
+        }
+
+        if (Array.isArray(value)) {
+            value.forEach(visit);
+            return;
+        }
+
+        if (
+            value.type === NodeTypes.FUNCTION_CALL &&
+            value.identifier?.name === name
+        ) {
+            found = true;
+            return;
+        }
+
+        for (const [key, item] of Object.entries(value)) {
+            if (key !== "location") {
+                visit(item);
+            }
+        }
+    };
+
+    visit(functionNode.body);
+
+    return found;
+}
+
+/**
+ * `si C: ... retornar; resto` equivale a `si C: ... retornar sino: resto`:
+ * el resto pasa a las ramas que no retornan. Los nodos originales se
+ * conservan; el `si` sintético recuerda su origen para la alcanzabilidad.
+ */
+function normalizeEarlyReturns(statements) {
+    for (let index = 0; index < statements.length - 1; index++) {
+        const statement = statements[index];
+
+        if (statement?.type !== NodeTypes.IF_STATEMENT) {
+            continue;
+        }
+
+        const blocks = [
+            statement.thenBlock,
+            ...(statement.elseIfBranches ?? []).map(branch => branch.block)
+        ];
+
+        if (!blocks.some(block => alwaysReturns(block?.statements))) {
+            continue;
+        }
+
+        const rest = statements.slice(index + 1);
+        const extend = block => {
+            const body = block == null
+                ? rest
+                : alwaysReturns(block.statements)
+                    ? block.statements
+                    : [...block.statements, ...rest];
+
+            return {
+                type: NodeTypes.BLOCK,
+                statements: normalizeEarlyReturns(body),
+                location: block?.location ?? statement.location
+            };
+        };
+
+        return [
+            ...statements.slice(0, index),
+            {
+                type: NodeTypes.IF_STATEMENT,
+                condition: statement.condition,
+                thenBlock: extend(statement.thenBlock),
+                elseIfBranches: (statement.elseIfBranches ?? []).map(branch => ({
+                    ...branch,
+                    block: extend(branch.block)
+                })),
+                elseBlock: extend(statement.elseBlock),
+                location: statement.location,
+                normalizedFrom: statement
+            }
+        ];
+    }
+
+    return statements;
+}
+
+function alwaysReturns(statements) {
+    const last = statements?.at?.(-1);
+
+    if (last?.type === NodeTypes.RETURN_STATEMENT) {
+        return true;
+    }
+
+    return last?.type === NodeTypes.IF_STATEMENT &&
+        last.elseBlock != null &&
+        alwaysReturns(last.thenBlock?.statements) &&
+        (last.elseIfBranches ?? []).every(branch =>
+            alwaysReturns(branch.block?.statements)
+        ) &&
+        alwaysReturns(last.elseBlock.statements);
+}
+
+function mentionsCall(expression, name) {
+    if (expression == null || typeof expression !== "object") {
+        return false;
+    }
+
+    if (Array.isArray(expression)) {
+        return expression.some(item => mentionsCall(item, name));
+    }
+
+    if (
+        expression.kind === CostExpressionKind.CALL &&
+        expression.name === name
+    ) {
+        return true;
+    }
+
+    return Object.values(expression).some(value =>
+        mentionsCall(value, name)
+    );
 }
 
 function bindOracle(oracle, context) {

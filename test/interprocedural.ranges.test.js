@@ -90,19 +90,23 @@ test("quicksort demuestra que su medida decrece con el rango de PARTICION", () =
         ["bounded", "bounded"]
     );
 
-    // Resolver la recurrencia con particiones variables es el bloque 7: no se
-    // presenta como T(n - 1) (eso daría una cota exponencial).
+    // La partición variable no se presenta como T(n - 1), que daría una cota
+    // exponencial: el peor caso es O(n²) y el mejor, Ω(n log n).
     const worst = summarizeComplexityCoverage({
         report,
         functionName: "QUICKSORT",
         scenario: "worst"
     });
+    const best = summarizeComplexityCoverage({
+        report,
+        functionName: "QUICKSORT",
+        scenario: "best"
+    });
 
-    assert.equal(worst.outcome, "unknown");
-    assert.ok(
-        JSON.stringify(worst).includes("CLRS_RECURRENCE_VARIABLE_SPLIT"),
-        JSON.stringify(worst)
-    );
+    assert.equal(worst.outcome, "upper-bound");
+    assert.deepEqual(worst.notation, ["O(n^2)"]);
+    assert.equal(best.outcome, "lower-bound");
+    assert.deepEqual(best.notation, ["O(n log n)"]);
 });
 
 test("un rango que no garantiza progreso no demuestra la medida", () => {

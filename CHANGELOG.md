@@ -4,6 +4,8 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+- Recursive functions with an early return that a witness input takes for any size now get that cost as their best case. Recursive calls in exclusive returns are now combined with a maximum instead of a sum, and a witness whose recursion keeps going now proves the worst case. Recursive binary search is now Θ(1)/Θ(log n), and fast exponentiation is now Θ(log n) in both cases.
+- Recursions with a free pivot (`T(k) + T(n - 1 - k) + Θ(n)`) are now bounded for every execution: quicksort is now Ω(n log n) in its best case and O(n²) in its worst case. Euclidean reductions, in loops or recursion, are now bounded by O(log b) as an upper bound (Lamé).
 - Inferred return ranges for functions, including ones with loops and writes, with preconditions that the caller must prove. PARTICION(A, p, r) returns a value in [p, r] when p ≤ r. With that range, quicksort's termination is now proven; its recurrence over variable partitions is still unsolved and is reported with its own reason instead of a meaningless exponential bound. Loop invariants now also relate two monotone variables, such as `i ≤ j - 1`.
 - Calls to functions that never change array lengths no longer discard facts such as `n = LONG(A)`.
 - Fixed `leer` statements being ignored by the facts, witness and ranking analyses, which could keep stale facts about a variable after reading it.

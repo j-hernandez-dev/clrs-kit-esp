@@ -4,10 +4,13 @@ import {
 import {
     createUnknownOrder,
     exponentialOrder,
+    logarithmicOrder,
     multiplyOrders,
     polylogarithmicOrder,
+    powerOrder,
     sumOrders,
-    variableOrder
+    variableOrder,
+    withOrderMetadata
 } from "../asymptotic/AsymptoticOrder.js";
 import {
     createRecurrenceAnalysis,
@@ -171,6 +174,16 @@ export class RecurrenceSolver {
                         solution.evidence ?? []
                 )
             )];
+        // Cota inferior del mejor caso (partición variable): la de la rama
+        // recursiva, si todas las ramas la tienen o son casos base.
+        const bestLowers = solutions
+            .filter(candidate => candidate.method !== "base-case")
+            .map(candidate => candidate.bestLower);
+        const bestLower =
+            bestLowers.length > 0 &&
+            bestLowers.every(Boolean)
+                ? sumOrders(bestLowers)
+                : null;
         const analysis =
             createRecurrenceAnalysis({
                 status:
@@ -201,7 +214,8 @@ export class RecurrenceSolver {
         return Object.freeze({
             applicable: true,
             order,
-            analysis
+            analysis,
+            bestLower
         });
     }
 
@@ -280,6 +294,29 @@ export class RecurrenceSolver {
                 );
         }
 
+        // Reducción euclidiana: Lamé acota los pasos por O(log b).
+        if (
+            terms.length === 1 &&
+            terms[0].relation.kind === "euclid" &&
+            toll.known &&
+            polynomialDegree(toll) === 0
+        ) {
+            return solution(
+                withOrderMetadata(
+                    logarithmicOrder("n"),
+                    { boundKind: "upper" }
+                ),
+                "lame",
+                {
+                    boundKind: "upper",
+                    evidence: [
+                        "Cada llamada reemplaza (a, b) por (b, a % b): el divisor decrece hasta 0.",
+                        "Por el teorema de Lamé, cada dos pasos el divisor al menos se reduce a la mitad."
+                    ]
+                }
+            );
+        }
+
         // Subproblemas de tamaño acotado pero variable (quicksort: q - p y
         // r - q con q en [p, r]) no son decrementos exactos: tratarlos como
         // T(n - 1) daría una cota exponencial inútil.
@@ -288,6 +325,16 @@ export class RecurrenceSolver {
                 term.relation.kind === "bounded"
             )
         ) {
+            const split = solveVariableSplit(
+                terms,
+                toll,
+                measure
+            );
+
+            if (split != null) {
+                return split;
+            }
+
             return solution(
                 createUnknownOrder(
                     "CLRS_RECURRENCE_VARIABLE_SPLIT",
@@ -477,6 +524,121 @@ export class RecurrenceSolver {
     }
 }
 
+/**
+ * División con pivote libre: T(n) = T(k) + T(n - 1 - k) + Θ(n^d), k ∈
+ * [0, n - 1], con las dos llamadas complementarias (sus medidas suman la
+ * medida menos uno para cualquier pivote).
+ *
+ * - Peor caso: por convexidad de n^{d+1}, el máximo está en los extremos
+ *   (k = 0): O(n^{d+1}) para toda ejecución.
+ * - Mejor caso: por convexidad de n log n (o n^d), el mínimo está en el
+ *   equilibrio: toda ejecución cuesta Ω(n log n) si d = 1, Ω(n) si d = 0 y
+ *   Ω(n^d) si d > 1.
+ *
+ * Ninguna de las dos cotas afirma que un pivote concreto ocurra: el peor
+ * caso queda como cota superior y el mejor como cota inferior.
+ */
+function solveVariableSplit(terms, toll, measure) {
+    if (
+        !toll.known ||
+        terms.length !== 2 ||
+        !terms.every(term =>
+            term.relation.kind === "bounded" &&
+            term.relation.next != null &&
+            term.constant === 1
+        ) ||
+        terms[0].relation.split == null ||
+        terms[0].relation.split !== terms[1].relation.split ||
+        measure?.affine == null
+    ) {
+        return null;
+    }
+
+    const split = terms[0].relation.split;
+    const total = {};
+    let constant = 0;
+
+    for (const term of terms) {
+        for (const [name, value] of Object.entries(term.relation.next.coefficients)) {
+            total[name] = (total[name] ?? 0) + value;
+        }
+
+        constant += term.relation.next.constant;
+    }
+
+    const expected = measure.affine;
+    const names = new Set([
+        ...Object.keys(total),
+        ...Object.keys(expected.coefficients)
+    ]);
+    const complementary =
+        Math.abs((total[split] ?? 0)) < 1e-9 &&
+        [...names]
+            .filter(name => name !== split)
+            .every(name =>
+                Math.abs((total[name] ?? 0) - (expected.coefficients[name] ?? 0)) < 1e-9
+            ) &&
+        Math.abs(constant - (expected.constant - 1)) < 1e-9 &&
+        terms.every(term =>
+            Math.abs(Math.abs(term.relation.next.coefficients[split] ?? 0) - 1) < 1e-9
+        );
+    const degree = polynomialDegree(toll);
+
+    if (!complementary || degree == null) {
+        return null;
+    }
+
+    const n = variableOrder("n");
+    const worst = withOrderMetadata(
+        powerOrder(n, degree + 1),
+        { boundKind: "upper" }
+    );
+    const best = degree === 0
+        ? n
+        : degree === 1
+            ? multiplyOrders([n, logarithmicOrder("n")])
+            : powerOrder(n, degree);
+
+    return solution(
+        worst,
+        "variable-split",
+        {
+            boundKind: "upper",
+            bestLower:
+                (toll.boundKind ?? "tight") === "tight"
+                    ? best
+                    : null,
+            evidence: [
+                "Las dos llamadas recursivas reciben partes complementarias del problema para cualquier pivote.",
+                "El peor reparto es el más desigual: toda ejecución cuesta a lo más el orden del extremo.",
+                "El mejor reparto es el equilibrado: toda ejecución cuesta al menos el orden del equilibrio."
+            ]
+        }
+    );
+}
+
+function polynomialDegree(order) {
+    if (order.terms.length !== 1) {
+        return null;
+    }
+
+    const [term] = order.terms;
+    const powers = Object.entries(term.polynomial ?? {});
+
+    if (
+        (term.specialFactors?.length ?? 0) > 0 ||
+        Object.keys(term.logarithmic ?? {}).length > 0 ||
+        powers.length > 1 ||
+        (powers.length === 1 && powers[0][0] !== "n")
+    ) {
+        return null;
+    }
+
+    const degree = powers.length === 0 ? 0 : powers[0][1];
+
+    return Number.isInteger(degree) && degree >= 0 ? degree : null;
+}
+
 function solution(
     order,
     method = null,
@@ -485,6 +647,7 @@ function solution(
     return {
         order,
         method,
+        bestLower: options.bestLower ?? null,
         boundKind:
             options.boundKind ??
             "tight",

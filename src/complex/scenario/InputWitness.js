@@ -179,16 +179,20 @@ export function analyzeFunctionInputs(functionNode) {
         }
 
         // Un arreglo pasado a otra función podría recibir valores calculados.
-        // LONG sólo lee su longitud.
+        // LONG sólo lee su longitud. Pasarlo a la propia función en la misma
+        // posición conserva el testigo: es la misma entrada.
         if (
             node.type === NodeTypes.FUNCTION_CALL &&
             !READ_ONLY_CALLS.has(node.identifier?.name)
         ) {
-            for (const argument of node.arguments ?? []) {
-                if (argument?.type === NodeTypes.IDENTIFIER) {
+            (node.arguments ?? []).forEach((argument, index) => {
+                if (
+                    argument?.type === NodeTypes.IDENTIFIER &&
+                    !isPassThrough(functionNode, node, index)
+                ) {
                     calledArrays.add(argument.name);
                 }
-            }
+            });
         }
 
         if (
@@ -295,7 +299,8 @@ export function analyzeFunctionInputs(functionNode) {
                 name,
                 statements,
                 poolArrays,
-                poolVariables
+                poolVariables,
+                functionNode
             )
         )
     );
@@ -605,7 +610,13 @@ function isPoolValue(node, poolArrays, poolVariables) {
  * `escribir`. Cualquier otro uso (límites, índices, aritmética, llamadas) lo
  * convierte en una medida o en un valor calculado.
  */
-function usedOnlyAgainstPool(name, statements, poolArrays, poolVariables) {
+function usedOnlyAgainstPool(
+    name,
+    statements,
+    poolArrays,
+    poolVariables,
+    functionNode = null
+) {
     let valid = true;
 
     const visit = (node, allowed) => {
@@ -615,6 +626,18 @@ function usedOnlyAgainstPool(name, statements, poolArrays, poolVariables) {
 
         if (Array.isArray(node)) {
             node.forEach(item => visit(item, allowed));
+            return;
+        }
+
+        // Pasarlo a la propia función en su misma posición no lo transforma.
+        if (node.type === NodeTypes.FUNCTION_CALL) {
+            (node.arguments ?? []).forEach((argument, index) =>
+                visit(
+                    argument,
+                    isIdentifier(argument, name) &&
+                        isPassThrough(functionNode, node, index)
+                )
+            );
             return;
         }
 
@@ -772,6 +795,19 @@ function containsIdentifier(node, name) {
     return Object.entries(node).some(([key, value]) =>
         key !== "location" && containsIdentifier(value, name)
     );
+}
+
+/**
+ * El argumento `index` de la llamada es el mismo parámetro de la función que
+ * se llama a sí misma.
+ */
+function isPassThrough(functionNode, call, index) {
+    const parameter = functionNode?.parameters?.[index]?.identifier?.name;
+
+    return functionNode != null &&
+        call.identifier?.name === functionNode.identifier?.name &&
+        parameter != null &&
+        isIdentifier(call.arguments?.[index], parameter);
 }
 
 function isIdentifier(node, name) {

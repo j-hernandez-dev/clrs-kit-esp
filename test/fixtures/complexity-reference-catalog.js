@@ -1239,7 +1239,8 @@ MCD_ITERATIVO(a, b)
         },
         sizes: SIZES.logarithmic,
         variables: size => ({ a: 1.618034 * size, b: size }),
-        targetBlock: 7
+        targetBlock: 8,
+        notes: "Lamé: O(log b) como cota superior, condicionada sólo a b + 1 > 1. El mejor caso Θ(1) (b divide a a) requiere un testigo relacional."
     }),
     reference({
         id: "recursive-gcd",
@@ -1256,8 +1257,10 @@ MCD_RECURSIVO(a, b)
             worst: size => fibonacciPairUpTo(size)
         },
         sizes: SIZES.logarithmic,
-        variables: size => ({ a: 1.618034 * size, b: size }),
-        targetBlock: 7
+        // La notación de una recursión llama n a su medida (aquí, b).
+        variables: size => ({ a: 1.618034 * size, b: size, n: size }),
+        targetBlock: 7,
+        notes: "Lamé: O(log b) como cota superior; la notación usa n para la medida b. El mejor caso Θ(1) (b divide a a) requiere un testigo relacional."
     }),
 
     // -----------------------------------------------------------------
@@ -1290,7 +1293,8 @@ SUMA_RECURSIVA(A[], i)
         input: size => [ascending(size), 0],
         sizes: SIZES.linear,
         variables: size => ({ n: size, i: 0 }),
-        targetBlock: 7
+        targetBlock: 7,
+        notes: "La medida LONG(A) - i (longitud menos índice) todavía no es candidata de medida de recursión."
     }),
     reference({
         id: "naive-power",
@@ -1386,7 +1390,8 @@ HUNDIR_RECURSIVO(A[], i, n)
         },
         sizes: SIZES.logarithmicArray,
         variables: size => ({ n: size, i: 0 }),
-        targetBlock: 7
+        targetBlock: 7,
+        notes: "La medida de índice creciente (log(n/(i + 1)) con m ∈ {2i + 1, 2i + 2}) todavía no se infiere; la terminación no se demuestra."
     }),
 
     // -----------------------------------------------------------------
@@ -1512,7 +1517,7 @@ QUICKSORT(A[], p, r)
         sizes: Object.freeze([16, 32, 64, 128, 256]),
         variables: size => ({ n: size, p: 0, r: size - 1 }),
         targetBlock: 7,
-        notes: "El mejor caso se mide con una permutación pseudoaleatoria fija. La terminación ya se demuestra con el rango [p, r] de PARTICION; falta resolver T(n) = T(k) + T(n - 1 - k) + Θ(n) sobre todas las particiones k (CLRS_RECURRENCE_VARIABLE_SPLIT)."
+        notes: "El mejor caso se mide con una permutación pseudoaleatoria fija. Con el rango [p, r] de PARTICION, la partición variable da O(n²) para toda ejecución y Ω(n log n) para toda ejecución; afirmar Θ exige demostrar que existen pivotes extremos y equilibrados."
     }),
     reference({
         id: "karatsuba-shape",
@@ -1673,7 +1678,8 @@ PERMUTACIONES(A[], k, n)
         input: size => [ascending(size), 0, size],
         sizes: SIZES.factorial,
         variables: size => ({ n: size, k: 0 }),
-        targetBlock: 7
+        targetBlock: 7,
+        notes: "T(m) = (m - 1)·T(m - 1) + Θ(m) con caso base Θ(n): el costo de las hojas depende de un parámetro que no es la medida y el solucionador de ramificación variable todavía no lo considera."
     })
 ]);
 

@@ -3,6 +3,7 @@ import {
 } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { EXIT_VALUE_CALL } from "../asymptotic/ExitValueElimination.js";
+import { isEuclideanCall } from "./EuclideanReduction.js";
 import {
     ComplexAnalysisError
 } from "../../errors/ComplexAnalysisError.js";
@@ -615,6 +616,14 @@ function relationForRecord(
     parameters,
     record
 ) {
+    // MCD(b, a % b): el divisor decrece estrictamente hasta 0 (Lamé).
+    if (
+        measure?.kind === "parameter" &&
+        isEuclideanCall(record.node, parameters, measure.parameter)
+    ) {
+        return Object.freeze({ kind: "euclid" });
+    }
+
     const variants =
         expandArgumentAlternatives(
             record.arguments,
@@ -682,12 +691,18 @@ function combineRelations(relations) {
     const kind = relations[0].kind;
 
     if (kind === "bounded") {
-        return Object.freeze({
-            kind,
-            amount: Math.min(
-                ...relations.map(relation => relation.amount)
-            )
-        });
+        const first = JSON.stringify(relations[0]);
+
+        return relations.every(relation => JSON.stringify(relation) === first)
+            ? relations[0]
+            : Object.freeze({
+                kind,
+                amount: Math.min(
+                    ...relations.map(relation => relation.amount)
+                ),
+                split: null,
+                next: null
+            });
     }
 
     if (kind === "decrement") {
@@ -895,9 +910,27 @@ function boundedRelationForCall(measure, parameters, argumentsList) {
         }
     }
 
+    // La medida del subproblema como función del valor acotado: con un
+    // único valor, dos llamadas complementarias (q - p y r - q) suman la
+    // medida menos uno.
+    const symbolic = exits.size === 1
+        ? substituteAffine(
+            measure.affine,
+            parameters,
+            argumentsList.map(argument =>
+                replaceBoundedValues(
+                    argument,
+                    new Map([[[...exits.keys()][0], Cost.symbol([...exits.keys()][0])]])
+                )
+            )
+        )
+        : null;
+
     return Object.freeze({
         kind: "bounded",
-        amount: Number.isFinite(smallest) ? smallest : 1
+        amount: Number.isFinite(smallest) ? smallest : 1,
+        split: exits.size === 1 ? [...exits.keys()][0] : null,
+        next: symbolic
     });
 }
 

@@ -329,9 +329,14 @@ function resolveFunctionCost({
         return order;
     }
 
+    // Con salida temprana, el mejor caso es una expresión no recursiva.
     if (
         definition.summary
-            .directRecursion.worst
+            .directRecursion.worst &&
+        !(
+            scenario === FunctionCostScenario.BEST &&
+            definition.earlyExitBest === true
+        )
     ) {
         const recursiveOrder =
             resolveRecursiveScenario({

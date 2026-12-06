@@ -168,6 +168,21 @@ La medida de una recursión acepta argumentos con valores acotados si en cada es
 
 Las lecturas (`leer x`) se reconocen ahora en el contexto de hechos, los testigos y las funciones de rango: antes se pasaban por alto y los hechos sobre `x` sobrevivían a la lectura.
 
+### Recursiones: mejor caso, salidas tempranas, pivotes y Euclides
+
+- **Retornos exclusivos.** En una recursión, lo que sigue a un `si` cuyas ramas retornan se trata como la rama `sino`. Así, `si A[q] < x: retornar F(der)` seguido de `retornar F(izq)` es el máximo de las dos llamadas, no su suma: la búsqueda binaria recursiva es O(log n) y no O(n).
+- **Mejor caso por salida temprana.** Si con alguna entrada testigo el cuerpo termina sin llamarse a sí mismo para cualquier tamaño (`A[q] == x` con `x` igual a la constante del arreglo), el mejor caso es ese costo no recursivo. Un argumento que la función se pasa a sí misma en la misma posición conserva el testigo. En una recursión sobre un intervalo `[p, r]` se supone, a escala, que el intervalo no es vacío (`r - p ≥ 1`), igual que `n > 0` para una medida simple.
+- **Peor caso con un testigo.** El costo mínimo del cuerpo con un testigo constante (`x` mayor que todo) define una recurrencia (`T(n) = T(n/2) + c`); si su orden ajustado coincide con el del peor caso, éste es Θ. Los testigos ordenados no se usan aquí: la llamada recursiva podría recibir un arreglo ya reordenado.
+- **Mejor caso de la misma recurrencia.** Si una sola llamada recursiva se ejecuta en todos los caminos recursivos (la potencia rápida decide después de llamar si multiplica una vez más), el mejor caso es la misma recurrencia que el peor. No se aplica si el reparto depende de los datos.
+- **Pivote libre** (`T(n) = T(k) + T(n - 1 - k) + Θ(n^d)`, con las dos medidas sumando `n - 1` para cualquier pivote): toda ejecución cuesta O(n^{d+1}) (el reparto más desigual) y al menos Ω(n log n) si `d = 1` (el equilibrado). Quicksort queda en Ω(n log n) / O(n²); afirmar Θ exigiría demostrar que existen pivotes extremos y equilibrados.
+- **Reducción euclidiana** (`(a, b) → (b, a % b)`, en un ciclo o en la recursión, con base `b == 0`): por el teorema de Lamé, O(log b) como cota superior.
+
+Quedan fuera:
+
+- la suma recursiva con medida `LONG(A) - i`;
+- el hundimiento recursivo, con medida `log(n/(i + 1))`;
+- las permutaciones, cuyo caso base cuesta Θ(n) en un parámetro que no es la medida.
+
 ### Semántica entera y no terminación
 
 `PISO` y `REDONDEA` producen enteros. La aproximación real de una actualización (`i · 0.5`) no distingue `PISO(i / 2)`, que alcanza 0, de `REDONDEA(i / 2)`, que se detiene en el punto fijo 1. Por eso las actualizaciones redondeadas se deciden con aritmética entera exacta en [`IntegerProgression.js`](../../src/complex/iteration/IntegerProgression.js):

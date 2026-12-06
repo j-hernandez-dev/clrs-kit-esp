@@ -84,7 +84,11 @@ export function attachRecurrenceScenarioProfile(
     );
 }
 
-export function attachBestScenarioCost(node) {
+export function attachBestScenarioCost(
+    node,
+    expression = null,
+    simplified = null
+) {
     if (
         Object.hasOwn(
             node,
@@ -100,8 +104,11 @@ export function attachBestScenarioCost(node) {
         {
             value: Object.freeze({
                 expression:
+                    expression ??
                     node.scenarioCost.worst,
                 simplified:
+                    simplified ??
+                    expression ??
                     node.scenarioCost
                         .simplifiedWorst
             })

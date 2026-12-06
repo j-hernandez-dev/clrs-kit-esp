@@ -1,3 +1,5 @@
+import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
+import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { createUnknownOrder, formatOrder } from "./AsymptoticOrder.js";
 import { composeAsymptoticOrder } from "./AsymptoticOrderComposer.js";
 import {
@@ -271,7 +273,10 @@ export function prepareFunctionRecurrences(
                     )
                 ) {
                     attachBestScenarioCost(
-                        definition.node
+                        definition.node,
+                        definition.earlyExitBest
+                            ? definition.summary.best
+                            : null
                     );
                 }
             }
@@ -657,6 +662,34 @@ export function resolveRecursiveScenario({
                 if (
                     scenario ===
                         FunctionCostScenario.WORST &&
+                    recurrence.bestLower != null &&
+                    !Object.hasOwn(definition.node, "recursiveBestLower")
+                ) {
+                    Object.defineProperty(
+                        definition.node,
+                        "recursiveBestLower",
+                        { value: recurrence.bestLower }
+                    );
+                }
+
+                if (
+                    scenario ===
+                        FunctionCostScenario.WORST &&
+                    recurrence.order.known
+                ) {
+                    attachWitnessWorstOrder(
+                        definition,
+                        recurrenceSolver,
+                        name,
+                        classifier,
+                        context,
+                        scenario
+                    );
+                }
+
+                if (
+                    scenario ===
+                        FunctionCostScenario.WORST &&
                     !state.recurrenceRecords
                         .some(record =>
                             record.node ===
@@ -709,4 +742,117 @@ export function resolveRecursiveScenario({
         abstractOrder,
         replacements
     );
+}
+
+/**
+ * Cota inferior del peor caso de una recursión con una entrada testigo: el
+ * costo mínimo del cuerpo con ese testigo (`low`) sigue llamando a la
+ * función con los mismos arreglos y escalares controlados, así que la
+ * recurrencia `T(…) = low` describe exactamente esas ejecuciones. Se
+ * descartan cotas con `min` (ramas que el testigo no decide): el
+ * solucionador no las trataría como cota inferior.
+ */
+function attachWitnessWorstOrder(
+    definition,
+    recurrenceSolver,
+    name,
+    classifier,
+    context,
+    scenario
+) {
+    const node = definition.node;
+    const equation = node.costExpression;
+    const oracles = node.executionOracles ?? [];
+
+    if (
+        (
+            equation?.kind !== CostExpressionKind.EQUATION &&
+            equation?.kind !== CostExpressionKind.RECURRENCE
+        ) ||
+        node.executionBounds == null ||
+        Object.hasOwn(node, "witnessWorstOrders")
+    ) {
+        return;
+    }
+
+    const orders = [];
+
+    for (const oracle of oracles) {
+        // Un testigo ordenado no sobrevive a las escrituras: la llamada
+        // recursiva podría recibir un arreglo que ya no está ordenado. Los
+        // constantes sí (sus arreglos sólo reciben copias de la constante).
+        if (oracle.id.startsWith("orden-")) {
+            continue;
+        }
+
+        const low = node.executionBounds[oracle.id]?.low;
+
+        if (
+            low == null ||
+            !mentionsCall(low, name) ||
+            containsKind(low, CostExpressionKind.MINIMUM)
+        ) {
+            continue;
+        }
+
+        const solved = recurrenceSolver.solve(
+            equation.kind === CostExpressionKind.RECURRENCE
+                ? Cost.recurrence(equation.left, low)
+                : Cost.equation(equation.left, low),
+            {
+                functionName: name,
+                classify: expression =>
+                    classifier.classify(expression, context),
+                measure:
+                    definition.recurrenceDefinition?.measure ?? null,
+                soundness:
+                    definition.recurrenceScenario ??
+                    definition.recurrenceDefinition?.soundness ??
+                    null,
+                scenario,
+                location: node.location
+            }
+        );
+
+        if (
+            solved.applicable &&
+            solved.order?.known === true &&
+            (solved.order.boundKind ?? "tight") === "tight"
+        ) {
+            orders.push(solved.order);
+        }
+    }
+
+    Object.defineProperty(node, "witnessWorstOrders", {
+        value: Object.freeze(orders)
+    });
+}
+
+function mentionsCall(expression, name) {
+    if (expression == null || typeof expression !== "object") {
+        return false;
+    }
+
+    if (Array.isArray(expression)) {
+        return expression.some(item => mentionsCall(item, name));
+    }
+
+    return (
+        expression.kind === CostExpressionKind.CALL &&
+        expression.name === name
+    ) ||
+        Object.values(expression).some(value => mentionsCall(value, name));
+}
+
+function containsKind(expression, kind) {
+    if (expression == null || typeof expression !== "object") {
+        return false;
+    }
+
+    if (Array.isArray(expression)) {
+        return expression.some(item => containsKind(item, kind));
+    }
+
+    return expression.kind === kind ||
+        Object.values(expression).some(value => containsKind(value, kind));
 }

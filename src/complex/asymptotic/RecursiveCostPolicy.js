@@ -20,6 +20,7 @@ export function canResolveRecursiveBest(definition) {
     }
 
     return (
+        definition?.earlyExitBest === true ||
         definition?.recurrenceScenario
             ?.best?.strategy ===
         RecurrenceBestStrategy

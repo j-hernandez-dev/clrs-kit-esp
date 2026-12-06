@@ -3,6 +3,7 @@ import { createIterationAnalysis, IterationProgression } from "./IterationAnalys
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { analyzeRelationalLoop } from "./RelationalLoopAnalysis.js";
 import { analyzeRankingLoop } from "./RankingAnalysis.js";
+import { euclideanLoopDivisor } from "../recurrence/EuclideanReduction.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { analyzeNonlinearLoop } from "./NonlinearLoopAnalysis.js";
 import {
@@ -174,7 +175,7 @@ export class LoopIterationAnalyzer {
         );
 
         if (ranking == null) {
-            return structural;
+            return euclideanIteration(node, resolver) ?? structural;
         }
 
         return createIterationAnalysis({
@@ -488,6 +489,44 @@ export class LoopIterationAnalyzer {
 
         return null;
     }
+}
+
+/**
+ * `mientras b != 0: r = a % b; a = b; b = r`: por el teorema de Lamé, a lo
+ * más log_φ(b) + 2 vueltas. Es una cota superior.
+ */
+function euclideanIteration(node, resolver) {
+    const divisor = euclideanLoopDivisor(node);
+    const start = divisor == null ? null : entryValue(divisor, resolver);
+
+    if (start == null) {
+        return null;
+    }
+
+    return createIterationAnalysis({
+        ...createKnownIteration({
+            node,
+            variable: divisor,
+            progression: IterationProgression.MULTIPLICATIVE,
+            iterations: Cost.sum([
+                Cost.logarithm(
+                    Cost.sum([start, Cost.constant(1)]),
+                    Cost.constant(1.618034)
+                ),
+                Cost.constant(2)
+            ]),
+            exact: false,
+            boundKind: "upper",
+            assumptions: [
+                "El divisor toma valores enteros."
+            ],
+            terminationEvidence: [
+                "Cada vuelta reemplaza (a, b) por (b, a % b): |b| decrece hasta 0.",
+                "Por el teorema de Lamé, cada dos vueltas el divisor al menos se reduce a la mitad."
+            ]
+        }),
+        exitFreeTight: false
+    });
 }
 
 const NON_RANKABLE_CODES = new Set([

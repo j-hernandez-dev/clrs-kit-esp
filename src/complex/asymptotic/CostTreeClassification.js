@@ -54,10 +54,66 @@ function analyzeNodeScenarios(
         worstAnalysis,
         confidence: scenarioConfidence
     });
+
+    // Recursión: una entrada testigo cuya recurrencia alcanza el orden del
+    // peor caso lo vuelve ajustado.
+    if (
+        bounded.confidence.worst !== "exact" &&
+        worstAnalysis?.order?.known === true &&
+        (node.witnessWorstOrders ?? []).some(order =>
+            orderKey(order) === orderKey(worstAnalysis.order)
+        )
+    ) {
+        bounded.confidence = {
+            ...bounded.confidence,
+            worst: "exact"
+        };
+        bounded.evidence = [
+            ...bounded.evidence,
+            `Con una entrada testigo la recursión cuesta ${worstAnalysis.notation}: el peor caso es ${worstAnalysis.notation.replace(/^O/u, "Θ")}.`
+        ];
+    }
+    // Recursión con pivote libre: toda ejecución cuesta al menos el orden
+    // del reparto equilibrado; es una cota inferior del mejor caso.
+    if (
+        bounded.bestAnalysis?.order?.known !== true &&
+        node.recursiveBestLower?.known === true
+    ) {
+        bounded.bestAnalysis = createAnalysis(
+            classifier,
+            bestExpression,
+            bestContext,
+            node.location,
+            withOrderMetadata(node.recursiveBestLower, {
+                boundKind: "lower"
+            })
+        );
+        bounded.confidence = {
+            ...bounded.confidence,
+            best: "lower-bound"
+        };
+        bounded.evidence = [
+            ...bounded.evidence,
+            `Con cualquier pivote, toda ejecución cuesta al menos ${bounded.bestAnalysis.notation.replace(/^O/u, "Ω")}.`
+        ];
+    }
+
     const bestAnalysis = capBestByWorst(
         bounded.bestAnalysis,
         worstAnalysis
     );
+
+    // Un mejor caso O(1) es Θ(1): toda ejecución cuesta al menos una
+    // constante.
+    if (
+        isConstantOrder(bestAnalysis) &&
+        bounded.confidence.best !== "exact"
+    ) {
+        bounded.confidence = {
+            ...bounded.confidence,
+            best: "exact"
+        };
+    }
     const enclosed = encloseWorstCase(
         bestAnalysis,
         worstAnalysis,
@@ -209,6 +265,16 @@ function boundByWitnesses({
  * El mejor caso nunca cuesta más que el peor: si su cota superior es más
  * holgada que la del peor caso, se usa la del peor caso.
  */
+function isConstantOrder(analysis) {
+    return analysis?.order?.known === true &&
+        (analysis.boundKind === "upper" || analysis.boundKind === "tight") &&
+        analysis.order.terms.every(term =>
+            Object.keys(term.polynomial ?? {}).length === 0 &&
+            Object.keys(term.logarithmic ?? {}).length === 0 &&
+            (term.specialFactors?.length ?? 0) === 0
+        );
+}
+
 function capBestByWorst(bestAnalysis, worstAnalysis) {
     if (
         bestAnalysis?.order?.known !== true ||

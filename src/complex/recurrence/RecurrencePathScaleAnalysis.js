@@ -450,6 +450,14 @@ export function isBoundaryCompatible(
         return true;
     }
 
+    // a % b deja |b| estrictamente menor y termina exactamente en 0.
+    if (
+        transitions.every(transition => transition?.kind === "euclid") &&
+        equalityBoundaryValues(basePaths, measure).has(0)
+    ) {
+        return true;
+    }
+
     // PISO(m / b), b > 1, lleva cualquier entero positivo a un entero menor y
     // no negativo: la medida termina exactamente en 0 sin saltarlo.
     return (
