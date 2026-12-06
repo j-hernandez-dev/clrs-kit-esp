@@ -4,6 +4,9 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+- Added exact closed forms for nested polynomial summations, whose ranges may depend on the outer index. Ordered triples are now Θ(n³). A variable reset right before an inner loop now uses that value: quadratic-with-logarithmic-inner, log-squared and linear-times-halving are now Θ, conditional only on n > 1.
+- Added summation identities: sums of logarithms from 0, reflected indices (`log(n - 1 - t)`) and bounds of the form `n^α`. Inner loops whose step is the outer index are now counted, and terms that vanish past a crossover are clipped. The sieve of Eratosthenes and the worst case of heapsort are now O(n log n).
+- Fixed overly strong conclusions: `log(n/t)`, sums that subtract a growing term (`n - i²`) and expressions like `n/i - i` were reported as tight bounds. They are now upper bounds. The best case is never reported above the worst case.
 - Added ranking functions for `mientras` loops with several paths: additive (a sum of guard slacks decreases), halving (binary searches, even with an early return or `sino si`) and geometric growth toward a bound (iterative sift-down). Witness inputs that rule out paths now give lower bounds: the staircase search is Θ(1)/Θ(n), and binary searches are Θ(log n), conditional only on the logarithm's domain.
 - Loops whose iterations are counted exactly by a sum of variables now express that count with the variables' exit values, which later loops reuse. Merging two sorted arrays is now Θ(n + m).
 - A difference of two parameters, such as `r - p`, is now its own size measure instead of an `O(p + r)` upper bound. Partition is now Θ(r - p), merge Θ((q - p) + (r - q)) and merge sort Θ(n log n). A range `para i = m hasta n` is now reported as Θ(n - m).

@@ -1,6 +1,6 @@
 import { createAsymptoticAnalysis } from "./AsymptoticAnalysis.js";
 import { analyzeAsymptoticConditions } from "./AsymptoticCondition.js";
-import { createUnknownOrder, orderKey, withOrderMetadata } from "./AsymptoticOrder.js";
+import { createUnknownOrder, orderDominates, orderKey, withOrderMetadata } from "./AsymptoticOrder.js";
 import { createScenarioAsymptoticAnalysis } from "../scenario/index.js";
 import { recursiveBestUnknown } from "./RecursiveCostPolicy.js";
 import { attachNodeAnalysis, attachNodeScenarioAnalysis } from "./CostAnalysisMetadata.js";
@@ -54,7 +54,10 @@ function analyzeNodeScenarios(
         worstAnalysis,
         confidence: scenarioConfidence
     });
-    const bestAnalysis = bounded.bestAnalysis;
+    const bestAnalysis = capBestByWorst(
+        bounded.bestAnalysis,
+        worstAnalysis
+    );
     const enclosed = encloseWorstCase(
         bestAnalysis,
         worstAnalysis,
@@ -200,6 +203,33 @@ function boundByWitnesses({
         confidence: next,
         evidence
     };
+}
+
+/**
+ * El mejor caso nunca cuesta más que el peor: si su cota superior es más
+ * holgada que la del peor caso, se usa la del peor caso.
+ */
+function capBestByWorst(bestAnalysis, worstAnalysis) {
+    if (
+        bestAnalysis?.order?.known !== true ||
+        worstAnalysis?.order?.known !== true ||
+        bestAnalysis.boundKind !== "upper" ||
+        (worstAnalysis.boundKind !== "upper" &&
+            worstAnalysis.boundKind !== "tight") ||
+        !orderDominates(bestAnalysis.order, worstAnalysis.order) ||
+        orderDominates(worstAnalysis.order, bestAnalysis.order)
+    ) {
+        return bestAnalysis;
+    }
+
+    return Object.freeze({
+        ...worstAnalysis,
+        order: withOrderMetadata(worstAnalysis.order, {
+            boundKind: "upper"
+        }),
+        boundKind: "upper",
+        tight: false
+    });
 }
 
 function withTightBound(analysis) {

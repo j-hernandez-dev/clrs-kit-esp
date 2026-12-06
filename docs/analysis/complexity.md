@@ -129,6 +129,31 @@ Quedan fuera:
 - el peor caso del montículo, que necesita sumas de logaritmos (bloque 5) y un testigo que conserve el orden de montículo;
 - el BFS con cola por índices, que necesita un argumento de conteo sobre los vértices marcados.
 
+### Sumatorias: formas cerradas, recortes y cotas
+
+Un ciclo anidado se resume con una sumatoria sobre las vueltas del externo. [`AsymptoticSummation.js`](../../src/complex/asymptotic/AsymptoticSummation.js) prueba, en orden, hasta obtener un orden ajustado:
+
+1. **Familias de un índice** con límite `n^α`: Σ i^a log^b i = Θ(n^{α(a+1)} log^b n), Σ 1/i = Θ(log n) y la serie geométrica. Si el término en 0 es finito (`log(t + 1)`), la suma desde 0 tiene el orden de la suma desde 1.
+2. **Forma cerrada exacta** ([`SummationClosedForm.js`](../../src/complex/asymptotic/SummationClosedForm.js)): un término polinómico en índices y medidas se reduce con las sumas de Faulhaber (`Σ_{j=a}^{b} j^k = S_k(b) - S_k(a - 1)`). Así se cierran los rangos que dependen del índice externo (`j = i + 1 … n`): los tríos ordenados son `n(n - 1)(n - 2)/6`. La fórmula sólo se usa si ningún rango puede ser «más que vacío» y si cada `max(0, L)` es no negativo en la región. Ambas cosas se comprueban en los vértices de la región de índices. Además, los símbolos libres deben ser medidas: un índice externo o una variable local no crecen con la entrada.
+3. **Reflexión:** `Σ_{t=0}^{b} f(b - t) = Σ_{k=0}^{b} f(k)`, para términos que decrecen con el índice (`log(n - 1 - t)`).
+4. **Recorte:** si el término contiene `max(0, n^p/i^q - i^r)`, sólo aporta hasta `i ≍ n^{p/(q + r)}`. En la criba, el ciclo interno hace `(n - i²)/i` vueltas, que sólo son positivas hasta √n: Σ_{i ≤ √n} n/i = O(n log n).
+5. **Cota superior:** el término acotado en el límite superior por el número de términos.
+
+Las tres últimas sólo dan cotas superiores, salvo la reflexión cuando la suma reflejada es ajustada.
+
+Tres conclusiones anteriores eran demasiado fuertes y ahora son cotas superiores:
+
+- `log(n/t)` se clasificaba como Θ(log n + log t); ahora es O(log n). Σ log(n/t) es Θ(n), no Θ(n log n).
+- Una suma con un término que resta algo que crece (`n - i²`, también dentro de un cociente) es sólo una cota superior.
+- `n/i - i` cambia de signo según la relación entre `n` e `i`, así que su signo eventual queda indeterminado.
+
+Dos mejoras más en el cálculo de vueltas:
+
+- Una variable asignada justo antes de un ciclo interno (`k = n`, `j = 1`) toma ese valor de entrada aunque el ciclo la modifique.
+- El índice de un `para` con inicio constante conoce su cota (`i ≥ 2`). Un ciclo con un paso igual a ese índice (`j = j + i`) hace exactamente `⌈M₀/i⌉` vueltas.
+
+El mejor caso nunca se informa por encima del peor: si su cota superior es más holgada, se usa la del peor caso.
+
 ### Semántica entera y no terminación
 
 `PISO` y `REDONDEA` producen enteros. La aproximación real de una actualización (`i · 0.5`) no distingue `PISO(i / 2)`, que alcanza 0, de `REDONDEA(i / 2)`, que se detiene en el punto fijo 1. Por eso las actualizaciones redondeadas se deciden con aritmética entera exacta en [`IntegerProgression.js`](../../src/complex/iteration/IntegerProgression.js):

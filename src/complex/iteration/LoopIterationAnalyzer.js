@@ -169,7 +169,8 @@ export class LoopIterationAnalyzer {
 
         const ranking = analyzeRankingLoop(
             node,
-            name => entryValue(name, resolver)
+            name => entryValue(name, resolver),
+            name => resolver.getAbstract(name)?.interval ?? null
         );
 
         if (ranking == null) {
@@ -181,7 +182,8 @@ export class LoopIterationAnalyzer {
                 node,
                 variable: null,
                 progression:
-                    ranking.kind === "additive"
+                    ranking.kind === "additive" ||
+                    ranking.kind === "stepped"
                         ? IterationProgression.ADDITIVE
                         : IterationProgression.MULTIPLICATIVE,
                 iterations: ranking.iterations,

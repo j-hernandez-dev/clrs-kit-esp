@@ -39,7 +39,7 @@ import {
 const MAX_PATHS = 64;
 const PRE = "^";
 
-export function analyzeRankingLoop(node, entryValue) {
+export function analyzeRankingLoop(node, entryValue, entryInterval = () => null) {
     if (node?.type !== NodeTypes.WHILE_STATEMENT) {
         return null;
     }
@@ -80,10 +80,29 @@ export function analyzeRankingLoop(node, entryValue) {
         return null;
     }
 
-    const guardFacts = measures.map(({ measure }) => ({
-        affine: addAffine(measure, constant(-1)),
-        strict: false
-    }));
+    const changedNames = new Set(
+        continuing.flatMap(path => [...path.state.keys()])
+    );
+    const guardFacts = [
+        ...measures.map(({ measure }) => ({
+            affine: addAffine(measure, constant(-1)),
+            strict: false
+        })),
+        // Cotas conocidas de las variables que el ciclo no cambia (por
+        // ejemplo, el índice de un `para` externo).
+        ...invariantBounds(
+            [
+                ...measures.map(({ measure }) => measure),
+                ...continuing.flatMap(path =>
+                    [...path.state.values()].flatMap(value =>
+                        [value.lo, value.hi].filter(Boolean)
+                    )
+                )
+            ],
+            changedNames,
+            entryInterval
+        )
+    ];
     const pathContexts = continuing.map(path =>
         FactContext.empty().withInequalities([
             ...guardFacts,
@@ -123,12 +142,35 @@ export function analyzeRankingLoop(node, entryValue) {
             break;
         }
 
+        const stepped = steppedDecrease(
+            candidate,
+            after,
+            pathContexts,
+            changedNames
+        );
+
+        if (
+            stepped != null &&
+            (bound == null || bound.kind === "additive")
+        ) {
+            bound = {
+                kind: "stepped",
+                measure: candidate,
+                step: stepped,
+                exact:
+                    measures.length === 1 &&
+                    after.every(isExact) &&
+                    !execution.some(path => path.outcome === "return")
+            };
+            continue;
+        }
+
         if (decreases && bound == null) {
             bound = { kind: "additive", measure: candidate };
         }
     }
 
-    if (bound?.kind !== "halving") {
+    if (bound?.kind !== "halving" && bound?.kind !== "stepped") {
         const geometric = geometricBound(measures, continuing, pathContexts);
 
         if (geometric != null) {
@@ -151,7 +193,7 @@ export function analyzeRankingLoop(node, entryValue) {
     const exitValues = hasExit
         ? new Map()
         : exitValueBounds(node, measures, continuing, pathContexts, toCost);
-    const counter = hasExit
+    const counter = hasExit || bound.exact
         ? null
         : exactCounter(continuing, exitValues, entryValue);
 
@@ -159,8 +201,8 @@ export function analyzeRankingLoop(node, entryValue) {
         kind: bound.kind,
         iterations: counter ?? iterations,
         // Con un contador exacto, las vueltas son su avance total, expresado
-        // con los valores de salida.
-        exact: counter != null,
+        // con los valores de salida. Un paso exacto da ⌈M₀/d⌉ vueltas.
+        exact: counter != null || bound.exact === true,
         exitValues,
         hasExit,
         dataAtoms: Object.freeze(dataAtoms),
@@ -424,6 +466,18 @@ export function lowerIterations(ranking, feasible) {
 }
 
 function upperIterations(bound, toCost, entryValue) {
+    if (bound.kind === "stepped") {
+        const initial = toCost(bound.measure);
+        const step = toCost(bound.step);
+
+        return initial == null || step == null
+            ? null
+            : Cost.maximum([
+                Cost.constant(0),
+                Cost.call("ceil", [Cost.quotient(initial, step)])
+            ]);
+    }
+
     if (bound.kind === "geometric") {
         // g = v + k crece de g₀ a lo más hasta la cota G: ⌈log₂(G/g₀ + 1)⌉.
         const limit = toCost(bound.measure);
@@ -479,6 +533,96 @@ function upperIterations(bound, toCost, entryValue) {
                 )
             ])
         ]);
+}
+
+/**
+ * Cada camino cambia la medida exactamente en `-d`, con `d` igual en todos
+ * los caminos, sin variables que el ciclo cambie y al menos 1. Devuelve `d`
+ * cuando no es una constante 1 (ese caso es la progresión aditiva común).
+ */
+function steppedDecrease(candidate, after, pathContexts, changedNames) {
+    let step = null;
+
+    for (const value of after) {
+        if (!isExact(value)) {
+            return null;
+        }
+
+        const change = scaleAffine(subtractAffine(value.hi, candidate), -1);
+
+        if (step == null) {
+            step = change;
+        } else if (JSON.stringify(normalizeAffine(step)) !== JSON.stringify(normalizeAffine(change))) {
+            return null;
+        }
+    }
+
+    if (
+        step == null ||
+        Object.keys(step.coefficients).some(name =>
+            changedNames.has(name.slice(PRE.length))
+        ) ||
+        (isConstant(step) && step.constant <= 1)
+    ) {
+        return null;
+    }
+
+    return pathContexts.every(context =>
+        context.decide(">=", addAffine(step, constant(-1))) === true
+    )
+        ? step
+        : null;
+}
+
+function normalizeAffine(affine) {
+    return {
+        coefficients: Object.fromEntries(
+            Object.entries(affine.coefficients)
+                .filter(([, value]) => value !== 0)
+                .sort(([left], [right]) => left.localeCompare(right))
+        ),
+        constant: affine.constant
+    };
+}
+
+/**
+ * `v ≥ a` y `v ≤ b` para los símbolos de la guarda que el ciclo no cambia y
+ * cuyo intervalo se conoce a la entrada.
+ */
+function invariantBounds(affines, changedNames, entryInterval) {
+    const names = new Set(
+        affines.flatMap(affine =>
+            Object.keys(affine.coefficients)
+                .filter(name => name.startsWith(PRE))
+                .map(name => name.slice(PRE.length))
+        )
+    );
+    const facts = [];
+
+    for (const name of names) {
+        if (changedNames.has(name)) {
+            continue;
+        }
+
+        const interval = entryInterval(name);
+        const symbol = symbolAffine(PRE + name);
+
+        if (Number.isFinite(interval?.lower)) {
+            facts.push({
+                affine: addAffine(symbol, constant(-interval.lower)),
+                strict: false
+            });
+        }
+
+        if (Number.isFinite(interval?.upper)) {
+            facts.push({
+                affine: subtractAffine(constant(interval.upper), symbol),
+                strict: false
+            });
+        }
+    }
+
+    return facts;
 }
 
 /**

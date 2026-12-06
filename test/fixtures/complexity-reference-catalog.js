@@ -827,7 +827,8 @@ TRIOS(n)
         expected: { best: "n^3", worst: "n^3" },
         input: size => [size],
         sizes: Object.freeze([8, 16, 32, 64]),
-        targetBlock: 5
+        targetBlock: 5,
+        notes: "Forma cerrada de Faulhaber sobre rangos triangulares: n(n - 1)(n - 2)/6."
     }),
     reference({
         id: "maximum-subarray-cubic",
@@ -889,8 +890,8 @@ CUADRATICO_LOG(n)
         expected: { best: "n^2 log n", worst: "n^2 log n" },
         input: size => [size],
         sizes: Object.freeze([8, 16, 32, 64, 128]),
-        targetBlock: 5,
-        notes: "El analizador expresa hoy la cota con la variable local k en lugar de n."
+        targetBlock: 8,
+        notes: "k = n se toma como valor de entrada del ciclo interno: Θ(n² log n), condicionado sólo a n > 1."
     }),
 
     // -----------------------------------------------------------------
@@ -1084,7 +1085,8 @@ LOG_CUADRADO(n)
         expected: { best: "(log n)^2", worst: "(log n)^2" },
         input: size => [size],
         sizes: SIZES.logarithmic,
-        targetBlock: 5
+        targetBlock: 8,
+        notes: "j = 1 se toma como valor de entrada del ciclo interno: Θ((log n)²), condicionado sólo a n > 1."
     }),
     reference({
         id: "integer-square-root",
@@ -1139,7 +1141,8 @@ N_LOG_N(A[])
         expected: { best: "n log n", worst: "n log n" },
         input: size => [ascending(size)],
         sizes: SIZES.linear,
-        targetBlock: 5
+        targetBlock: 8,
+        notes: "j = n se toma como valor de entrada del ciclo interno: Θ(n log n), condicionado sólo a n > 1."
     }),
     reference({
         id: "harmonic-sum",
@@ -1211,7 +1214,8 @@ CRIBA(n)
         expected: { best: "n log log n", worst: "n log log n" },
         input: size => [size],
         sizes: Object.freeze([64, 256, 1024, 4096]),
-        targetBlock: 5
+        targetBlock: 5,
+        notes: "Paso igual al índice y recorte hasta √n: O(n log n). Θ(n log log n) exige saber que P[i] marca exactamente los primos (Mertens), lo que el análisis no demuestra."
     }),
 
     // -----------------------------------------------------------------
@@ -1598,7 +1602,7 @@ HEAPSORT(A[])
         },
         sizes: SIZES.linear,
         targetBlock: 5,
-        notes: "HUNDIR_EN es O(log(n/(i + 1))); el peor caso necesita las sumas Σ log(n/(i + 1)) = Θ(n) y Σ log fin = Θ(n log n)."
+        notes: "Σ log(n/(i + 1)) se acota con O(n log n) y Σ log fin es Θ(n log n): O(n log n). La cota inferior del peor caso necesita un testigo que conserve el orden de montículo."
     }),
 
     // -----------------------------------------------------------------

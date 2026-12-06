@@ -481,13 +481,13 @@ export function logarithmOfOrder(
         return order;
     }
 
+    const logarithms = order.terms.map(
+        logarithmOfTerm
+    );
+
     return withOrderMetadata(
-        sumOrders(
-            order.terms.map(
-                logarithmOfTerm
-            )
-        ),
-        mergeOrderMetadata([order])
+        sumOrders(logarithms),
+        mergeOrderMetadata([order, ...logarithms])
     );
 }
 
@@ -642,17 +642,32 @@ function logarithmOfTerm(term) {
         );
     }
 
+    // log(n/t) = log n - log t: un exponente negativo sólo resta. Sin él
+    // queda una cota superior (con t ≥ 1), no un orden ajustado.
+    let divided = false;
+
     for (
         const [name, exponent]
         of Object.entries(
             term.polynomial
         )
     ) {
-        if (exponent !== 0) {
+        if (exponent > 0) {
             components.push(
                 logarithmicOrder(name)
             );
+        } else if (exponent < 0) {
+            divided = true;
         }
+    }
+
+    if (divided) {
+        return withOrderMetadata(
+            components.length === 0
+                ? constantOrder()
+                : sumOrders(components),
+            { boundKind: "upper" }
+        );
     }
 
     if (

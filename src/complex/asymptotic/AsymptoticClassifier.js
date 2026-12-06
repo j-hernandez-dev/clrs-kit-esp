@@ -32,7 +32,8 @@ import {
     powerOrder,
     specialOrder,
     sumOrders,
-    variableOrder
+    variableOrder,
+    withOrderMetadata
 } from "./AsymptoticOrder.js";
 import {
     StandardLibrarySymbolicEffect,
@@ -42,6 +43,7 @@ import {
     classifyAsymptoticSummation
 } from "./AsymptoticSummation.js";
 import { eliminateExitValues } from "./ExitValueElimination.js";
+import { closedFormSummation, freeSymbols } from "./SummationClosedForm.js";
 
 const INTERNAL_ORDER_PRESERVING_CALLS =
     new Set([
@@ -136,10 +138,12 @@ function segmentPair(expression, constantSymbols, allowed = null) {
 function segmentSymbols(context) {
     const allowed = context?.allowedSymbols;
     const measure = context?.measureSymbols;
+    const bound = context?.boundIndices;
 
     return name =>
         (!(allowed instanceof Set) || allowed.has(name)) &&
-        !(measure instanceof Set && measure.has(name));
+        !(measure instanceof Set && measure.has(name)) &&
+        !(bound instanceof Set && bound.has(name));
 }
 
 function pairOrder(pair, basis) {
@@ -335,6 +339,77 @@ function scaleLinearForm(form, factor) {
     };
 }
 
+function containsPolynomialAtom(node) {
+    if (node == null || typeof node !== "object") {
+        return false;
+    }
+
+    if (Array.isArray(node)) {
+        return node.some(containsPolynomialAtom);
+    }
+
+    return node.kind === CostExpressionKind.SUMMATION ||
+        node.kind === CostExpressionKind.MAXIMUM ||
+        Object.values(node).some(containsPolynomialAtom);
+}
+
+function mentionsAnySymbol(node, names) {
+    if (!(names instanceof Set) || names.size === 0) {
+        return false;
+    }
+
+    let found = false;
+    const visit = value => {
+        if (found || value == null || typeof value !== "object") {
+            return;
+        }
+
+        if (Array.isArray(value)) {
+            value.forEach(visit);
+            return;
+        }
+
+        if (value.kind === CostExpressionKind.SYMBOL && names.has(value.name)) {
+            found = true;
+            return;
+        }
+
+        Object.values(value).forEach(visit);
+    };
+
+    visit(node);
+
+    return found;
+}
+
+/**
+ * Sumar magnitudes sólo da un orden ajustado si ningún término resta algo que
+ * crece: `n - i²` puede ser negativo o mucho menor que `n + i²`.
+ */
+function withSignedTerms(order, subtracts) {
+    return subtracts && order.known
+        ? withOrderMetadata(order, { boundKind: "upper" })
+        : order;
+}
+
+function isNegativeTerm(term) {
+    const simplified = simplifyCostExpression(term);
+
+    if (simplified.kind === CostExpressionKind.CONSTANT) {
+        return false;
+    }
+
+    if (simplified.kind === CostExpressionKind.DIFFERENCE) {
+        return true;
+    }
+
+    return simplified.kind === CostExpressionKind.PRODUCT &&
+        simplified.factors.some(factor =>
+            factor.kind === CostExpressionKind.CONSTANT &&
+            factor.value < 0
+        );
+}
+
 export class AsymptoticClassifier {
 
     constructor(options = {}) {
@@ -404,6 +479,41 @@ export class AsymptoticClassifier {
             return resolved;
         }
 
+        // Sumas y restas con sumatorias o `max(0, L)` (Σn - Σt, o su forma
+        // ya simplificada n·max(0, n + 1) - ...) son polinomios exactos: su
+        // forma normal decide las cancelaciones.
+        if (
+            context.polynomialChecked !== true &&
+            (
+                expression.kind === CostExpressionKind.SUM ||
+                expression.kind === CostExpressionKind.DIFFERENCE
+            ) &&
+            containsPolynomialAtom(expression) &&
+            !mentionsAnySymbol(expression, context.boundIndices)
+        ) {
+            const allowed = context.allowedSymbols;
+            const closed =
+                allowed instanceof Set &&
+                [...freeSymbols(expression, this.constantSymbols)]
+                    .every(name => allowed.has(name))
+                    ? closedFormSummation(expression)
+                    : null;
+
+            if (closed != null) {
+                const order = this.classifyExpression(
+                    closed,
+                    { ...context, polynomialChecked: true }
+                );
+
+                if (
+                    order?.known === true &&
+                    (order.boundKind ?? "tight") === "tight"
+                ) {
+                    return order;
+                }
+            }
+        }
+
         if (
             expression.kind === CostExpressionKind.SUM ||
             expression.kind === CostExpressionKind.DIFFERENCE ||
@@ -439,14 +549,17 @@ export class AsymptoticClassifier {
                     context
                 );
             case CostExpressionKind.SUM:
-                return sumOrders(
-                    expression.terms.map(
-                        term =>
-                            this.classifyExpression(
-                                term,
-                                context
-                            )
-                    )
+                return withSignedTerms(
+                    sumOrders(
+                        expression.terms.map(
+                            term =>
+                                this.classifyExpression(
+                                    term,
+                                    context
+                                )
+                        )
+                    ),
+                    expression.terms.some(isNegativeTerm)
                 );
             case CostExpressionKind.SUMMATION:
                 return this.classifySummation(
@@ -454,16 +567,20 @@ export class AsymptoticClassifier {
                     context
                 );
             case CostExpressionKind.DIFFERENCE:
-                return sumOrders([
-                    this.classifyExpression(
-                        expression.left,
-                        context
-                    ),
-                    this.classifyExpression(
-                        expression.right,
-                        context
-                    )
-                ]);
+                return withSignedTerms(
+                    sumOrders([
+                        this.classifyExpression(
+                            expression.left,
+                            context
+                        ),
+                        this.classifyExpression(
+                            expression.right,
+                            context
+                        )
+                    ]),
+                    simplifyCostExpression(expression.right).kind !==
+                        CostExpressionKind.CONSTANT
+                );
             case CostExpressionKind.PRODUCT:
                 return multiplyOrders(
                     expression.factors.map(

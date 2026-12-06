@@ -10,6 +10,10 @@ import {
 import { LoopIterationAnalyzer } from "./LoopIterationAnalyzer.js";
 import { collectWrittenNames } from "./LoopControlVariables.js";
 import {
+    createAbstractInterval,
+    symbolicAbstractValue
+} from "../abstract-domain/index.js";
+import {
     IterationAnalysisModel
 } from "./IterationAnalysisModel.js";
 import {
@@ -394,7 +398,20 @@ export class IterationAnalysisService {
         if (variable != null) {
             bodyResolver.define(
                 variable,
-                Cost.symbol(variable)
+                Cost.symbol(variable),
+                {
+                    abstractValue:
+                        symbolicAbstractValue(
+                            variable,
+                            {
+                                interval:
+                                    forVariableInterval(
+                                        statement,
+                                        resolver
+                                    )
+                            }
+                        )
+                }
             );
         }
 
@@ -492,23 +509,29 @@ export class IterationAnalysisService {
         const combined = shared.clone();
         const snapshot =
             sequentialResolver.snapshot();
-        const loopWrites =
-            collectWrittenNames(node);
 
         for (const binding of snapshot.bindings) {
             // El estado compartido puede perder definiciones que el recorrido
             // secuencial conserva (por ejemplo, n1 = q - p + 1 después de dos
-            // ciclos). Se recuperan sólo las de variables que el ciclo no
-            // escribe y que el estado compartido no conoce.
+            // ciclos, o k = n justo antes de un ciclo interno). Se recuperan
+            // las que el estado compartido no conoce; para las variables que
+            // el ciclo escribe, el valor secuencial es su valor de entrada.
+            const shared =
+                combined.getAbstract(binding.name);
             const recovered =
                 binding.source !==
                     "loop-postcondition" &&
-                !loopWrites.has(binding.name) &&
                 isUnresolved(
-                    combined.getAbstract(binding.name)?.expression,
+                    shared?.expression,
                     binding.name
                 ) &&
-                !isUnresolved(binding.expression, binding.name);
+                (
+                    !isUnresolved(binding.expression, binding.name) ||
+                    (
+                        hasFiniteBound(binding.abstractValue) &&
+                        !hasFiniteBound(shared)
+                    )
+                );
 
             if (
                 binding.source !==
@@ -540,4 +563,41 @@ function isUnresolved(expression, name) {
     return expression == null ||
         expression.kind === "unknown" ||
         (expression.kind === "symbol" && expression.name === name);
+}
+
+/**
+ * Dentro de un `para` con inicio constante, la variable nunca cruza su valor
+ * inicial: no baja de él si avanza y no sube de él si retrocede.
+ */
+function forVariableInterval(statement, resolver) {
+    const start = resolver.resolveAbstract(
+        statement.initializer?.right
+    )?.expression;
+    const step = statement.increment?.right;
+
+    if (
+        start?.kind !== "constant" ||
+        step?.type !== NodeTypes.BINARY_EXPRESSION ||
+        step.right?.type !== NodeTypes.NUMBER_LITERAL
+    ) {
+        return undefined;
+    }
+
+    const amount = Number(step.right.value) *
+        (step.operator === "-" ? -1 : step.operator === "+" ? 1 : 0);
+
+    if (amount > 0) {
+        return createAbstractInterval(start.value, Infinity);
+    }
+
+    if (amount < 0) {
+        return createAbstractInterval(-Infinity, start.value);
+    }
+
+    return undefined;
+}
+
+function hasFiniteBound(abstractValue) {
+    return Number.isFinite(abstractValue?.interval?.lower) ||
+        Number.isFinite(abstractValue?.interval?.upper);
 }

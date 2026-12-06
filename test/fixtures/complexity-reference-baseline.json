@@ -2,27 +2,27 @@
   "version": 1,
   "summary": {
     "entries": 83,
-    "thetaBoth": 52,
-    "thetaBothPercent": 62.7,
+    "thetaBoth": 53,
+    "thetaBothPercent": 63.9,
     "scenarios": {
       "best": {
-        "theta": 54,
+        "theta": 55,
         "upper-tight": 0,
-        "upper-loose": 0,
-        "lower": 2,
-        "conditional": 15,
-        "unknown": 11,
-        "unverifiable": 1,
+        "upper-loose": 1,
+        "lower": 1,
+        "conditional": 18,
+        "unknown": 8,
+        "unverifiable": 0,
         "unsound": 0
       },
       "worst": {
-        "theta": 52,
-        "upper-tight": 1,
-        "upper-loose": 1,
+        "theta": 53,
+        "upper-tight": 2,
+        "upper-loose": 2,
         "lower": 0,
-        "conditional": 14,
-        "unknown": 14,
-        "unverifiable": 1,
+        "conditional": 17,
+        "unknown": 9,
+        "unverifiable": 0,
         "unsound": 0
       }
     },
@@ -487,14 +487,14 @@
     },
     "ordered-triples": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n^3)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n^3)",
+        "classification": "theta"
       }
     },
     "maximum-subarray-cubic": {
@@ -524,13 +524,13 @@
     "quadratic-with-logarithmic-inner": {
       "best": {
         "outcome": "conditional",
-        "notation": "O(n^2 log k)",
-        "classification": "unverifiable"
+        "notation": "O(n^2 log n)",
+        "classification": "conditional"
       },
       "worst": {
         "outcome": "conditional",
-        "notation": "O(n^2 log k)",
-        "classification": "unverifiable"
+        "notation": "O(n^2 log n)",
+        "classification": "conditional"
       }
     },
     "doubling-loop": {
@@ -643,14 +643,14 @@
     },
     "log-squared": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "conditional",
+        "notation": "O((log n)^2)",
+        "classification": "conditional"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "conditional",
+        "notation": "O((log n)^2)",
+        "classification": "conditional"
       }
     },
     "integer-square-root": {
@@ -679,14 +679,14 @@
     },
     "linear-times-halving": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "conditional",
+        "notation": "O(n log n)",
+        "classification": "conditional"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "conditional",
+        "notation": "O(n log n)",
+        "classification": "conditional"
       }
     },
     "harmonic-sum": {
@@ -727,14 +727,14 @@
     },
     "sieve-of-eratosthenes": {
       "best": {
-        "outcome": "lower-bound",
-        "notation": "O(n)",
-        "classification": "lower"
+        "outcome": "upper-bound",
+        "notation": "O(n log n)",
+        "classification": "upper-loose"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "upper-bound",
+        "notation": "O(n log n)",
+        "classification": "upper-loose"
       }
     },
     "iterative-gcd": {
@@ -972,9 +972,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "upper-bound",
+        "notation": "O(n log n)",
+        "classification": "upper-tight"
       }
     },
     "recursive-fibonacci": {

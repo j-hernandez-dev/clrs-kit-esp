@@ -184,6 +184,23 @@ function classifyPolynomialTerm(
 }
 
 function eventualPolynomialSign(terms) {
+    // Con un término dividido por una variable (n·i⁻¹), el dominio no ordena
+    // los monomios: n/i - i cambia de signo según la relación entre n e i.
+    const coefficientSigns = new Set(
+        terms.map(item => Math.sign(item.term.coefficient))
+    );
+
+    if (
+        coefficientSigns.size > 1 &&
+        terms.some(item =>
+            (item.order.terms ?? []).some(term =>
+                Object.values(term.polynomial ?? {}).some(power => power < 0)
+            )
+        )
+    ) {
+        return ComplexityEventualSign.UNKNOWN;
+    }
+
     const groups = groupEquivalentOrders(
         maximalTerms(terms)
     );
