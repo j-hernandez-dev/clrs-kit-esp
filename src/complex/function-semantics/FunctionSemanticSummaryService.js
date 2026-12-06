@@ -13,6 +13,7 @@ import {
 import {
     FunctionSemanticSummaryModel
 } from "./FunctionSemanticSummaryModel.js";
+import { inferReturnRange } from "./ReturnRange.js";
 
 /**
  * Extrae contratos de retorno seguros sin ejecutar funciones de usuario.
@@ -95,6 +96,7 @@ export class FunctionSemanticSummaryService {
             complete: states.every(state =>
                 state.status === "returned"
             ),
+            returnRange: inferReturnRange(node),
             location: node.location
         });
     }

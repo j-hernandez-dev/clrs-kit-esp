@@ -4,6 +4,9 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+- Inferred return ranges for functions, including ones with loops and writes, with preconditions that the caller must prove. PARTICION(A, p, r) returns a value in [p, r] when p ≤ r. With that range, quicksort's termination is now proven; its recurrence over variable partitions is still unsolved and is reported with its own reason instead of a meaningless exponential bound. Loop invariants now also relate two monotone variables, such as `i ≤ j - 1`.
+- Calls to functions that never change array lengths no longer discard facts such as `n = LONG(A)`.
+- Fixed `leer` statements being ignored by the facts, witness and ranking analyses, which could keep stale facts about a variable after reading it.
 - Added exact closed forms for nested polynomial summations, whose ranges may depend on the outer index. Ordered triples are now Θ(n³). A variable reset right before an inner loop now uses that value: quadratic-with-logarithmic-inner, log-squared and linear-times-halving are now Θ, conditional only on n > 1.
 - Added summation identities: sums of logarithms from 0, reflected indices (`log(n - 1 - t)`) and bounds of the form `n^α`. Inner loops whose step is the outer index are now counted, and terms that vanish past a crossover are clipped. The sieve of Eratosthenes and the worst case of heapsort are now O(n log n).
 - Fixed overly strong conclusions: `log(n/t)`, sums that subtract a growing term (`n - i²`) and expressions like `n/i - i` were reported as tight bounds. They are now upper bounds. The best case is never reported above the worst case.

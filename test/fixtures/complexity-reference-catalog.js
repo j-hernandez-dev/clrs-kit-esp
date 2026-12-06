@@ -1512,7 +1512,7 @@ QUICKSORT(A[], p, r)
         sizes: Object.freeze([16, 32, 64, 128, 256]),
         variables: size => ({ n: size, p: 0, r: size - 1 }),
         targetBlock: 7,
-        notes: "El mejor caso se mide con una permutación pseudoaleatoria fija."
+        notes: "El mejor caso se mide con una permutación pseudoaleatoria fija. La terminación ya se demuestra con el rango [p, r] de PARTICION; falta resolver T(n) = T(k) + T(n - 1 - k) + Θ(n) sobre todas las particiones k (CLRS_RECURRENCE_VARIABLE_SPLIT)."
     }),
     reference({
         id: "karatsuba-shape",

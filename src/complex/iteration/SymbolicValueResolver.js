@@ -456,7 +456,12 @@ export class SymbolicValueResolver {
                 this.functionSummaryResolver
                     ?.resolveCall(
                         node.identifier.name,
-                        args
+                        args,
+                        {
+                            node,
+                            constraints:
+                                this.getConstraints()
+                        }
                     ) ??
                 null;
 

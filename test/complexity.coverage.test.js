@@ -114,11 +114,11 @@ test("la matriz mide el catálogo caracterizado y los pendientes", () => {
 
     assert.equal(summary.verified, true);
     assert.equal(summary.cases, 31);
-    assert.equal(summary.catalog.total, 49);
+    assert.equal(summary.catalog.total, 50);
     assert.equal(summary.catalog.characterized, 19);
     assert.equal(summary.catalog.resolved, 4);
     assert.equal(summary.catalog.unresolved, 15);
-    assert.equal(summary.catalog.pending, 29);
+    assert.equal(summary.catalog.pending, 30);
     assert.deepEqual(
         summary.catalog.resolvedCodes,
         [

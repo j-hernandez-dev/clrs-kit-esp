@@ -58,6 +58,7 @@ import {
     joinContexts
 } from "./scenario/FactContext.js";
 import { createFactEnvironment } from "./scenario/FactTransfer.js";
+import { lengthPreservingFunctions } from "./function-semantics/SizeEffects.js";
 import { lowerIterations } from "./iteration/RankingAnalysis.js";
 import { exitsOnFirstIteration } from "./scenario/FirstIteration.js";
 
@@ -152,6 +153,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
             createFactEnvironment();
         this.factContext =
             FactContext.empty();
+        this.lengthPreservingCalls =
+            lengthPreservingFunctions(ast);
         this.functionSemanticSummaryAnalysis =
             this.functionSemanticSummaryAnalyzer
                 .analyze(ast);
@@ -290,6 +293,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 parameterArrays:
                     inputFacts.arrayParameters,
                 readOnlyCalls: READ_ONLY_CALLS,
+                lengthPreservingCalls:
+                    this.lengthPreservingCalls,
                 isReachable: node =>
                     this.controlFlowAnalysis
                         ?.isReachable(node) ??

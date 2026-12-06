@@ -154,6 +154,20 @@ Dos mejoras más en el cálculo de vueltas:
 
 El mejor caso nunca se informa por encima del peor: si su cota superior es más holgada, se usa la del peor caso.
 
+### Rangos de retorno y efectos de tamaño entre funciones
+
+Una función opaca (con ciclos o escrituras) puede tener un **rango de retorno** ([`ReturnRange.js`](../../src/complex/function-semantics/ReturnRange.js)). Se toman los hechos de cada `retornar`, con los invariantes de ciclo, y se comparan con cada parámetro escalar que la función no reasigna, desplazado en -1, 0 o 1. Un invariante nuevo de Houdini lo hace posible: la diferencia entre dos variables monótonas no pasa de su valor inicial. En PARTICION, `i` sólo avanza cuando `j` avanza, así que `i ≤ j - 1`.
+
+Algunas cotas sólo valen con una **precondición** entre dos parámetros. Si `p > r`, PARTICION no recorre nada y devuelve `p`. Con `p ≤ r` devuelve un valor en `[p, r]`.
+
+En cada llamada, el resumen semántico instancia las cotas con los argumentos y usa una variante sólo si las restricciones del camino demuestran su precondición (quicksort llama dentro de `si p < r`). El valor devuelto queda como `salida(id, desde, hasta)`.
+
+La medida de una recursión acepta argumentos con valores acotados si en cada esquina baja al menos 1 o queda en una constante de caso base. Así se demuestra la **terminación de quicksort**: `QUICKSORT(A, p, q - 1)` y `QUICKSORT(A, q + 1, r)` tienen medida entre 0 y `r - p`. La relación resultante («bounded») no es un decremento exacto. Resolver `T(n) = T(k) + T(n - 1 - k) + Θ(n)` sobre todas las particiones queda para el bloque 7 (`CLRS_RECURRENCE_VARIABLE_SPLIT`); tratarla como `T(n - 1)` daría una cota exponencial inútil.
+
+**Efectos de tamaño** ([`SizeEffects.js`](../../src/complex/function-semantics/SizeEffects.js)): una función conserva las longitudes de sus arreglos si no los reasigna como un todo ni los lee con `leer`, y si sólo los pasa a funciones que también las conservan (mayor punto fijo). Una llamada a ella ya no invalida hechos como `n = LONG(A)`, aunque sí las regiones de orígenes de los arreglos cuyos elementos puede escribir.
+
+Las lecturas (`leer x`) se reconocen ahora en el contexto de hechos, los testigos y las funciones de rango: antes se pasaban por alto y los hechos sobre `x` sobrevivían a la lectura.
+
 ### Semántica entera y no terminación
 
 `PISO` y `REDONDEA` producen enteros. La aproximación real de una actualización (`i · 0.5`) no distingue `PISO(i / 2)`, que alcanza 0, de `REDONDEA(i / 2)`, que se detiene en el punto fijo 1. Por eso las actualizaciones redondeadas se deciden con aritmética entera exacta en [`IntegerProgression.js`](../../src/complex/iteration/IntegerProgression.js):

@@ -169,7 +169,7 @@ export function analyzeFunctionInputs(functionNode) {
         }
 
         if (node.type === NodeTypes.READ_STATEMENT) {
-            for (const target of node.targets ?? node.variables ?? []) {
+            for (const target of node.identifiers ?? node.targets ?? []) {
                 const name = targetName(target);
 
                 if (name != null) {

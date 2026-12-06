@@ -1,6 +1,8 @@
 import {
     NodeTypes
 } from "../../ast/core/NodeTypes.js";
+import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
+import { EXIT_VALUE_CALL } from "../asymptotic/ExitValueElimination.js";
 import {
     ComplexAnalysisError
 } from "../../errors/ComplexAnalysisError.js";
@@ -679,6 +681,15 @@ function combineRelations(relations) {
 
     const kind = relations[0].kind;
 
+    if (kind === "bounded") {
+        return Object.freeze({
+            kind,
+            amount: Math.min(
+                ...relations.map(relation => relation.amount)
+            )
+        });
+    }
+
     if (kind === "decrement") {
         return Object.freeze({
             ...relations[0],
@@ -779,6 +790,16 @@ function relationForCall(
     parameters,
     argumentsList
 ) {
+    const bounded = boundedRelationForCall(
+        measure,
+        parameters,
+        argumentsList
+    );
+
+    if (bounded !== undefined) {
+        return bounded;
+    }
+
     const relation = compareAffineReduction(
         measure.affine,
         substituteAffine(
@@ -807,6 +828,135 @@ function relationForCall(
             floor: true
         })
         : relation;
+}
+
+/**
+ * Argumentos con un valor acotado (`salida(id, desde, hasta)`, como el valor
+ * de PARTICION en quicksort): la nueva medida es afín en ese valor, así que
+ * sus extremos están en las esquinas. Si en cada esquina la medida baja al
+ * menos 1 o queda en una constante de caso base (0 o 1), la llamada progresa:
+ * la medida del subproblema está entre 0 y la medida menos 1.
+ *
+ * Devuelve `undefined` si no hay valores acotados, `null` si no se demuestra
+ * el progreso y una relación «bounded» si se demuestra. Los solucionadores de
+ * recurrencias no la interpretan como un decremento exacto.
+ */
+function boundedRelationForCall(measure, parameters, argumentsList) {
+    const exits = new Map();
+
+    for (const argument of argumentsList) {
+        collectBoundedValues(argument, exits);
+    }
+
+    if (exits.size === 0) {
+        return undefined;
+    }
+
+    if (exits.size > 3) {
+        return null;
+    }
+
+    let corners = [new Map()];
+
+    for (const [id, bounds] of exits) {
+        corners = corners.flatMap(corner => [
+            new Map([...corner, [id, bounds.low]]),
+            new Map([...corner, [id, bounds.high]])
+        ]);
+    }
+
+    let smallest = Infinity;
+
+    for (const corner of corners) {
+        const next = substituteAffine(
+            measure.affine,
+            parameters,
+            argumentsList.map(argument =>
+                replaceBoundedValues(argument, corner)
+            )
+        );
+
+        if (next == null) {
+            return null;
+        }
+
+        const relation = compareAffineReduction(measure.affine, next);
+
+        if (relation?.kind === "decrement" && relation.amount >= 1) {
+            smallest = Math.min(smallest, relation.amount);
+            continue;
+        }
+
+        const constantOnly =
+            Object.values(next.coefficients).every(value => value === 0);
+
+        if (!constantOnly || next.constant > 1 || next.constant < 0) {
+            return null;
+        }
+    }
+
+    return Object.freeze({
+        kind: "bounded",
+        amount: Number.isFinite(smallest) ? smallest : 1
+    });
+}
+
+function collectBoundedValues(expression, exits) {
+    if (expression == null || typeof expression !== "object") {
+        return;
+    }
+
+    if (Array.isArray(expression)) {
+        expression.forEach(item => collectBoundedValues(item, exits));
+        return;
+    }
+
+    if (
+        expression.kind === CostExpressionKind.CALL &&
+        expression.name === EXIT_VALUE_CALL &&
+        expression.args?.length === 3 &&
+        expression.args[0]?.kind === CostExpressionKind.SYMBOL
+    ) {
+        exits.set(expression.args[0].name, {
+            low: expression.args[1],
+            high: expression.args[2]
+        });
+        return;
+    }
+
+    for (const value of Object.values(expression)) {
+        collectBoundedValues(value, exits);
+    }
+}
+
+function replaceBoundedValues(expression, corner) {
+    if (expression == null || typeof expression !== "object") {
+        return expression;
+    }
+
+    if (
+        expression.kind === CostExpressionKind.CALL &&
+        expression.name === EXIT_VALUE_CALL &&
+        corner.has(expression.args?.[0]?.name)
+    ) {
+        return corner.get(expression.args[0].name);
+    }
+
+    switch (expression.kind) {
+        case CostExpressionKind.SUM:
+            return Cost.sum(expression.terms.map(term => replaceBoundedValues(term, corner)));
+        case CostExpressionKind.DIFFERENCE:
+            return Cost.difference(
+                replaceBoundedValues(expression.left, corner),
+                replaceBoundedValues(expression.right, corner)
+            );
+        case CostExpressionKind.PRODUCT:
+            return Cost.product(expression.factors.map(factor => replaceBoundedValues(factor, corner)));
+        case CostExpressionKind.GROUP:
+            return Cost.group(replaceBoundedValues(expression.expression, corner));
+        default:
+            return expression;
+    }
 }
 
 /**

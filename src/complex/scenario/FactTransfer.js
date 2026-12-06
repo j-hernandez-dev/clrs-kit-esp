@@ -42,9 +42,15 @@ const MAX_REGION_CANDIDATES = 32;
 export function createFactEnvironment({
     parameterArrays = new Set(),
     readOnlyCalls = new Set(),
+    lengthPreservingCalls = new Set(),
     isReachable = () => true,
     measures
 } = {}) {
+    // Llamadas que pueden escribir elementos pero no cambian longitudes.
+    const nonResizingCalls = new Set([
+        ...readOnlyCalls,
+        ...lengthPreservingCalls
+    ]);
     const environment = {
         measures,
 
@@ -55,7 +61,7 @@ export function createFactEnvironment({
         },
 
         changedIn(node) {
-            return changedSymbols(node, parameterArrays, readOnlyCalls);
+            return changedSymbols(node, parameterArrays, nonResizingCalls);
         },
 
         writtenIn(node) {
@@ -76,7 +82,10 @@ export function createFactEnvironment({
                 case NodeTypes.ASSIGNMENT:
                     return context
                         .assign(statement.left, statement.right)
-                        .kill(resizedLengths(statement.right));
+                        .kill(resizedLengths(statement.right))
+                        .withoutRegionsOf(
+                            environment.writtenIn(statement.right)
+                        );
                 case NodeTypes.IF_STATEMENT:
                     return joinContexts(
                         environment
@@ -103,7 +112,9 @@ export function createFactEnvironment({
                     );
                 }
                 default:
-                    return context.kill(environment.changedIn(statement));
+                    return context
+                        .kill(environment.changedIn(statement))
+                        .withoutRegionsOf(environment.writtenIn(statement));
             }
         },
 
@@ -222,8 +233,14 @@ export function createFactEnvironment({
 
         let regionCandidates = 0;
 
+        // La definición de una variable que el ciclo asigna casi nunca es
+        // invariante, y como candidata absorbe los hechos relacionales (con
+        // i = p - 1 y j = p, «i ≤ j - 1» se vuelve una constante).
         for (const fact of [
-            ...entryFacts.filter(affected),
+            ...entryFacts.filter(fact =>
+                affected(fact) &&
+                !(fact.kind === "definition" && changed.has(fact.name))
+            ),
             ...templates(loop, entry, monotone, written)
         ]) {
             const key = factKey(fact);
@@ -277,7 +294,7 @@ export function createFactEnvironment({
     }
 
     function resizedLengths(node) {
-        return [...resizedArrays(node, parameterArrays, readOnlyCalls)]
+        return [...resizedArrays(node, parameterArrays, nonResizingCalls)]
             .map(lengthSymbol);
     }
 
@@ -396,7 +413,7 @@ function readTargets(node) {
 
     walk(node, current => {
         if (current.type === NodeTypes.READ_STATEMENT) {
-            for (const target of current.targets ?? current.variables ?? []) {
+            for (const target of current.identifiers ?? current.targets ?? []) {
                 if (target?.type === NodeTypes.IDENTIFIER) {
                     names.add(target.name);
                 }
@@ -445,6 +462,36 @@ function templates(loop, entry, monotone, written) {
                 affine: addAffine(fact.affine, constant(relax)),
                 strict: false
             });
+        }
+    }
+
+    // Diferencias entre variables monótonas: si `j` avanza en cada vuelta y
+    // `i` sólo a veces, `i - j` no supera su valor inicial (en la partición,
+    // i ≤ j - 1). Houdini descarta la dirección que no se preserve.
+    for (const first of monotone) {
+        for (const second of monotone) {
+            if (first.name >= second.name || first.sign !== second.sign) {
+                continue;
+            }
+
+            const difference = subtractAffine(
+                symbolAffine(first.name),
+                symbolAffine(second.name)
+            );
+            const initial = subtractAffine(first.start, second.start);
+
+            candidates.push(
+                {
+                    kind: "inequality",
+                    affine: subtractAffine(initial, difference),
+                    strict: false
+                },
+                {
+                    kind: "inequality",
+                    affine: subtractAffine(difference, initial),
+                    strict: false
+                }
+            );
         }
     }
 

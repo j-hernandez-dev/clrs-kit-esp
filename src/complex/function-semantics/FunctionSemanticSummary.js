@@ -22,6 +22,7 @@ export function createFunctionSemanticSummary({
     returns = [],
     effectKinds = [],
     complete = false,
+    returnRange = null,
     location = null
 }) {
     if (
@@ -67,6 +68,9 @@ export function createFunctionSemanticSummary({
         returns: Object.freeze(normalizedReturns),
         dependencies: Object.freeze(dependencies),
         effectKinds: Object.freeze(normalizedEffects),
+        // Cotas afines del valor devuelto en función de los parámetros
+        // (ReturnRange.js); valen aunque la función sea opaca.
+        returnRange,
         location: location == null
             ? null
             : Object.freeze({ ...location })

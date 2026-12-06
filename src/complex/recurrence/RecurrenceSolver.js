@@ -280,6 +280,22 @@ export class RecurrenceSolver {
                 );
         }
 
+        // Subproblemas de tamaño acotado pero variable (quicksort: q - p y
+        // r - q con q en [p, r]) no son decrementos exactos: tratarlos como
+        // T(n - 1) daría una cota exponencial inútil.
+        if (
+            terms.some(term =>
+                term.relation.kind === "bounded"
+            )
+        ) {
+            return solution(
+                createUnknownOrder(
+                    "CLRS_RECURRENCE_VARIABLE_SPLIT",
+                    "La recursión divide el problema en partes de tamaño variable; su terminación está demostrada, pero resolverla requiere razonar sobre todas las particiones posibles."
+                )
+            );
+        }
+
         return this.advancedSolver
             .solveMixed(
                 terms,

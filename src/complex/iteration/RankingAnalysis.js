@@ -895,7 +895,7 @@ function executeStatement(statement, path) {
         case NodeTypes.READ_STATEMENT: {
             const state = new Map(path.state);
 
-            for (const target of statement.targets ?? statement.variables ?? []) {
+            for (const target of statement.identifiers ?? statement.targets ?? []) {
                 if (target?.type === NodeTypes.IDENTIFIER) {
                     state.set(target.name, UNKNOWN);
                 }

@@ -518,6 +518,21 @@ export class FactContext {
     }
 
     /**
+     * Sin las regiones de arreglos cuyos elementos pudo escribir una llamada.
+     */
+    withoutRegionsOf(arrays) {
+        if (this.unreachable || arrays.size === 0) {
+            return this;
+        }
+
+        const regions = this.regions.filter(region => !arrays.has(region.array));
+
+        return regions.length === this.regions.length
+            ? this
+            : this.with({ regions });
+    }
+
+    /**
      * Contexto en el que además vale la condición. Sólo se aprovechan las
      * comparaciones afines de una conjunción (y sus negaciones).
      */
@@ -560,15 +575,15 @@ export class FactContext {
      * @param {(symbol: string) => boolean} [isMeasure] Medidas de entrada.
      * @returns {boolean | null}
      */
-    decide(operator, difference, isMeasure = this.measures) {
+    decide(operator, difference, isMeasure = this.measures, depth = 1) {
         if (this.unreachable) {
             return null;
         }
 
         const value = this.substitute(difference);
-        const lower = this.lowerBound(value, isMeasure);
+        const lower = this.lowerBound(value, isMeasure, depth);
         const upper = negateBound(
-            this.lowerBound(scaleAffine(value, -1), isMeasure)
+            this.lowerBound(scaleAffine(value, -1), isMeasure, depth)
         );
 
         return decideWithBounds(operator, lower, upper);
@@ -578,7 +593,7 @@ export class FactContext {
      * Mejor cota inferior conocida: `{ value, strict }` significa
      * `expresión > value` (estricta) o `expresión >= value`.
      */
-    lowerBound(affine, isMeasure = this.measures) {
+    lowerBound(affine, isMeasure = this.measures, depth = 1) {
         let best = scaleLowerBound(affine, isMeasure, false);
 
         for (const fact of this.inequalities) {
@@ -586,6 +601,29 @@ export class FactContext {
                 best,
                 residualLowerBound(affine, fact, isMeasure)
             );
+        }
+
+        // Con profundidad 2 también se prueban sumas de dos hechos
+        // (i ≤ j - 1 y j ≤ r dan i ≤ r - 1).
+        if (depth >= 2) {
+            for (let left = 0; left < this.inequalities.length; left++) {
+                for (let right = left + 1; right < this.inequalities.length; right++) {
+                    const first = this.inequalities[left];
+                    const second = this.inequalities[right];
+
+                    best = betterLowerBound(
+                        best,
+                        residualLowerBound(
+                            affine,
+                            {
+                                affine: addAffine(first.affine, second.affine),
+                                strict: first.strict || second.strict
+                            },
+                            isMeasure
+                        )
+                    );
+                }
+            }
         }
 
         return best;
@@ -969,7 +1007,7 @@ export function assignedVariables(node) {
         }
 
         if (current.type === NodeTypes.READ_STATEMENT) {
-            for (const target of current.targets ?? current.variables ?? []) {
+            for (const target of current.identifiers ?? current.targets ?? []) {
                 if (target?.type === NodeTypes.IDENTIFIER) {
                     names.add(target.name);
                 } else if (target?.type === NodeTypes.ACCESS) {
@@ -1045,7 +1083,7 @@ export function writtenArrays(node, readOnlyCalls) {
             current.type === NodeTypes.ASSIGNMENT
                 ? [current.left]
                 : current.type === NodeTypes.READ_STATEMENT
-                    ? current.targets ?? current.variables ?? []
+                    ? current.identifiers ?? current.targets ?? []
                     : [];
 
         for (const target of targets) {
