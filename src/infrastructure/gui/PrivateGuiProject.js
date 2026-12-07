@@ -31,9 +31,14 @@ export async function readPrivateGuiLock(packages) {
     const lock = JSON.parse(await readFile(lockPath, "utf8"));
     const keys = Object.keys(PRIVATE_GUI_MANIFEST);
     if (!isRecord(manifest) || Object.keys(manifest).length !== keys.length
-        || keys.some(key => JSON.stringify(manifest[key]) !== JSON.stringify(PRIVATE_GUI_MANIFEST[key]))
-        || !validPrivateGuiLock(lock)) {
-        throw new GuiDependencyError("CLRS_GUI_DEP_RESOLUTION_FAILED");
+        || keys.some(key => JSON.stringify(manifest[key]) !== JSON.stringify(PRIVATE_GUI_MANIFEST[key]))) {
+        // La causa permite diagnosticar con CLRS_DEBUG qué alteró npm.
+        throw new GuiDependencyError("CLRS_GUI_DEP_RESOLUTION_FAILED",
+            new Error("El package.json privado no coincide con el fijado: " + JSON.stringify(manifest)));
+    }
+    if (!validPrivateGuiLock(lock)) {
+        throw new GuiDependencyError("CLRS_GUI_DEP_RESOLUTION_FAILED",
+            new Error("El package-lock.json privado no cumple la política de dependencias."));
     }
     return lock;
 }

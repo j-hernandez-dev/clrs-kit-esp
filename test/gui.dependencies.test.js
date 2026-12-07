@@ -418,6 +418,11 @@ test("GUI npm: npm-cli con shell false, ci/install sin scripts y precompilado si
         assert.ok(calls.at(-1).args.includes("--fallback-to-build=false"));
         assert.ok(calls.at(-1).args.includes("--build-from-source=false"));
         assert.equal(calls.some(call => call.args.includes("-g")), false);
+        // npm 10 en Windows se añade a sí mismo como dependencia file: con --prefix.
+        for (const call of calls.slice(0, locked ? 1 : 2)) {
+            assert.equal(call.options.cwd, packages);
+            assert.equal(call.args.some(arg => /^--prefix(?:=|$)/u.test(arg)), false);
+        }
     }
 });
 

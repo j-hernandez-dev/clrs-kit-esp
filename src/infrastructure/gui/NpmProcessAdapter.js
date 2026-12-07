@@ -21,10 +21,12 @@ export class NpmProcessAdapter {
             await inspectManagedPath(packages, packages, { kind: "directory" });
             const root = await realpath(packages);
             checkGuiCancellation(signal);
+            // El package.json privado fija la raíz mediante cwd. Con --prefix,
+            // npm 10 en Windows se añade a sí mismo como dependencia "file:".
             const runNpm = async (command, extra = []) => requireProcessSuccess(
                 await this.process.run(runtime.executable, [npm, command,
                     "--ignore-scripts", "--no-audit", "--no-fund", "--global=false", "--workspaces=false",
-                    "--prefix", root, "--cache", cache, ...extra],
+                    "--cache", cache, ...extra],
                 { cwd: root, signal, timeoutMs: this.timeoutMs }), "CLRS_GUI_DEP_INSTALL_FAILED");
             if (!locked) {
                 await runNpm("install", ["--package-lock-only", "--package-lock=true", "--lockfile-version=3"]);
