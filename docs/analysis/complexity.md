@@ -272,6 +272,52 @@ Cada conclusión se clasifica como Θ correcto, O del orden exacto (falta Ω), O
 
 La comparación empírica sólo contrasta el crecimiento entre el menor y el mayor tamaño medidos, con una tolerancia de 1.6. Detecta errores de grado y de factores logarítmicos amplios, pero no sustituye una demostración. La comparación simbólica contra el Θ del catálogo es la que decide la clasificación.
 
+### Generalización: corpus de variantes y programas aleatorios
+
+El catálogo es la métrica del plan, así que una mejora podría ajustarse a él sin generalizar. Dos herramientas miden lo que el catálogo no ve. `npm run test:complexity:generalization` (incluido en `test:unit`) ejecuta ambas.
+
+**Corpus de variantes reservado** ([`complexity-variants-catalog.js`](../../test/fixtures/complexity-variants-catalog.js)). Tiene 30 reescrituras de algoritmos del catálogo, con el mismo orden esperado:
+
+- `mientras` en lugar de `para`;
+- índices desde 1 como en CLRS;
+- recorridos descendentes y guardas invertidas;
+- banderas en lugar de `retornar`;
+- funciones auxiliares;
+- otro punto medio, o un intervalo semiabierto.
+
+No cuenta para la métrica y las mejoras no deben ajustarse a él. `npm run report:complexity-variants` compara cada variante con la línea base de su original y la prueba exige que no haya afirmaciones falsas. La línea base del corpus está en [`complexity-variants-baseline.json`](../../test/fixtures/complexity-variants-baseline.json). Hoy el Θ en ambos casos se conserva en 24 de 30 variantes. Las seis que lo pierden señalan límites generales:
+
+| Variante | Límite |
+|---|---|
+| Matriz con `LONG(M[i])` por fila | Las filas no tienen una medida propia. |
+| Búsqueda con bandera | Una bandera que corta el ciclo no es una actualización reconocida. |
+| Inserción con índices desde 1, o con intercambios | Falta la Ω del peor caso. |
+| Potencia con paso par o impar | Dos actualizaciones distintas en un mismo ciclo. |
+| Fibonacci con dos casos base por igualdad | La red de casos base no se demuestra. |
+
+**Pruebas diferenciales** ([`RandomProgramDifferential.js`](../../test/support/RandomProgramDifferential.js)). Un generador con semilla escribe funciones `F(A[], x)` con las formas que aparecen en los cursos:
+
+- `para` ascendentes y descendentes, con límites que dependen del ciclo externo;
+- ciclos que dividen o duplican;
+- búsquedas con dos condiciones;
+- condiciones sobre los datos, salidas tempranas e intercambios.
+
+Cada programa se ejecuta con cinco familias de entradas y se contrastan las direcciones que valen para cualquier entrada:
+
+- el O del peor caso es un techo para todas;
+- el Ω del mejor caso es un piso para todas;
+- todo orden afirmado exige que la ejecución termine.
+
+Se comparan los tres tamaños mayores que terminan dentro del presupuesto (hasta 1024), donde los términos de orden menor ya no esconden el orden. La prueba usa 80 semillas fijas; `npm run report:complexity-differential -- --count 1000` explora más.
+
+Las primeras corridas encontraron tres defectos, ya corregidos:
+
+- **Un piso falso.** Si el cuerpo de un ciclo depende de su variable de control, la agregación lo sumaba a lo largo de toda la trayectoria aunque una entrada testigo no diera ninguna vuelta. `mientras i < LONG(A) y A[i] != x` con un ciclo interno sobre `i` tenía mejor caso Θ(n²) en lugar de Θ(1). Ahora, con menos vueltas que la trayectoria, el piso cuenta sólo la guarda, y el techo con 0 vueltas no suma el cuerpo.
+- **Un error en el flujo de datos.** El análisis de flujo de datos abortaba con funciones de varios ciclos y condicionales: su presupuesto de pasos era fijo y el ensanchamiento llega después de ~32 visitas por bloque. Ahora el presupuesto crece con el número de bloques.
+- **Una pérdida de precisión.** Los hechos ignoraban `PISO` y las divisiones por constantes: de `i ≤ PISO(LONG(A) / 2)` no se deducía nada y las escrituras así indexadas se suponían capaces de alargar el arreglo. Ahora una comparación deja hechos con cotas afines de cada lado (`PISO(y)` está en `[y - 1, y]`).
+
+Después de las correcciones, 1500 programas no dieron ninguna contradicción.
+
 Un literal de arreglo pertenece a la expresión que lo contiene y no crea por sí mismo una dimensión asintótica variable: su cantidad de elementos está escrita en la fuente. `CostAnalysisVisitor` conserva el costo local de la instrucción y recorre el literal completo para incorporar llamadas anidadas, incluidas las ubicadas dentro de matrices. Cuando el dominio no puede demostrar la relación entre una colección y una medida de entrada, mantiene el valor simbólico desconocido en lugar de inferir una complejidad a partir de su forma visual.
 
 ### Presentación: cotas por escenario, costo en línea e informe

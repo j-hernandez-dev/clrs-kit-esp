@@ -1429,43 +1429,38 @@ function collectFacts(node, negated, facts) {
             const operator = negated
                 ? NEGATED[node.operator]
                 : node.operator;
-            const left = toAffine(node.left);
-            const right = toAffine(node.right);
+            // Cotas afines de cada lado: exactas si el lado es afín y, si
+            // tiene PISO o divisiones por constantes, una cota inferior y
+            // otra superior (PISO(y) está en [y - 1, y]). De `a ≤ b` se
+            // deduce `cota inferior de a ≤ cota superior de b`.
+            const left = affineBounds(node.left);
+            const right = affineBounds(node.right);
 
             if (operator == null || left == null || right == null) {
                 return;
             }
 
             // Todo hecho se expresa como `e >= 0` o `e > 0`.
-            const difference = subtractAffine(left, right);
+            const atLeast = (high, low, strict) => {
+                facts.push({ affine: subtractAffine(high, low), strict });
+            };
 
             switch (operator) {
                 case ">":
-                    facts.push({ affine: difference, strict: true });
+                    atLeast(left.upper, right.lower, true);
                     break;
                 case ">=":
-                    facts.push({ affine: difference, strict: false });
+                    atLeast(left.upper, right.lower, false);
                     break;
                 case "<":
-                    facts.push({
-                        affine: scaleAffine(difference, -1),
-                        strict: true
-                    });
+                    atLeast(right.upper, left.lower, true);
                     break;
                 case "<=":
-                    facts.push({
-                        affine: scaleAffine(difference, -1),
-                        strict: false
-                    });
+                    atLeast(right.upper, left.lower, false);
                     break;
                 case "==":
-                    facts.push(
-                        { affine: difference, strict: false },
-                        {
-                            affine: scaleAffine(difference, -1),
-                            strict: false
-                        }
-                    );
+                    atLeast(left.upper, right.lower, false);
+                    atLeast(right.upper, left.lower, false);
                     break;
                 default:
                     break;
@@ -1474,6 +1469,84 @@ function collectFacts(node, negated, facts) {
         }
         default:
             return;
+    }
+}
+
+/**
+ * Cotas afines `{ lower, upper }` de una expresión: iguales si es afín; con
+ * PISO y divisiones por constantes positivas, una a cada lado.
+ */
+function affineBounds(node) {
+    const exact = toAffine(node);
+
+    if (exact != null) {
+        return { lower: exact, upper: exact };
+    }
+
+    switch (node?.type) {
+        case NodeTypes.GROUP_EXPRESSION:
+            return affineBounds(node.expression);
+        case NodeTypes.FUNCTION_CALL: {
+            if (
+                node.identifier?.name !== "PISO" ||
+                node.arguments?.length !== 1
+            ) {
+                return null;
+            }
+
+            const inner = affineBounds(node.arguments[0]);
+
+            return inner == null
+                ? null
+                : {
+                    lower: addAffine(inner.lower, { coefficients: {}, constant: -1 }),
+                    upper: inner.upper
+                };
+        }
+        case NodeTypes.BINARY_EXPRESSION: {
+            const left = affineBounds(node.left);
+            const right = affineBounds(node.right);
+
+            if (left == null || right == null) {
+                return null;
+            }
+
+            switch (node.operator) {
+                case "+":
+                    return {
+                        lower: addAffine(left.lower, right.lower),
+                        upper: addAffine(left.upper, right.upper)
+                    };
+                case "-":
+                    return {
+                        lower: subtractAffine(left.lower, right.upper),
+                        upper: subtractAffine(left.upper, right.lower)
+                    };
+                case "/":
+                case "*": {
+                    const constant = isConstant(right.lower) &&
+                        isConstant(right.upper) &&
+                        right.lower.constant === right.upper.constant
+                        ? right.lower.constant
+                        : null;
+
+                    if (constant == null || constant <= 0) {
+                        return null;
+                    }
+
+                    const factor = node.operator === "/" ? 1 / constant : constant;
+
+                    return {
+                        lower: scaleAffine(left.lower, factor),
+                        upper: scaleAffine(left.upper, factor)
+                    };
+                }
+                default:
+                    return null;
+            }
+        }
+        default:
+            return null;
     }
 }
 

@@ -77,6 +77,12 @@ export class ControlFlowDataFlowAnalysis {
     }
 }
 
+function blockCount(graph) {
+    const blocks = graph.blocks ?? [];
+
+    return blocks.length ?? blocks.size ?? 0;
+}
+
 function solveDataFlow(
     graph,
     initial,
@@ -91,10 +97,17 @@ function solveDataFlow(
     const queue = [graph.entry];
     const queued = new Set(queue);
     const visitsByBlock = new Map();
+    // Cada bloque se ensancha después de MAX_BLOCK_REVISITS visitas, así que
+    // el número de pasos crece con el tamaño del grafo: un presupuesto fijo
+    // abortaba funciones con varios ciclos y condicionales.
+    const budget = Math.max(
+        MAX_DATA_FLOW_STEPS,
+        blockCount(graph) * (MAX_BLOCK_REVISITS + 2) * 4
+    );
     let steps = 0;
 
     while (queue.length > 0) {
-        if (steps++ > MAX_DATA_FLOW_STEPS) {
+        if (steps++ > budget) {
             throw new Error(
                 `Control-flow data-flow analysis did not converge for ${graph.name}.`
             );

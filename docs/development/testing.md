@@ -65,6 +65,9 @@ Estas pruebas utilizan respuestas HTTP/SSE simuladas, sin claves reales ni gasto
 | `npm run test:trajectory` | Trayectorias de ciclos. |
 | `npm run test:complexity:reference` | Catálogo de referencia del analizador de complejidad: orden esperado frente a la ejecución medida, afirmaciones falsas y línea base. |
 | `npm run report:complexity-reference` | Tablero del catálogo de referencia; con `-- --write-baseline` regenera la línea base. |
+| `npm run test:complexity:generalization` | Corpus de variantes reservado y pruebas diferenciales con programas aleatorios: lo que el analizador acierta en el catálogo debe sostenerse en código escrito de otra forma. |
+| `npm run report:complexity-variants` | Tablero de las variantes frente a sus originales; con `-- --write-baseline` regenera su línea base. |
+| `npm run report:complexity-differential` | Ejecuta programas aleatorios (`-- --count 1000 --seed 1`) y muestra cada contradicción con su programa. |
 | `npm run test:diagram:corpus` | Edición, contrato y reutilización de la proyección, y recorridos A–Q a través del modelo serializado. |
 | `npm run test:extension` | Extension Host real mediante `vscode-test`. |
 | `npm run test:extension:trust` | Extension Host con Workspace Trust habilitado y perfil restringido desechable. Requiere ejecutar `npm run build` si los bundles aún no existen. |

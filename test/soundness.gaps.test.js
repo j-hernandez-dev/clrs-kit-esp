@@ -169,6 +169,85 @@ test("un parámetro que no acota nada es un valor, no una medida", () => {
     assert.equal(best.notation, "O(n)");
 });
 
+// Hallazgos de las pruebas diferenciales con programas aleatorios.
+
+test("un ciclo que un testigo no recorre no cuesta su trayectoria completa", async () => {
+    // El cuerpo depende de i: la agregación lo sumaba a lo largo de toda la
+    // trayectoria aunque el testigo (x = A[0]) no diera ninguna vuelta, y el
+    // mejor caso salía Θ(n²). Es Θ(1).
+    const lines = [
+        "F(A[], x)",
+        "    c = 0",
+        "    i = 0",
+        "    mientras i < LONG(A) y A[i] != x",
+        "        para j = i bajando 1",
+        "            c = c + 1",
+        "        i = i + 1",
+        "    retornar c"
+    ];
+    const compiled = await compileMeasuredFunction(lines, "F");
+    const runs = await measureSteps(compiled, {
+        sizes: [16, 256],
+        input: size => [Array.from({ length: size }, () => 3), 3]
+    });
+
+    assert.equal(runs[0].steps, runs[1].steps);
+    assert.deepEqual(scenario(lines, "F", "best"), { outcome: "exact", notation: "O(1)" });
+    assert.deepEqual(scenario(lines, "F", "worst"), { outcome: "exact", notation: "O(n^2)" });
+});
+
+test("una función con varios ciclos y condicionales se analiza sin abortar", () => {
+    // El flujo de datos tenía un presupuesto fijo de pasos: con 42 bloques
+    // y ~32 visitas por bloque antes de ensanchar, lanzaba un error.
+    const lines = [
+        "F(A[], x)",
+        "    c = 0",
+        "    para i = PISO(LONG(A) / 2) bajando 0",
+        "        j = LONG(A)",
+        "        mientras j > 1",
+        "            c = c + 1",
+        "            si A[i] > x",
+        "                c = c + 1",
+        "            j = PISO(j / 2)",
+        "        k = LONG(A)",
+        "        mientras k > 1",
+        "            si A[i] > x",
+        "                c = c + 1",
+        "            c = c + 1",
+        "            k = PISO(k / 2)",
+        "    h = LONG(A)",
+        "    mientras h > 1",
+        "        si A[0] > x",
+        "            c = c + 1",
+        "        si A[0] > x",
+        "            c = c + 1",
+        "        h = PISO(h / 2)",
+        "    retornar c"
+    ];
+
+    assert.deepEqual(scenario(lines, "F", "worst"), { outcome: "exact", notation: "O(n log n)" });
+});
+
+test("un índice acotado por PISO(LONG(A) / 2) queda dentro del arreglo", () => {
+    // `i ≤ PISO(e)` implica `i ≤ e`: sin esa cota, las escrituras A[j] con
+    // j ≤ i se suponían capaces de alargar A.
+    assert.deepEqual(
+        scenario([
+            "F(A[], x)",
+            "    c = 0",
+            "    para i = 0 hasta PISO(LONG(A) / 2)",
+            "        para j = 0 hasta i",
+            "            si A[j] > A[0]",
+            "                t = A[j]",
+            "                A[j] = A[0]",
+            "                A[0] = t",
+            "            c = c + 1",
+            "    retornar c"
+        ], "F", "worst"),
+        { outcome: "exact", notation: "O(n^2)" }
+    );
+});
+
 function scenario(lines, name, which) {
     const summary = summarizeComplexityCoverage({
         report: analyze(lines),

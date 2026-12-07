@@ -24,7 +24,7 @@
  *   bloque indicado. La prueba exige que siga siendo falsa hasta corregirla.
  */
 
-const SIZES = Object.freeze({
+export const SIZES = Object.freeze({
     constant: Object.freeze([16, 128, 1024]),
     linear: Object.freeze([32, 64, 128, 256, 512, 1024]),
     quadratic: Object.freeze([8, 16, 32, 64, 128]),
@@ -1740,7 +1740,7 @@ PARTICION(A[], p, r)
 // Construcción de entradas
 // ---------------------------------------------------------------------------
 
-function reference({
+export function reference({
     id,
     name,
     family,
@@ -1788,15 +1788,15 @@ function lastDeclaredFunction(source) {
         .find(Boolean)?.[1] ?? null;
 }
 
-function ascending(size) {
+export function ascending(size) {
     return Array.from({ length: size }, (_, index) => index);
 }
 
-function descending(size) {
+export function descending(size) {
     return Array.from({ length: size }, (_, index) => size - index);
 }
 
-function filled(size, value) {
+export function filled(size, value) {
     return Array.from({ length: size }, () => value);
 }
 
@@ -1823,7 +1823,7 @@ function rootAtBottom(size) {
     return [0, ...Array.from({ length: size - 1 }, (_, index) => size - 1 - index)];
 }
 
-function squareMatrix(size, cell) {
+export function squareMatrix(size, cell) {
     return Array.from({ length: size }, (_, row) =>
         Array.from({ length: size }, (_, column) => cell(row, column))
     );
@@ -1840,7 +1840,7 @@ function pseudoRandom(seed) {
     };
 }
 
-function permutation(size, seed) {
+export function permutation(size, seed) {
     const values = ascending(size);
     const random = pseudoRandom(seed);
 

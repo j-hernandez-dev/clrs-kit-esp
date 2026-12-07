@@ -1,0 +1,393 @@
+{
+  "version": 1,
+  "summary": {
+    "entries": 30,
+    "thetaBoth": 24,
+    "thetaBothPercent": 80,
+    "scenarios": {
+      "best": {
+        "theta": 26,
+        "upper-tight": 0,
+        "upper-loose": 0,
+        "lower": 1,
+        "conditional": 0,
+        "unknown": 3,
+        "unverifiable": 0,
+        "unsound": 0
+      },
+      "worst": {
+        "theta": 24,
+        "upper-tight": 2,
+        "upper-loose": 0,
+        "lower": 0,
+        "conditional": 0,
+        "unknown": 4,
+        "unverifiable": 0,
+        "unsound": 0
+      }
+    },
+    "unsound": []
+  },
+  "entries": {
+    "array-sum--mientras-con-indice-explicito": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "array-sum--recorrido-descendente": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "array-sum--indices-desde-1-como-en-clrs": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "array-sum--longitud-en-una-variable-local-con-otro-nombre": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "maximum--mientras-con-la-guarda-invertida": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "reverse-in-place--para-hasta-la-mitad-con-indice-espejo": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "countdown--mientras-con-decremento": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "matrix-sum--dimensiones-con-long-de-la-matriz-y-de-cada-fila": {
+      "best": {
+        "outcome": "lower-bound",
+        "notation": "O(n)",
+        "classification": "lower"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "linear-search--bandera-en-lugar-de-retornar": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "linear-search--desde-el-final": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "linear-search--mientras-con-retornar": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "palindrome--para-hasta-la-mitad-con-indice-espejo": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "is-sorted--mientras-y-comparacion-invertida": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "has-duplicates--triangulo-recorrido-hacia-atras": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      }
+    },
+    "insertion-sort--indices-desde-1-como-en-clrs": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
+      }
+    },
+    "insertion-sort--intercambios-sucesivos": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
+      }
+    },
+    "selection-sort--intercambio-en-una-funcion-auxiliar": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      }
+    },
+    "selection-sort--ciclos-mientras": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      }
+    },
+    "bubble-sort--ciclo-externo-descendente": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      }
+    },
+    "halving-to-one--guarda-i-2": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
+      }
+    },
+    "count-digits--copia-local-y-guarda-m-10": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
+      }
+    },
+    "doubling-loop--producto-con-el-factor-a-la-izquierda": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
+      }
+    },
+    "binary-search--punto-medio-p-r-p-2": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
+      }
+    },
+    "binary-search--intervalo-semiabierto-p-r": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
+      }
+    },
+    "iterative-fast-power--paso-par-o-paso-impar": {
+      "best": {
+        "outcome": "conditional",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "conditional",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "recursive-factorial--guarda-invertida": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "recursive-binary-search--punto-medio-p-r-p-2-y-sino-explicito": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
+      }
+    },
+    "towers-of-hanoi--caso-base-en-n-1": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(2^n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(2^n)",
+        "classification": "theta"
+      }
+    },
+    "recursive-fibonacci--dos-casos-base-explicitos": {
+      "best": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      },
+      "worst": {
+        "outcome": "unknown",
+        "notation": "O(?)",
+        "classification": "unknown"
+      }
+    },
+    "merge-sort--punto-medio-p-r-p-2-y-mezcla-con-centinelas-de-longitud": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n log n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n log n)",
+        "classification": "theta"
+      }
+    }
+  }
+}

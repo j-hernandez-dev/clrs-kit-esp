@@ -4,6 +4,8 @@ import { BlockCostNode } from "./BlockCostNode.js";
 import { ComplexAnalysisError } from "../errors/ComplexAnalysisError.js";
 import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.js";
 import { formatCostExpression } from "./algebra/CostExpressionFormatter.js";
+import { canonicalCostExpressionKey } from "./algebra/CostExpressionCanonicalizer.js";
+import { simplifyCostExpression } from "./algebra/CostExpressionSimplifier.js";
 import {
     IterationAnalysisService
 } from "./iteration/IterationAnalysisService.js";
@@ -1299,7 +1301,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
                         side === "low"
                             ? this.lowerCost(headerCost)
                             : headerCost,
-                        bodyExpression,
+                        floorBody(count, bodyExpression, side, iterationAnalysis),
                         iterationAnalysis
                     ),
                 contexts
@@ -1587,7 +1589,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
                         cost(conditionCost),
                         cost(incrementCost),
                         count,
-                        bodyExpression,
+                        floorBody(count, bodyExpression, side, iterationAnalysis),
                         iterationAnalysis
                     );
                 },
@@ -2070,6 +2072,60 @@ function bindOracle(oracle, context) {
 }
 
 const LOOP_ITERATIONS = new WeakMap();
+
+/**
+ * Cuerpo para las cotas de un ciclo con un número de vueltas dado. Si el
+ * cuerpo depende de la variable de control, la agregación lo suma a lo largo
+ * de toda la trayectoria del análisis, sin mirar cuántas vueltas se le pasan.
+ * Con menos vueltas que esa trayectoria (0 si un testigo sale de inmediato):
+ *
+ * - en el piso, la suma sería falsa: se cuenta sólo la guarda de cada vuelta,
+ *   un piso válido porque el cuerpo no cuesta menos que cero;
+ * - en el techo, la suma completa sigue acotando, salvo con 0 vueltas, donde
+ *   el cuerpo no se ejecuta.
+ */
+function floorBody(count, bodyExpression, side, iterationAnalysis) {
+    const full = iterationAnalysis?.iterations ?? null;
+    const variable = iterationAnalysis?.transition?.variable ?? null;
+    const none = simplifyCostExpression(count);
+
+    if (
+        side === "high" &&
+        none.kind === CostExpressionKind.CONSTANT &&
+        none.value === 0
+    ) {
+        return Cost.constant(0);
+    }
+
+    if (
+        side !== "low" ||
+        full == null ||
+        variable == null ||
+        !mentionsCostSymbol(bodyExpression, variable) ||
+        canonicalCostExpressionKey(simplifyCostExpression(count)) ===
+            canonicalCostExpressionKey(simplifyCostExpression(full))
+    ) {
+        return bodyExpression;
+    }
+
+    return Cost.constant(0);
+}
+
+function mentionsCostSymbol(expression, name) {
+    if (expression == null || typeof expression !== "object") {
+        return false;
+    }
+
+    if (expression.kind === CostExpressionKind.SYMBOL) {
+        return expression.name === name;
+    }
+
+    return Object.values(expression).some(value =>
+        Array.isArray(value)
+            ? value.some(item => mentionsCostSymbol(item, name))
+            : value?.kind != null && mentionsCostSymbol(value, name)
+    );
+}
 
 function attachExecutionBounds(node, bounds) {
     if (bounds != null) {
