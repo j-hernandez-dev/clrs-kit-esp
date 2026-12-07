@@ -14,14 +14,15 @@ El módulo `src/complex/` no es un único clasificador: construye y transforma e
 |---|---|
 | Costos exactos y llamadas en expresiones | `CostAnalysisVisitor`, `CostCallExpressions`, `algebra/` |
 | Flujo de control y estado abstracto | `soundness/FunctionControlFlowPaths`, `control-flow/`, `abstract-domain/` |
-| Ciclos | `iteration/LoopBodyPathAnalysis`, `LoopControlUpdates` y `LoopProgressionAnalysis`: caminos, actualizaciones y cotas de iteración |
-| Sumatorias | `summation/LoopCostAggregation`: usa la trayectoria demostrada para acumular el trabajo; conserva el costo desconocido si no puede justificar la suma |
-| Funciones | `function-summary/`, `function-semantics/`, `call-graph/`; `FunctionCostCallResolution` y `FunctionOrderComposition` resuelven llamadas y aplican los argumentos del llamador |
-| Recurrencias | `recurrence/`: escala de guardas y caminos, perfil de escenarios y solvers; `FunctionRecurrenceResolution` conecta estos modelos con el análisis de llamadas |
-| Clasificación | `asymptotic/CostTreeClassification`, `AsymptoticClassifier` y `scenario/`: órdenes, condiciones y confianza por escenario |
+| Entradas testigo y hechos | `scenario/`: `InputWitness` (testigos), `ExecutionBounds` (cotas por testigo), `FactContext` y `FactTransfer` (hechos sobre índices, orígenes e invariantes de ciclo) |
+| Ciclos | `iteration/LoopBodyPathAnalysis`, `LoopControlUpdates` y `LoopProgressionAnalysis` (caminos, actualizaciones y cotas de iteración); `IntegerProgression` (semántica entera), `RankingAnalysis` (funciones de rango) y `CountingArgument` (límites pagados con marcas) |
+| Sumatorias | `summation/LoopCostAggregation` y `asymptotic/AsymptoticSummation`, `SummationClosedForm`: usan la trayectoria demostrada para acumular el trabajo; conservan el costo desconocido si no pueden justificar la suma |
+| Funciones | `function-summary/`, `function-semantics/` (`ReturnRange`, `SizeEffects`), `call-graph/`; `FunctionCostCallResolution` y `FunctionOrderComposition` resuelven llamadas y aplican los argumentos del llamador |
+| Recurrencias | `recurrence/`: medidas (`RecurrenceInputAnalysisService`, `IndexGrowthMeasure`), escala de guardas y caminos, perfil de escenarios y solvers (`EuclideanReduction`, pivote libre); `FunctionRecurrenceResolution` conecta estos modelos con el análisis de llamadas |
+| Clasificación | `asymptotic/CostTreeClassification`, `AsymptoticClassifier`, `AsymptoticCondition`, `ExitValueElimination`: órdenes, condiciones a escala y confianza por escenario |
 | Proveniencia | `provenance/`: registra sustituciones, métodos y motivos; la caché y la cadena de llamadas son propias de cada análisis |
 | Cobertura | `coverage/`, `unknown/` |
-| Presentación | `report/` |
+| Presentación | `report/`: `ScenarioBounds` (única fuente de cada conclusión), `CostLinePresentation` (costo en línea y hover), `ComplexityReportBuilder` (informe) |
 
 ### Flujo simplificado
 
@@ -33,11 +34,15 @@ flowchart TD
     LOOPS --> SUMS["Sumatorias simbólicas"]
     AST --> CALLS["Grafo de llamadas y resúmenes"]
     CALLS --> REC["Recurrencias y SCC"]
+    CFG --> WIT["Entradas testigo y hechos"]
+    WIT --> COST
     COST --> CLASS["Clasificador asintótico"]
     SUMS --> CLASS
     REC --> CLASS
     CLASS --> PROOF["Confianza, condiciones y proveniencia"]
-    PROOF --> REPORT["Informe React + KaTeX"]
+    PROOF --> BOUNDS["ScenarioBounds"]
+    BOUNDS --> REPORT["Informe React + KaTeX"]
+    BOUNDS --> INLINE["Costo en línea y hover"]
 ```
 
 ### Regla de solidez
@@ -126,10 +131,7 @@ Si una suma de variables sube exactamente 1 en cada camino (en la mezcla, `i + j
 
 Una diferencia de dos parámetros con el mismo coeficiente (`max(0, r - p)` o `r - p`) es una **medida de segmento**: su orden es el de la longitud `r - p`, no `O(p + r)`. Si los segmentos de una expresión forman una cadena (`p < q < r`), se escriben con los huecos consecutivos (`r - p = (r - q) + (q - p)`), una identidad exacta que da a todas las esquinas la misma forma. Así, la partición es Θ(r - p), la mezcla Θ((q - p) + (r - q)) y el ordenamiento por mezcla, que sustituye los segmentos del llamado por las diferencias de sus argumentos, Θ(n log n). En una recurrencia, los segmentos sobre los símbolos de su medida se resuelven con la propia medida.
 
-Quedan fuera:
-
-- el peor caso del montículo, que necesita sumas de logaritmos (bloque 5) y un testigo que conserve el orden de montículo;
-- el BFS con cola por índices, que necesita un argumento de conteo sobre los vértices marcados.
+El peor caso del montículo queda en O(n log n): su cota inferior necesita un testigo que conserve el orden de montículo a través de los intercambios (ver «Casos abiertos»). Una cola por índices, cuyo límite crece dentro del ciclo, se acota con el argumento de conteo (ver «Recursión por índice y argumento de conteo»).
 
 ### Sumatorias: formas cerradas, recortes y cotas
 
@@ -143,13 +145,13 @@ Un ciclo anidado se resume con una sumatoria sobre las vueltas del externo. [`As
 
 Las tres últimas sólo dan cotas superiores, salvo la reflexión cuando la suma reflejada es ajustada.
 
-Tres conclusiones anteriores eran demasiado fuertes y ahora son cotas superiores:
+Estas formas sólo dan cotas superiores:
 
-- `log(n/t)` se clasificaba como Θ(log n + log t); ahora es O(log n). Σ log(n/t) es Θ(n), no Θ(n log n).
+- `log(n/t)` es O(log n), no Θ(log n + log t): Σ log(n/t) es Θ(n), no Θ(n log n).
 - Una suma con un término que resta algo que crece (`n - i²`, también dentro de un cociente) es sólo una cota superior.
 - `n/i - i` cambia de signo según la relación entre `n` e `i`, así que su signo eventual queda indeterminado.
 
-Dos mejoras más en el cálculo de vueltas:
+En el cálculo de vueltas, además:
 
 - Una variable asignada justo antes de un ciclo interno (`k = n`, `j = 1`) toma ese valor de entrada aunque el ciclo la modifique.
 - El índice de un `para` con inicio constante conoce su cota (`i ≥ 2`). Un ciclo con un paso igual a ese índice (`j = j + i`) hace exactamente `⌈M₀/i⌉` vueltas.
@@ -164,11 +166,11 @@ Algunas cotas sólo valen con una **precondición** entre dos parámetros. Si `p
 
 En cada llamada, el resumen semántico instancia las cotas con los argumentos y usa una variante sólo si las restricciones del camino demuestran su precondición (quicksort llama dentro de `si p < r`). El valor devuelto queda como `salida(id, desde, hasta)`.
 
-La medida de una recursión acepta argumentos con valores acotados si en cada esquina baja al menos 1 o queda en una constante de caso base. Así se demuestra la **terminación de quicksort**: `QUICKSORT(A, p, q - 1)` y `QUICKSORT(A, q + 1, r)` tienen medida entre 0 y `r - p`. La relación resultante («bounded») no es un decremento exacto. Resolver `T(n) = T(k) + T(n - 1 - k) + Θ(n)` sobre todas las particiones queda para el bloque 7 (`CLRS_RECURRENCE_VARIABLE_SPLIT`); tratarla como `T(n - 1)` daría una cota exponencial inútil.
+La medida de una recursión acepta argumentos con valores acotados si en cada esquina baja al menos 1 o queda en una constante de caso base. Así se demuestra la **terminación de quicksort**: `QUICKSORT(A, p, q - 1)` y `QUICKSORT(A, q + 1, r)` tienen medida entre 0 y `r - p`. La relación resultante («bounded») no es un decremento exacto: tratarla como `T(n - 1)` daría una cota exponencial inútil. `T(n) = T(k) + T(n - 1 - k) + Θ(n)` sobre todas las particiones se acota con el pivote libre (ver «Recursiones»).
 
 **Efectos de tamaño** ([`SizeEffects.js`](../../src/complex/function-semantics/SizeEffects.js)): una función conserva las longitudes de sus arreglos si no los reasigna como un todo ni los lee con `leer`, y si sólo los pasa a funciones que también las conservan (mayor punto fijo). Una llamada a ella ya no invalida hechos como `n = LONG(A)`, aunque sí las regiones de orígenes de los arreglos cuyos elementos puede escribir. Las escrituras de elementos, que pueden alargar un arreglo, se tratan aparte (ver «Escrituras que alargan un arreglo»).
 
-Las lecturas (`leer x`) se reconocen ahora en el contexto de hechos, los testigos y las funciones de rango: antes se pasaban por alto y los hechos sobre `x` sobrevivían a la lectura.
+Una lectura (`leer x`) invalida los hechos sobre `x` en el contexto de hechos, los testigos y las funciones de rango.
 
 ### Recursiones: mejor caso, salidas tempranas, pivotes y Euclides
 
@@ -224,7 +226,7 @@ La regla es estrecha:
 
 **Redondeos** ([`ExitValueElimination.js`](../../src/complex/asymptotic/ExitValueElimination.js)). `PISO(x)` está en `[x - 1, x]` y `REDONDEA(x)` en `[x - 1/2, x + 1/2]`. Las cancelaciones entre un valor y su redondeo se deciden en las esquinas de esa caja, como los valores de salida de los ciclos. Por ejemplo, `n - PISO(n/2)` es Θ(n), mientras que `n - 2·PISO(n/2)` (que vale 0 para `n` par) es sólo O(1). Redondear un argumento que no crece (`PISO(1/n)`) puede dar 0, así que deja una cota superior.
 
-La comprobación de esquinas es ahora más estricta, también para los valores de salida. Que todas las esquinas tengan el mismo orden ya no basta. Cada una debe ser ajustada y no negativa. Si el orden es constante, cada esquina debe ser además una constante positiva, porque el clasificador también llama Θ(1) al 0.
+La comprobación de esquinas, también para los valores de salida, no se conforma con que todas tengan el mismo orden: cada una debe ser ajustada y no negativa. Si el orden es constante, cada esquina debe ser además una constante positiva, porque el clasificador también llama Θ(1) al 0.
 
 **Mínimos de medidas incomparables.** `min(n, m)` no tiene un orden único. El clasificador elige la primera alternativa mínima y deja explícito el supuesto que la hace mínima: Θ(n) si `m - n >= 0`. El resultado se informa como condicionado, en vez de O(?). `max(n, m)` sigue siendo Θ(n + m) sin supuestos.
 
@@ -241,7 +243,7 @@ Las pruebas de [`asymptotic.algebra.test.js`](../../test/asymptotic.algebra.test
 
 ### Escrituras que alargan un arreglo, variables locales y parámetros de valor
 
-**Escrituras que alargan un arreglo.** El runtime agranda un arreglo al escribir en `A[LONG(A)]` o más allá. `mientras i < LONG(A)` y `para i = 0 hasta LONG(A) - 1` vuelven a evaluar `LONG(A)` en cada vuelta, así que un cuerpo que alarga `A` puede no terminar. Antes se suponía que toda escritura caía dentro del arreglo y se afirmaba Θ(n).
+**Escrituras que alargan un arreglo.** El runtime agranda un arreglo al escribir en `A[LONG(A)]` o más allá. `mientras i < LONG(A)` y `para i = 0 hasta LONG(A) - 1` vuelven a evaluar `LONG(A)` en cada vuelta, así que un cuerpo que alarga `A` puede no terminar.
 
 - **Hechos** ([`FactContext.js`](../../src/complex/scenario/FactContext.js), `mayGrowArray`): una escritura `A[e] = v` conserva lo que se sabe de `LONG(A)` sólo si los hechos demuestran `e < LONG(A)`. Para eso se suman hasta dos hechos, por ejemplo `i ≤ j - 1` y `j ≤ LONG(A) - 1`. En un ciclo, Houdini sólo conserva un hecho sobre `LONG(A)` si todas las escrituras de la vuelta quedan dentro; por inducción, la longitud no cambia.
 - **Conteo** (`CostAnalysisVisitor.withoutGrowingBound`): un ciclo cuya guarda menciona `LONG(A)` y cuyo cuerpo puede alargar `A` (directamente, con `leer A[i]` o con una llamada) no tiene conteo (`CLRS_ITERATION_BOUND_MUTATED`).
@@ -251,12 +253,14 @@ Las pruebas de [`asymptotic.algebra.test.js`](../../test/asymptotic.algebra.test
 
   Quien llama debe demostrar esas obligaciones con sus propios hechos: `PON(A, i)` con `i < LONG(A)` es segura y `PON(A, i + 1)` no. Si una función sólo queda dentro con una precondición entre dos parámetros, el efecto tiene una versión con ella. PARTICION con `p ≤ r` exige `r < LONG(A)`; con `p > r` escribe en `A[p]`. Cada función supone sus propias obligaciones al entrar y las conserva, así que el punto fijo sólo crece y converge: QUICKSORT exige `r < LONG(A)`. Los rangos de retorno (`q = PARTICION(…)` está en `[p, r]`) entran como hechos en este cálculo.
 
-**Variables locales sin valor conocido** (`CostTreeClassification.unresolvedLocalSymbols`). Un costo que depende de una variable local cuyo valor no se conoce no se expresa con las entradas, aunque la variable se llame como una medida. Es el caso de un valor leído (`leer k`) o de un elemento de un arreglo. Su orden es desconocido (`CLRS_ASYMPTOTIC_INTERNAL_SYMBOL_UNRESOLVED`), incluso si la variable queda dominada: `n + log k` no es O(n) si `k` puede ser cualquier valor. Antes `O(log k)` se aceptaba porque `k` era uno de los nombres genéricos de medida.
+**Variables locales sin valor conocido** (`CostTreeClassification.unresolvedLocalSymbols`). Un costo que depende de una variable local cuyo valor no se conoce no se expresa con las entradas, aunque la variable se llame como una medida. Es el caso de un valor leído (`leer k`) o de un elemento de un arreglo. Su orden es desconocido (`CLRS_ASYMPTOTIC_INTERNAL_SYMBOL_UNRESOLVED`), incluso si la variable queda dominada: `n + log k` no es O(n) si `k` puede ser cualquier valor, aunque `k` sea uno de los nombres genéricos de medida.
 
 - Los argumentos de llamadas a funciones del usuario los resuelve la resolución de llamadas, con las alternativas de cada camino. Por eso cuentan sólo si el orden nombra la variable.
 - La `n` de un orden puede ser el alias de `LONG(A)`: sólo cuenta si la expresión usa la variable local.
 
-**Parámetros de valor** (`InputWitness.analyzeFunctionInputs`). Antes todo parámetro escalar que no fuera un escalar libre ni una bandera era una medida que crece. En `G(n, m, x)` con `si x > 0`, la guarda se suponía siempre verdadera y el mejor caso salía Θ(n) sin condiciones. Ahora sólo son medidas (`sizeParameters`) los parámetros que actúan como tamaño; los demás (`valueParameters`) reciben valores de los testigos a ambos lados. El mejor caso de G es Θ(n) bajo el supuesto `m - n >= 0`. El mínimo de alternativas incomparables ya no repite alternativas del mismo orden, y escribe su supuesto con los órdenes (`m - n >= 0`) en vez de con los costos completos.
+**Parámetros de valor** (`InputWitness.analyzeFunctionInputs`). Sólo son medidas (`sizeParameters`) los parámetros que actúan como tamaño; los demás (`valueParameters`) reciben valores de los testigos a ambos lados de sus comparaciones en vez de suponerse crecientes. En `G(n, m, x)` con `si x > 0`, la guarda no se supone siempre verdadera: el mejor caso de G es Θ(n) bajo el supuesto `m - n >= 0`. El mínimo de alternativas incomparables ya no repite alternativas del mismo orden, y escribe su supuesto con los órdenes (`m - n >= 0`) en vez de con los costos completos.
+
+Un literal de arreglo pertenece a la expresión que lo contiene y no crea por sí mismo una dimensión asintótica variable: su cantidad de elementos está escrita en la fuente. `CostAnalysisVisitor` conserva el costo local de la instrucción y recorre el literal completo para incorporar llamadas anidadas, incluidas las ubicadas dentro de matrices. Cuando el dominio no puede demostrar la relación entre una colección y una medida de entrada, mantiene el valor simbólico desconocido en lugar de inferir una complejidad a partir de su forma visual.
 
 ### Semántica entera y no terminación
 
@@ -270,7 +274,46 @@ Las pruebas de [`asymptotic.algebra.test.js`](../../test/asymptotic.algebra.test
 
 En recurrencias, una llamada `F(PISO(m / b))` con b > 1 lleva cualquier entero positivo a otro menor y no negativo. Por eso un caso base exacto `m == 0` es compatible con la medida, como ya lo era con `F(m - 1)`. Una guarda de residuo `m % c == d`, con 0 ≤ d < c, se cumple tanto como su negación para medidas arbitrariamente grandes y no acota la recursión. Esto resuelve, por ejemplo, la exponenciación rápida.
 
-Dos expresiones idénticas sólo prueban igualdad si denotan un valor definido (`denotesDefiniteValue`). Dos lecturas desconocidas de un arreglo (`A[i] == A[j]`), dos llamadas a `ALEAT` o dos resultados de funciones del usuario no se consideran iguales. Antes de esta regla, un ciclo anidado con `si A[i] == A[j] retornar` se contaba como una sola iteración.
+Dos expresiones idénticas sólo prueban igualdad si denotan un valor definido (`denotesDefiniteValue`). Dos lecturas desconocidas de un arreglo (`A[i] == A[j]`), dos llamadas a `ALEAT` o dos resultados de funciones del usuario no se consideran iguales. Sin esta regla, un ciclo anidado con `si A[i] == A[j] retornar` se contaría como una sola iteración.
+
+### Presentación: cotas por escenario, costo en línea e informe
+
+[`ScenarioBounds.js`](../../src/complex/report/ScenarioBounds.js) es la única fuente de la conclusión de cada escenario: el informe (`ComplexityReportBuilder`) y la cabecera de la función en el editor la toman de `describeScenarioBounds`, así que nunca discrepan. Una prueba recorre el catálogo y lo comprueba. Por escenario conserva:
+
+- **La afirmación**: Θ, O, Ω o no determinado, con sus condiciones. Es la misma regla de alcance de antes (`presentComplexityResult`).
+- **La mejor cota verdadera disponible** cuando no hay Θ. El mejor caso nunca cuesta más que el peor, así que toma su O como techo. El peor nunca cuesta menos que el mejor, así que toma su Ω como piso, salvo que sea constante. Quicksort: el mejor caso queda entre Ω(n log n) y O(n²); el peor caso del montículo, entre Ω(n) y O(n log n).
+- **La entrada testigo** que realiza el escenario (`witnesses` del análisis por escenario). La registra `CostTreeClassification` al demostrar la cota con testigos. Si toda ejecución tiene el mismo orden, el costo no depende de los valores y no se nombra ningún testigo.
+- **La regla** que decidió la cota (`rules`), por ejemplo:
+  - una entrada testigo;
+  - la cota inferior de toda ejecución;
+  - la recurrencia con un testigo;
+  - el pivote libre;
+  - el encierro por el mejor caso;
+  - el método de una recurrencia (teorema maestro, raíz característica, Lamé…);
+  - el conteo de iteraciones del código.
+
+[`CostLinePresentation.js`](../../src/complex/report/CostLinePresentation.js) produce el texto y el hover de cada línea del editor; `DecoratorProvider` sólo los dibuja.
+
+- **Declaración de una función:** muestra los órdenes de sus escenarios (`Θ(1) │ Θ(n)`), o uno solo si coinciden. El hover agrega la regla, el testigo y las funciones de costo completas. En una recursión, el `n` del orden es la medida de la recursión, no la longitud de un arreglo: el hover y el informe la nombran (`LONG(A) - i`, `r - p + 1`, `(n + 1)/(i + 1)`, `b`) con `measureLabel` de `ScenarioBounds`, salvo que la medida ya se llame `n`.
+- **Estructuras de control** (`si`, `sino si`, `sino`, `para`, `mientras`): muestran sólo los órdenes de su mejor y su peor ejecución, `Θ(1) │ Θ(j)` o uno solo si coinciden. El costo completo va al hover.
+  - Los órdenes (`lineOrders`) los calcula `CostTreeClassification` con las cotas de toda ejecución (`executionBounds.none`), en los símbolos de la propia línea; `LONG(A)` se escribe con su alias.
+  - Un extremo es Θ si su orden es ajustado y alguna entrada testigo lo alcanza (comparando órdenes, no expresiones). Si no, el mejor caso queda como Ω y el peor como O. Si el piso y el techo tienen el mismo orden ajustado, toda ejecución lo tiene.
+  - Una estructura que contiene la llamada recursiva toma los órdenes de la función: cuando se ejecuta, cuesta lo que la recursión.
+- **Ciclo con vueltas que dependen de los datos:** el hover lo escribe con `t_j`, donde `j` es la variable del `para` que lo contiene, por ejemplo `c + 3c·t_j` con `t_j` entre `0` y `max(0, j)`. Las vueltas por oráculo se guardan en `executionIterations`. La forma con `t_j` sólo se usa si, al sustituir las vueltas del mejor caso, reproduce exactamente su costo.
+- **Invocación de funciones del usuario:** conserva su costo en línea (`c + TFIB(n - 1) + TFIB(n - 2)`), y el hover da los órdenes de cada función llamada.
+  - El valor que devolvió una llamada (`salida(PARTICION@16:13, p, r)`) se escribe `⟨PARTICION⟩`, y el hover da su rango.
+- **Instrucciones simples:** conservan su costo operacional (`c`, `2c`).
+- **Lo desconocido:** se muestra como `?` con un código breve (`? ITERATION_BOUND_MUTATED`). El hover da el motivo del catálogo, con las causas específicas antes que el costo desconocido genérico que propagan. Las condiciones de un resultado condicionado se escriben entre corchetes: `Θ(log k) [k > 1]`.
+
+Cada instrucción del código recibe una sola decoración. Al normalizar los retornos tempranos de una recursión, `si … retornar` seguido de más instrucciones pasa a ser un `si … sino`. Si el código no escribía ese `sino`, la rama sintética queda marcada como `implicit`: no tiene línea propia y abarca las instrucciones que siguen, que conservan sus ubicaciones (no toma la del `si`). Las copias de una instrucción en varias ramas comparten su ubicación: se combinan en `lineOrders` (mínimo de los pisos, máximo de los techos) y se decoran una vez.
+
+La presentación respeta el límite del informe: no simplifica ni sustituye con el álgebra del análisis. Compara costos con la forma en línea de [`CostExpressionDisplay.js`](../../src/complex/algebra/CostExpressionDisplay.js) (`displayKey`), que ya no depende del canonicalizador.
+
+En el informe, cada escenario muestra además la mejor cota disponible, la entrada testigo, la regla y, en una recursión, qué es el `n` del orden (`bounds` en cada escenario serializado).
+
+El informe se construye en `ComplexityReportBuilder` y se presenta mediante `frontend/src/report/`. El constructor sólo lee el resultado: no recibe el AST, no ejecuta el programa y no vuelve a clasificar. Los metadatos de análisis siguen fuera del JSON histórico del costo. Incluye mejor/peor caso, LaTeX, grafo local, condiciones, cadena interprocedimental y una gráfica adaptativa de crecimiento para cada escenario. El perfil asintótico parte del origen, emplea una escala verde–naranja según la complejidad demostrada y deja el lienzo sin curva cuando el orden es desconocido.
+
+`ComplexityReportController` mantiene una única sesión por informe enlazado. Si el foco está en el propio Webview y ya no existe un editor de texto activo, ejecutar de nuevo `CLRS.showComplexityReport` revela y actualiza el panel existente en su grupo actual, en lugar de crear otra pestaña o devolver un falso error de documento ausente. La sesión puede adoptar otra instancia visible del mismo documento sin perder su URI ni sus listeners.
 
 ### Banco de referencia y oráculo empírico
 
@@ -278,7 +321,7 @@ El catálogo de referencia mide cuántos algoritmos analiza correctamente el mó
 
 | Pieza | Responsabilidad |
 |---|---|
-| [`complexity-reference-catalog.js`](../../test/fixtures/complexity-reference-catalog.js) | 83 algoritmos (recorridos, ordenamientos, búsquedas, divide y vencerás, recursión, programación dinámica, grafos) con su Θ conocido de mejor y peor caso, entradas que realizan cada caso y el bloque del plan que debe resolverlos. |
+| [`complexity-reference-catalog.js`](../../test/fixtures/complexity-reference-catalog.js) | 83 algoritmos (recorridos, ordenamientos, búsquedas, divide y vencerás, recursión, programación dinámica, grafos) con su Θ conocido de mejor y peor caso, las entradas que realizan cada caso y una nota con el motivo de lo que sigue abierto. |
 | [`EmpiricalComplexityOracle.js`](../../test/support/EmpiricalComplexityOracle.js) | Compila la función con el generador JavaScript real y la ejecuta en el proceso de pruebas. Cada marcador de ubicación (instrucción, condición o incremento de ciclo) es un paso, la misma unidad que el costo `c` por línea. Un presupuesto de pasos permite contrastar también la no terminación. |
 | [`AsymptoticNotation.js`](../../test/support/AsymptoticNotation.js) | Interpreta las notaciones del analizador y del catálogo y las evalúa en escala logarítmica para comparar órdenes, incluidos los exponenciales y factoriales. |
 | [`complexity-reference-baseline.json`](../../test/fixtures/complexity-reference-baseline.json) | Resultado registrado del analizador para cada entrada y el tablero resumido. |
@@ -347,46 +390,31 @@ Con las variables elegidas en ramas aparecieron tres defectos más, anteriores a
 
 Con el código anterior, el generador ampliado encuentra 4 programas con afirmaciones falsas entre las primeras 300 semillas. Después de las correcciones, 3000 programas (1500 con ciclos y 1500 recursivos) no dieron ninguna contradicción.
 
-Un literal de arreglo pertenece a la expresión que lo contiene y no crea por sí mismo una dimensión asintótica variable: su cantidad de elementos está escrita en la fuente. `CostAnalysisVisitor` conserva el costo local de la instrucción y recorre el literal completo para incorporar llamadas anidadas, incluidas las ubicadas dentro de matrices. Cuando el dominio no puede demostrar la relación entre una colección y una medida de entrada, mantiene el valor simbólico desconocido en lugar de inferir una complejidad a partir de su forma visual.
+### Casos abiertos
 
-### Presentación: cotas por escenario, costo en línea e informe
+El catálogo tiene 72 de 83 entradas con Θ correcto en ambos escenarios y ninguna afirmación falsa. Las 11 restantes reciben la mejor información verdadera disponible; cada una tiene en el catálogo una nota con su motivo.
 
-[`ScenarioBounds.js`](../../src/complex/report/ScenarioBounds.js) es la única fuente de la conclusión de cada escenario: el informe (`ComplexityReportBuilder`) y la cabecera de la función en el editor la toman de `describeScenarioBounds`, así que nunca discrepan. Una prueba recorre el catálogo y lo comprueba. Por escenario conserva:
+| Entrada | Mejor / peor caso | Qué falta |
+|---|---|---|
+| Hundimiento iterativo y recursivo | Θ(1) / O(log n) | La Ω del peor caso necesita un montículo testigo que sobreviva a los intercambios: los testigos ordenados no se usan cuando el arreglo se reescribe. |
+| Ordenamiento por montículo | Θ(n) / O(n log n) | Lo mismo para cada hundimiento de la fase de extracción. |
+| Quicksort | Ω(n log n) / O(n²) | Afirmar Θ exige demostrar que existen pivotes extremos (arreglo ordenado) y equilibrados. |
+| Búsqueda en anchura (matriz) | Θ(n) / O(n²) | La Ω del peor caso exige demostrar que todos los vértices entran a la cola. |
+| MCD iterativo y recursivo | O(log b) / O(log b) | El mejor caso Θ(1) (`b` divide a `a`) necesita un testigo relacional que evalúe el residuo; la Ω del peor caso, pares de Fibonacci. |
+| Criba de Eratóstenes | O(n log n) / O(n log n) | Θ(n log log n) exige saber que las marcas son exactamente los primos (Mertens). |
+| Burbuja con bandera | Θ(n) / O(?) | Acotar las pasadas es un argumento de corrección del ordenamiento: cada pasada fija un elemento. |
+| Mochila 0/1 | Ω(n + W) / O(?) | El límite del ciclo interno depende de los datos (`P[i]`). |
+| Permutaciones | O(?) / O(?) | `T(m) = (m - 1)·T(m - 1) + Θ(m)` con un caso base Θ(n) en un parámetro que no es la medida. |
 
-- **La afirmación**: Θ, O, Ω o no determinado, con sus condiciones. Es la misma regla de alcance de antes (`presentComplexityResult`).
-- **La mejor cota verdadera disponible** cuando no hay Θ. El mejor caso nunca cuesta más que el peor, así que toma su O como techo. El peor nunca cuesta menos que el mejor, así que toma su Ω como piso, salvo que sea constante. Quicksort: el mejor caso queda entre Ω(n log n) y O(n²); el peor caso del montículo, entre Ω(n) y O(n log n).
-- **La entrada testigo** que realiza el escenario (`witnesses` del análisis por escenario). La registra `CostTreeClassification` al demostrar la cota con testigos. Si toda ejecución tiene el mismo orden, el costo no depende de los valores y no se nombra ningún testigo.
-- **La regla** que decidió la cota (`rules`), por ejemplo:
-  - una entrada testigo;
-  - la cota inferior de toda ejecución;
-  - la recurrencia con un testigo;
-  - el pivote libre;
-  - el encierro por el mejor caso;
-  - el método de una recurrencia (teorema maestro, raíz característica, Lamé…);
-  - el conteo de iteraciones del código.
+Fuera del catálogo quedan límites generales, documentados en sus secciones:
 
-[`CostLinePresentation.js`](../../src/complex/report/CostLinePresentation.js) produce el texto y el hover de cada línea del editor; `DecoratorProvider` sólo los dibuja.
-
-- **Declaración de una función:** muestra los órdenes de sus escenarios (`Θ(1) │ Θ(n)`), o uno solo si coinciden. El hover agrega la regla, el testigo y las funciones de costo completas.
-- **Estructuras de control** (`si`, `sino si`, `sino`, `para`, `mientras`): muestran sólo los órdenes de su mejor y su peor ejecución, `Θ(1) │ Θ(j)` o uno solo si coinciden. El costo completo va al hover.
-  - Los órdenes (`lineOrders`) los calcula `CostTreeClassification` con las cotas de toda ejecución (`executionBounds.none`), en los símbolos de la propia línea; `LONG(A)` se escribe con su alias.
-  - Un extremo es Θ si su orden es ajustado y alguna entrada testigo lo alcanza (comparando órdenes, no expresiones). Si no, el mejor caso queda como Ω y el peor como O. Si el piso y el techo tienen el mismo orden ajustado, toda ejecución lo tiene.
-  - Una estructura que contiene la llamada recursiva toma los órdenes de la función: cuando se ejecuta, cuesta lo que la recursión.
-- **Ciclo con vueltas que dependen de los datos:** el hover lo escribe con `t_j`, donde `j` es la variable del `para` que lo contiene, por ejemplo `c + 3c·t_j` con `t_j` entre `0` y `max(0, j)`. Las vueltas por oráculo se guardan en `executionIterations`. La forma con `t_j` sólo se usa si, al sustituir las vueltas del mejor caso, reproduce exactamente su costo.
-- **Invocación de funciones del usuario:** conserva su costo en línea (`c + TFIB(n - 1) + TFIB(n - 2)`), y el hover da los órdenes de cada función llamada.
-  - El valor que devolvió una llamada (`salida(PARTICION@16:13, p, r)`) se escribe `⟨PARTICION⟩`, y el hover da su rango.
-- **Instrucciones simples:** conservan su costo operacional (`c`, `2c`).
-- **Lo desconocido:** se muestra como `?` con un código breve (`? ITERATION_BOUND_MUTATED`). El hover da el motivo del catálogo, con las causas específicas antes que el costo desconocido genérico que propagan. Las condiciones de un resultado condicionado se escriben entre corchetes: `Θ(log k) [k > 1]`.
-
-Cada instrucción del código recibe una sola decoración. Al normalizar los retornos tempranos de una recursión, `si … retornar` seguido de más instrucciones pasa a ser un `si … sino`. Si el código no escribía ese `sino`, la rama sintética queda marcada como `implicit`: no tiene línea propia y abarca las instrucciones que siguen, que conservan sus ubicaciones. Antes tomaba la ubicación del `si` y su costo se mostraba en esa línea. Las copias de una instrucción en varias ramas comparten su ubicación: se combinan en `lineOrders` (mínimo de los pisos, máximo de los techos) y se decoran una vez.
-
-La presentación respeta el límite del informe: no simplifica ni sustituye con el álgebra del análisis. Compara costos con la forma en línea de [`CostExpressionDisplay.js`](../../src/complex/algebra/CostExpressionDisplay.js) (`displayKey`), que ya no depende del canonicalizador.
-
-En el informe, cada escenario muestra además la mejor cota disponible, la entrada testigo y la regla (`bounds` en cada escenario serializado).
-
-El informe se construye en `ComplexityReportBuilder` y se presenta mediante `frontend/src/report/`. El constructor sólo lee el resultado: no recibe el AST, no ejecuta el programa y no vuelve a clasificar. Los metadatos de análisis siguen fuera del JSON histórico del costo. Incluye mejor/peor caso, LaTeX, grafo local, condiciones, cadena interprocedimental y una gráfica adaptativa de crecimiento para cada escenario. El perfil asintótico parte del origen, emplea una escala verde–naranja según la complejidad demostrada y deja el lienzo sin curva cuando el orden es desconocido.
-
-`ComplexityReportController` mantiene una única sesión por informe enlazado. Si el foco está en el propio Webview y ya no existe un editor de texto activo, ejecutar de nuevo `CLRS.showComplexityReport` revela y actualiza el panel existente en su grupo actual, en lugar de crear otra pestaña o devolver un falso error de documento ausente. La sesión puede adoptar otra instancia visible del mismo documento sin perder su URI ni sus listeners.
+- las filas de una matriz recorridas con `LONG(M[i])`, que no tienen una medida propia;
+- una bandera que corta un ciclo (`encontrado = VERDAD`) en lugar de `retornar`;
+- dos actualizaciones distintas de la variable de control en un mismo ciclo (paso par o impar);
+- casos base por igualdad que deben cubrir todos los valores (`n == 0` y `n == 1` con `F(n - 2)`);
+- el mejor caso de una recursión sin salidas tempranas cuyo trabajo local depende de los datos;
+- la construcción del montículo (`HUNDIR(A, i, n)` con `i` variable), cuyo costo es un cociente que el clasificador no acota;
+- listas de adyacencia y búsqueda en profundidad recursiva, cuyo argumento de conteo necesitaría el rango de un dato o una medida de casillas sin marcar.
 
 ---
 

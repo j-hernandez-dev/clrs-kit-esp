@@ -155,7 +155,8 @@ export const reportPreviewFixture = {
                 rule: {
                     code: "recurrence:variable-split",
                     label: "pivote libre: reparto más desigual"
-                }
+                },
+                measure: "r - p + 1"
             }
         ),
         assumptions: [

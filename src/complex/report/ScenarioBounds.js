@@ -49,6 +49,13 @@ export function describeScenarioBounds(node) {
         node.functionCostSummary?.directRecursion?.worst ||
         node.functionCallComponent?.mutual
     );
+    const measure = recursive
+        ? measureLabel(
+            node.recurrenceAnalysis?.measure ??
+            node.bestRecurrenceAnalysis?.measure ??
+            null
+        )
+        : null;
 
     return Object.freeze({
         best: finishScenario({
@@ -57,7 +64,8 @@ export function describeScenarioBounds(node) {
             other: worst,
             witness: analysis.witnesses?.best ?? null,
             rule: analysis.rules?.best ?? null,
-            recursive
+            recursive,
+            measure
         }),
         worst: finishScenario({
             name: "worst",
@@ -65,9 +73,81 @@ export function describeScenarioBounds(node) {
             other: best,
             witness: analysis.witnesses?.worst ?? null,
             rule: analysis.rules?.worst ?? null,
-            recursive
+            recursive,
+            measure
         })
     });
+}
+
+/**
+ * En una recursión, `n` nombra su medida: lo que falta de un arreglo
+ * (`LONG(A) - i`), un intervalo (`r - p + 1`), un índice que crece
+ * (`(n + 1)/(i + 1)`) o un parámetro con otro nombre. Sin esta aclaración,
+ * `Θ(n)` se leería como la longitud del arreglo. Devuelve `null` si la
+ * medida ya se llama `n`.
+ */
+export function measureLabel(measure) {
+    if (measure == null) {
+        return null;
+    }
+
+    let label = null;
+
+    switch (measure.kind) {
+        case "parameter":
+            label = measure.parameter ?? null;
+            break;
+        case "interval":
+            label = `${measure.upper} - ${measure.lower} + 1`;
+            break;
+        case "length":
+            label = `LONG(${measure.array}) - ${measure.index}`;
+            break;
+        case "growth": {
+            const bound = measure.boundArray == null
+                ? measure.bound
+                : `LONG(${measure.boundArray})`;
+
+            label = `(${bound} + 1)/(${measure.index} + 1)`;
+            break;
+        }
+        default:
+            label = affineLabel(measure.affine);
+    }
+
+    return label == null || label === "n" ? null : label;
+}
+
+function affineLabel(affine) {
+    if (affine?.coefficients == null) {
+        return null;
+    }
+
+    const terms = Object.entries(affine.coefficients)
+        .filter(([, value]) => value !== 0)
+        .map(([name, value], index) => {
+            const magnitude = Math.abs(value) === 1 ? name : `${Math.abs(value)}${name}`;
+
+            return index === 0
+                ? (value < 0 ? `-${magnitude}` : magnitude)
+                : (value < 0 ? `- ${magnitude}` : `+ ${magnitude}`);
+        });
+
+    if (terms.length === 0) {
+        return null;
+    }
+
+    const constant = affine.constant ?? 0;
+
+    if (constant !== 0) {
+        terms.push(constant < 0 ? `- ${Math.abs(constant)}` : `+ ${constant}`);
+    }
+
+    return terms.join(" ");
+}
+
+function mentionsMeasure(notation) {
+    return /\bn\b/u.test(String(notation ?? ""));
 }
 
 /**
@@ -200,7 +280,8 @@ function finishScenario({
     other,
     witness,
     rule,
-    recursive
+    recursive,
+    measure = null
 }) {
     const kind = own.presented.kind;
     let lower = sideOf(own, "lower");
@@ -278,7 +359,14 @@ function finishScenario({
                 : Object.freeze({
                     code: ruleCode,
                     label: ruleLabel(ruleCode)
-                })
+                }),
+        // Qué es `n` si la conclusión lo usa y la función es recursiva.
+        measure:
+            measure != null &&
+            [own.presented.notation, lower?.notation, upper?.notation]
+                .some(mentionsMeasure)
+                ? measure
+                : null
     });
 }
 

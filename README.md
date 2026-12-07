@@ -84,7 +84,7 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 
 <a id="estado-actual"></a>
 
-# **⚙️ Estado actual (versión 2.0.6)**
+# **⚙️ Estado actual (versión 2.1.0)**
 
 ## **Lenguaje de programación**
 - Analizador lexicográfico, analizador sintáctico y analizador semántico.
@@ -113,8 +113,8 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 - Inicio guiado nativo, creación de proyectos e inicio contextual para descubrir las herramientas según el estado del proyecto.
 - Soporte de integración con Copilot CLI y Copilot chat.
 ## **Herramientas de aprendizaje integradas a VS Code**
-- Visualizador en línea y en tiempo real de costo algorítmico.
-- Informe interactivo de complejidad algorítmica, clasificación asintótica, mejor y peor caso, navegación al código, cadena de llamadas y alcance explícito de cada conclusión.
+- Visualizador en línea y en tiempo real de costo algorítmico, con los órdenes de mejor y peor caso de cada función y estructura de control y su explicación al pasar el cursor.
+- Informe interactivo de complejidad algorítmica, clasificación asintótica, mejor y peor caso con su entrada testigo y su regla, navegación al código, cadena de llamadas y alcance explícito de cada conclusión.
 - Visualizador en tiempo real de diagrama de flujo, con minimapa interactivo, temas visuales, sincronización bidireccional y reproducción paso a paso de ejecución.
 - Edición visual del código desde el diagrama mediante figuras y flechas seleccionables.
 - Exportación de diagramas de flujo en formato SVG.
@@ -1236,6 +1236,7 @@ FIB(n)                                  ⟶ Θ(1.618034^n)
 - Las condiciones de un resultado condicionado aparecen entre corchetes: `Θ(log k) [k > 1]`.
 - `?` seguido de un código breve indica un costo que no pudo determinarse (por ejemplo, `? ITERATION_BOUND_MUTATED`).
 - `⟨PARTICION⟩` es el valor que devolvió una llamada a `PARTICION`.
+- En una función recursiva, el `n` del orden es la medida de la recursión: lo que falta del arreglo (`LONG(A) - i`), el tamaño del intervalo (`r - p + 1`) o el parámetro que disminuye. El hover lo indica.
 
 Al pasar el cursor sobre un costo se explica de dónde sale:
 
@@ -1290,6 +1291,14 @@ mientras i > 1
 ```
 
 El número de iteraciones crece logarítmicamente.
+
+#### **Varias condiciones o caminos**
+
+También reconoce ciclos cuya guarda combina condiciones (`mientras i < n y A[i] != x`) o cuyos caminos actualizan variables distintas, siempre que cada vuelta acerque una medida a su límite: búsquedas binarias, dos punteros, la mezcla de dos arreglos ordenados o el hundimiento en un montículo.
+
+En una búsqueda en anchura, el final de la cola crece dentro del ciclo, pero sólo al marcar un vértice como visitado por primera vez. Por eso cada vértice entra a la cola una sola vez y el ciclo da a lo sumo `n + 1` vueltas.
+
+#### **Redondeos**
 
 También se reconocen algunas transformaciones equivalentes:
 
@@ -1348,6 +1357,8 @@ El análisis conserva:
 * el costo transferido entre funciones.
 
 Los parámetros que no participan en la complejidad no afectan innecesariamente el resultado.
+
+Si el mejor o el peor caso de la función llamada sólo tiene una cota (O u Ω), quien la llama la hereda, salvo que su propio trabajo decida el orden.
 
 ---
 
@@ -1433,20 +1444,35 @@ donde `n` representa el tamaño de `A` y `m` el tamaño de `B`.
 
 ## **Complejidades reconocidas**
 
-El analizador puede determinar automáticamente muchas familias comunes:
+El analizador se mide con un catálogo de 83 algoritmos de CLRS y de los cursos. Obtiene Θ correcto en el mejor y el peor caso en 72 de ellos y no hace ninguna afirmación falsa; los demás reciben la mejor cota que puede demostrar.
 
-| Complejidad      |   Soporte  | Ejemplo típico                                  |
-| ---------------- | :--------: | ----------------------------------------------- |
-| **O(1)**         |      ✅     | Operaciones constantes                          |
-| **O(n)**         |      ✅     | Recorrido de un arreglo                         |
-| **O(n²)**        |      ✅     | Dos ciclos anidados                             |
-| **O(n³)**        |      ✅     | Tres ciclos anidados                            |
-| **O(nᵏ)**        |      ✅     | Número fijo de ciclos anidados                  |
-| **O(log n)**     |      ✅     | División repetida del tamaño                    |
-| **O(n log n)**   |      ✅     | Combinación de trabajo lineal y logarítmico     |
-| **O(2ⁿ)**        |      ✅     | Algunas recurrencias con ramificación constante |
-| **O(n!)**        |      ✅     | Algunas recurrencias con ramificación variable  |
-| **Recurrencias** | ⚠️ Parcial | Depende de que la estructura pueda demostrarse  |
+| Familia | Ejemplos | Mejor caso │ peor caso |
+| ------- | -------- | ---------------------- |
+| **Recorridos** | suma, máximo, sumas de prefijos, Horner, Kadane, dos punteros | Θ(n) |
+| **Búsquedas** | lineal, con centinela, en escalera | Θ(1) │ Θ(n) |
+| | binaria, iterativa o recursiva | Θ(1) │ Θ(log n) |
+| **Ordenamientos cuadráticos** | inserción | Θ(n) │ Θ(n²) |
+| | selección, burbuja | Θ(n²) |
+| **Divide y vencerás** | ordenamiento por mezcla | Θ(n log n) |
+| | Karatsuba, Strassen | Θ(n^1.58), Θ(n^2.81) |
+| | quicksort | Ω(n log n) │ O(n²) |
+| **Montículos** | hundimiento iterativo o recursivo | Θ(1) │ O(log n) |
+| | ordenamiento por montículo | Θ(n) │ O(n log n) |
+| **Ciclos anidados** | triangulares, tríos ordenados, matrices, Floyd–Warshall | Θ(n²), Θ(n³) |
+| **Programación dinámica** | subsecuencia común más larga | Θ(n·m) |
+| **Logarítmicos** | mitades, duplicaciones, dígitos, potencia rápida | Θ(log n) |
+| | cuadrados repetidos, raíz recursiva | Θ(log log n) |
+| | raíz entera | Θ(√n) |
+| **Sumatorias** | serie armónica | Θ(n log n) |
+| | criba de Eratóstenes | O(n log n) |
+| **Recursión** | factorial, suma recursiva por índice | Θ(n) |
+| | búsqueda y palíndromo recursivos por índice | Θ(1) │ Θ(n) |
+| | Hanói, subconjuntos, Fibonacci | Θ(2ⁿ), Θ(φⁿ) |
+| | Euclides | O(log b) |
+| | `n` llamadas por nivel | Θ(n!) |
+| **Grafos** | búsqueda en anchura sobre matriz de adyacencia | Θ(n) │ O(n²) |
+
+Quedan sin determinar, por ejemplo, el peor caso de la burbuja con bandera (acotar las pasadas es un argumento de corrección), la mochila 0/1 (el ciclo interno depende de los datos) y las permutaciones. La documentación técnica lista los casos abiertos con su motivo.
 
 ## **Sumatorias y ciclos dependientes**
 
@@ -1489,6 +1515,15 @@ T(√n)
 
 y algunas estructuras más complejas.
 
+Para demostrar que una recursión termina, busca una medida que disminuya en cada llamada:
+
+* un parámetro (`n - 1`, `PISO(n / 2)`);
+* el tamaño de un intervalo (`r - p + 1` en la búsqueda binaria recursiva);
+* lo que falta de un arreglo (`LONG(A) - i` en `F(A, i + 1)`);
+* un índice que al menos se duplica hasta una cota (el hundimiento recursivo en un montículo).
+
+Con el rango del valor que devuelve `PARTICION` también demuestra que quicksort termina.
+
 Según el caso, puede utilizar métodos como:
 
 | Método                     | Uso principal                                           |
@@ -1498,6 +1533,8 @@ Según el caso, puede utilizar métodos como:
 | **Akra–Bazzi**             | Algunas particiones desiguales                          |
 | **Raíces características** | Algunas recurrencias ramificadas                        |
 | **Productos factoriales**  | Recurrencias donde el número de llamadas depende de `n` |
+| **Pivote libre**           | Particiones que dependen de los datos, como quicksort   |
+| **Teorema de Lamé**        | El algoritmo de Euclides                                |
 
 Ejemplos que pueden reconocerse:
 
@@ -1588,12 +1625,14 @@ Cada resultado indica además si se trata de:
 * una cota conservadora;
 * un resultado no determinado.
 
-El analizador presenta una cota ajustada (Θ) en tres situaciones:
+El analizador presenta una cota ajustada (Θ) en estas situaciones:
 
 * **Ramas del mismo orden:** las ramas de un `si` tienen el mismo orden de crecimiento y ninguna sale con `retornar`. Por ejemplo, en el ordenamiento por selección cada comparación cuesta lo mismo tome la rama que tome, así que el algoritmo es Θ(n²) en ambos casos.
 * **Ciclos con número de iteraciones exacto:** un ciclo que puede terminar antes con `retornar` sólo admite una cota superior, porque podría hacer menos vueltas.
 * **El mejor caso encierra al peor:** el peor caso nunca es menor que el mejor. Si el mejor caso es Θ(f) y el peor es O(f), el peor también es Θ(f). Así se demuestra, por ejemplo, que las torres de Hanói son Θ(2ⁿ): para entradas grandes la recursión es inevitable.
 * **Entradas testigo:** el analizador prueba entradas concretas, como un arreglo con todos sus elementos iguales y un valor buscado igual o distinto a ellos, y calcula cuánto cuestan. Por ejemplo, en la búsqueda lineal, si el valor buscado está en la primera posición el algoritmo termina enseguida (mejor caso Θ(1)), y si no está recorre todo el arreglo (peor caso Θ(n)). En el ordenamiento por inserción, con un arreglo de elementos iguales el ciclo interno no se ejecuta, lo que da el mejor caso Θ(n).
+
+Cuando no puede demostrar Θ, el informe muestra entre qué Ω y qué O queda el escenario. Por ejemplo, el mejor caso de quicksort queda entre Ω(n log n) y O(n²).
 
 El mejor caso sólo elige una rama del `si` cuando alguna entrada puede tomarla. Si la condición depende de valores que calcula el propio algoritmo, el mejor caso se presenta como una cota inferior (Ω).
 

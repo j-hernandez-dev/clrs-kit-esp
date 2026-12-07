@@ -427,7 +427,8 @@ function serializeBounds(bound) {
         rule:
             bound.rule == null
                 ? null
-                : Object.freeze({ ...bound.rule })
+                : Object.freeze({ ...bound.rule }),
+        measure: bound.measure ?? null
     });
 }
 

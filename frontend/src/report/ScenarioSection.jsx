@@ -291,6 +291,20 @@ function ScenarioFacts({ bounds }) {
         );
     }
 
+    if (bounds.measure != null) {
+        facts.push(
+            <div
+                key="measure"
+                className="scenario-fact"
+            >
+                <dt>n en la recursión</dt>
+                <dd>
+                    <code>{bounds.measure}</code>
+                </dd>
+            </div>
+        );
+    }
+
     if (bounds.rule != null) {
         facts.push(
             <div

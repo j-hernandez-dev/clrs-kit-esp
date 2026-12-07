@@ -233,6 +233,70 @@ test("el costo en línea de la cabecera coincide con el informe en todo el catá
     }
 });
 
+test("en una recursión, el hover y el informe dicen qué es el n del orden", () => {
+    const cases = [
+        [
+            [
+                "SUMA(A[], i)",
+                "    si i >= LONG(A)",
+                "        retornar 0",
+                "    retornar A[i] + SUMA(A, i + 1)"
+            ],
+            "LONG(A) - i"
+        ],
+        [
+            [
+                "BUSCA(A[], x, p, r)",
+                "    si p > r",
+                "        retornar -1",
+                "    q = PISO((p + r) / 2)",
+                "    si A[q] == x",
+                "        retornar q",
+                "    si A[q] < x",
+                "        retornar BUSCA(A, x, q + 1, r)",
+                "    retornar BUSCA(A, x, p, q - 1)"
+            ],
+            "r - p + 1"
+        ],
+        [
+            [
+                "MCD(a, b)",
+                "    si b == 0",
+                "        retornar a",
+                "    retornar MCD(b, a % b)"
+            ],
+            "b"
+        ]
+    ];
+
+    for (const [source, measure] of cases) {
+        const report = analyze(source);
+        const header = presentCostLines(report).find(line => line.kind === "function");
+        const worst = new ComplexityReportBuilder().build(report).functions[0].worst;
+
+        assert.ok(
+            header.hover.includes(`el \`n\` del orden es la medida \`${measure}\``),
+            header.hover
+        );
+        assert.equal(worst.bounds.measure, measure, source[0]);
+    }
+
+    // Sin recursión, o si la medida ya se llama n, no hay nada que aclarar.
+    for (const source of [
+        INSERTION,
+        [
+            "FACTORIAL(n)",
+            "    si n <= 1",
+            "        retornar 1",
+            "    retornar n * FACTORIAL(n - 1)"
+        ]
+    ]) {
+        const header = presentCostLines(analyze(source)).find(line => line.kind === "function");
+
+        assert.doesNotMatch(header.hover, /del orden es la medida/u, source[0]);
+    }
+});
+
 class FakeMarkdown {
     constructor(value) {
         this.value = value;

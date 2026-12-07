@@ -154,8 +154,12 @@ function presentFunctionLine(node, context) {
         scenario?.worst ??
         node.costExpression ??
         null;
+    const measure = bounds.worst.measure ?? bounds.best.measure ?? null;
     const hover = [
         `**${name}**: mejor caso ${bounds.best.notation}, peor caso ${bounds.worst.notation}.`,
+        ...(measure == null
+            ? []
+            : ["", `En la recursión, el \`n\` del orden es la medida \`${measure}\`.`]),
         "",
         ...scenarioHover("Mejor caso", bounds.best),
         ...scenarioHover("Peor caso", bounds.worst),
