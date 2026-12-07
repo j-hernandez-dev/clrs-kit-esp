@@ -133,19 +133,35 @@ function analyzeNodeScenarios(
             best: bounded.rules.best ?? "constant"
         };
     }
-    const enclosed = encloseWorstCase(
+    const enclosure = encloseWorstCase(
         bestAnalysis,
         worstAnalysis,
         bounded.confidence
     );
+    const inherited = boundByCallees({
+        classifier,
+        node,
+        contexts,
+        confidence: enclosure.confidence
+    });
+    const enclosed = {
+        confidence: inherited.confidence,
+        evidence: [...enclosure.evidence, ...inherited.evidence]
+    };
     const rules = {
-        best: bounded.rules.best ?? recurrenceRule(bestRecurrence),
+        best:
+            inherited.rules.best ??
+            bounded.rules.best ??
+            recurrenceRule(bestRecurrence),
         worst:
-            enclosed.confidence.worst === "exact" &&
-            bounded.confidence.worst !== "exact"
-                ? "enclosure"
-                : bounded.rules.worst ??
-                    recurrenceRule(node.recurrenceAnalysis)
+            inherited.rules.worst ??
+            (
+                enclosed.confidence.worst === "exact" &&
+                bounded.confidence.worst !== "exact"
+                    ? "enclosure"
+                    : bounded.rules.worst ??
+                        recurrenceRule(node.recurrenceAnalysis)
+            )
     };
 
     return createScenarioAsymptoticAnalysis({
@@ -343,6 +359,170 @@ function boundByWitnesses({
         witnesses,
         rules
     };
+}
+
+/**
+ * Una función que llama a otra hereda la certeza del llamado. Su costo se
+ * compone con el orden del mejor o del peor caso del llamado, pero ese orden
+ * puede ser sólo una cota: G con una rama imposible tiene peor caso O(n), no
+ * Θ(n). Si quien llama lo afirmara exacto (`retornar G(A)`), afirmaría Θ(n)
+ * para un costo Θ(1).
+ *
+ * Cuando el escenario de quien llama es exacto y alguna llamada (fuera de su
+ * propia recursión) va a una función cuyo escenario no es exacto, se vuelve
+ * a clasificar el costo con esas llamadas reemplazadas por una constante
+ * (toda llamada cuesta al menos eso). Si el orden no cambia, esas llamadas
+ * no lo determinan y el escenario sigue exacto. Si cambia, queda con la
+ * certeza del llamado: cota inferior si todos los llamados inciertos sólo
+ * tienen cota inferior, superior en otro caso.
+ */
+function boundByCallees({ classifier, node, contexts, confidence }) {
+    const unchanged = {
+        confidence,
+        evidence: [],
+        rules: { best: null, worst: null }
+    };
+    const summary = node.functionCostSummary ?? null;
+    const callees = contexts.callees ?? null;
+
+    if (
+        node.type !== "FunctionDeclaration" ||
+        summary == null ||
+        callees == null
+    ) {
+        return unchanged;
+    }
+
+    const ownComponent = callees.component(summary.name);
+    const next = { ...confidence };
+    const evidence = [];
+    const rules = { best: null, worst: null };
+
+    for (const scenario of ["worst", "best"]) {
+        if (confidence[scenario] !== "exact") {
+            continue;
+        }
+
+        const expression = equationRight(summary[scenario]);
+        const uncertain = new Map();
+
+        for (const name of userCallNames(expression)) {
+            const callee = callees.node(name);
+
+            if (
+                callee == null ||
+                callee === node ||
+                (ownComponent != null && callees.component(name) === ownComponent)
+            ) {
+                continue;
+            }
+
+            const kind =
+                callee.scenarioAsymptoticAnalysis?.confidence?.[scenario] ??
+                "unknown";
+
+            if (kind !== "exact") {
+                uncertain.set(name, kind);
+            }
+        }
+
+        if (uncertain.size === 0) {
+            continue;
+        }
+
+        const context = contexts[scenario];
+        const full = createAnalysis(classifier, expression, context, node.location);
+        const reduced = createAnalysis(
+            classifier,
+            replaceCalls(expression, new Set(uncertain.keys())),
+            context,
+            node.location
+        );
+
+        if (
+            full.order?.known === true &&
+            reduced.order?.known === true &&
+            orderKey(full.order) === orderKey(reduced.order)
+        ) {
+            continue;
+        }
+
+        const kinds = new Set(uncertain.values());
+        const weaker =
+            kinds.size === 1 && kinds.has("lower-bound")
+                ? "lower-bound"
+                : "upper-bound";
+        const names = [...uncertain.keys()]
+            .map(name => name.replace(/^T/u, ""))
+            .join(", ");
+
+        next[scenario] = weaker;
+        rules[scenario] = "callee-bound";
+        evidence.push(
+            `El ${scenario === "worst" ? "peor" : "mejor"} caso depende de ${names}, cuyo ${scenario === "worst" ? "peor" : "mejor"} caso sólo tiene cota ${weaker === "lower-bound" ? "inferior" : "superior"}: el de esta función también.`
+        );
+    }
+
+    return { confidence: next, evidence, rules };
+}
+
+function equationRight(expression) {
+    return (
+        expression?.kind === CostExpressionKind.EQUATION ||
+        expression?.kind === CostExpressionKind.RECURRENCE
+    )
+        ? expression.right
+        : expression;
+}
+
+function userCallNames(expression, names = new Set()) {
+    if (expression == null || typeof expression !== "object") {
+        return names;
+    }
+
+    if (Array.isArray(expression)) {
+        expression.forEach(item => userCallNames(item, names));
+        return names;
+    }
+
+    if (expression.kind === CostExpressionKind.CALL && /^T/u.test(expression.name)) {
+        names.add(expression.name);
+    }
+
+    for (const [key, value] of Object.entries(expression)) {
+        if (key !== "kind") {
+            userCallNames(value, names);
+        }
+    }
+
+    return names;
+}
+
+function replaceCalls(expression, names) {
+    if (expression == null || typeof expression !== "object") {
+        return expression;
+    }
+
+    if (Array.isArray(expression)) {
+        return expression.map(item => replaceCalls(item, names));
+    }
+
+    if (expression.kind === CostExpressionKind.CALL && names.has(expression.name)) {
+        return Cost.symbol("c");
+    }
+
+    if (typeof expression.kind !== "string") {
+        return expression;
+    }
+
+    return Object.fromEntries(
+        Object.entries(expression).map(([key, value]) => [
+            key,
+            value != null && typeof value === "object"
+                ? replaceCalls(value, names)
+                : value
+        ])
+    );
 }
 
 /**

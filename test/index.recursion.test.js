@@ -205,7 +205,8 @@ test("quien llama al hundimiento con la raíz paga log n", () => {
     ], "EXTRAER");
 
     assert.equal(result.best, "exact O(n)");
-    assert.match(result.worst, / O\(n log n\)$/u);
+    // Hereda la cota superior del peor caso de HUNDIR.
+    assert.equal(result.worst, "upper-bound O(n log n)");
 });
 
 function analyze(lines) {

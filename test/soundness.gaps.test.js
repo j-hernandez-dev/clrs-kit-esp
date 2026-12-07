@@ -378,6 +378,83 @@ test("un testigo que decide un si conserva los hechos de su rama", () => {
     assert.deepEqual(scenario(lines, "F", "worst"), { outcome: "exact", notation: "O(n)" });
 });
 
+// Composición entre funciones: quien llama hereda la certeza del llamado.
+
+const IMPOSSIBLE_BRANCH = [
+    "G(A[])",
+    "    c = 0",
+    "    si A[0] > A[1] y A[1] > A[0]",
+    "        para i = 0 hasta LONG(A) - 1",
+    "            c = c + 1",
+    "    retornar c"
+];
+
+test("quien llama no afirma exacto el peor caso que el llamado sólo acota", async () => {
+    // La rama de G nunca corre: su peor caso es O(n) como cota superior y
+    // cuesta Θ(1). Antes USA, que sólo llama a G, afirmaba Θ(n).
+    const lines = [...IMPOSSIBLE_BRANCH, "USA(A[])", "    retornar G(A)"];
+    const compiled = await compileMeasuredFunction(lines, "USA");
+    const runs = await measureSteps(compiled, {
+        sizes: [16, 1024],
+        input: size => [Array.from({ length: size }, (_, index) => index)]
+    });
+
+    assert.equal(runs[0].steps, runs[1].steps);
+    assert.deepEqual(scenario(lines, "G", "worst"), { outcome: "upper-bound", notation: "O(n)" });
+    assert.deepEqual(scenario(lines, "USA", "worst"), { outcome: "upper-bound", notation: "O(n)" });
+
+    // Lo mismo con el hundimiento iterativo, cuyo peor caso no tiene testigo.
+    assert.deepEqual(
+        scenario([
+            "HUNDIR(A[], n)",
+            "    i = 0",
+            "    mientras 2 * i + 1 < n",
+            "        c = 2 * i + 1",
+            "        si c + 1 < n y A[c + 1] > A[c]",
+            "            c = c + 1",
+            "        si A[i] >= A[c]",
+            "            retornar i",
+            "        t = A[i]",
+            "        A[i] = A[c]",
+            "        A[c] = t",
+            "        i = c",
+            "    retornar i",
+            "RAIZ(A[])",
+            "    HUNDIR(A, LONG(A))"
+        ], "RAIZ", "worst"),
+        { outcome: "upper-bound", notation: "O(log n)" }
+    );
+});
+
+test("una llamada incierta que no determina el orden no quita la exactitud", () => {
+    // El ciclo propio cuesta Θ(n²); G aporta a lo sumo O(n).
+    assert.deepEqual(
+        scenario([
+            ...IMPOSSIBLE_BRANCH,
+            "USA(A[])",
+            "    c = 0",
+            "    para i = 0 hasta LONG(A) - 1",
+            "        para j = 0 hasta LONG(A) - 1",
+            "            c = c + 1",
+            "    retornar c + G(A)"
+        ], "USA", "worst"),
+        { outcome: "exact", notation: "O(n^2)" }
+    );
+    // Y una llamada exacta se compone como antes.
+    assert.deepEqual(
+        scenario([
+            "BUSCA(A[], x)",
+            "    para i = 0 hasta LONG(A) - 1",
+            "        si A[i] == x",
+            "            retornar i",
+            "    retornar -1",
+            "USA(A[])",
+            "    retornar BUSCA(A, 7)"
+        ], "USA", "worst"),
+        { outcome: "exact", notation: "O(n)" }
+    );
+});
+
 function scenario(lines, name, which) {
     const summary = summarizeComplexityCoverage({
         report: analyze(lines),

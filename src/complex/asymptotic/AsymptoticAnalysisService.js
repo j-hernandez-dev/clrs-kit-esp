@@ -102,8 +102,37 @@ export class AsymptoticAnalysisService {
         const resolveFunction = resolution.resolveFunction;
         const scenarioRecords = [];
         const records = [];
+        // Las funciones llamadas se clasifican antes que quien las llama:
+        // quien llama hereda si el mejor o el peor caso del llamado sólo es
+        // una cota (ver boundByCallees). Los registros conservan el orden
+        // del programa.
+        const evaluationIndex = new Map(
+            callGraph.evaluationOrder.flatMap((component, index) =>
+                component.names.map(name => [name, index])
+            )
+        );
+        const classificationOrder = roots
+            .map((root, position) => ({
+                root,
+                position,
+                index:
+                    evaluationIndex.get(functionNameFromNode(root)) ??
+                    Number.POSITIVE_INFINITY
+            }))
+            .sort((left, right) =>
+                left.index - right.index ||
+                left.position - right.position
+            )
+            .map(item => item.root);
+        const recordsByRoot = new Map(
+            roots.map(root => [root, { records: [], scenarioRecords: [] }])
+        );
+        const callees = Object.freeze({
+            node: name => functions.get(name)?.node ?? null,
+            component: name => callGraph.getComponent(name)?.id ?? null
+        });
 
-        for (const root of roots) {
+        for (const root of classificationOrder) {
             const functionName =
                 functionNameFromNode(root);
             const bounds =
@@ -242,7 +271,8 @@ export class AsymptoticAnalysisService {
                         scenario:
                             FunctionCostScenario
                                 .LOWER
-                    })
+                    }),
+                callees
             };
             const formalArguments =
                 definition == null
@@ -284,11 +314,16 @@ export class AsymptoticAnalysisService {
                 this.classifier,
                 root,
                 contexts,
-                records,
+                recordsByRoot.get(root).records,
                 rootOrder,
-                scenarioRecords,
+                recordsByRoot.get(root).scenarioRecords,
                 bestRootOrder
             );
+        }
+
+        for (const root of roots) {
+            records.push(...recordsByRoot.get(root).records);
+            scenarioRecords.push(...recordsByRoot.get(root).scenarioRecords);
         }
 
         const model =
