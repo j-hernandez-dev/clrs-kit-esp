@@ -4,6 +4,10 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-07
+
+- Fixed the complexity report not scrolling when a file has many functions. The report's grid row grew with the function list, so the analysis panel was as tall as its content and could not scroll. The row now fits the window, and the analysis and the function list scroll independently.
+
 ## [2.1.1] - 2026-12-07
 
 - Fixed graphical programs failing on Windows with Node.js 22 ("No se pudo resolver la dependencia de la biblioteca gráfica"). The private node-gtk installer passed `--prefix` to npm, and npm 10 then added the private project to its own `package.json` as a `file:` dependency, which the dependency validation rejected. npm now runs inside the private folder without `--prefix`, as the project exporter already did.

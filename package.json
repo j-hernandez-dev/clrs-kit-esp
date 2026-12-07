@@ -2,7 +2,7 @@
   "name": "clrs-kit-esp",
   "displayName": "CLRS Kit Español",
   "description": "Soporte y herramientas del lenguaje de programación tipo pseudocódigo CLRS.",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "publisher": "j-hernandez-dev",
   "icon": "./extension/images/icon.png",
   "engines": {
