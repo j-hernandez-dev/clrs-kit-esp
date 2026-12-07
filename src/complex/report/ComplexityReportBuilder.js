@@ -11,6 +11,9 @@ import {
     presentComplexityResult
 } from "./ComplexityResultPresentation.js";
 import {
+    describeScenarioBounds
+} from "./ScenarioBounds.js";
+import {
     formatOrder
 } from "../asymptotic/AsymptoticOrder.js";
 
@@ -92,8 +95,12 @@ export class ComplexityReportBuilder {
             report.unknownComplexityAnalysis;
         const reasons =
             unknownModel?.get(node) ?? [];
+        // Misma fuente que el costo en línea de la cabecera.
+        const bounds =
+            describeScenarioBounds(node);
         const best = this.buildScenario({
             name: "best",
+            bound: bounds?.best ?? null,
             original:
                 node.bestScenarioCost
                     ?.expression ??
@@ -124,6 +131,7 @@ export class ComplexityReportBuilder {
         });
         const worst = this.buildScenario({
             name: "worst",
+            bound: bounds?.worst ?? null,
             original:
                 scenario?.worst ??
                 node.costExpression,
@@ -199,6 +207,7 @@ export class ComplexityReportBuilder {
 
     buildScenario({
         name,
+        bound = null,
         original,
         simplified,
         analysis,
@@ -260,7 +269,8 @@ export class ComplexityReportBuilder {
                 recurrence
             );
         const effectiveConfidence =
-            recurrenceSummary?.boundKind ===
+            bound?.confidence ??
+            (recurrenceSummary?.boundKind ===
                 "upper"
                 ? "upper-bound"
                 : analysis?.boundKind ===
@@ -269,8 +279,9 @@ export class ComplexityReportBuilder {
                     : analysis?.boundKind ===
                         "lower"
                         ? "lower-bound"
-                        : confidence;
+                        : confidence);
         const presented =
+            bound?.presented ??
             presentComplexityResult({
                 analysis,
                 confidence:
@@ -319,6 +330,8 @@ export class ComplexityReportBuilder {
             status,
             confidence:
                 effectiveConfidence,
+            bounds:
+                serializeBounds(bound),
             recurrence:
                 recurrenceSummary,
             original: originalFormula,
@@ -384,6 +397,39 @@ export class ComplexityReportBuilder {
 
 export const complexityReportBuilder =
     new ComplexityReportBuilder();
+
+/**
+ * Mejor cota verdadera disponible, entrada testigo y regla del escenario.
+ */
+function serializeBounds(bound) {
+    if (bound == null) {
+        return null;
+    }
+
+    const side = value =>
+        value == null
+            ? null
+            : Object.freeze({
+                notation: value.notation,
+                latex: asymptoticLatex(value.notation),
+                from: value.from,
+                conditions: freezeStrings(value.conditions)
+            });
+
+    return Object.freeze({
+        lower: side(bound.lower),
+        upper: side(bound.upper),
+        range: bound.range,
+        witness:
+            bound.witness == null
+                ? null
+                : Object.freeze({ ...bound.witness }),
+        rule:
+            bound.rule == null
+                ? null
+                : Object.freeze({ ...bound.rule })
+    });
+}
 
 function formula(expression) {
     return Object.freeze({

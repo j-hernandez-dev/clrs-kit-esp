@@ -51,6 +51,10 @@ export default function ScenarioSection({
                 </p>
             </div>
 
+            <ScenarioFacts
+                bounds={scenario.bounds}
+            />
+
             <AsymptoticGrowthChart
                 scenario={scenario}
             />
@@ -235,6 +239,97 @@ export default function ScenarioSection({
                 </details>
             )}
         </section>
+    );
+}
+
+/**
+ * Lo que el analizador sabe del escenario además de la conclusión: la mejor
+ * cota verdadera cuando no hay Θ, la entrada testigo que lo realiza y la
+ * regla que decidió la cota.
+ */
+function ScenarioFacts({ bounds }) {
+    if (bounds == null) {
+        return null;
+    }
+
+    const facts = [];
+
+    if (bounds.range != null) {
+        facts.push(
+            <div
+                key="range"
+                className="scenario-fact wide"
+            >
+                <dt>Mejor cota disponible</dt>
+                <dd>
+                    {bounds.lower != null && (
+                        <BoundSide
+                            label="al menos"
+                            side={bounds.lower}
+                        />
+                    )}
+                    {bounds.upper != null && (
+                        <BoundSide
+                            label="a lo más"
+                            side={bounds.upper}
+                        />
+                    )}
+                </dd>
+            </div>
+        );
+    }
+
+    if (bounds.witness != null) {
+        facts.push(
+            <div
+                key="witness"
+                className="scenario-fact"
+            >
+                <dt>Entrada testigo</dt>
+                <dd>{bounds.witness.label}</dd>
+            </div>
+        );
+    }
+
+    if (bounds.rule != null) {
+        facts.push(
+            <div
+                key="rule"
+                className="scenario-fact"
+            >
+                <dt>Regla</dt>
+                <dd>{bounds.rule.label}</dd>
+            </div>
+        );
+    }
+
+    return facts.length === 0
+        ? null
+        : (
+            <dl className="proof-grid scenario-facts">
+                {facts}
+            </dl>
+        );
+}
+
+function BoundSide({ label, side }) {
+    return (
+        <span className="bound-side">
+            <span className="bound-label">
+                {label}
+            </span>
+            <Formula
+                latex={side.latex}
+                display={false}
+            />
+            {side.from != null && (
+                <small>
+                    {side.from === "worst"
+                        ? "(del peor caso)"
+                        : "(del mejor caso)"}
+                </small>
+            )}
+        </span>
     );
 }
 

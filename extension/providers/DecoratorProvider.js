@@ -2,6 +2,9 @@ import {
     requireObject,
     requirePort
 } from "../../src/api/shared/application.js";
+import {
+    presentCostLines
+} from "../../src/api/host/analysis.js";
 
 export class CLRSCostDecorator {
 
@@ -91,13 +94,15 @@ export class CLRSCostDecorator {
             );
         }
 
-        const decorations = [];
-
-        this.visit(
-            tree.statementsCost,
-            decorations,
-            maxLength
-        );
+        // El texto y la explicación salen de la misma presentación que el
+        // informe de complejidad (`presentCostLines`).
+        const decorations =
+            presentCostLines(tree).map(line =>
+                this.createDecoration(
+                    line,
+                    maxLength
+                )
+            );
 
         editor.setDecorations(
             this.decoration,
@@ -126,54 +131,11 @@ export class CLRSCostDecorator {
             });
     }
 
-    visit(nodes, decorations, maxLength) {
-
-        for (const node of nodes) {
-
-            const isControlBlock =
-                node.type === "IfStatement" ||
-                node.type === "ElseIfStatement" ||
-                node.type === "ElseStatement" ||
-                node.type === "WhileStatement" ||
-                node.type === "ForStatement";
-            const isLeaf =
-                !node.instructions ||
-                node.instructions.length === 0;
-
-            if (
-                node.type !== "FunctionDeclaration" &&
-                (isControlBlock || isLeaf)
-            ) {
-
-                this.addDecoration(
-                    decorations,
-                    isControlBlock
-                        ? node.location.startLine - 1
-                        : node.location.endLine - 1,
-                    maxLength,
-                    node.inlineExpression ??
-                        node.expression
-                );
-            }
-
-            if (node.instructions) {
-
-                this.visit(
-                    node.instructions,
-                    decorations,
-                    maxLength
-                );
-            }
-        }
-    }
-
-    addDecoration(
-        decorations,
-        line,
-        maxLength,
-        value
+    createDecoration(
+        { line, text, hover },
+        maxLength
     ) {
-        decorations.push({
+        const decoration = {
             range: new this.vscode.Range(
                 line,
                 maxLength,
@@ -183,10 +145,19 @@ export class CLRSCostDecorator {
             renderOptions: {
                 after: {
                     contentText:
-                        ` ⟶ ${value}`
+                        ` ⟶ ${text}`
                 }
             }
-        });
+        };
+
+        if (hover) {
+            decoration.hoverMessage =
+                typeof this.vscode.MarkdownString === "function"
+                    ? new this.vscode.MarkdownString(hover)
+                    : hover;
+        }
+
+        return decoration;
     }
 
     dispose() {

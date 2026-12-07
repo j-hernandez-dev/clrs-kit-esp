@@ -14,3 +14,13 @@ export {
     ComplexityResultKind,
     presentComplexityResult
 } from "./ComplexityResultPresentation.js";
+
+export {
+    presentCostLines
+} from "./CostLinePresentation.js";
+
+export {
+    describeScenarioBounds,
+    formatScenarioBoundsInline,
+    ruleLabel
+} from "./ScenarioBounds.js";

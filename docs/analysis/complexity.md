@@ -255,6 +255,33 @@ La comparación empírica sólo contrasta el crecimiento entre el menor y el may
 
 Un literal de arreglo pertenece a la expresión que lo contiene y no crea por sí mismo una dimensión asintótica variable: su cantidad de elementos está escrita en la fuente. `CostAnalysisVisitor` conserva el costo local de la instrucción y recorre el literal completo para incorporar llamadas anidadas, incluidas las ubicadas dentro de matrices. Cuando el dominio no puede demostrar la relación entre una colección y una medida de entrada, mantiene el valor simbólico desconocido en lugar de inferir una complejidad a partir de su forma visual.
 
+### Presentación: cotas por escenario, costo en línea e informe
+
+[`ScenarioBounds.js`](../../src/complex/report/ScenarioBounds.js) es la única fuente de la conclusión de cada escenario: el informe (`ComplexityReportBuilder`) y la cabecera de la función en el editor la toman de `describeScenarioBounds`, así que nunca discrepan. Una prueba recorre el catálogo y lo comprueba. Por escenario conserva:
+
+- **La afirmación**: Θ, O, Ω o no determinado, con sus condiciones. Es la misma regla de alcance de antes (`presentComplexityResult`).
+- **La mejor cota verdadera disponible** cuando no hay Θ. El mejor caso nunca cuesta más que el peor, así que toma su O como techo. El peor nunca cuesta menos que el mejor, así que toma su Ω como piso, salvo que sea constante. Quicksort: el mejor caso queda entre Ω(n log n) y O(n²); el peor caso del montículo, entre Ω(n) y O(n log n).
+- **La entrada testigo** que realiza el escenario (`witnesses` del análisis por escenario). La registra `CostTreeClassification` al demostrar la cota con testigos. Si toda ejecución tiene el mismo orden, el costo no depende de los valores y no se nombra ningún testigo.
+- **La regla** que decidió la cota (`rules`), por ejemplo:
+  - una entrada testigo;
+  - la cota inferior de toda ejecución;
+  - la recurrencia con un testigo;
+  - el pivote libre;
+  - el encierro por el mejor caso;
+  - el método de una recurrencia (teorema maestro, raíz característica, Lamé…);
+  - el conteo de iteraciones del código.
+
+[`CostLinePresentation.js`](../../src/complex/report/CostLinePresentation.js) produce el texto y el hover de cada línea del editor; `DecoratorProvider` sólo los dibuja.
+
+- La cabecera de la función muestra `mejor │ peor` (`Θ(1) │ Θ(n)`) o una sola conclusión si coinciden.
+- Cada instrucción toma sus cotas del oráculo sin testigo (`executionBounds.none`). Si difieren, muestra `mejor │ peor` y el hover nombra las entradas testigo que realizan cada costo de la línea.
+- Un ciclo cuyas vueltas dependen de los datos se escribe con `t_j`, donde `j` es la variable del `para` que lo contiene: `c + 3c·t_j, t_j = 0 │ max(0, j)`. Las vueltas por oráculo se guardan en `executionIterations`. La forma con `t_j` sólo se usa si, al sustituir las vueltas del mejor caso, reproduce exactamente su costo; si no, se muestra `mejor │ peor`.
+- Lo desconocido se muestra como `?` con un código breve (`? ITERATION_BOUND_MUTATED`). El hover da el motivo del catálogo, con las causas específicas antes que el costo desconocido genérico que propagan.
+
+La presentación respeta el límite del informe: no simplifica ni sustituye con el álgebra del análisis. Compara costos con la forma en línea de [`CostExpressionDisplay.js`](../../src/complex/algebra/CostExpressionDisplay.js) (`displayKey`), que ya no depende del canonicalizador.
+
+En el informe, cada escenario muestra además la mejor cota disponible, la entrada testigo y la regla (`bounds` en cada escenario serializado).
+
 El informe se construye en `ComplexityReportBuilder` y se presenta mediante `frontend/src/report/`. El constructor sólo lee el resultado: no recibe el AST, no ejecuta el programa y no vuelve a clasificar. Los metadatos de análisis siguen fuera del JSON histórico del costo. Incluye mejor/peor caso, LaTeX, grafo local, condiciones, cadena interprocedimental y una gráfica adaptativa de crecimiento para cada escenario. El perfil asintótico parte del origen, emplea una escala verde–naranja según la complejidad demostrada y deja el lienzo sin curva cuando el orden es desconocido.
 
 `ComplexityReportController` mantiene una única sesión por informe enlazado. Si el foco está en el propio Webview y ya no existe un editor de texto activo, ejecutar de nuevo `CLRS.showComplexityReport` revela y actualiza el panel existente en su grupo actual, en lugar de crear otra pestaña o devolver un falso error de documento ausente. La sesión puede adoptar otra instancia visible del mismo documento sin perder su URI ni sus listeners.

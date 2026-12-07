@@ -1,6 +1,8 @@
-import { CostExpressionKind } from "./CostExpression.js";
+import {
+    CostExpressionKind,
+    costExpressionKey
+} from "./CostExpression.js";
 import { CostExpressionFactory as Cost } from "./CostExpressionFactory.js";
-import { canonicalCostExpressionKey } from "./CostExpressionCanonicalizer.js";
 import { formatCostExpression } from "./CostExpressionFormatter.js";
 
 /**
@@ -25,6 +27,25 @@ export function displayCostExpression(expression) {
 
 export function formatInlineCost(expression) {
     return formatCostExpression(displayCostExpression(expression));
+}
+
+/**
+ * Clave de comparación de la forma en línea: estructural, salvo que el orden
+ * de los factores de un producto y de los términos de una suma no importa.
+ * No usa el canonicalizador para que la presentación no dependa del álgebra
+ * del análisis.
+ */
+export function displayKey(expression) {
+    switch (expression.kind) {
+        case CostExpressionKind.SUM:
+            return `sum(${expression.terms.map(displayKey).sort().join(",")})`;
+        case CostExpressionKind.PRODUCT:
+            return `product(${expression.factors.map(displayKey).sort().join(",")})`;
+        case CostExpressionKind.GROUP:
+            return displayKey(expression.expression);
+        default:
+            return costExpressionKey(expression);
+    }
 }
 
 const COST_CONSTANTS = new Set(["c"]);
@@ -84,7 +105,7 @@ function normalizeSum(items) {
 
     for (const term of terms) {
         const { coefficient, rest } = splitCoefficient(term);
-        const key = rest == null ? "" : canonicalCostExpressionKey(rest);
+        const key = rest == null ? "" : displayKey(rest);
         const group = groups.get(key);
 
         if (group == null) {
@@ -152,7 +173,7 @@ function normalizeExtremum(items, direction) {
     const unique = new Map();
 
     for (const item of flattened) {
-        unique.set(canonicalCostExpressionKey(item), item);
+        unique.set(displayKey(item), item);
     }
 
     const alternatives = [...unique.values()];
@@ -163,7 +184,7 @@ function normalizeExtremum(items, direction) {
 
     const split = alternatives.map(splitCoefficient);
     const restKeys = new Set(split.map(item =>
-        item.rest == null ? "" : canonicalCostExpressionKey(item.rest)
+        item.rest == null ? "" : displayKey(item.rest)
     ));
 
     if (

@@ -1189,6 +1189,8 @@ Las expresiones se generan automáticamente a partir del Árbol de Sintaxis Abst
 | **Costo de ciclos**        | Calcula el número de iteraciones cuando puede determinarse.       |
 | **Costo de condicionales** | Representa el trabajo producido por las diferentes ramas.         |
 | **Costo entre funciones**  | Propaga el costo de funciones llamadas desde otras funciones.     |
+| **Mejor │ peor**           | Si el costo de una línea depende de la entrada, muestra ambos.    |
+| **Explicación al pasar**   | Al pasar el cursor sobre un costo se explica su origen.           |
 | **Mostrar/Ocultar**        | Permite activar o esconder las expresiones de costo en el editor. |
 
 Por ejemplo:
@@ -1204,6 +1206,29 @@ SUMAR(A[])
 ```
 
 El analizador puede reconocer que el cuerpo del ciclo se ejecuta aproximadamente `n` veces y construir una función de costo a partir de sus instrucciones.
+
+## **Lectura del costo en línea**
+
+Junto a cada línea aparece su costo, con términos semejantes agrupados (`3c` en lugar de `c + c + c`). La cabecera de la función muestra el orden de cada escenario:
+
+```text
+INSERCION(A[])                        ⟶ Θ(n) │ Θ(n^2)
+    para j = 1 hasta LONG(A) - 1
+        clave = A[j]                  ⟶ c
+        i = j - 1                     ⟶ c
+        mientras i >= 0 y A[i] > clave  ⟶ c + 3c·t_j, t_j = 0 │ max(0, j)
+```
+
+- `mejor │ peor` aparece cuando el costo depende de la entrada.
+- `t_j` es el número de vueltas de un ciclo que depende de los datos, en cada iteración del ciclo `para j` que lo contiene, como en CLRS.
+- `?` seguido de un código breve indica un costo que no pudo determinarse (por ejemplo, `? ITERATION_BOUND_MUTATED`).
+
+Al pasar el cursor sobre un costo se explica de dónde sale:
+
+- la entrada testigo que realiza el mejor y el peor caso;
+- la regla que decidió la cota;
+- las condiciones;
+- el motivo de lo que no se pudo determinar.
 
 ## **Iteraciones**
 
@@ -1325,6 +1350,9 @@ El informe puede analizar cada función de manera independiente.
 | **CodeLens**            | Muestra `Ver análisis de complejidad` sobre las funciones.       |
 | **Ir al código fuente** | Permite regresar directamente a la declaración analizada.        |
 | **Verificación**        | Explica qué evidencia respalda la conclusión obtenida.           |
+| **Entrada testigo**     | Nombra la entrada que realiza cada caso, si existe una concreta. |
+| **Regla**               | Indica qué razonamiento decidió la cota (teorema maestro, etc.). |
+| **Cota disponible**     | Sin Θ, muestra entre qué Ω y qué O queda el escenario.           |
 
 ## **Interpretación de los resultados**
 

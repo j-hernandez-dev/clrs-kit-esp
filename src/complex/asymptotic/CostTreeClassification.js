@@ -68,6 +68,7 @@ function analyzeNodeScenarios(
             ...bounded.confidence,
             worst: "exact"
         };
+        bounded.rules = { ...bounded.rules, worst: "witness-recurrence" };
         bounded.evidence = [
             ...bounded.evidence,
             `Con una entrada testigo la recursión cuesta ${worstAnalysis.notation}: el peor caso es ${worstAnalysis.notation.replace(/^O/u, "Θ")}.`
@@ -92,6 +93,7 @@ function analyzeNodeScenarios(
             ...bounded.confidence,
             best: "lower-bound"
         };
+        bounded.rules = { ...bounded.rules, best: "variable-split" };
         bounded.evidence = [
             ...bounded.evidence,
             `Con cualquier pivote, toda ejecución cuesta al menos ${bounded.bestAnalysis.notation.replace(/^O/u, "Ω")}.`
@@ -103,6 +105,10 @@ function analyzeNodeScenarios(
         worstAnalysis
     );
 
+    if (bestAnalysis !== bounded.bestAnalysis) {
+        bounded.rules = { ...bounded.rules, best: "capped-by-worst" };
+    }
+
     // Un mejor caso O(1) es Θ(1): toda ejecución cuesta al menos una
     // constante.
     if (
@@ -113,17 +119,32 @@ function analyzeNodeScenarios(
             ...bounded.confidence,
             best: "exact"
         };
+        bounded.rules = {
+            ...bounded.rules,
+            best: bounded.rules.best ?? "constant"
+        };
     }
     const enclosed = encloseWorstCase(
         bestAnalysis,
         worstAnalysis,
         bounded.confidence
     );
+    const rules = {
+        best: bounded.rules.best ?? recurrenceRule(bestRecurrence),
+        worst:
+            enclosed.confidence.worst === "exact" &&
+            bounded.confidence.worst !== "exact"
+                ? "enclosure"
+                : bounded.rules.worst ??
+                    recurrenceRule(node.recurrenceAnalysis)
+    };
 
     return createScenarioAsymptoticAnalysis({
         best: bestAnalysis,
         worst: worstAnalysis,
         confidence: enclosed.confidence,
+        witnesses: bounded.witnesses,
+        rules,
         assumptions:
             cost.assumptions,
         evidence: [
@@ -160,7 +181,9 @@ function boundByWitnesses({
     const unchanged = {
         bestAnalysis,
         confidence,
-        evidence: []
+        evidence: [],
+        witnesses: { best: null, worst: null },
+        rules: { best: null, worst: null }
     };
     const oracles = node.executionOracles;
     const bounds = node.executionBounds;
@@ -187,6 +210,23 @@ function boundByWitnesses({
     const universal = lowers[0].analysis;
     const next = { ...confidence };
     const evidence = [];
+    const witnesses = { best: null, worst: null };
+    const rules = { best: null, worst: null };
+    // Si la cota superior de toda ejecución tiene el mismo orden que la
+    // inferior, el costo no depende de la entrada: no hay un testigo que
+    // nombrar.
+    const everyExecution = createAnalysis(
+        classifier,
+        bounds[oracles[0].id].high,
+        contexts.best,
+        node.location
+    );
+    const inputIndependent =
+        universal.order?.known === true &&
+        universal.boundKind === "tight" &&
+        everyExecution.order?.known === true &&
+        everyExecution.boundKind === "tight" &&
+        orderKey(universal.order) === orderKey(everyExecution.order);
     let best = bestAnalysis;
 
     if (
@@ -200,6 +240,21 @@ function boundByWitnesses({
         // (el mínimo entre entradas testigo); basta que la cota inferior de
         // toda ejecución alcance su orden.
         const upper = withTightBound(bestAnalysis);
+
+        // La entrada testigo más barata: la que realiza el mejor caso.
+        witnesses.best = inputIndependent
+            ? null
+            : cheapestWitness({
+                classifier,
+                oracles,
+                bounds,
+                context: contexts.best,
+                location: node.location,
+                order: bestAnalysis.order
+            });
+        rules.best = inputIndependent
+            ? "input-independent"
+            : "witness-bounds";
 
         if (boundsMeet(universal, upper)) {
             best = upper;
@@ -230,6 +285,7 @@ function boundByWitnesses({
             })
         );
         next.best = "lower-bound";
+        rules.best = "universal-lower";
         evidence.push(
             `Toda ejecución cuesta al menos ${universal.notation}; no se demostró una cota superior del mejor caso.`
         );
@@ -246,6 +302,14 @@ function boundByWitnesses({
 
         if (witness != null) {
             next.worst = "exact";
+
+            if (witness.oracle.id === oracles[0].id) {
+                rules.worst = "universal-lower";
+            } else {
+                rules.worst = "witness-bounds";
+                witnesses.worst = describeWitness(witness.oracle);
+            }
+
             evidence.push(
                 witness.oracle.id === oracles[0].id
                     ? `Toda ejecución cuesta al menos ${worstAnalysis.notation}: el peor caso es ${worstAnalysis.notation.replace(/^O/u, "Θ")}.`
@@ -254,11 +318,71 @@ function boundByWitnesses({
         }
     }
 
+    if (
+        inputIndependent &&
+        worstAnalysis?.order?.known === true &&
+        orderKey(worstAnalysis.order) === orderKey(universal.order)
+    ) {
+        rules.worst = "input-independent";
+        witnesses.worst = null;
+    }
+
     return {
         bestAnalysis: best,
         confidence: next,
-        evidence
+        evidence,
+        witnesses,
+        rules
     };
+}
+
+/**
+ * La regla de una recurrencia es su método de solución (teorema maestro,
+ * raíz característica, pivote libre…).
+ */
+function recurrenceRule(analysis) {
+    return typeof analysis?.method === "string"
+        ? `recurrence:${analysis.method}`
+        : null;
+}
+
+function describeWitness(oracle) {
+    return Object.freeze({
+        id: oracle.id,
+        label: oracle.label
+    });
+}
+
+/**
+ * Primera entrada testigo cuya cota superior tiene el orden del mejor caso.
+ */
+function cheapestWitness({
+    classifier,
+    oracles,
+    bounds,
+    context,
+    location,
+    order
+}) {
+    const target = orderKey(order);
+
+    for (const oracle of oracles.slice(1)) {
+        const analysis = createAnalysis(
+            classifier,
+            bounds[oracle.id].high,
+            context,
+            location
+        );
+
+        if (
+            analysis.order?.known === true &&
+            orderKey(analysis.order) === target
+        ) {
+            return describeWitness(oracle);
+        }
+    }
+
+    return null;
 }
 
 /**

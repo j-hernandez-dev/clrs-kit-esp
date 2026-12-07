@@ -7,7 +7,8 @@ function scenario(
     name,
     notation,
     latex,
-    status = "known"
+    status = "known",
+    bounds = null
 ) {
     const original = formula(
         "TORDENA(A) = 4c + nc log n",
@@ -18,32 +19,42 @@ function scenario(
         "TORDENA\\left(A\\right) = 4c + cn\\log\\left(n\\right)"
     );
 
+    // Con un intervalo disponible el escenario no tiene Θ: es una cota
+    // superior, como en el informe real.
+    const upper = bounds?.range != null;
+
     return {
         name,
         status,
-        confidence: "exact",
+        confidence: upper ? "upper-bound" : "exact",
+        bounds,
         conclusion: {
-            kind: "tight",
-            confidence: "exact",
+            kind: upper ? "upper-bound" : "tight",
+            confidence: upper ? "upper-bound" : "exact",
             conditional: false,
-            operator: "Θ",
-            notation:
-                notation.replace(
+            operator: upper ? "O" : "Θ",
+            notation: upper
+                ? notation
+                : notation.replace(
                     /^O(?=\()/,
                     "Θ"
                 ),
             sourceNotation: notation,
-            label: "Orden ajustado",
-            summary:
-                "El crecimiento está demostrado como cota superior e inferior dentro del modelo de costo.",
+            label: upper
+                ? "Cota superior demostrada"
+                : "Orden ajustado",
+            summary: upper
+                ? "Se garantiza que el crecimiento no supera asintóticamente esta cota; podría existir una cota más ajustada."
+                : "El crecimiento está demostrado como cota superior e inferior dentro del modelo de costo.",
             proof: {
                 status: "verified",
-                confidence: "exact",
-                boundKind: "tight",
+                confidence: upper ? "upper-bound" : "exact",
+                boundKind: upper ? "upper" : "tight",
                 evidence: []
             },
-            latex:
-                latex.replace(
+            latex: upper
+                ? latex
+                : latex.replace(
                     "\\mathcal{O}",
                     "\\Theta"
                 )
@@ -105,12 +116,47 @@ export const reportPreviewFixture = {
         best: scenario(
             "best",
             "O(n log n)",
-            "\\mathcal{O}\\left(n\\log(n)\\right)"
+            "\\mathcal{O}\\left(n\\log(n)\\right)",
+            "known",
+            {
+                lower: null,
+                upper: null,
+                range: null,
+                witness: {
+                    id: "orden-ascendente",
+                    label: "arreglos en orden ascendente con valores distintos"
+                },
+                rule: {
+                    code: "witness-bounds",
+                    label: "una entrada testigo alcanza la cota y toda ejecución la respeta"
+                }
+            }
         ),
         worst: scenario(
             "worst",
             "O(n^2)",
-            "\\mathcal{O}\\left(n^2\\right)"
+            "\\mathcal{O}\\left(n^2\\right)",
+            "known",
+            {
+                lower: {
+                    notation: "Ω(n log n)",
+                    latex: "\\Omega\\left(n\\log\\left(n\\right)\\right)",
+                    from: "best",
+                    conditions: []
+                },
+                upper: {
+                    notation: "O(n^2)",
+                    latex: "\\mathcal{O}\\left({n}^{2}\\right)",
+                    from: null,
+                    conditions: []
+                },
+                range: "entre Ω(n log n) y O(n^2)",
+                witness: null,
+                rule: {
+                    code: "recurrence:variable-split",
+                    label: "pivote libre: reparto más desigual"
+                }
+            }
         ),
         assumptions: [
             "La entrada contiene n elementos."

@@ -1452,6 +1452,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
 
         attachExecutionBounds(forNode, forBounds);
         attachExecutionBounds(block, forBounds);
+        attachControlVariable(forNode, statement.initializer?.left?.name);
+        attachControlVariable(block, statement.initializer?.left?.name);
 
         attachIterationAnalysis(
             forNode,
@@ -1552,16 +1554,25 @@ export class CostAnalysisVisitor extends ASTVisitor {
             first: null
         };
 
-        return loopExecutionBounds(
+        const iterations = {};
+        const bounds = loopExecutionBounds(
             this.oracles,
             {
-                iterationsFor: oracle =>
-                    this.iterationsFor(
+                iterationsFor: oracle => {
+                    const value = this.iterationsFor(
                         statement,
                         iterationAnalysis,
                         oracle,
                         facts
-                    ),
+                    );
+
+                    iterations[oracle.id] = Object.freeze({
+                        low: value.low,
+                        high: value.high
+                    });
+
+                    return value;
+                },
                 // Si la primera vuelta sale de la función con seguridad, el
                 // ciclo cuesta a lo más una vuelta.
                 firstIterationExits: oracle =>
@@ -1577,6 +1588,11 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 body
             }
         );
+
+        // Vueltas por oráculo: la presentación las muestra como t_j.
+        LOOP_ITERATIONS.set(bounds, Object.freeze(iterations));
+
+        return bounds;
     }
 
     /**
@@ -1885,12 +1901,34 @@ function bindOracle(oracle, context) {
     });
 }
 
+const LOOP_ITERATIONS = new WeakMap();
+
 function attachExecutionBounds(node, bounds) {
     if (bounds != null) {
         Object.defineProperty(
             node,
             "executionBounds",
             { value: bounds }
+        );
+
+        if (LOOP_ITERATIONS.has(bounds)) {
+            Object.defineProperty(
+                node,
+                "executionIterations",
+                { value: LOOP_ITERATIONS.get(bounds) }
+            );
+        }
+    }
+
+    return node;
+}
+
+function attachControlVariable(node, name) {
+    if (typeof name === "string") {
+        Object.defineProperty(
+            node,
+            "controlVariable",
+            { value: name }
         );
     }
 

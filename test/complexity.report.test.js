@@ -18,6 +18,9 @@ import {
     ComplexityResultKind,
     presentComplexityResult
 } from "../src/complex/report/ComplexityResultPresentation.js";
+import {
+    complexityReferenceCatalog
+} from "./fixtures/complexity-reference-catalog.js";
 
 test("formatea el álgebra de costos como LaTeX apto para KaTeX", () => {
     const expression = Cost.equation(
@@ -364,5 +367,58 @@ test("formatea logaritmos iterados como LaTeX anidado", () => {
     assert.equal(
         latex.includes("\\log(log)"),
         false
+    );
+});
+
+test("cada escenario expone la mejor cota disponible, su testigo y su regla", () => {
+    const scenarios = id => {
+        const entry = complexityReferenceCatalog.find(item => item.id === id);
+        const report = new CompilationService().analyzeSource(entry.source);
+        const built = new ComplexityReportBuilder().build(report);
+
+        return built.functions.find(item => item.name === entry.functionName);
+    };
+
+    // Quicksort no tiene Θ: el mejor caso queda entre su Ω y el O del peor.
+    const quicksort = scenarios("quicksort");
+
+    assert.equal(quicksort.best.conclusion.notation, "Ω(n log n)");
+    assert.equal(quicksort.best.bounds.range, "entre Ω(n log n) y O(n^2)");
+    assert.equal(quicksort.best.bounds.upper.from, "worst");
+    assert.equal(quicksort.worst.bounds.rule.code, "recurrence:variable-split");
+
+    // El peor caso del montículo toma su piso del mejor caso.
+    const heapsort = scenarios("heapsort");
+
+    assert.equal(heapsort.worst.bounds.range, "entre Ω(n) y O(n log n)");
+    assert.equal(heapsort.worst.bounds.lower.from, "best");
+
+    // La inserción nombra la entrada que realiza cada caso.
+    const insertion = scenarios("insertion-sort");
+
+    assert.equal(insertion.best.bounds.range, null);
+    assert.equal(insertion.worst.bounds.rule.code, "witness-bounds");
+    assert.equal(
+        insertion.worst.bounds.witness.label,
+        "arreglos en orden descendente con valores distintos"
+    );
+
+    // Si el costo no depende de los valores, no hay testigo que nombrar.
+    const sum = scenarios("array-sum");
+
+    assert.equal(sum.best.bounds.witness, null);
+    assert.equal(sum.best.bounds.rule.code, "input-independent");
+
+    // Las recurrencias nombran su método.
+    assert.equal(scenarios("merge-sort").best.bounds.rule.label, "teorema maestro");
+    assert.equal(
+        scenarios("recursive-fibonacci").best.bounds.rule.label,
+        "raíz característica de una recurrencia lineal"
+    );
+
+    // Todo se serializa para el Webview.
+    assert.deepEqual(
+        JSON.parse(JSON.stringify(quicksort.best.bounds)),
+        quicksort.best.bounds
     );
 });
