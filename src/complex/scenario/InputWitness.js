@@ -1,4 +1,5 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import {
     FactContext,
     isConstant,
@@ -63,7 +64,7 @@ export function createInputWitnessOracles(functionNode) {
     const facts = analyzeFunctionInputs(functionNode);
     const high = facts.maxLiteral + OFFSET;
     const low = facts.minLiteral - OFFSET;
-    const relations = facts.freeScalars.size > 0
+    const relations = facts.freeScalars.size + facts.valueParameters.size > 0
         ? [["igual", 0], ["mayor", 1], ["menor", -1]]
         : [["igual", 0]];
     const flags = facts.freeFlags.size > 0
@@ -310,10 +311,25 @@ export function analyzeFunctionInputs(functionNode) {
             usedOnlyAsCondition(name, statements)
         )
     );
+    // Un parámetro escalar es una medida si actúa como tamaño: aparece en
+    // la guarda o los límites de un ciclo, en los argumentos de una llamada
+    // (también la recursiva) o en una variable que llega a ellos. Los demás
+    // son valores (`si x > 0`): no crecen con la entrada, así que sus
+    // comparaciones no se deciden a escala y los testigos prueban valores a
+    // ambos lados.
+    const sizeRelevant = sizeRelevantNames(statements, assignments);
     const sizeParameters = new Set(
         unassigned.filter(name =>
             !freeScalars.has(name) &&
-            !freeFlags.has(name)
+            !freeFlags.has(name) &&
+            sizeRelevant.has(name)
+        )
+    );
+    const valueParameters = new Set(
+        unassigned.filter(name =>
+            !freeScalars.has(name) &&
+            !freeFlags.has(name) &&
+            !sizeRelevant.has(name)
         )
     );
 
@@ -325,6 +341,7 @@ export function analyzeFunctionInputs(functionNode) {
         freeScalars,
         freeFlags,
         sizeParameters,
+        valueParameters,
         maxLiteral: Math.max(...literals),
         minLiteral: Math.min(...literals)
     });
@@ -420,7 +437,7 @@ function termValue(node, facts, values, context) {
 
     if (
         node?.type === NodeTypes.IDENTIFIER &&
-        facts.freeScalars.has(node.name)
+        (facts.freeScalars.has(node.name) || facts.valueParameters.has(node.name))
     ) {
         return values == null || ordered ? null : finite(values.scalar);
     }
@@ -768,6 +785,61 @@ function usedOnlyAsCondition(name, statements) {
 /**
  * El arreglo aparece como valor completo (no como `A[...]` ni `LONG(A)`).
  */
+/**
+ * Nombres que determinan cuántas veces se repite algo: los de las guardas y
+ * límites de los ciclos y los argumentos de llamadas a funciones del
+ * usuario, cerrados por las asignaciones a esas variables.
+ */
+function sizeRelevantNames(statements, assignments) {
+    const relevant = new Set();
+    const add = node => walk(node, current => {
+        if (current.type === NodeTypes.IDENTIFIER) {
+            relevant.add(current.name);
+        }
+    });
+
+    walk(statements, node => {
+        if (node.type === NodeTypes.WHILE_STATEMENT) {
+            add(node.condition);
+        }
+
+        if (node.type === NodeTypes.FOR_STATEMENT) {
+            add(node.condition);
+            add(node.initializer?.right);
+            add(node.increment?.right);
+        }
+
+        if (
+            node.type === NodeTypes.FUNCTION_CALL &&
+            getStandardLibraryDefinition(node.identifier?.name) == null
+        ) {
+            add(node.arguments);
+        }
+    });
+
+    let changed = true;
+
+    while (changed) {
+        changed = false;
+
+        for (const assignment of assignments) {
+            const target = assignment.left;
+
+            if (
+                target?.type === NodeTypes.IDENTIFIER &&
+                relevant.has(target.name)
+            ) {
+                const before = relevant.size;
+
+                add(assignment.right);
+                changed ||= relevant.size !== before;
+            }
+        }
+    }
+
+    return relevant;
+}
+
 function containsIdentifier(node, name) {
     if (node == null || typeof node !== "object") {
         return false;

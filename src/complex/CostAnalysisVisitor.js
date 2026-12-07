@@ -55,10 +55,16 @@ import {
 } from "./scenario/InputWitness.js";
 import {
     FactContext,
-    joinContexts
+    assignedVariables,
+    joinContexts,
+    mayGrowArray
 } from "./scenario/FactContext.js";
 import { createFactEnvironment } from "./scenario/FactTransfer.js";
-import { lengthPreservingFunctions } from "./function-semantics/SizeEffects.js";
+import { createUnknownIteration } from "./iteration/LoopProgressionAnalysis.js";
+import {
+    arrayEffects,
+    lengthPreservingFunctions
+} from "./function-semantics/SizeEffects.js";
 import { lowerIterations } from "./iteration/RankingAnalysis.js";
 import { exitsOnFirstIteration } from "./scenario/FirstIteration.js";
 
@@ -75,6 +81,9 @@ export class CostAnalysisVisitor extends ASTVisitor {
             options.iterationAnalyzer ??
             new IterationAnalysisService();
         this.iterationAnalysis = null;
+        // Arreglos que pueden crecer en cada ciclo abierto (de afuera hacia
+        // adentro): ver recordArrayGrowth.
+        this.growthStack = [];
         this.recurrenceInputAnalyzer =
             options.recurrenceInputAnalyzer ??
             new RecurrenceInputAnalysisService();
@@ -155,6 +164,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
             FactContext.empty();
         this.lengthPreservingCalls =
             lengthPreservingFunctions(ast);
+        this.arrayEffects =
+            arrayEffects(ast);
         this.functionSemanticSummaryAnalysis =
             this.functionSemanticSummaryAnalyzer
                 .analyze(ast);
@@ -295,6 +306,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 readOnlyCalls: READ_ONLY_CALLS,
                 lengthPreservingCalls:
                     this.lengthPreservingCalls,
+                arrayEffects:
+                    this.arrayEffects,
                 isReachable: node =>
                     this.controlFlowAnalysis
                         ?.isReachable(
@@ -382,6 +395,23 @@ export class CostAnalysisVisitor extends ASTVisitor {
             scenarioCost
         );
         const bounds = body.executionBounds;
+        const parameterNames = new Set(
+            (statement.parameters ?? [])
+                .map(parameter => parameter.identifier?.name)
+                .filter(Boolean)
+        );
+
+        // Variables locales: un costo que dependa de una sin valor conocido
+        // no se expresa con las entradas (ver CostTreeClassification).
+        Object.defineProperty(node, "localNames", {
+            value: new Set(
+                [...assignedVariables(statement.body)].filter(name =>
+                    !parameterNames.has(name) &&
+                    !name.startsWith("LONG(")
+                )
+            )
+        });
+
         const highs = this.oracles.map(
             oracle => bounds[oracle.id].high
         );
@@ -546,6 +576,87 @@ export class CostAnalysisVisitor extends ASTVisitor {
         );
     }
 
+    /**
+     * Un ciclo cuya guarda vuelve a evaluar `LONG(A)` no tiene un conteo fijo
+     * si su cuerpo puede alargar `A`: escribir más allá del final agranda el
+     * arreglo y el ciclo puede no terminar.
+     */
+    withoutGrowingBound(
+        statement,
+        iterationAnalysis,
+        iterations,
+        grown
+    ) {
+        const array = [...grown].find(name =>
+            mentionsLength(statement?.condition, name)
+        );
+
+        if (array == null) {
+            return { iterationAnalysis, iterations };
+        }
+
+        const analysis = createUnknownIteration(
+            statement,
+            "CLRS_ITERATION_BOUND_MUTATED",
+            `El cuerpo puede escribir en ${array}[LONG(${array})] o más allá y alargar el arreglo: la guarda vuelve a evaluar LONG(${array}) y el ciclo puede no terminar.`,
+            iterationAnalysis?.variable ?? null
+        );
+
+        return {
+            iterationAnalysis: analysis,
+            iterations: analysis.iterations
+        };
+    }
+
+    /**
+     * Antes de cada instrucción: si escribe un elemento fuera de lo que los
+     * hechos garantizan dentro del arreglo, los ciclos que la contienen
+     * pueden ver crecer ese arreglo.
+     */
+    recordArrayGrowth(statement) {
+        if (this.growthStack.length === 0) {
+            return;
+        }
+
+        const targets =
+            statement?.type === NodeTypes.ASSIGNMENT
+                ? [statement.left]
+                : statement?.type === NodeTypes.READ_STATEMENT
+                    ? statement.identifiers ?? []
+                    : [];
+
+        // Llamadas de la instrucción (las de instrucciones anidadas se
+        // registran al visitarlas, con su contexto).
+        const own =
+            [
+                NodeTypes.IF_STATEMENT,
+                NodeTypes.WHILE_STATEMENT,
+                NodeTypes.FOR_STATEMENT
+            ].includes(statement?.type)
+                ? [statement.condition, statement.initializer, statement.increment]
+                : [statement];
+
+        for (const name of this.factEnvironment?.resizedBy?.(own, this.factContext) ?? []) {
+            for (const grown of this.growthStack) {
+                grown.add(name);
+            }
+        }
+
+        for (const target of targets) {
+            if (
+                target?.type === NodeTypes.ACCESS &&
+                (
+                    statement.type === NodeTypes.READ_STATEMENT ||
+                    mayGrowArray(this.factContext, target)
+                )
+            ) {
+                for (const grown of this.growthStack) {
+                    grown.add(target.identifier.name);
+                }
+            }
+        }
+    }
+
     buildInstructions(statements = []) {
         const reachable =
             statements.filter(statement =>
@@ -558,6 +669,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
             );
 
         return reachable.map(statement => {
+            this.recordArrayGrowth(statement);
+
             const node = this.visit(statement);
 
             this.advanceFacts(statement);
@@ -1095,15 +1208,26 @@ export class CostAnalysisVisitor extends ASTVisitor {
     buildLoopNode(
         type,
         location,
-        iterations,
+        loopIterations,
         headerCost,
         statements,
-        iterationAnalysis = null,
+        loopAnalysis = null,
         statement = null,
         contexts = null
     ) {
+        this.growthStack.push(new Set());
+
         const body =
             this.buildBlock(statements);
+        const {
+            iterationAnalysis,
+            iterations
+        } = this.withoutGrowingBound(
+            statement,
+            loopAnalysis,
+            loopIterations,
+            this.growthStack.pop()
+        );
         const scenarioCost =
             createScenarioCost({
                 best:
@@ -1313,11 +1437,11 @@ export class CostAnalysisVisitor extends ASTVisitor {
      * @param {any} statement
      */
     forStatement(statement) {
-        const iterationAnalysis =
+        let iterationAnalysis =
             this.iterationAnalysis
                 ?.get(statement) ??
             null;
-        const iterations =
+        let iterations =
             iterationAnalysis
                 ?.iterations ??
             Cost.unknown();
@@ -1355,12 +1479,22 @@ export class CostAnalysisVisitor extends ASTVisitor {
 
         this.factContext =
             invariant.assume(statement.condition);
+        this.growthStack.push(new Set());
 
         const body =
             this.buildBlock(
                 statement.body.statements
             );
 
+        ({
+            iterationAnalysis,
+            iterations
+        } = this.withoutGrowingBound(
+            statement,
+            iterationAnalysis,
+            iterations,
+            this.growthStack.pop()
+        ));
         this.factContext =
             this.factEnvironment.loopExit(
                 statement,
@@ -1955,6 +2089,27 @@ function attachExecutionBounds(node, bounds) {
     }
 
     return node;
+}
+
+function mentionsLength(node, array) {
+    if (node == null || typeof node !== "object") {
+        return false;
+    }
+
+    if (
+        node.type === NodeTypes.FUNCTION_CALL &&
+        node.identifier?.name === "LONG" &&
+        node.arguments?.[0]?.type === NodeTypes.IDENTIFIER &&
+        node.arguments[0].name === array
+    ) {
+        return true;
+    }
+
+    return Object.values(node).some(value =>
+        Array.isArray(value)
+            ? value.some(item => mentionsLength(item, array))
+            : value != null && typeof value === "object" && mentionsLength(value, array)
+    );
 }
 
 function attachControlVariable(node, name) {

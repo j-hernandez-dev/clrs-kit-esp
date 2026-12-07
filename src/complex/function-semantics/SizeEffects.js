@@ -1,18 +1,465 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import {
+    assignedVariables,
+    factSymbols,
+    lengthSymbol,
+    mayGrowArray,
+    subtractAffine,
+    symbolAffine
+} from "../scenario/FactContext.js";
+import { inferReturnRange } from "./ReturnRange.js";
+import {
+    callMayGrow,
+    createFactEnvironment,
+    instantiateAffine
+} from "../scenario/FactTransfer.js";
 
 /**
  * Funciones que no cambian la longitud de los arreglos que reciben.
  *
  * Una función conserva las longitudes si no reasigna como un todo ni lee
  * (`leer`) sus arreglos parámetro y si cada arreglo que pasa a otra función
- * va a `LONG` o a otra función que también las conserva. Escribir elementos
- * no cuenta: como en el resto del análisis, se supone que las escrituras
- * caen dentro del arreglo.
+ * va a `LONG` o a otra función que también las conserva. No mira las
+ * escrituras de elementos: para eso está `arrayEffects`.
  *
  * Se calcula como el mayor punto fijo: una recursión que sólo escribe
  * elementos (quicksort, ordenamiento por mezcla) conserva las longitudes.
  */
 const READ_ONLY = new Set(["LONG"]);
+const MAX_EFFECT_ROUNDS = 8;
+const SHIFTS = [-1, 0, 1];
+
+/**
+ * Qué escrituras de elementos pueden alargar los arreglos parámetro de cada
+ * función. El runtime agranda un arreglo al escribir en `A[LONG(A)]` o más
+ * allá, así que una escritura `A[e]` es segura sólo si los hechos de la
+ * función demuestran `e < LONG(A)`. Si no:
+ *
+ * - si `e` queda acotado por un parámetro escalar que la función no cambia
+ *   (`e ≤ r`), la escritura es segura cuando quien llama demuestra
+ *   `r < LONG(A)`: es una obligación de la llamada (PARTICION(A, p, r) exige
+ *   `r < LONG(A)`);
+ * - si no, la función puede alargar el arreglo con cualquier argumento.
+ *
+ * Las llamadas a otras funciones trasladan sus obligaciones con los
+ * argumentos. Cada función supone sus propias obligaciones al entrar: por
+ * inducción sobre las llamadas, valen si la primera llamada las cumple. Se
+ * calcula como un punto fijo; si no converge, toda función con arreglos se
+ * considera capaz de alargarlos.
+ *
+ * @returns {Map<string, { parameters: string[], arrays: Map<string, { grows: boolean, bounds: object[] }> }>}
+ */
+export function arrayEffects(ast) {
+    const functions = (ast?.statements ?? [])
+        .filter(statement => statement.type === NodeTypes.FUNCTION_DECLARATION)
+        .filter(node => node.identifier?.name != null);
+    const returnRanges = new Map(
+        functions.map(node => [
+            node.identifier.name,
+            {
+                parameters: emptyEffect(node).parameters,
+                range: inferReturnRange(node)
+            }
+        ])
+    );
+    let effects = new Map(
+        functions.map(node => [node.identifier.name, emptyEffect(node)])
+    );
+
+    for (let round = 0; round < MAX_EFFECT_ROUNDS; round++) {
+        const next = new Map(
+            functions.map(node => [
+                node.identifier.name,
+                summarizeEffects(node, effects, returnRanges)
+            ])
+        );
+
+        if (effectsKey(next) === effectsKey(effects)) {
+            return next;
+        }
+
+        effects = next;
+    }
+
+    return new Map(
+        functions.map(node => {
+            const effect = emptyEffect(node);
+
+            for (const name of arrayParameters(node)) {
+                effect.arrays.set(name, { grows: true, bounds: [] });
+            }
+
+            return [node.identifier.name, effect];
+        })
+    );
+}
+
+function emptyEffect(node) {
+    return {
+        parameters: (node.parameters ?? [])
+            .map(parameter => parameter.identifier?.name)
+            .filter(Boolean),
+        arrays: new Map(),
+        variants: []
+    };
+}
+
+function arrayParameters(node) {
+    return new Set(
+        (node.parameters ?? [])
+            .filter(parameter => (parameter.dimensions?.length ?? 0) > 0)
+            .map(parameter => parameter.identifier?.name)
+            .filter(Boolean)
+    );
+}
+
+/**
+ * Efecto general y, si alguna escritura puede quedar fuera sin más
+ * supuestos, versiones con una precondición entre dos parámetros (`p ≤ r`):
+ * PARTICION(A, p, r) con `p > r` escribe en `A[p]`, pero con `p ≤ r` todas
+ * sus escrituras quedan en `[p, r]`.
+ */
+function summarizeEffects(node, effects, returnRanges) {
+    const general = summarizeWith(node, effects, [], returnRanges);
+    const variants = [];
+
+    if ([...general.arrays.values()].some(writes => writes.grows)) {
+        const stable = stableParameters(node, general.parameters);
+
+        for (const first of stable) {
+            for (const second of stable) {
+                if (first === second || variants.length >= 2) {
+                    continue;
+                }
+
+                for (const strict of [false, true]) {
+                    const requires = [{
+                        affine: subtractAffine(symbolAffine(second), symbolAffine(first)),
+                        strict
+                    }];
+                    const variant = summarizeWith(node, effects, requires, returnRanges);
+
+                    if (![...variant.arrays.values()].some(writes => writes.grows)) {
+                        variants.push({ requires, arrays: variant.arrays });
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    return { ...general, variants };
+}
+
+function stableParameters(node, parameters) {
+    const arrays = arrayParameters(node);
+    const reassigned = assignedVariables(node.body);
+
+    return parameters.filter(name =>
+        !arrays.has(name) && !reassigned.has(name)
+    );
+}
+
+function summarizeWith(node, effects, requires, returnRanges) {
+    const effect = emptyEffect(node);
+    const arrays = arrayParameters(node);
+    const stable = stableParameters(node, effect.parameters);
+    const environment = createFactEnvironment({
+        parameterArrays: arrays,
+        readOnlyCalls: READ_ONLY,
+        arrayEffects: effects,
+        returnRanges,
+        measures: name => name.startsWith("LONG(")
+    });
+    const own = effects.get(node.identifier.name);
+    const ownArrays = requires.length === 0
+        ? own?.arrays
+        : own?.variants?.find(variant =>
+            requirementsKey(variant.requires) === requirementsKey(requires)
+        )?.arrays;
+    // Las obligaciones de la propia función (y la precondición de la
+    // versión) valen al entrar.
+    const entry = environment.empty().withInequalities([
+        ...requires,
+        ...[...(ownArrays ?? [])].flatMap(([array, writes]) =>
+            writes.grows
+                ? []
+                : writes.bounds.map(bound => ({
+                    affine: subtractAffine(
+                        symbolAffine(lengthSymbol(array)),
+                        bound
+                    ),
+                    strict: true
+                }))
+        )
+    ]);
+    // Las obligaciones supuestas al entrar se conservan: si no, al suponerlas
+    // dejarían de aparecer y el punto fijo oscilaría. Así el efecto sólo
+    // crece entre rondas.
+    for (const [array, writes] of ownArrays ?? []) {
+        effect.arrays.set(array, {
+            grows: writes.grows,
+            bounds: [...writes.bounds]
+        });
+    }
+
+    const record = (array, bound) => {
+        const writes = effect.arrays.get(array) ?? { grows: false, bounds: [] };
+
+        if (bound == null) {
+            writes.grows = true;
+        } else if (!writes.bounds.some(item => affineEquals(item, bound))) {
+            writes.bounds.push(bound);
+        }
+
+        effect.arrays.set(array, writes);
+    };
+
+    environment.visitSites(node.body?.statements, entry, (statement, context) => {
+        for (const target of writeTargets(statement)) {
+            const array = target.identifier?.name;
+
+            if (
+                arrays.has(array) &&
+                (statement.type === NodeTypes.READ_STATEMENT || mayGrowArray(context, target))
+            ) {
+                record(
+                    array,
+                    statement.type === NodeTypes.READ_STATEMENT
+                        ? null
+                        : parameterBound(
+                            context.affineOf(target.indexes?.[0]),
+                            stable,
+                            context
+                        )
+                );
+            }
+        }
+
+        for (const call of callsIn(statement)) {
+            const callee = effects.get(call.identifier?.name);
+
+            if (callee == null) {
+                // Una función que no es del usuario y no sólo lee puede
+                // cambiar los arreglos que recibe.
+                if (!READ_ONLY.has(call.identifier?.name)) {
+                    for (const argument of call.arguments ?? []) {
+                        if (
+                            argument?.type === NodeTypes.IDENTIFIER &&
+                            arrays.has(argument.name)
+                        ) {
+                            record(argument.name, null);
+                        }
+                    }
+                }
+
+                continue;
+            }
+
+            for (const [position, parameter] of callee.parameters.entries()) {
+                const argument = call.arguments?.[position];
+                const writes = callee.arrays.get(parameter);
+
+                if (
+                    writes == null ||
+                    argument?.type !== NodeTypes.IDENTIFIER ||
+                    !arrays.has(argument.name) ||
+                    !callMayGrow(callee, call, position, context)
+                ) {
+                    continue;
+                }
+
+                // Las obligaciones de la versión del efecto que vale en esta
+                // llamada: la general o una cuya precondición se cumple.
+                const applicable = writes.grows
+                    ? applicableVariant(callee, call, context)?.arrays.get(parameter)
+                    : writes;
+
+                if (applicable == null || applicable.grows) {
+                    record(argument.name, null);
+                    continue;
+                }
+
+                for (const bound of applicable.bounds) {
+                    const value = instantiateAffine(
+                        bound,
+                        callee.parameters,
+                        call.arguments ?? [],
+                        context
+                    );
+
+                    if (
+                        value != null &&
+                        context.decide(
+                            "<",
+                            subtractAffine(value, symbolAffine(lengthSymbol(argument.name))),
+                            context.measures,
+                            2
+                        ) === true
+                    ) {
+                        continue;
+                    }
+
+                    record(
+                        argument.name,
+                        value == null
+                            ? null
+                            : parameterBound(value, stable, context)
+                    );
+                }
+            }
+        }
+    });
+
+    return effect;
+}
+
+/**
+ * Cota del índice con un parámetro escalar estable: el propio índice si sólo
+ * usa esos parámetros, o `P + s` si los hechos demuestran `índice ≤ P + s`.
+ */
+function parameterBound(index, stable, context) {
+    if (index == null) {
+        return null;
+    }
+
+    if ([...factSymbols({ kind: "inequality", affine: index })].every(name =>
+        stable.includes(name)
+    )) {
+        return index;
+    }
+
+    for (const shift of SHIFTS) {
+        for (const name of stable) {
+            const bound = {
+                coefficients: { [name]: 1 },
+                constant: shift
+            };
+
+            if (
+                context.decide(
+                    "<=",
+                    subtractAffine(index, bound),
+                    context.measures,
+                    2
+                ) === true
+            ) {
+                return bound;
+            }
+        }
+    }
+
+    return null;
+}
+
+function applicableVariant(effect, call, context) {
+    return (effect.variants ?? []).find(variant =>
+        variant.requires.every(requirement => {
+            const value = instantiateAffine(
+                requirement.affine,
+                effect.parameters,
+                call.arguments ?? [],
+                context
+            );
+
+            return value != null &&
+                context.decide(
+                    requirement.strict ? ">" : ">=",
+                    value,
+                    context.measures,
+                    2
+                ) === true;
+        })
+    ) ?? null;
+}
+
+function writeTargets(statement) {
+    if (statement?.type === NodeTypes.ASSIGNMENT) {
+        return statement.left?.type === NodeTypes.ACCESS ? [statement.left] : [];
+    }
+
+    if (statement?.type === NodeTypes.READ_STATEMENT) {
+        return (statement.identifiers ?? []).filter(target =>
+            target?.type === NodeTypes.ACCESS
+        );
+    }
+
+    return [];
+}
+
+/**
+ * Llamadas de la propia instrucción (no de las instrucciones anidadas, que
+ * se visitan con su contexto).
+ */
+function callsIn(statement) {
+    const calls = [];
+    const parts =
+        statement?.type === NodeTypes.ASSIGNMENT
+            ? [statement.right, statement.left]
+            : [
+                NodeTypes.IF_STATEMENT,
+                NodeTypes.WHILE_STATEMENT,
+                NodeTypes.FOR_STATEMENT
+            ].includes(statement?.type)
+                ? [
+                    statement.condition,
+                    statement.initializer,
+                    statement.increment,
+                    ...(statement.elseIfBranches ?? []).map(branch => branch.condition)
+                ]
+                : [statement];
+
+    visit(parts, current => {
+        if (current.type === NodeTypes.FUNCTION_CALL) {
+            calls.push(current);
+        }
+    });
+
+    return calls;
+}
+
+function affineEquals(left, right) {
+    return affineKey(left) === affineKey(right);
+}
+
+function affineKey(affine) {
+    return JSON.stringify([
+        Object.entries(affine.coefficients)
+            .filter(([, value]) => value !== 0)
+            .sort(([a], [b]) => a.localeCompare(b)),
+        affine.constant
+    ]);
+}
+
+function requirementsKey(requires) {
+    return requires
+        .map(requirement => `${affineKey(requirement.affine)}:${requirement.strict}`)
+        .sort()
+        .join("|");
+}
+
+function arraysKey(arrays) {
+    return [...arrays]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([array, writes]) => [
+            array,
+            writes.grows,
+            writes.bounds.map(affineKey).sort()
+        ]);
+}
+
+function effectsKey(effects) {
+    return JSON.stringify(
+        [...effects].map(([name, effect]) => [
+            name,
+            arraysKey(effect.arrays),
+            (effect.variants ?? []).map(variant => [
+                requirementsKey(variant.requires),
+                arraysKey(variant.arrays)
+            ])
+        ])
+    );
+}
 
 export function lengthPreservingFunctions(ast) {
     const functions = new Map(

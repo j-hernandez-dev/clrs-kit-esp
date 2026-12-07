@@ -309,7 +309,13 @@ export class FactContext {
         }
 
         if (target?.type === NodeTypes.ACCESS) {
-            return this.writeElement(target, expression);
+            const written = this.writeElement(target, expression);
+
+            // Escribir en A[LONG(A)] o más allá alarga el arreglo: lo que se
+            // sabía de su longitud deja de valer.
+            return mayGrowArray(this, target)
+                ? written.kill([lengthSymbol(target.identifier.name)])
+                : written;
         }
 
         if (target?.type !== NodeTypes.IDENTIFIER) {
@@ -1109,6 +1115,40 @@ export function writtenArrays(node, readOnlyCalls) {
     });
 
     return names;
+}
+
+/**
+ * La escritura `A[e] = v` puede alargar `A`: el runtime agranda un arreglo
+ * al escribir en `A[LONG(A)]` o más allá. Sólo se descarta si el contexto
+ * demuestra `e < LONG(A)`. Un índice negativo no cambia la longitud, así que
+ * basta la cota superior. Las escrituras en una fila (`A[i][j]`) no cambian
+ * la longitud de `A`.
+ */
+export function mayGrowArray(context, target) {
+    const name = target?.identifier?.name;
+
+    if (
+        target?.type !== NodeTypes.ACCESS ||
+        name == null ||
+        context.unreachable
+    ) {
+        return false;
+    }
+
+    if ((target.indexes?.length ?? 0) !== 1) {
+        return false;
+    }
+
+    const index = context.affineOf(target.indexes[0]);
+
+    // Hace falta sumar dos hechos (i ≤ j - 1 y j ≤ LONG(A) - 1).
+    return index == null ||
+        context.decide(
+            "<",
+            subtractAffine(index, symbolAffine(lengthSymbol(name))),
+            context.measures,
+            2
+        ) !== true;
 }
 
 export function lengthSymbol(name) {

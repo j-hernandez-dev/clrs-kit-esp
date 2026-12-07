@@ -14,6 +14,7 @@ import {
     functionNameFromNode,
     allowedFunctionSymbols,
     scaleFunctionSymbols,
+    localFunctionSymbols,
     definitionMeasure
 } from "./FunctionCostDefinitions.js";
 import { createFunctionCostResolution } from "./FunctionCostCallResolution.js";
@@ -146,6 +147,12 @@ export class AsymptoticAnalysisService {
                                 : scaleFunctionSymbols(
                                     definition
                                 ),
+                        localSymbols:
+                            definition == null
+                                ? null
+                                : localFunctionSymbols(
+                                    definition
+                                ),
                         relationalContext:
                             definition
                                 ?.relationalContext ??
@@ -181,6 +188,12 @@ export class AsymptoticAnalysisService {
                                 : scaleFunctionSymbols(
                                     definition
                                 ),
+                        localSymbols:
+                            definition == null
+                                ? null
+                                : localFunctionSymbols(
+                                    definition
+                                ),
                         relationalContext:
                             definition
                                 ?.relationalContext ??
@@ -214,6 +227,12 @@ export class AsymptoticAnalysisService {
                             definition == null
                                 ? null
                                 : scaleFunctionSymbols(
+                                    definition
+                                ),
+                        localSymbols:
+                            definition == null
+                                ? null
+                                : localFunctionSymbols(
                                     definition
                                 ),
                         relationalContext:

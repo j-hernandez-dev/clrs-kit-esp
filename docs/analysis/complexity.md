@@ -62,8 +62,8 @@ Cada nodo del árbol de costo conserva una expresión de mejor y de peor caso y 
 
 El mínimo sintáctico de cada `si` no es una cota sólida del mejor caso: puede elegir una rama que ninguna entrada toma (`si P[i]` en la criba de Eratóstenes, donde `P` lo calcula el algoritmo). Para las funciones no recursivas, el mejor y el peor caso se acotan con **entradas testigo** ([`InputWitness.js`](../../src/complex/scenario/InputWitness.js)) y **cotas de ejecución** ([`ExecutionBounds.js`](../../src/complex/scenario/ExecutionBounds.js)):
 
-- **Valores controlables.** Los elementos de los arreglos de entrada y las variables o arreglos locales que sólo reciben copias de ellos forman el *pool*. Un arreglo pasado a otra función (salvo `LONG`) queda fuera. Los escalares libres son parámetros que sólo se comparan con el pool, y las banderas libres, parámetros que sólo se usan como condición. Los demás parámetros son medidas de entrada.
-- **Testigos.** Cada testigo asigna al pool una constante mayor o menor que todo literal, a los escalares libres el mismo valor, uno más o uno menos, y a las banderas VERDAD o FALSO. Como la función sólo copia esos valores, cada comparación entre ellos tiene el mismo resultado en toda la ejecución. Las comparaciones entre medidas se deciden a escala (`n > 0` es verdadera para entradas grandes) y cualquier otra queda abierta.
+- **Valores controlables.** Los elementos de los arreglos de entrada y las variables o arreglos locales que sólo reciben copias de ellos forman el *pool*. Un arreglo pasado a otra función (salvo `LONG`) queda fuera. Los escalares libres son parámetros que sólo se comparan con el pool, y las banderas libres, parámetros que sólo se usan como condición. Entre los demás, un parámetro es una medida de entrada sólo si actúa como tamaño: aparece en la guarda o los límites de un ciclo, en los argumentos de una llamada (también la recursiva) o en una variable que llega a ellos. Los que no (`si x > 0`) son parámetros de valor: no crecen con la entrada.
+- **Testigos.** Cada testigo asigna al pool una constante mayor o menor que todo literal, a los escalares libres y a los parámetros de valor el mismo valor, uno más o uno menos, y a las banderas VERDAD o FALSO. Como la función sólo copia esos valores, cada comparación entre ellos tiene el mismo resultado en toda la ejecución. Las comparaciones entre medidas se deciden a escala (`n > 0` es verdadera para entradas grandes) y cualquier otra queda abierta.
 - **Cotas por oráculo.** Para cada testigo, y para un oráculo sin testigo, cada nodo conserva un costo mínimo (`low`), uno máximo (`high`) y si sale de la función. Las ramas abiertas toman el mínimo o el máximo y las decididas, sólo la suya. Un ciclo cuya guarda es falsa al entrar no itera. Un ciclo con bandera (`mientras cambio`, con `cambio = FALSO` al inicio del cuerpo) hace una sola vuelta si el testigo descarta toda rama que la reactiva. Lo que sigue a una salida segura no se ejecuta.
 - **Guardas compuestas.** En `mientras a y b`, si un átomo como guarda única tiene un número de iteraciones demostrado, el ciclo itera a lo sumo esa cantidad (`analyzeConjunction`). Bajo un testigo que hace verdaderos los demás átomos, itera exactamente esa cantidad; si alguno es falso, no itera.
 - **Conclusiones** (`boundByWitnesses`). El mejor caso es el costo del testigo más barato (`boundedBest`, que reemplaza al mínimo sintáctico en el resumen de la función). Es Θ cuando la cota inferior de toda ejecución (`boundedLower`) alcanza su orden. Si no tiene un orden conocido, se comunica esa cota inferior (Ω). El peor caso pasa a Θ cuando el costo mínimo de algún testigo alcanza su cota superior.
@@ -164,7 +164,7 @@ En cada llamada, el resumen semántico instancia las cotas con los argumentos y 
 
 La medida de una recursión acepta argumentos con valores acotados si en cada esquina baja al menos 1 o queda en una constante de caso base. Así se demuestra la **terminación de quicksort**: `QUICKSORT(A, p, q - 1)` y `QUICKSORT(A, q + 1, r)` tienen medida entre 0 y `r - p`. La relación resultante («bounded») no es un decremento exacto. Resolver `T(n) = T(k) + T(n - 1 - k) + Θ(n)` sobre todas las particiones queda para el bloque 7 (`CLRS_RECURRENCE_VARIABLE_SPLIT`); tratarla como `T(n - 1)` daría una cota exponencial inútil.
 
-**Efectos de tamaño** ([`SizeEffects.js`](../../src/complex/function-semantics/SizeEffects.js)): una función conserva las longitudes de sus arreglos si no los reasigna como un todo ni los lee con `leer`, y si sólo los pasa a funciones que también las conservan (mayor punto fijo). Una llamada a ella ya no invalida hechos como `n = LONG(A)`, aunque sí las regiones de orígenes de los arreglos cuyos elementos puede escribir.
+**Efectos de tamaño** ([`SizeEffects.js`](../../src/complex/function-semantics/SizeEffects.js)): una función conserva las longitudes de sus arreglos si no los reasigna como un todo ni los lee con `leer`, y si sólo los pasa a funciones que también las conservan (mayor punto fijo). Una llamada a ella ya no invalida hechos como `n = LONG(A)`, aunque sí las regiones de orígenes de los arreglos cuyos elementos puede escribir. Las escrituras de elementos, que pueden alargar un arreglo, se tratan aparte (ver «Escrituras que alargan un arreglo»).
 
 Las lecturas (`leer x`) se reconocen ahora en el contexto de hechos, los testigos y las funciones de rango: antes se pasaban por alto y los hechos sobre `x` sobrevivían a la lectura.
 
@@ -189,7 +189,7 @@ Quedan fuera:
 
 La regla es estrecha:
 
-- Sólo cuentan como medidas los parámetros de la función (`scaleFunctionSymbols`) y los tamaños de sus arreglos (`LONG(A)`). Los alias genéricos (`n`, `m`, `k`…) de `allowedFunctionSymbols` pueden nombrar variables locales: un valor leído con `leer k` no crece por sí solo y `k > 1` sigue siendo una condición.
+- Sólo cuentan como medidas los parámetros de la función (`scaleFunctionSymbols`) y los tamaños de sus arreglos (`LONG(A)`). Un costo que depende de una variable local sin valor conocido (un valor leído con `leer k`) no tiene orden (ver «Variables locales sin valor conocido»).
 - El orden de `x` debe ser ajustado (o una cota inferior), con signo no negativo, y tener un término que crezca: todos los exponentes ≥ 0 y alguno positivo.
 - No se descargan segmentos (`n - m`), cocientes entre medidas (`n/m`) ni nada que tenga exponentes negativos: con medidas que crecen a la vez, pueden quedar acotados.
 - Tampoco se descarga una condición sobre un índice de sumatoria (`log i > 1` dentro de Σ_i), aunque el índice tenga el nombre de un parámetro.
@@ -217,6 +217,25 @@ La comprobación de esquinas es ahora más estricta, también para los valores d
 La forma no distribuye ni expande, es idempotente y el decorador del editor la muestra. `expression` conserva el texto histórico.
 
 Las pruebas de [`asymptotic.algebra.test.js`](../../test/asymptotic.algebra.test.js) incluyen pruebas metamórficas: renombrar las medidas, invertir el orden de sumas y productos o multiplicar por una constante no cambia el orden ni su tipo de cota.
+
+### Escrituras que alargan un arreglo, variables locales y parámetros de valor
+
+**Escrituras que alargan un arreglo.** El runtime agranda un arreglo al escribir en `A[LONG(A)]` o más allá. `mientras i < LONG(A)` y `para i = 0 hasta LONG(A) - 1` vuelven a evaluar `LONG(A)` en cada vuelta, así que un cuerpo que alarga `A` puede no terminar. Antes se suponía que toda escritura caía dentro del arreglo y se afirmaba Θ(n).
+
+- **Hechos** ([`FactContext.js`](../../src/complex/scenario/FactContext.js), `mayGrowArray`): una escritura `A[e] = v` conserva lo que se sabe de `LONG(A)` sólo si los hechos demuestran `e < LONG(A)`. Para eso se suman hasta dos hechos, por ejemplo `i ≤ j - 1` y `j ≤ LONG(A) - 1`. En un ciclo, Houdini sólo conserva un hecho sobre `LONG(A)` si todas las escrituras de la vuelta quedan dentro; por inducción, la longitud no cambia.
+- **Conteo** (`CostAnalysisVisitor.withoutGrowingBound`): un ciclo cuya guarda menciona `LONG(A)` y cuyo cuerpo puede alargar `A` (directamente, con `leer A[i]` o con una llamada) no tiene conteo (`CLRS_ITERATION_BOUND_MUTATED`).
+- **Entre funciones** (`arrayEffects` en `SizeEffects.js`): para cada arreglo parámetro, cada función registra una de dos cosas.
+  - Puede alargarlo con cualquier argumento.
+  - Sus escrituras quedan acotadas por parámetros que no cambia. `PON(A, k)` escribe `A[k]` y exige `k < LONG(A)`.
+
+  Quien llama debe demostrar esas obligaciones con sus propios hechos: `PON(A, i)` con `i < LONG(A)` es segura y `PON(A, i + 1)` no. Si una función sólo queda dentro con una precondición entre dos parámetros, el efecto tiene una versión con ella. PARTICION con `p ≤ r` exige `r < LONG(A)`; con `p > r` escribe en `A[p]`. Cada función supone sus propias obligaciones al entrar y las conserva, así que el punto fijo sólo crece y converge: QUICKSORT exige `r < LONG(A)`. Los rangos de retorno (`q = PARTICION(…)` está en `[p, r]`) entran como hechos en este cálculo.
+
+**Variables locales sin valor conocido** (`CostTreeClassification.unresolvedLocalSymbols`). Un costo que depende de una variable local cuyo valor no se conoce no se expresa con las entradas, aunque la variable se llame como una medida. Es el caso de un valor leído (`leer k`) o de un elemento de un arreglo. Su orden es desconocido (`CLRS_ASYMPTOTIC_INTERNAL_SYMBOL_UNRESOLVED`), incluso si la variable queda dominada: `n + log k` no es O(n) si `k` puede ser cualquier valor. Antes `O(log k)` se aceptaba porque `k` era uno de los nombres genéricos de medida.
+
+- Los argumentos de llamadas a funciones del usuario los resuelve la resolución de llamadas, con las alternativas de cada camino. Por eso cuentan sólo si el orden nombra la variable.
+- La `n` de un orden puede ser el alias de `LONG(A)`: sólo cuenta si la expresión usa la variable local.
+
+**Parámetros de valor** (`InputWitness.analyzeFunctionInputs`). Antes todo parámetro escalar que no fuera un escalar libre ni una bandera era una medida que crece. En `G(n, m, x)` con `si x > 0`, la guarda se suponía siempre verdadera y el mejor caso salía Θ(n) sin condiciones. Ahora sólo son medidas (`sizeParameters`) los parámetros que actúan como tamaño; los demás (`valueParameters`) reciben valores de los testigos a ambos lados. El mejor caso de G es Θ(n) bajo el supuesto `m - n >= 0`. El mínimo de alternativas incomparables ya no repite alternativas del mismo orden, y escribe su supuesto con los órdenes (`m - n >= 0`) en vez de con los costos completos.
 
 ### Semántica entera y no terminación
 

@@ -156,15 +156,16 @@ test("en quicksort, el si recursivo toma el orden de la función y las llamadas 
 
 test("un resultado condicionado conserva sus condiciones en línea", () => {
     const lines = byLine(presentCostLines(analyze([
-        "MITADES(n)",
-        "    leer k",
-        "    mientras k > 1",
-        "        k = PISO(k / 2)"
+        "MINIMO(n, m)",
+        "    c = 0",
+        "    para i = 1 hasta MIN(n, m)",
+        "        c = c + 1",
+        "    retornar c"
     ])));
 
-    assert.equal(lines.get(0).text, "Θ(log k) [k > 1]");
-    assert.equal(lines.get(2).text, "Θ(log k) [k > 1]");
-    assert.match(lines.get(2).hover, /Condiciones: k > 1/u);
+    assert.equal(lines.get(0).text, "Θ(n) [m - n >= 0]");
+    assert.equal(lines.get(2).text, "Θ(n) [m - n >= 0]");
+    assert.match(lines.get(2).hover, /Condiciones: m - n >= 0/u);
 });
 
 test("lo desconocido se muestra como ? con un código breve y su motivo", () => {

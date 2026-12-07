@@ -415,6 +415,13 @@ export function scaleFunctionSymbols(definition) {
     return new Set(definition?.summary?.parameters ?? []);
 }
 
+/**
+ * Variables locales de la función (asignadas o leídas, sin los parámetros).
+ */
+export function localFunctionSymbols(definition) {
+    return new Set(definition?.node?.localNames ?? []);
+}
+
 export function definitionMeasure(definition) {
     return (
         definition

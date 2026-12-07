@@ -43,13 +43,18 @@ export function createFactEnvironment({
     parameterArrays = new Set(),
     readOnlyCalls = new Set(),
     lengthPreservingCalls = new Set(),
+    arrayEffects = null,
+    returnRanges = null,
     isReachable = () => true,
     measures
 } = {}) {
-    // Llamadas que pueden escribir elementos pero no cambian longitudes.
+    // Llamadas que pueden escribir elementos pero no cambian longitudes. Las
+    // funciones con efectos conocidos (`arrayEffects`) se deciden en cada
+    // llamada con `resizedBy`.
     const nonResizingCalls = new Set([
         ...readOnlyCalls,
-        ...lengthPreservingCalls
+        ...lengthPreservingCalls,
+        ...(arrayEffects?.keys() ?? [])
     ]);
     const environment = {
         measures,
@@ -69,6 +74,91 @@ export function createFactEnvironment({
         },
 
         /**
+         * Arreglos que las llamadas de `node` pueden alargar con los hechos
+         * de `context`: una función que escribe `A[k]` exige `k < LONG(A)`
+         * (ver `arrayEffects` en SizeEffects.js) y quien llama debe
+         * demostrarlo con sus argumentos.
+         */
+        resizedBy(node, context) {
+            const names = new Set();
+
+            if (arrayEffects == null) {
+                return names;
+            }
+
+            walkCalls(node, call => {
+                const effect = arrayEffects.get(call.identifier?.name);
+
+                if (effect == null) {
+                    return;
+                }
+
+                for (const position of effect.parameters.keys()) {
+                    const argument = call.arguments?.[position];
+
+                    if (
+                        argument?.type === NodeTypes.IDENTIFIER &&
+                        callMayGrow(effect, call, position, context)
+                    ) {
+                        names.add(argument.name);
+                    }
+                }
+            });
+
+            return names;
+        },
+
+        /**
+         * Recorre las instrucciones con el contexto de cada una e informa a
+         * `onSite(statement, context)` de cada asignación y llamada.
+         */
+        visitSites(statements, context, onSite) {
+            let current = context;
+
+            for (const statement of statements ?? []) {
+                if (current.unreachable || !isReachable(statement)) {
+                    break;
+                }
+
+                onSite(statement, current);
+
+                switch (statement?.type) {
+                    case NodeTypes.IF_STATEMENT:
+                        for (const branch of environment.branchContexts(statement, current)) {
+                            environment.visitSites(branch.statements, branch.context, onSite);
+                        }
+                        break;
+                    case NodeTypes.WHILE_STATEMENT:
+                        environment.visitSites(
+                            statement.body?.statements,
+                            environment.loopHead(statement, current)
+                                .assume(statement.condition),
+                            onSite
+                        );
+                        break;
+                    case NodeTypes.FOR_STATEMENT: {
+                        const initialized = current.assign(
+                            statement.initializer?.left,
+                            statement.initializer?.right
+                        );
+
+                        environment.visitSites(
+                            statement.body?.statements,
+                            environment.loopHead(statement, initialized)
+                                .assume(statement.condition),
+                            onSite
+                        );
+                        break;
+                    }
+                    default:
+                        break;
+                }
+
+                current = environment.step(statement, current);
+            }
+        },
+
+        /**
          * Contexto después de una instrucción.
          */
         step(statement, context) {
@@ -80,9 +170,16 @@ export function createFactEnvironment({
                 case NodeTypes.RETURN_STATEMENT:
                     return FactContext.unreachable(context.measures);
                 case NodeTypes.ASSIGNMENT:
-                    return context
-                        .assign(statement.left, statement.right)
-                        .kill(resizedLengths(statement.right))
+                    return withReturnRange(
+                        context.assign(statement.left, statement.right),
+                        statement,
+                        context
+                    )
+                        .kill([
+                            ...resizedLengths(statement.right),
+                            ...[...environment.resizedBy(statement.right, context)]
+                                .map(lengthSymbol)
+                        ])
                         .withoutRegionsOf(
                             environment.writtenIn(statement.right)
                         );
@@ -113,7 +210,11 @@ export function createFactEnvironment({
                 }
                 default:
                     return context
-                        .kill(environment.changedIn(statement))
+                        .kill([
+                            ...environment.changedIn(statement),
+                            ...[...environment.resizedBy(statement, context)]
+                                .map(lengthSymbol)
+                        ])
                         .withoutRegionsOf(environment.writtenIn(statement));
             }
         },
@@ -293,12 +394,164 @@ export function createFactEnvironment({
         );
     }
 
+    /**
+     * `x = F(…)` con un rango de retorno conocido (ReturnRange.js): `x`
+     * queda entre sus cotas instanciadas con los argumentos, incluidas las
+     * de las versiones cuya precondición los argumentos cumplen.
+     */
+    function withReturnRange(next, statement, before) {
+        const call = statement.right;
+        const entry = call?.type === NodeTypes.FUNCTION_CALL
+            ? returnRanges?.get(call.identifier?.name)
+            : null;
+        const target = statement.left;
+
+        if (
+            entry?.range == null ||
+            target?.type !== NodeTypes.IDENTIFIER ||
+            next.unreachable
+        ) {
+            return next;
+        }
+
+        const args = call.arguments ?? [];
+        const instantiate = affine =>
+            instantiateAffine(affine, entry.parameters, args, before);
+        const applicable = [
+            entry.range,
+            ...(entry.range.variants ?? []).filter(variant =>
+                variant.requires.every(requirement => {
+                    const value = instantiate(requirement.affine);
+
+                    return value != null &&
+                        before.decide(
+                            requirement.strict ? ">" : ">=",
+                            value,
+                            before.measures,
+                            2
+                        ) === true;
+                })
+            )
+        ];
+        const value = symbolAffine(target.name);
+        const facts = applicable.flatMap(bounds => [
+            ...(bounds.lower ?? []).map(instantiate).filter(Boolean)
+                .map(low => ({ affine: subtractAffine(value, low), strict: false })),
+            ...(bounds.upper ?? []).map(instantiate).filter(Boolean)
+                .map(high => ({ affine: subtractAffine(high, value), strict: false }))
+        ]);
+
+        return facts.length === 0
+            ? next
+            : next.withInequalities(facts);
+    }
+
     function resizedLengths(node) {
         return [...resizedArrays(node, parameterArrays, nonResizingCalls)]
             .map(lengthSymbol);
     }
 
     return environment;
+}
+
+/**
+ * La llamada puede alargar el arreglo que recibe en `position`: ninguna
+ * versión del efecto de la función (la general o una con precondiciones que
+ * los argumentos cumplen) garantiza que sus escrituras caen dentro.
+ */
+export function callMayGrow(effect, call, position, context) {
+    const parameter = effect.parameters[position];
+    const array = call.arguments?.[position]?.name;
+    const args = call.arguments ?? [];
+    const safe = arrays => {
+        const writes = arrays.get(parameter);
+
+        return writes == null ||
+            (
+                !writes.grows &&
+                writes.bounds.every(bound => {
+                    const value = instantiateAffine(bound, effect.parameters, args, context);
+
+                    return value != null &&
+                        context.decide(
+                            "<",
+                            subtractAffine(value, symbolAffine(lengthSymbol(array))),
+                            context.measures,
+                            2
+                        ) === true;
+                })
+            );
+    };
+
+    if (safe(effect.arrays)) {
+        return false;
+    }
+
+    return !(effect.variants ?? []).some(variant =>
+        variant.requires.every(requirement => {
+            const value = instantiateAffine(requirement.affine, effect.parameters, args, context);
+
+            return value != null &&
+                context.decide(
+                    requirement.strict ? ">" : ">=",
+                    value,
+                    context.measures,
+                    2
+                ) === true;
+        }) &&
+        safe(variant.arrays)
+    );
+}
+
+/**
+ * Expresión afín en los parámetros de una función, con los argumentos de una
+ * llamada en su lugar.
+ */
+export function instantiateAffine(affine, parameters, args, context) {
+    let value = { coefficients: {}, constant: affine.constant };
+
+    for (const [name, coefficient] of Object.entries(affine.coefficients)) {
+        const position = parameters.indexOf(name);
+        const argument = position < 0
+            ? null
+            : context.affineOf(args[position]);
+
+        if (argument == null) {
+            return null;
+        }
+
+        value = addAffine(value, scaleAffine(argument, coefficient));
+    }
+
+    return value;
+}
+
+/**
+ * Llamadas a funciones dentro de un nodo, sin entrar en declaraciones.
+ */
+function walkCalls(node, visitor) {
+    if (Array.isArray(node)) {
+        node.forEach(item => walkCalls(item, visitor));
+        return;
+    }
+
+    if (node == null || typeof node !== "object") {
+        return;
+    }
+
+    if (node.type === NodeTypes.FUNCTION_DECLARATION) {
+        return;
+    }
+
+    if (node.type === NodeTypes.FUNCTION_CALL) {
+        visitor(node);
+    }
+
+    for (const [key, value] of Object.entries(node)) {
+        if (key !== "location" && value != null && typeof value === "object") {
+            walkCalls(value, visitor);
+        }
+    }
 }
 
 function negation(condition) {

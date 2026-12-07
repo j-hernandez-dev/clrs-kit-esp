@@ -122,15 +122,15 @@ test("preserva cocientes y potencias inversas como órdenes condicionados", () =
 });
 
 test("el informe muestra órdenes condicionados sin convertirlos en O(?)", () => {
-    // Un valor leído no es una medida de entrada: que crezca no se deduce
-    // del tamaño, así que `k > 1` sigue siendo una condición.
+    // min(n, m) no tiene un orden único: es Θ(n) bajo el supuesto m ≥ n.
     const costReport =
         new CompilationService()
             .analyzeSource([
-                "LOGARITMICA(n)",
-                "    leer k",
-                "    mientras k > 1",
-                "        k = PISO(k / 2)"
+                "MINIMO(n, m)",
+                "    c = 0",
+                "    para i = 1 hasta MIN(n, m)",
+                "        c = c + 1",
+                "    retornar c"
             ].join("\n"));
     const report =
         new ComplexityReportBuilder()
@@ -152,16 +152,67 @@ test("el informe muestra órdenes condicionados sin convertirlos en O(?)", () =>
     );
     assert.equal(
         functionReport.worst.asymptotic.notation,
-        "O(log k)"
+        "O(n)"
     );
     assert.deepEqual(
         functionReport.worst.asymptotic.conditions,
-        ["k > 1"]
+        ["m - n >= 0"]
     );
     assert.deepEqual(
         functionReport.worst.reasons,
         []
     );
+});
+
+test("un costo que depende de una variable local sin valor conocido no tiene orden", () => {
+    // `k` se lee: no es una medida de la entrada aunque se llame como una.
+    // Antes se aceptaba O(log k) condicionado a k > 1.
+    for (const lines of [
+        [
+            "LOGARITMICA(n)",
+            "    leer k",
+            "    mientras k > 1",
+            "        k = PISO(k / 2)"
+        ],
+        [
+            "G(m)",
+            "    para i = 1 hasta m",
+            "        escribir i",
+            "F(n)",
+            "    k = 0",
+            "    leer k",
+            "    G(k)",
+            "    para i = 1 hasta n",
+            "        escribir i"
+        ]
+    ]) {
+        const report =
+            new ComplexityReportBuilder()
+                .build(
+                    new CompilationService()
+                        .analyzeSource(lines.join("\n"))
+                );
+        const scenario = report.functions.at(-1).worst;
+
+        assert.equal(scenario.asymptotic.notation, "O(?)", lines[0]);
+        assert.equal(
+            scenario.asymptotic.code,
+            "CLRS_ASYMPTOTIC_INTERNAL_SYMBOL_UNRESOLVED",
+            lines[0]
+        );
+    }
+
+    // Una variable local con valor conocido sí se resuelve.
+    const resolved = new ComplexityReportBuilder().build(
+        new CompilationService().analyzeSource([
+            "H(n)",
+            "    x = n - 1",
+            "    para i = 1 hasta x",
+            "        escribir i"
+        ].join("\n"))
+    );
+
+    assert.equal(resolved.functions[0].worst.asymptotic.notation, "O(n)");
 });
 
 test("las condiciones de dominio sobre las medidas de entrada valen a escala", () => {

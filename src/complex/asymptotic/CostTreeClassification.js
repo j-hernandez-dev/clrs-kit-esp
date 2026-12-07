@@ -8,6 +8,7 @@ import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
+import { freeSymbols } from "./SummationClosedForm.js";
 import {
     StandardLibrarySymbolicEffect,
     getStandardLibraryDefinition
@@ -534,9 +535,13 @@ function createAnalysis(
             context
         );
     const safeOrder =
-        unresolvedOrderSymbols(
-            resolvedOrder,
-            context?.allowedSymbols
+        unresolvedLocalSymbols(
+            unresolvedOrderSymbols(
+                resolvedOrder,
+                context?.allowedSymbols
+            ),
+            expression,
+            context
         );
     const conditions =
         analyzeAsymptoticConditions(
@@ -555,6 +560,101 @@ function createAnalysis(
             conditions:
                 conditions.conditions
         }
+    );
+}
+
+/**
+ * Un costo que depende de una variable local sin valor conocido (`leer k`,
+ * `k = A[0]`) no se expresa con las entradas de la función, aunque la
+ * variable tenga un nombre de medida (n, m, k…). El orden no vale: ni
+ * siquiera si esa variable queda dominada (n + log k no es O(n) si k puede
+ * ser cualquier valor).
+ */
+function unresolvedLocalSymbols(order, expression, context) {
+    if (
+        order?.known !== true ||
+        !(context?.allowedSymbols instanceof Set) ||
+        !(context?.localSymbols instanceof Set) ||
+        context.localSymbols.size === 0
+    ) {
+        return order;
+    }
+
+    // Los argumentos de llamadas a funciones del usuario los resuelve la
+    // resolución de llamadas (con las alternativas de cada camino); si no
+    // pudo, el orden nombra la variable o es desconocido.
+    // Una variable del orden cuenta sólo si la expresión la usa: la `n` de
+    // O(n) puede ser el alias de LONG(A), no la local `n = LONG(A)`.
+    const free = freeSymbols(expression);
+    const mentioned = new Set(
+        [...orderVariables(order)].filter(name => free.has(name))
+    );
+    const locals = [
+        ...new Set([
+            ...freeSymbols(withoutUserCalls(expression)),
+            ...mentioned
+        ])
+    ].filter(name =>
+        context.localSymbols.has(name) &&
+        (
+            mentioned.has(name) ||
+            (context.resolveSymbol?.(name) ?? null) == null
+        )
+    );
+
+    return locals.length === 0
+        ? order
+        : createUnknownOrder(
+            "CLRS_ASYMPTOTIC_INTERNAL_SYMBOL_UNRESOLVED",
+            `El costo depende de ${locals.join(", ")}: una variable local cuyo valor no se relaciona con las entradas de la función.`
+        );
+}
+
+function orderVariables(order) {
+    const names = new Set();
+
+    for (const term of order.terms ?? []) {
+        for (const name of [
+            ...Object.keys(term.polynomial ?? {}),
+            ...Object.keys(term.logarithmic ?? {}),
+            ...(term.specialFactors ?? []).map(factor => factor.variable)
+        ]) {
+            if (typeof name === "string") {
+                names.add(name);
+            }
+        }
+    }
+
+    return names;
+}
+
+/**
+ * La expresión sin las llamadas a funciones del usuario (TF(…)): sus
+ * argumentos no son parte de la aritmética del costo.
+ */
+function withoutUserCalls(expression) {
+    if (expression == null || typeof expression !== "object") {
+        return expression;
+    }
+
+    if (Array.isArray(expression)) {
+        return expression.map(withoutUserCalls);
+    }
+
+    if (
+        expression.kind === CostExpressionKind.CALL &&
+        getStandardLibraryDefinition(expression.name) == null
+    ) {
+        return Cost.constant(1);
+    }
+
+    return Object.fromEntries(
+        Object.entries(expression).map(([key, value]) => [
+            key,
+            value != null && typeof value === "object"
+                ? withoutUserCalls(value)
+                : value
+        ])
     );
 }
 

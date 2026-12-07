@@ -26,10 +26,12 @@ import {
     constantOrder,
     createUnknownOrder,
     divideOrders,
+    formatOrder,
     logarithmOfOrder,
     minimumOrders,
     multiplyOrders,
     orderDominates,
+    orderKey,
     powerOrder,
     specialOrder,
     sumOrders,
@@ -777,6 +779,8 @@ export class AsymptoticClassifier {
             return order;
         }
 
+        // Una alternativa por orden: las repetidas no agregan supuestos.
+        const seen = new Set();
         const minimal = orders
             .map((item, index) => index)
             .filter(index =>
@@ -785,18 +789,34 @@ export class AsymptoticClassifier {
                     orderDominates(orders[index], other) &&
                     !orderDominates(other, orders[index])
                 )
+            )
+            .filter(index => {
+                const key = orderKey(orders[index]);
+
+                if (seen.has(key)) {
+                    return false;
+                }
+
+                seen.add(key);
+
+                return true;
+            })
+            .sort((left, right) =>
+                compareCandidates(orders[left], orders[right])
             );
         const [chosen, ...others] = minimal;
 
         return withOrderMetadata(
             orders[chosen],
             {
+                // El supuesto se escribe con los órdenes (m - n >= 0), no
+                // con los costos completos de cada alternativa.
                 conditions: others.map(index =>
                     createAsymptoticCondition(
                         AsymptoticConditionKind.NON_NEGATIVE,
                         Cost.difference(
-                            expressions[index],
-                            expressions[chosen]
+                            orderExpression(orders[index]) ?? expressions[index],
+                            orderExpression(orders[chosen]) ?? expressions[chosen]
                         ),
                         "El mínimo de medidas incomparables se resuelve suponiendo cuál es la menor."
                     )
@@ -1317,6 +1337,57 @@ function growsWithoutBound(term) {
             (factor.count > 0 && ["factorial", "exponential"].includes(factor.type) &&
                 (factor.type !== "exponential" || Number(factor.base) > 1))
         );
+}
+
+/**
+ * Orden elegido primero cuando el mínimo es incomparable: el que usa `n`,
+ * después el de texto menor. Sólo fija una elección estable.
+ */
+function compareCandidates(left, right) {
+    const usesN = order => order.terms.some(term =>
+        Object.hasOwn(term.polynomial ?? {}, "n") ||
+        Object.hasOwn(term.logarithmic ?? {}, "n")
+    );
+    const byN = Number(usesN(right)) - Number(usesN(left));
+
+    return byN !== 0
+        ? byN
+        : formatOrder(left).localeCompare(formatOrder(right));
+}
+
+/**
+ * El orden como expresión (n^2 log n + m), o null si tiene factores
+ * especiales.
+ */
+function orderExpression(order) {
+    if (order.terms.some(term => (term.specialFactors?.length ?? 0) > 0)) {
+        return null;
+    }
+
+    const terms = order.terms.map(term => {
+        const factors = [
+            ...Object.entries(term.polynomial ?? {}).map(([name, power]) =>
+                power === 1
+                    ? Cost.symbol(name)
+                    : Cost.power(Cost.symbol(name), Cost.constant(power))
+            ),
+            ...Object.entries(term.logarithmic ?? {}).map(([name, power]) => {
+                const log = Cost.logarithm(Cost.symbol(name), Cost.constant(2));
+
+                return power === 1
+                    ? log
+                    : Cost.power(log, Cost.constant(power));
+            })
+        ];
+
+        return factors.length === 0
+            ? Cost.constant(1)
+            : factors.length === 1
+                ? factors[0]
+                : Cost.product(factors);
+    });
+
+    return terms.length === 1 ? terms[0] : Cost.sum(terms);
 }
 
 function isLinearOrder(order) {

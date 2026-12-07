@@ -91,7 +91,9 @@ test("el análisis de entradas separa valores copiados, escalares libres y medid
     assert.deepEqual([...facts.poolVariables], []);
     assert.deepEqual([...facts.freeScalars], []);
     assert.deepEqual([...facts.freeFlags], ["usar"]);
-    assert.deepEqual([...facts.sizeParameters].sort(), ["n", "x"]);
+    // Sólo n acota un ciclo: x se compara y se escribe, pero no es un tamaño.
+    assert.deepEqual([...facts.sizeParameters].sort(), ["n"]);
+    assert.deepEqual([...facts.valueParameters].sort(), ["x"]);
 
     const pure = analyzeFunctionInputs(parse(INSERTION).statements[0]);
 
