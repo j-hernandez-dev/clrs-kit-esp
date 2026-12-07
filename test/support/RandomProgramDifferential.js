@@ -2,10 +2,11 @@ import { CostAnalysisVisitor } from "../../src/complex/CostAnalysisVisitor.js";
 import { summarizeComplexityCoverage } from "../../src/complex/coverage/index.js";
 import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
-import { tryParseAsymptoticNotation } from "./AsymptoticNotation.js";
+import { evaluateLogGrowth, tryParseAsymptoticNotation } from "./AsymptoticNotation.js";
 import {
     checkGrowth,
     compileMeasuredFunction,
+    DEFAULT_GROWTH_TOLERANCE,
     measureSteps
 } from "./EmpiricalComplexityOracle.js";
 
@@ -53,7 +54,7 @@ export function generateRandomProgram(seed) {
     };
 
     const statement = (depth, scope, indent) => {
-        const options = ["count", "count", "if"];
+        const options = ["count", "count", "if", "select"];
 
         if (depth < 3 && loops < 4) {
             options.push("loop", "loop", "loop");
@@ -80,6 +81,28 @@ export function generateRandomProgram(seed) {
         } else if (kind === "return") {
             lines.push(`${pad(indent)}si A[${indexIn(scope)}] == x`);
             lines.push(`${pad(indent + 1)}retornar c`);
+        } else if (kind === "select") {
+            // Una variable que las ramas eligen y una condición posterior
+            // consulta (`m = i; si …: m = l; si m != i …`): los hechos
+            // después del `si` deben venir de todas las ramas.
+            const chosen = 1 + Math.floor(random() * 2);
+
+            lines.push(`${pad(indent)}m = 0`);
+            lines.push(`${pad(indent)}si A[${indexIn(scope)}] > x`);
+            lines.push(`${pad(indent + 1)}m = 1`);
+
+            if (random() < 0.5) {
+                lines.push(`${pad(indent)}sino`);
+                lines.push(`${pad(indent + 1)}m = 2`);
+            }
+
+            lines.push(`${pad(indent)}si m == ${chosen}`);
+
+            if (depth < 3 && loops < 4) {
+                loop(depth, scope, indent + 1);
+            } else {
+                lines.push(`${pad(indent + 1)}c = c + 1`);
+            }
         } else {
             loop(depth, scope, indent);
         }
@@ -141,6 +164,75 @@ export function generateRandomProgram(seed) {
 }
 
 /**
+ * Recursiones con un índice: hacia el final del arreglo (`R(A, i + 1, x)`),
+ * hacia el principio (`R(A, i - 1, x)`) o duplicándose con una guarda
+ * (`R(A, 2i + 1, x)` o `2i + 2` si `2i + 2 < LONG(A)`), con salidas
+ * tempranas por los datos, un recorrido lineal opcional desde el índice y
+ * una función `F(A[], x)` que hace la primera llamada.
+ */
+export function generateRandomRecursiveProgram(seed) {
+    const random = pseudoRandom(Math.imul(seed, 2246822519) ^ 0x85ebca6b);
+    const pick = items => items[Math.floor(random() * items.length)];
+    const kind = pick(["forward", "forward", "backward", "doubling"]);
+    const lines = ["R(A[], i, x)"];
+
+    if (kind === "forward") {
+        lines.push("    si i >= LONG(A)", "        retornar 0");
+    } else if (kind === "backward") {
+        lines.push("    si i < 0", "        retornar 0");
+    } else {
+        lines.push("    si i >= LONG(A)", "        retornar 0");
+    }
+
+    lines.push("    c = 0");
+
+    const statements = 1 + Math.floor(random() * 3);
+
+    for (let index = 0; index < statements; index += 1) {
+        const statement = pick(["count", "if", "exit", "scan"]);
+
+        if (statement === "count") {
+            lines.push("    c = c + 1");
+        } else if (statement === "if") {
+            lines.push("    si A[i] > x", "        c = c + 1");
+        } else if (statement === "exit") {
+            lines.push("    si A[i] == x", "        retornar c");
+        } else if (kind !== "doubling") {
+            lines.push(
+                kind === "forward"
+                    ? "    para j = i hasta LONG(A) - 1"
+                    : "    para j = 0 hasta i",
+                "        c = c + 1"
+            );
+        }
+    }
+
+    if (kind === "forward") {
+        lines.push(`    retornar c + R(A, i + ${pick(["1", "1", "2"])}, x)`);
+    } else if (kind === "backward") {
+        lines.push("    retornar c + R(A, i - 1, x)");
+    } else {
+        lines.push(
+            "    m = 2 * i + 1",
+            "    si 2 * i + 2 < LONG(A) y A[2 * i + 2] > A[m]",
+            "        m = 2 * i + 2",
+            "    si m < LONG(A)",
+            "        retornar c + R(A, m, x)",
+            "    retornar c"
+        );
+    }
+
+    lines.push(
+        "F(A[], x)",
+        kind === "backward"
+            ? "    retornar R(A, LONG(A) - 1, x)"
+            : "    retornar R(A, 0, x)"
+    );
+
+    return Object.freeze({ seed, source: lines.join("\n"), functionName: "F" });
+}
+
+/**
  * Familias de entradas: arreglos ordenados, invertidos, constantes y
  * permutados, con valores buscados dentro y fuera del arreglo.
  */
@@ -192,14 +284,18 @@ export async function checkRandomProgram(program) {
                 continue;
             }
 
+            const window = completed.slice(-COMPARED_SIZES);
             const result = checkGrowth({
-                measurements: completed.slice(-COMPARED_SIZES),
+                measurements: window,
                 notation,
                 variables: size => ({ n: size }),
                 direction: claim.direction
             });
 
-            if (result.verdict === "contradiction") {
+            if (
+                result.verdict === "contradiction" &&
+                !(claim.direction === "lower" && incrementsKeepUp(window, notation))
+            ) {
                 findings.push({ claim, family: family.name, reason: result.reason });
             } else if (result.verdict === "consistent") {
                 checked += 1;
@@ -208,6 +304,33 @@ export async function checkRandomProgram(program) {
     }
 
     return Object.freeze({ program, claims, findings, checked });
+}
+
+/**
+ * Un piso Ω(f) con un término más lento de constante grande (`n/2 + 10 log² n`)
+ * crece menos que f a estos tamaños aunque sea Θ(f): el término lento todavía
+ * pesa más. Sus incrementos, en cambio, siguen a los de f: Δpasos/Δf tiende a
+ * la constante de f. Si el orden real fuera menor, Δpasos/Δf caería hacia 0.
+ * La contradicción se descarta si ese cociente no cae más que la tolerancia
+ * entre las dos ventanas consecutivas.
+ */
+function incrementsKeepUp(window, notation) {
+    if (window.length < 3) {
+        return false;
+    }
+
+    const value = size => Math.exp(evaluateLogGrowth(notation, { n: size }));
+    const [first, second, third] = window.slice(-3);
+    const early = (second.steps - first.steps) / (value(second.size) - value(first.size));
+    const late = (third.steps - second.steps) / (value(third.size) - value(second.size));
+
+    return (
+        Number.isFinite(early) &&
+        Number.isFinite(late) &&
+        early > 0 &&
+        late > 0 &&
+        late / early >= 1 / DEFAULT_GROWTH_TOLERANCE
+    );
 }
 
 /**

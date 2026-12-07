@@ -2,26 +2,26 @@
   "version": 1,
   "summary": {
     "entries": 83,
-    "thetaBoth": 71,
-    "thetaBothPercent": 85.5,
+    "thetaBoth": 72,
+    "thetaBothPercent": 86.7,
     "scenarios": {
       "best": {
-        "theta": 74,
+        "theta": 77,
         "upper-tight": 0,
         "upper-loose": 3,
         "lower": 2,
-        "conditional": 1,
-        "unknown": 3,
+        "conditional": 0,
+        "unknown": 1,
         "unverifiable": 0,
         "unsound": 0
       },
       "worst": {
-        "theta": 71,
-        "upper-tight": 5,
+        "theta": 72,
+        "upper-tight": 7,
         "upper-loose": 1,
         "lower": 0,
         "conditional": 0,
-        "unknown": 6,
+        "unknown": 3,
         "unverifiable": 0,
         "unsound": 0
       }
@@ -427,14 +427,14 @@
     },
     "bfs-adjacency-matrix": {
       "best": {
-        "outcome": "conditional",
+        "outcome": "exact",
         "notation": "O(n)",
-        "classification": "conditional"
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
       }
     },
     "staircase-search": {
@@ -775,14 +775,14 @@
     },
     "recursive-array-sum": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
       }
     },
     "naive-power": {
@@ -835,14 +835,14 @@
     },
     "recursive-sift-down": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "upper-bound",
+        "notation": "O(log n)",
+        "classification": "upper-tight"
       }
     },
     "two-halves-constant": {

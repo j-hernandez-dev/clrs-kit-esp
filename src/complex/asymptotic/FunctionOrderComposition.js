@@ -3,6 +3,8 @@ import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.
 import { substituteCostExpression } from "../algebra/CostExpressionSubstitution.js";
 import { createUnknownOrder } from "./AsymptoticOrder.js";
 import { asymptoticOrderVariables } from "./AsymptoticOrderComposer.js";
+import { lengthArray } from "../recurrence/AffineExpression.js";
+import { indexGrowthExpression } from "../recurrence/IndexGrowthMeasure.js";
 
 function expressionUsesAnySymbol(
     expression,
@@ -157,6 +159,10 @@ function costExpressionSymbols(
 }
 
 function measureCostExpression(measure) {
+    if (measure?.kind === "growth") {
+        return indexGrowthExpression(measure);
+    }
+
     const affine =
         measure?.affine;
 
@@ -182,8 +188,11 @@ function measureCostExpression(measure) {
             affine.coefficients
         )
     ) {
+        const array = lengthArray(name);
         const symbol =
-            Cost.symbol(name);
+            array == null
+                ? Cost.symbol(name)
+                : Cost.call("LONG", [Cost.symbol(array)]);
 
         terms.push(
             coefficient === 1

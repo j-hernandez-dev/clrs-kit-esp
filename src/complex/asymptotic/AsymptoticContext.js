@@ -2,6 +2,7 @@ import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
 import { variableOrder } from "./AsymptoticOrder.js";
 import { affineMatchesMeasure } from "../recurrence/AffineExpression.js";
+import { indexGrowthExpression } from "../recurrence/IndexGrowthMeasure.js";
 
 function contextSemanticKey({
     scenario,
@@ -52,6 +53,11 @@ export function createContext({
     scenario,
     state
 }) {
+    // La medida de un índice que crece, `(n + 1)/(i + 1)`, no es afín.
+    const growthKey =
+        measure?.kind === "growth"
+            ? canonicalCostExpressionKey(indexGrowthExpression(measure))
+            : null;
     const context = {
         id: ++state.nextContextId,
         semanticKey:
@@ -71,13 +77,15 @@ export function createContext({
         // Símbolos de la medida de una recurrencia: un segmento entre ellos
         // es la propia medida, no una medida independiente.
         measureSymbols:
-            measure?.affine?.coefficients == null
-                ? null
-                : new Set(
-                    Object.keys(
-                        measure.affine.coefficients
-                    )
-                ),
+            measure?.kind === "growth"
+                ? new Set([measure.index, measure.bound])
+                : measure?.affine?.coefficients == null
+                    ? null
+                    : new Set(
+                        Object.keys(
+                            measure.affine.coefficients
+                        )
+                    ),
         relationalContext,
         resolveAbstract:
             expression =>
@@ -88,9 +96,15 @@ export function createContext({
         resolveExpression:
             expression =>
                 measure != null &&
-                affineMatchesMeasure(
-                    expression,
-                    measure
+                (
+                    affineMatchesMeasure(
+                        expression,
+                        measure
+                    ) ||
+                    (
+                        growthKey != null &&
+                        canonicalCostExpressionKey(expression) === growthKey
+                    )
                 )
                     ? variableOrder("n")
                     : null,

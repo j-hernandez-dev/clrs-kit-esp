@@ -93,6 +93,7 @@ export class SSAEnvironment {
 
     defineUnknown(name, node) {
         this.resolver.define(name);
+        this.resolver.environment.forgetConstraintsOn([name]);
         this.bindings.set(
             name,
             createBinding({
@@ -283,6 +284,7 @@ export class SSAEnvironment {
                             "loop-phi-widening"
                     }
                 );
+                resolver.environment.forgetConstraintsOn([name]);
             }
             const safeMerged = resolver
                 .getBinding(name);

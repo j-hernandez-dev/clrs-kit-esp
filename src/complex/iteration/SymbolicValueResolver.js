@@ -590,9 +590,12 @@ export class SymbolicValueResolver {
             return;
         }
 
+        // Suponer la condición falsa es suponer su negación (`a < b` falso
+        // es `a >= b`, `m == 2` falso es `m != 2`), no intercambiar los
+        // operandos.
         const operator = truth
             ? node.operator
-            : inverseComparison(
+            : negatedComparison(
                 node.operator
             );
         const left = this.resolveAbstract(
@@ -730,6 +733,21 @@ function binaryExpression(
 
 function inverseComparison(operator) {
     return INVERSE_OPERATORS[operator] ??
+        operator;
+}
+
+const NEGATED_OPERATORS =
+    Object.freeze({
+        "<": ">=",
+        "<=": ">",
+        ">": "<=",
+        ">=": "<",
+        "==": "!=",
+        "!=": "=="
+    });
+
+function negatedComparison(operator) {
+    return NEGATED_OPERATORS[operator] ??
         operator;
 }
 

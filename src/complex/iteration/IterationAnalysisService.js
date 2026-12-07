@@ -195,6 +195,9 @@ export class IterationAnalysisService {
     ) {
         const functionResolver =
             this.createResolver();
+        const previousFunction = this.currentFunction ?? null;
+
+        this.currentFunction = statement;
 
         for (
             const parameter
@@ -211,11 +214,15 @@ export class IterationAnalysisService {
             }
         }
 
-        this.processStatements(
-            statement.body.statements,
-            functionResolver,
-            records
-        );
+        try {
+            this.processStatements(
+                statement.body.statements,
+                functionResolver,
+                records
+            );
+        } finally {
+            this.currentFunction = previousFunction;
+        }
     }
 
     processIf(
@@ -313,7 +320,8 @@ export class IterationAnalysisService {
             this.loopAnalyzer
                 .analyzeWhile(
                     statement,
-                    analysisResolver
+                    analysisResolver,
+                    { functionNode: this.currentFunction ?? null }
                 );
 
         records.push({

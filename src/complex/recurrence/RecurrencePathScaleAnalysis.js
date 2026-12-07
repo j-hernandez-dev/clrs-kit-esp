@@ -982,6 +982,13 @@ function collectIdentifiers(node, result = []) {
         return result;
     }
 
+    // `A[i]` es un dato: su valor no depende de la medida aunque el índice
+    // sí (`A[i] != A[j]` puede valer o no con cualquier tamaño).
+    if (node.type === NodeTypes.ACCESS) {
+        result.push(`${node.identifier?.name ?? "?"}[]`);
+        return result;
+    }
+
     for (const [key, value] of Object.entries(node)) {
         if (key === "location" || key === "identifier") {
             continue;

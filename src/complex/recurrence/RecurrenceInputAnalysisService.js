@@ -13,6 +13,7 @@ import {
 import {
     compareAffineReduction,
     createAffine,
+    lengthSymbol,
     substituteAffine
 } from "./AffineExpression.js";
 import {
@@ -31,6 +32,12 @@ import {
 import {
     analyzeRecurrenceScenarios
 } from "./RecurrenceScenarioAnalysis.js";
+import { assignedVariables } from "../scenario/FactContext.js";
+import {
+    indexGrowthRelation,
+    indexGrowthSoundness,
+    inferIndexGrowthMeasure
+} from "./IndexGrowthMeasure.js";
 
 export class RecurrenceInputAnalysisService {
 
@@ -59,6 +66,12 @@ export class RecurrenceInputAnalysisService {
         const allCalls = [];
         this.activeControlFlowAnalysis =
             options.controlFlowAnalysis ??
+            null;
+        this.activeArrayEffects =
+            options.arrayEffects ??
+            null;
+        this.activeLengthPreservingCalls =
+            options.lengthPreservingCalls ??
             null;
 
         for (
@@ -127,30 +140,19 @@ export class RecurrenceInputAnalysisService {
                 record =>
                     record.callee === name
             );
-        const measure =
-            inferMeasure(
-                parameters,
-                recursiveCalls
-            );
+        const arrays = arrayParameterNames(statement);
         const flow =
             this.activeControlFlowAnalysis
                 ?.getFunction(statement) ??
             null;
-        const soundness =
-            analyzeRecurrenceScenarios({
+        const { measure, soundness } =
+            this.chooseMeasure({
                 name,
-                measure,
-                flow,
-                transitions:
-                    recursiveCalls.map(record =>
-                        measure == null
-                            ? null
-                            : relationForRecord(
-                                measure,
-                                parameters,
-                                record
-                            )
-                    )
+                statement,
+                parameters,
+                arrays,
+                recursiveCalls,
+                flow
             });
         const calls =
             records.map(record => {
@@ -189,6 +191,119 @@ export class RecurrenceInputAnalysisService {
             calls:
                 Object.freeze(calls)
         });
+    }
+
+    /**
+     * Medida de la recursión: la primera candidata (parámetro, intervalo,
+     * longitud menos índice) con la que se demuestra la terminación; si
+     * ninguna, un índice que crece geométricamente hasta una cota. Si nada
+     * se demuestra, queda la elección clásica (parámetro o intervalo en el
+     * orden de los parámetros) con su diagnóstico: las medidas nuevas sólo
+     * se adoptan cuando demuestran algo.
+     */
+    chooseMeasure({ name, statement, parameters, arrays, recursiveCalls, flow }) {
+        const scenarios = measure =>
+            analyzeRecurrenceScenarios({
+                name,
+                measure,
+                flow,
+                transitions:
+                    recursiveCalls.map(record =>
+                        measure == null
+                            ? null
+                            : relationForRecord(
+                                measure,
+                                parameters,
+                                record
+                            )
+                    )
+            });
+        const stableArrays = this.stableArrays(statement);
+        const candidates =
+            validMeasures(
+                parameters,
+                recursiveCalls,
+                {
+                    arrays,
+                    stableArrays
+                }
+            );
+
+        for (const candidate of candidates) {
+            const soundness = scenarios(candidate);
+
+            if (soundness.terminationProven) {
+                return { measure: candidate, soundness };
+            }
+        }
+
+        const growth =
+            recursiveCalls.length === 0
+                ? null
+                : inferIndexGrowthMeasure({
+                    statement,
+                    parameters,
+                    scalars: parameters.filter(parameter =>
+                        !arrays.includes(parameter)
+                    ),
+                    stableArrays,
+                    flow,
+                    recursiveNames: new Set([name])
+                });
+
+        if (growth != null) {
+            const soundness = indexGrowthSoundness({
+                name,
+                measure: growth,
+                flow,
+                recursiveNames: new Set([name])
+            });
+
+            if (soundness.terminationProven) {
+                return { measure: growth, soundness };
+            }
+        }
+
+        const classic =
+            candidates.find(candidate =>
+                candidate.kind === "parameter" ||
+                (candidate.kind === "interval" && candidate.reversed !== true)
+            ) ?? null;
+
+        return { measure: classic, soundness: scenarios(classic) };
+    }
+
+    /**
+     * Arreglos parámetro cuya longitud no cambia durante la función: no se
+     * reasignan, sólo pasan a funciones que conservan longitudes y toda
+     * escritura de sus elementos queda dentro del arreglo sin obligaciones
+     * para quien llama. Sólo con ellos `LONG(A)` puede ser parte de una
+     * medida de recursión.
+     */
+    stableArrays(statement) {
+        const name = statement.identifier?.name;
+        const effect = this.activeArrayEffects?.get(name) ?? null;
+
+        if (
+            effect == null ||
+            this.activeLengthPreservingCalls?.has(name) !== true
+        ) {
+            return [];
+        }
+
+        return (statement.parameters ?? [])
+            .filter(parameter =>
+                (parameter.dimensions?.length ?? 0) > 0
+            )
+            .map(parameter => parameter.identifier?.name)
+            .filter(array => {
+                const writes = effect.arrays.get(array);
+
+                return array != null && (
+                    writes == null ||
+                    (writes.grows === false && writes.bounds.length === 0)
+                );
+            });
     }
 
     createResolver(functionSummaryResolver = null) {
@@ -367,6 +482,7 @@ export class RecurrenceInputAnalysisService {
                 }])
         ];
         const previousConditions = [];
+        const outcomes = [];
 
         for (const branch of branches) {
             const branchResolver = resolver.clone();
@@ -394,12 +510,30 @@ export class RecurrenceInputAnalysisService {
                 );
             }
 
+            outcomes.push(branchResolver);
+
             if (branch.condition != null) {
                 previousConditions.push(
                     branch.condition
                 );
             }
         }
+
+        // Sin `sino`, también se sigue de largo con todas las condiciones
+        // falsas.
+        if (statement.elseBlock == null) {
+            const fallthrough = resolver.clone();
+
+            for (const condition of previousConditions) {
+                fallthrough.assume(condition, false);
+            }
+
+            outcomes.push(fallthrough);
+        }
+
+        // Lo que sigue al `si` ve la unión de las ramas: una variable
+        // asignada en una rama (`m = l`) ya no tiene su valor anterior.
+        resolver.merge(outcomes);
     }
 
     processWhile(
@@ -424,6 +558,7 @@ export class RecurrenceInputAnalysisService {
             records,
             functionName
         );
+        forgetAssigned(resolver, statement.body);
     }
 
     processFor(
@@ -474,6 +609,7 @@ export class RecurrenceInputAnalysisService {
             records,
             functionName
         );
+        forgetAssigned(resolver, statement);
     }
 
     collectCalls(
@@ -571,26 +707,36 @@ export class RecurrenceInputAnalysisService {
     }
 }
 
-function inferMeasure(
+function validMeasures(
     parameters,
-    recursiveCalls
+    recursiveCalls,
+    { arrays = [], stableArrays = [] } = {}
 ) {
     if (
         parameters.length === 0 ||
         recursiveCalls.length === 0
     ) {
-        return null;
+        return [];
     }
 
+    // Un arreglo no es un número: sólo su longitud puede ser parte de una
+    // medida.
+    const scalars = parameters.filter(parameter =>
+        !arrays.includes(parameter)
+    );
     const candidates = [
-        ...parameters.map(
+        ...scalars.map(
             parameter =>
                 parameterMeasure(
                     parameter
                 )
         ),
         ...intervalMeasures(
-            parameters
+            scalars
+        ),
+        ...lengthMeasures(
+            scalars,
+            stableArrays
         )
     ];
     const valid =
@@ -608,7 +754,26 @@ function inferMeasure(
         compareMeasures
     );
 
-    return valid[0] ?? null;
+    return valid;
+}
+
+/**
+ * Después de un ciclo, las variables que su cuerpo asigna pueden tener
+ * cualquier valor de sus vueltas.
+ */
+function forgetAssigned(resolver, node) {
+    for (const name of assignedVariables(node)) {
+        resolver.forget(name);
+    }
+}
+
+function arrayParameterNames(statement) {
+    return (statement.parameters ?? [])
+        .filter(parameter =>
+            (parameter.dimensions?.length ?? 0) > 0
+        )
+        .map(parameter => parameter.identifier?.name)
+        .filter(Boolean);
 }
 
 function relationForRecord(
@@ -616,6 +781,11 @@ function relationForRecord(
     parameters,
     record
 ) {
+    // Crecimiento geométrico del índice: demostrado camino por camino.
+    if (measure?.kind === "growth") {
+        return indexGrowthRelation(measure);
+    }
+
     // MCD(b, a % b): el divisor decrece estrictamente hasta 0 (Lamé).
     if (
         measure?.kind === "parameter" &&
@@ -760,30 +930,38 @@ function parameterMeasure(parameter) {
 
 function intervalMeasures(parameters) {
     const measures = [];
+    const reversed = [];
 
+    // Los dos sentidos: `F(A, i, j)` con `i + 1` y `F(A, n, i)` con
+    // `i + 1` recorren el mismo intervalo con los extremos en otro orden.
+    // Los del orden de los parámetros se prefieren.
     for (
         let lowerIndex = 0;
         lowerIndex <
-            parameters.length - 1;
+            parameters.length;
         lowerIndex++
     ) {
         for (
-            let upperIndex =
-                lowerIndex + 1;
+            let upperIndex = 0;
             upperIndex <
                 parameters.length;
             upperIndex++
         ) {
+            if (upperIndex === lowerIndex) {
+                continue;
+            }
+
             const lower =
                 parameters[lowerIndex];
             const upper =
                 parameters[upperIndex];
 
-            measures.push(
+            (lowerIndex < upperIndex ? measures : reversed).push(
                 Object.freeze({
                     kind: "interval",
                     lower,
                     upper,
+                    ...(lowerIndex < upperIndex ? {} : { reversed: true }),
                     affine:
                         createAffine(
                             1,
@@ -797,7 +975,33 @@ function intervalMeasures(parameters) {
         }
     }
 
-    return measures;
+    return [...measures, ...reversed];
+}
+
+/**
+ * Recursión que avanza un índice hasta el final de un arreglo
+ * (`F(A, i + 1)` mientras `i < LONG(A)`): la medida es lo que falta,
+ * `LONG(A) - i`. Sólo con arreglos de longitud estable.
+ */
+function lengthMeasures(scalars, stableArrays) {
+    return stableArrays.flatMap(array =>
+        scalars
+            .map(index =>
+                Object.freeze({
+                    kind: "length",
+                    array,
+                    index,
+                    affine:
+                        createAffine(
+                            0,
+                            {
+                                [lengthSymbol(array)]: 1,
+                                [index]: -1
+                            }
+                        )
+                })
+            )
+    );
 }
 
 function relationForCall(
@@ -1028,12 +1232,12 @@ function floorsMeasuredArgument(
     );
 }
 
+const MEASURE_PREFERENCE = Object.freeze(["parameter", "interval", "length"]);
+
 function compareMeasures(left, right) {
     if (left.kind !== right.kind) {
-        return left.kind ===
-            "parameter"
-            ? -1
-            : 1;
+        return MEASURE_PREFERENCE.indexOf(left.kind) -
+            MEASURE_PREFERENCE.indexOf(right.kind);
     }
 
     return measureWidth(left) -

@@ -68,6 +68,21 @@ export function affineFromCostExpression(
                 expression
             );
         case CostExpressionKind.CALL:
+            // `LONG(A)` es un símbolo más: la longitud de un arreglo con
+            // nombre (como en los hechos, `LONG(A)`).
+            if (
+                expression.name === "LONG" &&
+                expression.args?.length === 1 &&
+                expression.args[0]?.kind === CostExpressionKind.SYMBOL
+            ) {
+                return createAffine(
+                    0,
+                    {
+                        [lengthSymbol(expression.args[0].name)]: 1
+                    }
+                );
+            }
+
             return (
                 isAffinePreservingCall(
                     expression.name
@@ -81,6 +96,22 @@ export function affineFromCostExpression(
         default:
             return null;
     }
+}
+
+/**
+ * Nombre del símbolo afín de la longitud de un arreglo.
+ */
+export function lengthSymbol(name) {
+    return `LONG(${name})`;
+}
+
+/**
+ * Arreglo cuya longitud nombra un símbolo afín (`LONG(A)` → `A`), o `null`.
+ */
+export function lengthArray(symbol) {
+    const match = /^LONG\(([^()]+)\)$/u.exec(String(symbol));
+
+    return match == null ? null : match[1];
 }
 
 function isAffinePreservingCall(name) {
@@ -165,6 +196,32 @@ export function substituteAffine(
         createAffine(
             measure.constant
         );
+
+    // `LONG(A)` en la medida: la llamada debe pasar un arreglo con nombre,
+    // cuya longitud reemplaza a la de A.
+    for (
+        const [name, coefficient]
+        of Object.entries(measure.coefficients)
+    ) {
+        if (parameters.includes(name)) {
+            continue;
+        }
+
+        const array = lengthArray(name);
+        const argument =
+            array == null
+                ? null
+                : argumentsList[parameters.indexOf(array)];
+
+        if (argument?.kind !== CostExpressionKind.SYMBOL) {
+            return null;
+        }
+
+        result = addAffine(
+            result,
+            createAffine(0, { [lengthSymbol(argument.name)]: coefficient })
+        );
+    }
 
     for (
         let index = 0;
@@ -315,7 +372,7 @@ export function affineMatchesMeasure(
 
     if (
         affine == null ||
-        measure == null
+        measure?.affine == null
     ) {
         return false;
     }

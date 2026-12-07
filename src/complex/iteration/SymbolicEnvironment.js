@@ -110,6 +110,39 @@ export class SymbolicEnvironment {
 
     forget(name) {
         this.bindings.delete(name);
+        this.forgetConstraintsOn([name]);
+    }
+
+    /**
+     * Las restricciones guardan valores resueltos: el símbolo `m` nombra el
+     * valor desconocido de `m` en el momento en que se asumió. Cuando `m`
+     * recibe otro valor desconocido con el mismo símbolo (unión de ramas con
+     * valores distintos, `leer m`, olvidarla tras un ciclo), las restricciones
+     * viejas sobre `m` ya no hablan del valor nuevo y se descartan: si no,
+     * `m == 2` de una rama anterior contradiría un `si m == 2` posterior.
+     */
+    forgetConstraintsOn(names) {
+        const forgotten = new Set(names);
+
+        if (forgotten.size === 0) {
+            return this;
+        }
+
+        for (const [key, constraint] of this.constraints) {
+            const symbols = new Set();
+
+            for (const side of [constraint.left, constraint.right]) {
+                if (side != null && typeof side === "object") {
+                    collectCostSymbols(side, symbols);
+                }
+            }
+
+            if ([...symbols].some(symbol => forgotten.has(symbol))) {
+                this.constraints.delete(key);
+            }
+        }
+
+        return this;
     }
 
     has(name) {
@@ -213,6 +246,11 @@ export class SymbolicEnvironment {
                     )
                 );
         const merged = new Map();
+        const renewed = new Set(
+            candidates.flatMap(environment =>
+                [...environment.bindings.keys()]
+            ).filter(name => !commonNames.includes(name))
+        );
 
         for (const name of commonNames) {
             const bindings =
@@ -229,6 +267,10 @@ export class SymbolicEnvironment {
             const expression = equivalent
                 ? first.expression
                 : Cost.symbol(name);
+
+            if (!equivalent) {
+                renewed.add(name);
+            }
             const abstractValue =
                 joinAbstractValues(
                     bindings.map(binding =>
@@ -266,6 +308,7 @@ export class SymbolicEnvironment {
             candidates
         );
         this.reachable = true;
+        this.forgetConstraintsOn(renewed);
 
         return this;
     }

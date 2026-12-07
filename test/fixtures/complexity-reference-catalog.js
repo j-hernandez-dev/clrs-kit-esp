@@ -706,7 +706,7 @@ BFS(G[][], n, s)
         sizes: SIZES.quadratic,
         variables: size => ({ n: size, s: 0 }),
         targetBlock: 4,
-        notes: "La cola avanza con dos índices: requiere un argumento de conteo (cada vértice entra una vez, marcado en visitado), fuera del alcance de las funciones de rango."
+        notes: "La cola avanza con dos índices: un argumento de conteo acota final por n + 1 (cada incremento marca una casilla nueva de visitado) y da O(n²). La cota inferior del peor caso necesita demostrar que todos los vértices entran a la cola."
     }),
     reference({
         id: "staircase-search",
@@ -1294,7 +1294,7 @@ SUMA_RECURSIVA(A[], i)
         sizes: SIZES.linear,
         variables: size => ({ n: size, i: 0 }),
         targetBlock: 7,
-        notes: "La medida LONG(A) - i (longitud menos índice) todavía no es candidata de medida de recursión."
+        notes: "Medida LONG(A) - i (lo que falta del arreglo): A conserva su longitud y la guarda i >= LONG(A) es la frontera."
     }),
     reference({
         id: "naive-power",
@@ -1391,7 +1391,7 @@ HUNDIR_RECURSIVO(A[], i, n)
         sizes: SIZES.logarithmicArray,
         variables: size => ({ n: size, i: 0 }),
         targetBlock: 7,
-        notes: "La medida de índice creciente (log(n/(i + 1)) con m ∈ {2i + 1, 2i + 2}) todavía no se infiere; la terminación no se demuestra."
+        notes: "Medida de crecimiento (n + 1)/(i + 1): cada camino a la llamada da m ∈ {2i + 1, 2i + 2} con m < n. El peor caso es O(log n); la cota inferior necesita un montículo testigo que sobreviva a los intercambios, como en la versión iterativa."
     }),
 
     // -----------------------------------------------------------------

@@ -7,6 +7,7 @@ import { arrayEffects } from "../src/complex/function-semantics/SizeEffects.js";
 import { analyzeFunctionInputs } from "../src/complex/scenario/InputWitness.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { SymbolicValueResolver } from "../src/complex/iteration/SymbolicValueResolver.js";
 import {
     compileMeasuredFunction,
     measureSteps
@@ -246,6 +247,135 @@ test("un índice acotado por PISO(LONG(A) / 2) queda dentro del arreglo", () => 
         ], "F", "worst"),
         { outcome: "exact", notation: "O(n^2)" }
     );
+});
+
+// Hallazgos del punto 3 (generador con `sino` y variables elegidas en
+// ramas).
+
+test("suponer falsa una comparación es suponer su negación", () => {
+    const identifier = name => ({ type: "Identifier", name });
+    const comparison = operator => ({
+        type: "BinaryExpression",
+        operator,
+        left: identifier("a"),
+        right: identifier("b")
+    });
+    const negated = operator => {
+        const resolver = new SymbolicValueResolver();
+
+        resolver.define("a");
+        resolver.define("b");
+        resolver.assume(comparison(operator), false);
+
+        return resolver.getConstraints().map(constraint => constraint.operator);
+    };
+
+    // Antes se intercambiaban los operandos: `a < b` falso daba `a > b` y
+    // `m == 2` falso daba `m == 2`.
+    assert.deepEqual(
+        ["<", "<=", ">", ">=", "==", "!="].map(negated),
+        [[">="], [">"], ["<="], ["<"], ["!="], ["=="]]
+    );
+});
+
+test("la rama falsa de una igualdad no hace inalcanzable lo que sigue", async () => {
+    // La negación de `m == 2` era `m == 2`: con m ∈ {0, 1}, la rama falsa
+    // del segundo `si` era imposible, el ciclo no daba otra vuelta y el
+    // `para` interno desaparecía. Se afirmaba O(n); es Θ(n²).
+    const lines = [
+        "F(A[], x)",
+        "    c = 0",
+        "    k = 0",
+        "    mientras k < LONG(A)",
+        "        m = 0",
+        "        si A[k] > x",
+        "            m = 1",
+        "        sino",
+        "            m = 2",
+        "        si m == 2",
+        "            para h = 0 hasta k - 1",
+        "                c = c + 1",
+        "        m = 0",
+        "        si A[k] > x",
+        "            m = 1",
+        "        si m == 2",
+        "            c = c + 1",
+        "        k = k + 1",
+        "    retornar c"
+    ];
+    const compiled = await compileMeasuredFunction(lines, "F");
+    const [small, large] = await measureSteps(compiled, {
+        sizes: [32, 128],
+        input: size => [Array.from({ length: size }, () => 0), 1]
+    });
+
+    assert.ok(large.steps > small.steps * 10, `${small.steps} → ${large.steps}`);
+    assert.deepEqual(scenario(lines, "F", "worst"), { outcome: "exact", notation: "O(n^2)" });
+});
+
+test("una variable con valores distintos en las ramas no hereda restricciones viejas", () => {
+    const identifier = name => ({ type: "Identifier", name });
+    const equals = value => ({
+        type: "BinaryExpression",
+        operator: "==",
+        left: identifier("m"),
+        right: { type: "NumberLiteral", value }
+    });
+    const before = new SymbolicValueResolver();
+
+    before.define("m");
+    before.assume(equals(2), true);
+
+    const one = before.clone();
+    const two = before.clone();
+
+    one.assign("m", { type: "NumberLiteral", value: 1 });
+    two.assign("m", { type: "NumberLiteral", value: 0 });
+    before.merge([one, two]);
+
+    // `m == 2` hablaba del valor anterior de m; el nuevo vale 0 o 1.
+    assert.deepEqual(before.getConstraints(), []);
+    assert.equal(before.evaluateCondition(equals(1)), null);
+});
+
+test("los hechos después de un si-sino incluyen la rama sino", () => {
+    // Con x ≤ 0, m = 5 y el ciclo no corre: el mejor caso es Θ(1). Antes la
+    // unión de hechos omitía el `sino` y suponía m = 0.
+    assert.deepEqual(
+        scenario([
+            "F(A[], x)",
+            "    si x > 0",
+            "        m = 0",
+            "    sino",
+            "        m = 5",
+            "    c = 0",
+            "    si m == 0",
+            "        para i = 0 hasta LONG(A) - 1",
+            "            c = c + 1",
+            "    retornar c"
+        ], "F", "best"),
+        { outcome: "exact", notation: "O(1)" }
+    );
+});
+
+test("un testigo que decide un si conserva los hechos de su rama", () => {
+    // Con A[0] ≤ x el testigo no entra al primer `si`: m sigue en 0 y el
+    // ciclo no corre. Antes los hechos compartidos (m ∈ {0, 1}) no decidían
+    // `m == 1`: mejor caso O(n) como cota superior.
+    const lines = [
+        "F(A[], x)",
+        "    m = 0",
+        "    si A[0] > x",
+        "        m = 1",
+        "    c = 0",
+        "    si m == 1",
+        "        para i = 0 hasta LONG(A) - 1",
+        "            c = c + 1",
+        "    retornar c"
+    ];
+
+    assert.deepEqual(scenario(lines, "F", "best"), { outcome: "exact", notation: "O(1)" });
+    assert.deepEqual(scenario(lines, "F", "worst"), { outcome: "exact", notation: "O(n)" });
 });
 
 function scenario(lines, name, which) {

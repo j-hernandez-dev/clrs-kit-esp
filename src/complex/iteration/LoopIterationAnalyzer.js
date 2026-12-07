@@ -6,6 +6,7 @@ import { analyzeRankingLoop } from "./RankingAnalysis.js";
 import { euclideanLoopDivisor } from "../recurrence/EuclideanReduction.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { analyzeNonlinearLoop } from "./NonlinearLoopAnalysis.js";
+import { analyzeCountingBound } from "./CountingArgument.js";
 import {
     normalizeCondition,
     boundChanges,
@@ -158,8 +159,8 @@ export class LoopIterationAnalyzer {
      * Si el análisis estructural no reconoce el ciclo, se intenta con una
      * función de rango sobre todos sus caminos.
      */
-    analyzeWhile(node, resolver) {
-        const structural = this.analyzeWhileStructure(node, resolver);
+    analyzeWhile(node, resolver, options = {}) {
+        const structural = this.analyzeWhileStructure(node, resolver, options);
 
         if (
             structural.kind !== "unknown" ||
@@ -206,7 +207,7 @@ export class LoopIterationAnalyzer {
         });
     }
 
-    analyzeWhileStructure(node, resolver) {
+    analyzeWhileStructure(node, resolver, options = {}) {
         const conditionValue =
             evaluateBooleanCondition(
                 node.condition,
@@ -344,7 +345,8 @@ export class LoopIterationAnalyzer {
             const conjunction =
                 this.analyzeConjunction(
                     node,
-                    resolver
+                    resolver,
+                    options
                 );
 
             if (conjunction != null) {
@@ -390,6 +392,25 @@ export class LoopIterationAnalyzer {
                 movingBoundNames
             )
         ) {
+            const counted = countedIteration({
+                node,
+                variable,
+                condition,
+                update,
+                updateExact,
+                updateBoundKind,
+                pathAnalysis,
+                updates,
+                controlUpdate,
+                rounded,
+                resolver,
+                functionNode: options.functionNode ?? null
+            });
+
+            if (counted != null) {
+                return counted;
+            }
+
             return createUnknownIteration(
                 node,
                 "CLRS_ITERATION_BOUND_MUTATED",
@@ -446,7 +467,7 @@ export class LoopIterationAnalyzer {
      * tiene un número de iteraciones demostrado, el ciclo completo itera a lo
      * sumo esa cantidad, porque los demás átomos sólo pueden detenerlo antes.
      */
-    analyzeConjunction(node, resolver) {
+    analyzeConjunction(node, resolver, options = {}) {
         const atoms = conjunctionAtoms(node.condition);
 
         if (atoms.length < 2) {
@@ -459,7 +480,8 @@ export class LoopIterationAnalyzer {
                     ...node,
                     condition: atom
                 },
-                resolver
+                resolver,
+                options
             );
 
             if (
@@ -489,6 +511,94 @@ export class LoopIterationAnalyzer {
 
         return null;
     }
+}
+
+/**
+ * `mientras h < t` con `h` que avanza de uno en uno y `t` que sólo crece
+ * pagado con marcas nuevas (ver CountingArgument.js): `t` nunca supera su
+ * valor inicial más la capacidad de las marcas, así que las vueltas están
+ * acotadas por ese máximo menos el inicio de `h`. Es una cota superior; si
+ * un testigo no entra en ninguna rama que incrementa `t`, el límite queda
+ * fijo y el conteo sin incrementos (`quiet`) es exacto.
+ */
+function countedIteration({
+    node,
+    variable,
+    condition,
+    update,
+    updateExact,
+    updateBoundKind,
+    pathAnalysis,
+    updates,
+    controlUpdate,
+    rounded,
+    resolver,
+    functionNode
+}) {
+    const boundName =
+        condition.bound?.type === NodeTypes.IDENTIFIER
+            ? condition.bound.name
+            : null;
+
+    if (
+        boundName == null ||
+        !["<", "<="].includes(condition.operator) ||
+        update?.progression !== IterationProgression.ADDITIVE ||
+        update.amount !== 1 ||
+        updateExact !== true
+    ) {
+        return null;
+    }
+
+    const counting = analyzeCountingBound(functionNode, node, boundName);
+
+    if (counting == null) {
+        return null;
+    }
+
+    const startValue = resolver.getAbstract(variable);
+    const progression = bound => {
+        const boundValue = resolver.resolveAbstract(bound);
+
+        return analyzeProgression({
+            node,
+            variable,
+            condition: { ...condition, bound },
+            update,
+            start: startValue.expression,
+            bound: boundValue.expression,
+            startValue,
+            boundValue,
+            updateExact,
+            boundKind: updateBoundKind,
+            pathAnalysis,
+            updates,
+            controlUpdate,
+            rounded
+        });
+    };
+    const quiet = progression(condition.bound);
+    const counted = progression(counting.maximum);
+
+    if (quiet.kind === "unknown" || counted.kind === "unknown") {
+        return null;
+    }
+
+    return createIterationAnalysis({
+        ...counted,
+        exact: false,
+        boundKind: "upper",
+        exitFreeTight: false,
+        counting: Object.freeze({
+            sites: counting.sites,
+            quiet: quiet.iterations,
+            quietTight: quiet.exitFreeTight === true
+        }),
+        assumptions: [
+            ...counted.assumptions,
+            `${boundName} sólo crece al marcar por primera vez una casilla de ${counting.arrays.join(", ")}: a lo sumo una vez por casilla del rango recorrido.`
+        ]
+    });
 }
 
 /**

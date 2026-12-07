@@ -41,6 +41,7 @@ export function createIterationAnalysis({
     entryGuard = null,
     exitFreeTight = null,
     ranking = null,
+    counting = null,
     location = null
 }) {
     requireCostExpression(
@@ -90,6 +91,9 @@ export function createIterationAnalysis({
             ),
         // Función de rango con progreso por camino (RankingAnalysis).
         ranking,
+        // Límite que crece pagado con marcas nuevas (CountingArgument):
+        // ramas que lo incrementan y conteo si ningún testigo entra en ellas.
+        counting,
         location:
             location == null
                 ? null

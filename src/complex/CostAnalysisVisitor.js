@@ -42,6 +42,7 @@ import { buildCallCostExpression, collectCallCostExpressions } from "./CostCallE
 import { aggregateLoopIterations } from "./summation/LoopCostAggregation.js";
 import { growsWithInput, haveUniformTightOrder } from "./asymptotic/UniformOrder.js";
 import { CostExpressionKind } from "./algebra/CostExpression.js";
+import { indexGrowthScaleFacts } from "./recurrence/IndexGrowthMeasure.js";
 import {
     alternativeExecutionBounds,
     ExecutionExit,
@@ -164,6 +165,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
             createFactEnvironment();
         this.factContext =
             FactContext.empty();
+        this.oracleFacts = new Map();
         this.lengthPreservingCalls =
             lengthPreservingFunctions(ast);
         this.arrayEffects =
@@ -202,7 +204,11 @@ export class CostAnalysisVisitor extends ASTVisitor {
                         this
                             .functionSemanticSummaryAnalysis,
                     controlFlowAnalysis:
-                        this.controlFlowAnalysis
+                        this.controlFlowAnalysis,
+                    arrayEffects:
+                        this.arrayEffects,
+                    lengthPreservingCalls:
+                        this.lengthPreservingCalls
                 });
 
         const nodes =
@@ -293,6 +299,9 @@ export class CostAnalysisVisitor extends ASTVisitor {
         const previousFacts = this.inputFacts;
         const previousContext = this.factContext;
         const previousEnvironment = this.factEnvironment;
+        const previousOracleFacts = this.oracleFacts;
+
+        this.oracleFacts = new Map();
 
         this.oracles =
             createInputWitnessOracles(statement);
@@ -347,7 +356,20 @@ export class CostAnalysisVisitor extends ASTVisitor {
                             },
                             strict: false
                         }]
-                        : []
+                        // Lo que falta de un arreglo (`LONG(A) - i`) también
+                        // crece: a escala, i < LONG(A).
+                        : recurrenceMeasure?.kind === "length"
+                            ? [{
+                                affine: {
+                                    coefficients: {
+                                        [`LONG(${recurrenceMeasure.array})`]: 1,
+                                        [recurrenceMeasure.index]: -1
+                                    },
+                                    constant: -1
+                                },
+                                strict: false
+                            }]
+                            : indexGrowthScaleFacts(recurrenceMeasure)
                 );
 
         try {
@@ -357,6 +379,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
             this.inputFacts = previousFacts;
             this.factContext = previousContext;
             this.factEnvironment = previousEnvironment;
+            this.oracleFacts = previousOracleFacts;
         }
     }
 
@@ -700,6 +723,13 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 statement,
                 this.factContext
             );
+
+        for (const [id, context] of this.oracleFacts) {
+            this.oracleFacts.set(
+                id,
+                this.factEnvironment.step(statement, context)
+            );
+        }
     }
 
     /**
@@ -713,10 +743,92 @@ export class CostAnalysisVisitor extends ASTVisitor {
     /**
      * Oráculos que evalúan las condiciones con un contexto de hechos fijo.
      */
-    oraclesIn(context) {
+    oraclesIn(context, overrides = new Map()) {
         return this.oracles.map(oracle =>
-            bindOracle(oracle, context)
+            bindOracle(oracle, overrides.get(oracle.id) ?? context)
         );
+    }
+
+    /**
+     * Hechos propios de los testigos que ya decidieron un `si`.
+     *
+     * Después de un `si`, los hechos compartidos son la unión de las ramas
+     * (`m = i` o `m = l`). Un testigo que decide la condición sólo recorre
+     * una rama: sus hechos son los del final de esa rama (`m = i` si con un
+     * arreglo constante `A[l] > A[m]` es falso), y con ellos decide las
+     * condiciones siguientes (`m != i`). Cada contexto propio vale para todas
+     * las ejecuciones del testigo, porque todas toman esa rama. Dentro de un
+     * ciclo los testigos vuelven a los hechos compartidos.
+     */
+    branchOracleFacts(statement, overrides, index) {
+        const refined = new Map();
+
+        for (const [id, context] of overrides) {
+            refined.set(
+                id,
+                this.factEnvironment.branchContexts(
+                    statement,
+                    context
+                )[index].context
+            );
+        }
+
+        return refined;
+    }
+
+    joinOracleFacts(statement, before, factsBefore, branchEnds, branchOverrides) {
+        const conditions = [
+            statement.condition,
+            ...statement.elseIfBranches.map(branch => branch.condition)
+        ];
+        const joined = new Map();
+
+        for (const oracle of this.oraclesIn(factsBefore, before)) {
+            const reachable = [];
+
+            for (let index = 0; index < branchEnds.length; index++) {
+                const condition = conditions[index] ?? null;
+                const truth = condition == null
+                    ? true
+                    : oracle.evaluate(condition);
+
+                if (truth === false) {
+                    continue;
+                }
+
+                reachable.push(index);
+
+                if (truth === true) {
+                    break;
+                }
+            }
+
+            if (reachable.length === 0) {
+                continue;
+            }
+
+            const contexts = reachable.map(index =>
+                branchOverrides[index].get(oracle.id) ?? branchEnds[index]
+            );
+
+            // Sin decisión y sin hechos propios previos, los compartidos
+            // bastan.
+            if (
+                reachable.length === branchEnds.length &&
+                !before.has(oracle.id)
+            ) {
+                continue;
+            }
+
+            joined.set(
+                oracle.id,
+                contexts.length === 1
+                    ? contexts[0]
+                    : joinContexts(contexts, factsBefore.measures)
+            );
+        }
+
+        return joined;
     }
 
     buildBlockExpression(nodes = []) {
@@ -884,14 +996,18 @@ export class CostAnalysisVisitor extends ASTVisitor {
             );
         let branchNumber = 1;
         const factsBefore = this.factContext;
+        const oracleBefore = this.oracleFacts;
         const branchFacts =
             this.factEnvironment.branchContexts(
                 statement,
                 factsBefore
             );
         const branchEnds = [];
+        const branchOverrides = [];
 
         this.factContext = branchFacts[0].context;
+        this.oracleFacts =
+            this.branchOracleFacts(statement, oracleBefore, 0);
 
         const ifBranch =
             this.buildBlockNode(
@@ -903,6 +1019,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
 
         branches.push(ifBranch.node);
         branchEnds.push(this.factContext);
+        branchOverrides.push(this.oracleFacts);
         expressions.push(
             ifBranch.node.costExpression
         );
@@ -931,6 +1048,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 );
             this.factContext =
                 branchFacts[branchNumber - 1].context;
+            this.oracleFacts =
+                this.branchOracleFacts(statement, oracleBefore, branchNumber - 1);
 
             const branch =
                 this.buildBlockNode(
@@ -942,6 +1061,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
 
             branches.push(branch.node);
             branchEnds.push(this.factContext);
+            branchOverrides.push(this.oracleFacts);
             expressions.push(
                 branch.node.costExpression
             );
@@ -963,6 +1083,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 );
             this.factContext =
                 branchFacts[branchFacts.length - 1].context;
+            this.oracleFacts =
+                this.branchOracleFacts(statement, oracleBefore, branchFacts.length - 1);
 
             const branch =
                 this.buildBlockNode(
@@ -985,6 +1107,9 @@ export class CostAnalysisVisitor extends ASTVisitor {
             }
 
             branches.push(branch.node);
+            // Los hechos después del `si` también vienen del `sino`.
+            branchEnds.push(this.factContext);
+            branchOverrides.push(this.oracleFacts);
             expressions.push(
                 branch.node.costExpression
             );
@@ -1132,15 +1257,26 @@ export class CostAnalysisVisitor extends ASTVisitor {
             branchEnds.push(
                 branchFacts[branchFacts.length - 1].context
             );
+            branchOverrides.push(
+                this.branchOracleFacts(statement, oracleBefore, branchFacts.length - 1)
+            );
         }
 
         this.factContext =
             joinContexts(branchEnds, factsBefore.measures);
+        this.oracleFacts =
+            this.joinOracleFacts(
+                statement,
+                oracleBefore,
+                factsBefore,
+                branchEnds,
+                branchOverrides
+            );
 
         attachExecutionBounds(
             ifBlock,
             alternativeExecutionBounds(
-                this.oraclesIn(factsBefore),
+                this.oraclesIn(factsBefore, oracleBefore),
                 [
                     ...branches.map((branch, index) => ({
                         condition:
@@ -1338,6 +1474,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 statement.condition
             );
         const factsBefore = this.factContext;
+        // Los hechos propios de los testigos no sobreviven a las vueltas.
+        this.oracleFacts = new Map();
         const invariant =
             this.factEnvironment.loopHead(
                 statement,
@@ -1460,6 +1598,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 statement.increment
             );
         const factsBefore = this.factContext;
+        // Los hechos propios de los testigos no sobreviven a las vueltas.
+        this.oracleFacts = new Map();
         const initialized =
             factsBefore.assign(
                 statement.initializer?.left,
@@ -1799,6 +1939,19 @@ export class CostAnalysisVisitor extends ASTVisitor {
 
         let count = analysis.iterations;
         let tight = analysis.exitFreeTight === true;
+
+        // Límite que crece pagado con marcas (CountingArgument): si el
+        // testigo no entra en ninguna rama que lo incrementa, el límite queda
+        // fijo y vale el conteo sin incrementos.
+        if (
+            analysis.counting != null &&
+            analysis.counting.sites.every(site =>
+                oracle.evaluate(site) === false
+            )
+        ) {
+            count = analysis.counting.quiet;
+            tight = analysis.counting.quietTight;
+        }
 
         if (analysis.guard?.kind === "conjunction") {
             // Los demás átomos se evalúan cuando la guarda de control vale.

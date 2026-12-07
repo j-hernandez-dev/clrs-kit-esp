@@ -179,9 +179,28 @@ Las lecturas (`leer x`) se reconocen ahora en el contexto de hechos, los testigo
 
 Quedan fuera:
 
-- la suma recursiva con medida `LONG(A) - i`;
-- el hundimiento recursivo, con medida `log(n/(i + 1))`;
-- las permutaciones, cuyo caso base cuesta Θ(n) en un parámetro que no es la medida.
+- las permutaciones, cuyo caso base cuesta Θ(n) en un parámetro que no es la medida;
+- el mejor caso de una recursión sin salidas tempranas cuyo trabajo local depende de los datos (`si A[i] > x: c = c + 1` antes de la llamada). Cada `si` duplica los caminos hasta la llamada y la regla de la misma recurrencia ya no aplica. Relajarla sin más sería falso si una rama tuviera un ciclo; hace falta resolver la recurrencia de cada testigo.
+
+### Recursión por índice y argumento de conteo
+
+Son formas frecuentes en el código de los cursos que antes quedaban sin determinar.
+
+**Lo que falta de un arreglo** ([`RecurrenceInputAnalysisService.js`](../../src/complex/recurrence/RecurrenceInputAnalysisService.js)). `F(A, i + 1)` hasta `i >= LONG(A)` tiene medida `LONG(A) - i`. En las formas afines de la recursión, `LONG(A)` es un símbolo más, y una llamada lo traslada si pasa un arreglo con nombre en la misma posición. Sólo vale si A conserva su longitud durante la función: no se reasigna, sólo pasa a funciones que conservan longitudes, y toda escritura de sus elementos queda dentro del arreglo sin obligaciones para quien llama (`arrayEffects`). Si no (`A[LONG(A)] = 0` antes de llamarse), la recursión puede no terminar y no hay medida. A escala se supone `i < LONG(A)`, como `r - p ≥ 1` en un intervalo.
+
+**Intervalos en los dos sentidos.** `F(A, n, i)` con `i + 1` usa la medida `n - i + 1` aunque `n` vaya antes que `i`. Un arreglo nunca es extremo de un intervalo. Las medidas nuevas (intervalo invertido, longitud, crecimiento) sólo se adoptan si con ellas se demuestra la terminación; si ninguna lo logra, se conserva la elección y el diagnóstico de antes. Además, una comparación de datos (`A[i] != A[j]`) ya no se toma como una condición sobre la medida aunque sus índices sean símbolos de la medida. Así se resuelve el palíndromo recursivo `F(A, i + 1, j - 1)`.
+
+**Índice que crece hasta una cota** ([`IndexGrowthMeasure.js`](../../src/complex/recurrence/IndexGrowthMeasure.js)). En el hundimiento recursivo la llamada es `F(A, m, n)` con `m ∈ {2i + 1, 2i + 2}` y `m < n`, pero las alternativas de `m` pierden qué guarda acompaña a cada valor. Por eso cada camino hasta la llamada se vuelve a recorrer con sus decisiones; un camino cuyas guardas se contradicen (`m != i` con `m = i`) no llega. En cada camino que llega:
+
+- la cota (un parámetro, o `LONG(A)` de un arreglo de longitud estable) pasa sin cambios;
+- el índice pasa como `αi + β`, con `c = min(α, β + 1) > 1`;
+- las restricciones del camino implican que el nuevo índice queda por debajo de la cota.
+
+Con la medida `(n + 1)/(i + 1)`, cada llamada la divide al menos por `c` y la guarda la mantiene por encima de 1: hay a lo sumo `log_c` de la medida llamadas anidadas. Como en las demás medidas, el análisis describe la recursión cuando la medida crece (con `i ≥ 0`). A escala, la guarda vale en la primera llamada. Quien llama instancia la medida con sus argumentos: `HUNDIR(A, 0, k)` cuesta log k. Con un índice variable (`para i … HUNDIR(A, i, n)`, la construcción del montículo), el cociente todavía no se clasifica y el orden queda desconocido.
+
+**Argumento de conteo** ([`CountingArgument.js`](../../src/complex/iteration/CountingArgument.js)). En una búsqueda en anchura, `mientras cabeza < final` avanza `cabeza` en cada vuelta y `final` crece al encolar. Cada incremento de `final` ocurre en una rama que exige `no visitado[v]` (o `visitado[v] == FALSO`) y marca `visitado[v]` en la misma rama. `v` es la variable de un `para` con extremos que el ciclo no cambia, y nada desmarca. Así, cada incremento consume una casilla distinta: `final` nunca supera su valor inicial más el tamaño del rango. Las vueltas quedan acotadas por ese máximo menos el inicio de `cabeza` (una cota superior). El arreglo de marcas debe ser local, creado con un literal y nombrado sólo con índice (o en `retornar`): así no hay alias que lo desmarquen. Si un testigo no entra en ninguna rama que incrementa el límite, éste queda fijo y el conteo sin incrementos es exacto. Por eso la búsqueda en anchura tiene mejor caso Θ(n) y peor caso O(n²). Quedan fuera las listas de adyacencia (el índice marcado es un dato, sin rango conocido) y la búsqueda en profundidad recursiva (su medida sería el número de casillas sin marcar).
+
+**Hechos propios de cada testigo** ([`CostAnalysisVisitor.js`](../../src/complex/CostAnalysisVisitor.js)). Después de un `si`, los hechos compartidos son la unión de las ramas. Un testigo que decide la condición sólo recorre una rama, así que conserva los hechos del final de esa rama y decide con ellos las condiciones siguientes. En el hundimiento, con un arreglo constante ningún hijo es mayor: `m` sigue siendo `i`, `m != i` es falso y el mejor caso es Θ(1). Dentro de un ciclo los testigos vuelven a los hechos compartidos.
 
 ### Álgebra asintótica: condiciones a escala, logaritmos iterados, redondeos y forma en línea
 
@@ -308,7 +327,9 @@ Cada programa se ejecuta con cinco familias de entradas y se contrastan las dire
 - el Ω del mejor caso es un piso para todas;
 - todo orden afirmado exige que la ejecución termine.
 
-Se comparan los tres tamaños mayores que terminan dentro del presupuesto (hasta 1024), donde los términos de orden menor ya no esconden el orden. La prueba usa 80 semillas fijas; `npm run report:complexity-differential -- --count 1000` explora más.
+Se comparan los tres tamaños mayores que terminan dentro del presupuesto (hasta 1024), donde los términos de orden menor ya no esconden el orden. En un piso Ω(f), un término más lento con constante grande (`n/2 + 10 log² n`) todavía pesa más a esos tamaños. Por eso una contradicción del piso se descarta si los incrementos de los pasos siguen a los de f: Δpasos/Δf tiende a la constante de f, mientras que con un orden menor caería hacia 0. La prueba usa 80 semillas fijas; `npm run report:complexity-differential -- --count 1000` explora más.
+
+Una segunda familia ([`generateRandomRecursiveProgram`](../../test/support/RandomProgramDifferential.js)) escribe recursiones con un índice que avanza hacia el final del arreglo, retrocede o se duplica con una guarda. Incluyen salidas tempranas por los datos y recorridos lineales desde el índice. Los programas con ciclos también eligen variables en ramas con `sino` y las consultan después (`m = 0; si …: m = 1 sino: m = 2; si m == 2 …`). La prueba usa 80 semillas de ciclos y 40 de recursiones.
 
 Las primeras corridas encontraron tres defectos, ya corregidos:
 
@@ -316,7 +337,13 @@ Las primeras corridas encontraron tres defectos, ya corregidos:
 - **Un error en el flujo de datos.** El análisis de flujo de datos abortaba con funciones de varios ciclos y condicionales: su presupuesto de pasos era fijo y el ensanchamiento llega después de ~32 visitas por bloque. Ahora el presupuesto crece con el número de bloques.
 - **Una pérdida de precisión.** Los hechos ignoraban `PISO` y las divisiones por constantes: de `i ≤ PISO(LONG(A) / 2)` no se deducía nada y las escrituras así indexadas se suponían capaces de alargar el arreglo. Ahora una comparación deja hechos con cotas afines de cada lado (`PISO(y)` está en `[y - 1, y]`).
 
-Después de las correcciones, 1500 programas no dieron ninguna contradicción.
+Con las variables elegidas en ramas aparecieron tres defectos más, anteriores a este trabajo y ya corregidos:
+
+- **La negación de una comparación.** Suponer falsa una condición intercambiaba los operandos en lugar de negarla: `a < b` falso se guardaba como `a > b` y `m == 2` falso como `m == 2`. Con `m ∈ {0, 1}`, la rama falsa de `si m == 2` era imposible. El resto del cuerpo de un ciclo quedaba inalcanzable, el ciclo no daba una segunda vuelta y un `para` interno desaparecía del costo: se afirmaba O(n) para un ciclo Θ(n²).
+- **Restricciones viejas.** Cuando las ramas de un `si` dejan valores distintos en una variable, su nuevo valor desconocido reusa el símbolo `m`. Las restricciones guardadas sobre el `m` anterior (`m == 2`) pasaban a hablar del nuevo. Ahora se descartan cuando la variable recibe otro valor desconocido: al unir ramas, al leerla, al olvidarla tras un ciclo o al ensanchar la cabeza de un ciclo.
+- **La unión después de `si`/`sino`.** Los hechos después de un `si` con `sino` omitían el final de la rama `sino`. Así se suponían los valores de las otras ramas: `si x > 0: m = 0 sino: m = 5` dejaba `m = 0`, y un ciclo bajo `si m == 0` daba un mejor caso Θ(n) que es Θ(1).
+
+Con el código anterior, el generador ampliado encuentra 4 programas con afirmaciones falsas entre las primeras 300 semillas. Después de las correcciones, 3000 programas (1500 con ciclos y 1500 recursivos) no dieron ninguna contradicción.
 
 Un literal de arreglo pertenece a la expresión que lo contiene y no crea por sí mismo una dimensión asintótica variable: su cantidad de elementos está escrita en la fuente. `CostAnalysisVisitor` conserva el costo local de la instrucción y recorre el literal completo para incorporar llamadas anidadas, incluidas las ubicadas dentro de matrices. Cuando el dominio no puede demostrar la relación entre una colección y una medida de entrada, mantiene el valor simbólico desconocido en lugar de inferir una complejidad a partir de su forma visual.
 
