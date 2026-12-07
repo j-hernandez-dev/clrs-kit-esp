@@ -3,7 +3,8 @@ import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.
 import {
     displayCostExpression,
     displayKey,
-    formatInlineCost
+    formatInlineCost,
+    returnedValues
 } from "../algebra/CostExpressionDisplay.js";
 import {
     describeScenarioBounds,
@@ -30,26 +31,43 @@ const LOOP_TYPES = new Set([
  * Costo en línea de cada instrucción, con el texto que se muestra junto al
  * código y una explicación para el hover.
  *
- * - La cabecera de una función muestra las conclusiones de sus escenarios
- *   (`Θ(1) │ Θ(n²)`), tomadas de `describeScenarioBounds`, la misma fuente
- *   que el informe.
- * - Cada instrucción muestra su costo. Si toda ejecución no cuesta lo mismo,
- *   muestra `mejor │ peor` con las cotas de toda ejecución.
- * - Un ciclo cuyas vueltas dependen de los datos escribe su costo con `t_j`
- *   (vueltas en cada iteración del ciclo `para j` que lo contiene), como en
- *   CLRS: `c + 3c t_j, t_j = 0 │ max(0, j)`.
+ * - La declaración de una función muestra los órdenes de sus escenarios
+ *   (`Θ(1) │ Θ(n²)`), tomados de `describeScenarioBounds`, la misma fuente
+ *   que el informe; el hover da además sus funciones de costo completas.
+ * - Las estructuras de control (`si`, `sino si`, `sino`, `para`, `mientras`)
+ *   muestran sólo los órdenes de su mejor y su peor ejecución
+ *   (`lineOrders`), o uno solo si coinciden. El costo completo, `t_j`, las
+ *   entradas testigo y las condiciones van al hover.
+ * - Una instrucción que llama a funciones del usuario conserva su costo
+ *   (`c + TFIB(n - 1)`); el hover da los órdenes de las funciones llamadas.
+ * - Las instrucciones simples conservan su costo operacional (`c`, `2c`).
  * - Un costo desconocido se muestra como `?` con un código breve.
+ *
+ * Cada línea del código recibe a lo más una decoración por instrucción: las
+ * ramas que el analizador sintetiza (`implicit`) no tienen línea propia, y
+ * las copias de una instrucción en varias ramas normalizadas comparten su
+ * ubicación y se presentan una vez.
  *
  * @returns {Array<{ line: number, text: string, hover: string, kind: string }>}
  *   `line` empieza en 0.
  */
 export function presentCostLines(costReport) {
     const lines = [];
+    const functions = new Map(
+        (costReport?.statementsCost ?? [])
+            .filter(node =>
+                node.type === "FunctionDeclaration" &&
+                node.functionCostSummary?.name != null
+            )
+            .map(node => [node.functionCostSummary.name, node])
+    );
 
     visit(costReport?.statementsCost ?? [], {
         report: costReport,
+        functions,
         oracles: null,
-        loopVariables: []
+        loopVariables: [],
+        emitted: new Set()
     }, lines);
 
     return lines;
@@ -65,27 +83,34 @@ function visit(nodes, context, lines) {
         const scope = isFunction
             ? {
                 ...context,
+                functionNode: node,
                 oracles: node.executionOracles ?? null,
                 loopVariables: []
             }
             : context;
+        const key = sourceKey(node);
+        const decorated =
+            node.implicit !== true &&
+            key != null &&
+            !context.emitted.has(key) &&
+            (isFunction || isControl || isLeaf);
 
-        if (isFunction) {
-            const line = presentFunctionLine(node, scope);
+        if (decorated) {
+            context.emitted.add(key);
+
+            const line = isFunction
+                ? presentFunctionLine(node, scope)
+                : isControl
+                    ? presentControlLine(node, scope)
+                    : presentStatementLine(
+                        node,
+                        scope,
+                        node.location.endLine - 1
+                    );
 
             if (line != null) {
                 lines.push(line);
             }
-        } else if (isControl || isLeaf) {
-            lines.push(
-                presentStatementLine(
-                    node,
-                    scope,
-                    isControl
-                        ? node.location.startLine - 1
-                        : node.location.endLine - 1
-                )
-            );
         }
 
         if (Array.isArray(node.instructions)) {
@@ -118,11 +143,23 @@ function presentFunctionLine(node, context) {
         node.functionCostSummary?.name ?? "función"
     ).replace(/^T/u, "");
     const reasons = reasonsWithin(context.report, node);
+    const scenario = node.scenarioCost;
+    const best =
+        node.bestScenarioCost?.simplified ??
+        scenario?.simplifiedBest ??
+        scenario?.best ??
+        null;
+    const worst =
+        scenario?.simplifiedWorst ??
+        scenario?.worst ??
+        node.costExpression ??
+        null;
     const hover = [
         `**${name}**: mejor caso ${bounds.best.notation}, peor caso ${bounds.worst.notation}.`,
         "",
         ...scenarioHover("Mejor caso", bounds.best),
         ...scenarioHover("Peor caso", bounds.worst),
+        ...costHover(best, worst),
         ...reasonsHover(reasons)
     ];
 
@@ -160,6 +197,178 @@ function scenarioHover(title, scenario) {
     return lines;
 }
 
+function costHover(best, worst) {
+    if (best == null && worst == null) {
+        return [];
+    }
+
+    const bestText = best == null ? null : formatInlineCost(best);
+    const worstText = worst == null ? null : formatInlineCost(worst);
+
+    return bestText === worstText || bestText == null
+        ? ["", `Función de costo: \`${worstText}\`.`]
+        : [
+            "",
+            `Función de costo del mejor caso: \`${bestText}\`.`,
+            `Función de costo del peor caso: \`${worstText}\`.`
+        ];
+}
+
+/**
+ * `si`, `sino si`, `sino`, `para` y `mientras`: en línea, los órdenes de su
+ * mejor y su peor ejecución; en el hover, el costo completo.
+ */
+function presentControlLine(node, context) {
+    const line = node.location.startLine - 1;
+    const orders = node.lineOrders ?? null;
+    const bounds = node.executionBounds?.[NO_WITNESS] ?? null;
+
+    if (orders == null || bounds == null) {
+        // Sin cotas por ejecución (un árbol parcial), se conserva el costo.
+        return presentStatementLine(node, context, line);
+    }
+
+    const reasons = reasonsWithin(context.report, node);
+
+    if (orders.best.notation === "?" || orders.worst.notation === "?") {
+        return recursiveLine(node, context, line) ??
+            unknownLine(line, reasons, orders);
+    }
+
+    const best = claimText(orders.best);
+    const worst = claimText(orders.worst);
+    const uniform = sameCost(bounds.low, bounds.high);
+    const low = formatInlineCost(bounds.low);
+    const high = formatInlineCost(bounds.high);
+    const hover = [
+        `**Orden de la línea**: mejor ejecución ${orders.best.notation}, peor ejecución ${orders.worst.notation}.`,
+        ...claimNotes(orders),
+        "",
+        uniform
+            ? `Costo en cada ejecución: \`${high}\`.`
+            : `Costo en cada ejecución: entre \`${low}\`${witnessSuffix(orders.best.witness)} y \`${high}\`${witnessSuffix(orders.worst.witness)}.`
+    ];
+    const iterations =
+        LOOP_TYPES.has(node.type) && !uniform
+            ? iterationForm(node, bounds, context.loopVariables)
+            : null;
+
+    if (iterations != null) {
+        hover.push(
+            `Con \`${iterations.symbol}\` vueltas: \`${iterations.cost}\`, donde \`${iterations.symbol}\` es el número de vueltas del ciclo${iterations.outer == null ? "" : ` en cada iteración de \`${iterations.outer}\``}, entre \`${iterations.low}\` y \`${iterations.high}\` según los datos.`
+        );
+    }
+
+    if (orders.copies > 1) {
+        hover.push(
+            "",
+            `La instrucción aparece en ${orders.copies} caminos del análisis (después de un \`si … retornar\`); se muestran juntos.`
+        );
+    }
+
+    return Object.freeze({
+        line,
+        kind: "control",
+        text: best === worst ? best : `${best} │ ${worst}`,
+        hover: [...hover, ...reasonsHover(reasons)].join("\n")
+    });
+}
+
+/**
+ * Una estructura de control que contiene la llamada recursiva cuesta, cuando
+ * se ejecuta, lo que la función en el resto del problema: su orden es el de
+ * la función (a escala, la rama recursiva es la que se toma).
+ */
+function recursiveLine(node, context, line) {
+    const own = context.functionNode?.functionCostSummary?.name;
+
+    if (
+        own == null ||
+        !calledFunctions(node, context.functions).some(call =>
+            `T${call.name}` === own
+        )
+    ) {
+        return null;
+    }
+
+    const bounds = describeScenarioBounds(context.functionNode);
+
+    if (
+        bounds == null ||
+        bounds.best.kind === "unknown" ||
+        bounds.worst.kind === "unknown"
+    ) {
+        return null;
+    }
+
+    const name = own.replace(/^T/u, "");
+
+    return Object.freeze({
+        line,
+        kind: "recursion",
+        text: formatScenarioBoundsInline(bounds),
+        hover: [
+            `**Orden de la línea**: el de la recursión de \`${name}\`, mejor caso ${bounds.best.notation}, peor caso ${bounds.worst.notation}.`,
+            `- La estructura contiene las llamadas recursivas: cuando se ejecuta, cuesta lo que \`${name}\` en los subproblemas.`,
+            "",
+            `Costo en cada ejecución: \`${node.inlineExpression ?? node.expression}\`.`
+        ].join("\n")
+    });
+}
+
+function claimText(claim) {
+    return claim.conditions.length === 0
+        ? claim.notation
+        : `${claim.notation} [${claim.conditions.join(", ")}]`;
+}
+
+function claimNotes(orders) {
+    const notes = [];
+
+    if (orders.best.operator === "Ω") {
+        notes.push(`- El mejor caso cuesta al menos ${orders.best.notation}; ninguna entrada testigo demostró que lo alcance.`);
+    } else if (orders.best.operator === "O") {
+        notes.push(`- Del mejor caso sólo se sabe que no supera ${orders.best.notation}.`);
+    }
+
+    if (orders.worst.operator === "O") {
+        notes.push(`- El peor caso no supera ${orders.worst.notation}; ninguna entrada testigo demostró que lo alcance.`);
+    }
+
+    const conditions = [
+        ...new Set([...orders.best.conditions, ...orders.worst.conditions])
+    ];
+
+    if (conditions.length > 0) {
+        notes.push(`- Condiciones: ${conditions.join("; ")}.`);
+    }
+
+    return notes;
+}
+
+function unknownLine(line, reasons, orders = null) {
+    const code = reasons[0]?.code ?? orders?.worst.code ?? orders?.best.code ?? null;
+    const known =
+        orders == null
+            ? null
+            : [orders.best, orders.worst].find(claim => claim.notation !== "?");
+
+    return Object.freeze({
+        line,
+        kind: "unknown",
+        text: code == null ? "?" : `? ${shortCode(code)}`,
+        hover: [
+            "**Costo no determinado.**",
+            ...(known == null
+                ? []
+                : [`Sólo se sabe que la mejor ejecución cuesta ${known.notation}.`]),
+            ...reasons.map(reason =>
+                `- \`${reason.code}\`: ${reason.message}`
+            )
+        ].join("\n")
+    });
+}
+
 function presentStatementLine(node, context, line) {
     const fallback =
         node.inlineExpression ??
@@ -169,66 +378,107 @@ function presentStatementLine(node, context, line) {
     const bounds = node.executionBounds?.[NO_WITNESS] ?? null;
 
     if (isUnknownCost(node, bounds)) {
-        const code = reasons[0]?.code ?? null;
-
-        return Object.freeze({
-            line,
-            kind: "unknown",
-            text: code == null ? "?" : `? ${shortCode(code)}`,
-            hover: [
-                "**Costo no determinado.**",
-                ...reasons.map(reason =>
-                    `- \`${reason.code}\`: ${reason.message}`
-                )
-            ].join("\n")
-        });
+        return unknownLine(line, reasons);
     }
+
+    const calls = calledFunctions(node, context.functions);
+    const callHover = calls.length === 0
+        ? []
+        : [
+            "",
+            "**Funciones llamadas:**",
+            ...calls.map(({ name, bounds: callee }) =>
+                `- \`${name}\`: mejor caso ${callee.best.notation}, peor caso ${callee.worst.notation}.`
+            ),
+            ...returnedValues(node.costExpression).map(value =>
+                `- \`⟨${value.name}⟩\` es el valor que devolvió \`${value.name}\` en la línea ${value.line}: entre \`${formatInlineCost(value.low)}\` y \`${formatInlineCost(value.high)}\`.`
+            )
+        ];
+    const kind = calls.length === 0 ? "uniform" : "call";
 
     if (bounds == null || sameCost(bounds.low, bounds.high)) {
         return Object.freeze({
             line,
-            kind: "uniform",
+            kind,
             text: fallback,
-            hover:
-                bounds == null
+            hover: [
+                bounds == null || calls.length > 0
                     ? `Costo de la instrucción: \`${fallback}\`.`
-                    : `Costo de la instrucción: \`${fallback}\`. Es el mismo con cualquier entrada.`
+                    : `Costo de la instrucción: \`${fallback}\`. Es el mismo con cualquier entrada.`,
+                ...callHover
+            ].join("\n")
         });
     }
 
     const low = formatInlineCost(bounds.low);
     const high = formatInlineCost(bounds.high);
     const witnesses = statementWitnesses(node, context.oracles, bounds);
-    const iterations =
-        LOOP_TYPES.has(node.type)
-            ? iterationForm(node, bounds, context.loopVariables)
-            : null;
-    const hover = [
-        "**Costo de la instrucción en cada ejecución**",
-        `- Mejor caso: \`${low}\`${witnessSuffix(witnesses.best)}.`,
-        `- Peor caso: \`${high}\`${witnessSuffix(witnesses.worst)}.`
-    ];
-
-    if (iterations != null) {
-        hover.push(
-            "",
-            `\`${iterations.symbol}\` es el número de vueltas del ciclo${iterations.outer == null ? "" : ` en cada iteración de \`${iterations.outer}\``}: entre \`${iterations.low}\` y \`${iterations.high}\`, según los datos.`
-        );
-
-        return Object.freeze({
-            line,
-            kind: "iterations",
-            text: `${iterations.cost}, ${iterations.symbol} = ${iterations.low} │ ${iterations.high}`,
-            hover: hover.join("\n")
-        });
-    }
 
     return Object.freeze({
         line,
-        kind: "range",
+        kind: calls.length === 0 ? "range" : "call",
         text: `${low} │ ${high}`,
-        hover: hover.join("\n")
+        hover: [
+            "**Costo de la instrucción en cada ejecución**",
+            `- Mejor caso: \`${low}\`${witnessSuffix(witnesses.best)}.`,
+            `- Peor caso: \`${high}\`${witnessSuffix(witnesses.worst)}.`,
+            ...callHover
+        ].join("\n")
     });
+}
+
+/**
+ * Funciones del usuario que la instrucción llama: su costo contiene
+ * `TNOMBRE(…)`. Se describen con la misma fuente que su declaración.
+ */
+function calledFunctions(node, functions) {
+    if (!(functions instanceof Map) || functions.size === 0) {
+        return [];
+    }
+
+    const names = new Set();
+    const collect = expression => {
+        if (expression == null || typeof expression !== "object") {
+            return;
+        }
+
+        if (
+            expression.kind === CostExpressionKind.CALL &&
+            functions.has(expression.name)
+        ) {
+            names.add(expression.name);
+        }
+
+        for (const value of Object.values(expression)) {
+            if (Array.isArray(value)) {
+                value.forEach(collect);
+            } else if (value?.kind != null) {
+                collect(value);
+            }
+        }
+    };
+
+    collect(node.costExpression);
+
+    return [...names].flatMap(name => {
+        const bounds = describeScenarioBounds(functions.get(name));
+
+        return bounds == null
+            ? []
+            : [{ name: name.replace(/^T/u, ""), bounds }];
+    });
+}
+
+/**
+ * Ubicación de la instrucción en el código: las copias de una misma
+ * instrucción comparten tipo y posición.
+ */
+function sourceKey(node) {
+    const location = node.location;
+
+    return location == null
+        ? null
+        : `${node.type}@${location.startLine}:${location.startColumn}`;
 }
 
 /**

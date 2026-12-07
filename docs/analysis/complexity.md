@@ -273,10 +273,18 @@ Un literal de arreglo pertenece a la expresión que lo contiene y no crea por s�
 
 [`CostLinePresentation.js`](../../src/complex/report/CostLinePresentation.js) produce el texto y el hover de cada línea del editor; `DecoratorProvider` sólo los dibuja.
 
-- La cabecera de la función muestra `mejor │ peor` (`Θ(1) │ Θ(n)`) o una sola conclusión si coinciden.
-- Cada instrucción toma sus cotas del oráculo sin testigo (`executionBounds.none`). Si difieren, muestra `mejor │ peor` y el hover nombra las entradas testigo que realizan cada costo de la línea.
-- Un ciclo cuyas vueltas dependen de los datos se escribe con `t_j`, donde `j` es la variable del `para` que lo contiene: `c + 3c·t_j, t_j = 0 │ max(0, j)`. Las vueltas por oráculo se guardan en `executionIterations`. La forma con `t_j` sólo se usa si, al sustituir las vueltas del mejor caso, reproduce exactamente su costo; si no, se muestra `mejor │ peor`.
-- Lo desconocido se muestra como `?` con un código breve (`? ITERATION_BOUND_MUTATED`). El hover da el motivo del catálogo, con las causas específicas antes que el costo desconocido genérico que propagan.
+- **Declaración de una función:** muestra los órdenes de sus escenarios (`Θ(1) │ Θ(n)`), o uno solo si coinciden. El hover agrega la regla, el testigo y las funciones de costo completas.
+- **Estructuras de control** (`si`, `sino si`, `sino`, `para`, `mientras`): muestran sólo los órdenes de su mejor y su peor ejecución, `Θ(1) │ Θ(j)` o uno solo si coinciden. El costo completo va al hover.
+  - Los órdenes (`lineOrders`) los calcula `CostTreeClassification` con las cotas de toda ejecución (`executionBounds.none`), en los símbolos de la propia línea; `LONG(A)` se escribe con su alias.
+  - Un extremo es Θ si su orden es ajustado y alguna entrada testigo lo alcanza (comparando órdenes, no expresiones). Si no, el mejor caso queda como Ω y el peor como O. Si el piso y el techo tienen el mismo orden ajustado, toda ejecución lo tiene.
+  - Una estructura que contiene la llamada recursiva toma los órdenes de la función: cuando se ejecuta, cuesta lo que la recursión.
+- **Ciclo con vueltas que dependen de los datos:** el hover lo escribe con `t_j`, donde `j` es la variable del `para` que lo contiene, por ejemplo `c + 3c·t_j` con `t_j` entre `0` y `max(0, j)`. Las vueltas por oráculo se guardan en `executionIterations`. La forma con `t_j` sólo se usa si, al sustituir las vueltas del mejor caso, reproduce exactamente su costo.
+- **Invocación de funciones del usuario:** conserva su costo en línea (`c + TFIB(n - 1) + TFIB(n - 2)`), y el hover da los órdenes de cada función llamada.
+  - El valor que devolvió una llamada (`salida(PARTICION@16:13, p, r)`) se escribe `⟨PARTICION⟩`, y el hover da su rango.
+- **Instrucciones simples:** conservan su costo operacional (`c`, `2c`).
+- **Lo desconocido:** se muestra como `?` con un código breve (`? ITERATION_BOUND_MUTATED`). El hover da el motivo del catálogo, con las causas específicas antes que el costo desconocido genérico que propagan. Las condiciones de un resultado condicionado se escriben entre corchetes: `Θ(log k) [k > 1]`.
+
+Cada instrucción del código recibe una sola decoración. Al normalizar los retornos tempranos de una recursión, `si … retornar` seguido de más instrucciones pasa a ser un `si … sino`. Si el código no escribía ese `sino`, la rama sintética queda marcada como `implicit`: no tiene línea propia y abarca las instrucciones que siguen, que conservan sus ubicaciones. Antes tomaba la ubicación del `si` y su costo se mostraba en esa línea. Las copias de una instrucción en varias ramas comparten su ubicación: se combinan en `lineOrders` (mínimo de los pisos, máximo de los techos) y se decoran una vez.
 
 La presentación respeta el límite del informe: no simplifica ni sustituye con el álgebra del análisis. Compara costos con la forma en línea de [`CostExpressionDisplay.js`](../../src/complex/algebra/CostExpressionDisplay.js) (`displayKey`), que ya no depende del canonicalizador.
 

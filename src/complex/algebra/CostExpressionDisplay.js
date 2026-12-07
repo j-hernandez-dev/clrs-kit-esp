@@ -75,7 +75,8 @@ function normalize(node) {
         case CostExpressionKind.FACTORIAL:
             return Cost.factorial(normalize(node.argument));
         case CostExpressionKind.CALL:
-            return Cost.call(node.name, node.args.map(normalize));
+            return returnedValue(node) ??
+                Cost.call(node.name, node.args.map(normalize));
         case CostExpressionKind.MAXIMUM:
             return normalizeExtremum(node.expressions.map(normalize), 1);
         case CostExpressionKind.MINIMUM:
@@ -95,6 +96,65 @@ function normalize(node) {
         default:
             return node;
     }
+}
+
+const RETURNED_VALUE = /^(.+)@\d+:\d+$/u;
+
+/**
+ * `salida(F@línea:columna, desde, hasta)` es el valor que devolvió la llamada
+ * a `F` en esa posición (ver `ReturnRange.js`). En línea se escribe `⟨F⟩`:
+ * el identificador interno no dice nada al leer el código.
+ */
+function returnedValue(node) {
+    const id = node.args?.[0];
+    const match =
+        node.name === "salida" &&
+        node.args.length === 3 &&
+        id?.kind === CostExpressionKind.SYMBOL
+            ? RETURNED_VALUE.exec(id.name)
+            : null;
+
+    return match == null
+        ? null
+        : Cost.symbol(`⟨${match[1]}⟩`);
+}
+
+/**
+ * Valores devueltos por llamadas que aparecen en el costo, con su rango:
+ * `{ name: "PARTICION", line: 16, low, high }`.
+ */
+export function returnedValues(expression) {
+    const found = new Map();
+    const visit = node => {
+        if (node == null || typeof node !== "object") {
+            return;
+        }
+
+        if (node.kind === CostExpressionKind.CALL && returnedValue(node) != null) {
+            const id = node.args[0].name;
+
+            if (!found.has(id)) {
+                found.set(id, {
+                    name: RETURNED_VALUE.exec(id)[1],
+                    line: Number(id.split("@")[1].split(":")[0]),
+                    low: node.args[1],
+                    high: node.args[2]
+                });
+            }
+        }
+
+        for (const value of Object.values(node)) {
+            if (Array.isArray(value)) {
+                value.forEach(visit);
+            } else if (value?.kind != null) {
+                visit(value);
+            }
+        }
+    };
+
+    visit(expression);
+
+    return [...found.values()];
 }
 
 function normalizeSum(items) {

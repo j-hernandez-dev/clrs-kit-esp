@@ -859,6 +859,16 @@ export class CostAnalysisVisitor extends ASTVisitor {
                         .statements
                 );
 
+            if (statement.elseBlock.implicit === true) {
+                // Rama `sino` que el código no escribe (ver
+                // normalizeEarlyReturns): no corresponde a ninguna línea.
+                Object.defineProperty(
+                    branch.node,
+                    "implicit",
+                    { value: true }
+                );
+            }
+
             branches.push(branch.node);
             expressions.push(
                 branch.node.costExpression
@@ -1828,11 +1838,21 @@ function normalizeEarlyReturns(statements) {
                     ? block.statements
                     : [...block.statements, ...rest];
 
-            return {
-                type: NodeTypes.BLOCK,
-                statements: normalizeEarlyReturns(body),
-                location: block?.location ?? statement.location
-            };
+            // Sin `sino` en el código, la rama sintética no tiene una línea
+            // propia: abarca las instrucciones que siguen al `si`, que
+            // conservan sus ubicaciones.
+            return block == null
+                ? {
+                    type: NodeTypes.BLOCK,
+                    statements: normalizeEarlyReturns(body),
+                    location: spanOf(rest) ?? statement.location,
+                    implicit: true
+                }
+                : {
+                    type: NodeTypes.BLOCK,
+                    statements: normalizeEarlyReturns(body),
+                    location: block.location
+                };
         };
 
         return [
@@ -1853,6 +1873,20 @@ function normalizeEarlyReturns(statements) {
     }
 
     return statements;
+}
+
+function spanOf(statements) {
+    const first = statements[0]?.location;
+    const last = statements.at(-1)?.location;
+
+    return first == null || last == null
+        ? null
+        : {
+            startLine: first.startLine,
+            startColumn: first.startColumn,
+            endLine: last.endLine,
+            endColumn: last.endColumn
+        };
 }
 
 function alwaysReturns(statements) {

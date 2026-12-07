@@ -21,34 +21,150 @@ const INSERTION = [
     "    retornar A"
 ];
 
-test("la cabecera muestra mejor │ peor y el ciclo dependiente de datos usa t_j", () => {
+test("las estructuras de control muestran órdenes y el costo completo va al hover", () => {
     const lines = byLine(presentCostLines(analyze(INSERTION)));
 
     assert.equal(lines.get(0).text, "Θ(n) │ Θ(n^2)");
-    assert.equal(lines.get(4).text, "c + 3c·t_j, t_j = 0 │ max(0, j)");
+    assert.equal(lines.get(1).text, "Θ(n) │ Θ(n^2)");
+    assert.equal(lines.get(4).text, "Θ(1) │ Θ(j)");
+    // Las instrucciones simples conservan su costo operacional.
     assert.equal(lines.get(2).text, "c");
 
-    // El hover nombra las entradas que realizan cada costo de la línea.
-    assert.match(lines.get(4).hover, /Mejor caso: `c` \(con arreglos constantes/u);
-    assert.match(lines.get(4).hover, /Peor caso: `c \+ 3c max\(0, j\)` \(con arreglos en orden descendente/u);
-    assert.match(lines.get(4).hover, /`t_j` es el número de vueltas del ciclo en cada iteración de `j`/u);
-    // y el de la función, la regla y el testigo de cada escenario.
+    // El hover conserva el costo completo, las entradas testigo y t_j.
+    assert.match(lines.get(4).hover, /entre `c` \(con arreglos constantes/u);
+    assert.match(lines.get(4).hover, /y `c \+ 3c max\(0, j\)` \(con arreglos en orden descendente/u);
+    assert.match(lines.get(4).hover, /Con `t_j` vueltas: `c \+ 3c·t_j`/u);
+    assert.match(lines.get(4).hover, /entre `0` y `max\(0, j\)` según los datos/u);
+    // El de la declaración da la regla, el testigo y la función de costo.
     assert.match(lines.get(0).hover, /Peor caso\*\* — Orden ajustado: `Θ\(n\^2\)`/u);
     assert.match(lines.get(0).hover, /Entrada testigo: arreglos en orden descendente con valores distintos/u);
+    assert.match(lines.get(0).hover, /Función de costo: `TINSERCION\(A\) = /u);
 });
 
-test("un costo que cambia con la entrada sin un ciclo de datos se muestra como mejor │ peor", () => {
-    const lines = byLine(presentCostLines(analyze([
+test("órdenes iguales en ambos casos se muestran una sola vez", () => {
+    const search = byLine(presentCostLines(analyze([
         "BUSCA(A[], x)",
         "    para i = 0 hasta LONG(A) - 1",
         "        si A[i] == x",
         "            retornar i",
         "    retornar -1"
     ])));
+    const selection = byLine(presentCostLines(analyze([
+        "SELECCION(A[])",
+        "    n = LONG(A)",
+        "    para i = 0 hasta n - 2",
+        "        m = i",
+        "        para j = i + 1 hasta n - 1",
+        "            si A[j] < A[m]",
+        "                m = j",
+        "        t = A[i]",
+        "        A[i] = A[m]",
+        "        A[m] = t",
+        "    retornar A"
+    ])));
 
-    assert.equal(lines.get(0).text, "Θ(1) │ Θ(n)");
-    assert.match(lines.get(1).text, / │ /u);
-    assert.equal(lines.get(1).kind, "range");
+    assert.equal(search.get(1).text, "Θ(1) │ Θ(n)");
+    assert.equal(search.get(2).text, "Θ(1)");
+    assert.equal(selection.get(2).text, "Θ(n^2)");
+    assert.equal(selection.get(4).text, "Θ(n - i)");
+    assert.equal(selection.get(1).text, "2c");
+});
+
+test("una recursión decora cada línea de su código una sola vez", () => {
+    const lines = presentCostLines(analyze([
+        "FIB(n)",
+        "    si n <= 1",
+        "        retornar n",
+        "    retornar FIB(n - 1) + FIB(n - 2)"
+    ]));
+
+    // La rama `sino` que agrega la normalización de retornos tempranos no
+    // tiene línea propia: lo que sigue al `si` se decora en su línea.
+    assert.deepEqual(
+        lines.map(line => [line.line, line.text]),
+        [
+            [0, "Θ(1.618034^n)"],
+            [1, "Θ(1)"],
+            [2, "c"],
+            [3, "c + TFIB(n - 1) + TFIB(n - 2)"]
+        ]
+    );
+    // La invocación conserva su costo y da en el hover el orden llamado.
+    assert.match(lines[3].hover, /`FIB`: mejor caso Θ\(1\.618034\^n\)/u);
+});
+
+test("una instrucción después de un retorno temprano se decora una vez aunque se copie", () => {
+    // El `sino si` no retorna: el `para` y el `retornar` se copian en su
+    // rama y en la rama implícita que agrega la normalización.
+    const lines = presentCostLines(analyze([
+        "F(A[], p, r)",
+        "    si p >= r",
+        "        retornar 0",
+        "    sino si A[p] > 0",
+        "        x = 1",
+        "    para i = p hasta r",
+        "        escribir i",
+        "    retornar F(A, p + 1, r)"
+    ]));
+    const counts = new Map();
+
+    for (const line of lines) {
+        counts.set(line.line, (counts.get(line.line) ?? 0) + 1);
+    }
+
+    assert.ok(
+        [...counts.values()].every(count => count === 1),
+        JSON.stringify(lines.map(line => [line.line, line.text]))
+    );
+    assert.deepEqual([...counts.keys()].sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7]);
+
+    const loop = lines.find(line => line.line === 5);
+
+    assert.equal(loop.text, "Θ(n)");
+    assert.match(loop.hover, /aparece en 2 caminos del análisis/u);
+});
+
+test("en quicksort, el si recursivo toma el orden de la función y las llamadas su costo", () => {
+    const lines = byLine(presentCostLines(analyze([
+        "PARTICION(A[], p, r)",
+        "    x = A[r]",
+        "    i = p - 1",
+        "    para j = p hasta r - 1",
+        "        si A[j] <= x",
+        "            i = i + 1",
+        "            t = A[i]",
+        "            A[i] = A[j]",
+        "            A[j] = t",
+        "    t = A[i + 1]",
+        "    A[i + 1] = A[r]",
+        "    A[r] = t",
+        "    retornar i + 1",
+        "QUICKSORT(A[], p, r)",
+        "    si p < r",
+        "        q = PARTICION(A, p, r)",
+        "        QUICKSORT(A, p, q - 1)",
+        "        QUICKSORT(A, q + 1, r)"
+    ])));
+
+    assert.equal(lines.get(3).text, "Θ(r - p)");
+    assert.equal(lines.get(14).text, "Ω(n log n) │ O(n^2)");
+    assert.equal(lines.get(15).text, "c + TPARTICION(A, p, r)");
+    assert.equal(lines.get(16).text, "TQUICKSORT(A, p, ⟨PARTICION⟩ - 1)");
+    assert.match(lines.get(15).hover, /`PARTICION`: mejor caso Θ\(r - p\), peor caso Θ\(r - p\)/u);
+    assert.match(lines.get(16).hover, /`⟨PARTICION⟩` es el valor que devolvió `PARTICION` en la línea 16: entre `p` y `r`/u);
+});
+
+test("un resultado condicionado conserva sus condiciones en línea", () => {
+    const lines = byLine(presentCostLines(analyze([
+        "MITADES(n)",
+        "    leer k",
+        "    mientras k > 1",
+        "        k = PISO(k / 2)"
+    ])));
+
+    assert.equal(lines.get(0).text, "Θ(log k) [k > 1]");
+    assert.equal(lines.get(2).text, "Θ(log k) [k > 1]");
+    assert.match(lines.get(2).hover, /Condiciones: k > 1/u);
 });
 
 test("lo desconocido se muestra como ? con un código breve y su motivo", () => {

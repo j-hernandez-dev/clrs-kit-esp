@@ -1209,24 +1209,41 @@ El analizador puede reconocer que el cuerpo del ciclo se ejecuta aproximadamente
 
 ## **Lectura del costo en línea**
 
-Junto a cada línea aparece su costo, con términos semejantes agrupados (`3c` en lugar de `c + c + c`). La cabecera de la función muestra el orden de cada escenario:
+Junto a cada línea aparece su costo:
+
+- **Funciones y estructuras de control** (`si`, `sino si`, `sino`, `para`, `mientras`): el orden de crecimiento de su mejor y su peor ejecución, `mejor │ peor`, o uno solo si coinciden.
+- **Instrucciones simples:** su costo operacional (`c`, `2c`).
+- **Llamadas a funciones:** su expresión de costo.
 
 ```text
-INSERCION(A[])                        ⟶ Θ(n) │ Θ(n^2)
-    para j = 1 hasta LONG(A) - 1
-        clave = A[j]                  ⟶ c
-        i = j - 1                     ⟶ c
-        mientras i >= 0 y A[i] > clave  ⟶ c + 3c·t_j, t_j = 0 │ max(0, j)
+INSERCION(A[])                          ⟶ Θ(n) │ Θ(n^2)
+    para j = 1 hasta LONG(A) - 1        ⟶ Θ(n) │ Θ(n^2)
+        clave = A[j]                    ⟶ c
+        i = j - 1                       ⟶ c
+        mientras i >= 0 y A[i] > clave  ⟶ Θ(1) │ Θ(j)
+            A[i + 1] = A[i]             ⟶ c
+            i = i - 1                   ⟶ c
+        A[i + 1] = clave                ⟶ c
+    retornar A                          ⟶ c
+
+FIB(n)                                  ⟶ Θ(1.618034^n)
+    si n <= 1                           ⟶ Θ(1)
+        retornar n                      ⟶ c
+    retornar FIB(n - 1) + FIB(n - 2)    ⟶ c + TFIB(n - 1) + TFIB(n - 2)
 ```
 
-- `mejor │ peor` aparece cuando el costo depende de la entrada.
-- `t_j` es el número de vueltas de un ciclo que depende de los datos, en cada iteración del ciclo `para j` que lo contiene, como en CLRS.
+- `Ω` u `O` en lugar de `Θ` indican que sólo se demostró un piso o un techo.
+- Las condiciones de un resultado condicionado aparecen entre corchetes: `Θ(log k) [k > 1]`.
 - `?` seguido de un código breve indica un costo que no pudo determinarse (por ejemplo, `? ITERATION_BOUND_MUTATED`).
+- `⟨PARTICION⟩` es el valor que devolvió una llamada a `PARTICION`.
 
 Al pasar el cursor sobre un costo se explica de dónde sale:
 
-- la entrada testigo que realiza el mejor y el peor caso;
+- la función de costo completa;
+- las entradas testigo que realizan el mejor y el peor caso;
+- en un ciclo que depende de los datos, su costo con `t_j`, el número de vueltas en cada iteración del ciclo `para j` que lo contiene, como en CLRS;
 - la regla que decidió la cota;
+- los órdenes de las funciones llamadas;
 - las condiciones;
 - el motivo de lo que no se pudo determinar.
 
