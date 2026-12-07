@@ -4,6 +4,11 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-07
+
+- Fixed graphical programs failing on Windows with Node.js 22 ("No se pudo resolver la dependencia de la biblioteca gráfica"). The private node-gtk installer passed `--prefix` to npm, and npm 10 then added the private project to its own `package.json` as a `file:` dependency, which the dependency validation rejected. npm now runs inside the private folder without `--prefix`, as the project exporter already did.
+- The validation error now carries its cause, so `CLRS_DEBUG=1` shows what npm changed.
+
 ## [2.1.0] - 2026-12-07
 
 This release reworks the complexity analyzer so that most CLRS algorithms get correct best- and worst-case bounds, and the editor shows them line by line. On a reference catalog of 83 algorithms, tight Θ bounds in both cases rose from 19 to 72, with no false claims; the other 11 get the best bound the analyzer can prove.

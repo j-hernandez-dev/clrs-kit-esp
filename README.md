@@ -84,7 +84,7 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 
 <a id="estado-actual"></a>
 
-# **⚙️ Estado actual (versión 2.1.0)**
+# **⚙️ Estado actual (versión 2.1.1)**
 
 ## **Lenguaje de programación**
 - Analizador lexicográfico, analizador sintáctico y analizador semántico.
