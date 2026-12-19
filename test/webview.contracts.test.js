@@ -13,7 +13,7 @@ import { CodeCommandController } from "../extension/controllers/CodeCommandContr
 import { assertStandaloneDiagramSvg } from "../extension/security/StandaloneDiagramSvg.js";
 import { ComplexityReportBridge } from "../frontend/src/report/ComplexityReportBridge.js";
 import { isWebviewHostEvent } from "../frontend/src/extension/WebviewHostEvents.js";
-import { renderClrsFormula } from "../frontend/src/math/RenderFormula.js";
+import { createReportFormulaRenderer, renderClrsFormula } from "../frontend/src/math/RenderFormula.js";
 import { trustedTestCapabilities } from "./support/trusted-workspace.js";
 
 const { DIAGRAM, REPORT } = WebviewMode;
@@ -224,6 +224,26 @@ test("el SVG autónomo admite geometría, estilos y marcadores locales, no conte
         `<!DOCTYPE z [<!ENTITY data SYSTEM "file:///secret">]>${svg("&data;")}`, `<?xml-stylesheet href="file:///x"?>${svg("")}`,
         svg("") + svg(""), svg("<g></text>"), svg("").replace("0 0 10 10", "0 0 0 10")
     ]) { assert.throws(() => assertStandaloneDiagramSvg(invalid), /SVG autónomo/u); }
+});
+
+test("el informe reutiliza sólo la misma fórmula, modo y selección dentro de su presupuesto", () => {
+    let count = 0;
+    const katex = { renderToString(source, options) {
+        assert.equal(options.trust, false);
+        count++;
+        return source === "large" ? "x".repeat(262144) : source;
+    } };
+    const render = createReportFormulaRenderer();
+    for (let i = 0; i < 10; i++) assert.equal(render(katex, "n", true), "n");
+    assert.equal(count, 1);
+    render(katex, "n", false);
+    createReportFormulaRenderer()(katex, "n", true);
+    assert.equal(count, 3);
+    render(katex, "large", true);
+    render(katex, "large", true);
+    assert.equal(count, 5);
+    assert.equal(render(katex, "x".repeat(8193), true), null);
+    assert.equal(count, 5);
 });
 
 test("KaTeX conserva fórmulas normales y no habilita enlaces, imágenes ni clases pedidas por la fórmula", () => {

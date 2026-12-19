@@ -1905,8 +1905,10 @@ export function createKnownIteration({
         updates,
         boundKind,
         pathAnalysis,
+        transition: ranking?.composition ?? null,
         termination:
             terminatingAnalysis({
+                transition: ranking?.composition ?? null,
                 rankingFunction:
                     simplified,
                 rankingKind:
@@ -1916,7 +1918,7 @@ export function createKnownIteration({
                 pathAnalysis,
                 evidence:
                     terminationEvidenceFor(
-                        progression,
+                        ranking?.composition ? IterationProgression.UNKNOWN : progression,
                         pathAnalysis,
                         terminationEvidence
                     ),

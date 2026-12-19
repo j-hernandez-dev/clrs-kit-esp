@@ -42,7 +42,7 @@ const ENQUEUE = [
     "                final = final + 1"
 ];
 
-test("cada vértice entra una vez a la cola: la búsqueda en anchura es O(n²)", async () => {
+test("cada vértice entra una vez a la cola: la búsqueda en anchura alcanza Θ(n²)", async () => {
     const lines = bfs(ENQUEUE);
     const loop = whileLoop(lines);
     const counting = analyzeCountingBound(parse(lines).statements[0], loop, "final");
@@ -50,11 +50,10 @@ test("cada vértice entra una vez a la cola: la búsqueda en anchura es O(n²)",
     assert.deepEqual(counting.arrays, ["visitado"]);
     assert.equal(counting.sites.length, 1);
 
-    // Sin aristas sólo se visita s: una vuelta de n pasos. Con todas, a lo
-    // sumo n vueltas.
+    // Sin aristas sólo se visita s. Con todas se encolan y procesan los n vértices.
     assert.deepEqual(scenarios(lines), {
         best: "exact O(n)",
-        worst: "upper-bound O(n^2)"
+        worst: "exact O(n^2)"
     });
 
     const compiled = await compileMeasuredFunction(lines, "BFS");
@@ -77,7 +76,7 @@ test("la marca también puede escribirse como `visitado[v] == FALSO`", () => {
             "                cola[final] = v",
             "                final = final + 1"
         ])),
-        { best: "exact O(n)", worst: "upper-bound O(n^2)" }
+        { best: "exact O(n)", worst: "exact O(n^2)" }
     );
 });
 

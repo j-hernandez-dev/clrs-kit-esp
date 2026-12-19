@@ -1,7 +1,12 @@
+import { exclusiveDescent } from "./ExclusiveDescent.js";
+import { enumerationTree } from "./EnumerationTree.js";
+import { euclideanRecursion } from "./EuclideanReduction.js";
 import {
     classifyPathScale,
     collectLoopScaleFacts,
     hasEffectiveMeasureGuard,
+    hasEqualityGuard,
+    integerBoundary,
     isBoundaryAlternative,
     isBoundaryCompatible,
     pathBoundaryKind,
@@ -14,6 +19,7 @@ export const RecurrenceBestStrategy =
     Object.freeze({
         SAME_RECURRENCE:
             "same-recurrence",
+        ENVELOPE: "branch-envelope",
         UNKNOWN: "unknown"
     });
 
@@ -40,7 +46,8 @@ export function analyzeRecurrenceScenarios({
     const loopScaleFacts =
         collectLoopScaleFacts(
             flow?.node,
-            measure
+            measure,
+            flow?.ir
         );
 
     if (recursiveSites.length === 0) {
@@ -66,35 +73,25 @@ export function analyzeRecurrenceScenarios({
         });
     }
 
+    const joint = measure?.kind === "joint" && transitions.length > 0 &&
+        transitions.every(step => step?.kind === "joint");
     const paths = exits.map((exit, index) => {
         const recursive = exit.calls.some(
             call => normalizedNames.has(call)
         );
-        const scale = classifyPathScale(
-            exit.constraints,
-            measure,
-            {
-                recursive,
-                loopScaleFacts
-            }
-        );
+        const scale = joint
+            ? recursive ? RecurrencePathScale.UNBOUNDED : RecurrencePathScale.BOUNDARY
+            : classifyPathScale(exit.constraints, measure, { recursive, loopScaleFacts });
         const guardedBoundary =
-            !recursive &&
+            !joint && !recursive &&
             isBoundaryAlternative(
                 exit.constraints,
                 recursiveSites,
                 measure
             );
-        const boundaryKind =
-            scale ===
-                RecurrencePathScale.BOUNDARY ||
-            guardedBoundary
-                ? pathBoundaryKind(
-                    exit.constraints,
-                    measure,
-                    loopScaleFacts
-                )
-                : null;
+        const boundaryKind = scale === RecurrencePathScale.BOUNDARY || guardedBoundary
+            ? joint ? "threshold" : pathBoundaryKind(exit.constraints, measure, loopScaleFacts)
+            : null;
 
         return Object.freeze({
             id: `recurrence-path:${index}`,
@@ -120,7 +117,15 @@ export function analyzeRecurrenceScenarios({
                 RecurrencePathScale.BOUNDARY ||
             path.boundaryKind != null
         );
-    const boundaryCompatible =
+    const discrete = transitions.every(step => step?.kind === "decrement" ||
+        (step?.kind === "division" && step.floor && step.offset === 0 &&
+            step.ratio > 0 && step.ratio < 1)) &&
+        (transitions.some(step => step.kind === "division") ||
+            basePaths.some(path => path.boundaryKind === "equality") ||
+            hasEqualityGuard(recursiveSites, measure));
+    const integerProof = discrete
+        ? integerBoundary(recursiveSites, transitions, measure) : null;
+    const boundaryCompatible = discrete ? integerProof != null :
         isBoundaryCompatible(
             basePaths,
             transitions,
@@ -141,12 +146,12 @@ export function analyzeRecurrenceScenarios({
             RecurrencePathScale.UNKNOWN
     );
     const measureWellFounded =
-        measure?.affine != null &&
+        (joint || measure?.affine != null) &&
         boundaryBaseCase &&
         boundaryCompatible &&
         unboundedRecursivePaths.length > 0;
     const callsGuardedByMeasure =
-        recursiveSites.every(site =>
+        joint || recursiveSites.every(site =>
             hasEffectiveMeasureGuard(
                 site.constraints,
                 measure
@@ -172,16 +177,17 @@ export function analyzeRecurrenceScenarios({
     const variableSplit = transitions.some(transition =>
         transition?.kind === "bounded"
     );
-    const bestStrategy =
-        terminationProven &&
-        guardSeparatesBase &&
-        !variableSplit &&
-        (
-            unboundedRecursivePaths.length === 1 ||
-            singleRecursiveSite
-        )
-            ? RecurrenceBestStrategy
-                .SAME_RECURRENCE
+    const descent = terminationProven && guardSeparatesBase && normalizedNames.size === 1
+        ? exclusiveDescent({ name, flow, measure, sites: recursiveSites, transitions }) : null;
+    const enumeration = terminationProven && normalizedNames.size === 1 && recursiveSites.length === 1 &&
+        transitions.length === 1 && transitions[0]?.kind === "decrement" && transitions[0].amount === 1
+        ? enumerationTree(flow.node, measure) : null;
+    const sameRecurrence = enumeration || terminationProven && guardSeparatesBase && !variableSplit &&
+        (joint || unboundedRecursivePaths.length === 1 || singleRecursiveSite);
+    const bestStrategy = descent && descent !== "mixed-envelope"
+        ? RecurrenceBestStrategy.ENVELOPE
+        : sameRecurrence && !descent
+            ? RecurrenceBestStrategy.SAME_RECURRENCE
             : RecurrenceBestStrategy.UNKNOWN;
     const failure = terminationProven
         ? null
@@ -205,14 +211,19 @@ export function analyzeRecurrenceScenarios({
         boundaryCompatible,
         callsGuardedByMeasure,
         guardSeparatesBase,
+        descent,
+        enumeration,
+        euclidean: terminationProven && guardSeparatesBase &&
+            transitions.length === 1 && transitions[0]?.kind === "euclid"
+            ? euclideanRecursion(flow.node, measure) : null,
+        partitionCandidate: variableSplit && terminationProven && guardSeparatesBase &&
+            unboundedRecursivePaths.length === 1 && transitions.length === 2 &&
+            transitions[0]?.split != null && transitions[0].split === transitions[1]?.split,
         code: failure?.code ?? null,
         message: failure?.message ?? null,
         best: freezeBest({
             strategy: bestStrategy,
-            forcedAtScale:
-                bestStrategy ===
-                RecurrenceBestStrategy
-                    .SAME_RECURRENCE,
+            forcedAtScale: bestStrategy !== RecurrenceBestStrategy.UNKNOWN,
             unboundedRecursivePaths:
                 unboundedRecursivePaths.length,
             unboundedBasePaths:
@@ -222,6 +233,18 @@ export function analyzeRecurrenceScenarios({
         }),
         paths: Object.freeze(paths),
         evidence: Object.freeze([
+            ...(joint ? [measure.aggregation === "min"
+                ? "Todas las coordenadas activas decrecen hasta que la primera alcanza su frontera."
+                : "La suma de los excesos positivos disminuye entre dos constantes positivas hasta agotarse."] : []),
+            ...(integerProof ? [integerProof] : []),
+            ...(enumeration ? [
+                enumeration.fan === "factorial"
+                    ? "Hay una llamada por posición pendiente: con d posiciones quedan d! hojas."
+                    : `Cada nivel ofrece ${enumeration.fan} opciones sin poda: con profundidad d hay ${enumeration.fan}^d hojas.`,
+                enumeration.length
+                    ? `Cada hoja recorre ${enumeration.length} posiciones. Ese costo se multiplica por el número de hojas.`
+                    : "Las hojas y las aristas tienen costo constante."
+            ] : []),
             ...(boundaryBaseCase
                 ? [
                     "El caso base ocupa una frontera acotada de la medida recursiva."
@@ -246,7 +269,7 @@ export function analyzeRecurrenceScenarios({
                 RecurrenceBestStrategy
                     .SAME_RECURRENCE
                 ? [
-                    "Existe una única trayectoria asintótica alcanzable y obliga a evaluar la recurrencia también en el mejor caso."
+                    "El descenso demostrado obliga a evaluar la recurrencia también en el mejor caso."
                 ]
                 : [])
         ])

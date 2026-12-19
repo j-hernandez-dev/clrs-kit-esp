@@ -1,14 +1,17 @@
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { sumCostAlongTrajectory } from "./TrajectorySummation.js";
+import { projectRowHelpers } from "./RowHelperWork.js";
 
 // Transforma evidencia de trayectoria en costo; la falta de una cota no se convierte en trabajo constante.
 export function aggregateLoopIterations(
     iterations,
-    iterationWork,
+    bodyCost,
     iterationAnalysis,
-    semanticSummaries
+    semanticSummaries,
+    functions
 ) {
+    const iterationWork = projectRowHelpers(bodyCost, functions);
     const transition =
         iterationAnalysis?.transition;
     const trajectory =

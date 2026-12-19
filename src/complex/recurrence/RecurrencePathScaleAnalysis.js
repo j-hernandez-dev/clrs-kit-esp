@@ -1,8 +1,15 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { FactContext, subtractAffine, toAffine } from "../scenario/FactContext.js";
+import { createFunctionIR } from "../ir/FunctionIR.js";
+import { semanticGuard } from "../ir/SemanticExpression.js";
 import { SymbolicValueResolver } from "../iteration/SymbolicValueResolver.js";
 import { addAffine, affineFromCostExpression, scaleAffine } from "./AffineExpression.js";
 
 const EPSILON = 1e-9;
+
+function guardOf(constraint) {
+    return constraint?.guard ?? semanticGuard(constraint?.condition);
+}
 
 export const RecurrencePathScale =
     Object.freeze({
@@ -77,7 +84,7 @@ export function hasEffectiveMeasureGuard(
 
     return constraints.some(constraint =>
         outcomeRequiresMeasureBoundary(
-            constraint?.condition,
+            guardOf(constraint),
             Boolean(constraint?.truth),
             measure
         )
@@ -99,7 +106,7 @@ function classifyConstraintAtScale(
             true
         )
         : conditionPossibilitiesAtScale(
-            constraint?.condition,
+            guardOf(constraint),
             measure
         );
     const truth = Boolean(
@@ -394,7 +401,7 @@ export function pathBoundaryKind(
 
             return [
                 measureBoundaryKind(
-                    constraint.condition,
+                    guardOf(constraint),
                     measure
                 )
             ];
@@ -408,6 +415,80 @@ export function pathBoundaryKind(
     return kinds.includes("equality")
         ? "equality"
         : "unknown";
+}
+
+// Valores exactos de una guarda en la frontera entera. A diferencia de
+// la clasificación a escala, no se aproxima PISO ni se ignoran datos:
+// una condición independiente que no se conoce queda indeterminada.
+function boundaryPredicate(source, measure, roots) {
+    const node = semanticGuard(source);
+    if (node?.type === NodeTypes.LOGICAL_NOT) {
+        const operand = boundaryPredicate(node.operand, measure, roots);
+        return n => {
+            const value = operand(n);
+            return value == null ? null : !value;
+        };
+    }
+    if (node?.type === NodeTypes.LOGICAL_EXPRESSION) {
+        const left = boundaryPredicate(node.left, measure, roots);
+        const right = boundaryPredicate(node.right, measure, roots);
+        return n => logicalValue(node.operator, left(n), right(n));
+    }
+    if (node?.type !== NodeTypes.BINARY_EXPRESSION || !isComparison(node.operator)) return () => null;
+    const left = toAffine(node.left);
+    const right = toAffine(node.right);
+    if (!left || !right) return () => null;
+    const delta = subtractAffine(left, right);
+    if (![delta.constant, ...Object.values(delta.coefficients)].every(Number.isSafeInteger)) return () => null;
+    const relation = proportionalToMeasure(delta, measure.affine);
+    if (!relation || !Number.isSafeInteger(relation.scale) || !Number.isSafeInteger(relation.offset)) {
+        return () => null;
+    }
+    const root = -relation.offset / relation.scale;
+    if (Number.isSafeInteger(root)) roots.add(root);
+    return n => {
+        const result = n === -Infinity ? -Math.sign(relation.scale) :
+            n * relation.scale + relation.offset;
+        if (!Number.isSafeInteger(result)) return null;
+        return FactContext.empty().decide(node.operator, { coefficients: {}, constant: result });
+    };
+}
+
+export function hasEqualityGuard(sites, measure) {
+    const contains = node => {
+        if (node?.type === NodeTypes.LOGICAL_NOT) return contains(node.operand);
+        if (node?.type === NodeTypes.LOGICAL_EXPRESSION) return contains(node.left) || contains(node.right);
+        return measureBoundaryKind(node, measure) === "equality";
+    };
+    return measure?.affine != null && sites.some(site =>
+        site.constraints.some(c => contains(guardOf(c))));
+}
+
+// Todas las rutas deben detenerse en una franja de enteros al menos
+// tan ancha como el mayor salto posible, incluso tras unir alternativas.
+export function integerBoundary(sites, transitions, measure) {
+    if (!sites.length || !measure?.affine || !transitions.length) return null;
+    const steps = transitions.filter(t => t?.kind === "decrement");
+    if (!steps.every(step => Number.isSafeInteger(step.amount) &&
+        step.amount > 0)) return null;
+    const roots = new Set();
+    const guards = sites.map(site => site.constraints.map(item => ({
+        truth: item.truth, test: boundaryPredicate(guardOf(item), measure, roots)
+    })));
+    const stops = n => guards.every(path => path.some(({ test, truth }) => {
+        const value = test(n);
+        return value != null && value !== truth;
+    }));
+    // PISO(r·n) con 0 < r < 1 llega a cero y no puede salir de él.
+    // Un umbral exclusivamente negativo no basta para esta transición.
+    if (steps.length !== transitions.length && !stops(0)) return null;
+    if (stops(-Infinity)) return "Una guarda detiene todas las ramas por debajo de un umbral fijo.";
+    const values = [...roots].filter(stops).sort((a, b) => a - b);
+    const jump = Math.max(1, ...steps.map(step => step.amount));
+    if (!Number.isSafeInteger(jump) || jump < 1 || jump > values.length) return null;
+    const start = values[0];
+    if (values[jump - 1] !== start + jump - 1) return null;
+    return `Ningún salto de hasta ${jump} unidades puede cruzar los casos base consecutivos de ${start} a ${start + jump - 1}.`;
 }
 
 export function isBoundaryCompatible(
@@ -492,7 +573,7 @@ function equalityBoundaryValues(basePaths, measure) {
         }
 
         for (const constraint of path.constraints ?? []) {
-            const condition = constraint.condition;
+            const condition = guardOf(constraint);
             const equality =
                 condition?.type === NodeTypes.BINARY_EXPRESSION &&
                 (
@@ -598,8 +679,7 @@ export function isBoundaryAlternative(
                             baseConstraint.truth
                         ) &&
                     outcomeRequiresMeasureBoundary(
-                        recursiveConstraint
-                            .condition,
+                        guardOf(recursiveConstraint),
                         Boolean(
                             recursiveConstraint
                                 .truth
@@ -764,94 +844,23 @@ function effectivePathConstraints(
     });
 }
 
-export function collectLoopScaleFacts(
-    functionNode,
-    measure
-) {
+export function collectLoopScaleFacts(functionNode, measure, ir = createFunctionIR(functionNode)) {
     const facts = new WeakMap();
-
-    if (
-        functionNode == null ||
-        measure?.affine == null
-    ) {
+    if (measure?.affine == null) {
         return facts;
     }
-
-    visitStatements(
-        functionNode.body?.statements ?? [],
-        statement => {
-            if (
-                statement.type !==
-                    NodeTypes.FOR_STATEMENT ||
-                statement.initializer
-                    ?.left?.type !==
-                    NodeTypes.IDENTIFIER
-            ) {
-                return;
-            }
-
-            const resolver =
-                new SymbolicValueResolver();
-
-            resolver.assign(
-                statement.initializer.left.name,
-                statement.initializer.right
-            );
-            const condition = conditionAtScale(
-                statement.condition,
-                measure,
-                resolver
-            );
-
-            if (
-                condition.related &&
-                condition.value != null
-            ) {
-                facts.set(
-                    statement.condition,
-                    condition.value
-                );
-            }
+    for (const { source, guard, counting } of ir.loops) {
+        if (counting == null) {
+            continue;
         }
-    );
-
-    return facts;
-}
-
-function visitStatements(statements, visitor) {
-    for (const statement of statements ?? []) {
-        visitor(statement);
-
-        if (statement.type === NodeTypes.IF_STATEMENT) {
-            visitStatements(
-                statement.thenBlock?.statements,
-                visitor
-            );
-            for (
-                const branch
-                of statement.elseIfBranches ?? []
-            ) {
-                visitStatements(
-                    branch.block?.statements,
-                    visitor
-                );
-            }
-            visitStatements(
-                statement.elseBlock?.statements,
-                visitor
-            );
-        } else if (
-            statement.type ===
-                NodeTypes.FOR_STATEMENT ||
-            statement.type ===
-                NodeTypes.WHILE_STATEMENT
-        ) {
-            visitStatements(
-                statement.body?.statements,
-                visitor
-            );
+        const resolver = new SymbolicValueResolver();
+        resolver.assign(counting.variable, counting.initializer.right);
+        const condition = conditionAtScale(guard, measure, resolver);
+        if (condition.related && condition.value != null) {
+            facts.set(source.condition, condition.value);
         }
     }
+    return facts;
 }
 
 function proportionalToMeasure(

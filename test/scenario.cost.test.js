@@ -106,13 +106,8 @@ test("el mínimo asintótico elige órdenes comparables y conserva los incompara
         formatOrder(comparable),
         "O(1)"
     );
-    // Con medidas incomparables no hay un orden único: se elige una
-    // alternativa y el supuesto que la hace mínima queda explícito.
-    assert.equal(formatOrder(incomparable), "O(n)");
-    assert.deepEqual(
-        incomparable.conditions.map(condition => condition.text),
-        ["m - n >= 0"]
-    );
+    assert.equal(formatOrder(incomparable), "O(min(n, m))");
+    assert.deepEqual(incomparable.conditions, []);
 });
 
 test("instrucciones y secuencias comparten costo en ambos escenarios", () => {

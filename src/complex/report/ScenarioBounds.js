@@ -6,6 +6,35 @@ import {
     ComplexityResultKind,
     presentComplexityResult
 } from "./ComplexityResultPresentation.js";
+import { CELL_COUNT, ROW_WIDTH } from "../algebra/StructuralSize.js";
+
+// Los alias los asigna el normalizador de cada función: n o m pueden
+// estar reservados y celdas(M) no representa el número de columnas.
+export function describeStructuralSizes(node) {
+    const sizes = node?.structuralSizes ?? [];
+    const matrices = new Set(sizes.filter(({ expression }) =>
+        expression.name === CELL_COUNT || expression.name === ROW_WIDTH
+    ).map(({ expression }) => expression.args[0].name));
+    const lines = [];
+    for (const { alias, expression } of sizes) {
+        const [data, index] = expression.args;
+        if (data?.kind !== "symbol") continue;
+        if (!matrices.has(data.name)) {
+            // En recurrencias n puede designar otra medida de descenso.
+            if (expression.name === "LONG" && !node.functionCostSummary?.directRecursion?.worst &&
+                !node.functionCallComponent?.mutual) {
+                lines.push(alias + " = LONG(" + data.name + ")");
+            }
+            continue;
+        }
+        if (expression.name === "LONG") lines.push(alias + " = cantidad de filas de " + data.name);
+        if (expression.name === CELL_COUNT) lines.push(index
+            ? alias + " = total de posiciones del nivel " + index.value + " de " + data.name
+            : alias + " = total de celdas de " + data.name);
+        if (expression.name === ROW_WIDTH) lines.push(alias + " = longitud de " + data.name + "[" + index.value + "]");
+    }
+    return lines.length ? ["Medidas: " + lines.join("; ") + "."] : [];
+}
 
 /**
  * Cotas de cada escenario de una función, tal como se comunican.
@@ -49,7 +78,7 @@ export function describeScenarioBounds(node) {
         node.functionCostSummary?.directRecursion?.worst ||
         node.functionCallComponent?.mutual
     );
-    const measure = recursive
+    const measure = recursive && !node.recurrenceScenarioProfile?.enumeration
         ? measureLabel(
             node.recurrenceAnalysis?.measure ??
             node.bestRecurrenceAnalysis?.measure ??
@@ -170,6 +199,10 @@ export function formatScenarioBoundsInline(bounds, unknownCode = null) {
 const RULE_LABELS = Object.freeze({
     "witness-bounds":
         "una entrada testigo alcanza la cota y toda ejecución la respeta",
+    "prime-multiples":
+        "marcado de múltiplos y suma de recíprocos de primos (Mertens)",
+    "amortized-work":
+        "costo acumulado demostrado para la secuencia completa de operaciones",
     "input-independent":
         "el costo no depende de los valores de la entrada",
     "universal-lower":
@@ -194,6 +227,22 @@ const RULE_LABELS = Object.freeze({
         "sustitución (suma de los costos de cada nivel)",
     "recurrence:characteristic-root":
         "raíz característica de una recurrencia lineal",
+    "recurrence:joint-descent":
+        "descenso conjunto hasta agotar una o todas las medidas",
+    "recurrence:bounded-steps":
+        "una rama por nivel con saltos aditivos acotados",
+    "recurrence:bounded-ratios":
+        "una rama por nivel con contracciones geométricas acotadas",
+    "recurrence:stable-selector":
+        "un selector invariable permite repetir cada recorrido extremo",
+    "recurrence:periodic-descent":
+        "la paridad obliga a dividir al menos una vez cada dos niveles",
+    "mixed-envelope":
+        "la reducción más rápida acota por debajo todas las ramas",
+    "recurrence:mixed-envelope":
+        "la reducción más lenta acota por arriba todas las ramas",
+    "recurrence:conserved-split":
+        "conservación del tamaño con trabajo constante por nodo",
     "recurrence:lame":
         "teorema de Lamé (reducción euclidiana)",
     "recurrence:variable-split":
@@ -204,6 +253,8 @@ const RULE_LABELS = Object.freeze({
         "caso base",
     "recurrence:branch-combination":
         "combinación de ramas recursivas",
+    "recurrence:enumeration-tree":
+        "conteo de hojas y trabajo por resultado en un árbol de búsqueda completo",
     "recurrence:factorial-product":
         "producto factorial",
     "recurrence:generalized-factorial-product":
@@ -274,6 +325,35 @@ function scenarioClaim({ analysis, confidence, recurrence }) {
     };
 }
 
+// El mínimo y el máximo tienen obligaciones de prueba opuestas. No se
+// atribuye una entrada concreta si no hay un testigo certificado.
+function explainScenario(name, claim, witness) {
+    const best = name === "best";
+    let text;
+    switch (claim.kind) {
+        case ComplexityResultKind.TIGHT:
+            text = best
+                ? "El costo mínimo crece a este ritmo: coinciden sus cotas inferior y superior."
+                : "El costo máximo crece a este ritmo: coinciden sus cotas inferior y superior.";
+            if (witness != null) text += " La entrada testigo alcanza ese orden.";
+            break;
+        case ComplexityResultKind.UPPER_BOUND:
+            text = best
+                ? "El costo mínimo no supera este orden. Falta descartar entradas asintóticamente más baratas."
+                : "El costo de cualquier entrada queda acotado por este orden. Falta demostrar que se alcanza.";
+            break;
+        case ComplexityResultKind.LOWER_BOUND:
+            text = best
+                ? "Toda entrada requiere al menos este orden de trabajo. Falta demostrar que el mínimo no crece más rápido."
+                : "El costo máximo crece al menos a este ritmo. Falta un límite superior del mismo orden.";
+            break;
+        default:
+            return claim;
+    }
+    const summary = claim.conditional ? "Bajo las condiciones indicadas: " + text : text;
+    return Object.freeze({ ...claim, summary });
+}
+
 function finishScenario({
     name,
     own,
@@ -283,7 +363,8 @@ function finishScenario({
     recursive,
     measure = null
 }) {
-    const kind = own.presented.kind;
+    const presented = explainScenario(name, own.presented, witness);
+    const kind = presented.kind;
     let lower = sideOf(own, "lower");
     let upper = sideOf(own, "upper");
 
@@ -329,17 +410,17 @@ function finishScenario({
     return Object.freeze({
         name,
         kind,
-        operator: own.presented.operator,
-        notation: own.presented.notation,
-        label: own.presented.label,
-        summary: own.presented.summary,
-        conditional: own.presented.conditional,
+        operator: presented.operator,
+        notation: presented.notation,
+        label: presented.label,
+        summary: presented.summary,
+        conditional: presented.conditional,
         conditions: own.conditions,
         confidence: own.confidence,
-        boundKind: own.presented.boundKind,
+        boundKind: presented.boundKind,
         code: own.analysis?.code ?? null,
         message: own.analysis?.message ?? null,
-        presented: own.presented,
+        presented,
         lower: freezeSide(lower, "Ω"),
         upper: freezeSide(upper, "O"),
         range:

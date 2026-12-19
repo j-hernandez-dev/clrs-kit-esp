@@ -8,6 +8,7 @@ import {
 import {
     canonicalizeCostExpression
 } from "./CostExpressionCanonicalizer.js";
+import { expressionSymbols, freshIndex } from "./CostExpressionSymbols.js";
 import {
     attachRecurrenceCallMetadata,
     getRecurrenceCallMetadata
@@ -370,9 +371,22 @@ function substituteSummation(
     const termReplacements = new Map(replacements);
 
     termReplacements.delete(expression.index);
+    let index = expression.index;
+    if (termReplacements.size) {
+        const free = expressionSymbols(expression.term);
+        // Al sustituir x por i en Σ_i (x + i), el i insertado debe
+        // seguir libre. Renombrar sólo si la sustitución llega al cuerpo.
+        for (const [name, value] of termReplacements) {
+            if (free.has(name) && expressionSymbols(value).has(index)) {
+                index = freshIndex(index, expression, ...termReplacements.values());
+                termReplacements.set(expression.index, Cost.symbol(index));
+                break;
+            }
+        }
+    }
 
     return Cost.summation(
-        expression.index,
+        index,
         substituteExpression(
             expression.lower,
             replacements

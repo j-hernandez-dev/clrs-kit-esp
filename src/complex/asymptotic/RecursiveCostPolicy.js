@@ -1,5 +1,4 @@
 import { createUnknownOrder } from "./AsymptoticOrder.js";
-import { RecurrenceBestStrategy } from "../recurrence/RecurrenceScenarioAnalysis.js";
 
 export function isRecursiveDefinition(definition) {
     return Boolean(
@@ -21,10 +20,8 @@ export function canResolveRecursiveBest(definition) {
 
     return (
         definition?.earlyExitBest === true ||
-        definition?.recurrenceScenario
-            ?.best?.strategy ===
-        RecurrenceBestStrategy
-            .SAME_RECURRENCE
+        definition?.node?.recurrenceAnalysis?.method === "conserved-split" ||
+        definition?.recurrenceScenario?.best?.forcedAtScale === true
     );
 }
 

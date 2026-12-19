@@ -18,6 +18,7 @@ import {
 import {
     requireAbstractConstraint
 } from "../abstract-domain/index.js";
+import { Octagon } from "../abstract-domain/Octagon.js";
 
 export class SymbolicEnvironment {
 
@@ -41,14 +42,16 @@ export class SymbolicEnvironment {
                 )
             ),
             snapshot.constraints,
-            snapshot.reachable
+            snapshot.reachable,
+            snapshot.relations
         );
     }
 
     constructor(
         bindings = new Map(),
         constraints = [],
-        reachable = true
+        reachable = true,
+        relations = Octagon.empty()
     ) {
         this.bindings =
             new Map(
@@ -78,13 +81,15 @@ export class SymbolicEnvironment {
                     })
             );
         this.reachable = Boolean(reachable);
+        this.relations = relations;
     }
 
     clone() {
         return new SymbolicEnvironment(
             this.bindings,
             this.constraints.values(),
-            this.reachable
+            this.reachable,
+            this.relations
         );
     }
 
@@ -104,12 +109,20 @@ export class SymbolicEnvironment {
             name,
             binding
         );
+        // Los símbolos relacionales nombran el valor actual, no la
+        // expresión histórica usada por las fórmulas de costo.
+        if (options.relations != null) {
+            this.relations = options.relations;
+        } else {
+            this.relations = this.relations.forget(new Set([name]));
+        }
 
         return binding.expression;
     }
 
     forget(name) {
         this.bindings.delete(name);
+        this.relations = this.relations.forget(new Set([name]));
         this.forgetConstraintsOn([name]);
     }
 
@@ -205,6 +218,7 @@ export class SymbolicEnvironment {
                 source:
                     binding?.source ??
                     "constraint-refinement",
+                relations: this.relations,
                 abstractValue: refined
             }
         );
@@ -232,6 +246,7 @@ export class SymbolicEnvironment {
         if (candidates.length === 0) {
             this.bindings = new Map();
             this.constraints = new Map();
+            this.relations = Octagon.empty();
             this.reachable = false;
             return this;
         }
@@ -304,6 +319,7 @@ export class SymbolicEnvironment {
         }
 
         this.bindings = merged;
+        this.relations = Octagon.join(candidates.map(candidate => candidate.relations));
         this.constraints = commonConstraints(
             candidates
         );
@@ -321,7 +337,8 @@ export class SymbolicEnvironment {
         return new SymbolicEnvironmentSnapshot(
             this.entries(),
             this.getConstraints(),
-            this.reachable
+            this.reachable,
+            this.relations
         );
     }
 }
@@ -331,7 +348,8 @@ export class SymbolicEnvironmentSnapshot {
     constructor(
         bindings = [],
         constraints = [],
-        reachable = true
+        reachable = true,
+        relations = Octagon.empty()
     ) {
         this.kind = "symbolic-environment";
         this.bindings =
@@ -342,6 +360,7 @@ export class SymbolicEnvironmentSnapshot {
             Object.freeze([
                 ...constraints
             ]);
+        this.relations = relations;
         this.reachable = Boolean(reachable);
 
         Object.freeze(this);

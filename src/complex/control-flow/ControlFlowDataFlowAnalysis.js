@@ -97,6 +97,7 @@ function solveDataFlow(
     const queue = [graph.entry];
     const queued = new Set(queue);
     const visitsByBlock = new Map();
+    const joinedBackEdges = new Set();
     // Cada bloque se ensancha después de MAX_BLOCK_REVISITS visitas, así que
     // el número de pasos crece con el tamaño del grafo: un presupuesto fijo
     // abortaba funciones con varios ciclos y condicionales.
@@ -160,32 +161,34 @@ function solveDataFlow(
                 edge.id,
                 edgeState
             );
-            const incoming = graph
-                .predecessors(edge.to)
+            const predecessors = graph.predecessors(edge.to);
+            const incoming = predecessors
                 .map(predecessor =>
                     incomingByEdge.get(
                         predecessor.id
                     )
                 )
                 .filter(Boolean);
+            const loopHeader = graph.getBlock(edge.to)?.kind === ControlFlowBlockKind.LOOP_HEADER &&
+                predecessors.some(predecessor => predecessor.backEdge);
             const merged = SSAEnvironment.merge(
                 incoming,
                 allocator,
                 edge.to,
-                {
-                    widen:
-                        graph.getBlock(edge.to)
-                            ?.kind ===
-                            ControlFlowBlockKind
-                                .LOOP_HEADER &&
-                        graph.predecessors(edge.to)
-                            .some(predecessor =>
-                                predecessor.backEdge
-                            )
-                }
+                { widen: loopHeader }
             );
             const previous =
                 inputByBlock.get(edge.to);
+
+            // La primera unión con una vuelta que continúa descubre el
+            // rango inicial. Después sólo se retienen cotas inductivas.
+            if (loopHeader && merged.isReachable()) {
+                if (joinedBackEdges.has(edge.to) && previous?.isReachable()) {
+                    const state = merged.resolver.environment;
+                    state.relations = previous.resolver.environment.relations.widen(state.relations);
+                }
+                if (edge.backEdge && edgeState.isReachable()) joinedBackEdges.add(edge.to);
+            }
 
             if (
                 previous == null ||
@@ -413,6 +416,7 @@ function stateKey(state) {
 
     return JSON.stringify({
         reachable: snapshot.reachable,
+        relations: snapshot.environment.relations.key(),
         bindings: snapshot.bindings
             .map(binding => ({
                 name: binding.name,

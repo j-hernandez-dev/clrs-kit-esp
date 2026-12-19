@@ -87,6 +87,7 @@ export function createSpecialFactor({
     variable = null,
     logOrder = null,
     argumentOrder = null,
+    alternatives = null,
     iterations = null,
     logarithmicCoefficient = null,
     polynomialExponent = null,
@@ -104,6 +105,7 @@ export function createSpecialFactor({
         variable,
         logOrder,
         argumentOrder,
+        ...(alternatives ? { alternatives: Object.freeze([...alternatives]) } : {}),
         iterations,
         logarithmicCoefficient,
         polynomialExponent,
@@ -226,42 +228,126 @@ export function growthTermDominates(
         return dominatesProfiles(leftProfile, rightProfile);
     }
 
-    const leftRank =
-        comparableGrowthRank(left);
-    const rightRank =
-        comparableGrowthRank(right);
-
-    if (
-        leftRank != null &&
-        rightRank != null &&
-        leftRank !== rightRank
-    ) {
-        return leftRank > rightRank;
+    if (left.specialFactors.some(isMinimumFactor) || right.specialFactors.some(isMinimumFactor)) {
+        const a = minimumBranches(left);
+        const b = minimumBranches(right);
+        // min(A) ≥ min(B) si cada alternativa de A domina alguna de B.
+        return a != null && b != null && a.every(x => b.some(y => growthTermDominates(x, y)));
     }
 
-    if (
-        left.specialFactors.length > 0 ||
-        right.specialFactors.length > 0
-    ) {
-        const specialComparison =
-            compareSpecialFactors(
-                left.specialFactors,
-                right.specialFactors
-            );
-
-        if (specialComparison == null) {
-            return false;
-        }
-
-        if (specialComparison !== 0) {
-            return specialComparison > 0;
-        }
+    // Una jerarquía global (factorial > exponencial > polinomio) sólo
+    // vale sobre la MISMA dimensión. Por ejemplo m puede superar a 2^n.
+    const a = dimensionProfiles(left);
+    const b = dimensionProfiles(right);
+    if (!a || !b) {
+        // Un exponente simbólico desconocido sólo se cancela por identidad.
+        return specialSignature(left.specialFactors) === specialSignature(right.specialFactors) &&
+            compareSpecialCounts(left.specialFactors, right.specialFactors) === 0 &&
+            dominatesPowers(left, right);
     }
+    for (const name of new Set([...a.keys(), ...b.keys()])) {
+        if (!dominatesDimension(a.get(name), b.get(name))) return false;
+    }
+    return true;
+}
 
-    return dominatesPowers(
-        left,
-        right
+// Para descartar un término que RESTA hace falta o(·), no sólo O(·).
+// Por ejemplo n domina min(n,m), pero ambos coinciden cuando n ≤ m.
+export function strictlyLargerTerm(left, right) {
+    const a = minimumBranches(left);
+    const b = minimumBranches(right);
+    return a != null && b != null && a.every(x =>
+        b.some(y => growthTermDominates(x, y) && !growthTermDominates(y, x))
     );
+}
+
+// Un factor conserva las alternativas estructurales: la composición de
+// llamadas y la validación de símbolos nunca interpretan su etiqueta.
+export function minimumTerm(terms) {
+    if (terms.length < 2 || terms.length > 32 ||
+        terms.some(term => !term.specialFactors.every(isIteratedLogarithmFactor))) return null;
+
+    return specialGrowthTerm(createSpecialFactor({
+        type: "minimum",
+        key: "minimum:" + JSON.stringify(terms.map(growthTermKey)),
+        label: "min(" + terms.map(formatGrowthTerm).join(", ") + ")",
+        rank: 0,
+        alternatives: terms
+    }));
+}
+
+// Prueba suficiente de crecimiento uniforme cuando todas las dimensiones
+// aumentan, sin fijar una proporción entre ellas. n/m no supera esta prueba.
+export function uniformlyGrowing(term) {
+    const profile = iteratedProfile(term);
+    if (profile != null) {
+        const signs = [...profile.values()].map(levels => levels.find(value => value));
+        return signs.some(value => value > 0) && signs.every(value => value > 0);
+    }
+    return term.specialFactors.length > 0 && term.specialFactors.every(factor =>
+        factor.count > 0 && (isMinimumFactor(factor)
+            ? factor.alternatives.every(uniformlyGrowing)
+            : isIteratedLogarithmFactor(factor) || factor.comparable &&
+                (factor.variable != null || factor.type === "exponential" &&
+                    factor.base > 1 && factor.logOrder?.terms.some(uniformlyGrowing)))
+    ) &&
+        [...Object.values(term.polynomial), ...Object.values(term.logarithmic)].every(value => value >= 0);
+}
+
+export function isMinimumFactor(factor) {
+    return factor.type === "minimum" && Array.isArray(factor.alternatives);
+}
+
+function minimumBranches(term) {
+    if (!term.specialFactors.some(isMinimumFactor)) return [term];
+    let terms = [createGrowthTerm({
+        ...term, specialFactors: term.specialFactors.filter(factor => !isMinimumFactor(factor))
+    })];
+    for (const factor of term.specialFactors.filter(isMinimumFactor)) {
+        if (factor.count <= 0 || terms.length * factor.alternatives.length > 32) return null;
+        terms = terms.flatMap(prefix => factor.alternatives.map(item =>
+            multiplyGrowthTerms(prefix, powerGrowthTerm(item, factor.count))
+        ));
+    }
+    return terms;
+}
+
+function dimensionProfiles(term) {
+    const profiles = new Map();
+    function axis(name) {
+        if (!profiles.has(name)) profiles.set(name, { powers: [], factors: [] });
+        return profiles.get(name);
+    }
+    for (const [name, value] of Object.entries(term.polynomial)) axis(name).powers[0] = value;
+    for (const [name, value] of Object.entries(term.logarithmic)) axis(name).powers[1] = value;
+    for (const factor of term.specialFactors) {
+        if (isIteratedLogarithmFactor(factor)) {
+            axis(factor.variable).powers[factor.iterations] = factor.count;
+            continue;
+        }
+        if (!factor.comparable || !(factor.count > 0)) return null;
+        let name = factor.variable;
+        if (factor.type === "exponential") {
+            const order = factor.logOrder;
+            if (!order?.known || order.terms.length !== 1) return null;
+            const [exponent] = order.terms;
+            const variables = Object.keys(exponent.polynomial);
+            if (variables.length !== 1 || Object.keys(exponent.logarithmic).length ||
+                exponent.specialFactors.length || order.boundKind !== "tight") return null;
+            name = variables[0];
+            const degree = exponent.polynomial[name];
+            if (!(degree > 0)) return null;
+            if (degree !== 1) {
+                // b^(m^p) supera cualquier polinomio en m. Si p > 1
+                // supera incluso m^m; si p < 1 queda por debajo de b^m.
+                axis(name).factors.push({ ...factor, rank: degree > 1 ? 5 : 1.75 });
+                continue;
+            }
+        }
+        if (!name) return null;
+        axis(name).factors.push(factor);
+    }
+    return profiles;
 }
 
 export function isConstantGrowthTerm(
@@ -325,14 +411,15 @@ export function formatGrowthTerm(term) {
 
     return factors.length === 0
         ? "1"
-        : factors.join(" ");
+        // «n (n - k)!» puede leerse como una llamada a n.
+        : factors.join(factors.some(f => /^\(.+ - .+\)!/u.test(f)) ? " · " : " ");
 }
 
 /**
  * Una medida de segmento (`r - p`) se escribe entre paréntesis para que no se
  * confunda con una resta de términos.
  */
-function segmentName(name) {
+export function segmentName(name) {
     return name.includes(" - ") ? `(${name})` : name;
 }
 
@@ -576,54 +663,20 @@ function dominatesProfiles(left, right) {
     return strictlyGreater;
 }
 
-function comparableSpecialRank(term) {
-    if (
-        term.specialFactors.some(
-            factor =>
-                !factor.comparable
-        )
-    ) {
-        return null;
+function dominatesDimension(left, right) {
+    const a = left?.factors ?? [];
+    const b = right?.factors ?? [];
+    const rankA = Math.max(0, ...a.map(item => item.rank));
+    const rankB = Math.max(0, ...b.map(item => item.rank));
+    if (rankA !== rankB) {
+        // n^n y potencias de n! pueden cambiar de orden según la potencia.
+        if (Math.min(rankA, rankB) === 3 && [...a, ...b].some(f => f.count !== 1)) return false;
+        return rankA > rankB;
     }
-
-    return Math.max(
-        0,
-        ...term.specialFactors.map(
-            factor =>
-                factor.rank
-        )
-    );
-}
-
-/**
- * Inserta los factores ordinarios en la misma jerarquía que los especiales.
- * Antes, un `log log n` (rango 0.5) dominaba accidentalmente cualquier
- * polinomio porque un término sin factores especiales recibía rango 0.
- */
-function comparableGrowthRank(term) {
-    const special =
-        comparableSpecialRank(term);
-
-    if (special == null) {
-        return null;
-    }
-
-    const polynomial = Object.values(
-        term.polynomial
-    ).some(exponent => exponent > 0);
-    const logarithmic = Object.values(
-        term.logarithmic
-    ).some(exponent => exponent > 0);
-    const ordinary = polynomial
-        ? 1
-        : logarithmic
-            ? 0.75
-            : 0;
-
-    return Math.max(
-        ordinary,
-        special
-    );
+    const comparison = compareSpecialFactors(a, b);
+    return comparison === 0
+        ? compareProfiles(left?.powers, right?.powers) >= 0
+        : comparison === 1;
 }
 
 function compareSpecialFactors(
@@ -654,6 +707,7 @@ function compareSpecialFactors(
                 "exponential" &&
             rightFactor.type ===
                 "exponential" &&
+            leftFactor.count === rightFactor.count &&
             leftFactor.exponentKey ===
                 rightFactor.exponentKey &&
             Number.isFinite(

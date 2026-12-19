@@ -4,6 +4,7 @@ import {
 import {
     SymbolicValueResolver
 } from "../iteration/SymbolicValueResolver.js";
+import { Octagon } from "../abstract-domain/Octagon.js";
 import {
     CostExpressionFactory as Cost
 } from "../algebra/CostExpressionFactory.js";
@@ -153,6 +154,7 @@ export class SSAEnvironment {
     }
 
     widen(joinKey) {
+        this.resolver.environment.relations = Octagon.empty();
         this.resolver.environment.constraints =
             new Map();
 
@@ -280,6 +282,9 @@ export class SSAEnvironment {
                     Cost.symbol(name),
                     {
                         exact: false,
+                        // La phi sustituye la expresión histórica, no las
+                        // relaciones comunes a todas las entradas actuales.
+                        relations: resolver.environment.relations,
                         source:
                             "loop-phi-widening"
                     }

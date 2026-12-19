@@ -25,6 +25,7 @@ export function useKaTeXHtml(
         latex ?? "\\text{?}";
     const displayMode =
         options.displayMode !== false;
+    const renderer = options.renderer;
     const [html, setHtml] = useState(null);
 
     useEffect(() => {
@@ -39,7 +40,9 @@ export function useKaTeXHtml(
                 }
 
                 setHtml(
-                    renderClrsFormula(katex, source, displayMode)
+                    renderer == null
+                        ? renderClrsFormula(katex, source, displayMode)
+                        : renderer(katex, source, displayMode)
                 );
             })
             .catch(() => {
@@ -52,6 +55,7 @@ export function useKaTeXHtml(
             active = false;
         };
     }, [
+        renderer,
         source,
         displayMode
     ]);

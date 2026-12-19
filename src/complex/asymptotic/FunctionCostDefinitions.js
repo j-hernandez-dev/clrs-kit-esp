@@ -1,7 +1,6 @@
 import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
 import { AsymptoticSizeNormalizer } from "./AsymptoticSizeNormalizer.js";
-import { RecurrenceBestStrategy } from "../recurrence/RecurrenceScenarioAnalysis.js";
 import { createFunctionCostSummary } from "../function-summary/index.js";
 import { attachFunctionSummary } from "./CostAnalysisMetadata.js";
 
@@ -209,10 +208,7 @@ export function collectFunctions(
                     earlyExitBest != null
                         ? earlyExitBest
                         : recurrenceDefinition
-                            ?.soundness
-                            ?.best?.strategy ===
-                        RecurrenceBestStrategy
-                            .SAME_RECURRENCE
+                            ?.soundness?.best?.forcedAtScale === true
                             ? root.scenarioCost
                                 .worst
                             : !recursiveNames.has(name) &&
@@ -222,7 +218,7 @@ export function collectFunctions(
                                 : root.scenarioCost
                                     .best,
                 worst:
-                    root.scenarioCost.worst,
+                    root.amortized?.high ?? root.scenarioCost.worst,
                 lower:
                     root.boundedLower ?? null,
                 measure:

@@ -12,6 +12,7 @@ import {
     normalizeCondition,
     identifierName,
     unwrapGroup,
+    collectWrittenNames,
     collectIdentifierNames
 } from "./LoopControlVariables.js";
 import { executeControlPaths, pathAnalysisFromExecution } from "./LoopBodyPathAnalysis.js";
@@ -46,6 +47,16 @@ function analyzeControlUpdates(
         return updateFailure(
             "CLRS_ITERATION_UPDATE_PATH_LIMIT",
             "La cantidad de caminos de actualización supera el límite de análisis seguro.",
+            { pathAnalysis }
+        );
+    }
+
+    // Una lectura o una escritura interna opaca no es un camino imposible.
+    // Ignorarlo probaría el progreso usando sólo las ramas favorables.
+    if (execution.paths.some(path => !path.valid && path.feasible !== false)) {
+        return updateFailure(
+            "CLRS_ITERATION_UPDATE_PATH_INCOMPLETE",
+            "Un camino factible tiene un efecto desconocido sobre el control.",
             { pathAnalysis }
         );
     }
@@ -105,6 +116,15 @@ function analyzeControlUpdates(
                 );
 
             if (affine == null) {
+                const written = collectWrittenNames(body);
+                const origins = path.origins.get(variable) ?? [];
+                if ([...origins].some(name => !variables.includes(name) && written.has(name))) {
+                    return updateFailure(
+                        "CLRS_ITERATION_STEP_MUTATED",
+                        "El valor utilizado para actualizar la variable de control cambia dentro del ciclo.",
+                        { pathAnalysis }
+                    );
+                }
                 return updateFailure(
                     "CLRS_ITERATION_UPDATE_NOT_FOUND",
                     "No se pudo obtener un efecto simbólico constante para las actualizaciones del ciclo.",

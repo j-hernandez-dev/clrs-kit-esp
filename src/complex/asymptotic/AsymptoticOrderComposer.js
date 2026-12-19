@@ -6,6 +6,8 @@ import {
     createUnknownOrder,
     formatOrder,
     logarithmOfOrder,
+    createKnownOrder,
+    minimumOrders,
     multiplyOrders,
     orderKey,
     powerOrder,
@@ -87,6 +89,9 @@ export function asymptoticOrderVariables(order) {
             .forEach(name => variables.add(name));
 
         for (const factor of term.specialFactors) {
+            for (const item of factor.alternatives ?? []) {
+                for (const name of asymptoticOrderVariables(createKnownOrder([item]))) variables.add(name);
+            }
             if (factor.variable != null) {
                 variables.add(factor.variable);
             }
@@ -177,6 +182,12 @@ function composeSpecialFactor(
     factor,
     replacements
 ) {
+    if (factor.type === "minimum") {
+        const choices = factor.alternatives.map(item => composeTerm(item, replacements));
+        const unknown = choices.find(choice => !choice.known);
+        return unknown ?? powerOrder(minimumOrders(choices), factor.count);
+    }
+
     if (
         factor.type === "iterated-log" &&
         factor.variable != null &&

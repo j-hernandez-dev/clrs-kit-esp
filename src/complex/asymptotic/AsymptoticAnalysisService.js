@@ -319,6 +319,10 @@ export class AsymptoticAnalysisService {
                 recordsByRoot.get(root).scenarioRecords,
                 bestRootOrder
             );
+            const sizes = definition?.sizeNormalizer?.entries();
+            if (sizes?.length) {
+                Object.defineProperty(root, "structuralSizes", { value: Object.freeze(sizes) });
+            }
         }
 
         for (const root of roots) {

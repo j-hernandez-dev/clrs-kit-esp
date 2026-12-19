@@ -1,0 +1,321 @@
+{
+  "version": 1,
+  "summary": {
+    "entries": 24,
+    "thetaBoth": 21,
+    "thetaBothPercent": 87.5,
+    "scenarios": {
+      "best": {
+        "theta": 22,
+        "upper-tight": 1,
+        "upper-loose": 1,
+        "lower": 0,
+        "conditional": 0,
+        "unknown": 0,
+        "unverifiable": 0,
+        "unsound": 0
+      },
+      "worst": {
+        "theta": 22,
+        "upper-tight": 2,
+        "upper-loose": 0,
+        "lower": 0,
+        "conditional": 0,
+        "unknown": 0,
+        "unverifiable": 0,
+        "unsound": 0
+      }
+    },
+    "unsound": []
+  },
+  "entries": {
+    "in-degrees": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      }
+    },
+    "closed-walks": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^3)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^3)",
+        "classification": "theta"
+      }
+    },
+    "reflexive-closure": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "undirected-disagreements": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      }
+    },
+    "pascal-row": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      }
+    },
+    "lattice-paths": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n m)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n m)",
+        "classification": "theta"
+      }
+    },
+    "edit-distance": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n m)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n m)",
+        "classification": "theta"
+      }
+    },
+    "path-independent-set": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "first-zero-pair": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n^2)",
+        "classification": "upper-tight"
+      }
+    },
+    "leftmost-peak": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n)",
+        "classification": "upper-loose"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "filter-positive-rows": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      }
+    },
+    "guarded-reduction": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "two-masses": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n + m)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n + m)",
+        "classification": "theta"
+      }
+    },
+    "weighted-distances": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n m)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n m)",
+        "classification": "theta"
+      }
+    },
+    "fixed-window-copy": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "alias-centering": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
+      }
+    },
+    "binary-weight": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
+      }
+    },
+    "divisor-totals": {
+      "best": {
+        "outcome": "upper-bound",
+        "notation": "O(n log n)",
+        "classification": "upper-tight"
+      },
+      "worst": {
+        "outcome": "upper-bound",
+        "notation": "O(n log n)",
+        "classification": "upper-tight"
+      }
+    },
+    "total-bit-length": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n log n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n log n)",
+        "classification": "theta"
+      }
+    },
+    "dyadic-products": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(log n log m)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(log n log m)",
+        "classification": "theta"
+      }
+    },
+    "ternary-leaves": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(3^n)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(3^n)",
+        "classification": "theta"
+      }
+    },
+    "ordered-choices": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n!)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n!)",
+        "classification": "theta"
+      }
+    },
+    "binary-codebook": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n 2^(n - k))",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n 2^(n - k))",
+        "classification": "theta"
+      }
+    },
+    "recursive-odd-sums": {
+      "best": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      },
+      "worst": {
+        "outcome": "exact",
+        "notation": "O(n^2)",
+        "classification": "theta"
+      }
+    }
+  }
+}

@@ -1,3 +1,5 @@
+import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
+import { scalarTemplates } from "./LoopInvariants.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import {
     addAffine,
@@ -9,6 +11,8 @@ import {
     isIdentityRegion,
     joinContexts,
     lengthSymbol,
+    MAX_REGION_CANDIDATES,
+    mayGrowArray,
     resizedArrays,
     scaleAffine,
     subtractAffine,
@@ -34,16 +38,25 @@ import {
  *   cada vuelta.
  */
 const MAX_HOUDINI_ROUNDS = 24;
-// Candidatos de región por ciclo. Los hechos de la entrada van primero; el
-// límite acota el costo de ciclos muy anidados sin afectar la solidez: un
-// invariante con menos candidatos sólo es más débil.
-const MAX_REGION_CANDIDATES = 32;
+const RESIZING_CALLS = new Set(["AGREGA", "INSER", "ELIM"]);
+
+export function resizesFirstArgument(name) {
+    return RESIZING_CALLS.has(name);
+}
+
+// Una cota demostrada para un alias seguro vale para el mismo objeto.
+// Una coincidencia posible sólo autoriza invalidar, nunca probar.
+export function writeMayGrow(context, target, refs) {
+    return !context.unreachable &&
+        [...refs.definite].every(name => mayGrowArray(context, target, name));
+}
 
 export function createFactEnvironment({
     parameterArrays = new Set(),
-    readOnlyCalls = new Set(),
+    readOnlyCalls = new Set(["LONG"]),
     lengthPreservingCalls = new Set(),
     arrayEffects = null,
+    references = null,
     returnRanges = null,
     isReachable = () => true,
     measures
@@ -56,6 +69,7 @@ export function createFactEnvironment({
         ...lengthPreservingCalls,
         ...(arrayEffects?.keys() ?? [])
     ]);
+    const guardEffects = new WeakMap();
     const environment = {
         measures,
 
@@ -66,11 +80,18 @@ export function createFactEnvironment({
         },
 
         changedIn(node) {
-            return changedSymbols(node, parameterArrays, nonResizingCalls);
+            const changed = changedSymbols(node, parameterArrays, nonResizingCalls, references);
+            // Las funciones con resumen se excluyen del barrido sintáctico.
+            // Sus efectos (incluidas filas) también deben participar en la
+            // prueba inductiva, no sólo invalidar hechos tras la llamada.
+            for (const name of environment.resizedBy(node, environment.empty())) {
+                changed.add(lengthSymbol(name));
+            }
+            return changed;
         },
 
         writtenIn(node) {
-            return writtenArrays(node, readOnlyCalls);
+            return writtenArrays(node, readOnlyCalls, references);
         },
 
         /**
@@ -80,32 +101,43 @@ export function createFactEnvironment({
          * demostrarlo con sus argumentos.
          */
         resizedBy(node, context) {
-            const names = new Set();
+            return new Set(environment.resizeEffects(node, context).flatMap(effect => [...effect.names]));
+        },
 
+        // Conservar cada sitio: dos llamadas sobre A no son una sola
+        // escritura. Una puede tener un índice fijo y la otra no.
+        resizeEffects(node, context) {
+            const effects = [];
             if (arrayEffects == null) {
-                return names;
+                return effects;
             }
 
             walkCalls(node, call => {
+                if (!isReachable(call)) return;
                 const effect = arrayEffects.get(call.identifier?.name);
 
-                if (effect == null) {
+                if (effect == null && !resizesFirstArgument(call.identifier?.name)) {
                     return;
                 }
 
-                for (const position of effect.parameters.keys()) {
+                for (const { position, indexes } of effect?.rows ?? []) {
+                    const refs = references?.argument(call.arguments[position], indexes);
+                    if (refs) effects.push({ call, position, indexes, names: refs.names, definite: refs.definite });
+                }
+                for (const position of effect?.parameters.keys() ?? [0]) {
                     const argument = call.arguments?.[position];
-
-                    if (
-                        argument?.type === NodeTypes.IDENTIFIER &&
-                        callMayGrow(effect, call, position, context)
-                    ) {
-                        names.add(argument.name);
+                    if (effect && !effect.arrays.has(effect.parameters[position])) continue;
+                    const refs = references?.argument(argument);
+                    if (!effect || callMayGrow(effect, call, position, context, refs)) {
+                        const names = refs?.names ?? new Set(
+                            argument?.type === NodeTypes.IDENTIFIER ? [argument.name] : []
+                        );
+                        effects.push({ call, position, names, definite: refs?.definite ?? names });
                     }
                 }
             });
 
-            return names;
+            return effects;
         },
 
         /**
@@ -131,8 +163,7 @@ export function createFactEnvironment({
                     case NodeTypes.WHILE_STATEMENT:
                         environment.visitSites(
                             statement.body?.statements,
-                            environment.loopHead(statement, current)
-                                .assume(statement.condition),
+                            environment.afterGuard(environment.loopHead(statement, current), statement.condition),
                             onSite
                         );
                         break;
@@ -144,8 +175,7 @@ export function createFactEnvironment({
 
                         environment.visitSites(
                             statement.body?.statements,
-                            environment.loopHead(statement, initialized)
-                                .assume(statement.condition),
+                            environment.afterGuard(environment.loopHead(statement, initialized), statement.condition),
                             onSite
                         );
                         break;
@@ -169,9 +199,23 @@ export function createFactEnvironment({
             switch (statement?.type) {
                 case NodeTypes.RETURN_STATEMENT:
                     return FactContext.unreachable(context.measures);
-                case NodeTypes.ASSIGNMENT:
+                case NodeTypes.ASSIGNMENT: {
+                    let next = context.assign(statement.left, statement.right);
+                    if (references && statement.left.type === NodeTypes.ACCESS) {
+                        const target = statement.left;
+                        const refs = references.receiver(target);
+                        const aliases = [...refs.names].filter(name =>
+                            target.indexes.length > 1 || name !== target.identifier.name
+                        );
+                        if (aliases.length) {
+                            next = next.withoutRegionsOf(new Set(aliases));
+                            if (writeMayGrow(context, target, refs)) {
+                                next = next.kill(aliases.map(lengthSymbol));
+                            }
+                        }
+                    }
                     return withReturnRange(
-                        context.assign(statement.left, statement.right),
+                        next,
                         statement,
                         context
                     )
@@ -183,6 +227,7 @@ export function createFactEnvironment({
                         .withoutRegionsOf(
                             environment.writtenIn(statement.right)
                         );
+                }
                 case NodeTypes.IF_STATEMENT:
                     return joinContexts(
                         environment
@@ -233,6 +278,22 @@ export function createFactEnvironment({
             return current;
         },
 
+        // Una guarda se evalúa antes de entrar, continuar o salir. Una
+        // llamada en ella puede cambiar la medida incluso en la ruta falsa.
+        // No reutilizar una comparación que puede mezclar dos longitudes.
+        afterGuard(context, condition, truth = true) {
+            if (context.unreachable || !condition) return context;
+            if (!guardEffects.has(condition)) {
+                guardEffects.set(condition, {
+                    changed: environment.changedIn(condition),
+                    written: environment.writtenIn(condition)
+                });
+            }
+            const { changed, written } = guardEffects.get(condition);
+            const clean = context.withoutRegionsOf(written);
+            return changed.size ? clean.kill(changed) : clean.assume(truth ? condition : negation(condition));
+        },
+
         /**
          * Contexto al inicio de cada rama de un `si`, incluida la ruta que no
          * toma ninguna cuando no hay `sino`.
@@ -251,9 +312,10 @@ export function createFactEnvironment({
                 branches.push({
                     condition,
                     statements: body ?? [],
-                    context: rest.assume(condition)
+                    before: rest,
+                    context: environment.afterGuard(rest, condition)
                 });
-                rest = rest.assume(negation(condition));
+                rest = environment.afterGuard(rest, condition, false);
             }
 
             branches.push({
@@ -299,7 +361,7 @@ export function createFactEnvironment({
         iterationEnd(loop, head) {
             const end = environment.block(
                 loop.body?.statements,
-                head.assume(loop.condition)
+                environment.afterGuard(head, loop.condition)
             );
 
             return loop.type === NodeTypes.FOR_STATEMENT
@@ -308,7 +370,7 @@ export function createFactEnvironment({
         },
 
         loopExit(loop, head) {
-            return head.assume(negation(loop.condition));
+            return environment.afterGuard(head, loop.condition, false);
         }
     };
     const heads = new WeakMap();
@@ -326,23 +388,26 @@ export function createFactEnvironment({
         const entryFacts = entry.facts();
         const stable = entryFacts.filter(fact => !affected(fact));
         const monotone = monotoneVariables(loop, entry, changed);
-        const progress = monotone.map(variable => variable.fact);
+        const progress = monotone.filter(variable => !variable.conditional).map(variable => variable.fact);
         const seen = new Set(
             [...stable, ...progress].map(factKey)
         );
         let candidates = [];
-
+        // El presupuesto prioriza los hechos de entrada. Descartar candidatos
+        // sólo hace más débil el invariante inferido, no lo invalida.
         let regionCandidates = 0;
 
         // La definición de una variable que el ciclo asigna casi nunca es
         // invariante, y como candidata absorbe los hechos relacionales (con
         // i = p - 1 y j = p, «i ≤ j - 1» se vuelve una constante).
         for (const fact of [
+            ...monotone.filter(variable => variable.conditional).map(variable => variable.fact),
             ...entryFacts.filter(fact =>
                 affected(fact) &&
                 !(fact.kind === "definition" && changed.has(fact.name))
             ),
-            ...templates(loop, entry, monotone, written)
+            ...templates(loop, entry, monotone, written),
+            ...scalarTemplates(loop, entry, changed, monotone)
         ]) {
             const key = factKey(fact);
 
@@ -434,10 +499,14 @@ export function createFactEnvironment({
             )
         ];
         const value = symbolAffine(target.name);
+        // Después de x = F(x), el nombre x ya no designa el argumento
+        // anterior. Sólo conservar las cotas expresadas con valores vigentes.
+        const current = bound => bound && !(target.name in bound.coefficients) &&
+            !(lengthSymbol(target.name) in bound.coefficients);
         const facts = applicable.flatMap(bounds => [
-            ...(bounds.lower ?? []).map(instantiate).filter(Boolean)
+            ...(bounds.lower ?? []).map(instantiate).filter(current)
                 .map(low => ({ affine: subtractAffine(value, low), strict: false })),
-            ...(bounds.upper ?? []).map(instantiate).filter(Boolean)
+            ...(bounds.upper ?? []).map(instantiate).filter(current)
                 .map(high => ({ affine: subtractAffine(high, value), strict: false }))
         ]);
 
@@ -447,7 +516,7 @@ export function createFactEnvironment({
     }
 
     function resizedLengths(node) {
-        return [...resizedArrays(node, parameterArrays, nonResizingCalls)]
+        return [...resizedArrays(node, parameterArrays, nonResizingCalls, references)]
             .map(lengthSymbol);
     }
 
@@ -459,9 +528,9 @@ export function createFactEnvironment({
  * versión del efecto de la función (la general o una con precondiciones que
  * los argumentos cumplen) garantiza que sus escrituras caen dentro.
  */
-export function callMayGrow(effect, call, position, context) {
+export function callMayGrow(effect, call, position, context, refs = null) {
     const parameter = effect.parameters[position];
-    const array = call.arguments?.[position]?.name;
+    const arraysAtSite = refs ? [...refs.definite] : [call.arguments?.[position]?.name];
     const args = call.arguments ?? [];
     const safe = arrays => {
         const writes = arrays.get(parameter);
@@ -472,13 +541,13 @@ export function callMayGrow(effect, call, position, context) {
                 writes.bounds.every(bound => {
                     const value = instantiateAffine(bound, effect.parameters, args, context);
 
-                    return value != null &&
+                    return value != null && arraysAtSite.some(array =>
                         context.decide(
                             "<",
                             subtractAffine(value, symbolAffine(lengthSymbol(array))),
                             context.measures,
                             2
-                        ) === true;
+                        ) === true);
                 })
             );
     };
@@ -547,7 +616,7 @@ function walkCalls(node, visitor) {
         visitor(node);
     }
 
-    for (const [key, value] of Object.entries(node)) {
+    for (const [key, value] of evaluatedEntries(node)) {
         if (key !== "location" && value != null && typeof value === "object") {
             walkCalls(value, visitor);
         }
@@ -622,14 +691,16 @@ function monotoneVariables(loop, entry, changed) {
 
         const start = entry.definitions.get(name);
 
-        if (Object.keys(start.coefficients).some(symbol => changed.has(symbol))) {
-            continue;
-        }
+        // Si el inicio depende de una medida quizá mutable (i = LONG(A)-1),
+        // i ≤ LONG(A)-1 es candidato, no premisa. Una vuelta debe demostrar
+        // que lo preserva: un intercambio en rango sí; acortar A puede no.
+        const conditional = Object.keys(start.coefficients).some(symbol => changed.has(symbol));
 
         const difference = subtractAffine(symbolAffine(name), start);
 
         variables.push({
             name,
+            conditional,
             sign: step.sign,
             magnitude: step.magnitude,
             start,
@@ -748,6 +819,20 @@ function templates(loop, entry, monotone, written) {
         }
     }
 
+    // Un acceso A[j+d] propone una frontera desplazada. No se acepta
+    // ninguna plantilla sin comprobar la entrada y cada vuelta que continúa.
+    const offsets = new Map();
+    if (entry.regions.length && written.size) walk(loop.body, node => {
+        if (node.type !== NodeTypes.ACCESS || node.indexes.length !== 1) return;
+        const at = toAffine(node.indexes[0]);
+        if (!at || !Number.isSafeInteger(at.constant) || Math.abs(at.constant) !== 1) return;
+        const names = Object.keys(at.coefficients);
+        if (names.length !== 1 || at.coefficients[names[0]] !== 1 || !steps.has(names[0])) return;
+        const key = node.identifier.name + ":" + names[0];
+        if (!offsets.has(key)) offsets.set(key, new Set());
+        offsets.get(key).add(at.constant);
+    });
+
     for (const region of entry.regions) {
         if (!written.has(region.array)) {
             continue;
@@ -774,39 +859,30 @@ function templates(loop, entry, monotone, written) {
             });
         }
 
-        if (!isIdentityRegion(region)) {
-            continue;
-        }
-
-        // Las variantes desplazadas en una posición salen de recortar o
-        // extender estas regiones en el ciclo interno que las necesite.
         for (const variable of monotone) {
             const boundary = symbolAffine(variable.name);
-
-            if (variable.sign > 0) {
-                const done = shift(boundary, -1);
-
-                candidates.push(
-                    { ...region, from: boundary },
-                    {
-                        ...region,
-                        to: done,
-                        low: region.from,
-                        high: done
-                    }
-                );
-            } else {
-                const done = shift(boundary, 1);
-
-                candidates.push(
-                    { ...region, to: boundary },
-                    {
-                        ...region,
-                        from: done,
-                        low: done,
-                        high: region.to
-                    }
-                );
+            const done = shift(boundary, -variable.sign);
+            if (!isIdentityRegion(region)) {
+                // Lo que queda por visitar mantiene sus cotas anteriores.
+                const edge = shift(boundary, variable.sign);
+                candidates.push(variable.sign < 0 ? { ...region, to: edge } : { ...region, from: edge });
+                continue;
+            }
+            const displacements = offsets.get(region.array + ":" + variable.name);
+            if (displacements) {
+                // El valor que empezó en la frontera puede avanzar con ella.
+                candidates.push({ ...region, from: boundary, to: boundary, low: variable.start, high: variable.start });
+            }
+            for (const offset of [0, ...(displacements ?? [])]) {
+                const next = shift(boundary, offset);
+                const past = shift(done, offset);
+                if (variable.sign > 0) {
+                    candidates.push({ ...region, from: next },
+                        { ...region, to: past, low: region.from, high: past });
+                } else {
+                    candidates.push({ ...region, to: next },
+                        { ...region, from: past, low: past, high: region.to });
+                }
             }
         }
     }
@@ -836,7 +912,7 @@ function walk(value, visitor) {
         visitor(value);
     }
 
-    for (const [key, item] of Object.entries(value)) {
+    for (const [key, item] of evaluatedEntries(value)) {
         if (key !== "location" && item != null && typeof item === "object") {
             walk(item, visitor);
         }

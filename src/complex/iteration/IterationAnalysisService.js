@@ -53,6 +53,7 @@ export class IterationAnalysisService {
         this.activeFunctionSummaryResolver =
             options.functionSummaryResolver ??
             this.functionSummaryResolver;
+        this.structuralLengths = options.structuralLengths;
         this.activeControlFlowAnalysis =
             options.controlFlowAnalysis ??
             null;
@@ -75,6 +76,7 @@ export class IterationAnalysisService {
         return new SymbolicValueResolver(
             undefined,
             {
+                structuralLengths: this.structuralLengths,
                 functionSummaryResolver:
                     functionSummaryResolver ??
                     this.activeFunctionSummaryResolver ??
@@ -515,6 +517,7 @@ export class IterationAnalysisService {
         }
 
         const combined = shared.clone();
+        combined.structuralLengths = this.structuralLengths;
         const snapshot =
             sequentialResolver.snapshot();
 

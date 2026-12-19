@@ -1,3 +1,5 @@
+import { jointMeasure } from "./JointRecurrenceMeasure.js";
+import { evaluatedCalls } from "../ir/ExpressionEvaluation.js";
 import {
     NodeTypes
 } from "../../ast/core/NodeTypes.js";
@@ -208,16 +210,20 @@ export class RecurrenceInputAnalysisService {
                 measure,
                 flow,
                 transitions:
-                    recursiveCalls.map(record =>
+                    recursiveCalls.flatMap(record =>
                         measure == null
                             ? null
                             : relationForRecord(
                                 measure,
                                 parameters,
-                                record
+                                record,
+                                { expandDecrements: true }
                             )
                     )
             });
+        const joint = recursiveCalls.length > 0 && jointMeasure({ name, parameters, arrays, flow });
+        if (joint) return { measure: joint, soundness: scenarios(joint) };
+
         const stableArrays = this.stableArrays(statement);
         const candidates =
             validMeasures(
@@ -350,7 +356,7 @@ export class RecurrenceInputAnalysisService {
         switch (statement.type) {
             case NodeTypes.ASSIGNMENT:
                 this.collectCalls(
-                    statement.right,
+                    statement,
                     resolver,
                     records,
                     functionName
@@ -367,6 +373,7 @@ export class RecurrenceInputAnalysisService {
                 }
                 break;
             case NodeTypes.READ_STATEMENT:
+                this.collectCalls(statement.identifiers, resolver, records, functionName);
                 for (
                     const target
                     of statement.identifiers ?? []
@@ -612,36 +619,9 @@ export class RecurrenceInputAnalysisService {
         forgetAssigned(resolver, statement);
     }
 
-    collectCalls(
-        value,
-        resolver,
-        records,
-        functionName
-    ) {
-        if (Array.isArray(value)) {
-            for (const item of value) {
-                this.collectCalls(
-                    item,
-                    resolver,
-                    records,
-                    functionName
-                );
-            }
-
-            return;
-        }
-
-        if (
-            value == null ||
-            typeof value !== "object"
-        ) {
-            return;
-        }
-
-        if (
-            value.type ===
-            NodeTypes.FUNCTION_CALL
-        ) {
+    collectCalls(source, resolver, records, functionName) {
+        for (const { node: value } of evaluatedCalls(source)) {
+            if (this.activeControlFlowAnalysis?.isReachable(value) === false) continue;
             const shared =
                 this.activeControlFlowAnalysis
                     ?.getCallSite(value) ??
@@ -684,25 +664,6 @@ export class RecurrenceInputAnalysisService {
                 ssaState:
                     shared?.ssaState ?? null
             });
-        }
-
-        for (
-            const [key, child]
-            of Object.entries(value)
-        ) {
-            if (
-                key === "location" ||
-                key === "identifier"
-            ) {
-                continue;
-            }
-
-            this.collectCalls(
-                child,
-                resolver,
-                records,
-                functionName
-            );
         }
     }
 }
@@ -779,8 +740,13 @@ function arrayParameterNames(statement) {
 function relationForRecord(
     measure,
     parameters,
-    record
+    record,
+    { expandDecrements = false } = {}
 ) {
+    if (measure?.kind === "joint") {
+        return Object.freeze({ kind: "joint", aggregation: measure.aggregation });
+    }
+
     // Crecimiento geométrico del índice: demostrado camino por camino.
     if (measure?.kind === "growth") {
         return indexGrowthRelation(measure);
@@ -814,6 +780,11 @@ function relationForRecord(
         return null;
     }
 
+    // La prueba de frontera debe cubrir cada salto de la unión SSA.
+    // El contrato público de progreso sigue usando sólo el mínimo.
+    if (expandDecrements && relations.every(relation => relation.kind === "decrement")) {
+        return relations;
+    }
     return combineRelations(relations);
 }
 
@@ -878,12 +849,7 @@ function combineRelations(relations) {
     if (kind === "decrement") {
         return Object.freeze({
             ...relations[0],
-            amount: Math.min(
-                ...relations.map(
-                    relation =>
-                        relation.amount
-                )
-            )
+            amount: Math.min(...relations.map(relation => relation.amount))
         });
     }
 

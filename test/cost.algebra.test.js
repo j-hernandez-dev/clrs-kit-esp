@@ -35,6 +35,23 @@ import {
 const C = Cost.symbol("c");
 const N = Cost.symbol("n");
 
+test("las rutas rápidas conservan el signo, la validación y la inmutabilidad del álgebra", () => {
+    assert.strictEqual(Cost.constant(1), Cost.constant(1));
+    assert.ok(Object.is(Cost.constant(-0).value, -0));
+    const input = [N];
+    const call = Cost.call("LONG", input);
+    const product = Cost.product(input);
+    const sum = Cost.sum(input);
+    input[0] = C;
+    for (const values of [product.factors, sum.terms, call.args]) {
+        assert.ok(Object.isFrozen(values));
+        assert.deepEqual(values, [N]);
+    }
+    assert.throws(() => Cost.product([null]), ComplexAnalysisError);
+    assert.deepEqual(simplifyCostExpression(Cost.product([Cost.constant(1), N])), N);
+    assert.deepEqual(simplifyCostExpression(Cost.product([Cost.constant(2), Cost.constant(3)])), Cost.constant(6));
+});
+
 test("el álgebra de costos es inmutable y conserva el formato histórico", () => {
     const expression =
         Cost.sum([
@@ -448,7 +465,7 @@ test("el visitante conserva expresiones de condicionales y ciclos", () => {
     );
 });
 
-test("el visitante estructura costos de biblioteca sin alterar su salida", () => {
+test("el visitante estructura costos de biblioteca con la medida del parámetro real", () => {
     const [functionNode] =
         analyzeAndFlatten([
             "PROCESA(datos)",
@@ -458,7 +475,7 @@ test("el visitante estructura costos de biblioteca sin alterar su salida", () =>
 
     assert.equal(
         functionNode.expression,
-        "TPROCESA(datos) = c + (n log n) + c + (2n) + (n log n) + c"
+        "TPROCESA(datos) = c + (LONG(datos) log LONG(datos)) + c + (2LONG(datos)) + (LONG(datos) log LONG(datos)) + c"
     );
     assert.equal(
         functionNode.costExpression.kind,

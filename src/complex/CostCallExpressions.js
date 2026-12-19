@@ -1,22 +1,15 @@
-import { costSubstitution } from "./LibrarySubstitution.js";
 import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.js";
 import { attachRecurrenceCallMetadata } from "./recurrence/RecurrenceCallMetadata.js";
-import { NodeTypes } from "../ast/core/NodeTypes.js";
+import { evaluatedCalls } from "./ir/ExpressionEvaluation.js";
+import { LENGTH_VALUE } from "./LibraryCallContracts.js";
 
 export function buildCallCostExpression(statement, context) {
     const guiCost = context.guiCostAnalysis?.get(statement);
     if (guiCost) { return guiCost.expression; }
     const functionName =
         statement.identifier.name;
-    const libraryCost =
-        // GUI se sustituye sólo si la resolución semántica la reconoció.
-        // Una función de usuario homónima conserva su propia función de costo.
-        context.guiCostAnalysis?.isGuiName(functionName)
-            ? null : costSubstitution(functionName);
-
-    if (libraryCost !== null) {
-        return libraryCost;
-    }
+    const contract = context.library?.get(statement);
+    if (contract) return contract.high;
 
     const recurrenceMetadata =
         context.recurrenceInputAnalysis
@@ -26,7 +19,7 @@ export function buildCallCostExpression(statement, context) {
         Cost.call(
             "T" + functionName,
             buildCallArguments(
-            context,
+                context,
                 statement,
                 recurrenceMetadata
             )
@@ -53,52 +46,63 @@ function buildCallArguments(
         recurrenceMetadata
             ?.arguments;
 
-    if (
-        Array.isArray(
-            resolvedArguments
-        ) &&
-        resolvedArguments.length ===
-            argumentsList.length
-    ) {
-        return resolvedArguments.map((argument, index) =>
-            context.guiCostAnalysis?.argumentValue?.(statement, index, argument) ?? argument);
-    }
-
-    return argumentsList.map(
-        (argument, index) => {
-            const resolved = context.callArgumentResolver.resolve(argument);
-            return context.guiCostAnalysis?.argumentValue?.(statement, index, resolved) ?? resolved;
+    const lengths = context.argumentLengths?.get(statement);
+    return argumentsList.map((argument, index) => {
+        const resolved = resolvedArguments?.[index] ?? context.callArgumentResolver.resolve(argument);
+        const gui = context.guiCostAnalysis?.argumentValue?.(statement, index, resolved);
+        if (gui && gui !== resolved) return gui;
+        const size = lengths?.[index];
+        if (size && (size.kind === "constant" || resolved.kind === "unknown" ||
+            (resolved.kind === "call" && ["COPIA", "INVER", "ORDENA", "SUBCAD"].includes(resolved.name)))) {
+            return Cost.call(LENGTH_VALUE, [size]);
         }
-    );
+        return resolved;
+    });
 }
 
-export function collectCallCostExpressions(statement, context) {
-    const expressions = [];
+export function callTerms(statement, context) {
+    return evaluatedCalls(statement, context.knownTruth).map(({ node, guards }) => ({
+        expression: buildCallCostExpression(node, context),
+        contract: context.library?.get(node),
+        guards
+    }));
+}
 
-    if (
-        !statement ||
-        typeof statement !== "object"
-    ) {
-        return expressions;
+// El oráculo sin testigo acota todas las entradas. Cada testigo conserva
+// sus propias decisiones, también en prefijos de ramas y cabeceras de ciclo.
+export function expressionCost(base, terms, oracles) {
+    function sum(parts) {
+        if (base == null && parts.length === 1) return parts[0];
+        return Cost.sum(base == null ? parts : [base, ...parts]);
     }
 
-    if (
-        statement.type ===
-        NodeTypes.FUNCTION_CALL
-    ) {
-        expressions.push(
-            buildCallCostExpression(statement, context)
-        );
+    if (terms.every(term => !term.guards.length && term.contract?.low === term.contract?.high)) {
+        const cost = sum(terms.map(term => term.expression));
+        return { low: cost, high: cost, at: () => ({ low: cost, high: cost }) };
     }
 
-    for (
-        const value
-        of Object.values(statement)
-    ) {
-        expressions.push(
-            ...collectCallCostExpressions(value, context)
-        );
+    const costs = new Map();
+    for (const oracle of oracles) {
+        const required = [];
+        const possible = [];
+        for (const { expression, guards, contract } of terms) {
+            let active = true;
+            for (const { condition, truth } of guards) {
+                const value = oracle.evaluate(condition);
+                if (value == null) active = null;
+                else if (value !== truth) {
+                    active = false;
+                    break;
+                }
+            }
+            if (active === false) continue;
+            const bounds = contract?.at?.(oracle) ?? contract;
+            if (active) required.push(bounds?.low ?? expression);
+            possible.push(bounds?.high ?? expression);
+        }
+        const low = sum(required);
+        const same = required.length === possible.length && required.every((term, i) => term === possible[i]);
+        costs.set(oracle.id, { low, high: same ? low : sum(possible) });
     }
-
-    return expressions;
+    return { ...costs.get(oracles[0].id), at: oracle => costs.get(oracle.id) };
 }

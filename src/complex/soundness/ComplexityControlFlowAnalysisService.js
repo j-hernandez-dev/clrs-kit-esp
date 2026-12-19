@@ -2,6 +2,7 @@ import {
     NodeTypes
 } from "../../ast/core/NodeTypes.js";
 import {
+    ControlFlowBlockKind,
     ControlFlowDataFlowAnalysis
 } from "../control-flow/index.js";
 import {
@@ -50,10 +51,6 @@ export class ComplexityControlFlowAnalysisService {
                 continue;
             }
 
-            const paths = collectFunctionControlFlowPaths(
-                statement,
-                markReachable
-            );
             const dataFlow =
                 this.dataFlowAnalyzer
                     .analyzeFunction(
@@ -75,6 +72,8 @@ export class ComplexityControlFlowAnalysisService {
                                 null
                         }
                     );
+            const paths = collectFunctionControlFlowPaths(statement, markReachable, node =>
+                dataFlow.stateBeforeByNode.get(node)?.createResolver().flowTruth(node) ?? null);
             const sitesByNode = new WeakMap(
                 dataFlow.callSites.map(site => [
                     site.node,
@@ -82,8 +81,14 @@ export class ComplexityControlFlowAnalysisService {
                 ])
             );
 
-            analyses.push(dataFlow);
+            const possible = new WeakSet(paths.callSites.map(site => site.node));
+            analyses.push({ ...dataFlow, callSites: dataFlow.callSites.filter(site => possible.has(site.node)) });
+            // El CFG estructural conserva las dos aristas. No reintroducir
+            // instrucciones descartadas por una guarda o un retorno seguro.
             for (const node of dataFlow.reachable) {
+                const block = dataFlow.graph.getBlock(node);
+                if (block?.kind === ControlFlowBlockKind.STATEMENT && !reachableSet.has(block.node)) continue;
+                if (node.type === NodeTypes.FUNCTION_CALL && !possible.has(node)) continue;
                 markReachable(node);
             }
             functions.push({

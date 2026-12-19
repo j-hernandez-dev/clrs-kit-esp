@@ -1,3 +1,4 @@
+import { logicalValue } from "../ir/ExpressionEvaluation.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { areCostExpressionsEquivalent } from "../algebra/CostExpressionCanonicalizer.js";
@@ -441,13 +442,32 @@ function resolvePathOrigins(
     return resolved;
 }
 
+// Un hecho de entrada sobre una variable escrita en el cuerpo no es por
+// sí solo un invariante de la cabecera. Las asignaciones de la vuelta
+// vuelven a definir los temporales en el orden del programa.
+function recurrentResolver(body, resolver) {
+    const initial = resolver.clone();
+    for (const name of collectWrittenNames(body)) {
+        initial.forget(name);
+    }
+    return initial;
+}
+
 export function analyzeBodyPaths(body, resolver) {
+    const repeated = bodyPathsFrom(body, recurrentResolver(body, resolver));
+    if (repeated.hasEarlyExit && !repeated.allPathsExit) {
+        const first = bodyPathsFrom(body, resolver.clone());
+        if (first.allPathsExit) return first;
+    }
+    return repeated;
+}
+
+function bodyPathsFrom(body, resolver) {
     const execution =
         executeSymbolicPaths(
             body?.statements ?? [],
             [{
-                resolver:
-                    resolver.clone(),
+                resolver,
                 origins: new Map(),
                 updated: new Set(),
                 locations: [],
@@ -468,7 +488,7 @@ export function analyzeBodyPaths(body, resolver) {
 
 export function executeControlPaths(body, variables, resolver, loopCondition) {
     const initialResolver =
-        resolver.clone();
+        recurrentResolver(body, resolver);
     const initialOrigins =
         new Map();
 
@@ -569,38 +589,9 @@ export function evaluateBooleanCondition(
         expression?.type ===
             NodeTypes.LOGICAL_EXPRESSION
     ) {
-        const left =
-            evaluateBooleanCondition(
-                expression.left,
-                resolver
-            );
-        const right =
-            evaluateBooleanCondition(
-                expression.right,
-                resolver
-            );
-
-        if (expression.operator === "&&") {
-            return left === false ||
-                right === false
-                ? false
-                : left === true &&
-                    right === true
-                    ? true
-                    : null;
-        }
-
-        if (expression.operator === "||") {
-            return left === true ||
-                right === true
-                ? true
-                : left === false &&
-                    right === false
-                    ? false
-                    : null;
-        }
-
-        return null;
+        return logicalValue(expression.operator,
+            evaluateBooleanCondition(expression.left, resolver),
+            () => evaluateBooleanCondition(expression.right, resolver));
     }
 
     if (

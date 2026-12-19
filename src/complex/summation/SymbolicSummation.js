@@ -5,203 +5,102 @@ import {
     CostExpressionFactory as Cost
 } from "../algebra/CostExpressionFactory.js";
 
-const MAX_POLYNOMIAL_DEGREE = 2;
+import { MAX_POWER, powerSum } from "./PowerSums.js";
+import { sumRowWork } from "./RowSummation.js";
 
-/**
- * Reduce una sumatoria inclusiva de índice unitario cuando su sumando es un
- * polinomio de grado <= 2 en el índice. Las fórmulas se expresan mediante el
- * tamaño efectivo del intervalo, por lo que también son válidas cuando el
- * límite simbólico deja el ciclo vacío.
- */
-export function simplifySymbolicSummation(
-    expression,
-    simplify
-) {
-    const lower = simplify(expression.lower);
+const symbolic = {
+    constant: value => Cost.constant(value),
+    add: (a, b) => b.kind === "constant" && b.value < 0
+        ? Cost.difference(a, Cost.constant(-b.value)) : Cost.sum([a, b]),
+    multiply: (a, b) => Cost.product([a, b]),
+    divide: (a, b) => Cost.quotient(a, Cost.constant(b))
+};
+
+// En un rango entero de paso h se escribe i = a + h·t. El tamaño
+// efectivo, no el extremo escrito en el programa, decide la suma.
+export function simplifySymbolicSummation(expression, simplify) {
+    const { index, step } = expression;
+    let lower = simplify(expression.lower);
     const upper = simplify(expression.upper);
-    const term = normalizeSummand(
-        simplify(expression.term),
-        expression.index
-    );
-    const normalized = Cost.summation(
-        expression.index,
-        lower,
-        upper,
-        term,
-        expression.step
-    );
+    const original = simplify(expression.term);
+    const integral = lower.kind === CostExpressionKind.CONSTANT &&
+        Number.isSafeInteger(lower.value) && Number.isSafeInteger(step);
+    // Sólo un recorte del sumando completo permite adelantar el comienzo.
+    // No quitar max(0, i) de una suma que también aporta para i negativo.
+    if (integral && lower.value < 0 && original.kind === "maximum" &&
+        original.expressions.length === 2 && original.expressions.some(isZero) &&
+        original.expressions.some(item => item.kind === "symbol" && item.name === index)) {
+        lower = Cost.constant(lower.value + Math.ceil(-lower.value / step) * step);
+    }
+    const term = integral && lower.value >= 0 ? normalizeSummand(original, index) : original;
+    const normalized = Cost.summation(index, lower, upper, term, step);
+    if (!integral) return normalized;
 
-    if (
-        expression.step !== 1 ||
-        lower.kind !==
-            CostExpressionKind.CONSTANT
-    ) {
-        return normalized;
+    const count = inclusiveCount(lower, upper, step);
+    if (isZero(count)) return Cost.constant(0);
+    const polynomial = polynomialOf(term, index);
+    if (!polynomial) {
+        const rows = sumRowWork(normalized, containsIndex, simplify);
+        return rows ? simplify(rows) : normalized;
     }
 
-    const polynomial = polynomialOf(
-        term,
-        expression.index
-    );
-
-    if (polynomial == null) {
-        return normalized;
-    }
-
-    const translated =
-        translatePolynomialToZero(
-            polynomial,
-            lower
-        );
-    const count = inclusiveCount(
-        lower,
-        upper
-    );
-    const powers = powerSums(count);
+    const startsAtOne = lower.value === 1 && step === 1 && Math.max(...polynomial.keys()) > 2;
+    const translated = startsAtOne ? polynomial : translatePolynomialToZero(polynomial, lower, step);
+    if (!translated) return normalized;
     const terms = [];
-
-    for (
-        const [degree, coefficient]
-        of translated.entries()
-    ) {
-        const powerSum = powers.get(degree);
-
-        if (powerSum == null) {
-            return normalized;
-        }
-
-        terms.push(
-            degree === 0
-                ? Cost.product([
-                    coefficient,
-                    powerSum
-                ])
-                : Cost.product([
-                    coefficient,
-                    powerSum
-                ])
-        );
+    for (const [degree, coefficient] of translated) {
+        // Para potencias positivas añadir el término cero ahorra la
+        // expansión de (t+1)^p. No hacerlo con el término independiente.
+        const size = startsAtOne && degree > 0 ? Cost.sum([count, Cost.constant(1)]) : count;
+        terms.push(Cost.product([coefficient, powerSum(size, degree, symbolic)]));
     }
-
-    return simplify(
-        Cost.sum(terms)
-    );
+    return simplify(Cost.sum(terms));
 }
 
-function inclusiveCount(lower, upper) {
-    const base = isZero(lower) &&
-        upper.kind ===
-        CostExpressionKind.DIFFERENCE &&
-        upper.right.kind ===
-            CostExpressionKind.CONSTANT &&
-        upper.right.value === 1
-        ? upper.left
-        : Cost.sum([
-            Cost.difference(
-                upper,
-                lower
-            ),
-            Cost.constant(1)
-        ]);
-
-    return Cost.maximum([
-        Cost.constant(0),
-        base
-    ]);
+function inclusiveCount(lower, upper, step) {
+    if (upper.kind === CostExpressionKind.CONSTANT) {
+        return Cost.constant(Math.max(0, Math.floor((upper.value - lower.value) / step) + 1));
+    }
+    const span = Cost.difference(upper, lower);
+    const end = step === 1 && !needsFloor(upper) ? span
+        : Cost.call("floor", [step === 1 ? span : Cost.quotient(span, Cost.constant(step))]);
+    const count = end === span && isZero(lower) &&
+        upper.kind === CostExpressionKind.DIFFERENCE && upper.right.kind === CostExpressionKind.CONSTANT &&
+        upper.right.value === 1 ? upper.left : Cost.sum([end, Cost.constant(1)]);
+    return Cost.maximum([Cost.constant(0), count]);
 }
 
-function translatePolynomialToZero(
-    polynomial,
-    lower
-) {
+function needsFloor(node) {
+    switch (node.kind) {
+        case "constant": return !Number.isInteger(node.value);
+        case "quotient":
+        case "logarithm": return true;
+        case "power": return !Number.isInteger(node.exponent.value) || node.exponent.value < 0 || needsFloor(node.base);
+        case "group": return needsFloor(node.expression);
+        case "sum": return node.terms.some(needsFloor);
+        case "difference": return needsFloor(node.left) || needsFloor(node.right);
+        case "product": return node.factors.some(needsFloor);
+        case "maximum":
+        case "minimum": return node.expressions.some(needsFloor);
+        default: return false;
+    }
+}
+
+function translatePolynomialToZero(polynomial, lower, step) {
     const translated = new Map();
-
     for (const [degree, coefficient] of polynomial) {
-        for (
-            let translatedDegree = 0;
-            translatedDegree <= degree;
-            translatedDegree++
-        ) {
-            const multiplier =
-                binomialCoefficient(
-                    degree,
-                    translatedDegree
-                );
-            const lowerPower =
-                degree - translatedDegree;
-            const shift = lowerPower === 0
-                ? Cost.constant(multiplier)
-                : Cost.product([
-                    Cost.constant(multiplier),
-                    Cost.power(
-                        lower,
-                        Cost.constant(lowerPower)
-                    )
-                ]);
-            const translatedCoefficient =
-                Cost.product([
-                    coefficient,
-                    shift
-                ]);
-            const previous = translated.get(
-                translatedDegree
-            );
-
-            translated.set(
-                translatedDegree,
-                previous == null
-                    ? translatedCoefficient
-                    : Cost.sum([
-                        previous,
-                        translatedCoefficient
-                    ])
-            );
+        let choose = 1;
+        for (let k = 0; k <= degree; k++) {
+            if (k === degree || !isZero(lower)) {
+                const scale = choose * step ** k * lower.value ** (degree - k);
+                if (!Number.isSafeInteger(scale)) return null;
+                const term = scale === 1 ? coefficient : Cost.product([coefficient, Cost.constant(scale)]);
+                translated.set(k, translated.has(k) ? Cost.sum([translated.get(k), term]) : term);
+            }
+            choose = choose * (degree - k) / (k + 1);
         }
     }
-
     return translated;
-}
-
-function binomialCoefficient(n, k) {
-    if (k === 0 || k === n) {
-        return 1;
-    }
-
-    return n === 2 && k === 1
-        ? 2
-        : 1;
-}
-
-function powerSums(count) {
-    const previous = Cost.difference(
-        count,
-        Cost.constant(1)
-    );
-
-    return new Map([
-        [0, count],
-        [1, Cost.quotient(
-            Cost.product([
-                count,
-                previous
-            ]),
-            Cost.constant(2)
-        )],
-        [2, Cost.quotient(
-            Cost.product([
-                count,
-                previous,
-                Cost.difference(
-                    Cost.product([
-                        Cost.constant(2),
-                        count
-                    ]),
-                    Cost.constant(1)
-                )
-            ]),
-            Cost.constant(6)
-        )]
-    ]);
 }
 
 function polynomialOf(expression, index) {
@@ -286,7 +185,7 @@ function powerPolynomial(expression, index) {
         ) ||
         expression.exponent.value < 0 ||
         expression.exponent.value >
-            MAX_POLYNOMIAL_DEGREE
+            MAX_POWER
     ) {
         return null;
     }
@@ -364,7 +263,7 @@ function multiplyPolynomials(left, right) {
         for (const [rightDegree, rightCoefficient] of right) {
             const degree = leftDegree + rightDegree;
 
-            if (degree > MAX_POLYNOMIAL_DEGREE) {
+            if (degree > MAX_POWER) {
                 return null;
             }
 
@@ -473,7 +372,7 @@ function isNonNegativeIndexExpression(expression, index) {
     if (
         polynomial == null ||
         polynomial.size > 2 ||
-        polynomial.has(2)
+        [...polynomial.keys()].some(degree => degree > 1)
     ) {
         return false;
     }

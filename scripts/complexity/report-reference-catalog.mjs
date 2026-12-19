@@ -10,6 +10,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 
 import { complexityReferenceCatalog } from "../../test/fixtures/complexity-reference-catalog.js";
+import { assertCatalogPrecision } from "../../test/support/ComplexityPrecisionContract.js";
 import {
     createReferenceBaseline,
     evaluateReferenceCatalog,
@@ -28,6 +29,7 @@ const baseline = createReferenceBaseline(results);
 console.log(formatReferenceDashboard(results));
 
 if (writeBaseline) {
+    assertCatalogPrecision(results, JSON.parse(await readFile(baselineUrl, "utf8")));
     await writeFile(
         baselineUrl,
         JSON.stringify(baseline, null, 2) + "\n",

@@ -1,3 +1,5 @@
+import { createFunctionIR } from "../ir/FunctionIR.js";
+
 /**
  * Modelo de flujo deliberadamente pequeño para el cortafuegos de solidez.
  *
@@ -197,13 +199,21 @@ export class ComplexityControlFlowAnalysis {
 }
 
 function freezeFunctionRecord(record) {
+    const ir = createFunctionIR(record.node);
+    // Las decisiones y el CFG siguen identificándose por la condición fuente.
+    // La vista semántica se comparte entre salidas y sitios de llamada.
+    const project = constraint => {
+        const guard = ir.guard(constraint.condition);
+        return guard === constraint.condition ? constraint : Object.freeze({ ...constraint, guard });
+    };
     return Object.freeze({
         name: record.name,
         node: record.node,
+        ir,
         graph: record.graph ?? null,
         exits: Object.freeze(
             record.exits.map(exit =>
-                freezePath(exit)
+                freezePath(exit, project)
             )
         ),
         callSites: Object.freeze(
@@ -211,10 +221,7 @@ function freezeFunctionRecord(record) {
                 Object.freeze({
                     node: site.node,
                     name: site.name,
-                    constraints:
-                        Object.freeze([
-                            ...site.constraints
-                        ]),
+                    constraints: Object.freeze(site.constraints.map(project)),
                     symbolic:
                         site.symbolic ?? null
                 })
@@ -223,16 +230,13 @@ function freezeFunctionRecord(record) {
     });
 }
 
-function freezePath(path) {
+function freezePath(path, project) {
     return Object.freeze({
         kind: path.kind,
         calls: Object.freeze([
             ...path.calls
         ].sort()),
-        constraints:
-            Object.freeze([
-                ...path.constraints
-            ]),
+        constraints: Object.freeze(path.constraints.map(project)),
         location:
             path.location == null
                 ? null

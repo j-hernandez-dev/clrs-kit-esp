@@ -2,26 +2,26 @@
   "version": 1,
   "summary": {
     "entries": 30,
-    "thetaBoth": 24,
-    "thetaBothPercent": 80,
+    "thetaBoth": 30,
+    "thetaBothPercent": 100,
     "scenarios": {
       "best": {
-        "theta": 26,
+        "theta": 30,
         "upper-tight": 0,
         "upper-loose": 0,
-        "lower": 1,
+        "lower": 0,
         "conditional": 0,
-        "unknown": 3,
+        "unknown": 0,
         "unverifiable": 0,
         "unsound": 0
       },
       "worst": {
-        "theta": 24,
-        "upper-tight": 2,
+        "theta": 30,
+        "upper-tight": 0,
         "upper-loose": 0,
         "lower": 0,
         "conditional": 0,
-        "unknown": 4,
+        "unknown": 0,
         "unverifiable": 0,
         "unsound": 0
       }
@@ -115,26 +115,26 @@
     },
     "matrix-sum--dimensiones-con-long-de-la-matriz-y-de-cada-fila": {
       "best": {
-        "outcome": "lower-bound",
-        "notation": "O(n)",
-        "classification": "lower"
+        "outcome": "exact",
+        "notation": "O(n + m)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n + m)",
+        "classification": "theta"
       }
     },
     "linear-search--bandera-en-lugar-de-retornar": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n)",
+        "classification": "theta"
       }
     },
     "linear-search--desde-el-final": {
@@ -204,9 +204,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "insertion-sort--intercambios-sucesivos": {
@@ -216,9 +216,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "selection-sort--intercambio-en-una-funcion-auxiliar": {
@@ -319,14 +319,14 @@
     },
     "iterative-fast-power--paso-par-o-paso-impar": {
       "best": {
-        "outcome": "conditional",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "conditional",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(log n)",
+        "classification": "theta"
       }
     },
     "recursive-factorial--guarda-invertida": {
@@ -367,14 +367,14 @@
     },
     "recursive-fibonacci--dos-casos-base-explicitos": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(1.618034^n)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(1.618034^n)",
+        "classification": "theta"
       }
     },
     "merge-sort--punto-medio-p-r-p-2-y-mezcla-con-centinelas-de-longitud": {

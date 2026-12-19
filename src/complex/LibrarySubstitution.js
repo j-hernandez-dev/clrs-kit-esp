@@ -14,20 +14,19 @@ const C = Cost.symbol("c");
 const K = Cost.symbol("k");
 const M = Cost.symbol("m");
 const N = Cost.symbol("n");
-const N_LOG_N =
-    Cost.group(
-        Cost.product([
-            N,
-            Cost.logarithm(N)
-        ])
-    );
-const TWO_N =
-    Cost.group(
-        Cost.product([
-            Cost.constant(2),
-            N
-        ])
-    );
+// La fachada sin sitio de llamada conserva los nombres históricos. Durante
+// el análisis el tamaño ya es una expresión del programa, nunca la local n.
+export function scaledLibraryCost(model, size) {
+    if (model === StandardLibraryCost.CONSTANT) return C;
+    if (size.kind === "constant" && size.value <= 1) return C;
+    if (model === StandardLibraryCost.N_LOG_N) {
+        return Cost.group(Cost.product([size, Cost.logarithm(size)]));
+    }
+    if (model === StandardLibraryCost.TWO_N) {
+        return Cost.group(Cost.product([Cost.constant(2), size]));
+    }
+    return size;
+}
 
 const COST_EXPRESSIONS =
     Object.freeze({
@@ -40,9 +39,9 @@ const COST_EXPRESSIONS =
         [StandardLibraryCost.LINEAR_K]:
             K,
         [StandardLibraryCost.N_LOG_N]:
-            N_LOG_N,
+            scaledLibraryCost(StandardLibraryCost.N_LOG_N, N),
         [StandardLibraryCost.TWO_N]:
-            TWO_N
+            scaledLibraryCost(StandardLibraryCost.TWO_N, N)
     });
 
 /**

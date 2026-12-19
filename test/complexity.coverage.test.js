@@ -1,23 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import {
-    CostAnalysisVisitor
-} from "../src/complex/CostAnalysisVisitor.js";
+import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
 import {
     ComplexityCoverageOutcome,
-    summarizeComplexityCoverage,
     summarizeCoverageMatrix
 } from "../src/complex/coverage/index.js";
 import {
     listUnknownComplexityDefinitions
 } from "../src/complex/unknown/index.js";
-import {
-    parseSource
-} from "../src/language/LanguageFrontend.js";
-import {
-    SemanticAnalyzer
-} from "../src/semantic/SemanticAnalyzer.js";
 import {
     complexityCoverageMatrix
 } from "./fixtures/complexity-coverage-matrix.js";
@@ -113,11 +104,11 @@ test("la matriz mide el catálogo caracterizado y los pendientes", () => {
     );
 
     assert.equal(summary.verified, true);
-    assert.equal(summary.cases, 31);
-    assert.equal(summary.catalog.total, 50);
-    assert.equal(summary.catalog.characterized, 19);
+    assert.equal(summary.cases, 32);
+    assert.equal(summary.catalog.total, 51);
+    assert.equal(summary.catalog.characterized, 20);
     assert.equal(summary.catalog.resolved, 5);
-    assert.equal(summary.catalog.unresolved, 14);
+    assert.equal(summary.catalog.unresolved, 15);
     assert.equal(summary.catalog.pending, 30);
     assert.deepEqual(
         summary.catalog.resolvedCodes,
@@ -141,11 +132,11 @@ test("la matriz mide el catálogo caracterizado y los pendientes", () => {
         summary.outcomes,
         {
             conditional: 2,
-            exact: 13,
+            exact: 14,
             "non-terminating": 2,
             "semantic-error": 1,
-            "unknown": 10,
-            "upper-bound": 3
+            "unknown": 11,
+            "upper-bound": 2
         }
     );
 });
@@ -226,44 +217,3 @@ test("conserva nombres fuente que comienzan con T", () => {
     );
     assert.equal(result.outcome, "exact");
 });
-
-function analyzeCoverageCase(item) {
-    const lines = item.source;
-    const ast = parseSource(
-        lines.join("\n")
-    ).ast;
-
-    try {
-        new SemanticAnalyzer()
-            .analyze(ast);
-    } catch (semanticError) {
-        return Object.freeze({
-            report: null,
-            summary:
-                summarizeComplexityCoverage({
-                    semanticError
-                }),
-            outcome:
-                ComplexityCoverageOutcome
-                    .SEMANTIC_ERROR,
-            notation: []
-        });
-    }
-
-    const report = new CostAnalysisVisitor()
-        .costAnalysis(ast);
-    const summary = summarizeComplexityCoverage({
-        report,
-        functionName:
-            item.functionName ?? null,
-        scenario:
-            item.scenario ?? "worst"
-    });
-
-    return Object.freeze({
-        report,
-        summary,
-        outcome: summary.outcome,
-        notation: summary.notation
-    });
-}

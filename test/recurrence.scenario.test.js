@@ -14,6 +14,7 @@ import {
 import {
     parseSource
 } from "../src/language/LanguageFrontend.js";
+import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js";
 
 test("resuelve el mejor caso sobre la misma escala y no sobre el caso base", () => {
     const node = analyze([
@@ -77,18 +78,33 @@ test("una llamada repetida por un ciclo conserva el escenario factorial", () => 
     );
 });
 
-test("mantiene desconocido el mejor caso cuando una entrada permite evitar la recursión", () => {
-    const node = analyze([
+test("una salida independiente de n demuestra el mejor caso sin forzar la recurrencia", async () => {
+    const source = [
         "OPCIONAL(n, detener)",
         "    si n > 1",
         "        si detener > 0",
         "            retornar 0",
         "        retornar OPCIONAL(n - 1, detener)",
         "    retornar 0"
-    ]).statementsCost[0];
+    ];
+    const node = analyze(source).statementsCost[0];
 
     assert.equal(node.worstBigO, "O(n)");
-    assert.equal(node.bestBigO, "O(?)");
+    assert.equal(node.bestBigO, "O(1)");
+    assert.equal(node.scenarioAsymptoticAnalysis.confidence.best, "exact");
+    // El perfil de la recurrencia por sí solo no fuerza el descenso.
+    // Para cualquier n > 1, detener = 1 permite retornar en la primera llamada.
+    const compiled = await compileMeasuredFunction(source, "OPCIONAL");
+    const first = await compiled.invoke([2, 1]);
+    assert.equal(first.status, "returned");
+    for (const n of [16, 64, 256]) {
+        const immediate = await compiled.invoke([n, 1]);
+        const recursive = await compiled.invoke([n, 0]);
+        assert.equal(immediate.status, "returned");
+        assert.equal(immediate.steps, first.steps);
+        assert.equal(recursive.status, "returned");
+        assert.ok(recursive.steps >= n);
+    }
     assert.equal(
         node.recurrenceScenarioProfile
             .terminationProven,

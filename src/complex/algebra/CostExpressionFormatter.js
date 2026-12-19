@@ -2,6 +2,7 @@ import {
     CostExpressionKind,
     requireCostExpression
 } from "./CostExpression.js";
+import { ROW_WIDTH, CELL_COUNT } from "./StructuralSize.js";
 
 export class CostExpressionFormatter {
 
@@ -61,11 +62,11 @@ export class CostExpressionFormatter {
             case CostExpressionKind.POWER:
                 return (
                     this.formatPowerOperand(
-                        expression.base
+                        expression.base, true
                     ) +
                     "^" +
                     this.formatPowerOperand(
-                        expression.exponent
+                        expression.exponent, true
                     )
                 );
             case CostExpressionKind.LOGARITHM:
@@ -303,8 +304,9 @@ export class CostExpressionFormatter {
         );
     }
 
-    formatPowerOperand(expression) {
+    formatPowerOperand(expression, nestedPower = false) {
         if (
+            (nestedPower && expression.kind === CostExpressionKind.POWER) ||
             expression.kind ===
                 CostExpressionKind.SUM ||
             expression.kind ===
@@ -330,6 +332,8 @@ export class CostExpressionFormatter {
 
     requiresProductSpace(factor) {
         return (
+            (factor.kind === CostExpressionKind.CALL &&
+                (factor.name === ROW_WIDTH || factor.name === CELL_COUNT)) ||
             factor.kind ===
                 CostExpressionKind.LOGARITHM ||
             factor.kind ===

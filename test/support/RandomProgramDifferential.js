@@ -2,11 +2,10 @@ import { CostAnalysisVisitor } from "../../src/complex/CostAnalysisVisitor.js";
 import { summarizeComplexityCoverage } from "../../src/complex/coverage/index.js";
 import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
-import { evaluateLogGrowth, tryParseAsymptoticNotation } from "./AsymptoticNotation.js";
+import { tryParseAsymptoticNotation } from "./AsymptoticNotation.js";
 import {
     checkGrowth,
     compileMeasuredFunction,
-    DEFAULT_GROWTH_TOLERANCE,
     measureSteps
 } from "./EmpiricalComplexityOracle.js";
 
@@ -244,93 +243,48 @@ export const DIFFERENTIAL_INPUTS = Object.freeze([
     Object.freeze({ name: "permutación, x mayor", input: size => [shuffled(size, size), size] })
 ]);
 
-// Tamaños crecientes; se contrastan los tres mayores que terminan dentro del
-// presupuesto, donde los términos de orden menor ya pesan poco.
+// Contrastar la serie completa. Una serie truncada no es un acierto ni
+// un contraejemplo, aunque haya suficientes puntos en el prefijo.
 const SIZES = Object.freeze([16, 32, 64, 128, 256, 512, 1024]);
-const COMPARED_SIZES = 3;
 
-export async function checkRandomProgram(program) {
+export async function checkRandomProgram(program, { budget, sizes = SIZES } = {}) {
     const claims = analyzeClaims(program);
     const compiled = await compileMeasuredFunction(program.source, program.functionName);
     const findings = [];
+    const inconclusive = [];
+    const errors = [];
     let checked = 0;
+    const runs = { returned: 0, exhausted: 0, error: 0 };
 
     for (const family of DIFFERENTIAL_INPUTS) {
-        const measurements = await measureSteps(compiled, {
-            sizes: SIZES,
-            input: family.input
-        });
+        const measurements = await measureSteps(compiled, { sizes, input: family.input, budget });
+        for (const item of measurements) runs[item.status] += 1;
+        const failed = measurements.find(item => item.status === "error");
+        if (failed) {
+            errors.push({ family: family.name, size: failed.size, reason: failed.error.message });
+        }
 
         for (const claim of claims) {
             const notation = tryParseAsymptoticNotation(claim.notation);
+            const result = notation == null
+                ? { verdict: "unverifiable", code: "unknown-notation", reason: "Notación no evaluable." }
+                : checkGrowth({
+                    measurements, notation,
+                    variables: size => ({ n: size }),
+                    direction: claim.direction
+                });
 
-            if (notation == null) {
-                continue;
-            }
-
-            // Un orden afirmado exige que la ejecución termine. Agotar el
-            // presupuesto con el tamaño menor no es trabajo polinómico.
-            if (measurements[0].status === "exhausted") {
-                findings.push({ claim, family: family.name, reason: "no terminó con el tamaño menor" });
-                continue;
-            }
-
-            const completed = measurements.slice(
-                0,
-                measurements.findIndex(item => item.status !== "returned") >>> 0
-            );
-
-            if (completed.length < COMPARED_SIZES) {
-                continue;
-            }
-
-            const window = completed.slice(-COMPARED_SIZES);
-            const result = checkGrowth({
-                measurements: window,
-                notation,
-                variables: size => ({ n: size }),
-                direction: claim.direction
-            });
-
-            if (
-                result.verdict === "contradiction" &&
-                !(claim.direction === "lower" && incrementsKeepUp(window, notation))
-            ) {
-                findings.push({ claim, family: family.name, reason: result.reason });
-            } else if (result.verdict === "consistent") {
+            if (result.verdict === "consistent") {
                 checked += 1;
+                continue;
             }
+
+            const target = result.verdict === "contradiction" ? findings : inconclusive;
+            target.push({ claim, family: family.name, code: result.code, reason: result.reason });
         }
     }
 
-    return Object.freeze({ program, claims, findings, checked });
-}
-
-/**
- * Un piso Ω(f) con un término más lento de constante grande (`n/2 + 10 log² n`)
- * crece menos que f a estos tamaños aunque sea Θ(f): el término lento todavía
- * pesa más. Sus incrementos, en cambio, siguen a los de f: Δpasos/Δf tiende a
- * la constante de f. Si el orden real fuera menor, Δpasos/Δf caería hacia 0.
- * La contradicción se descarta si ese cociente no cae más que la tolerancia
- * entre las dos ventanas consecutivas.
- */
-function incrementsKeepUp(window, notation) {
-    if (window.length < 3) {
-        return false;
-    }
-
-    const value = size => Math.exp(evaluateLogGrowth(notation, { n: size }));
-    const [first, second, third] = window.slice(-3);
-    const early = (second.steps - first.steps) / (value(second.size) - value(first.size));
-    const late = (third.steps - second.steps) / (value(third.size) - value(second.size));
-
-    return (
-        Number.isFinite(early) &&
-        Number.isFinite(late) &&
-        early > 0 &&
-        late > 0 &&
-        late / early >= 1 / DEFAULT_GROWTH_TOLERANCE
-    );
+    return Object.freeze({ program, claims, findings, inconclusive, errors, checked, runs });
 }
 
 /**
@@ -356,7 +310,8 @@ function analyzeClaims(program) {
         )?.scenarios[scenario];
         const notation = details?.notation;
 
-        if (typeof notation !== "string" || notation === "O(?)" || /[a-mo-z]/u.test(notation.replace(/log/gu, ""))) {
+        if (details?.conditions?.length || typeof notation !== "string" || notation === "O(?)" ||
+            /[a-mo-z]/u.test(notation.replace(/log/gu, ""))) {
             continue;
         }
 

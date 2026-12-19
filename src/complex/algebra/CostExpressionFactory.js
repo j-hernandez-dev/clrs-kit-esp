@@ -7,6 +7,10 @@ import {
     requireCostExpression
 } from "./CostExpression.js";
 
+// Valores neutros y exponentes comunes, sin retener símbolos del documento.
+const smallConstants = [0, 1, 2].map(value =>
+    createCostExpression(CostExpressionKind.CONSTANT, { value }));
+
 /**
  * Fábrica del álgebra de costos. No simplifica automáticamente para que el
  * árbol conserve la derivación producida por el análisis.
@@ -20,32 +24,18 @@ export class CostExpressionFactory {
             );
         }
 
-        return createCostExpression(
-            CostExpressionKind.CONSTANT,
-            { value }
-        );
+        if (value === 1 || value === 2 || Object.is(value, 0)) return smallConstants[value];
+        return Object.freeze({ kind: CostExpressionKind.CONSTANT, value });
     }
 
     static symbol(name) {
         requireName(name, "Cost symbol");
 
-        return createCostExpression(
-            CostExpressionKind.SYMBOL,
-            { name }
-        );
+        return Object.freeze({ kind: CostExpressionKind.SYMBOL, name });
     }
 
     static sum(terms = []) {
-        return createCostExpression(
-            CostExpressionKind.SUM,
-            {
-                terms:
-                    requireExpressions(
-                        terms,
-                        "sum terms"
-                    )
-            }
-        );
+        return Object.freeze({ kind: CostExpressionKind.SUM, terms: Object.freeze(requireExpressions(terms, "sum terms")) });
     }
 
     static summation(
@@ -106,16 +96,7 @@ export class CostExpressionFactory {
     }
 
     static product(factors = []) {
-        return createCostExpression(
-            CostExpressionKind.PRODUCT,
-            {
-                factors:
-                    requireExpressions(
-                        factors,
-                        "product factors"
-                    )
-            }
-        );
+        return Object.freeze({ kind: CostExpressionKind.PRODUCT, factors: Object.freeze(requireExpressions(factors, "product factors")) });
     }
 
     static quotient(
@@ -211,17 +192,7 @@ export class CostExpressionFactory {
             "Cost function name"
         );
 
-        return createCostExpression(
-            CostExpressionKind.CALL,
-            {
-                name,
-                args:
-                    requireExpressions(
-                        args,
-                        "cost function arguments"
-                    )
-            }
-        );
+        return Object.freeze({ kind: CostExpressionKind.CALL, name, args: Object.freeze(requireExpressions(args, "cost function arguments")) });
     }
 
     static maximum(expressions = []) {

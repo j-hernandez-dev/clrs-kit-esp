@@ -1,5 +1,6 @@
 import { AsymptoticClassifier } from "./AsymptoticClassifier.js";
 import { orderKey } from "./AsymptoticOrder.js";
+import { uniformlyGrowing } from "./GrowthTerm.js";
 
 let sharedClassifier = null;
 
@@ -60,11 +61,7 @@ export function growsWithInput(expression) {
     return (
         order.known &&
         (order.boundKind ?? "tight") === "tight" &&
-        order.terms.length > 0 &&
-        order.terms.every(term =>
-            Object.keys(term.polynomial ?? {}).length > 0 ||
-            Object.keys(term.logarithmic ?? {}).length > 0 ||
-            (term.specialFactors?.length ?? 0) > 0
-        )
+        (order.conditions?.length ?? 0) === 0 &&
+        order.terms.some(uniformlyGrowing)
     );
 }

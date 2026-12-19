@@ -82,6 +82,25 @@ test("el manifiesto del corpus integral cubre todas las áreas obligatorias", as
     }
 });
 
+test("el cierre incluye el contrato de precisión y las suites de análisis", async () => {
+    const { scripts } = await json("package.json");
+
+    assert.match(scripts["test:all"], /(?:^| && )npm run test:unit(?:$| && )/u);
+    assert.match(scripts["test:unit"], /(?:^| && )npm run test:complexity(?:$| && )/u);
+    const suite = scripts["test:complexity"].split(" ");
+    for (const file of [
+        "asymptotic.oracle", "complexity.precision", "complexity.quality", "complexity.reference", "complexity.variants",
+        "complexity.differential", "complexity.domain", "complexity.empirical", "complexity.metamorphic",
+        "complexity.normalization", "complexity.references", "complexity.mutations", "complexity.evaluation",
+        "complexity.library", "complexity.relational", "complexity.invariants", "complexity.transitions",
+        "complexity.summation", "complexity.multivariate", "complexity.structural", "complexity.witnesses", "complexity.calls", "complexity.recurrences", "complexity.amortized", "complexity.states", "complexity.combinatorics",
+        "complexity.validation", "recurrence.scenario",
+        "recursive.scenarios", "loop.trajectory"
+    ]) {
+        assert.ok(suite.includes(`test/${file}.test.js`), file);
+    }
+});
+
 test("el cierre de release ejecuta el corpus integral y conserva versiones alineadas", async () => {
     const [
         manifest,

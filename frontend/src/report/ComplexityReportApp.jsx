@@ -4,6 +4,8 @@ import {
     useState
 } from "react";
 import CallGraph from "./CallGraph.jsx";
+import { ReportFormulaRenderer } from "./Formula.jsx";
+import { createReportFormulaRenderer } from "../math/RenderFormula.js";
 import ScenarioSection, {
     StatusBadge,
     statusLabel
@@ -29,6 +31,7 @@ export default function ComplexityReportApp() {
             null,
         [report, selectedId]
     );
+    const renderFormula = useMemo(() => createReportFormulaRenderer(), [selected]);
 
     useEffect(
         () => {
@@ -250,16 +253,18 @@ export default function ComplexityReportApp() {
                             </div>
                         </header>
 
-                        <div className="scenario-grid">
-                            <ScenarioSection
-                                scenario={selected.best}
-                                onNavigate={handleNavigate}
-                            />
-                            <ScenarioSection
-                                scenario={selected.worst}
-                                onNavigate={handleNavigate}
-                            />
-                        </div>
+                        <ReportFormulaRenderer.Provider value={renderFormula}>
+                            <div className="scenario-grid">
+                                <ScenarioSection
+                                    scenario={selected.best}
+                                    onNavigate={handleNavigate}
+                                />
+                                <ScenarioSection
+                                    scenario={selected.worst}
+                                    onNavigate={handleNavigate}
+                                />
+                            </div>
+                        </ReportFormulaRenderer.Provider>
 
                         {(selected.assumptions.length > 0 ||
                             selected.evidence.length > 0) && (

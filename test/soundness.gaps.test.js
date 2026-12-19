@@ -161,13 +161,20 @@ test("un parámetro que no acota nada es un valor, no una medida", () => {
     assert.deepEqual([...facts.sizeParameters].sort(), ["m", "n"]);
     assert.deepEqual([...facts.valueParameters], ["x"]);
 
-    // Antes x se suponía grande (x > 0 siempre) y el mejor caso era Θ(n) sin
-    // condiciones. Con x ≤ 0 se recorre m: el mejor caso es Θ(n) sólo si
-    // m ≥ n.
-    const best = scenario(lines, "G", "best");
+    // El parámetro x puede elegir cualquiera de los dos recorridos. Para
+    // el peor caso basta el máximo de la familia de entradas testigo.
+    assert.deepEqual(scenario(lines, "G", "best"), {
+        outcome: "exact", notation: "O(min(n, m))"
+    });
+    assert.deepEqual(scenario(lines, "G", "worst"), {
+        outcome: "exact", notation: "O(n + m)"
+    });
 
-    assert.equal(best.outcome, "conditional");
-    assert.equal(best.notation, "O(n)");
+    // Si la guarda la deciden los tamaños, no hay un testigo libre para
+    // alcanzar la rama más costosa: aquí siempre se recorre el menor.
+    const fixed = lines.map(line => line.replace(", x)", ")").replace("x > 0", "n < m"));
+    const worst = scenario(fixed, "G", "worst");
+    assert.ok(worst.outcome !== "exact" || worst.notation === "O(min(n, m))");
 });
 
 // Hallazgos de las pruebas diferenciales con programas aleatorios.

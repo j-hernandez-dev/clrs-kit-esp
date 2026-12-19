@@ -1,0 +1,365 @@
+import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
+import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
+import { unwrapGroup } from "../ir/SemanticExpression.js";
+
+// Una región identifica el parámetro de entrada, el sitio de creación o
+// una celda de una matriz. null = sin referencia; TOP = referencia incierta.
+const TOP = Symbol("unknown");
+const NONE = new Set([null]);
+const UNKNOWN = new Set([TOP]);
+const ANY = "*";
+const ORIGINAL = Symbol("shallow-copy");
+const MAX_ALTERNATIVES = 24;
+const MAX_DEPTH = 6;
+const SAME_CONTAINER = new Set(["AGREGA", "INSER", "ELIM", "ORDENA", "INVER"]);
+
+function union(a, b) {
+    if (a === b || a.has(TOP)) return a;
+    if (b.has(TOP)) return UNKNOWN;
+    const values = new Set([...a, ...b]);
+    if (values.size > MAX_ALTERNATIVES) return UNKNOWN;
+    return values.size === a.size ? a : values;
+}
+
+function single(values) {
+    if (values.size !== 1) return null;
+    const [value] = values;
+    return value?.unique ? value : null;
+}
+
+function overlaps(a, b) {
+    for (const left of a) {
+        for (const right of b) {
+            if (!left || !right) continue;
+            if (left === TOP || right === TOP || left === right) return true;
+            // Dos parámetros pueden recibir el mismo objeto en una llamada.
+            // Dos filas de una matriz de entrada tampoco tienen por qué ser distintas.
+            if (left.input && right.input && left.dimensions === right.dimensions) return true;
+        }
+    }
+    return false;
+}
+
+function indexOf(node) {
+    const index = unwrapGroup(node);
+    return index?.type === T.NUMBER_LITERAL && Number.isSafeInteger(index.value)
+        ? index.value : ANY;
+}
+
+/**
+ * Estado persistente por punto del CFG. Las claves de texto son enlaces de
+ * variables; las claves objeto, celdas de regiones, nunca nombres de usuario.
+ */
+export class ReferenceMemory {
+    constructor(parameters, repeated) {
+        this.repeated = repeated;
+        this.regions = new Map();
+        this.inputs = new Map();
+        this.entry = new Map();
+        for (const [position, parameter] of parameters.entries()) {
+            const dimensions = parameter.dimensions?.length ?? 0;
+            // Sin [] un argumento puede seguir siendo un arreglo en el runtime.
+            // El parámetro se conserva para sustituirlo al volver al llamador;
+            // no prueba por sí mismo identidad de dos valores escalares.
+            const name = parameter.identifier.name;
+            const region = { input: true, position, name, dimensions, unique: true };
+            this.inputs.set(name, region);
+            this.entry.set(name, new Set([region]));
+        }
+    }
+
+    allocate(node) {
+        if (!this.regions.has(node)) {
+            this.regions.set(node, { site: node, unique: !this.repeated.has(node) });
+        }
+        return this.regions.get(node);
+    }
+
+    cell(owner, index) {
+        if ((owner.depth ?? 0) >= MAX_DEPTH) return TOP;
+        owner.cells ??= new Map();
+        if (!owner.cells.has(index)) {
+            owner.cells.set(index, {
+                owner, index, depth: (owner.depth ?? 0) + 1,
+                input: owner.input, dimensions: owner.dimensions - 1,
+                unique: owner.unique && index !== ANY
+            });
+        }
+        return owner.cells.get(index);
+    }
+
+    initial(key, state) {
+        if (typeof key === "string" || key.index === ORIGINAL) return NONE;
+        if (key.owner.dimensions > 1) return new Set([key]);
+        const original = state.get(key.owner.cells?.get(ORIGINAL));
+        if (!original) return NONE;
+        // Sólo las celdas implícitas de entrada: las escritas explícitamente
+        // se copiaron en su momento, no se leen del estado posterior.
+        if (original.has(TOP)) return UNKNOWN;
+        return new Set([...original].map(base => base ? this.cell(base, key.index) : null));
+    }
+
+    join(previous, incoming) {
+        if (!previous) return incoming;
+        let result = previous;
+        for (const key of new Set([...previous.keys(), ...incoming.keys()])) {
+            const a = previous.get(key) ?? this.initial(key, previous);
+            const b = incoming.get(key) ?? this.initial(key, incoming);
+            const merged = union(a, b);
+            if (merged !== a) {
+                if (result === previous) result = new Map(previous);
+                result.set(key, merged);
+            }
+        }
+        return result;
+    }
+
+    read(state, owners, index) {
+        let values = new Set();
+        for (const owner of owners) {
+            if (owner === TOP) return UNKNOWN;
+            if (!owner) continue;
+            const key = this.cell(owner, index);
+            if (key === TOP) return UNKNOWN;
+            values = union(values, state.get(key) ?? this.initial(key, state));
+            for (const [i, slot] of owner.cells) {
+                if (i !== ORIGINAL && (index === ANY || i === ANY) && state.has(slot)) {
+                    values = union(values, state.get(slot));
+                }
+            }
+        }
+        return values.size ? values : NONE;
+    }
+
+    store(state, owners, index, value) {
+        for (const owner of owners) {
+            if (!owner || owner === TOP) continue;
+            const key = this.cell(owner, index);
+            if (key === TOP) continue;
+            const strong = single(owners) && index !== ANY;
+            state.set(key, strong ? value : union(state.get(key) ?? this.initial(key, state), value));
+        }
+    }
+
+    // COPIA usa slice(): sólo el contenedor exterior tiene identidad nueva.
+    copy(state, source, node) {
+        const copy = this.allocate(node);
+        const result = new Set([copy]);
+        let originals = new Set();
+        const indexes = new Set();
+        let wildcard = new Set();
+        for (const owner of source) {
+            if (owner === TOP) {
+                wildcard = UNKNOWN;
+                continue;
+            }
+            if (!owner) continue;
+            if (owner.dimensions > 1) originals = union(originals, new Set([owner]));
+            for (const [index, key] of owner.cells ?? []) {
+                if (!state.has(key)) continue;
+                if (index === ORIGINAL) originals = union(originals, state.get(key));
+                else if (index === ANY) wildcard = union(wildcard, state.get(key));
+                else indexes.add(index);
+            }
+        }
+        if (originals.size) this.store(state, result, ORIGINAL, originals);
+        for (const index of indexes) {
+            this.store(state, result, index, this.read(state, source, index));
+        }
+        if (wildcard.size) this.store(state, result, ANY, wildcard);
+        return result;
+    }
+
+    value(state, source, summaries, receiver = false) {
+        const node = unwrapGroup(source);
+        if (typeof node === "string") return state.get(node) ?? NONE;
+        switch (node?.type) {
+            case T.IDENTIFIER:
+                return state.get(node.name) ?? NONE;
+            case T.ACCESS: {
+                let values = state.get(node.identifier.name) ?? NONE;
+                const indexes = receiver ? node.indexes.slice(0, -1) : node.indexes;
+                for (const item of indexes) {
+                    values = this.read(state, values, indexOf(item));
+                }
+                return values;
+            }
+            case T.ARRAY_EXPRESSION: {
+                const result = new Set([this.allocate(node)]);
+                for (const [index, item] of node.elements.entries()) {
+                    const values = this.value(state, item, summaries);
+                    if (values !== NONE) this.store(state, result, index, values);
+                }
+                return result;
+            }
+            case T.FUNCTION_CALL: {
+                const name = node.identifier.name;
+                const argument = i => this.value(state, node.arguments[i], summaries);
+                if (name === "COPIA") return this.copy(state, argument(0), node);
+                if (SAME_CONTAINER.has(name)) return argument(0);
+                const returns = summaries.get(name);
+                if (!returns) {
+                    const builtin = getStandardLibraryDefinition(name);
+                    if (!builtin) return UNKNOWN;
+                    return builtin.returnType === "array" ? new Set([this.allocate(node)]) : NONE;
+                }
+
+                const instantiate = region => {
+                    if (!region) return NONE;
+                    if (region === TOP) return UNKNOWN;
+                    if (region.input) {
+                        return region.owner
+                            ? this.read(state, instantiate(region.owner), region.index)
+                            : argument(region.position);
+                    }
+                    // Al volver, una asignación local nueva no se identifica con
+                    // el sitio del llamador. Su contenido puede haber escapado.
+                    const fresh = new Set([this.allocate(node)]);
+                    this.store(state, fresh, ANY, UNKNOWN);
+                    return fresh;
+                };
+                let result = new Set();
+                for (const ref of returns) result = union(result, instantiate(ref));
+                return result.size ? result : NONE;
+            }
+            default:
+                return NONE;
+        }
+    }
+
+    describe(state, node, summaries, receiver = false, path = []) {
+        const local = new Map(state);
+        let refs = this.value(local, node, summaries, receiver);
+        for (const index of path) refs = this.read(local, refs, index);
+        const names = new Set();
+        const definite = new Set();
+        const parameters = new Set();
+        const only = single(refs);
+        for (const [name, values] of state) {
+            if (typeof name !== "string") continue;
+            if (overlaps(values, refs)) names.add(name);
+            if (only && only === single(values)) definite.add(name);
+        }
+        for (const [name, input] of this.inputs) {
+            if (refs.has(TOP) || refs.has(input)) parameters.add(name);
+        }
+        // Una fila puede escapar a través de un parámetro matriz. Conservar
+        // el camino para instanciarlo sobre el argumento de cada llamada.
+        const rows = [];
+        for (const ref of refs) {
+            if (!ref?.input || !ref.owner) continue;
+            const indexes = [];
+            let input = ref;
+            while (input.owner) {
+                indexes.unshift(input.index);
+                input = input.owner;
+            }
+            rows.push({ position: input.position, indexes });
+        }
+        return { names, definite, parameters, rows };
+    }
+
+    relation(state, left, right, summaries) {
+        const concrete = node => new Set([...this.value(new Map(state), node, summaries)]
+            .filter(region => region?.dimensions !== 0));
+        const a = concrete(left);
+        const b = concrete(right);
+        if (single(a) && single(a) === single(b)) return "must";
+        return overlaps(a, b) ? "may" : "none";
+    }
+
+    assign(state, target, refs, summaries) {
+        if (target?.type === T.IDENTIFIER) {
+            if (refs.size === 1 && refs.has(null)) state.delete(target.name);
+            else state.set(target.name, refs);
+        } else if (target?.type === T.ACCESS) {
+            const name = target.identifier.name;
+            if (!state.has(name) || state.get(name) === NONE) {
+                state.set(name, new Set([this.allocate(target)]));
+            }
+            const owners = this.value(state, target, summaries, true);
+            this.store(state, owners, indexOf(target.indexes.at(-1)), refs);
+        }
+    }
+
+    transfer(block, before, summaries) {
+        const node = block.node;
+        const state = new Map(before);
+        // Las operaciones que reordenan un contenedor no crean filas; sí
+        // pueden desplazar una referencia a otra posición.
+        for (const call of block.astNodes) {
+            if (call.type !== T.FUNCTION_CALL || !SAME_CONTAINER.has(call.identifier.name)) continue;
+            const owners = this.value(state, call.arguments[0], summaries);
+            const name = call.identifier.name;
+            const moved = name === "AGREGA" ? NONE : this.read(state, owners, ANY);
+            const added = name === "AGREGA" || name === "INSER"
+                ? this.value(state, call.arguments.at(-1), summaries) : NONE;
+            this.store(state, owners, ANY, union(moved, added));
+        }
+        if (node?.type === T.ASSIGNMENT) {
+            this.assign(state, node.left, this.value(state, node.right, summaries), summaries);
+        } else if (node?.type === T.READ_STATEMENT) {
+            for (const target of node.identifiers ?? []) this.assign(state, target, NONE, summaries);
+        } else if (node?.type === T.ARRAY_DECLARATION) {
+            this.assign(state, node.identifier, new Set([this.allocate(node)]), summaries);
+        }
+        return state;
+    }
+}
+
+export function analyzeReferenceFlow(graph, summaries) {
+    const memory = new ReferenceMemory(graph.node.parameters ?? [], repeatedSites(graph));
+    const incoming = new Map([[graph.entry, memory.entry]]);
+    const pending = new Set([graph.entry]);
+    let steps = 0;
+    while (pending.size) {
+        // En vez de publicar un punto fijo incompleto, perder precisión.
+        if (++steps > graph.blocks.length * 64) return null;
+        const [id] = pending;
+        pending.delete(id);
+        const block = graph.getBlock(id);
+        const out = memory.transfer(block, incoming.get(id), summaries);
+        for (const { to } of graph.successors(block)) {
+            const previous = incoming.get(to);
+            const merged = memory.join(previous, out);
+            if (merged !== previous) {
+                incoming.set(to, merged);
+                pending.add(to);
+            }
+        }
+    }
+
+    let returns = new Set();
+    for (const block of graph.blocks) {
+        if (!incoming.has(block.id)) continue;
+        if (block.node?.type === T.RETURN_STATEMENT) {
+            const state = new Map(incoming.get(block.id));
+            returns = union(returns, memory.value(state, block.node.expression, summaries));
+        }
+    }
+    if (!returns.size || graph.predecessors(graph.exit).some(edge =>
+        edge.kind !== "return" && incoming.has(edge.from)
+    )) returns = union(returns, NONE);
+    return { memory, incoming, returns };
+}
+
+// Un literal dentro de un ciclo puede crear instancias diferentes en dos
+// vueltas. Compartir sitio de creación permite "may", no demuestra "must".
+function repeatedSites(graph) {
+    const sites = new WeakSet();
+    for (const edge of graph.edges) {
+        if (edge.kind !== "back") continue;
+        const visited = new Set([edge.to]);
+        const pending = [edge.from];
+        while (pending.length) {
+            const id = pending.pop();
+            if (visited.has(id)) continue;
+            visited.add(id);
+            const block = graph.getBlock(id);
+            for (const node of block.astNodes) sites.add(node);
+            for (const pred of graph.predecessors(id)) pending.push(pred.from);
+        }
+        for (const node of graph.getBlock(edge.to).astNodes) sites.add(node);
+    }
+    return sites;
+}

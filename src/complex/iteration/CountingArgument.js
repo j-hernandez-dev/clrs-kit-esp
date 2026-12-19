@@ -167,7 +167,7 @@ function conjunctionAtoms(condition) {
 /**
  * `no M[v]` o `M[v] == FALSO`: el acceso con un índice que es una variable.
  */
-function unmarkedAccess(atom) {
+export function unmarkedAccess(atom) {
     let access = null;
 
     if (atom?.type === NodeTypes.LOGICAL_NOT) {
@@ -303,7 +303,7 @@ function onlyMarkedInLoop(array, loop) {
  * Arreglo local creado con un literal que nunca se nombra sin índice (salvo
  * en `retornar M`): ningún otro nombre ni otra función lo comparte.
  */
-function isPrivateArray(array, functionNode) {
+export function isPrivateArray(array, functionNode) {
     if ((functionNode.parameters ?? []).some(parameter =>
         parameter.identifier?.name === array
     )) {

@@ -11,6 +11,10 @@ export default function ScenarioSection({
     scenario,
     onNavigate
 }) {
+    const proofEvidence = scenario.conclusion?.proof?.evidence.filter(
+        line => !scenario.recurrence?.evidence.includes(line)
+    ) ?? [];
+
     return (
         <section
             className={`scenario-card ${scenario.name}`}
@@ -95,17 +99,11 @@ export default function ScenarioSection({
                             </dd>
                         </div>
                     </dl>
-                    {scenario.conclusion.proof
-                        .evidence.length > 0 && (
+                    {proofEvidence.length > 0 && (
                         <ul className="condition-list">
-                            {scenario.conclusion
-                                .proof.evidence.map(
-                                    evidence => (
-                                        <li key={evidence}>
-                                            {evidence}
-                                        </li>
-                                    )
-                                )}
+                            {proofEvidence.map(evidence => (
+                                <li key={evidence}>{evidence}</li>
+                            ))}
                         </ul>
                     )}
                 </details>
@@ -140,15 +138,15 @@ export default function ScenarioSection({
                             Resolución de la recurrencia
                         </span>
                         <small>
-                            {scenario.recurrence.tight
-                                ? "ajustada"
-                                : "cota superior"}
+                            {scenario.recurrence.status === "unsupported"
+                                ? "no resuelta"
+                                : scenario.recurrence.tight
+                                    ? "ajustada"
+                                    : "cota superior"}
                         </small>
                     </summary>
                     <div className="scenario-meta">
-                        Método: {recurrenceMethodLabel(
-                            scenario.recurrence.method
-                        )}
+                        Método: {scenario.recurrence.methodLabel ?? "no especificado"}
                     </div>
                     {scenario.recurrence.evidence.length > 0 && (
                         <ul className="condition-list">
@@ -232,6 +230,15 @@ export default function ScenarioSection({
                                     <span>
                                         {reason.message}
                                     </span>
+                                    {reason.location?.startLine > 0 && (
+                                        <button
+                                            type="button"
+                                            className="trace-function"
+                                            onClick={() => onNavigate(reason.location)}
+                                        >
+                                            Ir a la línea {reason.location.startLine}
+                                        </button>
+                                    )}
                                 </li>
                             )
                         )}
@@ -341,6 +348,7 @@ function BoundSide({ label, side }) {
                     {side.from === "worst"
                         ? "(del peor caso)"
                         : "(del mejor caso)"}
+                    {side.conditions.length > 0 && " si: " + side.conditions.join("; ")}
                 </small>
             )}
         </span>
@@ -388,21 +396,6 @@ export function statusLabel(status) {
             return "Parcial";
         default:
             return "No determinado";
-    }
-}
-
-function recurrenceMethodLabel(method) {
-    switch (method) {
-        case "factorial-product":
-            return "producto factorial";
-        case "generalized-factorial-product":
-            return "producto factorial generalizado";
-        case "quasi-polynomial-product":
-            return "producto cuasipolinomial";
-        case "mixed-reduction-upper-bound":
-            return "mayoración de reducciones mixtas";
-        default:
-            return method ?? "no especificado";
     }
 }
 

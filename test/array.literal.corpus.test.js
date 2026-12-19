@@ -85,6 +85,7 @@ test("cada evidencia de arreglos forma parte del cierre de publicación", async 
         "test:corpus:integrity",
         "pretest:unit",
         "test:unit",
+        "test:complexity",
         "test:broker95:learning"
     ].map(name => manifest.scripts[name]).join(" ");
 

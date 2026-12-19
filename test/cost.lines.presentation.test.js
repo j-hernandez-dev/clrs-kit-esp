@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 
 import { CLRSCostDecorator } from "../extension/providers/DecoratorProvider.js";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
+import { summarizeComplexityCoverage } from "../src/complex/coverage/index.js";
 import { ComplexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 import { presentCostLines } from "../src/complex/report/CostLinePresentation.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { complexityReferenceCatalog } from "./fixtures/complexity-reference-catalog.js";
+import { complexityVariantsCatalog } from "./fixtures/complexity-variants-catalog.js";
 
 const INSERTION = [
     "INSERCION(A[])",
@@ -156,16 +158,16 @@ test("en quicksort, el si recursivo toma el orden de la función y las llamadas 
 
 test("un resultado condicionado conserva sus condiciones en línea", () => {
     const lines = byLine(presentCostLines(analyze([
-        "MINIMO(n, m)",
+        "MINIMO(n, m, k)",
         "    c = 0",
-        "    para i = 1 hasta MIN(n, m)",
+        "    para i = 1 hasta MIN(n, m + k)",
         "        c = c + 1",
         "    retornar c"
     ])));
 
-    assert.equal(lines.get(0).text, "Θ(n) [m - n >= 0]");
-    assert.equal(lines.get(2).text, "Θ(n) [m - n >= 0]");
-    assert.match(lines.get(2).hover, /Condiciones: m - n >= 0/u);
+    assert.equal(lines.get(0).text, "Θ(n) [k + m - n >= 0]");
+    assert.equal(lines.get(2).text, "Θ(n) [k + m - n >= 0]");
+    assert.match(lines.get(2).hover, /Condiciones: k \+ m - n >= 0/u);
 });
 
 test("lo desconocido se muestra como ? con un código breve y su motivo", () => {
@@ -205,12 +207,37 @@ test("el decorador adjunta la explicación como hover de cada costo", () => {
     assert.match(decorations[0].hoverMessage.value, /\*\*INSERCION\*\*/u);
 });
 
-test("el costo en línea de la cabecera coincide con el informe en todo el catálogo", () => {
+test("cobertura, informe y cabecera conservan la misma afirmación en referencias y variantes", () => {
     const builder = new ComplexityReportBuilder();
 
-    for (const entry of complexityReferenceCatalog) {
+    for (const entry of [...complexityReferenceCatalog, ...complexityVariantsCatalog]) {
         const report = analyze(entry.source.split("\n"));
         const functions = builder.build(report).functions;
+        const target = functions.find(item => item.name === entry.functionName);
+        const coverage = summarizeComplexityCoverage({
+            report, functionName: entry.functionName, scenario: "both"
+        }).functions.find(item => item.name === entry.functionName);
+        assert.ok(target && coverage, entry.id);
+        for (const name of ["best", "worst"]) {
+            const details = coverage.scenarios[name];
+            const { conclusion, asymptotic } = target[name];
+            const label = `${entry.id}/${name}`;
+            assert.equal(asymptotic.notation, details.notation, label);
+            assert.deepEqual(asymptotic.conditions, details.conditions, label);
+            assert.equal(
+                conclusion.operator === "Θ" && !conclusion.conditional,
+                details.outcome === "exact",
+                label
+            );
+            if (details.outcome === "upper-bound") {
+                assert.equal(conclusion.operator, "O", label);
+            } else if (details.outcome === "lower-bound") {
+                assert.equal(conclusion.operator, "Ω", label);
+            } else if (details.notation === "O(?)") {
+                assert.equal(conclusion.kind, "unknown", label);
+                assert.equal(conclusion.proof.verified, false, label);
+            }
+        }
         const lines = presentCostLines(report)
             .filter(line => line.kind === "function");
 

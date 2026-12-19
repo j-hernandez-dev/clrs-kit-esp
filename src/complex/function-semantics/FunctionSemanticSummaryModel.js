@@ -11,6 +11,7 @@ import {
     scaleAffine
 } from "../recurrence/AffineExpression.js";
 import { FactContext } from "../scenario/FactContext.js";
+import { commonReturn, compatibleReturns, constraintFacts } from "./CallBindings.js";
 import { EXIT_VALUE_CALL } from "../asymptotic/ExitValueElimination.js";
 import {
     CostExpressionFactory as Cost
@@ -62,7 +63,8 @@ export class FunctionSemanticSummaryModel {
     }
 
     resolveCall(name, args, options = {}) {
-        return this.resolve(name, args, new Set()) ??
+        const facts = FactContext.empty().withInequalities((options.constraints ?? []).flatMap(item => constraintFacts(item)));
+        return this.resolve(name, args, new Set(), facts) ??
             this.resolveRange(name, args, options);
     }
 
@@ -87,7 +89,7 @@ export class FunctionSemanticSummaryModel {
             ])
         );
         const context = FactContext.empty().withInequalities(
-            constraints.flatMap(constraintFacts)
+            constraints.flatMap(item => constraintFacts(item))
         );
         const instantiate = affine => {
             let result = { coefficients: {}, constant: affine.constant };
@@ -145,7 +147,7 @@ export class FunctionSemanticSummaryModel {
         });
     }
 
-    resolve(name, args, active) {
+    resolve(name, args, active, facts = FactContext.empty()) {
         const summary = this.get(name);
 
         if (
@@ -168,7 +170,9 @@ export class FunctionSemanticSummaryModel {
                 args[index]
             ])
         );
-        const returned = summary.returns.map(item =>
+        const feasible = compatibleReturns(summary, args, facts);
+        if (!feasible.length) return null;
+        const returned = feasible.map(item =>
             evaluateAbstractCostExpression(
                 item.expression,
                 {
@@ -181,12 +185,15 @@ export class FunctionSemanticSummaryModel {
                         callee,
                         callArgs,
                         callExpression,
-                        nextActive
+                        nextActive,
+                        facts
                     )
                 }
             )
         );
 
+        const common = commonReturn(summary, args, facts, feasible, returned);
+        if (common) return common;
         return joinAbstractValues(
             returned,
             Cost.call(
@@ -202,7 +209,8 @@ export class FunctionSemanticSummaryModel {
         name,
         args,
         expression,
-        active
+        active,
+        facts
     ) {
         const definition =
             getStandardLibraryDefinition(name);
@@ -215,7 +223,7 @@ export class FunctionSemanticSummaryModel {
             );
         }
 
-        return this.resolve(name, args, active);
+        return this.resolve(name, args, active, facts);
     }
 
     isUsable(summary, active = new Set()) {
@@ -231,7 +239,7 @@ export class FunctionSemanticSummaryModel {
 
         return summary.dependencies.every(name => {
             if (getStandardLibraryDefinition(name) != null) {
-                return true;
+                return !["AGREGA", "INSER", "ELIM", "INVER", "ORDENA"].includes(name);
             }
 
             const dependency = this.get(name);
@@ -276,36 +284,4 @@ function affineToCost(affine) {
     }
 
     return terms.length === 1 ? terms[0] : Cost.sum(terms);
-}
-
-/**
- * Hechos afines de una restricción de camino (`p < r` da `r - p > 0`).
- */
-function constraintFacts(constraint) {
-    const left = affineFromCostExpression(constraint.left);
-    const right = affineFromCostExpression(constraint.right);
-
-    if (left == null || right == null) {
-        return [];
-    }
-
-    const difference = addAffine(left, scaleAffine(right, -1));
-
-    switch (constraint.operator) {
-        case ">":
-            return [{ affine: difference, strict: true }];
-        case ">=":
-            return [{ affine: difference, strict: false }];
-        case "<":
-            return [{ affine: scaleAffine(difference, -1), strict: true }];
-        case "<=":
-            return [{ affine: scaleAffine(difference, -1), strict: false }];
-        case "==":
-            return [
-                { affine: difference, strict: false },
-                { affine: scaleAffine(difference, -1), strict: false }
-            ];
-        default:
-            return [];
-    }
 }

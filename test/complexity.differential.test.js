@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
     checkRandomProgram,
+    DIFFERENTIAL_INPUTS,
     generateRandomProgram,
     generateRandomRecursiveProgram
 } from "./support/RandomProgramDifferential.js";
@@ -41,6 +42,9 @@ test("las recursiones aleatorias tienen afirmaciones contrastables", () => {
 
 test("ningún programa aleatorio contradice lo que afirma el analizador", () => {
     for (const result of [...results, ...recursive]) {
+        assert.deepEqual(result.errors, [], `Error de ejecución en la semilla ${result.program.seed}`);
+        assert.equal(result.checked + result.inconclusive.length + result.findings.length,
+            result.claims.length * DIFFERENTIAL_INPUTS.length);
         assert.deepEqual(
             result.findings.map(finding =>
                 `${finding.claim?.scenario ?? ""} ${finding.claim?.notation ?? ""} · ${finding.family}: ${finding.reason}`
@@ -49,4 +53,14 @@ test("ningún programa aleatorio contradice lo que afirma el analizador", () => 
             `Semilla ${result.program.seed}:\n${result.program.source}`
         );
     }
+});
+
+test("el muestreo contrasta familias reales y no suma abstenciones a los aciertos", () => {
+    for (const group of [results, recursive]) {
+        const attempted = group.reduce((sum, row) => sum + row.claims.length * DIFFERENTIAL_INPUTS.length, 0);
+        const checked = group.reduce((sum, row) => sum + row.checked, 0);
+        assert.ok(checked >= attempted * 0.8, `Sólo ${checked} de ${attempted} contrastes completos.`);
+    }
+    const trial = results.find(row => row.program.seed === 37);
+    assert.ok(trial.inconclusive.some(item => item.code === "unstable-growth"));
 });

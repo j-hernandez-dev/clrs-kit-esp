@@ -1,4 +1,5 @@
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
+import { enumerationOrder } from "../recurrence/EnumerationTree.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { createUnknownOrder, formatOrder } from "./AsymptoticOrder.js";
 import { composeAsymptoticOrder } from "./AsymptoticOrderComposer.js";
@@ -675,7 +676,8 @@ export function resolveRecursiveScenario({
                 if (
                     scenario ===
                         FunctionCostScenario.WORST &&
-                    recurrence.order.known
+                    recurrence.order.known && !definition.recurrenceScenario?.euclidean &&
+                    !definition.recurrenceScenario?.enumeration
                 ) {
                     attachWitnessWorstOrder(
                         definition,
@@ -716,6 +718,9 @@ export function resolveRecursiveScenario({
         );
     }
 
+    if (abstractOrder.known && definition.recurrenceScenario?.enumeration) {
+        return enumerationOrder(definition.recurrenceScenario.enumeration, instantiation.bindings);
+    }
     if (!abstractOrder.known) {
         return abstractOrder;
     }
@@ -778,10 +783,11 @@ function attachWitnessWorstOrder(
     const orders = [];
 
     for (const oracle of oracles) {
-        // Un testigo ordenado no sobrevive a las escrituras: la llamada
-        // recursiva podría recibir un arreglo que ya no está ordenado. Los
-        // constantes sí (sus arreglos sólo reciben copias de la constante).
-        if (oracle.id.startsWith("orden-")) {
+        // Una llamada puede recibir datos reordenados o un tamaño distinto.
+        // Sin demostrar que conserva la misma familia sólo se reutilizan los
+        // testigos constantes, no los ordenados ni los dependientes del tamaño.
+        if (oracle.id.startsWith("orden-") || oracle.id.startsWith("familia-") ||
+            oracle.id.startsWith("state-")) {
             continue;
         }
 

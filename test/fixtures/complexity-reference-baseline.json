@@ -2,26 +2,26 @@
   "version": 1,
   "summary": {
     "entries": 83,
-    "thetaBoth": 72,
-    "thetaBothPercent": 86.7,
+    "thetaBoth": 77,
+    "thetaBothPercent": 92.8,
     "scenarios": {
       "best": {
-        "theta": 77,
+        "theta": 82,
         "upper-tight": 0,
-        "upper-loose": 3,
-        "lower": 2,
+        "upper-loose": 0,
+        "lower": 1,
         "conditional": 0,
-        "unknown": 1,
+        "unknown": 0,
         "unverifiable": 0,
         "unsound": 0
       },
       "worst": {
-        "theta": 72,
-        "upper-tight": 7,
-        "upper-loose": 1,
+        "theta": 77,
+        "upper-tight": 4,
+        "upper-loose": 0,
         "lower": 0,
         "conditional": 0,
-        "unknown": 3,
+        "unknown": 2,
         "unverifiable": 0,
         "unsound": 0
       }
@@ -432,9 +432,9 @@
         "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(n^2)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "staircase-search": {
@@ -451,9 +451,9 @@
     },
     "knapsack-01": {
       "best": {
-        "outcome": "lower-bound",
+        "outcome": "exact",
         "notation": "O(n + W)",
-        "classification": "lower"
+        "classification": "theta"
       },
       "worst": {
         "outcome": "unknown",
@@ -727,38 +727,38 @@
     },
     "sieve-of-eratosthenes": {
       "best": {
-        "outcome": "upper-bound",
-        "notation": "O(n log n)",
-        "classification": "upper-loose"
+        "outcome": "exact",
+        "notation": "O(n log log n)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
-        "notation": "O(n log n)",
-        "classification": "upper-loose"
+        "outcome": "exact",
+        "notation": "O(n log log n)",
+        "classification": "theta"
       }
     },
     "iterative-gcd": {
       "best": {
-        "outcome": "upper-bound",
-        "notation": "O(log b)",
-        "classification": "upper-loose"
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(log b)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "recursive-gcd": {
       "best": {
-        "outcome": "upper-bound",
-        "notation": "O(log n)",
-        "classification": "upper-loose"
+        "outcome": "exact",
+        "notation": "O(1)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "upper-bound",
+        "outcome": "exact",
         "notation": "O(log n)",
-        "classification": "upper-tight"
+        "classification": "theta"
       }
     },
     "recursive-factorial": {
@@ -1015,14 +1015,14 @@
     },
     "permutations": {
       "best": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n · (n - k)!)",
+        "classification": "theta"
       },
       "worst": {
-        "outcome": "unknown",
-        "notation": "O(?)",
-        "classification": "unknown"
+        "outcome": "exact",
+        "notation": "O(n · (n - k)!)",
+        "classification": "theta"
       }
     }
   }

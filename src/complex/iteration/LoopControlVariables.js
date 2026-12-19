@@ -1,75 +1,14 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { comparisonFor } from "../ir/SemanticExpression.js";
 
-export const COMPARISON_INVERSE =
-    Object.freeze({
-        "<": ">",
-        "<=": ">=",
-        ">": "<",
-        ">=": "<=",
-        "!=": "!="
-    });
+export { COMPARISON_INVERSE, unwrapGroup } from "../ir/SemanticExpression.js";
 
-
-export function normalizeCondition(
-    condition,
-    variable
-) {
-    const expression =
-        unwrapGroup(condition);
-
-    if (
-        expression?.type !==
-            NodeTypes.BINARY_EXPRESSION ||
-        !Object.hasOwn(
-            COMPARISON_INVERSE,
-            expression.operator
-        )
-    ) {
+export function normalizeCondition(condition, variable) {
+    const relation = comparisonFor(condition, variable);
+    if (relation == null || collectIdentifierNames(relation.bound).has(variable)) {
         return null;
     }
-
-    const leftIsControl =
-        identifierName(
-            unwrapGroup(
-                expression.left
-            )
-        ) === variable;
-    const rightIsControl =
-        identifierName(
-            unwrapGroup(
-                expression.right
-            )
-        ) === variable;
-
-    if (
-        leftIsControl ===
-        rightIsControl
-    ) {
-        return null;
-    }
-
-    const bound =
-        leftIsControl
-            ? expression.right
-            : expression.left;
-
-    if (
-        collectIdentifierNames(
-            bound
-        ).has(variable)
-    ) {
-        return null;
-    }
-
-    return {
-        operator:
-            leftIsControl
-                ? expression.operator
-                : COMPARISON_INVERSE[
-                    expression.operator
-                ],
-        bound
-    };
+    return relation;
 }
 
 export function boundChanges(
@@ -118,20 +57,6 @@ export function identifierName(node) {
             ? node.name
             : null
     );
-}
-
-export function unwrapGroup(node) {
-    let current = node;
-
-    while (
-        current?.type ===
-        NodeTypes.GROUP_EXPRESSION
-    ) {
-        current =
-            current.expression;
-    }
-
-    return current;
 }
 
 export function collectIdentifierNames(

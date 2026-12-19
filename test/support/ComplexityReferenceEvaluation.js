@@ -12,10 +12,7 @@
  * Lo usan `test/complexity.reference.test.js` y
  * `scripts/complexity/report-reference-catalog.mjs`.
  */
-import { CostAnalysisVisitor } from "../../src/complex/CostAnalysisVisitor.js";
-import { summarizeComplexityCoverage } from "../../src/complex/coverage/index.js";
-import { parseSource } from "../../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
+import { analyzeCoverageCase } from "./ComplexityAnalysis.js";
 import {
     compareAsymptoticGrowth,
     parseAsymptoticNotation,
@@ -58,8 +55,8 @@ const CLASSIFICATION_LABELS = Object.freeze({
 /**
  * @param {ReturnType<typeof import("../fixtures/complexity-reference-catalog.js")["complexityReferenceCatalog"][number]>} entry
  */
-export async function evaluateReferenceEntry(entry) {
-    const report = analyze(entry.source);
+export async function evaluateReferenceEntry(entry, options) {
+    const { summary, termination } = analyzeCoverageCase({ ...entry, scenario: "both" }, options);
     const compiled = await compileMeasuredFunction(
         entry.source,
         entry.functionName
@@ -70,7 +67,7 @@ export async function evaluateReferenceEntry(entry) {
         scenarios[scenario] = await evaluateScenario({
             entry,
             scenario,
-            report,
+            summary,
             compiled
         });
     }
@@ -79,6 +76,7 @@ export async function evaluateReferenceEntry(entry) {
         id: entry.id,
         name: entry.name,
         family: entry.family,
+        termination,
         functionName: entry.functionName,
         targetBlock: entry.targetBlock,
         knownUnsound: entry.knownUnsound,
@@ -86,12 +84,12 @@ export async function evaluateReferenceEntry(entry) {
     });
 }
 
-export async function evaluateReferenceCatalog(catalog) {
+export async function evaluateReferenceCatalog(catalog, options) {
     const results = [];
 
     for (const entry of catalog) {
         try {
-            results.push(await evaluateReferenceEntry(entry));
+            results.push(await evaluateReferenceEntry(entry, options));
         } catch (error) {
             throw new Error(
                 `No se pudo evaluar la entrada ${entry.id}: ${error.message}`,
@@ -228,39 +226,64 @@ export function classificationLabel(value) {
 
 // ---------------------------------------------------------------------------
 
-function analyze(source) {
-    const { ast } = parseSource(source);
-
-    new SemanticAnalyzer().analyze(ast);
-
-    return new CostAnalysisVisitor().costAnalysis(ast);
+export function measurementProfiles(entry, scenario, fixedSize = entry.sizes?.[0]) {
+    const input = entry.inputs[scenario];
+    const profiles = [{ name: "joint", input, variables: entry.variables }];
+    const dimensions = entry.domain?.dimensions ?? [];
+    if (dimensions.length > 1) {
+        for (const axis of dimensions) {
+            const variables = size => Object.fromEntries(dimensions.map(name =>
+                [name, name === axis ? size : fixedSize]
+            ));
+            profiles.push({
+                name: axis,
+                input: size => input(...Object.values(variables(size))),
+                variables
+            });
+        }
+    }
+    return profiles;
 }
 
-async function evaluateScenario({ entry, scenario, report, compiled }) {
+// No promediar los perfiles: una diagonal compatible no compensa una
+// contradicción fuera de ella. Un perfil sin evidencia tampoco certifica Θ.
+function aggregate(profiles, key) {
+    const profile = profiles.find(item => item[key].verdict === "contradiction") ??
+        profiles.find(item => item[key].verdict === "unverifiable");
+    if (!profile) {
+        return profiles[0][key];
+    }
+    const result = profile[key];
+    return { ...result, reason: `[${profile.name}] ${result.reason}` };
+}
+
+async function evaluateScenario({ entry, scenario, summary, compiled }) {
     const expectedText = entry.expected[scenario];
     const expected = parseAsymptoticNotation(expectedText);
-    const claim = readClaim(report, entry.functionName, scenario);
-    const measurements = await measureSteps(compiled, {
-        sizes: entry.sizes,
-        input: entry.inputs[scenario]
-    });
-    const catalogCheck = checkGrowth({
-        measurements,
-        notation: expected,
-        variables: entry.variables,
-        direction: "tight"
-    });
-    const claimCheck = checkClaim({ claim, measurements, entry });
+    const claim = readClaim(summary, entry.functionName, scenario);
+    const profiles = [];
+    for (const { name, input, variables } of measurementProfiles(entry, scenario)) {
+        const measurements = await measureSteps(compiled, { sizes: entry.sizes, input });
+        profiles.push(Object.freeze({
+            name,
+            measurements,
+            catalogCheck: checkGrowth({ measurements, notation: expected, variables, direction: "tight" }),
+            claimCheck: checkClaim({ claim, measurements, variables })
+        }));
+    }
+    const catalogCheck = aggregate(profiles, "catalogCheck");
+    const claimCheck = aggregate(profiles, "claimCheck");
     const symbolic = compareClaim({ claim, expected, entry });
 
     return Object.freeze({
         expected: expectedText,
         claim,
-        measurements,
+        measurements: profiles[0].measurements,
+        profiles: Object.freeze(profiles),
         catalogCheck,
         claimCheck,
         symbolic,
-        classification: classify({ claim, claimCheck, symbolic })
+        classification: classify({ claim, claimCheck, catalogCheck, symbolic })
     });
 }
 
@@ -268,12 +291,7 @@ async function evaluateScenario({ entry, scenario, report, compiled }) {
  * Conclusión del analizador para la función y el escenario, tal como la
  * resume la matriz de cobertura existente.
  */
-function readClaim(report, functionName, scenario) {
-    const summary = summarizeComplexityCoverage({
-        report,
-        functionName,
-        scenario
-    });
+function readClaim(summary, functionName, scenario) {
     const details = summary.functions.find(item =>
         item.name === functionName
     )?.scenarios[scenario];
@@ -306,16 +324,16 @@ function claimDirection(claim) {
     }
 }
 
-function checkClaim({ claim, measurements, entry }) {
+function checkClaim({ claim, measurements, variables }) {
     if (claim.outcome === "non-terminating") {
         const terminated = measurements.every(item => item.status === "returned");
 
         return {
-            verdict: terminated ? "contradiction" : "consistent",
+            verdict: terminated ? "contradiction" : "unverifiable",
             ratio: Number.NaN,
             reason: terminated
                 ? "El analizador afirma no terminación, pero todas las ejecuciones terminaron."
-                : null
+                : "El agotamiento del presupuesto o un error no demuestran no terminación."
         };
     }
 
@@ -333,7 +351,7 @@ function checkClaim({ claim, measurements, entry }) {
     return checkGrowth({
         measurements,
         notation,
-        variables: entry.variables,
+        variables,
         direction
     });
 }
@@ -342,17 +360,17 @@ function compareClaim({ claim, expected, entry }) {
     const notation = tryParseAsymptoticNotation(claim.notation);
 
     if (notation == null || claimDirection(claim) == null) {
-        return { comparison: null, difference: Number.NaN };
+        return { comparison: null, relation: "not-applicable" };
     }
 
-    return compareAsymptoticGrowth(
-        notation,
-        expected,
-        entry.variables
-    );
+    return compareAsymptoticGrowth(notation, expected, entry.domain);
 }
 
-function classify({ claim, claimCheck, symbolic }) {
+function classify({ claim, claimCheck, catalogCheck, symbolic }) {
+    if (catalogCheck.verdict !== "consistent" || claimCheck.verdict === "unverifiable") {
+        return ReferenceClassification.UNVERIFIABLE;
+    }
+
     if (claim.outcome === "non-terminating") {
         return claimCheck.verdict === "contradiction"
             ? ReferenceClassification.UNSOUND
@@ -370,6 +388,12 @@ function classify({ claim, claimCheck, symbolic }) {
     }
 
     if (claimCheck.verdict === "contradiction") {
+        return ReferenceClassification.UNSOUND;
+    }
+
+    // Se han refutado ambas inclusiones en el dominio independiente.
+    // Una hipótesis adicional podría restringirlo: no inventarla ni negarla.
+    if (symbolic.relation === "incomparable" && claim.conditions.length === 0 && claim.outcome !== "conditional") {
         return ReferenceClassification.UNSOUND;
     }
 

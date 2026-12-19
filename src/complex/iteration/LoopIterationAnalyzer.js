@@ -1,6 +1,7 @@
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { createIterationAnalysis, IterationProgression } from "./IterationAnalysis.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { semanticGuard } from "../ir/SemanticExpression.js";
 import { analyzeRelationalLoop } from "./RelationalLoopAnalysis.js";
 import { analyzeRankingLoop } from "./RankingAnalysis.js";
 import { euclideanLoopDivisor } from "../recurrence/EuclideanReduction.js";
@@ -159,7 +160,11 @@ export class LoopIterationAnalyzer {
      * Si el análisis estructural no reconoce el ciclo, se intenta con una
      * función de rango sobre todos sus caminos.
      */
-    analyzeWhile(node, resolver, options = {}) {
+    analyzeWhile(source, resolver, options = {}) {
+        // Los solvers ven la misma guarda. El modelo y el costo se indexan
+        // por el ciclo fuente, sin perder su cuerpo ni su ubicación.
+        const condition = semanticGuard(source.condition);
+        const node = condition === source.condition ? source : { ...source, condition };
         const structural = this.analyzeWhileStructure(node, resolver, options);
 
         if (
@@ -172,7 +177,8 @@ export class LoopIterationAnalyzer {
         const ranking = analyzeRankingLoop(
             node,
             name => entryValue(name, resolver),
-            name => resolver.getAbstract(name)?.interval ?? null
+            name => resolver.getAbstract(name)?.interval ?? null,
+            atom => evaluateBooleanCondition(atom, resolver)
         );
 
         if (ranking == null) {
@@ -194,11 +200,11 @@ export class LoopIterationAnalyzer {
                 assumptions: ranking.assumptions,
                 pathAnalysis: structural.pathAnalysis,
                 terminationEvidence: [
-                    ranking.kind === "additive"
+                    ranking.composition?.evidence ?? (ranking.kind === "additive" || ranking.kind === "stepped"
                         ? "Una combinación de las holguras de la guarda baja al menos 1 en cada camino que continúa."
                         : ranking.kind === "halving"
                             ? "La holgura de la guarda queda en a lo más la mitad en cada camino que continúa."
-                            : "La variable de control al menos se duplica en cada camino y la guarda la acota."
+                            : "La variable de control al menos se duplica en cada camino y la guarda la acota.")
                 ],
                 ranking
             }),
@@ -270,6 +276,15 @@ export class LoopIterationAnalyzer {
             conditionValue === true &&
             !conditionChanges
         ) {
+            if (bodyPaths.overflow || bodyPaths.unknownPaths > 0) {
+                return createUnknownIteration(
+                    node,
+                    bodyPaths.overflow ? "CLRS_ITERATION_UPDATE_PATH_LIMIT" : "CLRS_ITERATION_UPDATE_NOT_FOUND",
+                    "No se pudo descartar una salida del ciclo en todos los caminos.",
+                    null,
+                    { pathAnalysis: bodyPaths }
+                );
+            }
             const conditional =
                 bodyPaths.hasEarlyExit;
             const code =
@@ -492,6 +507,11 @@ export class LoopIterationAnalyzer {
                 continue;
             }
 
+            if (atom === atoms[0]) {
+                const shared = sharedControlBound(node, atoms, partial, resolver);
+                if (shared) return shared;
+            }
+
             return createIterationAnalysis({
                 ...partial,
                 exact: false,
@@ -663,6 +683,37 @@ function entryValue(name, resolver) {
         expression.kind === CostExpressionKind.UNKNOWN
         ? null
         : expression;
+}
+
+// i < n y i < m es i < min(n, m), no un recorrido de n vueltas.
+// Reutilizar la progresión con el límite conjunto: también corrige la
+// trayectoria y el valor de salida, no sólo la notación del informe.
+function sharedControlBound(node, atoms, first, resolver) {
+    const { variable, transition, pathAnalysis } = first;
+    const operator = transition?.condition.operator;
+    if (!variable || !["<", "<="].includes(operator) || !first.tight ||
+        first.progression !== IterationProgression.ADDITIVE || first.counting ||
+        transition.update.piecewise || pathAnalysis?.hasEarlyExit) return null;
+
+    const writes = collectWrittenNames(node.body);
+    const bounds = [];
+    for (const atom of atoms) {
+        const relation = normalizeCondition(atom, variable);
+        if (relation?.operator !== operator || boundChanges(relation.bound, writes)) return null;
+        const { bound } = relation;
+        // Sólo lecturas puras. No eliminar una guarda con efectos, un
+        // elemento de arreglo, otra variable de control o un límite móvil.
+        if (bound.type !== NodeTypes.IDENTIFIER &&
+            !(bound.type === NodeTypes.FUNCTION_CALL && identifierName(bound.identifier) === "LONG" &&
+                bound.arguments.length === 1 && bound.arguments[0].type === NodeTypes.IDENTIFIER)) return null;
+        bounds.push(resolver.resolveAbstract(bound).expression);
+    }
+    const combined = analyzeProgression({
+        node, variable, condition: { operator }, update: transition.update,
+        start: transition.start, bound: Cost.minimum(bounds),
+        pathAnalysis, updates: first.updates
+    });
+    return combined.kind === "unknown" ? null : combined;
 }
 
 function conjunctionAtoms(condition) {

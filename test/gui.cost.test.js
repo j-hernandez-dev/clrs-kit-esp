@@ -206,7 +206,7 @@ test("GUI costos: temas, ayuda y retorno GUI opaco mantienen el contrato", () =>
 test("GUI costos: costo de argumentos anidados y regresión de programas sin GUI", () => {
     const report = single('ETIQUETA("e", MAYUS(texto))', "texto");
     assert.equal(notation(report), "O(?)");
-    assert.match(JSON.stringify(report.statementsCost[0].costExpression), /"name":"n"/);
+    assert.match(report.statementsCost[0].expression, /LONG\(texto\)/u);
     const plain = single('para i = 1 hasta n\n    escribir i', "n");
     assert.equal(plain.guiCostModel, undefined);
     assert.equal(notation(plain), "O(n)");

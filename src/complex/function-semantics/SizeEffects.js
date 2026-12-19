@@ -1,9 +1,11 @@
+import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
+import { analyzeReferences } from "../control-flow/ReferenceAnalysis.js";
 import {
     assignedVariables,
     factSymbols,
     lengthSymbol,
-    mayGrowArray,
     subtractAffine,
     symbolAffine
 } from "../scenario/FactContext.js";
@@ -11,7 +13,9 @@ import { inferReturnRange } from "./ReturnRange.js";
 import {
     callMayGrow,
     createFactEnvironment,
-    instantiateAffine
+    instantiateAffine,
+    resizesFirstArgument,
+    writeMayGrow
 } from "../scenario/FactTransfer.js";
 
 /**
@@ -25,7 +29,7 @@ import {
  * Se calcula como el mayor punto fijo: una recursión que sólo escribe
  * elementos (quicksort, ordenamiento por mezcla) conserva las longitudes.
  */
-const READ_ONLY = new Set(["LONG"]);
+const READ_ONLY = new Set(["LONG", "COPIA"]);
 const MAX_EFFECT_ROUNDS = 8;
 const SHIFTS = [-1, 0, 1];
 
@@ -49,7 +53,7 @@ const SHIFTS = [-1, 0, 1];
  *
  * @returns {Map<string, { parameters: string[], arrays: Map<string, { grows: boolean, bounds: object[] }> }>}
  */
-export function arrayEffects(ast) {
+export function arrayEffects(ast, references = analyzeReferences(ast)) {
     const functions = (ast?.statements ?? [])
         .filter(statement => statement.type === NodeTypes.FUNCTION_DECLARATION)
         .filter(node => node.identifier?.name != null);
@@ -70,7 +74,7 @@ export function arrayEffects(ast) {
         const next = new Map(
             functions.map(node => [
                 node.identifier.name,
-                summarizeEffects(node, effects, returnRanges)
+                summarizeEffects(node, effects, returnRanges, references)
             ])
         );
 
@@ -100,6 +104,7 @@ function emptyEffect(node) {
             .map(parameter => parameter.identifier?.name)
             .filter(Boolean),
         arrays: new Map(),
+        rows: [],
         variants: []
     };
 }
@@ -119,8 +124,8 @@ function arrayParameters(node) {
  * PARTICION(A, p, r) con `p > r` escribe en `A[p]`, pero con `p ≤ r` todas
  * sus escrituras quedan en `[p, r]`.
  */
-function summarizeEffects(node, effects, returnRanges) {
-    const general = summarizeWith(node, effects, [], returnRanges);
+function summarizeEffects(node, effects, returnRanges, references) {
+    const general = summarizeWith(node, effects, [], returnRanges, references);
     const variants = [];
 
     if ([...general.arrays.values()].some(writes => writes.grows)) {
@@ -137,7 +142,7 @@ function summarizeEffects(node, effects, returnRanges) {
                         affine: subtractAffine(symbolAffine(second), symbolAffine(first)),
                         strict
                     }];
-                    const variant = summarizeWith(node, effects, requires, returnRanges);
+                    const variant = summarizeWith(node, effects, requires, returnRanges, references);
 
                     if (![...variant.arrays.values()].some(writes => writes.grows)) {
                         variants.push({ requires, arrays: variant.arrays });
@@ -160,12 +165,13 @@ function stableParameters(node, parameters) {
     );
 }
 
-function summarizeWith(node, effects, requires, returnRanges) {
+function summarizeWith(node, effects, requires, returnRanges, references) {
     const effect = emptyEffect(node);
     const arrays = arrayParameters(node);
     const stable = stableParameters(node, effect.parameters);
     const environment = createFactEnvironment({
         parameterArrays: arrays,
+        references,
         readOnlyCalls: READ_ONLY,
         arrayEffects: effects,
         returnRanges,
@@ -215,20 +221,27 @@ function summarizeWith(node, effects, requires, returnRanges) {
         effect.arrays.set(array, writes);
     };
 
+    const recordRows = refs => {
+        for (const row of refs.rows) {
+            if (!effect.rows.some(item => item.position === row.position &&
+                item.indexes.join("/") === row.indexes.join("/"))) effect.rows.push(row);
+        }
+    };
+
     environment.visitSites(node.body?.statements, entry, (statement, context) => {
         for (const target of writeTargets(statement)) {
-            const array = target.identifier?.name;
-
-            if (
-                arrays.has(array) &&
-                (statement.type === NodeTypes.READ_STATEMENT || mayGrowArray(context, target))
-            ) {
+            const refs = references.receiver(target);
+            if (statement.type !== NodeTypes.READ_STATEMENT && !writeMayGrow(context, target, refs)) {
+                continue;
+            }
+            recordRows(refs);
+            for (const array of refs.parameters) {
                 record(
                     array,
                     statement.type === NodeTypes.READ_STATEMENT
                         ? null
                         : parameterBound(
-                            context.affineOf(target.indexes?.[0]),
+                            context.affineOf(target.indexes?.at(-1)),
                             stable,
                             context
                         )
@@ -240,34 +253,36 @@ function summarizeWith(node, effects, requires, returnRanges) {
             const callee = effects.get(call.identifier?.name);
 
             if (callee == null) {
-                // Una función que no es del usuario y no sólo lee puede
-                // cambiar los arreglos que recibe.
-                if (!READ_ONLY.has(call.identifier?.name)) {
-                    for (const argument of call.arguments ?? []) {
-                        if (
-                            argument?.type === NodeTypes.IDENTIFIER &&
-                            arrays.has(argument.name)
-                        ) {
-                            record(argument.name, null);
-                        }
-                    }
+                // Reordenar no redimensiona. Al insertar un arreglo en otro
+                // sólo cambia la longitud del receptor, nunca la del valor.
+                const name = call.identifier.name;
+                const resize = resizesFirstArgument(name);
+                if (!resize && getStandardLibraryDefinition(name)) continue;
+                for (const argument of resize ? call.arguments.slice(0, 1) : call.arguments) {
+                    const refs = references.argument(argument);
+                    recordRows(refs);
+                    for (const array of refs.parameters) record(array, null);
                 }
 
                 continue;
             }
 
+            for (const { position, indexes } of callee.rows) {
+                const refs = references.argument(call.arguments[position], indexes);
+                recordRows(refs);
+                for (const array of refs.parameters) record(array, null);
+            }
+
             for (const [position, parameter] of callee.parameters.entries()) {
                 const argument = call.arguments?.[position];
                 const writes = callee.arrays.get(parameter);
-
-                if (
-                    writes == null ||
-                    argument?.type !== NodeTypes.IDENTIFIER ||
-                    !arrays.has(argument.name) ||
-                    !callMayGrow(callee, call, position, context)
-                ) {
+                if (writes == null) continue;
+                const refs = references.argument(argument);
+                if (!callMayGrow(callee, call, position, context, refs)) {
                     continue;
                 }
+                recordRows(refs);
+                if (!refs.parameters.size) continue;
 
                 // Las obligaciones de la versión del efecto que vale en esta
                 // llamada: la general o una cuya precondición se cumple.
@@ -276,7 +291,7 @@ function summarizeWith(node, effects, requires, returnRanges) {
                     : writes;
 
                 if (applicable == null || applicable.grows) {
-                    record(argument.name, null);
+                    for (const array of refs.parameters) record(array, null);
                     continue;
                 }
 
@@ -290,22 +305,18 @@ function summarizeWith(node, effects, requires, returnRanges) {
 
                     if (
                         value != null &&
-                        context.decide(
+                        [...refs.definite].some(name => context.decide(
                             "<",
-                            subtractAffine(value, symbolAffine(lengthSymbol(argument.name))),
+                            subtractAffine(value, symbolAffine(lengthSymbol(name))),
                             context.measures,
                             2
-                        ) === true
+                        ) === true)
                     ) {
                         continue;
                     }
 
-                    record(
-                        argument.name,
-                        value == null
-                            ? null
-                            : parameterBound(value, stable, context)
-                    );
+                    const obligation = value == null ? null : parameterBound(value, stable, context);
+                    for (const array of refs.parameters) record(array, obligation);
                 }
             }
         }
@@ -453,6 +464,7 @@ function effectsKey(effects) {
         [...effects].map(([name, effect]) => [
             name,
             arraysKey(effect.arrays),
+            effect.rows,
             (effect.variants ?? []).map(variant => [
                 requirementsKey(variant.requires),
                 arraysKey(variant.arrays)
@@ -558,7 +570,7 @@ function visit(value, visitor) {
         visitor(value);
     }
 
-    for (const [key, item] of Object.entries(value)) {
+    for (const [key, item] of evaluatedEntries(value)) {
         if (key !== "location" && item != null && typeof item === "object") {
             visit(item, visitor);
         }

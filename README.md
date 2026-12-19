@@ -84,7 +84,7 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 
 <a id="estado-actual"></a>
 
-# **⚙️ Estado actual (versión 2.1.2)**
+# **⚙️ Estado actual (versión 2.2.0)**
 
 ## **Lenguaje de programación**
 - Analizador lexicográfico, analizador sintáctico y analizador semántico.
@@ -1444,7 +1444,7 @@ donde `n` representa el tamaño de `A` y `m` el tamaño de `B`.
 
 ## **Complejidades reconocidas**
 
-El analizador se mide con un catálogo de 83 algoritmos de CLRS y de los cursos. Obtiene Θ correcto en el mejor y el peor caso en 72 de ellos y no hace ninguna afirmación falsa; los demás reciben la mejor cota que puede demostrar.
+El analizador se mide con un catálogo de 83 algoritmos de CLRS y de los cursos. Obtiene Θ correcto en el mejor y el peor caso en 77 de ellos y no hace ninguna afirmación falsa; los demás reciben la mejor cota que puede demostrar.
 
 | Familia | Ejemplos | Mejor caso │ peor caso |
 | ------- | -------- | ---------------------- |
@@ -1464,15 +1464,16 @@ El analizador se mide con un catálogo de 83 algoritmos de CLRS y de los cursos.
 | | cuadrados repetidos, raíz recursiva | Θ(log log n) |
 | | raíz entera | Θ(√n) |
 | **Sumatorias** | serie armónica | Θ(n log n) |
-| | criba de Eratóstenes | O(n log n) |
+| | criba de Eratóstenes | Θ(n log log n) |
 | **Recursión** | factorial, suma recursiva por índice | Θ(n) |
 | | búsqueda y palíndromo recursivos por índice | Θ(1) │ Θ(n) |
 | | Hanói, subconjuntos, Fibonacci | Θ(2ⁿ), Θ(φⁿ) |
-| | Euclides | O(log b) |
+| | Euclides, iterativo o recursivo | Θ(1) │ Θ(log b) |
 | | `n` llamadas por nivel | Θ(n!) |
-| **Grafos** | búsqueda en anchura sobre matriz de adyacencia | Θ(n) │ O(n²) |
+| | permutaciones | Θ(n·n!) |
+| **Grafos** | búsqueda en anchura sobre matriz de adyacencia | Θ(n) │ Θ(n²) |
 
-Quedan sin determinar, por ejemplo, el peor caso de la burbuja con bandera (acotar las pasadas es un argumento de corrección), la mochila 0/1 (el ciclo interno depende de los datos) y las permutaciones. La documentación técnica lista los casos abiertos con su motivo.
+Quedan sin determinar el peor caso de la burbuja con bandera (acotar las pasadas es un argumento de corrección) y el de la mochila 0/1 (el programa no exige pesos no negativos, así que n y W no acotan el trabajo). La documentación técnica lista los casos abiertos con su motivo.
 
 ## **Sumatorias y ciclos dependientes**
 

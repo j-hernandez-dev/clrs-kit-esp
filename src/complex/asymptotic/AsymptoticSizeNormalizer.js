@@ -1,3 +1,4 @@
+import { isStructuralSize } from "../algebra/StructuralSize.js";
 import {
     CostExpressionKind
 } from "../algebra/CostExpression.js";
@@ -59,7 +60,7 @@ export class AsymptoticSizeNormalizer {
         if (
             expression?.kind !==
                 CostExpressionKind.CALL ||
-            !isSizeCall(expression.name) ||
+            !isSizeCall(expression) ||
             (expression.name === GUI_VOLUME_MEASURE && !isGuiSymbolicVolume(expression))
         ) {
             return null;
@@ -81,7 +82,7 @@ export class AsymptoticSizeNormalizer {
         if (
             expression?.kind !==
                 CostExpressionKind.CALL ||
-            !isSizeCall(expression.name) ||
+            !isSizeCall(expression) ||
             (expression.name === GUI_VOLUME_MEASURE && !isGuiSymbolicVolume(expression))
         ) {
             return null;
@@ -176,7 +177,7 @@ function collectSizeMeasures(
                 if (
                     candidate.kind ===
                         CostExpressionKind.CALL &&
-                    isSizeCall(candidate.name) &&
+                    isSizeCall(candidate) &&
                     (candidate.name !== GUI_VOLUME_MEASURE || isGuiSymbolicVolume(candidate))
                 ) {
                     measures.set(
@@ -195,7 +196,9 @@ function collectSizeMeasures(
     ];
 }
 
-function isSizeCall(name) {
+function isSizeCall(expression) {
+    if (isStructuralSize(expression)) return true;
+    const { name } = expression;
     if (name === GUI_VOLUME_MEASURE) { return true; }
     return (
         getStandardLibraryDefinition(

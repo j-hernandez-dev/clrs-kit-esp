@@ -1,4 +1,6 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { semanticGuard, unwrapGroup } from "../ir/SemanticExpression.js";
+import { evaluatedCalls } from "../ir/ExpressionEvaluation.js";
 
 /**
  * Reducción euclidiana: `(a, b) → (b, a % b)`.
@@ -6,8 +8,8 @@ import { NodeTypes } from "../../ast/core/NodeTypes.js";
  * El resto es menor que el divisor en valor absoluto, así que |b| decrece
  * estrictamente hasta 0. Por el teorema de Lamé, el número de pasos es
  * O(log min(a, b)) ⊆ O(log b): cada dos pasos el divisor al menos se reduce a
- * la mitad. La cota es superior; con pares de Fibonacci se alcanza, pero el
- * análisis no lo demuestra.
+ * la mitad. El techo es universal. Para ajustarlo hacen falta dos
+ * entradas libres y que la reducción se repita hasta llegar a cero.
  */
 
 /**
@@ -47,6 +49,10 @@ export function isEuclideanCall(callNode, parameters, measuredParameter) {
  * nombre del divisor o `null`.
  */
 export function euclideanLoopDivisor(loop) {
+    return loopReduction(loop)?.divisor ?? null;
+}
+
+function loopReduction(loop) {
     const statements = loop?.body?.statements ?? [];
 
     if (statements.some(statement => statement?.type !== NodeTypes.ASSIGNMENT)) {
@@ -54,9 +60,10 @@ export function euclideanLoopDivisor(loop) {
     }
 
     const state = new Map();
-    const valueOf = node => {
+    const valueOf = source => {
+        const node = unwrapGroup(source);
         if (node?.type === NodeTypes.IDENTIFIER) {
-            return state.get(node.name) ?? { kind: "initial", name: node.name };
+            return state.has(node.name) ? state.get(node.name) : { kind: "initial", name: node.name };
         }
 
         if (
@@ -90,7 +97,7 @@ export function euclideanLoopDivisor(loop) {
             state.get(value.dividend).name === name &&
             guardTestsNonZero(loop.condition, name)
         ) {
-            return name;
+            return { dividend: value.dividend, divisor: name };
         }
     }
 
@@ -143,4 +150,53 @@ function isIdentifier(node, name) {
     }
 
     return current?.type === NodeTypes.IDENTIFIER && current.name === name;
+}
+
+// Para cada b grande, a = b + ⌊b/φ⌋ aproxima (φb,b). Durante
+// t ≤ log_φ(b)/3 restas, el error crece como O(φ^t) y el resto
+// ideal es b/φ^t. Los restos siguen positivos y decrecientes:
+// los cocientes son 1 y hay Ω(log b) reducciones. No se extrapola
+// una muestra ni se exige que el tamaño sea un número de Fibonacci.
+function families(dividend, divisor) {
+    return Object.freeze({
+        dividend, divisor,
+        cheap: `${dividend} = 2·${divisor} (el primer residuo es cero)`,
+        costly: `${dividend} = ${divisor} + ⌊${divisor}/φ⌋ (una cantidad logarítmica de cocientes iniciales iguales a 1)`
+    });
+}
+
+export function euclideanLoopFamilies(fn, loop) {
+    const pair = loopReduction(loop);
+    if (!pair || fn.body.statements[0] !== loop || evaluatedCalls(loop.body.statements).length) return null;
+    const inputs = fn.parameters.filter(p => !p.dimensions?.length).map(p => p.identifier.name);
+    if (!inputs.includes(pair.dividend) || !inputs.includes(pair.divisor)) return null;
+    return families(pair.dividend, pair.divisor);
+}
+
+// El teorema no prueba que toda función que use % tenga esos extremos.
+// Se exige un único paso, sin desvíos, trabajo adicional ni otra salida.
+export function euclideanRecursion(fn, measure) {
+    const params = fn?.parameters;
+    if (params?.length !== 2 || params.some(p => p.dimensions?.length) ||
+        measure?.kind !== "parameter") return null;
+    const names = params.map(p => p.identifier.name);
+    const b = measure.parameter;
+    const a = names.find(name => name !== b);
+    const [branch, tail, other] = fn.body.statements;
+    if (!a || other || branch?.type !== NodeTypes.IF_STATEMENT || branch.elseIfBranches.length ||
+        branch.thenBlock.statements.length !== 1 || (branch.elseBlock &&
+            (tail || branch.elseBlock.statements.length !== 1))) return null;
+    const guard = semanticGuard(branch.condition);
+    const left = unwrapGroup(guard?.left);
+    const right = unwrapGroup(guard?.right);
+    const zero = x => x?.type === NodeTypes.NUMBER_LITERAL && x.value === 0;
+    if (!((isIdentifier(left, b) && zero(right)) || (zero(left) && isIdentifier(right, b))) ||
+        !["==", "!="].includes(guard.operator)) return null;
+    const paths = [branch.thenBlock.statements[0], tail ?? branch.elseBlock?.statements[0]];
+    const [base, step] = guard.operator === "==" ? paths : paths.reverse();
+    if (base?.type !== NodeTypes.RETURN_STATEMENT || step?.type !== NodeTypes.RETURN_STATEMENT ||
+        evaluatedCalls(base).length) return null;
+    const call = unwrapGroup(step.expression);
+    return call?.type === NodeTypes.FUNCTION_CALL && call.identifier.name === fn.identifier.name &&
+        isEuclideanCall(call, names, b) ? families(a, b) : null;
 }

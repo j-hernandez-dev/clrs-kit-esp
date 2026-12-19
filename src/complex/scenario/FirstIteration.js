@@ -55,7 +55,7 @@ function certainlyExits(statements, oracle, initialContext, environment) {
                     certainlyExits(
                         statement.body?.statements,
                         oracle,
-                        context.assume(statement.condition),
+                        environment.afterGuard(context, statement.condition),
                         environment
                     )
                 ) {
@@ -73,7 +73,7 @@ function certainlyExits(statements, oracle, initialContext, environment) {
                     certainlyExits(
                         statement.body?.statements,
                         oracle,
-                        initialized.assume(statement.condition),
+                        environment.afterGuard(initialized, statement.condition),
                         environment
                     )
                 ) {
@@ -114,7 +114,7 @@ function ifExits(statement, oracle, context, environment) {
         if (truth !== false) {
             const taken = condition == null
                 ? branchContext
-                : branchContext.assume(condition);
+                : environment.afterGuard(branchContext, condition);
 
             if (!certainlyExits(body, oracle, taken, environment)) {
                 return false;
@@ -125,10 +125,7 @@ function ifExits(statement, oracle, context, environment) {
             }
         }
 
-        branchContext = branchContext.assume({
-            type: NodeTypes.LOGICAL_NOT,
-            operand: condition
-        });
+        branchContext = environment.afterGuard(branchContext, condition, false);
     }
 
     return true;

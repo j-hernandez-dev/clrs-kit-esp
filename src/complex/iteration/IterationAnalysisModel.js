@@ -35,6 +35,14 @@ export class IterationAnalysisModel {
             );
     }
 
+    withCorrections(changes) {
+        if (!changes.size) return this;
+        return new IterationAnalysisModel(this.records.map(record => ({
+            ...record,
+            analysis: changes.get(record.node) ?? record.analysis
+        })));
+    }
+
     get(node) {
         return (
             this.analysisByNode

@@ -59,7 +59,7 @@ test("una única llamada recursiva en todos los caminos fija el mejor caso", () 
     assert.equal(node.scenarioAsymptoticAnalysis.confidence.worst, "exact");
 });
 
-test("la reducción euclidiana se acota con Lamé como cota superior", () => {
+test("Lamé y los testigos de la reducción euclidiana ajustan ambos casos", () => {
     for (const lines of [
         [
             "MCD(a, b)",
@@ -80,7 +80,8 @@ test("la reducción euclidiana se acota con Lamé como cota superior", () => {
 
         assert.notEqual(summary.notation, "O(?)", lines[1]);
         assert.match(summary.notation, /^O\(log [bn]\)$/u, lines[1]);
-        assert.notEqual(summary.outcome, "exact", lines[1]);
+        assert.equal(summary.outcome, "exact", lines[1]);
+        assert.equal(scenario(lines, "best").notation, "O(1)", lines[1]);
     }
 
     // Con base b == 1 el resto puede llegar a 0 y la recursión no termina.

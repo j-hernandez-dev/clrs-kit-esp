@@ -1,6 +1,9 @@
+import { evaluatedEntries, logicalValue } from "../ir/ExpressionEvaluation.js";
 import {
     NodeTypes
 } from "../../ast/core/NodeTypes.js";
+import { semanticGuard } from "../ir/SemanticExpression.js";
+import { scaleAffine, subtractAffine, symbolAffine, toAffine } from "../scenario/FactContext.js";
 import {
     CostExpressionFactory as Cost
 } from "../algebra/CostExpressionFactory.js";
@@ -76,6 +79,7 @@ export class SymbolicValueResolver {
                 : new SymbolicEnvironment(
                     environment
                 );
+        this.structuralLengths = options.structuralLengths;
         this.functionSummaryResolver =
             options.functionSummaryResolver ??
             null;
@@ -85,6 +89,7 @@ export class SymbolicValueResolver {
         return new SymbolicValueResolver(
             this.environment.clone(),
             {
+                structuralLengths: this.structuralLengths,
                 functionSummaryResolver:
                     this.functionSummaryResolver
             }
@@ -137,6 +142,7 @@ export class SymbolicValueResolver {
             {
                 dependencies,
                 source: "assignment",
+                relations: assignRelations(this.environment.relations, name, astExpression),
                 abstractValue: value
             }
         );
@@ -171,9 +177,8 @@ export class SymbolicValueResolver {
     }
 
     /**
-     * Registra una condiciÃ³n de camino y reduce intervalos cuando la forma es
-     * una comparaciÃ³n directa con una variable. Las relaciones completas se
-     * preservan incluso cuando aÃºn no existe un solver relacional.
+     * Conserva la condición de camino, refina intervalos directos y
+     * propaga relaciones numéricas entre los valores actuales.
      */
     assume(condition, truth = true) {
         this.assumeCondition(
@@ -215,7 +220,7 @@ export class SymbolicValueResolver {
 
         for (
             const [key, value]
-            of Object.entries(node)
+            of evaluatedEntries(node)
         ) {
             if (
                 key === "location" ||
@@ -263,7 +268,7 @@ export class SymbolicValueResolver {
                 );
             case NodeTypes.BOOLEAN_LITERAL:
                 return constantAbstractValue(
-                    node.value === "TRUE"
+                    node.value === "TRUE" || node.value === true
                         ? 1
                         : 0
                 );
@@ -369,7 +374,7 @@ export class SymbolicValueResolver {
                     left,
                     right,
                     node.operator
-                );
+                ) ?? this.environment.relations.decide(node.operator, differenceOf(node));
 
             return comparison == null
                 ? unknownAbstractValue()
@@ -405,37 +410,20 @@ export class SymbolicValueResolver {
     }
 
     resolveLogicalAbstract(node) {
-        const left = this.evaluateCondition(
-            node.left
-        );
-        const right = this.evaluateCondition(
-            node.right
-        );
-
-        if (node.operator === "&&") {
-            if (left === false || right === false) {
-                return constantAbstractValue(0);
-            }
-
-            return left === true && right === true
-                ? constantAbstractValue(1)
-                : unknownAbstractValue();
-        }
-
-        if (node.operator === "||") {
-            if (left === true || right === true) {
-                return constantAbstractValue(1);
-            }
-
-            return left === false && right === false
-                ? constantAbstractValue(0)
-                : unknownAbstractValue();
-        }
-
-        return unknownAbstractValue();
+        const truth = logicalValue(node.operator,
+            this.evaluateCondition(node.left),
+            () => this.evaluateCondition(node.right));
+        return truth == null ? unknownAbstractValue() : constantAbstractValue(Number(truth));
     }
 
     resolveCallAbstract(node) {
+        if (node.identifier.name === "LONG") {
+            const size = this.structuralLengths?.get(node.arguments[0]);
+            if (size?.kind === "constant") return constantAbstractValue(size.value);
+            if (size) return applyAbstractFunctionEffect(
+                { kind: "size" }, [this.resolveAbstract(node.arguments[0])], size
+            );
+        }
         const args = (node.arguments ?? [])
             .map(argument =>
                 this.resolveAbstract(argument)
@@ -477,7 +465,36 @@ export class SymbolicValueResolver {
         );
     }
 
-    evaluateCondition(node) {
+    // Al excluir código del informe sólo usamos hechos del punto actual.
+    // Una conjunción imposible es falsa; si es imposible negar todos los
+    // disyuntos, la disyunción es verdadera. No se ejecutan llamadas.
+    flowTruth(node) {
+        if (node.type === NodeTypes.IDENTIFIER) return this.evaluateCondition(node);
+        const relations = this.environment.relations;
+        if (node.type === NodeTypes.BINARY_EXPRESSION) {
+            return relations.decide(node.operator, differenceOf(node));
+        }
+        if (node.type !== NodeTypes.LOGICAL_EXPRESSION) return null;
+        const truth = node.operator === "&&";
+        const pending = [node];
+        let state = relations;
+        for (let i = 0; i < 64 && pending.length; i++) {
+            const part = semanticGuard(pending.pop());
+            if (part.type === NodeTypes.LOGICAL_EXPRESSION && part.operator === node.operator) {
+                pending.push(part.right, part.left);
+            } else if (part.type === NodeTypes.BINARY_EXPRESSION && COMPARISON_OPERATORS.has(part.operator)) {
+                const operator = truth ? part.operator : negatedComparison(part.operator);
+                const difference = differenceOf(part);
+                if (state.decide(operator, difference) === false) return !truth;
+                state = constrain(state, difference, operator);
+                if (state.bottom) return !truth;
+            }
+        }
+        return null;
+    }
+
+    evaluateCondition(source) {
+        const node = semanticGuard(source);
         if (
             node?.type ===
             NodeTypes.LOGICAL_NOT
@@ -495,28 +512,9 @@ export class SymbolicValueResolver {
             node?.type ===
             NodeTypes.LOGICAL_EXPRESSION
         ) {
-            const left = this.evaluateCondition(
-                node.left
-            );
-            const right = this.evaluateCondition(
-                node.right
-            );
-
-            if (node.operator === "&&") {
-                return left === false || right === false
-                    ? false
-                    : left === true && right === true
-                        ? true
-                        : null;
-            }
-
-            if (node.operator === "||") {
-                return left === true || right === true
-                    ? true
-                    : left === false && right === false
-                        ? false
-                        : null;
-            }
+            return logicalValue(node.operator,
+                this.evaluateCondition(node.left),
+                () => this.evaluateCondition(node.right));
         }
 
         if (
@@ -530,7 +528,7 @@ export class SymbolicValueResolver {
                 this.resolveAbstract(node.left),
                 this.resolveAbstract(node.right),
                 node.operator
-            );
+            ) ?? this.environment.relations.decide(node.operator, differenceOf(node));
         }
 
         const expression = this.resolve(node);
@@ -541,7 +539,8 @@ export class SymbolicValueResolver {
             : Boolean(numeric);
     }
 
-    assumeCondition(node, truth) {
+    assumeCondition(source, truth) {
+        const node = semanticGuard(source);
         if (!this.isReachable()) {
             return;
         }
@@ -611,11 +610,18 @@ export class SymbolicValueResolver {
                 operator
             );
 
-        if (evaluated === false) {
+        const difference = differenceOf(node);
+        const relations = this.environment.relations;
+        if (evaluated === false || relations.decide(operator, difference) === false) {
             this.environment.reachable = false;
             return;
         }
 
+        this.environment.relations = constrain(relations, difference, operator);
+        if (this.environment.relations.bottom) {
+            this.environment.reachable = false;
+            return;
+        }
         this.environment.assume(
             createAbstractConstraint({
                 left: left.expression,
@@ -693,6 +699,38 @@ export class SymbolicValueResolver {
             refinement
         );
     }
+}
+
+// En el CFG no hay memoria de alias: las relaciones con LONG se
+// reservan al contexto de hechos, donde sí se invalidan por efectos.
+function differenceOf(node) {
+    const left = toAffine(node.left, false);
+    const right = toAffine(node.right, false);
+    return left && right ? subtractAffine(left, right) : null;
+}
+
+function constrain(relations, difference, operator) {
+    if (!difference || operator === "!=") return relations;
+    const facts = [];
+    if (operator === ">" || operator === ">=" || operator === "==") {
+        facts.push({ affine: difference, strict: operator === ">" });
+    }
+    if (operator === "<" || operator === "<=" || operator === "==") {
+        facts.push({ affine: scaleAffine(difference, -1), strict: operator === "<" });
+    }
+    return relations.extend(facts);
+}
+
+function assignRelations(relations, name, expression) {
+    const value = toAffine(expression, false);
+    if (value && Object.hasOwn(value.coefficients, name)) {
+        if (Object.keys(value.coefficients).length === 1) {
+            return relations.shift(name, value.coefficients[name], value.constant);
+        }
+        return relations.forget(new Set([name]));
+    }
+    const remaining = relations.forget(new Set([name]));
+    return value ? constrain(remaining, subtractAffine(symbolAffine(name), value), "==") : remaining;
 }
 
 function binaryExpression(

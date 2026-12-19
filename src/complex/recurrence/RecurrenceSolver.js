@@ -1,13 +1,15 @@
+import { enumerationOrder } from "./EnumerationTree.js";
 import {
     CostExpressionKind
 } from "../algebra/CostExpression.js";
 import {
+    constantOrder,
     createUnknownOrder,
     exponentialOrder,
     logarithmicOrder,
+    minimumOrders,
     multiplyOrders,
     polylogarithmicOrder,
-    powerOrder,
     sumOrders,
     variableOrder,
     withOrderMetadata
@@ -113,14 +115,25 @@ export class RecurrenceSolver {
             });
         }
 
-        const solutions =
-            forms.map(form =>
-                this.solveForm(
-                    form,
-                    classify,
-                    measure
-                )
-            );
+        const descent = soundness?.descent;
+        const proven = solveCertifiedTree(soundness, recursiveForms, scenario)
+            ?? solveExclusiveForms(forms, classify, descent, scenario);
+        const solutions = proven ? [proven] :
+            descent && scenario === "best"
+                ? [solution(createUnknownOrder("CLRS_RECURRENCE_BRANCH_UNPROVEN",
+                    "No se verificó el costo local de todas las ramas exclusivas."))]
+                : forms.map(form => this.solveForm(form, classify, measure));
+        if (soundness?.partitionCandidate && recursiveForms.length === 1 &&
+            solutions.every(part => part.order.known && (part.method === "base-case"
+                ? polynomialDegree(part.order) === 0 : part.linearPartition))) {
+            const index = forms.indexOf(recursiveForms[0]);
+            solutions[index] = solution(variableOrder("n"), "conserved-split", {
+                evidence: [
+                    "Las dos partes conservan el tamaño salvo una constante y cada llamada cuesta Θ(1).",
+                    "El árbol binario completo tiene Θ(n) nodos para cualquier posición admisible del pivote."
+                ]
+            });
+        }
         const order =
             sumOrders(
                 solutions.map(
@@ -174,15 +187,14 @@ export class RecurrenceSolver {
                         solution.evidence ?? []
                 )
             )];
-        // Cota inferior del mejor caso (partición variable): la de la rama
-        // recursiva, si todas las ramas la tienen o son casos base.
+        // Entre alternativas, sólo el mínimo de sus cotas inferiores es
+        // universal. Una salida temprana a escala impide utilizarlo.
         const bestLowers = solutions
             .filter(candidate => candidate.method !== "base-case")
             .map(candidate => candidate.bestLower);
         const bestLower =
-            bestLowers.length > 0 &&
-            bestLowers.every(Boolean)
-                ? sumOrders(bestLowers)
+            soundness?.guardSeparatesBase !== false && bestLowers.length && bestLowers.every(Boolean)
+                ? minimumOrders(bestLowers)
                 : null;
         const analysis =
             createRecurrenceAnalysis({
@@ -253,6 +265,14 @@ export class RecurrenceSolver {
                 toll,
                 "base-case"
             );
+        }
+
+        if (measure?.kind === "joint" && terms.length === 1 &&
+            terms[0].relation.kind === "joint" && terms[0].constant === 1 &&
+            toll.known && polynomialDegree(toll) === 0) {
+            return solution(variableOrder("n"), "joint-descent", {
+                evidence: ["Cada paso cuesta una constante y reduce la medida conjunta entre dos constantes positivas."]
+            });
         }
 
         if (
@@ -525,18 +545,12 @@ export class RecurrenceSolver {
 }
 
 /**
- * División con pivote libre: T(n) = T(k) + T(n - 1 - k) + Θ(n^d), k ∈
- * [0, n - 1], con las dos llamadas complementarias (sus medidas suman la
- * medida menos uno para cualquier pivote).
- *
- * - Peor caso: por convexidad de n^{d+1}, el máximo está en los extremos
- *   (k = 0): O(n^{d+1}) para toda ejecución.
- * - Mejor caso: por convexidad de n log n (o n^d), el mínimo está en el
- *   equilibrio: toda ejecución cuesta Ω(n log n) si d = 1, Ω(n) si d = 0 y
- *   Ω(n^d) si d > 1.
- *
- * Ninguna de las dos cotas afirma que un pivote concreto ocurra: el peor
- * caso queda como cota superior y el mejor como cota inferior.
+ * Las medidas suman n - c, con c >= 0 fijo, para todo pivote admisible.
+ * Con trabajo local n^d log^p(n), el reparto extremo acota por arriba
+ * por O(n^(d+1) log^p(n)). Un árbol equilibrado da la cota inferior:
+ * Ω(n) si d=0, Ω(n log^(p+1)(n)) si d=1 y Ω(n^d log^p(n)) si d>1.
+ * Sin testigos no se afirma que se alcancen esos repartos. Si d=p=0
+ * la conservación del tamaño basta para cerrar ambas cotas.
  */
 function solveVariableSplit(terms, toll, measure) {
     if (
@@ -578,36 +592,32 @@ function solveVariableSplit(terms, toll, measure) {
             .every(name =>
                 Math.abs((total[name] ?? 0) - (expected.coefficients[name] ?? 0)) < 1e-9
             ) &&
-        Math.abs(constant - (expected.constant - 1)) < 1e-9 &&
+        Number.isSafeInteger(expected.constant - constant) && constant <= expected.constant &&
         terms.every(term =>
             Math.abs(Math.abs(term.relation.next.coefficients[split] ?? 0) - 1) < 1e-9
         );
-    const degree = polynomialDegree(toll);
-
-    if (!complementary || degree == null) {
-        return null;
-    }
+    const profile = polynomialLogProfile(toll);
+    const degree = profile?.polynomial;
+    const logs = profile?.logarithmic;
+    if (!complementary || !Number.isSafeInteger(degree) || degree < 0 ||
+        !Number.isSafeInteger(logs) || logs < 0) return null;
 
     const n = variableOrder("n");
     const worst = withOrderMetadata(
-        powerOrder(n, degree + 1),
+        polylogarithmicOrder("n", degree + 1, logs),
         { boundKind: "upper" }
     );
-    const best = degree === 0
-        ? n
-        : degree === 1
-            ? multiplyOrders([n, logarithmicOrder("n")])
-            : powerOrder(n, degree);
+    const best = degree === 0 ? n :
+        polylogarithmicOrder("n", degree, logs + (degree === 1 ? 1 : 0));
 
     return solution(
         worst,
         "variable-split",
         {
             boundKind: "upper",
+            linearPartition: degree === 0 && logs === 0,
             bestLower:
-                (toll.boundKind ?? "tight") === "tight"
-                    ? best
-                    : null,
+                (toll.boundKind ?? "tight") === "tight" ? best : n,
             evidence: [
                 "Las dos llamadas recursivas reciben partes complementarias del problema para cualquier pivote.",
                 "El peor reparto es el más desigual: toda ejecución cuesta a lo más el orden del extremo.",
@@ -617,7 +627,63 @@ function solveVariableSplit(terms, toll, measure) {
     );
 }
 
+// La prueba estructural cubre tanto los nodos internos como las hojas.
+// No sumar a ese resultado el máximo sintáctico de las ramas.
+function solveCertifiedTree(soundness, recursiveForms, scenario) {
+    if (soundness?.enumeration) {
+        return solution(enumerationOrder(soundness.enumeration), "enumeration-tree", {
+            evidence: soundness.evidence
+        });
+    }
+    const pair = soundness?.euclidean;
+    if (!pair || recursiveForms.length !== 1) return null;
+    const best = scenario === "best";
+    return solution(best ? constantOrder() : logarithmicOrder("n"), "lame", {
+        evidence: [
+            "El valor absoluto del divisor baja al menos a la mitad cada dos pasos (Lamé).",
+            best ? pair.cheap : pair.costly
+        ]
+    });
+}
+
+// No se suman alternativas excluyentes. Toda rama no terminal debe
+// realizar exactamente una llamada, con trabajo local de orden constante.
+function solveExclusiveForms(forms, classify, descent, scenario) {
+    if (!descent || forms.some(form => form.code != null ||
+        (form.recursive && (form.terms.length !== 1 || numericConstant(form.terms[0].coefficient) !== 1)) ||
+        polynomialDegree(classify(form.toll)) !== 0)) return null;
+    const linear = variableOrder("n");
+    const logarithmic = logarithmicOrder("n");
+    switch (descent) {
+        case "bounded-steps":
+            return solution(linear, descent, {
+                evidence: ["Cada rama resta entre dos constantes positivas; todos los recorridos son lineales."]
+            });
+        case "bounded-ratios":
+            return solution(logarithmic, descent, {
+                evidence: ["Todos los cocientes están separados de cero y de uno; la profundidad es logarítmica."]
+            });
+        case "stable-selector":
+            return solution(scenario === "best" ? logarithmic : linear, descent, {
+                evidence: ["El parámetro de selección se conserva. Un valor permite repetir la división y otro, repetir la resta."]
+            });
+        case "periodic-descent":
+            return solution(logarithmic, descent, {
+                evidence: ["La resta invierte la paridad: en dos niveles hay al menos una división por un factor fijo."]
+            });
+        case "mixed-envelope":
+            return solution(withOrderMetadata(linear, { boundKind: "upper" }), descent, {
+                boundKind: "upper",
+                bestLower: logarithmic,
+                evidence: ["No se demostró un selector estable. La profundidad queda entre la división y el descenso aditivo."]
+            });
+        default:
+            return null;
+    }
+}
+
 function polynomialDegree(order) {
+    if (!order.known) return null;
     if (order.terms.length !== 1) {
         return null;
     }
@@ -648,6 +714,7 @@ function solution(
         order,
         method,
         bestLower: options.bestLower ?? null,
+        linearPartition: options.linearPartition === true,
         boundKind:
             options.boundKind ??
             "tight",

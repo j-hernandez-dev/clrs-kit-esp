@@ -155,7 +155,7 @@ export function alternativePaths(paths) {
  *
  * @param {object} options
  * @param {(oracle: object) => { low: object, high: object, atLeastOne: boolean }} options.iterationsFor
- * @param {(iterations: object, body: object, side: "low" | "high") => object} options.costWith
+ * @param {(iterations: object, body: object, side: "low" | "high", oracle: object) => object} options.costWith
  *   Costo total del ciclo para un número de iteraciones y un costo de cuerpo;
  *   `side` indica si se construye la cota inferior o la superior.
  * @param {object} options.body Cotas del cuerpo por oráculo.
@@ -177,18 +177,28 @@ export function loopExecutionBounds(
         const zero = Cost.constant(0);
         const one = Cost.constant(1);
 
+        // Ninguna salida del cuerpo es posible si las relaciones de entrada
+        // prueban cero vueltas. Sí se pagan la inicialización y la guarda.
+        if (isZero(iterations.high)) {
+            return {
+                low: costWith(zero, zero, "low", oracle),
+                high: costWith(zero, zero, "high", oracle),
+                exit: ExecutionExit.NEVER
+            };
+        }
+
         if (bodyPath.exit === ExecutionExit.NEVER) {
             return {
-                low: costWith(iterations.low, bodyPath.low, "low"),
-                high: costWith(iterations.high, bodyPath.high, "high"),
+                low: costWith(iterations.low, bodyPath.low, "low", oracle),
+                high: costWith(iterations.high, bodyPath.high, "high", oracle),
                 exit: ExecutionExit.NEVER
             };
         }
 
         const firstIteration =
             iterations.atLeastOne
-                ? costWith(one, bodyPath.low, "low")
-                : costWith(zero, zero, "low");
+                ? costWith(one, bodyPath.low, "low", oracle)
+                : costWith(zero, zero, "low", oracle);
 
         if (
             bodyPath.exit === ExecutionExit.ALWAYS ||
@@ -197,9 +207,10 @@ export function loopExecutionBounds(
             return {
                 low: firstIteration,
                 high: costWith(
-                    isZero(iterations.high) ? zero : one,
+                    one,
                     bodyPath.high,
-                    "high"
+                    "high",
+                    oracle
                 ),
                 exit:
                     iterations.atLeastOne
@@ -210,7 +221,7 @@ export function loopExecutionBounds(
 
         return {
             low: firstIteration,
-            high: costWith(iterations.high, bodyPath.high, "high"),
+            high: costWith(iterations.high, bodyPath.high, "high", oracle),
             exit: ExecutionExit.MAYBE
         };
     });

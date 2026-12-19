@@ -59,6 +59,7 @@ export function terminatingAnalysis({
     rankingFunction = null,
     rankingKind = null,
     pathAnalysis = null,
+    transition = null,
     evidence = [],
     location = null
 } = {}) {
@@ -69,6 +70,7 @@ export function terminatingAnalysis({
         rankingFunction,
         rankingKind,
         pathAnalysis,
+        transition,
         evidence,
         location
     });

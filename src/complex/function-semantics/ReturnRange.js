@@ -180,7 +180,7 @@ function collectReturns(statements, initial, environment, returns) {
             case NodeTypes.WHILE_STATEMENT:
                 collectReturns(
                     statement.body?.statements,
-                    environment.loopHead(statement, context).assume(statement.condition),
+                    environment.afterGuard(environment.loopHead(statement, context), statement.condition),
                     environment,
                     returns
                 );
@@ -193,7 +193,7 @@ function collectReturns(statements, initial, environment, returns) {
 
                 collectReturns(
                     statement.body?.statements,
-                    environment.loopHead(statement, initialized).assume(statement.condition),
+                    environment.afterGuard(environment.loopHead(statement, initialized), statement.condition),
                     environment,
                     returns
                 );

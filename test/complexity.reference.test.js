@@ -12,9 +12,9 @@ import {
     createReferenceBaseline,
     evaluateReferenceCatalog,
     formatReferenceDashboard,
-    REFERENCE_SCENARIOS,
-    ReferenceClassification
+    REFERENCE_SCENARIOS
 } from "./support/ComplexityReferenceEvaluation.js";
+import { assertCatalogPrecision } from "./support/ComplexityPrecisionContract.js";
 import {
     checkGrowth,
     compileMeasuredFunction,
@@ -63,23 +63,11 @@ test("el catálogo de referencia está bien formado", () => {
                 `${entry.id}: orden esperado ilegible.`
             );
         }
-
-        if (entry.knownUnsound != null) {
-            assert.ok(entry.knownUnsound.scenarios.length > 0, entry.id);
-            assert.ok(
-                entry.knownUnsound.scenarios.every(scenario =>
-                    REFERENCE_SCENARIOS.includes(scenario)
-                ),
-                entry.id
-            );
-            assert.ok(Number.isInteger(entry.knownUnsound.block), entry.id);
-            assert.match(entry.knownUnsound.reason, /\S/u);
-        }
     }
 });
 
 test("la notación asintótica distingue órdenes cercanos y rechaza lo no evaluable", () => {
-    const byN = size => ({ n: size });
+    const byN = { dimensions: ["n"] };
     const compare = (left, right) =>
         compareAsymptoticGrowth(
             parseAsymptoticNotation(left),
@@ -104,7 +92,7 @@ test("la notación asintótica distingue órdenes cercanos y rechaza lo no evalu
             byN
         ).comparison,
         null,
-        "Una variable sin valor vuelve la comparación no verificable."
+        "Una dimensión no declarada vuelve la comparación no verificable."
     );
 });
 
@@ -177,34 +165,8 @@ test("el oráculo empírico confirma el orden esperado de cada entrada", () => {
     }
 });
 
-test("el analizador no afirma nada falso fuera de los casos conocidos", () => {
-    for (const result of results) {
-        for (const scenario of REFERENCE_SCENARIOS) {
-            const item = result.scenarios[scenario];
-            const known =
-                result.knownUnsound?.scenarios.includes(scenario) === true;
-            const description =
-                `${result.id}/${scenario}: esperado Θ(${item.expected}), ` +
-                `analizador ${item.claim.outcome} ${item.claim.notation}. ` +
-                `${item.claimCheck.reason ?? ""}`;
-
-            if (known) {
-                assert.equal(
-                    item.classification,
-                    ReferenceClassification.UNSOUND,
-                    `${description} Ya no es una afirmación falsa: elimina ` +
-                    "knownUnsound de la entrada y actualiza la línea base."
-                );
-                continue;
-            }
-
-            assert.notEqual(
-                item.classification,
-                ReferenceClassification.UNSOUND,
-                `Afirmación falsa nueva. ${description}`
-            );
-        }
-    }
+test("el catálogo de referencia respeta el contrato de precisión por escenario", async () => {
+    assertCatalogPrecision(results, JSON.parse(await readFile(BASELINE_URL, "utf8")));
 });
 
 test("el analizador conserva la línea base registrada del catálogo", async t => {

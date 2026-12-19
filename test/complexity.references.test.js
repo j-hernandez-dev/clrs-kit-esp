@@ -1,0 +1,232 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { parseSource } from "../src/language/LanguageFrontend.js";
+import { analyzeReferences } from "../src/complex/control-flow/ReferenceAnalysis.js";
+import { arrayEffects } from "../src/complex/function-semantics/SizeEffects.js";
+import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
+import { complexityAuditControls } from "./fixtures/complexity-audit-controls.js";
+import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js";
+
+function scope(lines, helpers = "") {
+    const source = ["F(A[], M[][], n)", ...lines.map(line => "    " + line), "    retornar n"].join("\n");
+    const { ast } = parseSource(source + "\n" + helpers);
+    const statements = ast.statements[0].body.statements;
+    const memory = analyzeReferences(ast);
+    const relation = (a, b, at = statements.at(-1)) => memory.relation(at, a, b);
+    return { ast, statements, memory, relation };
+}
+
+test("copiar una referencia, reasignar, leer y copiar escalares son operaciones distintas", () => {
+    const { statements, relation } = scope([
+        "B = (A)", "C = B", "k = n", "B = []", "D = B", "leer B"
+    ]);
+    assert.equal(relation("A", "B", statements[1]), "must");
+    assert.equal(relation("A", "C"), "must");
+    assert.equal(relation("A", "D"), "none");
+    assert.equal(relation("B", "D", statements[5]), "must");
+    assert.equal(relation("B", "D"), "none");
+    assert.equal(relation("n", "k"), "none");
+});
+
+test("la unión conserva la incertidumbre, corta retornos y alcanza el punto fijo del ciclo", () => {
+    const { relation, statements } = scope([
+        "X = []", "B = X", "C = X", "mientras n > 0", "    C = B",
+        "    B = A", "    n = n - 1", "si n == 0", "    Z = X", "    retornar n",
+        "sino", "    Z = A"
+    ]);
+    assert.equal(relation("C", "A", statements[3]), "may");
+    assert.equal(relation("C", "X"), "may");
+    assert.equal(relation("Z", "A"), "must");
+    const conditional = scope(["si n > 0", "    B = A", "sino", "    B = []"]);
+    assert.equal(conditional.relation("A", "B"), "may");
+});
+
+test("COPIA es superficial: estructura externa independiente y filas compartidas hasta reasignarlas", () => {
+    const { relation } = scope([
+        "B = COPIA(M)", "fila = M[0]", "M[0] = []", "vieja = B[0]", "nueva = M[0]",
+        "L = [[1], [2]]", "D = COPIA(L)", "x = L[0]", "z = D[0]", "w = D[1]", "r = D[n]"
+    ]);
+    assert.equal(relation("B", "M"), "none");
+    assert.equal(relation("fila", "vieja"), "must");
+    assert.equal(relation("fila", "nueva"), "none");
+    assert.equal(relation("x", "z"), "must");
+    assert.equal(relation("x", "w"), "none");
+    assert.equal(relation("r", "x"), "may");
+    assert.equal(relation("r", "w"), "may");
+});
+
+test("una escritura de fila afecta a su región y no a la longitud exterior", () => {
+    const { statements, memory, relation } = scope([
+        "R = M[0]", "B = COPIA(M)", "S = B[0]", "B[0][n] = 1", "M[1] = A", "T = M[1]",
+        "L = [A, []]", "C = L[0]", "L[n] = R", "D = L[0]"
+    ]);
+    const refs = memory.receiver(statements[3].left);
+    assert.ok(refs.definite.has("R") && refs.definite.has("S"));
+    assert.ok(!refs.names.has("M") && !refs.names.has("B"));
+    assert.equal(relation("A", "T"), "must");
+    assert.equal(relation("A", "C"), "must");
+    assert.equal(relation("A", "D"), "may");
+    assert.equal(relation("R", "D"), "may");
+});
+
+test("los retornos se instancian con los argumentos del llamador sin confundir ámbitos", () => {
+    const { relation } = scope([
+        "B = FRENTE(A)", "C = FRENTE([])", "R = FILA(M)", "S = M[0]", "D = NUEVO(A)"
+    ], [
+        "FRENTE(X[])", "    retornar IDENTIDAD(X)",
+        "IDENTIDAD(B[])", "    aux = B", "    retornar aux",
+        "FILA(X[][])", "    retornar X[0]",
+        "NUEVO(X[])", "    retornar COPIA(X)"
+    ].join("\n"));
+    assert.equal(relation("A", "B"), "must");
+    assert.equal(relation("A", "C"), "none");
+    assert.equal(relation("R", "S"), "must");
+    assert.equal(relation("D", "A"), "none");
+});
+
+test("el mismo parámetro real en dos posiciones y una copia independiente no son equivalentes", () => {
+    const { statements, memory } = scope([
+        "B = A", "H(A, B)", "H(A, COPIA(A))"
+    ], "H(X[], Y[])\n    Y[0] = 0");
+    const [, shared, separate] = statements;
+    assert.equal(memory.relation(shared, ...shared.arguments), "must");
+    assert.equal(memory.relation(separate, ...separate.arguments), "none");
+    const { ast } = parseSource("H(X[], Y[])\n    Y[0] = 0");
+    const write = ast.statements[0].body.statements[0].left;
+    const refs = analyzeReferences(ast).receiver(write);
+    assert.ok(refs.names.has("X") && !refs.definite.has("X"));
+    assert.deepEqual([...refs.parameters], ["Y"]);
+});
+
+test("los sitios repetidos no demuestran identidad y las operaciones in situ conservan el contenedor", () => {
+    const { relation } = scope([
+        "B = AGREGA(A, 1)", "C = INVER(B)", "D = ORDENA(C)",
+        "X = []", "mientras n > 0", "    Y = X", "    X = []", "    n = n - 1"
+    ]);
+    assert.equal(relation("D", "A"), "must");
+    assert.equal(relation("X", "Y"), "may");
+});
+
+test("las obligaciones de escritura se trasladan por cadenas de alias y funciones", () => {
+    const { ast } = parseSource([
+        "PON(T[], k)", "    X = T", "    X[k] = 0",
+        "ENVIA(U[], p)", "    V = U", "    PON((V), p)",
+        "CORTA(W[], i)", "    V = W", "    V = []", "    PON(V, i)"
+    ].join("\n"));
+    const effects = arrayEffects(ast);
+    const writes = effects.get("ENVIA").arrays.get("U");
+    assert.equal(writes.grows, false);
+    assert.deepEqual(writes.bounds, [{ coefficients: { p: 1 }, constant: 0 }]);
+    assert.equal(effects.get("CORTA").arrays.size, 0);
+});
+
+function analyzeLoop(init, write, helper = "") {
+    const source = [
+        ...helper ? [helper] : [],
+        "F(A[])", ...init.map(line => "    " + line),
+        "    i = 0", "    mientras i < LONG(A)", "        " + write,
+        "        i = i + 1", "    retornar i"
+    ].join("\n");
+    return analyzeCoverageCase({ source, scenario: "both", functionName: "F" });
+}
+
+function assertMutable({ report, summary, termination }) {
+    const flow = report.controlFlowAnalysis.getFunction("F");
+    const [loop] = flow.ir.loops;
+    const analysis = report.iterationAnalysis.get(loop.source);
+    assert.equal(analysis.code, "CLRS_ITERATION_BOUND_MUTATED");
+    assert.equal(termination, "may-terminate");
+    assert.equal(analysis.termination.guaranteed, false);
+    const block = report.statementsCost.at(-1).instructions.find(item => item.type === "WhileBlock");
+    assert.equal(block.iterationAnalysis, analysis);
+    assert.equal(block.instructions[0].iterationAnalysis, analysis);
+    const target = summary.functions.find(fn => fn.name === "F");
+    for (const scenario of Object.values(target.scenarios)) {
+        assert.equal(scenario.notation, "O(?)");
+        assert.ok(scenario.unknownCodes.includes(analysis.code));
+    }
+}
+
+test("el control de alias alcanza n² vueltas y su límite estabilizado demuestra la terminación", async () => {
+    const { entry } = complexityAuditControls.find(item => item.entry.id === "alias");
+    const analyzed = analyzeCoverageCase({ ...entry, scenario: "both" });
+    assert.equal(analyzed.termination, "terminates");
+    for (const scenario of Object.values(analyzed.summary.functions[0].scenarios)) {
+        assert.equal(scenario.outcome, "exact");
+        assert.equal(scenario.notation, "O(n^2)");
+    }
+    const [loop] = analyzed.report.iterationAnalysis.all();
+    assert.equal(loop.termination.guaranteed, true);
+    assert.match(loop.termination.evidence[0], /línea 6.*B, que comparte referencia con A/u);
+    const fn = await compileMeasuredFunction(entry.source, "F");
+    for (const size of [4, 8, 16, 32]) {
+        const result = await fn.invoke([Array(size).fill(1)]);
+        assert.equal(result.status, "returned");
+        assert.equal(result.value, size ** 2);
+    }
+});
+
+const put = "PON(X[], k)\n    Y = X\n    Y[k] = 0";
+
+test("una mutación posible por índice, lectura o llamada impide certificar el límite", () => {
+    for (const [init, write, helper] of [
+        [["B = (A)", "C = B"], "C[i + 1] = 0"],
+        [["B = A"], "PON(B, i + 1)", put],
+        [["B = A"], "PON(B, i + 1)", put.replace("X[]", "X")],
+        [["B = A"], "leer B[i]"],
+        [["B = A"], "AGREGA(B, 1)"],
+        [["B = []", "si A[0] > 0", "    B = A"], "B[i + 1] = 1"],
+        [["B = DEV(A)"], "B[i + 1] = 0", "DEV(X[])\n    retornar X"],
+        [["B = DEV(A)"], "B[i + 1] = 0", "DEV(X)\n    retornar X"],
+        [["M = [A]"], "M[0][i + 1] = 1"]
+    ]) assertMutable(analyzeLoop(init, write, helper));
+});
+
+test("escribir en una copia dentro de una función no cambia la longitud recibida", () => {
+    const helper = "PON(X[], k)\n    Y = COPIA(X)\n    Y[k + 1] = 0";
+    const { termination, summary } = analyzeLoop(["B = A"], "PON(B, i)", helper);
+    assert.equal(termination, "terminates");
+    const target = summary.functions.find(fn => fn.name === "F");
+    // Copiar n elementos dentro de n vueltas sí tiene costo cuadrático.
+    assert.equal(target.scenarios.worst.notation, "O(n^2)");
+});
+
+test("una cota probada por un alias seguro o un contenedor independiente conserva Θ(n)", () => {
+    for (const [init, write, helper] of [
+        [["B = A"], "B[i] = 0"],
+        [["B = A"], "PON(B, i)", put],
+        [["B = A", "B = []"], "B[i + 1] = 0"],
+        [["B = COPIA(A)"], "B[i + 1] = 1"],
+        [["M = [A, []]"], "M[1][i + 1] = 1"]
+    ]) {
+        const { termination, summary } = analyzeLoop(init, write, helper);
+        assert.equal(termination, "terminates", write);
+        const target = summary.functions.find(fn => fn.name === "F");
+        for (const scenario of Object.values(target.scenarios)) {
+            assert.equal(scenario.outcome, "exact", write);
+            assert.equal(scenario.notation, "O(n)", write);
+        }
+    }
+});
+
+test("un índice descendente acotado no alarga el arreglo; iniciar en su longitud sí puede hacerlo", () => {
+    // Reducido de la semilla 1079. La guarda externa garantiza una longitud positiva.
+    for (const name of ["A", "B"]) {
+        const descend = divisor => analyzeLoop(["B = A"], [
+            "para j = PISO(LONG(A) / " + divisor + ") bajando 0",
+            "    " + name + "[j] = 0"
+        ].join("\n        "));
+        const { summary, termination } = descend(2);
+        assert.equal(termination, "terminates", name);
+        for (const scenario of Object.values(summary.functions[0].scenarios)) {
+            assert.equal(scenario.outcome, "exact", name);
+            assert.equal(scenario.notation, "O(n^2)", name);
+        }
+        const unsafe = descend(1);
+        assert.equal(unsafe.termination, "may-terminate", name);
+        const { best, worst } = unsafe.summary.functions[0].scenarios;
+        assert.equal(best.boundKind, "lower");
+        assert.equal(worst.notation, "O(?)");
+        assert.ok(worst.unknownCodes.includes("CLRS_ITERATION_BOUND_MUTATED"));
+    }
+});

@@ -11,16 +11,23 @@ import {
 import {
     createGrowthTerm,
     isIteratedLogarithmFactor,
+    isMinimumFactor,
+    uniformlyGrowing,
     iteratedLogarithmFactor,
     multiplyGrowthTerms
 } from "./GrowthTerm.js";
 import {
     createKnownOrder,
+    multiplyOrders,
     sumOrders,
     withOrderMetadata
 } from "./AsymptoticOrder.js";
 import { substituteCostExpression } from "../algebra/CostExpressionSubstitution.js";
-import { closedFormSummation, freeSymbols } from "./SummationClosedForm.js";
+import { freshIndex } from "../algebra/CostExpressionSymbols.js";
+import { summationGrowth, freeSymbols } from "./SummationClosedForm.js";
+import { ratioSeries } from "./RatioSeries.js";
+
+import { asymptoticOrderVariables, composeAsymptoticOrder } from "./AsymptoticOrderComposer.js";
 
 const EPSILON = 1e-10;
 
@@ -35,6 +42,8 @@ export function classifyAsymptoticSummation(
     expression,
     options
 ) {
+    const reduced = ratioSeries(expression);
+    if (reduced) return options.classifyExpression(reduced, options.context ?? {});
     const direct = classifyUnitSummation(expression, options);
 
     if (isTight(direct)) {
@@ -51,7 +60,7 @@ export function classifyAsymptoticSummation(
         !(allowed instanceof Set) ||
         ![...freeSymbols(expression)].every(name => allowed.has(name))
             ? null
-            : closedFormSummation(expression);
+            : summationGrowth(expression);
 
     if (closed != null) {
         const order = options.classifyExpression(
@@ -390,7 +399,7 @@ function reflectedSummation(expression, options) {
     const upper = withoutOuterMaximum(
         simplifyCostExpression(expression.upper)
     );
-    const index = `${expression.index}'`;
+    const index = freshIndex(expression.index, expression);
     const term = simplifyCostExpression(
         substituteCostExpression(
             expression.term,
@@ -510,6 +519,60 @@ function upperBoundSummation(
     return withOrderMetadata(createKnownOrder(terms), { boundKind: "upper" });
 }
 
+// Para U = log_b(X), sólo una potencia simple de una medida como X.
+// PISO y TECHO desplazan el extremo en menos de una unidad.
+function logarithmicBound(upper, classify, context) {
+    const log = withoutRounding(upper);
+    if (log.kind !== "logarithm" || log.base?.kind !== "constant" || log.base.value <= 1) return null;
+    const argument = classify(log.argument, context);
+    const power = isTight(argument) && powerBound(argument);
+    return power ? { name: power.name, exponent: 1, log } : null;
+}
+
+// Un peso polinómico de grado fijo no impide la convergencia de r^i.
+// No incluir coeficientes externos que pudieran crecer con la entrada.
+function convergentGeometric({ term, index }) {
+    const factors = term.kind === "product" ? term.factors : [term];
+    let geometric = false;
+    for (const item of factors) {
+        if (item.kind === "constant" && item.value > 0 || isIndexSymbol(item, index)) continue;
+        if (item.kind !== "power") return false;
+        if (isIndexSymbol(item.base, index) && item.exponent.kind === "constant" &&
+            item.exponent.value >= 0) continue;
+        if (item.base.kind !== "constant" || item.base.value <= 0 || item.base.value >= 1 ||
+            !isIndexSymbol(item.exponent, index)) return false;
+        geometric = true;
+    }
+    return geometric;
+}
+
+// Para un horizonte U con varias dimensiones se clasifica primero en
+// función del último índice y se sustituye el ORDEN de U una sola vez.
+// Sólo para familias estables por factores constantes (no exponenciales).
+function multivariateSum({ index, lower, upper, termOrder, minimum }) {
+    if (!isTight(upper) || !upper.terms.every(uniformlyGrowing) ||
+        !isTight(termOrder) || termOrder.conditions.length || lower < 1 ||
+        asymptoticOrderVariables(upper).includes(index)) return null;
+    let order;
+    if (minimum) {
+        // En la mitad final, i y U difieren por un factor acotado. Cada
+        // monomio creciente, y el mínimo de ellos, conserva su orden.
+        const regular = term => (term.polynomial[index] ?? 0) >= 0 &&
+            (term.logarithmic[index] ?? 0) >= 0 &&
+            term.specialFactors.every(factor => isMinimumFactor(factor) &&
+                factor.count > 0 && factor.alternatives.every(regular));
+        if (!termOrder.terms.every(regular)) return null;
+        order = multiplyOrders([upper, composeAsymptoticOrder(termOrder, new Map([[index, upper]]))]);
+    } else {
+        const terms = termOrder.terms.map(term => classifySummationTerm({
+            term, index, lower, boundName: index
+        }));
+        if (terms.some(term => !term)) return null;
+        order = composeAsymptoticOrder(createKnownOrder(terms), new Map([[index, upper]]));
+    }
+    return isTight(order) ? withOrderMetadata(order, { conditions: upper.conditions }) : null;
+}
+
 function classifyUnitSummation(
     expression,
     {
@@ -522,7 +585,7 @@ function classifyUnitSummation(
     );
 
     if (
-        expression.step !== 1 ||
+        !Number.isSafeInteger(expression.step) ||
         lower.kind !==
             CostExpressionKind.CONSTANT ||
         !Number.isInteger(lower.value) ||
@@ -543,20 +606,18 @@ function classifyUnitSummation(
         return upperOrder;
     }
 
-    const bound = powerBound(
-        upperOrder
-    );
+    const bound = powerBound(upperOrder) ??
+        logarithmicBound(expression.upper, classifyExpression, context);
 
-    if (bound == null) {
-        return null;
-    }
-
-    const boundName = bound.name;
+    if (bound == null && asymptoticOrderVariables(upperOrder).length < 2) return null;
 
     const scopedContext = boundIndexContext(
         context,
         expression.index
     );
+    if (lower.value >= 0 && isTight(upperOrder) && convergentGeometric(expression)) {
+        return createKnownOrder([createGrowthTerm()]);
+    }
     const termOrder = classifyExpression(
         expression.term,
         scopedContext
@@ -575,6 +636,13 @@ function classifyUnitSummation(
             ? 1
             : lower.value;
 
+    const minimum = termOrder.terms.some(term => term.specialFactors.some(isMinimumFactor));
+    if (!bound || minimum) {
+        return multivariateSum({
+            index: expression.index, lower: effectiveLower, upper: upperOrder, termOrder, minimum
+        });
+    }
+    const boundName = bound.name;
     for (const term of termOrder.terms) {
         const classified = classifySummationTerm({
             term,
@@ -582,6 +650,8 @@ function classifyUnitSummation(
             lower: effectiveLower,
             boundName,
             boundExponent: bound.exponent,
+            upper: expression.upper,
+            logBound: bound.log,
             classifyExpression,
             context: scopedContext
         });
@@ -600,7 +670,11 @@ function classifyUnitSummation(
         ? "upper"
         : "tight";
 
-    return withOrderMetadata(createKnownOrder(terms), { boundKind });
+    if ([termOrder, upperOrder].some(order => order.boundKind === "lower")) return null;
+    return withOrderMetadata(createKnownOrder(terms), {
+        boundKind,
+        conditions: [...(termOrder.conditions ?? []), ...(upperOrder.conditions ?? [])]
+    });
 }
 
 function classifySummationTerm({
@@ -609,13 +683,15 @@ function classifySummationTerm({
     lower,
     boundName,
     boundExponent = 1,
+    upper,
+    logBound,
     classifyExpression,
     context
 }) {
     const iterated = term.specialFactors.filter(isIteratedLogarithmFactor);
 
     if (iterated.length > 0) {
-        return iterated.length === term.specialFactors.length
+        return !logBound && iterated.length === term.specialFactors.length
             ? classifyIteratedSummationTerm({
                 term,
                 iterated,
@@ -633,13 +709,14 @@ function classifySummationTerm({
         term,
         index,
         lower,
-        boundName,
+        upper,
+        logBound,
         classifyExpression,
         context
     });
 
     if (geometric !== undefined) {
-        return boundExponent === 1 ? geometric : null;
+        return geometric;
     }
 
     if (term.specialFactors.length > 0) {
@@ -654,7 +731,7 @@ function classifySummationTerm({
     if (
         !Number.isFinite(polynomialExponent) ||
         !Number.isFinite(logarithmicExponent) ||
-        logarithmicExponent < 0 ||
+        (logarithmicExponent < 0 && lower < 2) ||
         (
             (polynomialExponent < 0 ||
                 logarithmicExponent > 0) &&
@@ -673,8 +750,23 @@ function classifySummationTerm({
         index
     );
 
+    if (logBound) {
+        const specialFactors = [];
+        if (polynomialExponent > -1) {
+            addPower(logarithmic, boundName, polynomialExponent + 1);
+            if (logarithmicExponent !== 0) {
+                specialFactors.push(iteratedLogarithmFactor(boundName, 2, logarithmicExponent));
+            }
+        } else if (polynomialExponent === -1 && logarithmicExponent >= -1) {
+            specialFactors.push(logarithmicExponent === -1
+                ? iteratedLogarithmFactor(boundName, 3)
+                : iteratedLogarithmFactor(boundName, 2, logarithmicExponent + 1));
+        }
+        return createGrowthTerm({ polynomial, logarithmic, specialFactors });
+    }
+
     // Con límite n^α: Σ i^a log^b i = Θ(n^{α(a+1)} log^b n).
-    if (polynomialExponent > -1 + EPSILON) {
+    if (polynomialExponent > -1) {
         addPower(
             polynomial,
             boundName,
@@ -692,11 +784,15 @@ function classifySummationTerm({
         });
     }
 
-    if (
-        Math.abs(
-            polynomialExponent + 1
-        ) <= EPSILON
-    ) {
+    // En el umbral armónico, u = log i reduce la integral a ∫u^b du.
+    // b < -1 converge y no aporta ningún factor de crecimiento.
+    if (polynomialExponent === -1 && logarithmicExponent === -1) {
+        return createGrowthTerm({
+            polynomial, logarithmic,
+            specialFactors: [iteratedLogarithmFactor(boundName, 2)]
+        });
+    }
+    if (polynomialExponent === -1 && logarithmicExponent > -1) {
         addPower(
             logarithmic,
             boundName,
@@ -797,62 +893,38 @@ function iteratedLogarithmThreshold(depth) {
     return threshold;
 }
 
-function classifyGeometricTerm({
-    term,
-    index,
-    lower,
-    boundName,
-    classifyExpression,
-    context
-}) {
-    if (term.specialFactors.length === 0) {
-        return undefined;
-    }
-
-    if (
-        term.specialFactors.length !== 1 ||
-        hasIndexPower(term.polynomial, index) ||
-        hasIndexPower(term.logarithmic, index)
-    ) {
-        return null;
-    }
-
+function classifyGeometricTerm({ term, index, lower, upper, logBound, classifyExpression, context }) {
+    if (term.specialFactors.length === 0) return undefined;
     const [factor] = term.specialFactors;
-    const expectedExponent = costExpressionKey(
-        Cost.symbol(index)
-    );
+    if (!upper || term.specialFactors.length !== 1 || factor.type !== "exponential" ||
+        factor.count !== 1 || factor.exponentKey !== costExpressionKey(Cost.symbol(index)) ||
+        !Number.isFinite(factor.base) || factor.base <= 1 || lower < 0) return null;
 
-    if (
-        factor.type !== "exponential" ||
-        factor.count !== 1 ||
-        factor.exponentKey !== expectedExponent ||
-        !Number.isFinite(factor.base) ||
-        factor.base <= 1 ||
-        lower < 0
-    ) {
-        return null;
+    // El último índice difiere de U en menos de un paso constante. Para
+    // b > 1, Σ i^p log^q(i) b^i tiene el orden del último término, no
+    // del término en un representante de Θ(U): b^(2n) no es Θ(b^n).
+    const p = term.polynomial[index] ?? 0;
+    const q = term.logarithmic[index] ?? 0;
+    if (logBound) {
+        if (p !== 0 || q !== 0) return null;
+        const exponent = Math.log(factor.base) / Math.log(logBound.base.value);
+        const tail = classifyExpression(Cost.power(logBound.argument, Cost.constant(exponent)), context);
+        return isTight(tail) && tail.terms.length === 1
+            ? multiplyGrowthTerms(createGrowthTerm({
+                polynomial: term.polynomial, logarithmic: term.logarithmic
+            }), tail.terms[0]) : null;
     }
-
-    const outside = createGrowthTerm({
-        polynomial: term.polynomial,
-        logarithmic: term.logarithmic
-    });
-
-    const tailOrder = classifyExpression(
-        Cost.power(
-            Cost.constant(factor.base),
-            Cost.symbol(boundName)
-        ),
-        context
-    );
-
-    return !tailOrder.known ||
-        tailOrder.terms.length !== 1
-        ? null
-        : multiplyGrowthTerms(
-            outside,
-            tailOrder.terms[0]
-        );
+    const order = classifyExpression(upper, context);
+    const bound = isTight(order) && powerBound(order);
+    if (!bound) return null;
+    if ((p < 0 && lower < 1) || (q !== 0 && lower < 1) || (q < 0 && lower < 2)) return null;
+    const polynomial = withoutPower(term.polynomial, index);
+    const logarithmic = withoutPower(term.logarithmic, index);
+    addPower(polynomial, bound.name, p * bound.exponent);
+    addPower(logarithmic, bound.name, q);
+    const tail = classifyExpression(Cost.power(Cost.constant(factor.base), upper), context);
+    return !isTight(tail) || tail.terms.length !== 1 ? null
+        : multiplyGrowthTerms(createGrowthTerm({ polynomial, logarithmic }), tail.terms[0]);
 }
 
 /**
@@ -973,12 +1045,6 @@ function addPower(powers, name, exponent) {
     }
 
     powers[name] = next;
-}
-
-function hasIndexPower(powers, index) {
-    return Math.abs(
-        powers[index] ?? 0
-    ) > EPSILON;
 }
 
 function containsSymbol(expression, name) {

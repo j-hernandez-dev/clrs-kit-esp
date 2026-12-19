@@ -18,6 +18,7 @@ import {
     polynomialToCostExpression
 } from "./NormalizedPolynomial.js";
 import { guiDataMeasureReplacement } from "../gui/GuiCostMeasures.js";
+import { LENGTH_VALUE } from "../LibraryCallContracts.js";
 
 /**
  * Simplificador deliberadamente conservador. Sólo aplica identidades
@@ -333,6 +334,14 @@ export class CostExpressionSimplifier {
 
         if (numericConstant === 0) {
             return Cost.constant(0);
+        }
+
+        // No hay potencias que combinar con menos de dos factores
+        // simbólicos. Evitar la clave JSON de un subárbol completo.
+        if (flattened.length === 0) return Cost.constant(numericConstant);
+        if (flattened.length === 1) {
+            return numericConstant === 1 ? flattened[0] :
+                Cost.product([Cost.constant(numericConstant), flattened[0]]);
         }
 
         const powers = new Map();
@@ -680,6 +689,9 @@ function affineForm(expression) {
                 }
 
                 affine = affineForm(factor);
+                // Un factor no afín no es el elemento neutro. Por ejemplo
+                // 2·max(0,n) - 1 no es la constante 2 - 1.
+                if (affine == null) return null;
             }
 
             if (affine == null) {
@@ -783,6 +795,9 @@ function simplifyCall(
         );
     const guiMeasure = guiDataMeasureReplacement(call);
     if (guiMeasure) { return guiMeasure; }
+    if (call.name === "LONG" && call.args[0]?.kind === "call" && call.args[0].name === LENGTH_VALUE) {
+        return call.args[0].args[0];
+    }
     const metadata =
         getRecurrenceCallMetadata(
             expression

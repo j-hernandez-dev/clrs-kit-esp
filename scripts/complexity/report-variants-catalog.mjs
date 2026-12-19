@@ -11,6 +11,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 
 import { complexityVariantsCatalog } from "../../test/fixtures/complexity-variants-catalog.js";
+import { assertCatalogPrecision } from "../../test/support/ComplexityPrecisionContract.js";
 import {
     createReferenceBaseline,
     evaluateReferenceCatalog,
@@ -42,6 +43,7 @@ console.log("");
 console.log(formatVariantComparison(comparison));
 
 if (process.argv.includes("--write-baseline")) {
+    assertCatalogPrecision(results, JSON.parse(await readFile(baselineUrl, "utf8")));
     await writeFile(
         baselineUrl,
         JSON.stringify(createReferenceBaseline(results), null, 2) + "\n",

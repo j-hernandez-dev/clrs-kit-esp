@@ -1,3 +1,5 @@
+import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
+import { Octagon } from "../abstract-domain/Octagon.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 
 /**
@@ -28,8 +30,49 @@ import { NodeTypes } from "../../ast/core/NodeTypes.js";
  * un mismo signo, tiende a ±∞ para entradas grandes.
  */
 export const INDEX_SYMBOL = "@";
+export const MAX_REGION_CANDIDATES = 32;
 
 const NO_MEASURES = () => false;
+const closures = new WeakMap();
+
+// Los contextos son persistentes: las consultas de los testigos, las
+// regiones y Houdini pueden compartir el cierre sin volver a calcularlo.
+function closure(context) {
+    if (!closures.has(context)) {
+        closures.set(context, Octagon.from(context.inequalities));
+    }
+    return closures.get(context);
+}
+
+function infeasible(affine, strict) {
+    return Number.isFinite(affine.constant) &&
+        (affine.constant < 0 || (affine.constant === 0 && strict));
+}
+
+// Al proyectar o unir, recuperar también los nombres sustituidos. Por
+// ejemplo, si i = n - 1 y j = n, olvidar n aún deja i = j - 1.
+function namedClosure(context) {
+    const equations = [];
+    for (const [name, value] of context.definitions) {
+        const difference = subtractAffine(symbolAffine(name), value);
+        equations.push({ affine: difference }, { affine: scaleAffine(difference, -1) });
+    }
+    return closure(context).extend(equations);
+}
+
+function retainRelations(context, domain) {
+    if (context.unreachable || domain.bottom) return context;
+    const known = closure(context);
+    const extra = [];
+    for (const fact of domain.facts()) {
+        const affine = context.substitute(fact.affine);
+        if (isConstant(affine) || known.decide(fact.strict ? ">" : ">=", affine) === true) continue;
+        extra.push({ ...fact, affine });
+        // No expandir cuadráticamente las candidatas a invariante.
+        if (extra.length >= 32) break;
+    }
+    return extra.length ? context.withInequalities(extra) : context;
+}
 
 export class FactContext {
     static empty(measures = NO_MEASURES) {
@@ -82,6 +125,8 @@ export class FactContext {
             if (substituted.kind === "inequality") {
                 if (!isConstant(substituted.affine)) {
                     inequalities.push(substituted);
+                } else if (infeasible(substituted.affine, substituted.strict)) {
+                    return FactContext.unreachable(measures);
                 }
             } else if (substituted.kind === "origin") {
                 const previous = origins.get(substituted.name);
@@ -95,13 +140,15 @@ export class FactContext {
             }
         }
 
-        return new FactContext({
+        const result = new FactContext({
             definitions: resolved,
             inequalities,
             origins,
             regions,
             measures
         });
+        return inequalities.length > 1 && closure(result).bottom
+            ? FactContext.unreachable(measures) : result;
     }
 
     constructor({
@@ -158,6 +205,15 @@ export class FactContext {
         const affine = toAffine(node);
 
         return affine == null ? null : this.substitute(affine);
+    }
+
+    // Una guarda se puede podar con cotas universales (p. ej. un
+    // retorno acotado), nunca por crecer a escala una dimensión.
+    comparison(condition) {
+        if (condition?.type !== NodeTypes.BINARY_EXPRESSION) return null;
+        const left = this.affineOf(condition.left);
+        const right = this.affineOf(condition.right);
+        return left && right ? this.decide(condition.operator, subtractAffine(left, right), NO_MEASURES) : null;
     }
 
     substitute(affine) {
@@ -326,15 +382,11 @@ export class FactContext {
         const value = this.affineOf(expression);
         const origin = this.originOf(expression);
 
-        // x = x + e es invertible: los hechos sobre el valor anterior se
-        // reescriben con x - e.
-        if (
-            value != null &&
-            value.coefficients[name] === 1
-        ) {
-            const shift = subtractAffine(value, symbolAffine(name));
-
-            return this.renameShift(name, shift);
+        // Para x = s·x + e, con s = ±1, el valor anterior es s·(x - e).
+        const sign = value?.coefficients[name];
+        if (sign === 1 || sign === -1) {
+            const shift = subtractAffine(value, scaleAffine(symbolAffine(name), sign));
+            return this.renameShift(name, shift, sign);
         }
 
         const killed = this.kill([name]);
@@ -360,12 +412,30 @@ export class FactContext {
             return killed.with({ origins });
         }
 
+        // PISO y la división por una constante dan cotas, no una definición.
+        // En particular, para un índice descendente se conserva la superior
+        // sólo si sigue siendo cierta después de cada vuelta.
+        const bounds = value == null ? affineBounds(expression) : null;
+        if (bounds) {
+            const upper = this.substitute(bounds.upper);
+            const lower = this.substitute(bounds.lower);
+            const stale = bound => name in bound.coefficients || lengthSymbol(name) in bound.coefficients;
+            if (!stale(upper) && !stale(lower)) {
+                const variable = symbolAffine(name);
+                return killed.withInequalities([
+                    { affine: subtractAffine(upper, variable), strict: false },
+                    { affine: subtractAffine(variable, lower), strict: false }
+                ]);
+            }
+        }
+
         return killed;
     }
 
     /**
      * `A[t] = v`: cada región de `A` sigue valiendo si `t` queda fuera de ella
-     * o si el origen de `v` respeta sus cotas en `t`; si no, se descarta.
+     * o si el origen de `v` respeta sus cotas en `t`. Si no, se recorta
+     * el extremo sobrescrito o se descarta la región.
      */
     writeElement(target, expression) {
         const array = target.identifier?.name;
@@ -378,19 +448,36 @@ export class FactContext {
             ? this.affineOf(target.indexes[0])
             : null;
         const origin = this.originOf(expression);
-        const regions = this.regions.filter(region =>
-            region.array !== array ||
-            (
-                index != null &&
-                (
-                    this.decide("<", subtractAffine(index, region.from)) === true ||
-                    this.decide(">", subtractAffine(index, region.to)) === true
-                )
-            ) ||
-            this.respects(region, origin, index)
-        );
+        const regions = [];
+        for (const region of this.regions) {
+            if (region.array !== array || (index && (
+                this.decide("<", subtractAffine(index, region.from)) === true ||
+                this.decide(">", subtractAffine(index, region.to)) === true
+            )) || this.respects(region, origin, index)) {
+                regions.push(region);
+            } else if (index) {
+                // Al sobrescribir justo un extremo el resto sigue intacto.
+                if (this.decide("==", subtractAffine(index, region.to)) === true) {
+                    regions.push({ ...region, to: subtractAffine(index, constantAffine(1)) });
+                } else if (this.decide("==", subtractAffine(index, region.from)) === true) {
+                    regions.push({ ...region, from: addAffine(index, constantAffine(1)) });
+                }
+            }
+        }
 
-        return regions.length === this.regions.length
+        // Un escalar puede transportar una celda de un índice a otro.
+        // Registrar sólo su origen exacto; las escrituras siguientes deben
+        // respetar esta región unitaria igual que cualquier otra región.
+        if (index && expression?.type === NodeTypes.IDENTIFIER && origin && regions.length < MAX_REGION_CANDIDATES &&
+            !mayGrowArray(this, target)) {
+            const point = origin.lows.find(low => origin.highs.some(high =>
+                this.decide("==", subtractAffine(low, high)) === true));
+            if (point) return this.with({ regions: [...regions, {
+                kind: "region", array, from: index, to: index, low: point, high: point
+            }] });
+        }
+
+        return regions.length === this.regions.length && regions.every((region, i) => region === this.regions[i])
             ? this
             : this.with({ regions });
     }
@@ -425,11 +512,11 @@ export class FactContext {
     }
 
     /**
-     * Reemplaza `name` por `name - shift` en todos los hechos (asignación
-     * `name = name + shift`).
+     * Sustituye el valor anterior en todos los hechos, incluso si el
+     * contador se refleja (por ejemplo, una bandera m = 1 - m).
      */
-    renameShift(name, shift) {
-        const replacement = subtractAffine(symbolAffine(name), shift);
+    renameShift(name, shift, sign = 1) {
+        const replacement = scaleAffine(subtractAffine(symbolAffine(name), shift), sign);
         const rewrite = value =>
             value == null || !(name in value.coefficients)
                 ? value
@@ -515,12 +602,15 @@ export class FactContext {
             !mentions(region.high)
         );
 
-        return definitions.size === this.definitions.size &&
-            inequalities.length === this.inequalities.length &&
-            origins.size === this.origins.size &&
-            regions.length === this.regions.length
-            ? this
-            : this.with({ definitions, inequalities, origins, regions });
+        const lost = this.definitions.size - definitions.size +
+            this.inequalities.length - inequalities.length;
+        if (!lost && origins.size === this.origins.size && regions.length === this.regions.length) {
+            return this;
+        }
+        const remaining = this.with({ definitions, inequalities, origins, regions });
+        return lost >= 2
+            ? retainRelations(remaining, namedClosure(this).forget(symbols))
+            : remaining;
     }
 
     /**
@@ -558,19 +648,18 @@ export class FactContext {
             return this;
         }
 
-        const useful = facts
-            .map(fact => ({
-                kind: "inequality",
-                affine: this.substitute(fact.affine),
-                strict: fact.strict
-            }))
-            .filter(fact => !isConstant(fact.affine));
-
-        return useful.length === 0
-            ? this
-            : this.with({
-                inequalities: [...this.inequalities, ...useful]
-            });
+        const useful = [];
+        for (const fact of facts) {
+            const affine = this.substitute(fact.affine);
+            if (!isConstant(affine)) {
+                useful.push({ kind: "inequality", affine, strict: fact.strict });
+            } else if (infeasible(affine, fact.strict)) {
+                return FactContext.unreachable(this.measures);
+            }
+        }
+        if (!useful.length) return this;
+        const next = this.with({ inequalities: [...this.inequalities, ...useful] });
+        return closure(next).bottom ? FactContext.unreachable(this.measures) : next;
     }
 
     /**
@@ -601,6 +690,9 @@ export class FactContext {
      */
     lowerBound(affine, isMeasure = this.measures, depth = 1) {
         let best = scaleLowerBound(affine, isMeasure, false);
+        if (this.inequalities.length) {
+            best = betterLowerBound(best, closure(this).lowerBound(affine));
+        }
 
         for (const fact of this.inequalities) {
             best = betterLowerBound(
@@ -609,8 +701,8 @@ export class FactContext {
             );
         }
 
-        // Con profundidad 2 también se prueban sumas de dos hechos
-        // (i ≤ j - 1 y j ≤ r dan i ≤ r - 1).
+        // Conservar el razonamiento afín anterior también para hechos
+        // no octagonales (tres variables, coeficientes distintos, etc.).
         if (depth >= 2) {
             for (let left = 0; left < this.inequalities.length; left++) {
                 for (let right = left + 1; right < this.inequalities.length; right++) {
@@ -832,12 +924,13 @@ function joinReachable(contexts, measures) {
         }
     }
 
-    return FactContext.fromFacts(
+    const common = FactContext.fromFacts(
         candidates.filter(fact =>
             reachable.every(context => context.entails(fact))
         ),
         reachable[0].measures
     );
+    return retainRelations(common, Octagon.join(reachable.map(namedClosure)));
 }
 
 /**
@@ -1032,10 +1125,10 @@ export function assignedVariables(node) {
 }
 
 /**
- * Arreglos cuya longitud puede cambiar en el fragmento: arreglos locales que
- * reciben elementos (pueden crecer) y arreglos pasados a otra función.
+ * Longitudes que deben probarse invariantes. Una escritura directa sobre
+ * un parámetro exige la misma comprobación que una escritura por alias.
  */
-export function resizedArrays(node, parameterArrays, readOnlyCalls) {
+export function resizedArrays(node, parameterArrays, readOnlyCalls, references = null) {
     const names = new Set();
 
     walk(node, current => {
@@ -1045,8 +1138,16 @@ export function resizedArrays(node, parameterArrays, readOnlyCalls) {
         ) {
             const name = current.left.identifier?.name;
 
-            if (name != null && !parameterArrays.has(name)) {
+            if (references) {
+                for (const alias of references.receiver(current.left).names) names.add(alias);
+            } else if (name != null && !parameterArrays.has(name)) {
                 names.add(name);
+            }
+        }
+        if (references && current.type === NodeTypes.READ_STATEMENT) {
+            for (const target of current.identifiers ?? []) {
+                if (target.type !== NodeTypes.ACCESS) continue;
+                for (const alias of references.receiver(target).names) names.add(alias);
             }
         }
 
@@ -1055,7 +1156,9 @@ export function resizedArrays(node, parameterArrays, readOnlyCalls) {
             !readOnlyCalls.has(current.identifier?.name)
         ) {
             for (const argument of current.arguments ?? []) {
-                if (argument?.type === NodeTypes.IDENTIFIER) {
+                if (references) {
+                    for (const alias of references.argument(argument).names) names.add(alias);
+                } else if (argument?.type === NodeTypes.IDENTIFIER) {
                     names.add(argument.name);
                 }
             }
@@ -1069,10 +1172,10 @@ export function resizedArrays(node, parameterArrays, readOnlyCalls) {
  * Símbolos cuyos hechos deja de valer un fragmento: variables que asigna y
  * longitudes de arreglos que pueden cambiar.
  */
-export function changedSymbols(node, parameterArrays, readOnlyCalls) {
+export function changedSymbols(node, parameterArrays, readOnlyCalls, references = null) {
     return new Set([
         ...assignedVariables(node),
-        ...[...resizedArrays(node, parameterArrays, readOnlyCalls)]
+        ...[...resizedArrays(node, parameterArrays, readOnlyCalls, references)]
             .map(lengthSymbol)
     ]);
 }
@@ -1081,7 +1184,7 @@ export function changedSymbols(node, parameterArrays, readOnlyCalls) {
  * Arreglos cuyos elementos puede cambiar un fragmento: destinos de
  * asignaciones y lecturas, y arreglos pasados a otra función.
  */
-export function writtenArrays(node, readOnlyCalls) {
+export function writtenArrays(node, readOnlyCalls, references = null) {
     const names = new Set();
 
     walk(node, current => {
@@ -1099,6 +1202,9 @@ export function writtenArrays(node, readOnlyCalls) {
                 if (name != null) {
                     names.add(name);
                 }
+                if (references) {
+                    for (const alias of references.receiver(target).names) names.add(alias);
+                }
             }
         }
 
@@ -1107,7 +1213,9 @@ export function writtenArrays(node, readOnlyCalls) {
             !readOnlyCalls.has(current.identifier?.name)
         ) {
             for (const argument of current.arguments ?? []) {
-                if (argument?.type === NodeTypes.IDENTIFIER) {
+                if (references) {
+                    for (const alias of references.argument(argument).names) names.add(alias);
+                } else if (argument?.type === NodeTypes.IDENTIFIER) {
                     names.add(argument.name);
                 }
             }
@@ -1124,8 +1232,8 @@ export function writtenArrays(node, readOnlyCalls) {
  * basta la cota superior. Las escrituras en una fila (`A[i][j]`) no cambian
  * la longitud de `A`.
  */
-export function mayGrowArray(context, target) {
-    const name = target?.identifier?.name;
+export function mayGrowArray(context, target, receiver = null) {
+    const name = receiver ?? target?.identifier?.name;
 
     if (
         target?.type !== NodeTypes.ACCESS ||
@@ -1135,13 +1243,13 @@ export function mayGrowArray(context, target) {
         return false;
     }
 
-    if ((target.indexes?.length ?? 0) !== 1) {
+    if (receiver == null && (target.indexes?.length ?? 0) !== 1) {
         return false;
     }
 
-    const index = context.affineOf(target.indexes[0]);
+    const index = context.affineOf(target.indexes.at(-1));
 
-    // Hace falta sumar dos hechos (i ≤ j - 1 y j ≤ LONG(A) - 1).
+    // El cierre encadena índices; profundidad 2 conserva el respaldo afín.
     return index == null ||
         context.decide(
             "<",
@@ -1175,7 +1283,7 @@ export function scaleAffine(affine, factor) {
  * Forma afín sin sustituir definiciones: literales, variables, `LONG(X)`,
  * sumas, restas, negaciones y productos por constantes.
  */
-export function toAffine(node) {
+export function toAffine(node, allowLengths = true) {
     switch (node?.type) {
         case NodeTypes.NUMBER_LITERAL: {
             const value = Number(node.value);
@@ -1187,9 +1295,9 @@ export function toAffine(node) {
         case NodeTypes.IDENTIFIER:
             return symbolAffine(node.name);
         case NodeTypes.GROUP_EXPRESSION:
-            return toAffine(node.expression);
+            return toAffine(node.expression, allowLengths);
         case NodeTypes.UNARY: {
-            const operand = toAffine(node.operand ?? node.argument);
+            const operand = toAffine(node.operand ?? node.argument, allowLengths);
 
             if (operand == null) {
                 return null;
@@ -1204,15 +1312,15 @@ export function toAffine(node) {
         case NodeTypes.FUNCTION_CALL: {
             const argument = node.arguments?.[0];
 
-            return node.identifier?.name === "LONG" &&
+            return allowLengths && node.identifier?.name === "LONG" &&
                 node.arguments?.length === 1 &&
                 argument?.type === NodeTypes.IDENTIFIER
                 ? symbolAffine(lengthSymbol(argument.name))
                 : null;
         }
         case NodeTypes.BINARY_EXPRESSION: {
-            const left = toAffine(node.left);
-            const right = toAffine(node.right);
+            const left = toAffine(node.left, allowLengths);
+            const right = toAffine(node.right, allowLengths);
 
             if (left == null || right == null) {
                 return null;
@@ -1564,7 +1672,7 @@ function walk(value, visitor) {
         visitor(value);
     }
 
-    for (const [key, item] of Object.entries(value)) {
+    for (const [key, item] of evaluatedEntries(value)) {
         if (key !== "location" && item != null && typeof item === "object") {
             walk(item, visitor);
         }

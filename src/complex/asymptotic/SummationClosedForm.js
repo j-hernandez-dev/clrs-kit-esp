@@ -1,4 +1,6 @@
 import { CostExpressionKind } from "../algebra/CostExpression.js";
+import { expressionSymbols } from "../algebra/CostExpressionSymbols.js";
+import { MAX_POWER, powerSum } from "../summation/PowerSums.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 
@@ -16,14 +18,10 @@ import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
  * extremos están en los extremos de cada rango o donde un rango interno se
  * vacía.
  *
- * Los signos «a escala» se deciden en la diagonal: todas las medidas crecen
- * juntas y manda el coeficiente principal.
- *
- * Las constantes simbólicas (c) valen 1: son un mismo costo unitario
- * positivo. `PISO`, `TECHO`, `floor` y `ceil` se toman como su argumento: su
- * error es menor que 1 y no altera el orden del resultado.
+ * Una medida no impone un orden sobre otra independiente. Las constantes
+ * simbólicas (c) valen 1. Eliminar redondeos sólo es exacto si el
+ * polinomio interior ya toma valores enteros.
  */
-const MAX_POWER = 4;
 const ROUNDING = new Set(["PISO", "TECHO", "floor", "ceil"]);
 
 /**
@@ -31,43 +29,14 @@ const ROUNDING = new Set(["PISO", "TECHO", "floor", "ceil"]);
  * pueden ser medidas: los signos se deciden suponiendo que crecen.
  */
 export function freeSymbols(expression, constantSymbols = new Set(["c"])) {
-    const names = new Set();
-    const visit = (node, bound) => {
-        if (node == null || typeof node !== "object") {
-            return;
-        }
-
-        if (Array.isArray(node)) {
-            node.forEach(item => visit(item, bound));
-            return;
-        }
-
-        if (node.kind === CostExpressionKind.SYMBOL) {
-            if (!bound.has(node.name) && !constantSymbols.has(node.name)) {
-                names.add(node.name);
-            }
-
-            return;
-        }
-
-        if (node.kind === CostExpressionKind.SUMMATION) {
-            visit(node.lower, bound);
-            visit(node.upper, bound);
-            visit(node.term, new Set([...bound, node.index]));
-            return;
-        }
-
-        Object.values(node).forEach(value => visit(value, bound));
-    };
-
-    visit(expression, new Set());
-
+    const names = expressionSymbols(expression);
+    for (const name of constantSymbols) names.delete(name);
     return names;
 }
 
 export function closedFormSummation(expression, { constantSymbols = new Set(["c"]) } = {}) {
     try {
-        const polynomial = toPolynomial(expression, [], constantSymbols);
+        const polynomial = toPolynomial(expression, [], { constants: constantSymbols });
 
         return polynomial == null ? null : fromPolynomial(polynomial);
     } catch (error) {
@@ -80,6 +49,61 @@ export function closedFormSummation(expression, { constantSymbols = new Set(["c"
 }
 
 class NotPolynomial extends Error {}
+
+// Esta segunda entrada devuelve un representante del orden, nunca una
+// igualdad simbólica. Si el único obstáculo es una medida redondeada,
+// probar todas sus clases N = d·t+r. No basta evaluar un tamaño por clase.
+export function summationGrowth(expression, constants = new Set(["c"])) {
+    try {
+        return fromPolynomial(toPolynomial(expression, [], { constants }));
+    } catch (error) {
+        if (!(error instanceof NotPolynomial)) throw error;
+        if (!(error instanceof RoundedMeasure)) return null;
+        const { name, period } = error;
+        let degree = null;
+        for (let r = 0; r < period; r++) {
+            const size = add(scale(variable(name), period), constant(r));
+            let polynomial;
+            try {
+                polynomial = toPolynomial(expression, [], { constants, name, size });
+            } catch (cause) {
+                if (cause instanceof NotPolynomial) return null;
+                throw cause;
+            }
+            if ([...polynomial.keys()].some(key =>
+                Object.keys(parseMonomial(key)).some(symbol => symbol !== name)
+            )) return null;
+            const k = degreeIn(polynomial, name);
+            if (eventualSign(polynomial) !== 1 || degree != null && k !== degree) return null;
+            degree = k;
+        }
+        return degree === 0 ? Cost.constant(1) : fromPolynomial(new Map([[monomialKey({ [name]: degree }), 1]]));
+    }
+}
+
+class RoundedMeasure extends NotPolynomial {
+    constructor(name, period) {
+        super();
+        this.name = name;
+        this.period = period;
+    }
+}
+
+function roundPolynomial(inner, operation, scope) {
+    const fractional = [...inner].filter(([key, value]) => key !== "" && !Number.isSafeInteger(value));
+    if (!fractional.length) {
+        const offset = inner.get("") ?? 0;
+        const round = operation === "PISO" || operation === "floor" ? Math.floor : Math.ceil;
+        return add(inner, constant(round(offset) - offset));
+    }
+    if (fractional.length !== 1) fail();
+    const [[name, factor]] = fractional;
+    if (name.includes("*") || name.includes("^") || scope.some(level => level.index === name)) fail();
+    for (let d = 2; d <= 8; d++) {
+        if (Number.isSafeInteger(factor * d)) throw new RoundedMeasure(name, d);
+    }
+    return fail();
+}
 
 function fail() {
     throw new NotPolynomial();
@@ -94,38 +118,38 @@ function fail() {
  * @param {Array<{ index: string, lower: Map, upper: Map }>} scope
  *   Sumatorias que rodean al nodo, de la más externa a la más interna.
  */
-function toPolynomial(node, scope, constantSymbols) {
+function toPolynomial(node, scope, basis) {
     switch (node?.kind) {
         case CostExpressionKind.CONSTANT:
             return constant(node.value);
         case CostExpressionKind.SYMBOL:
-            return constantSymbols.has(node.name)
+            return basis.constants.has(node.name) && !scope.some(level => level.index === node.name)
                 ? constant(1)
-                : variable(node.name);
+                : basis.name === node.name ? basis.size : variable(node.name);
         case CostExpressionKind.GROUP:
-            return toPolynomial(node.expression, scope, constantSymbols);
+            return toPolynomial(node.expression, scope, basis);
         case CostExpressionKind.SUM:
             return node.terms
-                .map(term => toPolynomial(term, scope, constantSymbols))
+                .map(term => toPolynomial(term, scope, basis))
                 .reduce(add, constant(0));
         case CostExpressionKind.DIFFERENCE:
             return subtract(
-                toPolynomial(node.left, scope, constantSymbols),
-                toPolynomial(node.right, scope, constantSymbols)
+                toPolynomial(node.left, scope, basis),
+                toPolynomial(node.right, scope, basis)
             );
         case CostExpressionKind.PRODUCT:
             return node.factors
-                .map(factor => toPolynomial(factor, scope, constantSymbols))
+                .map(factor => toPolynomial(factor, scope, basis))
                 .reduce(multiply, constant(1));
         case CostExpressionKind.QUOTIENT: {
-            const denominator = toPolynomial(node.denominator, scope, constantSymbols);
+            const denominator = toPolynomial(node.denominator, scope, basis);
 
             if (!isConstant(denominator) || constantValue(denominator) === 0) {
                 fail();
             }
 
             return scale(
-                toPolynomial(node.numerator, scope, constantSymbols),
+                toPolynomial(node.numerator, scope, basis),
                 1 / constantValue(denominator)
             );
         }
@@ -141,7 +165,7 @@ function toPolynomial(node, scope, constantSymbols) {
                 fail();
             }
 
-            const base = toPolynomial(node.base, scope, constantSymbols);
+            const base = toPolynomial(node.base, scope, basis);
             let result = constant(1);
 
             for (let count = 0; count < exponent.value; count++) {
@@ -152,19 +176,21 @@ function toPolynomial(node, scope, constantSymbols) {
         }
         case CostExpressionKind.CALL:
             if (node.name === "LONG") {
-                return variable(`LONG(${node.args.map(describe).join(", ")})`);
+                const name = `LONG(${node.args.map(describe).join(", ")})`;
+                return basis.name === name ? basis.size : variable(name);
             }
 
             if (ROUNDING.has(node.name) && node.args.length === 1) {
-                return toPolynomial(node.args[0], scope, constantSymbols);
+                const inner = toPolynomial(node.args[0], scope, basis);
+                return roundPolynomial(inner, node.name, scope);
             }
 
             return fail();
         case CostExpressionKind.MAXIMUM:
         case CostExpressionKind.MINIMUM:
-            return extremum(node, scope, constantSymbols);
+            return extremum(node, scope, basis);
         case CostExpressionKind.SUMMATION:
-            return summation(node, scope, constantSymbols);
+            return summation(node, scope, basis);
         default:
             return fail();
     }
@@ -178,9 +204,9 @@ function describe(node) {
  * `max`/`min`: si todos los argumentos son constantes se calcula; `max(0, L)`
  * es `L` si `L` no es negativo en la región y `0` si no es positivo.
  */
-function extremum(node, scope, constantSymbols) {
+function extremum(node, scope, basis) {
     const parts = node.expressions.map(part =>
-        toPolynomial(part, scope, constantSymbols)
+        toPolynomial(part, scope, basis)
     );
 
     if (parts.every(isConstant)) {
@@ -218,13 +244,15 @@ function extremum(node, scope, constantSymbols) {
     return fail();
 }
 
-function summation(node, scope, constantSymbols) {
-    if (node.step !== 1) {
+function summation(node, scope, basis) {
+    if (node.step !== 1 || basis.name === node.index || scope.some(level => level.index === node.index)) {
         fail();
     }
 
-    const lower = toPolynomial(node.lower, scope, constantSymbols);
-    const upper = toPolynomial(node.upper, scope, constantSymbols);
+    const lower = toPolynomial(node.lower, scope, basis);
+    const upper = toPolynomial(node.upper, scope, basis);
+    // S_k sólo es una identidad de suma discreta en extremos enteros.
+    if (![...lower.values(), ...upper.values()].every(Number.isSafeInteger)) fail();
 
     // b - a + 1 ≥ 0 en toda la región exterior: un rango vacío da 0.
     if (!nonNegativeOnRegion(add(subtract(upper, lower), constant(1)), scope)) {
@@ -232,7 +260,7 @@ function summation(node, scope, constantSymbols) {
     }
 
     const inner = [...scope, { index: node.index, lower, upper }];
-    const term = toPolynomial(node.term, inner, constantSymbols);
+    const term = toPolynomial(node.term, inner, basis);
     const powers = coefficientsIn(term, node.index);
 
     if (powers.length - 1 > MAX_POWER) {
@@ -266,38 +294,9 @@ function summation(node, scope, constantSymbols) {
  * `S_k(x) = Σ_{j=0}^{x} j^k` como polinomio en `x`.
  */
 function faulhaber(power, x) {
-    const one = constant(1);
-    const plus = add(x, one);
-
-    switch (power) {
-        case 0:
-            return plus;
-        case 1:
-            return scale(multiply(x, plus), 1 / 2);
-        case 2:
-            return scale(
-                multiply(multiply(x, plus), add(scale(x, 2), one)),
-                1 / 6
-            );
-        case 3: {
-            const half = scale(multiply(x, plus), 1 / 2);
-
-            return multiply(half, half);
-        }
-        case 4:
-            return scale(
-                multiply(
-                    multiply(multiply(x, plus), add(scale(x, 2), one)),
-                    subtract(
-                        add(scale(multiply(x, x), 3), scale(x, 3)),
-                        one
-                    )
-                ),
-                1 / 30
-            );
-        default:
-            return fail();
-    }
+    return powerSum(add(x, constant(1)), power, {
+        constant, add, multiply, divide: (p, d) => scale(p, 1 / d)
+    });
 }
 
 // ---------------------------------------------------------------------
@@ -325,7 +324,10 @@ function nonNegativeOnRegion(polynomial, scope) {
 
 function check(polynomials, scope, emptiness, indices) {
     if (scope.length === 0) {
-        return polynomials.every(polynomial => diagonalSign(polynomial) >= 0);
+        return polynomials.every(polynomial => {
+            const sign = eventualSign(polynomial);
+            return sign != null && sign >= 0;
+        });
     }
 
     const level = scope[scope.length - 1];
@@ -366,12 +368,13 @@ function check(polynomials, scope, emptiness, indices) {
         if (
             substituted.some(value =>
                 !mentionsAny(value, indices) &&
-                diagonalSign(value) < 0
+                eventualSign(value) === -1
             )
         ) {
             continue;
         }
 
+        if (next.length + polynomials.length > 512) fail();
         next.push(
             ...polynomials.map(polynomial =>
                 substitute(polynomial, index, candidate)
@@ -414,9 +417,21 @@ function linearRoot(polynomial, name) {
 }
 
 /**
- * Signo a escala: todas las variables restantes crecen juntas (`t → ∞`).
+ * Signo a escala sin fijar una proporción entre medidas independientes.
  */
-function diagonalSign(polynomial) {
+function eventualSign(polynomial) {
+    const terms = [...polynomial].map(([key, value]) => ({ powers: parseMonomial(key), value }));
+    if (new Set(terms.flatMap(term => Object.keys(term.powers))).size > 1) {
+        // Un monomio desaparece frente a otro sólo si éste lo domina en
+        // cada medida. Evaluar m=n ocultaría el cambio de signo de n-m.
+        const leading = terms.filter(({ powers }) => !terms.some(other =>
+            powers !== other.powers && Object.entries(powers).every(([name, power]) =>
+                (other.powers[name] ?? 0) >= power
+            )
+        ));
+        const signs = new Set(leading.map(term => Math.sign(term.value)));
+        return signs.size === 1 ? Math.sign(leading[0].value) : null;
+    }
     let bestDegree = -1;
     const byDegree = new Map();
 
@@ -500,6 +515,7 @@ function subtract(left, right) {
 }
 
 function multiply(left, right) {
+    if (left.size * right.size > 4096) fail();
     let result = new Map();
 
     for (const [leftKey, leftValue] of left) {

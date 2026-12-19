@@ -11,7 +11,9 @@ import {
     presentComplexityResult
 } from "./ComplexityResultPresentation.js";
 import {
-    describeScenarioBounds
+    describeScenarioBounds,
+    describeStructuralSizes,
+    ruleLabel
 } from "./ScenarioBounds.js";
 import {
     formatOrder
@@ -190,6 +192,7 @@ export class ComplexityReportBuilder {
                 ),
             evidence:
                 freezeStrings([
+                    ...describeStructuralSizes(node),
                     ...(
                         scenario?.evidence ?? []
                     ),
@@ -230,13 +233,10 @@ export class ComplexityReportBuilder {
                 reason.scenario === name ||
                 reason.scenario === "both"
         );
-        const originalFormula =
-            formula(original);
-        const simplifiedFormula =
-            formula(simplified);
-        const changed =
-            costExpressionKey(original) !==
-            costExpressionKey(simplified);
+        const originalFormula = formula(original);
+        const changed = original !== simplified &&
+            costExpressionKey(original) !== costExpressionKey(simplified);
+        const simplifiedFormula = changed ? formula(simplified) : originalFormula;
         const asymptotic = Object.freeze({
             status:
                 known
@@ -656,6 +656,7 @@ function buildRecurrenceSummary(analysis) {
         scenario:
             analysis.scenario ?? null,
         method: analysis.method,
+        methodLabel: analysis.method == null ? null : ruleLabel("recurrence:" + analysis.method),
         boundKind:
             analysis.boundKind ??
             "tight",
@@ -712,8 +713,9 @@ function asymptoticLatex(notation) {
             /\blog\s+([A-Za-z][A-Za-z0-9_]*)/g,
             "\\log\\left($1\\right)"
         )
-        .replace(/([A-Za-z][A-Za-z0-9_]*)\^([^\s+]+)/g, "{$1}^{$2}")
-        .replaceAll("!", "!");
+        .replace(/(\d+(?:\.\d+)?)\^\(([A-Za-z]\w* - [A-Za-z]\w*)\)/gu, "{$1}^{$2}")
+        .replace(/([A-Za-z][A-Za-z0-9_]*|\d+(?:\.\d+)?)\^(-?\d+(?:\.\d+)?|[A-Za-z]\w*)/gu, "{$1}^{$2}")
+        .replaceAll("·", "\\cdot");
 
     return `${latexOperator}\\left(${content}\\right)`;
 }

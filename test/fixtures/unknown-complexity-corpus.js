@@ -7,6 +7,23 @@ const Outcome = ComplexityCoverageOutcome;
 export const unknownComplexityCorpus =
     Object.freeze([
         corpusCase({
+            id: "partial-row-traversal",
+            name: "recorrido que excluye la última fila de una matriz irregular",
+            source: [
+                "PREFIJO(M[][])",
+                "    s = 0",
+                "    para i = 0 hasta LONG(M) - 2",
+                "        para j = 0 hasta LONG(M[i]) - 1",
+                "            s = s + M[i][j]",
+                "    retornar s"
+            ],
+            expectedCurrentCodes: ["CLRS_ASYMPTOTIC_ROW_AGGREGATION_UNRESOLVED"],
+            targetBlock: "structural-measures",
+            expectedCurrentOutcome: Outcome.UNKNOWN,
+            targetOutcome: Outcome.UPPER_BOUND,
+            expectedFuture: "O(filas + celdas) sin atribuir al prefijo el trabajo de la fila omitida"
+        }),
+        corpusCase({
             id: "array-element-initializer",
             name:
                 "valor inicial no representable",
@@ -278,8 +295,8 @@ export const unknownComplexityCorpus =
                 "        a = b",
                 "        b = r"
             ],
-            // Lamé acota el ciclo con O(log b); la condición de dominio del
-            // logaritmo (b + 1 > 1) vale a escala.
+            // Lamé aporta el techo. Con a libre, los cocientes unitarios
+            // alcanzan el orden logarítmico para cada divisor b grande.
             expectedCurrentCodes: [],
             resolvedCodes: [
                 "CLRS_ASYMPTOTIC_UNKNOWN_COST",
@@ -288,10 +305,10 @@ export const unknownComplexityCorpus =
             targetBlock:
                 "euclidean-reductions",
             expectedCurrentOutcome:
-                Outcome.UPPER_BOUND,
+                Outcome.EXACT,
             targetOutcome:
-                Outcome.UPPER_BOUND,
-            expectedFuture: "O(log min(a, b))"
+                Outcome.EXACT,
+            expectedFuture: "Θ(log b)"
         }),
         corpusCase({
             id: "square-root-recurrence",

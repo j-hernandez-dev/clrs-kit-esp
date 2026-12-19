@@ -139,7 +139,7 @@ async function ALEAT(min, max) {
 }
 
 async function PROM(x) {
-    const suma = await SUMATORIA(x);
+    const suma = await SUM(x);
     return suma / x.length;
 }
 

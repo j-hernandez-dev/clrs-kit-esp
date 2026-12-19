@@ -128,18 +128,15 @@ test("PISO y REDONDEA se tratan como su argumento con una caja de una unidad", (
     assert.equal(classify(floor(Cost.quotient(n, Cost.sum([n, one])))), "O(1) upper");
 });
 
-test("el mínimo de medidas incomparables se resuelve con un supuesto explícito", () => {
+test("el mínimo de medidas independientes conserva todas sus dimensiones", () => {
     for (const expression of [
         Cost.minimum([n, m]),
         Cost.call("MIN", [n, m])
     ]) {
         const order = classifier.classify(expression, MEASURES);
 
-        assert.equal(formatOrder(order), "O(n)");
-        assert.deepEqual(
-            order.conditions.map(condition => condition.text),
-            ["m - n >= 0"]
-        );
+        assert.equal(formatOrder(order), "O(min(n, m))");
+        assert.deepEqual(order.conditions, []);
     }
 
     // Con órdenes comparables no hace falta ningún supuesto.

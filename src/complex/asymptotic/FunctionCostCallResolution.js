@@ -1,5 +1,7 @@
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
-import { constantOrder, createUnknownOrder } from "./AsymptoticOrder.js";
+import { callProfile, selectsLinearDescent } from "./CallProfile.js";
+import { constantOrder, createUnknownOrder, withOrderMetadata } from "./AsymptoticOrder.js";
+import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { composeAsymptoticOrder } from "./AsymptoticOrderComposer.js";
 import {
     FunctionCostScenario,
@@ -52,6 +54,24 @@ function resolutionKindForOrder(
             .INVALID_ARGUMENTS
         : fallback;
 }
+// Los testigos aritméticos de una función sólo se pueden reutilizar
+// si el llamador conserva ambos grados de libertad. En otro contexto
+// queda el techo universal, no la certeza de que se alcance.
+function transferredEuclid(pair, parameters, args, classifier, context, scenario) {
+    const a = args[parameters.indexOf(pair.dividend)];
+    const b = args[parameters.indexOf(pair.divisor)];
+    if (!a || !b) return null;
+    if (scenario === FunctionCostScenario.LOWER || a.kind === "constant" || b.kind === "constant") {
+        return constantOrder();
+    }
+    const factors = a.kind === "product" ? a.factors : [a];
+    const variables = factors.filter(x => x.kind !== "constant" || !Number.isSafeInteger(x.value));
+    if (b.kind === "symbol" && variables.length === 1 && variables[0].kind === "symbol" &&
+        variables[0].name === b.name) return constantOrder();
+    const order = classifier.classify(Cost.logarithm(Cost.sum([b, Cost.constant(1)])), context);
+    return order.known ? withOrderMetadata(order, { boundKind: "upper" }) : order;
+}
+
 function resolveFunctionCost({
     classifier,
     recurrenceSolver,
@@ -106,9 +126,15 @@ function resolveFunctionCost({
         return order;
     }
 
+    // Una simplificación puede unir llamadas iguales de ramas distintas.
+    // No transferir la condición de un único sitio en ese caso.
+    const sites = functions.get(callerContext?.functionName)?.node?.callSites;
+    const unique = sites?.filter(site => "T" + site.name === name).length === 1;
+    const profile = !root && !isRecursiveDefinition(definition) && !definition.callGraphComponent?.mutual
+        ? callProfile(definition, args, callerContext, unique ? callExpression : null) : null;
     const instantiation =
         instantiateFunctionCostSummary(
-            definition.summary,
+            profile?.equation ? { ...definition.summary, [scenario]: profile.equation } : definition.summary,
             args,
             scenario,
             {
@@ -153,13 +179,25 @@ function resolveFunctionCost({
         return order;
     }
 
+    const pair = definition.node.euclidean ?? definition.recurrenceScenario?.euclidean;
+    if (!root && pair) {
+        const order = transferredEuclid(pair, definition.summary.parameters, args, classifier, callerContext, scenario);
+        if (order) {
+            state.provenance.complete(provenance, {
+                kind: InterproceduralResolutionKind.SUMMARY, method: "euclidean-bindings", order
+            });
+            return order;
+        }
+    }
+
+    const linear = root ? null : selectsLinearDescent(definition, args, callerContext);
     const cacheKey =
         functionResolutionKey(
             name,
             args,
             scenario,
-            callerContext?.semanticKey ??
-                "root"
+            (callerContext?.semanticKey ?? "root") + (profile?.key ?? "") +
+                (linear == null ? "" : "|linear:" + linear)
         );
 
     if (state.cache.has(cacheKey)) {
@@ -182,6 +220,14 @@ function resolveFunctionCost({
         );
 
         return order;
+    }
+
+    // La conservación sólo se acredita con el trabajo local del peor caso,
+    // también cuando un llamador pide primero el mejor.
+    if (scenario === FunctionCostScenario.BEST &&
+        definition.recurrenceScenario?.partitionCandidate &&
+        definition.node.recurrenceAnalysis == null) {
+        resolveFunction(name, args, callerContext, FunctionCostScenario.WORST, callExpression);
     }
 
     if (
@@ -352,7 +398,8 @@ function resolveFunctionCost({
                     provenance.id,
                 provenanceRecord:
                     provenance,
-                scenario
+                scenario: linear == null ? scenario :
+                    linear ? FunctionCostScenario.WORST : FunctionCostScenario.BEST
             });
 
         state.cache.set(
@@ -398,6 +445,7 @@ function resolveFunctionCost({
                 scenario,
                 state,
                 resolveFunction,
+                profile,
                 provenanceId:
                     provenance.id
             });
@@ -449,8 +497,7 @@ function resolveFunctionCost({
                 ),
             order,
             method:
-                summaryResolution
-                    ?.cacheHit
+                profile?.equation ? "guarded-call-path" : summaryResolution?.cacheHit
                     ? "parametric-summary-cache"
                     : "parametric-summary",
             reusedFrom:
@@ -469,9 +516,10 @@ function resolveParametricSummary({
     scenario,
     state,
     resolveFunction,
+    profile,
     provenanceId
 }) {
-    const key = `${scenario}:${name}`;
+    const key = `${scenario}:${name}:${profile?.key ?? ""}`;
     const cached = state.summaryCache.get(key);
 
     if (cached != null) {
@@ -504,8 +552,12 @@ function resolveParametricSummary({
         scenario,
         state
     });
+    if (profile) {
+        context.callProfile = profile;
+        context.semanticKey += "|" + profile.key;
+    }
     const order = classifier.classify(
-        definition.summary[scenario],
+        profile?.equation ?? definition.summary[scenario],
         context
     );
 

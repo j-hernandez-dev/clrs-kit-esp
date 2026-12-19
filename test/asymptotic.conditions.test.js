@@ -122,13 +122,13 @@ test("preserva cocientes y potencias inversas como órdenes condicionados", () =
 });
 
 test("el informe muestra órdenes condicionados sin convertirlos en O(?)", () => {
-    // min(n, m) no tiene un orden único: es Θ(n) bajo el supuesto m ≥ n.
+    // La alternativa m + k no es un monomio: conservar la región explícita.
     const costReport =
         new CompilationService()
             .analyzeSource([
-                "MINIMO(n, m)",
+                "MINIMO(n, m, k)",
                 "    c = 0",
-                "    para i = 1 hasta MIN(n, m)",
+                "    para i = 1 hasta MIN(n, m + k)",
                 "        c = c + 1",
                 "    retornar c"
             ].join("\n"));
@@ -156,7 +156,7 @@ test("el informe muestra órdenes condicionados sin convertirlos en O(?)", () =>
     );
     assert.deepEqual(
         functionReport.worst.asymptotic.conditions,
-        ["m - n >= 0"]
+        ["k + m - n >= 0"]
     );
     assert.deepEqual(
         functionReport.worst.reasons,

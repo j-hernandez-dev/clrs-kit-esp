@@ -188,11 +188,10 @@ test("un paso igual al índice externo se cuenta y el término se recorta", () =
         "    retornar P"
     ];
 
-    // (n - i²)/i vueltas sólo para i ≤ √n: Σ n/i = O(n log n). Sin saber
-    // que P[i] marca los primos no se afirma Θ(n log log n).
+    // La tabla determina qué índices contribuyen a la suma de múltiplos.
     assert.deepEqual(
         scenario(sieve, "worst"),
-        { outcome: "upper-bound", notation: "O(n log n)" }
+        { outcome: "exact", notation: "O(n log log n)" }
     );
 
     // Con un índice que puede no ser positivo, el paso no acota nada.

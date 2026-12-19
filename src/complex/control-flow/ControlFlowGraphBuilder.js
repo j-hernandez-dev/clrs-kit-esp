@@ -1,3 +1,4 @@
+import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
 import {
     NodeTypes
 } from "../../ast/core/NodeTypes.js";
@@ -461,7 +462,7 @@ function collectAstNodes(
 
     nodes.push(value);
 
-    for (const [key, child] of Object.entries(value)) {
+    for (const [key, child] of evaluatedEntries(value)) {
         if (
             key === "location" ||
             key === "body" ||

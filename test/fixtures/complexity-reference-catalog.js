@@ -11,17 +11,18 @@
  * Campos:
  * - `expected`: órdenes Θ en la notación de `test/support/AsymptoticNotation.js`.
  *   Las bases exponenciales usan el redondeo del analizador (`1.618034^n`).
- * - `inputs`: argumentos de la función para un tamaño dado. Se generan de nuevo
- *   en cada ejecución porque muchos algoritmos modifican sus arreglos.
+ * - `inputs`: argumentos nuevos por ejecución. Con dos dimensiones se acepta
+ *   tanto un tamaño (diagonal) como dos, en el orden de `dimensions`.
  * - `sizes`: tamaños medidos. Se eligen para que el trabajo constante no oculte
  *   el crecimiento y el presupuesto de pasos alcance.
- * - `variables`: valor de cada variable de las notaciones para un tamaño dado.
- *   Una variable que el analizador use y no figure aquí vuelve su conclusión no
- *   verificable, nunca correcta por omisión.
+ * - `variables`: valores de muestra, exclusivos del contraste empírico.
+ * - `dimensions`: medidas independientes del dominio matemático.
+ * - `definitions`: identidades afines justificadas por el problema; un índice
+ *   auxiliar que no se cancele no se considera una dimensión de entrada.
  * - `targetBlock`: bloque del plan que debe llevar la entrada a Θ en ambos
  *   escenarios (0: ya lo logra la línea base).
- * - `knownUnsound`: afirmación falsa conocida del analizador, pendiente del
- *   bloque indicado. La prueba exige que siga siendo falsa hasta corregirla.
+ * - `knownUnsound`: campo histórico. El contrato de precisión no acepta
+ *   excepciones en el catálogo; los controles negativos se prueban aparte.
  */
 
 export const SIZES = Object.freeze({
@@ -274,7 +275,8 @@ CONTEO(A[], k)
         C[A[j]] = C[A[j]] + 1
     retornar C`,
         expected: { best: "n + k", worst: "n + k" },
-        input: size => [randomIntegers(size, 0, size, 3), size],
+        dimensions: ["n", "k"],
+        input: (n, k = n) => [randomIntegers(n, 0, k, 3), k],
         sizes: SIZES.linear,
         variables: size => ({ n: size, k: size }),
         targetBlock: 0
@@ -326,7 +328,8 @@ MEZCLAR_ORDENADOS(A[], B[])
         k = k + 1
     retornar C`,
         expected: { best: "n + m", worst: "n + m" },
-        input: size => [evens(size), odds(size)],
+        dimensions: ["n", "m"],
+        input: (n, m = n) => [evens(n), odds(m)],
         sizes: SIZES.linear,
         variables: size => ({ n: size, m: size }),
         targetBlock: 4,
@@ -633,7 +636,8 @@ ROTAR(A[], k)
         A[0] = t
     retornar A`,
         expected: { best: "n k", worst: "n k" },
-        input: size => [ascending(size), size],
+        dimensions: ["n", "k"],
+        input: (n, k = n) => [ascending(n), k],
         sizes: SIZES.quadratic,
         variables: size => ({ n: size, k: size }),
         targetBlock: 0
@@ -706,7 +710,7 @@ BFS(G[][], n, s)
         sizes: SIZES.quadratic,
         variables: size => ({ n: size, s: 0 }),
         targetBlock: 4,
-        notes: "La cola avanza con dos índices: un argumento de conteo acota final por n + 1 (cada incremento marca una casilla nueva de visitado) y da O(n²). La cota inferior del peor caso necesita demostrar que todos los vértices entran a la cola."
+        notes: "Cada incremento marca una casilla nueva. Sin aristas se examina una fila; con la matriz llena la primera fila descubre los demás vértices y se examinan las n filas."
     }),
     reference({
         id: "staircase-search",
@@ -748,14 +752,15 @@ MOCHILA(P[], V[], W)
                 T[w] = T[w - P[i]] + V[i]
     retornar T[W]`,
         expected: { best: "n + W", worst: "n W" },
+        dimensions: ["n", "W"],
         inputs: {
-            best: size => [filled(size, size + 1), filled(size, 1), size],
-            worst: size => [filled(size, 1), filled(size, 1), size]
+            best: (n, W = n) => [filled(n, W + 1), filled(n, 1), W],
+            worst: (n, W = n) => [filled(n, 1), filled(n, 1), W]
         },
         sizes: SIZES.quadratic,
         variables: size => ({ n: size, W: size }),
         targetBlock: 3,
-        notes: "El límite del ciclo interno depende de los datos (P[i])."
+        notes: "Con P[i] = W + 1 sólo se inicializa la tabla y se leen los pesos. Para el peor caso clásico se requieren pesos no negativos; aquí el código no comprueba esa precondición."
     }),
     reference({
         id: "longest-common-subsequence",
@@ -780,7 +785,8 @@ LCS(X[], Y[])
                 T[i][j] = T[i][j - 1]
     retornar T[n][m]`,
         expected: { best: "n m", worst: "n m" },
-        input: size => [ascending(size), descending(size)],
+        dimensions: ["n", "m"],
+        input: (n, m = n) => [ascending(n), descending(m)],
         sizes: SIZES.quadratic,
         variables: size => ({ n: size, m: size }),
         targetBlock: 2
@@ -1215,7 +1221,7 @@ CRIBA(n)
         input: size => [size],
         sizes: Object.freeze([64, 256, 1024, 4096]),
         targetBlock: 5,
-        notes: "Paso igual al índice y recorte hasta √n: O(n log n). Θ(n log log n) exige saber que P[i] marca exactamente los primos (Mertens), lo que el análisis no demuestra."
+        notes: "La tabla privada selecciona exactamente los primos; la suma de los múltiplos marcados es Θ(n log log n)."
     }),
 
     // -----------------------------------------------------------------
@@ -1239,8 +1245,9 @@ MCD_ITERATIVO(a, b)
         },
         sizes: SIZES.logarithmic,
         variables: size => ({ a: 1.618034 * size, b: size }),
+        dimensions: ["b"],
         targetBlock: 8,
-        notes: "Lamé: O(log b) como cota superior (b + 1 > 1 vale a escala). El mejor caso Θ(1) (b divide a a) requiere un testigo relacional que evalúe el residuo."
+        notes: "Divisibilidad para el mejor caso y reducción de Euclides con cocientes unitarios para el peor caso."
     }),
     reference({
         id: "recursive-gcd",
@@ -1258,9 +1265,11 @@ MCD_RECURSIVO(a, b)
         },
         sizes: SIZES.logarithmic,
         // La notación de una recursión llama n a su medida (aquí, b).
+        dimensions: ["b"],
+        definitions: { n: "b" },
         variables: size => ({ a: 1.618034 * size, b: size, n: size }),
         targetBlock: 7,
-        notes: "Lamé: O(log b) como cota superior; la notación usa n para la medida b. El mejor caso Θ(1) (b divide a a) requiere un testigo relacional."
+        notes: "Los mismos testigos del algoritmo iterativo; la medida recursiva n coincide con b."
     }),
 
     // -----------------------------------------------------------------
@@ -1450,6 +1459,7 @@ MEZCLA_ABSTRACTA(n)
         functionName: "MEZCLA",
         expected: { best: "n", worst: "n" },
         input: size => [sortedHalves(size), 0, Math.floor((size - 1) / 2), size - 1],
+        definitions: { r: "p + n - 1" },
         sizes: SIZES.linear,
         variables: size => ({
             n: size,
@@ -1487,6 +1497,7 @@ ORDENA_MEZCLA(A[], p, r)
         name: "partición de Lomuto",
         family: "ordenamiento",
         source: PARTITION_SOURCE(),
+        definitions: { r: "p + n - 1" },
         expected: { best: "n", worst: "n" },
         inputs: {
             best: size => [descending(size), 0, size - 1],
@@ -1677,9 +1688,11 @@ PERMUTACIONES(A[], k, n)
         expected: { best: "n n!", worst: "n n!" },
         input: size => [ascending(size), 0, size],
         sizes: SIZES.factorial,
+        // El generador inicia siempre en k = 0; la fórmula general depende de n - k.
+        definitions: { k: "0" },
         variables: size => ({ n: size, k: 0 }),
         targetBlock: 7,
-        notes: "T(m) = (m - 1)·T(m - 1) + Θ(m) con caso base Θ(n): el costo de las hojas depende de un parámetro que no es la medida y el solucionador de ramificación variable todavía no lo considera."
+        notes: "Cada nivel elige una posición pendiente. Hay (n - k)! hojas de coste Θ(n) cada una."
     })
 ]);
 
@@ -1751,6 +1764,8 @@ export function reference({
     inputs = null,
     sizes,
     variables = n,
+    dimensions = ["n"],
+    definitions = {},
     targetBlock,
     knownUnsound = null,
     notes = null
@@ -1768,6 +1783,10 @@ export function reference({
         inputs: Object.freeze({ ...resolvedInputs }),
         sizes: Object.freeze([...sizes]),
         variables,
+        domain: Object.freeze({
+            dimensions: Object.freeze([...dimensions]),
+            definitions: Object.freeze({ ...definitions })
+        }),
         targetBlock,
         knownUnsound:
             knownUnsound == null

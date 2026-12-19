@@ -3,6 +3,8 @@ import {
     costExpressionKey,
     requireCostExpression
 } from "../algebra/CostExpression.js";
+import { expressionSymbols } from "../algebra/CostExpressionSymbols.js";
+import { sumRowWork } from "./RowSummation.js";
 import {
     CostExpressionFactory as Cost
 } from "../algebra/CostExpressionFactory.js";
@@ -137,6 +139,21 @@ function directAdditiveSummation(
     term,
     trajectory
 ) {
+    // La suma sobre filas completas tampoco depende del sentido del recorrido.
+    // Invertir sólo tras demostrar extremos enteros y paso -1.
+    if (trajectory.update?.progression === "additive" && trajectory.update.amount === -1 &&
+        trajectory.condition.operator === ">=" && trajectory.bound.kind === "constant" &&
+        Number.isSafeInteger(trajectory.bound.value)) {
+        const rows = sumRowWork({
+            index: trajectory.variable, lower: trajectory.bound, upper: trajectory.start, step: 1, term
+        }, (item, index) => expressionSymbols(item).has(index), simplifyCostExpression);
+        if (rows) return Object.freeze({
+            expression: simplifyCostExpression(rows),
+            method: "reverse-row-summation",
+            boundKind: trajectory.boundKind,
+            evidence: Object.freeze(["La trayectoria descendente visita cada fila una sola vez."])
+        });
+    }
     if (
         trajectory.update?.progression !==
             "additive" ||

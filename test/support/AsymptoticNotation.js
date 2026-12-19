@@ -1,37 +1,11 @@
 /**
- * Evaluación numérica de notaciones asintóticas para el banco de referencia
- * del analizador de complejidad.
- *
- * El analizador publica sus conclusiones como texto (`O(n log n)`,
- * `O(1.618034^n)`, `O(n + k)`). Este módulo interpreta ese texto y las
- * expectativas del catálogo con una gramática pequeña y las evalúa en escala
- * logarítmica natural: así pueden compararse órdenes exponenciales o
- * factoriales sin desbordar los números de punto flotante.
- *
- * Convenciones:
- * - `log`, `lg` y `ln` se evalúan como logaritmos acotados inferiormente por
- *   1 (`max(log_b x, 1)`), la convención habitual de las fórmulas de costo.
- * - `PISO`/`floor` y `TECHO`/`ceil` no cambian el orden y se tratan como la
- *   identidad.
- * - Una variable sin valor, una función desconocida o una resta negativa
- *   vuelven la expresión no verificable: nunca se inventa un resultado.
+ * Gramática de las notaciones del banco de referencia. El oráculo matemático
+ * recibe el texto exacto de los números; la medición empírica usa su valor
+ * numérico y trabaja en logaritmos naturales para evitar desbordamientos.
  */
+import { compareOrders } from "./AsymptoticOrderOracle.js";
 
 const DEFAULT_LOG_BASE = 2;
-// Pares de tamaños para la comparación simbólica, del más amplio al más
-// estrecho. El primero separa órdenes cercanos como `log log n` y una
-// constante; los siguientes se usan cuando los logaritmos son tan grandes
-// (exponenciales, factoriales) que un factor polinómico se perdería en el
-// redondeo de punto flotante. Las bases exponenciales deben escribirse con el
-// mismo redondeo que el analizador (`1.618034^n`).
-const COMPARISON_SIZE_PAIRS = Object.freeze([
-    Object.freeze([2 ** 10, 2 ** 100]),
-    Object.freeze([2 ** 8, 2 ** 40]),
-    Object.freeze([2 ** 6, 2 ** 20]),
-    Object.freeze([2 ** 4, 2 ** 10])
-]);
-const PRECISE_MAGNITUDE = 1e12;
-const COMPARISON_TOLERANCE = 0.35;
 
 export class AsymptoticNotationError extends Error {
     constructor(message) {
@@ -102,63 +76,16 @@ export function evaluateLogGrowth(notation, variables) {
 }
 
 /**
- * Compara el crecimiento de dos notaciones entre dos tamaños muy grandes.
- * Las constantes multiplicativas se cancelan en la diferencia de cocientes.
- *
- * @param {{ expression: object }} left
- * @param {{ expression: object }} right
- * @param {(size: number) => Record<string, number>} variablesAt
- * @returns {{ comparison: -1 | 0 | 1 | null, difference: number }}
- *   `1` si `left` crece asintóticamente más rápido, `-1` si más lento y `0`
- *   si ambos tienen el mismo orden. `null` si no pudo determinarse.
+ * Compara órdenes, sin ejecutar el analizador ni evaluar tamaños de muestra.
+ * Las dimensiones son independientes. Sólo las definiciones explícitas del
+ * dominio pueden relacionarlas; no se infieren de los generadores de entradas.
  */
-export function compareAsymptoticGrowth(
-    left,
-    right,
-    variablesAt,
-    {
-        sizePairs = COMPARISON_SIZE_PAIRS,
-        tolerance = COMPARISON_TOLERANCE
-    } = {}
-) {
-    let difference = Number.NaN;
-
-    for (const [small, large] of sizePairs) {
-        const values = [
-            evaluateLogGrowth(left, variablesAt(large)),
-            evaluateLogGrowth(right, variablesAt(large)),
-            evaluateLogGrowth(left, variablesAt(small)),
-            evaluateLogGrowth(right, variablesAt(small))
-        ];
-
-        difference = (values[0] - values[1]) - (values[2] - values[3]);
-
-        if (
-            values.every(value =>
-                Number.isFinite(value) &&
-                Math.abs(value) <= PRECISE_MAGNITUDE
-            )
-        ) {
-            break;
-        }
+export function compareAsymptoticGrowth(left, right, { dimensions, definitions = {} } = {}) {
+    const bindings = new Map();
+    for (const [name, text] of Object.entries(definitions)) {
+        bindings.set(name, parseAsymptoticNotation(text).expression);
     }
-
-    if (!Number.isFinite(difference)) {
-        return {
-            comparison: null,
-            difference
-        };
-    }
-
-    return {
-        comparison:
-            difference > tolerance
-                ? 1
-                : difference < -tolerance
-                    ? -1
-                    : 0,
-        difference
-    };
+    return compareOrders(left.expression, right.expression, { dimensions, bindings });
 }
 
 function unwrapNotation(text) {
@@ -222,7 +149,7 @@ function tokenize(text) {
         }
 
         if (match[1] != null) {
-            tokens.push({ type: "number", value: Number(match[1]) });
+            tokens.push({ type: "number", value: Number(match[1]), raw: match[1] });
         } else if (match[2] != null) {
             tokens.push({ type: "identifier", value: match[2] });
         } else {
@@ -431,7 +358,7 @@ class NotationParser {
                 : explicitBase != null
                     ? Number(explicitBase)
                     : DEFAULT_LOG_BASE;
-        let exponent = 1;
+        let exponent = null;
 
         // `log^2 n` significa `(log n)^2`.
         if (
@@ -439,7 +366,7 @@ class NotationParser {
             this.tokens[this.index + 1]?.type === "number"
         ) {
             this.next();
-            exponent = this.next().value;
+            exponent = this.next();
         }
 
         const argument = this.isSymbol("(")
@@ -451,12 +378,12 @@ class NotationParser {
             value: argument
         };
 
-        return exponent === 1
+        return exponent == null
             ? logarithm
             : {
                 kind: "power",
                 base: logarithm,
-                exponent: { kind: "number", value: exponent }
+                exponent: { kind: "number", value: exponent.value, raw: exponent.raw }
             };
     }
 
@@ -474,7 +401,7 @@ class NotationParser {
         const token = this.next();
 
         if (token?.type === "number") {
-            return { kind: "number", value: token.value };
+            return { kind: "number", value: token.value, raw: token.raw };
         }
 
         if (token?.type === "identifier") {

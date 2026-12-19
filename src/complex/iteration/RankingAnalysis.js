@@ -2,9 +2,11 @@ import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { EXIT_VALUE_CALL } from "../asymptotic/ExitValueElimination.js";
+import { composedBound, transitionContext } from "./CompositeTransitions.js";
+import { collectWrittenNames } from "./LoopControlVariables.js";
+import { unwrapGroup } from "../ir/SemanticExpression.js";
 import {
     addAffine,
-    FactContext,
     isConstant,
     lengthSymbol,
     scaleAffine,
@@ -39,7 +41,7 @@ import {
 const MAX_PATHS = 64;
 const PRE = "^";
 
-export function analyzeRankingLoop(node, entryValue, entryInterval = () => null) {
+export function analyzeRankingLoop(node, entryValue, entryInterval = () => null, entryTruth = () => null) {
     if (node?.type !== NodeTypes.WHILE_STATEMENT) {
         return null;
     }
@@ -103,12 +105,7 @@ export function analyzeRankingLoop(node, entryValue, entryInterval = () => null)
             entryInterval
         )
     ];
-    const pathContexts = continuing.map(path =>
-        FactContext.empty().withInequalities([
-            ...guardFacts,
-            ...path.facts
-        ])
-    );
+    const pathContexts = continuing.map(path => transitionContext(guardFacts, path));
     const candidates = [
         ...measures.map(({ measure }) => measure),
         ...(measures.length > 1
@@ -178,6 +175,20 @@ export function analyzeRankingLoop(node, entryValue, entryInterval = () => null)
         }
     }
 
+    if (bound == null && composable(node, changedNames) &&
+        measures.every(({ measure }) => integralMeasure(measure, entryValue))) {
+        bound = composedBound({
+            candidates, continuing, contexts: pathContexts, guardFacts, postValue,
+            advance: prefix => executePaths(node.body.statements, {
+                ...prefix,
+                facts: [
+                    ...prefix.facts,
+                    ...conditionFacts(node.condition, true, prefix.state)
+                ]
+            })
+        });
+    }
+
     if (bound == null) {
         return null;
     }
@@ -190,22 +201,28 @@ export function analyzeRankingLoop(node, entryValue, entryInterval = () => null)
     }
 
     const hasExit = execution.some(path => path.outcome === "return");
-    const exitValues = hasExit
+    const exitValues = hasExit || bound.composition
         ? new Map()
         : exitValueBounds(node, measures, continuing, pathContexts, toCost);
-    const counter = hasExit || bound.exact
+    const counter = hasExit || bound.exact || bound.composition
         ? null
         : exactCounter(continuing, exitValues, entryValue);
 
     return Object.freeze({
         kind: bound.kind,
-        iterations: counter ?? iterations,
+        composition: bound.composition ?? null,
+        iterations: bound.composition
+            ? Cost.product([Cost.constant(bound.composition.steps), iterations])
+            : counter ?? iterations,
         // Con un contador exacto, las vueltas son su avance total, expresado
         // con los valores de salida. Un paso exacto da ⌈M₀/d⌉ vueltas.
         exact: counter != null || bound.exact === true,
         exitValues,
         hasExit,
         dataAtoms: Object.freeze(dataAtoms),
+        flags: Object.freeze(dataAtoms.map(atom =>
+            bound.composition ? guardFlag(atom, continuing, entryTruth) : null
+        )),
         atoms: Object.freeze(
             measures.map(({ atom, measure }) => Object.freeze({
                 atom,
@@ -235,12 +252,14 @@ export function analyzeRankingLoop(node, entryValue, entryInterval = () => null)
                 }))
         ),
         assumptions: Object.freeze([
-            "Las variables de la guarda toman valores enteros.",
-            bound.kind === "additive"
+            "Las magnitudes de la función de rango toman valores enteros.",
+            bound.composition?.evidence ?? (bound.kind === "additive"
                 ? "Cada vuelta reduce en al menos 1 la medida de la guarda."
                 : bound.kind === "halving"
                     ? "Cada vuelta deja la medida de la guarda en a lo más la mitad."
-                    : "Cada vuelta al menos duplica la variable que se acerca a la cota."
+                    : bound.kind === "stepped"
+                        ? "Cada vuelta reduce la holgura en el mismo paso positivo."
+                        : "Cada vuelta al menos duplica la variable que se acerca a la cota.")
         ])
     });
 }
@@ -465,6 +484,31 @@ export function lowerIterations(ranking, feasible) {
         : Cost.maximum([Cost.constant(0), lowest]);
 }
 
+// El analizador estructural usa el paso más lento para el techo. El
+// mayor avance de cualquier rama da un piso independiente: sin una
+// salida temprana deben consumirse al menos |límite - inicio| unidades.
+export function lowerAdditiveIterations(analysis) {
+    const { transition, updates, pathAnalysis } = analysis;
+    if (transition?.kind !== "loop-transition" || analysis.guard || analysis.counting ||
+        transition.relational || transition.nonlinear || updates.length < 2 ||
+        pathAnalysis?.hasEarlyExit || pathAnalysis?.unknownPaths || pathAnalysis?.overflow ||
+        pathAnalysis?.continuingPaths !== updates.length) return null;
+
+    const { start, bound, condition: { operator } } = transition;
+    if (!["<", "<=", ">", ">="].includes(operator)) return null;
+    const ascending = operator.startsWith("<");
+    if (!updates.every(update =>
+        update.progression === "additive" && !update.rounded && !update.absolute &&
+        Number.isSafeInteger(update.amount) && (ascending ? update.amount > 0 : update.amount < 0)
+    )) return null;
+    const max = Math.max(...updates.map(update => Math.abs(update.amount)));
+    const distance = ascending ? Cost.difference(bound, start) : Cost.difference(start, bound);
+    return simplifyCostExpression(Cost.maximum([
+        Cost.constant(0),
+        Cost.product([Cost.constant(1 / max), distance])
+    ]));
+}
+
 function upperIterations(bound, toCost, entryValue) {
     if (bound.kind === "stepped") {
         const initial = toCost(bound.measure);
@@ -528,7 +572,10 @@ function upperIterations(bound, toCost, entryValue) {
             Cost.constant(0),
             Cost.call("ceil", [
                 Cost.logarithm(
-                    Cost.sum([initial, Cost.constant(1)]),
+                    Cost.sum([
+                        bound.composition ? Cost.maximum([Cost.constant(0), initial]) : initial,
+                        Cost.constant(1)
+                    ]),
                     Cost.constant(2)
                 )
             ])
@@ -909,7 +956,7 @@ function executeStatement(statement, path) {
             // desconocido de veces.
             const state = new Map(path.state);
 
-            for (const name of assignedNames(statement)) {
+            for (const name of collectWrittenNames(statement)) {
                 state.set(name, UNKNOWN);
             }
 
@@ -979,6 +1026,9 @@ function isExact(value) {
  */
 function evaluate(node, state) {
     switch (node?.type) {
+        case NodeTypes.BOOLEAN_LITERAL:
+        case NodeTypes.LOGICAL_NOT:
+            return { ...UNKNOWN, truth: truthSign(node, state) };
         case NodeTypes.NUMBER_LITERAL: {
             const value = Number(node.value);
 
@@ -1116,10 +1166,54 @@ function floorError(affine) {
     return 1;
 }
 
-/**
- * Hechos afines de una condición en el estado del camino (sólo comparaciones
- * cuyos lados tienen valor exacto).
- */
+// El signo representa sólo la verdad de una prueba, no el valor numérico
+// de un booleano. Las lecturas y escrituras opacas no conservan el signo.
+function truthSign(node, state) {
+    switch (node?.type) {
+        case NodeTypes.GROUP_EXPRESSION:
+            return truthSign(node.expression, state);
+        case NodeTypes.BOOLEAN_LITERAL:
+            return constant(node.value === true || node.value === "TRUE" ? 1 : -1);
+        case NodeTypes.IDENTIFIER:
+            return state.has(node.name) ? state.get(node.name).truth : symbolAffine("?" + node.name);
+        case NodeTypes.LOGICAL_NOT: {
+            const sign = truthSign(node.operand, state);
+            return sign && scaleAffine(sign, -1);
+        }
+        default:
+            return null;
+    }
+}
+
+function parityFact(expression, other, operator, state) {
+    const mod = unwrapGroup(expression);
+    const operand = unwrapGroup(other);
+    if (mod?.type !== NodeTypes.BINARY_EXPRESSION || mod.operator !== "%" ||
+        unwrapGroup(mod.right)?.type !== NodeTypes.NUMBER_LITERAL ||
+        Number(unwrapGroup(mod.right)?.value) !== 2 ||
+        operand?.type !== NodeTypes.NUMBER_LITERAL || Number(operand.value) !== 0) return null;
+    const value = evaluate(mod.left, state);
+    return isExact(value) ? { affine: value.lo, odd: operator === "!=" } : null;
+}
+
+// La bandera de una conjunción puede cortar el ciclo antes de agotar la
+// distancia. Registrar por separado su valor inicial y el efecto de cada
+// camino sobre el átomo completo (incluido un posible «no»).
+function guardFlag(atom, paths, entryTruth) {
+    let flag = unwrapGroup(atom);
+    while (flag?.type === NodeTypes.LOGICAL_NOT) flag = unwrapGroup(flag.operand);
+    if (flag?.type !== NodeTypes.IDENTIFIER) return null;
+    return Object.freeze({
+        initial: entryTruth(atom),
+        after: Object.freeze(paths.map(path => {
+            if (!path.state.has(flag.name)) return true; // El átomo se cumplía al entrar.
+            const sign = truthSign(atom, path.state);
+            return sign && isConstant(sign) ? sign.constant > 0 : null;
+        }))
+    });
+}
+
+// Traducir las pruebas al estado de la ruta en el punto de la comparación.
 function conditionFacts(node, truth, state) {
     let current = node;
 
@@ -1130,6 +1224,9 @@ function conditionFacts(node, truth, state) {
     if (current?.type === NodeTypes.LOGICAL_NOT) {
         return conditionFacts(current.operand, !truth, state);
     }
+
+    const sign = truthSign(current, state);
+    if (sign) return [{ affine: truth ? sign : scaleAffine(sign, -1), strict: true }];
 
     if (current?.type === NodeTypes.LOGICAL_EXPRESSION) {
         const conjunctive =
@@ -1148,6 +1245,12 @@ function conditionFacts(node, truth, state) {
         return [];
     }
 
+    const operator = truth ? current.operator : NEGATED[current.operator];
+    if (operator === "==" || operator === "!=") {
+        const parity = parityFact(current.left, current.right, operator, state) ??
+            parityFact(current.right, current.left, operator, state);
+        if (parity) return [parity];
+    }
     const left = evaluate(current.left, state);
     const right = evaluate(current.right, state);
 
@@ -1156,9 +1259,9 @@ function conditionFacts(node, truth, state) {
     }
 
     const difference = subtractAffine(left.lo, right.lo);
-    const operator = truth ? current.operator : NEGATED[current.operator];
-
     switch (operator) {
+        case "!=":
+            return [{ affine: difference, distinct: true }];
         case ">":
             return [{ affine: difference, strict: true }];
         case ">=":
@@ -1279,35 +1382,46 @@ function writtenArrays(node) {
     return names;
 }
 
-function assignedNames(node) {
-    const names = new Set();
-    const visit = value => {
-        if (value == null || typeof value !== "object") {
-            return;
+// No extender el supuesto de parámetros enteros a una entrada que el
+// propio programa calculó mediante división real o con una fracción.
+function integralMeasure(measure, entryValue) {
+    function integral(value) {
+        switch (value?.kind) {
+            case "constant": return Number.isSafeInteger(value.value);
+            case "symbol": return true;
+            case "call": return value.name === "LONG" || ROUNDING_CALLS.has(value.name);
+            case "sum": return value.terms.every(integral);
+            case "difference": return integral(value.left) && integral(value.right);
+            case "product": return value.factors.every(integral);
+            case "group": return integral(value.expression);
+            default: return false;
         }
+    }
+    return Number.isSafeInteger(measure.constant) &&
+        Object.entries(measure.coefficients).every(([name, coefficient]) =>
+            Number.isSafeInteger(coefficient) &&
+            (!name.startsWith(PRE) || integral(entryValue(name.slice(PRE.length))))
+        );
+}
 
-        if (Array.isArray(value)) {
-            value.forEach(visit);
-            return;
-        }
-
-        if (
-            value.type === NodeTypes.ASSIGNMENT &&
-            value.left?.type === NodeTypes.IDENTIFIER
-        ) {
-            names.add(value.left.name);
-        }
-
-        for (const [key, item] of Object.entries(value)) {
-            if (key !== "location") {
-                visit(item);
-            }
-        }
-    };
-
-    visit(node);
-
-    return names;
+// Al encadenar vueltas sólo reutilizamos longitudes estables. Una
+// escritura indexada puede crecer por alias; una llamada ajena puede
+// esconder ese mismo efecto. Un ciclo interno tiene su propia prueba.
+function composable(node, changedNames) {
+    if (node == null || typeof node !== "object") return true;
+    if (node.type === NodeTypes.FOR_STATEMENT ||
+        node.type === NodeTypes.ASSIGNMENT && node.left?.type !== NodeTypes.IDENTIFIER) {
+        return false;
+    }
+    if (node.type === NodeTypes.FUNCTION_CALL) {
+        const name = node.identifier?.name;
+        if (name !== "PISO" && name !== "LONG") return false;
+        if (name === "LONG" && changedNames.has(node.arguments?.[0]?.name)) return false;
+    }
+    return Object.entries(node).every(([key, child]) =>
+        key === "location" || child?.type !== NodeTypes.WHILE_STATEMENT &&
+            composable(child, changedNames)
+    );
 }
 
 function constant(value) {

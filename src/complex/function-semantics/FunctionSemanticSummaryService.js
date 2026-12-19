@@ -1,3 +1,4 @@
+import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
 import {
     NodeTypes
 } from "../../ast/core/NodeTypes.js";
@@ -87,11 +88,21 @@ export class FunctionSemanticSummaryService {
         const effectKinds = states.flatMap(state =>
             [...state.effectKinds]
         );
+        // Una llamada usada como condición o descartada en una variable
+        // local puede tener efectos aunque no aparezca en el retorno.
+        const calls = new Set();
+        function visit(item) {
+            if (!item || typeof item !== "object") return;
+            if (item.type === NodeTypes.FUNCTION_CALL) calls.add(item.identifier.name);
+            for (const [key, value] of evaluatedEntries(item)) if (key !== "location") visit(value);
+        }
+        visit(node.body);
 
         return createFunctionSemanticSummary({
             name: node.identifier.name,
             parameters,
             returns,
+            calls,
             effectKinds,
             complete: states.every(state =>
                 state.status === "returned"

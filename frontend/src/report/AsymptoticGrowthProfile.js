@@ -78,7 +78,9 @@ function normalizeExpression(notation) {
         /^(?:O|Θ|Ω)\((.*)\)$/u
     );
 
-    return (match?.[1] ?? value)
+    // Sólo se dibuja un orden explícito. Un texto como «No determinado»
+    // contiene letras que parecerían una variable y daría una recta falsa.
+    return (match?.[1] ?? "")
         .trim()
         .toLocaleLowerCase("en");
 }

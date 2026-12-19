@@ -265,7 +265,7 @@ test("una recurrencia ajustada sólo se fortalece con un mejor caso demostrado",
     );
 });
 
-test("sin un mejor caso demostrado la extracción sintáctica sigue siendo una cota superior", () => {
+test("un mejor caso constante no demuestra que el techo lineal del peor sea ajustado", () => {
     const { report } = analyze([
         "OPCIONAL(n, detener)",
         "    si n > 1",
@@ -274,14 +274,10 @@ test("sin un mejor caso demostrado la extracción sintáctica sigue siendo una c
         "        retornar OPCIONAL(n - 1, detener)",
         "    retornar 0"
     ]);
-    const worst =
-        new ComplexityReportBuilder()
-            .build(report)
-            .functions[0]
-            .worst;
+    const { best, worst } = new ComplexityReportBuilder().build(report).functions[0];
 
-    // Una entrada puede evitar la recursión: el mejor caso no está demostrado
-    // y nada impide que el peor caso sea menor que la recurrencia.
+    assert.equal(best.conclusion.notation, "Θ(1)");
+    assert.equal(worst.conclusion.notation, "O(n)");
     assert.equal(
         worst.confidence,
         "upper-bound"

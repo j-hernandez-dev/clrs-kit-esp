@@ -1,9 +1,10 @@
+import { evaluatedCalls, evaluatedEntries, staticTruth } from "../ir/ExpressionEvaluation.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 
 // Conserva alcanzabilidad, guardas y salidas estructurales sin resolver recurrencias.
-export function collectFunctionControlFlowPaths(node, markReachable) {
+export function collectFunctionControlFlowPaths(node, markReachable, knownTruth) {
     const exits = [];
-    const callSites = [];
+    const callSites = { sites: [], knownTruth, owner: node.identifier.name };
     const initial = [createPathState()];
     const continuing = processStatements(
         node.body?.statements ?? [],
@@ -28,7 +29,7 @@ export function collectFunctionControlFlowPaths(node, markReachable) {
         name: node.identifier.name,
         node,
         exits,
-        callSites
+        callSites: callSites.sites
     };
 }
 
@@ -141,12 +142,14 @@ function processIf(
     let remaining = states;
 
     for (const branch of branches) {
+        if (remaining.length === 0) break;
+        const truth = staticTruth(branch.condition, callSites.knownTruth);
         const evaluated = addCalls(
             remaining,
             branch.condition,
             callSites
         );
-        const selected = evaluated.map(state =>
+        const selected = truth === false ? [] : evaluated.map(state =>
             withConstraint(
                 state,
                 branch.condition,
@@ -163,7 +166,7 @@ function processIf(
                 markReachable
             )
         );
-        remaining = evaluated.map(state =>
+        remaining = truth === true ? [] : evaluated.map(state =>
             withConstraint(
                 state,
                 branch.condition,
@@ -197,12 +200,13 @@ function processLoop(
     markReachable
 ) {
     const condition = statement.condition;
+    const truth = staticTruth(condition, callSites.knownTruth);
     const evaluated = addCalls(
         states,
         [
             statement.initializer,
             condition,
-            statement.increment
+            truth === false ? null : statement.increment
         ],
         callSites
     );
@@ -213,7 +217,7 @@ function processLoop(
             false
         )
     );
-    const bodyStates = evaluated.map(state =>
+    const bodyStates = truth === false ? [] : evaluated.map(state =>
         withConstraint(
             state,
             condition,
@@ -245,82 +249,40 @@ function addCalls(
     value,
     callSites
 ) {
-    const calls = collectFunctionCalls(value);
+    const calls = evaluatedCalls(value, callSites.knownTruth);
 
     if (calls.length === 0) {
         return states;
     }
 
-    return states.map(state => {
-        let current = state;
-
-        for (const call of calls) {
-            callSites.push({
-                node: call,
-                name: call.identifier.name,
-                constraints:
-                    current.constraints
-            });
-            current = {
-                ...current,
-                calls: new Set([
-                    ...current.calls,
-                    call.identifier.name
-                ])
-            };
+    const recursive = calls.filter(call => call.node.identifier.name === callSites.owner);
+    return states.flatMap(state => {
+        const names = new Set(state.calls);
+        for (const { node, guards } of calls) {
+            const site = guards.reduce((path, { condition, truth }) =>
+                withConstraint(path, condition, truth), state);
+            callSites.sites.push({ node, name: node.identifier.name, constraints: site.constraints });
+            names.add(node.identifier.name);
         }
 
-        return current;
+        const current = { ...state, calls: names };
+        if (!recursive.length || state.calls.has(callSites.owner) ||
+            recursive.some(call => !call.guards.length)) return [current];
+
+        // Conservar el camino sin autorreferencia. Si hay varias llamadas
+        // opcionales no presuponer que alguna sea forzosa ni multiplicar rutas.
+        const without = new Set(names);
+        without.delete(callSites.owner);
+        let path = { ...state, calls: without };
+        if (recursive.length > 1) return [current, path];
+
+        const skipped = [];
+        for (const { condition, truth } of recursive[0].guards) {
+            skipped.push(withConstraint(path, condition, !truth));
+            path = withConstraint(path, condition, truth);
+        }
+        return [{ ...path, calls: names }, ...skipped];
     });
-}
-
-function collectFunctionCalls(
-    value,
-    calls = []
-) {
-    if (Array.isArray(value)) {
-        for (const item of value) {
-            collectFunctionCalls(
-                item,
-                calls
-            );
-        }
-
-        return calls;
-    }
-
-    if (
-        value == null ||
-        typeof value !== "object" ||
-        value.type ===
-            NodeTypes.FUNCTION_DECLARATION
-    ) {
-        return calls;
-    }
-
-    if (
-        value.type ===
-        NodeTypes.FUNCTION_CALL
-    ) {
-        calls.push(value);
-    }
-
-    for (const [key, child] of Object.entries(value)) {
-        if (
-            key === "location" ||
-            key === "identifier" ||
-            key === "body" ||
-            key === "thenBlock" ||
-            key === "elseBlock" ||
-            key === "elseIfBranches"
-        ) {
-            continue;
-        }
-
-        collectFunctionCalls(child, calls);
-    }
-
-    return calls;
 }
 
 function createPathState() {
@@ -373,7 +335,7 @@ function collectIdentifierNames(
         return names;
     }
 
-    for (const [key, value] of Object.entries(node)) {
+    for (const [key, value] of evaluatedEntries(node)) {
         if (
             key === "location" ||
             key === "type" ||

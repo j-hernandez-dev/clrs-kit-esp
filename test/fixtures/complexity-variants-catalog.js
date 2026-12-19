@@ -142,6 +142,9 @@ SUMA_MATRIZ_LONG(M[][])
             s = s + M[i][j]
     retornar s`,
         expected: { best: "n^2", worst: "n^2" },
+        // Sólo esta familia de entradas es cuadrada: m cuenta celdas, no columnas.
+        definitions: { m: "n^2" },
+        variables: n => ({ n, m: n * n }),
         input: size => [squareMatrix(size, (i, j) => i + j)],
         sizes: SIZES.quadratic
     }),

@@ -496,11 +496,10 @@ test("una condición sobre datos que calcula el algoritmo no permite elegir la r
         "    retornar P"
     ], "best");
 
-    // Antes se afirmaba O(n) eligiendo nunca marcar múltiplos. Ahora el mejor
-    // caso sólo se acota por arriba con el peor caso: el ciclo interno de
-    // cada i cuesta (n - i²)/i, que sólo aporta hasta √n.
-    assert.equal(best.outcome, "upper-bound");
-    assert.equal(best.notation, "O(n log n)");
+    // La tabla no es una entrada libre: para cada n los primos obligan
+    // a ejecutar el marcado tanto en el mejor caso como en el peor.
+    assert.equal(best.outcome, "exact");
+    assert.equal(best.notation, "O(n log log n)");
 });
 
 test("la bandera de una pasada sin intercambios da el mejor caso de burbuja", () => {

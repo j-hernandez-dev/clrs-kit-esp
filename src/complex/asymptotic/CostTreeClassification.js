@@ -1,6 +1,6 @@
 import { createAsymptoticAnalysis } from "./AsymptoticAnalysis.js";
 import { analyzeAsymptoticConditions } from "./AsymptoticCondition.js";
-import { createUnknownOrder, orderDominates, orderKey, withOrderMetadata } from "./AsymptoticOrder.js";
+import { createUnknownOrder, orderDominates, orderKey, sumOrders, withOrderMetadata } from "./AsymptoticOrder.js";
 import { createScenarioAsymptoticAnalysis } from "../scenario/index.js";
 import { recursiveBestUnknown } from "./RecursiveCostPolicy.js";
 import { attachNodeAnalysis, attachNodeScenarioAnalysis } from "./CostAnalysisMetadata.js";
@@ -8,7 +8,10 @@ import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
+import { ROW_WIDTH } from "../algebra/StructuralSize.js";
+import { formatCostExpression } from "../algebra/CostExpressionFormatter.js";
 import { freeSymbols } from "./SummationClosedForm.js";
+import { asymptoticOrderVariables } from "./AsymptoticOrderComposer.js";
 import {
     StandardLibrarySymbolicEffect,
     getStandardLibraryDefinition
@@ -24,7 +27,9 @@ function analyzeNodeScenarios(
     const bestContext = contexts.best;
     const cost =
         node.scenarioCost;
+    const aggregate = node.amortized;
     const bestExpression =
+        (aggregate?.kind === "amortized-work" ? aggregate.high : null) ??
         node.bestScenarioCost
             ?.simplified ??
         node.functionCostSummary
@@ -50,11 +55,21 @@ function analyzeNodeScenarios(
         ...cost.confidence,
         best:
             bestRecurrence?.tight === true &&
-            node.recurrenceScenarioProfile
-                ?.best?.forcedAtScale === true
+            (node.recurrenceScenarioProfile?.best?.forcedAtScale === true ||
+                bestRecurrence.method === "conserved-split")
                 ? "exact"
                 : cost.confidence.best
     };
+    if (aggregate) {
+        const confidence = aggregate.tight ? "exact" : "upper-bound";
+        if (worstAnalysis.order?.known) scenarioConfidence.worst = confidence;
+        if (syntacticBestAnalysis.order?.known) scenarioConfidence.best = confidence;
+    }
+    const pair = node.recurrenceScenarioProfile?.euclidean;
+    if ((pair || node.recurrenceScenarioProfile?.enumeration) &&
+        node.recurrenceAnalysis?.tight && worstAnalysis.order?.known) {
+        scenarioConfidence.worst = "exact";
+    }
     const bounded = boundByWitnesses({
         classifier,
         node,
@@ -63,6 +78,12 @@ function analyzeNodeScenarios(
         worstAnalysis,
         confidence: scenarioConfidence
     });
+
+    if (pair) {
+        bounded.witnesses.best = describeWitness({ id: "divisible", label: pair.cheap });
+        bounded.witnesses.worst = describeWitness({ id: "successive-remainders", label: pair.costly });
+        bounded.evidence.push(pair.cheap, pair.costly);
+    }
 
     // Recursión: una entrada testigo cuya recurrencia alcanza el orden del
     // peor caso lo vuelve ajustado.
@@ -80,7 +101,7 @@ function analyzeNodeScenarios(
         bounded.rules = { ...bounded.rules, worst: "witness-recurrence" };
         bounded.evidence = [
             ...bounded.evidence,
-            `Con una entrada testigo la recursión cuesta ${worstAnalysis.notation}: el peor caso es ${worstAnalysis.notation.replace(/^O/u, "Θ")}.`
+            `Con una entrada testigo la recursión cuesta al menos ${worstAnalysis.notation.replace(/^O/u, "Ω")}: el peor caso es ${worstAnalysis.notation.replace(/^O/u, "Θ")}.`
         ];
     }
     // Recursión con pivote libre: toda ejecución cuesta al menos el orden
@@ -102,10 +123,11 @@ function analyzeNodeScenarios(
             ...bounded.confidence,
             best: "lower-bound"
         };
-        bounded.rules = { ...bounded.rules, best: "variable-split" };
+        const mixed = node.recurrenceAnalysis?.method === "mixed-envelope";
+        bounded.rules = { ...bounded.rules, best: mixed ? "mixed-envelope" : "variable-split" };
         bounded.evidence = [
             ...bounded.evidence,
-            `Con cualquier pivote, toda ejecución cuesta al menos ${bounded.bestAnalysis.notation.replace(/^O/u, "Ω")}.`
+            `${mixed ? "Con cualquier combinación de ramas" : "Con cualquier pivote"}, toda ejecución cuesta al menos ${bounded.bestAnalysis.notation.replace(/^O/u, "Ω")}.`
         ];
     }
 
@@ -164,6 +186,14 @@ function analyzeNodeScenarios(
             )
     };
 
+    if (aggregate) {
+        for (const key of ["best", "worst"]) {
+            if (!rules[key] || ["input-independent", "universal-lower"].includes(rules[key])) {
+                rules[key] = aggregate.rules?.length === 1 && aggregate.rules[0] === "prime-multiples"
+                    ? "prime-multiples" : "amortized-work";
+            }
+        }
+    }
     return createScenarioAsymptoticAnalysis({
         best: bestAnalysis,
         worst: worstAnalysis,
@@ -174,6 +204,7 @@ function analyzeNodeScenarios(
             cost.assumptions,
         evidence: [
             ...cost.evidence,
+            ...(aggregate?.evidence ?? []),
             ...(node
                 .recurrenceScenarioProfile
                 ?.evidence ?? []),
@@ -285,7 +316,7 @@ function boundByWitnesses({
             best = upper;
             next.best = "exact";
             evidence.push(
-                `Toda ejecución cuesta al menos ${universal.notation} y una entrada testigo no cuesta más: el mejor caso es ${bestAnalysis.notation.replace(/^O/u, "Θ")}.`
+                `Toda ejecución cuesta al menos ${universal.notation.replace(/^O/u, "Ω")} y una entrada testigo no cuesta más: el mejor caso es ${bestAnalysis.notation.replace(/^O/u, "Θ")}.`
             );
         } else {
             next.best = "upper-bound";
@@ -312,7 +343,7 @@ function boundByWitnesses({
         next.best = "lower-bound";
         rules.best = "universal-lower";
         evidence.push(
-            `Toda ejecución cuesta al menos ${universal.notation}; no se demostró una cota superior del mejor caso.`
+            `Toda ejecución cuesta al menos ${universal.notation.replace(/^O/u, "Ω")}; no se demostró una cota superior del mejor caso.`
         );
     }
 
@@ -337,9 +368,26 @@ function boundByWitnesses({
 
             evidence.push(
                 witness.oracle.id === oracles[0].id
-                    ? `Toda ejecución cuesta al menos ${worstAnalysis.notation}: el peor caso es ${worstAnalysis.notation.replace(/^O/u, "Θ")}.`
-                    : `Con ${witness.oracle.label} la ejecución cuesta al menos ${worstAnalysis.notation}: el peor caso es ${worstAnalysis.notation.replace(/^O/u, "Θ")}.`
+                    ? `Toda ejecución cuesta al menos ${worstAnalysis.notation.replace(/^O/u, "Ω")}: el peor caso es ${worstAnalysis.notation.replace(/^O/u, "Θ")}.`
+                    : `Con ${witness.oracle.label} la ejecución cuesta al menos ${worstAnalysis.notation.replace(/^O/u, "Ω")}: el peor caso es ${worstAnalysis.notation.replace(/^O/u, "Θ")}.`
             );
+        } else if (worstAnalysis.order.terms.length > 1) {
+            // Para cada vector de tamaños basta una familia finita de
+            // entradas realizables: max(T₁,…,Tₖ) ≥ (T₁+…+Tₖ)/k.
+            // Un camino sintáctico o una hipótesis extra no son testigos.
+            const realized = lowers.slice(1)
+                .map(item => item.analysis)
+                .filter(analysis => isTightOrder(analysis) && !analysis.assumptions?.length);
+            if (realized.length > 1 && orderKey(sumOrders(realized.map(item => item.order))) ===
+                orderKey(worstAnalysis.order)) {
+                next.worst = "exact";
+                rules.worst = "witness-bounds";
+                const orders = [...new Set(realized.map(item => item.notation))];
+                evidence.push(
+                    `Las entradas testigo aportan cotas inferiores de órdenes ${orders.join(", ")}. ` +
+                    `Su máximo alcanza el orden de la suma: ${worstAnalysis.notation.replace(/^O/u, "Θ")}.`
+                );
+            }
         }
     }
 
@@ -767,7 +815,7 @@ function unresolvedLocalSymbols(order, expression, context) {
     // O(n) puede ser el alias de LONG(A), no la local `n = LONG(A)`.
     const free = freeSymbols(expression);
     const mentioned = new Set(
-        [...orderVariables(order)].filter(name => free.has(name))
+        asymptoticOrderVariables(order).filter(name => free.has(name))
     );
     const locals = [
         ...new Set([
@@ -790,23 +838,7 @@ function unresolvedLocalSymbols(order, expression, context) {
         );
 }
 
-function orderVariables(order) {
-    const names = new Set();
 
-    for (const term of order.terms ?? []) {
-        for (const name of [
-            ...Object.keys(term.polynomial ?? {}),
-            ...Object.keys(term.logarithmic ?? {}),
-            ...(term.specialFactors ?? []).map(factor => factor.variable)
-        ]) {
-            if (typeof name === "string") {
-                names.add(name);
-            }
-        }
-    }
-
-    return names;
-}
 
 /**
  * La expresión sin las llamadas a funciones del usuario (TF(…)): sus
@@ -858,22 +890,10 @@ function unresolvedOrderSymbols(
         return order;
     }
 
-    const symbols = new Set();
+    const symbols = new Set(asymptoticOrderVariables(order));
 
     for (const term of order.terms ?? []) {
-        Object.keys(term.polynomial ?? {})
-            .forEach(name =>
-                symbols.add(name)
-            );
-        Object.keys(term.logarithmic ?? {})
-            .forEach(name =>
-                symbols.add(name)
-            );
-
         for (const factor of term.specialFactors ?? []) {
-            if (factor.variable != null) {
-                symbols.add(factor.variable);
-            }
 
             const exponentSymbol =
                 symbolFromExpressionKey(
@@ -943,8 +963,7 @@ export function classifyCostTree(
     const analysis =
         existing ??
         createAnalysis(classifier,
-            node
-                .simplifiedCostExpression,
+            node.amortized?.high ?? node.simplifiedCostExpression,
             contexts.worst,
             node.location,
             rootOrder
@@ -1166,11 +1185,17 @@ function isTightOrder(analysis) {
  * `LONG(A)` se escribe con su alias de tamaño (`n`), como en la conclusión
  * de la función. Así `max(0, LONG(A) - 1 - i)` es el segmento `n - i`.
  */
-function withSizeAliases(expression, context) {
-    const map = node => withSizeAliases(node, context);
+function withSizeAliases(expression, context, local = true) {
+    const map = node => withSizeAliases(node, context, local);
 
     switch (expression?.kind) {
         case CostExpressionKind.CALL: {
+            // Ancho de la fila actual sólo para una ejecución de la línea.
+            // Dentro de Σ cambia con i y no puede salir como un factor fijo.
+            if (local && expression.name === ROW_WIDTH && expression.args[0]?.kind === "symbol" &&
+                ["symbol", "difference"].includes(expression.args[1]?.kind)) {
+                return Cost.symbol(formatCostExpression(expression));
+            }
             const effect =
                 getStandardLibraryDefinition(expression.name)
                     ?.symbolicEffect ?? null;
@@ -1217,7 +1242,7 @@ function withSizeAliases(expression, context) {
                 expression.index,
                 map(expression.lower),
                 map(expression.upper),
-                map(expression.term),
+                withSizeAliases(expression.term, context, false),
                 expression.step
             );
         default:

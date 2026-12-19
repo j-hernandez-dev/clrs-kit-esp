@@ -5,12 +5,12 @@ import {
 import {
     constantOrder,
     multiplyOrders,
-    orderDominates,
     orderKey,
     powerOrder,
     sumOrders,
     withOrderMetadata
 } from "./AsymptoticOrder.js";
+import { strictlyLargerTerm } from "./GrowthTerm.js";
 
 export const ComplexityBoundKind =
     Object.freeze({
@@ -243,10 +243,7 @@ function maximalTerms(terms) {
 }
 
 function strictlyDominates(left, right) {
-    return (
-        orderDominates(left, right) &&
-        !orderDominates(right, left)
-    );
+    return right.terms.every(term => left.terms.some(other => strictlyLargerTerm(other, term)));
 }
 
 function groupEquivalentOrders(terms) {

@@ -159,6 +159,10 @@ function costExpressionSymbols(
 }
 
 function measureCostExpression(measure) {
+    if (measure?.kind === "joint") {
+        const sizes = measure.names.map(name => Cost.symbol(name));
+        return measure.aggregation === "min" ? Cost.minimum(sizes) : Cost.sum(sizes);
+    }
     if (measure?.kind === "growth") {
         return indexGrowthExpression(measure);
     }
@@ -238,6 +242,11 @@ export function buildOrderReplacements(
     const missing = new Set(
         instantiation.missing
     );
+    // LONG(?) no es una dimensión nueva: si una medida exigida por el
+    // resumen perdió su argumento (p. ej. una fila mutable), no se conoce.
+    const unresolved = new Set(bindings.filter(binding =>
+        binding.expression?.kind === CostExpressionKind.UNKNOWN
+    ).map(binding => binding.name));
     const required = new Set(
         asymptoticOrderVariables(
             abstractOrder
@@ -394,24 +403,16 @@ export function buildOrderReplacements(
             }
         }
 
-        replacements.set(
-            entry.alias,
-            expressionUsesAnySymbol(
-                entry.expression,
-                missing
-            )
-                ? missingArgumentOrder(
-                    definition,
-                    missing
-                )
-                : classifier.classify(
-                    substituteCostExpression(
-                        entry.expression,
-                        bindings
-                    ),
-                    callerContext
-                )
-        );
+        let replacement;
+        if (expressionUsesAnySymbol(entry.expression, missing)) {
+            replacement = missingArgumentOrder(definition, missing);
+        } else if (expressionUsesAnySymbol(entry.expression, unresolved)) {
+            replacement = createUnknownOrder("CLRS_ASYMPTOTIC_UNKNOWN_COST",
+                `No se demostró la medida de un argumento de ${definition.summary.name}.`);
+        } else {
+            replacement = classifier.classify(substituteCostExpression(entry.expression, bindings), callerContext);
+        }
+        replacements.set(entry.alias, replacement);
     }
 
     provenanceBuilder?.transfer(

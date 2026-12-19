@@ -10,9 +10,12 @@ import {
     iteratedLogarithmFactor,
     iteratedProfile,
     logarithmicGrowthTerm,
+    minimumTerm,
     multiplyGrowthTerms,
     powerGrowthTerm,
+    segmentName,
     specialGrowthTerm,
+    uniformlyGrowing,
     variableGrowthTerm
 } from "./GrowthTerm.js";
 
@@ -145,7 +148,7 @@ export function exponentialOrder(
             label:
                 base +
                 "^" +
-                name,
+                segmentName(name),
             rank: 2,
             type: "exponential",
             base,
@@ -168,7 +171,7 @@ export function factorialOrder(
                     "factorial:" +
                     name,
                 label:
-                    name +
+                    segmentName(name) +
                     "!",
                 rank: 3,
                 type: "factorial",
@@ -342,6 +345,14 @@ export function minimumOrders(orders) {
         );
     }
 
+    // No se elige una coordenada suponiendo que es la menor.
+    if (!hasUnknown && known.every(order => order.boundKind === "tight" &&
+        ["positive", "non-negative"].includes(order.eventualSign)) &&
+        candidates.every(order => order.terms.length === 1)) {
+        const minimum = minimumTerm(candidates.map(order => order.terms[0]).sort(compareGrowthTerms));
+        if (minimum) return createKnownOrder([minimum], mergeOrderMetadata(known));
+    }
+
     return createUnknownOrder(
         "CLRS_ASYMPTOTIC_MINIMUM_INCOMPARABLE",
         "No se pudo determinar un orden mínimo común entre rutas con medidas incomparables."
@@ -394,6 +405,19 @@ export function divideOrders(
 
     if (!denominator.known) {
         return denominator;
+    }
+
+    // X / Σ Yj ≍ min_j(X / Yj) para magnitudes positivas. Una cota
+    // unilateral o un denominador con cancelación no justifica la identidad.
+    if (denominator.terms.length > 1 && numerator.terms.length * denominator.terms.length <= 64 &&
+        [numerator, denominator].every(order => order.boundKind === "tight" &&
+            ["positive", "non-negative"].includes(order.eventualSign))) {
+        const parts = numerator.terms.map(top => minimumOrders(denominator.terms.map(bottom =>
+            divideOrders(createKnownOrder([top]), createKnownOrder([bottom]))
+        )));
+        if (parts.every(part => part.known && part.boundKind === "tight")) {
+            return withOrderMetadata(sumOrders(parts), quotientOrderMetadata(numerator, denominator));
+        }
     }
 
     if (
@@ -461,6 +485,15 @@ export function powerOrder(
             "CLRS_ASYMPTOTIC_POWER_UNSUPPORTED",
             "No se puede invertir de forma segura un factor asintótico especial."
         );
+    }
+
+    // Al invertir el máximo de magnitudes aparece un mínimo, nunca
+    // la suma de los inversos.
+    if (exponent < 0 && order.terms.length > 1) {
+        const inverse = minimumOrders(order.terms.map(term =>
+            createKnownOrder([powerGrowthTerm(term, exponent)])
+        ));
+        return inverse.known ? withOrderMetadata(inverse, powerOrderMetadata(order, exponent)) : inverse;
     }
 
     return createKnownOrder(
@@ -533,7 +566,7 @@ export function orderDominates(
                         leftTerm,
                         rightTerm
                     )
-            )
+            ) || coveredBySum(rightTerm, left.terms)
     );
 }
 
@@ -615,6 +648,15 @@ function logarithmOfTerm(term) {
                 )
             );
             continue;
+        }
+
+        if (factor.type === "minimum" && factor.count > 0 &&
+            factor.alternatives.every(uniformlyGrowing)) {
+            const parts = factor.alternatives.map(logarithmOfTerm);
+            if (parts.every(part => part.known)) {
+                components.push(minimumOrders(parts));
+                continue;
+            }
         }
 
         if (factor.logOrder != null) {
@@ -747,6 +789,58 @@ function logarithmOfProfile(profile) {
         : logarithm;
 }
 
+// Si C ≤ A^t B^(1-t), con 0 ≤ t ≤ 1, entonces C ≤ max(A,B).
+// Buscar un t común, no uno por eje. Exponentes enteros pequeños para
+// comparar las fracciones por productos cruzados exactos en Number.
+function coveredByPair(c, a, b) {
+    let lo = 0, loDen = 1, hi = 1, hiDen = 1;
+    for (const name of Object.keys(c)) {
+        const slope = (a[name] ?? 0) - (b[name] ?? 0);
+        const gap = c[name] - (b[name] ?? 0);
+        if (slope === 0 && gap > 0) return false;
+        if (slope > 0 && gap * loDen > lo * slope) {
+            lo = gap;
+            loDen = slope;
+        }
+        if (slope < 0 && -gap * hiDen < -hi * slope) {
+            hi = -gap;
+            hiDen = -slope;
+        }
+        if (lo * hiDen > hi * loDen) return false;
+    }
+    return true;
+}
+
+function eligible(term) {
+    return term.specialFactors.length === 0 && !Object.keys(term.logarithmic).length &&
+        Object.values(term.polynomial).every(p => Number.isInteger(p) && p >= 0 && p <= 1000);
+}
+
+// Para monomios crecientes basta cubrir cada elección de la variable
+// mayor. Así n log m ≤ n log n + m log m sin imponer n = m.
+function coveredAtLargest(term, terms) {
+    const axes = new Set([...Object.keys(term.polynomial), ...Object.keys(term.logarithmic)]);
+    const powers = [...Object.values(term.polynomial), ...Object.values(term.logarithmic)];
+    if (axes.size < 2 || term.specialFactors.length ||
+        !powers.every(p => Number.isInteger(p) && p >= 0 && p <= 1000)) return false;
+    const degree = Object.values(term.polynomial).reduce((x, y) => x + y, 0);
+    const logs = Object.values(term.logarithmic).reduce((x, y) => x + y, 0);
+    return [...axes].every(name => terms.some(item => item !== term &&
+        !item.specialFactors.length && (item.polynomial[name] ?? 0) >= degree &&
+        (item.logarithmic[name] ?? 0) >= logs &&
+        [...Object.values(item.polynomial), ...Object.values(item.logarithmic)].every(p => p >= 0)
+    ));
+}
+
+function coveredBySum(term, terms) {
+    if (terms.length < 2 || terms.length > 32) return false;
+    if (coveredAtLargest(term, terms)) return true;
+    if (!eligible(term)) return false;
+    const others = terms.filter(item => item !== term && eligible(item));
+    return others.some((a, i) => others.some((b, j) => i < j &&
+        coveredByPair(term.polynomial, a.polynomial, b.polynomial)));
+}
+
 function reduceTerms(terms) {
     const unique =
         new Map();
@@ -758,23 +852,18 @@ function reduceTerms(terms) {
         );
     }
 
-    const candidates = [
-        ...unique.values()
-    ];
-
-    return candidates
-        .filter(
-            (term, index) =>
-                !candidates.some(
-                    (other, otherIndex) =>
-                        index !== otherIndex &&
-                        growthTermDominates(
-                            other,
-                            term
-                        )
-                )
+    const candidates = [...unique.values()].sort(compareGrowthTerms);
+    const maximal = candidates.filter((term, index) =>
+        !candidates.some((other, otherIndex) =>
+            index !== otherIndex && growthTermDominates(other, term) &&
+            (otherIndex < index || !growthTermDominates(term, other))
         )
-        .sort(compareGrowthTerms);
+    );
+    // Eliminar un término sólo con testigos que siguen en el conjunto.
+    for (let i = maximal.length - 1; i >= 0 && maximal.length > 2; i--) {
+        if (coveredBySum(maximal[i], maximal)) maximal.splice(i, 1);
+    }
+    return maximal;
 }
 
 function freezeOrder(value, metadata = {}) {

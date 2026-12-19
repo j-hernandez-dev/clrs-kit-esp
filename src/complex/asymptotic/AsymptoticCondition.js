@@ -12,6 +12,7 @@ import {
 import {
     simplifyCostExpression
 } from "../algebra/CostExpressionSimplifier.js";
+import { ratioSeries } from "./RatioSeries.js";
 import {
     StandardLibrarySymbolicEffect,
     getStandardLibraryDefinition
@@ -403,7 +404,12 @@ function collectConditions(
                 collectConditions(item, conditions, context);
             }
             return;
-        case CostExpressionKind.SUMMATION:
+        case CostExpressionKind.SUMMATION: {
+            const reduced = ratioSeries(expression);
+            if (reduced) {
+                collectConditions(reduced, conditions, context);
+                return;
+            }
             collectConditions(expression.lower, conditions, context);
             collectConditions(expression.upper, conditions, context);
             collectConditions(
@@ -421,6 +427,7 @@ function collectConditions(
                 }
             );
             return;
+        }
         case CostExpressionKind.DIFFERENCE:
             collectConditions(expression.left, conditions, context);
             collectConditions(expression.right, conditions, context);

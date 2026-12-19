@@ -8,6 +8,7 @@ import {
 } from "../algebra/CostExpressionDisplay.js";
 import {
     describeScenarioBounds,
+    describeStructuralSizes,
     formatScenarioBoundsInline,
     shortCode
 } from "./ScenarioBounds.js";
@@ -161,6 +162,7 @@ function presentFunctionLine(node, context) {
             ? []
             : ["", `En la recursión, el \`n\` del orden es la medida \`${measure}\`.`]),
         "",
+        ...describeStructuralSizes(node),
         ...scenarioHover("Mejor caso", bounds.best),
         ...scenarioHover("Peor caso", bounds.worst),
         ...costHover(best, worst),
@@ -182,8 +184,15 @@ function scenarioHover(title, scenario) {
             : `- **${title}** — ${scenario.label}: \`${scenario.notation}\`.`
     ];
 
+    lines.push("  - " + scenario.summary);
     if (scenario.range != null) {
         lines.push(`  - Cota disponible: ${scenario.range}.`);
+        for (const side of [scenario.lower, scenario.upper]) {
+            if (side?.from != null && side.conditions.length) {
+                const source = side.from === "worst" ? "peor" : "mejor";
+                lines.push(`  - ${side.notation} del ${source} caso requiere: ${side.conditions.join("; ")}.`);
+            }
+        }
     }
 
     if (scenario.witness != null) {
@@ -246,6 +255,7 @@ function presentControlLine(node, context) {
     const high = formatInlineCost(bounds.high);
     const hover = [
         `**Orden de la línea**: mejor ejecución ${orders.best.notation}, peor ejecución ${orders.worst.notation}.`,
+        ...describeStructuralSizes(context.functionNode),
         ...claimNotes(orders),
         "",
         uniform
@@ -664,6 +674,14 @@ function reasonsWithin(report, root) {
         }
 
         for (const reason of reasons) {
+            // La fila puede variar por vuelta y, aun así, haberse sumado
+            // exactamente en el nodo consultado. Si falta la cota, conservar
+            // el motivo tanto en la función como en la línea del ciclo.
+            if (reason.code === "CLRS_ASYMPTOTIC_ROW_AGGREGATION_UNRESOLVED") {
+                const order = root.lineOrders?.[reason.scenario]?.notation;
+                const resolved = root.scenarioAsymptoticAnalysis?.[reason.scenario]?.order?.known;
+                if (order != null ? order !== "?" : resolved) continue;
+            }
             const key = `${reason.code}:${reason.message}`;
 
             if (!seen.has(key)) {

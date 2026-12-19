@@ -16,7 +16,8 @@ import {
     normalizePolynomialExpression
 } from "../algebra/NormalizedPolynomial.js";
 import {
-    createSpecialFactor
+    createSpecialFactor,
+    uniformlyGrowing
 } from "./GrowthTerm.js";
 import {
     ComplexityDomain,
@@ -50,7 +51,8 @@ import {
     AsymptoticConditionKind,
     createAsymptoticCondition
 } from "./AsymptoticCondition.js";
-import { closedFormSummation, freeSymbols } from "./SummationClosedForm.js";
+import { summationGrowth, freeSymbols } from "./SummationClosedForm.js";
+
 
 const INTERNAL_ORDER_PRESERVING_CALLS =
     new Set([
@@ -58,6 +60,7 @@ const INTERNAL_ORDER_PRESERVING_CALLS =
         "floor"
     ]);
 import { GUI_VOLUME_MEASURE } from "../../standard-library/gui/GuiCostCatalog.js";
+import { isStructuralSize, ROW_WIDTH, CELL_COUNT } from "../algebra/StructuralSize.js";
 
 const NORMALIZED_ALGEBRA_KINDS =
     new Set([
@@ -542,7 +545,7 @@ export class AsymptoticClassifier {
                 allowed instanceof Set &&
                 [...freeSymbols(expression, this.constantSymbols)]
                     .every(name => allowed.has(name))
-                    ? closedFormSummation(expression)
+                    ? summationGrowth(expression, this.constantSymbols)
                     : null;
 
             if (closed != null) {
@@ -755,13 +758,8 @@ export class AsymptoticClassifier {
             ).order;
     }
 
-    /**
-     * min(a, b) con órdenes comparables es el menor. Con medidas
-     * incomparables (min(n, m)) no hay un orden único, pero sí uno exacto
-     * bajo un supuesto explícito: se toma la primera alternativa mínima y el
-     * resultado queda condicionado a que las demás no sean menores
-     * (m - n >= 0). Así el informe dice "Θ(n) si n ≤ m" en vez de O(?).
-     */
+    // Se conserva min(n, m) si las alternativas tienen una representación
+    // estructural. Sólo las restantes requieren elegir una región explícita.
     classifyMinimum(expressions, context) {
         const orders = expressions.map(item =>
             this.classifyExpression(item, context)
@@ -771,6 +769,8 @@ export class AsymptoticClassifier {
         if (
             order.known ||
             order.code !== "CLRS_ASYMPTOTIC_MINIMUM_INCOMPARABLE" ||
+            // Una elección que depende de i no es un supuesto global.
+            expressions.some(item => mentionsAnySymbol(item, context.boundIndices)) ||
             !orders.every(item =>
                 item.known &&
                 (item.boundKind ?? "tight") === "tight"
@@ -1029,6 +1029,7 @@ export class AsymptoticClassifier {
                 ),
                 rank: 4,
                 type: "generic-power",
+                variable: comparable ? base.name : null,
                 comparable
             })
         );
@@ -1118,6 +1119,13 @@ export class AsymptoticClassifier {
     }
 
     classifyCall(expression, context) {
+        if (isStructuralSize(expression)) {
+            return context.resolveSize?.(expression) ?? variableOrder(formatCostExpression(expression));
+        }
+        if (expression.name === ROW_WIDTH || expression.name === CELL_COUNT) {
+            return createUnknownOrder("CLRS_ASYMPTOTIC_ROW_AGGREGATION_UNRESOLVED",
+                "No se ha demostrado cómo varía la longitud de las filas recorridas.");
+        }
         if (expression.name === GUI_VOLUME_MEASURE && expression.args.length === 1) {
             if (expression.args[0].kind === CostExpressionKind.CONSTANT) { return constantOrder(); }
             if (expression.args[0].kind !== CostExpressionKind.SYMBOL) {
@@ -1309,7 +1317,7 @@ function roundedOrder(order) {
         !order.known ||
         (
             ["positive", "non-negative"].includes(order.eventualSign ?? "non-negative") &&
-            order.terms.some(growsWithoutBound)
+            order.terms.some(uniformlyGrowing)
         )
     ) {
         return order;
@@ -1321,23 +1329,7 @@ function roundedOrder(order) {
     );
 }
 
-function growsWithoutBound(term) {
-    const powers = [
-        ...Object.values(term.polynomial),
-        ...Object.values(term.logarithmic),
-        ...term.specialFactors
-            .filter(factor => factor.type === "iterated-log")
-            .map(factor => factor.count)
-    ];
 
-    return powers.every(power => power >= 0) &&
-        powers.some(power => power > 0) &&
-        term.specialFactors.every(factor =>
-            factor.type === "iterated-log" ||
-            (factor.count > 0 && ["factorial", "exponential"].includes(factor.type) &&
-                (factor.type !== "exponential" || Number(factor.base) > 1))
-        );
-}
 
 /**
  * Orden elegido primero cuando el mínimo es incomparable: el que usa `n`,

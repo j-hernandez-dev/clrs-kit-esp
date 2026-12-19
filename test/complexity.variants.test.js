@@ -7,9 +7,9 @@ import { complexityVariantsCatalog } from "./fixtures/complexity-variants-catalo
 import {
     createReferenceBaseline,
     evaluateReferenceCatalog,
-    REFERENCE_SCENARIOS,
-    ReferenceClassification
+    REFERENCE_SCENARIOS
 } from "./support/ComplexityReferenceEvaluation.js";
+import { assertCatalogPrecision } from "./support/ComplexityPrecisionContract.js";
 import {
     compareVariantsWithOriginals,
     formatVariantComparison
@@ -61,19 +61,8 @@ test("el oráculo empírico confirma el orden de cada variante", () => {
     }
 });
 
-test("el analizador no afirma nada falso sobre las variantes", () => {
-    for (const result of results) {
-        for (const scenario of REFERENCE_SCENARIOS) {
-            const item = result.scenarios[scenario];
-
-            assert.notEqual(
-                item.classification,
-                ReferenceClassification.UNSOUND,
-                `${result.id}/${scenario}: esperado Θ(${item.expected}), ` +
-                `analizador ${item.claim.outcome} ${item.claim.notation}. ${item.claimCheck.reason ?? ""}`
-            );
-        }
-    }
+test("el catálogo de variantes respeta el contrato de precisión por escenario", async () => {
+    assertCatalogPrecision(results, JSON.parse(await readFile(BASELINE_URL, "utf8")));
 });
 
 test("las variantes conservan la línea base registrada", async t => {
@@ -87,6 +76,7 @@ test("las variantes conservan la línea base registrada", async t => {
         ).split("\n").slice(0, 2).join("\n")
     );
 
+    assert.deepEqual(Object.keys(actual.entries), Object.keys(expected.entries), UPDATE_HINT);
     for (const [id, scenarios] of Object.entries(actual.entries)) {
         assert.deepEqual(scenarios, expected.entries[id], `${id}: el resultado cambió. ${UPDATE_HINT}`);
     }

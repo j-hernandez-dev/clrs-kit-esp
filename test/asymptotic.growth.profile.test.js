@@ -66,4 +66,11 @@ test("genera muestras estables y conserva desconocido sin inventar curva", () =>
     );
     assert.equal(unknown.available, false);
     assert.deepEqual(unknown.samples, []);
+
+    // La conclusión de un escenario sin cota se presenta como texto.
+    for (const text of ["No determinado", "n log n", ""]) {
+        const profile = createAsymptoticGrowthProfile(text);
+        assert.equal(profile.available, false, text);
+        assert.deepEqual(profile.samples, []);
+    }
 });

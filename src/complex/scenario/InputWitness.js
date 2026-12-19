@@ -1,4 +1,7 @@
+import { evaluatedEntries, logicalValue, skipsRight } from "../ir/ExpressionEvaluation.js";
+import { symbolicFamilies } from "./SymbolicWitness.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { createFunctionIR } from "../ir/FunctionIR.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import {
     FactContext,
@@ -40,6 +43,10 @@ import {
  * orígenes que el contexto sigue a través de las escrituras
  * (`FactContext.js`).
  *
+ * Las familias simbólicas resuelven fronteras afines para datos estables.
+ * No combinan valores de distintos testigos: cada propuesta se evalúa de
+ * nuevo en todas las guardas, con los hechos del punto de programa.
+ *
  * Las comparaciones entre expresiones afines (medidas de entrada, variables
  * con hechos conocidos) se deciden con el contexto y a escala: para entradas
  * grandes `n > 0` es verdadera. Cualquier otra comparación queda
@@ -48,7 +55,9 @@ import {
 
 export const NO_WITNESS_ID = "none";
 
-export const READ_ONLY_CALL_NAMES = Object.freeze(["LONG"]);
+export const READ_ONLY_CALL_NAMES = Object.freeze([
+    "LONG", "INDICE", "CONT", "SUM", "COPIA", "PROM", "VAR", "MED", "UNE"
+]);
 
 const READ_ONLY_CALLS = new Set(READ_ONLY_CALL_NAMES);
 
@@ -60,8 +69,7 @@ const OFFSET = 10;
  *   El primer oráculo (`none`) no fija valores de entrada: sólo decide con el
  *   contexto y a escala.
  */
-export function createInputWitnessOracles(functionNode) {
-    const facts = analyzeFunctionInputs(functionNode);
+export function createInputWitnessOracles(functionNode, facts = analyzeFunctionInputs(functionNode)) {
     const high = facts.maxLiteral + OFFSET;
     const low = facts.minLiteral - OFFSET;
     const relations = facts.freeScalars.size + facts.valueParameters.size > 0
@@ -74,7 +82,9 @@ export function createInputWitnessOracles(functionNode) {
         createOracle(NO_WITNESS_ID, "sin entrada testigo", facts, null)
     ];
 
-    for (const [poolLabel, poolValue] of [["alto", high], ["bajo", low]]) {
+    const pools = [["alto", high], ["bajo", low]];
+    for (const value of facts.lookupLiterals ?? []) pools.push(["con valor " + value, value]);
+    for (const [poolLabel, poolValue] of pools) {
         for (const [relationLabel, delta] of relations) {
             for (const [flagLabel, flagValue] of flags) {
                 oracles.push(
@@ -124,13 +134,47 @@ export function createInputWitnessOracles(functionNode) {
         }
     }
 
+    for (const [i, family] of symbolicFamilies(functionNode, facts).entries()) {
+        oracles.push(createOracle("familia-" + (i + 1), family.label, facts, { family }));
+    }
+
     return Object.freeze(oracles);
+}
+
+// Un argumento que sólo llega a parámetros de valor (p. ej. un selector)
+// no se convierte en tamaño por cruzar una llamada. Las aristas recursivas
+// o sin resumen conservan la clasificación prudente anterior.
+export function functionInputs(functions, controlFlow) {
+    const facts = new Map();
+    const positions = new Map();
+    const active = new Set();
+    function visit(node, depth) {
+        if (facts.has(node) || active.has(node) || depth > 24) return;
+        active.add(node);
+        const flow = controlFlow?.getFunction(node);
+        for (const site of flow?.callSites ?? []) {
+            const callee = functions.get(site.name);
+            if (callee) visit(callee, depth + 1);
+        }
+        active.delete(node);
+        const inputs = analyzeFunctionInputs(node, flow?.ir, positions);
+        facts.set(node, inputs);
+        const values = new Set();
+        node.parameters.forEach((parameter, index) => {
+            const name = parameter.identifier.name;
+            if (inputs.freeScalars.has(name) || inputs.freeFlags.has(name) ||
+                inputs.valueParameters.has(name)) values.add(index);
+        });
+        positions.set(node.identifier.name, values);
+    }
+    for (const node of functions.values()) visit(node, 0);
+    return facts;
 }
 
 /**
  * Hechos de la función que determinan qué valores controla un testigo.
  */
-export function analyzeFunctionInputs(functionNode) {
+export function analyzeFunctionInputs(functionNode, ir = createFunctionIR(functionNode), valueArguments = null) {
     const parameters = functionNode?.parameters ?? [];
     const arrayParameters = new Set();
     const scalarParameters = new Set();
@@ -151,22 +195,29 @@ export function analyzeFunctionInputs(functionNode) {
 
     const statements = functionNode?.body?.statements ?? [];
     const assignments = [];
-    const loopVariables = new Set();
+    const loopVariables = new Set(ir.loops
+        .filter(loop => loop.counting != null)
+        .map(loop => loop.counting.variable));
     const calledArrays = new Set();
     const readTargets = new Set();
     const literals = [0];
+    const lookupLiterals = new Set();
+    const escaped = new Set();
+    const rememberUses = node => walk(node, item => {
+        if (item.type === NodeTypes.IDENTIFIER) escaped.add(item.name);
+    });
 
     walk(statements, node => {
+        if (node.type === NodeTypes.FUNCTION_CALL && ["CONT", "INDICE"].includes(node.identifier.name)) {
+            const needle = node.arguments[1];
+            if (needle?.type === NodeTypes.NUMBER_LITERAL && lookupLiterals.size < 4) {
+                lookupLiterals.add(Number(needle.value));
+            }
+        }
         if (node.type === NodeTypes.ASSIGNMENT) {
             assignments.push(node);
-        }
-
-        if (node.type === NodeTypes.FOR_STATEMENT) {
-            const variable = node.initializer?.left?.name;
-
-            if (variable != null) {
-                loopVariables.add(variable);
-            }
+            if (node.right?.type !== NodeTypes.FUNCTION_CALL ||
+                !READ_ONLY_CALLS.has(node.right.identifier.name)) rememberUses(node.right);
         }
 
         if (node.type === NodeTypes.READ_STATEMENT) {
@@ -186,6 +237,7 @@ export function analyzeFunctionInputs(functionNode) {
             node.type === NodeTypes.FUNCTION_CALL &&
             !READ_ONLY_CALLS.has(node.identifier?.name)
         ) {
+            rememberUses(node.arguments);
             (node.arguments ?? []).forEach((argument, index) => {
                 if (
                     argument?.type === NodeTypes.IDENTIFIER &&
@@ -210,6 +262,7 @@ export function analyzeFunctionInputs(functionNode) {
     // Arreglos cuyos elementos conservan su identidad de origen: no se pasan
     // a otra función, no se leen completos, no se reasignan ni se copian
     // como un todo (un alias permitiría escribirlos sin que se note).
+    // Una copia local sólo devuelta no admite ninguna escritura intermedia.
     const orderedArrays = new Set(
         [...arrayParameters].filter(name =>
             !calledArrays.has(name) &&
@@ -219,7 +272,7 @@ export function analyzeFunctionInputs(functionNode) {
                     assignment.left?.type === NodeTypes.IDENTIFIER &&
                     assignment.left.name === name
                 ) &&
-                !containsIdentifier(assignment.right, name)
+                (ir.isReturnCopy(assignment) || !containsIdentifier(assignment.right, name))
             )
         )
     );
@@ -317,7 +370,7 @@ export function analyzeFunctionInputs(functionNode) {
     // son valores (`si x > 0`): no crecen con la entrada, así que sus
     // comparaciones no se deciden a escala y los testigos prueban valores a
     // ambos lados.
-    const sizeRelevant = sizeRelevantNames(statements, assignments);
+    const sizeRelevant = sizeRelevantNames(statements, assignments, valueArguments);
     const sizeParameters = new Set(
         unassigned.filter(name =>
             !freeScalars.has(name) &&
@@ -333,8 +386,22 @@ export function analyzeFunctionInputs(functionNode) {
         )
     );
 
+    const stableRows = new Map();
+    for (const statement of statements) {
+        if (statement.type !== NodeTypes.ASSIGNMENT || statement.left?.type !== NodeTypes.IDENTIFIER ||
+            statement.right?.type !== NodeTypes.ARRAY_EXPRESSION) continue;
+        const name = statement.left.name;
+        if (!escaped.has(name) && !readTargets.has(name) && !arrayParameters.has(name) &&
+            !scalarParameters.has(name) && assignments.every(item => item === statement || targetName(item.left) !== name)) {
+            stableRows.set(name, statement.right);
+        }
+    }
     return Object.freeze({
         arrayParameters,
+        stableRows,
+        lookupLiterals,
+        lookupArrays: new Set([...poolArrays].filter(name => arrayParameters.has(name) &&
+            !readTargets.has(name) && !escaped.has(name) && !assignedNames.has(name))),
         orderedArrays,
         poolArrays,
         poolVariables,
@@ -351,6 +418,18 @@ function createOracle(id, label, facts, values) {
     return Object.freeze({
         id,
         label,
+        // En un arreglo de entrada uniforme sin escrituras se conoce tanto
+        // el acierto en la primera posición como la ausencia del elemento.
+        lookup: call => {
+            const [array, needle] = call.arguments;
+            if (values == null || values.order || values.family || !facts.lookupArrays.has(array?.name)) return null;
+            if (needle?.type === NodeTypes.NUMBER_LITERAL) return values.pool === Number(needle.value);
+            if (needle?.type === NodeTypes.IDENTIFIER &&
+                (facts.valueParameters.has(needle.name) || facts.freeScalars.has(needle.name))) {
+                return values.pool === values.scalar;
+            }
+            return null;
+        },
         evaluate: (condition, context = FactContext.empty()) =>
             evaluateCondition(condition, facts, values, context)
     });
@@ -366,30 +445,14 @@ function evaluateCondition(node, facts, values, context) {
             return operand == null ? null : !operand;
         }
         case NodeTypes.LOGICAL_EXPRESSION: {
-            const left = evaluateCondition(node.left, facts, values, context);
-            const right = evaluateCondition(node.right, facts, values, context);
-
-            if (node.operator === "&&") {
-                return left === false || right === false
-                    ? false
-                    : left === true && right === true
-                        ? true
-                        : null;
-            }
-
-            if (node.operator === "||") {
-                return left === true || right === true
-                    ? true
-                    : left === false && right === false
-                        ? false
-                        : null;
-            }
-
-            return null;
+            return logicalValue(node.operator,
+                evaluateCondition(node.left, facts, values, context),
+                () => evaluateCondition(node.right, facts, values, context));
         }
         case NodeTypes.BOOLEAN_LITERAL:
             return node.value === "TRUE" || node.value === true;
         case NodeTypes.IDENTIFIER:
+            if (values?.family) return values.family.flag(node.name);
             return facts.freeFlags.has(node.name) && values != null
                 ? values.flag
                 : null;
@@ -421,6 +484,11 @@ const COMPARISONS = new Set(["<", "<=", ">", ">=", "==", "!="]);
  * - `affine`: una expresión afín en variables y medidas.
  */
 function termValue(node, facts, values, context) {
+    if (values?.family) {
+        const affine = values.family.term(node, context);
+        if (affine == null) return null;
+        return isConstant(affine) ? finite(affine.constant) : { kind: "affine", affine };
+    }
     const ordered = values?.order != null;
 
     if (ordered) {
@@ -733,7 +801,7 @@ function usedOnlyAsCondition(name, statements) {
             visitCondition(node.operand);
         } else if (node.type === NodeTypes.LOGICAL_EXPRESSION) {
             visitCondition(node.left);
-            visitCondition(node.right);
+            if (!skipsRight(node)) visitCondition(node.right);
         } else {
             visit(node);
         }
@@ -750,6 +818,14 @@ function usedOnlyAsCondition(name, statements) {
 
         if (node.type === NodeTypes.IDENTIFIER && node.name === name) {
             valid = false;
+            return;
+        }
+
+        if (
+            node.type === NodeTypes.LOGICAL_EXPRESSION ||
+            node.type === NodeTypes.LOGICAL_NOT
+        ) {
+            visitCondition(node);
             return;
         }
 
@@ -790,7 +866,7 @@ function usedOnlyAsCondition(name, statements) {
  * límites de los ciclos y los argumentos de llamadas a funciones del
  * usuario, cerrados por las asignaciones a esas variables.
  */
-function sizeRelevantNames(statements, assignments) {
+function sizeRelevantNames(statements, assignments, valueArguments) {
     const relevant = new Set();
     const add = node => walk(node, current => {
         if (current.type === NodeTypes.IDENTIFIER) {
@@ -813,7 +889,10 @@ function sizeRelevantNames(statements, assignments) {
             node.type === NodeTypes.FUNCTION_CALL &&
             getStandardLibraryDefinition(node.identifier?.name) == null
         ) {
-            add(node.arguments);
+            const positions = valueArguments?.get(node.identifier.name);
+            node.arguments.forEach((arg, index) => {
+                if (!positions?.has(index)) add(arg);
+            });
         }
     });
 
@@ -916,7 +995,7 @@ function walk(value, visitor) {
         visitor(value);
     }
 
-    for (const [key, item] of Object.entries(value)) {
+    for (const [key, item] of evaluatedEntries(value)) {
         if (key !== "location" && item != null && typeof item === "object") {
             walk(item, visitor);
         }

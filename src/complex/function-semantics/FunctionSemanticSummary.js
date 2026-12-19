@@ -20,6 +20,7 @@ export function createFunctionSemanticSummary({
     name,
     parameters = [],
     returns = [],
+    calls = [],
     effectKinds = [],
     complete = false,
     returnRange = null,
@@ -42,12 +43,10 @@ export function createFunctionSemanticSummary({
     const normalizedEffects =
         [...new Set(effectKinds.map(String))]
             .sort();
-    const dependencies =
-        [...new Set(
-            normalizedReturns.flatMap(item =>
-                collectCallNames(item.expression)
-            )
-        )].sort();
+    const dependencies = [...new Set([
+        ...calls,
+        ...normalizedReturns.flatMap(item => collectCallNames(item.expression))
+    ])].sort();
     const transparent =
         Boolean(complete) &&
         normalizedReturns.length > 0 &&

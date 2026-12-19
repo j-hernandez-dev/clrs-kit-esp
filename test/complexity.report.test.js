@@ -387,6 +387,9 @@ test("cada escenario expone la mejor cota disponible, su testigo y su regla", ()
     assert.equal(quicksort.best.bounds.upper.from, "worst");
     assert.equal(quicksort.worst.bounds.rule.code, "recurrence:variable-split");
 
+    assert.match(quicksort.best.conclusion.summary, /mínimo no crece más rápido/u);
+    assert.match(quicksort.worst.conclusion.summary, /Falta demostrar que se alcanza/u);
+    assert.match(quicksort.worst.recurrence.methodLabel, /pivote/u);
     // El peor caso del montículo toma su piso del mejor caso.
     const heapsort = scenarios("heapsort");
 
@@ -408,6 +411,15 @@ test("cada escenario expone la mejor cota disponible, su testigo y su regla", ()
 
     assert.equal(sum.best.bounds.witness, null);
     assert.equal(sum.best.bounds.rule.code, "input-independent");
+    assert.ok(sum.evidence.includes("Medidas: n = LONG(A)."));
+    assert.doesNotMatch(sum.best.conclusion.summary, /testigo/u);
+    assert.match(insertion.worst.conclusion.summary, /testigo alcanza ese orden/u);
+    assert.doesNotMatch(JSON.stringify(insertion), /al menos O\(/u);
+    assert.match(JSON.stringify(insertion), /al menos Ω\(/u);
+
+    const enumeration = scenarios("permutations");
+    assert.equal(enumeration.best.conclusion.latex, "\\Theta\\left(n \\cdot (n - k)!\\right)");
+    assert.match(enumeration.worst.recurrence.methodLabel, /árbol de búsqueda/u);
 
     // Las recurrencias nombran su método.
     assert.equal(scenarios("merge-sort").best.bounds.rule.label, "teorema maestro");

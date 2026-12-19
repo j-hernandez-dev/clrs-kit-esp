@@ -4,6 +4,13 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-19
+
+- Expanded best- and worst-case analysis for CLRS programs. The analyzer now tracks aliases and mutations, short-circuit evaluation, library costs, loop invariants, termination, independent input sizes and effects across function calls.
+- Improved bounds for sums, variable partitions, recurrences, amortized traversals, graphs, dynamic programming, multidimensional arrays and exhaustive enumeration. Unsupported cases retain their partial bounds or remain undetermined.
+- The report and editor now explain what each bound proves, which input reaches it when known, and what remains to prove. The report identifies inherited conditions, distinguishes unresolved recurrences and links pending reasons to source lines when available. An undetermined scenario no longer draws a linear growth curve.
+- Reduced redundant symbolic work and repeated formula rendering. Added a reproducible performance report and separate mathematical, empirical, transfer and metamorphic checks. On the 83 reference algorithms, 77 have tight bounds in both scenarios (159 of 166 individual scenarios). These figures describe this catalog, not arbitrary programs.
+
 ## [2.1.2] - 2026-12-07
 
 - Fixed the complexity report not scrolling when a file has many functions. The report's grid row grew with the function list, so the analysis panel was as tall as its content and could not scroll. The row now fits the window, and the analysis and the function list scroll independently.
