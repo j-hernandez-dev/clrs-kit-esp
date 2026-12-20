@@ -1,4 +1,7 @@
 import {
+    SemanticScopeType
+} from "./SemanticScope.js";
+import {
     SemanticSymbolKind
 } from "./SemanticSymbol.js";
 
@@ -434,7 +437,7 @@ function buildScopeSymbols(
 
     for (
         const symbol
-        of scope.symbols.values()
+        of symbolsWithinBoundary(scope)
     ) {
         const definition =
             definitionBySymbol.get(symbol);
@@ -449,7 +452,7 @@ function buildScopeSymbols(
             kind ===
             SemanticSymbolKind.FUNCTION
                 ? findFunctionScope(
-                    scope,
+                    symbol.scope ?? scope,
                     semanticModel,
                     symbol
                 )
@@ -500,6 +503,22 @@ function buildScopeSymbols(
                 right.selectionLocation
             )
     );
+}
+
+/**
+ * Símbolos del ámbito y de sus bloques internos, sin entrar en funciones:
+ * el esquema presenta las variables de los bloques junto a su función.
+ */
+function symbolsWithinBoundary(scope) {
+    const symbols = [...scope.symbols.values()];
+
+    for (const child of scope.children) {
+        if (child.type === SemanticScopeType.BLOCK) {
+            symbols.push(...symbolsWithinBoundary(child));
+        }
+    }
+
+    return symbols;
 }
 
 function createFunctionLocation(

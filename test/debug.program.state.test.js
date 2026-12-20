@@ -5,47 +5,67 @@ import {
     parseSource
 } from "../src/language/LanguageFrontend.js";
 import {
-    collectBindings,
     RuntimeStateInstrumentation
 } from "../src/compiler/runtime/RuntimeStateInstrumentation.js";
+import { JavaScriptIdentifierResolver } from "../src/compiler/JavaScriptIdentifierResolver.js";
+import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import {
     CLRSDebugStateStore
 } from "../extension/debug/CLRSDebugStateStore.js";
 
-test("la instrumentación separa bindings globales, parámetros y locales", () => {
+test("la instrumentación separa globales, parámetros y variables de cada bloque", () => {
     const { ast } = parseSource([
         "base = 10",
         "A[0] = 5",
-        "CALCULA(x)",
+        "si VERDAD",
+        "    interna = 1",
+        "Calcula(x)",
         "    local = x + base",
+        "    si x > 0",
+        "        local = local + 1",
+        "        extra = 2",
         "    retornar local",
         "Principal()",
-        "    resultado = CALCULA(A[0])"
+        "    resultado = Calcula(A[0])"
     ].join("\n"));
     const instrumentation =
         new RuntimeStateInstrumentation({
             registerGlobalsName:
                 "registerGlobals",
             enterFrameName: "enterFrame",
-            leaveFrameName: "leaveFrame"
+            leaveFrameName: "leaveFrame",
+            enterBlockName: "enterBlock",
+            leaveBlockName: "leaveBlock",
+            identifierResolver: new JavaScriptIdentifierResolver(
+                new SemanticAnalyzer().analyze(ast)
+            )
         });
-    const calcula = ast.statements[2];
+    const calcula = ast.statements[3];
+    const [, conditional] = calcula.body.statements;
 
-    assert.deepEqual(
-        collectBindings(ast.statements),
-        ["base", "A"]
-    );
     assert.match(
-        instrumentation
-            .registerGlobals(
-                ast.statements
-            ),
-        /"base".*"A"/
+        instrumentation.registerGlobals(ast.statements),
+        /^registerGlobals\(\(\) => \(\{"base": .*"A": .*\}\)\);\n$/u
+    );
+    assert.doesNotMatch(
+        instrumentation.registerGlobals(ast.statements),
+        /interna/u
     );
     assert.match(
         instrumentation.enterFrame(calcula),
-        /enterFrame\("CALCULA".*\["x"\], \["local"\]/
+        /^enterFrame\("Calcula", .*, \["x"\], \(\) => \(\{"x": /u
     );
+    assert.match(
+        instrumentation.enterBlock(calcula.body.statements),
+        /^enterBlock\(\["local"\], /u
+    );
+    // «local» se reasigna en el si; el bloque sólo declara «extra».
+    assert.match(
+        instrumentation.enterBlock(conditional.thenBlock.statements),
+        /^enterBlock\(\["extra"\], /u
+    );
+    assert.equal(instrumentation.enterBlock([]), "");
+    assert.equal(instrumentation.leaveBlock(), "leaveBlock();\n");
     assert.equal(
         instrumentation.leaveFrame(),
         "leaveFrame();\n"

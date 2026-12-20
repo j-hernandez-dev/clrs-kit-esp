@@ -158,9 +158,7 @@ function runtimeDebugBreakpointFingerprint_${programKey}(
 
 function currentRuntimeDebugBindings_${programKey}() {
     const bindings = {
-        ...readRuntimeBindings_${programKey}(
-            runtimeGlobalProvider_${programKey}
-        )
+        ...readRuntimeGlobalBindings_${programKey}()
     };
 
     const frame = getRuntimeFrames_${programKey}().at(-1);
@@ -170,7 +168,10 @@ function currentRuntimeDebugBindings_${programKey}() {
             bindings,
             readRuntimeBindings_${programKey}(
                 frame.provider
-            )
+            ),
+            readRuntimeBlockBindings_${programKey}(
+                frame.blocks
+            ).bindings
         );
     }
 

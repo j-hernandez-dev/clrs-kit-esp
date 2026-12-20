@@ -125,7 +125,7 @@ test("emitProgram produce solo código de usuario", () => {
         transpiler.emitProgram(ast),
         "async function $clrs$0$f$5072696e636970616c() {\n" +
         `\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"function:1:1:2:19:Principal","kind":"function","location":{"startLine":1,"startColumn":1,"endLine":2,"endColumn":19},"name":"Principal"});\n` +
-        `\tenterRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}("Principal", {"startLine":1,"startColumn":1,"endLine":2,"endColumn":19}, [], [], () => ({}));\n` +
+        `\tenterRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}("Principal", {"startLine":1,"startColumn":1,"endLine":2,"endColumn":19}, [], () => ({}));\n` +
         "\ttry {\n" +
         `\t\tsetRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(2, 5, 2, 19);\n` +
         `\t\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"statement:2:5:2:19","kind":"statement","location":{"startLine":2,"startColumn":5,"endLine":2,"endColumn":19}});\n` +

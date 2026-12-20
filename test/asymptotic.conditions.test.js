@@ -170,6 +170,7 @@ test("un costo que depende de una variable local sin valor conocido no tiene ord
     for (const lines of [
         [
             "LOGARITMICA(n)",
+            "    k = 0",
             "    leer k",
             "    mientras k > 1",
             "        k = Piso(k / 2)"

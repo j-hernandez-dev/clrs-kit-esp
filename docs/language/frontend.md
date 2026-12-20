@@ -64,16 +64,15 @@ Los nodos concretos viven en:
 
 ### Semántica
 
-El análisis semántico está dividido en dos recorridos:
+El análisis semántico recorre el programa una sola vez:
 
 | Componente | Función |
 |---|---|
-| `SemanticBindingCollector` | Registra funciones, parámetros, variables implícitas y ámbitos. |
-| `SemanticReferenceResolver` | Resuelve usos, llamadas y referencias contra bindings visibles. |
-| `SemanticAnalyzer` | Coordina ambos recorridos y produce `SemanticModel`. |
+| `SemanticBinder` | Recorrido único en orden de evaluación: declara o reasigna variables, abre los ámbitos de bloque y resuelve usos, llamadas y referencias. |
+| `SemanticAnalyzer` | Construye el contexto con `bindSemanticContext`, agrega la semántica GUI y produce `SemanticModel`. |
 | `SemanticNavigationIndex` | Índice para símbolos, definiciones, referencias y rename. |
 
-Las variables conservan la semántica de ámbito de función del JavaScript generado. Las funciones no pueden redeclararse con el mismo identificador. Ambos recorridos semánticos descienden por todos los elementos de un literal de arreglo: las referencias, llamadas, diagnósticos de identificador indefinido, definiciones, rename, tokens semánticos, hover y firmas utilizan el mismo `SemanticModel`, incluso en dimensiones anidadas. El analizador no pretende ser un sistema de tipos estático completo.
+Las variables tienen ámbito de bloque. El programa y cada función son regiones; los cuerpos de `si`, `sino si`, `sino`, `mientras` y `para`, y el propio ciclo `para` para su variable de control, abren ámbitos de bloque (`SemanticScopeType.BLOCK`). Asignar un nombre visible en la misma región lo reasigna; un nombre nuevo se declara en el bloque actual. Leer una variable antes de su primera asignación produce `CLRS_VARIABLE_USED_BEFORE_ASSIGNMENT` y leerla fuera de su bloque, `CLRS_VARIABLE_OUT_OF_SCOPE`; ambos llevan en `data` la variante (`shadowsOuter`, `loopVariable`). Los cuerpos de función se recorren al cerrar su región exterior, de modo que leen el ámbito exterior completo como un cierre; un nombre que una función asigna es local en toda ella. Las funciones no pueden redeclararse con el mismo identificador. El recorrido semántico desciende por todos los elementos de un literal de arreglo: las referencias, llamadas, diagnósticos de identificador indefinido, definiciones, rename, tokens semánticos, hover y firmas utilizan el mismo `SemanticModel`, incluso en dimensiones anidadas. El analizador no pretende ser un sistema de tipos estático completo.
 
 ### Análisis, diagnóstico y catálogo
 

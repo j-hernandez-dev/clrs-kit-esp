@@ -14,15 +14,12 @@ import {
     SemanticModel
 } from "./SemanticModel.js";
 import {
-    SemanticBindingCollector
-} from "./visitors/SemanticBindingCollector.js";
-import {
-    SemanticReferenceResolver
-} from "./visitors/SemanticReferenceResolver.js";
+    SemanticBinder
+} from "./visitors/SemanticBinder.js";
 import { analyzeGuiSemantics } from "./gui/GuiSemanticAnalysis.js";
 
 /**
- * Analizador semántico de dos pasadas.
+ * Analizador semántico con ámbito de bloque.
  */
 export class SemanticAnalyzer {
 
@@ -45,18 +42,10 @@ export class SemanticAnalyzer {
         }
 
         const context =
-            new SemanticContext(
+            bindSemanticContext(
                 ast,
                 this.globalNames
             );
-
-        new SemanticBindingCollector(
-            context
-        ).collect(ast);
-
-        new SemanticReferenceResolver(
-            context
-        ).resolve(ast);
 
         context.gui = analyzeGuiSemantics(ast, context);
 
@@ -72,4 +61,20 @@ export class SemanticAnalyzer {
 
         return new SemanticModel(context);
     }
+}
+
+/**
+ * Construye el contexto semántico sin lanzar los errores del usuario: quien
+ * llama decide si los informa.
+ */
+export function bindSemanticContext(ast, globalNames = DEFAULT_GLOBAL_SYMBOLS) {
+    const context =
+        new SemanticContext(
+            ast,
+            globalNames
+        );
+
+    new SemanticBinder(context).bind(ast);
+
+    return context;
 }

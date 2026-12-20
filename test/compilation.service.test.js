@@ -46,15 +46,15 @@ test("JavaScriptGenerator genera código sin conocer archivos", () => {
 
     assert.equal(
         result.userCode,
-        `registerRuntimeGlobals_${DEFAULT_GENERATION_CONTEXT.programKey}(() => ({"dato": typeof $clrs$0$v$6461746f === "undefined" ? undefined : $clrs$0$v$6461746f}));\n` +
+        `registerRuntimeGlobals_${DEFAULT_GENERATION_CONTEXT.programKey}(() => ({"dato": (() => { try { return $clrs$0$v$6461746f; } catch { return runtimeUnboundBinding_${DEFAULT_GENERATION_CONTEXT.programKey}; } })()}));\n` +
         `setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(1, 1, 1, 8);\n` +
         `recordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"statement:1:1:1:8","kind":"statement","location":{"startLine":1,"startColumn":1,"endLine":1,"endColumn":8}});\n` +
-        "var $clrs$0$v$6461746f;\n" +
+        "let $clrs$0$v$6461746f;\n" +
         "$clrs$0$v$6461746f = 1;\n"
     );
     assert.match(
         result.generatedCode,
-        /var \$clrs\$0\$v\$6461746f;\n\$clrs\$0\$v\$6461746f = 1;/
+        /let \$clrs\$0\$v\$6461746f;\n\$clrs\$0\$v\$6461746f = 1;/
     );
     assert.equal(
         "fileEmitter" in generator,

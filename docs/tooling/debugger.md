@@ -51,6 +51,8 @@ El lanzamiento DAP no escribe un comando sobre un shell recién creado. La termi
 
 Cada adaptador acepta breakpoints únicamente para el archivo `program` de su configuración. Las solicitudes que VS Code reenvía para otros documentos se responden como no verificadas sin reemplazar los breakpoints ya compilados del programa activo. Las pruebas de Extension Host correlacionan inicio y terminación por identidad de sesión, evitando que un cierre anterior satisfaga por error la espera de un lanzamiento posterior.
 
+Con ámbito de bloque, cada bloque que declara variables las registra al entrar (`enterRuntimeBlock`) con una lectura creada dentro del propio bloque y las retira al salir; el marco de una función sólo lee sus parámetros. La variable de control de un `para` se lee desde la condición en cada vuelta. Una variable todavía no declarada devuelve un centinela y se omite, por lo que el panel Variables, las condiciones de breakpoint y los logpoints sólo ven lo visible en la línea pausada. Las variables de bloques del programa aparecen junto a las globales únicamente mientras la ejecución está fuera de toda función.
+
 Las expresiones DAP comparten el mismo frontend y visitante JavaScript, por lo que condiciones de breakpoint, logpoints y evaluaciones admiten literales de arreglo. `CLRSDebugStateStore` conserva referencias expandibles para arreglos anidados y publica sus índices como hijos, mientras la traza mantiene las ubicaciones CLRS de llamadas y sentencias contenidas en la inicialización.
 
 ---

@@ -1459,11 +1459,13 @@ suite("CLRS Kit Extension Host", () => {
                     "Variables locales"
                 );
 
+            // Antes de su primera asignación, «dato» todavía no existe en su
+            // bloque: el panel no la muestra.
             assert.deepEqual(
                 beforeAssignment.map(variable =>
                     [variable.name, variable.value]
                 ),
-                [["dato", "indefinido"]]
+                []
             );
             assert.equal(
                 application

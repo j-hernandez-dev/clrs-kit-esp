@@ -48,7 +48,10 @@ export function createLanguageDiagnostics(
                         freezeLocation(
                             diagnostic.location ??
                             error.location
-                        )
+                        ),
+                    ...(diagnostic.data == null
+                        ? {}
+                        : { data: Object.freeze({ ...diagnostic.data }) })
                 })
         )
     );

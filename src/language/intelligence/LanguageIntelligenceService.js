@@ -19,6 +19,7 @@ import {
     findWordAtPosition
 } from "./TolerantSourceAnalyzer.js";
 import { GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
+import { collectVisibleSymbols } from "./VisibleSymbols.js";
 
 export const LanguageCompletionKind =
     Object.freeze({
@@ -79,7 +80,8 @@ export class LanguageIntelligenceService {
                     snapshot
                 ),
                 position,
-                tolerant
+                snapshot.semanticModel,
+                sourceCode
             );
         } else {
             addTolerantCompletions(
@@ -457,57 +459,46 @@ function compareLanguagePositions(
     );
 }
 
+/**
+ * Con ámbito de bloque sólo se ofrecen los símbolos visibles en la posición:
+ * los de la función actual con prioridad 0 y los exteriores con prioridad 1.
+ */
 function addSemanticCompletions(
     completions,
     index,
     position,
-    tolerant
+    semanticModel,
+    sourceCode
 ) {
-    const tolerantFunction =
-        tolerant.findFunction(
-            position.line
-        );
-    const enclosingFunction =
-        index.documentSymbols.find(
-            symbol =>
-                symbol.kind ===
-                    SemanticSymbolKind
-                        .FUNCTION &&
-                (
-                    symbol.name ===
-                        tolerantFunction
-                            ?.name ||
-                    containsPosition(
-                        symbol.location,
-                        position
-                    )
-                )
-        );
+    const outline = new Map();
+    const pending = [...index.documentSymbols];
 
-    for (
-        const symbol
-        of enclosingFunction?.children ?? []
-    ) {
-        addCompletion(
-            completions,
-            createSymbolCompletion(
-                symbol,
-                0
-            )
-        );
+    while (pending.length > 0) {
+        const entry = pending.shift();
+
+        outline.set(entry.symbol, entry);
+        pending.push(...(entry.children ?? []));
     }
 
     for (
-        const symbol
-        of index.documentSymbols
+        const { symbol, local }
+        of collectVisibleSymbols(
+            semanticModel,
+            position,
+            sourceCode
+        )
     ) {
-        addCompletion(
-            completions,
-            createSymbolCompletion(
-                symbol,
-                1
-            )
-        );
+        const entry = outline.get(symbol);
+
+        if (entry != null) {
+            addCompletion(
+                completions,
+                createSymbolCompletion(
+                    entry,
+                    local ? 0 : 1
+                )
+            );
+        }
     }
 }
 
@@ -742,7 +733,7 @@ function createSemanticHover(index, word) {
             return createHover(
                 "variable " +
                     occurrence.name,
-                "Variable declarada implícitamente mediante su primera asignación en este ámbito." +
+                "Variable declarada mediante su primera asignación; existe hasta el final de su bloque." +
                     definitionText,
                 word.location
             );
@@ -957,29 +948,6 @@ function parametersFromDetail(detail) {
             .map(value => value.trim());
 }
 
-function containsPosition(
-    location,
-    position
-) {
-    return (
-        position.line >=
-            location.startLine &&
-        position.line <=
-            location.endLine &&
-        (
-            position.line !==
-                location.startLine ||
-            position.column >=
-                location.startColumn
-        ) &&
-        (
-            position.line !==
-                location.endLine ||
-            position.column <=
-                location.endColumn + 1
-        )
-    );
-}
 
 function normalizePosition(position) {
     return Object.freeze({

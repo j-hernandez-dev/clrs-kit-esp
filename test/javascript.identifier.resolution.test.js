@@ -32,7 +32,7 @@ test("mapea bindings CLRS a identificadores JavaScript higiénicos", () => {
     );
     assert.match(
         generated,
-        /var \$clrs\$1\$v\$636c617373;/
+        /let \$clrs\$1\$v\$636c617373;/
     );
     assert.match(
         generated,
@@ -55,11 +55,19 @@ test("conserva nombres CLRS públicos en la instrumentación del runtime", () =>
 
     assert.match(
         generated,
-        /enterRuntimeFrame_[a-zA-Z0-9_]+\("function".*\["var"\], \["class"\]/
+        /enterRuntimeFrame_[a-zA-Z0-9_]+\("function".*\["var"\], \(\) => \(\{"var": /
     );
     assert.match(
         generated,
-        /enterRuntimeFrame_[a-zA-Z0-9_]+\("Principal".*\[\], \["console","await"\]/
+        /enterRuntimeBlock_[a-zA-Z0-9_]+\(\["class"\], /
+    );
+    assert.match(
+        generated,
+        /enterRuntimeFrame_[a-zA-Z0-9_]+\("Principal".*\[\], \(\) => \(\{\}\)\);/
+    );
+    assert.match(
+        generated,
+        /enterRuntimeBlock_[a-zA-Z0-9_]+\(\["console","await"\], /
     );
     assert.doesNotMatch(
         generated,

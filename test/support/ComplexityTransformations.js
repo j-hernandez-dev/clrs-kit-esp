@@ -38,7 +38,7 @@ function program(source) {
 function renameLocal({ model, lines, fresh }, fn) {
     const index = new SemanticNavigationIndex(model);
     const first = index.occurrences.find(({ symbol }) =>
-        symbol.scope?.node === fn && symbol.kind === SemanticSymbolKind.VARIABLE);
+        symbol.scope?.boundary?.node === fn && symbol.kind === SemanticSymbolKind.VARIABLE);
     if (!first) {
         return null;
     }

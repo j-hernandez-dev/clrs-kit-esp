@@ -98,6 +98,69 @@ export class SemanticError extends LanguageError {
         return error;
     }
 
+    /**
+     * Lectura de una variable antes de su primera asignación en el ámbito
+     * donde es visible. `shadowsOuter` indica que una función asigna el
+     * nombre de una variable exterior y, por tanto, el nombre es local en ella.
+     */
+    static usedBeforeAssignment(node, { shadowsOuter = false } = {}) {
+        const identifier =
+            node?.name ??
+            "<desconocido>";
+        const message = shadowsOuter
+            ? `En esta función, «${identifier}» es una variable local y se usa antes de asignarle un valor. Una función no modifica la variable exterior del mismo nombre.`
+            : `La variable «${identifier}» se usa antes de asignarle un valor.`;
+        const error = new SemanticError(
+            message,
+            node,
+            {
+                code:
+                    "CLRS_VARIABLE_USED_BEFORE_ASSIGNMENT"
+            }
+        );
+
+        error.diagnostics[0].identifier =
+            identifier;
+        error.diagnostics[0].data = {
+            kind: "block-scope",
+            identifier,
+            shadowsOuter
+        };
+
+        return error;
+    }
+
+    /**
+     * Lectura de una variable fuera del bloque donde se declaró. `loop`
+     * indica que sólo existe como variable de control de un ciclo `para`.
+     */
+    static outOfScope(node, { loop = false } = {}) {
+        const identifier =
+            node?.name ??
+            "<desconocido>";
+        const message = loop
+            ? `La variable «${identifier}» sólo existe dentro del ciclo «para» que la controla. Para usarla después del ciclo, asígnale un valor antes de él.`
+            : `La variable «${identifier}» sólo existe dentro del bloque donde se asignó. Para usarla aquí, asígnale un valor antes de ese bloque.`;
+        const error = new SemanticError(
+            message,
+            node,
+            {
+                code:
+                    "CLRS_VARIABLE_OUT_OF_SCOPE"
+            }
+        );
+
+        error.diagnostics[0].identifier =
+            identifier;
+        error.diagnostics[0].data = {
+            kind: "block-scope",
+            identifier,
+            loopVariable: loop
+        };
+
+        return error;
+    }
+
     static returnOutsideFunction(node) {
         return new SemanticError(
             "La instrucción «retornar» solo puede utilizarse dentro de una función.",

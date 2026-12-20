@@ -24,6 +24,8 @@ test("cataloga las correcciones previstas con identidad estable", () => {
         [
             "replace-assignment-with-equality",
             "initialize-undefined-variable",
+            "assign-before-first-read",
+            "declare-before-block",
             "create-undefined-function",
             "add-missing-arguments",
             "remove-extra-arguments",

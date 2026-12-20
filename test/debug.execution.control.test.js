@@ -336,7 +336,9 @@ test("los breakpoints combinan condición CLRS y conteo de impactos", {
             [21]
         );
         assert.equal(locals.i, "3");
-        assert.equal(locals.valor, "20");
+        // «valor» se declara en cada vuelta: antes de asignarse en la vuelta
+        // actual no es visible y el valor de la vuelta anterior no se muestra.
+        assert.equal(Object.hasOwn(locals, "valor"), false);
 
         control.continue();
         assert.equal(
@@ -504,7 +506,7 @@ test("un breakpoint alcanzado activa dinámicamente su breakpoint dependiente", 
         "        si i == 2",
         "            activador = i",
         "        objetivo = i",
-        "    escribir objetivo",
+        "        escribir objetivo",
         ""
     ]);
     const activator = compileBreakpoint(
@@ -1035,6 +1037,104 @@ test("stopOnEntry omite la invocaciÃ³n automÃ¡tica y se detiene dentro de Pr
             control,
             execution
         );
+    }
+});
+
+test("el depurador muestra sólo las variables visibles en cada bloque", {
+    timeout: 15000
+}, async () => {
+    const fixture = createFixture([
+        "Principal()",
+        "    total = 1",
+        "    si total > 0",
+        "        extra = 2",
+        "        escribir extra",
+        "    escribir total",
+        ""
+    ]);
+    const control =
+        new ExecutionControlFileSession({
+            controlPath: fixture.controlPath,
+            logger: silentLogger()
+        }).start({
+            breakpoints: [5, 6]
+        });
+    const execution = startRuntime(fixture);
+    const localsOf = event => event.state.frames[0].locals
+        .map(variable => [variable.name, variable.value]);
+
+    try {
+        const inside = await waitForTraceEvent(
+            fixture.tracePath,
+            event => event.type === "stopped" && event.location?.startLine === 5
+        );
+
+        assert.deepEqual(localsOf(inside), [["total", "1"], ["extra", "2"]]);
+
+        const cursor = readTrace(fixture.tracePath).length;
+        control.continue();
+
+        const after = await waitForTraceEventAfter(
+            fixture.tracePath,
+            cursor,
+            event => event.type === "stopped" && event.location?.startLine === 6
+        );
+
+        assert.deepEqual(localsOf(after), [["total", "1"]]);
+        control.continue();
+        assert.equal((await execution.close).code, 0);
+    } finally {
+        await finishFixture(fixture, control, execution);
+    }
+});
+
+test("las variables de un bloque del programa no son visibles desde una función", {
+    timeout: 15000
+}, async () => {
+    const fixture = createFixture([
+        "base = 1",
+        "Ver()",
+        "    retornar base",
+        "si base > 0",
+        "    interno = 5",
+        "    escribir Ver() + interno",
+        ""
+    ]);
+    const control =
+        new ExecutionControlFileSession({
+            controlPath: fixture.controlPath,
+            logger: silentLogger()
+        }).start({
+            breakpoints: [3, 6]
+        });
+    const execution = startRuntime(fixture);
+    const globalsOf = event => event.state.globals
+        .map(variable => [variable.name, variable.value]);
+
+    try {
+        const topLevel = await waitForTraceEvent(
+            fixture.tracePath,
+            event => event.type === "stopped" && event.location?.startLine === 6
+        );
+
+        assert.deepEqual(globalsOf(topLevel), [["base", "1"], ["interno", "5"]]);
+
+        const cursor = readTrace(fixture.tracePath).length;
+        control.continue();
+
+        const insideFunction = await waitForTraceEventAfter(
+            fixture.tracePath,
+            cursor,
+            event => event.type === "stopped" && event.location?.startLine === 3
+        );
+
+        assert.deepEqual(globalsOf(insideFunction), [["base", "1"]]);
+        assert.deepEqual(insideFunction.state.frames.at(-1).locals, []);
+        control.continue();
+        assert.equal((await execution.close).code, 0);
+        assert.match(execution.stdout, /6/u);
+    } finally {
+        await finishFixture(fixture, control, execution);
     }
 });
 

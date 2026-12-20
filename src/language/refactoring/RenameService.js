@@ -4,6 +4,9 @@ import {
 import {
     getSemanticNavigationIndex
 } from "../../semantic/SemanticNavigationIndex.js";
+import {
+    SemanticScopeType
+} from "../../semantic/SemanticScope.js";
 
 const IDENTIFIER_PATTERN =
     /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -83,15 +86,27 @@ export class RenameService {
             newName
         );
 
+        // El inicializador y el incremento sintético de un «para» señalan el
+        // mismo token: una sola edición por ubicación.
+        const locations = new Map();
+
+        for (const occurrence of occurrences) {
+            const { startLine, startColumn, endLine, endColumn } =
+                occurrence.location;
+
+            locations.set(
+                `${startLine}:${startColumn}:${endLine}:${endColumn}`,
+                occurrence.location
+            );
+        }
+
         return createPlan(
             context.symbol.name,
             newName,
-            occurrences.map(
-                occurrence =>
+            [...locations.values()].map(
+                location =>
                     Object.freeze({
-                        location:
-                            occurrence
-                                .location,
+                        location,
                         newText: newName
                     })
             )
@@ -212,6 +227,38 @@ function validateCollisions(
                 );
         }
     }
+
+    // Con ámbito de bloque, el nuevo nombre tampoco puede existir en un
+    // bloque interno de la misma función: tras renombrar, su asignación
+    // reasignaría la variable renombrada en lugar de declarar otra.
+    for (const scope of innerBlocks(context.symbol.scope)) {
+        const existing = scope.resolveOwn(newName);
+
+        if (existing != null && existing !== context.symbol) {
+            throw LanguageRefactoringError
+                .collision(
+                    newName,
+                    context.occurrence
+                        .location
+                );
+        }
+    }
+}
+
+function innerBlocks(scope) {
+    const blocks = [];
+    const pending = [...(scope?.children ?? [])];
+
+    while (pending.length > 0) {
+        const child = pending.shift();
+
+        if (child.type === SemanticScopeType.BLOCK) {
+            blocks.push(child);
+            pending.push(...child.children);
+        }
+    }
+
+    return blocks;
 }
 
 function createPlan(

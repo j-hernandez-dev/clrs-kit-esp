@@ -75,7 +75,7 @@ test("caracteriza funciones, llamada automática y salida", () => {
         transpiler.statementType(ast.statements[0]),
         "async function Principal() {\n" +
         `\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"function:1:1:2:22:Principal","kind":"function","location":{"startLine":1,"startColumn":1,"endLine":2,"endColumn":22},"name":"Principal"});\n` +
-        `\tenterRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}("Principal", {"startLine":1,"startColumn":1,"endLine":2,"endColumn":22}, [], [], () => ({}));\n` +
+        `\tenterRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}("Principal", {"startLine":1,"startColumn":1,"endLine":2,"endColumn":22}, [], () => ({}));\n` +
         "\ttry {\n" +
         `\t\tsetRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(2, 5, 2, 20);\n` +
         `\t\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"statement:2:5:2:20","kind":"statement","location":{"startLine":2,"startColumn":5,"endLine":2,"endColumn":20}});\n` +
@@ -120,10 +120,12 @@ test("caracteriza condicionales, ciclos y retornos", () => {
     assert.equal(
         transpiler.statementType(statements[1]),
         `while ((setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(6, 14, 6, 18), recordRuntimeCoverageCondition_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"loop:6:14:6:18","kind":"loop","location":{"startLine":6,"startColumn":14,"endLine":6,"endColumn":18}}, a > 0))) {\n` +
+        `\tenterRuntimeBlock_${DEFAULT_GENERATION_CONTEXT.programKey}(["a"], () => ({"a": (() => { try { return a; } catch { return runtimeUnboundBinding_${DEFAULT_GENERATION_CONTEXT.programKey}; } })()}));\n` +
         `\tsetRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(7, 9, 7, 15);\n` +
         `\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"statement:7:9:7:15","kind":"statement","location":{"startLine":7,"startColumn":9,"endLine":7,"endColumn":15}});\n` +
         "\tvar a;\n" +
         "\ta = a - 1;\n" +
+        `\tleaveRuntimeBlock_${DEFAULT_GENERATION_CONTEXT.programKey}();\n` +
         "\n}\n"
     );
     assert.equal(

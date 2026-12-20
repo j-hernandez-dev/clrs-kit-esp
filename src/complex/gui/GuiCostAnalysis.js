@@ -1,8 +1,6 @@
 import { NodeTypes as N } from "../../ast/core/NodeTypes.js";
-import { SemanticContext } from "../../semantic/SemanticContext.js";
 import { SemanticModel } from "../../semantic/SemanticModel.js";
-import { SemanticBindingCollector } from "../../semantic/visitors/SemanticBindingCollector.js";
-import { SemanticReferenceResolver } from "../../semantic/visitors/SemanticReferenceResolver.js";
+import { bindSemanticContext } from "../../semantic/SemanticAnalyzer.js";
 import { DEFAULT_GLOBAL_SYMBOLS } from "../../semantic/StandardSymbols.js";
 import { resolvedGuiDefinition, walkGuiAst } from "../../semantic/gui/GuiUsageDetector.js";
 import { GUI_FUNCTION_DEFINITIONS } from "../../standard-library/gui/GuiFunctionCatalog.js";
@@ -23,11 +21,9 @@ export function analyzeGuiCosts(ast) {
     let candidate = false;
     walkGuiAst(ast, node => { if (node.type === N.FUNCTION_CALL && Object.hasOwn(GUI_FUNCTION_DEFINITIONS, node.identifier.name)) { candidate = true; } });
     if (!candidate) { return { get: () => null, isGuiName, assumptions: [], calls: [] }; }
-    // Las mismas dos pasadas que semántica; los diagnósticos siguen siendo
+    // El mismo análisis que la semántica; los diagnósticos siguen siendo
     // responsabilidad del frontend, no se relanza aquí un error de usuario.
-    const context = new SemanticContext(ast, DEFAULT_GLOBAL_SYMBOLS);
-    new SemanticBindingCollector(context).collect(ast);
-    new SemanticReferenceResolver(context).resolve(ast);
+    const context = bindSemanticContext(ast, DEFAULT_GLOBAL_SYMBOLS);
     const model = new SemanticModel(context);
     const byCall = new WeakMap(), calls = [], owners = new WeakMap();
     const functions = new Map(), forwarding = [];

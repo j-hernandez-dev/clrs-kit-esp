@@ -82,6 +82,12 @@ Los nombres públicos de la biblioteca estándar y de la GUI, junto con la funci
 
 Si el programa declara una función con el nombre de una función de la biblioteca, las llamadas usan la función del usuario en ejecución, semántica, editor y análisis de complejidad. `SemanticCallDiagnosticsService` publica la advertencia `CLRS_LIBRARY_FUNCTION_SHADOWED` sobre la declaración, con `data.kind = "library-shadowing"`, el nombre y la biblioteca (`standard` o `gui`). Para el análisis de costo, `src/complex/LibraryShadowing.js` trabaja sobre una copia del AST en la que esos nombres llevan una marca invisible, de modo que el modelo de costo de la biblioteca no se aplique a la función propia. `ShadowedNameMark.js` retira la marca antes de presentar el informe, el CodeLens y el costo en línea.
 
+### Ámbito de bloque en el editor
+
+El autocompletado usa `collectVisibleSymbols` (`src/language/intelligence/VisibleSymbols.js`): dentro de la función donde está el cursor ofrece los parámetros, sus funciones y las variables ya declaradas cuyo bloque sigue abierto, y fuera de ella todo lo declarado en los ámbitos que la contienen, que la función lee como un cierre. La sangría decide hasta dónde llega un bloque, también en líneas en blanco que el usuario todavía escribe. El esquema presenta las variables de los bloques junto a su función.
+
+Referencias, definiciones, hover, tokens y rename trabajan por símbolo, así que dos variables hermanas con el mismo nombre son independientes. `RenameService` rechaza como colisión un nombre nuevo que ya exista en un bloque interno de la misma función y emite una sola edición por ubicación, porque el inicializador y el incremento sintético de un `para` comparten el mismo token. Los diagnósticos de ámbito ofrecen orientaciones explicativas sin ediciones (`assign-before-first-read` y `declare-before-block`), cuya variante proviene de `data`.
+
 ### Integración declarativa
 
 | Recurso | Ruta |

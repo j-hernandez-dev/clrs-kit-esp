@@ -151,6 +151,7 @@ test("una rama vacía por transitividad no aporta el costo de su ciclo al inform
 test("una unión phi conserva el intervalo relativo, sin fijar una sola alternativa", () => {
     const program = [
         "F(A[], n, b)",
+        "    i = 0",
         "    si b",
         "        i = n - 1",
         "    sino",

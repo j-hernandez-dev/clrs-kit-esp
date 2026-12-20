@@ -63,6 +63,27 @@ activo = VERDAD
 Una variable debe estar definida antes de leerse. También se puede asignar a
 un elemento: `datos[i] = valor` o `matriz[fila][columna] = valor`.
 
+Las variables tienen ámbito de bloque: existen desde su primera asignación
+hasta el final del bloque donde se asignaron (programa, función, `si`,
+`sino si`, `sino`, `mientras` o `para`). Asignar un nombre ya visible lo
+reasigna. Para usar una variable después de un bloque, asígnala antes de él,
+aunque todas las ramas de un `si` la asignen:
+
+```clrs
+mayor = 0
+si a > b
+    mayor = a
+sino
+    mayor = b
+escribir mayor
+```
+
+La variable de control de un `para` sólo existe dentro del ciclo, salvo que ya
+existiera antes; entonces el ciclo la reutiliza. Una función lee las variables
+del programa, pero si asigna un nombre, ese nombre es local en toda la función
+y no modifica la variable exterior: para cambiar un valor exterior, recíbelo
+como parámetro y retorna el resultado.
+
 ## Entrada y salida
 
 `escribir` recibe una o más expresiones separadas por comas. `leer` recibe uno
@@ -105,6 +126,7 @@ No se escribe `entonces`, `endif`, `fin si`, llaves ni palabras equivalentes.
 ## Ciclos
 
 ```clrs
+contador = 0
 mientras contador < 3
     escribir contador
     contador = contador + 1

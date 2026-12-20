@@ -20,6 +20,10 @@ let runtimeDebugEntryConfigured_${programKey} = false;
 const runtimeDebugWaitArray_${programKey} =
     new Int32Array(new SharedArrayBuffer(4));
 let runtimeGlobalProvider_${programKey} = () => ({});
+// Bloques del nivel superior del programa, fuera de toda función.
+const runtimeGlobalBlocks_${programKey} = [];
+// Valor que devuelve la lectura de un \`let\` todavía no declarado.
+const runtimeUnboundBinding_${programKey} = Symbol("clrs.unbound");
 let runtimeGlobalLocation_${programKey} = null;
 const runtimeFrames_${programKey} = [];
 // Sólo el ensamblado GUI instala estos puertos internos; consola conserva su flujo.
@@ -59,7 +63,6 @@ function enterRuntimeFrame_${programKey}(
     name,
     location,
     parameterNames,
-    localNames,
     provider
 ) {
     if (runtimeControlPath_${programKey} == null && runtimeTracePath_${programKey} == null) {
@@ -76,12 +79,10 @@ function enterRuntimeFrame_${programKey}(
         parameterNames: Array.isArray(parameterNames)
             ? parameterNames
             : [],
-        localNames: Array.isArray(localNames)
-            ? localNames
-            : [],
         provider: typeof provider === "function"
             ? provider
-            : () => ({})
+            : () => ({}),
+        blocks: []
     };
     frames.push(frame);
     if (runtimeGuiFlow_${programKey}) {
@@ -116,6 +117,81 @@ function leaveRuntimeFrame_${programKey}() {
     }
 }
 
+function runtimeBlockStack_${programKey}() {
+    return getRuntimeFrames_${programKey}().at(-1)?.blocks ??
+        runtimeGlobalBlocks_${programKey};
+}
+
+function enterRuntimeBlock_${programKey}(names, provider) {
+    if (runtimeControlPath_${programKey} == null && runtimeTracePath_${programKey} == null) {
+        return;
+    }
+
+    runtimeBlockStack_${programKey}().push({
+        names: Array.isArray(names) ? names : [],
+        provider: typeof provider === "function"
+            ? provider
+            : () => ({})
+    });
+}
+
+function setRuntimeBlockProvider_${programKey}(provider) {
+    if (runtimeControlPath_${programKey} == null && runtimeTracePath_${programKey} == null) {
+        return;
+    }
+
+    const block = runtimeBlockStack_${programKey}().at(-1);
+
+    if (block && typeof provider === "function") {
+        block.provider = provider;
+    }
+}
+
+function leaveRuntimeBlock_${programKey}() {
+    if (runtimeControlPath_${programKey} == null && runtimeTracePath_${programKey} == null) {
+        return;
+    }
+
+    runtimeBlockStack_${programKey}().pop();
+}
+
+/** Variables visibles en una pila de bloques, de la más externa a la interna. */
+function readRuntimeBlockBindings_${programKey}(blocks) {
+    const bindings = {};
+    const names = [];
+
+    for (const block of blocks ?? []) {
+        const values = readRuntimeBindings_${programKey}(block.provider);
+
+        for (const name of block.names) {
+            if (Object.hasOwn(values, name) && !names.includes(name)) {
+                names.push(name);
+                bindings[name] = values[name];
+            }
+        }
+    }
+
+    return { bindings, names };
+}
+
+/** Globales del programa; los bloques del nivel superior sólo fuera de funciones. */
+function readRuntimeGlobalBindings_${programKey}() {
+    const bindings = readRuntimeBindings_${programKey}(
+        runtimeGlobalProvider_${programKey}
+    );
+
+    if (getRuntimeFrames_${programKey}().length === 0) {
+        Object.assign(
+            bindings,
+            readRuntimeBlockBindings_${programKey}(
+                runtimeGlobalBlocks_${programKey}
+            ).bindings
+        );
+    }
+
+    return bindings;
+}
+
 function updateRuntimeFrameLocation_${programKey}(location) {
     if (runtimeControlPath_${programKey} == null && !(runtimeGuiContext_${programKey} && runtimeTracePath_${programKey})) {
         return;
@@ -134,11 +210,14 @@ function captureRuntimeState_${programKey}() {
     return {
         globalLocation: runtimeGlobalLocation_${programKey},
         globals: captureRuntimeBindings_${programKey}(
-            runtimeGlobalProvider_${programKey}
+            readRuntimeGlobalBindings_${programKey}
         ),
         frames: getRuntimeFrames_${programKey}().map(frame => {
-            const bindings = readRuntimeBindings_${programKey}(
+            const parameters = readRuntimeBindings_${programKey}(
                 frame.provider
+            );
+            const locals = readRuntimeBlockBindings_${programKey}(
+                frame.blocks
             );
 
             return {
@@ -146,12 +225,12 @@ function captureRuntimeState_${programKey}() {
                 name: frame.name,
                 location: frame.location,
                 parameters: captureRuntimeBindings_${programKey}(
-                    () => bindings,
-                    frame.parameterNames
+                    () => parameters,
+                    frame.parameterNames.filter(name => Object.hasOwn(parameters, name))
                 ),
                 locals: captureRuntimeBindings_${programKey}(
-                    () => bindings,
-                    frame.localNames
+                    () => locals.bindings,
+                    locals.names
                 )
             };
         })
@@ -162,9 +241,16 @@ function readRuntimeBindings_${programKey}(provider) {
     try {
         const bindings = provider();
 
-        return bindings && typeof bindings === "object"
-            ? bindings
-            : {};
+        if (!bindings || typeof bindings !== "object") {
+            return {};
+        }
+
+        // Un \`let\` todavía no declarado no es visible: se omite.
+        return Object.fromEntries(
+            Object.entries(bindings).filter(
+                ([, value]) => value !== runtimeUnboundBinding_${programKey}
+            )
+        );
     } catch {
         return {};
     }

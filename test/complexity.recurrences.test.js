@@ -90,6 +90,7 @@ test("la frontera comprueba todos los saltos de una unión SSA sin cambiar el re
     const source = `F(n, k)
     si n == 0
         retornar 0
+    x = 0
     si k > 0
         x = n - 1
     sino

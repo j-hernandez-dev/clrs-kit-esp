@@ -7,7 +7,7 @@ import {
 } from "./SemanticSymbol.js";
 
 /**
- * Estado compartido por las dos pasadas del análisis.
+ * Estado compartido del análisis semántico.
  */
 export class SemanticContext {
 
@@ -96,6 +96,18 @@ export class SemanticContext {
             node,
             scope
         );
+
+        return scope;
+    }
+
+    createBlockScope(node) {
+        const scope = new SemanticScope({
+            type: SemanticScopeType.BLOCK,
+            parent: this.currentScope,
+            node
+        });
+
+        this.scopes.push(scope);
 
         return scope;
     }

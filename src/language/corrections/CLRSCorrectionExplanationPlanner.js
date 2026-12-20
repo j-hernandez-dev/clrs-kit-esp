@@ -73,11 +73,16 @@ function collectEvidence({
         ),
         ...recordOrEmpty(supplied)
     };
-    const inferred =
-        inferUndefinedIdentifierEvidence(
+    const inferred = {
+        ...inferUndefinedIdentifierEvidence(
             sourceCode,
             diagnostic
-        );
+        ),
+        ...inferScopeEvidence(
+            sourceCode,
+            diagnostic
+        )
+    };
 
     return Object.freeze({
         ...declared,
@@ -125,6 +130,33 @@ function inferUndefinedIdentifierEvidence(
                 ? "function-call"
                 : "variable-read"
     };
+}
+
+/** Identificador y variante de los diagnósticos de ámbito de bloque. */
+function inferScopeEvidence(
+    sourceCode,
+    diagnostic
+) {
+    const code = diagnosticCodeValue(diagnostic.code);
+
+    if (
+        code !== "CLRS_VARIABLE_USED_BEFORE_ASSIGNMENT" &&
+        code !== "CLRS_VARIABLE_OUT_OF_SCOPE"
+    ) {
+        return {};
+    }
+
+    // La variante llega como dato estructurado del diagnóstico
+    // (shadowsOuter, loopVariable); aquí sólo se recupera el identificador.
+    const word = findWordAtPosition(
+        sourceCode,
+        {
+            line: diagnostic.location?.startLine,
+            column: diagnostic.location?.startColumn
+        }
+    );
+
+    return word == null ? {} : { identifier: word.value };
 }
 
 function createExplanationPlan({
@@ -186,6 +218,12 @@ function explanationContent(
             .CREATE_FUNCTION:
             return createFunction(evidence);
         case CLRSCorrectionStrategy
+            .ASSIGN_BEFORE_READ:
+            return assignBeforeRead(evidence);
+        case CLRSCorrectionStrategy
+            .DECLARE_BEFORE_BLOCK:
+            return declareBeforeBlock(evidence);
+        case CLRSCorrectionStrategy
             .ADD_MISSING_ARGUMENTS:
             return addMissingArguments(
                 evidence
@@ -228,6 +266,77 @@ function initializeVariable(evidence) {
             `Comprueba primero si ${identifier} está escrito correctamente.`,
             `Si es una variable nueva, asígnale un valor antes de esta lectura.`,
             "Elige un valor inicial compatible con el problema; no siempre debe ser cero."
+        ]
+    };
+}
+
+function assignBeforeRead(evidence) {
+    const identifier = displayIdentifier(
+        evidence.identifier,
+        "la variable"
+    );
+
+    if (evidence.shadowsOuter === true) {
+        return {
+            actionTitle:
+                `Explicar por qué ${identifier} es local en esta función`,
+            title:
+                `En esta función, ${identifier} es una variable local`,
+            summary:
+                "Una función que asigna un nombre crea su propia variable; no modifica la variable exterior del mismo nombre.",
+            guidance: [
+                `Si necesitas el valor exterior, recíbelo como parámetro y retorna el resultado para asignarlo fuera.`,
+                `Si quieres una variable propia, asígnale un valor antes de leerla o usa otro nombre.`
+            ]
+        };
+    }
+
+    return {
+        actionTitle:
+            `Explicar cómo asignar ${identifier} antes de leerla`,
+        title:
+            `${identifier} se lee antes de su primera asignación`,
+        summary:
+            "Una variable existe a partir de su primera asignación; antes de ella no tiene valor.",
+        guidance: [
+            `Mueve la asignación de ${identifier} antes de esta lectura, si el orden lo permite.`,
+            `Si necesitas un valor inicial, asígnalo antes; la asignación posterior lo actualizará.`,
+            "Elige un valor inicial compatible con el problema; no siempre debe ser cero."
+        ]
+    };
+}
+
+function declareBeforeBlock(evidence) {
+    const identifier = displayIdentifier(
+        evidence.identifier,
+        "la variable"
+    );
+
+    if (evidence.loopVariable === true) {
+        return {
+            actionTitle:
+                `Explicar por qué ${identifier} no existe después del ciclo`,
+            title:
+                `${identifier} pertenece al ciclo «para»`,
+            summary:
+                "La variable de control de un «para» existe sólo dentro del ciclo que la controla.",
+            guidance: [
+                `Si necesitas su último valor, asigna ${identifier} antes del ciclo: entonces el «para» la reutiliza y la conserva después.`,
+                "También puedes guardar el valor que necesites en otra variable asignada antes del ciclo."
+            ]
+        };
+    }
+
+    return {
+        actionTitle:
+            `Explicar cómo usar ${identifier} fuera de su bloque`,
+        title:
+            `${identifier} sólo existe dentro del bloque donde se asignó`,
+        summary:
+            "Una variable asignada dentro de un «si», «sino» o «mientras» termina con ese bloque, aunque se asigne en todas las ramas.",
+        guidance: [
+            `Asigna ${identifier} antes del bloque con un valor inicial; dentro del bloque, la asignación la actualizará.`,
+            "Comprueba que el valor inicial tenga sentido cuando el bloque no se ejecute."
         ]
     };
 }

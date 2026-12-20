@@ -24,68 +24,78 @@ import {
     SemanticScopeType
 } from "../src/semantic/SemanticScope.js";
 
-test("las asignaciones usan hoisting y ámbito de función a través de bloques", () => {
+test("una variable asignada dentro de un bloque sólo existe en ese bloque", () => {
     const ast = parseSource([
         "Principal()",
-        "    escribir dato",
         "    si VERDAD",
         "        dato = 1",
+        "        escribir dato",
         "    escribir dato"
     ].join("\n")).ast;
-    const model =
-        new SemanticAnalyzer().analyze(ast);
-    const main = ast.statements[0];
-    const [
-        firstWrite,
-        conditional,
-        secondWrite
-    ] = main.body.statements;
-    const declaration =
-        conditional.thenBlock.statements[0];
-    const symbol =
-        model.getSymbol(declaration.left);
+    let thrown;
 
-    assert.equal(
-        model.getSymbol(firstWrite.expressions[0]),
-        symbol
+    try {
+        new SemanticAnalyzer().analyze(ast);
+    } catch (error) {
+        thrown = error;
+    }
+
+    assert.ok(thrown instanceof SemanticError);
+    assert.equal(thrown.code, "CLRS_VARIABLE_OUT_OF_SCOPE");
+    assert.deepEqual(
+        [thrown.location.startLine, thrown.location.startColumn],
+        [5, 14]
     );
-    assert.equal(
-        model.getSymbol(secondWrite.expressions[0]),
-        symbol
-    );
-    assert.equal(
-        symbol.scope.type,
-        SemanticScopeType.FUNCTION
-    );
-    assert.equal(
-        model.getScope(main.body),
-        model.getScope(conditional.thenBlock)
+
+    const valid = parseSource([
+        "Principal()",
+        "    si VERDAD",
+        "        dato = 1",
+        "        escribir dato"
+    ].join("\n")).ast;
+    const model = new SemanticAnalyzer().analyze(valid);
+    const block = valid.statements[0].body.statements[0].thenBlock;
+    const [declaration, write] = block.statements;
+    const symbol = model.getSymbol(declaration.left);
+
+    assert.equal(model.getSymbol(write.expressions[0]), symbol);
+    assert.equal(symbol.scope.type, SemanticScopeType.BLOCK);
+    assert.notEqual(
+        model.getScope(valid.statements[0].body),
+        model.getScope(block)
     );
 });
 
-test("una asignación local posterior oculta el símbolo global desde el inicio de la función", () => {
+test("una función que asigna el nombre de una global no puede leerlo antes de asignarlo", () => {
     const ast = parseSource([
         "dato = 1",
-        "CAMBIA()",
+        "Cambia()",
         "    escribir dato",
         "    dato = 2"
     ].join("\n")).ast;
-    const model =
-        new SemanticAnalyzer().analyze(ast);
-    const globalAssignment = ast.statements[0];
-    const functionDeclaration = ast.statements[1];
-    const [write, localAssignment] =
-        functionDeclaration.body.statements;
-    const globalSymbol =
-        model.getSymbol(globalAssignment.left);
-    const localSymbol =
-        model.getSymbol(localAssignment.left);
+
+    assert.throws(
+        () => new SemanticAnalyzer().analyze(ast),
+        error =>
+            error instanceof SemanticError &&
+            error.code === "CLRS_VARIABLE_USED_BEFORE_ASSIGNMENT" &&
+            /es una variable local/u.test(error.message) &&
+            error.location.startLine === 3
+    );
+
+    const local = parseSource([
+        "dato = 1",
+        "Cambia()",
+        "    dato = 2",
+        "    escribir dato"
+    ].join("\n")).ast;
+    const model = new SemanticAnalyzer().analyze(local);
+    const globalSymbol = model.getSymbol(local.statements[0].left);
+    const [assignment, write] = local.statements[1].body.statements;
+    const localSymbol = model.getSymbol(assignment.left);
 
     assert.notEqual(localSymbol, globalSymbol);
-    assert.equal(
-        model.getSymbol(write.expressions[0]),
-        localSymbol
-    );
+    assert.equal(model.getSymbol(write.expressions[0]), localSymbol);
 });
 
 test("las funciones tienen hoisting y conservan la flexibilidad de argumentos de JavaScript", () => {
@@ -250,14 +260,26 @@ test("un identificador no declarado produce un error semántico en español y co
     );
 });
 
-test("leer requiere una declaración implícita emitida en el mismo ámbito", () => {
+test("leer requiere una variable ya asignada y visible", () => {
     const invalidAST =
         parseSource("leer dato").ast;
-    const validAST = parseSource([
+    const laterAST = parseSource([
         "Principal()",
         "    leer dato",
         "    dato = 1"
     ].join("\n")).ast;
+    const validAST = parseSource([
+        "Principal()",
+        "    dato = 0",
+        "    leer dato"
+    ].join("\n")).ast;
+
+    assert.throws(
+        () => new SemanticAnalyzer().analyze(laterAST),
+        error =>
+            error instanceof SemanticError &&
+            error.code === "CLRS_VARIABLE_USED_BEFORE_ASSIGNMENT"
+    );
 
     assert.throws(
         () =>
@@ -391,10 +413,10 @@ test("la integración semántica proyecta bindings seguros al JavaScript", async
     );
     assert.equal(
         artifact.userCode,
-        `registerRuntimeGlobals_${DEFAULT_GENERATION_CONTEXT.programKey}(() => ({"dato": typeof $clrs$0$v$6461746f === "undefined" ? undefined : $clrs$0$v$6461746f}));\n` +
+        `registerRuntimeGlobals_${DEFAULT_GENERATION_CONTEXT.programKey}(() => ({"dato": (() => { try { return $clrs$0$v$6461746f; } catch { return runtimeUnboundBinding_${DEFAULT_GENERATION_CONTEXT.programKey}; } })()}));\n` +
         `setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(1, 1, 1, 8);\n` +
         `recordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"statement:1:1:1:8","kind":"statement","location":{"startLine":1,"startColumn":1,"endLine":1,"endColumn":8}});\n` +
-        "var $clrs$0$v$6461746f;\n" +
+        "let $clrs$0$v$6461746f;\n" +
         "$clrs$0$v$6461746f = 1;\n"
     );
 });

@@ -19,6 +19,7 @@ import {
     normalizeJavaScriptIdentifierResolver
 } from "../JavaScriptIdentifierResolver.js";
 import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
+import { declaresJavaScriptBinding } from "../JavaScriptBindingDeclarations.js";
 
 /**
  * Emite instrucciones y bloques JavaScript.
@@ -117,17 +118,48 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         return () => Object.assign(this, previous);
     }
 
+    /**
+     * Declara con `let` sólo en la asignación que crea la variable; las
+     * demás asignaciones reasignan el mismo binding. Una escritura en un
+     * elemento crea el arreglo si todavía no lo es.
+     */
     generateVariable(identifier, dimensions) {
         const emittedIdentifier =
             this.identifierResolver.resolve(
                 identifier
             );
+        const declares =
+            this.declaresBinding(identifier);
+        const createArray = `cre_array_${this.generationContext.programKey}`;
 
-        if (dimensions === 0) {
-            return `var ${emittedIdentifier};\n`;
+        if (declares == null) {
+            // Sin modelo semántico no hay ámbitos de bloque: se conserva la
+            // declaración por función, que admite redeclarar.
+            return dimensions === 0
+                ? `var ${emittedIdentifier};\n`
+                : `var ${emittedIdentifier} = ${createArray}(${emittedIdentifier}, ${dimensions});\n`;
         }
 
-        return `var ${emittedIdentifier} = cre_array_${this.generationContext.programKey}(${emittedIdentifier}, ${dimensions});\n`;
+        if (dimensions === 0) {
+            return declares
+                ? `let ${emittedIdentifier};\n`
+                : "";
+        }
+
+        return declares
+            ? `let ${emittedIdentifier} = ${createArray}(undefined, ${dimensions});\n`
+            : `${emittedIdentifier} = ${createArray}(${emittedIdentifier}, ${dimensions});\n`;
+    }
+
+    /**
+     * ¿Esta asignación es la que declara la variable en su bloque? `null`
+     * cuando no hay modelo semántico que lo decida.
+     */
+    declaresBinding(identifier) {
+        return declaresJavaScriptBinding(
+            this.identifierResolver.semanticModel,
+            identifier
+        );
     }
 
     assignment(statement) {
@@ -364,8 +396,23 @@ if (${expression}.trim() !== "" && !Number.isNaN(Number(${expression}))) {
         return instruction;
     }
 
+    /**
+     * Emite un bloque. Si declara variables, las registra para el depurador al
+     * entrar y las retira al salir; una salida anticipada con `retornar`
+     * descarta el marco completo.
+     */
     buildBlock(statements = []) {
-        return this.visitMany(statements)
+        const enter =
+            this.runtimeState.enterBlock(statements);
+        const instructions =
+            this.visitMany(statements);
+
+        if (enter !== "") {
+            instructions.unshift(enter);
+            instructions.push(this.runtimeState.leaveBlock());
+        }
+
+        return instructions
             .map(instruction =>
                 this.indentInstruction(
                     instruction
@@ -436,7 +483,14 @@ if (${expression}.trim() !== "" && !Number.isNaN(Number(${expression}))) {
             this.buildBlock(
                 statement.body?.statements
             );
-        const trackedCondition =
+        const ownsVariable =
+            this.ownsLoopVariable(statement) === true;
+        const keyword = {
+            true: "let ",
+            false: "",
+            null: "var "
+        }[String(this.ownsLoopVariable(statement))];
+        const loopCondition =
             this.runtimeLocations.wrap(
                 this.runtimeCoverage
                     .wrapLoop(
@@ -448,6 +502,11 @@ if (${expression}.trim() !== "" && !Number.isNaN(Number(${expression}))) {
                 statement.condition?.location ??
                     statement.location
             );
+        // La variable propia del ciclo sólo es visible desde la cabecera:
+        // la condición actualiza su lectura en cada vuelta.
+        const trackedCondition = ownsVariable
+            ? `(${this.runtimeState.loopProvider(statement.initializer.left)}, ${loopCondition})`
+            : loopCondition;
         const trackedIncrement =
             this.runtimeLocations.wrap(
                 `${variable} ${incrementOperator} ${incrementValue}`,
@@ -460,8 +519,31 @@ if (${expression}.trim() !== "" && !Number.isNaN(Number(${expression}))) {
                 statement.initializer?.location ??
                     statement.location
             ) +
-            `for (var ${variable} = ${start}; ${trackedCondition}; ${variable} = ${trackedIncrement}) {\n${body}\n}\n`
+            (ownsVariable
+                ? this.runtimeState.enterLoop(statement.initializer.left)
+                : "") +
+            `for (${keyword}${variable} = ${start}; ${trackedCondition}; ${variable} = ${trackedIncrement}) {\n${body}\n}\n` +
+            (ownsVariable
+                ? this.runtimeState.leaveBlock()
+                : "")
         );
+    }
+
+    /**
+     * La variable de control pertenece al ciclo salvo que ya fuera visible;
+     * en ese caso el ciclo reutiliza el binding exterior.
+     */
+    ownsLoopVariable(statement) {
+        const identifier = statement.initializer?.left;
+        const symbol =
+            this.identifierResolver.semanticModel?.getSymbol?.(identifier) ??
+            null;
+
+        if (symbol == null) {
+            return null;
+        }
+
+        return symbol.scope?.node === statement;
     }
 
     returnStatement(statement) {

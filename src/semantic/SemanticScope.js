@@ -4,12 +4,14 @@ import {
 
 export const SemanticScopeType = Object.freeze({
     GLOBAL: "global",
-    FUNCTION: "function"
+    FUNCTION: "function",
+    BLOCK: "block"
 });
 
 /**
- * Ámbito de nombres compatible con las declaraciones `var` emitidas:
- * únicamente existe un ámbito global y uno por función.
+ * Ámbito léxico de nombres. El programa y cada función abren un ámbito
+ * propio; los cuerpos de `si`, `sino si`, `sino`, `mientras` y `para`, y el
+ * propio ciclo `para` para su variable de control, abren ámbitos de bloque.
  */
 export class SemanticScope {
 
@@ -64,6 +66,34 @@ export class SemanticScope {
             this.parent?.resolve(name) ??
             null
         );
+    }
+
+    /**
+     * Ámbito que delimita las variables propias: la función que contiene a
+     * este ámbito o, fuera de toda función, el ámbito global del programa.
+     */
+    get boundary() {
+        return this.type === SemanticScopeType.BLOCK
+            ? this.parent?.boundary ?? this
+            : this;
+    }
+
+    /** Ámbitos desde este hasta su frontera, incluida. */
+    get chainToBoundary() {
+        const chain = [];
+        let scope = this;
+
+        while (scope != null) {
+            chain.push(scope);
+
+            if (scope.type !== SemanticScopeType.BLOCK) {
+                break;
+            }
+
+            scope = scope.parent;
+        }
+
+        return chain;
     }
 
     get enclosingFunction() {

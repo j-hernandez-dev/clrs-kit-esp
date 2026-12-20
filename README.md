@@ -217,18 +217,50 @@ dato = "texto"
 
 ## **Ámbito de las variables**
 
-Las variables pueden tener **ámbito global** o **ámbito de función**.
-
-Las estructuras `si`, `mientras` y `para` no crean ámbitos adicionales.
+Cada variable existe en el **bloque** donde se asigna por primera vez: el programa, el cuerpo de una función o el cuerpo de un `si`, `sino si`, `sino`, `mientras` o `para`. Es visible desde esa asignación hasta el final de su bloque, incluidos los bloques que contiene.
 
 ```clrs-es
-valor = 10
+total = 0
 
-si valor > 5
-    resultado = valor * 2
+si total == 0
+    extra = 5
+    total = total + extra
 
-escribir resultado
+escribir total
 ```
+
+* `total` existe en el programa: dentro del `si`, `total = total + extra` **reasigna** la misma variable.
+* `extra` existe sólo dentro del `si`. Después del bloque ya no es visible.
+
+Para usar una variable después de un bloque, asígnale un valor antes de él. Esto también aplica cuando todas las ramas de un `si` la asignan.
+
+```clrs-es
+mensaje = ""
+
+si total > 10
+    mensaje = "grande"
+sino
+    mensaje = "pequeño"
+
+escribir mensaje
+```
+
+Usar una variable antes de su primera asignación o fuera de su bloque se informa como error en el editor, antes de ejecutar el programa.
+
+La variable de control de un `para` pertenece al ciclo y no es visible después de él. Si la variable ya existía antes del ciclo, el `para` la reutiliza y conserva su último valor:
+
+```clrs-es
+i = 0
+
+para i = 1 hasta 3
+    escribir i
+
+escribir i
+```
+
+Bloques hermanos pueden usar el mismo nombre para variables distintas, como dos ciclos con `i`.
+
+Las funciones leen las variables del programa, aunque se asignen después de la declaración de la función. Si una función asigna un nombre, ese nombre es una **variable local** en toda la función y no modifica la variable exterior del mismo nombre; leerla antes de asignarla en la función es un error. Si una función lee una variable del programa que todavía no tiene valor al ejecutarse, el programa se detiene con un error en español.
 
 ## **Salida**
 
@@ -1334,18 +1366,23 @@ En una búsqueda en anchura, el final de la cola crece dentro del ciclo, pero s�
 También se reconocen algunas transformaciones equivalentes:
 
 ```clrs-es
-i = Piso(i / 2)
+Reducir(i)
+    mientras i > 0
+        i = Piso(i / 2)
 ```
 
 ```clrs-es
-i = Redondear(i / 2)
+Reducir(i)
+    mientras i > 0
+        i = Redondear(i / 2)
 ```
 
 `Piso` y `Redondear` producen números enteros, y el analizador lo tiene en cuenta. Con `Piso` la variable llega exactamente a 0, así que este ciclo termina en un número logarítmico de pasos:
 
 ```clrs-es
-mientras n > 0
-    n = Piso(n / 10)
+Digitos(n)
+    mientras n > 0
+        n = Piso(n / 10)
 ```
 
 En cambio, `Redondear(1 / 2)` vale 1: con la guarda `i > 0` y la actualización `i = Redondear(i / 2)`, la variable se queda en 1 y el ciclo no termina. El analizador lo detecta e indica el valor en el que se queda. Sin redondeo, `i = i / 2` nunca alcanza 0, por lo que un ciclo `mientras i > 0` queda como **No determinado**. Si quieres trabajar con enteros, usa `Piso`.

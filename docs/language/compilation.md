@@ -187,12 +187,14 @@ se emite conceptualmente como:
 async function $clrs$0$f$66756e6374696f6e(
     $clrs$1$p$766172
 ) {
-    var $clrs$1$v$636c617373;
+    let $clrs$1$v$636c617373;
     $clrs$1$v$636c617373 =
         $clrs$1$p$766172 + 1;
     return $clrs$1$v$636c617373;
 }
 ```
+
+La asignación que declara una variable emite `let` y las siguientes la reasignan sin volver a declararla (`declaresJavaScriptBinding`). La variable de control de un `para` se declara en la cabecera (`for (let i = …)`) salvo que ya existiera; entonces el ciclo la reutiliza. Una escritura en un elemento declara el arreglo con `cre_array(undefined, d)` y las siguientes lo conservan con `cre_array(A, d)`. El nombre interno depende de la función que contiene al símbolo, no de su bloque: dos bloques hermanos pueden reutilizar un nombre sin conflicto. Si una función lee una global que todavía no se asignó, el error de JavaScript se presenta como «La variable «g» se usó antes de asignarle un valor.». Sólo el uso del generador sin modelo semántico conserva `var`, porque entonces no hay ámbitos que decidan la declaración.
 
 Este lowering no reescribe el código fuente ni modifica el AST. Diagnósticos, navegación, Inlay Hints, diagramas, complejidad, marcos DAP y variables depuradas continúan mostrando `function`, `var` y `class`. Sólo el artefacto JavaScript usa los nombres internos. Los consumidores que ya poseen un `SemanticModel` deben entregarlo al generador para evitar repetir el análisis.
 

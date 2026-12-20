@@ -40,7 +40,11 @@ export const CLRSCorrectionStrategy =
         CHANGE_LOOP_BOUND:
             "change-loop-bound",
         CAPTURE_FUNCTION_RESULT:
-            "capture-function-result"
+            "capture-function-result",
+        ASSIGN_BEFORE_READ:
+            "assign-before-read",
+        DECLARE_BEFORE_BLOCK:
+            "declare-before-block"
     });
 
 /**
@@ -54,6 +58,10 @@ export const CLRSCorrectionDiagnosticCode =
             "CLRS_PARSER_ERROR",
         UNDEFINED_IDENTIFIER:
             "CLRS_UNDEFINED_IDENTIFIER",
+        VARIABLE_USED_BEFORE_ASSIGNMENT:
+            "CLRS_VARIABLE_USED_BEFORE_ASSIGNMENT",
+        VARIABLE_OUT_OF_SCOPE:
+            "CLRS_VARIABLE_OUT_OF_SCOPE",
         FUNCTION_ARITY_MISMATCH:
             "CLRS_FUNCTION_ARITY_MISMATCH",
         UNREACHABLE_BRANCH:
@@ -105,6 +113,32 @@ const DEFINITIONS = deepFreeze([
         requirements: {
             referenceKind: ["variable-read"]
         }
+    }),
+    correction({
+        id: "assign-before-first-read",
+        title:
+            "Asignar la variable antes de leerla",
+        description:
+            "Orienta para mover la asignación o dar un valor inicial antes de la primera lectura.",
+        diagnosticCodes:
+            [D.VARIABLE_USED_BEFORE_ASSIGNMENT],
+        phases: ["semantic"],
+        strategy: T.ASSIGN_BEFORE_READ,
+        editKind: E.INSERT_STATEMENT,
+        safety: S.REQUIRES_REVIEW
+    }),
+    correction({
+        id: "declare-before-block",
+        title:
+            "Declarar la variable antes del bloque",
+        description:
+            "Orienta para asignar la variable antes del bloque donde hoy se declara, de modo que exista también después.",
+        diagnosticCodes:
+            [D.VARIABLE_OUT_OF_SCOPE],
+        phases: ["semantic"],
+        strategy: T.DECLARE_BEFORE_BLOCK,
+        editKind: E.INSERT_STATEMENT,
+        safety: S.REQUIRES_REVIEW
     }),
     correction({
         id: "create-undefined-function",

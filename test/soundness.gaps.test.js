@@ -351,6 +351,7 @@ test("los hechos después de un si-sino incluyen la rama sino", () => {
     assert.deepEqual(
         scenario([
             "F(A[], x)",
+            "    m = 0",
             "    si x > 0",
             "        m = 0",
             "    sino",

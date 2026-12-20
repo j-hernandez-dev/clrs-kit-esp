@@ -87,8 +87,14 @@ export class JavaScriptIdentifierResolver {
     }
 
     createName(symbol) {
+        // El nombre depende de la función (o del programa) que contiene al
+        // símbolo, no de su bloque: dos bloques hermanos pueden reutilizar un
+        // nombre y nunca conviven dentro de una misma cadena de bloques.
         const scopeId =
-            this.scopeIds.get(symbol.scope);
+            this.scopeIds.get(
+                symbol.scope?.boundary ??
+                symbol.scope
+            );
 
         if (!Number.isInteger(scopeId)) {
             throw new TranspilerError(

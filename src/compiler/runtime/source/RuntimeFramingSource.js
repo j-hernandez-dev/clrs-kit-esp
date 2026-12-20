@@ -59,8 +59,20 @@ function runtimeErrorMessage_${programKey}(error) {
             return String(error.message);
         case "TypeError":
             return "El programa intentó realizar una operación con un valor incompatible.";
-        case "ReferenceError":
+        case "ReferenceError": {
+            const uninitialized = /^Cannot access '\\$clrs\\$[0-9a-z]+\\$[a-z]\\$([0-9a-f]+)' before initialization$/u
+                .exec(String(error.message));
+
+            if (uninitialized != null) {
+                const name = uninitialized[1].match(/../gu)
+                    .map(code => String.fromCodePoint(parseInt(code, 16)))
+                    .join("");
+
+                return \`La variable «\${name}» se usó antes de asignarle un valor.\`;
+            }
+
             return "El programa intentó utilizar un identificador que no está disponible.";
+        }
         case "RangeError":
             return "El programa utilizó un valor fuera del rango permitido.";
         case "SyntaxError":
