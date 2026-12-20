@@ -1,3 +1,7 @@
+import {
+    maskBlockComments
+} from "../SourceComments.js";
+
 const IDENTIFIER_PATTERN =
     /^[A-Za-z_][A-Za-z0-9_]*$/;
 const FUNCTION_HEADER_PATTERN =
@@ -12,8 +16,10 @@ const ASSIGNMENT_PATTERN =
 export function analyzeTolerantSource(
     sourceCode
 ) {
+    // Un comentario de bloque puede contener texto con forma de firma o de
+    // asignación; se reemplaza por espacios sin mover líneas ni columnas.
     const lines =
-        String(sourceCode).split("\n");
+        maskBlockComments(sourceCode).split("\n");
     const functions =
         findFunctions(lines);
     const globalVariables = [];
@@ -162,13 +168,14 @@ export function findWordAtPosition(
 }
 
 /**
- * Encuentra la llamada abierta más interna ignorando cadenas y comentarios.
+ * Encuentra la llamada abierta más interna ignorando cadenas y comentarios,
+ * también los de bloque.
  */
 export function findCallContext(
     sourceCode,
     position
 ) {
-    const source = String(sourceCode);
+    const source = maskBlockComments(sourceCode);
     const limit = offsetAt(
         source,
         position
@@ -289,7 +296,7 @@ export function findCallContext(
 export function findFunctionCalls(
     sourceCode
 ) {
-    const source = String(sourceCode);
+    const source = maskBlockComments(sourceCode);
     const lineStarts =
         collectLineStarts(source);
     const stack = [];

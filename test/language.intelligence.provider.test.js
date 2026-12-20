@@ -178,11 +178,18 @@ function createProvider(vscode) {
     });
 }
 
+// Cada documento abierto necesita su propia URI: el servicio de análisis no
+// permite que otro objeto reemplace un documento abierto con la misma URI.
+let documentCount = 0;
+
 function createDocument(sourceCode) {
+    documentCount += 1;
+    const uri = `file:///ayuda-${documentCount}.clrs`;
+
     return {
         uri: {
             toString() {
-                return "file:///ayuda.clrs";
+                return uri;
             }
         },
         languageId: "clrs-es",

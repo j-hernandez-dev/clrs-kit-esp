@@ -1,5 +1,6 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { DiagramEditingError } from "../../errors/DiagramEditingError.js";
+import { findBlockCommentContinuationLines, maskComments } from "../../language/SourceComments.js";
 
 export function lineStartOffset(lines, statement) {
     const line = lines[
@@ -47,23 +48,81 @@ export function statementSubtreeEndOffset(
             candidate.contentEndOffset
         );
 
-        if (text.trim() === "") {
+        // El interior de un comentario de bloque sigue a la línea que lo
+        // abre: nunca termina un bloque ni recibe una inserción.
+        if (
+            text.trim() === "" ||
+            candidate.continuesComment
+        ) {
             continue;
         }
 
-        const indent = indentationWidth(text);
-        const continuation =
-            statement.type ===
-                NodeTypes.IF_STATEMENT &&
-            indent === baseIndent &&
-            /^\s*sino(?:\s+si\b)?/iu.test(text);
+        const belongs = line => {
+            const indent = indentationWidth(line);
+            const continuation =
+                statement.type ===
+                    NodeTypes.IF_STATEMENT &&
+                indent === baseIndent &&
+                /^\s*sino(?:\s+si\b)?/iu.test(line);
 
-        if (indent <= baseIndent && !continuation) {
+            return indent > baseIndent || continuation;
+        };
+
+        if (
+            !belongs(text) &&
+            !commentBelongsToBlock(
+                sourceCode,
+                lines,
+                index,
+                belongs
+            )
+        ) {
             return candidate.startOffset;
         }
     }
 
     return sourceCode.length;
+}
+
+/**
+ * La sangría de un comentario no tiene significado: uno escrito más a la
+ * izquierda que su bloque sigue perteneciendo a él si la siguiente línea de
+ * código también pertenece. Sólo aplica a líneas que contienen únicamente
+ * comentarios.
+ */
+export function commentBelongsToBlock(
+    sourceCode,
+    lines,
+    index,
+    belongs
+) {
+    if (!lines[index]?.commentOnly) {
+        return false;
+    }
+
+    for (
+        let next = index + 1;
+        next < lines.length;
+        next += 1
+    ) {
+        const line = lines[next];
+        const text = sourceCode.slice(
+            line.startOffset,
+            line.contentEndOffset
+        );
+
+        if (
+            text.trim() === "" ||
+            line.continuesComment ||
+            line.commentOnly
+        ) {
+            continue;
+        }
+
+        return belongs(text);
+    }
+
+    return false;
 }
 
 export function blockIndentation(
@@ -91,9 +150,18 @@ export function inferIndentationUnit(
     sourceCode,
     baseIndentation
 ) {
+    // Las líneas interiores de un comentario (por ejemplo, ` * nota`) no
+    // indican la sangría del programa.
+    const continuations =
+        findBlockCommentContinuationLines(
+            sourceCode
+        );
     const candidates = sourceCode
         .split(/\r?\n/u)
-        .filter(line => line.trim() !== "")
+        .filter((line, index) =>
+            line.trim() !== "" &&
+            !continuations.has(index + 1)
+        )
         .map(line =>
             line.match(/^[\t ]*/u)?.[0] ?? ""
         )
@@ -120,6 +188,12 @@ export function inferIndentationUnit(
 
 export function indexLines(sourceCode) {
     const lines = [];
+    const continuations =
+        findBlockCommentContinuationLines(
+            sourceCode
+        );
+    const withoutComments =
+        maskComments(sourceCode);
     let startOffset = 0;
 
     for (
@@ -150,12 +224,37 @@ export function indexLines(sourceCode) {
             endOffset:
                 index < sourceCode.length
                     ? index + 1
-                    : index
+                    : index,
+            continuesComment:
+                continuations.has(
+                    lines.length + 1
+                ),
+            commentOnly:
+                sourceCode
+                    .slice(startOffset, contentEndOffset)
+                    .trim() !== "" &&
+                withoutComments
+                    .slice(startOffset, contentEndOffset)
+                    .trim() === ""
         });
         startOffset = index + 1;
     }
 
     return lines;
+}
+
+/**
+ * Última línea de un comentario de bloque que empieza en `lineIndex` y sigue
+ * en las siguientes; la propia línea si no abre ninguno.
+ */
+export function lastCommentLine(lines, lineIndex) {
+    let index = lineIndex;
+
+    while (lines[index + 1]?.continuesComment) {
+        index += 1;
+    }
+
+    return lines[index];
 }
 
 export function applyEdit(sourceCode, edit) {

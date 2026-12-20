@@ -4,6 +4,11 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 
 ## [Unreleased]
 
+- Added block comments between `/*` and `*/`, on one line or across several, including the ` * ` style. Block comments do not nest. Interior lines do not affect indentation. Code after the `*/` that closes a multi-line comment is rejected. An unclosed `/*` or a stray `*/` is reported as a lexical error at the delimiter.
+- The formatter keeps block comments, including those between tokens, and shifts interior lines with their opening line so their alignment is preserved. Completion, signature help and function detection ignore code inside block comments.
+- Editing from the flow diagram keeps block comments intact: it never inserts inside a comment, deletes a comment together with the statement whose line opens it, and ignores ` * ` lines when inferring indentation. A comment written to the left of its block now stays with the block when the next code line belongs to it, for `//` comments too.
+- The editor colors block comments, also inside parentheses and brackets, and marks a stray `*/`. `Shift+Alt+A` toggles a block comment, and `Enter` inside a block comment continues the next line with ` * `.
+
 ## [2.2.0] - 2026-12-19
 
 - Expanded best- and worst-case analysis for CLRS programs. The analyzer now tracks aliases and mutations, short-circuit evaluation, library costs, loop invariants, termination, independent input sizes and effects across function calls.

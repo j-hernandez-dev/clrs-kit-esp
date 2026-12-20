@@ -1,7 +1,8 @@
 import { EMPTY_FUNCTION_BODY_COMMENT } from "../../language/EmptyFunctionBody.js";
 import { DiagramEditingError } from "../../errors/DiagramEditingError.js";
 import { DIAGRAM_EDITABLE_FIGURES, DIAGRAM_STRUCTURAL_FIGURES } from "./DiagramEditSchema.js";
-import { statementSubtreeEndOffset, indentationWidth } from "./DiagramTextLayout.js";
+import { statementSubtreeEndOffset, indentationWidth, lastCommentLine, commentBelongsToBlock } from "./DiagramTextLayout.js";
+import { findCommentRanges } from "../../language/SourceComments.js";
 import { isOnlyRootFunctionStatement, isSoleElseBranchStatement } from "./EditableDiagramStructure.js";
 
 export function createUpdateEdit(
@@ -23,12 +24,33 @@ export function createUpdateEdit(
             );
     }
 
+    // Un comentario de bloque que empieza en la instrucción y sigue en
+    // otras líneas se conserva: quitar su apertura dejaría el resto suelto.
+    const trailingComment =
+        endLine === lastCommentLine(lines, updateEndLine(entity) - 1)
+            ? null
+            : findCommentRanges(sourceCode).find(comment =>
+                comment.kind === "block" &&
+                comment.startOffset >= line.startOffset &&
+                comment.startOffset < endLine.contentEndOffset &&
+                comment.endOffset > endLine.contentEndOffset
+            ) ?? null;
+    const contentEnd =
+        trailingComment?.startOffset ??
+        endLine.contentEndOffset;
     const content = sourceCode.slice(
         line.startOffset,
-        endLine.contentEndOffset
+        contentEnd
     );
     const indentation =
         content.match(/^[\t ]*/u)?.[0] ?? "";
+    const statement = buildStatement(
+        entity.figure,
+        intent.values,
+        content.slice(
+            indentation.length
+        )
+    );
 
     return {
         startOffset:
@@ -36,13 +58,13 @@ export function createUpdateEdit(
             indentation.length,
         endOffset:
             endLine.contentEndOffset,
-        newText: buildStatement(
-            entity.figure,
-            intent.values,
-            content.slice(
-                indentation.length
-            )
-        )
+        newText: trailingComment == null
+            ? statement
+            : statement + "  " +
+                sourceCode.slice(
+                    trailingComment.startOffset,
+                    endLine.contentEndOffset
+                )
     };
 }
 
@@ -148,7 +170,9 @@ export function createDeleteEdit(
 
         return {
             startOffset: line.startOffset,
-            endOffset: line.contentEndOffset,
+            endOffset:
+                lastCommentLine(lines, lineIndex)
+                    .contentEndOffset,
             newText:
                 `${indentation}` +
                 EMPTY_FUNCTION_BODY_COMMENT
@@ -170,10 +194,13 @@ export function createDeleteEdit(
         DIAGRAM_EDITABLE_FIGURES.FOR_DOWNTO
     ].includes(entity.figure);
 
+    // El comentario que abre la línea se borra completo con ella.
     if (!isControl) {
         return {
             startOffset: line.startOffset,
-            endOffset: line.endOffset,
+            endOffset:
+                lastCommentLine(lines, lineIndex)
+                    .endOffset,
             newText: ""
         };
     }
@@ -204,15 +231,28 @@ export function createDeleteEdit(
             continue;
         }
 
-        const indent = indentationWidth(text);
-        const isIfContinuation =
-            entity.figure ===
-                DIAGRAM_EDITABLE_FIGURES.IF &&
-            !deletingElseIf &&
-            indent === baseIndent &&
-            /^\s*sino(?:\s+si\b)?/iu.test(text);
+        // El interior de un comentario se borra con la línea que lo abre.
+        if (candidate.continuesComment) {
+            endOffset = candidate.endOffset;
+            continue;
+        }
 
-        if (indent > baseIndent || isIfContinuation) {
+        const belongs = line => {
+            const indent = indentationWidth(line);
+            const isIfContinuation =
+                entity.figure ===
+                    DIAGRAM_EDITABLE_FIGURES.IF &&
+                !deletingElseIf &&
+                indent === baseIndent &&
+                /^\s*sino(?:\s+si\b)?/iu.test(line);
+
+            return indent > baseIndent || isIfContinuation;
+        };
+
+        if (
+            belongs(text) ||
+            commentBelongsToBlock(sourceCode, lines, index, belongs)
+        ) {
             endOffset = candidate.endOffset;
             continue;
         }
@@ -294,12 +334,21 @@ function createSoleElseBranchDeleteEdit(
             candidate.contentEndOffset
         );
 
-        if (text.trim() === "") {
+        if (
+            text.trim() === "" ||
+            candidate.continuesComment
+        ) {
             endOffset = candidate.endOffset;
             continue;
         }
 
-        if (indentationWidth(text) <= baseIndent) {
+        const belongs = line =>
+            indentationWidth(line) > baseIndent;
+
+        if (
+            !belongs(text) &&
+            !commentBelongsToBlock(sourceCode, lines, index, belongs)
+        ) {
             break;
         }
 

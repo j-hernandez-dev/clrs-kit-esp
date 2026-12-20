@@ -1,4 +1,4 @@
-import { tokenize } from "../lexer/Lexer.js";
+import { tokenizeWithComments } from "../lexer/Lexer.js";
 import { addIndentationTokens } from "../lexer/Indentation.js";
 import { parser } from "../parser/Parser.js";
 import { ASTBuilder } from "../ast/builders/ASTBuilder.js";
@@ -23,11 +23,15 @@ export function tokenizeSource(sourceCode) {
         );
     }
 
-    const tokens = tokenize(sourceCode);
+    const {
+        tokens,
+        blockComments
+    } = tokenizeWithComments(sourceCode);
 
     return addIndentationTokens(
         tokens,
-        sourceCode
+        sourceCode,
+        { blockComments }
     );
 }
 

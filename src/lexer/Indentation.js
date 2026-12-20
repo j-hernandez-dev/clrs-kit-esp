@@ -24,7 +24,10 @@ export const DEFAULT_TAB_WIDTH = 4;
  *
  * Reglas:
  *  - Los NewLine no se envían al parser.
- *  - Las líneas vacías y de comentarios se ignoran.
+ *  - Las líneas vacías y de comentarios se ignoran, también las interiores
+ *    de un comentario de bloque, sin importar su columna.
+ *  - No se admite código después del cierre de un comentario de varias
+ *    líneas: la sangría de esa línea empezaría dentro del comentario.
  *  - Las tabulaciones avanzan hasta el siguiente tabulador configurable.
  *  - La sangría dentro de () y [] es continuación, no un bloque.
  *  - Un aumento de sangría estructural genera un INDENT.
@@ -33,7 +36,7 @@ export const DEFAULT_TAB_WIDTH = 4;
  *
  * @param {import("chevrotain").IToken[]} tokens
  * @param {string} [sourceCode]
- * @param {{tabWidth?: number}} [options]
+ * @param {{tabWidth?: number, blockComments?: readonly import("chevrotain").IToken[]}} [options]
  */
 export function addIndentationTokens(
     tokens,
@@ -53,6 +56,10 @@ export function addIndentationTokens(
             sourceLines,
             tabWidth
         );
+    const multilineCommentEnds =
+        findMultilineCommentEnds(
+            options.blockComments
+        );
     let lastProcessedLine = -1;
     let groupingDepth = 0;
     let lastContentToken = null;
@@ -69,6 +76,16 @@ export function addIndentationTokens(
         if (isFirstTokenOnLine) {
             lastProcessedLine =
                 token.startLine;
+
+            if (
+                multilineCommentEnds.has(
+                    token.startLine
+                )
+            ) {
+                throw createCodeAfterCommentError(
+                    token
+                );
+            }
 
             if (groupingDepth === 0) {
                 processStructuralIndentation({
@@ -125,6 +142,51 @@ export function addIndentationTokens(
     }
 
     return result;
+}
+
+// Líneas donde termina un comentario que empezó en una línea anterior. El
+// primer token de una de ellas está necesariamente después del cierre.
+function findMultilineCommentEnds(
+    blockComments = []
+) {
+    return new Set(
+        blockComments
+            .filter(comment =>
+                comment.endLine >
+                comment.startLine
+            )
+            .map(comment =>
+                comment.endLine
+            )
+    );
+}
+
+function createCodeAfterCommentError(
+    token
+) {
+    const location = {
+        startLine:
+            token.startLine,
+        startColumn:
+            token.startColumn,
+        endLine:
+            token.endLine,
+        endColumn:
+            token.endColumn
+    };
+
+    return new IndentationError(
+        `Código después del cierre de un comentario de varias líneas en la línea ${token.startLine}.`,
+        location,
+        {
+            diagnostics: [{
+                message:
+                    "Hay código después del cierre de un comentario de varias líneas. " +
+                    "Escríbelo en la línea siguiente: la sangría de esta línea empieza dentro del comentario.",
+                location
+            }]
+        }
+    );
 }
 
 function findEmptyFunctionHeaderLines(

@@ -1,4 +1,15 @@
 /**
+ * Errores de comentarios de bloque detectados después de tokenizar.
+ */
+export const spanishBlockCommentErrorMessages =
+    Object.freeze({
+        unterminated:
+            "Comentario de bloque sin cerrar: falta «*/» después de «/*».",
+        strayEnd:
+            "Cierre de comentario «*/» sin apertura: falta «/*» antes."
+    });
+
+/**
  * Mensajes léxicos destinados al usuario final.
  */
 export const spanishLexerErrorMessageProvider =

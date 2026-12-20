@@ -1,6 +1,9 @@
 import {
     tokenize
 } from "../../lexer/Lexer.js";
+import {
+    findCommentRanges
+} from "../SourceComments.js";
 
 const BINARY_OPERATORS = new Set([
     "Assignment",
@@ -40,6 +43,10 @@ const PREFIX_CONTEXT = new Set([
  * El AST decide la profundidad estructural; los tokens reconstruyen sólo el
  * espacio sintáctico. Los comentarios y las cadenas permanecen como texto de
  * usuario para evitar que el formateo cambie su significado.
+ *
+ * Las líneas interiores de un comentario de bloque se desplazan lo mismo que
+ * la línea que lo abre: así conservan su alineación relativa (por ejemplo, la
+ * columna de ` * `) sin reinterpretarse como código.
  */
 export class CLRSFormatter {
 
@@ -87,20 +94,48 @@ export class CLRSFormatter {
                 depths,
                 tabSize
             );
+        const commentLayout =
+            groupCommentsByLine(
+                source,
+                findCommentRanges(source)
+            );
+        const commentShifts = new Map();
         const formattedLines = lines.map(
-            (line, index) =>
-                formatLine({
+            (line, index) => {
+                const lineNumber = index + 1;
+
+                if (
+                    commentLayout.continuations.has(
+                        lineNumber
+                    )
+                ) {
+                    return shiftIndentation({
+                        line,
+                        delta:
+                            commentShifts.get(
+                                commentLayout
+                                    .continuations
+                                    .get(lineNumber)
+                            ) ?? 0,
+                        tabSize,
+                        insertSpaces
+                    });
+                }
+
+                const formatted = formatLine({
                     line,
-                    lineNumber: index + 1,
                     tokens:
                         tokensByLine.get(
-                            index + 1
+                            lineNumber
+                        ) ?? [],
+                    comments:
+                        commentLayout.byLine.get(
+                            lineNumber
                         ) ?? [],
                     depth:
                         resolveLineDepth({
                             line,
-                            lineNumber:
-                                index + 1,
+                            lineNumber,
                             depths,
                             indentationSamples,
                             tabSize,
@@ -108,7 +143,28 @@ export class CLRSFormatter {
                             continuationDepths
                         }),
                     indentationUnit
-                })
+                });
+                const opened =
+                    commentLayout.openings.get(
+                        lineNumber
+                    );
+
+                if (opened != null) {
+                    commentShifts.set(
+                        opened,
+                        indentationWidth(
+                            formatted,
+                            tabSize
+                        ) -
+                            indentationWidth(
+                                line,
+                                tabSize
+                            )
+                    );
+                }
+
+                return formatted;
+            }
         );
         const formatted =
             formattedLines.join(lineEnding);
@@ -122,6 +178,7 @@ export class CLRSFormatter {
 function formatLine({
     line,
     tokens,
+    comments,
     depth,
     indentationUnit
 }) {
@@ -133,23 +190,101 @@ function formatLine({
         indentationUnit.repeat(
             Math.max(0, depth)
         );
-    const comment = findLineComment(line);
 
-    if (tokens.length === 0) {
-        return indentation +
-            (comment?.text.trimStart() ??
-                line.trim());
+    if (
+        tokens.length === 0 &&
+        comments.length === 0
+    ) {
+        return indentation + line.trim();
     }
 
-    const code = formatTokens(tokens);
-
-    if (!comment) {
-        return indentation + code;
-    }
-
-    return indentation + code + "  " +
-        comment.text.trimStart();
+    return indentation + formatItems(
+        tokens,
+        comments
+    );
 }
+
+/**
+ * Une tokens y comentarios en su orden original. Un comentario entre tokens
+ * lleva un espacio a cada lado; uno al final del código, dos espacios antes,
+ * igual que `//`. El texto de cada comentario se conserva tal cual.
+ */
+function formatItems(tokens, comments) {
+    const items = [
+        ...tokens.map((token, index) => ({
+            offset: token.startOffset,
+            token,
+            index
+        })),
+        ...comments.map(comment => ({
+            offset: comment.startOffset,
+            comment
+        }))
+    ].sort((left, right) =>
+        left.offset - right.offset
+    );
+    const lastTokenOffset =
+        tokens.at(-1)?.startOffset ?? -1;
+    let result = "";
+    let previous = null;
+
+    for (const item of items) {
+        if (item.token) {
+            if (previous?.token) {
+                if (
+                    needsSpace(
+                        tokens,
+                        item.index
+                    )
+                ) {
+                    result += " ";
+                }
+            } else if (
+                previous?.comment &&
+                !CLOSING_AFTER_COMMENT.has(
+                    tokenName(item.token)
+                )
+            ) {
+                result += " ";
+            }
+
+            result += item.token.image;
+        } else {
+            if (previous?.token) {
+                if (
+                    item.offset > lastTokenOffset
+                ) {
+                    result += "  ";
+                } else if (
+                    !OPENING_BEFORE_COMMENT.has(
+                        tokenName(previous.token)
+                    )
+                ) {
+                    result += " ";
+                }
+            } else if (previous?.comment) {
+                result += " ";
+            }
+
+            result += item.comment.text;
+        }
+
+        previous = item;
+    }
+
+    return result;
+}
+
+const OPENING_BEFORE_COMMENT = new Set([
+    "LParen",
+    "LBracket"
+]);
+
+const CLOSING_AFTER_COMMENT = new Set([
+    "RParen",
+    "RBracket",
+    "Comma"
+]);
 
 function formatTokens(tokens) {
     let result = "";
@@ -650,46 +785,113 @@ function mostFrequent(values) {
         )[0][0];
 }
 
-function findLineComment(line) {
-    let inString = false;
-    let escaped = false;
+/**
+ * Comentarios que empiezan en cada línea. El de bloque que sigue en otra
+ * línea conserva sólo el texto de la primera; sus líneas interiores se
+ * registran como continuaciones de esa apertura.
+ */
+function groupCommentsByLine(source, ranges) {
+    const lineStarts = [0];
 
-    for (
-        let index = 0;
-        index < line.length - 1;
-        index += 1
-    ) {
-        const character = line[index];
-
-        if (inString) {
-            if (escaped) {
-                escaped = false;
-            } else if (character === "\\") {
-                escaped = true;
-            } else if (character === '"') {
-                inString = false;
-            }
-
-            continue;
-        }
-
-        if (character === '"') {
-            inString = true;
-            continue;
-        }
-
-        if (
-            character === "/" &&
-            line[index + 1] === "/"
-        ) {
-            return {
-                index,
-                text: line.slice(index)
-            };
+    for (let index = 0; index < source.length; index += 1) {
+        if (source[index] === "\n") {
+            lineStarts.push(index + 1);
         }
     }
 
-    return null;
+    const lineOf = offset => {
+        let low = 0;
+        let high = lineStarts.length - 1;
+
+        while (low < high) {
+            const middle = Math.ceil((low + high) / 2);
+
+            if (lineStarts[middle] <= offset) {
+                low = middle;
+            } else {
+                high = middle - 1;
+            }
+        }
+
+        return low + 1;
+    };
+    const lineContentEnd = lineNumber => {
+        const next = lineStarts[lineNumber] ?? source.length + 1;
+        let end = next - 1;
+
+        while (
+            end > lineStarts[lineNumber - 1] &&
+            (source[end - 1] === "\r" || source[end - 1] === "\n")
+        ) {
+            end -= 1;
+        }
+
+        return Math.min(end, source.length);
+    };
+    const byLine = new Map();
+    const openings = new Map();
+    const continuations = new Map();
+
+    for (const comment of ranges) {
+        const startLine = lineOf(comment.startOffset);
+        const endLine = lineOf(Math.max(comment.endOffset - 1, comment.startOffset));
+        const multiline = endLine > startLine;
+        const text = source.slice(
+            comment.startOffset,
+            multiline
+                ? lineContentEnd(startLine)
+                : comment.endOffset
+        );
+        const lineComments = byLine.get(startLine) ?? [];
+
+        lineComments.push({
+            startOffset: comment.startOffset,
+            text
+        });
+        byLine.set(startLine, lineComments);
+
+        if (multiline) {
+            openings.set(startLine, comment.startOffset);
+
+            for (let line = startLine + 1; line <= endLine; line += 1) {
+                continuations.set(line, comment.startOffset);
+            }
+        }
+    }
+
+    return {
+        byLine,
+        openings,
+        continuations
+    };
+}
+
+function shiftIndentation({
+    line,
+    delta,
+    tabSize,
+    insertSpaces
+}) {
+    if (delta === 0) {
+        return line;
+    }
+
+    const content = line.replace(/^[ \t]*/u, "");
+
+    if (content === "") {
+        return "";
+    }
+
+    const width = Math.max(
+        0,
+        indentationWidth(line, tabSize) + delta
+    );
+    const indentation = insertSpaces
+        ? " ".repeat(width)
+        : "\t".repeat(Math.floor(width / tabSize)) +
+            " ".repeat(width % tabSize);
+
+    return indentation + content;
 }
 
 function tokenName(token) {

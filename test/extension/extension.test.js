@@ -2059,6 +2059,27 @@ suite("CLRS Kit Extension Host", () => {
         }
     });
 
+    test("alterna comentarios de bloque y de línea con los comandos del editor", async () => {
+        const document = await vscode.workspace.openTextDocument({ language: "clrs-es", content: "x = 1" });
+        const editor = await vscode.window.showTextDocument(document);
+        const selectAll = () => {
+            const end = document.lineAt(document.lineCount - 1).range.end;
+            editor.selection = new vscode.Selection(new vscode.Position(0, 0), end);
+        };
+
+        selectAll();
+        await vscode.commands.executeCommand("editor.action.blockComment");
+        assert.equal(document.getText(), "/* x = 1 */");
+        selectAll();
+        await vscode.commands.executeCommand("editor.action.blockComment");
+        assert.equal(document.getText(), "x = 1");
+        selectAll();
+        await vscode.commands.executeCommand("editor.action.commentLine");
+        assert.equal(document.getText(), "// x = 1");
+
+        await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+    });
+
     test("devuelve un error estructurado sin documento CLRS activo", async () => {
         const nonClrsDocument =
             await vscode.workspace
