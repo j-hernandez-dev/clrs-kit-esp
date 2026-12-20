@@ -19,7 +19,6 @@ const expectedCommands = [
     "CLRS.toggleDiagram",
     "CLRS.exportSVG",
     "CLRS.showComplexityReport",
-    "CLRS.playBroker95",
     "CLRS.debugCode",
     "CLRS.openWalkthrough",
     "CLRS.createFirstProgram",
@@ -154,25 +153,13 @@ suite("CLRS Kit Extension Host", () => {
         }
     });
 
-    test("abre una sola instancia global de BROKER.95", async () => {
-        const first =
-            await vscode.commands
-                .executeCommand(
-                    "CLRS.playBroker95"
-                );
-        const second =
-            await vscode.commands
-                .executeCommand(
-                    "CLRS.playBroker95"
-                );
+    test("no registra comandos de BROKER.95", async () => {
+        const commands =
+            await vscode.commands.getCommands(true);
 
-        assert.equal(first.ok, true);
-        assert.equal(first.value.reused, false);
-        assert.equal(second.ok, true);
-        assert.equal(second.value.reused, true);
-        assert.equal(
-            first.value.sessionId,
-            second.value.sessionId
+        assert.deepEqual(
+            commands.filter(command => /broker/iu.test(command)),
+            []
         );
     });
 

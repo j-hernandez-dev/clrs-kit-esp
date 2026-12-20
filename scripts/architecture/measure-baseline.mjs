@@ -18,7 +18,7 @@ const FIXTURES = [
     "test/fixtures/cli/export-control-flow.clrs",
     "test/fixtures/gui/scenarios/callback-and-containment.clrs"
 ];
-const WEBVIEW_BUNDLE = /^(?:index|DiagramRoot|ComplexityReportApp|Broker95App)-.+\.js$/u;
+const WEBVIEW_BUNDLE = /^(?:index|DiagramRoot|ComplexityReportApp)-.+\.js$/u;
 
 export async function measureBaseline(root) {
     const analysis = [];

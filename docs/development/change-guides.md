@@ -25,32 +25,6 @@ Revisar, como mínimo:
 5. Componer en `createExtensionApplication`.
 6. Agregar pruebas unitarias y de Extension Host.
 
-### Añadir un proveedor LLM
-
-1. Agregar descriptor estable en `BrokerLLMProvider.js`.
-2. Implementar el puerto en `extension/adapters/`.
-3. Reutilizar prompts y normalización compartidos.
-4. Clasificar errores sin filtrar respuestas o secretos.
-5. Registrar el adaptador en la raíz de composición.
-6. Probar credenciales, modelo, JSON, streaming, timeout, abort y conexión.
-
-### Editar una lección
-
-Usar los catálogos canónicos, no JSX ni HTML:
-
-- Programación: `src/broker95/learning/BrokerLearningCatalogData.js`.
-- Algoritmia: `src/broker95/learning/BrokerAlgorithmsLearningCatalogData.js`.
-
-Reglas editoriales:
-
-| Campo | Constructores admitidos |
-|---|---|
-| `explanation` | `paragraph`, `list`, `callout` |
-| `examples` | `text`, `clrs` |
-| `formulas` | `formula` |
-
-No deben colocarse ejemplos dentro de `explanation`. El conocimiento acumulado se deriva; no se duplica manualmente. Las fórmulas usan identificadores estables. Tras un cambio curricular debe ejecutarse la suite completa de Aprendizaje.
-
 ### Cambiar un Webview
 
 1. Modificar `frontend/src/`.

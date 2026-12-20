@@ -21,7 +21,7 @@ test("GUI corpus: todas las áreas y evidencias forman parte del cierre de publi
     assert.equal(Object.keys(GUI_COMPONENTS).length, corpus.components);
     assert.equal(Object.keys(GUI_FUNCTION_DEFINITIONS).length, corpus.functions);
     assert.deepEqual(Object.keys(corpus.areas), ["contract-semantics", "private-environment", "runtime-controls",
-        "events-dialogs", "debugging", "editor-diagram", "costs", "testing-broker95", "standalone-export", "cross-platform"]);
+        "events-dialogs", "debugging", "editor-diagram", "costs", "testing", "standalone-export", "cross-platform"]);
     const { scripts } = JSON.parse(await source("package.json"));
     const visited = new Set(), commands = [];
     function visit(name) {

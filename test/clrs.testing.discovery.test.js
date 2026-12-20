@@ -547,12 +547,12 @@ test("proyecta suites, casos e incidencias en TestItem nativos", async () => {
 
     let externalListener = null;
     let externalSnapshot = {
-        sourceId: "broker95",
+        sourceId: "external-source",
         revision: 1,
         roots: [{
             id: "contract:7",
             sourceKey: "7",
-            label: "BROKER.95 · Contrato activo",
+            label: "Fuente externa · Casos activos",
             description: "Casos públicos",
             runnable: true,
             cases: [{
@@ -564,7 +564,7 @@ test("proyecta suites, casos e incidencias en TestItem nativos", async () => {
         }]
     };
     const externalSource = {
-        id: "broker95",
+        id: "external-source",
         start() {
             return externalSnapshot;
         },
@@ -581,26 +581,26 @@ test("proyecta suites, casos e incidencias en TestItem nativos", async () => {
         externalSource
     );
 
-    const brokerRoot = [
+    const externalRoot = [
         ...fakeTests.controller.items
     ][0];
-    const brokerCase = [...brokerRoot.children][0];
+    const externalCase = [...externalRoot.children][0];
 
     assert.equal(
-        brokerRoot.label,
-        "BROKER.95 · Contrato activo"
+        externalRoot.label,
+        "Fuente externa · Casos activos"
     );
     assert.equal(
-        controller.getMetadata(brokerCase).sourceId,
-        "broker95"
+        controller.getMetadata(externalCase).sourceId,
+        "external-source"
     );
     assert.equal(
-        controller.getMetadata(brokerCase).sourceKey,
+        controller.getMetadata(externalCase).sourceKey,
         "7"
     );
 
     externalSnapshot = {
-        sourceId: "broker95",
+        sourceId: "external-source",
         revision: 2,
         roots: []
     };

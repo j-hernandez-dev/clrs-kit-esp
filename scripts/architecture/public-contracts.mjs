@@ -2,30 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { BROKER95_GLOBAL_CONVERSATION_KEY } from "../../extension/adapters/VSCodeGlobalStateBrokerConversationRepository.js";
-import { BROKER95_GLOBAL_STATE_KEY } from "../../extension/adapters/VSCodeGlobalStateBrokerGameRepository.js";
-import { BROKER95_GLOBAL_SETTINGS_KEY } from "../../extension/adapters/VSCodeGlobalStateBrokerSettingsRepository.js";
-import { BROKER95_PROVIDER_API_KEY_SECRET_PREFIX } from "../../extension/adapters/VSCodeSecretStorageBrokerCredentialRepository.js";
 import { DEFAULT_CLI_CONFIGURATION } from "../../src/application/config/CliConfiguration.js";
-import { BROKER_SETTINGS_SCHEMA_VERSION } from "../../src/broker95/configuration/BrokerSettings.js";
-import { BROKER_SETTINGS_SNAPSHOT_VERSION } from "../../src/broker95/configuration/BrokerSettingsSerializer.js";
-import { BROKER_CONVERSATION_SNAPSHOT_VERSION } from "../../src/broker95/conversation/BrokerConversationSerializer.js";
-import { BROKER_CONVERSATION_SCHEMA_VERSION } from "../../src/broker95/conversation/BrokerConversationState.js";
-import { BROKER_GAME_SCHEMA_VERSION } from "../../src/broker95/core/BrokerGameState.js";
-import {
-    BROKER_LLM_PROTOCOL_ID,
-    BROKER_LLM_PROTOCOL_VERSION,
-    BrokerLLMOperation,
-    getBrokerLLMOperationDescriptor
-} from "../../src/broker95/llm/BrokerLLMProtocol.js";
-import { listBrokerLLMProviderDescriptors } from "../../src/broker95/llm/BrokerLLMProvider.js";
-import { BROKER_GAME_SNAPSHOT_VERSION } from "../../src/broker95/persistence/BrokerGameStateSerializer.js";
-import {
-    BROKER_PROTOCOL_ID,
-    BROKER_PROTOCOL_VERSION,
-    BrokerHostMessageType,
-    BrokerWebviewMessageType
-} from "../../src/broker95/protocol/BrokerProtocolTypes.js";
 import { JavaScriptExportProfiles } from "../../src/compiler/export/JavaScriptExportProfile.js";
 import {
     JAVASCRIPT_EXPORT_ROOT_DIRECTORY,
@@ -126,40 +103,6 @@ export async function collectPublicContracts(root) {
             parentDirectory: JAVASCRIPT_EXPORT_ROOT_DIRECTORY,
             exampleCli: exportExample(cli, []),
             exampleGui: exportExample(gui, [gui.preparePackableFile, gui.bootstrapFile])
-        },
-        broker95: {
-            storage: {
-                game: {
-                    key: BROKER95_GLOBAL_STATE_KEY,
-                    modelVersion: BROKER_GAME_SCHEMA_VERSION,
-                    snapshotVersion: BROKER_GAME_SNAPSHOT_VERSION
-                },
-                settings: {
-                    key: BROKER95_GLOBAL_SETTINGS_KEY,
-                    modelVersion: BROKER_SETTINGS_SCHEMA_VERSION,
-                    snapshotVersion: BROKER_SETTINGS_SNAPSHOT_VERSION
-                },
-                conversation: {
-                    key: BROKER95_GLOBAL_CONVERSATION_KEY,
-                    modelVersion: BROKER_CONVERSATION_SCHEMA_VERSION,
-                    snapshotVersion: BROKER_CONVERSATION_SNAPSHOT_VERSION
-                },
-                credentialKeyPrefix: BROKER95_PROVIDER_API_KEY_SECRET_PREFIX
-            },
-            webviewProtocol: {
-                id: BROKER_PROTOCOL_ID,
-                version: BROKER_PROTOCOL_VERSION,
-                webviewToHost: Object.values(BrokerWebviewMessageType),
-                hostToWebview: Object.values(BrokerHostMessageType)
-            },
-            llmProtocol: {
-                id: BROKER_LLM_PROTOCOL_ID,
-                version: BROKER_LLM_PROTOCOL_VERSION,
-                operations: Object.fromEntries(Object.values(BrokerLLMOperation)
-                    .map(operation => [operation, getBrokerLLMOperationDescriptor(operation)])),
-                providers: listBrokerLLMProviderDescriptors()
-                    .map(({ id, credentialKind, endpointKind }) => ({ id, credentialKind, endpointKind }))
-            }
         }
     };
 }

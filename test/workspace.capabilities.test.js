@@ -4,7 +4,6 @@ import test from "node:test";
 
 import { VSCodeDiagramHost } from "../extension/adapters/VSCodeDiagramHost.js";
 import { installCopilotCliSupport } from "../extension/commands/CopilotCommands.js";
-import { BrokerCommandController } from "../extension/controllers/BrokerCommandController.js";
 import { CodeCommandController } from "../extension/controllers/CodeCommandController.js";
 import {
     createWorkspaceCapabilities,
@@ -12,7 +11,6 @@ import {
     WorkspaceCapability,
     WORKSPACE_TRUST_REQUIRED
 } from "../extension/security/WorkspaceCapabilities.js";
-import { BrokerWebviewMessageType, createBrokerWebviewMessage } from "../src/api/shared/broker95-protocol.js";
 
 const trustError = { code: WORKSPACE_TRUST_REQUIRED };
 
@@ -105,58 +103,6 @@ test("una selección de destino o confirmación no sustituye la confianza al esc
     assert.equal(result.code, WORKSPACE_TRUST_REQUIRED);
 });
 
-test("un panel de BROKER.95 ya abierto rechaza operaciones de estado, proveedor y código sin confianza", async () => {
-    const workspace = { isTrusted: false };
-    const outgoing = [];
-    let panels = 0;
-    const disposable = { dispose() {} };
-    const forbidden = () => assert.fail("La solicitud no debe alcanzar el puerto de efectos.");
-    const panel = {
-        postMessage(message) { outgoing.push(message); },
-        onMessage() { return disposable; },
-        onDispose() { return disposable; },
-        reveal: forbidden,
-        dispose() {}
-    };
-    const broker = new BrokerCommandController({
-        capabilities: createWorkspaceCapabilities(workspace),
-        host: { createPanel() { panels += 1; return panel; } },
-        presenter: { present() {} },
-        gameSession: { getState: forbidden, subscribe: () => disposable },
-        configuration: { getSnapshot: forbidden, subscribe: () => disposable },
-        configurationCommands: Object.fromEntries([
-            "setProvider", "setModel", "setBaseUrl", "setAudioPreferences", "setApiKey", "deleteApiKey"
-        ].map(method => [method, forbidden])),
-        llm: { testConnection: forbidden },
-        lmStudioLocalService: { discoverModels: forbidden },
-        submissionReview: { review: forbidden },
-        submissionAsk: { ask: forbidden },
-        submissionPush: { push: forbidden },
-        learningContractService: { obtain: forbidden },
-        initialize: forbidden,
-        developerLogger: { error() {} }
-    });
-    assertDenied(broker.open({}));
-    assert.equal(panels, 0);
-
-    workspace.isTrusted = true;
-    assert.equal(broker.open({}).ok, true);
-    workspace.isTrusted = false;
-    const requests = [
-        [BrokerWebviewMessageType.READY, {}],
-        [BrokerWebviewMessageType.SET_API_KEY, { apiKey: "fake-test-value" }],
-        [BrokerWebviewMessageType.TEST_LLM_CONNECTION, {}],
-        [BrokerWebviewMessageType.DISCOVER_LM_STUDIO_MODELS, {}],
-        ...["ai -review", "ai -ask qué hace", "ai -push"].map(input => [BrokerWebviewMessageType.SUBMIT_TERMINAL, { input }])
-    ];
-    for (const [index, [type, payload]] of requests.entries()) {
-        const requestId = "restricted:" + index;
-        assertDenied(await broker.handleMessage(createBrokerWebviewMessage({ type, requestId, payload }), panel));
-        assert.equal(outgoing.at(-1).requestId, requestId);
-        assert.equal(outgoing.at(-1).payload.code, WORKSPACE_TRUST_REQUIRED);
-    }
-    broker.dispose();
-});
 
 function assertDenied(result) {
     assert.equal(result.ok, false);

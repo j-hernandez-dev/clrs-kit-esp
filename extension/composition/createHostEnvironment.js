@@ -42,8 +42,6 @@ export function createHostEnvironment(options) {
         requireFunction(vscode[key], "vscodeApi." + key);
     }
     requirePort(context.subscriptions, "extensionContext.subscriptions", ["push"]);
-    requirePort(context.globalState, "extensionContext.globalState", ["get", "update"]);
-    requirePort(context.secrets, "extensionContext.secrets", ["get", "store", "delete"]);
 
     const config = createExtensionConfiguration(options.config);
     const lifecycle = requirePort(options.lifecycle ?? new DisposableStore(), "extensionLifecycle", ["add", "dispose"]);
@@ -74,7 +72,6 @@ export function createHostEnvironment(options) {
     });
     return {
         host,
-        subscriptions: context.subscriptions,
-        brokerStorage: Object.freeze({ globalState: context.globalState, secrets: context.secrets })
+        subscriptions: context.subscriptions
     };
 }

@@ -3,12 +3,11 @@ import { createCompilationServices, createExecutionCapability } from "./createEx
 import { createLanguageCapability } from "./createLanguageCapability.js";
 import { createTestingCapability } from "./createTestingCapability.js";
 import { createVisualizationCapability } from "./createVisualizationCapability.js";
-import { createBrokerCapability } from "./createBrokerCapability.js";
 import { createOnboardingCapability } from "./createOnboardingCapability.js";
 
 /** Conecta las capacidades; cada una posee sus registros y recursos. */
 export function createExtensionApplication(options = {}) {
-    const { host, subscriptions, brokerStorage } = createHostEnvironment(options);
+    const { host, subscriptions } = createHostEnvironment(options);
     const { config, lifecycle, presenter, performanceMonitor, developerLogger } = host;
 
     try {
@@ -33,17 +32,6 @@ export function createExtensionApplication(options = {}) {
             executeDocument: execution.executeDocument,
             stopDocument: execution.stopDocument
         }, options);
-        const broker = createBrokerCapability(host, {
-            compilationService: compilation.compilationService,
-            documentAnalysisService: language.documentAnalysisService,
-            storage: brokerStorage,
-            testing: {
-                executor: testing.executor,
-                processRunner: testing.processRunner,
-                runtimePreparation: testing.runtimePreparation,
-                attachExternalSource: testing.attachExternalSource
-            }
-        }, options);
         const onboarding = createOnboardingCapability(host);
 
         const application = Object.freeze({
@@ -54,8 +42,7 @@ export function createExtensionApplication(options = {}) {
             ...language.services,
             executionTraceService: execution.executionTraceService,
             debugExecutionTraceService: execution.debugExecutionTraceService,
-            testing: testing.publicView(broker.state.nativeTests),
-            broker95: broker.state,
+            testing: testing.publicView(),
             useCases: Object.freeze({
                 generateJavaScript: compilation.generateJavaScriptUseCase,
                 analyzeCost: compilation.analyzeCostUseCase
@@ -64,19 +51,16 @@ export function createExtensionApplication(options = {}) {
             viewState: language.viewState,
             hosts: Object.freeze({
                 ...execution.hosts,
-                ...visualization.hosts,
-                ...broker.hosts
+                ...visualization.hosts
             }),
             controllers: Object.freeze({
                 ...execution.controllers,
-                ...visualization.controllers,
-                broker: broker.controller
+                ...visualization.controllers
             }),
             providers: Object.freeze({ ...language.providers, ...execution.providers }),
             registrations: Object.freeze({
                 ...execution.registrations,
                 ...visualization.registrations,
-                broker: broker.registration,
                 ...language.registrations,
                 ...onboarding
             }),

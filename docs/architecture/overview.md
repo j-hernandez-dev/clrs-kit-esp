@@ -2,15 +2,14 @@
 
 ## Visión arquitectónica
 
-CLRS Kit Español contiene cinco sistemas principales que comparten el modelo del lenguaje, pero conservan responsabilidades independientes:
+CLRS Kit Español contiene cuatro sistemas principales que comparten el modelo del lenguaje, pero conservan responsabilidades independientes:
 
 | Sistema | Responsabilidad principal | Autoridad |
 |---|---|---|
 | Lenguaje CLRS | Lexer, parser, AST, semántica, transpilación y runtime. | `src/` |
 | Integración VS Code | Comandos, proveedores del editor, terminal, diagnósticos y DAP. | `extension/` |
-| Herramientas visuales | Diagrama, informe de complejidad y BROKER.95. | Host en `extension/`; presentación en `frontend/` |
+| Herramientas visuales | Diagrama e informe de complejidad. | Host en `extension/`; presentación en `frontend/` |
 | Pruebas CLRS | Modelo declarativo, descubrimiento, ejecución determinista, resultados nativos y depuración de casos. | Dominio en `src/testing/`; Testing API en `extension/testing/` |
-| BROKER.95 | Juego, contratos, aprendizaje, evaluación, economía y LLM. | Dominio en `src/broker95/`; composición y capacidades privadas en el Extension Host |
 
 ```mermaid
 flowchart LR
@@ -26,12 +25,7 @@ flowchart LR
     JS --> RUNTIME["Runtime Node.js instrumentado"]
     COST --> REPORT["Webview de informe"]
     FLOW --> DIAGRAM["Webview de diagrama"]
-    HOST --> BROKER["BROKER.95"]
     TESTS --> TESTVIEW["Testing API de VS Code"]
-    BROKER --> TESTS
-    BROKER --> GAME["Dominio determinista"]
-    BROKER --> LLM["Adaptadores LLM"]
-    BROKER --> GAMEVIEW["Webview del juego"]
 ```
 
 ### Principios estructurales
@@ -42,8 +36,7 @@ flowchart LR
 - **AST como frontera estable:** los consumidores operan sobre nodos validados y recorren el árbol mediante visitantes especializados.
 - **Composición en los bordes:** [la raíz de la extensión](extension-composition.md) conecta las capacidades. Cada una posee sus adaptadores, registros y recursos.
 - **Puertos verificables:** las dependencias externas se validan mediante `src/application/ports/ApplicationPorts.js`.
-- **Estado inmutable:** especialmente en BROKER.95, cada transición produce una nueva revisión validada antes de persistirse.
-- **Webview sin autoridad:** la UI solicita acciones y proyecta estado; no decide puntuaciones, pagos, progreso, contratos ni acceso a archivos.
+- **Webview sin autoridad:** la UI solicita acciones y proyecta estado; no decide ediciones, ejecuciones ni acceso a archivos.
 - **Resultados conservadores:** el analizador de complejidad distingue demostración exacta, cota, condición, parcialidad y desconocimiento.
 - **Errores por audiencia:** el usuario recibe mensajes en español; los detalles de implementación y logs para desarrollo conservan inglés cuando corresponde.
 
@@ -62,7 +55,6 @@ clrs-kit-esp-gpt/
 │   ├── api/                # Entradas nombradas shared/ y host/
 │   ├── application/
 │   ├── ast/
-│   ├── broker95/
 │   ├── compiler/
 │   ├── complex/
 │   ├── errors/
@@ -88,7 +80,6 @@ clrs-kit-esp-gpt/
 |---|---|
 | `application/` | Casos de uso, puertos, presentadores y composición reutilizable fuera de VS Code. |
 | `ast/` | Nodos, constructores CST→AST, validación, esquemas y `ASTVisitor`. |
-| `broker95/` | Dominio completo del videojuego y aprendizaje. |
 | `compiler/` | Generación JavaScript, artefactos, runtime, emisión y ejecución. |
 | `complex/` | Álgebra de costos, CFG/SSA, ciclos, sumatorias, recurrencias, cobertura e informe. |
 | `errors/` | Jerarquía de errores estructurados y formateadores. |
@@ -111,7 +102,7 @@ clrs-kit-esp-gpt/
 | `debug/` | Adaptador DAP y compilación de breakpoints. |
 | `getting-started/` | Definiciones inmutables del proyecto inicial y resolución del inicio contextual. |
 | `providers/` | CodeLens, decoraciones, símbolos, inteligencia, tokens y rename. |
-| `testing/` | Adaptación a la Testing API, perfiles Ejecutar/Depurar, resultados e integración de contratos BROKER.95. |
+| `testing/` | Adaptación a la Testing API, perfiles Ejecutar/Depurar, resultados y fuentes externas de casos. |
 | `syntaxes/`, `snippets/`, `language-config/` | Integración declarativa del lenguaje. |
 
 ### `frontend/src/`
@@ -122,7 +113,6 @@ clrs-kit-esp-gpt/
 | `renderer/`, `themes/` | Render SVG, temas, estilizado y exportación. |
 | `navigation/`, `interaction/`, `execution/` | Zoom, minimapa, selección y reproducción de trazas. |
 | `report/` | Informe de complejidad con KaTeX y grafo de llamadas. |
-| `broker95/` | Aplicación del juego, aprendizaje, audio, escena Kaplay y accesibilidad. |
 | `extension/` | Bridge del diagrama con el Extension Host. |
 
 ---
@@ -137,7 +127,7 @@ La extensión se activa por el lenguaje `clrs-es`, por sus comandos o por una se
 4. libera todos los recursos en `deactivate()`.
 
 [`extension/composition/createExtensionApplication.js`](../../extension/composition/createExtensionApplication.js)
-conecta editor, ejecución, pruebas, vistas, BROKER.95 e inicio mediante
+conecta editor, ejecución, pruebas, vistas e inicio mediante
 puertos explícitos. Cada módulo registra su propio ámbito de `DisposableStore`;
 la raíz libera esos ámbitos en orden inverso. El mapa de propietarios y el
 procedimiento de extensión están en [Composición y ciclo de vida](extension-composition.md).
@@ -158,7 +148,6 @@ El manifiesto también activa la extensión cuando un workspace contiene `*.clrs
 | `CLRS.toggleDiagram` | `DiagramCommands` | Abre o revela el diagrama sincronizado. |
 | `CLRS.exportSVG` | `DiagramCommands` | Solicita y guarda el SVG autónomo. |
 | `CLRS.debugCode` | `DebugCommands` | Inicia una configuración DAP `clrs`. |
-| `CLRS.playBroker95` | `BrokerCommands` | Abre o revela la instancia global de BROKER.95. |
 | `CLRS.formatDocument` | `LanguageFormatting` | Formatea el documento CLRS activo. |
 | `CLRS.openWalkthrough` | `GettingStartedCommands` | Abre el walkthrough nativo de la extensión. |
 | `CLRS.createFirstProgram` | `GettingStartedCommands` | Expone **Crear programa CLRS** y abre una plantilla sin guardar. |

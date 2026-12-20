@@ -12,22 +12,6 @@ const GUI_RUNTIME = "src/runtime/gui";
 const GUI_PROBE = GUI_RUNTIME + "/GuiEnvironmentProbe.js";
 const EDIT_SCHEMA = "src/diagram/editing/DiagramEditSchema.js";
 const COST_REPORT = "src/complex/report";
-const BROKER_GAME_MESSAGES = "extension/broker95/BrokerGameMessageHandler.js";
-const BROKER_CIPHER_MESSAGES = "extension/broker95/BrokerCipherMessageHandler.js";
-const BROKER_PROVIDER_COMPOSITION = "extension/composition/registerBrokerProviderAdapters.js";
-const BROKER_HOST_ONLY = [
-    "src/broker95/application", "src/broker95/contracts", "src/broker95/economy",
-    "src/broker95/persistence", "src/broker95/submission",
-    "src/broker95/core/BrokerStateTransition.js",
-    "src/broker95/configuration/BrokerConfigurationService.js",
-    "src/broker95/llm/BrokerLearningPromptProjection.js",
-    "src/broker95/llm/BrokerLLMPrompt.js",
-    "src/broker95/llm/BrokerLLMPort.js",
-    "src/broker95/llm/BrokerLLMProviderRegistry.js",
-    "src/broker95/llm/BrokerLLMResiliencePolicy.js",
-    "src/broker95/conversation/BrokerConversationSession.js",
-    "src/broker95/conversation/BrokerConversationService.js"
-];
 const COST_REPORT_VALUES = new Set([
     "src/complex/asymptotic/AsymptoticAnalysis.js",
     "src/complex/asymptotic/AsymptoticOrder.js",
@@ -117,18 +101,6 @@ export function checkModuleBoundaries(graph, { rootPackages, frontendPackages })
                 }
                 if (browser && inside(target, GUI_RUNTIME)) {
                     report("browser-runtime", "El runtime GTK pertenece al proceso Node, no al navegador.", true);
-                }
-                if (browser && BROKER_HOST_ONLY.some(area => target === area || inside(target, area))) {
-                    report("browser-broker-authority", "El Webview de BROKER.95 sólo consume proyecciones; las transiciones y el almacenamiento pertenecen al Host.", true);
-                }
-                if ((file === BROKER_GAME_MESSAGES || file === BROKER_CIPHER_MESSAGES) &&
-                    (inside(target, "extension/adapters") || inside(target, "extension/composition") ||
-                        (file !== target && [BROKER_GAME_MESSAGES, BROKER_CIPHER_MESSAGES].includes(target)))) {
-                    report("broker-message-ports", "Los manejadores se componen mediante puertos, sin importar al otro manejador ni adaptadores.");
-                }
-                if (inside(target, "extension/adapters") && /Broker95(?:LLMAdapter|LocalService)\.js$/u.test(target) &&
-                    file !== BROKER_PROVIDER_COMPOSITION) {
-                    report("broker-provider-composition", "La composición de proveedores es el punto de registro de sus adaptadores concretos.");
                 }
                 const diagramAuthority = inside(target, "src/diagram/document") ||
                     (inside(target, "src/diagram/editing") && target !== EDIT_SCHEMA);
@@ -220,8 +192,7 @@ function areaOf(file) {
 function allowsNode(file, owner, specifier) {
     return ["compiler", "copilot", "infrastructure", "performance", "testing"].includes(owner) ||
         inside(file, "src/application/adapters") || inside(file, "src/application/composition") ||
-        inside(file, GUI_RUNTIME) ||
-        (owner === "broker95" && ["node:crypto", "crypto"].includes(specifier));
+        inside(file, GUI_RUNTIME);
 }
 
 function packageName(specifier) {

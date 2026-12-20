@@ -18,8 +18,6 @@ export const DEFAULT_EXTENSION_CONFIGURATION =
         complexityReportTitlePrefix:
             "Informe de complejidad",
         complexityReportUpdateDelay: 180,
-        brokerViewType: "clrsBroker95",
-        brokerTitle: "BROKER.95",
         debugType: "clrs",
         debugName:
             "Depurar programa CLRS",
@@ -47,8 +45,6 @@ export function createExtensionConfiguration(
             "diagramTitlePrefix",
             "complexityReportViewType",
             "complexityReportTitlePrefix",
-            "brokerViewType",
-            "brokerTitle",
             "debugType",
             "debugName"
         ]

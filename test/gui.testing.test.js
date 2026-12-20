@@ -8,12 +8,6 @@ import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalys
 import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
 import { GuiRuntimePreparation } from "../src/compiler/gui/GuiRuntimePreparation.js";
 import { GuiDependencyError } from "../src/infrastructure/gui/GuiDependencyError.js";
-import { BrokerTestExecutionService } from "../src/broker95/submission/BrokerTestExecutionService.js";
-import { BrokerClrsTestProcessRunner } from "../src/broker95/submission/BrokerClrsTestProcessRunner.js";
-import { BrokerClrsDocumentCaptureService } from "../src/broker95/submission/BrokerClrsDocumentCaptureService.js";
-import { BrokerStaticEvidenceService } from "../src/broker95/submission/BrokerStaticEvidenceService.js";
-import { createBrokerCompactTestEvidence } from "../src/broker95/submission/BrokerSubmissionEvidenceProjection.js";
-import { assertBrokerTestEnvironment } from "../src/broker95/submission/BrokerTestEnvironmentGuard.js";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 
 function setup(overrides = {}) {
@@ -162,74 +156,4 @@ test("GUI pruebas: entorno gráfico selectivo y Node validado sin credenciales n
     }
     await assert.rejects(s.runner.run({ programCode: "void 0;", stdin: "", timeoutMs: 5000, nodeExecutable: "node --bad" }),
         error => error.code === "CLRS_TEST_PROCESS_REQUEST_INVALID");
-});
-
-function broker(s, sourceCode) {
-    const capture = new BrokerClrsDocumentCaptureService({ documentAnalysisService: s.analysis, languageId: "clrs-es",
-        documentHost: { captureActiveDocument: () => ({ documentId: "file:///programa.clrs", name: "programa.clrs", languageId: "clrs-es", version: 1, sourceCode }) } });
-    const evidence = new BrokerStaticEvidenceService({ documentCapture: capture, documentAnalysisService: s.analysis });
-    const service = new BrokerTestExecutionService({ gameSession: { async initialize() {}, getState: () => ({}) },
-        documentCapture: capture, documentAnalysisService: s.analysis, javaScriptGenerator: s.generator,
-        programRunner: new BrokerClrsTestProcessRunner({ runner: s.runner }), runtimePreparation: s.preparation });
-    return { service, evidence, capture };
-}
-const contract = { id: 1, state: "active", requirements: ["Mostrar la salida"], metadata: { requirementIds: ["REQ-1"] }, testCases: [{ id: "TC-1", kind: "normal", requirementIds: ["REQ-1"], stdin: "", expected: "hola\n", comparison: "exact", timeoutMs: 5000 }] };
-
-test("GUI BROKER: evidencia distingue biblioteca, callbacks potenciales y llamadas reales", () => {
-    const b = broker(setup(), callbackSource);
-    const evidence = b.evidence.collect();
-    assert.equal(evidence.status, "complete");
-    assert.ok(evidence.calls.edges.items.some(edge => edge.callee === "Conectar" && edge.kind === "builtin"));
-    assert.ok(!evidence.calls.edges.items.some(edge => edge.callee === "CAMBIO"));
-    assert.equal(evidence.calls.callbackRegistrations.items[0].observedExecution, false);
-    assert.equal(evidence.symbols.records.items.find(symbol => symbol.name === "CAMBIO").used, true);
-    assert.equal(evidence.symbols.records.items.find(symbol => symbol.name === "texto").used, true);
-    assert.equal(evidence.interpretation.gui.visualBehaviorValidated, false);
-    assert.equal(evidence.interpretation.scoresProduced, false);
-    assert.doesNotMatch(JSON.stringify(evidence), /factorySource|nodeExecutable|node_modules/);
-});
-
-test("GUI BROKER: callbacks muertos y Conectar homónimo no crean activaciones ficticias", () => {
-    const source = 'EVENTO(id)\n    escribir id\nMUERTA()\n    Entrada("e")\n    Conectar("e", "activar", EVENTO)\nPrincipal()\n    escribir 1';
-    const evidence = broker(setup(), source).evidence.collect();
-    assert.equal(evidence.symbols.records.items.find(symbol => symbol.name === "EVENTO").used, false);
-    const homonym = broker(setup(), 'Conectar(x)\n    retornar x\nPrincipal()\n    escribir Conectar(1)').evidence.collect();
-    assert.equal(homonym.calls.callbackRegistrations, undefined);
-    assert.equal(homonym.interpretation.gui, undefined);
-});
-
-test("GUI BROKER: ejecuta el mismo runtime y proyecta únicamente evidencia observada", async () => {
-    const s = setup(), b = broker(s, callbackSource);
-    const execution = await b.service.executeContract(contract);
-    assert.equal(execution.summary.passed, 1, JSON.stringify(execution));
-    assert.equal(s.prepared.length, 1);
-    const compact = createBrokerCompactTestEvidence(execution);
-    assert.equal(compact.gui.visualBehaviorValidated, false);
-    assert.equal(compact.cases[0].stdout, "hola\n");
-    assert.doesNotMatch(JSON.stringify(compact), /factorySource|nodeExecutable|expected|node_modules/);
-    assert.doesNotThrow(() => assertBrokerTestEnvironment(execution));
-});
-
-test("GUI BROKER: infraestructura ausente impide calificación antes de liquidar", async () => {
-    const s = setup(); s.preparation = { async prepare() { throw new GuiDependencyError("CLRS_GUI_DEP_GTK_RESOURCES_UNAVAILABLE"); } };
-    const execution = await broker(s, callbackSource).service.executeContract(contract);
-    assert.equal(execution.summary.startFailed, 1);
-    assert.equal(execution.summary.failed, 0);
-    assert.match(execution.testCases[0].stderr, /CLRS_GUI_DEP_GTK_RESOURCES_UNAVAILABLE/);
-    assert.equal(s.processes.length, 0);
-    assert.throws(() => assertBrokerTestEnvironment(execution), error => /No se ha calificado ni liquidado/.test(error.publicMessage));
-});
-
-test("GUI BROKER: cancelación previa y durante preparación no inicia casos ni acusa al programa", async () => {
-    for (const beforehand of [true, false]) {
-        const controller = new AbortController(), s = setup();
-        if (beforehand) { controller.abort(); }
-        else { s.preparation = { async prepare() { controller.abort(); throw new GuiDependencyError("CLRS_GUI_DEP_CANCELLED"); } }; }
-        const b = broker(s, callbackSource);
-        const execution = await b.service.executeContractCapture(contract, b.capture.capture(), { signal: controller.signal });
-        assert.equal(execution.testCases[0].reason, "cancelled");
-        assert.equal(s.prepared.length, 0);
-        assert.equal(s.processes.length, 0);
-        assert.throws(() => assertBrokerTestEnvironment(execution), error => /canceladas/.test(error.publicMessage));
-    }
 });

@@ -240,7 +240,7 @@ export function createTestingCapability(host, { compilationService, documentAnal
             ready = Promise.all([ready, attached.catch(() => null)]).then(([snapshot]) => snapshot);
             return attached;
         },
-        publicView(brokerIntegration) {
+        publicView() {
             return Object.freeze({
                 workspace: clrsTestWorkspace,
                 discovery: clrsTestDiscovery,
@@ -254,7 +254,6 @@ export function createTestingCapability(host, { compilationService, documentAnal
                 get runProfile() { return clrsTestRunController.profile; },
                 debugController: clrsTestDebugController,
                 get debugProfile() { return clrsTestDebugController.profile; },
-                brokerIntegration,
                 get ready() { return ready; }
             });
         }

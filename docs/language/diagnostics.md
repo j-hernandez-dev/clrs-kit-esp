@@ -29,7 +29,7 @@ de readline y libera la interfaz de entrada en `finally`. Se presenta como
 `Cancelado` y conserva los códigos de salida anteriores. Otros errores de
 entrada y señales fatales conservan su clasificación de error.
 
-`StaticDiagnosticsProvider` combina los errores autoritativos del snapshot con diagnósticos derivados que implementan el puerto neutral `diagnose(snapshot)`. La combinación ocurre únicamente en el adaptador del editor, por lo que compilación, runtime, diagramas y BROKER.95 siguen dependiendo sólo de la validez sintáctica y semántica del documento.
+`StaticDiagnosticsProvider` combina los errores autoritativos del snapshot con diagnósticos derivados que implementan el puerto neutral `diagnose(snapshot)`. La combinación ocurre únicamente en el adaptador del editor, por lo que compilación, runtime y diagramas siguen dependiendo sólo de la validez sintáctica y semántica del documento.
 
 ---
 

@@ -22,18 +22,10 @@
 - No transformar silenciosamente snapshots antiguos: la política actual es esquema vigente o cuarentena.
 - No presentar una cota asintótica como `Θ` sin una demostración suficiente.
 - No acoplar el diagrama al ciclo de vida DAP.
-- No crear ejecutores separados para suites declarativas y contratos BROKER.95; ambos pasan por `CLRSTestExecutor`.
+- No crear ejecutores separados para suites declarativas y fuentes externas de casos; ambas pasan por `CLRSTestExecutor`.
 - No almacenar entrada, expectativa ni autoridad contractual en los `TestItem`; las fuentes se resuelven nuevamente en el Host al ejecutar.
 - No reintroducir `<-`; asignación es `=` e igualdad es `==`.
 
-### Invariantes de BROKER.95
-
-- Sólo existen Funcionalidad, Robustez y Diseño.
-- FND sólo pertenece a Aprendizaje.
-- Los contratos learning reutilizan el sistema general de contratos.
-- Programación precede a Algoritmia.
-- La UI es una proyección; las transiciones ocurren en el Host.
-- `ai -ask` es consultivo; `ai -review` es tutoría estructurada; `ai -push` es definitivo.
 
 ---
 

@@ -14,19 +14,8 @@ import {
     ApplicationError
 } from "../src/errors/ApplicationError.js";
 import {
-    listBrokerLLMProviderDescriptors
-} from "../src/broker95/llm/index.js";
-import {
-    BROKER_GAME_SCHEMA_VERSION
-} from "../src/broker95/core/index.js";
-import { evolveBrokerGameState } from "../src/broker95/core/BrokerGameState.js";
-import {
     createExtensionApplication
 } from "../extension/composition/createExtensionApplication.js";
-import { DisposableStore } from "../extension/application/DisposableStore.js";
-import {
-    BrokerHostMessageType, BrokerWebviewMessageType, createBrokerWebviewMessage
-} from "../src/api/shared/broker95-protocol.js";
 import {
     createWebviewApplication
 } from "../frontend/src/composition/createWebviewApplication.js";
@@ -34,80 +23,10 @@ import {
     DiagramModelStatus
 } from "../frontend/src/state/DiagramModelStore.js";
 
-const IMPLEMENTED_BROKER_PROVIDER_IDS =
-    Object.freeze([
-        "groq",
-        "gemini",
-        "deepseek",
-        "ollama",
-        "openai",
-        "lm-studio",
-        "xai",
-        "together",
-        "zai",
-        "hugging-face",
-        "openrouter"
-    ]);
-
-test("la composición conecta Configuración con LM Studio sin exponer la credencial local", async t => {
-    const fake = createFakeVSCode();
-    const secrets = createFakeSecrets();
-    const secret = "test-local-only";
-    const secretReads = [];
-    const readSecret = secrets.get;
-    secrets.get = async key => { secretReads.push(key); return readSecret(key); };
-    const calls = [];
-    const application = createExtensionApplication({
-        vscodeApi: fake.api,
-        context: {
-            extensionPath: "/extension",
-            extensionUri: fake.api.Uri.file("/extension"),
-            subscriptions: [],
-            globalState: createFakeGlobalState(),
-            secrets
-        },
-        developerLogger: silentLogger(),
-        loadBrokerWebviewHtml: () => "<!doctype html>",
-        brokerLmStudioFetch: async (url, options) => {
-            calls.push({ url, options });
-            return Response.json({ data: [{ id: "qwen3.5:9b" }] });
-        }
-    });
-    t.after(() => application.dispose());
-    await application.broker95.configurationReady;
-    const opened = fake.commandHandlers.get("CLRS.playBroker95")();
-    assert.equal(opened.ok, true);
-    const posted = [];
-    fake.webviewPanels.at(-1).webview.postMessage = async message => { posted.push(message); return true; };
-    function handle(type, requestId, payload) {
-        return application.controllers.broker.handleMessage(createBrokerWebviewMessage({ type, requestId, payload }));
-    }
-    const selection = await handle(BrokerWebviewMessageType.SET_PROVIDER, "select-local", { providerId: "lm-studio" });
-    assert.equal(selection.ok, true);
-    const credential = await handle(BrokerWebviewMessageType.SET_API_KEY, "key-local", { apiKey: secret });
-    assert.equal(credential.ok, true);
-    const readsBeforeDiscovery = secretReads.length;
-    const result = await handle(BrokerWebviewMessageType.DISCOVER_LM_STUDIO_MODELS, "discover-local", {});
-    assert.equal(result.ok, true);
-    assert.deepEqual(result.value.models, ["qwen3.5:9b"]);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].url, "http://127.0.0.1:1234/v1/models");
-    assert.equal(calls[0].options.redirect, "error");
-    assert.equal(calls[0].options.headers.Authorization, `Bearer ${secret}`);
-    assert.deepEqual(secretReads.slice(readsBeforeDiscovery), ["broker95.llm.credentials.lm-studio.apiKey"]);
-    assert.ok(!JSON.stringify(posted).includes(secret));
-    assert.equal(posted.find(message => message.type === BrokerHostMessageType.LM_STUDIO_MODELS)?.requestId, "discover-local");
-});
-
-test("la raíz de VS Code difiere BROKER.95 y protege los puertos hasta recibir confianza", async t => {
+test("la raíz de VS Code protege los puertos hasta recibir confianza y no lee datos de BROKER.95", async t => {
     const fixture = createFakeVSCode();
     const workspace = fixture.api.workspace;
     workspace.isTrusted = false;
-    let grant = null;
-    workspace.onDidGrantWorkspaceTrust = listener => {
-        grant = listener;
-        return { dispose() { grant = null; } };
-    };
 
     const globalState = createFakeGlobalState();
     const originalGet = globalState.get;
@@ -123,7 +42,6 @@ test("la raíz de VS Code difiere BROKER.95 y protege los puertos hasta recibir 
         secretsRead += 1;
         return originalReadSecret(key);
     };
-    let unexpectedNetwork = 0;
     const application = createExtensionApplication({
         vscodeApi: fixture.api,
         context: {
@@ -135,15 +53,11 @@ test("la raíz de VS Code difiere BROKER.95 y protege los puertos hasta recibir 
         },
         developerLogger: silentLogger(),
         testRuntimePreparation: { async prepare() { return "gui-ready"; } },
-        clrsTestProcessRunner: { async run() { return "program-ran"; } },
-        brokerFetch: () => { unexpectedNetwork += 1; },
-        brokerLmStudioLocalService: { async discoverModels() { assert.fail("No debe consultar modelos."); } }
+        clrsTestProcessRunner: { async run() { return "program-ran"; } }
     });
     t.after(() => application.dispose());
 
-    assert.equal(await application.broker95.ready, null);
-    assert.equal(await application.broker95.configurationReady, null);
-    assert.equal(await application.broker95.conversationReady, null);
+    assert.equal(application.broker95, undefined);
     await application.testing.ready;
     assert.deepEqual(accesses, []);
     assert.equal(globalState.values.size, 0);
@@ -152,9 +66,6 @@ test("la raíz de VS Code difiere BROKER.95 y protege los puertos hasta recibir 
     const denial = { code: "CLRS_WORKSPACE_TRUST_REQUIRED" };
     await assert.rejects(application.testing.executor.runtimePreparation.prepare({}), denial);
     await assert.rejects(application.testing.processRunner.run({}), denial);
-    await assert.rejects(application.broker95.lmStudioLocalService.discoverModels(), denial);
-    assert.throws(() => application.broker95.providerRegistry.testConnection({}), denial);
-    assert.equal(unexpectedNetwork, 0);
 
     const descriptor = application.providers.debugAdapterFactory.createDebugAdapterDescriptor();
     const messages = [];
@@ -169,47 +80,15 @@ test("la raíz de VS Code difiere BROKER.95 y protege los puertos hasta recibir 
     assert.match(response.message, /modo restringido no permite depurar programas CLRS/u);
     assert.equal(application.debugExecutionTraceService.getSnapshot(), null);
 
+    // La confianza se consulta de nuevo antes de cada acción; no hace falta esperar el evento de concesión.
     workspace.isTrusted = true;
-    grant();
-    await Promise.all([
-        application.broker95.ready, application.broker95.configurationReady,
-        application.broker95.conversationReady, application.testing.ready
-    ]);
-    assert.equal(globalState.values.has("broker95.settings"), true);
+    await application.testing.ready;
     assert.equal(await application.testing.executor.runtimePreparation.prepare({}), "gui-ready");
     assert.equal(await application.testing.processRunner.run({}), "program-ran");
-    assert.equal(unexpectedNetwork, 0);
-});
-
-test("la composición permite volver a abrir BROKER.95 después de un fallo de carga", async t => {
-    const fixture = createFakeVSCode();
-    const globalState = createFakeGlobalState();
-    let fail = true;
-    const application = createExtensionApplication({
-        vscodeApi: fixture.api,
-        context: {
-            extensionPath: "/extension",
-            extensionUri: fixture.api.Uri.file("/extension"),
-            subscriptions: [],
-            globalState,
-            secrets: createFakeSecrets()
-        },
-        brokerGameRepository: {
-            async read() { if (fail) { throw new Error("lectura interrumpida"); } },
-            async write() {},
-            async quarantine() {}
-        },
-        developerLogger: silentLogger()
-    });
-    t.after(() => application.dispose());
-    await assert.rejects(application.broker95.ready, { code: "BROKER95_PERSISTENCE_STORAGE_ERROR" });
-    fail = false;
-    assert.equal((await application.broker95.ready).state.revision, 0);
-    await application.testing.ready;
-    await application.broker95.session.transact((state, options) =>
-        evolveBrokerGameState(state, { money: 10 }, options));
-    assert.equal(application.testing.brokerIntegration.getSnapshot().revision, 1);
-    assert.equal(fixture.testControllers.length, 0);
+    // Los datos guardados por BROKER.95 en la 2.x se conservan intactos: la 3.0.0 no los lee ni los escribe.
+    assert.deepEqual(accesses, []);
+    assert.equal(globalState.values.size, 0);
+    assert.equal(secretsRead, 0);
 });
 
 test("la raíz CLI comparte dependencias y aplica su configuración", async () => {
@@ -294,10 +173,6 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
         createExtensionApplication({
             vscodeApi: fake.api,
             context,
-            loadBrokerWebviewHtml() {
-                webviewLoads.push("broker95");
-                return "<!doctype html><html><body>BROKER.95</body></html>";
-            },
             loadWebviewHtml() {
                 webviewLoads.push("diagram");
                 return "";
@@ -327,7 +202,6 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
             "CLRS.toggleDiagram",
             "CLRS.exportSVG",
             "CLRS.showComplexityReport",
-            "CLRS.playBroker95",
             "CLRS.debugCode",
             "CLRS.formatDocument",
             "CLRS.explainCorrection",
@@ -519,130 +393,6 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
             .complexityReport
     );
     assert.equal(
-        application.registrations
-            .broker.controller,
-        application.controllers.broker
-    );
-    assert.equal(
-        application.controllers.broker
-            .host,
-        application.hosts.broker
-    );
-    assert.equal(
-        application.controllers.broker
-            .gameMessages.economy,
-        application.broker95.economy
-    );
-    assert.equal(
-        typeof application.broker95
-            .economy.purchase,
-        "function"
-    );
-    assert.equal(
-        application.controllers.broker
-            .conversation,
-        undefined
-    );
-    assert.equal(
-        typeof application.broker95
-            .conversationService.chat,
-        "function"
-    );
-    assert.equal(
-        application.broker95
-            .documentCapture
-            .documentAnalysisService,
-        application.documentAnalysisService
-    );
-    assert.equal(
-        application.hosts
-            .brokerDocument
-            .languageId,
-        application.config.languageId
-    );
-    assert.equal(
-        application.broker95
-            .testExecution
-            .documentCapture,
-        application.broker95.documentCapture
-    );
-    assert.equal(
-        application.broker95
-            .staticEvidence
-            .documentCapture,
-        application.broker95.documentCapture
-    );
-    assert.equal(
-        application.broker95
-            .staticEvidence
-            .documentAnalysisService,
-        application.documentAnalysisService
-    );
-    assert.equal(
-        application.broker95
-            .testExecution
-            .documentAnalysisService,
-        application.documentAnalysisService
-    );
-    assert.equal(
-        application.broker95
-            .submissionReview
-            .documentCapture,
-        application.broker95.documentCapture
-    );
-    assert.equal(
-        application.broker95
-            .submissionReview
-            .testExecution,
-        application.broker95.testExecution
-    );
-    assert.equal(
-        application.broker95
-            .submissionReview
-            .staticEvidence,
-        application.broker95.staticEvidence
-    );
-    assert.equal(
-        application.controllers.broker
-            .gameMessages.review,
-        application.broker95.submissionReview
-    );
-    assert.equal(
-        application.broker95
-            .submissionEvaluation
-            .documentCapture,
-        application.broker95.documentCapture
-    );
-    assert.equal(
-        application.broker95
-            .submissionEvaluation
-            .testExecution,
-        application.broker95.testExecution
-    );
-    assert.equal(
-        application.broker95
-            .submissionEvaluation
-            .staticEvidence,
-        application.broker95.staticEvidence
-    );
-    assert.equal(
-        application.broker95
-            .submissionPush
-            .documentCapture,
-        application.broker95.documentCapture
-    );
-    assert.equal(
-        application.broker95
-            .submissionPush
-            .evaluation,
-        application.broker95.submissionEvaluation
-    );
-    assert.equal(
-        application.controllers.broker
-            .gameMessages.push,
-        application.broker95.submissionPush
-    );
-    assert.equal(
         application
             .providers
             .debugAdapterFactory
@@ -694,11 +444,6 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
         application.testing.resultPresenter
     );
     assert.equal(
-        application.broker95.testExecution
-            .programRunner.runner,
-        application.testing.processRunner
-    );
-    assert.equal(
         application.testing.runProfile,
         null
     );
@@ -722,203 +467,17 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
         context.subscriptions[0],
         application
     );
-    const brokerLoad =
-        await application.broker95.ready;
-
-    assert.equal(
-        brokerLoad.source,
-        "created"
-    );
-    assert.equal(
-        application.broker95
-            .session.getState()
-            .schemaVersion,
-        BROKER_GAME_SCHEMA_VERSION
-    );
-    assert.equal(
-        globalState.values.has(
-            "broker95.gameState"
-        ),
-        true
-    );
-    const configurationLoad =
-        await application.broker95
-            .configurationReady;
-
-    assert.equal(
-        configurationLoad.source,
-        "created"
-    );
-    assert.deepEqual(
-        application.broker95
-            .configuration.getSettings(),
-        {
-            providerId: "groq",
-            providers:
-                implementedBrokerProviders(),
-            model: "",
-            credential: {
-                kind: "api-key",
-                required: true,
-                configured: false
-            },
-            hasApiKey: false,
-            audio: {
-                muted: false,
-                volume: 45
-            }
-        }
-    );
-    assert.deepEqual(
-        application.broker95
-            .providerRegistry
-            .listDescriptors(),
-        implementedBrokerProviders()
-    );
-    assert.equal(
-        application.broker95
-            .configuration
-            .resolvePrivateLlmSettings,
-        undefined
-    );
-    assert.equal(
-        typeof application.broker95.llm,
-        "undefined"
-    );
-    assert.equal(
-        scopedResources(application.lifecycle)
-            .some(resource =>
-                typeof resource
-                    .resolvePrivateLlmSettings ===
-                    "function"
-            ),
-        false
-    );
-    assert.equal(
-        globalState.values.has(
-            "broker95.settings"
-        ),
-        true
-    );
+    assert.equal(application.broker95, undefined);
+    assert.equal(application.controllers.broker, undefined);
+    assert.equal(application.registrations.broker, undefined);
+    assert.equal("brokerIntegration" in application.testing, false);
+    assert.equal(globalState.values.size, 0);
     assert.equal(secrets.values.size, 0);
-    const conversationLoad =
-        await application.broker95
-            .conversationReady;
-
-    assert.equal(
-        conversationLoad.source,
-        "created"
-    );
-    assert.deepEqual(
-        conversationLoad.summary,
-        {
-            revision: 0,
-            turnCount: 0,
-            messageCount: 0,
-            totalCharacters: 0,
-            limits: {
-                maximumTurns: 48,
-                maximumCharacters:
-                    131072,
-                maximumMessageCharacters:
-                    65536
-            }
-        }
-    );
-    assert.deepEqual(
-        application.broker95
-            .conversation.getSummary(),
-        conversationLoad.summary
-    );
-    assert.equal(
-        application.broker95
-            .conversation.getTurns,
-        undefined
-    );
-    assert.equal(
-        application.broker95
-            .conversation.appendTurn,
-        undefined
-    );
-    assert.equal(
-        application.broker95
-            .conversation.getLlmMessages,
-        undefined
-    );
-    assert.equal(
-        scopedResources(application.lifecycle)
-            .some(resource =>
-                typeof resource.appendTurn ===
-                    "function"
-            ),
-        false
-    );
-    assert.equal(
-        globalState.values.has(
-            "broker95.conversation"
-        ),
-        true
-    );
-    assert.deepEqual(webviewLoads, [], "Inicializar el estado del juego no crea paneles ni lee HTML.");
-
-    const brokerOpen =
-        fake.commandHandlers
-            .get("CLRS.playBroker95")();
-
-    assert.equal(brokerOpen.ok, true);
-    assert.equal(
-        brokerOpen.value.reused,
-        false
-    );
-    assert.equal(
-        fake.webviewPanels.length,
-        1
-    );
-    assert.deepEqual(webviewLoads, ["broker95"]);
-    assert.equal(application.controllers.broker.extensionContext.secrets, undefined);
-    assert.equal(
-        fake.webviewPanels[0].viewType,
-        "clrsBroker95"
-    );
-    assert.equal(
-        fake.webviewPanels[0].title,
-        "BROKER.95"
-    );
-    assert.equal(
-        fake.webviewPanels[0]
-            .options.enableScripts,
-        true
-    );
-    assert.equal(
-        fake.webviewPanels[0]
-            .options.enableCommandUris,
-        false
-    );
-    assert.equal(
-        fake.webviewPanels[0]
-            .options.retainContextWhenHidden,
-        true
-    );
-    assert.deepEqual(
-        fake.webviewPanels[0]
-            .options.portMapping,
-        []
-    );
-    assert.equal(
-        fake.webviewPanels[0]
-            .options.localResourceRoots.length,
-        1
-    );
-    assert.match(
-        fake.webviewPanels[0]
-            .webview.html,
-        /BROKER\.95/u
-    );
+    assert.deepEqual(webviewLoads, []);
 
     application.dispose();
     application.dispose();
 
-    assert.equal(fake.webviewPanels[0].disposed, true);
     assert.equal(application.lifecycle.resources.length, 0);
     assert.ok(
         fake.disposables.every(
@@ -975,19 +534,6 @@ test("un fallo de registro DAP libera la capacidad incompleta y las previas sin 
     assert.ok(reported[0][1] instanceof AggregateError);
 });
 
-function scopedResources(scope) {
-    return scope.resources.flatMap(resource => resource instanceof DisposableStore
-        ? scopedResources(resource)
-        : [resource]);
-}
-
-function implementedBrokerProviders() {
-    return listBrokerLLMProviderDescriptors()
-        .filter(provider =>
-            IMPLEMENTED_BROKER_PROVIDER_IDS
-                .includes(provider.id)
-        );
-}
 
 test("la raíz webview sólo usa un analizador local cuando se inyecta explícitamente", () => {
     let disconnectCount = 0;

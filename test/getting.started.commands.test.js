@@ -94,7 +94,7 @@ test("registra el inicio guiado y abre documentos iniciales sin guardarlos", asy
     );
 });
 
-test("el manifiesto publica seis pasos nativos accionables", () => {
+test("el manifiesto publica cinco pasos nativos accionables", () => {
     const manifest = JSON.parse(
         fs.readFileSync(
             new URL(
@@ -113,7 +113,7 @@ test("el manifiesto publica seis pasos nativos accionables", () => {
             );
 
     assert.ok(walkthrough);
-    assert.equal(walkthrough.steps.length, 6);
+    assert.equal(walkthrough.steps.length, 5);
     assert.deepEqual(
         walkthrough.steps.map(
             step => step.id
@@ -123,8 +123,7 @@ test("el manifiesto publica seis pasos nativos accionables", () => {
             "runProgram",
             "openDiagram",
             "debugProgram",
-            "createTests",
-            "openLearning"
+            "createTests"
         ]
     );
     assert.ok(
@@ -183,7 +182,6 @@ test("agrupa las acciones del editor y conserva su orden visual", () => {
             "clrs.editor.execute",
             "clrs.editor.analyze",
             "clrs.editor.diagram",
-            "CLRS.playBroker95",
             "clrs.editor.create",
             "clrs.editor.start"
         ]

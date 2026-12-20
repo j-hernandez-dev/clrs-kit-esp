@@ -11,7 +11,7 @@
     "debugging": ["test/gui.debug.test.js"],
     "editor-diagram": ["test/gui.editor.test.js", "test/gui.diagram.trace.test.js"],
     "costs": ["test/gui.cost.test.js"],
-    "testing-broker95": ["test/gui.testing.test.js"],
+    "testing": ["test/gui.testing.test.js"],
     "standalone-export": ["test/gui.export.test.js"],
     "cross-platform": ["test/gui.corpus.test.js", "test/platform.regression.test.js"]
   },

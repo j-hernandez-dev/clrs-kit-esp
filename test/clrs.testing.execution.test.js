@@ -11,9 +11,6 @@ import {
     createCLRSTestSuite
 } from "../src/testing/index.js";
 import {
-    BrokerClrsTestProcessRunner
-} from "../src/broker95/submission/BrokerClrsTestProcessRunner.js";
-import {
     JavaScriptGenerator
 } from "../src/compiler/JavaScriptGenerator.js";
 import {
@@ -522,43 +519,6 @@ test("la cancelación se proyecta sobre casos pendientes sin invocar el corredor
     );
     assert.equal(result.summary.cancelled, 2);
     assert.equal(runnerCalls, 0);
-});
-
-test("BROKER.95 delega en el corredor compartido sin cambiar su contrato", async () => {
-    let captured = null;
-    const adapter = new BrokerClrsTestProcessRunner({
-        runner: {
-            async run(request) {
-                captured = request;
-                return completedProcess({
-                    stdout: "respuesta\n",
-                    seed: request.seed
-                });
-            }
-        }
-    });
-    const result = await adapter.run({
-        programCode: "programa",
-        stdin: "entrada\n",
-        timeoutMs: 250
-    });
-
-    assert.deepEqual(captured, {
-        programCode: "programa",
-        stdin: "entrada\n",
-        timeoutMs: 250,
-        seed: 0
-    });
-    assert.deepEqual(result, {
-        status: CLRSTestProcessStatus.COMPLETED,
-        exitCode: 0,
-        signal: null,
-        stdout: "respuesta\n",
-        stderr: "",
-        elapsedMs: 0,
-        technicalMessage: null
-    });
-    assert.equal(Object.hasOwn(result, "seed"), false);
 });
 
 function createRealExecutor(overrides = {}) {

@@ -35,8 +35,7 @@ interna. El manual orientado a usuarios permanece en
 | Testing API, suites CLRS y resultados | [testing/framework.md](testing/framework.md) |
 | Integración técnica del inicio guiado y contextual | [extension/getting-started.md](extension/getting-started.md) |
 | Frontend React, Webviews y bridge | [webviews/frontend.md](webviews/frontend.md) |
-| Dominio, economía, CIPHER y aprendizaje de BROKER.95 | [broker95/overview.md](broker95/overview.md) |
-| Persistencia, versiones y cuarentena | [platform/persistence.md](platform/persistence.md) |
+| Persistencia de datos | [platform/persistence.md](platform/persistence.md) |
 | CSP, protocolo, secretos y logs | [platform/security.md](platform/security.md) |
 | Confianza de VS Code y capacidades de ejecución | [platform/workspace-trust.md](platform/workspace-trust.md) |
 | Dependencias y entorno de desarrollo | [development/environment.md](development/environment.md) |

@@ -14,15 +14,14 @@ sus identificadores y su orden visual.
 | [Ejecución](../../extension/composition/createExecutionCapability.js) | Servicios de compilación, comandos de código, terminales y trazas, configuración y adaptadores DAP. Registra el CodeLens de costo y los eventos que actualizan sus decoraciones. | Documento activo y presentación del costo del editor. |
 | [Testing](../../extension/composition/createTestingCapability.js) | Descubrimiento, observadores, controlador y perfiles, ejecutor y cobertura. La preparación GUI y el proceso de pruebas pasan por la política del Host. | Generador JavaScript, análisis documental y traza de depuración. |
 | [Visualización](../../extension/composition/createVisualizationCapability.js) | Comandos y sesiones del diagrama y del informe de complejidad. | Análisis y documento, cobertura de Testing y puertos de ejecución y traza. |
-| [BROKER.95](../../extension/composition/createBrokerCapability.js) | Juego, configuración, historial, proveedores, sesión del panel y fuente de los casos del contrato activo. | Puertos de Testing, análisis documental y compilación. Sus almacenes se inyectan por separado. |
 | [Inicio y Copilot](../../extension/composition/createOnboardingCapability.js) | Registros del inicio guiado y contextual, plantillas, proyectos e instalación de instrucciones de Copilot CLI. | Configuración y política de confianza del Host. |
 
 [createHostEnvironment.js](../../extension/composition/createHostEnvironment.js)
 valida los puertos nativos e inyecta configuración, confianza, presentación,
-medición y un contexto público que contiene las rutas de la extensión.
-`globalState` y `SecretStorage` se pasan únicamente a la composición interna de
-BROKER.95. La capacidad de Testing permite registrar fuentes externas; decide
-cómo suscribirlas y proyectarlas sin conocer el juego.
+medición y un contexto público que contiene las rutas de la extensión. CLRS Kit
+no usa `globalState` ni `SecretStorage`. La capacidad de Testing permite
+registrar fuentes externas de casos; decide cómo suscribirlas y proyectarlas
+sin conocer a quien las aporta.
 
 El único import directo de `vscode` permanece en `extension/extension.js`.
 Los adaptadores reciben la API por inyección. Las fábricas permiten cambiar
@@ -38,16 +37,14 @@ composición de una prueba unitaria.
 2. Al terminar, la raíz publica un único descartable en
    `context.subscriptions`. La UI del editor y sus comandos quedan disponibles;
    abrir un panel es lo que dispara la carga de su HTML. React mantiene las
-   entradas del diagrama, informe y juego como cargas diferidas.
+   entradas del diagrama y del informe como cargas diferidas.
 3. La Testing API crea su controlador al encontrar pruebas declarativas o
-   casos del contrato activo. BROKER.95 inicia su estado local sólo bajo la
-   [política de confianza](../platform/workspace-trust.md). Nada de esto inicia
-   un programa CLRS ni consulta un proveedor por el hecho de activar.
+   casos de una fuente externa registrada. Nada de esto inicia un programa CLRS
+   por el hecho de activar.
 4. La desactivación libera los ámbitos en orden inverso. Primero se retiran
    los registros y recursos que consumen otros módulos. Después se retiran
    proveedores, trazas y servicios compartidos. Las tareas pendientes del
    Explorador no reabren suscripciones ni repueblan el árbol tras cerrar.
-   BROKER.95 descarta las operaciones en cola de un panel que ya se cerró.
 
 [DisposableStore](../../extension/application/DisposableStore.js) retira
 cada recurso una vez dentro de su ámbito y continúa con los demás si uno

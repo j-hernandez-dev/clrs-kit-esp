@@ -96,8 +96,7 @@ test("el inicio guiado usa recursos remotos independientes del separador local",
             "run-program.md",
             "open-diagram.md",
             "debug-program.md",
-            "create-tests.md",
-            "open-learning.md"
+            "create-tests.md"
         ].map(file =>
             source(
                 `extension/getting-started/media/${file}`

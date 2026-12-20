@@ -89,24 +89,6 @@
           "testNeedle": "conserva el costo de llamadas anidadas en literales de arreglo"
         }
       ]
-    },
-    {
-      "id": "broker95",
-      "name": "BROKER.95",
-      "evidence": [
-        {
-          "file": "test/broker95.static.evidence.test.js",
-          "testNeedle": "recorre arreglos literales al construir evidencia estática"
-        },
-        {
-          "file": "test/broker95.test.execution.test.js",
-          "testNeedle": "ejecuta contratos que inicializan arreglos literales anidados"
-        },
-        {
-          "file": "test/broker95.learning.catalog.test.js",
-          "testNeedle": "conserva la sintaxis vigente de asignación e igualdad"
-        }
-      ]
     }
   ]
 }

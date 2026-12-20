@@ -8,24 +8,16 @@ test("las bibliotecas visuales permanecen fuera de la entrada común", async () 
     const [
         main,
         formula,
-        brokerFormula,
         katexLoader,
-        reportStyles,
-        brokerScene
+        reportStyles
     ] = await Promise.all([
         source("frontend/src/main.jsx"),
         source("frontend/src/report/Formula.jsx"),
-        source(
-            "frontend/src/broker95/panels/Broker95LearningFormula.jsx"
-        ),
         source(
             "frontend/src/math/useKaTeXHtml.js"
         ),
         source(
             "frontend/src/report/report.css"
-        ),
-        source(
-            "frontend/src/broker95/scene/Broker95KaplayScene.js"
         )
     ]);
 
@@ -34,13 +26,9 @@ test("las bibliotecas visuales permanecen fuera de la entrada común", async () 
         main,
         /const ComplexityReportApp = lazy/u
     );
-    assert.match(main, /const Broker95App = lazy/u);
+    assert.doesNotMatch(main, /broker/iu);
     assert.doesNotMatch(
         formula,
-        /import\s+katex\s+from/u
-    );
-    assert.doesNotMatch(
-        brokerFormula,
         /import\s+katex\s+from/u
     );
     assert.match(katexLoader, /import\("katex"\)/u);
@@ -51,10 +39,6 @@ test("las bibliotecas visuales permanecen fuera de la entrada común", async () 
     assert.doesNotMatch(
         reportStyles,
         /@import\s+["']katex/u
-    );
-    assert.match(
-        brokerScene,
-        /\(\) => import\("kaplay"\)/u
     );
 });
 

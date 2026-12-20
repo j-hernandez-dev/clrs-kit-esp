@@ -3,7 +3,7 @@ import { DIAGRAM_DELETE_IMPACTS, DIAGRAM_EDIT_FIELD_SCHEMA } from "../diagram/ed
 import { isDiagramModelPacket } from "../diagram/model/DiagramModelPacket.js";
 import { fitsWebviewData, isWebviewRecord, isWebviewText } from "./WebviewData.js";
 
-export const WebviewMode = Object.freeze({ DIAGRAM: "diagram", REPORT: "complexity-report", BROKER: "broker95" });
+export const WebviewMode = Object.freeze({ DIAGRAM: "diagram", REPORT: "complexity-report" });
 export const WebviewDirection = Object.freeze({ REQUEST: "webview_to_host", RESPONSE: "host_to_webview" });
 export const VISUALIZATION_PROTOCOL_VERSION = 1;
 export const MAX_DIAGRAM_SOURCE_UNITS = 512 * 1024;

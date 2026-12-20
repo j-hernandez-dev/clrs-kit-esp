@@ -555,11 +555,11 @@ test("al liberar el perfil cancela ejecuciones todavía activas", async () => {
     );
 });
 
-test("enruta los casos externos de BROKER.95 por el mismo perfil nativo", async () => {
+test("enruta los casos de una fuente externa por el mismo perfil nativo", async () => {
     const suite = testSuite({
         cases: [caseSource(
             "TC-1",
-            "Caso del contrato"
+            "Caso externo"
         )]
     });
     let declarativeCalls = 0;
@@ -567,7 +567,7 @@ test("enruta los casos externos de BROKER.95 por el mismo perfil nativo", async 
     const fixture = createRunFixture({
         suite,
         metadataOverrides: {
-            sourceId: "broker95",
+            sourceId: "external-source",
             sourceKey: "7",
             definitionPath: null
         },
@@ -579,7 +579,7 @@ test("enruta los casos externos de BROKER.95 por el mismo perfil nativo", async 
     const controller = fixture.create();
 
     controller.registerExternalSource({
-        id: "broker95",
+        id: "external-source",
         async execute(request) {
             externalRequests.push(request);
             return {

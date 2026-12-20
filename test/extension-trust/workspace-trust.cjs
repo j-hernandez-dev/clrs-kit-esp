@@ -16,9 +16,7 @@ exports.run = async function () {
     const editor = await vscode.window.showTextDocument(document);
     const application = await extension.activate();
     assert.ok(application);
-    assert.equal(await application.broker95.ready, null);
-    assert.equal(await application.broker95.configurationReady, null);
-    assert.equal(await application.broker95.conversationReady, null);
+    assert.equal(application.broker95, undefined, "CLRS Kit 3.0.0 no incluye BROKER.95.");
 
     const hovers = await vscode.commands.executeCommand("vscode.executeHoverProvider", uri, new vscode.Position(2, 14));
     assert.ok(hovers.length > 0, "El análisis del editor sigue activo.");
@@ -27,7 +25,7 @@ exports.run = async function () {
     const terminals = vscode.window.terminals.length;
 
     for (const command of [
-        "CLRS.runCode", "CLRS.debugCode", "CLRS.generateCode", "CLRS.exportSVG", "CLRS.playBroker95"
+        "CLRS.runCode", "CLRS.debugCode", "CLRS.generateCode", "CLRS.exportSVG"
     ]) {
         assertDenied(await vscode.commands.executeCommand(command), command);
     }

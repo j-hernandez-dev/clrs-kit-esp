@@ -4,7 +4,7 @@ Los casos GUI preparan el runtime una vez por solicitud y ejecutan cada caso
 en un proceso aislado con su cobertura y límites. Una interacción pendiente
 puede agotar el tiempo; el framework no inventa respuestas del usuario.
 Los fallos de infraestructura se distinguen de diferencias de salida.
-El contrato compartido con BROKER.95 está documentado en
+Las evidencias de las pruebas GUI están documentadas en
 [pruebas y evidencias GUI](../../test/fixtures/gui/testing-evidence.md).
 
 ## Explorador de pruebas CLRS
@@ -14,9 +14,8 @@ La extensión integra los programas CLRS con la Testing API nativa de VS Code. E
 ```mermaid
 flowchart LR
     FILE["*.clrs-tests.json"] --> DISCOVERY["CLRSTestDiscoveryService"]
-    CONTRACT["Contrato BROKER.95 activo"] --> BROKERTESTS["BrokerCLRSTestIntegration"]
+    EXTERNAL["Fuente externa registrada"] --> TREE
     DISCOVERY --> TREE["Test Explorer"]
-    BROKERTESTS --> TREE
     TREE -->|"Ejecutar"| EXECUTOR["CLRSTestExecutor"]
     TREE -->|"Depurar"| DAP["DAP clrs"]
     EXECUTOR --> RESULTS["Resultados y cobertura nativos"]
@@ -32,7 +31,7 @@ flowchart LR
 | Descubrimiento | `src/testing/discovery/` | Índice neutral, refresco y aislamiento de definiciones inválidas o programas ausentes. |
 | Ejecución | `src/testing/execution/` | Análisis CLRS, generación JavaScript instrumentada, proceso determinista, límites, comparación y evidencia de cobertura. |
 | VS Code | `extension/testing/` | Árbol nativo, perfiles Ejecutar/Depurar/Cobertura, cancelación, diferencias, salida y detalles por archivo. |
-| BROKER.95 | `BrokerCLRSTestIntegration` | Proyección temporal de los casos públicos del contrato activo sobre el mismo árbol y ejecutor. |
+| Fuentes externas | `attachExternalSource` de la capacidad de Testing | Proyección de casos aportados por otra fuente sobre el mismo árbol y ejecutor. |
 
 ### Formato declarativo
 
@@ -84,15 +83,11 @@ La generación JavaScript incorpora puntos de instrumentación estables para ins
 
 `CLRSTestCoveragePresenter` publica conteos y rangos mediante la Coverage API de VS Code, conserva detalles por caso y acumula únicamente ejecuciones del mismo archivo y versión documental. `CLRSTestCoverageStore` expone esa proyección al diagrama enlazado, que representa estados ejecutado, parcial o no ejecutado sin implementar una segunda métrica. Evidencia ausente, truncada o perteneciente a una versión obsoleta se marca como incompleta en lugar de inferirse.
 
-### Integración con BROKER.95
+### Fuentes externas de casos
 
-Sólo el contrato actualmente activo se proyecta como raíz `BROKER.95 · <título>`. El árbol recibe identificador, tipo y explicación de cada caso público; entrada, expectativa, comparación y timeout se materializan en el Extension Host únicamente al ejecutar o depurar. Al activar, resolver, borrar, purgar o reemplazar el contrato, la suscripción a `BrokerGameSession` reconcilia el árbol de inmediato.
+La capacidad de Testing admite fuentes de casos además de las suites declarativas. Una fuente se registra con un identificador propio y publica instantáneas de raíces y casos; el árbol sólo guarda identificadores, y la entrada, la expectativa, la comparación y el timeout se resuelven en el Extension Host al ejecutar o depurar. La ejecución delega en `CLRSTestExecutor` mediante el puerto `execute` de la fuente y la depuración mediante `prepareDebug`, de modo que todos los casos comparten `compareCLRSTestOutput` y el mismo runtime determinista. El fallo de una fuente opcional no bloquea el descubrimiento declarativo, y una suscripción pendiente no repuebla el árbol después de desactivar.
 
-La ejecución resuelve el documento CLRS activo o enlazado mediante `VSCodeBrokerDocumentHost`, crea una suite efímera y delega en `CLRSTestExecutor`. Los comparadores validados de BROKER.95 —texto, líneas, números, tolerancia, JSON, arreglos, booleanos, inclusión y regex segura— comparten `compareCLRSTestOutput`; no existe una segunda implementación de la rúbrica funcional.
-
-Los programas evaluados por BROKER.95 pueden inicializar arreglos y matrices mediante literales. La evidencia estática desciende por `ArrayExpression` para conservar símbolos, llamadas, accesos y métricas sin asignar calificaciones automáticas. Las lecciones existentes **Crear y actualizar arreglos** y **Arreglos multidimensionales** presentan `A = [10, 20, 30]`, `A = []` y matrices con literales anidados, manteniendo también la construcción incremental y la actualización por índices; no se agregó una ruta curricular ni una lección paralela.
-
-Ejecutar o depurar desde el Test Explorer no muta contrato, progreso, saldo, alerta, estadísticas ni evaluación. `ai -review` y `ai -push` conservan sus propias transiciones autoritativas y pueden reutilizar el mismo runtime determinista sin confiar en un resultado publicado por la UI.
+CLRS Kit 3.0.0 no registra ninguna fuente externa propia; el mecanismo queda disponible para integraciones futuras.
 
 ---
 

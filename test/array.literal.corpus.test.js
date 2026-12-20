@@ -20,8 +20,7 @@ const requiredAreas = [
     "transpilation-execution",
     "debugging-editor",
     "formatter-diagram",
-    "complexity",
-    "broker95"
+    "complexity"
 ];
 
 test("el corpus integral de arreglos cubre todas las capas públicas", async () => {
@@ -85,8 +84,7 @@ test("cada evidencia de arreglos forma parte del cierre de publicación", async 
         "test:corpus:integrity",
         "pretest:unit",
         "test:unit",
-        "test:complexity",
-        "test:broker95:learning"
+        "test:complexity"
     ].map(name => manifest.scripts[name]).join(" ");
 
     for (const area of corpus.areas) {

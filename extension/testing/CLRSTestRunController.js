@@ -525,7 +525,7 @@ export class CLRSTestRunController {
                 testRun,
                 targets,
                 error?.publicMessage ??
-                    "No fue posible ejecutar las pruebas del contrato activo.",
+                    "No fue posible ejecutar las pruebas de la fuente externa.",
                 { started: true }
             );
             return;

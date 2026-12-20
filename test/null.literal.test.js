@@ -15,7 +15,6 @@ import { DiagramExpressionVisitor } from "../src/diagram/model/DiagramExpression
 import { BreakpointExpressionCompiler } from "../extension/debug/BreakpointExpressionCompiler.js";
 import { LanguageIntelligenceService } from "../src/language/intelligence/LanguageIntelligenceService.js";
 import { SemanticTokenService } from "../src/language/intelligence/SemanticTokenService.js";
-import { collectBrokerStaticAstEvidence } from "../src/broker95/submission/BrokerStaticEvidenceCollector.js";
 
 const SOURCE = [
     "Principal()",
@@ -45,7 +44,7 @@ test("NULO: lexer y AST reservan únicamente la forma canónica en mayúsculas",
 
 test("NULO: semántica, JavaScript, GUI y depuración conservan el valor null", () => {
     const ast = parseSource(SOURCE).ast;
-    const model = new SemanticAnalyzer().analyze(ast);
+    assert.doesNotThrow(() => new SemanticAnalyzer().analyze(ast));
     const statements = ast.statements[0].body.statements;
     const literal = statements[0].right;
     const array = statements[1].right;
@@ -67,7 +66,6 @@ test("NULO: semántica, JavaScript, GUI y depuración conservan el valor null", 
     assert.equal(breakpoint.value.condition.right.type, NodeTypes.NULL_LITERAL);
     assert.equal(breakpoint.value.condition.right.value, null);
     assert.doesNotThrow(() => new CostAnalysisVisitor().costAnalysis(ast));
-    assert.doesNotThrow(() => collectBrokerStaticAstEvidence(ast, model));
 });
 
 test("NULO: diagramador y características del editor muestran la grafía pública", async () => {

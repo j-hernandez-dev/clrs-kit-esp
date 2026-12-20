@@ -3,10 +3,10 @@
   "block": "1–14 — Biblioteca GUI, corpus integral, documentación y empaquetado",
   "hashNormalization": "utf8-lf",
   "sources": [
-    { "name": "docs/gui/architecture.md", "sha256": "c2d9a40db81ebb3cbcddff9753fd2de8322c324f73846859e2a59d01cdc493f3" },
+    { "name": "docs/gui/architecture.md", "sha256": "d89f69b3d583c48ed5ca3e7d223b7e94455992cce9d2e04c1788342f9cfd5a30" },
     { "name": "docs/gui/runtime-pipeline.md", "sha256": "60533c38d92714f83d6acd2808d94d46b847fe7f5585a396aaee3ecb71074741" },
     { "name": "docs/gui/javascript-export.md", "sha256": "e18ea2216857fe1ec60876a1170309354a01c3bc752e76a1658e5e7e1a96cef1" },
-    { "name": "docs/gui/api-catalog.md", "sha256": "d95c8b2d33062253348a20cddd36ce5dbbaed9c8fbbff608da1832710b7434d7" }
+    { "name": "docs/gui/api-catalog.md", "sha256": "f0d636a3247229507422ca90860826a63aa7eb4bb6ecb0d2c07affea834a937a" }
   ],
   "requirements": [
     {
@@ -120,7 +120,7 @@
     },
     {
       "id": "GUI-17", "source": "docs/gui/architecture.md", "sections": ["17", "29"],
-      "requirement": "Marco de pruebas funcionales y evidencias BROKER.95 mediante contratos existentes; los costos se cubren en GUI-24.",
+      "requirement": "Marco de pruebas funcionales mediante contratos existentes; los costos se cubren en GUI-24.",
       "status": "compiler-tested", "blocks": [11],
       "implementation": "src/testing/execution/CLRSTestRuntimePreparation.js",
       "testFile": "test/gui.testing.test.js",

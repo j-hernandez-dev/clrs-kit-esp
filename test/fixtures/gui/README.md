@@ -751,6 +751,8 @@ lectura tras un primer fallo de acceso de esbuild a las rutas del proyecto.
 
 ## Bloque 11 — Pruebas funcionales y evidencias de BROKER.95
 
+> Registro histórico de la serie 2.x. A partir de la versión 3.0.0, BROKER.95 ya no forma parte de CLRS Kit Español; lo que este documento describe del juego ya no aplica.
+
 Los ejecutores de pruebas CLRS y BROKER.95 reutilizan la preparación GUI privada
 antes de generar el programa y seleccionan el Node validado para cada caso.
 Conservan entrada/salida, semilla, cobertura, límites y aislamiento. No hay

@@ -33,7 +33,7 @@ No define:
 - la generación del JavaScript temporal;
 - la exportación con npm;
 - detalles de rutas de instalación;
-- cambios en diagramador, BROKER.95, pruebas o complejidad.
+- cambios en diagramador, pruebas o complejidad.
 
 Esos aspectos pertenecen a los demás documentos de la integración GUI.
 

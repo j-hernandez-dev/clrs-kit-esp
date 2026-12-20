@@ -16,7 +16,6 @@ el código del repositorio; no son una API pública del paquete npm o del VSIX.
 | Testing | El navegador recibe la cobertura como datos. | `testing.js`: descubrimiento, ejecución, modelos de resultados y cobertura. |
 | Diagramas | `visualization.js`: proyecciones puras del modelo y la traza, ubicaciones y esquemas de edición. | `visualization.js`: captura documental y planificación de ediciones. |
 | Host ↔ Webviews | `webview.js`: contrato v1 de vistas documentales y política de contenido SVG compartida. | El adaptador por panel y el validador XML de archivos viven en la extensión. |
-| BROKER.95 | `broker95.js`, `broker95-protocol.js`: referencias públicas, reglas deterministas y protocolo de mensajes. | `broker95.js`, `broker95-llm.js`: servicios, transiciones, terminal y contratos para adaptadores LLM. |
 | Copilot CLI | — | `copilot.js`: instalación opcional de instrucciones. |
 
 ## Dirección de las dependencias
@@ -59,8 +58,8 @@ nativas las ejecuta el hijo, no el generador.
 
 Los nombres públicos de la biblioteca estándar, de la GUI y de la función
 principal viven sólo en `src/standard-library/LibraryNames.js`. Es una hoja
-sin dependencias: el compilador, el análisis, el diagrama, los errores y
-BROKER95 lo importan en lugar de escribir esos nombres como texto, y el
+sin dependencias: el compilador, el análisis, el diagrama y los errores
+lo importan en lugar de escribir esos nombres como texto, y el
 informe de costo puede consumirlo como valor. El runtime GUI serializado
 lo recibe declarado en su fuente con el mismo identificador,
 `GuiFunctionName`.

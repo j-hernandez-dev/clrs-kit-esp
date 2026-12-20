@@ -6,7 +6,7 @@ La experiencia de incorporación utiliza superficies nativas de VS Code y no int
 
 ### Walkthrough
 
-`package.json` contribuye `clrsGettingStarted` mediante `contributes.walkthroughs`. Sus seis pasos enlazan comandos existentes para crear un programa, ejecutar, abrir el diagrama, depurar, preparar una suite y entrar en BROKER.95. Cada paso declara un `completionEvent` basado en el comando correspondiente y utiliza contenido Markdown local. Las ilustraciones se resuelven desde `raw.githubusercontent.com`: los SVG de programa, terminal, prueba, depuración y diagrama, además de la portada PNG de BROKER.95, no se duplican dentro del VSIX. El recorrido no conserva estado persistente propio.
+`package.json` contribuye `clrsGettingStarted` mediante `contributes.walkthroughs`. Sus cinco pasos enlazan comandos existentes para crear un programa, ejecutar, abrir el diagrama, depurar y preparar una suite. Cada paso declara un `completionEvent` basado en el comando correspondiente y utiliza contenido Markdown local. Las ilustraciones se resuelven desde `raw.githubusercontent.com`: los SVG de programa, terminal, prueba, depuración y diagrama no se duplican dentro del VSIX. El recorrido no conserva estado persistente propio.
 
 `GettingStartedCommands` registra las acciones auxiliares:
 
@@ -30,7 +30,7 @@ La definición fuente vive en `extension/getting-started/CLRSExampleProject.js`.
 |---|---|
 | `empty` | Crear proyecto, crear programa o abrir el walkthrough. |
 | `program-available` | Abrir el programa, preparar una suite o consultar el recorrido. |
-| `program-active` | Ejecutar, diagramar, depurar, abrir/crear pruebas o entrar en BROKER.95. |
+| `program-active` | Ejecutar, diagramar, depurar o abrir/crear pruebas. |
 | `suite-active` | Abrir el panel Pruebas o regresar al programa disponible. |
 | `tested-project` | Abrir programa, abrir Pruebas o consultar el walkthrough. |
 

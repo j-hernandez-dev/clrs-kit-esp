@@ -14,7 +14,7 @@ contiene el proyecto fuente y su `dist` interno aparece únicamente después de
 
 [`acceptance-corpus.v1.json`](../../test/fixtures/gui/acceptance-corpus.v1.json)
 declara diez áreas: contrato/semántica, entorno privado, controles/runtime,
-eventos/diálogos, depuración, editor/diagramador, costos, pruebas/BROKER.95,
+eventos/diálogos, depuración, editor/diagramador, costos, pruebas,
 exportación y regresiones multiplataforma.
 
 `test/gui.corpus.test.js` recorre el grafo de scripts de `release:check`,
@@ -30,7 +30,7 @@ npm run test:gui:corpus
 npm run release:check
 ```
 
-El segundo comando incluye corpus generales, GUI, BROKER.95, lint, build y
+El segundo comando incluye corpus generales, GUI, lint, build y
 Extension Host. Las pruebas puras no requieren bibliotecas GTK instaladas.
 `.github/workflows/integral-corpus.yml` declara Windows/Linux/macOS con Node
 22/24/26. Declarar la matriz no significa que ya se haya ejecutado remotamente.

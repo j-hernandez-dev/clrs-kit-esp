@@ -2,15 +2,14 @@
 
 ## Frontend y Webviews
 
-`frontend/src/main.jsx` selecciona una de tres aplicaciones mediante la meta `clrs-webview-mode`:
+`frontend/src/main.jsx` selecciona una de dos aplicaciones mediante la meta `clrs-webview-mode`:
 
 | Modo | Componente raíz | Vista |
 |---|---|---|
 | `diagram` | `DiagramRoot` | Diagrama de flujo |
 | `complexity-report` | `ComplexityReportApp` | Informe de complejidad |
-| `broker95` | `Broker95App` | Videojuego y aprendizaje |
 
-Las aplicaciones se cargan de forma diferida. Vite produce un único `frontend/dist/index.html` y chunks separados para `DiagramRoot`, `ComplexityReportApp` y `Broker95App`. Mermaid sólo entra al solicitar el diagramador; Kaplay sólo al abrir la escena de BROKER.95; KaTeX y su CSS se importan mediante `useKaTeXHtml` cuando una fórmula necesita renderizado.
+Las aplicaciones se cargan de forma diferida. Vite produce un único `frontend/dist/index.html` y chunks separados para `DiagramRoot` y `ComplexityReportApp`. Mermaid sólo entra al solicitar el diagramador; KaTeX y su CSS se importan mediante `useKaTeXHtml` cuando una fórmula necesita renderizado.
 
 El [adaptador común](../../extension/adapters/VSCodeWebviewPanel.js) crea un canal aislado por panel. `loadWebviewHtml`:
 
@@ -33,7 +32,6 @@ frame; se verifica el padre cuando el contenedor no oculta `window.parent`.
 |---|---|---|
 | Diagrama | Abrir canal, navegar, editar, guardar, ejecutar, detener y solicitar/contestar exportación SVG | Panel, documento enlazado y revisión. La edición exige un plan válido contra el AST; detener sólo afecta a la ejecución del documento enlazado. |
 | Informe | Abrir canal, elegir función, navegar | Panel y revisión del informe publicado; sólo se puede elegir una función que aparezca en él. |
-| BROKER.95 | Operaciones registradas por su codec v8 | Panel activo, capacidades de confianza y guardas existentes de identidad, tasa, repetición y operaciones. No cambia el formato v8 ni el estado persistido. |
 
 Las vistas descartan actualizaciones documentales atrasadas. El Host verifica
 el panel y la revisión antes de cada operación vinculada; también los vuelve a

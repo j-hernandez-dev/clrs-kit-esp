@@ -19,7 +19,6 @@ export function createVSCodeWebviewPanel(vscode, loadWebviewHtml, {
         localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, "frontend", "dist")]
     });
 
-    const broker = mode === WebviewMode.BROKER;
     const disposables = new Set();
     const onDispose = new Set();
     let closed = false;
@@ -48,8 +47,7 @@ export function createVSCodeWebviewPanel(vscode, loadWebviewHtml, {
         postMessage(message) {
             if (closed) { return false; }
             try {
-                return panel.webview.postMessage(broker ? message
-                    : createVisualizationMessage(mode, WebviewDirection.RESPONSE, message));
+                return panel.webview.postMessage(createVisualizationMessage(mode, WebviewDirection.RESPONSE, message));
             } catch (error) {
                 if (error instanceof WebviewProtocolError) { return false; }
                 throw error;
@@ -63,10 +61,10 @@ export function createVSCodeWebviewPanel(vscode, loadWebviewHtml, {
                 if (now - windowStart >= WINDOW_MS) { windowStart = now; messages = 0; }
                 if (messages >= MAX_MESSAGES) { return; }
                 messages += 1;
-                if (!broker && inFlight >= MAX_VISUALIZATION_REQUESTS_IN_FLIGHT) { return; }
+                if (inFlight >= MAX_VISUALIZATION_REQUESTS_IN_FLIGHT) { return; }
                 let message;
                 try {
-                    message = broker ? raw : decodeVisualizationMessage(mode, WebviewDirection.REQUEST, raw);
+                    message = decodeVisualizationMessage(mode, WebviewDirection.REQUEST, raw);
                 } catch (error) {
                     if (error instanceof WebviewProtocolError) { return; }
                     throw error;

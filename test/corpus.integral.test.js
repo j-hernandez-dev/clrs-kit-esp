@@ -24,7 +24,6 @@ const requiredCategories = [
     "coverage",
     "quick-actions",
     "call-hierarchy",
-    "broker95",
     "diagram",
     "array-literals",
     "gui",
@@ -122,7 +121,7 @@ test("el cierre de release ejecuta el corpus integral y conserva versiones aline
     );
     assert.equal(
         manifest.scripts["test:corpus"],
-        "npm run test:corpus:integrity && npm run test:broker95:learning && npm run test:all"
+        "npm run test:corpus:integrity && npm run test:all"
     );
     assert.equal(
         manifest.scripts["release:check"],

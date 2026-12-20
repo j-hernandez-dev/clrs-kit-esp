@@ -274,10 +274,10 @@ test("al disponer el perfil cancela la depuración que aún está activa", async
     );
 });
 
-test("depura un caso de BROKER.95 sin depender de una definición declarativa", async () => {
+test("depura un caso de una fuente externa sin depender de una definición declarativa", async () => {
     const fixture = createFixture({
         metadataOverrides: {
-            sourceId: "broker95",
+            sourceId: "external-source",
             sourceKey: "7",
             definitionPath: null
         }
@@ -286,7 +286,7 @@ test("depura un caso de BROKER.95 sin depender de una definición declarativa", 
     let request = null;
 
     controller.registerExternalSource({
-        id: "broker95",
+        id: "external-source",
         async prepareDebug(source) {
             request = source;
             return {
@@ -300,13 +300,13 @@ test("depura un caso de BROKER.95 sin depender de una definición declarativa", 
             type: "start",
             binding: { testRunId: configuration.__clrsTestRunId },
             trace: {
-                traceId: "broker-debug",
+                traceId: "external-debug",
                 sourcePath: PROGRAM_PATH
             }
         });
         queueMicrotask(() => fixture.traces.emit({
             type: "test-result",
-            traceId: "broker-debug",
+            traceId: "external-debug",
             status: "correct",
             stdout: "5\n",
             stderr: "",

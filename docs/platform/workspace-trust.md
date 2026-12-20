@@ -18,16 +18,13 @@ la acción sensible se rechaza con `CLRS_WORKSPACE_TRUST_REQUIRED`.
 | Perfiles Ejecutar, Cobertura y Depurar de Testing | Requieren confianza. Un perfil restringido marca los casos seleccionados con un mensaje y no inicia el ejecutor. El puerto de procesos vuelve a comprobar la confianza. |
 | Preparar la GUI | Requiere confianza. Las ejecuciones del CLI lanzadas desde la extensión están protegidas antes del inicio; las pruebas que preparan el runtime gráfico también pasan por un puerto protegido. Abrir un archivo CLRS con código GUI no activa npm ni GTK. |
 | Crear proyectos CLI/GUI, exportar JavaScript o SVG e instalar instrucciones de Copilot CLI | Requieren confianza antes de abrir diálogos de destino, iniciar la generación, escribir archivos o tocar la configuración personal. La confirmación para instalar instrucciones sigue siendo independiente de la confianza. |
-| BROKER.95, operaciones del juego y llamadas a proveedores | Requieren confianza. La activación restringida no inicia la partida persistida, la conversación, la configuración ni la lectura de credenciales. Al conceder confianza se inicializa el estado local. El controlador comprueba la autorización de cada solicitud de panel y los puertos comprueban las llamadas al proveedor, incluidas las pruebas de conexión y las sondas locales. |
 
 Las restricciones de la paleta y los menús sólo sirven para comunicar la
 disponibilidad. El control efectivo lo realiza el Host con
 [WorkspaceCapabilities](../../extension/security/WorkspaceCapabilities.js),
 también ante invocaciones directas por comandos, DAP, Testing y Webviews.
 Las operaciones iniciadas de forma explícita pueden pedir consentimiento
-adicional. Otorgar confianza no envía código a un proveedor. BROKER.95 sólo lo
-envía como parte de operaciones que lo requieren y mantiene la selección del
-proveedor y sus credenciales separadas del Webview.
+adicional. Otorgar confianza no envía código a ningún servicio remoto.
 
 ## Qué aislamiento ofrece
 

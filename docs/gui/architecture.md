@@ -1400,10 +1400,8 @@ Esta especificación no define cambios funcionales en:
 - generador de diagramas de flujo;
 - analizador de costo;
 - analizador de complejidad;
-- BROKER.95;
 - marco de pruebas funcionales;
 - DAP;
-- modelo curricular;
 - Webviews existentes.
 
 La incorporación de GUI no autoriza a reestructurar esos subsistemas.

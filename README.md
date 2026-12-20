@@ -26,6 +26,24 @@ Si ya comenzaste y quieres saber cuál es el siguiente paso recomendado según t
 
 * **Paleta de comandos → `Abrir inicio contextual de CLRS`**
 
+## **Si jugaste BROKER.95 en una versión anterior**
+
+A partir de la versión 3.0.0, el videojuego BROKER.95 ya no forma parte de CLRS Kit Español: se distribuirá como una extensión independiente. Si instalaste la versión 2.2.0 o una anterior y jugaste BROKER.95, VS Code conserva los datos que guardó el juego. CLRS Kit 3.0.0 no los lee ni los modifica, así que se recomienda eliminarlos manualmente:
+
+1. **Revoca las claves de API** que hayas configurado en el juego desde el sitio de cada proveedor (por ejemplo, Groq, Gemini, DeepSeek, OpenAI u OpenRouter). Borrar la copia local no invalida una clave.
+2. **Cierra VS Code** y haz una copia de seguridad de su base de estado:
+
+   | Sistema | Ubicación |
+   |---------|-----------|
+   | Windows | `%APPDATA%\Code\User\globalStorage\state.vscdb` |
+   | macOS | `~/Library/Application Support/Code/User/globalStorage/state.vscdb` |
+   | Linux | `~/.config/Code/User/globalStorage/state.vscdb` |
+
+   En VS Code Insiders, la carpeta `Code` se llama `Code - Insiders`.
+3. **Abre la base con un editor de SQLite** y, en la tabla `ItemTable`, elimina:
+   * la fila con la clave `j-hernandez-dev.clrs-kit-esp`, que guarda la partida, la configuración y la conversación con CIPHER (`broker95.gameState`, `broker95.settings`, `broker95.conversation` y sus copias `.corrupt`);
+   * las filas cuya clave comienza con `secret://{"extensionId":"j-hernandez-dev.clrs-kit-esp"` y contiene `broker95.llm.credentials`, que guardan cifradas las claves de API.
+
 ## **Licencia (GPL versión 2.0)**
 
 Este proyecto es de código abierto y se distribuye bajo los términos de la licencia GPLv2. Puede ser modificado y distribuido libremente, siempre que se conserve el software resultante bajo la misma licencia. El código generado en JavaScript se distribuirá bajo su licencia correspondiente.
@@ -53,7 +71,6 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 10. [Análisis de complejidad](#analisis-complejidad)
 11. [Marco de pruebas funcionales](#marco-pruebas)
 12. [Generador de diagramas de flujo](#diagramas-flujo)
-13. [Videojuego BROKER.95](#broker95)
 
 ---
 
@@ -67,7 +84,6 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 | Mostrar/ocultar costo algorítmico | Muestra u oculta los costos algorítmicos del código activo. |
 | Mostrar informe de complejidad algorítmica | Abre informe de complejidad algorítmica del código activo. |
 | Mostrar diagrama de flujo | Abre visualizador de diagrama de flujo del código activo. |
-| Jugar BROKER.95 | Abre videojuego educativo conectado al código activo. |
 | Exportar diagrama de flujo SVG | Exporta el diagrama de flujo activo en formato SVG. |
 | Depurar código CLRS | Inicia la sesión DAP del código activo. |
 | Generar código JavaScript | Genera un proyecto JavaScript ejecutable y compilable, con perfil CLI o GUI según el programa. |
@@ -104,7 +120,7 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 - Autocompletado inteligente (IntelliSense) para variables visibles, parámetros, funciones, biblioteca estándar y palabras reservadas del lenguaje.
 - Vista de esquema (Outline), migas de pan (Breadcrumbs), navegación a definiciones (Code Navigation), búsqueda de referencias (Symbol Resolution) y renombrado seguro (Rename Symbol).
 - Información de cursor (Hover Information) y ayuda de parámetros (Inlay Hints).
-- Explorador de pruebas nativo para descubrir, ejecutar y depurar casos CLRS, con resultados, diferencias de salida y casos públicos del contrato activo de BROKER.95.
+- Explorador de pruebas nativo para descubrir, ejecutar y depurar casos CLRS, con resultados y diferencias de salida.
 - Explicación visual de fallos con entrada, resultado esperado, resultado obtenido y primera diferencia encontrada.
 - Explicación pedagógica de fallos para comprender de forma sencilla la causa probable de una diferencia.
 - Acciones rápidas para corregir errores inequívocos o consultar una orientación contextual.
@@ -121,7 +137,6 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 - Depurador DAP integrado con pausa y continuación (Continue), entrar (Step Into), pasar por encima (Step Over), salir (Step Out) y cancelación (Stop) controlada sobre la ejecución real.
 - Puntos de interrupción (Breakpoints) básicos, condicionales, por conteo de impactos, disparados y punto de registro (Logpoints) con expresiones CLRS.
 - Estado de depuración con pila de llamadas, parámetros, variables locales, variables globales y valores expandibles.
-- Videojuego educativo BROKER.95 (Entorno de aprendizaje gamificado para programación y algoritmia) con escena Kaplay, sistema de terminal simulada, sistema de contratos y economía, sistema de aprendizaje progresivo, sistema de estadísticas y sistema de configuración.
 
 ---
 
@@ -1675,8 +1690,6 @@ Para estas líneas de entrada, el programa debe producir estas líneas de salida
 
 Las pruebas de proyectos propios se escriben como datos declarativos en archivos `*.clrs-tests.json`. No necesitas programar funciones de prueba ni utilizar una biblioteca adicional: describes los casos y CLRS Kit se encarga de descubrirlos, ejecutarlos, compararlos y presentar sus resultados.
 
-En BROKER.95 no es necesario crear estos archivos para resolver un contrato. Sus casos públicos se proyectan automáticamente en el mismo panel y CIPHER conserva el contexto pedagógico del ejercicio. El formato declarativo está disponible principalmente para programas y ejercicios propios, donde mantener las pruebas como código facilita revisarlas, compartirlas y versionarlas.
-
 ## **Relación entre el programa y la prueba**
 
 Considera el programa `suma.clrs`:
@@ -2163,228 +2176,3 @@ El generador puede utilizarse principalmente para tres tareas:
 | **Documentar** | Exportar diagramas para reportes o proyectos       |
 
 El objetivo del generador no es sustituir la lectura del código, sino **hacer visible su estructura y su ejecución** de una forma más fácil de seguir.
-
----
-
-<a id="broker95"></a>
-
-# **🎮 Videojuego BROKER.95**
-
-**BROKER.95** es un videojuego educativo integrado en CLRS Kit Español.
-
-Su objetivo es convertir la práctica de programación en una experiencia basada en **contratos, progresión, recompensas, riesgo y aprendizaje**. El código continúa escribiéndose normalmente en el editor de Visual Studio Code. 
-
-Puedes abrirlo mediante:
-
-* **Paleta de comandos → `Jugar BROKER.95`**
-* El botón con icono de mando disponible en documentos `.clrs`
-
-## **CIPHER**
-
-Dentro del juego interactúas con **CIPHER**, una inteligencia artificial que participa como:
-
-* generador de contratos;
-* tutor durante la resolución;
-* asistente para dudas;
-* evaluador de entregas.
-
-CIPHER puede ayudarte a comprender errores y orientar tu solución, pero el progreso del juego depende de los resultados obtenidos al resolver los contratos. 
-
-## **Contratos**
-
-Los contratos representan problemas de programación que debes resolver utilizando CLRS.
-
-Cada contrato puede incluir:
-
-* descripción del problema;
-* requerimientos;
-* casos de prueba;
-* recompensa potencial;
-* nivel de riesgo.
-
-El flujo principal es:
-
-```text
-OBTENER CONTRATO
-       ↓
-ACEPTAR
-       ↓
-PROGRAMAR EN CLRS
-       ↓
-REVISAR
-       ↓
-ENTREGAR
-       ↓
-RESULTADO Y RECOMPENSA
-```
-
-Los contratos pueden abarcar desde ejercicios elementales hasta problemas algorítmicos más avanzados. 
-
-### **Riesgo y recompensa**
-
-Los contratos pueden tener diferentes niveles de riesgo:
-
-| Riesgo      | Enfoque general                  |
-| ----------- | -------------------------------- |
-| **Bajo**    | Problemas sencillos              |
-| **Medio**   | Mayor variedad de casos          |
-| **Alto**    | Soluciones más exigentes         |
-| **Extremo** | Problemas algorítmicos avanzados |
-
-Una mejor resolución puede producir una mayor recompensa.
-
-El juego también mantiene elementos como:
-
-* saldo;
-* alerta;
-* contratos completados;
-* contratos fallidos;
-* estadísticas;
-* progreso.
-
-## **Aprendizaje**
-
-BROKER.95 incluye un modo de aprendizaje estructurado en dos rutas:
-
-| Ruta             | Lecciones |
-| ---------------- | --------: |
-| **Programación** |        50 |
-| **Algoritmia**   |        57 |
-
-Programación está disponible desde el inicio.
-
-Algoritmia se desbloquea después de completar la ruta de Programación.
-
-### **Ruta de aprendizaje**
-
-Cada ruta se presenta como un recorrido progresivo formado por secciones y lecciones.
-
-Las lecciones pueden incluir:
-
-* objetivo;
-* explicación;
-* ejemplos en CLRS;
-* conceptos nuevos;
-* notas;
-* ejercicios prácticos.
-
-El progreso se conserva y las lecciones se desbloquean de forma secuencial.
-
-### **Ejercicios educativos**
-
-Desde una lección puedes solicitar un ejercicio relacionado con los conocimientos estudiados hasta ese momento.
-
-Los ejercicios:
-
-* mantienen una dificultad reducida;
-* utilizan conocimientos ya introducidos;
-* evitan conceptos futuros;
-* se evalúan principalmente por su funcionamiento;
-* pueden recomendar herramientas de CLRS como apoyo, pero nunca exigirlas.
-
-## **Ayuda durante un contrato**
-
-BROKER.95 dispone de varias formas de interactuar con CIPHER.
-
-| Comando              | Función                                                  |
-| -------------------- | -------------------------------------------------------- |
-| `ai -review`         | Revisa tu solución y proporciona orientación             |
-| `ai -ask [pregunta]` | Permite hacer una pregunta sobre el contrato y tu código |
-| `ai -push`           | Entrega la solución para su evaluación                   |
-
-`ai -ask` está pensado para resolver dudas sin entregar ni evaluar todavía el contrato. 
-
-## **Terminal de BROKER.95**
-
-El juego incluye una terminal propia para administrar contratos. 
-
-Algunos comandos principales son:
-
-| Comando         | Acción                                 |
-| --------------- | -------------------------------------- |
-| `ai -gameinfo`  | Explica cómo funciona BROKER.95        |
-| `ai -new`       | Solicita un nuevo contrato             |
-| `ai -get`       | Muestra los contratos disponibles      |
-| `ai -read <id>` | Consulta un contrato                   |
-| `ai -set <id>`  | Acepta un contrato                     |
-| `ai -review`    | Solicita una revisión                  |
-| `ai -ask`       | Pregunta a CIPHER                      |
-| `ai -push`      | Entrega la solución                    |
-| `ai -info`      | Muestra el estado actual de la partida |
-
-Si el usuario no tiene experiencia en el uso de una terminal de comandos, se proporciona un acercamiento muy básico e intuitivo para que consiga familiarizarse con este tipo de sistema.
-
-## **El código sigue en Visual Studio Code**
-
-BROKER.95 no incluye un editor de código independiente.
-
-Los programas se escriben directamente en archivos `.clrs` utilizando el editor habitual de Visual Studio Code.
-
-Esto permite utilizar junto al juego las demás herramientas de CLRS Kit Español, como:
-
-* diagnósticos;
-* ejecución;
-* depuración;
-* diagramas de flujo;
-* análisis algorítmico.
-
-BROKER.95 funciona como una **capa de práctica y aprendizaje alrededor del entorno normal de CLRS**, no como un sustituto del editor. 
-
-## **Modelos de IA**
-
-CIPHER puede utilizar diferentes proveedores de IA o un modelo local.
-
-Entre las opciones disponibles se encuentran:
-
-* OpenAI;
-* Groq;
-* Gemini;
-* DeepSeek;
-* xAI;
-* Together AI;
-* Z.AI;
-* Hugging Face;
-* OpenRouter;
-* Ollama local;
-* LM Studio local.
-
-La configuración se realiza desde el propio panel de BROKER.95.
-
-Tus claves de acceso se guardan de forma segura en tu sistema. La extensión sólo las utiliza para conectarse al proveedor que elijas; no las publica ni las comparte con otros proveedores. Si eliges un proveedor remoto, tus consultas y el código necesario para ayudarte se envían a ese proveedor.
-
-Se recomienda ampliamente un modelo **igual o superior a 7B de parámetros** para una experiencia rápida y respuestas precisas.
-
-## **Progreso persistente**
-
-La partida conserva automáticamente información como:
-
-* dinero;
-* alerta;
-* contratos;
-* estadísticas;
-* progreso educativo;
-* mejores resultados.
-
-El progreso de Programación y Algoritmia se mantiene de forma independiente. 
-
-## **Objetivo de BROKER.95**
-
-BROKER.95 busca transformar la práctica repetida de programación en una experiencia más motivadora mediante:
-
-```text
-APRENDER
-   ↓
-RECIBIR UN RETO
-   ↓
-PROGRAMAR
-   ↓
-COMPROBAR
-   ↓
-RECIBIR RETROALIMENTACIÓN
-   ↓
-MEJORAR
-   ↓
-PROGRESAR
-```
-
-La idea central no es sustituir el aprendizaje tradicional, sino ofrecer un entorno donde **practicar programación y algoritmia mediante problemas concretos, progresión y retroalimentación continua**.

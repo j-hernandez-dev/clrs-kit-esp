@@ -61,7 +61,6 @@ const CONTENT = [
 // Palabras de la interfaz que coinciden con un nombre de la biblioteca en
 // PascalCase pero no lo nombran: la etiqueta «Entrada» de un formulario.
 const INTERFACE_LABELS = new Map([
-    ["frontend/src/broker95/panels/Broker95ContractPanel.jsx", ["Entrada"]],
     ["frontend/src/editor/DiagramInsertionEditorModel.js", ["Entrada"]]
 ]);
 

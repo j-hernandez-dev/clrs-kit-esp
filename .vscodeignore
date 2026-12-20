@@ -23,3 +23,5 @@ eslint.config.mjs
 jsconfig.json
 tsconfig.architecture.json
 package-lock.json
+# Sólo para el inicio guiado de la 2.2.0, que la carga desde GitHub; no se distribuye.
+extension/images/screenshots/start/start-broker95.png

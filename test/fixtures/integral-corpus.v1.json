@@ -113,15 +113,6 @@
       ]
     },
     {
-      "id": "broker95",
-      "name": "BROKER.95",
-      "tests": [
-        "test/broker95.acceptance.corpus.test.js",
-        "test/broker95.learning.corpus.test.js",
-        "test/broker95.providers.corpus.test.js"
-      ]
-    },
-    {
       "id": "diagram",
       "name": "Diagramador",
       "tests": [

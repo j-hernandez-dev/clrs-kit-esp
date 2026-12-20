@@ -12,25 +12,21 @@ El repositorio contiene pruebas `*.test.js`, fixtures CLRS y corpus JSON version
 
 | Capa de validación | Cobertura principal |
 |---|---|
-| Unitarias Node | Dominio, lenguaje, compilación, pruebas CLRS, complejidad, diagrama y BROKER.95. |
-| Corpus versionados | Aceptación BROKER.95, proveedores y resiliencia, aprendizaje multirruta, edición estructural del diagrama, literales de arreglo y exportación portable. |
+| Unitarias Node | Dominio, lenguaje, compilación, pruebas CLRS, complejidad y diagrama. |
+| Corpus versionados | Edición estructural del diagrama, literales de arreglo, GUI y exportación portable. |
 | Extension Host | Activación real, comandos, proveedores, Testing API, terminal, Webviews y DAP. |
-| Build frontend | Compilación reproducible de React, Mermaid, KaTeX y Kaplay. |
+| Build frontend | Compilación reproducible de React, Mermaid y KaTeX. |
 
-`test/fixtures/integral-corpus.v1.json` funciona como matriz de cierre: cada área obligatoria referencia pruebas existentes y no duplicadas. La validación exige parser y semántica, ejecución, pruebas, comparación, depuración, cobertura, acciones rápidas, jerarquía de llamadas, BROKER.95, diagramador, literales de arreglo, exportación portable y regresiones multiplataforma. `test/fixtures/array-literals-corpus.v1.json` detalla la trazabilidad de esta última capacidad del lenguaje desde el contrato del AST hasta complejidad y BROKER.95; `test/fixtures/gui/portable-export-corpus.v1.json` delimita por separado las comprobaciones reproducibles del generador portable y los smoke tests nativos. Ambas pruebas de corpus verifican además que sus evidencias formen parte de un comando ejecutado por el release.
+`test/fixtures/integral-corpus.v1.json` funciona como matriz de cierre: cada área obligatoria referencia pruebas existentes y no duplicadas. La validación exige parser y semántica, ejecución, pruebas, comparación, depuración, cobertura, acciones rápidas, jerarquía de llamadas, diagramador, literales de arreglo, exportación portable y regresiones multiplataforma. `test/fixtures/array-literals-corpus.v1.json` detalla la trazabilidad de esta última capacidad del lenguaje desde el contrato del AST hasta complejidad; `test/fixtures/gui/portable-export-corpus.v1.json` delimita por separado las comprobaciones reproducibles del generador portable y los smoke tests nativos. Ambas pruebas de corpus verifican además que sus evidencias formen parte de un comando ejecutado por el release.
 
 ### Comandos principales
-
-El cierre de proveedores de 1.7.5 añade `test/fixtures/broker95-providers-corpus.v1.json`: referencia los once proveedores y ocho áreas (contrato/routing, seguridad/persistencia, transporte compatible, descubrimiento local, experiencia educativa, resiliencia, autoridad del dominio y composición). `test/broker95.providers.corpus.test.js` recorre los scripts desde `release:check`, incluyendo prehooks, y rechaza evidencias que existan pero no se ejecuten en el cierre. Además prueba el registro real junto con cada uno de los seis adaptadores nuevos, sus seis operaciones, recuperación transitoria, fallos definitivos, UTF-8 fragmentado, interrupción, cancelación y timeout durante la lectura HTTP/SSE.
-
-Estas pruebas utilizan respuestas HTTP/SSE simuladas, sin claves reales ni gasto en APIs. Cubren el comportamiento de la extensión, no certifican la disponibilidad actual de todos los modelos o cuentas remotas. La validación de un proveedor concreto se completa mediante **Probar conexión** con la configuración del usuario.
 
 | Comando | Alcance |
 |---|---|
 | `npm run lint` | ESLint sobre código fuente y pruebas. |
 | `npm run check:architecture` | Límites del grafo, ciclos, compatibilidad del navegador y corpus de infracciones. Incluye los tipos de contratos. |
 | `npm run typecheck:contracts` | Comprobación estricta e incremental de contratos JSDoc, sin emitir código. |
-| `npm run test:trust` | Política de capacidades, cambios de confianza, confirmación de escrituras y rechazo de mensajes BROKER.95. |
+| `npm run test:trust` | Política de capacidades, cambios de confianza y confirmación de escrituras. |
 | `npm run pretest:unit` | Núcleo del lenguaje, snapshots, aislamiento de procesos, lock portable y bootstrap GUI. |
 | `npm run test:unit` | Suite Node principal. |
 | `npm run test:webview:chromium -- "<ruta absoluta a Edge o Chromium>"` | Ensayo opt-in con perfil temporal: renderizado real del diagrama, texto no confiable y validación del SVG exportado. |
@@ -50,18 +46,6 @@ Estas pruebas utilizan respuestas HTTP/SSE simuladas, sin claves reales ni gasto
 | `npm run test:gui:portable-install:native` | Ensayo opt-in con npm y GTK reales: `npm ci`, binding autorizado, CLI de `pkg` disponible y `npm start` sobre el entry normal. |
 | `npm run test:gui:portable-build:native` | Smoke test opt-in por host: build `pkg`, ejecutable aislado, extracción inicial de GTK y reutilización byte a byte en el segundo arranque. |
 | `npm run test:terminal` | Presentación CLI, procesos reales con E/S, diagnósticos, reloj monotónico y progreso GUI. |
-| `npm run test:broker95:learning` | Dominio, UI y flujos completos de Aprendizaje. |
-| `npm run test:broker95:learning:corpus` | Corpus multirruta enfocado. |
-| `npm run test:broker95:corpus` | Corpus de aceptación general del juego. |
-| `npm run test:broker95:providers` | Contrato, registro/routing, experiencia educativa y corpus integral de proveedores. |
-| `npm run test:broker95:gemini` | Adaptador Gemini. |
-| `npm run test:broker95:deepseek` | Adaptador DeepSeek. |
-| `npm run test:broker95:ollama` | Adaptador Ollama. |
-| `npm run test:broker95:openai` | Adaptador OpenAI. |
-| `npm run test:broker95:openai-compatible` | Transporte común de los seis adaptadores nuevos. |
-| `npm run test:broker95:remote-compatible` | Perfiles remotos, sondas, routing, límites y errores. |
-| `npm run test:broker95:lmstudio` | Descubrimiento de modelos y seguridad local. |
-| `npm run test:broker95:resilience` | Reintentos y clasificación de fallos. |
 | `npm run test:trajectory` | Trayectorias de ciclos. |
 | `npm run test:complexity:reference` | Catálogo de referencia del analizador de complejidad: orden esperado frente a la ejecución medida, afirmaciones falsas y línea base. |
 | `npm run report:complexity-reference` | Tablero del catálogo de referencia; con `-- --write-baseline` regenera la línea base. |
@@ -95,7 +79,7 @@ o de los streams TTY simulados.
 - **Solidez:** contraejemplos para evitar clasificaciones asintóticas incorrectas.
 - **Corpus:** escenarios versionados que cruzan varias capas reales.
 - **Extension Host:** activación, comandos, diagnósticos, artefactos y DAP dentro de VS Code.
-- **Testing API:** descubrimiento, selección, exclusión, ejecución, presentación, depuración y reconciliación del contrato BROKER.95 activo.
+- **Testing API:** descubrimiento, selección, exclusión, ejecución, presentación, depuración y reconciliación de fuentes externas de casos.
 
 `.vscode-test.mjs` utiliza una instalación local de VS Code cuando la encuentra o descarga/usa la estable gestionada por `@vscode/test-electron`. Puede forzarse una instalación mediante `VSCODE_EXECUTABLE_PATH`.
 

@@ -5,7 +5,6 @@ import {
     createVisualizationMessage, decodeVisualizationMessage, WebviewDirection, WebviewMode, WebviewProtocolError,
     MAX_DIAGRAM_SVG_UNITS
 } from "../src/api/shared/webview.js";
-import { createBrokerWebviewMessage, parseBrokerWebviewMessage } from "../src/api/shared/broker95-protocol.js";
 import { createVSCodeWebviewPanel } from "../extension/adapters/VSCodeWebviewPanel.js";
 import { VSCodeDiagramHost, DiagramDocumentSession } from "../extension/adapters/VSCodeDiagramHost.js";
 import { DiagramCommandController } from "../extension/controllers/DiagramCommandController.js";
@@ -42,7 +41,7 @@ test("la versión y dirección de cada vista se comprueban antes de aceptar sus 
         intent: { schemaVersion: 1, operation: "insert-code", identityId: "x", figure: "assignment", values: {} } }), WebviewProtocolError);
 });
 
-test("el presupuesto se aplica a textos largos, grafos profundos y mensajes v8 sin registrar contenido", () => {
+test("el presupuesto se aplica a textos largos y grafos profundos sin registrar contenido", () => {
     const valid = encode({ type: "svg", requestId: "ticket-1", documentVersion: 1, svg: svg("") });
     assert.throws(() => decodeVisualizationMessage(DIAGRAM, REQUEST, {
         ...valid, payload: { ...valid.payload, svg: "x".repeat(MAX_DIAGRAM_SVG_UNITS + 1025) }
@@ -50,10 +49,6 @@ test("el presupuesto se aplica a textos largos, grafos profundos y mensajes v8 s
     const report = { kind: "complexity-report", document: { version: 1 }, functions: [] };
     report.loop = report;
     assert.throws(() => emit({ type: "complexity-report", report, selectedFunctionId: null, documentVersion: 1 }, REPORT), { code: "WEBVIEW_SIZE" });
-    const broker = createBrokerWebviewMessage({ type: "settings/set-api-key", requestId: "request-1", payload: { apiKey: "valid-key" } });
-    assert.equal(broker.protocolVersion, 8);
-    assert.throws(() => parseBrokerWebviewMessage({ ...broker, payload: { apiKey: "sentinel".repeat(10000) } }), error =>
-        error.code === "BROKER95_PROTOCOL_PAYLOAD_SIZE" && !String(error).includes("sentinel"));
 });
 
 test("el puerto sólo recibe mensajes de su panel vivo y limita volumen incluso si son inválidos", async () => {

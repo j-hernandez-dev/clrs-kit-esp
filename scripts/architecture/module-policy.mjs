@@ -3,7 +3,6 @@
 export const coreDependencies = {
     application: ["compiler", "errors", "infrastructure"],
     ast: ["errors"],
-    broker95: ["application", "ast", "errors", "semantic", "standard-library", "testing", "webview"],
     "call-graph": [],
     compiler: ["application", "ast", "complex", "errors", "infrastructure", "language", "lexer", "runtime", "semantic", "standard-library"],
     complex: ["ast", "call-graph", "errors", "language", "semantic", "standard-library"],
@@ -31,18 +30,14 @@ export const apiEntries = {
     "src/api/shared/diagnostics.js": ["errors"],
     "src/api/shared/visualization.js": ["application", "diagram", "errors", "runtime"],
     "src/api/shared/webview.js": ["webview"],
-    "src/api/shared/broker95.js": ["broker95"],
-    "src/api/shared/broker95-protocol.js": ["broker95"],
     "src/api/host/language.js": ["language", "semantic"],
     "src/api/host/analysis.js": ["application", "complex"],
     "src/api/host/execution.js": ["application", "compiler", "infrastructure", "performance", "runtime"],
     "src/api/host/testing.js": ["runtime", "testing"],
     "src/api/host/visualization.js": ["diagram", "errors"],
-    "src/api/host/broker95.js": ["broker95"],
-    "src/api/host/broker95-llm.js": ["broker95"],
     "src/api/host/copilot.js": ["copilot"]
 };
 
 export const approvedBrowserPackages = [
-    "chart.js", "chevrotain", "kaplay", "katex", "mermaid", "react", "react-dom", "svg-pan-zoom"
+    "chart.js", "chevrotain", "katex", "mermaid", "react", "react-dom", "svg-pan-zoom"
 ];

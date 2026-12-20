@@ -27,25 +27,17 @@ const ComplexityReportApp = lazy(
         "./report/ComplexityReportApp.jsx"
     )
 );
-const Broker95App = lazy(
-    () => import(
-        "./broker95/Broker95App.jsx"
-    )
-);
 
 const content = {
     "complexity-report": (
         <ComplexityReportApp />
-    ),
-    broker95: <Broker95App />
+    )
 }[webviewMode] ?? (
     <DiagramApp />
 );
-const loadingLabel = webviewMode === "broker95"
-    ? "Cargando BROKER.95…"
-    : webviewMode === "complexity-report"
-        ? "Cargando informe de complejidad…"
-        : "Cargando diagrama…";
+const loadingLabel = webviewMode === "complexity-report"
+    ? "Cargando informe de complejidad…"
+    : "Cargando diagrama…";
 
 ReactDOM.createRoot(
     document.getElementById("app")

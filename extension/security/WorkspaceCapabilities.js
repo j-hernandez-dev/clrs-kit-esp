@@ -9,9 +9,7 @@ export const WorkspaceCapability = Object.freeze({
     PREPARE_GUI: "prepare-gui",
     WRITE_FILES: "write-files",
     EDIT_DIAGRAM_SOURCE: "edit-diagram-source",
-    WRITE_PERSONAL_CONFIGURATION: "write-personal-configuration",
-    USE_BROKER: "use-broker",
-    USE_LLM_PROVIDER: "use-llm-provider"
+    WRITE_PERSONAL_CONFIGURATION: "write-personal-configuration"
 });
 
 const actions = {
@@ -21,9 +19,7 @@ const actions = {
     [WorkspaceCapability.PREPARE_GUI]: "preparar el entorno gráfico de CLRS",
     [WorkspaceCapability.WRITE_FILES]: "guardar o generar archivos desde CLRS",
     [WorkspaceCapability.EDIT_DIAGRAM_SOURCE]: "modificar el programa desde el diagrama",
-    [WorkspaceCapability.WRITE_PERSONAL_CONFIGURATION]: "instalar instrucciones personales para Copilot CLI",
-    [WorkspaceCapability.USE_BROKER]: "usar BROKER.95",
-    [WorkspaceCapability.USE_LLM_PROVIDER]: "conectar con un proveedor de modelos desde BROKER.95"
+    [WorkspaceCapability.WRITE_PERSONAL_CONFIGURATION]: "instalar instrucciones personales para Copilot CLI"
 };
 
 /** La decisión se toma en el Host y se consulta de nuevo antes de cada acción. */

@@ -69,7 +69,7 @@ export const CLRS_TEST_COMPARISON_LABELS =
 
 /**
  * Valida el oráculo según el comparador seleccionado. Esta validación vive en
- * el dominio neutral para que el Explorador de pruebas y BROKER.95 compartan
+ * el dominio neutral para que el Explorador de pruebas y las fuentes externas compartan
  * exactamente la misma interpretación de números, JSON, arreglos y regex.
  */
 export function validateCLRSTestExpectationFormat(

@@ -20,7 +20,6 @@ const COMMANDS = Object.freeze({
     RUN: "CLRS.runCode",
     DIAGRAM: "CLRS.toggleDiagram",
     DEBUG: "CLRS.debugCode",
-    BROKER: "CLRS.playBroker95",
     TESTING: "workbench.view.testing.focus"
 });
 
@@ -81,12 +80,7 @@ export function resolveCLRSContextualStart(
                         "$(new-file) Crear suite de pruebas CLRS",
                         "Prepara un caso declarativo para el programa.",
                         COMMANDS.CREATE_SUITE
-                    ),
-                command(
-                    "$(game) Abrir BROKER.95",
-                    "Practica con contratos o continúa en Aprendizaje.",
-                    COMMANDS.BROKER
-                )
+                    )
             ]
         );
     }

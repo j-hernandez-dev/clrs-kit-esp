@@ -177,37 +177,6 @@ test("el análisis de costo no usa la presentación y el informe no vuelve a ana
     assert.ok(!violations.some(v => v.rule === "cost-report-consumer" && v.file.endsWith("/Report.js")));
 });
 
-test("el navegador no puede alcanzar transiciones ni persistencia de BROKER.95 a través de una proyección", async t => {
-    const { violations } = await scenario(t, {
-        "frontend/src/BrokerView.jsx": 'import "../../src/api/shared/broker95-protocol.js";',
-        "src/api/shared/broker95-protocol.js": 'export { publicState } from "../../broker95/protocol/PublicState.js";',
-        "src/broker95/protocol/PublicState.js": 'import "../core/Rules.js"; import "../application/BrokerGameSession.js"; export const publicState = {};',
-        "src/broker95/core/Rules.js": "export {};",
-        "src/broker95/application/BrokerGameSession.js": 'import "../persistence/GameStore.js";',
-        "src/broker95/persistence/GameStore.js": "export {};"
-    });
-    assert.match(expectViolation(violations, "browser-broker-authority", "src/broker95/protocol/PublicState.js").message,
-        /broker95-protocol\.js → src\/broker95\/protocol\/PublicState\.js/u);
-    expectViolation(violations, "browser-broker-authority", "src/broker95/application/BrokerGameSession.js");
-    assert.equal(violations.filter(value => value.rule === "browser-broker-authority").length, 2);
-});
-
-test("CIPHER, la partida y el Webview no pueden acceder directamente al transporte o al prompt privado", async t => {
-    const { violations } = await scenario(t, {
-        "src/api/shared/broker95-protocol.js": 'export { prompt } from "../../broker95/llm/BrokerLLMPrompt.js";',
-        "src/broker95/llm/BrokerLLMPrompt.js": 'export const prompt = "";',
-        "extension/broker95/BrokerGameMessageHandler.js": 'import "./BrokerCipherMessageHandler.js";',
-        "extension/broker95/BrokerCipherMessageHandler.js": 'import "../adapters/OllamaBroker95LLMAdapter.js";',
-        "extension/composition/registerBrokerProviderAdapters.js": 'import "../adapters/OllamaBroker95LLMAdapter.js";',
-        "extension/adapters/OllamaBroker95LLMAdapter.js": "export {};"
-    });
-    expectViolation(violations, "browser-broker-authority", "src/api/shared/broker95-protocol.js");
-    expectViolation(violations, "broker-message-ports", "extension/broker95/BrokerGameMessageHandler.js");
-    expectViolation(violations, "broker-message-ports", "extension/broker95/BrokerCipherMessageHandler.js");
-    expectViolation(violations, "broker-provider-composition", "extension/broker95/BrokerCipherMessageHandler.js");
-    assert.ok(!violations.some(value => value.file === "extension/composition/registerBrokerProviderAdapters.js"));
-});
-
 test("el emisor no puede escribir ni lanzar procesos, directa o indirectamente", async t => {
     const { violations } = await scenario(t, {
         "src/compiler/JavaScriptGenerator.js": 'import "node:fs/promises"; import "./gui/Assembly.js";',

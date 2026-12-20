@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { DisposableStore } from "../extension/application/DisposableStore.js";
-import { BrokerCLRSTestIntegration } from "../extension/testing/BrokerCLRSTestIntegration.js";
 import { CLRSTestDiscoveryController } from "../extension/testing/CLRSTestDiscoveryController.js";
 import { CLRSTestWorkspaceEventKind, VSCodeCLRSTestWorkspace } from "../extension/testing/VSCodeCLRSTestWorkspace.js";
 
@@ -50,30 +49,6 @@ test("crear los observadores de pruebas es reversible si falla el segundo", () =
     assert.equal(disposed, 1);
 });
 
-test("cerrar una integración BROKER durante el arranque no abre una suscripción tardía", async () => {
-    const load = Promise.withResolvers();
-    let opened = 0;
-    let closed = 0;
-    const integration = new BrokerCLRSTestIntegration({
-        gameSession: {
-            initialize: () => load.promise,
-            subscribe() {
-                opened += 1;
-                return { dispose() { closed += 1; } };
-            },
-            getState: () => assert.fail("No se consulta una partida cerrada.")
-        },
-        documentHost: { getActiveDocumentReference() {} },
-        executor: { execute() {} }
-    });
-    const ready = integration.start();
-    integration.dispose();
-    load.resolve();
-    assert.deepEqual((await ready).roots, []);
-    assert.equal(integration.gameSubscription, null);
-    assert.equal(opened, 1);
-    assert.equal(closed, 1);
-});
 
 test("un descubrimiento externo pendiente no repuebla el explorador después de desactivar", async () => {
     const load = Promise.withResolvers();
