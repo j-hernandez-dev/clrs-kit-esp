@@ -20,7 +20,7 @@ const SOURCE = [
     "    retornar n",
     "DOBLE(x)",
     "    retornar BASE(x) + BASE(x)",
-    "PRINCIPAL()",
+    "Principal()",
     "    resultado = DOBLE(2)"
 ].join("\n");
 

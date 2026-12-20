@@ -117,15 +117,15 @@ test("GUI callbacks: vida pendiente tras cerrar ventana, errores localizados y s
     const session = await Function(`return (${getGuiRuntimeFactorySource()})`)()(native.binding, { invokeCallback: invokeGuiCallback });
     t.after(() => session.dispose());
     const call = (name, ...args) => session.invoke(name, args);
-    call("VENTANA", "v", ""); call("BOTON", "b", "Acción"); call("CONTENER", "v", "b");
+    call("Ventana", "v", ""); call("Boton", "b", "Acción"); call("Contener", "v", "b");
     let resume, entered;
     const started = new Promise(resolve => { entered = resolve; });
     const gate = new Promise(resolve => { resume = resolve; });
     const error = new Error("Fallo del programa");
     const location = { line: 17, column: 3 };
-    call("CONECTAR", "b", "clic", createGuiCallbackReference(async () => { entered(); await gate; throw error; }, false, location));
+    call("Conectar", "b", "clic", createGuiCallbackReference(async () => { entered(); await gate; throw error; }, false, location));
     native.all[1].emit("clicked"); await started;
-    call("CERRAR", "v");
+    call("Cerrar", "v");
     let ended = false;
     const idle = session.waitForIdle(); idle.then(() => { ended = true; }, () => { ended = true; });
     await Promise.resolve(); assert.equal(ended, false);

@@ -2,6 +2,7 @@ import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { comparisonFor, semanticGuard, unwrapGroup } from "../ir/SemanticExpression.js";
 import { fullSize, id, isCell, lengthArgument, num, range } from "./StateSpaceFacts.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 function clipped(expr, operation, cell) {
     if (expr?.type !== T.FUNCTION_CALL || expr.identifier.name !== operation) return null;
@@ -54,13 +55,13 @@ export function dataBand(outer, facts) {
     const interval = range(loop);
     if (!interval || interval.index === rows.index) return null;
     const { low, high } = interval;
-    const from = clipped(low, "MAX", cell);
-    const to = clipped(high, "MIN", cell);
+    const from = clipped(low, S.MAXIMUM, cell);
+    const to = clipped(high, S.MINIMUM, cell);
     const suffix = cell(low) || num(from) === 0 || num(from) === 1;
     if (!suffix && (num(low) !== 0 || !(to || cell(high)))) return null;
     const bound = id(suffix ? high : to);
     // Un dato sin recortar puede recibir su cota de la rama. No sustituir
-    // por ella un extremo diferente (p. ej., W² o MIN(P[i], 2)).
+    // por ella un extremo diferente (p. ej., W² o Minimo(P[i], 2)).
     if (!bound && (suffix || to)) return null;
     const guard = branch?.condition;
     const known = constraints(guard, cell, bound);

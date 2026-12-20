@@ -39,9 +39,9 @@ test("codifica tipos y modificadores según la leyenda de VS Code", () => {
             }
         });
     const document = createDocument([
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
-        "    dato = dato + LONG(\"a\")"
+        "    dato = dato + Longitud(\"a\")"
     ].join("\n"));
     const result =
         provider

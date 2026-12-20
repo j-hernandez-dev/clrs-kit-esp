@@ -4,6 +4,7 @@ import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { assignedVariables } from "../scenario/FactContext.js";
 import { SymbolicValueResolver } from "../iteration/SymbolicValueResolver.js";
 import { addAffine, affineFromCostExpression, lengthSymbol, scaleAffine } from "./AffineExpression.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 const EPSILON = 1e-9;
 const MAX_REPLAYED_PATHS = 32;
@@ -48,7 +49,7 @@ export function inferIndexGrowthMeasure({
     );
 
     // La cota es otro parámetro escalar o la longitud de un arreglo que la
-    // función no alarga (`m < LONG(A)`).
+    // función no alarga (`m < Longitud(A)`).
     const bounds = [
         ...scalars.map(name => ({ name, array: null })),
         ...stableArrays.map(array => ({ name: lengthSymbol(array), array }))
@@ -128,7 +129,7 @@ export function indexGrowthRelation(measure) {
 export function indexGrowthExpression(measure) {
     const bound = measure.boundArray == null
         ? Cost.symbol(measure.bound)
-        : Cost.call("LONG", [Cost.symbol(measure.boundArray)]);
+        : Cost.call(S.LENGTH, [Cost.symbol(measure.boundArray)]);
 
     return Cost.quotient(
         Cost.sum([bound, Cost.constant(1)]),

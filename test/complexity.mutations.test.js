@@ -4,11 +4,11 @@ import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
 import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js";
 
 function fixture({
-    setup = [], bound = "LONG(A)", body = ["B[n * n - 1] = 0"], helper = [],
+    setup = [], bound = "Longitud(A)", body = ["B[n * n - 1] = 0"], helper = [],
     header = "mientras i < " + bound, after = [], step = ["i = i + 1"]
 } = {}) {
     return [
-        ...helper, "F(A[])", "    n = LONG(A)", "    B = A",
+        ...helper, "F(A[])", "    n = Longitud(A)", "    B = A",
         ...setup.map(s => "    " + s), "    i = 0", "    " + header,
         ...[...body, ...step].map(s => "        " + s),
         ...after.map(s => "    " + s), "    retornar i"
@@ -54,26 +54,26 @@ test("una extensión fija actualiza conteo, trayectoria, invariante y costo del 
 
 test("la estabilización se obtiene de los índices, no del nombre, exponente o forma del ciclo", () => {
     exact(fixture({ setup: ["lim = n * n", "C = B"], body: ["C[lim - 1] = i"] }), "n^2");
-    exact(fixture({ header: "mientras LONG(B) > i", body: ["A[n ^ 3 - 1] = 1"] }), "n^3");
-    exact(fixture({ header: "para i = 0 hasta LONG(A) - 1", step: [] }), "n^2");
+    exact(fixture({ header: "mientras Longitud(B) > i", body: ["A[n ^ 3 - 1] = 1"] }), "n^3");
+    exact(fixture({ header: "para i = 0 hasta Longitud(A) - 1", step: [] }), "n^2");
     exact(fixture({ body: ["B[n * n - 1] = 0", "A[2 * n - 1] = i"] }), "n^2");
     exact(fixture({ body: ["B[2 * n - 1] = 0"] }), "n");
 });
 
 test("una medida capturada se distingue de una consulta nueva y de una captura posterior", () => {
-    const setup = ["B[n * n - 1] = 0", "m = LONG(A)"];
+    const setup = ["B[n * n - 1] = 0", "m = Longitud(A)"];
     const body = ["escribir i"];
     exact(fixture({ bound: "n" }), "n");
     exact(fixture({ setup, body, bound: "n" }), "n");
     exact(fixture({ setup, body }), "n^2");
     exact(fixture({ setup, body, bound: "m" }), "n^2");
-    // COPIA tiene un costo propio. El hecho que debe mantenerse es la
+    // Copiar tiene un costo propio. El hecho que debe mantenerse es la
     // estabilidad de la guarda, independientemente del costo del llamado.
-    const copy = fixture({ setup: ["B = COPIA(A)"] });
+    const copy = fixture({ setup: ["B = Copiar(A)"] });
     const [loop] = analyze(copy).loops;
     assert.equal(loop.termination.guaranteed, true);
     assert.equal(loop.code, null);
-    assert.equal(loop.transition.bound.name, "LONG");
+    assert.equal(loop.transition.bound.name, "Longitud");
     exact(copy.replace(/\bn\b/gu, "largo"), "n");
     exact(fixture({ setup: ["B = []"] }), "n");
 });
@@ -108,31 +108,31 @@ test("una llamada sobre la fila compartida de una matriz no se confunde con otra
     unstable(fixture({ setup, helper, body: ["PON(M, i + 1)"] }));
     unstable(fixture({
         setup, helper: [...helper, "OTRA(X[][], k)", "    PON(X, k)"],
-        body: ["OTRA(M, LONG(A))"]
+        body: ["OTRA(M, Longitud(A))"]
     }));
 });
 
 test("crecimiento recurrente, efectos mixtos e incertidumbre no justifican una cota fija", () => {
     for (const body of [
-        ["B[LONG(A)] = i"], ["B[LONG(B) * LONG(B) - 1] = i"], ["B[n*n-1] = i", "n = n + 1"],
-        ["AGREGA(B, 0)"], ["B[n*n-1] = 0", "AGREGA(B, 0)"], ["ELIM(B, 0)"], ["INSER(B, 0, 1)"],
+        ["B[Longitud(A)] = i"], ["B[Longitud(B) * Longitud(B) - 1] = i"], ["B[n*n-1] = i", "n = n + 1"],
+        ["Agregar(B, 0)"], ["B[n*n-1] = 0", "Agregar(B, 0)"], ["Eliminar(B, 0)"], ["Insertar(B, 0, 1)"],
         ["si A[0] > 0", "    B[n*n-1] = i"], ["leer B[i]"]
     ]) unstable(fixture({ body }));
     unstable(fixture({ setup: ["si A[0] > 0", "    B = []"] }));
 });
 
 test("un ciclo anidado no hereda la longitud anterior a una escritura en otra vuelta", () => {
-    const inner = ["para j = 0 hasta LONG(A) - 1", "    escribir j"];
+    const inner = ["para j = 0 hasta Longitud(A) - 1", "    escribir j"];
     const write = "B[n*n-1] = 0";
     exact(fixture({ body: [write, ...inner] }), "n^4");
     unstable(fixture({ body: [...inner, write] }));
 });
 
 test("la poscondición actualiza el contador y los alias, pero no la captura anterior", () => {
-    for (const bound of ["i", "LONG(A)", "LONG(B)", "n"]) {
+    for (const bound of ["i", "Longitud(A)", "Longitud(B)", "n"]) {
         const after = ["j = 0", "mientras j < " + bound, "    j = j + 1"];
         const [first, next] = exact(fixture({ after }), "n^2").loops;
-        if (bound === "n") assert.equal(next.transition.bound.name, "LONG");
+        if (bound === "n") assert.equal(next.transition.bound.name, "Longitud");
         else assert.deepEqual(next.iterations, first.iterations, bound);
     }
     unstable(fixture({ setup: ["si A[0] > 0", "    B[n*n-1] = 0"], body: ["escribir i"] }));
@@ -141,7 +141,7 @@ test("la poscondición actualiza el contador y los alias, pero no la captura ant
 test("un recorrido descendente conserva la longitud sólo si cada vuelta preserva la cota", () => {
     // Semilla 175: la escritura en el índice descendente ya está en rango.
     const setup = [
-        "para k = LONG(A) - 1 bajando 1",
+        "para k = Longitud(A) - 1 bajando 1",
         "    si A[k] > A[0]",
         "        t = A[k]",
         "        A[k] = A[0]",
@@ -151,5 +151,5 @@ test("un recorrido descendente conserva la longitud sólo si cada vuelta preserv
     exact(fixture({ setup, body }), "n");
     // En cambio, al insertar elementos en cada vuelta la longitud inicial
     // no puede reutilizarse sin justificar el efecto en la medida.
-    unstable(fixture({ setup: [setup[0], "    AGREGA(B, k)"], body }));
+    unstable(fixture({ setup: [setup[0], "    Agregar(B, k)"], body }));
 });

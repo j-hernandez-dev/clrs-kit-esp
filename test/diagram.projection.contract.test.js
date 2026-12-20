@@ -33,7 +33,7 @@ function updateBoolean(model, value = "FALSO") {
 }
 
 test("una revisión completa reutiliza el AST documental y sólo analiza el texto candidato al editar", () => {
-    const document = documentSession("PRINCIPAL()\n    activo = VERDAD\n    escribir activo");
+    const document = documentSession("Principal()\n    activo = VERDAD\n    escribir activo");
     const language = new LanguageDiagnosticsService();
     const calls = { analysis: 0, models: 0, candidates: 0 };
     const documentAnalysisService = new DocumentAnalysisService({

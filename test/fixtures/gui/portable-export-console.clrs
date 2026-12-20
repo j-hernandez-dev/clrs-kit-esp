@@ -1,3 +1,3 @@
-PRINCIPAL()
+Principal()
     mensaje = "exportación normal"
     escribir mensaje

@@ -33,8 +33,8 @@ export const GUI_EDITOR_HELP = freezeGuiContract(Object.fromEntries(Object.entri
 
 export function createGuiSnippets() {
     return Object.fromEntries(Object.entries(GUI_FUNCTION_DEFINITIONS).map(([name, definition]) => {
-        const words = name.toLowerCase().split("_");
-        const prefix = "gui" + words.map(word => word[0].toUpperCase() + word.slice(1)).join("");
+        // Los nombres ya están en PascalCase: el prefijo es el nombre completo.
+        const prefix = "gui" + name;
         return [name, { prefix, body: [name + "(" + definition.parameters.map((parameter, index) =>
             "${" + (index + 1) + ":" + parameter.name + "}").join(", ") + ")"],
         description: definition.documentation + " " + (definition.returns.type === "void" ? "No devuelve nada." : "Devuelve " + describeGuiDomain(definition.returns) + ".") +

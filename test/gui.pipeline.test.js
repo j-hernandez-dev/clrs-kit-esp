@@ -27,16 +27,16 @@ function fakeRuntime(_binding, { invokeCallback, programKey }) {
     const pending = [];
     return {
         invoke(name, args) {
-            if (name === "CONECTAR") { listeners.push(args); }
-            if (name === "MOSTRAR") {
+            if (name === "Conectar") { listeners.push(args); }
+            if (name === "Mostrar") {
                 for (const [id, event, reference] of listeners) {
                     const result = invokeCallback(reference, id, [], event === "cerrar");
                     if (result && typeof result.then === "function") { pending.push(result); }
                     else { console.log("RETORNO", result); }
                 }
             }
-            if (name === "ABRIR_ARCHIVO") { return Promise.resolve("ruta-local"); }
-            if (name === "OBTENER") { return true; }
+            if (name === "AbrirArchivo") { return Promise.resolve("ruta-local"); }
+            if (name === "Obtener") { return true; }
         },
         async waitForIdle() { await Promise.all(pending); console.log("IDLE", programKey); },
         dispose() { console.log("DISPOSE"); }
@@ -56,68 +56,68 @@ function execute(generatedCode) {
 }
 
 test("GUI semántica: nombres estándar, aridad y dominios sin cambios al AST", () => {
-    const ast = parseSource('PRINCIPAL()\n    BOTON("b", "Aceptar")\n    ESTABLECER_MODO_TEMA("oscuro")').ast;
+    const ast = parseSource('Principal()\n    Boton("b", "Aceptar")\n    EstablecerModoTema("oscuro")').ast;
     const before = JSON.stringify(ast);
     const model = new SemanticAnalyzer().analyze(ast);
     assert.equal(JSON.stringify(ast), before);
-    assert.deepEqual(model.gui.usage.functionNames, ["BOTON", "ESTABLECER_MODO_TEMA"]);
+    assert.deepEqual(model.gui.usage.functionNames, ["Boton", "EstablecerModoTema"]);
     for (const [source, error] of [
-        ['BOTON("b")', "CLRS_GUI_INVALID_ARGUMENT"], ['BOTON(1, "b")', "CLRS_GUI_INVALID_ID"],
-        ['ESTABLECER_MODO_TEMA("dark")', "CLRS_GUI_INVALID_THEME_MODE"],
-        ['ESTABLECER_TEMA(3)', "CLRS_GUI_INVALID_THEME_NAME"],
-        ['CAJA("c", "horizontal", -1)', "CLRS_GUI_INVALID_ARGUMENT"],
-        ['ENTRADA_NUMERICA("e", 10, 1, 1)', "CLRS_GUI_INVALID_ARGUMENT"]
+        ['Boton("b")', "CLRS_GUI_INVALID_ARGUMENT"], ['Boton(1, "b")', "CLRS_GUI_INVALID_ID"],
+        ['EstablecerModoTema("dark")', "CLRS_GUI_INVALID_THEME_MODE"],
+        ['EstablecerTema(3)', "CLRS_GUI_INVALID_THEME_NAME"],
+        ['Caja("c", "horizontal", -1)', "CLRS_GUI_INVALID_ARGUMENT"],
+        ['EntradaNumerica("e", 10, 1, 1)', "CLRS_GUI_INVALID_ARGUMENT"]
     ]) { assert.throws(() => analyze(source), failure => hasCode(failure, error)); }
-    assert.doesNotThrow(() => analyze('CONFIGURA(id, tema)\n    BOTON(id, "a")\n    ESTABLECER_TEMA(tema)'));
+    assert.doesNotThrow(() => analyze('CONFIGURA(id, tema)\n    Boton(id, "a")\n    EstablecerTema(tema)'));
 });
 
 test("GUI detección: sólo llamadas estándar resueltas, no texto, alias ni símbolos homónimos", () => {
     for (const source of [
-        'escribir "BOTON(123)"', '// VENTANA("v", "x")\nescribir 1',
-        'BOTON(a)\n    retornar a\nPRINCIPAL()\n    BOTON(1)',
-        'PRUEBA(BOTON)\n    BOTON(1)',
-        'OTRA()\n    BOTON = 1\n    escribir BOTON'
+        'escribir "Boton(123)"', '// Ventana("v", "x")\nescribir 1',
+        'Boton(a)\n    retornar a\nPrincipal()\n    Boton(1)',
+        'PRUEBA(Boton)\n    Boton(1)',
+        'OTRA()\n    Boton = 1\n    escribir Boton'
     ]) {
         const { ast, semanticModel } = analyze(source);
         assert.equal(detectGuiUsage(ast, semanticModel).requiresGui, false, source);
     }
-    const unreachable = analyze('NO_USADA()\n    BOTON("b", "a")');
+    const unreachable = analyze('NO_USADA()\n    Boton("b", "a")');
     assert.equal(unreachable.semanticModel.gui.usage.requiresGui, true);
-    assert.equal(analyze('tema = OBTENER_TEMA()').semanticModel.gui.usage.requiresGui, true);
-    const nested = analyze('PRINCIPAL()\n    valores = [[OBTENER("b", "texto")]]');
-    assert.deepEqual(nested.semanticModel.gui.usage.functionNames, ["OBTENER"]);
-    assert.throws(() => analyze('alias = BOTON'), error => hasCode(error, "CLRS_GUI_FUNCTION_REFERENCE_NOT_ALLOWED"));
-    assert.throws(() => analyze('lista = [BOTON]'), error => hasCode(error, "CLRS_GUI_FUNCTION_REFERENCE_NOT_ALLOWED"));
+    assert.equal(analyze('tema = ObtenerTema()').semanticModel.gui.usage.requiresGui, true);
+    const nested = analyze('Principal()\n    valores = [[Obtener("b", "texto")]]');
+    assert.deepEqual(nested.semanticModel.gui.usage.functionNames, ["Obtener"]);
+    assert.throws(() => analyze('alias = Boton'), error => hasCode(error, "CLRS_GUI_FUNCTION_REFERENCE_NOT_ALLOWED"));
+    assert.throws(() => analyze('lista = [Boton]'), error => hasCode(error, "CLRS_GUI_FUNCTION_REFERENCE_NOT_ALLOWED"));
 });
 
-test("GUI callbacks: sólo identificador de función CLRS en la posición especial de CONECTAR", () => {
+test("GUI callbacks: sólo identificador de función CLRS en la posición especial de Conectar", () => {
     const prefix = 'AL_CLIC(id)\n    retornar VERDAD\n';
-    for (const expression of ['"AL_CLIC"', 'AL_CLIC("b")', '1', '[AL_CLIC]', 'LONG']) {
-        assert.throws(() => analyze(prefix + `CONECTAR("b", "clic", ${expression})`), error => hasCode(error, "CLRS_GUI_INVALID_CALLBACK"));
+    for (const expression of ['"AL_CLIC"', 'AL_CLIC("b")', '1', '[AL_CLIC]', 'Longitud']) {
+        assert.throws(() => analyze(prefix + `Conectar("b", "clic", ${expression})`), error => hasCode(error, "CLRS_GUI_INVALID_CALLBACK"));
     }
-    assert.throws(() => analyze('REGISTRA(callback)\n    CONECTAR("b", "clic", callback)'), error => hasCode(error, "CLRS_GUI_INVALID_CALLBACK"));
-    assert.throws(() => analyze(prefix + 'AL_CLIC = 2\nCONECTAR("b", "clic", AL_CLIC)'), error => hasCode(error, "CLRS_GUI_INVALID_CALLBACK"));
-    assert.doesNotThrow(() => analyze(prefix + 'CONECTAR("b", "clic", AL_CLIC)'));
-    // Una función del usuario llamada CONECTAR no adquiere reglas GUI.
-    assert.equal(analyze('CONECTAR(x)\n    retornar x\nPRINCIPAL()\n    CONECTAR(2)').semanticModel.gui.usage.requiresGui, false);
+    assert.throws(() => analyze('REGISTRA(callback)\n    Conectar("b", "clic", callback)'), error => hasCode(error, "CLRS_GUI_INVALID_CALLBACK"));
+    assert.throws(() => analyze(prefix + 'AL_CLIC = 2\nConectar("b", "clic", AL_CLIC)'), error => hasCode(error, "CLRS_GUI_INVALID_CALLBACK"));
+    assert.doesNotThrow(() => analyze(prefix + 'Conectar("b", "clic", AL_CLIC)'));
+    // Una función del usuario llamada Conectar no adquiere reglas GUI.
+    assert.equal(analyze('Conectar(x)\n    retornar x\nPrincipal()\n    Conectar(2)').semanticModel.gui.usage.requiresGui, false);
 });
 
 test("GUI callbacks: propaga suspensión transitiva, recursión y eventos dinámicos", () => {
     const prefix = 'LEE()\n    a = 0\n    leer a\nAL_CERRAR(id)\n    LEE()\n    retornar VERDAD\n';
-    assert.throws(() => analyze(prefix + 'CONECTAR("v", "cerrar", AL_CERRAR)'), error => hasCode(error, "CLRS_GUI_CALLBACK_REQUIRES_SYNC"));
-    const dynamic = analyze(prefix + 'REGISTRA(evento)\n    CONECTAR("v", evento, AL_CERRAR)');
+    assert.throws(() => analyze(prefix + 'Conectar("v", "cerrar", AL_CERRAR)'), error => hasCode(error, "CLRS_GUI_CALLBACK_REQUIRES_SYNC"));
+    const dynamic = analyze(prefix + 'REGISTRA(evento)\n    Conectar("v", evento, AL_CERRAR)');
     assert.equal(dynamic.semanticModel.gui.synchronousFunctions.size, 0);
-    const recursion = analyze('A(n)\n    si n > 0\n        retornar A(n - 1)\n    retornar VERDAD\nAL_CERRAR(id)\n    retornar A(2)\nCONECTAR("v", "cerrar", AL_CERRAR)');
+    const recursion = analyze('A(n)\n    si n > 0\n        retornar A(n - 1)\n    retornar VERDAD\nAL_CERRAR(id)\n    retornar A(2)\nConectar("v", "cerrar", AL_CERRAR)');
     assert.equal(recursion.semanticModel.gui.synchronousFunctions.size, 2);
-    assert.throws(() => analyze('AL_CERRAR(id)\n    retornar ABRIR_ARCHIVO("d", "v")\nCONECTAR("v", "cerrar", AL_CERRAR)'), error => hasCode(error, "CLRS_GUI_CALLBACK_REQUIRES_SYNC"));
+    assert.throws(() => analyze('AL_CERRAR(id)\n    retornar AbrirArchivo("d", "v")\nConectar("v", "cerrar", AL_CERRAR)'), error => hasCode(error, "CLRS_GUI_CALLBACK_REQUIRES_SYNC"));
 });
 
 test("GUI generación: callbacks síncronos conservan llamadas, closures y nombres higiénicos", () => {
-    const result = code('AYUDA(texto)\n    retornar LONG(texto) > 0\nAL_CERRAR(id)\n    retornar AYUDA(id)\nPRINCIPAL()\n    VENTANA("v", "Prueba")\n    CONECTAR("v", "cerrar", AL_CERRAR)\n    MOSTRAR("v")', { runtimeContext });
+    const result = code('AYUDA(texto)\n    retornar Longitud(texto) > 0\nAL_CERRAR(id)\n    retornar AYUDA(id)\nPrincipal()\n    Ventana("v", "Prueba")\n    Conectar("v", "cerrar", AL_CERRAR)\n    Mostrar("v")', { runtimeContext });
     assert.deepEqual(result.requiredCapabilities, ["gui"]);
     assert.match(result.userCode, /\$clrs\$gui\$callback\(\$clrs\$/u);
-    assert.match(result.generatedCode, /\nfunction LONG\(/u);
-    assert.match(result.userCode, /return LONG\(/u);
+    assert.match(result.generatedCode, /\nfunction Longitud\(/u);
+    assert.match(result.userCode, /return Longitud\(/u);
     const output = execute(result.generatedCode);
     assert.match(output, /RETORNO true/u);
     assert.match(output, /IDLE .+\nDISPOSE/u);
@@ -126,18 +126,18 @@ test("GUI generación: callbacks síncronos conservan llamadas, closures y nombr
 });
 
 test("GUI generación: callback informativo permite await de diálogos y espera antes de finalizar", () => {
-    const result = code('AL_CLIC(id)\n    ruta = ABRIR_ARCHIVO("d", "v")\n    escribir ruta\nPRINCIPAL()\n    BOTON("b", "Prueba")\n    CONECTAR("b", "clic", AL_CLIC)\n    MOSTRAR("b")', { runtimeContext });
-    assert.match(result.userCode, /await ABRIR_ARCHIVO/u);
+    const result = code('AL_CLIC(id)\n    ruta = AbrirArchivo("d", "v")\n    escribir ruta\nPrincipal()\n    Boton("b", "Prueba")\n    Conectar("b", "clic", AL_CLIC)\n    Mostrar("b")', { runtimeContext });
+    assert.match(result.userCode, /await AbrirArchivo/u);
     assert.match(execute(result.generatedCode), /ruta-local\nIDLE .+\nDISPOSE/u);
 });
 
 test("GUI generación: callback anidado conserva la closure tras regresar su función contenedora", () => {
-    const result = code('REGISTRA()\n    esperado = "ventana original"\n    AL_CERRAR(id)\n        retornar id == esperado y LONG(id) > 0\n    CONECTAR(esperado, "cerrar", AL_CERRAR)\nPRINCIPAL()\n    VENTANA("ventana original", "Prueba")\n    REGISTRA()\n    MOSTRAR("ventana original")', { runtimeContext });
+    const result = code('REGISTRA()\n    esperado = "ventana original"\n    AL_CERRAR(id)\n        retornar id == esperado y Longitud(id) > 0\n    Conectar(esperado, "cerrar", AL_CERRAR)\nPrincipal()\n    Ventana("ventana original", "Prueba")\n    REGISTRA()\n    Mostrar("ventana original")', { runtimeContext });
     assert.match(execute(result.generatedCode), /RETORNO true/u);
 });
 
 test("GUI generación: error limpia la sesión y no filtra rechazos sin manejar", () => {
-    const result = code('AL_CLIC(id)\n    LANZAR_ERROR("Fallo localizado")\nPRINCIPAL()\n    BOTON("b", "Prueba")\n    CONECTAR("b", "clic", AL_CLIC)\n    MOSTRAR("b")', { runtimeContext });
+    const result = code('AL_CLIC(id)\n    LanzarError("Fallo localizado")\nPrincipal()\n    Boton("b", "Prueba")\n    Conectar("b", "clic", AL_CLIC)\n    Mostrar("b")', { runtimeContext });
     const child = spawnSync(process.execPath, ["--input-type=module"], { input: result.generatedCode, encoding: "utf8", timeout: 5000, windowsHide: true });
     assert.equal(child.status, 70);
     assert.match(child.stdout, /DISPOSE/u);
@@ -148,22 +148,22 @@ test("GUI generación: error limpia la sesión y no filtra rechazos sin manejar"
 test("GUI generación: sin contexto falla antes de escribir y sin GUI conserva el ensamblado histórico", async () => {
     let writes = 0;
     const service = new CompilationService({ fileEmitter: { writeArtifact() { writes += 1; } } });
-    const result = await service.tryCompileSource('BOTON("b", "a")', 'prueba.clrs', { temporary: true });
+    const result = await service.tryCompileSource('Boton("b", "a")', 'prueba.clrs', { temporary: true });
     assert.equal(result.ok, false);
     assert.equal(result.errors[0].code, "CLRS_GUI_RUNTIME_NOT_READY");
     assert.equal(writes, 0);
-    const pure = code('PRINCIPAL()\n    escribir LONG("abc")');
+    const pure = code('Principal()\n    escribir Longitud("abc")');
     assert.equal(pure.generatedCode, dependencies + standartLibrary + pure.userCode + endProgram);
     assert.doesNotMatch(pure.generatedCode, /node-gtk|\$clrs\$gui/u);
     assert.deepEqual(pure.requiredCapabilities, []);
-    const artifact = await service.compileSource('BOTON("b", "a")', 'prueba.clrs', { temporary: true, runtimeContext });
+    const artifact = await service.compileSource('Boton("b", "a")', 'prueba.clrs', { temporary: true, runtimeContext });
     try {
         assert.deepEqual(artifact.requiredCapabilities, ["gui"]);
         assert.equal(writes, 1);
     } finally {
         await artifact.releaseTemporaryFiles();
     }
-    assert.throws(() => code('BOTON("b", "a")', { runtimeContext: { gui: { ...runtimeContext.gui, moduleUrl: "https://example.com/a.js" } } }), error => error.code === "CLRS_GUI_DEP_RESOLUTION_FAILED");
+    assert.throws(() => code('Boton("b", "a")', { runtimeContext: { gui: { ...runtimeContext.gui, moduleUrl: "https://example.com/a.js" } } }), error => error.code === "CLRS_GUI_DEP_RESOLUTION_FAILED");
 });
 
 test("GUI bridge: no invoca callbacks async para retornos inmediatos ni convierte Promises a booleano", async () => {
@@ -194,10 +194,10 @@ const completeRuntimeContext = { gui: {
 
 test("GUI bloque 7: JavaScript generado ejecuta callback, await de diálogo y cierre con runtime canónico", () => {
     const result = code([
-        "AL_CAMBIO(id, texto)", '    archivo = ABRIR_ARCHIVO("f", "v")', "    escribir texto, archivo", '    CERRAR("v")',
-        "PRINCIPAL()", '    VENTANA_APLICACION("v", "Prueba")', '    ENTRADA("e")', '    DIALOGO_ARCHIVO("f")',
-        '    CONTENER("v", "e")', '    CONECTAR("e", "cambio", AL_CAMBIO)', '    MOSTRAR("v")',
-        '    ESTABLECER("e", "texto", "CALLBACK")'
+        "AL_CAMBIO(id, texto)", '    archivo = AbrirArchivo("f", "v")', "    escribir texto, archivo", '    Cerrar("v")',
+        "Principal()", '    VentanaAplicacion("v", "Prueba")', '    Entrada("e")', '    DialogoArchivo("f")',
+        '    Contener("v", "e")', '    Conectar("e", "cambio", AL_CAMBIO)', '    Mostrar("v")',
+        '    Establecer("e", "texto", "CALLBACK")'
     ].join("\n"), { runtimeContext: completeRuntimeContext });
     assert.match(execute(result.generatedCode), /CALLBACK.*\/seleccion.txt/);
     assert.doesNotMatch(result.generatedCode, /GuiMediaAdapter|GStreamer|Gtk\.Video|gui\.video/);
@@ -205,17 +205,17 @@ test("GUI bloque 7: JavaScript generado ejecuta callback, await de diálogo y ci
 
 test("GUI bloque 7: JavaScript generado espera diálogos sin ventana y retorna valores CLRS", () => {
     const result = code([
-        "PRINCIPAL()", '    DIALOGO_ALERTA("a", "Elige")', '    ESTABLECER("a", "botones", ["No", "Sí"])',
-        '    eleccion = ELEGIR_ALERTA("a", NULO)', "    escribir eleccion", '    DIALOGO_ARCHIVO("f")',
-        '    rutas = ABRIR_ARCHIVOS("f", NULO)', "    escribir rutas[0]"
+        "Principal()", '    DialogoAlerta("a", "Elige")', '    Establecer("a", "botones", ["No", "Sí"])',
+        '    eleccion = ElegirAlerta("a", NULO)', "    escribir eleccion", '    DialogoArchivo("f")',
+        '    rutas = AbrirArchivos("f", NULO)', "    escribir rutas[0]"
     ].join("\n"), { runtimeContext: completeRuntimeContext });
     assert.match(execute(result.generatedCode), /1[\s\S]*\/seleccion.txt/);
 });
 
 test("GUI bloque 7: errores async y recursos nativos ausentes salen por el canal CLRS", () => {
     const sources = [
-        ['AL_CAMBIO(id, texto)\n    LANZAR_ERROR("Callback fallido")\nPRINCIPAL()\n    ENTRADA("e")\n    CONECTAR("e", "cambio", AL_CAMBIO)\n    ESTABLECER("e", "texto", "x")', /Callback fallido/, {}],
-        ['PRINCIPAL()\n    DIALOGO_ARCHIVO("f")\n    archivo = ABRIR_ARCHIVO("f", NULO)', /recursos de configuración/, { CLRS_GUI_TEST_MISSING_SCHEMAS: "1" }]
+        ['AL_CAMBIO(id, texto)\n    LanzarError("Callback fallido")\nPrincipal()\n    Entrada("e")\n    Conectar("e", "cambio", AL_CAMBIO)\n    Establecer("e", "texto", "x")', /Callback fallido/, {}],
+        ['Principal()\n    DialogoArchivo("f")\n    archivo = AbrirArchivo("f", NULO)', /recursos de configuración/, { CLRS_GUI_TEST_MISSING_SCHEMAS: "1" }]
     ];
     for (const [source, message, env] of sources) {
         const result = code(source, { runtimeContext: completeRuntimeContext });

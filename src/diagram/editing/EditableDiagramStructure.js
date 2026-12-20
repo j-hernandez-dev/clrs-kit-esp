@@ -3,6 +3,7 @@ import { DiagramEditingError } from "../../errors/DiagramEditingError.js";
 import { DIAGRAM_DELETE_IMPACTS, DIAGRAM_EDITABLE_FIGURES, DIAGRAM_NODE_EDIT_OPERATIONS, DIAGRAM_STRUCTURAL_FIGURES } from "./DiagramEditSchema.js";
 import { shiftSourceLocation as shiftLocation } from "../model/DiagramLocations.js";
 import { validateValues } from "./DiagramEditIntent.js";
+import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
 
 export function resolveFunctionCreation(
     ast,
@@ -45,7 +46,7 @@ export function resolveFunctionCreation(
             statement.type ===
                 NodeTypes.FUNCTION_DECLARATION &&
             statement.identifier?.name ===
-                "PRINCIPAL"
+                ENTRY_FUNCTION_NAME
         ) ?? null;
 
     return {
@@ -418,7 +419,7 @@ export function collectEditableStructure(
         ) {
             if (
                 statement.identifier?.name ===
-                    "PRINCIPAL" &&
+                    ENTRY_FUNCTION_NAME &&
                 !insertedMainCall
             ) {
                 insertedMainCall = true;

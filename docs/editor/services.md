@@ -74,7 +74,13 @@ antes de publicar diagnósticos, informes o errores.
 
 `src/call-graph/DirectedCallGraph.js` aporta la topología dirigida neutral, componentes fuertemente conexos, orden de evaluación y detección de ciclos. `src/semantic/SemanticCallGraph.js` la proyecta sobre las funciones y referencias ya resueltas por `SemanticModel`, conserva los rangos CLRS y almacena exactamente una instancia por snapshot documental.
 
-`extension/providers/CallHierarchyProvider.js` adapta esa proyección a la Call Hierarchy API para consultas entrantes y salientes. `SemanticCallDiagnosticsService` consume el mismo grafo para detectar funciones inalcanzables desde el flujo global o `PRINCIPAL`, recursión directa y recursión indirecta. Estos diagnósticos se publican como sugerencias o información: no se agregan a `DocumentAnalysisSnapshot.diagnostics`, no invalidan el programa y no fuerzan el análisis de costo perezoso.
+`extension/providers/CallHierarchyProvider.js` adapta esa proyección a la Call Hierarchy API para consultas entrantes y salientes. `SemanticCallDiagnosticsService` consume el mismo grafo para detectar funciones inalcanzables desde el flujo global o `Principal`, recursión directa y recursión indirecta. Estos diagnósticos se publican como sugerencias o información: no se agregan a `DocumentAnalysisSnapshot.diagnostics`, no invalidan el programa y no fuerzan el análisis de costo perezoso.
+
+### Nombres de la biblioteca y funciones propias homónimas
+
+Los nombres públicos de la biblioteca estándar y de la GUI, junto con la función de entrada `Principal`, se definen una sola vez en `src/standard-library/LibraryNames.js` (`StandardFunctionName`, `GuiFunctionName` y `ENTRY_FUNCTION_NAME`). Los catálogos, el runtime, el diagrama, el analizador de complejidad y BROKER.95 los obtienen de ahí; el código de la extensión los importa mediante `src/api/shared/standard-library.js`. `test/library.names.test.js` impide volver a escribir un nombre público como literal fuera de ese módulo. La gramática TextMate y los snippets estándar son archivos declarativos: `test/editor.library.names.test.js` comprueba que coincidan exactamente con la biblioteca.
+
+Si el programa declara una función con el nombre de una función de la biblioteca, las llamadas usan la función del usuario en ejecución, semántica, editor y análisis de complejidad. `SemanticCallDiagnosticsService` publica la advertencia `CLRS_LIBRARY_FUNCTION_SHADOWED` sobre la declaración, con `data.kind = "library-shadowing"`, el nombre y la biblioteca (`standard` o `gui`). Para el análisis de costo, `src/complex/LibraryShadowing.js` trabaja sobre una copia del AST en la que esos nombres llevan una marca invisible, de modo que el modelo de costo de la biblioteca no se aplique a la función propia. `ShadowedNameMark.js` retira la marca antes de presentar el informe, el CodeLens y el costo en línea.
 
 ### Integración declarativa
 

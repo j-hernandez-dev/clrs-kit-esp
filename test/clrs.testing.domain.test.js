@@ -369,7 +369,7 @@ test("agrega cobertura inmutable e independiente para una prueba", () => {
     const functionPoint = coveragePoint(
         ExecutionCoverageKind.FUNCTION,
         1,
-        "PRINCIPAL"
+        "Principal"
     );
     const coverage = aggregateCLRSTestCoverage({
         sourcePath: "programa.clrs",

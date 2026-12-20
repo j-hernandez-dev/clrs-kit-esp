@@ -38,7 +38,7 @@ const suite = (expected = "1\n", count = 1, timeoutMs = 5000) => createCLRSTestS
     programPath: "programa.clrs", cases: Array.from({ length: count }, (_, index) => ({ id: `caso-${index}`, name: `Caso ${index}`,
         input: { stdin: "" }, expectation: { stdout: expected }, timeoutMs })) });
 const run = (s, sourceCode, expected = "1\n", count = 1) => s.executor.execute({ suite: suite(expected, count), sourceCode, seed: 45 });
-const callbackSource = 'CAMBIO(id, texto)\n    escribir texto\nPRINCIPAL()\n    VENTANA("v", "Prueba")\n    ENTRADA("e")\n    CONECTAR("e", "cambio", CAMBIO)\n    ESTABLECER("e", "texto", "hola")\n    CERRAR("v")';
+const callbackSource = 'CAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Prueba")\n    Entrada("e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola")\n    Cerrar("v")';
 
 test("GUI pruebas: runtime productivo, callbacks, cobertura y aislamiento por caso", async () => {
     const s = setup();
@@ -60,18 +60,18 @@ test("GUI pruebas: runtime productivo, callbacks, cobertura y aislamiento por ca
 
 test("GUI pruebas: registrar un callback no acredita su ejecución ni su cobertura", async () => {
     const s = setup();
-    const result = await run(s, callbackSource.replace('    ESTABLECER("e", "texto", "hola")\n', ''), "");
+    const result = await run(s, callbackSource.replace('    Establecer("e", "texto", "hola")\n', ''), "");
     assert.equal(result.summary.passed, 1);
     assert.ok(result.results[0].coverage.points.some(point => point.name === "CAMBIO" && point.hitCount === 0));
 });
 
 test("GUI pruebas: cancelación de FileDialog retorna NULO y limpia el runtime", async () => {
-    const result = await run(setup(), 'PRINCIPAL()\n    DIALOGO_ARCHIVO("f")\n    ruta = ABRIR_ARCHIVO("f", NULO)\n    escribir ruta == NULO', "true\n");
+    const result = await run(setup(), 'Principal()\n    DialogoArchivo("f")\n    ruta = AbrirArchivo("f", NULO)\n    escribir ruta == NULO', "true\n");
     assert.equal(result.summary.passed, 1, JSON.stringify(result));
 });
 
 test("GUI pruebas: errores de API conservan diagnóstico y línea CLRS", async () => {
-    const result = await run(setup(), 'PRINCIPAL()\n    ENTRADA("e")\n    ENTRADA("e")');
+    const result = await run(setup(), 'Principal()\n    Entrada("e")\n    Entrada("e")');
     const failure = result.results[0].failure;
     assert.equal(result.summary.errored, 1);
     assert.match(result.results[0].stderr, /Ya existe un componente con ese identificador/);
@@ -80,7 +80,7 @@ test("GUI pruebas: errores de API conservan diagnóstico y línea CLRS", async (
 
 test("GUI pruebas: timeout de ventana y cancelación detienen el proceso y limpian temporales", async () => {
     const s = setup();
-    const sourceCode = 'PRINCIPAL()\n    VENTANA("v", "Pendiente")\n    MOSTRAR("v")';
+    const sourceCode = 'Principal()\n    Ventana("v", "Pendiente")\n    Mostrar("v")';
     const result = await s.executor.execute({ sourceCode, suite: suite("", 1, 5000) });
     assert.equal(result.results[0].failure.kind, "timeout");
     assert.equal(result.results[0].coverage.complete, false);
@@ -98,8 +98,8 @@ test("GUI pruebas: timeout de ventana y cancelación detienen el proceso y limpi
 
 test("GUI pruebas: consola, fuente inválida y cancelación previa no aprovisionan GTK", async () => {
     const s = setup();
-    assert.equal((await run(s, 'PRINCIPAL()\n    escribir 1')).summary.passed, 1);
-    assert.equal((await run(s, 'PRINCIPAL()\n    ENTRADA(1)')).status, "source-invalid");
+    assert.equal((await run(s, 'Principal()\n    escribir 1')).summary.passed, 1);
+    assert.equal((await run(s, 'Principal()\n    Entrada(1)')).status, "source-invalid");
     const controller = new AbortController(); controller.abort();
     assert.equal((await s.executor.execute({ sourceCode: callbackSource, suite: suite(), signal: controller.signal })).status, "cancelled");
     assert.equal(s.prepared.length, 0);
@@ -128,7 +128,7 @@ test("GUI pruebas: cancelación alcanza los probes descendientes y espera el cie
 });
 
 test("GUI pruebas: un diálogo pendiente agota el tiempo sin fabricar entrada humana", async () => {
-    const result = await run(setup(), 'PRINCIPAL()\n    DIALOGO_ARCHIVO("f")\n    ESTABLECER("f", "titulo", "pendiente")\n    ruta = ABRIR_ARCHIVO("f", NULO)\n    escribir "no alcanzado"', "");
+    const result = await run(setup(), 'Principal()\n    DialogoArchivo("f")\n    Establecer("f", "titulo", "pendiente")\n    ruta = AbrirArchivo("f", NULO)\n    escribir "no alcanzado"', "");
     assert.equal(result.results[0].failure.kind, "timeout");
     assert.equal(result.results[0].stdout, "");
     assert.equal(result.results[0].coverage.complete, false);
@@ -153,8 +153,8 @@ test("GUI pruebas: fallo privado y cancelación durante preparación no arrancan
 test("GUI pruebas: entorno gráfico selectivo y Node validado sin credenciales ni inyección", async () => {
     const s = setup({ runnerOptions: { environment: { ...process.env, DISPLAY: ":77", WAYLAND_DISPLAY: "wayland-test",
         NODE_OPTIONS: "--invalid", NODE_PATH: "privado", OPENAI_API_KEY: "secreto", GSETTINGS_SCHEMA_DIR: "externo" } } });
-    await run(s, 'PRINCIPAL()\n    escribir 1');
-    await run(s, 'PRINCIPAL()\n    ESTABLECER_MODO_TEMA("claro")\n    escribir 1');
+    await run(s, 'Principal()\n    escribir 1');
+    await run(s, 'Principal()\n    EstablecerModoTema("claro")\n    escribir 1');
     assert.equal(s.processes[0].options.env.DISPLAY, undefined);
     assert.equal(s.processes[1].options.env.DISPLAY, ":77");
     for (const key of ["NODE_OPTIONS", "NODE_PATH", "OPENAI_API_KEY", "GSETTINGS_SCHEMA_DIR"]) {
@@ -179,7 +179,7 @@ test("GUI BROKER: evidencia distingue biblioteca, callbacks potenciales y llamad
     const b = broker(setup(), callbackSource);
     const evidence = b.evidence.collect();
     assert.equal(evidence.status, "complete");
-    assert.ok(evidence.calls.edges.items.some(edge => edge.callee === "CONECTAR" && edge.kind === "builtin"));
+    assert.ok(evidence.calls.edges.items.some(edge => edge.callee === "Conectar" && edge.kind === "builtin"));
     assert.ok(!evidence.calls.edges.items.some(edge => edge.callee === "CAMBIO"));
     assert.equal(evidence.calls.callbackRegistrations.items[0].observedExecution, false);
     assert.equal(evidence.symbols.records.items.find(symbol => symbol.name === "CAMBIO").used, true);
@@ -189,11 +189,11 @@ test("GUI BROKER: evidencia distingue biblioteca, callbacks potenciales y llamad
     assert.doesNotMatch(JSON.stringify(evidence), /factorySource|nodeExecutable|node_modules/);
 });
 
-test("GUI BROKER: callbacks muertos y CONECTAR homónimo no crean activaciones ficticias", () => {
-    const source = 'EVENTO(id)\n    escribir id\nMUERTA()\n    ENTRADA("e")\n    CONECTAR("e", "activar", EVENTO)\nPRINCIPAL()\n    escribir 1';
+test("GUI BROKER: callbacks muertos y Conectar homónimo no crean activaciones ficticias", () => {
+    const source = 'EVENTO(id)\n    escribir id\nMUERTA()\n    Entrada("e")\n    Conectar("e", "activar", EVENTO)\nPrincipal()\n    escribir 1';
     const evidence = broker(setup(), source).evidence.collect();
     assert.equal(evidence.symbols.records.items.find(symbol => symbol.name === "EVENTO").used, false);
-    const homonym = broker(setup(), 'CONECTAR(x)\n    retornar x\nPRINCIPAL()\n    escribir CONECTAR(1)').evidence.collect();
+    const homonym = broker(setup(), 'Conectar(x)\n    retornar x\nPrincipal()\n    escribir Conectar(1)').evidence.collect();
     assert.equal(homonym.calls.callbackRegistrations, undefined);
     assert.equal(homonym.interpretation.gui, undefined);
 });

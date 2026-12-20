@@ -13,7 +13,7 @@ const guarded = (parameters, condition, size = "n") =>
             escribir j`;
 
 const progression = `F(A[])
-    para i = 0 hasta LONG(A) - 2
+    para i = 0 hasta Longitud(A) - 2
         si A[i] + 2 != A[i + 1]
             retornar 1
     retornar 0`;
@@ -55,8 +55,8 @@ test("las relaciones se satisfacen con una sola asignación de datos en todo el 
     tight(guarded("a, b, n", "(a y no b) o (no a y b)"));
     tight(guarded("x, n", "x > 2 y x < 7"));
     tight(guarded("x, n", "x == 3 o x == 6"));
-    const result = tight(guarded("A[], x", "x == LONG(A) - 1", "LONG(A)"));
-    assert.equal(result.witnesses.worst.label, "x = LONG(A) - 1");
+    const result = tight(guarded("A[], x", "x == Longitud(A) - 1", "Longitud(A)"));
+    assert.equal(result.witnesses.worst.label, "x = Longitud(A) - 1");
 });
 
 test("una regla por posición cubre la familia completa, no una muestra de índices", async () => {
@@ -110,7 +110,7 @@ test("la búsqueda es determinista, acotada y no especializa dimensiones, índic
     assert.ok(first.length > 0 && first.length <= 12);
     assert.equal(new Set(first).size, first.length);
     assert.deepEqual(first, labels());
-    assert.deepEqual(families(guarded("A[], B[]", "LONG(A) < LONG(B)", "LONG(A)")), []);
+    assert.deepEqual(families(guarded("A[], B[]", "Longitud(A) < Longitud(B)", "Longitud(A)")), []);
     assert.deepEqual(families(guarded("x, n", "x == 0") + "\n    escribir n / x"), []);
     assert.deepEqual(families(guarded("x, A[], n", "x == 7") + "\n    escribir A[x]"), []);
     assert.deepEqual(families(guarded("x, n", "x == 0") + "\n    d = x\n    escribir n % d"), []);
@@ -119,7 +119,7 @@ test("la búsqueda es determinista, acotada y no especializa dimensiones, índic
 
 test("una frontera desplazada o un intercambio conservan el testigo descendente sólo con origen probado", () => {
     const shifted = `F(A[])
-    para j = 2 hasta LONG(A)
+    para j = 2 hasta Longitud(A)
         clave = A[j - 1]
         i = j - 1
         mientras i > 0 y A[i - 1] > clave
@@ -128,7 +128,7 @@ test("una frontera desplazada o un intercambio conservan el testigo descendente 
         A[i] = clave
     retornar A`;
     const swap = `F(A[])
-    para j = 1 hasta LONG(A) - 1
+    para j = 1 hasta Longitud(A) - 1
         i = j
         mientras i > 0 y A[i - 1] > A[i]
             t = A[i]

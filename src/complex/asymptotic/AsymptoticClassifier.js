@@ -52,6 +52,7 @@ import {
     createAsymptoticCondition
 } from "./AsymptoticCondition.js";
 import { summationGrowth, freeSymbols } from "./SummationClosedForm.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 
 const INTERNAL_ORDER_PRESERVING_CALLS =
@@ -266,7 +267,7 @@ function linearForm(expression, constantSymbols) {
         case CostExpressionKind.CALL:
             // Redondear cambia el valor en menos de 1: no altera qué
             // símbolos forman la diferencia ni su orden.
-            return ["PISO", "TECHO", "floor", "ceil"].includes(expression.name) &&
+            return [S.FLOOR, "TECHO", "floor", "ceil"].includes(expression.name) &&
                 expression.args.length === 1
                 ? linearForm(expression.args[0], constantSymbols)
                 : null;
@@ -483,7 +484,7 @@ export class AsymptoticClassifier {
             return order;
         }
 
-        // Una cancelación con un redondeo (n - PISO(n/2)) no es Θ con el
+        // Una cancelación con un redondeo (n - Piso(n/2)) no es Θ con el
         // redondeo como átomo; con su caja de una unidad sí puede serlo.
         const withoutRounding =
             eliminateRoundingBoxes(
@@ -1309,7 +1310,7 @@ export class AsymptoticClassifier {
 
 /**
  * Redondear cambia el valor en menos de una unidad: si el argumento crece sin
- * cota, PISO(x) = Θ(x). Si no crece (PISO(1/n), PISO(n/(n + 1))) el redondeo
+ * cota, Piso(x) = Θ(x). Si no crece (Piso(1/n), Piso(n/(n + 1))) el redondeo
  * puede valer 0 y sólo queda la cota superior O(x + 1).
  */
 function roundedOrder(order) {

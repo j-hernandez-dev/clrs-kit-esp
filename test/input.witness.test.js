@@ -26,7 +26,7 @@ import {
 
 const INSERTION = [
     "INSERCION(A[])",
-    "    para j = 1 hasta LONG(A) - 1",
+    "    para j = 1 hasta Longitud(A) - 1",
     "        clave = A[j]",
     "        i = j - 1",
     "        mientras i >= 0 y A[i] > clave",
@@ -37,7 +37,7 @@ const INSERTION = [
 ];
 const LINEAR_SEARCH = [
     "BUSCA(A[], x)",
-    "    para i = 0 hasta LONG(A) - 1",
+    "    para i = 0 hasta Longitud(A) - 1",
     "        si A[i] == x",
     "            retornar i",
     "    retornar -1"
@@ -45,7 +45,7 @@ const LINEAR_SEARCH = [
 const PALINDROME = [
     "ES_PALINDROMO(A[])",
     "    i = 0",
-    "    j = LONG(A) - 1",
+    "    j = Longitud(A) - 1",
     "    mientras i < j",
     "        si A[i] != A[j]",
     "            retornar FALSO",
@@ -55,14 +55,14 @@ const PALINDROME = [
 ];
 const IS_SORTED = [
     "ESTA_ORDENADO(A[])",
-    "    para i = 1 hasta LONG(A) - 1",
+    "    para i = 1 hasta Longitud(A) - 1",
     "        si A[i - 1] > A[i]",
     "            retornar FALSO",
     "    retornar VERDAD"
 ];
 const HAS_DUPLICATES = [
     "HAY_DUPLICADOS(A[])",
-    "    n = LONG(A)",
+    "    n = Longitud(A)",
     "    para i = 0 hasta n - 1",
     "        para j = i + 1 hasta n - 1",
     "            si A[i] == A[j]",
@@ -107,7 +107,7 @@ test("el análisis de entradas separa valores copiados, escalares libres y medid
         "    D = B",
         "    C[0] = A[0]",
         "    G(E)",
-        "    retornar A[LONG(B)]",
+        "    retornar A[Longitud(B)]",
         "G(X[])",
         "    retornar X"
     ]).statements[0]);
@@ -118,13 +118,13 @@ test("el análisis de entradas separa valores copiados, escalares libres y medid
 });
 
 test("el contexto de hechos decide con definiciones, guardas y medidas a escala", () => {
-    const isMeasure = name => name === "LONG(A)";
+    const isMeasure = name => name === "Longitud(A)";
     const affine = text => toAffine(expression(text));
     const context = FactContext.empty()
-        .assign(expression("n"), expression("LONG(A)"))
+        .assign(expression("n"), expression("Longitud(A)"))
         .assign(expression("i"), expression("0"));
 
-    // n = LONG(A) e i = 0: `i < n - 1` vale para entradas grandes.
+    // n = Longitud(A) e i = 0: `i < n - 1` vale para entradas grandes.
     assert.equal(
         context.decide("<", subtractAffine(affine("i"), affine("n - 1")), isMeasure),
         true
@@ -150,7 +150,7 @@ test("el contexto de hechos decide con definiciones, guardas y medidas a escala"
 test("los testigos ordenados comparan elementos por la posición de sus índices", () => {
     const declaration = parse([
         "F(A[])",
-        "    n = LONG(A)",
+        "    n = Longitud(A)",
         "    para i = 1 hasta n - 1",
         "        si A[i - 1] > A[i]",
         "            escribir 1",
@@ -217,7 +217,7 @@ test("los testigos ordenados no se usan cuando los hechos no alcanzan", () => {
     assert.notDeepEqual(
         scenario([
             "F(A[])",
-            "    n = LONG(A)",
+            "    n = Longitud(A)",
             "    para i = 0 hasta n - 1",
             "        para j = i hasta n - 1",
             "            si A[i] == A[j]",
@@ -231,7 +231,7 @@ test("los testigos ordenados no se usan cuando los hechos no alcanzan", () => {
     for (const lines of [
         [
             "F(A[])",
-            "    para i = 1 hasta LONG(A) - 1",
+            "    para i = 1 hasta Longitud(A) - 1",
             "        A[i] = A[i - 1]",
             "        si A[i - 1] > A[i]",
             "            retornar 1",
@@ -241,7 +241,7 @@ test("los testigos ordenados no se usan cuando los hechos no alcanzan", () => {
             "F(A[])",
             "    B = A",
             "    B[0] = 5",
-            "    para i = 1 hasta LONG(A) - 1",
+            "    para i = 1 hasta Longitud(A) - 1",
             "        si A[i - 1] > A[i]",
             "            retornar 1",
             "    retornar 0"
@@ -260,7 +260,7 @@ test("los testigos ordenados no se usan cuando los hechos no alcanzan", () => {
         scenario([
             "F(A[])",
             "    i = 0",
-            "    j = LONG(A) - 1",
+            "    j = Longitud(A) - 1",
             "    mientras i < j",
             "        i = i + 1",
             "        si A[i] != A[j]",
@@ -316,7 +316,7 @@ test("la búsqueda lineal obtiene Θ(1) y Θ(n) con entradas testigo", () => {
         // Metamórficas: operandos invertidos y guarda compuesta.
         [
             "BUSCA(A[], x)",
-            "    para i = 0 hasta LONG(A) - 1",
+            "    para i = 0 hasta Longitud(A) - 1",
             "        si x == A[i]",
             "            retornar i",
             "    retornar -1"
@@ -324,7 +324,7 @@ test("la búsqueda lineal obtiene Θ(1) y Θ(n) con entradas testigo", () => {
         [
             "BUSCA(A[], x)",
             "    i = 0",
-            "    mientras i < LONG(A) y A[i] != x",
+            "    mientras i < Longitud(A) y A[i] != x",
             "        i = i + 1",
             "    retornar i"
         ]
@@ -352,7 +352,7 @@ test("inserción: mejor caso Θ(n) y peor caso Θ(n²) con el testigo descendent
 });
 
 test("las regiones de orígenes sobreviven a escrituras que respetan sus cotas", () => {
-    const isMeasure = name => name === "LONG(A)";
+    const isMeasure = name => name === "Longitud(A)";
     const region = (from, to, low, high) => ({
         kind: "region",
         array: "A",
@@ -367,7 +367,7 @@ test("las regiones de orígenes sobreviven a escrituras que respetan sus cotas",
             prefix,
             { ...FactContext.empty().withIdentity(["A"]).regions[0], from: toAffine(expression("j")) },
             { kind: "inequality", affine: toAffine(expression("j - 1")), strict: false },
-            { kind: "inequality", affine: toAffine(expression("LONG(A) - 1 - j")), strict: false }
+            { kind: "inequality", affine: toAffine(expression("Longitud(A) - 1 - j")), strict: false }
         ],
         isMeasure
     );
@@ -375,7 +375,7 @@ test("las regiones de orígenes sobreviven a escrituras que respetan sus cotas",
     // El prefijo y la celda j (identidad) cubren [0, j] con orígenes ≤ j.
     assert.equal(context.entails(region("0", "j", "0", "j")), true);
     assert.equal(context.entails(region("0", "j", "0", "j - 1")), false);
-    // [j + 1, LONG(A) - 1] puede ser vacío; si no lo es, la identidad lo cubre.
+    // [j + 1, Longitud(A) - 1] puede ser vacío; si no lo es, la identidad lo cubre.
     assert.equal(
         context.entails({
             ...context.regions[1],
@@ -422,7 +422,7 @@ test("el invariante de los ciclos de inserción describe el prefijo ya ordenado"
     const facts = analyzeFunctionInputs(declaration);
     const environment = createFactEnvironment({
         parameterArrays: facts.arrayParameters,
-        readOnlyCalls: new Set(["LONG"]),
+        readOnlyCalls: new Set(["Longitud"]),
         measures: name => isInputMeasure(name, facts)
     });
     const outer = declaration.body.statements[0];
@@ -436,7 +436,7 @@ test("el invariante de los ciclos de inserción describe el prefijo ya ordenado"
 
     // ∀x ∈ [0, j - 1]: origen(A[x]) ∈ [0, j - 1] y la identidad desde j.
     assert.ok(keys.includes("r:A:+0:1*j+-1:+0:1*j+-1"), keys.join("\n"));
-    assert.ok(keys.includes("r:A:1*j+0:1*LONG(A)+-1:1*@+0:1*@+0"), keys.join("\n"));
+    assert.ok(keys.includes("r:A:1*j+0:1*Longitud(A)+-1:1*@+0:1*@+0"), keys.join("\n"));
 });
 
 test("los testigos ordenados no afirman de más cuando el arreglo se reescribe", () => {
@@ -445,7 +445,7 @@ test("los testigos ordenados no afirman de más cuando el arreglo se reescribe",
     assert.notEqual(
         scenario([
             "F(A[])",
-            "    para j = 1 hasta LONG(A) - 1",
+            "    para j = 1 hasta Longitud(A) - 1",
             "        clave = A[j]",
             "        i = j - 1",
             "        mientras i >= 0 y A[i] > A[j]",
@@ -462,7 +462,7 @@ test("los testigos ordenados no afirman de más cuando el arreglo se reescribe",
     assert.notEqual(
         scenario([
             "F(A[])",
-            "    n = LONG(A)",
+            "    n = Longitud(A)",
             "    para j = 1 hasta n - 1",
             "        A[j - 1] = A[n - 1]",
             "        i = j - 1",
@@ -505,7 +505,7 @@ test("una condición sobre datos que calcula el algoritmo no permite elegir la r
 test("la bandera de una pasada sin intercambios da el mejor caso de burbuja", () => {
     const best = scenario([
         "BURBUJA(A[])",
-        "    n = LONG(A)",
+        "    n = Longitud(A)",
         "    cambio = VERDAD",
         "    mientras cambio",
         "        cambio = FALSO",
@@ -526,7 +526,7 @@ test("una función que llama a otra usa sólo su cota inferior demostrada", () =
     const report = analyze([
         ...INSERTION,
         "REPITE(A[])",
-        "    para k = 1 hasta LONG(A)",
+        "    para k = 1 hasta Longitud(A)",
         "        INSERCION(A)"
     ]);
     const caller = summarizeComplexityCoverage({

@@ -3,9 +3,10 @@ import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.
 import { libraryCallContract } from "../LibraryCallContracts.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { removalPosition } from "../iteration/ArrayDrain.js";
+import { StandardFunctionName as S, lengthSymbol } from "../../standard-library/LibraryNames.js";
 
-const grows = new Set(["AGREGA", "INSER"]);
-const operations = new Set([...grows, "ELIM", "COPIA", "INVER", "SUM", "PROM"]);
+const grows = new Set([S.APPEND, S.INSERT]);
+const operations = new Set([...grows, S.REMOVE, S.COPY, S.REVERSE, S.SUM, S.MEAN]);
 const size = Cost.symbol("#amortized:length");
 
 function literal(source) {
@@ -25,7 +26,7 @@ export function drainWork({ size, front, name, tight }) {
     return Object.freeze({
         kind: "amortized-work", rules: Object.freeze(["array-drain"]),
         evidence: Object.freeze([
-            `Cada extracción reduce LONG(${name}) en una unidad. ` +
+            `Cada extracción reduce ${lengthSymbol(name)} en una unidad. ` +
             (front ? "Los desplazamientos forman una suma triangular." : "No se desplaza ningún elemento.")
         ]),
         tight, low: tight ? high : Cost.constant(1), high
@@ -43,15 +44,15 @@ export function stackWork(context) {
     if (!initial) return null;
     let additions = 0;
     for (const { call, parent } of calls) {
-        if (call === drain.call || call.identifier.name === "LONG") continue;
-        if (parent || call.identifier.name !== "AGREGA" ||
+        if (call === drain.call || call.identifier.name === S.LENGTH) continue;
+        if (parent || call.identifier.name !== S.APPEND ||
             unwrapGroup(call.arguments[0])?.name !== drain.name) return null;
         additions++;
     }
     if (!additions) return null;
     return {
         rule: "stack-potential",
-        evidence: `Potencial LONG(${drain.name}): las extracciones no superan el saldo inicial más ${additions} inserciones por vuelta exterior.`,
+        evidence: `Potencial ${lengthSymbol(drain.name)}: las extracciones no superan el saldo inicial más ${additions} inserciones por vuelta exterior.`,
         extra: initial.kind === "constant" ? null : initial,
         required: !inner[0].guards.length && drain.tight
     };
@@ -71,7 +72,7 @@ export function containerWork(context, count) {
     let shifted = false;
     for (const { call, statement, guards, conditional } of calls) {
         const name = call.identifier.name;
-        if (name === "LONG") continue;
+        if (name === S.LENGTH) continue;
         if (!operations.has(name) || guards.length || conditional ||
             (statement !== call && unwrapGroup(statement.right) !== call)) return null;
         const arg = unwrapGroup(call.arguments[0]);
@@ -82,7 +83,7 @@ export function containerWork(context, count) {
             balance++;
             growth = true;
         }
-        if (name === "ELIM") {
+        if (name === S.REMOVE) {
             if (balance < 1 || !removalPosition(call.arguments[1], owner)) return null;
             balance--;
         }
@@ -91,7 +92,7 @@ export function containerWork(context, count) {
         if (cost.high === size) linear = true;
         else if (cost.high.kind !== "constant" &&
             !(cost.high.kind === "symbol" && cost.high.name === "c")) return null;
-        if (name === "ELIM" || name === "INSER") shifted = true;
+        if (name === S.REMOVE || name === S.INSERT) shifted = true;
     }
     const start = lengths.get(owner);
     if (!growth || !start || !(linear || shifted)) return null;

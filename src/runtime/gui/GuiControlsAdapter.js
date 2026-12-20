@@ -1,3 +1,4 @@
+import { GuiFunctionName } from "../../standard-library/LibraryNames.js";
 /** Proyección ejecutable curada. Se serializa junto al runtime base, sin imports nativos en el Host. */
 export function createGuiControlsAdapter(context) {
     const { Gtk, GLib, gi, fail, get, createModels } = context;
@@ -160,13 +161,13 @@ export function createGuiControlsAdapter(context) {
         action(record, name, args) {
             if (models.action(record, name, args)) { return true; }
             switch (name) {
-                case "PULSAR_PROGRESO": record.native.pulse(); break;
-                case "INICIAR": record.native.start(); break;
-                case "PARAR": record.native.stop(); break;
-                case "MARCAR_DIA": record.native.markDay(args[1]); break;
-                case "DESMARCAR_DIA": record.native.unmarkDay(args[1]); break;
-                case "LIMPIAR_MARCAS": record.native.clearMarks(); break;
-                case "LIMPIAR_IMAGEN": record.native.clear(); break;
+                case GuiFunctionName.PULSE_PROGRESS: record.native.pulse(); break;
+                case GuiFunctionName.START: record.native.start(); break;
+                case GuiFunctionName.STOP: record.native.stop(); break;
+                case GuiFunctionName.MARK_DAY: record.native.markDay(args[1]); break;
+                case GuiFunctionName.UNMARK_DAY: record.native.unmarkDay(args[1]); break;
+                case GuiFunctionName.CLEAR_MARKS: record.native.clearMarks(); break;
+                case GuiFunctionName.CLEAR_IMAGE: record.native.clear(); break;
                 default: return false;
             }
             return true;

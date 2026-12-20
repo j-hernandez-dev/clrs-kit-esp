@@ -19,9 +19,9 @@ import {
 const VALID_SOURCE = [
     "GLOBAL = 1",
     "PROCESA(A[], limite)",
-    "    total = LONG(A)",
+    "    total = Longitud(A)",
     "    retornar total + limite",
-    "PRINCIPAL()",
+    "Principal()",
     "    datos[0] = GLOBAL",
     "    resultado = PROCESA(datos, 2)",
     "    escribir resultado"
@@ -68,8 +68,8 @@ test("completa símbolos visibles, biblioteca y palabras del lenguaje", () => {
         "PROCESA(A[], limite)"
     );
     assert.equal(
-        byName.get("LONG").detail,
-        "LONG(estructura) → Número"
+        byName.get("Longitud").detail,
+        "Longitud(estructura) → Número"
     );
     assert.equal(
         byName.get("mientras").kind,
@@ -126,7 +126,7 @@ test("hover describe variables, funciones y biblioteca estándar", () => {
     );
     assert.equal(
         standard.signature,
-        "LONG(estructura)"
+        "Longitud(estructura)"
     );
     assert.match(
         standard.documentation,
@@ -142,7 +142,7 @@ test("mantiene completado y firmas locales mientras el código está incompleto"
     const sourceCode = [
         "PROCESA(A[], limite)",
         "    retornar limite",
-        "PRINCIPAL()",
+        "Principal()",
         "    datos[0] = 1",
         "    resultado = PROCESA(datos, "
     ].join("\n");
@@ -206,7 +206,7 @@ test("mantiene completado y firmas locales mientras el código está incompleto"
 
 test("calcula el parámetro activo en llamadas anidadas", () => {
     const sourceCode =
-        "valor = MAX(1, MIN(2, ";
+        "valor = Maximo(1, Minimo(2, ";
     const position = {
         line: 1,
         column: sourceCode.length + 1
@@ -226,14 +226,14 @@ test("calcula el parámetro activo en llamadas anidadas", () => {
             });
 
     assert.deepEqual(context, {
-        name: "MIN",
+        name: "Minimo",
         activeParameter: 1
     });
-    assert.equal(help.label, "MIN(a, b)");
+    assert.equal(help.label, "Minimo(a, b)");
     assert.equal(help.activeParameter, 1);
     assert.equal(
         findCallContext(
-            "escribir \"MAX(1, \" // MIN(2, ",
+            "escribir \"Maximo(1, \" // Minimo(2, ",
             {
                 line: 1,
                 column: 31
@@ -247,8 +247,8 @@ test("proyecta nombres de parámetros en llamadas locales y estándar", () => {
     const sourceCode = [
         "SUMA(varA, varB)",
         "    retornar varA + varB",
-        "PRINCIPAL()",
-        "    resultado = SUMA(10, LONG(\"Hola\"))",
+        "Principal()",
+        "    resultado = SUMA(10, Longitud(\"Hola\"))",
         "    incompleto = SUMA(30, "
     ].join("\n");
     const service =
@@ -281,9 +281,9 @@ test("proyecta nombres de parámetros en llamadas locales y estándar", () => {
             },
             {
                 label: "estructura:",
-                functionName: "LONG",
+                functionName: "Longitud",
                 line: 4,
-                column: 31
+                column: 35
             },
             {
                 label: "varA:",
@@ -299,7 +299,7 @@ test("filtra Inlay Hints por rango e ignora declaraciones, comentarios y cadenas
     const sourceCode = [
         "SUMA(a, b)",
         "    retornar a + b",
-        "PRINCIPAL()",
+        "Principal()",
         "    primero = SUMA(1, 2)",
         "    texto = \"SUMA(3, 4)\" // SUMA(5, 6)",
         "    segundo = SUMA(",
@@ -329,7 +329,7 @@ test("filtra Inlay Hints por rango e ignora declaraciones, comentarios y cadenas
         calls.map(call => call.name),
         [
             "SUMA",
-            "PRINCIPAL",
+            "Principal",
             "SUMA",
             "SUMA"
         ]
@@ -363,7 +363,7 @@ test("conserva símbolos locales en una línea vacía del cuerpo", () => {
         "SUMA(a)",
         "    valor = a",
         "    ",
-        "PRINCIPAL()",
+        "Principal()",
         "    retornar SUMA(1)"
     ].join("\n");
     const completions =
@@ -396,7 +396,7 @@ test("ofrece hover, firmas y completado dentro de arreglos literales", () => {
         "base = 2",
         "DUPLICA(valor)",
         "    retornar valor * 2",
-        "PRINCIPAL()",
+        "Principal()",
         "    datos = [base, DUPLICA(base), [base]]"
     ].join("\n");
     const service =
@@ -422,7 +422,7 @@ test("ofrece hover, firmas y completado dentro de arreglos literales", () => {
         "base = 2",
         "DUPLICA(valor)",
         "    retornar valor * 2",
-        "PRINCIPAL()",
+        "Principal()",
         "    datos = [base, DUPLICA("
     ].join("\n");
     const position = {

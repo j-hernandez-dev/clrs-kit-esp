@@ -1,6 +1,6 @@
-PRINCIPAL()
-    DIALOGO_ARCHIVO("f")
-    ruta = ABRIR_ARCHIVO("f", NULO)
+Principal()
+    DialogoArchivo("f")
+    ruta = AbrirArchivo("f", NULO)
     escribir ruta == NULO
-    rutas = ABRIR_ARCHIVOS("f", NULO)
-    escribir LONG(rutas)
+    rutas = AbrirArchivos("f", NULO)
+    escribir Longitud(rutas)

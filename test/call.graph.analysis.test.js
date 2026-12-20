@@ -131,11 +131,11 @@ test("resuelve divisiones mutuas y propaga el argumento real", () => {
     const report = analyze([
         "DIVIDE(n)",
         "    si n > 1",
-        "        retornar REDUCE(PISO(n / 2))",
+        "        retornar REDUCE(Piso(n / 2))",
         "    retornar 0",
         "REDUCE(m)",
         "    si m > 1",
-        "        retornar DIVIDE(PISO(m / 2))",
+        "        retornar DIVIDE(Piso(m / 2))",
         "    retornar 0",
         "USA(q)",
         "    retornar DIVIDE(q^2)"
@@ -215,7 +215,7 @@ test("resuelve reducciones mixtas y ramificación interna constante", () => {
         "    retornar 0",
         "SEGUNDA(q)",
         "    si q > 1",
-        "        retornar PRIMERA(PISO(q / 2))",
+        "        retornar PRIMERA(Piso(q / 2))",
         "    retornar 0"
     ]);
     const branching = analyze([

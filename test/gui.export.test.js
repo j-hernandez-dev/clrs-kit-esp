@@ -48,7 +48,7 @@ async function workspace(t) {
     t.after(() => fs.rm(root, { recursive: true, force: true }));
     return root;
 }
-const source = 'CAMBIO(id, texto)\n    escribir texto\nPRINCIPAL()\n    VENTANA("v", "Prueba")\n    ENTRADA("e")\n    CONECTAR("e", "cambio", CAMBIO)\n    ESTABLECER("e", "texto", "hola")\n    ESTABLECER_MODO_TEMA("oscuro")\n    escribir OBTENER_MODO_TEMA()\n    CERRAR("v")';
+const source = 'CAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Prueba")\n    Entrada("e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola")\n    EstablecerModoTema("oscuro")\n    escribir ObtenerModoTema()\n    Cerrar("v")';
 const makeService = options => new CompilationService({ projectExporter: new JavaScriptProjectExportRouter({
     cliExporter: new CliJavaScriptProjectExporter({ lockGenerator, ...options }),
     guiExporter: new JavaScriptProjectExporter({ lockGenerator, ...options }) }),
@@ -176,11 +176,11 @@ test("GUI exportación: helpers y manifest preceden al lock y cualquier fallo co
 
 test("GUI exportación: conserva consola, homónimos y datos de rutas del usuario", async t => {
     const root = await workspace(t), service = makeService();
-    const consoleArtifact = await service.compileSource('BOTON(x)\n    retornar x\nPRINCIPAL()\n    escribir BOTON(1)', path.join(root, "consola.clrs"));
+    const consoleArtifact = await service.compileSource('Boton(x)\n    retornar x\nPrincipal()\n    escribir Boton(1)', path.join(root, "consola.clrs"));
     assert.equal(consoleArtifact.kind, undefined);
     assert.equal(consoleArtifact.outputPath, path.join(root, ".clrs/js/consola.js"));
     assert.doesNotMatch(consoleArtifact.generatedCode, /node-gtk|checkGuiEnvironment/);
-    const gui = await exportGui(service, 'PRINCIPAL()\n    IMAGEN("i", "C:/datos/foto.png")', path.join(root, "imagen.clrs"));
+    const gui = await exportGui(service, 'Principal()\n    Imagen("i", "C:/datos/foto.png")', path.join(root, "imagen.clrs"));
     assert.match(gui.generatedCode, /C:\/datos\/foto.png/);
     assert.equal((await fs.readdir(gui.projectDirectory)).length, 5);
 });
@@ -419,7 +419,7 @@ test("GUI exportación: npm sólo resuelve metadatos y no filtra credenciales", 
 test("GUI exportación: el perfil CLI atraviesa el router y publica sólo su proyecto mínimo", async t => {
     const root = await workspace(t);
     const service = makeService();
-    const artifact = await service.compileSource("PRINCIPAL()\n    escribir 1", path.join(root, "consola.clrs"), { exportProject: true });
+    const artifact = await service.compileSource("Principal()\n    escribir 1", path.join(root, "consola.clrs"), { exportProject: true });
     assert.equal(artifact.kind, "node-project");
     assert.equal(artifact.exportProfile, "cli");
     assert.equal(artifact.outputPath, path.join(root, "app", "consola", "consola.js"));
@@ -431,7 +431,7 @@ test("GUI exportación: el perfil CLI atraviesa el router y publica sólo su pro
 
 test("GUI exportación: proyecto trasladado conserva callbacks, temas y diálogos sin CLRS", async t => {
     const root = await workspace(t), destination = await workspace(t);
-    const dialogSource = source + '\n    DIALOGO_ARCHIVO("f")\n    ruta = ABRIR_ARCHIVO("f", NULO)\n    escribir ruta == NULO';
+    const dialogSource = source + '\n    DialogoArchivo("f")\n    ruta = AbrirArchivo("f", NULO)\n    escribir ruta == NULO';
     const artifact = await exportGui(makeService(), dialogSource, path.join(root, "programa.clrs"));
     await fs.cp(artifact.projectDirectory, destination, { recursive: true });
     const binding = path.join(destination, "node_modules/node-gtk"); await fs.mkdir(binding, { recursive: true });

@@ -224,7 +224,7 @@ test("DiagramSourceEditService actualiza las nueve figuras desde valores AST", (
     const source = [
         "AUX(valor)",
         "    retornar valor",
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    leer dato",
         "    escribir dato",
@@ -313,7 +313,7 @@ test("DiagramSourceEditService actualiza las nueve figuras desde valores AST", (
 test("los literales lógicos conservan sintaxis CLRS al aceptar su edición", () => {
     for (const literal of ["VERDAD", "FALSO"]) {
         const source = [
-            "PRINCIPAL()",
+            "Principal()",
             `    bandera = ${literal}`
         ].join("\n");
         const node = editableNode(
@@ -360,7 +360,7 @@ test("los literales lógicos conservan sintaxis CLRS al aceptar su edición", ()
 
 test("edita un arreglo literal multilínea sin dejar líneas residuales", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    datos = [",
         "        1,",
         "        [2, 3]",
@@ -411,7 +411,7 @@ test("edita un arreglo literal multilínea sin dejar líneas residuales", () => 
     assert.equal(
         nextSource,
         [
-            "PRINCIPAL()",
+            "Principal()",
             "    datos = [[\"a\"], [4, 5]]",
             "    escribir datos"
         ].join("\n")
@@ -425,7 +425,7 @@ test("edita un arreglo literal multilínea sin dejar líneas residuales", () => 
 
 test("el servicio elimina bloques completos y conserva sentencias hermanas", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    si dato == 1",
         "        escribir 1",
@@ -501,7 +501,7 @@ test("el servicio elimina bloques completos y conserva sentencias hermanas", () 
     assert.equal(
         withoutIf,
         [
-            "PRINCIPAL()",
+            "Principal()",
             "    dato = 1",
             "    escribir 4"
         ].join("\n")
@@ -510,7 +510,7 @@ test("el servicio elimina bloques completos y conserva sentencias hermanas", () 
 
 test("elimina sino al retirar la última sentencia de la rama No", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    si dato == 1",
         "        escribir \"sí\"",
         "    sino",
@@ -555,7 +555,7 @@ test("elimina sino al retirar la última sentencia de la rama No", () => {
     assert.equal(
         nextSource,
         [
-            "PRINCIPAL()",
+            "Principal()",
             "    si dato == 1",
             "        escribir \"sí\"",
             "    escribir \"fin\""
@@ -566,7 +566,7 @@ test("elimina sino al retirar la última sentencia de la rama No", () => {
 
 test("conserva sino mientras la rama No tenga otra sentencia", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    si dato == 1",
         "        escribir \"sí\"",
         "    sino",
@@ -622,7 +622,7 @@ test("conserva sino mientras la rama No tenga otra sentencia", () => {
 
 test("el servicio rechaza versiones obsoletas, inyección multilínea y resultados inválidos", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1"
     ].join("\n");
     const node = editableNode(
@@ -702,7 +702,7 @@ test("el servicio rechaza versiones obsoletas, inyección multilínea y resultad
 
 test("la eliminación segura retira ciclos completos y valida la confirmación", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 0",
         "    mientras dato < 2",
         "        dato = dato + 1",
@@ -772,7 +772,7 @@ test("la eliminación segura retira ciclos completos y valida la confirmación",
     }
 
     const nestedSource = [
-        "PRINCIPAL()",
+        "Principal()",
         "    si dato == 1",
         "        escribir dato",
         "    escribir 2"
@@ -1071,7 +1071,7 @@ test("un retorno único se reduce a un Fin editable sin deshacer la función", (
 
 test("el editor estructural ofrece figuras y valores iniciales según el ámbito", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    escribir dato"
     ].join("\n");
@@ -1079,7 +1079,7 @@ test("el editor estructural ofrece figuras y valores iniciales según el ámbito
         source,
         insertion =>
             insertion.containerId ===
-                "function_PRINCIPAL/body" &&
+                "function_Principal/body" &&
             insertion.index === 1
     );
     const initial =
@@ -1160,7 +1160,7 @@ test("DiagramSourceEditService inserta las nueve figuras en una conexión segura
     const source = [
         "AUX(valor)",
         "    retornar valor",
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    escribir dato"
     ].join("\n");
@@ -1168,7 +1168,7 @@ test("DiagramSourceEditService inserta las nueve figuras en una conexión segura
         source,
         insertion =>
             insertion.containerId ===
-                "function_PRINCIPAL/body" &&
+                "function_Principal/body" &&
             insertion.index === 1
     );
     const service =
@@ -1243,7 +1243,7 @@ test("DiagramSourceEditService inserta las nueve figuras en una conexión segura
 
 test("la inserción estructural respeta ramas y rechaza destinos manipulados", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    si dato == 1",
         "        escribir dato",
         "    escribir 2"
@@ -1320,7 +1320,7 @@ test("la inserción estructural respeta ramas y rechaza destinos manipulados", (
 
 test("la inserción desde flechas conserva límites de sino y ciclos anidados", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    si dato == 1",
         "        escribir \"sí\"",
         "    sino",
@@ -1403,7 +1403,7 @@ test("la inserción desde flechas conserva límites de sino y ciclos anidados", 
 
 test("la flecha No sin rama crea sino e inserta la figura seleccionada", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    si dato == 1",
         "        escribir \"sí\"",
         "    escribir \"fin\""
@@ -1445,11 +1445,11 @@ test("la flecha No sin rama crea sino e inserta la figura seleccionada", () => {
     );
 });
 
-test("la inserción global conserva el orden alrededor de la llamada PRINCIPAL sintética", () => {
+test("la inserción global conserva el orden alrededor de la llamada Principal sintética", () => {
     const source = [
         "AUX(valor)",
         "    retornar valor",
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir \"inicio\""
     ].join("\n");
     const edge = editableEdge(
@@ -1498,7 +1498,7 @@ test("la inserción global admite llamadas a funciones declaradas", () => {
     const source = [
         "AUX(valor)",
         "    retornar valor",
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir \"inicio\""
     ].join("\n");
     const service =
@@ -1639,7 +1639,7 @@ test("la inserción global vacía admite un subproceso antes de las funciones", 
 
 test("el terminal de inicio enlaza un editor seguro con la declaración", () => {
     const source = [
-        "PRINCIPAL(valor)",
+        "Principal(valor)",
         "    retornar valor"
     ].join("\n");
     const node = editableNode(
@@ -1683,7 +1683,7 @@ test("el terminal de inicio enlaza un editor seguro con la declaración", () => 
     );
     assert.match(
         nextSource,
-        /^PRINCIPAL\(dato\)/u
+        /^Principal\(dato\)/u
     );
     assert.equal(
         new DiagramService()
@@ -1692,9 +1692,9 @@ test("el terminal de inicio enlaza un editor seguro con la declaración", () => 
     );
 });
 
-test("la llamada PRINCIPAL derivada abre una consulta de subproceso de solo lectura", () => {
+test("la llamada Principal derivada abre una consulta de subproceso de solo lectura", () => {
     const source = [
-        "PRINCIPAL(valor)",
+        "Principal(valor)",
         "    retornar valor"
     ].join("\n");
     const node = editableNodes(
@@ -1715,7 +1715,7 @@ test("la llamada PRINCIPAL derivada abre una consulta de subproceso de solo lect
         "Subproceso · llamada"
     );
     assert.deepEqual(draft.values, {
-        identifier: "PRINCIPAL",
+        identifier: "Principal",
         arguments: "valor"
     });
     assert.equal(draft.readOnly, true);
@@ -1768,7 +1768,7 @@ test("edita identificador y parámetros desde el inicio de una función", () => 
     const source = [
         "SUMA(a, b)",
         "    retornar a + b",
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir SUMA(1, 2)"
     ].join("\n");
     const node = editableNodes(
@@ -1834,7 +1834,7 @@ test("elimina una función completa desde su terminal de inicio", () => {
         "        escribir 0",
         "    retornar valor",
         "",
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir \"inicio\""
     ].join("\n");
     const node = editableNodes(
@@ -1869,7 +1869,7 @@ test("elimina una función completa desde su terminal de inicio", () => {
     assert.equal(
         nextSource,
         [
-            "PRINCIPAL()",
+            "Principal()",
             "    escribir \"inicio\""
         ].join("\n")
     );
@@ -1879,12 +1879,12 @@ test("elimina una función completa desde su terminal de inicio", () => {
     );
 });
 
-test("eliminar PRINCIPAL retira también su llamada sintética global", () => {
+test("eliminar Principal retira también su llamada sintética global", () => {
     const source = [
         "AUXILIAR(valor)",
         "    retornar valor",
         "",
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir AUXILIAR(1)"
     ].join("\n");
     const node = editableNodes(
@@ -1892,7 +1892,7 @@ test("eliminar PRINCIPAL retira también su llamada sintética global", () => {
         "function-declaration"
     ).find(candidate =>
         candidate.identity?.id ===
-            "node:function_PRINCIPAL/declaration"
+            "node:function_Principal/declaration"
     );
 
     assert.ok(node);
@@ -1926,7 +1926,7 @@ test("eliminar PRINCIPAL retira también su llamada sintética global", () => {
         getDiagramEntities(
             nextDiagram.value.diagram
         ).some(entity =>
-            /PRINCIPAL/u.test(
+            /Principal/u.test(
                 entity.label ?? ""
             )
         ),
@@ -1970,11 +1970,11 @@ test("el editor de funciones genera una intención estructural para la firma", (
     );
 });
 
-test("DiagramSourceEditService crea una función con retorno válido antes de PRINCIPAL", () => {
+test("DiagramSourceEditService crea una función con retorno válido antes de Principal", () => {
     const source = [
         "AUX(valor)",
         "    retornar valor",
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir \"inicio\""
     ].join("\n");
     let draft =
@@ -2017,7 +2017,7 @@ test("DiagramSourceEditService crea una función con retorno válido antes de PR
     );
     assert.match(
         nextSource,
-        /AUX\(valor\)[\s\S]*CALCULAR\(dato, limite\)\n    retornar 0\n\nPRINCIPAL\(\)/u
+        /AUX\(valor\)[\s\S]*CALCULAR\(dato, limite\)\n    retornar 0\n\nPrincipal\(\)/u
     );
     assert.equal(
         new DiagramService()
@@ -2028,7 +2028,7 @@ test("DiagramSourceEditService crea una función con retorno válido antes de PR
 
 test("la creación de funciones rechaza duplicados y diagramas parciales", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir 1"
     ].join("\n");
     let duplicateDraft =
@@ -2038,7 +2038,7 @@ test("la creación de funciones rechaza duplicados y diagramas parciales", () =>
         updateDiagramFunctionDraft(
             duplicateDraft,
             "identifier",
-            "PRINCIPAL"
+            "Principal"
         );
     const duplicateIntent =
         createDiagramFunctionIntent(

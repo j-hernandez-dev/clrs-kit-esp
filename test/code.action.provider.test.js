@@ -15,7 +15,7 @@ import {
 
 test("convierte una corrección segura en WorkspaceEdit nativo", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    edad = 18",
         "    si edad = 18",
         "        escribir edad"
@@ -70,7 +70,7 @@ test("convierte una corrección segura en WorkspaceEdit nativo", () => {
 
 test("publica una explicación como comando sin editar el documento", async () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir total"
     ].join("\n");
     const fixture = createFixture(
@@ -130,7 +130,7 @@ test("publica una explicación como comando sin editar el documento", async () =
 
 test("filtra acciones ajenas al rango solicitado", () => {
     const fixture = createFixture([
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir total"
     ].join("\n"));
 
@@ -152,7 +152,7 @@ test("filtra acciones ajenas al rango solicitado", () => {
 
 test("respeta cancelación, lenguaje y liberación del proveedor", () => {
     const fixture = createFixture([
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir total"
     ].join("\n"));
     const range = new fixture.vscode.Range(

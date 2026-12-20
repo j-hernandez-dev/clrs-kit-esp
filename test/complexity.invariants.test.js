@@ -27,7 +27,7 @@ function linear(source) {
 
 function inspect(source, environment = createFactEnvironment({
     parameterArrays: new Set(["A"]),
-    readOnlyCalls: new Set(["LONG", "SUM"])
+    readOnlyCalls: new Set(["Longitud", "Suma"])
 })) {
     const { ast } = parseSource(source);
     const statements = ast.statements[0].body.statements;
@@ -47,9 +47,9 @@ function inspect(source, environment = createFactEnvironment({
 const counted = (initializer, check, update) => [
     "F(A[])",
     ...initializer.split("\n").map(line => "    " + line),
-    "    para i = 0 hasta LONG(A) - 1",
+    "    para i = 0 hasta Longitud(A) - 1",
     "        si " + check,
-    "            escribir SUM(A)",
+    "            escribir Suma(A)",
     ...update.split("\n").map(line => "        " + line),
     "    retornar 0"
 ].join("\n");
@@ -85,7 +85,7 @@ test("el candidato proporcional surge de los pasos aunque ninguna guarda lo menc
         "F(A[])",
         "    i = 3",
         "    j = 8",
-        "    mientras i < LONG(A)",
+        "    mientras i < Longitud(A)",
         "        i = i + 4",
         "        j = j - 6",
         "    retornar j"
@@ -143,13 +143,13 @@ test("las ramas que retornan no aportan una vuelta ficticia", () => {
 });
 
 test("longitudes mutables y entradas pequeñas no son constantes del cuerpo", () => {
-    const descending = counted("j = LONG(A)", "i + j != LONG(A)", "j = j - 1");
-    const difference = affine("i + j - LONG(A)");
+    const descending = counted("j = Longitud(A)", "i + j != Longitud(A)", "j = j - 1");
+    const difference = affine("i + j - Longitud(A)");
     assert.equal(inspect(descending).head.decide("==", difference), true);
-    const changed = descending.replace("j = j - 1", "j = j - 1\n        AGREGA(A, 0)");
+    const changed = descending.replace("j = j - 1", "j = j - 1\n        Agregar(A, 0)");
     assert.equal(inspect(changed).head.decide("==", difference), null);
-    const small = counted("j = 0", "LONG(A) < 4", "j = j + 2");
-    assert.match(analyze(small).expression, /c \+ LONG\(A\)/u);
+    const small = counted("j = 0", "Longitud(A) < 4", "j = j + 2");
+    assert.match(analyze(small).expression, /c \+ Longitud\(A\)/u);
 });
 
 test("mientras conserva un paso doble sin que eso demuestre por sí solo la terminación", () => {
@@ -157,9 +157,9 @@ test("mientras conserva un paso doble sin que eso demuestre por sí solo la term
         "F(A[])",
         "    i = 0",
         "    j = 0",
-        "    mientras i < LONG(A)",
+        "    mientras i < Longitud(A)",
         "        si j != 2 * i",
-        "            escribir SUM(A)",
+        "            escribir Suma(A)",
         "        j = j + 2",
         "        i = i + 1",
         "    retornar 0"
@@ -177,11 +177,11 @@ test("el ciclo interior sólo hereda relaciones que conserva", () => {
     const source = [
         "F(A[])",
         "    j = 0",
-        "    para i = 0 hasta LONG(A) - 1",
+        "    para i = 0 hasta Longitud(A) - 1",
         "        k = 0",
-        "        mientras k < LONG(A)",
+        "        mientras k < Longitud(A)",
         "            si j != 2 * i",
-        "                escribir SUM(A)",
+        "                escribir Suma(A)",
         "            k = k + 1",
         "        j = j + 2",
         "    retornar 0"
@@ -196,22 +196,22 @@ test("el ciclo interior sólo hereda relaciones que conserva", () => {
 test("una guarda con efectos invalida la longitud en ambas rutas, pero no si se omite", () => {
     const source = [
         "F(A[])",
-        "    n = LONG(A)",
+        "    n = Longitud(A)",
         "    para i = 0 hasta n - 1",
-        "        si LONG(AGREGA(A, 0)) > 0",
+        "        si Longitud(Agregar(A, 0)) > 0",
         "            escribir 1",
-        "        si n != LONG(A)",
-        "            escribir SUM(A)",
+        "        si n != Longitud(A)",
+        "            escribir Suma(A)",
         "    retornar n"
     ].join("\n");
     const { entry, environment, loop, head } = inspect(source);
-    const diff = affine("n - LONG(A)");
+    const diff = affine("n - Longitud(A)");
     assert.equal(head.decide("==", diff), null);
     for (const branch of environment.branchContexts(loop.body.statements[0], entry)) {
         assert.equal(branch.context.decide("==", diff), null);
     }
     assert.notEqual(analyze(source).worst.outcome, "exact");
-    const skipped = source.replace("si LONG(AGREGA", "si FALSO y LONG(AGREGA");
+    const skipped = source.replace("si Longitud(Agregar", "si FALSO y Longitud(Agregar");
     assert.equal(inspect(skipped).head.decide("==", diff), true);
     linear(skipped);
 });

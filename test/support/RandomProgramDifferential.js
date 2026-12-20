@@ -119,8 +119,8 @@ export function generateRandomProgram(seed) {
         if (kind === "up" || kind === "down") {
             const low = pick(["0", "1", ...(outerName == null ? [] : [outerName, `${outerName} + 1`])]);
             const high = pick([
-                "LONG(A) - 1",
-                "PISO(LONG(A) / 2)",
+                "Longitud(A) - 1",
+                "Piso(Longitud(A) / 2)",
                 ...(outerName == null ? [] : [outerName, `${outerName} - 1`])
             ]);
 
@@ -132,23 +132,23 @@ export function generateRandomProgram(seed) {
         }
 
         if (kind === "halving") {
-            lines.push(`${pad(indent)}${variable} = LONG(A)`);
+            lines.push(`${pad(indent)}${variable} = Longitud(A)`);
             lines.push(`${pad(indent)}mientras ${variable} > 1`);
             block(depth + 1, scope, indent + 1);
-            lines.push(`${pad(indent + 1)}${variable} = PISO(${variable} / 2)`);
+            lines.push(`${pad(indent + 1)}${variable} = Piso(${variable} / 2)`);
             return;
         }
 
         if (kind === "doubling") {
             lines.push(`${pad(indent)}${variable} = 1`);
-            lines.push(`${pad(indent)}mientras ${variable} < LONG(A)`);
+            lines.push(`${pad(indent)}mientras ${variable} < Longitud(A)`);
             block(depth + 1, [...scope, { name: variable, index: true }], indent + 1);
             lines.push(`${pad(indent + 1)}${variable} = ${variable} * 2`);
             return;
         }
 
         lines.push(`${pad(indent)}${variable} = 0`);
-        lines.push(`${pad(indent)}mientras ${variable} < LONG(A) y A[${variable}] != x`);
+        lines.push(`${pad(indent)}mientras ${variable} < Longitud(A) y A[${variable}] != x`);
         block(depth + 1, [...scope, { name: variable, index: true }], indent + 1);
         lines.push(`${pad(indent + 1)}${variable} = ${variable} + 1`);
     };
@@ -165,7 +165,7 @@ export function generateRandomProgram(seed) {
 /**
  * Recursiones con un índice: hacia el final del arreglo (`R(A, i + 1, x)`),
  * hacia el principio (`R(A, i - 1, x)`) o duplicándose con una guarda
- * (`R(A, 2i + 1, x)` o `2i + 2` si `2i + 2 < LONG(A)`), con salidas
+ * (`R(A, 2i + 1, x)` o `2i + 2` si `2i + 2 < Longitud(A)`), con salidas
  * tempranas por los datos, un recorrido lineal opcional desde el índice y
  * una función `F(A[], x)` que hace la primera llamada.
  */
@@ -176,11 +176,11 @@ export function generateRandomRecursiveProgram(seed) {
     const lines = ["R(A[], i, x)"];
 
     if (kind === "forward") {
-        lines.push("    si i >= LONG(A)", "        retornar 0");
+        lines.push("    si i >= Longitud(A)", "        retornar 0");
     } else if (kind === "backward") {
         lines.push("    si i < 0", "        retornar 0");
     } else {
-        lines.push("    si i >= LONG(A)", "        retornar 0");
+        lines.push("    si i >= Longitud(A)", "        retornar 0");
     }
 
     lines.push("    c = 0");
@@ -199,7 +199,7 @@ export function generateRandomRecursiveProgram(seed) {
         } else if (kind !== "doubling") {
             lines.push(
                 kind === "forward"
-                    ? "    para j = i hasta LONG(A) - 1"
+                    ? "    para j = i hasta Longitud(A) - 1"
                     : "    para j = 0 hasta i",
                 "        c = c + 1"
             );
@@ -213,9 +213,9 @@ export function generateRandomRecursiveProgram(seed) {
     } else {
         lines.push(
             "    m = 2 * i + 1",
-            "    si 2 * i + 2 < LONG(A) y A[2 * i + 2] > A[m]",
+            "    si 2 * i + 2 < Longitud(A) y A[2 * i + 2] > A[m]",
             "        m = 2 * i + 2",
-            "    si m < LONG(A)",
+            "    si m < Longitud(A)",
             "        retornar c + R(A, m, x)",
             "    retornar c"
         );
@@ -224,7 +224,7 @@ export function generateRandomRecursiveProgram(seed) {
     lines.push(
         "F(A[], x)",
         kind === "backward"
-            ? "    retornar R(A, LONG(A) - 1, x)"
+            ? "    retornar R(A, Longitud(A) - 1, x)"
             : "    retornar R(A, 0, x)"
     );
 

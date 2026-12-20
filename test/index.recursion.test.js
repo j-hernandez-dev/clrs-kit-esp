@@ -11,7 +11,7 @@ import {
 } from "./support/EmpiricalComplexityOracle.js";
 
 // Recursiones que avanzan un índice hacia un límite: lo que falta de un
-// arreglo (`LONG(A) - i`), un intervalo con los extremos en cualquier orden
+// arreglo (`Longitud(A) - i`), un intervalo con los extremos en cualquier orden
 // y un índice que crece geométricamente hasta una cota (hundimiento).
 
 const SIFT_DOWN = [
@@ -30,10 +30,10 @@ const SIFT_DOWN = [
     "        HUNDIR(A, m, n)"
 ];
 
-test("la medida de una recursión hacia el final del arreglo es LONG(A) - i", () => {
+test("la medida de una recursión hacia el final del arreglo es Longitud(A) - i", () => {
     const lines = [
         "SUMA(A[], i)",
-        "    si i >= LONG(A)",
+        "    si i >= Longitud(A)",
         "        retornar 0",
         "    retornar A[i] + SUMA(A, i + 1)"
     ];
@@ -42,7 +42,7 @@ test("la medida de una recursión hacia el final del arreglo es LONG(A) - i", ()
     assert.equal(definition.measure.kind, "length");
     assert.deepEqual(
         { ...definition.measure.affine.coefficients },
-        { "LONG(A)": 1, i: -1 }
+        { "Longitud(A)": 1, i: -1 }
     );
     assert.equal(definition.soundness.terminationProven, true);
     assert.deepEqual(scenarios(lines, "SUMA"), {
@@ -55,7 +55,7 @@ test("una búsqueda recursiva por índice tiene mejor y peor caso", () => {
     assert.deepEqual(
         scenarios([
             "BUSCAR(A[], x, i)",
-            "    si i >= LONG(A)",
+            "    si i >= Longitud(A)",
             "        retornar -1",
             "    si A[i] == x",
             "        retornar i",
@@ -94,18 +94,18 @@ test("una comparación de datos no depende de la medida", () => {
     );
 });
 
-test("LONG(A) - i no es medida si la función alarga A o cambia de arreglo", () => {
+test("Longitud(A) - i no es medida si la función alarga A o cambia de arreglo", () => {
     for (const lines of [
         [
             "CRECE(A[], i)",
-            "    si i >= LONG(A)",
+            "    si i >= Longitud(A)",
             "        retornar 0",
-            "    A[LONG(A)] = 0",
+            "    A[Longitud(A)] = 0",
             "    retornar CRECE(A, i + 1)"
         ],
         [
             "CRECE(A[], B[], i)",
-            "    si i >= LONG(A)",
+            "    si i >= Longitud(A)",
             "        retornar 0",
             "    retornar CRECE(B, A, i + 1)"
         ]
@@ -149,12 +149,12 @@ test("el hundimiento recursivo duplica el índice hasta la cota", async () => {
     assert.ok(runs[1].steps < runs[0].steps * 3, `${runs[0].steps} → ${runs[1].steps}`);
 });
 
-test("un índice que se duplica con guarda LONG(A) se analiza sin datos", () => {
+test("un índice que se duplica con guarda Longitud(A) se analiza sin datos", () => {
     assert.deepEqual(
         scenarios([
             "DUPLICA(A[], i)",
             "    m = 2 * i + 1",
-            "    si m < LONG(A)",
+            "    si m < Longitud(A)",
             "        retornar 1 + DUPLICA(A, m)",
             "    retornar 0"
         ], "DUPLICA"),
@@ -197,7 +197,7 @@ test("quien llama al hundimiento con la raíz paga log n", () => {
     const result = scenarios([
         ...SIFT_DOWN,
         "EXTRAER(A[])",
-        "    para k = LONG(A) - 1 bajando 1",
+        "    para k = Longitud(A) - 1 bajando 1",
         "        t = A[0]",
         "        A[0] = A[k]",
         "        A[k] = t",

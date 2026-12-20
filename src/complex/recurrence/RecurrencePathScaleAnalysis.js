@@ -418,7 +418,7 @@ export function pathBoundaryKind(
 }
 
 // Valores exactos de una guarda en la frontera entera. A diferencia de
-// la clasificación a escala, no se aproxima PISO ni se ignoran datos:
+// la clasificación a escala, no se aproxima Piso ni se ignoran datos:
 // una condición independiente que no se conoce queda indeterminada.
 function boundaryPredicate(source, measure, roots) {
     const node = semanticGuard(source);
@@ -479,7 +479,7 @@ export function integerBoundary(sites, transitions, measure) {
         const value = test(n);
         return value != null && value !== truth;
     }));
-    // PISO(r·n) con 0 < r < 1 llega a cero y no puede salir de él.
+    // Piso(r·n) con 0 < r < 1 llega a cero y no puede salir de él.
     // Un umbral exclusivamente negativo no basta para esta transición.
     if (steps.length !== transitions.length && !stops(0)) return null;
     if (stops(-Infinity)) return "Una guarda detiene todas las ramas por debajo de un umbral fijo.";
@@ -539,7 +539,7 @@ export function isBoundaryCompatible(
         return true;
     }
 
-    // PISO(m / b), b > 1, lleva cualquier entero positivo a un entero menor y
+    // Piso(m / b), b > 1, lleva cualquier entero positivo a un entero menor y
     // no negativo: la medida termina exactamente en 0 sin saltarlo.
     return (
         transitions.every(transition =>

@@ -50,7 +50,7 @@ const corpus = JSON.parse(
 const SOURCE = [
     "AUX(valor)",
     "    retornar valor",
-    "PRINCIPAL()",
+    "Principal()",
     "    dato = 1",
     "    leer dato",
     "    escribir dato",
@@ -273,7 +273,7 @@ test("recorre actualización, inserción, eliminación y creación de función",
         source,
         insertion =>
             insertion.containerId ===
-                "function_PRINCIPAL/body" &&
+                "function_Principal/body" &&
             insertion.index === 1
     );
     const insertionDraft =
@@ -327,7 +327,7 @@ test("recorre actualización, inserción, eliminación y creación de función",
     assert.doesNotMatch(source, /mientras/u);
     assert.match(
         source,
-        /DOBLE\(valor\)\n    retornar 0\n\nPRINCIPAL\(\)/u
+        /DOBLE\(valor\)\n    retornar 0\n\nPrincipal\(\)/u
     );
     assert.equal(
         new DiagramService()

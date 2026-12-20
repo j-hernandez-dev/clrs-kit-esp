@@ -224,7 +224,7 @@ export function isConditionProven(
  * la expresión crece sin cota cuando las medidas crecen conjuntamente: desde
  * algún tamaño es positiva, no nula y mayor que uno. Es la misma semántica
  * con la que se afirma el orden (Θ(log n) habla de n grande), así que
- * `n > 1` o `LONG(A) + 1 > 1` no condicionan el resultado.
+ * `n > 1` o `Longitud(A) + 1 > 1` no condicionan el resultado.
  *
  * Sólo se aceptan parámetros de la función y tamaños de sus arreglos
  * (`context.scaleSymbols`): una variable local leída o calculada no crece

@@ -23,7 +23,7 @@ test("los perfiles independientes refutan un oráculo de catálogo que sólo coi
         ...entry,
         id: "control-diagonal",
         source: `LCS(X[], Y[])
-    n = LONG(X)
+    n = Longitud(X)
     c = 0
     para i = 1 hasta n
         para j = 1 hasta n

@@ -30,6 +30,7 @@ import {
 import {
     DiagramStatementVisitor
 } from "./DiagramStatementVisitor.js";
+import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
 
 /**
  * Coordina la generación de un modelo de diagrama desde el AST.
@@ -253,7 +254,7 @@ export class DiagramVisitor
                         ) {
                             if (
                                 statement.identifier
-                                    ?.name !== "PRINCIPAL" ||
+                                    ?.name !== ENTRY_FUNCTION_NAME ||
                                 insertedMainCall
                             ) {
                                 continue;
@@ -263,7 +264,7 @@ export class DiagramVisitor
                                 type:
                                     NodeTypes.FUNCTION_CALL,
                                 identifier: {
-                                    name: "PRINCIPAL",
+                                    name: ENTRY_FUNCTION_NAME,
                                     location:
                                         statement.identifier
                                             ?.location ??

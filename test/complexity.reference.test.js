@@ -84,7 +84,7 @@ test("la notación asintótica distingue órdenes cercanos y rechaza lo no evalu
     assert.equal(compare("n n!", "n!"), 1);
     assert.equal(compare("n^0.5", "√n"), 0);
     assert.equal(tryParseAsymptoticNotation("O(?)"), null);
-    assert.equal(tryParseAsymptoticNotation("O(LONG(A))"), null);
+    assert.equal(tryParseAsymptoticNotation("O(Longitud(A))"), null);
     assert.equal(
         compareAsymptoticGrowth(
             parseAsymptoticNotation("n^2 log k"),

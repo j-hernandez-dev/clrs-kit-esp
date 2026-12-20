@@ -32,9 +32,9 @@ const STAIRCASE = [
 const BINARY_SEARCH = [
     "BUSQUEDA_BINARIA(A[], x)",
     "    p = 0",
-    "    r = LONG(A) - 1",
+    "    r = Longitud(A) - 1",
     "    mientras p <= r",
-    "        q = PISO((p + r) / 2)",
+    "        q = Piso((p + r) / 2)",
     "        si A[q] == x",
     "            retornar q",
     "        sino si A[q] < x",
@@ -49,7 +49,7 @@ const MERGE_TWO = [
     "    i = 0",
     "    j = 0",
     "    k = 0",
-    "    mientras i < LONG(A) y j < LONG(B)",
+    "    mientras i < Longitud(A) y j < Longitud(B)",
     "        si A[i] <= B[j]",
     "            C[k] = A[i]",
     "            i = i + 1",
@@ -57,11 +57,11 @@ const MERGE_TWO = [
     "            C[k] = B[j]",
     "            j = j + 1",
     "        k = k + 1",
-    "    mientras i < LONG(A)",
+    "    mientras i < Longitud(A)",
     "        C[k] = A[i]",
     "        i = i + 1",
     "        k = k + 1",
-    "    mientras j < LONG(B)",
+    "    mientras j < Longitud(B)",
     "        C[k] = B[j]",
     "        j = j + 1",
     "        k = k + 1",
@@ -110,16 +110,16 @@ test("la búsqueda binaria reduce su intervalo a la mitad en cada camino", () =>
     assert.equal(node.bestBigO, "O(1)");
     assert.equal(node.worstBigO, "O(log n)");
     // Ambos son ajustados; sólo queda la condición de dominio del
-    // logaritmo (LONG(A) + 1 > 1), que se descarga en otro bloque.
+    // logaritmo (Longitud(A) + 1 > 1), que se descarga en otro bloque.
     assert.equal(node.scenarioAsymptoticAnalysis.confidence.best, "exact");
     assert.equal(node.scenarioAsymptoticAnalysis.confidence.worst, "exact");
 
     const lowerBound = analyze([
         "LIMITE_INFERIOR(A[], x)",
         "    p = 0",
-        "    r = LONG(A)",
+        "    r = Longitud(A)",
         "    mientras p < r",
-        "        q = PISO((p + r) / 2)",
+        "        q = Piso((p + r) / 2)",
         "        si A[q] < x",
         "            p = q + 1",
         "        sino",
@@ -169,7 +169,7 @@ test("las funciones de rango rechazan ciclos sin progreso garantizado", () => {
         [
             "F(A[])",
             "    i = 0",
-            "    mientras i < LONG(A)",
+            "    mientras i < Longitud(A)",
             "        si A[i] > 0",
             "            i = i + 1",
             "    retornar i"
@@ -178,9 +178,9 @@ test("las funciones de rango rechazan ciclos sin progreso garantizado", () => {
         [
             "F(A[], x)",
             "    p = 0",
-            "    r = LONG(A)",
+            "    r = Longitud(A)",
             "    mientras p < r",
-            "        q = PISO((p + r) / 2)",
+            "        q = Piso((p + r) / 2)",
             "        si A[q] < x",
             "            p = q",
             "        sino",
@@ -220,7 +220,7 @@ test("los valores de salida y un contador exacto dan Θ(n + m) en la mezcla", ()
             ...MERGE,
             "ORDENA_MEZCLA(A[], p, r)",
             "    si p < r",
-            "        q = PISO((p + r) / 2)",
+            "        q = Piso((p + r) / 2)",
             "        ORDENA_MEZCLA(A, p, q)",
             "        ORDENA_MEZCLA(A, q + 1, r)",
             "        MEZCLA(A, p, q, r)"
@@ -236,15 +236,15 @@ test("sin contador exacto o con usos no lineales, los valores de salida no se el
             "F(A[], B[])",
             "    i = 0",
             "    j = 0",
-            "    mientras i < LONG(A) y j < LONG(B)",
+            "    mientras i < Longitud(A) y j < Longitud(B)",
             "        si A[i] <= B[j]",
             "            i = i + 1",
             "        sino",
             "            i = i + 1",
             "            j = j + 1",
-            "    mientras i < LONG(A)",
+            "    mientras i < Longitud(A)",
             "        i = i + 1",
-            "    mientras j < LONG(B)",
+            "    mientras j < Longitud(B)",
             "        j = j + 1",
             "    retornar i"
         ], "worst"),
@@ -256,7 +256,7 @@ test("sin contador exacto o con usos no lineales, los valores de salida no se el
             "F(A[], B[])",
             "    i = 0",
             "    j = 0",
-            "    mientras i < LONG(A) y j < LONG(B)",
+            "    mientras i < Longitud(A) y j < Longitud(B)",
             "        si A[i] <= B[j]",
             "            i = i + 1",
             "        sino",
@@ -272,7 +272,7 @@ test("sin contador exacto o con usos no lineales, los valores de salida no se el
 
 test("las esquinas de los valores de salida deciden el orden", () => {
     const classifier = new AsymptoticClassifier();
-    const length = Cost.call("LONG", [Cost.symbol("A")]);
+    const length = Cost.call("Longitud", [Cost.symbol("A")]);
     const exit = exitValueExpression("i@1:1", Cost.constant(0), length);
     const rest = Cost.maximum([
         Cost.constant(0),
@@ -282,13 +282,13 @@ test("las esquinas de los valores de salida deciden el orden", () => {
     // i + (n - i) = n en toda la caja.
     const uniform = classifier.classify(Cost.sum([exit, rest]));
 
-    assert.equal(formatOrder(uniform), "O(LONG(A))");
+    assert.equal(formatOrder(uniform), "O(Longitud(A))");
     assert.equal(uniform.boundKind, "tight");
 
     // n - i va de n a 0: sólo una cota superior.
     const partial = classifier.classify(rest);
 
-    assert.equal(formatOrder(partial), "O(LONG(A))");
+    assert.equal(formatOrder(partial), "O(Longitud(A))");
     assert.equal(partial.boundKind, "upper");
 
     // i² no es multilineal.

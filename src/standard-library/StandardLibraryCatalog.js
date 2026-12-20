@@ -1,3 +1,4 @@
+import { StandardFunctionName as S } from "./LibraryNames.js";
 export const StandardLibraryCost =
     Object.freeze({
         CONSTANT: "constant",
@@ -57,39 +58,39 @@ const Effect =
 export const CLRS_STANDARD_LIBRARY =
     Object.freeze({
         // Files
-        LEER_ARCHIVO:
+        [S.READ_FILE]:
             definition(
                 LINEAR_N,
                 STRING
             ),
-        EXISTE_ARCHIVO:
+        [S.FILE_EXISTS]:
             definition(
                 CONSTANT,
                 BOOLEAN
             ),
-        PESO_ARCHIVO:
+        [S.FILE_SIZE]:
             definition(
                 CONSTANT,
                 NUMBER
             ),
-        CREAR_ARCHIVO:
+        [S.CREATE_FILE]:
             definition(
                 CONSTANT,
                 VOID
             ),
-        ESCRIBIR_ARCHIVO:
+        [S.WRITE_FILE]:
             definition(
                 LINEAR_M,
                 VOID
             ),
-        ELIMINAR_ARCHIVO:
+        [S.DELETE_FILE]:
             definition(
                 CONSTANT,
                 VOID
             ),
 
         // Mathematics
-        ABS:
+        [S.ABSOLUTE]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -97,7 +98,7 @@ export const CLRS_STANDARD_LIBRARY =
                     Effect.ABSOLUTE
                 )
             ),
-        MIN:
+        [S.MINIMUM]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -108,7 +109,7 @@ export const CLRS_STANDARD_LIBRARY =
                     }
                 )
             ),
-        MAX:
+        [S.MAXIMUM]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -119,7 +120,7 @@ export const CLRS_STANDARD_LIBRARY =
                     }
                 )
             ),
-        REDONDEA:
+        [S.ROUND]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -127,7 +128,7 @@ export const CLRS_STANDARD_LIBRARY =
                     Effect.ROUNDING
                 )
             ),
-        PISO:
+        [S.FLOOR]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -138,7 +139,7 @@ export const CLRS_STANDARD_LIBRARY =
                     }
                 )
             ),
-        RAIZ:
+        [S.SQUARE_ROOT]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -149,7 +150,7 @@ export const CLRS_STANDARD_LIBRARY =
                     }
                 )
             ),
-        RAIZCUB:
+        [S.CUBE_ROOT]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -160,7 +161,7 @@ export const CLRS_STANDARD_LIBRARY =
                     }
                 )
             ),
-        EXP:
+        [S.EXPONENTIAL]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -171,7 +172,7 @@ export const CLRS_STANDARD_LIBRARY =
                     }
                 )
             ),
-        LOGN:
+        [S.NATURAL_LOG]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -179,7 +180,7 @@ export const CLRS_STANDARD_LIBRARY =
                     Effect.LOGARITHMIC
                 )
             ),
-        LOG10:
+        [S.LOG10]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -190,7 +191,7 @@ export const CLRS_STANDARD_LIBRARY =
                     }
                 )
             ),
-        LOG2:
+        [S.LOG2]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -201,7 +202,7 @@ export const CLRS_STANDARD_LIBRARY =
                     }
                 )
             ),
-        SEN:
+        [S.SINE]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -209,7 +210,7 @@ export const CLRS_STANDARD_LIBRARY =
                     Effect.BOUNDED
                 )
             ),
-        COS:
+        [S.COSINE]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -217,12 +218,12 @@ export const CLRS_STANDARD_LIBRARY =
                     Effect.BOUNDED
                 )
             ),
-        TAN:
+        [S.TANGENT]:
             definition(
                 CONSTANT,
                 NUMBER
             ),
-        ARC:
+        [S.ARCSINE]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -230,7 +231,7 @@ export const CLRS_STANDARD_LIBRARY =
                     Effect.BOUNDED
                 )
             ),
-        ARCOCOS:
+        [S.ARCCOSINE]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -238,7 +239,7 @@ export const CLRS_STANDARD_LIBRARY =
                     Effect.BOUNDED
                 )
             ),
-        RAD:
+        [S.TO_RADIANS]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -246,7 +247,7 @@ export const CLRS_STANDARD_LIBRARY =
                     Effect.LINEAR
                 )
             ),
-        GRAD:
+        [S.TO_DEGREES]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -254,7 +255,7 @@ export const CLRS_STANDARD_LIBRARY =
                     Effect.LINEAR
                 )
             ),
-        PI:
+        [S.PI]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -262,7 +263,7 @@ export const CLRS_STANDARD_LIBRARY =
                     Effect.CONSTANT
                 )
             ),
-        E:
+        [S.E]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -270,34 +271,34 @@ export const CLRS_STANDARD_LIBRARY =
                     Effect.CONSTANT
                 )
             ),
-        ALEAT:
+        [S.RANDOM]:
             definition(
                 CONSTANT,
                 NUMBER
             ),
-        PROM:
+        [S.MEAN]:
             definition(
                 LINEAR_N,
                 NUMBER
             ),
-        SUM:
+        [S.SUM]:
             definition(
                 LINEAR_N,
                 NUMBER
             ),
-        MED:
+        [S.MEDIAN]:
             definition(
                 N_LOG_N,
                 NUMBER
             ),
-        VAR:
+        [S.VARIANCE]:
             definition(
                 TWO_N,
                 NUMBER
             ),
 
         // Strings and structural measures
-        LONG:
+        [S.LENGTH]:
             definition(
                 CONSTANT,
                 NUMBER,
@@ -305,143 +306,143 @@ export const CLRS_STANDARD_LIBRARY =
                     Effect.SIZE
                 )
             ),
-        CAR_EN:
+        [S.CHARACTER_AT]:
             definition(
                 CONSTANT,
                 STRING
             ),
-        SUBCAD:
+        [S.SUBSTRING]:
             definition(
                 LINEAR_K,
                 STRING
             ),
-        MAYUS:
+        [S.TO_UPPERCASE]:
             definition(
                 LINEAR_N,
                 STRING
             ),
-        MINUS:
+        [S.TO_LOWERCASE]:
             definition(
                 LINEAR_N,
                 STRING
             ),
-        RECORTA:
+        [S.TRIM]:
             definition(
                 LINEAR_N,
                 STRING
             ),
-        REEMP:
+        [S.REPLACE]:
             definition(
                 LINEAR_N,
                 STRING
             ),
-        DIV:
+        [S.SPLIT]:
             definition(
                 LINEAR_N,
                 ARRAY
             ),
-        ES_CAD_NUM:
+        [S.IS_NUMERIC_STRING]:
             definition(
                 LINEAR_N,
                 BOOLEAN
             ),
-        ES_VAC:
+        [S.IS_EMPTY]:
             definition(
                 CONSTANT,
                 BOOLEAN
             ),
-        EMP_CON:
+        [S.STARTS_WITH]:
             definition(
                 LINEAR_M,
                 BOOLEAN
             ),
-        TERM_CON:
+        [S.ENDS_WITH]:
             definition(
                 LINEAR_M,
                 BOOLEAN
             ),
 
         // Arrays
-        AGREGA:
+        [S.APPEND]:
             definition(
                 CONSTANT,
                 ARRAY
             ),
-        ELIM:
+        [S.REMOVE]:
             definition(
                 LINEAR_N,
                 ARRAY
             ),
-        INSER:
+        [S.INSERT]:
             definition(
                 LINEAR_N,
                 ARRAY
             ),
-        INDICE:
+        [S.INDEX_OF]:
             definition(
                 LINEAR_N,
                 NUMBER
             ),
-        CONT:
+        [S.CONTAINS]:
             definition(
                 LINEAR_N,
                 BOOLEAN
             ),
-        ORDENA:
+        [S.SORT]:
             definition(
                 N_LOG_N,
                 ARRAY
             ),
-        INVER:
+        [S.REVERSE]:
             definition(
                 LINEAR_N,
                 ARRAY
             ),
-        COPIA:
+        [S.COPY]:
             definition(
                 LINEAR_N,
                 ARRAY
             ),
-        UNE:
+        [S.JOIN]:
             definition(
                 LINEAR_N,
                 STRING
             ),
 
         // Types
-        ES_NUM:
+        [S.IS_NUMBER]:
             definition(
                 CONSTANT,
                 BOOLEAN
             ),
-        ES_CAD:
+        [S.IS_STRING]:
             definition(
                 CONSTANT,
                 BOOLEAN
             ),
-        ES_LOG:
+        [S.IS_BOOLEAN]:
             definition(
                 CONSTANT,
                 BOOLEAN
             ),
-        A_NUM:
+        [S.TO_NUMBER]:
             definition(
                 CONSTANT,
                 NUMBER
             ),
-        A_CAD:
+        [S.TO_STRING]:
             definition(
                 CONSTANT,
                 STRING
             ),
-        A_LOG:
+        [S.TO_BOOLEAN]:
             definition(
                 CONSTANT,
                 BOOLEAN
             ),
 
         // Errors
-        LANZAR_ERROR:
+        [S.THROW_ERROR]:
             definition(
                 CONSTANT,
                 NEVER

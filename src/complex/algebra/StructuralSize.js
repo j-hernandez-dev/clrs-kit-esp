@@ -1,4 +1,5 @@
 import { CostExpressionFactory as Cost } from "./CostExpressionFactory.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 // Medidas internas del informe, no funciones del lenguaje. Una fila ligada
 // al índice de un ciclo NO es una dimensión independiente de la entrada.
@@ -25,7 +26,7 @@ export function rowMeasures(matrix) {
         count: matrix, total: cellTotal(matrix)
     };
     if (matrix.kind === "symbol") return {
-        count: Cost.call("LONG", [matrix]),
+        count: Cost.call(S.LENGTH, [matrix]),
         total: cellTotal(matrix)
     };
     if (matrix.kind === "call" && matrix.name === ROW_LENGTHS) return {

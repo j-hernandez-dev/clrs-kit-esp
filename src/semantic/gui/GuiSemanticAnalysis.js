@@ -6,6 +6,7 @@ import { isGuiValueInDomain } from "../../standard-library/gui/GuiContractValida
 import { GUI_COMPONENTS } from "../../standard-library/gui/GuiComponentCatalog.js";
 import { canInvokeStandardSynchronously } from "../../standard-library/StandardLibraryInvocation.js";
 import { detectGuiUsage, resolvedGuiDefinition, resolvedGuiIdentifierDefinition, walkGuiAst } from "./GuiUsageDetector.js";
+import { GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
 
 const immediateEvents = new Set(Object.values(GUI_COMPONENTS).flatMap(component =>
     Object.values(component.events).filter(event => event.returnPolicy === "synchronous-boolean").map(event => event.name)));
@@ -19,7 +20,7 @@ export function analyzeGuiSemantics(ast, context) {
     walkGuiAst(ast, (node, _owner, parent) => {
         if (node.type !== N.IDENTIFIER || !resolvedGuiIdentifierDefinition(node, model)) { return; }
         if (parent?.type === N.FUNCTION_CALL && parent.identifier === node) { return; }
-        if (resolvedGuiDefinition(parent, model)?.name === "CONECTAR" && parent.arguments[2] === node) { return; }
+        if (resolvedGuiDefinition(parent, model)?.name === G.CONNECT && parent.arguments[2] === node) { return; }
         context.report(new SemanticError("Las funciones GUI deben invocarse directamente; no pueden almacenarse ni pasarse como valores.", node,
             { code: "CLRS_GUI_FUNCTION_REFERENCE_NOT_ALLOWED" }));
     });
@@ -40,8 +41,8 @@ export function analyzeGuiSemantics(ast, context) {
             const constant = guiConstantValue(argument);
             if (constant.known && !isGuiValueInDomain(constant.value, domain)) {
                 const code = domain.role === "component-id" ? "CLRS_GUI_INVALID_ID"
-                    : definition.name === "ESTABLECER_TEMA" ? "CLRS_GUI_INVALID_THEME_NAME"
-                    : definition.name === "ESTABLECER_MODO_TEMA" ? "CLRS_GUI_INVALID_THEME_MODE" : "CLRS_GUI_INVALID_ARGUMENT";
+                    : definition.name === G.SET_THEME ? "CLRS_GUI_INVALID_THEME_NAME"
+                    : definition.name === G.SET_THEME_MODE ? "CLRS_GUI_INVALID_THEME_MODE" : "CLRS_GUI_INVALID_ARGUMENT";
                 report(code, `El argumento «${definition.parameters[index].name}» no es válido para ${definition.name}.`, argument);
             }
         });
@@ -53,11 +54,11 @@ export function analyzeGuiSemantics(ast, context) {
                 report("CLRS_GUI_INVALID_ARGUMENT", "El mínimo no puede superar al máximo del rango GUI.", node);
             }
         }
-        if (definition.name !== "CONECTAR") { continue; }
+        if (definition.name !== G.CONNECT) { continue; }
         const argument = args[2];
         const symbol = argument.type === N.IDENTIFIER ? model.getSymbol(argument) : null;
         if (!isUnambiguousFunction(symbol) || !functions.has(symbol)) {
-            report("CLRS_GUI_INVALID_CALLBACK", "CONECTAR requiere un identificador de función CLRS, no una cadena, llamada ni variable.", argument);
+            report("CLRS_GUI_INVALID_CALLBACK", `${G.CONNECT} requiere un identificador de función CLRS, no una cadena, llamada ni variable.`, argument);
             continue;
         }
         callbackCalls.push({ node, argument, symbol, event: guiConstantValue(args[1]) });

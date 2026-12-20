@@ -49,7 +49,7 @@ const diagram = {
         {
             ...node(
                 "N4",
-                "PRINCIPAL()",
+                "Principal()",
                 location(1, 1, 1, 11)
             ),
             synthetic: true
@@ -57,11 +57,11 @@ const diagram = {
     ],
     edges: [],
     subgraphs: [{
-        id: "function_PRINCIPAL",
+        id: "function_Principal",
         nodes: [
             node(
                 "N1",
-                "PRINCIPAL()",
+                "Principal()",
                 location(1, 1, 1, 11)
             ),
             node(
@@ -250,7 +250,7 @@ test("la sesión aplica únicamente offsets y texto esperados de la versión enl
     const document =
         createMutableTextDocument(
             uri,
-            "PRINCIPAL()\n    dato = 1",
+            "Principal()\n    dato = 1",
             4
         );
     const editor = createTextEditor(
@@ -312,7 +312,7 @@ test("la sesión aplica únicamente offsets y texto esperados de la versión enl
     assert.equal(applied, true);
     assert.equal(
         document.getText(),
-        "PRINCIPAL()\n    dato = 2"
+        "Principal()\n    dato = 2"
     );
     assert.equal(
         await session.applyEdits({
@@ -1208,9 +1208,9 @@ test("construye un borrador editable e intenciones tipadas desde la identidad AS
                 target: "dato",
                 expression: "origen + 1"
             },
-            scopeId: "function_PRINCIPAL",
+            scopeId: "function_Principal",
             containerId:
-                "function_PRINCIPAL/body",
+                "function_Principal/body",
             branch: "body",
             statementIndex: 0,
             source: {
@@ -1796,7 +1796,7 @@ function disposable() {
 
 function createTextDocument(uri) {
     const text = [
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1"
     ].join("\n");
 

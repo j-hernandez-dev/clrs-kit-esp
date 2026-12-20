@@ -17,7 +17,7 @@ entradas que cumplen las precondiciones y `C(x)` el trabajo de una ejecución.
 El mejor caso es el mínimo de `C` en `D(s)` y el peor, su máximo, cuando
 existen. Un caso base de tamaño fijo no prueba un mejor caso constante para
 tamaños crecientes. Las dimensiones son independientes salvo relación justificada.
-Por ejemplo, `n = LONG(A)` y `m = LONG(B)` no implican `n = m`.
+Por ejemplo, `n = Longitud(A)` y `m = Longitud(B)` no implican `n = m`.
 
 | Afirmación | Mejor caso | Peor caso |
 |---|---|---|
@@ -88,9 +88,9 @@ no significa que el motor esté corregido.
 
 | Bloque | Programa | Conclusión en la auditoría inicial | Justificación del objetivo |
 |---|---|---|---|
-| 7–8 | `B = A`, escritura en `B[n*n-1]` dentro de `mientras i < LONG(A)` | Θ(n) | Para n ≥ 1, la primera vuelta deja longitud n²; i avanza de uno en uno: Θ(n²). |
+| 7–8 | `B = A`, escritura en `B[n*n-1]` dentro de `mientras i < Longitud(A)` | Θ(n) | Para n ≥ 1, la primera vuelta deja longitud n²; i avanza de uno en uno: Θ(n²). |
 | 9 | `FALSO y COSTOSA(A) > 0` y `VERDAD o COSTOSA(A) > 0` | Θ(n) | No se evalúa la llamada: Θ(1). |
-| 10 | n repeticiones de `SUM([1, 2, 3])` | Θ(n²) | Cada llamada suma tres elementos: Θ(n) en total. |
+| 10 | n repeticiones de `Suma([1, 2, 3])` | Θ(n²) | Cada llamada suma tres elementos: Θ(n) en total. |
 
 El primer control dejó de arrojar Θ(n) en el bloque 7. Desde el
 [bloque 8](#efectos-de-mutación-y-estabilidad-de-medidas--bloque-8)
@@ -101,7 +101,7 @@ en una prueba de regresión. No añadir excepciones a los catálogos.
 
 El bloque 3 sustituye el comparador numérico de órdenes de la auditoría
 inicial. El bloque 4 complementa los marcadores de ubicación con unidades
-de trabajo de biblioteca, incluido el recorrido de `SUM(A)`.
+de trabajo de biblioteca, incluido el recorrido de `Suma(A)`.
 
 ## Métricas multidimensionales · bloque 2
 
@@ -234,14 +234,14 @@ pero su costo no se atribuye a la función.
   generador; una cadena que contenga el nombre del marcador no se reescribe.
 - `librarySteps`: [trabajo adicional de biblioteca](../../test/support/EmpiricalLibraryMeter.js)
   de las operaciones efectivamente invocadas. Se cuenta una unidad por
-  elemento de entrada para `SUM`, `COPIA`, `INVER`, `UNE`, `MED` y `ORDENA`;
+  elemento de entrada para `Suma`, `Copiar`, `Invertir`, `Unir`, `Mediana` y `Ordenar`;
   las dos ordenaciones suman también las comparaciones reales del motor JS.
-  `CONT` e `INDICE` cuentan las posiciones consultadas; `INSER` y `ELIM`,
+  `Contiene` e `IndiceDe` cuentan las posiciones consultadas; `Insertar` y `Eliminar`,
   las desplazadas. En cadenas se usa la longitud de la entrada para
   conversiones de mayúsculas/minúsculas, recorte, sustitución, división y comprobación
   numérica; la del patrón para prefijo/sufijo y la del resultado para
-  `SUBCAD`. Son unidades de trabajo CLRS, no instrucciones de la CPU ni
-  tiempos de V8. Las primitivas constantes como `LONG` no añaden recorridos.
+  `Subcadena`. Son unidades de trabajo CLRS, no instrucciones de la CPU ni
+  tiempos de V8. Las primitivas constantes como `Longitud` no añaden recorridos.
 - `steps` es la suma. El presupuesto predeterminado es de 3 000 000 por
   invocación. Sólo `returned` permite medir. `exhausted` y `error` no
   demuestran no terminación ni refutan por sí mismos una cota. Es un banco
@@ -289,8 +289,8 @@ fallar el muestreo, por separado de las contradicciones.
 
 El [corpus específico](../../test/complexity.empirical.test.js) incluye
 recorridos de biblioteca, picos interiores, presupuestos, aislamiento y
-agregación. Una limitación observada del runtime actual: `PROM` llama a
-`SUMATORIA`, que no está definida, y `VAR` depende de `PROM`. Se registra
+agregación. Una limitación observada del runtime actual: `Promedio` llama a
+`SUMATORIA`, que no está definida, y `Varianza` depende de `Promedio`. Se registra
 el error real; el oráculo no sustituye estas implementaciones.
 
 ## Pruebas metamórficas y adversariales · bloque 5
@@ -462,7 +462,7 @@ la última dimensión escrita y `argument(expresión)` para un argumento.
 
 | Relación | Uso permitido |
 |---|---|
-| `must` | La única referencia es la misma región no resumida. Si `B = A`, una prueba de `i < LONG(A)` también protege `B[i]`. |
+| `must` | La única referencia es la misma región no resumida. Si `B = A`, una prueba de `i < Longitud(A)` también protege `B[i]`. |
 | `may` | Hay una coincidencia posible, por ejemplo después de una rama o entre parámetros compatibles. Puede invalidar hechos, nunca justificar que dos longitudes sean iguales. |
 | `none` | No se detecta una referencia común en el dominio modelado. Una copia escalar no prueba identidad de contenedor. |
 
@@ -472,13 +472,13 @@ la última dimensión escrita y `argument(expresión)` para un argumento.
   instancias. El retorno interrumpe la propagación por ese camino.
 - Las celdas distinguen índices constantes y escrituras a índice variable.
   En `M[i][j]` se modifica la fila, no necesariamente la longitud de `M`.
-  Los literales crean contenedores; `COPIA` copia el exterior y comparte
-  las filas. `AGREGA`, `ELIM`, `INSER`, `ORDENA` e `INVER` devuelven el
+  Los literales crean contenedores; `Copiar` copia el exterior y comparte
+  las filas. `Agregar`, `Eliminar`, `Insertar`, `Ordenar` e `Invertir` devuelven el
   contenedor recibido.
 - Los retornos que proceden de parámetros se instancian en cada llamada.
   Las obligaciones de escritura siguen el origen del parámetro y las
   referencias del llamador. En `PON(B, k)`, con `B = A`, se puede comprobar
-  `k < LONG(A)`. Una reasignación local a `[]` rompe la relación.
+  `k < Longitud(A)`. Una reasignación local a `[]` rompe la relación.
 - Los costos por línea permanecen en el AST original. Si un límite leído
   en cada vuelta puede cambiar, el informe y el modelo de iteraciones
   comparten el diagnóstico `CLRS_ITERATION_BOUND_MUTATED` y la evidencia
@@ -487,7 +487,7 @@ la última dimensión escrita y `argument(expresión)` para un argumento.
 ### Resultados y límites
 
 La [regresión de alias](../../test/complexity.references.test.js) comprueba
-que con `n = LONG(A)`, `B = A` y `B[n * n - 1] = 0` dentro del recorrido
+que con `n = Longitud(A)`, `B = A` y `B[n * n - 1] = 0` dentro del recorrido
 de `A` el runtime da 16, 64, 256 y 1024 vueltas para tamaños 4, 8, 16 y
 32. Antes se certificaba Θ(n) en ambos escenarios. Ahora ambos accesos,
 directo y por alias, quedan sin cota demostrada y sin garantía de
@@ -502,9 +502,9 @@ referencia y variantes mantienen los resultados por escenario y terminación
 del bloque 6. No se modifican oráculos, objetivos matemáticos ni líneas base.
 
 Para verificar el índice de una escritura se conservan las cotas afines
-de asignaciones con `PISO` y divisiones por constantes positivas, no una
+de asignaciones con `Piso` y divisiones por constantes positivas, no una
 igualdad inventada. Con longitud positiva, un índice que sólo desciende
-desde `PISO(LONG(A) / 2)` es menor que la longitud. Empezar en `LONG(A)`
+desde `Piso(Longitud(A) / 2)` es menor que la longitud. Empezar en `Longitud(A)`
 no ofrece esa garantía, ni por acceso directo ni por alias.
 
 Comparación estática con el bloque 6 (semillas 1–1500 de cada familia):
@@ -539,20 +539,20 @@ su complejidad.
 
 ### Longitud de entrada, captura y consulta
 
-- `n = LONG(A)` captura un valor. Una escritura posterior en `B`, si
-  `B = A`, puede modificar tanto `LONG(A)` como `LONG(B)`, pero no `n`.
+- `n = Longitud(A)` captura un valor. Una escritura posterior en `B`, si
+  `B = A`, puede modificar tanto `Longitud(A)` como `Longitud(B)`, pero no `n`.
 - Una escritura dentro de rango conserva la longitud. Puede invalidar
   hechos sobre el contenido. Reordenar una fila no redimensiona la matriz.
 - Las llamadas conservan el sitio, el parámetro afectado y, para filas de
   parámetros matriz, la secuencia de índices que lleva al receptor. Se
   distingue la posibilidad de escribir de la certeza de hacerlo. Una
-  obligación del tipo `k < LONG(X)` no demuestra por sí sola que se llegue
+  obligación del tipo `k < Longitud(X)` no demuestra por sí sola que se llegue
   a ejecutar `X[k] = v`.
 
 ### Prueba para un límite que se estabiliza
 
-En un recorrido desde cero, de paso +1, con guarda `i < LONG(A)` o
-`para i = 0 hasta LONG(A) - 1`, considérese una o varias escrituras
+En un recorrido desde cero, de paso +1, con guarda `i < Longitud(A)` o
+`para i = 0 hasta Longitud(A) - 1`, considérese una o varias escrituras
 obligatorias en índices enteros fijos `k₁, …, kᵣ` de esa misma región.
 No debe haber salidas anticipadas, efectos de tamaño no resueltos ni
 dependencias de esos índices que se recalculen en el cuerpo.
@@ -575,14 +575,14 @@ fuera de la puntuación de los catálogos.
 La [suite de mutaciones](../../test/complexity.mutations.test.js) cubre
 además llamadas lineales, capturas antes y después del cambio, escrituras
 en filas, ciclos sucesivos y el efecto de una vuelta sobre la siguiente.
-Un índice recalculado como `LONG(A)`, una escritura condicional, un alias
+Un índice recalculado como `Longitud(A)`, una escritura condicional, un alias
 sólo posible o una mezcla de efectos no acreditan el máximo anterior.
 Sin prueba suficiente se conserva `CLRS_ITERATION_BOUND_MUTATED`: no es
 una prueba de divergencia. No se intenta resolver en general un recorrido
 interno con distintos costos en la primera vuelta y en las siguientes.
 
 Queda para el bloque 10 la sustitución del costo paramétrico de biblioteca:
-con una variable local llamada `n`, el costo propio de `COPIA(A)` puede
+con una variable local llamada `n`, el costo propio de `Copiar(A)` puede
 quedar sin resolver aunque se demuestre que escribir en la copia no altera
 el límite del ciclo sobre A.
 
@@ -598,7 +598,7 @@ La comparación estática con el bloque 7 (semillas 1–1500 por familia)
 conserva la terminación local, el tipo de cota, la notación y las condiciones
 de las 1447 fuentes distintas de ciclos y las 259 recursivas. No es un
 nuevo contraste empírico de las 3000 semillas. La semilla 175 protege el
-caso descendente: `k ≤ LONG(A) - 1` se propone como invariante y se verifica
+caso descendente: `k ≤ Longitud(A) - 1` se propone como invariante y se verifica
 al terminar una vuelta, en vez de presuponerlo o descartarlo por escribir
 en el arreglo.
 
@@ -648,7 +648,7 @@ escenarios y ninguna contradicción en los 215 escenarios contrastables.
 
 Con semillas 1–10, los 38 pares de referencia permanecen estables; de los
 86 generados, 53 son estables y 33 inconclusos. De los cuatro controles
-adversariales, tres son estables. Queda el conflicto de `SUM([1, 2, 3])`
+adversariales, tres son estables. Queda el conflicto de `Suma([1, 2, 3])`
 para los contratos paramétricos de biblioteca del bloque 10.
 La comparación estática con el bloque 8 (semillas 1–1500 por familia)
 conserva terminación, tipo de cota, notación y condiciones en las 1447 fuentes
@@ -666,19 +666,19 @@ asignada ni el costo de todas las operaciones internas de V8.
 
 | Familia | Medida y límites |
 |---|---|
-| `SUM`, `PROM`, `VAR`, `COPIA`, `INVER`, `UNE` | Longitud exterior del primer argumento. El modelo de `VAR` cuenta dos recorridos de suma. `LONG` consulta la longitud en tiempo constante. |
-| `INDICE`, `CONT` | Prefijo examinado: desde una posición hasta el arreglo completo. Los testigos uniformes sin escrituras permiten demostrar coincidencia inmediata o ausencia. |
-| `INSER`, `ELIM` | Sufijo desplazado según el índice, incluidos índices negativos. Una posición desconocida no demuestra un recorrido completo. |
-| `MED`, `ORDENA` | Para tamaño variable, recorrido lineal y cota superior del catálogo n log n. No se supone el mismo número de comparaciones para todas las entradas. |
-| `SUBCAD` | Longitud del resultado de `slice`, con final exclusivo, ajuste de índices y recorte. Un rango acotado puede ser constante sin conocer su longitud exacta. |
-| Demás recorridos de texto | Longitud de la entrada, salvo `EMP_CON` y `TERM_CON`, que miden el patrón. Se cuentan unidades UTF-16 después de interpretar los escapes. |
-| Archivos | `ESCRIBIR_ARCHIVO` mide el contenido. `LEER_ARCHIVO` no usa la ruta como sustituto del tamaño externo ni abre el archivo durante el análisis. |
+| `Suma`, `Promedio`, `Varianza`, `Copiar`, `Invertir`, `Unir` | Longitud exterior del primer argumento. El modelo de `Varianza` cuenta dos recorridos de suma. `Longitud` consulta la longitud en tiempo constante. |
+| `IndiceDe`, `Contiene` | Prefijo examinado: desde una posición hasta el arreglo completo. Los testigos uniformes sin escrituras permiten demostrar coincidencia inmediata o ausencia. |
+| `Insertar`, `Eliminar` | Sufijo desplazado según el índice, incluidos índices negativos. Una posición desconocida no demuestra un recorrido completo. |
+| `Mediana`, `Ordenar` | Para tamaño variable, recorrido lineal y cota superior del catálogo n log n. No se supone el mismo número de comparaciones para todas las entradas. |
+| `Subcadena` | Longitud del resultado de `slice`, con final exclusivo, ajuste de índices y recorte. Un rango acotado puede ser constante sin conocer su longitud exacta. |
+| Demás recorridos de texto | Longitud de la entrada, salvo `EmpiezaCon` y `TerminaCon`, que miden el patrón. Se cuentan unidades UTF-16 después de interpretar los escapes. |
+| Archivos | `EscribirArchivo` mide el contenido. `LeerArchivo` no usa la ruta como sustituto del tamaño externo ni abre el archivo durante el análisis. |
 
 Los nombres cortos n, m, … sólo se asignan al presentar el orden. La
-expresión conserva `LONG(A)` y `LONG(B)` por separado: con arreglos
+expresión conserva `Longitud(A)` y `Longitud(B)` por separado: con arreglos
 independientes, sumar B en cada vuelta sobre A cuesta Θ(n·m); sumar
-`[1, 2, 3]` en ese mismo ciclo cuesta Θ(n). El recorrido de `COPIA(A)` y
-el de `SUM` en `SUM(COPIA(A))` se cobran una vez cada uno. El marcador
+`[1, 2, 3]` en ese mismo ciclo cuesta Θ(n). El recorrido de `Copiar(A)` y
+el de `Suma` en `Suma(Copiar(A))` se cobran una vez cada uno. El marcador
 algebraico de longitud conserva el tamaño al pasar datos por una función
 auxiliar; no convierte un arreglo CLRS en un número.
 
@@ -690,9 +690,9 @@ permite usar un índice fijo o un ancho uniforme demostrado. Sin evidencia
 suficiente se conserva una cota o un resultado desconocido.
 
 Las [pruebas de contratos](../../test/complexity.library.test.js) contrastan
-también `PROM` y `VAR` con el runtime y el medidor independiente. Se corrigió
-la referencia a la función inexistente `SUMATORIA` en `PROM` para usar la
-operación pública `SUM`.
+también `Promedio` y `Varianza` con el runtime y el medidor independiente. Se corrigió
+la referencia a la función inexistente `SUMATORIA` en `Promedio` para usar la
+operación pública `Suma`.
 
 ### Contraste con el bloque 9
 
@@ -732,7 +732,7 @@ camino no tiene estados. Una consulta sin prueba conserva ambas opciones.
 - En los escenarios, `FactContext` reutiliza el cierre de los hechos de
   cada contexto, además del razonamiento afín y a escala anterior. Aquí
   sí se admiten longitudes, sujetas a invalidación por mutaciones y alias.
-  El CFG escalar no asume que dos lecturas de `LONG(A)` miden lo mismo.
+  El CFG escalar no asume que dos lecturas de `Longitud(A)` miden lo mismo.
   Los testigos a escala no sirven para podar el CFG. Las relaciones que
   cruzan ciclos siguen sujetas a la comprobación de invariantes.
 
@@ -818,8 +818,8 @@ cambia una longitud al evaluar una guarda invalida los hechos afectados
 incluso en la ruta falsa, salvo que el cortocircuito evite la llamada.
 
 Ejemplo: al empezar con `j = 0` y ejecutar `j = j + 2` en cada vuelta de
-un `para i = 0 hasta LONG(A) - 1`, la cabecera cumple `j = 2 * i`. Un
-`SUM(A)` dentro de `si j != 2 * i` al inicio del cuerpo no se evalúa.
+un `para i = 0 hasta Longitud(A) - 1`, la cabecera cumple `j = 2 * i`. Un
+`Suma(A)` dentro de `si j != 2 * i` al inicio del cuerpo no se evalúa.
 El trabajo pasa de una cota O(n²) a Θ(n) en ambos escenarios. Si el
 avance de `j` cambia o depende de los datos se vuelve a comprobar la
 relación. **Conservar una relación no demuestra terminación.**
@@ -989,7 +989,7 @@ en ambos escenarios, sin condiciones pendientes del índice interno:
 | Trabajo por iteración | Antes | Ahora | Pasos medidos para n = 16, 32, 64, 128, 256, 512 |
 |---|---|---|---|
 | Duplicar `j` desde `i` mientras `j < n` | O(n log n) condicional | Θ(n) | 146, 303, 620, 1257, 2534, 5091 |
-| Recorrer de 1 a `PISO(n / i)` | O(n log n) superior | Θ(n log n) | 218, 489, 1100, 2451, 5426, 11892 |
+| Recorrer de 1 a `Piso(n / i)` | O(n log n) superior | Θ(n log n) | 218, 489, 1100, 2451, 5426, 11892 |
 
 Los conteos instrumentados son un contraste finito, no la demostración
 matemática ni un cambio de las respuestas esperadas del catálogo.
@@ -1012,7 +1012,7 @@ Las dimensiones declaradas pueden crecer a ritmos distintos. Una cota Θ
 con varias dimensiones debe valer con las mismas constantes a partir de
 umbrales fijos, sin suponer que `m = n` ni que alguna medida es la mayor.
 No se convierten en dimensiones los datos leídos, los índices ligados ni
-los parámetros de valor. Los nombres cortos de `LONG` siguen reservando
+los parámetros de valor. Los nombres cortos de `Longitud` siguen reservando
 los de los parámetros escalares. Las medidas de segmento y de recurrencia
 conservan su interpretación anterior.
 
@@ -1076,9 +1076,9 @@ con mejor y peor caso coincidentes:
 
 | Trabajo | Bloque 14 | Bloque 15 |
 |---|---|---|
-| Recorrer hasta `MIN(n,m)` | Θ(n) si n ≤ m | Θ(min(n,m)) |
+| Recorrer hasta `Minimo(n,m)` | Θ(n) si n ≤ m | Θ(min(n,m)) |
 | Recorrer dos arreglos hasta que se termine uno | O(n) | Θ(min(n,m)) |
-| Para i de 1 a n, recorrer hasta `MIN(i,m)` | Condición sobre i | Θ(n min(n,m)) |
+| Para i de 1 a n, recorrer hasta `Minimo(i,m)` | Condición sobre i | Θ(n min(n,m)) |
 | Dividir i por 2 hasta cero para i de 1 a n+m | Desconocido | Θ(n log n + m log m) |
 | Mismo cuerpo para i de 1 a nm | Desconocido | Θ(nm (log n + log m)) |
 
@@ -1102,15 +1102,15 @@ adicionales, no un aumento artificial del denominador del catálogo.
 ### Qué se mide
 
 Un parámetro `M[][]` no garantiza filas de igual longitud. Para el
-recorrido de abajo, sean `n = LONG(M)`, `wᵢ = LONG(M[i])` y
+recorrido de abajo, sean `n = Longitud(M)`, `wᵢ = Longitud(M[i])` y
 `m = Σᵢ wᵢ`. Se cuentan posiciones visitadas, no objetos distintos: dos
 filas que comparten una referencia se recorren dos veces.
 
 ```clrs
 SUMAR(M[][])
     s = 0
-    para i = 0 hasta LONG(M) - 1
-        para j = 0 hasta LONG(M[i]) - 1
+    para i = 0 hasta Longitud(M) - 1
+        para j = 0 hasta Longitud(M[i]) - 1
             s = s + M[i][j]
     retornar s
 ```
@@ -1118,16 +1118,16 @@ SUMAR(M[][])
 La fila actual cuesta Θ(1 + wᵢ) y el recorrido completo Θ(1 + n + m).
 Se muestra **Θ(n + m)** en ambos escenarios. Una fila vacía aporta
 trabajo aunque no haya celdas que sumar. En cambio, si **el código** usa
-siempre `LONG(M[0])` y los accesos son válidos, el segundo eje es el
+siempre `Longitud(M[0])` y los accesos son válidos, el segundo eje es el
 ancho de esa fila y el recorrido depende del producto, no de la suma de
 los anchos. Esos ejes no se identifican con el número de filas.
 
 - [StructuralMeasures](../../src/complex/iteration/StructuralMeasures.js)
   asocia longitudes a sitios del AST y a cada ámbito. Conserva la longitud
-  de un literal, una asignación directa o `COPIA`, sin deducir que las
+  de un literal, una asignación directa o `Copiar`, sin deducir que las
   filas copiadas sean independientes. Las filas literales de ancho común
   comparten medida; si difieren, se conserva cada longitud conocida.
-  Los límites de ciclos y contratos como `SUM` usan los mismos hechos.
+  Los límites de ciclos y contratos como `Suma` usan los mismos hechos.
 - El análisis adicional requiere enlaces estables. Se descarta la prueba
   de forma del ámbito si existe una llamada sin garantía de sólo lectura
   o una escritura indexada no justificada; siguen disponibles el análisis
@@ -1162,7 +1162,7 @@ comparación, con detección de ciclos y control de dimensiones. El empírico
 mide 228, 836, 3204, 12548 y 49668 pasos en ambos escenarios.
 
 Frente al bloque 15, cambia una de las 113 entradas: el recorrido con
-`LONG(M[i])` pasa de Ω(n) y desconocido a dos Θ verificadas y terminación
+`Longitud(M[i])` pasa de Ω(n) y desconocido a dos Θ verificadas y terminación
 demostrada. Las variantes con ambas Θ suben de 26 a 27 de 30 (90 %);
 las referencias se mantienen en 72/83. Se verifican 149/166 y 56/60
 escenarios con Θ, respectivamente en referencias y variantes, sin
@@ -1199,7 +1199,7 @@ familias a los testigos constantes y ordenados de
 
 - Para una comparación afín entera se intenta anular la diferencia o
   separarla por una unidad a cada lado de la frontera. La asignación puede
-  depender de medidas estables, como `x = LONG(A) - 1`, pero no se asigna
+  depender de medidas estables, como `x = Longitud(A) - 1`, pero no se asigna
   una dimensión independiente a partir de otra.
 - En `a < b y b < c`, una misma asignación `a = -1, b = 0, c = 1`
   realiza las dos desigualdades. No puede justificar además `c < a`.
@@ -1210,7 +1210,7 @@ familias a los testigos constantes y ordenados de
 
 ```clrs
 F(A[])
-    para i = 0 hasta LONG(A) - 2
+    para i = 0 hasta Longitud(A) - 2
         si A[i] + 2 != A[i + 1]
             retornar 1
     retornar 0
@@ -1311,7 +1311,7 @@ cuando hay una especialización demostrada.
 - [`CallBindings`](../../src/complex/function-semantics/CallBindings.js)
   traduce expresiones afines exactas, incluidas las longitudes conocidas.
   No confunde equivalencia asintótica con igualdad ni elimina redondeos.
-  Por ejemplo, `PISO(1 / 2)` vale 0, no 0,5.
+  Por ejemplo, `Piso(1 / 2)` vale 0, no 0,5.
 - [`CallProfile`](../../src/complex/asymptotic/CallProfile.js) decide las
   guardas de entrada con parámetros estables y hechos del sitio. Reutiliza
   los costos de prefijo y la composición de salidas del visitante. Sólo
@@ -1358,9 +1358,9 @@ certificar la conservación de la forma por esta vía.
 el trabajo de auxiliares de un único retorno dentro de la suma por filas.
 Usa el contrato de la biblioteca sólo si el costo está determinado y la
 llamada no es opcional. No vuelve a cobrar la evaluación de los argumentos.
-Una auxiliar que devuelve `M[i]` y otra que suma la fila con `SUM` permiten
+Una auxiliar que devuelve `M[i]` y otra que suma la fila con `Suma` permiten
 justificar Θ(n + m) para el recorrido completo, con n filas y m celdas en
-total. Si la longitud exigida por el resumen es desconocida, `LONG(?)`
+total. Si la longitud exigida por el resumen es desconocida, `Longitud(?)`
 no se convierte en una dimensión independiente.
 
 ### Controles y comparación con el bloque 17
@@ -1407,7 +1407,7 @@ a escala. Dos llamadas en la misma suma **no** son dos alternativas.
   guardas afines de cada camino, incluidas negaciones, conjunciones y
   disyunciones; una condición desconocida no prueba que el camino esté
   bloqueado. Se conserva el salto máximo aunque el análisis de descenso
-  sólo necesite el mínimo. Una contracción `PISO(r·n)`, 0 < r < 1, también
+  sólo necesite el mínimo. Una contracción `Piso(r·n)`, 0 < r < 1, también
   debe quedar detenida en cero. No se enumeran tamaños hasta D.
 - [Medida conjunta](../../src/complex/recurrence/JointRecurrenceMeasure.js).
   Para dos a seis coordenadas enteras con un umbral fijo por coordenada,
@@ -1527,8 +1527,8 @@ alcanza dentro del exterior, `F(0, m)` no paga m.
   un borrado debe existir un crédito y estar probado el índice.
 - **Consumo por longitud.** [El vaciado](../../src/complex/iteration/ArrayDrain.js)
   exige longitud positiva, una extracción obligatoria y ninguna otra
-  mutación que reponga elementos. `LONG(A)` desciende una unidad. Sacar
-  el último (`-1` o `LONG(A) - 1`) cuesta Θ(1); sacar el primero desplaza
+  mutación que reponga elementos. `Longitud(A)` desciende una unidad. Sacar
+  el último (`-1` o `Longitud(A) - 1`) cuesta Θ(1); sacar el primero desplaza
   L−1 elementos. Si la única guarda es la longitud, el vaciado desplaza
   L·(L−1)/2 elementos por la cabeza y cero por la cola. Una conjunción
   adicional permite salir antes.
@@ -1613,7 +1613,7 @@ distancia en tablas independientes. No se admite volver a desmarcar.
 - En **listas de adyacencia**, la fila de u se recorre una vez como máximo.
   El vecino debe estar en el rango inicializado, demostrado por las guardas
   o por la igualdad explícita con una marca `FALSO`. Sólo negar la marca
-  no prueba que exista. Si V = LONG(G) y E es la suma de longitudes, las
+  no prueba que exista. Si V = Longitud(G) y E es la suma de longitudes, las
   extracciones no superan V y la suma sobre las filas visitadas no supera
   E. No se multiplica E por el máximo de extracciones. Para V grande,
   dejar la fila inicial vacía y colocar las E entradas en otra fila cuesta
@@ -1630,9 +1630,9 @@ con un dato finito y disponer de un techo en las medidas declaradas.
 
 - El intervalo inclusivo entre `P[i]` y W contiene
   `max(0, W − P[i] + 1)` posiciones para datos enteros. Si se comprueba
-  `P[i] >= 0` o se recorta el inicio con `MAX(0, P[i])`, caben como
+  `P[i] >= 0` o se recorta el inicio con `Maximo(0, P[i])`, caben como
   máximo W + 1 estados. Se comprueban también franjas desde cero con
-  `MIN(W, P[i])` o con una guarda superior que use la misma capacidad.
+  `Minimo(W, P[i])` o con una guarda superior que use la misma capacidad.
 - Para la mochila del catálogo, inicializar la tabla cuesta Θ(W) y
   examinar n pesos añade Θ(n). Con todos los pesos W + 1 no se entra en
   el ciclo interior. Con peso 1 se visitan n·W estados. Esto último es

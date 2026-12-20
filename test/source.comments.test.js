@@ -111,9 +111,9 @@ test("el formateador conserva los comentarios de bloque y alinea su interior", (
         "  /* comentario",
         "   * con asteriscos",
         "   */",
-        "  para i=0 hasta LONG(A)-1",
+        "  para i=0 hasta Longitud(A)-1",
         "      s=s+A[i]   /* a */*2/* b *//2",
-        "      escribir MAX(/* x */ 1 , 2 /* y */)",
+        "      escribir Maximo(/* x */ 1 , 2 /* y */)",
         "  retornar s   /* abre",
         "   y sigue */"
     ].join("\n");
@@ -127,9 +127,9 @@ test("el formateador conserva los comentarios de bloque y alinea su interior", (
         "    /* comentario",
         "     * con asteriscos",
         "     */",
-        "    para i = 0 hasta LONG(A) - 1",
+        "    para i = 0 hasta Longitud(A) - 1",
         "        s = s + A[i] /* a */ * 2 /* b */ / 2",
-        "        escribir MAX(/* x */ 1, 2 /* y */)",
+        "        escribir Maximo(/* x */ 1, 2 /* y */)",
         "    retornar s  /* abre",
         "     y sigue */"
     ].join("\n"));
@@ -137,7 +137,7 @@ test("el formateador conserva los comentarios de bloque y alinea su interior", (
 
 test("el interior se desplaza también hacia la izquierda y con tabulaciones", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "            /* muy adentro",
         "             * segunda",
         "  poca sangría */",
@@ -145,20 +145,20 @@ test("el interior se desplaza también hacia la izquierda y con tabulaciones", (
     ].join("\n");
 
     assert.equal(formatTwice(source), [
-        "PRINCIPAL()",
+        "Principal()",
         "    /* muy adentro",
         "     * segunda",
         "poca sangría */",
         "    escribir 1"
     ].join("\n"));
     assert.equal(formatTwice([
-        "PRINCIPAL()",
+        "Principal()",
         "  /* nota",
         "   * dos",
         "   */",
         "  escribir 1"
     ].join("\n"), { insertSpaces: false }), [
-        "PRINCIPAL()",
+        "Principal()",
         "\t/* nota",
         "\t * dos",
         "\t */",
@@ -167,20 +167,20 @@ test("el interior se desplaza también hacia la izquierda y con tabulaciones", (
 });
 
 test("el texto de los comentarios no cambia y las líneas vacías interiores se vacían", () => {
-    const source = "PRINCIPAL()\n  /*   espacios   \n\n     \n  fin   */  // y  más  \n  escribir 1\n";
+    const source = "Principal()\n  /*   espacios   \n\n     \n  fin   */  // y  más  \n  escribir 1\n";
 
     assert.equal(formatTwice(source),
-        "PRINCIPAL()\n    /*   espacios   \n\n\n    fin   */  // y  más  \n    escribir 1\n");
+        "Principal()\n    /*   espacios   \n\n\n    fin   */  // y  más  \n    escribir 1\n");
 });
 
 test("los comentarios de línea conservan su formato anterior", () => {
     assert.equal(formatTwice([
-        "PRINCIPAL()",
+        "Principal()",
         "  // nota",
         "  x=1   // valor con /* dentro",
         "  escribir \"//no\"  // fin"
     ].join("\n")), [
-        "PRINCIPAL()",
+        "Principal()",
         "    // nota",
         "    x = 1  // valor con /* dentro",
         "    escribir \"//no\"  // fin"
@@ -198,37 +198,37 @@ test("el análisis tolerante ignora firmas, asignaciones y llamadas comentadas",
         "VISIBLE(x)",
         "    y = x /* z = 2 */",
         "    retornar y",
-        "PRINCIPAL()",
+        "Principal()",
         "    /* VISIBLE(9) */ total = VISIBLE(1)"
     ].join("\n");
     const analysis = analyzeTolerantSource(source);
 
-    assert.deepEqual(analysis.functions.map(item => item.name), ["VISIBLE", "PRINCIPAL"]);
+    assert.deepEqual(analysis.functions.map(item => item.name), ["VISIBLE", "Principal"]);
     assert.deepEqual(analysis.functions[0].variables.map(item => item.name), ["y"]);
     // Las firmas también se registran como llamadas; ninguna sale del comentario.
     assert.deepEqual(findFunctionCalls(source).map(call => [call.name, call.nameLocation.line]), [
         ["VISIBLE", 5],
-        ["PRINCIPAL", 8],
+        ["Principal", 8],
         ["VISIBLE", 9]
     ]);
     assert.equal(findFunctionCalls(source).at(-1).nameLocation.column, 30);
 });
 
 test("la ayuda de firmas ignora paréntesis y comas dentro de comentarios de bloque", () => {
-    const open = "valor = MAX(1, /* MIN(2, */ ";
+    const open = "valor = Maximo(1, /* Minimo(2, */ ";
     assert.deepEqual(findCallContext(open, { line: 1, column: open.length + 1 }), {
-        name: "MAX",
+        name: "Maximo",
         activeParameter: 1
     });
 
     // Igual que con `//`: dentro del comentario sigue activa la llamada que
     // lo rodea, no la que aparece en su texto.
-    const inside = "valor = MAX(1, /* MIN(2, ";
+    const inside = "valor = Maximo(1, /* Minimo(2, ";
     assert.deepEqual(findCallContext(inside, { line: 1, column: inside.length + 1 }), {
-        name: "MAX",
+        name: "Maximo",
         activeParameter: 1
     });
-    const line = "valor = MAX(1, // MIN(2, ";
+    const line = "valor = Maximo(1, // Minimo(2, ";
     assert.deepEqual(findCallContext(line, { line: 1, column: line.length + 1 }),
         findCallContext(inside, { line: 1, column: inside.length + 1 }));
 });
@@ -273,14 +273,14 @@ function edit(source, intent) {
 }
 
 test("la sangría deducida para el diagrama ignora el interior de los comentarios", () => {
-    const source = ["/*", " * nota", " */", "PRINCIPAL()", "    escribir 1"].join("\n");
+    const source = ["/*", " * nota", " */", "Principal()", "    escribir 1"].join("\n");
 
     assert.equal(inferIndentationUnit(source, ""), "    ");
 
     const edge = findEntity(source, entity =>
         entity.identity?.entityType === "edge" &&
         entity.identity.editable === true &&
-        entity.identity.insertion?.containerId === "function_PRINCIPAL/body" &&
+        entity.identity.insertion?.containerId === "function_Principal/body" &&
         entity.identity.insertion.index === 1);
     const result = edit(source, createDiagramInsertionIntent(
         selectDiagramInsertionFigure(createDiagramInsertionDraft(edge), "write")));
@@ -291,7 +291,7 @@ test("la sangría deducida para el diagrama ignora el interior de los comentario
 
 test("borrar una estructura incluye los comentarios de su bloque aunque estén a la izquierda", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    si dato > 0",
         "        escribir dato",
@@ -302,7 +302,7 @@ test("borrar una estructura incluye los comentarios de su bloque aunque estén a
     ].join("\n");
 
     assert.equal(edit(source, createDiagramNodeDeleteIntent(findNode(source, "if"))), [
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    escribir 3"
     ].join("\n"));
@@ -310,7 +310,7 @@ test("borrar una estructura incluye los comentarios de su bloque aunque estén a
 
 test("borrar una instrucción quita completo el comentario que abre su línea", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir 1 /* abre",
         "   y cierra */",
         "    escribir 2"
@@ -319,14 +319,14 @@ test("borrar una instrucción quita completo el comentario que abre su línea", 
         node.location?.startLine === 2);
 
     assert.equal(edit(source, createDiagramNodeDeleteIntent(first)), [
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir 2"
     ].join("\n"));
 });
 
 test("editar una instrucción conserva el comentario de varias líneas que abre su línea", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir 1 /* abre",
         "   y cierra */",
         "    escribir 2"
@@ -337,7 +337,7 @@ test("editar una instrucción conserva el comentario de varias líneas que abre 
     const result = edit(source, createDiagramNodeEditIntent(draft));
 
     assert.equal(result, [
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir 5  /* abre",
         "   y cierra */",
         "    escribir 2"
@@ -347,7 +347,7 @@ test("editar una instrucción conserva el comentario de varias líneas que abre 
 
 test("un comentario a la izquierda de su bloque sigue a la siguiente línea de código", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    si dato > 0",
         "        escribir dato",
@@ -366,7 +366,7 @@ test("un comentario a la izquierda de su bloque sigue a la siguiente línea de c
     assert.equal(source.slice(end).split("\n")[0], "// esta nota acompaña a lo que sigue");
 
     assert.equal(edit(source, createDiagramNodeDeleteIntent(findNode(source, "if"))), [
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "// esta nota acompaña a lo que sigue",
         "    escribir 3"
@@ -375,7 +375,7 @@ test("un comentario a la izquierda de su bloque sigue a la siguiente línea de c
 
 test("un comentario a la izquierda conserva el sino de su estructura", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    si dato > 0",
         "        escribir 1",
@@ -388,7 +388,7 @@ test("un comentario a la izquierda conserva el sino de su estructura", () => {
     ].join("\n");
 
     assert.equal(edit(source, createDiagramNodeDeleteIntent(findNode(source, "if"))), [
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    escribir 4"
     ].join("\n"));

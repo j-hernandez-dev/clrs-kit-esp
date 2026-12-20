@@ -29,7 +29,7 @@ test("las transformaciones son deterministas y respetan el alcance léxico", () 
 test("los recorridos ascendente y descendente conservan los límites y los efectos", async () => {
     const dynamic = {
         functionName: "F", inputs: { small: n => [Array(n).fill(1)] },
-        source: ["F(A[])", "    para i = 0 hasta LONG(A) - 1", "        ELIM(A, 0)", "    retornar A"].join("\n")
+        source: ["F(A[])", "    para i = 0 hasta Longitud(A) - 1", "        Eliminar(A, 0)", "    retornar A"].join("\n")
     };
     for (const entry of [dynamic, get("horner")]) {
         const [{ source }] = generateTransformations(entry, ["for-while"]);
@@ -48,8 +48,8 @@ test("no se certifican cambios de valor, escritura, alias, mutación o ejecucion
     for (const [program, field] of [
         ["escribir 1\nretornar 0", "value"],
         ["escribir 2\nretornar A", "output"],
-        ["escribir 1\nretornar COPIA(A)", "alias"],
-        ["escribir 1\nB = COPIA(A)\nA[0] = 3\nretornar B", "args"]
+        ["escribir 1\nretornar Copiar(A)", "alias"],
+        ["escribir 1\nB = Copiar(A)\nA[0] = 3\nretornar B", "args"]
     ]) {
         const result = await inspect(program);
         assert.equal(result.status, "different-behavior");
@@ -62,7 +62,7 @@ test("no se certifican cambios de valor, escritura, alias, mutación o ejecucion
     const recursive = await inspect("retornar F(A)");
     assert.equal(recursive.status, "incomplete");
     assert.equal(recursive.after, "depth");
-    assert.equal((await inspect('LANZAR_ERROR("prueba")')).status, "incomplete");
+    assert.equal((await inspect('LanzarError("prueba")')).status, "incomplete");
 });
 
 test("las pérdidas de precisión se distinguen de las conclusiones incompatibles", () => {

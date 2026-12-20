@@ -24,7 +24,7 @@ import {
 
 test("formatea el álgebra de costos como LaTeX apto para KaTeX", () => {
     const expression = Cost.equation(
-        Cost.call("TORDENA", [
+        Cost.call("TOrdenar", [
             Cost.symbol("A")
         ]),
         Cost.sum([
@@ -44,7 +44,7 @@ test("formatea el álgebra de costos como LaTeX apto para KaTeX", () => {
 
     assert.equal(
         formatCostExpressionLatex(expression),
-        "TORDENA\\left(A\\right) = n \\cdot \\log_{2}\\left(n\\right) + \\frac{m}{2}"
+        "TOrdenar\\left(A\\right) = n \\cdot \\log_{2}\\left(n\\right) + \\frac{m}{2}"
     );
     assert.equal(
         formatCostExpressionLatex(
@@ -178,7 +178,7 @@ test("aísla órdenes y proveniencia entre análisis con las mismas funciones", 
         `    para i = ${start} hasta n - 1`,
         "        escribir i",
         "USA(A)",
-        "    RECORRE(LONG(A), A)"
+        "    RECORRE(Longitud(A), A)"
     ].join("\n"));
 
     const known = analyze("0");
@@ -351,7 +351,7 @@ test("formatea logaritmos iterados como LaTeX anidado", () => {
                     .analyzeSource([
                         "RAIZ_RECURSIVA(n)",
                         "    si n > 1",
-                        "        retornar RAIZ_RECURSIVA(RAIZ(n))",
+                        "        retornar RAIZ_RECURSIVA(RaizCuadrada(n))",
                         "    retornar 0"
                     ].join("\n"))
             );
@@ -411,7 +411,7 @@ test("cada escenario expone la mejor cota disponible, su testigo y su regla", ()
 
     assert.equal(sum.best.bounds.witness, null);
     assert.equal(sum.best.bounds.rule.code, "input-independent");
-    assert.ok(sum.evidence.includes("Medidas: n = LONG(A)."));
+    assert.ok(sum.evidence.includes("Medidas: n = Longitud(A)."));
     assert.doesNotMatch(sum.best.conclusion.summary, /testigo/u);
     assert.match(insertion.worst.conclusion.summary, /testigo alcanza ese orden/u);
     assert.doesNotMatch(JSON.stringify(insertion), /al menos O\(/u);

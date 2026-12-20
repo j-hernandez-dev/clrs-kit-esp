@@ -235,7 +235,7 @@ test("el decorador limpia los resultados cuando el análisis está oculto", () =
         });
     const editor =
         createEditor([
-            "PRINCIPAL()"
+            "Principal()"
         ]);
 
     decorator.update(editor);
@@ -269,7 +269,7 @@ test("el CodeLens comparte la visibilidad del costo algorítmico", () => {
                                     endLine: 1
                                 },
                                 functionCostSummary: {
-                                    name: "TPRINCIPAL"
+                                    name: "TPrincipal"
                                 },
                                 instructions: []
                             }]
@@ -283,7 +283,7 @@ test("el CodeLens comparte la visibilidad del costo algorítmico", () => {
         });
     const document =
         createEditor([
-            "PRINCIPAL()"
+            "Principal()"
         ]).document;
 
     assert.deepEqual(

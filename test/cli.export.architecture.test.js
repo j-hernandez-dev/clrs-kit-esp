@@ -101,21 +101,21 @@ test("exportación CLI/GUI: el contrato arquitectónico versionado fija perfiles
 test("exportación CLI/GUI: la clasificación semántica no confunde texto con uso GUI", () => {
     const analyzer = new SemanticAnalyzer();
     const cli = analyzer.analyze(parseSource([
-        "PRINCIPAL()",
-        "    escribir \"VENTANA BOTON node-gtk Gtk\""
+        "Principal()",
+        "    escribir \"Ventana Boton node-gtk Gtk\""
     ].join("\n")).ast);
     const gui = analyzer.analyze(parseSource([
         "ventana = \"principal\"",
-        "PRINCIPAL()",
-        "    VENTANA(ventana, \"Auditoría\")",
-        "    MOSTRAR(ventana)"
+        "Principal()",
+        "    Ventana(ventana, \"Auditoría\")",
+        "    Mostrar(ventana)"
     ].join("\n")).ast);
 
     assert.equal(cli.gui.usage.requiresGui, false);
     assert.deepEqual(cli.gui.usage.capabilities, []);
     assert.equal(gui.gui.usage.requiresGui, true);
     assert.deepEqual(gui.gui.usage.capabilities, ["gui"]);
-    assert.deepEqual(gui.gui.usage.functionNames, ["VENTANA", "MOSTRAR"]);
+    assert.deepEqual(gui.gui.usage.functionNames, ["Ventana", "Mostrar"]);
 });
 
 test("exportación CLI/GUI: la identidad app no invade los artefactos temporales", () => {

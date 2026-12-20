@@ -24,9 +24,9 @@ const SOURCE = [
     "    total = a + b[0]",
     "    total = total + 1",
     "    retornar total",
-    "PRINCIPAL()",
+    "Principal()",
     "    A[0] = 2",
-    "    longitud = LONG(A)",
+    "    longitud = Longitud(A)",
     "    resultado = SUMA(dato, A)",
     "    escribir resultado"
 ].join("\n");
@@ -46,7 +46,7 @@ test("construye un esquema jerárquico con definiciones efectivas", () => {
         index.documentSymbols.map(
             symbol => symbol.name
         ),
-        ["dato", "SUMA", "PRINCIPAL"]
+        ["dato", "SUMA", "Principal"]
     );
 
     const suma =
@@ -199,7 +199,7 @@ test("resuelve llamadas locales y conserva built-ins sin definición fuente", ()
     );
     assert.equal(
         builtinReferences[0].name,
-        "LONG"
+        "Longitud"
     );
 });
 
@@ -208,7 +208,7 @@ test("navega referencias y llamadas dentro de arreglos literales anidados", () =
         "base = 2",
         "DUPLICA(valor)",
         "    retornar valor * 2",
-        "PRINCIPAL()",
+        "Principal()",
         "    datos = [base, DUPLICA(base), [base]]",
         "    escribir datos[0]"
     ].join("\n");

@@ -5,6 +5,7 @@ import {
     INDEX_SYMBOL, addAffine, isConstant, lengthSymbol, scaleAffine,
     subtractAffine, symbolAffine, toAffine
 } from "./FactContext.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 // El presupuesto limita propuestas, no la evaluación posterior de un testigo.
 // Nunca se recortan las condiciones reales del programa.
@@ -94,7 +95,7 @@ function domain(fn, facts) {
             if (assigned) dependencies.get(assigned).add(node.name);
         }
         if (node.type === T.ASSIGNMENT && node.left.type === T.ACCESS) arrays.delete(node.left.identifier.name);
-        if (node.type === T.FUNCTION_CALL && node.identifier.name === "LONG") {
+        if (node.type === T.FUNCTION_CALL && node.identifier.name === S.LENGTH) {
             scalars.delete(unwrapGroup(node.arguments[0])?.name);
             // El índice puede depender de la longitud sin depender de los datos.
             if (node.arguments[0]?.type === T.IDENTIFIER) return;
@@ -110,7 +111,7 @@ function domain(fn, facts) {
             const divisor = node.type === T.BINARY_EXPRESSION && key === "right" &&
                 (node.operator === "/" || node.operator === "%");
             visit(item, sensitive || divisor || key === "indexes" || (node.type === T.FUNCTION_CALL &&
-                key === "arguments" && node.identifier.name !== "LONG"), target);
+                key === "arguments" && node.identifier.name !== S.LENGTH), target);
         }
     };
     visit(fn.body);

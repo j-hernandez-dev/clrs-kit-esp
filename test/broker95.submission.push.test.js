@@ -26,7 +26,7 @@ import {
 } from "./fixtures/broker95-algorithms-learning-fixture.js";
 
 const SOURCE = [
-    "PRINCIPAL()",
+    "Principal()",
     "    escribir 42"
 ].join("\n");
 

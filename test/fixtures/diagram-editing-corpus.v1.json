@@ -114,7 +114,7 @@
     {
       "id": "diagram-delete-function-declaration",
       "area": "function",
-      "requirement": "Eliminar el terminal de inicio retira la declaración y todo el cuerpo; en PRINCIPAL desaparece además la llamada global sintética.",
+      "requirement": "Eliminar el terminal de inicio retira la declaración y todo el cuerpo; en Principal desaparece además la llamada global sintética.",
       "evidence": [{ "file": "test/diagram.application.test.js", "testNeedle": "elimina una función completa desde su terminal de inicio" }]
     },
     {
@@ -150,19 +150,19 @@
     {
       "id": "diagram-insert-global-order",
       "area": "insert",
-      "requirement": "La inserción global mantiene el orden fuente alrededor de la llamada PRINCIPAL sintética.",
-      "evidence": [{ "file": "test/diagram.application.test.js", "testNeedle": "la inserción global conserva el orden alrededor de la llamada PRINCIPAL sintética" }]
+      "requirement": "La inserción global mantiene el orden fuente alrededor de la llamada Principal sintética.",
+      "evidence": [{ "file": "test/diagram.application.test.js", "testNeedle": "la inserción global conserva el orden alrededor de la llamada Principal sintética" }]
     },
     {
       "id": "diagram-insert-global-function-call",
       "area": "insert",
-      "requirement": "El flujo global permite insertar llamadas a funciones declaradas antes o después de PRINCIPAL.",
+      "requirement": "El flujo global permite insertar llamadas a funciones declaradas antes o después de Principal.",
       "evidence": [{ "file": "test/diagram.application.test.js", "testNeedle": "la inserción global admite llamadas a funciones declaradas" }]
     },
     {
       "id": "diagram-insert-empty-global-function-call",
       "area": "insert",
-      "requirement": "Un flujo global sin instrucciones ni PRINCIPAL admite insertar un subproceso antes de la primera declaración de función.",
+      "requirement": "Un flujo global sin instrucciones ni Principal admite insertar un subproceso antes de la primera declaración de función.",
       "evidence": [{ "file": "test/diagram.application.test.js", "testNeedle": "la inserción global vacía admite un subproceso antes de las funciones" }]
     },
     {
@@ -174,8 +174,8 @@
     {
       "id": "diagram-function-create-before-main",
       "area": "function",
-      "requirement": "Una función nueva se inserta antes de PRINCIPAL con firma, retorno inicial válido e indentación correcta.",
-      "evidence": [{ "file": "test/diagram.application.test.js", "testNeedle": "DiagramSourceEditService crea una función con retorno válido antes de PRINCIPAL" }]
+      "requirement": "Una función nueva se inserta antes de Principal con firma, retorno inicial válido e indentación correcta.",
+      "evidence": [{ "file": "test/diagram.application.test.js", "testNeedle": "DiagramSourceEditService crea una función con retorno válido antes de Principal" }]
     },
     {
       "id": "diagram-function-duplicate-and-scope",
@@ -192,8 +192,8 @@
     {
       "id": "diagram-function-main-proxy-edit",
       "area": "function",
-      "requirement": "La llamada PRINCIPAL derivada abre una consulta de subproceso con campos visibles de solo lectura y ninguna intención puede modificar la declaración real.",
-      "evidence": [{ "file": "test/diagram.application.test.js", "testNeedle": "la llamada PRINCIPAL derivada abre una consulta de subproceso de solo lectura" }]
+      "requirement": "La llamada Principal derivada abre una consulta de subproceso con campos visibles de solo lectura y ninguna intención puede modificar la declaración real.",
+      "evidence": [{ "file": "test/diagram.application.test.js", "testNeedle": "la llamada Principal derivada abre una consulta de subproceso de solo lectura" }]
     },
     {
       "id": "diagram-safety-stale-and-injection",

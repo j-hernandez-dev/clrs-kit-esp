@@ -93,7 +93,7 @@ test("publica una función de ranking para ciclos demostrables", () => {
 test("demuestra terminación de igualdad mediante integridad y paso unitario", () => {
     const ast = parse([
         "RECORRE(A)",
-        "    n = LONG(A)",
+        "    n = Longitud(A)",
         "    i = 0",
         "    mientras i != n",
         "        i = i + 1"
@@ -107,7 +107,7 @@ test("demuestra terminación de igualdad mediante integridad y paso unitario", (
 
     assert.equal(
         formatCostExpression(analysis.iterations),
-        "max(0, LONG(A))"
+        "max(0, Longitud(A))"
     );
     assert.equal(analysis.exact, true);
     assert.equal(analysis.transition.condition.operator, "!=");

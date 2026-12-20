@@ -9,6 +9,7 @@ import { createGuiModelsAdapter } from "./GuiModelsAdapter.js";
 import { createGuiEventsAdapter } from "./GuiEventsAdapter.js";
 import { createGuiDialogsAdapter } from "./GuiDialogsAdapter.js";
 import { createGuiEventLoop } from "./GuiEventLoop.js";
+import { GuiFunctionName } from "../../standard-library/LibraryNames.js";
 
 /** Una sola implementación, autocontenida tanto en JS temporal como exportado. */
 export function getGuiRuntimeFactorySource() {
@@ -17,6 +18,8 @@ export function getGuiRuntimeFactorySource() {
         name, Object.fromEntries(Object.entries(definition).filter(([key]) => key !== "cost" && key !== "costStatus"))
     ]));
     return `async function(binding, options) {
+        // Las funciones serializadas usan estos nombres con el mismo identificador.
+        const GuiFunctionName = ${JSON.stringify(GuiFunctionName)};
         const GUI_DOMAINS = ${JSON.stringify(GUI_DOMAINS)};
         const GUI_COMPONENTS = ${JSON.stringify(GUI_COMPONENTS)};
         const GUI_FUNCTION_DEFINITIONS = ${JSON.stringify(runtimeDefinitions)};

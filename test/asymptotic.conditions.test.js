@@ -128,7 +128,7 @@ test("el informe muestra órdenes condicionados sin convertirlos en O(?)", () =>
             .analyzeSource([
                 "MINIMO(n, m, k)",
                 "    c = 0",
-                "    para i = 1 hasta MIN(n, m + k)",
+                "    para i = 1 hasta Minimo(n, m + k)",
                 "        c = c + 1",
                 "    retornar c"
             ].join("\n"));
@@ -172,7 +172,7 @@ test("un costo que depende de una variable local sin valor conocido no tiene ord
             "LOGARITMICA(n)",
             "    leer k",
             "    mientras k > 1",
-            "        k = PISO(k / 2)"
+            "        k = Piso(k / 2)"
         ],
         [
             "G(m)",
@@ -221,14 +221,14 @@ test("las condiciones de dominio sobre las medidas de entrada valen a escala", (
             "LOGARITMICA(n)",
             "    i = n",
             "    mientras i > 1",
-            "        i = PISO(i / 2)"
+            "        i = Piso(i / 2)"
         ],
         [
             "BUSCA(A[], x)",
             "    p = 0",
-            "    r = LONG(A) - 1",
+            "    r = Longitud(A) - 1",
             "    mientras p <= r",
-            "        q = PISO((p + r) / 2)",
+            "        q = Piso((p + r) / 2)",
             "        si A[q] < x",
             "            p = q + 1",
             "        sino",

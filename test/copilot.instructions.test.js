@@ -43,7 +43,7 @@ test("publica instrucciones canónicas limitadas a archivos CLRS", async () => {
     );
     assert.match(
         instructions,
-        /PRINCIPAL\(\)/u
+        /Principal\(\)/u
     );
     assert.match(
         instructions,

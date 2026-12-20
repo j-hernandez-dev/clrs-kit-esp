@@ -283,7 +283,7 @@ export class RecurrenceInputAnalysisService {
      * Arreglos parámetro cuya longitud no cambia durante la función: no se
      * reasignan, sólo pasan a funciones que conservan longitudes y toda
      * escritura de sus elementos queda dentro del arreglo sin obligaciones
-     * para quien llama. Sólo con ellos `LONG(A)` puede ser parte de una
+     * para quien llama. Sólo con ellos `Longitud(A)` puede ser parte de una
      * medida de recursión.
      */
     stableArrays(statement) {
@@ -946,8 +946,8 @@ function intervalMeasures(parameters) {
 
 /**
  * Recursión que avanza un índice hasta el final de un arreglo
- * (`F(A, i + 1)` mientras `i < LONG(A)`): la medida es lo que falta,
- * `LONG(A) - i`. Sólo con arreglos de longitud estable.
+ * (`F(A, i + 1)` mientras `i < Longitud(A)`): la medida es lo que falta,
+ * `Longitud(A) - i`. Sólo con arreglos de longitud estable.
  */
 function lengthMeasures(scalars, stableArrays) {
     return stableArrays.flatMap(array =>
@@ -1164,7 +1164,7 @@ function replaceBoundedValues(expression, corner) {
 
 /**
  * Una división de la medida es entera cuando el argumento del parámetro medido
- * es `PISO(...)`: entonces la medida recorre enteros no negativos y alcanza
+ * es `Piso(...)`: entonces la medida recorre enteros no negativos y alcanza
  * exactamente 0.
  */
 function floorsMeasuredArgument(

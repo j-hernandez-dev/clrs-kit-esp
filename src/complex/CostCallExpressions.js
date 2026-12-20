@@ -2,6 +2,7 @@ import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.j
 import { attachRecurrenceCallMetadata } from "./recurrence/RecurrenceCallMetadata.js";
 import { evaluatedCalls } from "./ir/ExpressionEvaluation.js";
 import { LENGTH_VALUE } from "./LibraryCallContracts.js";
+import { StandardFunctionName as S } from "../standard-library/LibraryNames.js";
 
 export function buildCallCostExpression(statement, context) {
     const guiCost = context.guiCostAnalysis?.get(statement);
@@ -53,7 +54,7 @@ function buildCallArguments(
         if (gui && gui !== resolved) return gui;
         const size = lengths?.[index];
         if (size && (size.kind === "constant" || resolved.kind === "unknown" ||
-            (resolved.kind === "call" && ["COPIA", "INVER", "ORDENA", "SUBCAD"].includes(resolved.name)))) {
+            (resolved.kind === "call" && [S.COPY, S.REVERSE, S.SORT, S.SUBSTRING].includes(resolved.name)))) {
             return Cost.call(LENGTH_VALUE, [size]);
         }
         return resolved;

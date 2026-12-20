@@ -22,7 +22,7 @@ test("captura una versión exacta del CLRS activo con análisis compartido y mé
     const sourceCode = [
         "SUMA(a, b)",
         "    retornar a + b",
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir SUMA(1, 2)"
     ].join("\n");
     const analysisService = createDocumentAnalysisService();
@@ -56,7 +56,7 @@ test("captura una versión exacta del CLRS activo con análisis compartido y mé
         parameterCount: 2,
         startLine: 1
     }, {
-        name: "PRINCIPAL",
+        name: "Principal",
         parameterCount: 0,
         startLine: 3
     }]);
@@ -105,7 +105,7 @@ test("la proyección para CIPHER conserva código y hechos seguros, pero omite l
             captureActiveDocument() {
                 return document({
                     documentId: "file:///C:/Users/alguien/secreto.clrs",
-                    sourceCode: "PRINCIPAL()\n    escribir 1"
+                    sourceCode: "Principal()\n    escribir 1"
                 });
             }
         },
@@ -194,7 +194,7 @@ test("el adaptador de VS Code lee una vez el editor CLRS activo sin retener la r
                     },
                     getText() {
                         reads += 1;
-                        return "PRINCIPAL()\n    escribir 1";
+                        return "Principal()\n    escribir 1";
                     }
                 }
             }
@@ -211,7 +211,7 @@ test("el adaptador de VS Code lee una vez el editor CLRS activo sin retener la r
         name: "ejemplo.clrs",
         languageId: LANGUAGE_ID,
         version: 8,
-        sourceCode: "PRINCIPAL()\n    escribir 1"
+        sourceCode: "Principal()\n    escribir 1"
     });
 
     host.vscode.window.activeTextEditor.document.languageId =
@@ -223,7 +223,7 @@ test("conserva el último CLRS cuando el foco pasa al Webview y libera sus liste
     const sourceDocument = vscodeDocument({
         documentId: "file:///workspace/solucion.clrs",
         uriPath: "/workspace/solucion.clrs",
-        sourceCode: "PRINCIPAL()\n    escribir 95"
+        sourceCode: "Principal()\n    escribir 95"
     });
     const fixture = vscodeHostFixture({
         activeDocument: sourceDocument,
@@ -354,7 +354,7 @@ test("rechaza selectores que escapan, son absolutos, no son CLRS o no identifica
 });
 
 test("captureSelected analiza la ruta indicada y recapture fija la misma identidad documental", async () => {
-    const sourceCode = "PRINCIPAL()\n    escribir 1";
+    const sourceCode = "Principal()\n    escribir 1";
     const selected = document({
         documentId:
             "file:///workspace/tareas/seleccion.clrs",
@@ -417,7 +417,7 @@ function document(overrides = {}) {
         name: "programa.clrs",
         languageId: LANGUAGE_ID,
         version: 14,
-        sourceCode: "PRINCIPAL()\n    escribir 1",
+        sourceCode: "Principal()\n    escribir 1",
         ...overrides
     });
 }
@@ -506,7 +506,7 @@ function vscodeDocument(overrides = {}) {
         isClosed: false,
         getText() {
             return overrides.sourceCode ??
-                "PRINCIPAL()\n    escribir 1";
+                "Principal()\n    escribir 1";
         }
     };
 }

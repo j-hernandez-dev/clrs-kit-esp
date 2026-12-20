@@ -532,7 +532,7 @@ test("Hugging Face y OpenRouter entregan streaming de texto y JSON con uso final
             const request = {
                 requestId: `${provider.id}:${operation}:stream`,
                 model: "ignored",
-                input: textMode ? { question: "Hola" } : { source: "PRINCIPAL()" },
+                input: textMode ? { question: "Hola" } : { source: "Principal()" },
                 stream: true
             };
             const result = await adapter[operation](request, { onDelta: delta => deltas.push(delta.text) });
@@ -565,7 +565,7 @@ test("los errores dentro de un stream del router no se presentan como respuesta 
             adapter.reviewSubmission({
                 requestId: `${provider.id}:stream-error`,
                 model: "ignored",
-                input: { source: "PRINCIPAL()" }
+                input: { source: "Principal()" }
             }),
             error => error.failureKind === "stream-failed" &&
                 !JSON.stringify(error).includes("private-provider-error")

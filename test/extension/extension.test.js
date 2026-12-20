@@ -190,7 +190,7 @@ suite("CLRS Kit Extension Host", () => {
         assert.equal(
             program.getText(),
             [
-                "PRINCIPAL()",
+                "Principal()",
                 "    escribir \"¡Hola mundo!\"",
                 ""
             ].join("\n")
@@ -338,7 +338,7 @@ suite("CLRS Kit Extension Host", () => {
 
         assert.match(
             source,
-            /async function \$clrs\$0\$f\$5052494e434950414c/
+            /async function \$clrs\$0\$f\$5072696e636970616c/
         );
         assert.match(
             source,
@@ -364,7 +364,7 @@ suite("CLRS Kit Extension Host", () => {
                     language:
                         "clrs-es",
                     content: [
-                        "PRINCIPAL()",
+                        "Principal()",
                         "    escribir fantasma"
                     ].join("\n")
                 });
@@ -423,7 +423,7 @@ suite("CLRS Kit Extension Host", () => {
                         )
                     ),
                     [
-                        "PRINCIPAL()",
+                        "Principal()",
                         "    dato = 1",
                         "    escribir dato"
                     ].join("\n")
@@ -454,7 +454,7 @@ suite("CLRS Kit Extension Host", () => {
                     language:
                         "clrs-es",
                     content: [
-                        "PRINCIPAL()",
+                        "Principal()",
                         "    edad = 18",
                         "    si edad = 18",
                         "        escribir edad"
@@ -521,7 +521,7 @@ suite("CLRS Kit Extension Host", () => {
                     language:
                         "clrs-es",
                     content: [
-                        "PRINCIPAL()",
+                        "Principal()",
                         "    escribir total"
                     ].join("\n")
                 });
@@ -586,7 +586,7 @@ suite("CLRS Kit Extension Host", () => {
                     language:
                         "clrs-es",
                     content: [
-                        "PRINCIPAL()",
+                        "Principal()",
                         "\tdato = (",
                         "        1 + 2",
                         "    )",
@@ -673,7 +673,7 @@ suite("CLRS Kit Extension Host", () => {
             costLens.command
                 .arguments[0]
                 .functionId,
-            "TPRINCIPAL"
+            "TPrincipal"
         );
         const sharedSnapshot =
             application
@@ -756,7 +756,7 @@ suite("CLRS Kit Extension Host", () => {
             symbols.find(
                 symbol =>
                     symbol.name ===
-                    "PRINCIPAL"
+                    "Principal"
             );
 
         assert.ok(principal);
@@ -885,7 +885,7 @@ suite("CLRS Kit Extension Host", () => {
                         "    retornar DIRECTA(n)",
                         "HUERFANA()",
                         "    retornar 0",
-                        "PRINCIPAL()",
+                        "Principal()",
                         "    escribir 1"
                     ].join("\n")
                 });
@@ -979,7 +979,7 @@ suite("CLRS Kit Extension Host", () => {
         assert.ok(
             completions.some(
                 item =>
-                    item.label === "LONG" &&
+                    item.label === "Longitud" &&
                     item.kind ===
                         vscode
                             .CompletionItemKind
@@ -1017,7 +1017,7 @@ suite("CLRS Kit Extension Host", () => {
         const sourceLines = [
             "SUMA(a, b)",
             "    retornar a + b",
-            "PRINCIPAL()",
+            "Principal()",
             "    resultado = SUMA(1, "
         ];
         const signatureDocument =
@@ -1159,7 +1159,7 @@ suite("CLRS Kit Extension Host", () => {
                 .openTextDocument({
                     language: "clrs-es",
                     content: [
-                        "PRINCIPAL( valor )",
+                        "Principal( valor )",
                         "  si valor==1",
                         "      escribir \"uno\" // salida",
                         "  sino",
@@ -1187,7 +1187,7 @@ suite("CLRS Kit Extension Host", () => {
         assert.equal(
             document.getText(),
             [
-                "PRINCIPAL(valor)",
+                "Principal(valor)",
                 "    si valor == 1",
                 "        escribir \"uno\"  // salida",
                 "    sino",
@@ -1258,7 +1258,7 @@ suite("CLRS Kit Extension Host", () => {
                     "CLRS.showComplexityReport",
                     {
                         functionId:
-                            "TPRINCIPAL"
+                            "TPrincipal"
                     }
                 );
 
@@ -1274,7 +1274,7 @@ suite("CLRS Kit Extension Host", () => {
             application.controllers
                 .complexityReport
                 .selectedFunctionId,
-            "TPRINCIPAL"
+            "TPrincipal"
         );
 
         application.controllers
@@ -1337,7 +1337,7 @@ suite("CLRS Kit Extension Host", () => {
 
     test("una edición estructural conserva el rango, se deshace y rechaza la revisión anterior", async () => {
         application ??= await extension.activate();
-        const original = "PRINCIPAL()\n    activo = VERDAD\n    escribir activo";
+        const original = "Principal()\n    activo = VERDAD\n    escribir activo";
         const temporaryRoot = await realpath(os.tmpdir());
         const temporaryPrefix = "clrs-undo-";
         let temporaryDirectory;
@@ -1608,7 +1608,7 @@ suite("CLRS Kit Extension Host", () => {
 
             assert.equal(
                 overFrame.name,
-                "PRINCIPAL"
+                "Principal"
             );
 
             await vscode.commands
@@ -1662,7 +1662,7 @@ suite("CLRS Kit Extension Host", () => {
                 insideStack.stackFrames
                     .slice(0, 2)
                     .map(frame => frame.name),
-                ["DOBLE", "PRINCIPAL"]
+                ["DOBLE", "Principal"]
             );
 
             await vscode.commands
@@ -1678,7 +1678,7 @@ suite("CLRS Kit Extension Host", () => {
 
             assert.equal(
                 outFrame.name,
-                "PRINCIPAL"
+                "Principal"
             );
 
             await vscode.commands

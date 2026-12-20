@@ -20,6 +20,7 @@ import {
     toAffine,
     writtenArrays
 } from "./FactContext.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 /**
  * Propagación de hechos en orden de ejecución.
@@ -38,7 +39,7 @@ import {
  *   cada vuelta.
  */
 const MAX_HOUDINI_ROUNDS = 24;
-const RESIZING_CALLS = new Set(["AGREGA", "INSER", "ELIM"]);
+const RESIZING_CALLS = new Set([S.APPEND, S.INSERT, S.REMOVE]);
 
 export function resizesFirstArgument(name) {
     return RESIZING_CALLS.has(name);
@@ -53,7 +54,7 @@ export function writeMayGrow(context, target, refs) {
 
 export function createFactEnvironment({
     parameterArrays = new Set(),
-    readOnlyCalls = new Set(["LONG"]),
+    readOnlyCalls = new Set([S.LENGTH]),
     lengthPreservingCalls = new Set(),
     arrayEffects = null,
     references = null,
@@ -96,7 +97,7 @@ export function createFactEnvironment({
 
         /**
          * Arreglos que las llamadas de `node` pueden alargar con los hechos
-         * de `context`: una función que escribe `A[k]` exige `k < LONG(A)`
+         * de `context`: una función que escribe `A[k]` exige `k < Longitud(A)`
          * (ver `arrayEffects` en SizeEffects.js) y quien llama debe
          * demostrarlo con sus argumentos.
          */
@@ -691,8 +692,8 @@ function monotoneVariables(loop, entry, changed) {
 
         const start = entry.definitions.get(name);
 
-        // Si el inicio depende de una medida quizá mutable (i = LONG(A)-1),
-        // i ≤ LONG(A)-1 es candidato, no premisa. Una vuelta debe demostrar
+        // Si el inicio depende de una medida quizá mutable (i = Longitud(A)-1),
+        // i ≤ Longitud(A)-1 es candidato, no premisa. Una vuelta debe demostrar
         // que lo preserva: un intercambio en rango sí; acortar A puede no.
         const conditional = Object.keys(start.coefficients).some(symbol => changed.has(symbol));
 

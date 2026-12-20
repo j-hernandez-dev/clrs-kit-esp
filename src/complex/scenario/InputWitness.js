@@ -9,6 +9,7 @@ import {
     lengthSymbol,
     subtractAffine
 } from "./FactContext.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 /**
  * Entradas testigo para el mejor y el peor caso.
@@ -39,7 +40,7 @@ import {
  * que la función no pasa a otra función ni copia como un todo; puede
  * escribir sus elementos. Una comparación entre dos valores con origen
  * conocido se decide comparando sus orígenes con los hechos del contexto:
- * guardas, rangos de ciclos, definiciones como `n = LONG(A)` y regiones de
+ * guardas, rangos de ciclos, definiciones como `n = Longitud(A)` y regiones de
  * orígenes que el contexto sigue a través de las escrituras
  * (`FactContext.js`).
  *
@@ -56,7 +57,7 @@ import {
 export const NO_WITNESS_ID = "none";
 
 export const READ_ONLY_CALL_NAMES = Object.freeze([
-    "LONG", "INDICE", "CONT", "SUM", "COPIA", "PROM", "VAR", "MED", "UNE"
+    S.LENGTH, S.INDEX_OF, S.CONTAINS, S.SUM, S.COPY, S.MEAN, S.VARIANCE, S.MEDIAN, S.JOIN
 ]);
 
 const READ_ONLY_CALLS = new Set(READ_ONLY_CALL_NAMES);
@@ -208,7 +209,7 @@ export function analyzeFunctionInputs(functionNode, ir = createFunctionIR(functi
     });
 
     walk(statements, node => {
-        if (node.type === NodeTypes.FUNCTION_CALL && ["CONT", "INDICE"].includes(node.identifier.name)) {
+        if (node.type === NodeTypes.FUNCTION_CALL && [S.CONTAINS, S.INDEX_OF].includes(node.identifier.name)) {
             const needle = node.arguments[1];
             if (needle?.type === NodeTypes.NUMBER_LITERAL && lookupLiterals.size < 4) {
                 lookupLiterals.add(Number(needle.value));
@@ -231,7 +232,7 @@ export function analyzeFunctionInputs(functionNode, ir = createFunctionIR(functi
         }
 
         // Un arreglo pasado a otra función podría recibir valores calculados.
-        // LONG sólo lee su longitud. Pasarlo a la propia función en la misma
+        // Longitud sólo lee su longitud. Pasarlo a la propia función en la misma
         // posición conserva el testigo: es la misma entrada.
         if (
             node.type === NodeTypes.FUNCTION_CALL &&
@@ -859,7 +860,7 @@ function usedOnlyAsCondition(name, statements) {
 }
 
 /**
- * El arreglo aparece como valor completo (no como `A[...]` ni `LONG(A)`).
+ * El arreglo aparece como valor completo (no como `A[...]` ni `Longitud(A)`).
  */
 /**
  * Nombres que determinan cuántas veces se repite algo: los de las guardas y

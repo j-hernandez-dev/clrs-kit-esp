@@ -26,6 +26,7 @@ import { substituteCostExpression } from "../algebra/CostExpressionSubstitution.
 import { freshIndex } from "../algebra/CostExpressionSymbols.js";
 import { summationGrowth, freeSymbols } from "./SummationClosedForm.js";
 import { ratioSeries } from "./RatioSeries.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 import { asymptoticOrderVariables, composeAsymptoticOrder } from "./AsymptoticOrderComposer.js";
 
@@ -274,7 +275,7 @@ function replaceByKey(node, key, replacement) {
 
 function withoutRounding(node) {
     return node.kind === CostExpressionKind.CALL &&
-        ["ceil", "floor", "PISO", "TECHO"].includes(node.name) &&
+        ["ceil", "floor", S.FLOOR, "TECHO"].includes(node.name) &&
         node.args.length === 1
         ? withoutRounding(node.args[0])
         : node;
@@ -352,7 +353,7 @@ function laurentTerm(term, index) {
             indexPower += power;
         } else if (
             (base.kind === CostExpressionKind.SYMBOL && base.name !== "c") ||
-            (base.kind === CostExpressionKind.CALL && base.name === "LONG")
+            (base.kind === CostExpressionKind.CALL && base.name === S.LENGTH)
         ) {
             const key = costExpressionKey(base);
 
@@ -520,7 +521,7 @@ function upperBoundSummation(
 }
 
 // Para U = log_b(X), sólo una potencia simple de una medida como X.
-// PISO y TECHO desplazan el extremo en menos de una unidad.
+// Piso y TECHO desplazan el extremo en menos de una unidad.
 function logarithmicBound(upper, classify, context) {
     const log = withoutRounding(upper);
     if (log.kind !== "logarithm" || log.base?.kind !== "constant" || log.base.value <= 1) return null;

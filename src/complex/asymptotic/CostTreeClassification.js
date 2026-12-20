@@ -812,7 +812,7 @@ function unresolvedLocalSymbols(order, expression, context) {
     // resolución de llamadas (con las alternativas de cada camino); si no
     // pudo, el orden nombra la variable o es desconocido.
     // Una variable del orden cuenta sólo si la expresión la usa: la `n` de
-    // O(n) puede ser el alias de LONG(A), no la local `n = LONG(A)`.
+    // O(n) puede ser el alias de Longitud(A), no la local `n = Longitud(A)`.
     const free = freeSymbols(expression);
     const mentioned = new Set(
         asymptoticOrderVariables(order).filter(name => free.has(name))
@@ -1182,8 +1182,8 @@ function isTightOrder(analysis) {
 }
 
 /**
- * `LONG(A)` se escribe con su alias de tamaño (`n`), como en la conclusión
- * de la función. Así `max(0, LONG(A) - 1 - i)` es el segmento `n - i`.
+ * `Longitud(A)` se escribe con su alias de tamaño (`n`), como en la conclusión
+ * de la función. Así `max(0, Longitud(A) - 1 - i)` es el segmento `n - i`.
  */
 function withSizeAliases(expression, context, local = true) {
     const map = node => withSizeAliases(node, context, local);

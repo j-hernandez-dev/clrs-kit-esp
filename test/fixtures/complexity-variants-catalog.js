@@ -36,7 +36,7 @@ export const complexityVariantsCatalog = Object.freeze([
 SUMA_MIENTRAS(A[])
     total = 0
     i = 0
-    mientras i < LONG(A)
+    mientras i < Longitud(A)
         total = total + A[i]
         i = i + 1
     retornar total`,
@@ -50,7 +50,7 @@ SUMA_MIENTRAS(A[])
         source: `
 SUMA_DESCENDENTE(A[])
     total = 0
-    para i = LONG(A) - 1 bajando 0
+    para i = Longitud(A) - 1 bajando 0
         total = total + A[i]
     retornar total`,
         expected: { best: "n", worst: "n" },
@@ -63,7 +63,7 @@ SUMA_DESCENDENTE(A[])
         source: `
 SUMA_CLRS(A[])
     total = 0
-    para i = 1 hasta LONG(A)
+    para i = 1 hasta Longitud(A)
         total = total + A[i - 1]
     retornar total`,
         expected: { best: "n", worst: "n" },
@@ -75,7 +75,7 @@ SUMA_CLRS(A[])
         rewrite: "longitud en una variable local con otro nombre",
         source: `
 SUMA_LOCAL(A[])
-    tam = LONG(A)
+    tam = Longitud(A)
     total = 0
     para i = 0 hasta tam - 1
         total = total + A[i]
@@ -91,7 +91,7 @@ SUMA_LOCAL(A[])
 MAXIMO_MIENTRAS(A[])
     m = A[0]
     i = 1
-    mientras LONG(A) > i
+    mientras Longitud(A) > i
         si m < A[i]
             m = A[i]
         i = i + 1
@@ -108,8 +108,8 @@ MAXIMO_MIENTRAS(A[])
         rewrite: "para hasta la mitad con índice espejo",
         source: `
 INVERTIR_PARA(A[])
-    n = LONG(A)
-    para i = 0 hasta PISO(n / 2) - 1
+    n = Longitud(A)
+    para i = 0 hasta Piso(n / 2) - 1
         t = A[i]
         A[i] = A[n - 1 - i]
         A[n - 1 - i] = t
@@ -133,12 +133,12 @@ CUENTA_MIENTRAS(n)
     }),
     variant({
         variantOf: "matrix-sum",
-        rewrite: "dimensiones con LONG de la matriz y de cada fila",
+        rewrite: "dimensiones con Longitud de la matriz y de cada fila",
         source: `
 SUMA_MATRIZ_LONG(M[][])
     s = 0
-    para i = 0 hasta LONG(M) - 1
-        para j = 0 hasta LONG(M[i]) - 1
+    para i = 0 hasta Longitud(M) - 1
+        para j = 0 hasta Longitud(M[i]) - 1
             s = s + M[i][j]
     retornar s`,
         expected: { best: "n^2", worst: "n^2" },
@@ -159,7 +159,7 @@ SUMA_MATRIZ_LONG(M[][])
 BUSCA_BANDERA(A[], x)
     encontrado = FALSO
     i = 0
-    mientras i < LONG(A) y no encontrado
+    mientras i < Longitud(A) y no encontrado
         si A[i] == x
             encontrado = VERDAD
         sino
@@ -177,7 +177,7 @@ BUSCA_BANDERA(A[], x)
         rewrite: "desde el final",
         source: `
 BUSCA_DESDE_EL_FINAL(A[], x)
-    para i = LONG(A) - 1 bajando 0
+    para i = Longitud(A) - 1 bajando 0
         si A[i] == x
             retornar i
     retornar -1`,
@@ -194,7 +194,7 @@ BUSCA_DESDE_EL_FINAL(A[], x)
         source: `
 BUSCA_MIENTRAS(A[], x)
     i = 0
-    mientras i < LONG(A)
+    mientras i < Longitud(A)
         si A[i] == x
             retornar i
         i = i + 1
@@ -211,8 +211,8 @@ BUSCA_MIENTRAS(A[], x)
         rewrite: "para hasta la mitad con índice espejo",
         source: `
 PALINDROMO_PARA(A[])
-    n = LONG(A)
-    para i = 0 hasta PISO(n / 2) - 1
+    n = Longitud(A)
+    para i = 0 hasta Piso(n / 2) - 1
         si A[i] != A[n - 1 - i]
             retornar FALSO
     retornar VERDAD`,
@@ -229,7 +229,7 @@ PALINDROMO_PARA(A[])
         source: `
 ORDENADO_MIENTRAS(A[])
     i = 1
-    mientras i < LONG(A)
+    mientras i < Longitud(A)
         si A[i] < A[i - 1]
             retornar FALSO
         i = i + 1
@@ -246,7 +246,7 @@ ORDENADO_MIENTRAS(A[])
         rewrite: "triángulo recorrido hacia atrás",
         source: `
 DUPLICADOS_ATRAS(A[])
-    n = LONG(A)
+    n = Longitud(A)
     para i = 1 hasta n - 1
         para j = 0 hasta i - 1
             si A[i] == A[j]
@@ -268,7 +268,7 @@ DUPLICADOS_ATRAS(A[])
         rewrite: "índices desde 1 como en CLRS",
         source: `
 INSERCION_CLRS(A[])
-    para j = 2 hasta LONG(A)
+    para j = 2 hasta Longitud(A)
         clave = A[j - 1]
         i = j - 1
         mientras i > 0 y A[i - 1] > clave
@@ -288,7 +288,7 @@ INSERCION_CLRS(A[])
         rewrite: "intercambios sucesivos",
         source: `
 INSERCION_INTERCAMBIOS(A[])
-    para j = 1 hasta LONG(A) - 1
+    para j = 1 hasta Longitud(A) - 1
         i = j
         mientras i > 0 y A[i - 1] > A[i]
             t = A[i]
@@ -313,7 +313,7 @@ INTERCAMBIA(A[], i, j)
     A[j] = t
 
 SELECCION_AUXILIAR(A[])
-    n = LONG(A)
+    n = Longitud(A)
     para i = 0 hasta n - 2
         m = i
         para j = i + 1 hasta n - 1
@@ -333,7 +333,7 @@ SELECCION_AUXILIAR(A[])
         rewrite: "ciclos mientras",
         source: `
 SELECCION_MIENTRAS(A[])
-    n = LONG(A)
+    n = Longitud(A)
     i = 0
     mientras i < n - 1
         m = i
@@ -359,7 +359,7 @@ SELECCION_MIENTRAS(A[])
         rewrite: "ciclo externo descendente",
         source: `
 BURBUJA_DESCENDENTE(A[])
-    n = LONG(A)
+    n = Longitud(A)
     para i = n - 1 bajando 1
         para j = 0 hasta i - 1
             si A[j] > A[j + 1]
@@ -385,7 +385,7 @@ BURBUJA_DESCENDENTE(A[])
 MITADES_DOS(n)
     i = n
     mientras i >= 2
-        i = PISO(i / 2)
+        i = Piso(i / 2)
     retornar i`,
         expected: { best: "log n", worst: "log n" },
         input: size => [size],
@@ -399,7 +399,7 @@ DIGITOS_COPIA(n)
     c = 1
     m = n
     mientras m >= 10
-        m = PISO(m / 10)
+        m = Piso(m / 10)
         c = c + 1
     retornar c`,
         expected: { best: "log n", worst: "log n" },
@@ -427,9 +427,9 @@ DUPLICA_IZQUIERDA(n)
         source: `
 BINARIA_MEDIO(A[], x)
     p = 0
-    r = LONG(A) - 1
+    r = Longitud(A) - 1
     mientras p <= r
-        q = p + PISO((r - p) / 2)
+        q = p + Piso((r - p) / 2)
         si A[q] == x
             retornar q
         sino si A[q] < x
@@ -450,9 +450,9 @@ BINARIA_MEDIO(A[], x)
         source: `
 BINARIA_SEMIABIERTA(A[], x)
     p = 0
-    r = LONG(A)
+    r = Longitud(A)
     mientras p < r
-        q = PISO((p + r) / 2)
+        q = Piso((p + r) / 2)
         si A[q] == x
             retornar q
         sino si A[q] < x
@@ -476,7 +476,7 @@ POTENCIA_PASOS(x, n)
     mientras n > 0
         si n % 2 == 0
             x = x * x
-            n = PISO(n / 2)
+            n = Piso(n / 2)
         sino
             resultado = resultado * x
             n = n - 1
@@ -508,7 +508,7 @@ FACTORIAL_INVERTIDO(n)
 BINARIA_REC_MEDIO(A[], x, p, r)
     si p > r
         retornar -1
-    q = p + PISO((r - p) / 2)
+    q = p + Piso((r - p) / 2)
     si A[q] == x
         retornar q
     sino si A[q] < x
@@ -578,7 +578,7 @@ MEZCLA2(A[], p, q, r)
 
 ORDENA_MEZCLA2(A[], p, r)
     si p < r
-        q = p + PISO((r - p) / 2)
+        q = p + Piso((r - p) / 2)
         ORDENA_MEZCLA2(A, p, q)
         ORDENA_MEZCLA2(A, q + 1, r)
         MEZCLA2(A, p, q, r)`,

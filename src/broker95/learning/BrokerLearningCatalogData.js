@@ -40,8 +40,8 @@ const EXPECTED_CONTRACTS = Object.freeze([
     "Almacenar una cadena en una variable y mostrar un texto que conserve correctamente palabras, espacios y símbolos como parte de una misma secuencia de caracteres.",
     "Construir un mensaje nuevo mediante concatenación de fragmentos de texto y variables, respetando exactamente el orden y los espacios requeridos.",
     "Producir una salida textual que requiera saltos de línea, tabulaciones o comillas internas utilizando únicamente las secuencias de escape disponibles en CLRS.",
-    "Examinar una cadena mediante LONG y CAR_EN, mostrando su longitud y los caracteres solicitados en posiciones basadas en cero.",
-    "Transformar una cadena mediante una o más operaciones como MAYUS, MINUS, RECORTA, SUBCAD o REEMP y mostrar exactamente el texto resultante.",
+    "Examinar una cadena mediante Longitud y CaracterEn, mostrando su longitud y los caracteres solicitados en posiciones basadas en cero.",
+    "Transformar una cadena mediante una o más operaciones como AMayusculas, AMinusculas, Recortar, Subcadena o Reemplazar y mostrar exactamente el texto resultante.",
     "Leer uno o pocos datos en variables previamente inicializadas, comprobar su clase cuando el problema lo requiera, realizar una conversión explícita mediante las funciones disponibles y mostrar el resultado obtenido.",
     "Construir expresiones sencillas con literales y variables, almacenar los valores evaluados y mostrarlos para reconocer la relación entre operandos, operadores y resultado.",
     "Obtener dos valores numéricos y calcular con ellos los resultados aritméticos solicitados mediante suma, resta, multiplicación o división, mostrando únicamente los resultados requeridos.",
@@ -58,7 +58,7 @@ const EXPECTED_CONTRACTS = Object.freeze([
     "Combinar dos ciclos anidados para producir todas las combinaciones requeridas entre los valores del ciclo exterior y del interior, respetando el orden de recorrido.",
     "Analizar una tarea pequeña, distinguir conceptualmente sus responsabilidades o subproblemas y producir la salida solicitada con las construcciones ya conocidas, sin exigir todavía la definición de funciones.",
     "Definir una función sencilla con nombre y cuerpo que represente una responsabilidad concreta, sin requerir todavía su invocación; mantener un flujo principal mínimo que permita ejecutar el programa correctamente.",
-    "Definir una función e invocarla desde PRINCIPAL una o más veces, produciendo salidas que permitan observar la transferencia del control hacia la función y el regreso al punto posterior a cada llamada.",
+    "Definir una función e invocarla desde Principal una o más veces, produciendo salidas que permitan observar la transferencia del control hacia la función y el regreso al punto posterior a cada llamada.",
     "Crear una función con uno o más parámetros e invocarla con argumentos diferentes para reutilizar el mismo comportamiento y producir resultados distintos a partir de los valores recibidos.",
     "Crear una función que calcule y retorne un valor, utilizar el resultado de la llamada en una asignación o expresión y mostrar el resultado final.",
     "Crear un programa con una variable global y una función que utilice una variable local del mismo nombre, produciendo salidas que permitan distinguir el ámbito local del global según las reglas de CLRS.",
@@ -66,14 +66,14 @@ const EXPECTED_CONTRACTS = Object.freeze([
     "Trabajar con varios valores relacionados como partes de una misma colección conceptual y producir las salidas solicitadas en su orden, sin exigir todavía sintaxis de índices o construcción de arreglos.",
     "Dada una colección representada conceptualmente con índices basados en cero, identificar qué valores corresponden a los índices solicitados y producir esas salidas sin exigir todavía la construcción del arreglo en CLRS.",
     "Crear un arreglo con un literal entre corchetes, actualizar posteriormente uno o más elementos mediante sus índices y mostrar los valores finales de las posiciones solicitadas.",
-    "Obtener la longitud de un arreglo mediante LONG y recorrer sistemáticamente todos sus elementos desde el índice 0 hasta LONG(A) - 1 para producir el resultado solicitado.",
-    "Modificar y consultar un arreglo utilizando las operaciones de biblioteca apropiadas entre AGREGA, INSER, ELIM, INDICE y CONT, distinguiendo actualización, modificación estructural y consulta mediante resultados observables.",
+    "Obtener la longitud de un arreglo mediante Longitud y recorrer sistemáticamente todos sus elementos desde el índice 0 hasta Longitud(A) - 1 para producir el resultado solicitado.",
+    "Modificar y consultar un arreglo utilizando las operaciones de biblioteca apropiadas entre Agregar, Insertar, Eliminar, IndiceDe y Contiene, distinguiendo actualización, modificación estructural y consulta mediante resultados observables.",
     "Construir una matriz pequeña mediante asignaciones con doble índice, consultar o actualizar posiciones concretas de fila y columna y mostrar los valores solicitados.",
     "Recorrer sistemáticamente todos los elementos de una matriz pequeña mediante un ciclo exterior para las filas y un ciclo interior para las columnas, procesando cada posición para producir el resultado requerido.",
-    "Enviar un arreglo como argumento a una función con parámetro de arreglo, recorrer o procesar sus elementos dentro de la función y utilizar desde PRINCIPAL el valor retornado o la salida producida.",
+    "Enviar un arreglo como argumento a una función con parámetro de arreglo, recorrer o procesar sus elementos dentro de la función y utilizar desde Principal el valor retornado o la salida producida.",
     "Resolver un problema completo y pequeño identificando sus datos de entrada, realizando el procesamiento necesario mediante las construcciones ya conocidas y produciendo únicamente la salida final solicitada.",
     "Resolver un problema de varias etapas combinando entrada, repetición y selección, y conservar mediante un contador, un acumulador o ambos los resultados parciales necesarios para producir la salida final.",
-    "Resolver un problema completo compuesto por varias responsabilidades, organizar las que resulte apropiado separar mediante funciones y coordinar desde PRINCIPAL la información y los resultados necesarios para obtener la salida solicitada.",
+    "Resolver un problema completo compuesto por varias responsabilidades, organizar las que resulte apropiado separar mediante funciones y coordinar desde Principal la información y los resultados necesarios para obtener la salida solicitada.",
     "Resolver un problema integrador a partir de sus datos y resultados requeridos, seleccionando libremente entre arreglos, recorridos, condiciones, contadores, acumuladores y funciones, y comprobar que el programa produzca exactamente los resultados esperados.",
     "Resolver un ejercicio integrador breve eligiendo libremente entre variables, expresiones, decisiones, ciclos, funciones y arreglos, produciendo la salida solicitada como demostración de que los fundamentos pueden combinarse y transferirse más allá de una construcción específica."
 ]);
@@ -2929,7 +2929,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "En CLRS utilizamos `LONG` para obtener la longitud de una cadena. Por ejemplo, `LONG(\"CLRS\")` produce el valor 4 porque la cadena contiene cuatro caracteres."
+                        "En CLRS utilizamos `Longitud` para obtener la longitud de una cadena. Por ejemplo, `Longitud(\"CLRS\")` produce el valor 4 porque la cadena contiene cuatro caracteres."
                     ),
 
                     callout(
@@ -2944,7 +2944,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "Cantidad:",
                             "4",
                             "",
-                            "LONG(\"CLRS\")",
+                            "Longitud(\"CLRS\")",
                             "→ 4"
                         ].join("\n")
                     ),
@@ -2962,7 +2962,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "Caracteres:",
                             "A   ␠   B",
                             "",
-                            "LONG(\"A B\")",
+                            "Longitud(\"A B\")",
                             "→ 3"
                         ].join("\n")
                     ),
@@ -2987,13 +2987,13 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "CLRS proporciona `CAR_EN` para consultar el carácter ubicado en una posición determinada. Por ejemplo, `CAR_EN(\"CLRS\", 0)` produce `\"C\"`, mientras que `CAR_EN(\"CLRS\", 2)` produce `\"R\"`."
+                        "CLRS proporciona `CaracterEn` para consultar el carácter ubicado en una posición determinada. Por ejemplo, `CaracterEn(\"CLRS\", 0)` produce `\"C\"`, mientras que `CaracterEn(\"CLRS\", 2)` produce `\"R\"`."
                     ),
 
                     callout(
                         "Posición y carácter",
                         [
-                            "CAR_EN(\"CLRS\", 2)",
+                            "CaracterEn(\"CLRS\", 2)",
                             "",
                             "2",
                             "→ posición",
@@ -3008,8 +3008,8 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     list([
-                        "`LONG(texto)`: obtiene la cantidad de caracteres de una cadena.",
-                        "`CAR_EN(texto, posicion)`: obtiene el carácter ubicado en la posición indicada."
+                        "`Longitud(texto)`: obtiene la cantidad de caracteres de una cadena.",
+                        "`CaracterEn(texto, posicion)`: obtiene el carácter ubicado en la posición indicada."
                     ]),
 
                     paragraph(
@@ -3026,32 +3026,32 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         "lesson-015-length",
                         [
                             'codigo = "CLRS"',
-                            "longitud = LONG(codigo)",
+                            "longitud = Longitud(codigo)",
                             "",
                             "escribir longitud"
                         ].join("\n"),
                         "Conocer la longitud",
-                        "`LONG(codigo)` produce 4 porque la cadena almacenada contiene cuatro caracteres."
+                        "`Longitud(codigo)` produce 4 porque la cadena almacenada contiene cuatro caracteres."
                     ),
 
                     clrs(
                         "lesson-015-character",
                         [
                             'codigo = "CLRS"',
-                            "primero = CAR_EN(codigo, 0)",
+                            "primero = CaracterEn(codigo, 0)",
                             "",
                             "escribir primero"
                         ].join("\n"),
                         "Consultar el primer carácter",
-                        "Las posiciones comienzan en cero, por lo que `CAR_EN(codigo, 0)` obtiene el primer carácter: `\"C\"`."
+                        "Las posiciones comienzan en cero, por lo que `CaracterEn(codigo, 0)` obtiene el primer carácter: `\"C\"`."
                     ),
 
                     clrs(
                         "lesson-015-multiple-positions",
                         [
                             'codigo = "CLRS"',
-                            "primero = CAR_EN(codigo, 0)",
-                            "tercero = CAR_EN(codigo, 2)",
+                            "primero = CaracterEn(codigo, 0)",
+                            "tercero = CaracterEn(codigo, 2)",
                             "",
                             "escribir primero",
                             "escribir tercero"
@@ -3066,16 +3066,16 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "Cadena:",
                             "\"CLRS\"",
                             "",
-                            "LONG",
+                            "Longitud",
                             "→ 4 caracteres",
                             "",
                             "Posiciones válidas:",
                             "0, 1, 2, 3",
                             "",
-                            "CAR_EN(..., 0)",
+                            "CaracterEn(..., 0)",
                             "→ \"C\"",
                             "",
-                            "CAR_EN(..., 3)",
+                            "CaracterEn(..., 3)",
                             "→ \"S\""
                         ].join("\n"),
                         "Longitud y posiciones se relacionan",
@@ -3085,10 +3085,10 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
 
                 knowledge: [
                     "comprender que una cadena puede examinarse sin modificarla",
-                    "obtener la longitud de una cadena mediante LONG",
+                    "obtener la longitud de una cadena mediante Longitud",
                     "comprender que los espacios también cuentan como caracteres",
                     "comprender que las posiciones de una cadena comienzan en cero",
-                    "consultar un carácter mediante CAR_EN",
+                    "consultar un carácter mediante CaracterEn",
                     "diferenciar posición y carácter",
                     "relacionar la longitud de una cadena con sus posiciones válidas de forma introductoria"
                 ],
@@ -3173,15 +3173,15 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     list([
-                        "`MAYUS(texto)`: produce una versión del texto en mayúsculas.",
-                        "`MINUS(texto)`: produce una versión del texto en minúsculas.",
-                        "`RECORTA(texto)`: produce texto sin los espacios exteriores.",
-                        "`SUBCAD(texto, inicio, fin)`: obtiene una parte de la cadena.",
-                        "`REEMP(texto, viejo, nuevo)`: produce texto reemplazando un fragmento por otro."
+                        "`AMayusculas(texto)`: produce una versión del texto en mayúsculas.",
+                        "`AMinusculas(texto)`: produce una versión del texto en minúsculas.",
+                        "`Recortar(texto)`: produce texto sin los espacios exteriores.",
+                        "`Subcadena(texto, inicio, fin)`: obtiene una parte de la cadena.",
+                        "`Reemplazar(texto, viejo, nuevo)`: produce texto reemplazando un fragmento por otro."
                     ]),
 
                     paragraph(
-                        "Para resolver nuestro problema podemos realizar más de una transformación. Primero retiramos los espacios exteriores mediante `RECORTA` y después convertimos el resultado a mayúsculas mediante `MAYUS`."
+                        "Para resolver nuestro problema podemos realizar más de una transformación. Primero retiramos los espacios exteriores mediante `Recortar` y después convertimos el resultado a mayúsculas mediante `AMayusculas`."
                     ),
 
 
@@ -3194,27 +3194,27 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         [
                             "\"  broker-95  \"",
                             "",
-                            "        → RECORTA",
+                            "        → Recortar",
                             "",
                             "\"broker-95\"",
                             "",
-                            "        → MAYUS",
+                            "        → AMayusculas",
                             "",
                             "\"BROKER-95\""
                         ].join("\n")
                     ),
 
                     paragraph(
-                        "`MAYUS` y `MINUS` permiten normalizar el uso de mayúsculas y minúsculas. Esto puede ser útil cuando queremos que distintos textos sigan una representación consistente."
+                        "`AMayusculas` y `AMinusculas` permiten normalizar el uso de mayúsculas y minúsculas. Esto puede ser útil cuando queremos que distintos textos sigan una representación consistente."
                     ),
 
                     paragraph(
-                        "`SUBCAD` permite obtener solamente una parte del texto. Para ello utilizamos posiciones dentro de la cadena, aprovechando el conocimiento adquirido en la lección anterior."
+                        "`Subcadena` permite obtener solamente una parte del texto. Para ello utilizamos posiciones dentro de la cadena, aprovechando el conocimiento adquirido en la lección anterior."
                     ),
 
 
                     paragraph(
-                        "`REEMP` resuelve otra necesidad: sustituir un fragmento por otro. El texto resultante conserva el resto del contenido y utiliza el nuevo fragmento en el lugar correspondiente."
+                        "`Reemplazar` resuelve otra necesidad: sustituir un fragmento por otro. El texto resultante conserva el resto del contenido y utiliza el nuevo fragmento en el lugar correspondiente."
                     ),
 
 
@@ -3231,8 +3231,8 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "→",
                             "obtener información sobre ella",
                             "",
-                            "LONG",
-                            "CAR_EN",
+                            "Longitud",
+                            "CaracterEn",
                             "",
                             "        ≠",
                             "",
@@ -3242,11 +3242,11 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "→",
                             "obtener nuevo texto",
                             "",
-                            "MAYUS",
-                            "MINUS",
-                            "RECORTA",
-                            "SUBCAD",
-                            "REEMP"
+                            "AMayusculas",
+                            "AMinusculas",
+                            "Recortar",
+                            "Subcadena",
+                            "Reemplazar"
                         ].join("\n")
                     )
                 ],
@@ -3256,8 +3256,8 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         "lesson-016-normalization",
                         [
                             'codigo = "  broker-95  "',
-                            "limpio = RECORTA(codigo)",
-                            "normalizado = MAYUS(limpio)",
+                            "limpio = Recortar(codigo)",
+                            "normalizado = AMayusculas(limpio)",
                             "",
                             "escribir normalizado"
                         ].join("\n"),
@@ -3269,8 +3269,8 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         "lesson-016-case",
                         [
                             'texto = "Hola Mundo"',
-                            "mayusculas = MAYUS(texto)",
-                            "minusculas = MINUS(texto)",
+                            "mayusculas = AMayusculas(texto)",
+                            "minusculas = AMinusculas(texto)",
                             "",
                             "escribir mayusculas",
                             "escribir minusculas"
@@ -3283,70 +3283,70 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         "lesson-016-substring",
                         [
                             'codigo = "CLRS-2026"',
-                            "prefijo = SUBCAD(codigo, 0, 4)",
+                            "prefijo = Subcadena(codigo, 0, 4)",
                             "",
                             "escribir prefijo"
                         ].join("\n"),
                         "Extraer un fragmento",
-                        "`SUBCAD` permite construir una nueva cadena a partir de una parte del texto original."
+                        "`Subcadena` permite construir una nueva cadena a partir de una parte del texto original."
                     ),
 
                     clrs(
                         "lesson-016-replace",
                         [
                             'mensaje = "Estado: pendiente"',
-                            'resultado = REEMP(mensaje, "pendiente", "completado")',
+                            'resultado = Reemplazar(mensaje, "pendiente", "completado")',
                             "",
                             "escribir resultado"
                         ].join("\n"),
                         "Sustituir contenido",
-                        "`REEMP` produce una versión del texto en la que el fragmento indicado ha sido reemplazado."
+                        "`Reemplazar` produce una versión del texto en la que el fragmento indicado ha sido reemplazado."
                     ),
 
                     clrs(
                         "lesson-016-normalize",
                         [
                             'codigo = "  broker-95  "',
-                            "limpio = RECORTA(codigo)",
-                            "normalizado = MAYUS(limpio)",
+                            "limpio = Recortar(codigo)",
+                            "normalizado = AMayusculas(limpio)",
                             "",
                             "escribir normalizado"
                         ].join("\n"),
                         "Normalizar un código",
-                        "`RECORTA` produce primero `\"broker-95\"`. Después, `MAYUS` utiliza ese resultado para producir `\"BROKER-95\"`."
+                        "`Recortar` produce primero `\"broker-95\"`. Después, `AMayusculas` utiliza ese resultado para producir `\"BROKER-95\"`."
                     ),
 
                     clrs(
                         "lesson-016-substring-concept",
                         [
                             'codigo = "CLRS-2026"',
-                            "prefijo = SUBCAD(codigo, 0, 4)",
+                            "prefijo = Subcadena(codigo, 0, 4)",
                             "",
                             "escribir prefijo"
                         ].join("\n"),
                         "Extraer una parte",
-                        "`SUBCAD` utiliza posiciones para producir una cadena formada únicamente por el fragmento solicitado."
+                        "`Subcadena` utiliza posiciones para producir una cadena formada únicamente por el fragmento solicitado."
                     ),
 
                     clrs(
                         "lesson-016-replace-concept",
                         [
                             'mensaje = "Estado: pendiente"',
-                            'resultado = REEMP(mensaje, "pendiente", "completado")',
+                            'resultado = Reemplazar(mensaje, "pendiente", "completado")',
                             "",
                             "escribir resultado"
                         ].join("\n"),
                         "Reemplazar un fragmento",
-                        "`REEMP` produce un nuevo texto en el que `\"pendiente\"` es sustituido por `\"completado\"`."
+                        "`Reemplazar` produce un nuevo texto en el que `\"pendiente\"` es sustituido por `\"completado\"`."
                     ),
                 ],
 
                 knowledge: [
                     "comprender qué significa transformar una cadena",
                     "comprender que una transformación produce un valor textual resultante",
-                    "normalizar texto mediante MAYUS, MINUS y RECORTA",
-                    "extraer una parte de una cadena mediante SUBCAD",
-                    "reemplazar un fragmento mediante REEMP",
+                    "normalizar texto mediante AMayusculas, AMinusculas y Recortar",
+                    "extraer una parte de una cadena mediante Subcadena",
+                    "reemplazar un fragmento mediante Reemplazar",
                     "utilizar posiciones previamente aprendidas para extraer texto",
                     "guardar resultados intermedios de transformaciones en variables",
                     "combinar varias transformaciones de forma progresiva",
@@ -3440,9 +3440,9 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     list([
-                        "`ES_NUM(valor)`: produce VERDAD si el valor es numérico.",
-                        "`ES_CAD(valor)`: produce VERDAD si el valor es una cadena.",
-                        "`ES_LOG(valor)`: produce VERDAD si el valor es lógico."
+                        "`EsNumero(valor)`: produce VERDAD si el valor es numérico.",
+                        "`EsCadena(valor)`: produce VERDAD si el valor es una cadena.",
+                        "`EsLogico(valor)`: produce VERDAD si el valor es lógico."
                     ]),
 
                     callout(
@@ -3450,7 +3450,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         [
                             "dato",
                             "→",
-                            "ES_NUM(dato)",
+                            "EsNumero(dato)",
                             "→",
                             "VERDAD o FALSO",
                             "",
@@ -3469,7 +3469,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         [
                             "COMPROBAR",
                             "",
-                            "ES_NUM(valor)",
+                            "EsNumero(valor)",
                             "→",
                             "¿es numérico?",
                             "→",
@@ -3479,7 +3479,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "CONVERTIR",
                             "",
-                            "A_NUM(valor)",
+                            "ANumero(valor)",
                             "→",
                             "obtener un valor numérico"
                         ].join("\n")
@@ -3490,13 +3490,13 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     list([
-                        "`A_NUM(valor)`: obtiene una representación numérica cuando la conversión es válida.",
-                        "`A_CAD(valor)`: obtiene una representación de cadena.",
-                        "`A_LOG(valor)`: obtiene una representación lógica cuando la conversión es válida."
+                        "`ANumero(valor)`: obtiene una representación numérica cuando la conversión es válida.",
+                        "`ACadena(valor)`: obtiene una representación de cadena.",
+                        "`ALogico(valor)`: obtiene una representación lógica cuando la conversión es válida."
                     ]),
 
                     paragraph(
-                        "Por ejemplo, la cadena `\"25\"` contiene texto. Si una solución necesita trabajar con ese contenido como un número, podemos solicitar su conversión mediante `A_NUM`."
+                        "Por ejemplo, la cadena `\"25\"` contiene texto. Si una solución necesita trabajar con ese contenido como un número, podemos solicitar su conversión mediante `ANumero`."
                     ),
 
 
@@ -3513,12 +3513,12 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "        →",
                             "",
                             "COMPROBAR",
-                            "ES_NUM(dato)",
+                            "EsNumero(dato)",
                             "",
                             "        →",
                             "",
                             "CONVERTIR",
-                            "A_NUM(dato)",
+                            "ANumero(dato)",
                             "",
                             "Cada operación responde",
                             "a una necesidad diferente."
@@ -3526,7 +3526,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "Todavía no sabemos tomar caminos diferentes dependiendo de una comprobación. Más adelante, cuando estudiemos condiciones, podremos utilizar resultados como `ES_NUM(dato)` para decidir qué debe hacer el programa ante diferentes clases de entrada."
+                        "Todavía no sabemos tomar caminos diferentes dependiendo de una comprobación. Más adelante, cuando estudiemos condiciones, podremos utilizar resultados como `EsNumero(dato)` para decidir qué debe hacer el programa ante diferentes clases de entrada."
                     )
                 ],
 
@@ -3548,21 +3548,21 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         [
                             'dato = "25"',
                             "",
-                            "escribir ES_NUM(dato)",
-                            "escribir ES_CAD(dato)"
+                            "escribir EsNumero(dato)",
+                            "escribir EsCadena(dato)"
                         ].join("\n"),
                         "Comprobar sin modificar",
-                        "`ES_NUM` y `ES_CAD` responden preguntas sobre el tipo actual de `dato`; ninguna de las dos operaciones transforma su valor."
+                        "`EsNumero` y `EsCadena` responden preguntas sobre el tipo actual de `dato`; ninguna de las dos operaciones transforma su valor."
                     ),
 
                     clrs(
                         "lesson-017-to-number",
                         [
                             'texto = "25"',
-                            "numero = A_NUM(texto)",
+                            "numero = ANumero(texto)",
                             "",
                             "escribir numero",
-                            "escribir ES_NUM(numero)"
+                            "escribir EsNumero(numero)"
                         ].join("\n"),
                         "Obtener otra representación",
                         "La conversión produce un nuevo valor numérico a partir del contenido textual que representa un número."
@@ -3572,13 +3572,13 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         "lesson-017-to-string",
                         [
                             "puntos = 100",
-                            "texto = A_CAD(puntos)",
+                            "texto = ACadena(puntos)",
                             "",
                             "escribir texto",
-                            "escribir ES_CAD(texto)"
+                            "escribir EsCadena(texto)"
                         ].join("\n"),
                         "Convertir un número a texto",
-                        "`A_CAD` permite obtener una representación textual del valor almacenado en `puntos`."
+                        "`ACadena` permite obtener una representación textual del valor almacenado en `puntos`."
                     ),
 
                     clrs(
@@ -3598,8 +3598,8 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         [
                             'dato = "25"',
                             "",
-                            "escribir ES_NUM(dato)",
-                            "escribir ES_CAD(dato)"
+                            "escribir EsNumero(dato)",
+                            "escribir EsCadena(dato)"
                         ].join("\n"),
                         "Preguntar qué tipo de valor tenemos",
                         "`dato` contiene una cadena. Las comprobaciones producen resultados lógicos sin transformar el contenido almacenado."
@@ -3609,13 +3609,13 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         "lesson-017-conversion",
                         [
                             'texto = "25"',
-                            "numero = A_NUM(texto)",
+                            "numero = ANumero(texto)",
                             "",
                             "escribir numero",
-                            "escribir ES_NUM(numero)"
+                            "escribir EsNumero(numero)"
                         ].join("\n"),
                         "Convertir texto a un valor numérico",
-                        "`A_NUM` produce a partir de la cadena una representación numérica. La comprobación posterior permite observar que el resultado pertenece ahora a la clase numérica."
+                        "`ANumero` produce a partir de la cadena una representación numérica. La comprobación posterior permite observar que el resultado pertenece ahora a la clase numérica."
                     ),
                 ],
 
@@ -3624,9 +3624,9 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     "recibir valores mediante leer",
                     "comprender que la variable utilizada por leer debe existir previamente en CLRS",
                     "comprender que leer asigna a la variable el valor recibido",
-                    "comprobar valores mediante ES_NUM, ES_CAD y ES_LOG",
+                    "comprobar valores mediante EsNumero, EsCadena y EsLogico",
                     "comprender que una comprobación produce un valor lógico sin transformar el dato",
-                    "convertir valores mediante A_NUM, A_CAD y A_LOG",
+                    "convertir valores mediante ANumero, ACadena y ALogico",
                     "diferenciar comprobación de tipo y conversión",
                     "comprender que no toda entrada necesita una conversión posterior"
                 ],
@@ -7943,7 +7943,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     callout(
                         "Flujo de una llamada",
                         [
-                            "PRINCIPAL",
+                            "Principal",
                             "",
                             "escribir \"Antes\"",
                             "        →",
@@ -7997,7 +7997,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
 
 
                     paragraph(
-                        "`PRINCIPAL` tiene un papel especial en CLRS: funciona como punto de entrada automático del programa. No necesitamos escribir una llamada explícita a `PRINCIPAL`; la ejecución comienza en su cuerpo y desde allí podemos invocar otras funciones."
+                        "`Principal` tiene un papel especial en CLRS: funciona como punto de entrada automático del programa. No necesitamos escribir una llamada explícita a `Principal`; la ejecución comienza en su cuerpo y desde allí podemos invocar otras funciones."
                     ),
 
                     callout(
@@ -8005,7 +8005,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         [
                             "inicio del programa",
                             "        →",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "        →",
                             "sus instrucciones",
                             "        →",
@@ -8026,11 +8026,11 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "MOSTRAR_ESTADO()",
                             '    escribir "Sistema listo"',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    MOSTRAR_ESTADO()"
                         ].join("\n"),
                         "Hacer que una función participe en la ejecución",
-                        "La definición establece el comportamiento y la llamada dentro de `PRINCIPAL` provoca que ese comportamiento se ejecute."
+                        "La definición establece el comportamiento y la llamada dentro de `Principal` provoca que ese comportamiento se ejecute."
                     ),
 
                     text(
@@ -8061,7 +8061,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SALUDAR()",
                             '    escribir "Hola"',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    escribir "Uno"',
                             "    SALUDAR()",
                             '    escribir "Dos"'
@@ -8076,7 +8076,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SEPARADOR()",
                             '    escribir "-----"',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    escribir "Seccion 1"',
                             "    SEPARADOR()",
                             '    escribir "Seccion 2"',
@@ -8092,11 +8092,11 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SALUDAR()",
                             '    escribir "Hola"',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    SALUDAR()"
                         ].join("\n"),
                         "Definir y después invocar",
-                        "`SALUDAR` se define como una función. Dentro de `PRINCIPAL`, `SALUDAR()` es una llamada que provoca la ejecución de su cuerpo."
+                        "`SALUDAR` se define como una función. Dentro de `Principal`, `SALUDAR()` es una llamada que provoca la ejecución de su cuerpo."
                     ),
 
                     clrs(
@@ -8105,7 +8105,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SALUDAR()",
                             '    escribir "Hola"',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    escribir "Antes"',
                             "    SALUDAR()",
                             '    escribir "Después"'
@@ -8120,7 +8120,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SALUDAR()",
                             '    escribir "Hola"',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    SALUDAR()",
                             "    SALUDAR()",
                             "    SALUDAR()"
@@ -8135,7 +8135,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "MOSTRAR_BENEFICIO()",
                             '    escribir "Beneficio disponible"',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    tieneBeneficio = VERDAD",
                             "",
                             "    si tieneBeneficio",
@@ -8158,13 +8158,13 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     "comprender que la ejecución continúa después de terminar el cuerpo",
                     "invocar una función varias veces",
                     "comprender que cada llamada vuelve a ejecutar el cuerpo",
-                    "comprender el papel automático de PRINCIPAL como punto de entrada"
+                    "comprender el papel automático de Principal como punto de entrada"
                 ],
 
                 notes: [
                     callout(
-                        "PRINCIPAL es especial",
-                        "`PRINCIPAL` utiliza la misma apariencia general de una función, pero CLRS lo reconoce como punto de entrada y comienza allí la ejecución automáticamente. No debe escribirse una llamada adicional a `PRINCIPAL`."
+                        "Principal es especial",
+                        "`Principal` utiliza la misma apariencia general de una función, pero CLRS lo reconoce como punto de entrada y comienza allí la ejecución automáticamente. No debe escribirse una llamada adicional a `Principal`."
                     )
                 ],
 
@@ -8376,7 +8376,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SALUDAR(nombre)",
                             '    escribir "Hola " + nombre',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    SALUDAR("Ana")'
                         ].join("\n"),
                         "Parámetro y argumento",
@@ -8389,7 +8389,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SALUDAR(nombre)",
                             '    escribir "Hola " + nombre',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    SALUDAR("Ana")',
                             '    SALUDAR("Luis")',
                             '    SALUDAR("Elena")'
@@ -8403,9 +8403,9 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         [
                             "MOSTRAR_PERSONA(nombre, edad)",
                             '    escribir "Nombre: " + nombre',
-                            '    escribir "Edad: " + A_CAD(edad)',
+                            '    escribir "Edad: " + ACadena(edad)',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    MOSTRAR_PERSONA("Ana", 25)'
                         ].join("\n"),
                         "Varios parámetros y argumentos",
@@ -8450,7 +8450,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SALUDAR(nombre)",
                             '    escribir "Hola " + nombre',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    SALUDAR("Ana")'
                         ].join("\n"),
                         "Proporcionar un argumento",
@@ -8463,7 +8463,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SALUDAR(nombre)",
                             '    escribir "Hola " + nombre',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    SALUDAR("Ana")',
                             '    SALUDAR("Luis")',
                             '    SALUDAR("Elena")'
@@ -8477,9 +8477,9 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         [
                             "MOSTRAR_PERSONA(nombre, edad)",
                             '    escribir "Nombre: " + nombre',
-                            '    escribir "Edad: " + A_CAD(edad)',
+                            '    escribir "Edad: " + ACadena(edad)',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    MOSTRAR_PERSONA("Ana", 25)'
                         ].join("\n"),
                         "Recibir más de un dato",
@@ -8491,9 +8491,9 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         [
                             "MOSTRAR_PERSONA(nombre, edad)",
                             '    escribir "Nombre: " + nombre',
-                            '    escribir "Edad: " + A_CAD(edad)',
+                            '    escribir "Edad: " + ACadena(edad)',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    persona = "Luis"',
                             "    anios = 30",
                             "",
@@ -8559,7 +8559,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     callout(
                         "Hasta ahora",
                         [
-                            "PRINCIPAL",
+                            "Principal",
                             "",
                             "precio = 100",
                             "cantidad = 3",
@@ -8743,11 +8743,11 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         [
                             "argumentos",
                             "",
-                            "PRINCIPAL ─────────→ FUNCIÓN",
+                            "Principal ─────────→ FUNCIÓN",
                             "",
                             "          datos de entrada",
                             "",
-                            "PRINCIPAL ←───────── FUNCIÓN",
+                            "Principal ←───────── FUNCIÓN",
                             "",
                             "          valor retornado"
                         ].join("\n")
@@ -8765,7 +8765,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SUMAR(a, b)",
                             "    retornar a + b",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    resultado = SUMAR(5, 3)",
                             "    escribir resultado"
                         ].join("\n"),
@@ -8796,7 +8796,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "DOBLE(numero)",
                             "    retornar numero * 2",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    escribir DOBLE(6)"
                         ].join("\n"),
                         "Utilizar directamente una llamada",
@@ -8809,7 +8809,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SUMAR(a, b)",
                             "    retornar a + b",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    total = SUMAR(2, 3) * 2",
                             "    escribir total"
                         ].join("\n"),
@@ -8824,7 +8824,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "    subtotal = precio * cantidad",
                             "    retornar subtotal",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    resultado = CALCULAR_SUBTOTAL(100, 3)",
                             "    escribir resultado"
                         ].join("\n"),
@@ -8838,7 +8838,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "DOBLE(numero)",
                             "    retornar numero * 2",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    resultado = DOBLE(6)",
                             "    escribir resultado"
                         ].join("\n"),
@@ -8852,7 +8852,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "DOBLE(numero)",
                             "    retornar numero * 2",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    escribir DOBLE(6)"
                         ].join("\n"),
                         "Utilizar directamente el resultado",
@@ -8865,7 +8865,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SUMAR(a, b)",
                             "    retornar a + b",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    total = SUMAR(2, 3) * 2",
                             "    escribir total"
                         ].join("\n"),
@@ -8879,7 +8879,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "CALCULAR_DOBLE(numero)",
                             "    retornar numero * 2",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    doble = CALCULAR_DOBLE(5)",
                             "",
                             "    escribir doble",
@@ -8887,7 +8887,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "    escribir resultadoFinal"
                         ].join("\n"),
                         "El llamador decide cómo utilizar el resultado",
-                        "La función se concentra en calcular el doble. `PRINCIPAL` recibe ese valor y puede mostrarlo, almacenarlo o utilizarlo en nuevos cálculos."
+                        "La función se concentra en calcular el doble. `Principal` recibe ese valor y puede mostrarlo, almacenarlo o utilizarlo en nuevos cálculos."
                     ),
                 ],
 
@@ -8951,7 +8951,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "ámbito global",
                             "función A",
                             "función B",
-                            "PRINCIPAL",
+                            "Principal",
                             "",
                             "y pueden aparecer nombres como:",
                             "",
@@ -9024,23 +9024,23 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
 
 
                     paragraph(
-                        "`PRINCIPAL` también es una función. Por ello, una variable creada mediante asignación dentro de `PRINCIPAL` pertenece al ámbito de `PRINCIPAL`; no se convierte en una variable global solamente por encontrarse en el punto de entrada del programa."
+                        "`Principal` también es una función. Por ello, una variable creada mediante asignación dentro de `Principal` pertenece al ámbito de `Principal`; no se convierte en una variable global solamente por encontrarse en el punto de entrada del programa."
                     ),
 
                     callout(
-                        "PRINCIPAL también tiene ámbito propio",
+                        "Principal también tiene ámbito propio",
                         [
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    numero = 10",
                             "",
                             "numero",
-                            "→ local de PRINCIPAL",
+                            "→ local de Principal",
                             "",
                             "No es lo mismo que:",
                             "",
                             "numero = 10",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    ...",
                             "",
                             "donde numero se creó",
@@ -9153,7 +9153,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "    escribir mensaje",
                             "    escribir detalle",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    MOSTRAR()"
                         ].join("\n"),
                         "Ámbito global y ámbito de función",
@@ -9192,7 +9192,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             '    estado = "Local"',
                             "    escribir estado",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    MOSTRAR()",
                             "    escribir estado"
                         ].join("\n"),
@@ -9207,13 +9207,13 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             '    mensaje = "Dentro de MOSTRAR"',
                             "    escribir mensaje",
                             "",
-                            "PRINCIPAL()",
-                            '    mensaje = "Dentro de PRINCIPAL"',
+                            "Principal()",
+                            '    mensaje = "Dentro de Principal"',
                             "    MOSTRAR()",
                             "    escribir mensaje"
                         ].join("\n"),
                         "Cada función posee su propio ámbito",
-                        "`MOSTRAR` y `PRINCIPAL` pueden utilizar un identificador llamado `mensaje`, pero cada uno pertenece al ámbito de su función."
+                        "`MOSTRAR` y `Principal` pueden utilizar un identificador llamado `mensaje`, pero cada uno pertenece al ámbito de su función."
                     ),
 
                     clrs(
@@ -9225,7 +9225,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "    escribir resultado",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    MOSTRAR()"
                         ].join("\n"),
                         "Las decisiones no crean ámbito en CLRS",
@@ -9240,7 +9240,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "MOSTRAR()",
                             "    escribir mensaje",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    MOSTRAR()"
                         ].join("\n"),
                         "Utilizar una variable global",
@@ -9253,7 +9253,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SALUDAR(nombre)",
                             '    escribir "Hola " + nombre',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    SALUDAR("Ana")'
                         ].join("\n"),
                         "Un parámetro pertenece a su función",
@@ -9269,12 +9269,12 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             '    estado = "Local"',
                             "    escribir estado",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    MOSTRAR()",
                             "    escribir estado"
                         ].join("\n"),
                         "El mismo nombre en dos ámbitos",
-                        "La asignación dentro de `MOSTRAR` utiliza un identificador local de esa función. Por eso primero se muestra `Local`; después, desde `PRINCIPAL`, el nombre global continúa representando `Global`."
+                        "La asignación dentro de `MOSTRAR` utiliza un identificador local de esa función. Por eso primero se muestra `Local`; después, desde `Principal`, el nombre global continúa representando `Global`."
                     ),
 
                     clrs(
@@ -9286,7 +9286,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "    escribir mensaje",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    MOSTRAR()"
                         ].join("\n"),
                         "Un bloque si no crea otro ámbito",
@@ -9300,8 +9300,8 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     "reconocer variables pertenecientes al ámbito global",
                     "reconocer variables pertenecientes al ámbito de una función",
                     "comprender que los parámetros pertenecen al ámbito de su función",
-                    "comprender que PRINCIPAL posee su propio ámbito de función",
-                    "distinguir una variable global de una variable creada dentro de PRINCIPAL",
+                    "comprender que Principal posee su propio ámbito de función",
+                    "distinguir una variable global de una variable creada dentro de Principal",
                     "comprender que dos funciones pueden utilizar identificadores con el mismo nombre sin representar necesariamente la misma variable",
                     "comprender el ocultamiento de un nombre global mediante un identificador local",
                     "comprender que una asignación dentro de una función crea o reutiliza un identificador local de esa función",
@@ -9535,7 +9535,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     clrs(
                         "lesson-037-greeting-before",
                         [
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    escribir "Hola Ana"',
                             '    escribir "Hola Luis"'
                         ].join("\n"),
@@ -9549,7 +9549,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "MOSTRAR_SALUDO(nombre)",
                             '    escribir "Hola " + nombre',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    MOSTRAR_SALUDO("Ana")',
                             '    MOSTRAR_SALUDO("Luis")'
                         ].join("\n"),
@@ -9582,7 +9582,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "CALCULAR_TOTAL(precio)",
                             "    retornar precio * 1.16",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    total1 = CALCULAR_TOTAL(100)",
                             "    total2 = CALCULAR_TOTAL(250)",
                             "",
@@ -9596,7 +9596,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     clrs(
                         "lesson-037-before",
                         [
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    nombre = "Ana"',
                             '    escribir "Hola " + nombre',
                             "",
@@ -9616,7 +9616,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "MOSTRAR_SALUDO(nombre)",
                             '    escribir "Hola " + nombre',
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             '    MOSTRAR_SALUDO("Ana")',
                             '    MOSTRAR_SALUDO("Luis")',
                             '    MOSTRAR_SALUDO("Elena")'
@@ -9651,7 +9651,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     clrs(
                         "lesson-037-calculation-before",
                         [
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    precio1 = 100",
                             "    total1 = precio1 * 1.16",
                             "",
@@ -9671,7 +9671,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "CALCULAR_TOTAL(precio)",
                             "    retornar precio * 1.16",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    total1 = CALCULAR_TOTAL(100)",
                             "    total2 = CALCULAR_TOTAL(250)",
                             "",
@@ -10190,7 +10190,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         [
                             "CADENA",
                             "",
-                            "CAR_EN(texto, 0)",
+                            "CaracterEn(texto, 0)",
                             "→ primer carácter",
                             "",
                             "ARREGLO",
@@ -10674,7 +10674,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                 title: "Tamaño y recorrido",
 
                 objective:
-                    "Comprender cómo obtener la cantidad de elementos de un arreglo mediante LONG y recorrer sistemáticamente todas sus posiciones utilizando índices desde 0 hasta LONG(A) - 1.",
+                    "Comprender cómo obtener la cantidad de elementos de un arreglo mediante Longitud y recorrer sistemáticamente todas sus posiciones utilizando índices desde 0 hasta Longitud(A) - 1.",
 
                 problemStatement:
                     "Un arreglo contiene varios valores que deben mostrarse uno por uno. Podemos escribir A[0], A[1], A[2] y continuar manualmente, pero esa solución depende de conocer y escribir cada posición. ¿Cómo puede el programa determinar cuántos elementos existen y recorrer automáticamente todas sus posiciones?",
@@ -10718,7 +10718,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "En CLRS, `LONG(A)` produce la cantidad de elementos contenidos en el arreglo `A`. Esta cantidad recibe habitualmente el nombre de longitud o tamaño de la colección."
+                        "En CLRS, `Longitud(A)` produce la cantidad de elementos contenidos en el arreglo `A`. Esta cantidad recibe habitualmente el nombre de longitud o tamaño de la colección."
                     ),
 
 
@@ -10733,7 +10733,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "cantidad de elementos",
                             "",
-                            "LONG(A) → 3"
+                            "Longitud(A) → 3"
                         ].join("\n")
                     ),
 
@@ -10744,7 +10744,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     callout(
                         "Longitud ≠ último índice",
                         [
-                            "LONG(A) = 3",
+                            "Longitud(A) = 3",
                             "",
                             "cantidad de elementos:",
                             "3",
@@ -10760,7 +10760,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "Como la indexación de CLRS comienza en cero, un arreglo con `n` elementos utiliza los índices desde `0` hasta `n - 1`. Por ello, cuando la colección contiene elementos, su último índice puede expresarse como `LONG(A) - 1`."
+                        "Como la indexación de CLRS comienza en cero, un arreglo con `n` elementos utiliza los índices desde `0` hasta `n - 1`. Por ello, cuando la colección contiene elementos, su último índice puede expresarse como `Longitud(A) - 1`."
                     ),
 
                     callout(
@@ -10779,7 +10779,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "último índice",
                             "=",
-                            "LONG(A) - 1"
+                            "Longitud(A) - 1"
                         ].join("\n")
                     ),
 
@@ -10838,14 +10838,14 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             " →",
                             "...",
                             " →",
-                            "A[LONG(A) - 1]",
+                            "A[Longitud(A) - 1]",
                             "",
                             "fin del recorrido"
                         ].join("\n")
                     ),
 
                     paragraph(
-                        "Podríamos escribir directamente un límite numérico cuando conocemos el tamaño exacto del arreglo, pero utilizar `LONG(A)` permite relacionar el recorrido con la colección que realmente estamos procesando."
+                        "Podríamos escribir directamente un límite numérico cuando conocemos el tamaño exacto del arreglo, pero utilizar `Longitud(A)` permite relacionar el recorrido con la colección que realmente estamos procesando."
                     ),
 
                     callout(
@@ -10862,7 +10862,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "LÍMITE DERIVADO",
                             "",
-                            "para i = 0 hasta LONG(A) - 1",
+                            "para i = 0 hasta Longitud(A) - 1",
                             "",
                             "obtiene el límite",
                             "a partir del arreglo"
@@ -10870,7 +10870,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "Si la cantidad de elementos cambia, un recorrido basado en `LONG(A)` puede seguir utilizando la longitud de la colección en lugar de depender de un número escrito manualmente para un caso específico."
+                        "Si la cantidad de elementos cambia, un recorrido basado en `Longitud(A)` puede seguir utilizando la longitud de la colección en lugar de depender de un número escrito manualmente para un caso específico."
                     ),
 
                     paragraph(
@@ -10913,11 +10913,11 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "datos[2] = 12",
                             "datos[3] = 6",
                             "",
-                            "cantidad = LONG(datos)",
+                            "cantidad = Longitud(datos)",
                             "escribir cantidad"
                         ].join("\n"),
                         "Conocer la longitud",
-                        "El arreglo contiene cuatro elementos, por lo que `LONG(datos)` produce `4`."
+                        "El arreglo contiene cuatro elementos, por lo que `Longitud(datos)` produce `4`."
                     ),
 
                     text(
@@ -10930,7 +10930,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "          └────┴────┴────┴────┘",
                             "índice      0    1    2    3",
                             "",
-                            "LONG(datos) = 4",
+                            "Longitud(datos) = 4",
                             "",
                             "último índice = 3",
                             "",
@@ -10948,7 +10948,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "datos[2] = 12",
                             "datos[3] = 6",
                             "",
-                            "para i = 0 hasta LONG(datos) - 1",
+                            "para i = 0 hasta Longitud(datos) - 1",
                             "    escribir datos[i]"
                         ].join("\n"),
                         "Recorrido completo",
@@ -10958,7 +10958,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     text(
                         "lesson-041-traversal-trace",
                         [
-                            "LONG(datos) = 4",
+                            "Longitud(datos) = 4",
                             "",
                             "i = 0 → datos[0] → 8",
                             "i = 1 → datos[1] → 4",
@@ -10980,7 +10980,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "total = 0",
                             "",
-                            "para i = 0 hasta LONG(A) - 1",
+                            "para i = 0 hasta Longitud(A) - 1",
                             "    total = total + A[i]",
                             "",
                             "escribir total"
@@ -10996,11 +10996,11 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "A[1] = 20",
                             "A[2] = 30",
                             "",
-                            "n = LONG(A)",
+                            "n = Longitud(A)",
                             "escribir n"
                         ].join("\n"),
                         "Obtener la cantidad de elementos",
-                        "`A` contiene tres elementos, por lo que `LONG(A)` produce el valor `3`."
+                        "`A` contiene tres elementos, por lo que `Longitud(A)` produce el valor `3`."
                     ),
 
                     clrs(
@@ -11010,7 +11010,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "A[1] = 20",
                             "A[2] = 30",
                             "",
-                            "n = LONG(A)",
+                            "n = Longitud(A)",
                             "",
                             "para i = 0 hasta n - 1",
                             "    escribir A[i]"
@@ -11021,22 +11021,22 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                 ],
 
                 knowledge: [
-                    "obtener la cantidad de elementos de un arreglo mediante LONG",
+                    "obtener la cantidad de elementos de un arreglo mediante Longitud",
                     "comprender que la longitud representa la cantidad de elementos",
                     "distinguir la longitud de un arreglo de su último índice",
                     "comprender que los índices de un arreglo con n elementos van de 0 hasta n - 1",
-                    "comprender que el último índice de un arreglo no vacío es LONG(A) - 1",
+                    "comprender que el último índice de un arreglo no vacío es Longitud(A) - 1",
                     "utilizar una variable de iteración como índice",
                     "recorrer sistemáticamente todos los elementos de un arreglo",
                     "comprender qué significa recorrer una colección",
-                    "utilizar LONG para derivar el límite de un recorrido",
+                    "utilizar Longitud para derivar el límite de un recorrido",
                     "combinar un recorrido de arreglo con operaciones previamente aprendidas sobre sus elementos"
                 ],
 
                 notes: [
                     callout(
                         "Longitud e índice no son sinónimos",
-                        "En una colección indexada desde cero, `LONG(A)` expresa cuántos elementos existen, no el índice del último elemento. Para un arreglo que contiene elementos, el último índice es `LONG(A) - 1`."
+                        "En una colección indexada desde cero, `Longitud(A)` expresa cuántos elementos existen, no el índice del último elemento. Para un arreglo que contiene elementos, el último índice es `Longitud(A) - 1`."
                     )
                 ],
 
@@ -11102,9 +11102,9 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         [
                             "MODIFICAR",
                             "",
-                            "AGREGA",
-                            "INSER",
-                            "ELIM",
+                            "Agregar",
+                            "Insertar",
+                            "Eliminar",
                             "",
                             "→ cambian la colección",
                             "",
@@ -11112,8 +11112,8 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "CONSULTAR",
                             "",
-                            "INDICE",
-                            "CONT",
+                            "IndiceDe",
+                            "Contiene",
                             "",
                             "→ obtienen información",
                             "  sobre la colección"
@@ -11121,7 +11121,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "`AGREGA(A, valor)` incorpora un nuevo elemento al final del arreglo. La operación permite ampliar la colección sin tener que calcular y escribir manualmente el siguiente índice."
+                        "`Agregar(A, valor)` incorpora un nuevo elemento al final del arreglo. La operación permite ampliar la colección sin tener que calcular y escribir manualmente el siguiente índice."
                     ),
 
 
@@ -11132,7 +11132,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "[10] [20]",
                             "",
-                            "AGREGA(A, 30)",
+                            "Agregar(A, 30)",
                             "",
                             "        →",
                             "",
@@ -11143,7 +11143,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "`INSER(A, indice, valor)` incorpora un nuevo elemento en una posición determinada. Esta operación debe distinguirse cuidadosamente de una asignación directa."
+                        "`Insertar(A, indice, valor)` incorpora un nuevo elemento en una posición determinada. Esta operación debe distinguirse cuidadosamente de una asignación directa."
                     ),
 
                     callout(
@@ -11163,7 +11163,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "INSERTAR",
                             "",
-                            "INSER(A, 1, 25)",
+                            "Insertar(A, 1, 25)",
                             "",
                             "→ incorpora un",
                             "  nuevo elemento",
@@ -11172,29 +11172,29 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "La diferencia es conceptual: una asignación a `A[indice]` modifica el elemento que ya ocupa esa posición, mientras que `INSER` agrega un elemento a la estructura en la posición indicada."
+                        "La diferencia es conceptual: una asignación a `A[indice]` modifica el elemento que ya ocupa esa posición, mientras que `Insertar` agrega un elemento a la estructura en la posición indicada."
                     ),
 
 
                     paragraph(
-                        "`ELIM(A, indice)` elimina de la colección el elemento identificado por el índice proporcionado. Como se retira un elemento, la cantidad de elementos del arreglo cambia."
+                        "`Eliminar(A, indice)` elimina de la colección el elemento identificado por el índice proporcionado. Como se retira un elemento, la cantidad de elementos del arreglo cambia."
                     ),
 
 
                     callout(
                         "Operaciones estructurales",
                         [
-                            "AGREGA",
+                            "Agregar",
                             "→ incorpora al final",
                             "",
-                            "INSER",
+                            "Insertar",
                             "→ incorpora en una posición",
                             "",
-                            "ELIM",
+                            "Eliminar",
                             "→ retira un elemento",
                             "",
                             "Estas operaciones pueden",
-                            "cambiar LONG(A)."
+                            "cambiar Longitud(A)."
                         ].join("\n")
                     ),
 
@@ -11203,26 +11203,26 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "`INDICE(A, valor)` permite obtener la posición asociada a un valor dentro del arreglo. Su resultado es un índice que posteriormente puede utilizarse como cualquier otro índice."
+                        "`IndiceDe(A, valor)` permite obtener la posición asociada a un valor dentro del arreglo. Su resultado es un índice que posteriormente puede utilizarse como cualquier otro índice."
                     ),
 
 
                     paragraph(
-                        "`CONT(A, valor)` responde una pregunta diferente: indica mediante un valor lógico si el elemento está presente en la colección."
+                        "`Contiene(A, valor)` responde una pregunta diferente: indica mediante un valor lógico si el elemento está presente en la colección."
                     ),
 
 
                     callout(
-                        "INDICE y CONT responden preguntas distintas",
+                        "IndiceDe y Contiene responden preguntas distintas",
                         [
-                            "INDICE(A, 20)",
+                            "IndiceDe(A, 20)",
                             "",
                             "→ ¿en qué posición",
                             "  aparece 20?",
                             "",
                             "----------------",
                             "",
-                            "CONT(A, 20)",
+                            "Contiene(A, 20)",
                             "",
                             "→ ¿está presente",
                             "  20 en A?",
@@ -11232,23 +11232,23 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "Es especialmente importante no interpretar `CONT` como un contador de ocurrencias. Su propósito es comprobar existencia. Si un problema necesita saber cuántas veces se cumple una condición, podemos utilizar el patrón de contador aprendido anteriormente."
+                        "Es especialmente importante no interpretar `Contiene` como un contador de ocurrencias. Su propósito es comprobar existencia. Si un problema necesita saber cuántas veces se cumple una condición, podemos utilizar el patrón de contador aprendido anteriormente."
                     ),
 
                     paragraph(
-                        "CLRS dispone además de otras operaciones sobre arreglos, entre ellas `COPIA`, `ORDENA` e `INVER`. Estas permiten trabajar con una copia de una colección o modificar la organización de sus elementos."
+                        "CLRS dispone además de otras operaciones sobre arreglos, entre ellas `Copiar`, `Ordenar` e `Invertir`. Estas permiten trabajar con una copia de una colección o modificar la organización de sus elementos."
                     ),
 
                     callout(
                         "Otras operaciones disponibles",
                         [
-                            "COPIA",
+                            "Copiar",
                             "→ obtener una copia",
                             "",
-                            "ORDENA",
+                            "Ordenar",
                             "→ ordenar los elementos",
                             "",
-                            "INVER",
+                            "Invertir",
                             "→ invertir su orden"
                         ].join("\n")
                     ),
@@ -11261,19 +11261,19 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         "Elegir por intención",
                         [
                             "¿Agregar al final?",
-                            "→ AGREGA",
+                            "→ Agregar",
                             "",
                             "¿Incorporar en una posición?",
-                            "→ INSER",
+                            "→ Insertar",
                             "",
                             "¿Eliminar una posición?",
-                            "→ ELIM",
+                            "→ Eliminar",
                             "",
                             "¿Saber dónde aparece un valor?",
-                            "→ INDICE",
+                            "→ IndiceDe",
                             "",
                             "¿Saber si existe?",
-                            "→ CONT"
+                            "→ Contiene"
                         ].join("\n")
                     ),
 
@@ -11289,17 +11289,17 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "A[0] = 10",
                             "A[1] = 30",
                             "",
-                            "AGREGA(A, 40)",
-                            "INSER(A, 1, 20)",
+                            "Agregar(A, 40)",
+                            "Insertar(A, 1, 20)",
                             "",
-                            "escribir LONG(A)",
+                            "escribir Longitud(A)",
                             "escribir A[0]",
                             "escribir A[1]",
                             "escribir A[2]",
                             "escribir A[3]"
                         ].join("\n"),
                         "Modificar la estructura de una colección",
-                        "`AGREGA` e `INSER` incorporan nuevos elementos mediante dos tipos diferentes de operación."
+                        "`Agregar` e `Insertar` incorporan nuevos elementos mediante dos tipos diferentes de operación."
                     ),
 
                     clrs(
@@ -11311,11 +11311,11 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "A[1] = 25",
                             "",
-                            "escribir LONG(A)",
+                            "escribir Longitud(A)",
                             "escribir A[1]"
                         ].join("\n"),
                         "Actualizar sin agregar",
-                        "La asignación directa sustituye el valor del índice `1`, pero la longitud continúa siendo 3. Esto contrasta con `INSER`, que incorpora un elemento."
+                        "La asignación directa sustituye el valor del índice `1`, pero la longitud continúa siendo 3. Esto contrasta con `Insertar`, que incorpora un elemento."
                     ),
 
                     clrs(
@@ -11325,14 +11325,14 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "A[1] = 20",
                             "A[2] = 30",
                             "",
-                            "posicion = INDICE(A, 20)",
-                            "existe = CONT(A, 30)",
+                            "posicion = IndiceDe(A, 20)",
+                            "existe = Contiene(A, 30)",
                             "",
                             "escribir posicion",
                             "escribir existe"
                         ].join("\n"),
                         "Consultar la colección",
-                        "`INDICE` produce información sobre una posición y `CONT` produce un valor lógico de existencia."
+                        "`IndiceDe` produce información sobre una posición y `Contiene` produce un valor lógico de existencia."
                     ),
 
                     text(
@@ -11340,20 +11340,20 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         [
                             "CAMBIAR LA COLECCIÓN",
                             "",
-                            "AGREGA",
-                            "INSER",
-                            "ELIM",
+                            "Agregar",
+                            "Insertar",
+                            "Eliminar",
                             "",
                             "        ↓",
                             "",
-                            "puede cambiar LONG(A)",
+                            "puede cambiar Longitud(A)",
                             "",
                             "────────────────────────",
                             "",
                             "CONSULTAR",
                             "",
-                            "INDICE",
-                            "CONT",
+                            "IndiceDe",
+                            "Contiene",
                             "",
                             "        ↓",
                             "",
@@ -11370,15 +11370,15 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "A[0] = 10",
                             "A[1] = 20",
                             "",
-                            "AGREGA(A, 30)",
+                            "Agregar(A, 30)",
                             "",
-                            "escribir LONG(A)",
+                            "escribir Longitud(A)",
                             "escribir A[0]",
                             "escribir A[1]",
                             "escribir A[2]"
                         ].join("\n"),
                         "Agregar al final",
-                        "`AGREGA(A, 30)` incorpora un nuevo elemento después de los que ya pertenecían a la colección. La longitud pasa a ser 3."
+                        "`Agregar(A, 30)` incorpora un nuevo elemento después de los que ya pertenecían a la colección. La longitud pasa a ser 3."
                     ),
 
                     clrs(
@@ -11387,15 +11387,15 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "A[0] = 10",
                             "A[1] = 30",
                             "",
-                            "INSER(A, 1, 20)",
+                            "Insertar(A, 1, 20)",
                             "",
-                            "escribir LONG(A)",
+                            "escribir Longitud(A)",
                             "escribir A[0]",
                             "escribir A[1]",
                             "escribir A[2]"
                         ].join("\n"),
                         "Insertar un elemento",
-                        "`INSER(A, 1, 20)` incorpora el valor `20` en la posición indicada. Después la colección contiene tres elementos."
+                        "`Insertar(A, 1, 20)` incorpora el valor `20` en la posición indicada. Después la colección contiene tres elementos."
                     ),
 
                     clrs(
@@ -11405,12 +11405,12 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "A[1] = 20",
                             "A[2] = 30",
                             "",
-                            "ELIM(A, 1)",
+                            "Eliminar(A, 1)",
                             "",
-                            "escribir LONG(A)"
+                            "escribir Longitud(A)"
                         ].join("\n"),
                         "Eliminar un elemento",
-                        "`ELIM(A, 1)` retira de la colección el elemento identificado por ese índice. La longitud pasa de 3 a 2."
+                        "`Eliminar(A, 1)` retira de la colección el elemento identificado por ese índice. La longitud pasa de 3 a 2."
                     ),
 
                     clrs(
@@ -11420,11 +11420,11 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "A[1] = 20",
                             "A[2] = 30",
                             "",
-                            "posicion = INDICE(A, 20)",
+                            "posicion = IndiceDe(A, 20)",
                             "escribir posicion"
                         ].join("\n"),
                         "Localizar un valor",
-                        "`INDICE(A, 20)` permite obtener la posición correspondiente al valor buscado. En esta colección, el resultado es `1`."
+                        "`IndiceDe(A, 20)` permite obtener la posición correspondiente al valor buscado. En esta colección, el resultado es `1`."
                     ),
 
                     clrs(
@@ -11434,30 +11434,30 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "A[1] = 20",
                             "A[2] = 30",
                             "",
-                            "existe20 = CONT(A, 20)",
-                            "existe50 = CONT(A, 50)",
+                            "existe20 = Contiene(A, 20)",
+                            "existe50 = Contiene(A, 50)",
                             "",
                             "escribir existe20",
                             "escribir existe50"
                         ].join("\n"),
                         "Comprobar existencia",
-                        "`CONT` no cuenta cuántas veces aparece un valor. Produce una respuesta lógica sobre su presencia en el arreglo."
+                        "`Contiene` no cuenta cuántas veces aparece un valor. Produce una respuesta lógica sobre su presencia en el arreglo."
                     ),
                 ],
 
                 knowledge: [
                     "comprender que existen operaciones de biblioteca sobre arreglos",
-                    "agregar elementos al final mediante AGREGA",
-                    "insertar elementos mediante INSER",
-                    "eliminar elementos mediante ELIM",
+                    "agregar elementos al final mediante Agregar",
+                    "insertar elementos mediante Insertar",
+                    "eliminar elementos mediante Eliminar",
                     "distinguir actualización directa e inserción",
                     "comprender que agregar, insertar o eliminar puede modificar la longitud de la colección",
-                    "buscar una posición mediante INDICE",
-                    "comprobar la existencia de un valor mediante CONT",
-                    "comprender que CONT produce una respuesta lógica y no cuenta ocurrencias",
+                    "buscar una posición mediante IndiceDe",
+                    "comprobar la existencia de un valor mediante Contiene",
+                    "comprender que Contiene produce una respuesta lógica y no cuenta ocurrencias",
                     "distinguir operaciones de modificación y operaciones de consulta",
                     "seleccionar una operación de arreglo según la necesidad del problema",
-                    "reconocer COPIA, ORDENA e INVER como operaciones adicionales sobre arreglos"
+                    "reconocer Copiar, Ordenar e Invertir como operaciones adicionales sobre arreglos"
                 ],
 
                 notes: [
@@ -12225,7 +12225,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     "Comprender cómo una función puede recibir un arreglo como argumento, procesar sus elementos mediante un parámetro de colección y devolver un resultado derivado de ese procesamiento.",
 
                 problemStatement:
-                    "Un programa tiene un arreglo de números y necesita calcular la suma de todos sus elementos. Ya sabemos recorrer la colección, pero queremos que PRINCIPAL se encargue de preparar los datos y que otra función asuma la responsabilidad de procesarlos. ¿Cómo podemos proporcionar un arreglo completo a una función?",
+                    "Un programa tiene un arreglo de números y necesita calcular la suma de todos sus elementos. Ya sabemos recorrer la colección, pero queremos que Principal se encargue de preparar los datos y que otra función asuma la responsabilidad de procesarlos. ¿Cómo podemos proporcionar un arreglo completo a una función?",
 
                 concepts: [
                     "arreglo como argumento",
@@ -12242,7 +12242,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     callout(
                         "Problema de esta lección",
                         [
-                            "PRINCIPAL prepara:",
+                            "Principal prepara:",
                             "",
                             "numeros",
                             "┌────┬────┬────┐",
@@ -12312,7 +12312,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     callout(
                         "El nombre puede cambiar",
                         [
-                            "PRINCIPAL",
+                            "Principal",
                             "",
                             "numeros",
                             "┌────┬────┬────┐",
@@ -12336,7 +12336,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "Una vez recibido el arreglo, la función puede aplicar las mismas operaciones que ya conocemos: consultar `LONG(datos)`, recorrer sus índices y trabajar con cada elemento mediante `datos[i]`."
+                        "Una vez recibido el arreglo, la función puede aplicar las mismas operaciones que ya conocemos: consultar `Longitud(datos)`, recorrer sus índices y trabajar con cada elemento mediante `datos[i]`."
                     ),
 
 
@@ -12369,7 +12369,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     callout(
                         "Separar responsabilidades",
                         [
-                            "PRINCIPAL",
+                            "Principal",
                             "",
                             "crear la colección",
                             "        →",
@@ -12392,7 +12392,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "Esta separación permite que `PRINCIPAL` no necesite contener los detalles de cómo se realiza la suma. Su responsabilidad puede ser coordinar el programa, mientras `SUMAR_ELEMENTOS` se concentra en una operación concreta sobre la colección."
+                        "Esta separación permite que `Principal` no necesite contener los detalles de cómo se realiza la suma. Su responsabilidad puede ser coordinar el programa, mientras `SUMAR_ELEMENTOS` se concentra en una operación concreta sobre la colección."
                     ),
 
                     paragraph(
@@ -12413,10 +12413,10 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         "lesson-045-array-parameter",
                         [
                             "MOSTRAR(datos[])",
-                            "    para i = 0 hasta LONG(datos) - 1",
+                            "    para i = 0 hasta Longitud(datos) - 1",
                             "        escribir datos[i]",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    A[0] = 10",
                             "    A[1] = 20",
                             "    A[2] = 30",
@@ -12430,7 +12430,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     text(
                         "lesson-045-parameter-argument",
                         [
-                            "PRINCIPAL",
+                            "Principal",
                             "",
                             "numeros",
                             "┌────┬────┬────┐",
@@ -12463,12 +12463,12 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SUMAR_ELEMENTOS(datos[])",
                             "    total = 0",
                             "",
-                            "    para i = 0 hasta LONG(datos) - 1",
+                            "    para i = 0 hasta Longitud(datos) - 1",
                             "        total = total + datos[i]",
                             "",
                             "    retornar total",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    numeros[0] = 5",
                             "    numeros[1] = 10",
                             "    numeros[2] = 15",
@@ -12486,13 +12486,13 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "CONTAR_POSITIVOS(datos[])",
                             "    cantidad = 0",
                             "",
-                            "    para i = 0 hasta LONG(datos) - 1",
+                            "    para i = 0 hasta Longitud(datos) - 1",
                             "        si datos[i] > 0",
                             "            cantidad = cantidad + 1",
                             "",
                             "    retornar cantidad",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    A[0] = -2",
                             "    A[1] = 5",
                             "    A[2] = 0",
@@ -12509,10 +12509,10 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                         "lesson-045-show-array",
                         [
                             "MOSTRAR(datos[])",
-                            "    para i = 0 hasta LONG(datos) - 1",
+                            "    para i = 0 hasta Longitud(datos) - 1",
                             "        escribir datos[i]",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    A[0] = 10",
                             "    A[1] = 20",
                             "    A[2] = 30",
@@ -12520,7 +12520,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "    MOSTRAR(A)"
                         ].join("\n"),
                         "Recibir y recorrer una colección",
-                        "`A` es el argumento proporcionado desde `PRINCIPAL`. Dentro de `MOSTRAR`, el parámetro `datos` permite recorrer los elementos recibidos."
+                        "`A` es el argumento proporcionado desde `Principal`. Dentro de `MOSTRAR`, el parámetro `datos` permite recorrer los elementos recibidos."
                     ),
 
                     clrs(
@@ -12529,12 +12529,12 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "SUMAR_ELEMENTOS(datos[])",
                             "    total = 0",
                             "",
-                            "    para i = 0 hasta LONG(datos) - 1",
+                            "    para i = 0 hasta Longitud(datos) - 1",
                             "        total = total + datos[i]",
                             "",
                             "    retornar total",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    numeros[0] = 5",
                             "    numeros[1] = 10",
                             "    numeros[2] = 15",
@@ -12543,7 +12543,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "    escribir resultado"
                         ].join("\n"),
                         "Procesar una colección y retornar un resultado",
-                        "`SUMAR_ELEMENTOS` recibe el arreglo, recorre sus elementos mediante un acumulador y retorna la suma obtenida. `PRINCIPAL` recibe el resultado 30."
+                        "`SUMAR_ELEMENTOS` recibe el arreglo, recorre sus elementos mediante un acumulador y retorna la suma obtenida. `Principal` recibe el resultado 30."
                     ),
                 ],
 
@@ -12553,7 +12553,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     "distinguir la sintaxis de parámetro datos[] del acceso a un elemento datos[i]",
                     "distinguir el arreglo utilizado como argumento del parámetro que lo representa dentro de la función",
                     "comprender que el nombre del argumento y el nombre del parámetro pueden ser diferentes",
-                    "obtener la longitud de un arreglo recibido mediante LONG",
+                    "obtener la longitud de un arreglo recibido mediante Longitud",
                     "recorrer dentro de una función los elementos de un arreglo recibido",
                     "procesar una colección dentro de un subprograma",
                     "retornar un resultado derivado del procesamiento de un arreglo",
@@ -12817,7 +12817,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     clrs(
                         "lesson-046-complete-flow",
                         [
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    numero = 0",
                             "",
                             "    leer numero",
@@ -12857,7 +12857,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     clrs(
                         "lesson-046-rectangle",
                         [
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    base = 0",
                             "    altura = 0",
                             "",
@@ -12913,7 +12913,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     clrs(
                         "lesson-046-complete-rectangle",
                         [
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    base = 0",
                             "    altura = 0",
                             "",
@@ -12931,7 +12931,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     clrs(
                         "lesson-046-purchase",
                         [
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    precio = 0",
                             "    cantidad = 0",
                             "",
@@ -13406,7 +13406,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                 title: "Dividir un problema en subproblemas",
 
                 objective:
-                    "Analizar un problema completo, identificar responsabilidades significativas y organizar su solución mediante funciones que colaboren y sean coordinadas desde PRINCIPAL.",
+                    "Analizar un problema completo, identificar responsabilidades significativas y organizar su solución mediante funciones que colaboren y sean coordinadas desde Principal.",
 
                 problemStatement:
                     "Un programa debe recibir una cantidad, calcular un importe a partir de ella y comunicar el resultado. La solución puede escribirse como un único flujo, pero queremos organizarla de modo que cada parte tenga una responsabilidad clara. ¿Cómo decidimos qué subproblemas existen, qué información necesita cada uno y cómo coordinamos sus resultados?",
@@ -13504,7 +13504,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
 
 
                     paragraph(
-                        "Una posible representación consiste en crear una función para cada una de esas responsabilidades y utilizar `PRINCIPAL` para coordinar el flujo entre ellas."
+                        "Una posible representación consiste en crear una función para cada una de esas responsabilidades y utilizar `Principal` para coordinar el flujo entre ellas."
                     ),
 
 
@@ -13540,13 +13540,13 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "`PRINCIPAL` puede cumplir precisamente ese papel de coordinación. En lugar de contener todos los detalles de cada responsabilidad, puede expresar el orden general de la solución."
+                        "`Principal` puede cumplir precisamente ese papel de coordinación. En lugar de contener todos los detalles de cada responsabilidad, puede expresar el orden general de la solución."
                     ),
 
                     callout(
-                        "PRINCIPAL como coordinador",
+                        "Principal como coordinador",
                         [
-                            "PRINCIPAL",
+                            "Principal",
                             "",
                             "obtener datos",
                             "        →",
@@ -13593,7 +13593,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "Por ejemplo, en un programa pequeño puede resultar perfectamente claro mantener la lectura y la salida dentro de `PRINCIPAL` y separar únicamente un cálculo significativo."
+                        "Por ejemplo, en un programa pequeño puede resultar perfectamente claro mantener la lectura y la salida dentro de `Principal` y separar únicamente un cálculo significativo."
                     ),
 
                     paragraph(
@@ -13657,7 +13657,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "CALCULAR_SUBTOTAL(precio, cantidad)",
                             "    retornar precio * cantidad",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    precio = 0",
                             "    cantidad = 0",
                             "",
@@ -13668,7 +13668,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "    escribir subtotal"
                         ].join("\n"),
                         "Separar una responsabilidad significativa",
-                        "`PRINCIPAL` coordina la entrada y la salida, mientras `CALCULAR_SUBTOTAL` representa específicamente la transformación necesaria."
+                        "`Principal` coordina la entrada y la salida, mientras `CALCULAR_SUBTOTAL` representa específicamente la transformación necesaria."
                     ),
 
                     clrs(
@@ -13685,13 +13685,13 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "MOSTRAR_RESULTADO(valor)",
                             "    escribir valor",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    numero = LEER_NUMERO()",
                             "    resultado = CALCULAR_DOBLE(numero)",
                             "    MOSTRAR_RESULTADO(resultado)"
                         ].join("\n"),
                         "Una descomposición más explícita",
-                        "Cada función representa una responsabilidad distinta y `PRINCIPAL` expresa cómo colaboran para producir la solución completa."
+                        "Cada función representa una responsabilidad distinta y `Principal` expresa cómo colaboran para producir la solución completa."
                     ),
 
                     text(
@@ -13756,13 +13756,13 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "MOSTRAR_RESULTADO(valor)",
                             "    escribir valor",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    numero = LEER_NUMERO()",
                             "    resultado = CALCULAR_DOBLE(numero)",
                             "    MOSTRAR_RESULTADO(resultado)"
                         ].join("\n"),
                         "Coordinar varias responsabilidades",
-                        "`PRINCIPAL` no realiza directamente todas las operaciones. Solicita cada responsabilidad y comunica los resultados necesarios entre ellas."
+                        "`Principal` no realiza directamente todas las operaciones. Solicita cada responsabilidad y comunica los resultados necesarios entre ellas."
                     ),
 
                     clrs(
@@ -13771,7 +13771,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "CALCULAR_DOBLE(valor)",
                             "    retornar valor * 2",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    numero = 0",
                             "    leer numero",
                             "",
@@ -13779,7 +13779,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "    escribir resultado"
                         ].join("\n"),
                         "Una descomposición más pequeña",
-                        "Aquí solamente se separa el cálculo. La entrada y la salida continúan en `PRINCIPAL`. La solución sigue teniendo responsabilidades comprensibles sin crear funciones innecesarias."
+                        "Aquí solamente se separa el cálculo. La entrada y la salida continúan en `Principal`. La solución sigue teniendo responsabilidades comprensibles sin crear funciones innecesarias."
                     ),
                 ],
 
@@ -13790,9 +13790,9 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     "representar subproblemas mediante funciones con propósitos claros",
                     "identificar qué información necesita cada responsabilidad",
                     "identificar qué resultado produce cada responsabilidad",
-                    "coordinar varias funciones desde PRINCIPAL",
+                    "coordinar varias funciones desde Principal",
                     "comunicar información entre funciones mediante argumentos y retornos",
-                    "comprender PRINCIPAL como coordinador de una solución procedimental",
+                    "comprender Principal como coordinador de una solución procedimental",
                     "comprender que Entrada → Procesamiento → Salida no implica una función obligatoria por cada etapa",
                     "comprender que no existe una cantidad universalmente correcta de funciones",
                     "evitar dividir artificialmente una solución cuando la separación no aporta claridad"
@@ -13969,7 +13969,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "        →",
                             "",
                             "arreglo + recorrido",
-                            "+ acumulador + LONG",
+                            "+ acumulador + Longitud",
                             "",
                             "----------------",
                             "",
@@ -14039,7 +14039,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "`PRINCIPAL` puede preparar los datos, solicitar cada procesamiento y coordinar los resultados. De esta manera expresa la estructura general de la solución mientras las funciones contienen responsabilidades específicas."
+                        "`Principal` puede preparar los datos, solicitar cada procesamiento y coordinar los resultados. De esta manera expresa la estructura general de la solución mientras las funciones contienen responsabilidades específicas."
                     ),
 
 
@@ -14048,7 +14048,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "Esta solución supone que el arreglo contiene al menos una calificación. Esa condición permite utilizar `A[0]` como valor inicial y calcular un promedio mediante `LONG(A)`."
+                        "Esta solución supone que el arreglo contiene al menos una calificación. Esa condición permite utilizar `A[0]` como valor inicial y calcular un promedio mediante `Longitud(A)`."
                     ),
 
                     callout(
@@ -14178,15 +14178,15 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "CALCULAR_PROMEDIO(A[])",
                             "    total = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        total = total + A[i]",
                             "",
-                            "    retornar total / LONG(A)",
+                            "    retornar total / Longitud(A)",
                             "",
                             "OBTENER_MAYOR(A[])",
                             "    mayor = A[0]",
                             "",
-                            "    para i = 1 hasta LONG(A) - 1",
+                            "    para i = 1 hasta Longitud(A) - 1",
                             "        si A[i] > mayor",
                             "            mayor = A[i]",
                             "",
@@ -14195,13 +14195,13 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "CONTAR_AL_MENOS(A[], limite)",
                             "    cantidad = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si A[i] >= limite",
                             "            cantidad = cantidad + 1",
                             "",
                             "    retornar cantidad",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    notas[0] = 80",
                             "    notas[1] = 90",
                             "    notas[2] = 70",
@@ -14256,15 +14256,15 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "CALCULAR_PROMEDIO(A[])",
                             "    total = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        total = total + A[i]",
                             "",
-                            "    retornar total / LONG(A)",
+                            "    retornar total / Longitud(A)",
                             "",
                             "OBTENER_MAYOR(A[])",
                             "    mayor = A[0]",
                             "",
-                            "    para i = 1 hasta LONG(A) - 1",
+                            "    para i = 1 hasta Longitud(A) - 1",
                             "        si A[i] > mayor",
                             "            mayor = A[i]",
                             "",
@@ -14273,13 +14273,13 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "CONTAR_AL_MENOS(A[], limite)",
                             "    cantidad = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si A[i] >= limite",
                             "            cantidad = cantidad + 1",
                             "",
                             "    retornar cantidad",
                             "",
-                            "PRINCIPAL()",
+                            "Principal()",
                             "    notas[0] = 80",
                             "    notas[1] = 90",
                             "    notas[2] = 70",
@@ -14294,7 +14294,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                             "    escribir alcanzaron"
                         ].join("\n"),
                         "Primer prototipo completo",
-                        "La solución combina arreglos, recorridos, un acumulador, comparaciones, un contador, parámetros, retornos y coordinación mediante `PRINCIPAL`."
+                        "La solución combina arreglos, recorridos, un acumulador, comparaciones, un contador, parámetros, retornos y coordinación mediante `Principal`."
                     ),
                 ],
 
@@ -14309,7 +14309,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     "utilizar acumuladores dentro de una solución completa",
                     "utilizar contadores dentro de una solución completa",
                     "procesar colecciones mediante funciones",
-                    "coordinar varias responsabilidades desde PRINCIPAL",
+                    "coordinar varias responsabilidades desde Principal",
                     "relacionar resultados de una función con entradas necesarias para otra",
                     "comprobar resultados intermedios y finales mediante casos conocidos",
                     "integrar los fundamentos de programación aprendidos durante la ruta"
@@ -14520,7 +14520,7 @@ export const BROKER_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "También es importante reconocer qué conocimientos pertenecen específicamente a CLRS. Nombres como `escribir`, `leer`, `LONG`, `AGREGA` o la forma concreta de escribir una función son decisiones del lenguaje y no deben suponerse iguales en otros entornos."
+                        "También es importante reconocer qué conocimientos pertenecen específicamente a CLRS. Nombres como `escribir`, `leer`, `Longitud`, `Agregar` o la forma concreta de escribir una función son decisiones del lenguaje y no deben suponerse iguales en otros entornos."
                     ),
 
                     callout(

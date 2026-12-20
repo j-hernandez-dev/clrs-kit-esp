@@ -69,7 +69,7 @@ test("la sesión agrega pasos, limita la traza y conserva el estado final", () =
         location: location(2),
         state: {
             frames: [{
-                name: "PRINCIPAL",
+                name: "Principal",
                 locals: [{
                     name: "dato",
                     value: "1"
@@ -646,7 +646,7 @@ test("el runtime instrumenta funciones, ramas y ciclos sin cambiar el resultado"
             [
                 "AUX()",
                 "    valor = 1",
-                "PRINCIPAL()",
+                "Principal()",
                 "    AUX()",
                 "    dato = 0",
                 "    si dato == 0",
@@ -706,7 +706,7 @@ test("el runtime instrumenta funciones, ramas y ciclos sin cambiar el resultado"
         assert.match(execution.stdout, /0\s+2/u);
         assert.ok(coverage.some(event =>
             event.kind === "function" &&
-            event.name === "PRINCIPAL"
+            event.name === "Principal"
         ));
         assert.ok(coverage.some(event =>
             event.kind === "branch" &&
@@ -721,7 +721,7 @@ test("el runtime instrumenta funciones, ramas y ciclos sin cambiar el resultado"
             [
                 {
                     kind: "enter",
-                    functionName: "PRINCIPAL",
+                    functionName: "Principal",
                     frameId: 1,
                     parentFrameId: null
                 },
@@ -739,7 +739,7 @@ test("el runtime instrumenta funciones, ramas y ciclos sin cambiar el resultado"
                 },
                 {
                     kind: "return",
-                    functionName: "PRINCIPAL",
+                    functionName: "Principal",
                     frameId: 1,
                     parentFrameId: null
                 }

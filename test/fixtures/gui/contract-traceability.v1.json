@@ -3,10 +3,10 @@
   "block": "1–14 — Biblioteca GUI, corpus integral, documentación y empaquetado",
   "hashNormalization": "utf8-lf",
   "sources": [
-    { "name": "docs/gui/architecture.md", "sha256": "b46bc721447d77be71e429a44e91eb31abb394289cbf9accbb14bfe11d384adb" },
-    { "name": "docs/gui/runtime-pipeline.md", "sha256": "84893586f2fe8e5b62b0d83ee65c6be226575e70a818d163957ac7fd0542dcb9" },
+    { "name": "docs/gui/architecture.md", "sha256": "c2d9a40db81ebb3cbcddff9753fd2de8322c324f73846859e2a59d01cdc493f3" },
+    { "name": "docs/gui/runtime-pipeline.md", "sha256": "60533c38d92714f83d6acd2808d94d46b847fe7f5585a396aaee3ecb71074741" },
     { "name": "docs/gui/javascript-export.md", "sha256": "e18ea2216857fe1ec60876a1170309354a01c3bc752e76a1658e5e7e1a96cef1" },
-    { "name": "docs/gui/api-catalog.md", "sha256": "db2f83ce2c65f343631bcd0efd99005a1001f220a8477b1cf8a3464c6d6c076e" }
+    { "name": "docs/gui/api-catalog.md", "sha256": "d95c8b2d33062253348a20cddd36ce5dbbaed9c8fbbff608da1832710b7434d7" }
   ],
   "requirements": [
     {
@@ -47,7 +47,7 @@
     },
     {
       "id": "GUI-07", "source": "docs/gui/runtime-pipeline.md", "sections": ["37", "38"],
-      "requirement": "CONECTAR recibe símbolo CLRS resuelto, primer argumento ID; distinguir señales informativas de retornos síncronos de GTK.",
+      "requirement": "Conectar recibe símbolo CLRS resuelto, primer argumento ID; distinguir señales informativas de retornos síncronos de GTK.",
       "status": "contract-tested", "implementation": "src/standard-library/gui/GuiComponentCatalog.js",
       "test": "GUI: callbacks declaran normalización, mecanismo real y retorno síncrono"
     },
@@ -85,7 +85,7 @@
     },
     {
       "id": "GUI-13", "source": "docs/gui/runtime-pipeline.md", "sections": ["4", "5", "25", "26", "27", "37", "54", "55"],
-      "requirement": "Resolución semántica GUI, posición especial CONECTAR, detección estructural y generación JavaScript sin parser ni pipeline alternativo.",
+      "requirement": "Resolución semántica GUI, posición especial Conectar, detección estructural y generación JavaScript sin parser ni pipeline alternativo.",
       "status": "compiler-tested", "blocks": [3],
       "implementation": "src/semantic/gui/GuiSemanticAnalysis.js",
       "testFile": "test/gui.pipeline.test.js",

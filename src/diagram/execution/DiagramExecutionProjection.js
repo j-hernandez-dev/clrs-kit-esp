@@ -6,6 +6,7 @@ import {
     DIAGRAM_NODE_ROLES,
     getDiagramEdges
 } from "../model/DiagramEditableIdentity.js";
+import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
 
 const STATE_FLOW_KINDS = new Set([
     "wait",
@@ -55,7 +56,7 @@ export function findDiagramExecutionNode(
             candidate.type === "call" &&
             candidate.synthetic === true &&
             candidate.reference?.name ===
-                "PRINCIPAL" &&
+                ENTRY_FUNCTION_NAME &&
             candidate.location?.startLine ===
                 step.location?.startLine &&
             candidate.location?.startColumn ===

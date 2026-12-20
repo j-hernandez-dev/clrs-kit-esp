@@ -9,7 +9,7 @@ test("un programa válido conserva el frontend y el modelo semántico", () => {
     const service =
         new LanguageDiagnosticsService();
     const result = service.analyze([
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    escribir dato"
     ].join("\n"));
@@ -123,7 +123,7 @@ test("diagnostica identificadores indefinidos dentro de arreglos literales", () 
     const diagnostics =
         new LanguageDiagnosticsService()
             .diagnose([
-                "PRINCIPAL()",
+                "Principal()",
                 "    datos = [1, [faltante]]"
             ].join("\n"));
 

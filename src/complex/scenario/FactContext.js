@@ -1,6 +1,7 @@
 import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
 import { Octagon } from "../abstract-domain/Octagon.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { StandardFunctionName as S, lengthSymbol as libraryLengthSymbol } from "../../standard-library/LibraryNames.js";
 
 /**
  * Hechos válidos en un punto del programa.
@@ -8,14 +9,14 @@ import { NodeTypes } from "../../ast/core/NodeTypes.js";
  * Un contexto conserva cuatro clases de hechos:
  *
  * - definiciones `x = e`, con `e` afín y expresada en símbolos que no tienen
- *   definición (por ejemplo `n = LONG(A)` o, al entrar a un `para`, `i = 0`);
+ *   definición (por ejemplo `n = Longitud(A)` o, al entrar a un `para`, `i = 0`);
  * - desigualdades `e >= 0` o `e > 0`, que provienen de guardas de ciclos,
  *   condiciones de `si`, avances monótonos e invariantes de ciclo;
  * - orígenes de escalares: `clave` guarda una copia de un elemento de la
  *   entrada cuyo origen (su posición inicial) está entre dos cotas afines;
  * - regiones de arreglos: `∀x ∈ [desde, hasta]: bajo(x) ≤ origen(A[x]) ≤
  *   alto(x)`. Al empezar la función cada arreglo ordenable cumple la
- *   identidad `origen(A[x]) = x` en `[0, LONG(A) - 1]`.
+ *   identidad `origen(A[x]) = x` en `[0, Longitud(A) - 1]`.
  *
  * El origen de un valor es independiente de los valores concretos de la
  * entrada: sólo describe cómo la función mueve los elementos. Los testigos
@@ -181,7 +182,7 @@ export class FactContext {
     }
 
     /**
-     * Agrega la identidad `origen(A[x]) = x` en `[0, LONG(A) - 1]` para cada
+     * Agrega la identidad `origen(A[x]) = x` en `[0, Longitud(A) - 1]` para cada
      * arreglo.
      */
     withIdentity(arrays) {
@@ -367,7 +368,7 @@ export class FactContext {
         if (target?.type === NodeTypes.ACCESS) {
             const written = this.writeElement(target, expression);
 
-            // Escribir en A[LONG(A)] o más allá alarga el arreglo: lo que se
+            // Escribir en A[Longitud(A)] o más allá alarga el arreglo: lo que se
             // sabía de su longitud deja de valer.
             return mayGrowArray(this, target)
                 ? written.kill([lengthSymbol(target.identifier.name)])
@@ -412,7 +413,7 @@ export class FactContext {
             return killed.with({ origins });
         }
 
-        // PISO y la división por una constante dan cotas, no una definición.
+        // Piso y la división por una constante dan cotas, no una definición.
         // En particular, para un índice descendente se conserva la superior
         // sólo si sigue siendo cierta después de cada vuelta.
         const bounds = value == null ? affineBounds(expression) : null;
@@ -1227,8 +1228,8 @@ export function writtenArrays(node, readOnlyCalls, references = null) {
 
 /**
  * La escritura `A[e] = v` puede alargar `A`: el runtime agranda un arreglo
- * al escribir en `A[LONG(A)]` o más allá. Sólo se descarta si el contexto
- * demuestra `e < LONG(A)`. Un índice negativo no cambia la longitud, así que
+ * al escribir en `A[Longitud(A)]` o más allá. Sólo se descarta si el contexto
+ * demuestra `e < Longitud(A)`. Un índice negativo no cambia la longitud, así que
  * basta la cota superior. Las escrituras en una fila (`A[i][j]`) no cambian
  * la longitud de `A`.
  */
@@ -1260,7 +1261,7 @@ export function mayGrowArray(context, target, receiver = null) {
 }
 
 export function lengthSymbol(name) {
-    return `LONG(${name})`;
+    return libraryLengthSymbol(name);
 }
 
 export function subtractAffine(left, right) {
@@ -1280,7 +1281,7 @@ export function scaleAffine(affine, factor) {
 }
 
 /**
- * Forma afín sin sustituir definiciones: literales, variables, `LONG(X)`,
+ * Forma afín sin sustituir definiciones: literales, variables, `Longitud(X)`,
  * sumas, restas, negaciones y productos por constantes.
  */
 export function toAffine(node, allowLengths = true) {
@@ -1312,7 +1313,7 @@ export function toAffine(node, allowLengths = true) {
         case NodeTypes.FUNCTION_CALL: {
             const argument = node.arguments?.[0];
 
-            return allowLengths && node.identifier?.name === "LONG" &&
+            return allowLengths && node.identifier?.name === S.LENGTH &&
                 node.arguments?.length === 1 &&
                 argument?.type === NodeTypes.IDENTIFIER
                 ? symbolAffine(lengthSymbol(argument.name))
@@ -1538,8 +1539,8 @@ function collectFacts(node, negated, facts) {
                 ? NEGATED[node.operator]
                 : node.operator;
             // Cotas afines de cada lado: exactas si el lado es afín y, si
-            // tiene PISO o divisiones por constantes, una cota inferior y
-            // otra superior (PISO(y) está en [y - 1, y]). De `a ≤ b` se
+            // tiene Piso o divisiones por constantes, una cota inferior y
+            // otra superior (Piso(y) está en [y - 1, y]). De `a ≤ b` se
             // deduce `cota inferior de a ≤ cota superior de b`.
             const left = affineBounds(node.left);
             const right = affineBounds(node.right);
@@ -1582,7 +1583,7 @@ function collectFacts(node, negated, facts) {
 
 /**
  * Cotas afines `{ lower, upper }` de una expresión: iguales si es afín; con
- * PISO y divisiones por constantes positivas, una a cada lado.
+ * Piso y divisiones por constantes positivas, una a cada lado.
  */
 function affineBounds(node) {
     const exact = toAffine(node);
@@ -1596,7 +1597,7 @@ function affineBounds(node) {
             return affineBounds(node.expression);
         case NodeTypes.FUNCTION_CALL: {
             if (
-                node.identifier?.name !== "PISO" ||
+                node.identifier?.name !== S.FLOOR ||
                 node.arguments?.length !== 1
             ) {
                 return null;

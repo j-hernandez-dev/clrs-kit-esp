@@ -234,7 +234,7 @@ test("consume SSE común, omite razonamiento y admite cierre por finish_reason",
     const result = await adapter.reviewSubmission({
         requestId: "together:stream:1",
         model: "ignored",
-        input: { source: "PRINCIPAL()" },
+        input: { source: "Principal()" },
         context: {}
     }, {
         onDelta(delta) {

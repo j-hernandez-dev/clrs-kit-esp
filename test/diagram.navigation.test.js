@@ -22,7 +22,7 @@ import {
 const diagram = {
     nodes: [
         node("N1", "Flujo principal"),
-        node("N2", "Llamar ORDENA")
+        node("N2", "Llamar Ordenar")
     ],
     edges: [{ from: "N1", to: "N2" }],
     subgraphs: [
@@ -36,7 +36,7 @@ const diagram = {
         },
         {
             id: "function_ORDENA",
-            title: "ORDENA(A)",
+            title: "Ordenar(A)",
             nodes: [
                 {
                     ...node(
@@ -44,7 +44,7 @@ const diagram = {
                         "Función RÁPIDA"
                     ),
                     reference: {
-                        name: "ORDENA"
+                        name: "Ordenar"
                     }
                 }
             ],
@@ -74,7 +74,7 @@ test("ofrece ámbitos para el flujo principal, global y cada función", () => {
             },
             {
                 id: "function_ORDENA",
-                label: "Función ORDENA(A)",
+                label: "Función Ordenar(A)",
                 type: "function"
             }
         ]

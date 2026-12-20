@@ -61,11 +61,11 @@ test("resuelve un sistema divisivo mediante su exponente espectral", () => {
     const report = analyze([
         "DIVIDE(n)",
         "    si n > 1",
-        "        retornar REDUCE(PISO(n / 2)) + REDUCE(PISO(n / 2))",
+        "        retornar REDUCE(Piso(n / 2)) + REDUCE(Piso(n / 2))",
         "    retornar 0",
         "REDUCE(q)",
         "    si q > 1",
-        "        retornar DIVIDE(PISO(q / 2))",
+        "        retornar DIVIDE(Piso(q / 2))",
         "    retornar 0"
     ]);
     const resolution = getResolution(report);
@@ -90,11 +90,11 @@ test("permite que el costo local domine al exponente divisivo", () => {
         "    si n > 1",
         "        para i = 0 hasta n - 1",
         "            escribir i",
-        "        retornar REDUCE(PISO(n / 2)) + REDUCE(PISO(n / 2))",
+        "        retornar REDUCE(Piso(n / 2)) + REDUCE(Piso(n / 2))",
         "    retornar 0",
         "REDUCE(q)",
         "    si q > 1",
-        "        retornar DIVIDE(PISO(q / 2))",
+        "        retornar DIVIDE(Piso(q / 2))",
         "    retornar 0"
     ]);
 
@@ -114,7 +114,7 @@ test("compone exactamente un ciclo con reducciones mixtas", () => {
         "    retornar 0",
         "SEGUNDA(q)",
         "    si q > 1",
-        "        retornar PRIMERA(PISO(q / 2))",
+        "        retornar PRIMERA(Piso(q / 2))",
         "    retornar 0"
     ]);
     const resolution = getResolution(report);
@@ -134,7 +134,7 @@ test("marca como cota superior una reducción mixta ramificada", () => {
     const report = analyze([
         "PRIMERA(n)",
         "    si n > 1",
-        "        retornar SEGUNDA(n - 1) + SEGUNDA(PISO(n / 2))",
+        "        retornar SEGUNDA(n - 1) + SEGUNDA(Piso(n / 2))",
         "    retornar 0",
         "SEGUNDA(q)",
         "    si q > 1",

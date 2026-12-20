@@ -34,10 +34,10 @@ import {
 const N = Cost.symbol("n");
 
 test("la fachada comparte metadatos estándar y GUI sin acoplarlos al runtime", () => {
-    assert.equal(getStandardLibraryContract("LONG"), getStandardLibraryDefinition("LONG"));
-    assert.equal(getStandardLibraryContract("VENTANA"), GUI_FUNCTION_DEFINITIONS.VENTANA);
-    assert.equal(GUI_FUNCTION_DEFINITIONS.VENTANA.requiresGui, true);
-    assert.ok(Object.isFrozen(GUI_FUNCTION_DEFINITIONS.VENTANA));
+    assert.equal(getStandardLibraryContract("Longitud"), getStandardLibraryDefinition("Longitud"));
+    assert.equal(getStandardLibraryContract("Ventana"), GUI_FUNCTION_DEFINITIONS.Ventana);
+    assert.equal(GUI_FUNCTION_DEFINITIONS.Ventana.requiresGui, true);
+    assert.ok(Object.isFrozen(GUI_FUNCTION_DEFINITIONS.Ventana));
     assert.equal(getStandardLibraryContract("constructor"), null);
 });
 
@@ -90,16 +90,16 @@ test("el catálogo comparte nombres, costos y funciones del runtime", () => {
         CLRS_STANDARD_LIBRARY_NAMES
     );
     assert.equal(
-        getStandardLibraryHelp("LONG")
+        getStandardLibraryHelp("Longitud")
             .signature,
-        "LONG(estructura)"
+        "Longitud(estructura)"
     );
 });
 
 test("el catálogo declara efectos y tipos sin inferir funciones desconocidas", () => {
     assert.deepEqual(
         getStandardLibraryDefinition(
-            "PISO"
+            "Piso"
         ).symbolicEffect,
         {
             kind:
@@ -111,14 +111,14 @@ test("el catálogo declara efectos y tipos sin inferir funciones desconocidas", 
     );
     assert.equal(
         getStandardLibraryDefinition(
-            "LONG"
+            "Longitud"
         ).symbolicEffect.kind,
         StandardLibrarySymbolicEffect
             .SIZE
     );
     assert.equal(
         getStandardLibraryDefinition(
-            "A_NUM"
+            "ANumero"
         ).returnType,
         StandardLibraryReturnType
             .NUMBER
@@ -137,35 +137,35 @@ test("el clasificador consume transformaciones simbólicas declaradas", () => {
     const cases = [
         [
             Cost.call(
-                "PISO",
+                "Piso",
                 [N]
             ),
             "O(n)"
         ],
         [
             Cost.call(
-                "ABS",
+                "Absoluto",
                 [N]
             ),
             "O(n)"
         ],
         [
             Cost.call(
-                "LOG2",
+                "Logaritmo2",
                 [N]
             ),
             "O(log n)"
         ],
         [
             Cost.call(
-                "RAIZ",
+                "RaizCuadrada",
                 [N]
             ),
             "O(n^0.5)"
         ],
         [
             Cost.call(
-                "SEN",
+                "Seno",
                 [N]
             ),
             "O(1)"

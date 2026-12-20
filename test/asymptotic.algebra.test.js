@@ -21,8 +21,8 @@ const one = Cost.constant(1);
 const two = Cost.constant(2);
 const log = argument => Cost.logarithm(argument, two);
 const loglog = argument => log(log(argument));
-const floor = argument => Cost.call("PISO", [argument]);
-const round = argument => Cost.call("REDONDEA", [argument]);
+const floor = argument => Cost.call("Piso", [argument]);
+const round = argument => Cost.call("Redondear", [argument]);
 const half = argument => Cost.quotient(argument, two);
 const MEASURES = { allowedSymbols: new Set(["n", "m"]) };
 const classifier = new AsymptoticClassifier();
@@ -102,8 +102,8 @@ test("las sumatorias con logaritmos iterados respetan su dominio", () => {
     );
 });
 
-test("PISO y REDONDEA se tratan como su argumento con una caja de una unidad", () => {
-    // n - PISO(n/2) = TECHO(n/2): la cancelación se decide en las esquinas.
+test("Piso y Redondear se tratan como su argumento con una caja de una unidad", () => {
+    // n - Piso(n/2) = TECHO(n/2): la cancelación se decide en las esquinas.
     assert.equal(classify(Cost.difference(n, floor(half(n)))), "O(n) tight");
     assert.equal(classify(Cost.difference(n, round(half(n)))), "O(n) tight");
     assert.equal(
@@ -113,12 +113,12 @@ test("PISO y REDONDEA se tratan como su argumento con una caja de una unidad", (
     assert.equal(classify(floor(log(n))), "O(log n) tight");
     assert.equal(classify(floor(Cost.quotient(floor(half(n)), two))), "O(n) tight");
 
-    // n - 2·PISO(n/2) es n mod 2: vale 0 para n par.
+    // n - 2·Piso(n/2) es n mod 2: vale 0 para n par.
     assert.equal(
         classify(Cost.difference(n, Cost.product([two, floor(half(n))]))),
         "O(1) upper"
     );
-    // (n - PISO(n))·n² es 0 para n entero.
+    // (n - Piso(n))·n² es 0 para n entero.
     assert.equal(
         classify(Cost.product([Cost.difference(n, floor(n)), Cost.power(n, two)])),
         "O(n^2) upper"
@@ -131,7 +131,7 @@ test("PISO y REDONDEA se tratan como su argumento con una caja de una unidad", (
 test("el mínimo de medidas independientes conserva todas sus dimensiones", () => {
     for (const expression of [
         Cost.minimum([n, m]),
-        Cost.call("MIN", [n, m])
+        Cost.call("Minimo", [n, m])
     ]) {
         const order = classifier.classify(expression, MEASURES);
 
@@ -268,7 +268,7 @@ test("la forma en línea agrupa términos y no deja paréntesis redundantes", ()
 test("el costo en línea de la inserción se lee sin ruido algebraico", () => {
     const report = analyze([
         "INSERCION(A[])",
-        "    para j = 1 hasta LONG(A) - 1",
+        "    para j = 1 hasta Longitud(A) - 1",
         "        clave = A[j]",
         "        i = j - 1",
         "        mientras i >= 0 y A[i] > clave",

@@ -56,7 +56,7 @@ test("el solver rechaza recurrencias sin caso base alcanzable", () => {
         ],
         [
             "RAIZ_RECURSIVA(n)",
-            "    retornar RAIZ_RECURSIVA(RAIZ(n))"
+            "    retornar RAIZ_RECURSIVA(RaizCuadrada(n))"
         ]
     ]) {
         const node = analyze(source)
@@ -149,7 +149,7 @@ test("los reconocedores especializados validan todas sus dependencias", () => {
         "    p = 0",
         "    r = n",
         "    mientras p <= r",
-        "        q = PISO((p + r) / 2)",
+        "        q = Piso((p + r) / 2)",
         "        q = p",
         "        si q < r",
         "            p = q + 1",

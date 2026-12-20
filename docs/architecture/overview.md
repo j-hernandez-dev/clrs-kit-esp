@@ -98,7 +98,7 @@ clrs-kit-esp-gpt/
 | `runtime/` | Captura y reproducción de trazas de ejecución. |
 | `semantic/` | Ámbitos, símbolos, bindings, referencias y navegación. |
 | `testing/` | Dominio inmutable, formato declarativo, descubrimiento y ejecución determinista de pruebas CLRS. |
-| `standard-library/` | Catálogo canónico, ayuda, costo y efectos simbólicos. |
+| `standard-library/` | Catálogo canónico, ayuda, costo, efectos simbólicos y nombres públicos (`LibraryNames.js`). |
 
 ### `extension/`
 

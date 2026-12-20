@@ -29,19 +29,19 @@ test("GUI base: fábrica autocontenida también después del bundling del Host",
     native.Gtk.DropDown = models.Gtk.DropDown; native.Gtk.StringList = models.Gtk.StringList;
     const session = await Function(`return (${bundled.getGuiRuntimeFactorySource()})`)()(native.binding, { invokeCallback: invokeGuiCallback });
     try {
-        session.invoke("VENTANA", ["v", "Título"]);
-        assert.equal(session.invoke("OBTENER", ["v", "titulo"]), "Título");
-        session.invoke("LISTA_DESPLEGABLE", ["d", ["Uno", "Dos"]]);
-        session.invoke("ESTABLECER", ["d", "seleccion", 1]);
-        assert.equal(session.invoke("OBTENER", ["d", "valor"]), "Dos");
-        assert.throws(() => session.invoke("VENTANA", ["v", ""]), { code: "CLRS_GUI_DUPLICATE_ID" });
-        session.invoke("DIALOGO_ALERTA", ["a", "Mensaje"]);
-        session.invoke("ESTABLECER", ["a", "botones", ["No", "Sí"]]);
-        const chosen = session.invoke("ELEGIR_ALERTA", ["a", "v"]);
+        session.invoke("Ventana", ["v", "Título"]);
+        assert.equal(session.invoke("Obtener", ["v", "titulo"]), "Título");
+        session.invoke("ListaDesplegable", ["d", ["Uno", "Dos"]]);
+        session.invoke("Establecer", ["d", "seleccion", 1]);
+        assert.equal(session.invoke("Obtener", ["d", "valor"]), "Dos");
+        assert.throws(() => session.invoke("Ventana", ["v", ""]), { code: "CLRS_GUI_DUPLICATE_ID" });
+        session.invoke("DialogoAlerta", ["a", "Mensaje"]);
+        session.invoke("Establecer", ["a", "botones", ["No", "Sí"]]);
+        const chosen = session.invoke("ElegirAlerta", ["a", "v"]);
         dialogs.operations.at(-1).complete(null, 1);
         assert.equal(await chosen, 1);
-        session.invoke("CONECTAR", ["v", "cerrar", createGuiCallbackReference(() => false, true)]);
-        session.invoke("CERRAR", ["v"]);
+        session.invoke("Conectar", ["v", "cerrar", createGuiCallbackReference(() => false, true)]);
+        session.invoke("Cerrar", ["v"]);
     } finally { await session.dispose(); }
 });
 
@@ -54,112 +54,112 @@ test("GUI base: fuente canónica disponible por defecto sin cargar GTK en el Hos
 
 test("GUI base: dos clases de ventana, IDs únicos y registro privado por sesión", async t => {
     const { call, session, apps, Gtk } = await setup(t);
-    call("VENTANA", "v", "General"); call("VENTANA_APLICACION", "app", "Integrada");
+    call("Ventana", "v", "General"); call("VentanaAplicacion", "app", "Integrada");
     assert.ok(apps[0].windows[0] instanceof Gtk.Window);
     assert.ok(apps[0].windows[1] instanceof Gtk.ApplicationWindow);
-    assert.throws(() => call("CAJA", "v", "vertical", 0), { code: "CLRS_GUI_DUPLICATE_ID" });
+    assert.throws(() => call("Caja", "v", "vertical", 0), { code: "CLRS_GUI_DUPLICATE_ID" });
     assert.deepEqual(Object.keys(session).sort(), ["dispose", "invoke", "waitForIdle"]);
     const other = await setup(t);
-    assert.throws(() => other.call("MOSTRAR", "v"), { code: "CLRS_GUI_COMPONENT_NOT_FOUND" });
-    other.call("VENTANA", "v", "Otro proceso");
-    call("CERRAR", "v");
-    assert.throws(() => call("MOSTRAR", "v"), { code: "CLRS_GUI_COMPONENT_NOT_FOUND" });
-    assert.throws(() => call("VENTANA", "v", "Reuso"), { code: "CLRS_GUI_DUPLICATE_ID" });
+    assert.throws(() => other.call("Mostrar", "v"), { code: "CLRS_GUI_COMPONENT_NOT_FOUND" });
+    other.call("Ventana", "v", "Otro proceso");
+    call("Cerrar", "v");
+    assert.throws(() => call("Mostrar", "v"), { code: "CLRS_GUI_COMPONENT_NOT_FOUND" });
+    assert.throws(() => call("Ventana", "v", "Reuso"), { code: "CLRS_GUI_DUPLICATE_ID" });
 });
 
 test("GUI base: propiedades curadas, dominios, enums y tamaño solicitado", async t => {
     const { call, apps } = await setup(t);
-    call("VENTANA", "v", "Título");
-    call("ESTABLECER", "v", "ancho", 320);
-    call("ESTABLECER", "v", "alto", 240);
+    call("Ventana", "v", "Título");
+    call("Establecer", "v", "ancho", 320);
+    call("Establecer", "v", "alto", 240);
     assert.deepEqual(apps[0].windows[0].requestedSize, [320, 240]);
-    assert.equal(call("OBTENER", "v", "ancho"), 320);
-    call("ESTABLECER", "v", "alineacion_horizontal", "rellenar");
+    assert.equal(call("Obtener", "v", "ancho"), 320);
+    call("Establecer", "v", "alineacion_horizontal", "rellenar");
     assert.equal(apps[0].windows[0].halign, 0);
-    assert.equal(call("OBTENER", "v", "alineacion_horizontal"), "rellenar");
-    assert.throws(() => call("ESTABLECER", "v", "activa", false), { code: "CLRS_GUI_PROPERTY_READ_ONLY" });
-    assert.throws(() => call("ESTABLECER", "v", "opacidad", 2), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
-    assert.throws(() => call("ESTABLECER", "v", "ancho", 2 ** 40), { code: "CLRS_GUI_INVALID_ARGUMENT" });
+    assert.equal(call("Obtener", "v", "alineacion_horizontal"), "rellenar");
+    assert.throws(() => call("Establecer", "v", "activa", false), { code: "CLRS_GUI_PROPERTY_READ_ONLY" });
+    assert.throws(() => call("Establecer", "v", "opacidad", 2), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
+    assert.throws(() => call("Establecer", "v", "ancho", 2 ** 40), { code: "CLRS_GUI_INVALID_ARGUMENT" });
     for (const name of ["__proto__", "constructor", "application"]) {
-        assert.throws(() => call("OBTENER", "v", name), { code: "CLRS_GUI_PROPERTY_NOT_FOUND" });
+        assert.throws(() => call("Obtener", "v", name), { code: "CLRS_GUI_PROPERTY_NOT_FOUND" });
     }
-    assert.equal(call("ENFOCAR", "v"), true);
-    call("MAXIMIZAR", "v"); call("PANTALLA_COMPLETA", "v"); call("MINIMIZAR", "v");
-    assert.equal(call("OBTENER", "v", "maximizada"), true);
-    call("RESTAURAR", "v");
-    assert.equal(call("OBTENER", "v", "maximizada"), false);
-    assert.equal(call("OBTENER", "v", "pantalla_completa"), false);
+    assert.equal(call("Enfocar", "v"), true);
+    call("Maximizar", "v"); call("PantallaCompleta", "v"); call("Minimizar", "v");
+    assert.equal(call("Obtener", "v", "maximizada"), true);
+    call("Restaurar", "v");
+    assert.equal(call("Obtener", "v", "maximizada"), false);
+    assert.equal(call("Obtener", "v", "pantalla_completa"), false);
 });
 
 test("GUI base: contención única/múltiple, orden, cuadrícula, ciclos y retiro explícito", async t => {
     const { call, all } = await setup(t);
-    call("VENTANA", "v", ""); call("CAJA", "a", "vertical", 1);
-    call("CAJA", "b", "horizontal", 0); call("CUADRICULA", "g");
-    call("CONTENEDOR_DESPLAZABLE", "s");
-    call("CONTENER", "v", "a"); call("ANEXAR", "a", "b"); call("PREPONER", "a", "g");
+    call("Ventana", "v", ""); call("Caja", "a", "vertical", 1);
+    call("Caja", "b", "horizontal", 0); call("Cuadricula", "g");
+    call("ContenedorDesplazable", "s");
+    call("Contener", "v", "a"); call("Anexar", "a", "b"); call("Preponer", "a", "g");
     assert.deepEqual(all[1].children, [all[3], all[2]]);
-    assert.throws(() => call("CONTENER", "v", "s"), { code: "CLRS_GUI_PARENT_CONFLICT" });
-    assert.throws(() => call("ANEXAR", "b", "a"), { code: "CLRS_GUI_PARENT_CONFLICT" });
-    assert.throws(() => call("ANEXAR", "b", "b"), { code: "CLRS_GUI_PARENT_CONFLICT" });
-    assert.throws(() => call("CONTENER", "s", "v"), { code: "CLRS_GUI_WRONG_COMPONENT_TYPE" });
-    assert.throws(() => call("QUITAR", "s", "b"), { code: "CLRS_GUI_CHILD_NOT_FOUND" });
-    call("QUITAR", "a", "b"); call("COLOCAR", "g", "b", -1, 2, 3, 4);
+    assert.throws(() => call("Contener", "v", "s"), { code: "CLRS_GUI_PARENT_CONFLICT" });
+    assert.throws(() => call("Anexar", "b", "a"), { code: "CLRS_GUI_PARENT_CONFLICT" });
+    assert.throws(() => call("Anexar", "b", "b"), { code: "CLRS_GUI_PARENT_CONFLICT" });
+    assert.throws(() => call("Contener", "s", "v"), { code: "CLRS_GUI_WRONG_COMPONENT_TYPE" });
+    assert.throws(() => call("Quitar", "s", "b"), { code: "CLRS_GUI_CHILD_NOT_FOUND" });
+    call("Quitar", "a", "b"); call("Colocar", "g", "b", -1, 2, 3, 4);
     assert.deepEqual(all[2].position, [-1, 2, 3, 4]);
-    call("QUITAR", "g", "b"); call("CONTENER", "s", "b");
-    call("QUITAR", "s", "b"); call("ANEXAR", "a", "b");
-    call("CERRAR", "v");
-    assert.throws(() => call("MOSTRAR", "b"), { code: "CLRS_GUI_COMPONENT_NOT_FOUND" });
+    call("Quitar", "g", "b"); call("Contener", "s", "b");
+    call("Quitar", "s", "b"); call("Anexar", "a", "b");
+    call("Cerrar", "v");
+    assert.throws(() => call("Mostrar", "b"), { code: "CLRS_GUI_COMPONENT_NOT_FOUND" });
 });
 
 test("GUI base: no impone tema; modo sistema restaura preferencia sin sustituir tema elegido", async t => {
     const { call, native, session } = await setup(t);
     assert.equal(native.writes, 0);
-    assert.equal(call("OBTENER_TEMA"), "Tema inicial");
-    assert.equal(call("OBTENER_MODO_TEMA"), "sistema");
-    call("ESTABLECER_MODO_TEMA", "oscuro"); call("ESTABLECER_TEMA", "Tema elegido");
-    call("ESTABLECER_MODO_TEMA", "claro"); call("ESTABLECER_MODO_TEMA", "sistema");
+    assert.equal(call("ObtenerTema"), "Tema inicial");
+    assert.equal(call("ObtenerModoTema"), "sistema");
+    call("EstablecerModoTema", "oscuro"); call("EstablecerTema", "Tema elegido");
+    call("EstablecerModoTema", "claro"); call("EstablecerModoTema", "sistema");
     assert.equal(native.theme.gtkApplicationPreferDarkTheme, false);
-    assert.equal(call("OBTENER_TEMA"), "Tema elegido");
-    assert.throws(() => call("ESTABLECER_TEMA", ""), { code: "CLRS_GUI_INVALID_THEME_NAME" });
-    assert.throws(() => call("ESTABLECER_MODO_TEMA", "auto"), { code: "CLRS_GUI_INVALID_THEME_MODE" });
+    assert.equal(call("ObtenerTema"), "Tema elegido");
+    assert.throws(() => call("EstablecerTema", ""), { code: "CLRS_GUI_INVALID_THEME_NAME" });
+    assert.throws(() => call("EstablecerModoTema", "auto"), { code: "CLRS_GUI_INVALID_THEME_MODE" });
     await session.waitForIdle(); await session.dispose();
     assert.equal(native.theme.gtkThemeName, "Tema inicial");
 });
 
 test("GUI base: ocultar no destruye y sólo la última ventana permite terminar", async t => {
     const { call, session, apps } = await setup(t);
-    call("VENTANA", "a", "A"); call("VENTANA", "b", "B");
-    call("MOSTRAR", "a"); call("OCULTAR", "a");
+    call("Ventana", "a", "A"); call("Ventana", "b", "B");
+    call("Mostrar", "a"); call("Ocultar", "a");
     let ended = false;
     const idle = session.waitForIdle().then(() => { ended = true; });
     await Promise.resolve(); assert.equal(ended, false);
-    call("CERRAR", "b"); await Promise.resolve(); assert.equal(ended, false);
-    call("ESTABLECER", "a", "ocultar_al_cerrar", true); call("CERRAR", "a");
+    call("Cerrar", "b"); await Promise.resolve(); assert.equal(ended, false);
+    call("Establecer", "a", "ocultar_al_cerrar", true); call("Cerrar", "a");
     assert.equal(apps[0].getWindows().length, 1);
-    call("ESTABLECER", "a", "ocultar_al_cerrar", false); call("CERRAR", "a");
+    call("Establecer", "a", "ocultar_al_cerrar", false); call("Cerrar", "a");
     await idle; assert.equal(ended, true);
 });
 
-test("GUI base: una ventana retirada por GTK fuera de CERRAR invalida también sus hijos", async t => {
+test("GUI base: una ventana retirada por GTK fuera de Cerrar invalida también sus hijos", async t => {
     const { call, apps, session } = await setup(t);
-    call("VENTANA_APLICACION", "v", ""); call("CAJA", "c", "vertical", 0); call("CONTENER", "v", "c");
+    call("VentanaAplicacion", "v", ""); call("Caja", "c", "vertical", 0); call("Contener", "v", "c");
     apps[0].windows[0].destroy();
     await session.waitForIdle();
-    assert.throws(() => call("MOSTRAR", "c"), { code: "CLRS_GUI_COMPONENT_NOT_FOUND" });
+    assert.throws(() => call("Mostrar", "c"), { code: "CLRS_GUI_COMPONENT_NOT_FOUND" });
 });
 
 test("GUI base: callback cerrar inmediato, rechazo de async y propagación del fallo", async t => {
     const { call, session, apps } = await setup(t);
-    call("VENTANA", "v", "");
-    assert.throws(() => call("CONECTAR", "v", "cerrar", createGuiCallbackReference(async () => false, false)),
+    call("Ventana", "v", "");
+    assert.throws(() => call("Conectar", "v", "cerrar", createGuiCallbackReference(async () => false, false)),
         { code: "CLRS_GUI_CALLBACK_REQUIRES_SYNC" });
     let veto = true;
     const failure = new Error("Fallo de usuario");
-    call("CONECTAR", "v", "cerrar", createGuiCallbackReference(id => {
+    call("Conectar", "v", "cerrar", createGuiCallbackReference(id => {
         assert.equal(id, "v"); if (veto) { return true; } throw failure;
     }, true));
-    call("CERRAR", "v"); assert.equal(apps[0].windows.length, 1);
-    veto = false; call("CERRAR", "v");
+    call("Cerrar", "v"); assert.equal(apps[0].windows.length, 1);
+    veto = false; call("Cerrar", "v");
     await assert.rejects(session.waitForIdle(), error => error === failure);
     await session.dispose();
     assert.equal(apps[0].windows.length, 0);
@@ -167,36 +167,36 @@ test("GUI base: callback cerrar inmediato, rechazo de async y propagación del f
 
 test("GUI base: limpieza idempotente sin tocar tema no modificado y sin señales retenidas", async t => {
     const { call, session, native } = await setup(t);
-    call("VENTANA", "v", ""); call("CAJA", "b", "vertical", 0); call("CONTENER", "v", "b");
-    call("CONECTAR", "v", "cerrar", createGuiCallbackReference(() => true, true));
+    call("Ventana", "v", ""); call("Caja", "b", "vertical", 0); call("Contener", "v", "b");
+    call("Conectar", "v", "cerrar", createGuiCallbackReference(() => true, true));
     await session.dispose(); await session.dispose(); await session.waitForIdle();
     assert.equal(native.writes, 0);
     assert.equal(native.apps[0].holds, 0);
     assert.equal(native.apps[0].signals.size, 0);
     assert.ok(native.all.every(widget => widget.signals.size === 0));
     assert.equal(native.apps[0].quitCalled, true);
-    assert.throws(() => call("OBTENER_TEMA"), { code: "CLRS_GUI_RUNTIME_CLOSED" });
+    assert.throws(() => call("ObtenerTema"), { code: "CLRS_GUI_RUNTIME_CLOSED" });
 });
 
 test("GUI base: errores nativos sin filtrar objetos", async t => {
     const { call, apps } = await setup(t);
-    call("VENTANA", "v", "");
+    call("Ventana", "v", "");
     apps[0].windows[0].present = () => { throw new Error("private native details"); };
-    assert.throws(() => call("MOSTRAR", "v"), error => error.code === "CLRS_GUI_NATIVE_OPERATION_FAILED"
+    assert.throws(() => call("Mostrar", "v"), error => error.code === "CLRS_GUI_NATIVE_OPERATION_FAILED"
         && !error.message.includes("private"));
 });
 
 test("GUI base: restricciones GTK se validan antes de modificar contención o tamaño", async t => {
     const { call } = await setup(t);
-    call("CONTENEDOR_DESPLAZABLE", "s"); call("CUADRICULA", "g"); call("CAJA", "c", "vertical", 0);
-    call("ESTABLECER", "s", "ancho_contenido_maximo", 100);
-    assert.throws(() => call("ESTABLECER", "s", "ancho_contenido_minimo", 200), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
-    assert.equal(call("OBTENER", "s", "ancho_contenido_minimo"), -1);
-    call("ESTABLECER", "s", "ancho_contenido_minimo", 50);
-    assert.throws(() => call("ESTABLECER", "s", "ancho_contenido_maximo", 30), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
-    call("ESTABLECER", "s", "ancho_contenido_maximo", -1);
-    assert.throws(() => call("COLOCAR", "g", "c", 2147483647, 0, 1, 1), { code: "CLRS_GUI_INVALID_ARGUMENT" });
-    call("CONTENER", "s", "c"); // El rechazo previo no dejó un padre lógico fantasma.
+    call("ContenedorDesplazable", "s"); call("Cuadricula", "g"); call("Caja", "c", "vertical", 0);
+    call("Establecer", "s", "ancho_contenido_maximo", 100);
+    assert.throws(() => call("Establecer", "s", "ancho_contenido_minimo", 200), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
+    assert.equal(call("Obtener", "s", "ancho_contenido_minimo"), -1);
+    call("Establecer", "s", "ancho_contenido_minimo", 50);
+    assert.throws(() => call("Establecer", "s", "ancho_contenido_maximo", 30), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
+    call("Establecer", "s", "ancho_contenido_maximo", -1);
+    assert.throws(() => call("Colocar", "g", "c", 2147483647, 0, 1, 1), { code: "CLRS_GUI_INVALID_ARGUMENT" });
+    call("Contener", "s", "c"); // El rechazo previo no dejó un padre lógico fantasma.
 });
 
 test("GUI base: fallo de bootstrap usa el canal público sin exponer el binding", async () => {

@@ -169,7 +169,7 @@ const KNOWN_FUNCTIONS = new Set([
     "sqrt",
     "floor",
     "ceil",
-    "PISO",
+    "Piso",
     "TECHO",
     "abs",
     "min",
@@ -545,7 +545,7 @@ function evaluateCall(node, variables) {
         case "max":
             return Math.max(...values);
         default:
-            // floor, ceil, PISO, TECHO y abs conservan el orden.
+            // floor, ceil, Piso, TECHO y abs conservan el orden.
             return values[0];
     }
 }

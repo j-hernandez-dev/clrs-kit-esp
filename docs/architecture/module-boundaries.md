@@ -57,6 +57,14 @@ pueden depender de IO o lanzadores. El módulo existente de probe GTK se usa
 en el ensamblado únicamente como fuente serializable; sus operaciones
 nativas las ejecuta el hijo, no el generador.
 
+Los nombres públicos de la biblioteca estándar, de la GUI y de la función
+principal viven sólo en `src/standard-library/LibraryNames.js`. Es una hoja
+sin dependencias: el compilador, el análisis, el diagrama, los errores y
+BROKER95 lo importan en lugar de escribir esos nombres como texto, y el
+informe de costo puede consumirlo como valor. El runtime GUI serializado
+lo recibe declarado en su fuente con el mismo identificador,
+`GuiFunctionName`.
+
 El catálogo GUI vive en `src/standard-library/gui/`; el runtime Node vive en
 `src/runtime/gui/`. Sólo la infraestructura GUI puede acceder al probe desde
 infraestructura. La API compartida de trazas y el navegador no pueden importar

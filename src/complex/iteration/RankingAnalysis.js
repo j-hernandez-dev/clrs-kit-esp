@@ -14,13 +14,14 @@ import {
     symbolAffine,
     toAffine
 } from "../scenario/FactContext.js";
+import { StandardFunctionName as S, isLengthSymbol } from "../../standard-library/LibraryNames.js";
 
 /**
  * Funciones de rango para ciclos `mientras` con varios caminos.
  *
  * Cada camino del cuerpo se ejecuta simbólicamente: el valor de cada
  * variable es un intervalo de expresiones afines en los valores al inicio de
- * la vuelta (`PISO` se aproxima por abajo con su error de redondeo). Las
+ * la vuelta (`Piso` se aproxima por abajo con su error de redondeo). Las
  * medidas candidatas salen de la guarda: para cada átomo afín `a < b`, la
  * holgura `b - a` (que vale al menos 1 mientras el átomo se cumple, si los
  * valores son enteros), la suma de todas las holguras y, para variables que
@@ -833,7 +834,7 @@ function preAffine(node) {
     return {
         coefficients: Object.fromEntries(
             Object.entries(affine.coefficients).map(([name, value]) => [
-                name.startsWith("LONG(") ? name : PRE + name,
+                isLengthSymbol(name) ? name : PRE + name,
                 value
             ])
         ),
@@ -1054,13 +1055,13 @@ function evaluate(node, state) {
             const argument = node.arguments?.[0];
 
             if (
-                name === "LONG" &&
+                name === S.LENGTH &&
                 argument?.type === NodeTypes.IDENTIFIER
             ) {
                 return exact(symbolAffine(lengthSymbol(argument.name)));
             }
 
-            if (name === "PISO" && node.arguments?.length === 1) {
+            if (name === S.FLOOR && node.arguments?.length === 1) {
                 const value = evaluate(argument, state);
 
                 if (value?.lo == null || value.hi == null) {
@@ -1122,7 +1123,7 @@ function evaluate(node, state) {
     }
 }
 
-const ROUNDING_CALLS = new Set(["PISO", "TECHO", "REDONDEA"]);
+const ROUNDING_CALLS = new Set([S.FLOOR, "TECHO", S.ROUND]);
 
 function isIntegral(node) {
     switch (node?.type) {
@@ -1130,7 +1131,7 @@ function isIntegral(node) {
             return Number.isInteger(Number(node.value));
         case NodeTypes.FUNCTION_CALL:
             return ROUNDING_CALLS.has(node.identifier?.name) ||
-                node.identifier?.name === "LONG";
+                node.identifier?.name === S.LENGTH;
         case NodeTypes.BINARY_EXPRESSION:
             return node.operator !== "/" &&
                 isIntegral(node.left) &&
@@ -1152,7 +1153,7 @@ function scaleInterval(value, factor) {
 }
 
 /**
- * `PISO(x) ≥ x - e`: si `d·x` tiene coeficientes enteros, `e = (d - 1)/d`.
+ * `Piso(x) ≥ x - e`: si `d·x` tiene coeficientes enteros, `e = (d - 1)/d`.
  */
 function floorError(affine) {
     const values = [affine.constant, ...Object.values(affine.coefficients)];
@@ -1361,7 +1362,7 @@ function writtenArrays(node) {
 
         if (
             value.type === NodeTypes.FUNCTION_CALL &&
-            value.identifier?.name !== "LONG"
+            value.identifier?.name !== S.LENGTH
         ) {
             for (const argument of value.arguments ?? []) {
                 if (argument?.type === NodeTypes.IDENTIFIER) {
@@ -1389,7 +1390,7 @@ function integralMeasure(measure, entryValue) {
         switch (value?.kind) {
             case "constant": return Number.isSafeInteger(value.value);
             case "symbol": return true;
-            case "call": return value.name === "LONG" || ROUNDING_CALLS.has(value.name);
+            case "call": return value.name === S.LENGTH || ROUNDING_CALLS.has(value.name);
             case "sum": return value.terms.every(integral);
             case "difference": return integral(value.left) && integral(value.right);
             case "product": return value.factors.every(integral);
@@ -1415,8 +1416,8 @@ function composable(node, changedNames) {
     }
     if (node.type === NodeTypes.FUNCTION_CALL) {
         const name = node.identifier?.name;
-        if (name !== "PISO" && name !== "LONG") return false;
-        if (name === "LONG" && changedNames.has(node.arguments?.[0]?.name)) return false;
+        if (name !== S.FLOOR && name !== S.LENGTH) return false;
+        if (name === S.LENGTH && changedNames.has(node.arguments?.[0]?.name)) return false;
     }
     return Object.entries(node).every(([key, child]) =>
         key === "location" || child?.type !== NodeTypes.WHILE_STATEMENT &&

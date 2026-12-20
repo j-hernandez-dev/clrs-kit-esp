@@ -4,7 +4,7 @@ import { CELL_COUNT, ROW_WIDTH, cellTotal, rowMeasures } from "../algebra/Struct
 
 const zero = node => node.kind === "constant" && node.value === 0;
 
-// Σ (a + b·anchoFila(M,i)) = a·LONG(M) + b·celdas(M). No se
+// Σ (a + b·anchoFila(M,i)) = a·Longitud(M) + b·celdas(M). No se
 // intercambia la suma con potencias, mínimos ni con productos de dos
 // términos variables. Una fila vacía aún aporta el trabajo fijo a.
 export function sumRowWork({ lower, upper, step, term, index }, containsIndex, simplify) {

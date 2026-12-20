@@ -3,6 +3,7 @@ import { expressionSymbols } from "../algebra/CostExpressionSymbols.js";
 import { MAX_POWER, powerSum } from "../summation/PowerSums.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
+import { StandardFunctionName as S, lengthSymbol, isLengthSymbol, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
 
 /**
  * Formas cerradas de sumatorias polinómicas.
@@ -22,7 +23,7 @@ import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
  * simbólicas (c) valen 1. Eliminar redondeos sólo es exacto si el
  * polinomio interior ya toma valores enteros.
  */
-const ROUNDING = new Set(["PISO", "TECHO", "floor", "ceil"]);
+const ROUNDING = new Set([S.FLOOR, "TECHO", "floor", "ceil"]);
 
 /**
  * Símbolos libres (sin los índices que liga cada sumatoria interna). Sólo
@@ -93,7 +94,7 @@ function roundPolynomial(inner, operation, scope) {
     const fractional = [...inner].filter(([key, value]) => key !== "" && !Number.isSafeInteger(value));
     if (!fractional.length) {
         const offset = inner.get("") ?? 0;
-        const round = operation === "PISO" || operation === "floor" ? Math.floor : Math.ceil;
+        const round = operation === S.FLOOR || operation === "floor" ? Math.floor : Math.ceil;
         return add(inner, constant(round(offset) - offset));
     }
     if (fractional.length !== 1) fail();
@@ -175,8 +176,8 @@ function toPolynomial(node, scope, basis) {
             return result;
         }
         case CostExpressionKind.CALL:
-            if (node.name === "LONG") {
-                const name = `LONG(${node.args.map(describe).join(", ")})`;
+            if (node.name === S.LENGTH) {
+                const name = lengthSymbol(node.args.map(describe).join(", "));
                 return basis.name === name ? basis.size : variable(name);
             }
 
@@ -615,8 +616,8 @@ function fromPolynomial(polynomial) {
     const terms = [...polynomial].map(([key, coefficient]) => {
         const powers = parseMonomial(key);
         const factors = Object.entries(powers).map(([name, power]) => {
-            const base = name.startsWith("LONG(")
-                ? Cost.call("LONG", [Cost.symbol(name.slice(5, -1))])
+            const base = isLengthSymbol(name)
+                ? Cost.call(S.LENGTH, [Cost.symbol(lengthSymbolTarget(name))])
                 : Cost.symbol(name);
 
             return power === 1 ? base : Cost.power(base, Cost.constant(power));

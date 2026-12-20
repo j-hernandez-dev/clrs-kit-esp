@@ -104,7 +104,7 @@ test("actualiza la ruta después de guardar un documento Untitled", async () => 
         uri: {
             fsPath: "C:\\proyecto\\programa.clrs"
         },
-        getText: () => "PRINCIPAL()",
+        getText: () => "Principal()",
         save: async () => true
     };
     const vscode = {
@@ -135,7 +135,7 @@ test("actualiza la ruta después de guardar un documento Untitled", async () => 
         isUntitled: true,
         version: 1,
         uri: { fsPath: "Untitled-1" },
-        getText: () => "PRINCIPAL()",
+        getText: () => "Principal()",
         async save() {
             const editor = {
                 document: savedDocument

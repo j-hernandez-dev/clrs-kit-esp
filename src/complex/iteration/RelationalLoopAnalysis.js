@@ -7,6 +7,7 @@ import {
 import {
     simplifyCostExpression
 } from "../algebra/CostExpressionSimplifier.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 export const RelationalLoopKind =
     Object.freeze({
@@ -272,7 +273,7 @@ function midpointExpression(expression, left, right) {
 
     if (
         call?.type !== NodeTypes.FUNCTION_CALL ||
-        call.identifier?.name !== "PISO" ||
+        call.identifier?.name !== S.FLOOR ||
         call.arguments?.length !== 1
     ) {
         return false;

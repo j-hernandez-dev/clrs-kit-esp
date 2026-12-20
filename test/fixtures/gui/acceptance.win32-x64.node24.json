@@ -129,11 +129,11 @@
       "schemaResolved": true,
       "realDialogsCreated": 8,
       "checks": [
-        "ABRIR_ARCHIVO",
-        "ABRIR_ARCHIVOS",
-        "GUARDAR_ARCHIVO",
-        "ELEGIR_CARPETA",
-        "ELEGIR_CARPETAS",
+        "AbrirArchivo",
+        "AbrirArchivos",
+        "GuardarArchivo",
+        "ElegirCarpeta",
+        "ElegirCarpetas",
         "dispose-cancels-pending-dialog"
       ],
       "selectionOfRealPathVerified": false

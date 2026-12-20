@@ -2,6 +2,7 @@ import {
     requireObject,
     requirePort
 } from "../../src/api/shared/application.js";
+import { withoutShadowMark } from "../../src/api/host/analysis.js";
 
 export class CLRSCodeLensProvider {
 
@@ -119,8 +120,10 @@ export class CLRSCodeLensProvider {
                     this.createLens(
                         node.location
                             .startLine - 1,
-                        node.functionCostSummary
-                            ?.name ?? null
+                        withoutShadowMark(
+                            node.functionCostSummary
+                                ?.name ?? null
+                        )
                     )
                 );
             }

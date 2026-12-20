@@ -28,6 +28,7 @@ import {
     StandardLibrarySymbolicEffect,
     getStandardLibraryDefinition
 } from "../../standard-library/StandardLibraryCatalog.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 const POSITIVITY_ASSUMPTION =
     "Los valores inicial y límite son positivos.";
@@ -241,7 +242,7 @@ function analyzePiecewiseAdditive({
 
     const distance =
         simplifyCostExpression(
-            Cost.call("ABS", [
+            Cost.call(S.ABSOLUTE, [
                 Cost.difference(
                     start,
                     bound
@@ -582,7 +583,7 @@ function analyzeMultiplicative({
 }
 
 /**
- * Progresión con PISO o REDONDEA: los valores son enteros y la terminación se
+ * Progresión con Piso o Redondear: los valores son enteros y la terminación se
  * decide con aritmética exacta (`IntegerProgression.js`), para uno o varios
  * caminos que actualizan la variable de control.
  */
@@ -891,7 +892,7 @@ function analyzeNonPositiveMultiplicative(context) {
             return createUnknownIteration(
                 node,
                 "CLRS_ITERATION_LIMIT_UNREACHABLE",
-                "Sin redondeo, la variable se acerca a 0 sin alcanzarlo: con aritmética real el ciclo no termina y en el programa sólo terminaría por el límite de precisión del punto flotante. Usa PISO para trabajar con enteros.",
+                `Sin redondeo, la variable se acerca a 0 sin alcanzarlo: con aritmética real el ciclo no termina y en el programa sólo terminaría por el límite de precisión del punto flotante. Usa ${S.FLOOR} para trabajar con enteros.`,
                 variable
             );
         }

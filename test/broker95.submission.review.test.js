@@ -28,7 +28,7 @@ import {
 } from "../src/broker95/index.js";
 
 const SOURCE = [
-    "PRINCIPAL()",
+    "Principal()",
     "    escribir 1"
 ].join("\n");
 
@@ -908,7 +908,7 @@ function reviewOutput() {
         findings: [{
             severity: "important",
             criterion: "F-COR",
-            location: "función PRINCIPAL",
+            location: "función Principal",
             problem:
                 "La salida observada no coincide con el comportamiento solicitado.",
             evidence:

@@ -31,7 +31,7 @@ const SOURCE = [
     "        retornar PAR(n - 1)",
     "    retornar FALSO",
     "USA(q)",
-    "    longitud = LONG(q)",
+    "    longitud = Longitud(q)",
     "    retornar BASE(q) + PAR(q)"
 ].join("\n");
 
@@ -147,7 +147,7 @@ test("deriva llamadas resueltas sin activar el análisis de costo", () => {
     );
     assert.equal(
         graph.edges.some(
-            edge => edge.calleeName === "LONG"
+            edge => edge.calleeName === "Longitud"
         ),
         false
     );
@@ -213,14 +213,14 @@ test("registra llamadas anidadas en arreglos literales con sus ubicaciones", () 
     const sourceCode = [
         "DUPLICA(valor)",
         "    retornar valor * 2",
-        "PRINCIPAL()",
+        "Principal()",
         "    datos = [DUPLICA(1), [DUPLICA(2)]]"
     ].join("\n");
     const graph = getSemanticCallGraph(
         analyzeSource(sourceCode)
     );
     const calls = graph.outgoing(
-        "PRINCIPAL"
+        "Principal"
     );
 
     assert.deepEqual(

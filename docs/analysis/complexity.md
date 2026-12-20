@@ -86,9 +86,9 @@ Además, **quien llama hereda la certeza del llamado** (`boundByCallees`, en `Co
 
 El mínimo sintáctico de cada `si` no es una cota sólida del mejor caso: puede elegir una rama que ninguna entrada toma (`si P[i]` en la criba de Eratóstenes, donde `P` lo calcula el algoritmo). Para las funciones no recursivas, el mejor y el peor caso se acotan con **entradas testigo** ([`InputWitness.js`](../../src/complex/scenario/InputWitness.js)) y **cotas de ejecución** ([`ExecutionBounds.js`](../../src/complex/scenario/ExecutionBounds.js)):
 
-- **Valores controlables.** Los elementos de los arreglos de entrada y las variables o arreglos locales que sólo reciben copias de ellos forman el *pool*. Un arreglo pasado a otra función (salvo `LONG`) queda fuera. Los escalares libres son parámetros que sólo se comparan con el pool, y las banderas libres, parámetros que sólo se usan como condición. Entre los demás, un parámetro es una medida de entrada sólo si actúa como tamaño: aparece en la guarda o los límites de un ciclo, en los argumentos de una llamada (también la recursiva) o en una variable que llega a ellos. Los que no (`si x > 0`) son parámetros de valor: no definen dimensiones independientes.
+- **Valores controlables.** Los elementos de los arreglos de entrada y las variables o arreglos locales que sólo reciben copias de ellos forman el *pool*. Un arreglo pasado a otra función (salvo `Longitud`) queda fuera. Los escalares libres son parámetros que sólo se comparan con el pool, y las banderas libres, parámetros que sólo se usan como condición. Entre los demás, un parámetro es una medida de entrada sólo si actúa como tamaño: aparece en la guarda o los límites de un ciclo, en los argumentos de una llamada (también la recursiva) o en una variable que llega a ellos. Los que no (`si x > 0`) son parámetros de valor: no definen dimensiones independientes.
 - **Testigos constantes.** Cada uno asigna al pool una constante mayor o menor que todo literal, a los escalares libres y a los parámetros de valor el mismo valor, uno más o uno menos, y a las banderas VERDAD o FALSO. Como la función sólo copia esos valores, cada comparación entre ellos tiene el mismo resultado en toda la ejecución. Las comparaciones entre medidas se deciden a escala (`n > 0` es verdadera para entradas grandes) y cualquier otra queda abierta.
-- **Familias simbólicas.** [`SymbolicWitness.js`](../../src/complex/scenario/SymbolicWitness.js) propone asignaciones compatibles con las comparaciones, por ejemplo `a = -1, b = 0, c = 1` para `a < b y b < c`, o `x = LONG(A) - 1`. Un arreglo estable puede seguir una regla como `A[k] = 2·k`. El análisis vuelve a evaluar las guardas con una sola asignación por recorrido. Si no demuestra la comparación, conserva las dos posibilidades.
+- **Familias simbólicas.** [`SymbolicWitness.js`](../../src/complex/scenario/SymbolicWitness.js) propone asignaciones compatibles con las comparaciones, por ejemplo `a = -1, b = 0, c = 1` para `a < b y b < c`, o `x = Longitud(A) - 1`. Un arreglo estable puede seguir una regla como `A[k] = 2·k`. El análisis vuelve a evaluar las guardas con una sola asignación por recorrido. Si no demuestra la comparación, conserva las dos posibilidades.
 - **Cotas por oráculo.** Para cada testigo, y para un oráculo sin testigo, cada nodo conserva un costo mínimo (`low`), uno máximo (`high`) y si sale de la función. Las ramas abiertas toman el mínimo o el máximo y las decididas, sólo la suya. Un ciclo cuya guarda es falsa al entrar no itera. Un ciclo con bandera (`mientras cambio`, con `cambio = FALSO` al inicio del cuerpo) hace una sola vuelta si el testigo descarta toda rama que la reactiva. Lo que sigue a una salida segura no se ejecuta.
 - **Guardas compuestas.** En `mientras a y b`, si un átomo como guarda única tiene un número de iteraciones demostrado, el ciclo itera a lo sumo esa cantidad (`analyzeConjunction`). Bajo un testigo que hace verdaderos los demás átomos, itera exactamente esa cantidad; si alguno es falso, no itera.
 - **Conclusiones** (`boundByWitnesses`). El mejor caso es el costo del testigo más barato (`boundedBest`, que reemplaza al mínimo sintáctico en el resumen de la función). Es Θ cuando la cota inferior de toda ejecución (`boundedLower`) alcanza su orden. Si no tiene un orden conocido, se comunica esa cota inferior (Ω). El peor caso pasa a Θ cuando el costo mínimo de algún testigo alcanza su cota superior.
@@ -102,10 +102,10 @@ Los testigos constantes no producen comparaciones estrictas verdaderas entre ele
 
 El **contexto de hechos** ([`FactContext.js`](../../src/complex/scenario/FactContext.js)) se propaga en orden de ejecución ([`FactTransfer.js`](../../src/complex/scenario/FactTransfer.js)) y guarda:
 
-- definiciones afines, como `n = LONG(A)` o, al entrar a un `para`, `i = 0`;
+- definiciones afines, como `n = Longitud(A)` o, al entrar a un `para`, `i = 0`;
 - desigualdades: la guarda de cada ciclo al inicio de su cuerpo, la condición de un `si` en su rama verdadera y las negaciones de las anteriores en las demás;
 - orígenes de escalares: después de `clave = A[j]`, el origen de `clave` es `j`;
-- regiones de arreglos: `∀x ∈ [desde, hasta]: bajo(x) ≤ origen(A[x]) ≤ alto(x)`. Al empezar la función cada arreglo ordenable cumple la identidad en `[0, LONG(A) - 1]`.
+- regiones de arreglos: `∀x ∈ [desde, hasta]: bajo(x) ≤ origen(A[x]) ≤ alto(x)`. Al empezar la función cada arreglo ordenable cumple la identidad en `[0, Longitud(A) - 1]`.
 
 Una escritura `A[t] = v` conserva una región si `t` queda fuera de ella o si el origen de `v` respeta sus cotas en `t`; si no, recorta el extremo sobrescrito o descarta la región cuando no puede aislarlo. Una asignación invertible (`i = i - 1`) reescribe los hechos sobre `i` en vez de olvidarlos. Al final de un `si` se conservan los hechos que todas las ramas implican.
 
@@ -120,7 +120,7 @@ El **invariante de cada ciclo** se infiere al estilo Houdini. Los candidatos son
 
 Se descarta todo candidato que una vuelta no preserva hasta llegar a un punto fijo. Los invariantes se memorizan por ciclo y contexto de entrada. Las plantillas escalares adicionales y las regiones tienen presupuestos separados. El informe sólo descarta una rama por un invariante si lo demuestra sin hipótesis de crecimiento de la entrada. La prueba de terminación es independiente.
 
-En el ordenamiento por inserción, el invariante del ciclo externo es «`[0, j - 1]` guarda orígenes en `[0, j - 1]` y `[j, LONG(A) - 1]` conserva la identidad». En el ciclo interno, `A[i]` (con `0 ≤ i ≤ j - 1`) tiene origen menor que `j = origen(clave)`. Con el testigo descendente, `A[i] > clave` vale en todo el ciclo interno, que hace exactamente `j` vueltas: el peor caso es Θ(n²).
+En el ordenamiento por inserción, el invariante del ciclo externo es «`[0, j - 1]` guarda orígenes en `[0, j - 1]` y `[j, Longitud(A) - 1]` conserva la identidad». En el ciclo interno, `A[i]` (con `0 ≤ i ≤ j - 1`) tiene origen menor que `j = origen(clave)`. Con el testigo descendente, `A[i] > clave` vale en todo el ciclo interno, que hace exactamente `j` vueltas: el peor caso es Θ(n²).
 
 El mismo razonamiento cubre una frontera desplazada en una posición y un valor transportado por intercambios sucesivos. Al escribir en un extremo, el intervalo restante sigue intacto. La celda escrita sólo recibe un origen exacto si se demuestra que sus dos cotas coinciden. Las regiones propuestas deben valer al entrar y mantenerse al repetir el ciclo.
 
@@ -134,7 +134,7 @@ El peor caso de la burbuja con bandera sigue sin determinarse. Acotar el número
 
 ### Funciones de rango, valores de salida y medidas de segmento
 
-Cuando el análisis estructural no reconoce un ciclo `mientras`, [`RankingAnalysis.js`](../../src/complex/iteration/RankingAnalysis.js) busca una **función de rango**. Cada camino del cuerpo se ejecuta simbólicamente con intervalos de expresiones afines; `PISO` se aproxima con su error de redondeo. Las medidas candidatas salen de la guarda: la holgura de cada átomo afín (`b - a` para `a < b`, que vale al menos 1 mientras se cumple) y la suma de todas. Una medida acota las iteraciones si en todo camino que continúa:
+Cuando el análisis estructural no reconoce un ciclo `mientras`, [`RankingAnalysis.js`](../../src/complex/iteration/RankingAnalysis.js) busca una **función de rango**. Cada camino del cuerpo se ejecuta simbólicamente con intervalos de expresiones afines; `Piso` se aproxima con su error de redondeo. Las medidas candidatas salen de la guarda: la holgura de cada átomo afín (`b - a` para `a < b`, que vale al menos 1 mientras se cumple) y la suma de todas. Una medida acota las iteraciones si en todo camino que continúa:
 
 - baja al menos 1 (aditiva): a lo más `M₀` vueltas. Así se acota la escalera, cuya medida es `(n - i) + (j + 1)`;
 - queda en a lo más la mitad: a lo más `⌈log₂(M₀ + 1)⌉` vueltas. Así se acotan las búsquedas binarias, incluso con salida temprana o con `sino si`;
@@ -160,7 +160,7 @@ El peor caso del montículo queda en O(n log n): su cota inferior necesita un te
 
 Un ciclo anidado se resume con una sumatoria sobre las vueltas del externo. El simplificador usa `i = a + ht` y el número efectivo de términos para cerrar polinomios de grado hasta seis con inicio entero constante y paso entero positivo. El cierre no captura los símbolos libres al sustituir parámetros.
 
-[`AsymptoticSummation.js`](../../src/complex/asymptotic/AsymptoticSummation.js) intenta primero reconocer una suma completa de cocientes sobre un rango positivo (`Σ log(n/i) = Θ(n)`, `Σ PISO(n/i) = Θ(n log n)` para `i = 1…n`). Después prueba:
+[`AsymptoticSummation.js`](../../src/complex/asymptotic/AsymptoticSummation.js) intenta primero reconocer una suma completa de cocientes sobre un rango positivo (`Σ log(n/i) = Θ(n)`, `Σ Piso(n/i) = Θ(n log n)` para `i = 1…n`). Después prueba:
 
 1. **Familias de un índice** con límite `n^α`: para `a > −1`, Σ i^a log^b i = Θ(n^{α(a+1)} log^b n). En el umbral armónico, Σ 1/i = Θ(log n) y Σ 1/(i log i) desde 2 es Θ(log log n). Las geométricas crecientes conservan el exponente del límite real y los pesos polinómicos. También se reconocen límites logarítmicos simples y geométricas convergentes.
 2. **Forma cerrada exacta** ([`SummationClosedForm.js`](../../src/complex/asymptotic/SummationClosedForm.js)): un término polinómico en índices y medidas se reduce con las sumas de Faulhaber (`Σ_{j=a}^{b} j^k = S_k(b) - S_k(a - 1)`). Así se cierran los rangos que dependen del índice externo (`j = i + 1 … n`): los tríos ordenados son `n(n - 1)(n - 2)/6`. La fórmula sólo se usa si los extremos son enteros y la longitud de cada rango es no negativa. Para sustituir `max(0, L)` por `L` se demuestra que `L ≥ 0` en la región de índices. Además, los símbolos libres deben ser medidas: un índice externo o una variable local no crecen necesariamente con la entrada. Si hay redondeos lineales de una medida, el análisis puede demostrar el mismo orden en todas las clases de residuos de periodo 2–8 sin afirmar una igualdad polinómica.
@@ -199,7 +199,7 @@ En cada llamada, el resumen semántico instancia las cotas con los argumentos y 
 
 La medida de una recursión acepta argumentos con valores acotados si en cada esquina baja al menos 1 o queda en una constante de caso base. Así se demuestra la **terminación de quicksort**: `QUICKSORT(A, p, q - 1)` y `QUICKSORT(A, q + 1, r)` tienen medida entre 0 y `r - p`. La relación resultante («bounded») no es un decremento exacto: tratarla como `T(n - 1)` daría una cota exponencial inútil. `T(n) = T(k) + T(n - 1 - k) + Θ(n)` sobre todas las particiones se acota con el pivote libre (ver «Recursiones»).
 
-**Efectos de tamaño** ([`SizeEffects.js`](../../src/complex/function-semantics/SizeEffects.js)): una función conserva las longitudes de sus arreglos si no los reasigna como un todo ni los lee con `leer`, y si sólo los pasa a funciones que también las conservan (mayor punto fijo). Una llamada a ella ya no invalida hechos como `n = LONG(A)`, aunque sí las regiones de orígenes de los arreglos cuyos elementos puede escribir. Las escrituras de elementos, que pueden alargar un arreglo, se tratan aparte (ver «Escrituras que alargan un arreglo»).
+**Efectos de tamaño** ([`SizeEffects.js`](../../src/complex/function-semantics/SizeEffects.js)): una función conserva las longitudes de sus arreglos si no los reasigna como un todo ni los lee con `leer`, y si sólo los pasa a funciones que también las conservan (mayor punto fijo). Una llamada a ella ya no invalida hechos como `n = Longitud(A)`, aunque sí las regiones de orígenes de los arreglos cuyos elementos puede escribir. Las escrituras de elementos, que pueden alargar un arreglo, se tratan aparte (ver «Escrituras que alargan un arreglo»).
 
 Una lectura (`leer x`) invalida los hechos sobre `x` en el contexto de hechos, los testigos y las funciones de rango.
 
@@ -225,13 +225,13 @@ Quedan fuera:
 
 Son formas frecuentes en el código de los cursos que antes quedaban sin determinar.
 
-**Lo que falta de un arreglo** ([`RecurrenceInputAnalysisService.js`](../../src/complex/recurrence/RecurrenceInputAnalysisService.js)). `F(A, i + 1)` hasta `i >= LONG(A)` tiene medida `LONG(A) - i`. En las formas afines de la recursión, `LONG(A)` es un símbolo más, y una llamada lo traslada si pasa un arreglo con nombre en la misma posición. Sólo vale si A conserva su longitud durante la función: no se reasigna, sólo pasa a funciones que conservan longitudes, y toda escritura de sus elementos queda dentro del arreglo sin obligaciones para quien llama (`arrayEffects`). Si no (`A[LONG(A)] = 0` antes de llamarse), la recursión puede no terminar y no hay medida. A escala se supone `i < LONG(A)`, como `r - p ≥ 1` en un intervalo.
+**Lo que falta de un arreglo** ([`RecurrenceInputAnalysisService.js`](../../src/complex/recurrence/RecurrenceInputAnalysisService.js)). `F(A, i + 1)` hasta `i >= Longitud(A)` tiene medida `Longitud(A) - i`. En las formas afines de la recursión, `Longitud(A)` es un símbolo más, y una llamada lo traslada si pasa un arreglo con nombre en la misma posición. Sólo vale si A conserva su longitud durante la función: no se reasigna, sólo pasa a funciones que conservan longitudes, y toda escritura de sus elementos queda dentro del arreglo sin obligaciones para quien llama (`arrayEffects`). Si no (`A[Longitud(A)] = 0` antes de llamarse), la recursión puede no terminar y no hay medida. A escala se supone `i < Longitud(A)`, como `r - p ≥ 1` en un intervalo.
 
 **Intervalos en los dos sentidos.** `F(A, n, i)` con `i + 1` usa la medida `n - i + 1` aunque `n` vaya antes que `i`. Un arreglo nunca es extremo de un intervalo. Las medidas nuevas (intervalo invertido, longitud, crecimiento) sólo se adoptan si con ellas se demuestra la terminación; si ninguna lo logra, se conserva la elección y el diagnóstico de antes. Además, una comparación de datos (`A[i] != A[j]`) ya no se toma como una condición sobre la medida aunque sus índices sean símbolos de la medida. Así se resuelve el palíndromo recursivo `F(A, i + 1, j - 1)`.
 
 **Índice que crece hasta una cota** ([`IndexGrowthMeasure.js`](../../src/complex/recurrence/IndexGrowthMeasure.js)). En el hundimiento recursivo la llamada es `F(A, m, n)` con `m ∈ {2i + 1, 2i + 2}` y `m < n`, pero las alternativas de `m` pierden qué guarda acompaña a cada valor. Por eso cada camino hasta la llamada se vuelve a recorrer con sus decisiones; un camino cuyas guardas se contradicen (`m != i` con `m = i`) no llega. En cada camino que llega:
 
-- la cota (un parámetro, o `LONG(A)` de un arreglo de longitud estable) pasa sin cambios;
+- la cota (un parámetro, o `Longitud(A)` de un arreglo de longitud estable) pasa sin cambios;
 - el índice pasa como `αi + β`, con `c = min(α, β + 1) > 1`;
 - las restricciones del camino implican que el nuevo índice queda por debajo de la cota.
 
@@ -288,21 +288,21 @@ función. Cada uno describe una misma entrada durante toda la ejecución.
 - **Programación dinámica.** Para una tabla inicializada de 0 a W con
   n filas de trabajo, el intervalo de `W` a `P[i]` puede estar vacío.
   La familia `P[i] = W + 1` demuestra el mejor caso Θ(n + W). Una guarda
-  `P[i] >= 0` o el recorte `MAX(0, P[i])` demuestra el techo de W + 1
+  `P[i] >= 0` o el recorte `Maximo(0, P[i])` demuestra el techo de W + 1
   estados por fila y con pesos unitarios se alcanza Θ(n·W).
 - **Estructuras irregulares.** En un recorrido completo de tres niveles se
-  suman `LONG(M)`, `celdas(M)` y `celdas(M, 3)`. Son medidas internas del
+  suman `Longitud(M)`, `celdas(M)` y `celdas(M, 3)`. Son medidas internas del
   informe. El trabajo de visitar filas vacías no desaparece. Se conserva
   esta información al escribir en una tabla local independiente, no cuando
   una fila compartida puede crecer.
 
 ### Álgebra asintótica: condiciones a escala, logaritmos iterados, redondeos y forma en línea
 
-**Condiciones de dominio a escala** ([`AsymptoticCondition.js`](../../src/complex/asymptotic/AsymptoticCondition.js)). Transformar `log x` u otras formas exige que `x > 1`, `x ≥ 0` o `x ≠ 0` a partir de algún tamaño. Si `x` sólo mide entradas y crece sin cota cuando las medidas crecen a la vez, la condición vale a escala. Es la misma semántica con la que se afirma el orden: Θ(log n) habla de `n` grande. Así, `n > 1`, `LONG(A) + 1 > 1` o `0.5n + 1 > 1` ya no condicionan el resultado.
+**Condiciones de dominio a escala** ([`AsymptoticCondition.js`](../../src/complex/asymptotic/AsymptoticCondition.js)). Transformar `log x` u otras formas exige que `x > 1`, `x ≥ 0` o `x ≠ 0` a partir de algún tamaño. Si `x` sólo mide entradas y crece sin cota cuando las medidas crecen a la vez, la condición vale a escala. Es la misma semántica con la que se afirma el orden: Θ(log n) habla de `n` grande. Así, `n > 1`, `Longitud(A) + 1 > 1` o `0.5n + 1 > 1` ya no condicionan el resultado.
 
 La regla es estrecha:
 
-- Sólo cuentan como medidas los parámetros de la función (`scaleFunctionSymbols`) y los tamaños de sus arreglos (`LONG(A)`). Un costo que depende de una variable local sin valor conocido (un valor leído con `leer k`) no tiene orden (ver «Variables locales sin valor conocido»).
+- Sólo cuentan como medidas los parámetros de la función (`scaleFunctionSymbols`) y los tamaños de sus arreglos (`Longitud(A)`). Un costo que depende de una variable local sin valor conocido (un valor leído con `leer k`) no tiene orden (ver «Variables locales sin valor conocido»).
 - El orden de `x` debe ser ajustado (o una cota inferior), con signo no negativo, y tener un término que crezca: todos los exponentes ≥ 0 y alguno positivo.
 - No se descargan segmentos (`n - m`), cocientes entre medidas (`n/m`) ni nada que tenga exponentes negativos: con medidas que crecen a la vez, pueden quedar acotados.
 - Tampoco se descarga una condición sobre un índice de sumatoria (`log i > 1` dentro de Σ_i), aunque el índice tenga el nombre de un parámetro.
@@ -314,11 +314,11 @@ La regla es estrecha:
 - El logaritmo de un término sube un nivel desde el primer exponente no nulo: `log(n / log n) = Θ(log n)` y `log(log n · log m) = Θ(log log n + log log m)`. Si ese exponente es negativo, sólo queda una cota superior.
 - Σ i^a log^b i (log log i)^c = Θ(n^{a+1} log^b n (log log n)^c) con `a > -1` y `c ≥ 0`, siempre que el límite inferior deje definido el logaritmo iterado.
 
-**Redondeos** ([`ExitValueElimination.js`](../../src/complex/asymptotic/ExitValueElimination.js)). `PISO(x)` está en `[x - 1, x]` y `REDONDEA(x)` en `[x - 1/2, x + 1/2]`. Las cancelaciones entre un valor y su redondeo se deciden en las esquinas de esa caja, como los valores de salida de los ciclos. Por ejemplo, `n - PISO(n/2)` es Θ(n), mientras que `n - 2·PISO(n/2)` (que vale 0 para `n` par) es sólo O(1). Redondear un argumento que no crece (`PISO(1/n)`) puede dar 0, así que deja una cota superior.
+**Redondeos** ([`ExitValueElimination.js`](../../src/complex/asymptotic/ExitValueElimination.js)). `Piso(x)` está en `[x - 1, x]` y `Redondear(x)` en `[x - 1/2, x + 1/2]`. Las cancelaciones entre un valor y su redondeo se deciden en las esquinas de esa caja, como los valores de salida de los ciclos. Por ejemplo, `n - Piso(n/2)` es Θ(n), mientras que `n - 2·Piso(n/2)` (que vale 0 para `n` par) es sólo O(1). Redondear un argumento que no crece (`Piso(1/n)`) puede dar 0, así que deja una cota superior.
 
 La comprobación de esquinas, también para los valores de salida, no se conforma con que todas tengan el mismo orden: cada una debe ser ajustada y no negativa. Si el orden es constante, cada esquina debe ser además una constante positiva, porque el clasificador también llama Θ(1) al 0.
 
-**Medidas independientes.** No se supone `n = m`. Por ejemplo, `2^n + m` conserva las dos contribuciones y `n² + nm + m²` se reduce a Θ(n² + m²). El mínimo de monomios positivos incomparables se representa como tal: `MIN(n, m)` da Θ(min(n,m)) sin condiciones, y `MAX(n, m)` da Θ(n + m). Un contador ascendente con `i < n y i < m` usa el mínimo cuando ambos límites son estables. Para una alternativa compuesta no representable, como `MIN(n, m + k)`, puede conservarse una región explícita: Θ(n) si `k + m - n >= 0`.
+**Medidas independientes.** No se supone `n = m`. Por ejemplo, `2^n + m` conserva las dos contribuciones y `n² + nm + m²` se reduce a Θ(n² + m²). El mínimo de monomios positivos incomparables se representa como tal: `Minimo(n, m)` da Θ(min(n,m)) sin condiciones, y `Maximo(n, m)` da Θ(n + m). Un contador ascendente con `i < n y i < m` usa el mínimo cuando ambos límites son estables. Para una alternativa compuesta no representable, como `Minimo(n, m + k)`, puede conservarse una región explícita: Θ(n) si `k + m - n >= 0`.
 
 **Forma en línea** ([`CostExpressionDisplay.js`](../../src/complex/algebra/CostExpressionDisplay.js)). `inlineExpression` es la expresión de cada instrucción con la misma estructura que el código, pero:
 
@@ -333,40 +333,40 @@ Las pruebas de [`asymptotic.algebra.test.js`](../../test/asymptotic.algebra.test
 
 ### Escrituras que alargan un arreglo, variables locales y parámetros de valor
 
-**Escrituras que alargan un arreglo.** El runtime agranda un arreglo al escribir en `A[LONG(A)]` o más allá. `mientras i < LONG(A)` y `para i = 0 hasta LONG(A) - 1` vuelven a evaluar `LONG(A)` en cada vuelta, así que un cuerpo que alarga `A` puede no terminar.
+**Escrituras que alargan un arreglo.** El runtime agranda un arreglo al escribir en `A[Longitud(A)]` o más allá. `mientras i < Longitud(A)` y `para i = 0 hasta Longitud(A) - 1` vuelven a evaluar `Longitud(A)` en cada vuelta, así que un cuerpo que alarga `A` puede no terminar.
 
-- **Hechos** ([`FactContext.js`](../../src/complex/scenario/FactContext.js), `mayGrowArray`): una escritura `A[e] = v` conserva lo que se sabe de `LONG(A)` sólo si los hechos demuestran `e < LONG(A)`. Para eso se suman hasta dos hechos, por ejemplo `i ≤ j - 1` y `j ≤ LONG(A) - 1`. En un ciclo, Houdini sólo conserva un hecho sobre `LONG(A)` si todas las escrituras de la vuelta quedan dentro; por inducción, la longitud no cambia.
-- **Conteo** (`CostAnalysisVisitor.withoutGrowingBound`): un ciclo cuya guarda menciona `LONG(A)` y cuyo cuerpo puede alargar `A` (directamente, con `leer A[i]` o con una llamada) no tiene conteo (`CLRS_ITERATION_BOUND_MUTATED`).
+- **Hechos** ([`FactContext.js`](../../src/complex/scenario/FactContext.js), `mayGrowArray`): una escritura `A[e] = v` conserva lo que se sabe de `Longitud(A)` sólo si los hechos demuestran `e < Longitud(A)`. Para eso se suman hasta dos hechos, por ejemplo `i ≤ j - 1` y `j ≤ Longitud(A) - 1`. En un ciclo, Houdini sólo conserva un hecho sobre `Longitud(A)` si todas las escrituras de la vuelta quedan dentro; por inducción, la longitud no cambia.
+- **Conteo** (`CostAnalysisVisitor.withoutGrowingBound`): un ciclo cuya guarda menciona `Longitud(A)` y cuyo cuerpo puede alargar `A` (directamente, con `leer A[i]` o con una llamada) no tiene conteo (`CLRS_ITERATION_BOUND_MUTATED`).
 - **Entre funciones** (`arrayEffects` en `SizeEffects.js`): para cada arreglo parámetro, cada función registra una de dos cosas.
   - Puede alargarlo con cualquier argumento.
-  - Sus escrituras quedan acotadas por parámetros que no cambia. `PON(A, k)` escribe `A[k]` y exige `k < LONG(A)`.
+  - Sus escrituras quedan acotadas por parámetros que no cambia. `PON(A, k)` escribe `A[k]` y exige `k < Longitud(A)`.
 
-  Quien llama debe demostrar esas obligaciones con sus propios hechos: `PON(A, i)` con `i < LONG(A)` es segura y `PON(A, i + 1)` no. Si una función sólo queda dentro con una precondición entre dos parámetros, el efecto tiene una versión con ella. PARTICION con `p ≤ r` exige `r < LONG(A)`; con `p > r` escribe en `A[p]`. Cada función supone sus propias obligaciones al entrar y las conserva, así que el punto fijo sólo crece y converge: QUICKSORT exige `r < LONG(A)`. Los rangos de retorno (`q = PARTICION(…)` está en `[p, r]`) entran como hechos en este cálculo.
+  Quien llama debe demostrar esas obligaciones con sus propios hechos: `PON(A, i)` con `i < Longitud(A)` es segura y `PON(A, i + 1)` no. Si una función sólo queda dentro con una precondición entre dos parámetros, el efecto tiene una versión con ella. PARTICION con `p ≤ r` exige `r < Longitud(A)`; con `p > r` escribe en `A[p]`. Cada función supone sus propias obligaciones al entrar y las conserva, así que el punto fijo sólo crece y converge: QUICKSORT exige `r < Longitud(A)`. Los rangos de retorno (`q = PARTICION(…)` está en `[p, r]`) entran como hechos en este cálculo.
 
 **Variables locales sin valor conocido** (`CostTreeClassification.unresolvedLocalSymbols`). Un costo que depende de una variable local cuyo valor no se conoce no se expresa con las entradas, aunque la variable se llame como una medida. Es el caso de un valor leído (`leer k`) o de un elemento de un arreglo. Su orden es desconocido (`CLRS_ASYMPTOTIC_INTERNAL_SYMBOL_UNRESOLVED`), incluso si la variable queda dominada: `n + log k` no es O(n) si `k` puede ser cualquier valor, aunque `k` sea uno de los nombres genéricos de medida.
 
 - Los argumentos de llamadas a funciones del usuario los resuelve la resolución de llamadas, con las alternativas de cada camino. Por eso cuentan sólo si el orden nombra la variable.
-- La `n` de un orden puede ser el alias de `LONG(A)`: sólo cuenta si la expresión usa la variable local.
+- La `n` de un orden puede ser el alias de `Longitud(A)`: sólo cuenta si la expresión usa la variable local.
 
 **Parámetros de valor** (`InputWitness.analyzeFunctionInputs`). Sólo son medidas (`sizeParameters`) los parámetros que actúan como tamaño. Los demás (`valueParameters`) reciben valores de los testigos a ambos lados de sus comparaciones. En `G(n, m, x)`, si `x > 0` selecciona un recorrido de n elementos y la otra rama recorre m, el mejor caso es Θ(min(n,m)). El peor es Θ(n + m) porque las dos alternativas son realizables para los mismos tamaños. Si la decisión la imponen los tamaños, la mera existencia de ambas ramas no demuestra el peor caso.
 
 Un literal de arreglo pertenece a la expresión que lo contiene y no crea por sí mismo una dimensión asintótica variable: su cantidad de elementos está escrita en la fuente. `CostAnalysisVisitor` conserva el costo local de la instrucción y recorre el literal completo para incorporar llamadas anidadas, incluidas las ubicadas dentro de matrices. Cuando el dominio no puede demostrar la relación entre una colección y una medida de entrada, mantiene el valor simbólico desconocido en lugar de inferir una complejidad a partir de su forma visual.
 
-En un recorrido completo de una matriz, la complejidad distingue el número de filas del total de celdas. Por ejemplo, si se recorre cada fila hasta `LONG(M[i]) - 1` y se hace trabajo constante por celda, el orden es Θ(n + m), donde n cuenta filas y m suma sus longitudes. La forma cuadrada no se deduce de `M[][]`. Las medidas internas `anchoFila` y `celdas` se explican en el informe; no son funciones de la biblioteca.
+En un recorrido completo de una matriz, la complejidad distingue el número de filas del total de celdas. Por ejemplo, si se recorre cada fila hasta `Longitud(M[i]) - 1` y se hace trabajo constante por celda, el orden es Θ(n + m), donde n cuenta filas y m suma sus longitudes. La forma cuadrada no se deduce de `M[][]`. Las medidas internas `anchoFila` y `celdas` se explican en el informe; no son funciones de la biblioteca.
 
 ### Semántica entera y no terminación
 
-`PISO` y `REDONDEA` producen enteros. La aproximación real de una actualización (`i · 0.5`) no distingue `PISO(i / 2)`, que alcanza 0, de `REDONDEA(i / 2)`, que se detiene en el punto fijo 1. Por eso las actualizaciones redondeadas se deciden con aritmética entera exacta en [`IntegerProgression.js`](../../src/complex/iteration/IntegerProgression.js):
+`Piso` y `Redondear` producen enteros. La aproximación real de una actualización (`i · 0.5`) no distingue `Piso(i / 2)`, que alcanza 0, de `Redondear(i / 2)`, que se detiene en el punto fijo 1. Por eso las actualizaciones redondeadas se deciden con aritmética entera exacta en [`IntegerProgression.js`](../../src/complex/iteration/IntegerProgression.js):
 
-- `LoopControlUpdates` conserva la expresión que cada camino asigna a la variable de control. `createControlUpdateFunction` evalúa cada expresión distinta con la semántica del runtime y le calcula una envolvente afín: `g(v) = k · v + e(v)`, con `e` acotado, para expresiones monótonas formadas por sumas, productos y cocientes por constantes, `PISO` y `REDONDEA`. Esto incluye composiciones anidadas como `PISO(PISO(i / 2) / 2)`.
+- `LoopControlUpdates` conserva la expresión que cada camino asigna a la variable de control. `createControlUpdateFunction` evalúa cada expresión distinta con la semántica del runtime y le calcula una envolvente afín: `g(v) = k · v + e(v)`, con `e` acotado, para expresiones monótonas formadas por sumas, productos y cocientes por constantes, `Piso` y `Redondear`. Esto incluye composiciones anidadas como `Piso(Piso(i / 2) / 2)`.
 - Con inicio y límite numéricos, el ciclo se recorre exactamente. Con un extremo simbólico, la envolvente da un umbral a partir del cual la actualización avanza al menos una unidad, y se recorren los enteros por debajo de él. Si todos salen de la guarda, el ciclo termina. Si todos quedan en un ciclo dentro de ella, no termina. En cualquier otro caso, el resultado queda condicionado.
 - Si los caminos aplican actualizaciones redondeadas distintas, el ciclo termina sólo cuando ninguna elección de camino puede repetir un valor dentro de la guarda. El número de iteraciones se acota con el factor más lento.
-- La no terminación sólo se afirma con un testigo, que la evidencia publica: un punto fijo o ciclo dentro de la guarda (`i >= 0` con `PISO`), un valor límite que cumple la guarda (`i > -1` con `i / 2`) o un inicio que no puede avanzar (`i = 0` con `i · 2`). Una división real que se acerca a 0 sin alcanzarlo produce `CLRS_ITERATION_LIMIT_UNREACHABLE`: en el programa sólo terminaría por el límite de precisión del punto flotante. Superar el límite de simulación no se presenta como no terminación.
+- La no terminación sólo se afirma con un testigo, que la evidencia publica: un punto fijo o ciclo dentro de la guarda (`i >= 0` con `Piso`), un valor límite que cumple la guarda (`i > -1` con `i / 2`) o un inicio que no puede avanzar (`i = 0` con `i · 2`). Una división real que se acerca a 0 sin alcanzarlo produce `CLRS_ITERATION_LIMIT_UNREACHABLE`: en el programa sólo terminaría por el límite de precisión del punto flotante. Superar el límite de simulación no se presenta como no terminación.
 - La suposición de positividad se omite cuando el extremo fijo es un número positivo y el simbólico crece con las entradas.
 
-En recurrencias, una llamada `F(PISO(m / b))` con b > 1 lleva cualquier entero positivo a otro menor y no negativo. Por eso un caso base exacto `m == 0` es compatible con la medida, como ya lo era con `F(m - 1)`. Una guarda de residuo `m % c == d`, con 0 ≤ d < c, se cumple tanto como su negación para medidas arbitrariamente grandes y no acota la recursión. Esto resuelve, por ejemplo, la exponenciación rápida.
+En recurrencias, una llamada `F(Piso(m / b))` con b > 1 lleva cualquier entero positivo a otro menor y no negativo. Por eso un caso base exacto `m == 0` es compatible con la medida, como ya lo era con `F(m - 1)`. Una guarda de residuo `m % c == d`, con 0 ≤ d < c, se cumple tanto como su negación para medidas arbitrariamente grandes y no acota la recursión. Esto resuelve, por ejemplo, la exponenciación rápida.
 
-Dos expresiones idénticas sólo prueban igualdad si denotan un valor definido (`denotesDefiniteValue`). Dos lecturas desconocidas de un arreglo (`A[i] == A[j]`), dos llamadas a `ALEAT` o dos resultados de funciones del usuario no se consideran iguales. Sin esta regla, un ciclo anidado con `si A[i] == A[j] retornar` se contaría como una sola iteración.
+Dos expresiones idénticas sólo prueban igualdad si denotan un valor definido (`denotesDefiniteValue`). Dos lecturas desconocidas de un arreglo (`A[i] == A[j]`), dos llamadas a `Aleatorio` o dos resultados de funciones del usuario no se consideran iguales. Sin esta regla, un ciclo anidado con `si A[i] == A[j] retornar` se contaría como una sola iteración.
 
 ### Presentación: cotas por escenario, costo en línea e informe
 
@@ -386,9 +386,9 @@ Dos expresiones idénticas sólo prueban igualdad si denotan un valor definido (
 
 [`CostLinePresentation.js`](../../src/complex/report/CostLinePresentation.js) produce el texto y el hover de cada línea del editor; `DecoratorProvider` sólo los dibuja.
 
-- **Declaración de una función:** muestra los órdenes de sus escenarios (`Θ(1) │ Θ(n)`), o uno solo si coinciden. El hover agrega la regla, el testigo y las funciones de costo completas. En una recursión, el `n` del orden es la medida de la recursión, no la longitud de un arreglo: el hover y el informe la nombran (`LONG(A) - i`, `r - p + 1`, `(n + 1)/(i + 1)`, `b`) con `measureLabel` de `ScenarioBounds`, salvo que la medida ya se llame `n`.
+- **Declaración de una función:** muestra los órdenes de sus escenarios (`Θ(1) │ Θ(n)`), o uno solo si coinciden. El hover agrega la regla, el testigo y las funciones de costo completas. En una recursión, el `n` del orden es la medida de la recursión, no la longitud de un arreglo: el hover y el informe la nombran (`Longitud(A) - i`, `r - p + 1`, `(n + 1)/(i + 1)`, `b`) con `measureLabel` de `ScenarioBounds`, salvo que la medida ya se llame `n`.
 - **Estructuras de control** (`si`, `sino si`, `sino`, `para`, `mientras`): muestran sólo los órdenes de su mejor y su peor ejecución, `Θ(1) │ Θ(j)` o uno solo si coinciden. El costo completo va al hover.
-  - Los órdenes (`lineOrders`) los calcula `CostTreeClassification` con las cotas de toda ejecución (`executionBounds.none`), en los símbolos de la propia línea; `LONG(A)` se escribe con su alias.
+  - Los órdenes (`lineOrders`) los calcula `CostTreeClassification` con las cotas de toda ejecución (`executionBounds.none`), en los símbolos de la propia línea; `Longitud(A)` se escribe con su alias.
   - Un extremo es Θ si su orden es ajustado y alguna entrada testigo lo alcanza (comparando órdenes, no expresiones). Si no, el mejor caso queda como Ω y el peor como O. Si el piso y el techo tienen el mismo orden ajustado, toda ejecución lo tiene.
   - Una estructura que contiene la llamada recursiva toma los órdenes de la función: cuando se ejecuta, cuesta lo que la recursión.
 - **Ciclo con vueltas que dependen de los datos:** el hover lo escribe con `t_j`, donde `j` es la variable del `para` que lo contiene, por ejemplo `c + 3c·t_j` con `t_j` entre `0` y `max(0, j)`. Las vueltas por oráculo se guardan en `executionIterations`. La forma con `t_j` sólo se usa si, al sustituir las vueltas del mejor caso, reproduce exactamente su costo.
@@ -412,7 +412,7 @@ Desde la 2.2.0 cada escenario incluye también un resumen (`summary`) de lo que 
 
 Otros datos que se añadieron:
 
-- Las medidas estructurales (`n = LONG(A)`, la cantidad de filas o el total de celdas de una matriz) aparecen en el informe y en el hover. Se omiten cuando la recursión usa otra medida.
+- Las medidas estructurales (`n = Longitud(A)`, la cantidad de filas o el total de celdas de una matriz) aparecen en el informe y en el hover. Se omiten cuando la recursión usa otra medida.
 - Una cota tomada del otro escenario conserva las condiciones que hereda.
 - Un motivo pendiente con ubicación ofrece un botón para ir a su línea.
 - El método de una recurrencia se nombra con `ruleLabel`, igual que las reglas de las cotas.
@@ -486,9 +486,9 @@ Una segunda familia ([`generateRandomRecursiveProgram`](../../test/support/Rando
 
 Las primeras corridas encontraron tres defectos, ya corregidos:
 
-- **Un piso falso.** Si el cuerpo de un ciclo depende de su variable de control, la agregación lo sumaba a lo largo de toda la trayectoria aunque una entrada testigo no diera ninguna vuelta. `mientras i < LONG(A) y A[i] != x` con un ciclo interno sobre `i` tenía mejor caso Θ(n²) en lugar de Θ(1). Ahora, con menos vueltas que la trayectoria, el piso cuenta sólo la guarda, y el techo con 0 vueltas no suma el cuerpo.
+- **Un piso falso.** Si el cuerpo de un ciclo depende de su variable de control, la agregación lo sumaba a lo largo de toda la trayectoria aunque una entrada testigo no diera ninguna vuelta. `mientras i < Longitud(A) y A[i] != x` con un ciclo interno sobre `i` tenía mejor caso Θ(n²) en lugar de Θ(1). Ahora, con menos vueltas que la trayectoria, el piso cuenta sólo la guarda, y el techo con 0 vueltas no suma el cuerpo.
 - **Un error en el flujo de datos.** El análisis de flujo de datos abortaba con funciones de varios ciclos y condicionales: su presupuesto de pasos era fijo y el ensanchamiento llega después de ~32 visitas por bloque. Ahora el presupuesto crece con el número de bloques.
-- **Una pérdida de precisión.** Los hechos ignoraban `PISO` y las divisiones por constantes: de `i ≤ PISO(LONG(A) / 2)` no se deducía nada y las escrituras así indexadas se suponían capaces de alargar el arreglo. Ahora una comparación deja hechos con cotas afines de cada lado (`PISO(y)` está en `[y - 1, y]`).
+- **Una pérdida de precisión.** Los hechos ignoraban `Piso` y las divisiones por constantes: de `i ≤ Piso(Longitud(A) / 2)` no se deducía nada y las escrituras así indexadas se suponían capaces de alargar el arreglo. Ahora una comparación deja hechos con cotas afines de cada lado (`Piso(y)` está en `[y - 1, y]`).
 
 Con las variables elegidas en ramas aparecieron tres defectos más, anteriores a este trabajo y ya corregidos:
 

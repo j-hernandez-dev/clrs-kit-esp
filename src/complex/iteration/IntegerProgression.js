@@ -8,8 +8,8 @@ import {
 /**
  * Semántica entera de las actualizaciones redondeadas de un ciclo.
  *
- * `PISO` y `REDONDEA` producen enteros. Una progresión como
- * `i = PISO(i / 2)` alcanza exactamente 0, mientras que `REDONDEA(i / 2)` se
+ * `Piso` y `Redondear` producen enteros. Una progresión como
+ * `i = Piso(i / 2)` alcanza exactamente 0, mientras que `Redondear(i / 2)` se
  * detiene en el punto fijo 1. La aproximación real (`i · 0.5`) no distingue
  * estos casos: puede declarar infinito un ciclo que termina o finito uno que
  * se queda en un punto fijo. Este módulo decide la terminación con aritmética
@@ -17,8 +17,8 @@ import {
  * valores que satisface la guarda.
  *
  * Cada actualización se describe con una envolvente afín: para expresiones
- * monótonas formadas con sumas, productos y cocientes por constantes, PISO y
- * REDONDEA, `g(v) = k · v + e(v)` con `e(v)` acotado. A partir de un umbral la
+ * monótonas formadas con sumas, productos y cocientes por constantes, Piso y
+ * Redondear, `g(v) = k · v + e(v)` con `e(v)` acotado. A partir de un umbral la
  * variable avanza al menos una unidad por iteración; por debajo, la región de
  * enteros es finita y se recorre con exactitud.
  */
@@ -95,7 +95,7 @@ export function createControlUpdateFunction(
 
 /**
  * Evalúa la expresión de la actualización para un valor de la variable con la
- * misma semántica que el runtime (`PISO` = Math.floor, `REDONDEA` = Math.round).
+ * misma semántica que el runtime (`Piso` = Math.floor, `Redondear` = Math.round).
  * Devuelve `NaN` si la expresión depende de otra cosa.
  */
 export function evaluateControlUpdate(
@@ -421,7 +421,7 @@ export function affineEnvelope(expression, variable) {
                 return null;
             }
 
-            // PISO(y) está en (y - 1, y]; REDONDEA(y), en [y - 1/2, y + 1/2].
+            // Piso(y) está en (y - 1, y]; Redondear(y), en [y - 1/2, y + 1/2].
             return effect.direction === "floor"
                 ? envelope(inner.slope, inner.low - 1, inner.high, inner.monotone, true)
                 : envelope(inner.slope, inner.low - 0.5, inner.high + 0.5, inner.monotone, true);
@@ -468,10 +468,10 @@ function descentThreshold(bounds, canonical, apply) {
 
     const threshold =
         canonical?.mode === RoundingMode.FLOOR
-            // PISO(k · v) < v para todo v >= 1.
+            // Piso(k · v) < v para todo v >= 1.
             ? 1
             : canonical?.mode === RoundingMode.NEAREST
-                // REDONDEA(k · v) <= v - 1 si v > 1/2 / (1 - k).
+                // Redondear(k · v) <= v - 1 si v > 1/2 / (1 - k).
                 ? Math.floor(0.5 / (1 - bounds.slope)) + 1
                 : Math.max(
                     1,

@@ -86,18 +86,18 @@ test("GUI controles: acciones de tabla no recrean columnas y limpieza suelta seÃ
     write(record, "datos", [[1], [2], [3]]); write(record, "seleccion", 2);
     write(record, "datos", [[4]]); assert.equal(read(record, "seleccion"), -1);
     const columns = [...record.native.columns];
-    const row = [5]; action(record, "ANEXAR_FILA", row); row[0] = 9;
+    const row = [5]; action(record, "AnexarFila", row); row[0] = 9;
     assert.deepEqual(read(record, "datos"), [[4], [5]]);
-    assert.throws(() => action(record, "ANEXAR_FILA", [1, 2]), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
-    assert.throws(() => action(record, "QUITAR_FILA", 2), { code: "CLRS_GUI_INVALID_ARGUMENT" });
-    action(record, "QUITAR_FILA", 0); assert.deepEqual(read(record, "datos"), [[5]]);
-    action(record, "LIMPIAR_FILAS"); assert.deepEqual(read(record, "datos"), []);
+    assert.throws(() => action(record, "AnexarFila", [1, 2]), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
+    assert.throws(() => action(record, "QuitarFila", 2), { code: "CLRS_GUI_INVALID_ARGUMENT" });
+    action(record, "QuitarFila", 0); assert.deepEqual(read(record, "datos"), [[5]]);
+    action(record, "LimpiarFilas"); assert.deepEqual(read(record, "datos"), []);
     assert.deepEqual(record.native.columns, columns);
     adapter.dispose(); adapter.dispose();
     assert.equal(subscriptions.size, 0); assert.equal(record.native.model, null);
 });
 
-test("GUI controles: QUITAR libera GtkListBoxRow antes de reutilizar el hijo", () => {
+test("GUI controles: Quitar libera GtkListBoxRow antes de reutilizar el hijo", () => {
     const { make, adapter } = setup();
     const parent = make("ListBox", []);
     const row = { setChild(value) { this.child = value; } };

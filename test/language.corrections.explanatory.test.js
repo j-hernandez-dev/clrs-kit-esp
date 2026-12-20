@@ -11,7 +11,7 @@ import {
 
 test("explica una variable no definida sin elegir su valor inicial", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir total"
     ].join("\n");
     const plans = explainSource(
@@ -43,7 +43,7 @@ test("explica una variable no definida sin elegir su valor inicial", () => {
 
 test("distingue una función no definida y explica su declaración", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    resultado = CALCULA(10)"
     ].join("\n");
     const plans = explainSource(
@@ -71,7 +71,7 @@ test("distingue una función no definida y explica su declaración", () => {
 
 test("la clasificación depende del código y no del texto diagnóstico", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = DESCONOCIDA ()"
     ].join("\n");
     const realDiagnostic =
@@ -190,7 +190,7 @@ test("no duplica la acción segura de igualdad como explicación", () => {
         new CLRSCorrectionExplanationPlanner()
             .planExplanatoryCorrections({
                 sourceCode: [
-                    "PRINCIPAL()",
+                    "Principal()",
                     "    si dato = 1",
                     "        escribir dato"
                 ].join("\n"),
@@ -211,7 +211,7 @@ test("no duplica la acción segura de igualdad como explicación", () => {
 
 test("los planes explicativos son inmutables y nunca son preferentes", () => {
     const plans = explainSource([
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir dato"
     ].join("\n"));
 

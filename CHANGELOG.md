@@ -8,6 +8,10 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - The formatter keeps block comments, including those between tokens, and shifts interior lines with their opening line so their alignment is preserved. Completion, signature help and function detection ignore code inside block comments.
 - Editing from the flow diagram keeps block comments intact: it never inserts inside a comment, deletes a comment together with the statement whose line opens it, and ignores ` * ` lines when inferring indentation. A comment written to the left of its block now stays with the block when the next code line belongs to it, for `//` comments too.
 - The editor colors block comments, also inside parentheses and brackets, and marks a stray `*/`. `Shift+Alt+A` toggles a block comment, and `Enter` inside a block comment continues the next line with ` * `.
+- **Breaking change (3.0.0):** the standard and GUI libraries are renamed to PascalCase with full words. For example, `LONG` becomes `Longitud`, `LOGN` becomes `LogaritmoN`, `CAR_EN` becomes `CaracterEn`, `ES_NUM` becomes `EsNumero`, `A_CAD` becomes `ACadena`, `VENTANA_APLICACION` becomes `VentanaAplicacion` and `ESTABLECER_TEMA` becomes `EstablecerTema`. `PI()` and `E()` keep their names. The entry function is now `Principal` instead of `PRINCIPAL`. The old names are no longer recognized and there are no aliases: programs written for 2.x must update their calls, and a function named `PRINCIPAL` no longer runs automatically. GUI property and event strings are unchanged.
+- Help, completion, hover, signature help, snippets, syntax highlighting, the flow diagram, the complexity report, the getting-started project and BROKER.95's lessons and prompts use the new names.
+- A function you declare with the name of a library function keeps taking precedence over the library. The editor now warns about it on the declaration, and the complexity analyzer analyzes your function instead of applying the library's cost.
+- The documentation recommends PascalCase for your own function names. It is a recommendation only: any valid identifier still works.
 
 ## [2.2.0] - 2026-12-19
 

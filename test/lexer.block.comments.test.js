@@ -76,11 +76,11 @@ test("un programa con comentarios de bloque tiene la misma estructura que sin el
     const plain = [
         "SUMA(A[])",
         "    s = 0",
-        "    para i = 0 hasta LONG(A) - 1",
+        "    para i = 0 hasta Longitud(A) - 1",
         "        s = s + A[i] * 2 / 2",
         "    retornar s",
         "",
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir SUMA([1, 2, 3])"
     ].join("\n");
     const commented = [
@@ -90,13 +90,13 @@ test("un programa con comentarios de bloque tiene la misma estructura que sin el
         "SUMA(A[]) /* firma */",
         "    s = 0",
         "    /* comentario en el cuerpo */",
-        "    para i = 0 hasta LONG(A) - 1",
+        "    para i = 0 hasta Longitud(A) - 1",
         "        /* comentario",
         "al inicio de la línea */",
         "        s = s + A[i] /* a */ * 2 /* b */ / 2",
         "    retornar s",
         "",
-        "PRINCIPAL()",
+        "Principal()",
         "/* entre la firma y el cuerpo */",
         "    escribir SUMA([1, 2, 3]) /* fin */"
     ].join("\n");
@@ -113,7 +113,7 @@ test("un comentario de bloque sin cerrar se informa en su apertura", () => {
     // «/*/» no se cierra: el asterisco no puede pertenecer a ambos delimitadores.
     assert.equal(lexicalDiagnostics("/*/ x")[0].message, UNTERMINATED);
 
-    const [diagnostic] = new LanguageDiagnosticsService().diagnose("PRINCIPAL()\n    escribir 1\n    /* falta cerrar");
+    const [diagnostic] = new LanguageDiagnosticsService().diagnose("Principal()\n    escribir 1\n    /* falta cerrar");
     assert.equal(diagnostic.code, "CLRS_LEXICAL_ERROR");
     assert.equal(diagnostic.phase, "lexer");
     assert.equal(diagnostic.message, UNTERMINATED);

@@ -166,11 +166,11 @@
       "patterns": [
         {
           "name": "support.function.clrs",
-          "match": "\\b(VENTANA|VENTANA_APLICACION|ETIQUETA|ENTRADA|ENTRADA_CONTRASENA|AREA_TEXTO|BOTON|CASILLA|BOTON_ALTERNABLE|BOTON_ENLACE|ENTRADA_NUMERICA|DESLIZADOR|BARRA_PROGRESO|INDICADOR_CARGA|LISTA_DESPLEGABLE|CALENDARIO|IMAGEN|CAJA|CUADRICULA|CONTENEDOR_DESPLAZABLE|LISTA_VISUAL|VISTA_COLUMNAS|DIALOGO_ALERTA|DIALOGO_ARCHIVO|ESTABLECER|OBTENER|CONECTAR|MOSTRAR|OCULTAR|ENFOCAR|CONTENER|QUITAR|ANEXAR|PREPONER|COLOCAR|CERRAR|MAXIMIZAR|MINIMIZAR|PANTALLA_COMPLETA|RESTAURAR|PULSAR_PROGRESO|INICIAR|PARAR|MARCAR_DIA|DESMARCAR_DIA|LIMPIAR_MARCAS|LIMPIAR_IMAGEN|ANEXAR_FILA|QUITAR_FILA|LIMPIAR_FILAS|MOSTRAR_ALERTA|ELEGIR_ALERTA|ABRIR_ARCHIVO|ABRIR_ARCHIVOS|GUARDAR_ARCHIVO|ELEGIR_CARPETA|ELEGIR_CARPETAS|ESTABLECER_TEMA|OBTENER_TEMA|ESTABLECER_MODO_TEMA|OBTENER_MODO_TEMA)\\b(?=\\s*\\()"
+          "match": "\\b(Ventana|VentanaAplicacion|Etiqueta|Entrada|EntradaContrasena|AreaTexto|Boton|Casilla|BotonAlternable|BotonEnlace|EntradaNumerica|Deslizador|BarraProgreso|IndicadorCarga|ListaDesplegable|Calendario|Imagen|Caja|Cuadricula|ContenedorDesplazable|ListaVisual|VistaColumnas|DialogoAlerta|DialogoArchivo|Establecer|Obtener|Conectar|Mostrar|Ocultar|Enfocar|Contener|Quitar|Anexar|Preponer|Colocar|Cerrar|Maximizar|Minimizar|PantallaCompleta|Restaurar|PulsarProgreso|Iniciar|Parar|MarcarDia|DesmarcarDia|LimpiarMarcas|LimpiarImagen|AnexarFila|QuitarFila|LimpiarFilas|MostrarAlerta|ElegirAlerta|AbrirArchivo|AbrirArchivos|GuardarArchivo|ElegirCarpeta|ElegirCarpetas|EstablecerTema|ObtenerTema|EstablecerModoTema|ObtenerModoTema)\\b(?=\\s*\\()"
         },
         {
           "name": "support.function.clrs",
-          "match": "\\b(AGREGA|ELIM|INSER|INDICE|CONT|ORDENA|INVER|COPIA|UNE|LANZAR_ERROR|LEER_ARCHIVO|EXISTE_ARCHIVO|PESO_ARCHIVO|CREAR_ARCHIVO|ESCRIBIR_ARCHIVO|ELIMINAR_ARCHIVO|ABS|MIN|MAX|REDONDEA|PISO|RAIZ|RAIZCUB|EXP|LOGN|LOG10|LOG2|SEN|COS|TAN|ARC|ARCOCOS|RAD|GRAD|PI|E|ALEAT|PROM|SUM|MED|VAR|LONG|CAR_EN|SUBCAD|MAYUS|MINUS|RECORTA|REEMP|DIV|ES_CAD_NUM|ES_VAC|EMP_CON|TERM_CON|ES_NUM|ES_CAD|ES_LOG|A_CAD|A_NUM|A_LOG)\\b(?=\\s*\\()"
+          "match": "\\b(Agregar|Eliminar|Insertar|IndiceDe|Contiene|Ordenar|Invertir|Copiar|Unir|LanzarError|LeerArchivo|ExisteArchivo|PesoArchivo|CrearArchivo|EscribirArchivo|EliminarArchivo|Absoluto|Minimo|Maximo|Redondear|Piso|RaizCuadrada|RaizCubica|Exponencial|LogaritmoN|Logaritmo10|Logaritmo2|Seno|Coseno|Tangente|Arcoseno|Arcocoseno|ARadianes|AGrados|PI|E|Aleatorio|Promedio|Suma|Mediana|Varianza|Longitud|CaracterEn|Subcadena|AMayusculas|AMinusculas|Recortar|Reemplazar|Dividir|EsCadenaNumerica|EsVacia|EmpiezaCon|TerminaCon|EsNumero|EsCadena|EsLogico|ACadena|ANumero|ALogico)\\b(?=\\s*\\()"
         }
       ]
     },
@@ -178,7 +178,7 @@
       "patterns": [
         {
           "name": "meta.function.main.clrs",
-          "begin": "\\b(PRINCIPAL)(\\s*)(\\()",
+          "begin": "\\b(Principal)(\\s*)(\\()",
           "beginCaptures": {
             "1": {
               "name": "entity.name.function.main.clrs"

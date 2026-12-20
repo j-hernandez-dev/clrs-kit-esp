@@ -11,6 +11,7 @@ import {
 import {
     IterationProgression
 } from "./IterationAnalysis.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 /**
  * Secuencia simbólica de estados observados al inicio de cada vuelta. El
@@ -209,7 +210,7 @@ function trajectoryMagnitudeBound(transition) {
         transition.update?.piecewise === true
     ) {
         return simplifyCostExpression(
-            Cost.call("ABS", [
+            Cost.call(S.ABSOLUTE, [
                 Cost.difference(
                     transition.start,
                     transition.bound

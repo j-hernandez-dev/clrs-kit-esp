@@ -178,9 +178,9 @@ El programa utiliza los tipos y valores ordinarios de CLRS. En particular, la id
 Ejemplo:
 
 ```clrs
-BOTON("aceptar", "Aceptar")
+Boton("aceptar", "Aceptar")
 
-ESTABLECER(
+Establecer(
     "aceptar",
     "texto",
     "Guardar"
@@ -192,12 +192,12 @@ También es válido almacenar el identificador en una variable:
 ```clrs
 boton = "aceptar"
 
-BOTON(
+Boton(
     boton,
     "Aceptar"
 )
 
-ESTABLECER(
+Establecer(
     boton,
     "texto",
     "Guardar"
@@ -217,9 +217,9 @@ Toda función de creación recibe como primer argumento un identificador de comp
 Ejemplo:
 
 ```clrs
-BOTON("guardar", "Guardar")
-ENTRADA("nombre")
-ETIQUETA("titulo", "Usuario")
+Boton("guardar", "Guardar")
+Entrada("nombre")
+Etiqueta("titulo", "Usuario")
 ```
 
 El identificador:
@@ -247,8 +247,8 @@ Dentro de una ejecución, un identificador GUI corresponde como máximo a un com
 Esto debe rechazarse:
 
 ```clrs
-BOTON("principal", "Aceptar")
-ENTRADA("principal")
+Boton("principal", "Aceptar")
+Entrada("principal")
 ```
 
 El segundo intento debe producir un error de interfaz por identificador duplicado.
@@ -353,7 +353,7 @@ objeto GTK
 Ejemplo:
 
 ```clrs
-ESTABLECER(
+Establecer(
     "guardar",
     "texto",
     "Continuar"
@@ -387,13 +387,13 @@ El runtime actúa como una capa de adaptación:
 ```text
 CLRS                         GTK / node-gtk
 
-BOTON(...)            →      Gtk.Button
+Boton(...)            →      Gtk.Button
 "texto"               →      label
 "habilitado"          →      sensitive
 "clic"                →      clicked
-ESTABLECER(...)       →      setter GTK
-OBTENER(...)          →      getter GTK
-CONECTAR(...)         →      signal/controller/gesture
+Establecer(...)       →      setter GTK
+Obtener(...)          →      getter GTK
+Conectar(...)         →      signal/controller/gesture
 ```
 
 Esto permite:
@@ -418,9 +418,9 @@ La API GUI se organiza arquitectónicamente en cuatro grupos.
 Cada componente posee una función factory procedural:
 
 ```clrs
-BOTON(id, ...)
-ENTRADA(id, ...)
-VENTANA(id, ...)
+Boton(id, ...)
+Entrada(id, ...)
+Ventana(id, ...)
 ```
 
 Las funciones de creación:
@@ -438,11 +438,11 @@ El primer argumento identifica el recurso que será creado.
 Las propiedades utilizan las operaciones generales:
 
 ```clrs
-ESTABLECER(componente, propiedad, dato)
-OBTENER(componente, propiedad)
+Establecer(componente, propiedad, dato)
+Obtener(componente, propiedad)
 ```
 
-`ESTABLECER` y `OBTENER` no deben ejecutar reflexión libre sobre GTK.
+`Establecer` y `Obtener` no deben ejecutar reflexión libre sobre GTK.
 
 Toda propiedad debe existir explícitamente en el catálogo de capacidades del tipo correspondiente.
 
@@ -451,7 +451,7 @@ Toda propiedad debe existir explícitamente en el catálogo de capacidades del t
 La conexión de eventos utiliza:
 
 ```clrs
-CONECTAR(
+Conectar(
     componente,
     evento,
     FUNCION
@@ -460,7 +460,7 @@ CONECTAR(
 
 La función CLRS se utiliza como callback.
 
-`CONECTAR` debe consultar el catálogo del tipo antes de crear cualquier conexión GTK.
+`Conectar` debe consultar el catálogo del tipo antes de crear cualquier conexión GTK.
 
 El backend puede resolver un evento mediante mecanismos diferentes:
 
@@ -480,20 +480,20 @@ La diferencia permanece oculta para CLRS.
 Las operaciones que representan comportamiento y no estado se expresan mediante funciones procedurales específicas:
 
 ```clrs
-MOSTRAR(...)
-CERRAR(...)
+Mostrar(...)
+Cerrar(...)
 
-INICIAR(...)
-PARAR(...)
+Iniciar(...)
+Parar(...)
 
 
-ANEXAR(...)
-QUITAR(...)
-CONTENER(...)
-COLOCAR(...)
+Anexar(...)
+Quitar(...)
+Contener(...)
+Colocar(...)
 ```
 
-No se debe forzar una acción dentro de `ESTABLECER` cuando conceptualmente representa una operación.
+No se debe forzar una acción dentro de `Establecer` cuando conceptualmente representa una operación.
 
 ---
 
@@ -523,8 +523,8 @@ Button
 ├── eventos
 │   └── clic
 └── acciones
-    ├── MOSTRAR
-    └── OCULTAR
+    ├── Mostrar
+    └── Ocultar
 ```
 
 Una propiedad o evento específico de un componente no debe agregarse al núcleo común únicamente para hacerlo accesible.
@@ -592,21 +592,21 @@ El catálogo es la fuente de autoridad, no una supuesta herencia universal.
 CLRS expone deliberadamente dos conceptos:
 
 ```text
-VENTANA               → Window
-VENTANA_APLICACION    → ApplicationWindow
+Ventana               → Window
+VentanaAplicacion    → ApplicationWindow
 ```
 
 No deben colapsarse en una única abstracción.
 
 ### 13.1 Window
 
-`VENTANA` representa una ventana de nivel superior general basada en `Gtk.Window`.
+`Ventana` representa una ventana de nivel superior general basada en `Gtk.Window`.
 
-GTK permite asociar también una `Gtk.Window` ordinaria a una `Gtk.Application` mediante su propiedad `application` o mediante `Gtk.Application.add_window()`. Por tanto, la diferencia pública entre `VENTANA` y `VENTANA_APLICACION` no debe explicarse como «administrada frente a no administrada», sino como **ventana general frente a la subclase especializada que integra capacidades de aplicación**.
+GTK permite asociar también una `Gtk.Window` ordinaria a una `Gtk.Application` mediante su propiedad `application` o mediante `Gtk.Application.add_window()`. Por tanto, la diferencia pública entre `Ventana` y `VentanaAplicacion` no debe explicarse como «administrada frente a no administrada», sino como **ventana general frente a la subclase especializada que integra capacidades de aplicación**.
 
 ### 13.2 ApplicationWindow
 
-`VENTANA_APLICACION` representa `Gtk.ApplicationWindow`.
+`VentanaAplicacion` representa `Gtk.ApplicationWindow`.
 
 `Gtk.ApplicationWindow` es una subclase de `Gtk.Window` que se integra específicamente con `Gtk.Application` e implementa además integración de acciones de ventana y menús de aplicación.
 
@@ -629,33 +629,33 @@ No existe un archivo HTML, XML o lenguaje declarativo obligatorio separado.
 Ejemplo conceptual:
 
 ```clrs
-CAJA(
+Caja(
     "contenido",
     "vertical",
     10
 )
 
-ETIQUETA(
+Etiqueta(
     "titulo",
     "Nombre"
 )
 
-ENTRADA("nombre")
-BOTON("aceptar", "Aceptar")
+Entrada("nombre")
+Boton("aceptar", "Aceptar")
 
-ANEXAR("contenido", "titulo")
-ANEXAR("contenido", "nombre")
-ANEXAR("contenido", "aceptar")
+Anexar("contenido", "titulo")
+Anexar("contenido", "nombre")
+Anexar("contenido", "aceptar")
 ```
 
 La relación:
 
 ```text
-CAJA "contenido"
+Caja "contenido"
 │
-├── ETIQUETA "titulo"
-├── ENTRADA "nombre"
-└── BOTON "aceptar"
+├── Etiqueta "titulo"
+├── Entrada "nombre"
+└── Boton "aceptar"
 ```
 
 es traducida por el runtime a la estructura GTK correspondiente.
@@ -736,7 +736,7 @@ La propiedad "progreso" no está disponible para Button.
 ```
 
 ```text
-Button no admite la operación INICIAR.
+Button no admite la operación Iniciar.
 ```
 
 Los errores públicos deben disponer de códigos estables de acuerdo con las convenciones vigentes del proyecto.
@@ -752,10 +752,10 @@ GUI forma parte de la biblioteca estándar de CLRS.
 Esto incluye tanto las funciones que operan sobre componentes como la configuración global de tema:
 
 ```text
-ESTABLECER_TEMA
-OBTENER_TEMA
-ESTABLECER_MODO_TEMA
-OBTENER_MODO_TEMA
+EstablecerTema
+ObtenerTema
+EstablecerModoTema
+ObtenerModoTema
 ```
 
 Sus funciones deben incorporarse al mismo catálogo canónico utilizado por las demás funciones integradas para que puedan participar en:
@@ -829,13 +829,13 @@ GTK continúa siendo la autoridad sobre esos aspectos mediante su sistema de tem
 Si un programa no configura explícitamente la apariencia:
 
 ```clrs
-PRINCIPAL()
-    VENTANA_APLICACION(
+Principal()
+    VentanaAplicacion(
         "principal",
         "Aplicación"
     )
 
-    MOSTRAR(
+    Mostrar(
         "principal"
     )
 ```
@@ -849,11 +849,11 @@ El runtime utiliza la configuración normal que GTK tenga disponible en el entor
 La biblioteca estándar GUI expone configuración global de sesión mediante:
 
 ```clrs
-ESTABLECER_TEMA(nombre)
-OBTENER_TEMA()
+EstablecerTema(nombre)
+ObtenerTema()
 
-ESTABLECER_MODO_TEMA(modo)
-OBTENER_MODO_TEMA()
+EstablecerModoTema(modo)
+ObtenerModoTema()
 ```
 
 Los modos públicos normalizados son:
@@ -888,7 +888,7 @@ CLRS no debe copiar ni reimplementar internamente los temas GTK.
 La intención arquitectónica es:
 
 ```text
-ESTABLECER_TEMA("Adwaita")
+EstablecerTema("Adwaita")
         ↓
 runtime GUI
         ↓
@@ -900,7 +900,7 @@ sistema de temas GTK
 La preferencia:
 
 ```clrs
-ESTABLECER_MODO_TEMA(
+EstablecerModoTema(
     "oscuro"
 )
 ```
@@ -939,7 +939,7 @@ GuiRuntimeSession
 Por tanto:
 
 ```clrs
-ESTABLECER_TEMA(
+EstablecerTema(
     "Adwaita"
 )
 ```
@@ -991,7 +991,7 @@ La selección de tema pertenece al programa y debe sobrevivir a la exportación.
 Ejemplo:
 
 ```clrs
-ESTABLECER_TEMA(
+EstablecerTema(
     "Adwaita"
 )
 ```
@@ -1281,7 +1281,7 @@ GuiRuntimeForExport
 GuiRuntimeForTests
 ```
 
-La misma regla se aplica al sistema de temas: ejecución y exportación deben reutilizar la misma lógica de `ESTABLECER_TEMA` y `ESTABLECER_MODO_TEMA`.
+La misma regla se aplica al sistema de temas: ejecución y exportación deben reutilizar la misma lógica de `EstablecerTema` y `EstablecerModoTema`.
 
 que evolucionen por separado.
 
@@ -1385,9 +1385,9 @@ Las siguientes características de GTK son relevantes para las especificaciones 
 - `Gtk.ApplicationWindow` hereda de `Gtk.Window`.
 - `Gtk.AlertDialog` y `Gtk.FileDialog` son objetos `GObject`, no subclases de `Gtk.Widget`, y existen desde GTK 4.10.
 - `Gtk.FileDialog` utiliza una API asincrónica para abrir, guardar o seleccionar archivos.
-- `Gtk.Image` continúa siendo un widget válido en GTK 4; se orienta especialmente a imágenes/iconos, mientras `Gtk.Picture` cubre otros casos de presentación. La API pública inicial de CLRS conserva deliberadamente `IMAGEN` → `Gtk.Image`.
+- `Gtk.Image` continúa siendo un widget válido en GTK 4; se orienta especialmente a imágenes/iconos, mientras `Gtk.Picture` cubre otros casos de presentación. La API pública inicial de CLRS conserva deliberadamente `Imagen` → `Gtk.Image`.
 - `Gtk.ColumnView` es un widget basado en modelos y factories. La API CLRS puede simplificar su uso, pero el runtime debe respetar el modelo GTK en lugar de simular una tabla mediante widgets no relacionados.
-- Los eventos de GTK 4 pueden provenir de señales del widget, `Gtk.EventController`, gestos u objetos auxiliares. `CONECTAR` debe ocultar esa diferencia sin inventar capacidades no soportadas.
+- Los eventos de GTK 4 pueden provenir de señales del widget, `Gtk.EventController`, gestos u objetos auxiliares. `Conectar` debe ocultar esa diferencia sin inventar capacidades no soportadas.
 
 Estas restricciones se detallarán como mapeos normativos en `api-catalog.md`.
 
@@ -1437,7 +1437,7 @@ La implementación se considera incompatible con esta especificación si viola c
 6. **El registro está aislado mediante la key privada del programa.**
 7. **GTK y `node-gtk` pertenecen al runtime, no al modelo paradigmático de CLRS.**
 8. **GUI forma parte de la biblioteca estándar existente; no existe una biblioteca paralela.**
-9. **`ESTABLECER`, `OBTENER` y `CONECTAR` sólo operan sobre capacidades declaradas en el catálogo.**
+9. **`Establecer`, `Obtener` y `Conectar` sólo operan sobre capacidades declaradas en el catálogo.**
 10. **Las acciones se mantienen separadas de las propiedades cuando representan comportamiento.**
 11. **`Window` y `ApplicationWindow` continúan siendo conceptos públicos distintos.**
 12. **`AlertDialog` y `FileDialog` no adquieren automáticamente capacidades de Widget.**
@@ -1486,8 +1486,8 @@ C. Ejecución GUI posterior
    → no reinstala innecesariamente la dependencia
 
 D. Identidad
-   → BOTON("x", ...) registra "x"
-   → ESTABLECER("x", ...) resuelve el mismo componente
+   → Boton("x", ...) registra "x"
+   → Establecer("x", ...) resuelve el mismo componente
    → un segundo componente "x" es rechazado
    → otro programa puede utilizar "x" sin colisión gracias a programKey
 
@@ -1514,8 +1514,8 @@ G. Tema predeterminado
    → GTK conserva su configuración normal
 
 H. Tema explícito
-   → ESTABLECER_TEMA("Adwaita") actualiza la configuración global
-   → OBTENER_TEMA() devuelve el nombre vigente
+   → EstablecerTema("Adwaita") actualiza la configuración global
+   → ObtenerTema() devuelve el nombre vigente
    → el cambio no requiere recrear el registro de componentes
 
 I. Modo

@@ -156,7 +156,7 @@ test("el visitor representa arreglos literales anidados y sus llamadas", () => {
     const ast = parseSource([
         "DUPLICA(valor)",
         "    retornar valor * 2",
-        "PRINCIPAL()",
+        "Principal()",
         "    datos = [1, [2, 3], DUPLICA(4)]"
     ].join("\n")).ast;
     const assignment =
@@ -233,7 +233,7 @@ test("los errores de expresión también pertenecen a la fase diagram", () => {
 
 test("modela para ascendente y descendente con preparación, decisión y salida explícitas", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    para i = 0 hasta 2",
         "        escribir i",
         "    escribir \"entre ciclos\"",
@@ -247,7 +247,7 @@ test("modela para ascendente y descendente con preparación, decisión y salida 
         parseSource(source).ast
     );
     const flow = first.subgraphs.find(
-        item => item.id === "function_PRINCIPAL"
+        item => item.id === "function_Principal"
     );
     const preparations = flow.nodes.filter(
         node => node.type === "preparation"
@@ -314,15 +314,15 @@ test("modela para ascendente y descendente con preparación, decisión y salida 
         loopExits.map(edge => edge.identity.insertion),
         [
             {
-                scopeId: "function_PRINCIPAL",
-                containerId: "function_PRINCIPAL/body",
+                scopeId: "function_Principal",
+                containerId: "function_Principal/body",
                 branch: "body",
                 index: 1,
                 position: "between"
             },
             {
-                scopeId: "function_PRINCIPAL",
-                containerId: "function_PRINCIPAL/body",
+                scopeId: "function_Principal",
+                containerId: "function_Principal/body",
                 branch: "body",
                 index: 3,
                 position: "end"
@@ -336,7 +336,7 @@ test("un retorno corta secuencias y retornos de ciclo aunque el AST conserve sen
         "CALCULAR()",
         "    retornar 1",
         "    escribir \"inalcanzable\"",
-        "PRINCIPAL()",
+        "Principal()",
         "    mientras VERDAD",
         "        retornar 2",
         "        escribir \"tampoco\"",
@@ -350,7 +350,7 @@ test("un retorno corta secuencias y retornos de ciclo aunque el AST conserve sen
         item => item.id === "function_CALCULAR"
     );
     const principal = diagram.subgraphs.find(
-        item => item.id === "function_PRINCIPAL"
+        item => item.id === "function_Principal"
     );
     const calcularReturn = calcular.nodes.find(
         node => node.label === "Retornar 1"
@@ -422,7 +422,7 @@ test("expone roles estructurales de inicios y finales sin serializarlos en Merma
         parseSource([
             "AUX()",
             "    escribir 1",
-            "PRINCIPAL()",
+            "Principal()",
             "    AUX()"
         ].join("\n")).ast
     );
@@ -467,8 +467,8 @@ test("expone roles estructurales de inicios y finales sin serializarlos en Merma
         [
             "node:function_AUX/declaration",
             "node:function_AUX/end",
-            "node:function_PRINCIPAL/declaration",
-            "node:function_PRINCIPAL/end",
+            "node:function_Principal/declaration",
+            "node:function_Principal/end",
             "node:top_level/start",
             "node:top_level/end"
         ]
@@ -509,7 +509,7 @@ test("conserva loop-exit al cerrar el ámbito o atravesar una unión condicional
 
     const nestedDiagram = new DiagramVisitor().build(
         parseSource([
-            "PRINCIPAL()",
+            "Principal()",
             "    si VERDAD",
             "        mientras FALSO",
             "            escribir 1",
@@ -517,7 +517,7 @@ test("conserva loop-exit al cerrar el ámbito o atravesar una unión condicional
         ].join("\n")).ast
     );
     const flow = nestedDiagram.subgraphs.find(
-        item => item.id === "function_PRINCIPAL"
+        item => item.id === "function_Principal"
     );
     const loopDecision = flow.nodes.find(node =>
         node.label === "FALSO"

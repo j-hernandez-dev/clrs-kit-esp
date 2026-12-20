@@ -383,10 +383,10 @@ Cada descriptor GUI debe poder declarar metadatos equivalentes a:
 Esto incluye tanto factories/operaciones sobre componentes como las funciones globales:
 
 ```text
-ESTABLECER_TEMA
-OBTENER_TEMA
-ESTABLECER_MODO_TEMA
-OBTENER_MODO_TEMA
+EstablecerTema
+ObtenerTema
+EstablecerModoTema
+ObtenerModoTema
 ```
 
 Por tanto, un programa que únicamente consulta o configura el tema **también requiere la capacidad GUI**, aunque todavía no haya creado un widget.
@@ -396,7 +396,7 @@ El detector se apoya en la resolución semántica de llamadas.
 Ejemplo:
 
 ```clrs
-BOTON(
+Boton(
     "aceptar",
     "Aceptar"
 )
@@ -405,7 +405,7 @@ BOTON(
 La llamada está resuelta como símbolo estándar:
 
 ```text
-BOTON
+Boton
     ↓
 standard-library
     ↓
@@ -425,7 +425,7 @@ requiresGui = true
 Está prohibido detectar GUI con:
 
 ```js
-source.includes("BOTON(")
+source.includes("Boton(")
 ```
 
 o expresiones regulares.
@@ -433,7 +433,7 @@ o expresiones regulares.
 Esto sería incorrecto ante:
 
 ```clrs
-escribir "BOTON("
+escribir "Boton("
 ```
 
 comentarios, sombreado futuro o construcciones equivalentes.
@@ -446,12 +446,12 @@ Si:
 
 ```clrs
 CREAR_UI()
-    BOTON(
+    Boton(
         "x",
         "Aceptar"
     )
 
-PRINCIPAL()
+Principal()
     CREAR_UI()
 ```
 
@@ -1582,10 +1582,10 @@ La ruta exacta del repositorio puede adaptarse a la organización vigente.
 La misma fuente canónica debe contener la lógica de:
 
 ```text
-ESTABLECER_TEMA
-OBTENER_TEMA
-ESTABLECER_MODO_TEMA
-OBTENER_MODO_TEMA
+EstablecerTema
+ObtenerTema
+EstablecerModoTema
+ObtenerModoTema
 ```
 
 No debe existir una implementación de tema distinta para ejecución y exportación.
@@ -1732,7 +1732,7 @@ El primer uso GUI debe asegurar internamente que GTK está preparado.
 Un «primer uso GUI» puede ser una factory como:
 
 ```clrs
-BOTON(
+Boton(
     "aceptar",
     "Aceptar"
 )
@@ -1741,7 +1741,7 @@ BOTON(
 pero también puede ser una configuración global:
 
 ```clrs
-ESTABLECER_TEMA(
+EstablecerTema(
     "Adwaita"
 )
 ```
@@ -1805,8 +1805,8 @@ dos programas CLRS diferentes no se redirigen entre sí
 Aunque CLRS exponga ambos tipos:
 
 ```text
-VENTANA
-VENTANA_APLICACION
+Ventana
+VentanaAplicacion
 ```
 
 el runtime puede asociar `Gtk.Window` ordinarias a la misma `Gtk.Application`.
@@ -1858,13 +1858,13 @@ El runtime debe utilizar el mecanismo soportado por `node-gtk 4.1.1`.
 La implementación no se considera válida hasta demostrar este caso:
 
 ```clrs
-PRINCIPAL()
-    VENTANA_APLICACION(
+Principal()
+    VentanaAplicacion(
         "principal",
         "Prueba"
     )
 
-    MOSTRAR(
+    Mostrar(
         "principal"
     )
 ```
@@ -1872,7 +1872,7 @@ PRINCIPAL()
 Comportamiento requerido:
 
 ```text
-PRINCIPAL termina
+Principal termina
     ↓
 la ventana sigue abierta
     ↓
@@ -1885,13 +1885,13 @@ la aplicación GTK termina
 Node finaliza
 ```
 
-No es válido que el proceso Node termine inmediatamente al retornar `PRINCIPAL`.
+No es válido que el proceso Node termine inmediatamente al retornar `Principal`.
 
 ---
 
 ## 34.2 Sin envolver el frontend innecesariamente
 
-La implementación debe intentar preservar la forma vigente de generación de funciones y `PRINCIPAL`.
+La implementación debe intentar preservar la forma vigente de generación de funciones y `Principal`.
 
 No debe reestructurarse todo el AST sólo para ejecutar el programa dentro de un callback `activate` si el runtime actual de `node-gtk` permite registrar/integrar la aplicación sin ello.
 
@@ -2011,8 +2011,8 @@ La instancia efectiva de `Gtk.Settings` se mantiene como detalle privado del run
 Si el programa no llama:
 
 ```text
-ESTABLECER_TEMA
-ESTABLECER_MODO_TEMA
+EstablecerTema
+EstablecerModoTema
 ```
 
 el runtime no debe sobrescribir:
@@ -2029,12 +2029,12 @@ Esto es importante: **provisionar `node-gtk` no implica imponer una estética de
 
 ---
 
-## 35.5 `ESTABLECER_TEMA`
+## 35.5 `EstablecerTema`
 
 La llamada:
 
 ```clrs
-ESTABLECER_TEMA(
+EstablecerTema(
     "Adwaita"
 )
 ```
@@ -2074,12 +2074,12 @@ El nombre es un **nombre de tema GTK**.
 
 ---
 
-## 35.6 `OBTENER_TEMA`
+## 35.6 `ObtenerTema`
 
 La consulta:
 
 ```clrs
-tema = OBTENER_TEMA()
+tema = ObtenerTema()
 ```
 
 debe obtener el valor efectivo de `gtk-theme-name` desde `Gtk.Settings` cuando sea posible.
@@ -2160,7 +2160,7 @@ Conceptualmente:
 
 La representación exacta depende de la API GTK utilizada.
 
-`ESTABLECER_MODO_TEMA("sistema")` debe restaurar la preferencia inicial que CLRS modificó, no inventar valores predeterminados.
+`EstablecerModoTema("sistema")` debe restaurar la preferencia inicial que CLRS modificó, no inventar valores predeterminados.
 
 Esto permite:
 
@@ -2174,7 +2174,7 @@ CLRS pide sistema
 retorna a la preferencia inicial del entorno
 ```
 
-El cambio de modo no debe deshacer un `ESTABLECER_TEMA(nombre)` explícito, salvo que el contrato de GTK utilizado lo haga inevitable y esté documentado.
+El cambio de modo no debe deshacer un `EstablecerTema(nombre)` explícito, salvo que el contrato de GTK utilizado lo haga inevitable y esté documentado.
 
 ---
 
@@ -2197,16 +2197,16 @@ cuando el programa configura el tema al principio.
 Ejemplo:
 
 ```clrs
-PRINCIPAL()
-    ESTABLECER_TEMA(
+Principal()
+    EstablecerTema(
         "Adwaita"
     )
 
-    ESTABLECER_MODO_TEMA(
+    EstablecerModoTema(
         "oscuro"
     )
 
-    VENTANA_APLICACION(
+    VentanaAplicacion(
         "principal",
         "Aplicación"
     )
@@ -2291,7 +2291,7 @@ El usuario continúa viendo:
 
 # 37. Callbacks y funciones CLRS
 
-`CONECTAR` recibe una función CLRS validada.
+`Conectar` recibe una función CLRS validada.
 
 El wrapper GTK:
 
@@ -2358,9 +2358,9 @@ Los detalles por evento son autoridad de `api-catalog.md`.
 Las funciones CLRS como:
 
 ```text
-ABRIR_ARCHIVO
-GUARDAR_ARCHIVO
-ELEGIR_ALERTA
+AbrirArchivo
+GuardarArchivo
+ElegirAlerta
 ```
 
 se implementan mediante Promises internas.
@@ -2383,7 +2383,7 @@ respuesta inmediata conservan el retorno síncrono especificado por el catálogo
 Cada apertura de diálogo utiliza una instantánea de configuración y su propio
 `Gio.Cancellable`. El cierre del padre cancela sus operaciones; la disposición
 espera que GTK complete las cancelaciones antes de detener la integración.
-`MOSTRAR_ALERTA` no espera respuesta en CLRS, pero su operación interna mantiene
+`MostrarAlerta` no espera respuesta en CLRS, pero su operación interna mantiene
 la sesión viva y permite liberar el diálogo incluso sin ventana principal.
 
 Antes de abrir un selector de archivos se comprueba con `Gio.SettingsSchemaSource`
@@ -2402,10 +2402,10 @@ El runtime GUI forma parte del runtime generado, pero las llamadas del usuario d
 Errores de:
 
 ```text
-ESTABLECER
-CONECTAR
-ANEXAR
-ABRIR_ARCHIVO
+Establecer
+Conectar
+Anexar
+AbrirArchivo
 ...
 ```
 
@@ -2457,11 +2457,11 @@ GUI estándar no presenta frames internos GTK. Los callbacks de respuesta
 inmediata conservan su pila síncrona y su retorno booleano; Step Into entra en
 su código CLRS y Step Out regresa al llamador cuando existe.
 Un cierre u otro evento inmediato recibido desde el bucle GTK no hereda la pila
-de PRINCIPAL suspendida en un diálogo: sin llamador CLRS activo tiene una pila
+de Principal suspendida en un diálogo: sin llamador CLRS activo tiene una pila
 propia, manteniendo siempre la respuesta síncrona exigida por GTK.
 
 Los callbacks informativos pueden solaparse al esperar diálogos. Sus pilas y
-ubicaciones se conservan por contexto asincrónico, separadas de PRINCIPAL y de
+ubicaciones se conservan por contexto asincrónico, separadas de Principal y de
 otros callbacks. Se mantiene un solo hilo lógico DAP. Step Over/Out siguen el
 contexto de origen; un breakpoint explícito en otro callback sigue siendo válido.
 Las instantáneas sólo contienen parámetros, locales y globales del programa,
@@ -2499,7 +2499,7 @@ La espera de un diálogo conserva la ubicación de la llamada CLRS que lo abrió
 Su resolución reanuda ese contexto. Si un callback interviene durante la espera,
 la traza registra su entrada y retorno y recupera el contexto todavía suspendido.
 Con varias esperas pendientes se conserva cada contexto independiente. Cuando
-PRINCIPAL ha terminado y sólo quedan ventanas u operaciones pendientes, se
+Principal ha terminado y sólo quedan ventanas u operaciones pendientes, se
 registra una espera sin ubicación activa; no se inventa una instrucción de espera.
 
 El diagramador mantiene exclusivamente figuras y conexiones derivadas de la
@@ -3004,10 +3004,10 @@ La suite general del lenguaje no debe requerir `node-gtk` para ejecutar pruebas 
 Una prueba que invoque cualquiera de:
 
 ```text
-ESTABLECER_TEMA
-OBTENER_TEMA
-ESTABLECER_MODO_TEMA
-OBTENER_MODO_TEMA
+EstablecerTema
+ObtenerTema
+EstablecerModoTema
+ObtenerModoTema
 ```
 
 sí se considera GUI para efectos de runtime.
@@ -3416,7 +3416,7 @@ La implementación se considera incorrecta si viola cualquiera de estas reglas:
 22. La ejecución GUI evita `CompilationService`/`NodeProgramRunner` mediante un pipeline paralelo.
 23. El runtime impone un tema aunque el programa no llame funciones de tema.
 24. La implementación extrae colores de VS Code para construir una paleta GTK.
-25. `ESTABLECER_TEMA` se implementa como CSS propio en lugar de delegar el tema a GTK.
+25. `EstablecerTema` se implementa como CSS propio en lugar de delegar el tema a GTK.
 26. El modo claro/oscuro eleva silenciosamente el mínimo GTK por encima de 4.10.
 27. El cambio de tema obliga a recrear manualmente todos los widgets.
 28. La lógica de temas del temporal diverge de la utilizada por la exportación.
@@ -3430,7 +3430,7 @@ La implementación se considera incorrecta si viola cualquiera de estas reglas:
 Fuente:
 
 ```clrs
-PRINCIPAL()
+Principal()
     escribir "Hola"
 ```
 
@@ -3452,8 +3452,8 @@ ejecuta mediante NodeProgramRunner
 Fuente:
 
 ```clrs
-PRINCIPAL()
-    BOTON(
+Principal()
+    Boton(
         "x",
         "Aceptar"
     )
@@ -3554,13 +3554,13 @@ import funciona
 Fuente:
 
 ```clrs
-PRINCIPAL()
-    VENTANA_APLICACION(
+Principal()
+    VentanaAplicacion(
         "principal",
         "Hola"
     )
 
-    MOSTRAR(
+    Mostrar(
         "principal"
     )
 ```
@@ -3568,7 +3568,7 @@ PRINCIPAL()
 Resultado:
 
 ```text
-PRINCIPAL retorna
+Principal retorna
 Node sigue vivo
 ventana responde
 usuario cierra ventana
@@ -3601,13 +3601,13 @@ no queda proceso GTK huérfano
 Fuente:
 
 ```clrs
-PRINCIPAL()
-    VENTANA_APLICACION(
+Principal()
+    VentanaAplicacion(
         "principal",
         "Aplicación"
     )
 
-    MOSTRAR(
+    Mostrar(
         "principal"
     )
 ```
@@ -3630,17 +3630,17 @@ GTK conserva la configuración del entorno
 Fuente:
 
 ```clrs
-PRINCIPAL()
-    ESTABLECER_TEMA(
+Principal()
+    EstablecerTema(
         "Adwaita"
     )
 
-    VENTANA_APLICACION(
+    VentanaAplicacion(
         "principal",
         "Aplicación"
     )
 
-    MOSTRAR(
+    Mostrar(
         "principal"
     )
 ```
@@ -3662,8 +3662,8 @@ no se exponen objetos Settings a CLRS
 Fuente:
 
 ```clrs
-PRINCIPAL()
-    ESTABLECER_MODO_TEMA(
+Principal()
+    EstablecerModoTema(
         "oscuro"
     )
 ```
@@ -3686,7 +3686,7 @@ Secuencia:
 ```text
 crear ventana
 mostrar ventana
-ESTABLECER_TEMA(...)
+EstablecerTema(...)
 ```
 
 Resultado:

@@ -1,158 +1,158 @@
 {
     "Absoluto": {
-        "prefix": "abs",
+        "prefix": "Absoluto",
         "body": [
-            "ABS(${1:numero})"
+            "Absoluto(${1:numero})"
         ],
         "description": "Obtiene el valor absoluto de un número. Devuelve Número."
     },
 
     "Minimo": {
-        "prefix": "min",
+        "prefix": "Minimo",
         "body": [
-            "MIN(${1:a}, ${2:b})"
+            "Minimo(${1:a}, ${2:b})"
         ],
         "description": "Obtiene el menor de dos números. Devuelve Número."
     },
 
     "Maximo": {
-        "prefix": "max",
+        "prefix": "Maximo",
         "body": [
-            "MAX(${1:a}, ${2:b})"
+            "Maximo(${1:a}, ${2:b})"
         ],
         "description": "Obtiene el mayor de dos números. Devuelve Número."
     },
 
-    "Redondeo": {
-        "prefix": "redo",
+    "Redondear": {
+        "prefix": "Redondear",
         "body": [
-            "REDONDEA(${1:numero})"
+            "Redondear(${1:numero})"
         ],
         "description": "Redondea un número al entero más cercano. Devuelve Número."
     },
 
     "Piso": {
-        "prefix": "piso",
+        "prefix": "Piso",
         "body": [
-            "PISO(${1:numero})"
+            "Piso(${1:numero})"
         ],
         "description": "Obtiene el entero inferior de un número. Devuelve Número."
     },
 
-    "Raiz Cuadrada": {
-        "prefix": "raiz",
+    "RaizCuadrada": {
+        "prefix": "RaizCuadrada",
         "body": [
-            "RAIZ(${1:numero})"
+            "RaizCuadrada(${1:numero})"
         ],
         "description": "Calcula la raíz cuadrada. Devuelve Número."
     },
 
-    "Raiz Cubica": {
-        "prefix": "raizCub",
+    "RaizCubica": {
+        "prefix": "RaizCubica",
         "body": [
-            "RAIZCUB(${1:numero})"
+            "RaizCubica(${1:numero})"
         ],
         "description": "Calcula la raíz cúbica. Devuelve Número."
     },
 
     "Exponencial": {
-        "prefix": "exp",
+        "prefix": "Exponencial",
         "body": [
-            "EXP(${1:numero})"
+            "Exponencial(${1:numero})"
         ],
         "description": "Calcula e elevado al número indicado. Devuelve Número."
     },
 
-    "Logaritmo Natural": {
-        "prefix": "log",
+    "LogaritmoN": {
+        "prefix": "LogaritmoN",
         "body": [
-            "LOGN(${1:numero})"
+            "LogaritmoN(${1:numero})"
         ],
         "description": "Calcula el logaritmo natural. Devuelve Número."
     },
 
-    "Logaritmo Base 10": {
-        "prefix": "log10",
+    "Logaritmo10": {
+        "prefix": "Logaritmo10",
         "body": [
-            "LOG10(${1:numero})"
+            "Logaritmo10(${1:numero})"
         ],
         "description": "Calcula el logaritmo en base 10. Devuelve Número."
     },
 
-    "Logaritmo Base 2": {
-        "prefix": "log2",
+    "Logaritmo2": {
+        "prefix": "Logaritmo2",
         "body": [
-            "LOG2(${1:numero})"
+            "Logaritmo2(${1:numero})"
         ],
         "description": "Calcula el logaritmo en base 2. Devuelve Número."
     },
 
     "Seno": {
-        "prefix": "sen",
+        "prefix": "Seno",
         "body": [
-            "SEN(${1:radianes})"
+            "Seno(${1:radianes})"
         ],
         "description": "Calcula el seno de un ángulo en radianes. Devuelve Número."
     },
 
     "Coseno": {
-        "prefix": "cos",
+        "prefix": "Coseno",
         "body": [
-            "COS(${1:radianes})"
+            "Coseno(${1:radianes})"
         ],
         "description": "Calcula el coseno de un ángulo en radianes. Devuelve Número."
     },
 
     "Tangente": {
-        "prefix": "tan",
+        "prefix": "Tangente",
         "body": [
-            "TAN(${1:radianes})"
+            "Tangente(${1:radianes})"
         ],
         "description": "Calcula la tangente de un ángulo en radianes. Devuelve Número."
     },
 
     "Arcoseno": {
-        "prefix": "arc",
+        "prefix": "Arcoseno",
         "body": [
-            "ARC(${1:numero})"
+            "Arcoseno(${1:numero})"
         ],
         "description": "Calcula el arcoseno. Devuelve Número."
     },
 
     "Arcocoseno": {
-        "prefix": "arcoCos",
+        "prefix": "Arcocoseno",
         "body": [
-            "ARCOCOS(${1:numero})"
+            "Arcocoseno(${1:numero})"
         ],
         "description": "Calcula el arcocoseno. Devuelve Número."
     },
 
-    "A Radianes": {
-        "prefix": "rad",
+    "ARadianes": {
+        "prefix": "ARadianes",
         "body": [
-            "RAD(${1:grados})"
+            "ARadianes(${1:grados})"
         ],
         "description": "Convierte grados a radianes. Devuelve Número."
     },
 
-    "A Grados": {
-        "prefix": "gra",
+    "AGrados": {
+        "prefix": "AGrados",
         "body": [
-            "GRAD(${1:radianes})"
+            "AGrados(${1:radianes})"
         ],
         "description": "Convierte radianes a grados. Devuelve Número."
     },
 
     "PI": {
-        "prefix": "pi",
+        "prefix": "PI",
         "body": [
             "PI()"
         ],
         "description": "Obtiene el valor de π. Devuelve Número."
     },
 
-    "Euler": {
-        "prefix": "e",
+    "E": {
+        "prefix": "E",
         "body": [
             "E()"
         ],
@@ -160,41 +160,41 @@
     },
 
     "Aleatorio": {
-        "prefix": "alea",
+        "prefix": "Aleatorio",
         "body": [
-            "ALEAT(${1:minimo}, ${2:maximo})"
+            "Aleatorio(${1:minimo}, ${2:maximo})"
         ],
         "description": "Genera un número aleatorio entre un mínimo y un máximo. Devuelve Número."
     },
 
     "Promedio": {
-        "prefix": "prom",
+        "prefix": "Promedio",
         "body": [
-            "PROM(${1:arreglo})"
+            "Promedio(${1:arreglo})"
         ],
         "description": "Calcula el promedio de un arreglo de números. Devuelve Número."
     },
 
-    "Sumatoria": {
-        "prefix": "sum",
+    "Suma": {
+        "prefix": "Suma",
         "body": [
-            "SUM(${1:arreglo})"
+            "Suma(${1:arreglo})"
         ],
         "description": "Calcula la suma de un arreglo de números. Devuelve Número."
     },
 
     "Mediana": {
-        "prefix": "med",
+        "prefix": "Mediana",
         "body": [
-            "MED(${1:arreglo})"
+            "Mediana(${1:arreglo})"
         ],
         "description": "Calcula la mediana de un arreglo de números. Devuelve Número."
     },
 
     "Varianza": {
-        "prefix": "var",
+        "prefix": "Varianza",
         "body": [
-            "VAR(${1:arreglo})"
+            "Varianza(${1:arreglo})"
         ],
         "description": "Calcula la varianza de un arreglo de números. Devuelve Número."
     }

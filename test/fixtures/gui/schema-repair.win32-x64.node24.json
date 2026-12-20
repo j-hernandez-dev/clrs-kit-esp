@@ -20,7 +20,7 @@
     "exitCode": 0,
     "schemaResolved": true,
     "realDialogsCreated": 8,
-    "checks": ["ABRIR_ARCHIVO", "ABRIR_ARCHIVOS", "GUARDAR_ARCHIVO", "ELEGIR_CARPETA", "ELEGIR_CARPETAS", "dispose-cancels-pending-dialog"],
+    "checks": ["AbrirArchivo", "AbrirArchivos", "GuardarArchivo", "ElegirCarpeta", "ElegirCarpetas", "dispose-cancels-pending-dialog"],
     "validInitialFolder": true,
     "cancellationMechanism": "Gio.Cancellable / session.dispose",
     "selectionOfRealPathVerified": false,

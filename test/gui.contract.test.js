@@ -20,30 +20,30 @@ import {
 
 // Expectativas independientes extraídas de docs/gui/api-catalog.md, no del catálogo JS.
 const factories = {
-    VENTANA: ["Window", ["principal", "Título"]],
-    VENTANA_APLICACION: ["ApplicationWindow", ["principal", "Título"]],
-    ETIQUETA: ["Label", ["etiqueta", "Texto"]],
-    ENTRADA: ["Entry", ["entrada"]],
-    ENTRADA_CONTRASENA: ["PasswordEntry", ["secreto"]],
-    AREA_TEXTO: ["TextView", ["texto"]],
-    BOTON: ["Button", ["boton", "Aceptar"]],
-    CASILLA: ["CheckButton", ["casilla", "Activo"]],
-    BOTON_ALTERNABLE: ["ToggleButton", ["alternar", "Alternar"]],
-    BOTON_ENLACE: ["LinkButton", ["enlace", "https://example.com", "Visitar"]],
-    ENTRADA_NUMERICA: ["SpinButton", ["numero", -5, 10, 0.5]],
-    DESLIZADOR: ["Scale", ["escala", "vertical", -5, 10, 0.5]],
-    BARRA_PROGRESO: ["ProgressBar", ["progreso"]],
-    INDICADOR_CARGA: ["Spinner", ["cargando"]],
-    LISTA_DESPLEGABLE: ["DropDown", ["opciones", ["Uno", "Dos"]]],
-    CALENDARIO: ["Calendar", ["calendario"]],
-    IMAGEN: ["Image", ["foto", "imagen.png"]],
-    CAJA: ["Box", ["contenido", "vertical", 10]],
-    CUADRICULA: ["Grid", ["cuadricula"]],
-    CONTENEDOR_DESPLAZABLE: ["ScrolledWindow", ["desplazable"]],
-    LISTA_VISUAL: ["ListBox", ["lista"]],
-    VISTA_COLUMNAS: ["ColumnView", ["tabla", ["Nombre", "Edad"]]],
-    DIALOGO_ALERTA: ["AlertDialog", ["alerta", "Mensaje"]],
-    DIALOGO_ARCHIVO: ["FileDialog", ["archivo"]]
+    Ventana: ["Window", ["principal", "Título"]],
+    VentanaAplicacion: ["ApplicationWindow", ["principal", "Título"]],
+    Etiqueta: ["Label", ["etiqueta", "Texto"]],
+    Entrada: ["Entry", ["entrada"]],
+    EntradaContrasena: ["PasswordEntry", ["secreto"]],
+    AreaTexto: ["TextView", ["texto"]],
+    Boton: ["Button", ["boton", "Aceptar"]],
+    Casilla: ["CheckButton", ["casilla", "Activo"]],
+    BotonAlternable: ["ToggleButton", ["alternar", "Alternar"]],
+    BotonEnlace: ["LinkButton", ["enlace", "https://example.com", "Visitar"]],
+    EntradaNumerica: ["SpinButton", ["numero", -5, 10, 0.5]],
+    Deslizador: ["Scale", ["escala", "vertical", -5, 10, 0.5]],
+    BarraProgreso: ["ProgressBar", ["progreso"]],
+    IndicadorCarga: ["Spinner", ["cargando"]],
+    ListaDesplegable: ["DropDown", ["opciones", ["Uno", "Dos"]]],
+    Calendario: ["Calendar", ["calendario"]],
+    Imagen: ["Image", ["foto", "imagen.png"]],
+    Caja: ["Box", ["contenido", "vertical", 10]],
+    Cuadricula: ["Grid", ["cuadricula"]],
+    ContenedorDesplazable: ["ScrolledWindow", ["desplazable"]],
+    ListaVisual: ["ListBox", ["lista"]],
+    VistaColumnas: ["ColumnView", ["tabla", ["Nombre", "Edad"]]],
+    DialogoAlerta: ["AlertDialog", ["alerta", "Mensaje"]],
+    DialogoArchivo: ["FileDialog", ["archivo"]]
 };
 const specificProperties = {
     Window: "titulo ancho alto redimensionable modal decorada cerrable ocultar_al_cerrar maximizada pantalla_completa activa",
@@ -82,19 +82,19 @@ const specificEvents = {
     ColumnView: "fila_activada seleccion_cambiada", AlertDialog: "", FileDialog: ""
 };
 const actions = {
-    MOSTRAR: "widget", OCULTAR: "widget", ENFOCAR: "widget",
-    CONTENER: "Window ApplicationWindow ScrolledWindow",
-    QUITAR: "Window ApplicationWindow Box Grid ScrolledWindow ListBox",
-    ANEXAR: "Box ListBox", PREPONER: "Box ListBox", COLOCAR: "Grid",
-    CERRAR: "Window ApplicationWindow", MAXIMIZAR: "Window ApplicationWindow",
-    MINIMIZAR: "Window ApplicationWindow", PANTALLA_COMPLETA: "Window ApplicationWindow",
-    RESTAURAR: "Window ApplicationWindow", PULSAR_PROGRESO: "ProgressBar", INICIAR: "Spinner",
-    PARAR: "Spinner", MARCAR_DIA: "Calendar",
-    DESMARCAR_DIA: "Calendar", LIMPIAR_MARCAS: "Calendar", LIMPIAR_IMAGEN: "Image",
-    ANEXAR_FILA: "ColumnView", QUITAR_FILA: "ColumnView", LIMPIAR_FILAS: "ColumnView",
-    MOSTRAR_ALERTA: "AlertDialog", ELEGIR_ALERTA: "AlertDialog", ABRIR_ARCHIVO: "FileDialog",
-    ABRIR_ARCHIVOS: "FileDialog", GUARDAR_ARCHIVO: "FileDialog", ELEGIR_CARPETA: "FileDialog",
-    ELEGIR_CARPETAS: "FileDialog"
+    Mostrar: "widget", Ocultar: "widget", Enfocar: "widget",
+    Contener: "Window ApplicationWindow ScrolledWindow",
+    Quitar: "Window ApplicationWindow Box Grid ScrolledWindow ListBox",
+    Anexar: "Box ListBox", Preponer: "Box ListBox", Colocar: "Grid",
+    Cerrar: "Window ApplicationWindow", Maximizar: "Window ApplicationWindow",
+    Minimizar: "Window ApplicationWindow", PantallaCompleta: "Window ApplicationWindow",
+    Restaurar: "Window ApplicationWindow", PulsarProgreso: "ProgressBar", Iniciar: "Spinner",
+    Parar: "Spinner", MarcarDia: "Calendar",
+    DesmarcarDia: "Calendar", LimpiarMarcas: "Calendar", LimpiarImagen: "Image",
+    AnexarFila: "ColumnView", QuitarFila: "ColumnView", LimpiarFilas: "ColumnView",
+    MostrarAlerta: "AlertDialog", ElegirAlerta: "AlertDialog", AbrirArchivo: "FileDialog",
+    AbrirArchivos: "FileDialog", GuardarArchivo: "FileDialog", ElegirCarpeta: "FileDialog",
+    ElegirCarpetas: "FileDialog"
 };
 const split = text => text ? text.split(" ") : [];
 const sorted = values => [...values].sort();
@@ -120,7 +120,7 @@ test("GUI: catálogo común conserva la proyección ejecutable y declara 61 cont
         assert.equal(getStandardLibraryContractHelp(name).parameterDetails, definition.parameters);
         assert.equal(getStandardLibraryContractHelp(name).returns, definition.returns);
         assert.match(definition.documentation, /[a-záéíóúñ]/u);
-        assert.match(name, /^[A-Z][A-Z0-9_]*$/u);
+        assert.match(name, /^[A-Z][A-Za-z0-9]*$/u);
         for (const code of definition.errors) { assert.ok(GUI_ERROR_MESSAGES[code], `${name}: ${code}`); }
     }
 });
@@ -215,10 +215,10 @@ test("GUI: dominios locales validan sin coerciones, arreglos dispersos ni objeto
     assert.equal(isGuiValueInDomain({ gtk: true }, D.value), false);
     const shared = [1];
     assert.equal(isGuiValueInDomain([shared, shared], D.value), true);
-    fails("CLRS_GUI_INVALID_ARGUMENT", () => assertGuiArgumentDomains("ENTRADA_NUMERICA", ["n", 10, 0, 1]));
-    fails("CLRS_GUI_INVALID_ARGUMENT", () => assertGuiArgumentDomains("DESLIZADOR", ["n", "horizontal", 0, 10, 0]));
-    assertGuiArgumentDomains("COLOCAR", ["g", "hijo", -1, -1, 1, 1]);
-    fails("CLRS_GUI_INVALID_ARGUMENT", () => assertGuiArgumentDomains("COLOCAR", ["g", "hijo", 0, 0, 0, 1]));
+    fails("CLRS_GUI_INVALID_ARGUMENT", () => assertGuiArgumentDomains("EntradaNumerica", ["n", 10, 0, 1]));
+    fails("CLRS_GUI_INVALID_ARGUMENT", () => assertGuiArgumentDomains("Deslizador", ["n", "horizontal", 0, 10, 0]));
+    assertGuiArgumentDomains("Colocar", ["g", "hijo", -1, -1, 1, 1]);
+    fails("CLRS_GUI_INVALID_ARGUMENT", () => assertGuiArgumentDomains("Colocar", ["g", "hijo", 0, 0, 0, 1]));
 });
 
 test("GUI: lectura, escritura y reglas contextuales se distinguen del dominio local", () => {
@@ -235,7 +235,7 @@ test("GUI: lectura, escritura y reglas contextuales se distinguen del dominio lo
     assert.equal(GUI_COMPONENTS.Window.containment, "single");
     assert.equal(GUI_COMPONENTS.ScrolledWindow.containment, "single");
     assert.equal(GUI_COMPONENTS.Box.containment, "multiple");
-    assert.equal(getStandardLibraryContract("ANEXAR").constraints[0].noImplicitReparent, true);
+    assert.equal(getStandardLibraryContract("Anexar").constraints[0].noImplicitReparent, true);
     assert.ok(GUI_COMPONENTS.ColumnView.constraints.some(rule => rule.kind === "row-width"));
     assert.ok(GUI_COMPONENTS.ListBox.constraints.some(rule => rule.kind === "selection-by-mode"));
     assert.ok(GUI_COMPONENTS.DropDown.constraints.some(rule => rule.kind === "model-index"));
@@ -259,10 +259,10 @@ test("GUI: callbacks declaran normalización, mecanismo real y retorno síncrono
     assert.equal(requireGuiEvent("Button", "presionado").backend.kind, "gesture-click");
     assert.equal(requireGuiEvent("Window", "cerrar").returnPolicy, "synchronous-boolean");
     for (const value of ["AL_CLIC", () => {}, null, { name: "AL_CLIC" }]) {
-        fails("CLRS_GUI_INVALID_CALLBACK", () => assertGuiArgumentDomains("CONECTAR", ["b", "clic", value]));
+        fails("CLRS_GUI_INVALID_CALLBACK", () => assertGuiArgumentDomains("Conectar", ["b", "clic", value]));
     }
     const resolvedSymbol = {};
-    assertGuiArgumentDomains("CONECTAR", ["b", "clic", resolvedSymbol], {
+    assertGuiArgumentDomains("Conectar", ["b", "clic", resolvedSymbol], {
         isFunctionReference: value => value === resolvedSymbol
     });
     assert.equal(D.functionReference.specialArgumentOnly, true);
@@ -274,10 +274,10 @@ test("GUI: diálogos no heredan widgets y cancelación no es error ni acceso al 
         assert.equal(GUI_COMPONENTS[type].widget, false);
         assert.deepEqual(GUI_COMPONENTS[type].events, {});
         fails("CLRS_GUI_PROPERTY_NOT_FOUND", () => requireGuiProperty(type, "visible"));
-        fails("CLRS_GUI_ACTION_NOT_SUPPORTED", () => requireGuiAction(type, "MOSTRAR"));
+        fails("CLRS_GUI_ACTION_NOT_SUPPORTED", () => requireGuiAction(type, "Mostrar"));
     }
-    for (const [name, value] of [["ELEGIR_ALERTA", -1], ["ABRIR_ARCHIVO", null], ["GUARDAR_ARCHIVO", null],
-        ["ELEGIR_CARPETA", null], ["ABRIR_ARCHIVOS", []], ["ELEGIR_CARPETAS", []]]) {
+    for (const [name, value] of [["ElegirAlerta", -1], ["AbrirArchivo", null], ["GuardarArchivo", null],
+        ["ElegirCarpeta", null], ["AbrirArchivos", []], ["ElegirCarpetas", []]]) {
         const definition = getStandardLibraryContract(name);
         assert.equal(definition.asynchronous, true);
         assert.deepEqual(definition.cancellation.value, value);
@@ -286,8 +286,8 @@ test("GUI: diálogos no heredan widgets y cancelación no es error ni acceso al 
         assertGuiArgumentDomains(name, ["dialogo", null]);
         assert.deepEqual(definition.parameters[1].domain.oneOf[0].componentTypes, ["Window", "ApplicationWindow"]);
     }
-    assert.equal(getStandardLibraryContract("MOSTRAR_ALERTA").asynchronous, false);
-    assert.deepEqual(requireGuiAction("Spinner", "PARAR"), ["GtkSpinner.stop"]);
+    assert.equal(getStandardLibraryContract("MostrarAlerta").asynchronous, false);
+    assert.deepEqual(requireGuiAction("Spinner", "Parar"), ["GtkSpinner.stop"]);
 });
 
 test("GUI: tema global, dependencias fijadas y contratos profundamente inmutables", () => {
@@ -299,11 +299,11 @@ test("GUI: tema global, dependencias fijadas y contratos profundamente inmutable
     assert.equal(GUI_CONTRACT.theme.systemMode, "restore-initial-preference");
     assert.equal(GUI_CONTRACT.theme.preserveExplicitThemeName, true);
     assert.equal(GUI_CONTRACT.theme.publicCss, false);
-    for (const mode of GUI_ENUMS.themeMode) { assertGuiArgumentDomains("ESTABLECER_MODO_TEMA", [mode]); }
-    assertGuiArgumentDomains("ESTABLECER_TEMA", ["Tema nuevo sin enum"]);
-    fails("CLRS_GUI_INVALID_THEME_MODE", () => assertGuiArgumentDomains("ESTABLECER_MODO_TEMA", ["dark"]));
-    fails("CLRS_GUI_INVALID_THEME_NAME", () => assertGuiArgumentDomains("ESTABLECER_TEMA", [""]));
-    fails("CLRS_GUI_INVALID_THEME_NAME", () => assertGuiArgumentDomains("ESTABLECER_TEMA", [5]));
+    for (const mode of GUI_ENUMS.themeMode) { assertGuiArgumentDomains("EstablecerModoTema", [mode]); }
+    assertGuiArgumentDomains("EstablecerTema", ["Tema nuevo sin enum"]);
+    fails("CLRS_GUI_INVALID_THEME_MODE", () => assertGuiArgumentDomains("EstablecerModoTema", ["dark"]));
+    fails("CLRS_GUI_INVALID_THEME_NAME", () => assertGuiArgumentDomains("EstablecerTema", [""]));
+    fails("CLRS_GUI_INVALID_THEME_NAME", () => assertGuiArgumentDomains("EstablecerTema", [5]));
     const visit = value => {
         if (value && typeof value === "object") {
             assert.equal(Object.isFrozen(value), true);

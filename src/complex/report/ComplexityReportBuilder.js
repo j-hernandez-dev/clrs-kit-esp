@@ -10,6 +10,7 @@ import {
 import {
     presentComplexityResult
 } from "./ComplexityResultPresentation.js";
+import { stripShadowMarks } from "../algebra/ShadowedNameMark.js";
 import {
     describeScenarioBounds,
     describeStructuralSizes,
@@ -68,8 +69,10 @@ export class ComplexityReportBuilder {
                 ),
             generatedAt:
                 new Date().toISOString(),
+            // Una función del usuario que oculta otra de la biblioteca se
+            // muestra con el nombre que escribió, sin la marca interna.
             functions:
-                Object.freeze(functions)
+                stripShadowMarks(functions)
         });
     }
 

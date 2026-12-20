@@ -1,48 +1,48 @@
 {
-    "Es Tipo Número": {
-        "prefix": "esNum",
+    "EsNumero": {
+        "prefix": "EsNumero",
         "body": [
-            "ES_NUM(${1:valor})"
+            "EsNumero(${1:valor})"
         ],
         "description": "Determina si un valor es de tipo número. Devuelve Lógico"
     },
 
-    "Es Tipo Cadena": {
-        "prefix": "esCad",
+    "EsCadena": {
+        "prefix": "EsCadena",
         "body": [
-            "ES_CAD(${1:valor})"
+            "EsCadena(${1:valor})"
         ],
         "description": "Determina si un valor es de tipo cadena. Devuelve Lógico."
     },
 
-    "Es Tipo Lógico": {
-        "prefix": "esLog",
+    "EsLogico": {
+        "prefix": "EsLogico",
         "body": [
-            "ES_LOG(${1:valor})"
+            "EsLogico(${1:valor})"
         ],
         "description": "Determina si un valor es de tipo lógico. Devuelve Lógico."
     },
 
-    "A Número": {
-        "prefix": "aNum",
+    "ANumero": {
+        "prefix": "ANumero",
         "body": [
-            "A_NUM(${1:valor})"
+            "ANumero(${1:valor})"
         ],
         "description": "Convierte un valor determinado a tipo número. Devuelve Número."
     },
 
-    "A Cadena": {
-        "prefix": "aCad",
+    "ACadena": {
+        "prefix": "ACadena",
         "body": [
-            "A_CAD(${1:valor})"
+            "ACadena(${1:valor})"
         ],
         "description": "Convierte un valor determinado a tipo cadena. Devuelve Cadena."
     },
 
-    "A Lógico": {
-        "prefix": "aLog",
+    "ALogico": {
+        "prefix": "ALogico",
         "body": [
-            "A_LOG(${1:valor})"
+            "ALogico(${1:valor})"
         ],
         "description": "Convierte un valor determinado a tipo lógico. Devuelve Lógico."
     }

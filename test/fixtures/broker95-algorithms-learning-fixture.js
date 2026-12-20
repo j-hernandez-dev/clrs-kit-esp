@@ -32,7 +32,7 @@ const LESSONS = Object.freeze([
             Object.freeze({
                 title: "Secuencia verificable",
                 language: "clrs",
-                content: "PRINCIPAL()\n    escribir 1",
+                content: "Principal()\n    escribir 1",
                 explanation: null
             })
         ]),

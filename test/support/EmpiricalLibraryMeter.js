@@ -4,8 +4,8 @@
  * No se consultan el catálogo de costos ni las fórmulas del analizador.
  */
 const scans = [
-    "SUM", "COPIA", "INVER", "UNE", "MED", "ORDENA",
-    "MAYUS", "MINUS", "RECORTA", "REEMP", "DIV", "ES_CAD_NUM"
+    "Suma", "Copiar", "Invertir", "Unir", "Mediana", "Ordenar",
+    "AMayusculas", "AMinusculas", "Recortar", "Reemplazar", "Dividir", "EsCadenaNumerica"
 ];
 
 function spliceWork(array, index, remove) {
@@ -15,7 +15,7 @@ function spliceWork(array, index, remove) {
     return Math.max(0, length - start - remove);
 }
 
-// INDICE usa indexOf (HasProperty) y CONT usa includes (Get). Una búsqueda
+// IndiceDe usa indexOf (HasProperty) y Contiene usa includes (Get). Una búsqueda
 // exitosa sólo examina el prefijo necesario, incluso si hay huecos.
 function observedLookup(array, operation, tick) {
     return new Proxy(array, {
@@ -29,16 +29,16 @@ function observedLookup(array, operation, tick) {
 }
 
 const units = Object.fromEntries(scans.map(name => [name, first => first.length]));
-units.EMP_CON = units.TERM_CON = (text, part) => part.length;
-units.ELIM = (array, index) => spliceWork(array, index, 1);
-units.INSER = (array, index) => spliceWork(array, index, 0);
+units.EmpiezaCon = units.TerminaCon = (text, part) => part.length;
+units.Eliminar = (array, index) => spliceWork(array, index, 1);
+units.Insertar = (array, index) => spliceWork(array, index, 0);
 
 export function wrapOperation(name, fn, tick) {
-    if (name === "INDICE" || name === "CONT") {
-        const op = name === "INDICE" ? "has" : "get";
+    if (name === "IndiceDe" || name === "Contiene") {
+        const op = name === "IndiceDe" ? "has" : "get";
         return (array, value) => fn(observedLookup(array, op, tick), value);
     }
-    if (name === "SUBCAD") {
+    if (name === "Subcadena") {
         return async (...args) => {
             const result = await fn(...args);
             tick(result.length);
@@ -64,7 +64,7 @@ export function instrumentLibrary(library) {
         }
         library = library.replace(original, measured);
     }
-    const names = [...Object.keys(units), "INDICE", "CONT", "SUBCAD"];
+    const names = [...Object.keys(units), "IndiceDe", "Contiene", "Subcadena"];
     return library + "\n" + names.map(name =>
         `${name} = __clrsMeter.wrap("${name}", ${name});`
     ).join("\n");

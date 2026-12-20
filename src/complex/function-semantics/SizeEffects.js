@@ -17,32 +17,33 @@ import {
     resizesFirstArgument,
     writeMayGrow
 } from "../scenario/FactTransfer.js";
+import { StandardFunctionName as S, isLengthSymbol } from "../../standard-library/LibraryNames.js";
 
 /**
  * Funciones que no cambian la longitud de los arreglos que reciben.
  *
  * Una función conserva las longitudes si no reasigna como un todo ni lee
  * (`leer`) sus arreglos parámetro y si cada arreglo que pasa a otra función
- * va a `LONG` o a otra función que también las conserva. No mira las
+ * va a `Longitud` o a otra función que también las conserva. No mira las
  * escrituras de elementos: para eso está `arrayEffects`.
  *
  * Se calcula como el mayor punto fijo: una recursión que sólo escribe
  * elementos (quicksort, ordenamiento por mezcla) conserva las longitudes.
  */
-const READ_ONLY = new Set(["LONG", "COPIA"]);
+const READ_ONLY = new Set([S.LENGTH, S.COPY]);
 const MAX_EFFECT_ROUNDS = 8;
 const SHIFTS = [-1, 0, 1];
 
 /**
  * Qué escrituras de elementos pueden alargar los arreglos parámetro de cada
- * función. El runtime agranda un arreglo al escribir en `A[LONG(A)]` o más
+ * función. El runtime agranda un arreglo al escribir en `A[Longitud(A)]` o más
  * allá, así que una escritura `A[e]` es segura sólo si los hechos de la
- * función demuestran `e < LONG(A)`. Si no:
+ * función demuestran `e < Longitud(A)`. Si no:
  *
  * - si `e` queda acotado por un parámetro escalar que la función no cambia
  *   (`e ≤ r`), la escritura es segura cuando quien llama demuestra
- *   `r < LONG(A)`: es una obligación de la llamada (PARTICION(A, p, r) exige
- *   `r < LONG(A)`);
+ *   `r < Longitud(A)`: es una obligación de la llamada (PARTICION(A, p, r) exige
+ *   `r < Longitud(A)`);
  * - si no, la función puede alargar el arreglo con cualquier argumento.
  *
  * Las llamadas a otras funciones trasladan sus obligaciones con los
@@ -175,7 +176,7 @@ function summarizeWith(node, effects, requires, returnRanges, references) {
         readOnlyCalls: READ_ONLY,
         arrayEffects: effects,
         returnRanges,
-        measures: name => name.startsWith("LONG(")
+        measures: name => isLengthSymbol(name)
     });
     const own = effects.get(node.identifier.name);
     const ownArrays = requires.length === 0

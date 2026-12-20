@@ -18,7 +18,7 @@ test("adapta preparación y ediciones de renombrado a VS Code", () => {
     const vscode = createFakeVSCode();
     const provider = createProvider(vscode);
     const document = createDocument([
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    dato = dato + 1",
         "    escribir dato"
@@ -80,9 +80,9 @@ test("presenta en español los rechazos esperados sin registrarlos como fallos i
         logs
     );
     const document = createDocument([
-        "PRINCIPAL()",
+        "Principal()",
         "    A[0] = 1",
-        "    n = LONG(A)"
+        "    n = Longitud(A)"
     ].join("\n"));
 
     assert.throws(

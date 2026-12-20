@@ -32,7 +32,7 @@
     "Importación ESM y carga de GTK exclusivamente en procesos hijos.",
     "Gtk.Application y GLib.MainLoop explícito; timers de Node activos.",
     "Diálogos iniciados desde macrotareas y cancelados con un Gio.Cancellable independiente por operación.",
-    "Callback CLRS generado devuelve LONG(id) > 0 y OBTENER(id, visible) de manera síncrona a close-request."
+    "Callback CLRS generado devuelve Longitud(id) > 0 y Obtener(id, visible) de manera síncrona a close-request."
   ],
   "nonFatalWarnings": ["GLib-GIO: win32 session dbus binary not found"],
   "notValidated": [

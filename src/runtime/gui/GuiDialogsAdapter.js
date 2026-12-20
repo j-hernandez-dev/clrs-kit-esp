@@ -1,3 +1,4 @@
+import { GuiFunctionName } from "../../standard-library/LibraryNames.js";
 /** Diálogos GTK 4.10: configuración CLRS y operaciones independientes cancelables. */
 export function createGuiDialogsAdapter({ Gtk, Gio, gi, get, fail, track }) {
     const pending = new Set();
@@ -52,13 +53,13 @@ export function createGuiDialogsAdapter({ Gtk, Gio, gi, get, fail, track }) {
         return error?.message === "Dismissed by user" || error?.message === "Cancelled by application";
     };
     const methods = {
-        MOSTRAR_ALERTA: ["choose", "chooseFinish", "alert"],
-        ELEGIR_ALERTA: ["choose", "chooseFinish", "alert"],
-        ABRIR_ARCHIVO: ["open", "openFinish", "single"],
-        ABRIR_ARCHIVOS: ["openMultiple", "openMultipleFinish", "multiple"],
-        GUARDAR_ARCHIVO: ["save", "saveFinish", "single"],
-        ELEGIR_CARPETA: ["selectFolder", "selectFolderFinish", "single"],
-        ELEGIR_CARPETAS: ["selectMultipleFolders", "selectMultipleFoldersFinish", "multiple"]
+        [GuiFunctionName.SHOW_ALERT]: ["choose", "chooseFinish", "alert"],
+        [GuiFunctionName.CHOOSE_ALERT]: ["choose", "chooseFinish", "alert"],
+        [GuiFunctionName.OPEN_FILE]: ["open", "openFinish", "single"],
+        [GuiFunctionName.OPEN_FILES]: ["openMultiple", "openMultipleFinish", "multiple"],
+        [GuiFunctionName.SAVE_FILE]: ["save", "saveFinish", "single"],
+        [GuiFunctionName.CHOOSE_FOLDER]: ["selectFolder", "selectFolderFinish", "single"],
+        [GuiFunctionName.CHOOSE_FOLDERS]: ["selectMultipleFolders", "selectMultipleFoldersFinish", "multiple"]
     };
     const localPath = file => {
         const path = file?.getPath();
@@ -142,14 +143,14 @@ export function createGuiDialogsAdapter({ Gtk, Gio, gi, get, fail, track }) {
                     });
                 } catch (error) { operation.settle(error); finished(); }
             });
-            // MOSTRAR_ALERTA no espera ni devuelve selección; choose permite liberar/cancelar
+            // MostrarAlerta no espera ni devuelve selección; choose permite liberar/cancelar
             // el mismo diálogo nativo, incluso sin ventana principal (show no expone cierre).
             const normalized = promise.catch(error => {
                 if (error?.code === "CLRS_GUI_FILE_NOT_LOCAL") { throw error; }
                 fail("CLRS_GUI_NATIVE_OPERATION_FAILED");
             });
-            track(normalized, name === "MOSTRAR_ALERTA");
-            return { value: name === "MOSTRAR_ALERTA" ? undefined : normalized };
+            track(normalized, name === GuiFunctionName.SHOW_ALERT);
+            return { value: name === GuiFunctionName.SHOW_ALERT ? undefined : normalized };
         },
         cancelParent(record) {
             for (const operation of pending) { if (operation.parent === record) { operation.cancellable.cancel(); } }

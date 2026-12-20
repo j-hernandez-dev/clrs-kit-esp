@@ -10,14 +10,15 @@ import { collectIdentifierNames, collectWrittenNames } from "./LoopControlVariab
 import { analyzeProgression, createUnknownIteration } from "./LoopProgressionAnalysis.js";
 import { createIterationAnalysis } from "./IterationAnalysis.js";
 import { createTerminationAnalysis } from "./TerminationAnalysis.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 const ONE = Cost.constant(1);
 const MUTATED = "CLRS_ITERATION_BOUND_MUTATED";
-const lengthOf = name => Cost.call("LONG", [Cost.symbol(name)]);
+const lengthOf = name => Cost.call(S.LENGTH, [Cost.symbol(name)]);
 
 function lengthArgument(node) {
     const call = unwrapGroup(node);
-    if (call?.type !== T.FUNCTION_CALL || call.identifier.name !== "LONG") return null;
+    if (call?.type !== T.FUNCTION_CALL || call.identifier.name !== S.LENGTH) return null;
     return unwrapGroup(call.arguments[0]);
 }
 
@@ -32,7 +33,7 @@ function lengthsIn(node, names = new Set()) {
 }
 
 // Sólo valores enteros capturados: una expresión de costo por sí sola
-// no distingue n = LONG(A) antes de entrar de LONG(A) en cada vuelta.
+// no distingue n = Longitud(A) antes de entrar de Longitud(A) en cada vuelta.
 function integer(source, lookup, length = () => null, depth = 0) {
     if (depth > 24) return null;
     const node = unwrapGroup(source);
@@ -75,11 +76,11 @@ function afterGrowth(initial, effect, name) {
     if (!initial || initial.size >= 64 || !effect.definite.has(name)) return null;
     const call = effect.call;
     if (!call || call !== effect.statement && call !== effect.statement.right ||
-        !["AGREGA", "INSER"].includes(call.identifier.name)) return null;
+        ![S.APPEND, S.INSERT].includes(call.identifier.name)) return null;
     return { cost: simplifyCostExpression(Cost.sum([initial.cost, ONE])), changed: true, size: initial.size + 1 };
 }
 
-// Una obligación de seguridad ("k < LONG(X)") no prueba que se escriba
+// Una obligación de seguridad ("k < Longitud(X)") no prueba que se escriba
 // en k. Para deducir un nuevo tamaño hace falta la escritura efectiva,
 // incondicional. Sólo se especializan auxiliares lineales sin otros efectos.
 function helperIndex(functions, references, call, position, lookup, path = [], depth = 0) {
@@ -235,7 +236,7 @@ export class MeasureStability {
         const calls = evaluatedCalls(ownExpressions(statement));
         const effects = mutations(statement, environment, facts, this.references);
         const loop = statement.type === T.FOR_STATEMENT || statement.type === T.WHILE_STATEMENT;
-        const invalid = loop && calls.some(({ node }) => node.identifier.name !== "LONG")
+        const invalid = loop && calls.some(({ node }) => node.identifier.name !== S.LENGTH)
             ? new Set([...collectWrittenNames(statement.body), ...environment.writtenIn(statement.body)])
             : new Set();
         const sizes = {
@@ -389,7 +390,7 @@ export class MeasureStability {
                     }
                 }
             }
-            // LONG es no negativa; no acumular max(0, max(0, ...)) por
+            // Longitud es no negativa; no acumular max(0, max(0, ...)) por
             // cada ciclo. En cambio una expresión escalar sí puede ser negativa.
             this.state.values.set(analysis.variable, name ? limit : { ...limit, cost: updated.iterations });
             return updated;

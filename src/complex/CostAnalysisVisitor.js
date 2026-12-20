@@ -42,6 +42,8 @@ import { ASTVisitor } from "../ast/visitors/ASTVisitor.js";
 import {
     ComplexityControlFlowAnalysisService
 } from "./soundness/index.js";
+import { StandardFunctionName as S, isLengthSymbol } from "../standard-library/LibraryNames.js";
+import { isolateShadowedFunctions } from "./LibraryShadowing.js";
 
 import { analyzeGuiCosts } from "./gui/GuiCostAnalysis.js";
 import { callTerms, expressionCost } from "./CostCallExpressions.js";
@@ -161,6 +163,10 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 "The root node must be a Program"
             );
         }
+
+        // Una función del usuario con nombre de biblioteca gana en CLRS: el
+        // motor la analiza con su cuerpo y nunca con la regla incorporada.
+        ast = isolateShadowedFunctions(ast);
 
         this.guiCostAnalysis = analyzeGuiCosts(ast);
         this.oracles =
@@ -391,13 +397,13 @@ export class CostAnalysisVisitor extends ASTVisitor {
                             },
                             strict: false
                         }]
-                        // Lo que falta de un arreglo (`LONG(A) - i`) también
-                        // crece: a escala, i < LONG(A).
+                        // Lo que falta de un arreglo (`Longitud(A) - i`) también
+                        // crece: a escala, i < Longitud(A).
                         : recurrenceMeasure?.kind === "length"
                             ? [{
                                 affine: {
                                     coefficients: {
-                                        [`LONG(${recurrenceMeasure.array})`]: 1,
+                                        [lengthSymbol(recurrenceMeasure.array)]: 1,
                                         [recurrenceMeasure.index]: -1
                                     },
                                     constant: -1
@@ -472,7 +478,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
             value: new Set(
                 [...assignedVariables(statement.body)].filter(name =>
                     !parameterNames.has(name) &&
-                    !name.startsWith("LONG(")
+                    !isLengthSymbol(name)
                 )
             )
         });
@@ -1914,7 +1920,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
             atHead.kill([
                 ...this.changedIn(statement.body),
                 ...[...this.factEnvironment.writtenIn(statement.body)]
-                    .map(name => `LONG(${name})`)
+                    .map(name => lengthSymbol(name))
             ]);
         const feasible = ranking.paths.map(path =>
             path.conditions.every(condition =>
@@ -2208,7 +2214,7 @@ function dependsOnlyOnMeasures(expression, facts) {
 
     if (
         expression.kind === CostExpressionKind.CALL &&
-        !["LONG", "floor", "ceil"].includes(expression.name)
+        ![S.LENGTH, "floor", "ceil"].includes(expression.name)
     ) {
         return false;
     }

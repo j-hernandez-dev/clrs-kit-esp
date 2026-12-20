@@ -4,6 +4,7 @@ import { StandardLibraryCost as Model, getStandardLibraryDefinition } from "../s
 import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.js";
 import { scaledLibraryCost } from "./LibrarySubstitution.js";
 import { unwrapGroup } from "./ir/SemanticExpression.js";
+import { StandardFunctionName as S } from "../standard-library/LibraryNames.js";
 
 const C = Cost.symbol("c");
 // Marcador algebraico, no es una llamada ni una conversión numérica de CLRS.
@@ -11,8 +12,8 @@ export const LENGTH_VALUE = "dato de longitud";
 const exact = cost => ({ low: cost, high: cost });
 const unknown = name => Cost.unknown("Biblioteca: no se demostró el tamaño del argumento de " + name + ".");
 
-// Longitud del valor, no trabajo de producirlo. Por ejemplo COPIA(A) tiene
-// longitud LONG(A); su recorrido se cobra en su propio sitio, no aquí.
+// Longitud del valor, no trabajo de producirlo. Por ejemplo Copiar(A) tiene
+// longitud Longitud(A); su recorrido se cobra en su propio sitio, no aquí.
 export function resultLength(source, facts, depth = 0) {
     if (depth > 24) return null;
     const node = unwrapGroup(source);
@@ -43,11 +44,11 @@ export function resultLength(source, facts, depth = 0) {
             const proven = facts.structuralLengths?.get(node);
             if (proven) return proven;
             const name = node.identifier.name;
-            if (!["COPIA", "ORDENA", "INVER", "SUBCAD", "AGREGA", "INSER"].includes(name)) return null;
+            if (![S.COPY, S.SORT, S.REVERSE, S.SUBSTRING, S.APPEND, S.INSERT].includes(name)) return null;
             const size = resultLength(node.arguments[0], facts, depth + 1);
             if (!size) return null;
-            if (name === "SUBCAD") return sliceExtent(node.arguments, size, facts);
-            if (name === "AGREGA" || name === "INSER") {
+            if (name === S.SUBSTRING) return sliceExtent(node.arguments, size, facts);
+            if (name === S.APPEND || name === S.INSERT) {
                 return size.kind === "constant" ? Cost.constant(size.value + 1) : Cost.sum([size, Cost.constant(1)]);
             }
             return size;
@@ -60,7 +61,7 @@ function relativeToEnd(source, array, facts) {
     const node = unwrapGroup(source);
     const owner = unwrapGroup(array);
     if (owner?.type !== T.IDENTIFIER) return null;
-    const isLength = value => value?.type === T.FUNCTION_CALL && value.identifier.name === "LONG" &&
+    const isLength = value => value?.type === T.FUNCTION_CALL && value.identifier.name === S.LENGTH &&
         unwrapGroup(value.arguments[0])?.name === owner.name;
     if (isLength(node)) return 0;
     if (node?.type === T.BINARY_EXPRESSION && node.operator === "-" && isLength(unwrapGroup(node.left))) {
@@ -90,7 +91,7 @@ function sliceExtent([text, begin, end], size, facts) {
 // splice desplaza el sufijo, no el prefijo que precede al índice.
 function spliceCost(call, size, facts) {
     const [array, index] = call.arguments;
-    const removed = call.identifier.name === "ELIM" ? 1 : 0;
+    const removed = call.identifier.name === S.REMOVE ? 1 : 0;
     const offset = facts.number(index);
     const work = count => scaledLibraryCost(Model.LINEAR_N, Cost.constant(Math.max(0, count - removed)));
     if (offset != null && size.kind === "constant") {
@@ -117,7 +118,7 @@ function sliceCost(call, size, facts) {
     if (start != null && (stop != null || !end || relativeToEnd(end, text, facts) != null) && size) {
         return exact(size);
     }
-    return { low: C, high: size ?? unknown("SUBCAD") };
+    return { low: C, high: size ?? unknown(S.SUBSTRING) };
 }
 
 /**
@@ -129,17 +130,17 @@ export function libraryCallContract(call, facts) {
     const model = getStandardLibraryDefinition(name)?.cost;
     if (model == null) return null;
     if (model === Model.CONSTANT) return exact(C);
-    if (name === "LEER_ARCHIVO") {
+    if (name === S.READ_FILE) {
         return exact(Cost.unknown("Biblioteca: los bytes del archivo no se deducen de la longitud de su ruta."));
     }
     const arg = call.arguments[model === Model.LINEAR_M ? 1 : 0];
     const size = resultLength(arg, facts);
-    if (name === "SUBCAD") return sliceCost(call, size, facts);
+    if (name === S.SUBSTRING) return sliceCost(call, size, facts);
     if (!size) return exact(unknown(name));
-    if (name === "INSER" || name === "ELIM") return spliceCost(call, size, facts);
+    if (name === S.INSERT || name === S.REMOVE) return spliceCost(call, size, facts);
     const high = scaledLibraryCost(model, size);
     if (size.kind === "constant") return exact(high);
-    if (name === "INDICE" || name === "CONT") {
+    if (name === S.INDEX_OF || name === S.CONTAINS) {
         return {
             low: C, high,
             at: oracle => {

@@ -26,7 +26,7 @@ import {
 
 test("las asignaciones usan hoisting y ámbito de función a través de bloques", () => {
     const ast = parseSource([
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir dato",
         "    si VERDAD",
         "        dato = 1",
@@ -90,7 +90,7 @@ test("una asignación local posterior oculta el símbolo global desde el inicio 
 
 test("las funciones tienen hoisting y conservan la flexibilidad de argumentos de JavaScript", () => {
     const ast = parseSource([
-        "PRINCIPAL()",
+        "Principal()",
         "    resultado = SUMA(1)",
         "SUMA(a, b)",
         "    retornar a + b"
@@ -112,7 +112,7 @@ test("la semántica resuelve referencias dentro de literales de arreglo anidados
         "TRANSFORMAR(valor)",
         "    retornar valor + 1",
         "",
-        "PRINCIPAL()",
+        "Principal()",
         "    base = 2",
         "    datos = [base, TRANSFORMAR(base), [base]]"
     ].join("\n")).ast;
@@ -156,7 +156,7 @@ test("la semántica resuelve referencias dentro de literales de arreglo anidados
 
 test("la semántica localiza identificadores indefinidos dentro de arreglos anidados", () => {
     const ast = parseSource([
-        "PRINCIPAL()",
+        "Principal()",
         "    datos = [1, [fantasma]]"
     ].join("\n")).ast;
 
@@ -213,8 +213,8 @@ test("rechaza la redeclaración de una función con ubicación precisa", () => {
 
 test("la biblioteca CLRS y los globales JavaScript están disponibles", () => {
     const ast = parseSource([
-        "PRINCIPAL()",
-        "    absoluto = ABS(-1)",
+        "Principal()",
+        "    absoluto = Absoluto(-1)",
         "    numero = Number(\"2\")"
     ].join("\n")).ast;
 
@@ -225,7 +225,7 @@ test("la biblioteca CLRS y los globales JavaScript están disponibles", () => {
 
 test("un identificador no declarado produce un error semántico en español y con ubicación", () => {
     const ast = parseSource([
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir fantasma"
     ].join("\n")).ast;
 
@@ -254,7 +254,7 @@ test("leer requiere una declaración implícita emitida en el mismo ámbito", ()
     const invalidAST =
         parseSource("leer dato").ast;
     const validAST = parseSource([
-        "PRINCIPAL()",
+        "Principal()",
         "    leer dato",
         "    dato = 1"
     ].join("\n")).ast;

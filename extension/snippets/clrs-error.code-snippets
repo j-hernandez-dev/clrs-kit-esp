@@ -1,8 +1,8 @@
 {
-    "Lanzar Error": {
-        "prefix": "error",
+    "LanzarError": {
+        "prefix": "LanzarError",
         "body": [
-            "LANZAR_ERROR(${1:mensaje})"
+            "LanzarError(${1:mensaje})"
         ],
         "description": "Lanza un error de ejecución de forma manual."
     }

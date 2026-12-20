@@ -1,4 +1,5 @@
 import { LanguageError } from "./LanguageError.js";
+import { ENTRY_FUNCTION_NAME } from "../standard-library/LibraryNames.js";
 
 export class DiagramEditingError
     extends LanguageError {
@@ -69,14 +70,14 @@ export class DiagramEditingError
         location = null
     ) {
         return new DiagramEditingError(
-            "La llamada implícita a PRINCIPAL es de solo lectura.",
+            `La llamada implícita a ${ENTRY_FUNCTION_NAME} es de solo lectura.`,
             {
                 code:
                     "CLRS_DIAGRAM_EDIT_READ_ONLY",
                 location,
                 diagnostics: [{
                     message:
-                        "Edita la declaración desde el terminal de inicio de PRINCIPAL."
+                        `Edita la declaración desde el terminal de inicio de ${ENTRY_FUNCTION_NAME}.`
                 }]
             }
         );

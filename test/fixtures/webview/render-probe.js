@@ -6,7 +6,7 @@ import { exportSvg } from "../../../frontend/src/renderer/SvgExporter.js";
 import { createVSCodeTheme } from "../../../frontend/src/themes/presets/VSCodeTheme.js";
 
 const literal = "A & B <img src=x> %%{init: {'securityLevel':'loose'}}%% #60; $$x$$";
-const source = `CALCULAR(x)\n    si x < 3\n        retornar "${literal}"\n    retornar 0\n\nPRINCIPAL()\n    escribir CALCULAR(1)`;
+const source = `CALCULAR(x)\n    si x < 3\n        retornar "${literal}"\n    retornar 0\n\nPrincipal()\n    escribir CALCULAR(1)`;
 const result = document.createElement("pre");
 result.id = "clrs-render-result";
 document.body.append(result);

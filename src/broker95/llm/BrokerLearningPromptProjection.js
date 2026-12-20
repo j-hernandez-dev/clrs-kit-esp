@@ -1,3 +1,4 @@
+import { ENTRY_FUNCTION_NAME, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import { BrokerLLMOperation, BrokerLLMProtocolError } from "./BrokerLLMProtocol.js";
 import { BROKER_LEARNING_CONTRACT_GENERATION_MODE } from "../contracts/BrokerContractGenerationRequest.js";
 
@@ -100,6 +101,7 @@ export function learningContractPromptInstruction(request) {
             : "No pidas entrada ni repetir datos del usuario: todas las pruebas llevan stdin:\"\". Un mensaje literal no necesita variables ni cálculos.",
         "Sólo funcionalidad, sin teoría, arquitectura ni Big O. Son válidas las variantes equivalentes. optionalTools son ayudas; nunca son requisitos de ejercicios o pruebas.",
         "Usa escribir de CLRS; si aplican, = para asignar y == para comparar.",
+        clrsNamingInstruction({ compact: true }),
         "Sólo un JSON con title, description, requirements y testCases; sin client, solución, puntajes ni pagos.",
         "Inicia cada requisito con un verbo (Implementa, Muestra, Calcula). Un requisito y una prueba bastan; respeta limits. requirementIds enlaza posiciones reales: [\"REQ-1\"] si sólo hay uno.",
         "Cada prueba: id TC-1 (único), kind (normal, boundary, invalid), requirementIds, explanation breve, stdin y expected literales, comparison (prefiere exact; incluye el salto final de escribir) y timeoutMs entero 100–10000.",
@@ -150,4 +152,22 @@ function normalized(value) {
 
 function vocabulary(value) {
     return [...new Set((normalized(value).match(/[a-z]{4,}/gu) ?? []).filter(word => !STOP_WORDS.has(word)))];
+}
+
+/**
+ * Convención de nombres de CLRS que comparten todas las tareas de CIPHER.
+ * Se arma con los nombres públicos actuales para que no queden desfasados.
+ */
+export function clrsNamingInstruction({ compact = false } = {}) {
+    // La generación de prácticas tiene un presupuesto de contexto ajustado.
+    if (compact) {
+        return `Usa ${ENTRY_FUNCTION_NAME}() y la biblioteca en PascalCase (${S.LENGTH}, ${S.SUBSTRING}); nunca LONG ni PRINCIPAL.`;
+    }
+
+    const examples = [S.LENGTH, S.SUBSTRING, S.CHARACTER_AT, S.IS_NUMBER, S.TO_STRING, S.APPEND, S.SORT]
+        .join(", ");
+
+    return `La función de entrada de CLRS es exactamente ${ENTRY_FUNCTION_NAME}(). Las funciones de la biblioteca ` +
+        `usan su nombre público en PascalCase con palabras completas, por ejemplo ${examples}; ` +
+        `${S.PI}() y ${S.E}() conservan su nombre. Nunca uses nombres antiguos en mayúsculas como LONG, SUBCAD o PRINCIPAL.`;
 }

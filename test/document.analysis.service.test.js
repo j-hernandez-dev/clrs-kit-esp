@@ -415,7 +415,7 @@ test("integra el frontend y el costo reales sin repetir la semántica", () => {
                         .analyzeCostAST(ast)
         });
     const document = createDocument([
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    escribir dato"
     ].join("\n"));
@@ -523,7 +523,7 @@ test("diagnósticos, costos y navegación comparten el mismo snapshot", async ()
             languageId: "clrs-es"
         });
     const document =
-        createDocument("PRINCIPAL()");
+        createDocument("Principal()");
     const editor = {
         document,
         setDecorations(

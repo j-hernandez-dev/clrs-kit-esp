@@ -438,17 +438,19 @@ Las funciones se definen mediante:
 * una lista de parámetros;
 * un bloque de instrucciones.
 
-La convención utilizada en CLRS consiste en escribir los nombres de las funciones en **mayúsculas**, utilizando `_` para separar palabras.
+Se recomienda escribir los nombres de las funciones en **PascalCase**: palabras completas, cada una con inicial mayúscula y sin `_` entre ellas, como `Sumar`, `CalcularTotal` o `BuscarBinaria`. Es la misma convención que sigue toda la biblioteca de CLRS. Se trata de una recomendación: el lenguaje acepta cualquier identificador válido como nombre de función.
+
+Si una función propia tiene el mismo nombre que una función de la biblioteca, las llamadas del programa usan la función propia, tanto al ejecutar como en el análisis de complejidad, y el editor lo advierte para evitar confusiones.
 
 ```clrs-es
-SUMAR(a, b)
+Sumar(a, b)
     retornar a + b
 ```
 
 Las funciones pueden recibir cualquier cantidad de parámetros.
 
 ```clrs-es
-PROMEDIO(a, b, c)
+Promediar(a, b, c)
     retornar (a + b + c) / 3
 ```
 
@@ -459,13 +461,13 @@ La instrucción `retornar` permite devolver un valor.
 Una función se invoca utilizando su nombre y sus argumentos:
 
 ```clrs-es
-resultado = SUMAR(10, 20)
+resultado = Sumar(10, 20)
 ```
 
 Las llamadas también pueden utilizarse directamente dentro de expresiones:
 
 ```clrs-es
-total = SUMAR(10, 20) * 2
+total = Sumar(10, 20) * 2
 ```
 
 Después de una llamada no debe agregarse un bloque indentado, ya que este podría interpretarse como la definición de una función.
@@ -477,36 +479,36 @@ Las funciones pueden recibir arreglos.
 Para indicar que un parámetro es un arreglo se especifica su número de dimensiones:
 
 ```clrs-es
-MOSTRAR(datos[])
-    para i = 0 hasta LONG(datos) - 1
+MostrarDatos(datos[])
+    para i = 0 hasta Longitud(datos) - 1
         escribir datos[i]
 ```
 
 Para arreglos de dos dimensiones:
 
 ```clrs-es
-PROCESAR(matriz[][])
+Procesar(matriz[][])
 ```
 
 Al realizar la llamada, únicamente se utiliza el identificador del arreglo:
 
 ```clrs-es
-MOSTRAR(numeros)
+MostrarDatos(numeros)
 ```
 
 ### **Función principal**
 
-Una función llamada `PRINCIPAL` puede utilizarse como punto de entrada del programa.
+Una función llamada `Principal` puede utilizarse como punto de entrada del programa.
 
 ```clrs-es
-PRINCIPAL()
+Principal()
     escribir "Inicio del programa"
 ```
 
 No es necesario invocarla explícitamente.
 
 ```clrs-es
-PRINCIPAL()
+Principal()
 ```
 
 se ejecuta automáticamente como punto de inicio del programa.
@@ -516,8 +518,8 @@ se ejecuta automáticamente como punto de inicio del programa.
 Algoritmo clásico de ordenamiento burbuja.
 
 ```clrs-es
-BURBUJA(A)
-    n = LONG(A)
+Burbuja(A)
+    n = Longitud(A)
 
     para i = 0 hasta n - 2
         para j = 0 hasta n - i - 2
@@ -528,14 +530,14 @@ BURBUJA(A)
 
     retornar A
 
-PRINCIPAL()
+Principal()
     A = [5, 2, 9, 1, 6]
 
     escribir "Sin ordenar:"
     escribir A
 
     escribir "Ordenado:"
-    A = BURBUJA(A)
+    A = Burbuja(A)
     escribir A
 ```
 
@@ -565,94 +567,96 @@ Estado: No ejecutado
 
 La biblioteca estándar de CLRS proporciona funciones integradas para el manejo operaciones matemáticas, cadenas, arreglos y archivos.
 
+Todas las funciones de la biblioteca, tanto la estándar como la de interfaces gráficas, se escriben en PascalCase con palabras completas, por ejemplo `Longitud`, `LogaritmoN` o `EsNumero`. Las únicas excepciones son las constantes `PI()` y `E()`, que conservan su notación matemática.
+
 ## **Archivos**
 
 | Función CLRS | Descripción | Retorno |
 |--------------|-------------|---------|
-| `LEER_ARCHIVO(ruta)` | Lee el contenido de un archivo de texto. | Cadena |
-| `EXISTE_ARCHIVO(ruta)` | Verifica si un archivo existe. | Lógico |
-| `PESO_ARCHIVO(ruta)` | Obtiene el tamaño del archivo en bytes. | Número |
-| `CREAR_ARCHIVO(ruta)` | Crea un archivo vacío. | - |
-| `ESCRIBIR_ARCHIVO(ruta, contenido)` | Escribe contenido al final del archivo. | - |
-| `ELIMINAR_ARCHIVO(ruta)` | Elimina un archivo si existe. | - |
+| `LeerArchivo(ruta)` | Lee el contenido de un archivo de texto. | Cadena |
+| `ExisteArchivo(ruta)` | Verifica si un archivo existe. | Lógico |
+| `PesoArchivo(ruta)` | Obtiene el tamaño del archivo en bytes. | Número |
+| `CrearArchivo(ruta)` | Crea un archivo vacío. | - |
+| `EscribirArchivo(ruta, contenido)` | Escribe contenido al final del archivo. | - |
+| `EliminarArchivo(ruta)` | Elimina un archivo si existe. | - |
 
 ## **Matemáticas**
 
 | Función CLRS | Descripción | Retorno |
 |--------------|-------------|---------|
-| `ABS(x)` | Valor absoluto de un número. | Número |
-| `MIN(a, b)` | Devuelve el menor de dos valores. | Número |
-| `MAX(a, b)` | Devuelve el mayor de dos valores. | Número |
-| `REDONDEA(x)` | Redondea al entero más cercano. | Número |
-| `PISO(x)` | Redondea hacia abajo. | Número |
-| `RAIZ(x)` | Raíz cuadrada. | Número |
-| `RAIZCUB(x)` | Raíz cúbica. | Número |
-| `EXP(x)` | e elevado a x. | Número |
-| `LOGN(x)` | Logaritmo natural. | Número |
-| `LOG10(x)` | Logaritmo base 10. | Número |
-| `LOG2(x)` | Logaritmo base 2. | Número |
-| `SEN(x)` | Seno de un ángulo. | Número |
-| `COS(x)` | Coseno de un ángulo. | Número |
-| `TAN(x)` | Tangente de un ángulo. | Número |
-| `ARC(x)` | Arcoseno. | Número |
-| `ARCOCOS(x)` | Arcocoseno. | Número |
-| `RAD(x)` | Convierte grados a radianes. | Número |
-| `GRAD(x)` | Convierte radianes a grados. | Número |
+| `Absoluto(x)` | Valor absoluto de un número. | Número |
+| `Minimo(a, b)` | Devuelve el menor de dos valores. | Número |
+| `Maximo(a, b)` | Devuelve el mayor de dos valores. | Número |
+| `Redondear(x)` | Redondea al entero más cercano. | Número |
+| `Piso(x)` | Redondea hacia abajo. | Número |
+| `RaizCuadrada(x)` | Raíz cuadrada. | Número |
+| `RaizCubica(x)` | Raíz cúbica. | Número |
+| `Exponencial(x)` | e elevado a x. | Número |
+| `LogaritmoN(x)` | Logaritmo natural. | Número |
+| `Logaritmo10(x)` | Logaritmo base 10. | Número |
+| `Logaritmo2(x)` | Logaritmo base 2. | Número |
+| `Seno(x)` | Seno de un ángulo. | Número |
+| `Coseno(x)` | Coseno de un ángulo. | Número |
+| `Tangente(x)` | Tangente de un ángulo. | Número |
+| `Arcoseno(x)` | Arcoseno. | Número |
+| `Arcocoseno(x)` | Arcocoseno. | Número |
+| `ARadianes(x)` | Convierte grados a radianes. | Número |
+| `AGrados(x)` | Convierte radianes a grados. | Número |
 | `PI()` | Constante π. | Número |
 | `E()` | Constante e. | Número |
-| `ALEAT(min, max)` | Número aleatorio. | Número |
-| `PROM(x)` | Promedio de un arreglo. | Número |
-| `SUM(x)` | Suma total de un arreglo. | Número |
-| `MED(x)` | Mediana de un conjunto. | Número |
-| `VAR(x)` | Varianza de un conjunto. | Número |
+| `Aleatorio(min, max)` | Número aleatorio. | Número |
+| `Promedio(x)` | Promedio de un arreglo. | Número |
+| `Suma(x)` | Suma total de un arreglo. | Número |
+| `Mediana(x)` | Mediana de un conjunto. | Número |
+| `Varianza(x)` | Varianza de un conjunto. | Número |
 
 ## **Cadenas**
 
 | Función CLRS | Descripción | Retorno |
 |--------------|-------------|---------|
-| `LONG(x)` | Longitud de una cadena o estructura. | Número |
-| `CAR_EN(cadena, posición)` | Obtiene un carácter en una posición. | Cadena |
-| `SUBCAD(cadena, inicio, fin)` | Extrae una subcadena. | Cadena |
-| `MAYUS(cadena)` | Convierte a mayúsculas. | Cadena |
-| `MINUS(cadena)` | Convierte a minúsculas. | Cadena |
-| `RECORTA(cadena)` | Elimina espacios en blanco. | Cadena |
-| `REEMP(cadena, viejo, nuevo)` | Reemplaza texto. | Cadena |
-| `DIV(cadena, separador)` | Divide en arreglo. | Arreglo |
-| `ES_CAD_NUM(cadena)` | Verifica si es número. | Lógico |
-| `ES_VAC(cadena)` | Verifica si está vacía. | Lógico |
-| `EMP_CON(cadena, texto)` | Verifica prefijo. | Lógico |
-| `TERM_CON(cadena, texto)` | Verifica sufijo. | Lógico |
+| `Longitud(x)` | Longitud de una cadena o estructura. | Número |
+| `CaracterEn(cadena, posición)` | Obtiene un carácter en una posición. | Cadena |
+| `Subcadena(cadena, inicio, fin)` | Extrae una subcadena. | Cadena |
+| `AMayusculas(cadena)` | Convierte a mayúsculas. | Cadena |
+| `AMinusculas(cadena)` | Convierte a minúsculas. | Cadena |
+| `Recortar(cadena)` | Elimina espacios en blanco. | Cadena |
+| `Reemplazar(cadena, viejo, nuevo)` | Reemplaza texto. | Cadena |
+| `Dividir(cadena, separador)` | Divide en arreglo. | Arreglo |
+| `EsCadenaNumerica(cadena)` | Verifica si es número. | Lógico |
+| `EsVacia(cadena)` | Verifica si está vacía. | Lógico |
+| `EmpiezaCon(cadena, texto)` | Verifica prefijo. | Lógico |
+| `TerminaCon(cadena, texto)` | Verifica sufijo. | Lógico |
 
 ## **Arreglos**
 
 | Función CLRS | Descripción | Retorno |
 |--------------|-------------|---------|
-| `AGREGA(arreglo, valor)` | Agrega un elemento al final. | Arreglo |
-| `ELIM(arreglo, índice)` | Elimina un elemento. | Arreglo |
-| `INSER(arreglo, índice, valor)` | Inserta en posición. | Arreglo |
-| `INDICE(arreglo, valor)` | Índice de un elemento. | Número |
-| `CONT(arreglo, valor)` | Verifica existencia. | Lógico |
-| `ORDENA(arreglo)` | Ordena el arreglo. | Arreglo |
-| `INVER(arreglo)` | Invierte el arreglo. | Arreglo |
-| `COPIA(arreglo)` | Copia el arreglo. | Arreglo |
-| `UNE(arreglo, separador)` | Une elementos en cadena. | Cadena |
+| `Agregar(arreglo, valor)` | Agrega un elemento al final. | Arreglo |
+| `Eliminar(arreglo, índice)` | Elimina un elemento. | Arreglo |
+| `Insertar(arreglo, índice, valor)` | Inserta en posición. | Arreglo |
+| `IndiceDe(arreglo, valor)` | Índice de un elemento. | Número |
+| `Contiene(arreglo, valor)` | Verifica existencia. | Lógico |
+| `Ordenar(arreglo)` | Ordena el arreglo. | Arreglo |
+| `Invertir(arreglo)` | Invierte el arreglo. | Arreglo |
+| `Copiar(arreglo)` | Copia el arreglo. | Arreglo |
+| `Unir(arreglo, separador)` | Une elementos en cadena. | Cadena |
 
 ## **Tipos**
 
 | Función CLRS      | Descripción                                        | Retorno |
 | ----------------- | -------------------------------------------------- | ------- |
-| `ES_NUM(valor)` | Verifica si un valor es de tipo numérico.          | Lógico  |
-| `ES_CAD(valor)` | Verifica si un valor es de tipo cadena.            | Lógico  |
-| `ES_LOG(valor)` | Verifica si un valor es de tipo lógico (booleano). | Lógico  |
-| `A_CAD(valor)` | Convierte un valor a una cadena de texto.          | Cadena  |
-| `A_NUM(valor)` | Convierte un valor a un número.                    | Número  |
-| `A_LOG(valor)` | Convierte un valor a un valor lógico.              | Lógico  |
+| `EsNumero(valor)` | Verifica si un valor es de tipo numérico.          | Lógico  |
+| `EsCadena(valor)` | Verifica si un valor es de tipo cadena.            | Lógico  |
+| `EsLogico(valor)` | Verifica si un valor es de tipo lógico (booleano). | Lógico  |
+| `ACadena(valor)` | Convierte un valor a una cadena de texto.          | Cadena  |
+| `ANumero(valor)` | Convierte un valor a un número.                    | Número  |
+| `ALogico(valor)` | Convierte un valor a un valor lógico.              | Lógico  |
 
 ## **Errores**
 
 | Función CLRS | Descripción | Retorno |
 | ---- | ---- | ---- |
-| `LANZAR_ERROR(mensaje)` | Genera un error con un mensaje personalizado e interrumpe la ejecución. | - |
+| `LanzarError(mensaje)` | Genera un error con un mensaje personalizado e interrumpe la ejecución. | - |
 
 ---
 
@@ -679,15 +683,15 @@ Cada componente se crea mediante una función de la biblioteca y se registra con
 ```clrs-es
 boton = "guardar"
 
-BOTON(boton, "Guardar")
+Boton(boton, "Guardar")
 ```
 
-`BOTON` crea el componente y lo registra con el identificador `"guardar"`. A partir de ese momento, el mismo identificador se utiliza para modificar sus propiedades, consultar su estado, conectarlo a eventos o ejecutar acciones.
+`Boton` crea el componente y lo registra con el identificador `"guardar"`. A partir de ese momento, el mismo identificador se utiliza para modificar sus propiedades, consultar su estado, conectarlo a eventos o ejecutar acciones.
 
 ```clrs-es
-ESTABLECER(boton, "texto", "Aceptar")
-CONECTAR(boton, "clic", GUARDAR)
-OCULTAR(boton)
+Establecer(boton, "texto", "Aceptar")
+Conectar(boton, "clic", Guardar)
+Ocultar(boton)
 ```
 
 Las funciones de creación **no retornan el componente ni su identificador.** El ID ya se proporciona como argumento y debe ser único entre todos los componentes registrados durante la ejecución. Intentar crear otro componente con un identificador existente produce un error.
@@ -696,42 +700,42 @@ Las funciones de creación **no retornan el componente ni su identificador.** El
 
 | Función CLRS | Descripción |
 |--------------|-------------|
-| `VENTANA(id, titulo)` | Crea una ventana. |
-| `VENTANA_APLICACION(id, titulo)` | Crea una ventana asociada a la aplicación. |
-| `CAJA(id, orientacion, separacion)` | Organiza componentes en horizontal o vertical. |
-| `CUADRICULA(id)` | Organiza componentes en filas y columnas. |
-| `CONTENEDOR_DESPLAZABLE(id)` | Contiene un componente con desplazamiento. |
+| `Ventana(id, titulo)` | Crea una ventana. |
+| `VentanaAplicacion(id, titulo)` | Crea una ventana asociada a la aplicación. |
+| `Caja(id, orientacion, separacion)` | Organiza componentes en horizontal o vertical. |
+| `Cuadricula(id)` | Organiza componentes en filas y columnas. |
+| `ContenedorDesplazable(id)` | Contiene un componente con desplazamiento. |
 
 ### **Creación de controles**
 
 | Función CLRS | Descripción |
 |--------------|-------------|
-| `ETIQUETA(id, texto)` | Muestra texto. |
-| `ENTRADA(id)` | Permite escribir una línea de texto. |
-| `ENTRADA_CONTRASENA(id)` | Permite introducir texto protegido visualmente. |
-| `AREA_TEXTO(id)` | Permite editar varias líneas. |
-| `BOTON(id, texto)` | Crea un botón. |
-| `CASILLA(id, texto)` | Crea una casilla de selección. |
-| `BOTON_ALTERNABLE(id, texto)` | Crea un botón con estado activo o inactivo. |
-| `BOTON_ENLACE(id, uri, texto)` | Crea un botón que abre un enlace. |
-| `ENTRADA_NUMERICA(id, minimo, maximo, paso)` | Permite introducir un número dentro de un rango. |
-| `DESLIZADOR(id, orientacion, minimo, maximo, paso)` | Permite elegir un número desplazando un control. |
-| `BARRA_PROGRESO(id)` | Representa el progreso de una operación. |
-| `INDICADOR_CARGA(id)` | Muestra actividad de duración indeterminada. |
-| `LISTA_DESPLEGABLE(id, opciones)` | Permite elegir entre cadenas de un arreglo. |
-| `CALENDARIO(id)` | Permite seleccionar una fecha. |
-| `IMAGEN(id, archivo)` | Muestra una imagen desde una ruta. |
-| `LISTA_VISUAL(id)` | Organiza componentes en filas seleccionables. |
-| `VISTA_COLUMNAS(id, columnas)` | Presenta filas de datos con encabezados. |
+| `Etiqueta(id, texto)` | Muestra texto. |
+| `Entrada(id)` | Permite escribir una línea de texto. |
+| `EntradaContrasena(id)` | Permite introducir texto protegido visualmente. |
+| `AreaTexto(id)` | Permite editar varias líneas. |
+| `Boton(id, texto)` | Crea un botón. |
+| `Casilla(id, texto)` | Crea una casilla de selección. |
+| `BotonAlternable(id, texto)` | Crea un botón con estado activo o inactivo. |
+| `BotonEnlace(id, uri, texto)` | Crea un botón que abre un enlace. |
+| `EntradaNumerica(id, minimo, maximo, paso)` | Permite introducir un número dentro de un rango. |
+| `Deslizador(id, orientacion, minimo, maximo, paso)` | Permite elegir un número desplazando un control. |
+| `BarraProgreso(id)` | Representa el progreso de una operación. |
+| `IndicadorCarga(id)` | Muestra actividad de duración indeterminada. |
+| `ListaDesplegable(id, opciones)` | Permite elegir entre cadenas de un arreglo. |
+| `Calendario(id)` | Permite seleccionar una fecha. |
+| `Imagen(id, archivo)` | Muestra una imagen desde una ruta. |
+| `ListaVisual(id)` | Organiza componentes en filas seleccionables. |
+| `VistaColumnas(id, columnas)` | Presenta filas de datos con encabezados. |
 
-Las funciones de creación no retornan nada. El argumento `id` registra el componente bajo una cadena única que posteriormente se utiliza con `ESTABLECER`, `OBTENER`, `CONECTAR` y las respectivas acciones compatibles.
+Las funciones de creación no retornan nada. El argumento `id` registra el componente bajo una cadena única que posteriormente se utiliza con `Establecer`, `Obtener`, `Conectar` y las respectivas acciones compatibles.
 
 ### **Creación de cuadros de diálogo**
 
 | Función CLRS | Descripción | Retorno |
 |--------------|-------------|---------|
-| `DIALOGO_ALERTA(id, mensaje)` | Crea y registra una alerta configurable. | - |
-| `DIALOGO_ARCHIVO(id)` | Crea y registra un selector de archivos o carpetas. | - |
+| `DialogoAlerta(id, mensaje)` | Crea y registra una alerta configurable. | - |
+| `DialogoArchivo(id)` | Crea y registra un selector de archivos o carpetas. | - |
 
 ## **Propiedades**
 
@@ -739,15 +743,15 @@ Las propiedades se consultan y modifican mediante:
 
 | Función | Descripción | Retorno |
 |---------|-------------|---------|
-| `ESTABLECER(id, propiedad, valor)` | Modifica una propiedad escribible admitida por el componente. | - |
-| `OBTENER(id, propiedad)` | Consulta una propiedad legible admitida por el componente. | El valor indicado para la propiedad |
+| `Establecer(id, propiedad, valor)` | Modifica una propiedad escribible admitida por el componente. | - |
+| `Obtener(id, propiedad)` | Consulta una propiedad legible admitida por el componente. | El valor indicado para la propiedad |
 
 En las tablas siguientes:
 
-- **RW**: puede utilizarse con `ESTABLECER` y `OBTENER`.
-- **R**: sólo puede utilizarse con `OBTENER`.
-- **W**: sólo puede utilizarse con `ESTABLECER`.
-- La columna **Valor admitido** indica qué recibe `ESTABLECER` y, cuando la propiedad es legible, qué tipo de valor devuelve `OBTENER`.
+- **RW**: puede utilizarse con `Establecer` y `Obtener`.
+- **R**: sólo puede utilizarse con `Obtener`.
+- **W**: sólo puede utilizarse con `Establecer`.
+- La columna **Valor admitido** indica qué recibe `Establecer` y, cuando la propiedad es legible, qué tipo de valor devuelve `Obtener`.
 
 ### **Valores enumerados utilizados por las propiedades**
 
@@ -766,7 +770,7 @@ Algunas propiedades aceptan un conjunto cerrado de cadenas. Deben utilizarse exa
 
 ### **Propiedades comunes de componentes visuales**
 
-Todos los componentes visuales admiten las siguientes propiedades. No se aplican a `DIALOGO_ALERTA` ni `DIALOGO_ARCHIVO`, porque estos diálogos no son componentes visuales insertables en la interfaz.
+Todos los componentes visuales admiten las siguientes propiedades. No se aplican a `DialogoAlerta` ni `DialogoArchivo`, porque estos diálogos no son componentes visuales insertables en la interfaz.
 
 | Propiedad | Valor admitido | Acceso |
 |-----------|----------------|--------|
@@ -794,17 +798,17 @@ Las siguientes propiedades se agregan a las propiedades comunes anteriores.
 
 | Componente | Propiedad | Valor admitido | Acceso |
 |------------|-----------|----------------|--------|
-| `VENTANA`, `VENTANA_APLICACION` | `"titulo"` | Cadena | RW |
-| `VENTANA`, `VENTANA_APLICACION` | `"ancho"` | Entero `>= -1` | RW |
-| `VENTANA`, `VENTANA_APLICACION` | `"alto"` | Entero `>= -1` | RW |
-| `VENTANA`, `VENTANA_APLICACION` | `"redimensionable"` | Lógico | RW |
-| `VENTANA`, `VENTANA_APLICACION` | `"modal"` | Lógico | RW |
-| `VENTANA`, `VENTANA_APLICACION` | `"decorada"` | Lógico | RW |
-| `VENTANA`, `VENTANA_APLICACION` | `"cerrable"` | Lógico | RW |
-| `VENTANA`, `VENTANA_APLICACION` | `"ocultar_al_cerrar"` | Lógico | RW |
-| `VENTANA`, `VENTANA_APLICACION` | `"maximizada"` | Lógico | R |
-| `VENTANA`, `VENTANA_APLICACION` | `"pantalla_completa"` | Lógico | R |
-| `VENTANA`, `VENTANA_APLICACION` | `"activa"` | Lógico | R |
+| `Ventana`, `VentanaAplicacion` | `"titulo"` | Cadena | RW |
+| `Ventana`, `VentanaAplicacion` | `"ancho"` | Entero `>= -1` | RW |
+| `Ventana`, `VentanaAplicacion` | `"alto"` | Entero `>= -1` | RW |
+| `Ventana`, `VentanaAplicacion` | `"redimensionable"` | Lógico | RW |
+| `Ventana`, `VentanaAplicacion` | `"modal"` | Lógico | RW |
+| `Ventana`, `VentanaAplicacion` | `"decorada"` | Lógico | RW |
+| `Ventana`, `VentanaAplicacion` | `"cerrable"` | Lógico | RW |
+| `Ventana`, `VentanaAplicacion` | `"ocultar_al_cerrar"` | Lógico | RW |
+| `Ventana`, `VentanaAplicacion` | `"maximizada"` | Lógico | R |
+| `Ventana`, `VentanaAplicacion` | `"pantalla_completa"` | Lógico | R |
+| `Ventana`, `VentanaAplicacion` | `"activa"` | Lógico | R |
 
 `"ancho"` y `"alto"` representan el tamaño solicitado para la ventana, no necesariamente el tamaño efectivo instantáneo asignado por el sistema de ventanas.
 
@@ -812,148 +816,148 @@ Las siguientes propiedades se agregan a las propiedades comunes anteriores.
 
 | Componente | Propiedad | Valor admitido | Acceso |
 |------------|-----------|----------------|--------|
-| `ETIQUETA` | `"texto"` | Cadena | RW |
-| `ETIQUETA` | `"seleccionable"` | Lógico | RW |
-| `ETIQUETA` | `"ajuste_linea"` | Lógico | RW |
-| `ETIQUETA` | `"modo_ajuste"` | `"ninguno"`, `"caracter"`, `"palabra"` o `"palabra_caracter"` | RW |
-| `ETIQUETA` | `"justificacion"` | `"izquierda"`, `"derecha"`, `"centro"` o `"rellenar"` | RW |
-| `ETIQUETA` | `"elipsis"` | `"ninguno"`, `"inicio"`, `"medio"` o `"fin"` | RW |
-| `ETIQUETA` | `"ancho_caracteres"` | Entero `>= -1` | RW |
-| `ENTRADA` | `"texto"` | Cadena | RW |
-| `ENTRADA` | `"marcador"` | Cadena o `NULO` | RW |
-| `ENTRADA` | `"editable"` | Lógico | RW |
-| `ENTRADA` | `"longitud_maxima"` | Entero `>= 0` | RW |
-| `ENTRADA` | `"ancho_caracteres"` | Entero `>= -1` | RW |
-| `ENTRADA` | `"alineacion_texto"` | Número entre `0` y `1` | RW |
-| `ENTRADA` | `"marco"` | Lógico | RW |
-| `ENTRADA_CONTRASENA` | `"texto"` | Cadena | RW |
-| `ENTRADA_CONTRASENA` | `"marcador"` | Cadena o `NULO` | RW |
-| `ENTRADA_CONTRASENA` | `"editable"` | Lógico | RW |
-| `ENTRADA_CONTRASENA` | `"mostrar_revelar"` | Lógico | RW |
-| `ENTRADA_CONTRASENA` | `"activar_predeterminado"` | Lógico | RW |
-| `AREA_TEXTO` | `"texto"` | Cadena | RW |
-| `AREA_TEXTO` | `"editable"` | Lógico | RW |
-| `AREA_TEXTO` | `"modo_ajuste"` | `"ninguno"`, `"caracter"`, `"palabra"` o `"palabra_caracter"` | RW |
-| `AREA_TEXTO` | `"monoespaciado"` | Lógico | RW |
-| `AREA_TEXTO` | `"acepta_tabulador"` | Lógico | RW |
-| `AREA_TEXTO` | `"cursor_visible"` | Lógico | RW |
-| `AREA_TEXTO` | `"sobrescritura"` | Lógico | RW |
+| `Etiqueta` | `"texto"` | Cadena | RW |
+| `Etiqueta` | `"seleccionable"` | Lógico | RW |
+| `Etiqueta` | `"ajuste_linea"` | Lógico | RW |
+| `Etiqueta` | `"modo_ajuste"` | `"ninguno"`, `"caracter"`, `"palabra"` o `"palabra_caracter"` | RW |
+| `Etiqueta` | `"justificacion"` | `"izquierda"`, `"derecha"`, `"centro"` o `"rellenar"` | RW |
+| `Etiqueta` | `"elipsis"` | `"ninguno"`, `"inicio"`, `"medio"` o `"fin"` | RW |
+| `Etiqueta` | `"ancho_caracteres"` | Entero `>= -1` | RW |
+| `Entrada` | `"texto"` | Cadena | RW |
+| `Entrada` | `"marcador"` | Cadena o `NULO` | RW |
+| `Entrada` | `"editable"` | Lógico | RW |
+| `Entrada` | `"longitud_maxima"` | Entero `>= 0` | RW |
+| `Entrada` | `"ancho_caracteres"` | Entero `>= -1` | RW |
+| `Entrada` | `"alineacion_texto"` | Número entre `0` y `1` | RW |
+| `Entrada` | `"marco"` | Lógico | RW |
+| `EntradaContrasena` | `"texto"` | Cadena | RW |
+| `EntradaContrasena` | `"marcador"` | Cadena o `NULO` | RW |
+| `EntradaContrasena` | `"editable"` | Lógico | RW |
+| `EntradaContrasena` | `"mostrar_revelar"` | Lógico | RW |
+| `EntradaContrasena` | `"activar_predeterminado"` | Lógico | RW |
+| `AreaTexto` | `"texto"` | Cadena | RW |
+| `AreaTexto` | `"editable"` | Lógico | RW |
+| `AreaTexto` | `"modo_ajuste"` | `"ninguno"`, `"caracter"`, `"palabra"` o `"palabra_caracter"` | RW |
+| `AreaTexto` | `"monoespaciado"` | Lógico | RW |
+| `AreaTexto` | `"acepta_tabulador"` | Lógico | RW |
+| `AreaTexto` | `"cursor_visible"` | Lógico | RW |
+| `AreaTexto` | `"sobrescritura"` | Lógico | RW |
 
 #### **Botones**
 
 | Componente | Propiedad | Valor admitido | Acceso |
 |------------|-----------|----------------|--------|
-| `BOTON` | `"texto"` | Cadena | RW |
-| `BOTON` | `"icono"` | Cadena o `NULO` | RW |
-| `BOTON` | `"marco"` | Lógico | RW |
-| `CASILLA` | `"texto"` | Cadena | RW |
-| `CASILLA` | `"activo"` | Lógico | RW |
-| `CASILLA` | `"indeterminado"` | Lógico | RW |
-| `CASILLA` | `"grupo"` | ID de otra `CASILLA` o `NULO` | RW |
-| `BOTON_ALTERNABLE` | `"texto"` | Cadena | RW |
-| `BOTON_ALTERNABLE` | `"icono"` | Cadena o `NULO` | RW |
-| `BOTON_ALTERNABLE` | `"marco"` | Lógico | RW |
-| `BOTON_ALTERNABLE` | `"activo"` | Lógico | RW |
-| `BOTON_ALTERNABLE` | `"grupo"` | ID de otro `BOTON_ALTERNABLE` o `NULO` | RW |
-| `BOTON_ENLACE` | `"texto"` | Cadena | RW |
-| `BOTON_ENLACE` | `"icono"` | Cadena o `NULO` | RW |
-| `BOTON_ENLACE` | `"marco"` | Lógico | RW |
-| `BOTON_ENLACE` | `"uri"` | Cadena | RW |
-| `BOTON_ENLACE` | `"visitado"` | Lógico | RW |
+| `Boton` | `"texto"` | Cadena | RW |
+| `Boton` | `"icono"` | Cadena o `NULO` | RW |
+| `Boton` | `"marco"` | Lógico | RW |
+| `Casilla` | `"texto"` | Cadena | RW |
+| `Casilla` | `"activo"` | Lógico | RW |
+| `Casilla` | `"indeterminado"` | Lógico | RW |
+| `Casilla` | `"grupo"` | ID de otra `Casilla` o `NULO` | RW |
+| `BotonAlternable` | `"texto"` | Cadena | RW |
+| `BotonAlternable` | `"icono"` | Cadena o `NULO` | RW |
+| `BotonAlternable` | `"marco"` | Lógico | RW |
+| `BotonAlternable` | `"activo"` | Lógico | RW |
+| `BotonAlternable` | `"grupo"` | ID de otro `BotonAlternable` o `NULO` | RW |
+| `BotonEnlace` | `"texto"` | Cadena | RW |
+| `BotonEnlace` | `"icono"` | Cadena o `NULO` | RW |
+| `BotonEnlace` | `"marco"` | Lógico | RW |
+| `BotonEnlace` | `"uri"` | Cadena | RW |
+| `BotonEnlace` | `"visitado"` | Lógico | RW |
 
 #### **Controles numéricos y progreso**
 
 | Componente | Propiedad | Valor admitido | Acceso |
 |------------|-----------|----------------|--------|
-| `ENTRADA_NUMERICA` | `"valor"` | Número dentro del rango configurado | RW |
-| `ENTRADA_NUMERICA` | `"minimo"` | Número; debe conservar `minimo <= maximo` | RW |
-| `ENTRADA_NUMERICA` | `"maximo"` | Número; debe conservar `minimo <= maximo` | RW |
-| `ENTRADA_NUMERICA` | `"paso"` | Número `> 0` | RW |
-| `ENTRADA_NUMERICA` | `"decimales"` | Entero `>= 0` | RW |
-| `ENTRADA_NUMERICA` | `"solo_numeros"` | Lógico | RW |
-| `ENTRADA_NUMERICA` | `"ajustar_saltos"` | Lógico | RW |
-| `ENTRADA_NUMERICA` | `"ciclico"` | Lógico | RW |
-| `DESLIZADOR` | `"orientacion"` | `"horizontal"` o `"vertical"` | RW |
-| `DESLIZADOR` | `"valor"` | Número dentro del rango configurado | RW |
-| `DESLIZADOR` | `"minimo"` | Número; debe conservar `minimo <= maximo` | RW |
-| `DESLIZADOR` | `"maximo"` | Número; debe conservar `minimo <= maximo` | RW |
-| `DESLIZADOR` | `"paso"` | Número `> 0` | RW |
-| `DESLIZADOR` | `"decimales"` | Entero `>= 0` | RW |
-| `DESLIZADOR` | `"mostrar_valor"` | Lógico | RW |
-| `DESLIZADOR` | `"posicion_valor"` | `"izquierda"`, `"derecha"`, `"arriba"` o `"abajo"` | RW |
-| `DESLIZADOR` | `"mostrar_origen"` | Lógico | RW |
-| `DESLIZADOR` | `"invertido"` | Lógico | RW |
-| `BARRA_PROGRESO` | `"orientacion"` | `"horizontal"` o `"vertical"` | RW |
-| `BARRA_PROGRESO` | `"progreso"` | Número entre `0` y `1` | RW |
-| `BARRA_PROGRESO` | `"texto"` | Cadena o `NULO` | RW |
-| `BARRA_PROGRESO` | `"mostrar_texto"` | Lógico | RW |
-| `BARRA_PROGRESO` | `"invertido"` | Lógico | RW |
-| `BARRA_PROGRESO` | `"paso_pulso"` | Número entre `0` y `1` | RW |
-| `INDICADOR_CARGA` | `"activo"` | Lógico | R |
+| `EntradaNumerica` | `"valor"` | Número dentro del rango configurado | RW |
+| `EntradaNumerica` | `"minimo"` | Número; debe conservar `minimo <= maximo` | RW |
+| `EntradaNumerica` | `"maximo"` | Número; debe conservar `minimo <= maximo` | RW |
+| `EntradaNumerica` | `"paso"` | Número `> 0` | RW |
+| `EntradaNumerica` | `"decimales"` | Entero `>= 0` | RW |
+| `EntradaNumerica` | `"solo_numeros"` | Lógico | RW |
+| `EntradaNumerica` | `"ajustar_saltos"` | Lógico | RW |
+| `EntradaNumerica` | `"ciclico"` | Lógico | RW |
+| `Deslizador` | `"orientacion"` | `"horizontal"` o `"vertical"` | RW |
+| `Deslizador` | `"valor"` | Número dentro del rango configurado | RW |
+| `Deslizador` | `"minimo"` | Número; debe conservar `minimo <= maximo` | RW |
+| `Deslizador` | `"maximo"` | Número; debe conservar `minimo <= maximo` | RW |
+| `Deslizador` | `"paso"` | Número `> 0` | RW |
+| `Deslizador` | `"decimales"` | Entero `>= 0` | RW |
+| `Deslizador` | `"mostrar_valor"` | Lógico | RW |
+| `Deslizador` | `"posicion_valor"` | `"izquierda"`, `"derecha"`, `"arriba"` o `"abajo"` | RW |
+| `Deslizador` | `"mostrar_origen"` | Lógico | RW |
+| `Deslizador` | `"invertido"` | Lógico | RW |
+| `BarraProgreso` | `"orientacion"` | `"horizontal"` o `"vertical"` | RW |
+| `BarraProgreso` | `"progreso"` | Número entre `0` y `1` | RW |
+| `BarraProgreso` | `"texto"` | Cadena o `NULO` | RW |
+| `BarraProgreso` | `"mostrar_texto"` | Lógico | RW |
+| `BarraProgreso` | `"invertido"` | Lógico | RW |
+| `BarraProgreso` | `"paso_pulso"` | Número entre `0` y `1` | RW |
+| `IndicadorCarga` | `"activo"` | Lógico | R |
 
 #### **Selección, fecha e imagen**
 
 | Componente | Propiedad | Valor admitido | Acceso |
 |------------|-----------|----------------|--------|
-| `LISTA_DESPLEGABLE` | `"opciones"` | Arreglo de cadenas | RW |
-| `LISTA_DESPLEGABLE` | `"seleccion"` | Entero base cero; `-1` significa sin selección | RW |
-| `LISTA_DESPLEGABLE` | `"valor"` | Cadena o `NULO`; corresponde a la opción seleccionada | R |
-| `LISTA_DESPLEGABLE` | `"busqueda"` | Lógico | RW |
-| `LISTA_DESPLEGABLE` | `"mostrar_flecha"` | Lógico | RW |
-| `CALENDARIO` | `"fecha"` | `[anio, mes, dia]`; mes `1..12` y fecha válida | RW |
-| `CALENDARIO` | `"mostrar_dias_semana"` | Lógico | RW |
-| `CALENDARIO` | `"mostrar_encabezado"` | Lógico | RW |
-| `CALENDARIO` | `"mostrar_numeros_semana"` | Lógico | RW |
-| `IMAGEN` | `"archivo"` | Cadena con una ruta de archivo local | W |
-| `IMAGEN` | `"icono"` | Cadena o `NULO` | RW |
-| `IMAGEN` | `"tamano_pixel"` | Entero `>= -1`; `-1` permite el tamaño natural/configurado | RW |
+| `ListaDesplegable` | `"opciones"` | Arreglo de cadenas | RW |
+| `ListaDesplegable` | `"seleccion"` | Entero base cero; `-1` significa sin selección | RW |
+| `ListaDesplegable` | `"valor"` | Cadena o `NULO`; corresponde a la opción seleccionada | R |
+| `ListaDesplegable` | `"busqueda"` | Lógico | RW |
+| `ListaDesplegable` | `"mostrar_flecha"` | Lógico | RW |
+| `Calendario` | `"fecha"` | `[anio, mes, dia]`; mes `1..12` y fecha válida | RW |
+| `Calendario` | `"mostrar_dias_semana"` | Lógico | RW |
+| `Calendario` | `"mostrar_encabezado"` | Lógico | RW |
+| `Calendario` | `"mostrar_numeros_semana"` | Lógico | RW |
+| `Imagen` | `"archivo"` | Cadena con una ruta de archivo local | W |
+| `Imagen` | `"icono"` | Cadena o `NULO` | RW |
+| `Imagen` | `"tamano_pixel"` | Entero `>= -1`; `-1` permite el tamaño natural/configurado | RW |
 
-`"archivo"` e `"icono"` son fuentes alternativas para `IMAGEN`; establecer una nueva fuente reemplaza la anterior.
+`"archivo"` e `"icono"` son fuentes alternativas para `Imagen`; establecer una nueva fuente reemplaza la anterior.
 
 #### **Contenedores**
 
 | Componente | Propiedad | Valor admitido | Acceso |
 |------------|-----------|----------------|--------|
-| `CAJA` | `"orientacion"` | `"horizontal"` o `"vertical"` | RW |
-| `CAJA` | `"separacion"` | Entero `>= 0` | RW |
-| `CAJA` | `"homogeneo"` | Lógico | RW |
-| `CUADRICULA` | `"separacion_filas"` | Entero `>= 0` | RW |
-| `CUADRICULA` | `"separacion_columnas"` | Entero `>= 0` | RW |
-| `CUADRICULA` | `"filas_homogeneas"` | Lógico | RW |
-| `CUADRICULA` | `"columnas_homogeneas"` | Lógico | RW |
-| `CONTENEDOR_DESPLAZABLE` | `"politica_horizontal"` | `"automatico"`, `"siempre"` o `"nunca"` | RW |
-| `CONTENEDOR_DESPLAZABLE` | `"politica_vertical"` | `"automatico"`, `"siempre"` o `"nunca"` | RW |
-| `CONTENEDOR_DESPLAZABLE` | `"desplazamiento_cinetico"` | Lógico | RW |
-| `CONTENEDOR_DESPLAZABLE` | `"desplazamiento_superpuesto"` | Lógico | RW |
-| `CONTENEDOR_DESPLAZABLE` | `"marco"` | Lógico | RW |
-| `CONTENEDOR_DESPLAZABLE` | `"ancho_contenido_minimo"` | Entero `>= -1` | RW |
-| `CONTENEDOR_DESPLAZABLE` | `"alto_contenido_minimo"` | Entero `>= -1` | RW |
-| `CONTENEDOR_DESPLAZABLE` | `"ancho_contenido_maximo"` | Entero `>= -1` | RW |
-| `CONTENEDOR_DESPLAZABLE` | `"alto_contenido_maximo"` | Entero `>= -1` | RW |
+| `Caja` | `"orientacion"` | `"horizontal"` o `"vertical"` | RW |
+| `Caja` | `"separacion"` | Entero `>= 0` | RW |
+| `Caja` | `"homogeneo"` | Lógico | RW |
+| `Cuadricula` | `"separacion_filas"` | Entero `>= 0` | RW |
+| `Cuadricula` | `"separacion_columnas"` | Entero `>= 0` | RW |
+| `Cuadricula` | `"filas_homogeneas"` | Lógico | RW |
+| `Cuadricula` | `"columnas_homogeneas"` | Lógico | RW |
+| `ContenedorDesplazable` | `"politica_horizontal"` | `"automatico"`, `"siempre"` o `"nunca"` | RW |
+| `ContenedorDesplazable` | `"politica_vertical"` | `"automatico"`, `"siempre"` o `"nunca"` | RW |
+| `ContenedorDesplazable` | `"desplazamiento_cinetico"` | Lógico | RW |
+| `ContenedorDesplazable` | `"desplazamiento_superpuesto"` | Lógico | RW |
+| `ContenedorDesplazable` | `"marco"` | Lógico | RW |
+| `ContenedorDesplazable` | `"ancho_contenido_minimo"` | Entero `>= -1` | RW |
+| `ContenedorDesplazable` | `"alto_contenido_minimo"` | Entero `>= -1` | RW |
+| `ContenedorDesplazable` | `"ancho_contenido_maximo"` | Entero `>= -1` | RW |
+| `ContenedorDesplazable` | `"alto_contenido_maximo"` | Entero `>= -1` | RW |
 
 #### **Listas y tablas**
 
 | Componente | Propiedad | Valor admitido | Acceso |
 |------------|-----------|----------------|--------|
-| `LISTA_VISUAL` | `"modo_seleccion"` | `"ninguno"`, `"unica"`, `"explorar"` o `"multiple"` | RW |
-| `LISTA_VISUAL` | `"activar_un_clic"` | Lógico | RW |
-| `LISTA_VISUAL` | `"separadores"` | Lógico | RW |
-| `LISTA_VISUAL` | `"seleccion"` | Según `"modo_seleccion"`: `NULO`; entero o `-1`; o arreglo de enteros base cero | RW |
-| `VISTA_COLUMNAS` | `"columnas"` | Arreglo de cadenas | RW |
-| `VISTA_COLUMNAS` | `"datos"` | Arreglo bidimensional; cada fila debe tener el mismo número de celdas que `"columnas"` | RW |
-| `VISTA_COLUMNAS` | `"modo_seleccion"` | `"ninguno"`, `"unica"`, `"explorar"` o `"multiple"` | RW |
-| `VISTA_COLUMNAS` | `"seleccion"` | Según `"modo_seleccion"`: `NULO`; entero o `-1`; o arreglo de enteros base cero | RW |
-| `VISTA_COLUMNAS` | `"reordenable"` | Lógico | RW |
-| `VISTA_COLUMNAS` | `"separadores_filas"` | Lógico | RW |
-| `VISTA_COLUMNAS` | `"separadores_columnas"` | Lógico | RW |
-| `VISTA_COLUMNAS` | `"activar_un_clic"` | Lógico | RW |
-| `VISTA_COLUMNAS` | `"seleccion_arrastre"` | Lógico | RW |
+| `ListaVisual` | `"modo_seleccion"` | `"ninguno"`, `"unica"`, `"explorar"` o `"multiple"` | RW |
+| `ListaVisual` | `"activar_un_clic"` | Lógico | RW |
+| `ListaVisual` | `"separadores"` | Lógico | RW |
+| `ListaVisual` | `"seleccion"` | Según `"modo_seleccion"`: `NULO`; entero o `-1`; o arreglo de enteros base cero | RW |
+| `VistaColumnas` | `"columnas"` | Arreglo de cadenas | RW |
+| `VistaColumnas` | `"datos"` | Arreglo bidimensional; cada fila debe tener el mismo número de celdas que `"columnas"` | RW |
+| `VistaColumnas` | `"modo_seleccion"` | `"ninguno"`, `"unica"`, `"explorar"` o `"multiple"` | RW |
+| `VistaColumnas` | `"seleccion"` | Según `"modo_seleccion"`: `NULO`; entero o `-1`; o arreglo de enteros base cero | RW |
+| `VistaColumnas` | `"reordenable"` | Lógico | RW |
+| `VistaColumnas` | `"separadores_filas"` | Lógico | RW |
+| `VistaColumnas` | `"separadores_columnas"` | Lógico | RW |
+| `VistaColumnas` | `"activar_un_clic"` | Lógico | RW |
+| `VistaColumnas` | `"seleccion_arrastre"` | Lógico | RW |
 
 Las celdas de `"datos"` admiten `Cadena`, `Número`, `Lógico` o `NULO`.
 
 Para `"seleccion"`:
 
-- con `"ninguno"`, `OBTENER` devuelve `NULO`;
+- con `"ninguno"`, `Obtener` devuelve `NULO`;
 - con `"unica"` o `"explorar"`, se utiliza un entero base cero y `-1` representa ausencia de selección;
 - con `"multiple"`, se utiliza un arreglo de enteros base cero.
 
@@ -965,20 +969,20 @@ Los cuadros de diálogo no heredan las propiedades comunes de los componentes vi
 
 | Componente | Propiedad | Valor admitido | Acceso |
 |------------|-----------|----------------|--------|
-| `DIALOGO_ALERTA` | `"mensaje"` | Cadena | RW |
-| `DIALOGO_ALERTA` | `"detalle"` | Cadena o `NULO` | RW |
-| `DIALOGO_ALERTA` | `"botones"` | Arreglo de cadenas | RW |
-| `DIALOGO_ALERTA` | `"boton_cancelar"` | Entero base cero dentro de `"botones"` o `-1` para ninguno | RW |
-| `DIALOGO_ALERTA` | `"boton_predeterminado"` | Entero base cero dentro de `"botones"` o `-1` para ninguno | RW |
-| `DIALOGO_ALERTA` | `"modal"` | Lógico | RW |
-| `DIALOGO_ARCHIVO` | `"titulo"` | Cadena o `NULO` | RW |
-| `DIALOGO_ARCHIVO` | `"etiqueta_aceptar"` | Cadena o `NULO` | RW |
-| `DIALOGO_ARCHIVO` | `"modal"` | Lógico | RW |
-| `DIALOGO_ARCHIVO` | `"archivo_inicial"` | Cadena con ruta local o `NULO` | RW |
-| `DIALOGO_ARCHIVO` | `"carpeta_inicial"` | Cadena con ruta local o `NULO` | RW |
-| `DIALOGO_ARCHIVO` | `"nombre_inicial"` | Cadena o `NULO` | RW |
-| `DIALOGO_ARCHIVO` | `"filtros"` | Arreglo de filtros con formato `[nombre, patrones[]]` | RW |
-| `DIALOGO_ARCHIVO` | `"filtro_predeterminado"` | Entero base cero dentro de `"filtros"` o `-1` para ninguno | RW |
+| `DialogoAlerta` | `"mensaje"` | Cadena | RW |
+| `DialogoAlerta` | `"detalle"` | Cadena o `NULO` | RW |
+| `DialogoAlerta` | `"botones"` | Arreglo de cadenas | RW |
+| `DialogoAlerta` | `"boton_cancelar"` | Entero base cero dentro de `"botones"` o `-1` para ninguno | RW |
+| `DialogoAlerta` | `"boton_predeterminado"` | Entero base cero dentro de `"botones"` o `-1` para ninguno | RW |
+| `DialogoAlerta` | `"modal"` | Lógico | RW |
+| `DialogoArchivo` | `"titulo"` | Cadena o `NULO` | RW |
+| `DialogoArchivo` | `"etiqueta_aceptar"` | Cadena o `NULO` | RW |
+| `DialogoArchivo` | `"modal"` | Lógico | RW |
+| `DialogoArchivo` | `"archivo_inicial"` | Cadena con ruta local o `NULO` | RW |
+| `DialogoArchivo` | `"carpeta_inicial"` | Cadena con ruta local o `NULO` | RW |
+| `DialogoArchivo` | `"nombre_inicial"` | Cadena o `NULO` | RW |
+| `DialogoArchivo` | `"filtros"` | Arreglo de filtros con formato `[nombre, patrones[]]` | RW |
+| `DialogoArchivo` | `"filtro_predeterminado"` | Entero base cero dentro de `"filtros"` o `-1` para ninguno | RW |
 
 Ejemplo de `"filtros"`:
 
@@ -995,100 +999,100 @@ Los índices de opciones, filas, columnas, botones y filtros comienzan en cero.
 
 | Función CLRS | Componentes admitidos | Retorno |
 |--------------|-----------------------|---------|
-| `MOSTRAR(id)` | Todos los componentes visuales | - |
-| `OCULTAR(id)` | Todos los componentes visuales | - |
-| `ENFOCAR(id)` | Todos los componentes | Lógico |
-| `CONTENER(contenedor, componente)` | `VENTANA`, `VENTANA_APLICACION`, `CONTENEDOR_DESPLAZABLE` | - |
-| `ANEXAR(contenedor, componente)` | `CAJA`, `LISTA_VISUAL` | - |
-| `PREPONER(contenedor, componente)` | `CAJA`, `LISTA_VISUAL` | - |
-| `QUITAR(contenedor, componente)` | `VENTANA`, `VENTANA_APLICACION`, `CAJA`, `CUADRICULA`, `CONTENEDOR_DESPLAZABLE`, `LISTA_VISUAL` | - |
-| `COLOCAR(cuadricula, componente, columna, fila, ancho, alto)` | `CUADRICULA` | - |
-| `CERRAR(id)` | `VENTANA`, `VENTANA_APLICACION` | - |
-| `MAXIMIZAR(id)` | `VENTANA`, `VENTANA_APLICACION` | - |
-| `MINIMIZAR(id)` | `VENTANA`, `VENTANA_APLICACION` | - |
-| `PANTALLA_COMPLETA(id)` | `VENTANA`, `VENTANA_APLICACION` | - |
-| `RESTAURAR(id)` | `VENTANA`, `VENTANA_APLICACION` | - |
-| `PULSAR_PROGRESO(id)` | `BARRA_PROGRESO` | - |
-| `INICIAR(id)` | `INDICADOR_CARGA` | - |
-| `PARAR(id)` | `INDICADOR_CARGA` | - |
-| `MARCAR_DIA(id, dia)` | `CALENDARIO` | - |
-| `DESMARCAR_DIA(id, dia)` | `CALENDARIO` | - |
-| `LIMPIAR_MARCAS(id)` | `CALENDARIO` | - |
-| `LIMPIAR_IMAGEN(id)` | `IMAGEN` | - |
-| `ANEXAR_FILA(id, fila)` | `VISTA_COLUMNAS` | - |
-| `QUITAR_FILA(id, indice)` | `VISTA_COLUMNAS` | - |
-| `LIMPIAR_FILAS(id)` | `VISTA_COLUMNAS` | - |
+| `Mostrar(id)` | Todos los componentes visuales | - |
+| `Ocultar(id)` | Todos los componentes visuales | - |
+| `Enfocar(id)` | Todos los componentes | Lógico |
+| `Contener(contenedor, componente)` | `Ventana`, `VentanaAplicacion`, `ContenedorDesplazable` | - |
+| `Anexar(contenedor, componente)` | `Caja`, `ListaVisual` | - |
+| `Preponer(contenedor, componente)` | `Caja`, `ListaVisual` | - |
+| `Quitar(contenedor, componente)` | `Ventana`, `VentanaAplicacion`, `Caja`, `Cuadricula`, `ContenedorDesplazable`, `ListaVisual` | - |
+| `Colocar(cuadricula, componente, columna, fila, ancho, alto)` | `Cuadricula` | - |
+| `Cerrar(id)` | `Ventana`, `VentanaAplicacion` | - |
+| `Maximizar(id)` | `Ventana`, `VentanaAplicacion` | - |
+| `Minimizar(id)` | `Ventana`, `VentanaAplicacion` | - |
+| `PantallaCompleta(id)` | `Ventana`, `VentanaAplicacion` | - |
+| `Restaurar(id)` | `Ventana`, `VentanaAplicacion` | - |
+| `PulsarProgreso(id)` | `BarraProgreso` | - |
+| `Iniciar(id)` | `IndicadorCarga` | - |
+| `Parar(id)` | `IndicadorCarga` | - |
+| `MarcarDia(id, dia)` | `Calendario` | - |
+| `DesmarcarDia(id, dia)` | `Calendario` | - |
+| `LimpiarMarcas(id)` | `Calendario` | - |
+| `LimpiarImagen(id)` | `Imagen` | - |
+| `AnexarFila(id, fila)` | `VistaColumnas` | - |
+| `QuitarFila(id, indice)` | `VistaColumnas` | - |
+| `LimpiarFilas(id)` | `VistaColumnas` | - |
 
 ## **Acciones de cuadros de diálogo**
 
 | Función CLRS | Descripción | Retorno |
 |--------------|-------------|---------|
-| `MOSTRAR_ALERTA(id, ventana)` | Muestra una alerta sin esperar su respuesta. | - |
-| `ELEGIR_ALERTA(id, ventana)` | Espera la elección de un botón. | Número; `-1` al cancelar sin botón de cancelación |
-| `ABRIR_ARCHIVO(id, ventana)` | Selecciona un archivo. | Cadena o `NULO` |
-| `ABRIR_ARCHIVOS(id, ventana)` | Selecciona varios archivos. | Arreglo de cadenas |
-| `GUARDAR_ARCHIVO(id, ventana)` | Selecciona una ruta de destino. | Cadena o `NULO` |
-| `ELEGIR_CARPETA(id, ventana)` | Selecciona una carpeta. | Cadena o `NULO` |
-| `ELEGIR_CARPETAS(id, ventana)` | Selecciona varias carpetas. | Arreglo de cadenas |
+| `MostrarAlerta(id, ventana)` | Muestra una alerta sin esperar su respuesta. | - |
+| `ElegirAlerta(id, ventana)` | Espera la elección de un botón. | Número; `-1` al cancelar sin botón de cancelación |
+| `AbrirArchivo(id, ventana)` | Selecciona un archivo. | Cadena o `NULO` |
+| `AbrirArchivos(id, ventana)` | Selecciona varios archivos. | Arreglo de cadenas |
+| `GuardarArchivo(id, ventana)` | Selecciona una ruta de destino. | Cadena o `NULO` |
+| `ElegirCarpeta(id, ventana)` | Selecciona una carpeta. | Cadena o `NULO` |
+| `ElegirCarpetas(id, ventana)` | Selecciona varias carpetas. | Arreglo de cadenas |
 
 ## **Eventos**
 
-Los eventos permiten asociar una función CLRS a una acción o cambio que ocurre sobre un componente. La conexión se realiza mediante `CONECTAR`, utilizando el identificador del componente, el nombre del evento y la función que debe ejecutarse.
+Los eventos permiten asociar una función CLRS a una acción o cambio que ocurre sobre un componente. La conexión se realiza mediante `Conectar`, utilizando el identificador del componente, el nombre del evento y la función que debe ejecutarse.
 
 ```clrs-es
-SALUDAR(id)
+Saludar(id)
     escribir "Se pulsó: " + id
 
-BOTON("saludar", "Saludar")
-CONECTAR("saludar", "clic", SALUDAR)
+Boton("saludar", "Saludar")
+Conectar("saludar", "clic", Saludar)
 ```
 
-Cuando ocurre el evento `"clic"` sobre el botón `"saludar"`, CLRS ejecuta la función `SALUDAR`.
+Cuando ocurre el evento `"clic"` sobre el botón `"saludar"`, CLRS ejecuta la función `Saludar`.
 
 La función conectada recibe siempre primero el **identificador del componente** que originó el evento y, según el tipo de evento, puede recibir después información adicional como texto, valores, índices, coordenadas o teclas.
 
 ```clrs-es
-CAMBIAR(id, texto)
+Cambiar(id, texto)
     escribir texto
 
-ENTRADA("nombre")
-CONECTAR("nombre", "cambio", CAMBIAR)
+Entrada("nombre")
+Conectar("nombre", "cambio", Cambiar)
 ```
 
 ### **Eventos comunes de componentes visuales**
 
-Los siguientes eventos pueden conectarse a cualquier componente visual. No se aplican a `DIALOGO_ALERTA` ni `DIALOGO_ARCHIVO`.
+Los siguientes eventos pueden conectarse a cualquier componente visual. No se aplican a `DialogoAlerta` ni `DialogoArchivo`.
 
 | Evento | Callback |
 |--------|----------|
-| `"puntero_entro"` | `FUNCION(id, x, y)` |
-| `"puntero_movido"` | `FUNCION(id, x, y)` |
-| `"puntero_salio"` | `FUNCION(id)` |
-| `"presionado"` | `FUNCION(id, veces, x, y, boton)` |
-| `"liberado"` | `FUNCION(id, veces, x, y, boton)` |
-| `"tecla_presionada"` | `FUNCION(id, tecla, codigo, modificadores)` |
-| `"tecla_liberada"` | `FUNCION(id, tecla, codigo, modificadores)` |
+| `"puntero_entro"` | `Funcion(id, x, y)` |
+| `"puntero_movido"` | `Funcion(id, x, y)` |
+| `"puntero_salio"` | `Funcion(id)` |
+| `"presionado"` | `Funcion(id, veces, x, y, boton)` |
+| `"liberado"` | `Funcion(id, veces, x, y, boton)` |
+| `"tecla_presionada"` | `Funcion(id, tecla, codigo, modificadores)` |
+| `"tecla_liberada"` | `Funcion(id, tecla, codigo, modificadores)` |
 
 ### **Eventos específicos por componente**
 
 | Evento | Componentes admitidos | Callback |
 |--------|-----------------------|----------|
-| `"cerrar"` | `VENTANA`, `VENTANA_APLICACION` | `FUNCION(id)` |
-| `"cambio"` | `ENTRADA`, `ENTRADA_CONTRASENA`, `AREA_TEXTO` | `FUNCION(id, texto)` |
-| `"clic"` | `BOTON`, `BOTON_ALTERNABLE`, `BOTON_ENLACE` | `FUNCION(id)` |
-| `"activar"` | `ENTRADA`, `ENTRADA_CONTRASENA` | `FUNCION(id, texto)` |
-| `"activar"` | `BOTON`, `CASILLA`, `LISTA_DESPLEGABLE` | `FUNCION(id)` |
-| `"activar"` | `ENTRADA_NUMERICA` | `FUNCION(id, valor)` |
-| `"alternado"` | `CASILLA`, `BOTON_ALTERNABLE` | `FUNCION(id, activo)` |
-| `"activar_enlace"` | `BOTON_ENLACE` | `FUNCION(id, uri)` |
-| `"valor_cambiado"` | `ENTRADA_NUMERICA`, `DESLIZADOR` | `FUNCION(id, valor)` |
-| `"seleccion_cambiada"` | `LISTA_DESPLEGABLE` | `FUNCION(id, indice, valor)` |
-| `"seleccion_cambiada"` | `LISTA_VISUAL`, `VISTA_COLUMNAS` | `FUNCION(id, seleccion)` |
-| `"fila_activada"` | `LISTA_VISUAL` | `FUNCION(id, indice)` |
-| `"fila_activada"` | `VISTA_COLUMNAS` | `FUNCION(id, indice, fila)` |
-| `"fecha_cambiada"` | `CALENDARIO` | `FUNCION(id, fecha)` |
-| `"borde_alcanzado"` | `CONTENEDOR_DESPLAZABLE` | `FUNCION(id, borde)` |
-| `"borde_excedido"` | `CONTENEDOR_DESPLAZABLE` | `FUNCION(id, borde)` |
+| `"cerrar"` | `Ventana`, `VentanaAplicacion` | `Funcion(id)` |
+| `"cambio"` | `Entrada`, `EntradaContrasena`, `AreaTexto` | `Funcion(id, texto)` |
+| `"clic"` | `Boton`, `BotonAlternable`, `BotonEnlace` | `Funcion(id)` |
+| `"activar"` | `Entrada`, `EntradaContrasena` | `Funcion(id, texto)` |
+| `"activar"` | `Boton`, `Casilla`, `ListaDesplegable` | `Funcion(id)` |
+| `"activar"` | `EntradaNumerica` | `Funcion(id, valor)` |
+| `"alternado"` | `Casilla`, `BotonAlternable` | `Funcion(id, activo)` |
+| `"activar_enlace"` | `BotonEnlace` | `Funcion(id, uri)` |
+| `"valor_cambiado"` | `EntradaNumerica`, `Deslizador` | `Funcion(id, valor)` |
+| `"seleccion_cambiada"` | `ListaDesplegable` | `Funcion(id, indice, valor)` |
+| `"seleccion_cambiada"` | `ListaVisual`, `VistaColumnas` | `Funcion(id, seleccion)` |
+| `"fila_activada"` | `ListaVisual` | `Funcion(id, indice)` |
+| `"fila_activada"` | `VistaColumnas` | `Funcion(id, indice, fila)` |
+| `"fecha_cambiada"` | `Calendario` | `Funcion(id, fecha)` |
+| `"borde_alcanzado"` | `ContenedorDesplazable` | `Funcion(id, borde)` |
+| `"borde_excedido"` | `ContenedorDesplazable` | `Funcion(id, borde)` |
 
 Los eventos `"cerrar"`, `"activar_enlace"` y `"tecla_presionada"` requieren una respuesta inmediata. Sus callbacks no pueden realizar operaciones que suspendan la ejecución.
 
@@ -1098,10 +1102,10 @@ Devolver `VERDADERO` detiene la acción predeterminada; `FALSO` o `NULO` permite
 
 | Función CLRS | Descripción | Retorno |
 |--------------|-------------|---------|
-| `ESTABLECER_TEMA(nombre)` | Selecciona un tema GTK disponible. | - |
-| `OBTENER_TEMA()` | Consulta el nombre del tema vigente. | Cadena |
-| `ESTABLECER_MODO_TEMA(modo)` | Selecciona `"sistema"`, `"claro"` u `"oscuro"`. | - |
-| `OBTENER_MODO_TEMA()` | Consulta el modo de apariencia vigente. | Cadena |
+| `EstablecerTema(nombre)` | Selecciona un tema GTK disponible. | - |
+| `ObtenerTema()` | Consulta el nombre del tema vigente. | Cadena |
+| `EstablecerModoTema(modo)` | Selecciona `"sistema"`, `"claro"` u `"oscuro"`. | - |
+| `ObtenerModoTema()` | Consulta el modo de apariencia vigente. | Cadena |
 
 Si el programa no configura un tema, se conserva la apariencia normal de GTK. La biblioteca no expone CSS ni estilos arbitrarios.
 
@@ -1111,7 +1115,7 @@ La distribución GTK utilizada por CLRS en Windows incluye **Adwaita** como tema
 
 | Tema | Modo claro | Modo oscuro |
 |------|------------|-------------|
-| `Adwaita` | `ESTABLECER_MODO_TEMA("claro")` | `ESTABLECER_MODO_TEMA("oscuro")` |
+| `Adwaita` | `EstablecerModoTema("claro")` | `EstablecerModoTema("oscuro")` |
 
 GTK también puede utilizar otros temas instalados en el sistema. Esto se aplica tanto a Windows como a otros sistemas operativos. La disponibilidad de cada tema y de sus variantes clara u oscura depende del propio tema y del entorno donde se ejecute el programa.
 
@@ -1126,24 +1130,24 @@ saludoEtiqueta = "saludoEtiqueta"
 saludarBoton = "saludarBoton"
 sistemaTema = "sistema"
 
-SALUDAR()
-    ESTABLECER(saludoEtiqueta, "texto", "¡Hola mundo desde GUI!")
+Saludar()
+    Establecer(saludoEtiqueta, "texto", "¡Hola mundo desde GUI!")
     escribir "¡Hola mundo desde CLI!"
 
-PRINCIPAL()
-    ESTABLECER_TEMA(sistemaTema)
+Principal()
+    EstablecerTema(sistemaTema)
 
-    VENTANA(principalVentana, "Mi primera interfaz")
-    CAJA(saludoCaja, "vertical", 8)
-    ETIQUETA(saludoEtiqueta, "Pulsa el botón")
-    BOTON(saludarBoton, "Saludar")
+    Ventana(principalVentana, "Mi primera interfaz")
+    Caja(saludoCaja, "vertical", 8)
+    Etiqueta(saludoEtiqueta, "Pulsa el botón")
+    Boton(saludarBoton, "Saludar")
 
-    CONTENER(principalVentana, saludoCaja)
-    ANEXAR(saludoCaja, saludoEtiqueta)
-    ANEXAR(saludoCaja, saludarBoton)
-    CONECTAR(saludarBoton, "clic", SALUDAR)
+    Contener(principalVentana, saludoCaja)
+    Anexar(saludoCaja, saludoEtiqueta)
+    Anexar(saludoCaja, saludarBoton)
+    Conectar(saludarBoton, "clic", Saludar)
 
-    MOSTRAR(principalVentana)
+    Mostrar(principalVentana)
 ```
 
 ## **Ejecución y exportación**
@@ -1208,10 +1212,10 @@ Las expresiones se generan automáticamente a partir del Árbol de Sintaxis Abst
 Por ejemplo:
 
 ```clrs-es
-SUMAR(A[])
+Sumar(A[])
     total = 0
 
-    para i = 0 hasta LONG(A) - 1
+    para i = 0 hasta Longitud(A) - 1
         total = total + A[i]
 
     retornar total
@@ -1228,8 +1232,8 @@ Junto a cada línea aparece su costo:
 - **Llamadas a funciones:** su expresión de costo.
 
 ```text
-INSERCION(A[])                          ⟶ Θ(n) │ Θ(n^2)
-    para j = 1 hasta LONG(A) - 1        ⟶ Θ(n) │ Θ(n^2)
+Insercion(A[])                          ⟶ Θ(n) │ Θ(n^2)
+    para j = 1 hasta Longitud(A) - 1        ⟶ Θ(n) │ Θ(n^2)
         clave = A[j]                    ⟶ c
         i = j - 1                       ⟶ c
         mientras i >= 0 y A[i] > clave  ⟶ Θ(1) │ Θ(j)
@@ -1238,17 +1242,17 @@ INSERCION(A[])                          ⟶ Θ(n) │ Θ(n^2)
         A[i + 1] = clave                ⟶ c
     retornar A                          ⟶ c
 
-FIB(n)                                  ⟶ Θ(1.618034^n)
+Fib(n)                                  ⟶ Θ(1.618034^n)
     si n <= 1                           ⟶ Θ(1)
         retornar n                      ⟶ c
-    retornar FIB(n - 1) + FIB(n - 2)    ⟶ c + TFIB(n - 1) + TFIB(n - 2)
+    retornar Fib(n - 1) + Fib(n - 2)    ⟶ c + TFib(n - 1) + TFib(n - 2)
 ```
 
 - `Ω` u `O` en lugar de `Θ` indican que sólo se demostró un piso o un techo.
 - Las condiciones de un resultado condicionado aparecen entre corchetes: `Θ(log k) [k > 1]`.
 - `?` seguido de un código breve indica un costo que no pudo determinarse (por ejemplo, `? ITERATION_BOUND_MUTATED`).
-- `⟨PARTICION⟩` es el valor que devolvió una llamada a `PARTICION`.
-- En una función recursiva, el `n` del orden es la medida de la recursión: lo que falta del arreglo (`LONG(A) - i`), el tamaño del intervalo (`r - p + 1`) o el parámetro que disminuye. El hover lo indica.
+- `⟨Particion⟩` es el valor que devolvió una llamada a `Particion`.
+- En una función recursiva, el `n` del orden es la medida de la recursión: lo que falta del arreglo (`Longitud(A) - i`), el tamaño del intervalo (`r - p + 1`) o el parámetro que disminuye. El hover lo indica.
 
 Al pasar el cursor sobre un costo se explica de dónde sale:
 
@@ -1315,21 +1319,21 @@ En una búsqueda en anchura, el final de la cola crece dentro del ciclo, pero s�
 También se reconocen algunas transformaciones equivalentes:
 
 ```clrs-es
-i = PISO(i / 2)
+i = Piso(i / 2)
 ```
 
 ```clrs-es
-i = REDONDEA(i / 2)
+i = Redondear(i / 2)
 ```
 
-`PISO` y `REDONDEA` producen números enteros, y el analizador lo tiene en cuenta. Con `PISO` la variable llega exactamente a 0, así que este ciclo termina en un número logarítmico de pasos:
+`Piso` y `Redondear` producen números enteros, y el analizador lo tiene en cuenta. Con `Piso` la variable llega exactamente a 0, así que este ciclo termina en un número logarítmico de pasos:
 
 ```clrs-es
 mientras n > 0
-    n = PISO(n / 10)
+    n = Piso(n / 10)
 ```
 
-En cambio, `REDONDEA(1 / 2)` vale 1: con la guarda `i > 0` y la actualización `i = REDONDEA(i / 2)`, la variable se queda en 1 y el ciclo no termina. El analizador lo detecta e indica el valor en el que se queda. Sin redondeo, `i = i / 2` nunca alcanza 0, por lo que un ciclo `mientras i > 0` queda como **No determinado**. Si quieres trabajar con enteros, usa `PISO`.
+En cambio, `Redondear(1 / 2)` vale 1: con la guarda `i > 0` y la actualización `i = Redondear(i / 2)`, la variable se queda en 1 y el ciclo no termina. El analizador lo detecta e indica el valor en el que se queda. Sin redondeo, `i = i / 2` nunca alcanza 0, por lo que un ciclo `mientras i > 0` queda como **No determinado**. Si quieres trabajar con enteros, usa `Piso`.
 
 ## **Cuando el costo no puede determinarse**
 
@@ -1356,8 +1360,8 @@ El analizador evita asumir automáticamente que un ciclo realiza `n` iteraciones
 El costo puede propagarse entre funciones propias del programa.
 
 ```clrs-es
-PROCESAR(A[])
-    ORDENAR(A)
+Procesar(A[])
+    OrdenarRapido(A)
     retornar A
 ```
 
@@ -1443,7 +1447,7 @@ Cuando un algoritmo depende de varias entradas independientes, el análisis pued
 Por ejemplo:
 
 ```clrs-es
-PROCESAR(A[], B[])
+Procesar(A[], B[])
 ```
 
 puede producir una clasificación como:
@@ -1530,12 +1534,12 @@ y algunas estructuras más complejas.
 
 Para demostrar que una recursión termina, busca una medida que disminuya en cada llamada:
 
-* un parámetro (`n - 1`, `PISO(n / 2)`);
+* un parámetro (`n - 1`, `Piso(n / 2)`);
 * el tamaño de un intervalo (`r - p + 1` en la búsqueda binaria recursiva);
-* lo que falta de un arreglo (`LONG(A) - i` en `F(A, i + 1)`);
+* lo que falta de un arreglo (`Longitud(A) - i` en `F(A, i + 1)`);
 * un índice que al menos se duplica hasta una cota (el hundimiento recursivo en un montículo).
 
-Con el rango del valor que devuelve `PARTICION` también demuestra que quicksort termina.
+Con el rango del valor que devuelve `Particion` también demuestra que quicksort termina.
 
 Según el caso, puede utilizar métodos como:
 
@@ -1607,11 +1611,11 @@ Las expresiones matemáticas se muestran mediante KaTeX.
 Cuando intervienen varias funciones, el informe puede mostrar también la cadena de llamadas utilizada para obtener el resultado.
 
 ```text
-PRINCIPAL
+Principal
    ↓
-ORDENAR
+OrdenarRapido
    ↓
-PARTICIONAR
+Particionar
 ```
 
 Desde el informe es posible regresar a la declaración correspondiente mediante **Ir al código fuente**.
@@ -1678,7 +1682,7 @@ En BROKER.95 no es necesario crear estos archivos para resolver un contrato. Sus
 Considera el programa `suma.clrs`:
 
 ```clrs-es
-PRINCIPAL()
+Principal()
     a = 0
     b = 0
 
@@ -1924,7 +1928,7 @@ El generador reconoce las principales estructuras de CLRS.
 
 | Elemento             | Soporte |
 | -------------------- | :-----: |
-| `PRINCIPAL`          |    ✅    |
+| `Principal`          |    ✅    |
 | Funciones            |    ✅    |
 | Llamadas a funciones |    ✅    |
 | Asignaciones         |    ✅    |

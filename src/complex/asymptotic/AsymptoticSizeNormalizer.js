@@ -25,7 +25,7 @@ const SIZE_NAMES = Object.freeze([
 ]);
 
 /**
- * Asigna nombres asintóticos breves a medidas estructurales como LONG(A).
+ * Asigna nombres asintóticos breves a medidas estructurales como Longitud(A).
  * La expresión de costo conserva el argumento real; sólo la notación Big O
  * utiliza estos alias.
  */

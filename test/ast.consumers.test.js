@@ -10,7 +10,7 @@ import { build } from "../src/diagram/model/DiagramVisitor.js";
 
 test("los consumidores aceptan expresiones científicas y unarias del contrato", () => {
     const { ast } = parseSource([
-        "PRINCIPAL()",
+        "Principal()",
         "    valor = -1e2",
         "    escribir valor"
     ].join("\n"));

@@ -1,3 +1,4 @@
+import { stripShadowMarks } from "../algebra/ShadowedNameMark.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import {
@@ -71,7 +72,8 @@ export function presentCostLines(costReport) {
         emitted: new Set()
     }, lines);
 
-    return lines;
+    // El editor muestra el nombre escrito por el usuario, sin la marca interna.
+    return stripShadowMarks(lines);
 }
 
 function visit(nodes, context, lines) {

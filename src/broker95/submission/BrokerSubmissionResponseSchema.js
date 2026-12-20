@@ -1,3 +1,4 @@
+import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
 import {
     BrokerReviewFindingSeverity,
     BrokerSubmissionReadiness
@@ -107,7 +108,7 @@ export function createBrokerSubmissionReviewExample(
         findings: [{
             severity: "important",
             criterion,
-            location: "PRINCIPAL",
+            location: ENTRY_FUNCTION_NAME,
             problem:
                 "Un caso determinista no produce la salida esperada.",
             evidence:

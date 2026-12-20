@@ -1,6 +1,7 @@
 import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 // Una región identifica el parámetro de entrada, el sitio de creación o
 // una celda de una matriz. null = sin referencia; TOP = referencia incierta.
@@ -11,7 +12,7 @@ const ANY = "*";
 const ORIGINAL = Symbol("shallow-copy");
 const MAX_ALTERNATIVES = 24;
 const MAX_DEPTH = 6;
-const SAME_CONTAINER = new Set(["AGREGA", "INSER", "ELIM", "ORDENA", "INVER"]);
+const SAME_CONTAINER = new Set([S.APPEND, S.INSERT, S.REMOVE, S.SORT, S.REVERSE]);
 
 function union(a, b) {
     if (a === b || a.has(TOP)) return a;
@@ -141,7 +142,7 @@ export class ReferenceMemory {
         }
     }
 
-    // COPIA usa slice(): sólo el contenedor exterior tiene identidad nueva.
+    // Copiar usa slice(): sólo el contenedor exterior tiene identidad nueva.
     copy(state, source, node) {
         const copy = this.allocate(node);
         const result = new Set([copy]);
@@ -195,7 +196,7 @@ export class ReferenceMemory {
             case T.FUNCTION_CALL: {
                 const name = node.identifier.name;
                 const argument = i => this.value(state, node.arguments[i], summaries);
-                if (name === "COPIA") return this.copy(state, argument(0), node);
+                if (name === S.COPY) return this.copy(state, argument(0), node);
                 if (SAME_CONTAINER.has(name)) return argument(0);
                 const returns = summaries.get(name);
                 if (!returns) {
@@ -291,8 +292,8 @@ export class ReferenceMemory {
             if (call.type !== T.FUNCTION_CALL || !SAME_CONTAINER.has(call.identifier.name)) continue;
             const owners = this.value(state, call.arguments[0], summaries);
             const name = call.identifier.name;
-            const moved = name === "AGREGA" ? NONE : this.read(state, owners, ANY);
-            const added = name === "AGREGA" || name === "INSER"
+            const moved = name === S.APPEND ? NONE : this.read(state, owners, ANY);
+            const added = name === S.APPEND || name === S.INSERT
                 ? this.value(state, call.arguments.at(-1), summaries) : NONE;
             this.store(state, owners, ANY, union(moved, added));
         }

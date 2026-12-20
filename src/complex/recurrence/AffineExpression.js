@@ -5,6 +5,7 @@ import {
     StandardLibrarySymbolicEffect,
     getStandardLibraryDefinition
 } from "../../standard-library/StandardLibraryCatalog.js";
+import { StandardFunctionName as S, lengthSymbol as libraryLengthSymbol, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
 
 const EPSILON = 1e-9;
 
@@ -68,10 +69,10 @@ export function affineFromCostExpression(
                 expression
             );
         case CostExpressionKind.CALL:
-            // `LONG(A)` es un símbolo más: la longitud de un arreglo con
-            // nombre (como en los hechos, `LONG(A)`).
+            // `Longitud(A)` es un símbolo más: la longitud de un arreglo con
+            // nombre (como en los hechos, `Longitud(A)`).
             if (
-                expression.name === "LONG" &&
+                expression.name === S.LENGTH &&
                 expression.args?.length === 1 &&
                 expression.args[0]?.kind === CostExpressionKind.SYMBOL
             ) {
@@ -102,16 +103,16 @@ export function affineFromCostExpression(
  * Nombre del símbolo afín de la longitud de un arreglo.
  */
 export function lengthSymbol(name) {
-    return `LONG(${name})`;
+    return libraryLengthSymbol(name);
 }
 
 /**
- * Arreglo cuya longitud nombra un símbolo afín (`LONG(A)` → `A`), o `null`.
+ * Arreglo cuya longitud nombra un símbolo afín (`Longitud(A)` → `A`), o `null`.
  */
 export function lengthArray(symbol) {
-    const match = /^LONG\(([^()]+)\)$/u.exec(String(symbol));
+    const target = lengthSymbolTarget(String(symbol));
 
-    return match == null ? null : match[1];
+    return target == null || target === "" || /[()]/u.test(target) ? null : target;
 }
 
 function isAffinePreservingCall(name) {
@@ -197,7 +198,7 @@ export function substituteAffine(
             measure.constant
         );
 
-    // `LONG(A)` en la medida: la llamada debe pasar un arreglo con nombre,
+    // `Longitud(A)` en la medida: la llamada debe pasar un arreglo con nombre,
     // cuya longitud reemplaza a la de A.
     for (
         const [name, coefficient]

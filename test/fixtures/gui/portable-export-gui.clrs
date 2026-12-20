@@ -1,4 +1,4 @@
-PRINCIPAL()
-    ESTABLECER_TEMA("Adwaita")
-    ESTABLECER_MODO_TEMA("oscuro")
-    escribir OBTENER_MODO_TEMA()
+Principal()
+    EstablecerTema("Adwaita")
+    EstablecerModoTema("oscuro")
+    escribir ObtenerModoTema()

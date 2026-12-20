@@ -1,5 +1,5 @@
 export const CLRS_CLI_PROGRAM_SOURCE = [
-    "PRINCIPAL()",
+    "Principal()",
     "    escribir \"¡Hola mundo!\"",
     ""
 ].join("\n");
@@ -33,23 +33,23 @@ export const CLRS_GUI_PROGRAM_SOURCE = [
     "sistemaTema = \"sistema\"",
     "",
     "SALUDAR()",
-    "    ESTABLECER(saludoEtiqueta, \"texto\", \"¡Hola mundo desde GUI!\")",
+    "    Establecer(saludoEtiqueta, \"texto\", \"¡Hola mundo desde GUI!\")",
     "    escribir \"¡Hola mundo desde CLI!\"",
     "",
-    "PRINCIPAL()",
-    "    ESTABLECER_TEMA(sistemaTema)",
+    "Principal()",
+    "    EstablecerTema(sistemaTema)",
     "",
-    "    VENTANA(principalVentana, \"Mi primera interfaz\")",
-    "    CAJA(saludoCaja, \"vertical\", 8)",
-    "    ETIQUETA(saludoEtiqueta, \"Pulsa el botón\")",
-    "    BOTON(saludarBoton, \"Saludar\")",
+    "    Ventana(principalVentana, \"Mi primera interfaz\")",
+    "    Caja(saludoCaja, \"vertical\", 8)",
+    "    Etiqueta(saludoEtiqueta, \"Pulsa el botón\")",
+    "    Boton(saludarBoton, \"Saludar\")",
     "",
-    "    CONTENER(principalVentana, saludoCaja)",
-    "    ANEXAR(saludoCaja, saludoEtiqueta)",
-    "    ANEXAR(saludoCaja, saludarBoton)",
-    "    CONECTAR(saludarBoton, \"clic\", SALUDAR)",
+    "    Contener(principalVentana, saludoCaja)",
+    "    Anexar(saludoCaja, saludoEtiqueta)",
+    "    Anexar(saludoCaja, saludarBoton)",
+    "    Conectar(saludarBoton, \"clic\", SALUDAR)",
     "",
-    "    MOSTRAR(principalVentana)",
+    "    Mostrar(principalVentana)",
     ""
 ].join("\n");
 

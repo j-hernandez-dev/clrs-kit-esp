@@ -18,8 +18,8 @@ import {
     getDiagramEdges
 } from "../src/diagram/model/DiagramEditableIdentity.js";
 
-const base = ['PRINCIPAL()', '    VENTANA_APLICACION("v", "Traza")', '    ENTRADA("e")',
-    '    CONTENER("v", "e")', '    MOSTRAR("v")', '    DIALOGO_ARCHIVO("f")', '    CONECTAR("e", "cambio", CAMBIO)'];
+const base = ['Principal()', '    VentanaAplicacion("v", "Traza")', '    Entrada("e")',
+    '    Contener("v", "e")', '    Mostrar("v")', '    DialogoArchivo("f")', '    Conectar("e", "cambio", CAMBIO)'];
 const flows = f => f.snapshot().steps.filter(step => step.flow);
 const last = f => f.snapshot().steps.at(-1);
 const waitKind = (f, kind) => f.wait(() => last(f)?.flow?.kind === kind);
@@ -116,7 +116,7 @@ function svgFor(diagram) {
 
 test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y reproducción sin figuras nuevas", { timeout: 15000 }, async t => {
     const source = ['AUX(valor)', '    retornar valor', 'CAMBIO(id, texto)', '    copia = AUX(texto)',
-        '    ruta = ABRIR_ARCHIVO("f", "v")', '    escribir copia, ruta', ...base].join("\n");
+        '    ruta = AbrirArchivo("f", "v")', '    escribir copia, ruta', ...base].join("\n");
     const model = build(parseSource(source).ast), before = JSON.stringify(model), mermaid = generateDiagram(model);
     const f = await guiDapHarness(source, { debug: false }); t.after(() => f.dispose());
     await waitKind(f, "idle");
@@ -131,7 +131,7 @@ test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y re
     assert.equal(entry.location.startLine, 3);
     assert.ok(Number.isSafeInteger(entry.flow.frameId));
     const returned = flows(f).find(s => s.flow.kind === "return" && s.flow.functionName === "AUX");
-    assert.equal(returned.location.startLine, 4, "El retorno vuelve a la llamada sintáctica, no a CONECTAR");
+    assert.equal(returned.location.startLine, 4, "El retorno vuelve a la llamada sintáctica, no a Conectar");
     const auxiliaryEntry = flows(f).find(s =>
         s.flow.kind === "enter" &&
         s.flow.functionName === "AUX"
@@ -152,7 +152,7 @@ test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y re
     assert.ok(flows(f).some(s => s.flow.kind === "resume" && s.location.startLine === 5));
     await close(f);
     const trace = f.snapshot();
-    const mainCall = getDiagramNodes(model).find(node => node.synthetic && node.reference?.name === "PRINCIPAL");
+    const mainCall = getDiagramNodes(model).find(node => node.synthetic && node.reference?.name === "Principal");
     const globalStart = getDiagramNodes(model).find(node =>
         node.type === "start" && node.label === "Inicio"
     );
@@ -163,8 +163,8 @@ test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y re
     const resolved = playback.steps.map(step =>
         findDiagramExecutionNode(model, step)
     );
-    assert.ok(resolved.some(node => node?.id === mainCall.id), "La marca automática alcanza la llamada PRINCIPAL sintética");
-    const mainEntry = trace.steps.find(step => step.flow?.kind === "enter" && step.flow.functionName === "PRINCIPAL");
+    assert.ok(resolved.some(node => node?.id === mainCall.id), "La marca automática alcanza la llamada Principal sintética");
+    const mainEntry = trace.steps.find(step => step.flow?.kind === "enter" && step.flow.functionName === "Principal");
     assert.equal(findDiagramExecutionNode(model, mainEntry).type, "start", "La entrada sigue señalando la declaración");
     assert.equal(trace.debug, null);
     const svgElement = svgFor(model);
@@ -207,7 +207,7 @@ test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y re
 });
 
 test("diagramador: conexiones ejecutadas siguen la rama observada y las fusiones existentes", () => {
-    const model = build(parseSource('x = 0\nPRINCIPAL()\n    x = 1\n    si x > 0\n        escribir "si"\n    sino\n        escribir "no"\n    escribir "fin"').ast);
+    const model = build(parseSource('x = 0\nPrincipal()\n    x = 1\n    si x > 0\n        escribir "si"\n    sino\n        escribir "no"\n    escribir "fin"').ast);
     const before = JSON.stringify(model);
     const steps = [1, 2, 3, 4, 5, 8].map(startLine => ({ location: { startLine, startColumn: startLine < 3 ? 1 : 5 } }));
     const rawNodes = steps.map(step =>
@@ -739,7 +739,7 @@ test("diagramador: la terminal de cada función ocupa un paso y conserva estado 
     const model = build(parseSource([
         "AUX()",
         '    escribir "aux"',
-        "PRINCIPAL()",
+        "Principal()",
         "    AUX()"
     ].join("\n")).ast);
     const runtimeTrace = {
@@ -748,7 +748,7 @@ test("diagramador: la terminal de cada función ocupa un paso y conserva estado 
         steps: [
             { index: 0, location: { startLine: 3, startColumn: 1 } },
             { index: 1, location: { startLine: 3, startColumn: 1 },
-                flow: { kind: "enter", contextId: 1, functionName: "PRINCIPAL" } },
+                flow: { kind: "enter", contextId: 1, functionName: "Principal" } },
             { index: 2, location: { startLine: 4, startColumn: 5 } },
             { index: 3, location: { startLine: 1, startColumn: 1 },
                 flow: { kind: "enter", contextId: 1, functionName: "AUX" } },
@@ -767,9 +767,9 @@ test("diagramador: la terminal de cada función ocupa un paso y conserva estado 
     );
     assert.deepEqual(
         nodes.map(node => node?.label),
-        ["Inicio", "PRINCIPAL()", "PRINCIPAL()", "AUX()", "AUX()", 'Salida "aux"']
+        ["Inicio", "Principal()", "Principal()", "AUX()", "AUX()", 'Salida "aux"']
     );
-    assert.equal(describeExecutionStep(playbackTrace.steps[2]), "Entrada a PRINCIPAL");
+    assert.equal(describeExecutionStep(playbackTrace.steps[2]), "Entrada a Principal");
     assert.equal(describeExecutionStep(playbackTrace.steps[4]), "Entrada a AUX");
 
     const principalEntry = projectDiagramExecutionEdges(
@@ -799,17 +799,17 @@ test("diagramador: la terminal de cada función ocupa un paso y conserva estado 
 });
 
 test("diagramador: los finales naturales son pasos ordenados de la secuencia", () => {
-    const source = ['AUX()', '    escribir "aux"', 'PRINCIPAL()', '    AUX()'].join("\n");
+    const source = ['AUX()', '    escribir "aux"', 'Principal()', '    AUX()'].join("\n");
     const model = build(parseSource(source).ast);
     const at = (startLine, startColumn = 5) => ({ startLine, startColumn });
     const steps = [
         { location: at(3, 1) },
-        { location: at(3, 1), flow: { kind: "enter", contextId: 1, functionName: "PRINCIPAL" } },
+        { location: at(3, 1), flow: { kind: "enter", contextId: 1, functionName: "Principal" } },
         { location: at(4) },
         { location: at(1, 1), flow: { kind: "enter", contextId: 1, functionName: "AUX" } },
         { location: at(2) },
         { location: at(4), flow: { kind: "return", contextId: 1, functionName: "AUX" } },
-        { location: at(4), flow: { kind: "return", contextId: 1, functionName: "PRINCIPAL" } }
+        { location: at(4), flow: { kind: "return", contextId: 1, functionName: "Principal" } }
     ];
     const rawSteps = reduceExecutionTrace(createEmptyExecutionTrace(), {
         type: "execution-trace",
@@ -834,8 +834,8 @@ test("diagramador: los finales naturales son pasos ordenados de la secuencia", (
         playbackLabels(model, complete.trace),
         [
             "Inicio",
-            "PRINCIPAL()",
-            "PRINCIPAL()",
+            "Principal()",
+            "Principal()",
             "AUX()",
             "AUX()",
             'Salida "aux"',
@@ -871,12 +871,12 @@ test("diagramador: los finales naturales son pasos ordenados de la secuencia", (
 });
 
 test("diagramador: retornar conserva su nodo real y no inventa un Fin adicional", () => {
-    const source = ['AUX()', '    retornar 1', 'PRINCIPAL()', '    dato = AUX()'].join("\n");
+    const source = ['AUX()', '    retornar 1', 'Principal()', '    dato = AUX()'].join("\n");
     const model = build(parseSource(source).ast);
     const at = (startLine, startColumn = 5) => ({ startLine, startColumn });
     const steps = [
         { location: at(3, 1) },
-        { location: at(3, 1), flow: { kind: "enter", contextId: 1, functionName: "PRINCIPAL" } },
+        { location: at(3, 1), flow: { kind: "enter", contextId: 1, functionName: "Principal" } },
         { location: at(4) },
         { location: at(1, 1), flow: { kind: "enter", contextId: 1, functionName: "AUX" } },
         { location: at(2) },
@@ -929,7 +929,7 @@ test("diagramador: una llamada, su entrada y su continuación conservan frames d
     const model = build(parseSource([
         "AUX()",
         '    escribir "aux"',
-        "PRINCIPAL()",
+        "Principal()",
         "    AUX()",
         '    escribir "despues"'
     ].join("\n")).ast);
@@ -941,7 +941,7 @@ test("diagramador: una llamada, su entrada y su continuación conservan frames d
         { index: 0, location: at(3, 1) },
         { index: 1, location: at(3, 1), flow: {
             kind: "enter", contextId: 1,
-            functionName: "PRINCIPAL", frameId: 1
+            functionName: "Principal", frameId: 1
         } },
         { index: 2, location: at(4), flow: {
             kind: "statement", contextId: 1,
@@ -967,7 +967,7 @@ test("diagramador: una llamada, su entrada y su continuación conservan frames d
         } },
         { index: 7, location: at(3, 1), flow: {
             kind: "return", contextId: 1,
-            functionName: "PRINCIPAL", frameId: 1
+            functionName: "Principal", frameId: 1
         } }
     ], "correct");
 
@@ -1002,7 +1002,7 @@ test("diagramador: dos sitios de llamada a la misma función regresan a su propi
     const model = build(parseSource([
         "AUX()",
         "    retornar 1",
-        "PRINCIPAL()",
+        "Principal()",
         "    AUX()",
         "    AUX()",
         '    escribir "fin"'
@@ -1015,7 +1015,7 @@ test("diagramador: dos sitios de llamada a la misma función regresan a su propi
         { index: 0, location: at(3, 1) },
         { index: 1, location: at(3, 1), flow: {
             kind: "enter", contextId: 1,
-            functionName: "PRINCIPAL", frameId: 10
+            functionName: "Principal", frameId: 10
         } },
         { index: 2, location: at(4) },
         { index: 3, location: at(1, 1), flow: {
@@ -1055,7 +1055,7 @@ test("diagramador: dos sitios de llamada a la misma función regresan a su propi
     assert.deepEqual(
         playbackLabels(model, playback.trace),
         [
-            "Inicio", "PRINCIPAL()", "PRINCIPAL()",
+            "Inicio", "Principal()", "Principal()",
             "AUX()", "AUX()", "Retornar 1",
             "AUX()", "AUX()", "Retornar 1",
             'Salida "fin"'
@@ -1098,7 +1098,7 @@ test("diagramador: un retorno exterior se anota en su frame tras una llamada ani
         "    retornar C()",
         "A()",
         "    retornar B()",
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = A()",
         '    escribir "fin"'
     ].join("\n")).ast);
@@ -1110,7 +1110,7 @@ test("diagramador: un retorno exterior se anota en su frame tras una llamada ani
         { index: 0, location: at(7, 1) },
         { index: 1, location: at(7, 1), flow: {
             kind: "enter", contextId: 1,
-            functionName: "PRINCIPAL", frameId: 1
+            functionName: "Principal", frameId: 1
         } },
         { index: 2, location: at(8) },
         { index: 3, location: at(5, 1), flow: {
@@ -1188,7 +1188,7 @@ test("diagramador: la recursión conserva el frame y la continuación de cada in
         "    si n > 0",
         "        CONTAR(n - 1)",
         "    escribir n",
-        "PRINCIPAL()",
+        "Principal()",
         "    CONTAR(1)",
         "    escribir fin"
     ].join("\n")).ast);
@@ -1218,7 +1218,7 @@ test("diagramador: la recursión conserva el frame y la continuación de cada in
     });
     const playback = normalizePlayback(model, [
         at(0, 5, 1),
-        at(1, 5, 1, flow("enter", "PRINCIPAL", 1)),
+        at(1, 5, 1, flow("enter", "Principal", 1)),
         at(2, 6),
         at(3, 1, 1, flow("enter", "CONTAR", 2, 1)),
         at(4, 2),
@@ -1230,7 +1230,7 @@ test("diagramador: la recursión conserva el frame y la continuación de cada in
         at(10, 4),
         at(11, 6, 5, flow("return", "CONTAR", 2, 1)),
         at(12, 7),
-        at(13, 5, 1, flow("return", "PRINCIPAL", 1))
+        at(13, 5, 1, flow("return", "Principal", 1))
     ], "correct");
     const contract = playbackFrameContract(
         playback.trace
@@ -1290,7 +1290,7 @@ test("diagramador: una llamada dentro de mientras regresa a la misma iteración"
     const model = build(parseSource([
         "AUX()",
         "    retornar 1",
-        "PRINCIPAL()",
+        "Principal()",
         "    i = 0",
         "    mientras i < 1",
         "        AUX()",
@@ -1325,7 +1325,7 @@ test("diagramador: una llamada dentro de mientras regresa a la misma iteración"
     });
     const playback = normalizePlayback(model, [
         at(0, 3, 1),
-        at(1, 3, 1, flow("enter", "PRINCIPAL", 1)),
+        at(1, 3, 1, flow("enter", "Principal", 1)),
         at(2, 4),
         at(3, 5),
         at(4, 6, 9),
@@ -1335,7 +1335,7 @@ test("diagramador: una llamada dentro de mientras regresa a la misma iteración"
         at(8, 7, 9),
         at(9, 5),
         at(10, 8),
-        at(11, 3, 1, flow("return", "PRINCIPAL", 1))
+        at(11, 3, 1, flow("return", "Principal", 1))
     ], "correct");
 
     assert.deepEqual(
@@ -1579,7 +1579,7 @@ test("diagramador: una rama y la salida de un ciclo alcanzan Fin sin marcar ruta
 
 test("diagramador: para normaliza preparación, decisión y aristas por iteración", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    para i = 0 hasta 1",
         "        escribir i",
         '    escribir "fin"'
@@ -1595,7 +1595,7 @@ test("diagramador: para normaliza preparación, decisión y aristas por iteraci�
         { index: 0, location: at(1, 1) },
         { index: 1, location: at(1, 1), flow: {
             kind: "enter", contextId: 1,
-            functionName: "PRINCIPAL"
+            functionName: "Principal"
         } },
         { index: 2, location: at(2, 14) },
         { index: 3, location: at(2, 22) },
@@ -1608,7 +1608,7 @@ test("diagramador: para normaliza preparación, decisión y aristas por iteraci�
         { index: 10, location: at(4, 5) },
         { index: 11, location: at(4, 5), flow: {
             kind: "return", contextId: 1,
-            functionName: "PRINCIPAL"
+            functionName: "Principal"
         } }
     ];
     const playback = normalizePlayback(
@@ -1621,8 +1621,8 @@ test("diagramador: para normaliza preparación, decisión y aristas por iteraci�
         playbackLabels(model, playback.trace),
         [
             "Inicio",
-            "PRINCIPAL()",
-            "PRINCIPAL()",
+            "Principal()",
+            "Principal()",
             "Para i = 0 hasta 1",
             "i <= 1",
             "Salida i",
@@ -1662,7 +1662,7 @@ test("diagramador: para normaliza preparación, decisión y aristas por iteraci�
     const flow = model.subgraphs.find(
         graph =>
             graph.id ===
-                "function_PRINCIPAL"
+                "function_Principal"
     );
     const relationById = new Map(
         flow.edges.map(edge => [
@@ -2369,9 +2369,9 @@ test("diagramador: espera, reanudación, pausa e inactividad no aumentan el cont
     }
 });
 
-test("diagramador: el cierre implícito de PRINCIPAL alcanza Fin después de un ciclo", () => {
+test("diagramador: el cierre implícito de Principal alcanza Fin después de un ciclo", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "    continuar = \"s\"",
         "    mientras continuar == \"s\"",
         "        escribir \"Continuando...\"",
@@ -2385,7 +2385,7 @@ test("diagramador: el cierre implícito de PRINCIPAL alcanza Fin después de un 
             flow: {
                 kind: "enter",
                 contextId: 1,
-                functionName: "PRINCIPAL"
+                functionName: "Principal"
             }
         },
         { location: { startLine: 2, startColumn: 5 } },
@@ -2398,7 +2398,7 @@ test("diagramador: el cierre implícito de PRINCIPAL alcanza Fin después de un 
             flow: {
                 kind: "return",
                 contextId: 1,
-                functionName: "PRINCIPAL"
+                functionName: "Principal"
             }
         }
     ];
@@ -2414,7 +2414,7 @@ test("diagramador: el cierre implícito de PRINCIPAL alcanza Fin después de un 
     );
     const principal = model.subgraphs.find(
         graph =>
-            graph.id === "function_PRINCIPAL"
+            graph.id === "function_Principal"
     );
     const terminal = principal.nodes.find(
         node =>
@@ -2455,7 +2455,7 @@ test("diagramador: espera, retorno y cambio de contexto no inventan desplazamien
 
 test("GUI diagramador: callback durante un diálogo devuelve el foco al flujo suspendido", { timeout: 15000 }, async t => {
     const source = ['CAMBIO(id, texto)', '    escribir texto', ...base,
-        '    ruta = ABRIR_ARCHIVO("f", "v")', '    escribir "CONTINUADO"', '    CERRAR("v")'].join("\n");
+        '    ruta = AbrirArchivo("f", "v")', '    escribir "CONTINUADO"', '    Cerrar("v")'].join("\n");
     const f = await guiDapHarness(source, { debug: false }); t.after(() => f.dispose());
     await waitKind(f, "wait"); const suspended = last(f);
     await f.action({ type: "text", value: "durante" });
@@ -2470,7 +2470,7 @@ test("GUI diagramador: callback durante un diálogo devuelve el foco al flujo su
 });
 
 test("GUI diagramador: callbacks solapados reanudan su contexto y preservan la espera restante", { timeout: 15000 }, async t => {
-    const source = ['CAMBIO(id, texto)', '    ruta = ABRIR_ARCHIVO("f", "v")', '    escribir texto, ruta', ...base].join("\n");
+    const source = ['CAMBIO(id, texto)', '    ruta = AbrirArchivo("f", "v")', '    escribir texto, ruta', ...base].join("\n");
     const f = await guiDapHarness(source, { debug: false }); t.after(() => f.dispose());
     await waitKind(f, "idle");
     await f.action({ type: "text", value: "primero" }); await waitKind(f, "wait"); const first = last(f).flow.contextId;
@@ -2532,7 +2532,7 @@ test("GUI diagramador: transporte incremental, snapshots, límites y datos míni
 });
 
 test("GUI diagramador: resaltado vence prioridades inline de Mermaid y restaura el tema al limpiar", () => {
-    const model = build(parseSource('PRINCIPAL()\n    VENTANA("v", "Ejemplo")').ast);
+    const model = build(parseSource('Principal()\n    Ventana("v", "Ejemplo")').ast);
     const svgElement = svgFor(model);
     const location = { startLine: 2, startColumn: 5 };
     const node = findDiagramNodeAtLocation(model, location);

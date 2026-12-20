@@ -20,7 +20,7 @@ MOSTRAR_CALIFICACIONES(calificaciones[])
     para i = 0 hasta 2
         escribir "Materia ", i + 1, ": ", calificaciones[i]
 
-PRINCIPAL()
+Principal()
     escribir "=== Sistema de calificaciones ==="
 
     escribir "Nombre del alumno:"

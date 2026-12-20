@@ -18,7 +18,7 @@ const controls = {
     alias: ["direct-write", "B[n * n - 1] = 0", "A[n * n - 1] = 0"],
     "cortocircuito-y": ["dead-and", "si FALSO y COSTOSA(A) > 0", "si FALSO"],
     "cortocircuito-o": ["dead-or", "si VERDAD o COSTOSA(A) > 0", "si VERDAD"],
-    "sum-literal": ["constant-sum", "s = s + SUM([1, 2, 3])", "s = s + 6"]
+    "sum-literal": ["constant-sum", "s = s + Suma([1, 2, 3])", "s = s + 6"]
 };
 
 export function metamorphicCatalog({ seed = 1, count = 0 } = {}) {

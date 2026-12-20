@@ -1,0 +1,175 @@
+/**
+ * Nombres públicos de la biblioteca de CLRS y de la función principal.
+ *
+ * Es la única fuente de estos nombres: el resto del código usa las claves
+ * internas (en inglés) y nunca escribe el nombre público como texto suelto.
+ * Cambiar la convención de la biblioteca sólo requiere cambiar este módulo.
+ */
+
+export const ENTRY_FUNCTION_NAME = "Principal";
+
+export const StandardFunctionName = Object.freeze({
+    // Archivos
+    READ_FILE: "LeerArchivo",
+    FILE_EXISTS: "ExisteArchivo",
+    FILE_SIZE: "PesoArchivo",
+    CREATE_FILE: "CrearArchivo",
+    WRITE_FILE: "EscribirArchivo",
+    DELETE_FILE: "EliminarArchivo",
+
+    // Matemáticas
+    ABSOLUTE: "Absoluto",
+    MINIMUM: "Minimo",
+    MAXIMUM: "Maximo",
+    ROUND: "Redondear",
+    FLOOR: "Piso",
+    SQUARE_ROOT: "RaizCuadrada",
+    CUBE_ROOT: "RaizCubica",
+    EXPONENTIAL: "Exponencial",
+    NATURAL_LOG: "LogaritmoN",
+    LOG10: "Logaritmo10",
+    LOG2: "Logaritmo2",
+    SINE: "Seno",
+    COSINE: "Coseno",
+    TANGENT: "Tangente",
+    ARCSINE: "Arcoseno",
+    ARCCOSINE: "Arcocoseno",
+    TO_RADIANS: "ARadianes",
+    TO_DEGREES: "AGrados",
+    PI: "PI",
+    E: "E",
+    RANDOM: "Aleatorio",
+
+    // Estadística
+    MEAN: "Promedio",
+    SUM: "Suma",
+    MEDIAN: "Mediana",
+    VARIANCE: "Varianza",
+
+    // Cadenas y longitud
+    LENGTH: "Longitud",
+    CHARACTER_AT: "CaracterEn",
+    SUBSTRING: "Subcadena",
+    TO_UPPERCASE: "AMayusculas",
+    TO_LOWERCASE: "AMinusculas",
+    TRIM: "Recortar",
+    REPLACE: "Reemplazar",
+    SPLIT: "Dividir",
+    IS_NUMERIC_STRING: "EsCadenaNumerica",
+    IS_EMPTY: "EsVacia",
+    STARTS_WITH: "EmpiezaCon",
+    ENDS_WITH: "TerminaCon",
+
+    // Arreglos
+    APPEND: "Agregar",
+    REMOVE: "Eliminar",
+    INSERT: "Insertar",
+    INDEX_OF: "IndiceDe",
+    CONTAINS: "Contiene",
+    SORT: "Ordenar",
+    REVERSE: "Invertir",
+    COPY: "Copiar",
+    JOIN: "Unir",
+
+    // Tipos y errores
+    IS_NUMBER: "EsNumero",
+    IS_STRING: "EsCadena",
+    IS_BOOLEAN: "EsLogico",
+    TO_NUMBER: "ANumero",
+    TO_STRING: "ACadena",
+    TO_BOOLEAN: "ALogico",
+    THROW_ERROR: "LanzarError"
+});
+
+export const GuiFunctionName = Object.freeze({
+    // Componentes
+    WINDOW: "Ventana",
+    APPLICATION_WINDOW: "VentanaAplicacion",
+    LABEL: "Etiqueta",
+    ENTRY: "Entrada",
+    PASSWORD_ENTRY: "EntradaContrasena",
+    TEXT_AREA: "AreaTexto",
+    BUTTON: "Boton",
+    CHECK_BOX: "Casilla",
+    TOGGLE_BUTTON: "BotonAlternable",
+    LINK_BUTTON: "BotonEnlace",
+    NUMERIC_ENTRY: "EntradaNumerica",
+    SLIDER: "Deslizador",
+    PROGRESS_BAR: "BarraProgreso",
+    SPINNER: "IndicadorCarga",
+    DROP_DOWN: "ListaDesplegable",
+    CALENDAR: "Calendario",
+    IMAGE: "Imagen",
+    BOX: "Caja",
+    GRID: "Cuadricula",
+    SCROLLED_CONTAINER: "ContenedorDesplazable",
+    LIST_VIEW: "ListaVisual",
+    COLUMN_VIEW: "VistaColumnas",
+    ALERT_DIALOG: "DialogoAlerta",
+    FILE_DIALOG: "DialogoArchivo",
+
+    // Operaciones
+    SET: "Establecer",
+    GET: "Obtener",
+    CONNECT: "Conectar",
+    SHOW: "Mostrar",
+    HIDE: "Ocultar",
+    FOCUS: "Enfocar",
+    CONTAIN: "Contener",
+    REMOVE_CHILD: "Quitar",
+    APPEND_CHILD: "Anexar",
+    PREPEND_CHILD: "Preponer",
+    PLACE: "Colocar",
+    CLOSE: "Cerrar",
+    MAXIMIZE: "Maximizar",
+    MINIMIZE: "Minimizar",
+    FULLSCREEN: "PantallaCompleta",
+    RESTORE: "Restaurar",
+    PULSE_PROGRESS: "PulsarProgreso",
+    START: "Iniciar",
+    STOP: "Parar",
+
+    // Calendario, imágenes y tablas
+    MARK_DAY: "MarcarDia",
+    UNMARK_DAY: "DesmarcarDia",
+    CLEAR_MARKS: "LimpiarMarcas",
+    CLEAR_IMAGE: "LimpiarImagen",
+    APPEND_ROW: "AnexarFila",
+    REMOVE_ROW: "QuitarFila",
+    CLEAR_ROWS: "LimpiarFilas",
+
+    // Diálogos y temas
+    SHOW_ALERT: "MostrarAlerta",
+    CHOOSE_ALERT: "ElegirAlerta",
+    OPEN_FILE: "AbrirArchivo",
+    OPEN_FILES: "AbrirArchivos",
+    SAVE_FILE: "GuardarArchivo",
+    CHOOSE_FOLDER: "ElegirCarpeta",
+    CHOOSE_FOLDERS: "ElegirCarpetas",
+    SET_THEME: "EstablecerTema",
+    GET_THEME: "ObtenerTema",
+    SET_THEME_MODE: "EstablecerModoTema",
+    GET_THEME_MODE: "ObtenerModoTema"
+});
+
+/**
+ * Símbolo que el análisis usa para la longitud de una estructura, con la
+ * misma forma que su llamada en CLRS: `Longitud(A)`.
+ */
+export function lengthSymbol(target) {
+    return `${StandardFunctionName.LENGTH}(${target})`;
+}
+
+export function isLengthSymbol(name) {
+    return typeof name === "string" &&
+        name.startsWith(StandardFunctionName.LENGTH + "(");
+}
+
+/** Devuelve el argumento de `Longitud(x)` o `null` si `name` no tiene esa forma. */
+export function lengthSymbolTarget(name) {
+    if (!isLengthSymbol(name) || !name.endsWith(")")) {
+        return null;
+    }
+
+    return name.slice(StandardFunctionName.LENGTH.length + 1, -1);
+}

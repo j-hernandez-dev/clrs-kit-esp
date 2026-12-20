@@ -1,7 +1,7 @@
 SUMAR(a, b)
     retornar a + b
 
-PRINCIPAL()
+Principal()
     contador = 0
     total = 0
     mientras contador < 3

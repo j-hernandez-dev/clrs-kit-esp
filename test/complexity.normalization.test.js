@@ -25,7 +25,7 @@ function freezeTree(node) {
 }
 
 test("la IR conserva AST, líneas, llamadas, restricciones fuente y costos de temporales", () => {
-    const source = program("base = (n >= LONG(A))", "si base", "    retornar 0", "retornar A[n] + F(A, n + 1)");
+    const source = program("base = (n >= Longitud(A))", "si base", "    retornar 0", "retornar A[n] + F(A, n + 1)");
     const ast = freezeTree(parseSource(source).ast);
     const original = JSON.stringify(ast);
     const fn = ast.statements[0];
@@ -74,7 +74,7 @@ test("los neutros y la doble negación conservan la relación y el conteo de ite
 });
 
 test("las identidades se aplican también a la definición de una guarda de uso único", () => {
-    const source = program("limite = VERDAD y (n >= LONG(A))", "base = limite",
+    const source = program("limite = VERDAD y (n >= Longitud(A))", "base = limite",
         "si base", "    retornar 0", "retornar A[n] + F(A, n + 1)");
     const { report, termination } = analyzeCoverageCase({ source, functionName: "F", scenario: "both" });
     const flow = report.controlFlowAnalysis.getFunction("F");

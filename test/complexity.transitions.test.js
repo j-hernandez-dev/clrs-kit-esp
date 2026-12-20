@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
 import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js";
 
-function loop(body, { start = "0", guard = "i < LONG(A)", extra = [] } = {}) {
+function loop(body, { start = "0", guard = "i < Longitud(A)", extra = [] } = {}) {
     return [
         "F(A[])",
         "    i = " + start,
@@ -99,7 +99,7 @@ test("oráculo finito: 64 máquinas de dos estados, sin suponer una fase inicial
 
 test("se componen ambos extremos de la guarda y temporales escritos en orden", () => {
     const body = [...phases(2, "t = i + 1"), "    i = t", "    j = j - 1"];
-    const analysis = tight(loop(body, { extra: ["j = LONG(A)"], guard: "i < j" }));
+    const analysis = tight(loop(body, { extra: ["j = Longitud(A)"], guard: "i < j" }));
     assert.deepEqual(analysis.transition.measure.coefficients, { "^i": -1, "^j": 1 });
 });
 
@@ -120,8 +120,8 @@ test("una bandera que alterna es distinta de una que queda desactivada", () => {
 });
 
 test("la contracción por bloques exige redondeo, no una división real", () => {
-    const desc = { start: "LONG(A)", guard: "i > 0" };
-    const { transition } = tight(loop(phases(2, "i = PISO(i / 2)"), desc), "O(log n)");
+    const desc = { start: "Longitud(A)", guard: "i > 0" };
+    const { transition } = tight(loop(phases(2, "i = Piso(i / 2)"), desc), "O(log n)");
     assert.equal(transition.decrease, "halving");
     unresolved(loop(phases(2, "i = i / 2"), desc));
     unresolved(loop(phases(2), { start: "0.5", guard: "i < 1" }));
@@ -129,8 +129,8 @@ test("la contracción por bloques exige redondeo, no una división real", () => 
 
 test("la paridad sólo excluye pasos consecutivos incompatibles", () => {
     const countdown = (check, step) => loop([
-        "si " + check, "    i = PISO(i / 2)", "sino", "    i = i - " + step
-    ], { start: "LONG(A)", guard: "i > 0" });
+        "si " + check, "    i = Piso(i / 2)", "sino", "    i = i - " + step
+    ], { start: "Longitud(A)", guard: "i > 0" });
     for (const guard of ["i % 2 == 0", "0 == (i % 2)"]) {
         const { transition } = tight(countdown(guard, 1), "O(log n)");
         assert.deepEqual(transition.widths, [2, 3]);
@@ -144,7 +144,7 @@ test("la paridad sólo excluye pasos consecutivos incompatibles", () => {
 
 test("un testigo puede desactivar una bandera o conservarla durante todo el recorrido", () => {
     const source = loop(["si A[i] == x", "    activo = FALSO", "sino", "    i = i + 1"], {
-        guard: "i < LONG(A) y activo", extra: ["activo = VERDAD"]
+        guard: "i < Longitud(A) y activo", extra: ["activo = VERDAD"]
     }).replace("F(A[])", "F(A[], x)");
     const { best, worst, analysis } = analyze(source);
     assert.deepEqual([best.outcome, best.notation], ["exact", "O(1)"]);
@@ -157,7 +157,7 @@ test("un paso inicial no certifica el sufijo; las entradas opacas siguen siendo 
     unresolved(loop(["si fase == 0", "    i = i + 1", "    fase = 1", "sino", "    fase = 1"]));
     unresolved(loop(["si A[i] > 0", "    i = i + 1", "sino", "    leer i"]));
     unresolved(loop([...phases(2), "leer fase"]));
-    unresolved(loop([...phases(2), "AGREGA(B, 0)"], { extra: ["B = A"] }));
+    unresolved(loop([...phases(2), "Agregar(B, 0)"], { extra: ["B = A"] }));
 });
 
 test("los retornos acortan la ejecución y no cuentan como retroaristas", () => {
@@ -172,7 +172,7 @@ test("los retornos acortan la ejecución y no cuentan como retroaristas", () => 
 test("pasos variables: el paso más rápido acota por abajo sin fijar un conteo exacto", () => {
     tight(loop(["si i % 2 == 0", "    i = i + 1", "sino", "    i = i + 2"]));
     tight(loop(["si i % 2 == 0", "    i = i - 3", "sino", "    i = i - 7"],
-        { start: "LONG(A)", guard: "i > 0" }));
+        { start: "Longitud(A)", guard: "i > 0" }));
 });
 
 test("no se confunden límites de búsqueda con pruebas por muestreo", () => {

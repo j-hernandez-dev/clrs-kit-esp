@@ -19,6 +19,7 @@ import {
 } from "./NormalizedPolynomial.js";
 import { guiDataMeasureReplacement } from "../gui/GuiCostMeasures.js";
 import { LENGTH_VALUE } from "../LibraryCallContracts.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 /**
  * Simplificador deliberadamente conservador. Sólo aplica identidades
@@ -795,7 +796,7 @@ function simplifyCall(
         );
     const guiMeasure = guiDataMeasureReplacement(call);
     if (guiMeasure) { return guiMeasure; }
-    if (call.name === "LONG" && call.args[0]?.kind === "call" && call.args[0].name === LENGTH_VALUE) {
+    if (call.name === S.LENGTH && call.args[0]?.kind === "call" && call.args[0].name === LENGTH_VALUE) {
         return call.args[0].args[0];
     }
     const metadata =

@@ -7,6 +7,7 @@ import {
 import {
     simplifyCostExpression
 } from "../algebra/CostExpressionSimplifier.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 export const LoopInvariantKind =
     Object.freeze({
@@ -359,7 +360,7 @@ function distanceForTransition(
 
     if (direction === "piecewise") {
         return simplifyCostExpression(
-            Cost.call("ABS", [
+            Cost.call(S.ABSOLUTE, [
                 Cost.difference(
                     Cost.symbol(
                         transition.variable

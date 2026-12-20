@@ -272,9 +272,9 @@ test("conserva el costo de llamadas anidadas en literales de arreglo", () => {
     const { ast } = parseSource([
         "DUPLICA(valor)",
         "    retornar valor + valor",
-        "PRINCIPAL()",
+        "Principal()",
         "    datos = [1, DUPLICA(2), [DUPLICA(3), 4]]",
-        "    escribir LONG(datos)"
+        "    escribir Longitud(datos)"
     ].join("\n"));
     const report = new CostAnalysisVisitor()
         .costAnalysis(ast);

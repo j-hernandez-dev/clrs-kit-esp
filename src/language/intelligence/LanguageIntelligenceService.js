@@ -18,6 +18,7 @@ import {
     findFunctionCalls,
     findWordAtPosition
 } from "./TolerantSourceAnalyzer.js";
+import { GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
 
 export const LanguageCompletionKind =
     Object.freeze({
@@ -110,8 +111,8 @@ export class LanguageIntelligenceService {
         }
 
         const call = findCallContext(sourceCode, position);
-        const callbackPosition = call?.name === "CONECTAR" && call.activeParameter === 2 &&
-            !tolerant.functions.some(fn => fn.name === "CONECTAR");
+        const callbackPosition = call?.name === G.CONNECT && call.activeParameter === 2 &&
+            !tolerant.functions.some(fn => fn.name === G.CONNECT);
         return Object.freeze(
             [...completions.values()].filter(item => !callbackPosition ||
                 (item.kind === LanguageCompletionKind.FUNCTION && item.priority < 2)).map(item => callbackPosition

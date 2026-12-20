@@ -1,3 +1,4 @@
+import { StandardFunctionName as S } from "../../../standard-library/LibraryNames.js";
 // Protocolo local de control, puntos de ruptura y avance del proceso hijo.
 export function buildRuntimeControl(programKey) {
     return `function readRuntimeControl_${programKey}() {
@@ -356,29 +357,29 @@ function callRuntimeDebugFunction_${programKey}(name, args) {
     const second = args[1];
 
     switch (name) {
-        case "ABS": return Math.abs(first);
-        case "MIN": return Math.min(first, second);
-        case "MAX": return Math.max(first, second);
-        case "REDONDEA": return Math.round(first);
-        case "PISO": return Math.floor(first);
-        case "RAIZ": return Math.sqrt(first);
-        case "RAIZCUB": return Math.cbrt(first);
-        case "EXP": return Math.exp(first);
-        case "LOGN": return Math.log(first);
-        case "LOG10": return Math.log10(first);
-        case "LOG2": return Math.log2(first);
-        case "SEN": return Math.sin(first);
-        case "COS": return Math.cos(first);
-        case "TAN": return Math.tan(first);
-        case "ARC": return Math.asin(first);
-        case "ARCOCOS": return Math.acos(first);
-        case "RAD": return first * (Math.PI / 180);
-        case "GRAD": return first * (180 / Math.PI);
-        case "PI": return Math.PI;
-        case "E": return Math.E;
-        case "PROM": return first.reduce((sum, item) => sum + item, 0) / first.length;
-        case "SUM": return first.reduce((sum, item) => sum + item, 0);
-        case "MED": {
+        case "${S.ABSOLUTE}": return Math.abs(first);
+        case "${S.MINIMUM}": return Math.min(first, second);
+        case "${S.MAXIMUM}": return Math.max(first, second);
+        case "${S.ROUND}": return Math.round(first);
+        case "${S.FLOOR}": return Math.floor(first);
+        case "${S.SQUARE_ROOT}": return Math.sqrt(first);
+        case "${S.CUBE_ROOT}": return Math.cbrt(first);
+        case "${S.EXPONENTIAL}": return Math.exp(first);
+        case "${S.NATURAL_LOG}": return Math.log(first);
+        case "${S.LOG10}": return Math.log10(first);
+        case "${S.LOG2}": return Math.log2(first);
+        case "${S.SINE}": return Math.sin(first);
+        case "${S.COSINE}": return Math.cos(first);
+        case "${S.TANGENT}": return Math.tan(first);
+        case "${S.ARCSINE}": return Math.asin(first);
+        case "${S.ARCCOSINE}": return Math.acos(first);
+        case "${S.TO_RADIANS}": return first * (Math.PI / 180);
+        case "${S.TO_DEGREES}": return first * (180 / Math.PI);
+        case "${S.PI}": return Math.PI;
+        case "${S.E}": return Math.E;
+        case "${S.MEAN}": return first.reduce((sum, item) => sum + item, 0) / first.length;
+        case "${S.SUM}": return first.reduce((sum, item) => sum + item, 0);
+        case "${S.MEDIAN}": {
             const ordered = [...first].sort((left, right) => left - right);
             const middle = Math.floor(ordered.length / 2);
 
@@ -386,7 +387,7 @@ function callRuntimeDebugFunction_${programKey}(name, args) {
                 ? (ordered[middle - 1] + ordered[middle]) / 2
                 : ordered[middle];
         }
-        case "VAR": {
+        case "${S.VARIANCE}": {
             const average = first.reduce((sum, item) => sum + item, 0) / first.length;
 
             return first.reduce(
@@ -394,28 +395,28 @@ function callRuntimeDebugFunction_${programKey}(name, args) {
                 0
             ) / first.length;
         }
-        case "LONG": return first.length;
-        case "CAR_EN": return first.charAt(second);
-        case "SUBCAD": return first.slice(second, args[2]);
-        case "MAYUS": return first.toUpperCase();
-        case "MINUS": return first.toLowerCase();
-        case "RECORTA": return first.trim();
-        case "REEMP": return first.replaceAll(second, args[2]);
-        case "DIV": return first.split(second);
-        case "ES_CAD_NUM": return !isNaN(first) && String(first).trim() !== "";
-        case "ES_VAC": return first.length === 0;
-        case "EMP_CON": return first.startsWith(second);
-        case "TERM_CON": return first.endsWith(second);
-        case "INDICE": return first.indexOf(second);
-        case "CONT": return first.includes(second);
-        case "COPIA": return first.slice();
-        case "UNE": return first.join(second);
-        case "ES_NUM": return typeof first === "number";
-        case "ES_CAD": return typeof first === "string";
-        case "ES_LOG": return typeof first === "boolean";
-        case "A_CAD": return first.toString();
-        case "A_NUM": return Number(first);
-        case "A_LOG": return Boolean(first);
+        case "${S.LENGTH}": return first.length;
+        case "${S.CHARACTER_AT}": return first.charAt(second);
+        case "${S.SUBSTRING}": return first.slice(second, args[2]);
+        case "${S.TO_UPPERCASE}": return first.toUpperCase();
+        case "${S.TO_LOWERCASE}": return first.toLowerCase();
+        case "${S.TRIM}": return first.trim();
+        case "${S.REPLACE}": return first.replaceAll(second, args[2]);
+        case "${S.SPLIT}": return first.split(second);
+        case "${S.IS_NUMERIC_STRING}": return !isNaN(first) && String(first).trim() !== "";
+        case "${S.IS_EMPTY}": return first.length === 0;
+        case "${S.STARTS_WITH}": return first.startsWith(second);
+        case "${S.ENDS_WITH}": return first.endsWith(second);
+        case "${S.INDEX_OF}": return first.indexOf(second);
+        case "${S.CONTAINS}": return first.includes(second);
+        case "${S.COPY}": return first.slice();
+        case "${S.JOIN}": return first.join(second);
+        case "${S.IS_NUMBER}": return typeof first === "number";
+        case "${S.IS_STRING}": return typeof first === "string";
+        case "${S.IS_BOOLEAN}": return typeof first === "boolean";
+        case "${S.TO_STRING}": return first.toString();
+        case "${S.TO_NUMBER}": return Number(first);
+        case "${S.TO_BOOLEAN}": return Boolean(first);
         default:
             throw new Error(
                 "La función «" + name +

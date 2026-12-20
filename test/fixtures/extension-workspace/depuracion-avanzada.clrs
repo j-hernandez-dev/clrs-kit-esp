@@ -1,7 +1,7 @@
 DOBLE(x)
     temporal = x * 2
     retornar temporal
-PRINCIPAL()
+Principal()
     dato = 3
     resultado = DOBLE(dato)
     escribir resultado

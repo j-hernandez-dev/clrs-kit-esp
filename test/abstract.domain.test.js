@@ -30,7 +30,7 @@ import {
 test("el dominio conserva tamaños estructurales, intervalos y enteros", () => {
     const ast = parse([
         "RECORRE(A)",
-        "    n = LONG(A)",
+        "    n = Longitud(A)",
         "    limite = n + 2"
     ]);
     const resolver = new SymbolicValueResolver();
@@ -152,7 +152,7 @@ test("las condiciones de rama refinan el entorno capturado por un ciclo", () => 
 test("los hechos estructurales prueban ciclos inicialmente imposibles", () => {
     const ast = parse([
         "SIN_NEGATIVOS(A)",
-        "    n = LONG(A)",
+        "    n = Longitud(A)",
         "    mientras n < 0",
         "        escribir n"
     ]);
@@ -176,7 +176,7 @@ test("los hechos estructurales prueban ciclos inicialmente imposibles", () => {
 test("la extracción de recurrencias comparte las ramas imposibles", () => {
     const ast = parse([
         "REC(A)",
-        "    n = LONG(A)",
+        "    n = Longitud(A)",
         "    si n < 0",
         "        retornar REC(A)",
         "    retornar 0"

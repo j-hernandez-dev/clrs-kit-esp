@@ -90,7 +90,7 @@ requiresGui === false → cli
 requiresGui === true  → gui
 ```
 
-No se permite clasificar buscando `VENTANA`, `BOTON`, `Gtk`, `node-gtk` ni
+No se permite clasificar buscando `Ventana`, `Boton`, `Gtk`, `node-gtk` ni
 otras cadenas en la fuente o en el JavaScript generado. Una cadena del programa
 que contenga esos textos no convierte el programa en GUI. Una llamada estándar
 GUI resuelta sí lo hace, aunque esté en una función no alcanzable.
@@ -212,9 +212,9 @@ El router rechaza un perfil desconocido, un temporal, un GUI sin capacidad
 `gui` y un CLI contaminado con capacidad o rutas privadas GUI. El exportador
 GUI también exige ahora explícitamente `exportProfile: gui`.
 
-Las pruebas demuestran que una cadena como `"VENTANA BOTON node-gtk Gtk"`
-continúa en el perfil CLI, mientras las llamadas estándar resueltas `VENTANA`
-y `MOSTRAR` producen el perfil GUI. También prueban que ambos perfiles cruzan
+Las pruebas demuestran que una cadena como `"Ventana Boton node-gtk Gtk"`
+continúa en el perfil CLI, mientras las llamadas estándar resueltas `Ventana`
+y `Mostrar` producen el perfil GUI. También prueban que ambos perfiles cruzan
 el mismo puerto y que ejecutar temporalmente no lo hace.
 
 ## Implementación del Bloque 3
@@ -423,7 +423,7 @@ También comprueba sintaxis JavaScript mediante `node --check`, manifest y lock
 con los validadores de producción, nombres dinámicos, scripts directos desde el
 único JavaScript fuente y ausencia de `node_modules`, `dist`, helpers packable,
 bootstrap, dependencias GTK y campos de manifest exclusivos de GUI. La fuente
-que menciona `VENTANA`, `node-gtk` y `bootstrap.cjs` dentro de una cadena prueba
+que menciona `Ventana`, `node-gtk` y `bootstrap.cjs` dentro de una cadena prueba
 que el aislamiento se decide semánticamente: esas palabras permanecen como
 datos del usuario y no contaminan la estructura publicada.
 

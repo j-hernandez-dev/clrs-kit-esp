@@ -36,17 +36,17 @@ const QUICKSORT = [
     "        QUICKSORT(A, q + 1, r)"
 ];
 
-test("un ciclo acotado por LONG(A) que puede alargar A no tiene conteo", async () => {
+test("un ciclo acotado por Longitud(A) que puede alargar A no tiene conteo", async () => {
     const appending = [
         "CRECE(A[])",
         "    i = 0",
-        "    mientras i < LONG(A)",
-        "        A[LONG(A)] = 0",
+        "    mientras i < Longitud(A)",
+        "        A[Longitud(A)] = 0",
         "        i = i + 1",
         "    retornar i"
     ];
 
-    // El runtime agranda el arreglo al escribir en A[LONG(A)]: el ciclo no
+    // El runtime agranda el arreglo al escribir en A[Longitud(A)]: el ciclo no
     // termina. Antes se afirmaba Θ(n).
     const compiled = await compileMeasuredFunction(appending, "CRECE");
     const runs = await measureSteps(compiled, {
@@ -62,18 +62,18 @@ test("un ciclo acotado por LONG(A) que puede alargar A no tiene conteo", async (
         // vuelta.
         [
             "CRECE(A[])",
-            "    para i = 0 hasta LONG(A) - 1",
+            "    para i = 0 hasta Longitud(A) - 1",
             "        A[i + 1] = 0",
             "    retornar 0"
         ],
         // Lo mismo a través de otra función.
         [
-            "AGREGA(A[])",
-            "    A[LONG(A)] = 0",
+            "Agregar(A[])",
+            "    A[Longitud(A)] = 0",
             "CRECE(A[])",
             "    i = 0",
-            "    mientras i < LONG(A)",
-            "        AGREGA(A)",
+            "    mientras i < Longitud(A)",
+            "        Agregar(A)",
             "        i = i + 1",
             "    retornar i"
         ],
@@ -81,7 +81,7 @@ test("un ciclo acotado por LONG(A) que puede alargar A no tiene conteo", async (
             "PON(A[], k)",
             "    A[k] = 0",
             "CRECE(A[])",
-            "    para i = 0 hasta LONG(A) - 1",
+            "    para i = 0 hasta Longitud(A) - 1",
             "        PON(A, i + 1)",
             "    retornar 0"
         ]
@@ -91,23 +91,23 @@ test("un ciclo acotado por LONG(A) que puede alargar A no tiene conteo", async (
 });
 
 test("las escrituras demostradas dentro del arreglo conservan el conteo", () => {
-    // PON(A, k) exige k < LONG(A); i < LONG(A) lo cumple.
+    // PON(A, k) exige k < Longitud(A); i < Longitud(A) lo cumple.
     assert.deepEqual(
         scenario([
             "PON(A[], k)",
             "    A[k] = 0",
             "LLENA(A[])",
-            "    para i = 0 hasta LONG(A) - 1",
+            "    para i = 0 hasta Longitud(A) - 1",
             "        PON(A, i)",
             "    retornar 0"
         ], "LLENA", "worst"),
         { outcome: "exact", notation: "O(n)" }
     );
-    // A[i + 1] dentro de `mientras i >= 0 …` con i ≤ j - 1 y j < LONG(A).
+    // A[i + 1] dentro de `mientras i >= 0 …` con i ≤ j - 1 y j < Longitud(A).
     assert.deepEqual(
         scenario([
             "INSERCION(A[])",
-            "    para j = 1 hasta LONG(A) - 1",
+            "    para j = 1 hasta Longitud(A) - 1",
             "        clave = A[j]",
             "        i = j - 1",
             "        mientras i >= 0 y A[i] > clave",
@@ -131,7 +131,7 @@ test("los efectos de una función sobre la longitud de sus arreglos tienen oblig
 
     // Con p > r, PARTICION escribe en A[p]: sin precondición puede alargar A.
     assert.equal(partition.arrays.get("A").grows, true);
-    // Con p ≤ r sus escrituras quedan en [p, r]: basta r < LONG(A).
+    // Con p ≤ r sus escrituras quedan en [p, r]: basta r < Longitud(A).
     assert.deepEqual(
         partition.variants.map(variant => [
             describe(variant.requires[0].affine),
@@ -187,7 +187,7 @@ test("un ciclo que un testigo no recorre no cuesta su trayectoria completa", asy
         "F(A[], x)",
         "    c = 0",
         "    i = 0",
-        "    mientras i < LONG(A) y A[i] != x",
+        "    mientras i < Longitud(A) y A[i] != x",
         "        para j = i bajando 1",
         "            c = c + 1",
         "        i = i + 1",
@@ -210,40 +210,40 @@ test("una función con varios ciclos y condicionales se analiza sin abortar", ()
     const lines = [
         "F(A[], x)",
         "    c = 0",
-        "    para i = PISO(LONG(A) / 2) bajando 0",
-        "        j = LONG(A)",
+        "    para i = Piso(Longitud(A) / 2) bajando 0",
+        "        j = Longitud(A)",
         "        mientras j > 1",
         "            c = c + 1",
         "            si A[i] > x",
         "                c = c + 1",
-        "            j = PISO(j / 2)",
-        "        k = LONG(A)",
+        "            j = Piso(j / 2)",
+        "        k = Longitud(A)",
         "        mientras k > 1",
         "            si A[i] > x",
         "                c = c + 1",
         "            c = c + 1",
-        "            k = PISO(k / 2)",
-        "    h = LONG(A)",
+        "            k = Piso(k / 2)",
+        "    h = Longitud(A)",
         "    mientras h > 1",
         "        si A[0] > x",
         "            c = c + 1",
         "        si A[0] > x",
         "            c = c + 1",
-        "        h = PISO(h / 2)",
+        "        h = Piso(h / 2)",
         "    retornar c"
     ];
 
     assert.deepEqual(scenario(lines, "F", "worst"), { outcome: "exact", notation: "O(n log n)" });
 });
 
-test("un índice acotado por PISO(LONG(A) / 2) queda dentro del arreglo", () => {
-    // `i ≤ PISO(e)` implica `i ≤ e`: sin esa cota, las escrituras A[j] con
+test("un índice acotado por Piso(Longitud(A) / 2) queda dentro del arreglo", () => {
+    // `i ≤ Piso(e)` implica `i ≤ e`: sin esa cota, las escrituras A[j] con
     // j ≤ i se suponían capaces de alargar A.
     assert.deepEqual(
         scenario([
             "F(A[], x)",
             "    c = 0",
-            "    para i = 0 hasta PISO(LONG(A) / 2)",
+            "    para i = 0 hasta Piso(Longitud(A) / 2)",
             "        para j = 0 hasta i",
             "            si A[j] > A[0]",
             "                t = A[j]",
@@ -293,7 +293,7 @@ test("la rama falsa de una igualdad no hace inalcanzable lo que sigue", async ()
         "F(A[], x)",
         "    c = 0",
         "    k = 0",
-        "    mientras k < LONG(A)",
+        "    mientras k < Longitud(A)",
         "        m = 0",
         "        si A[k] > x",
         "            m = 1",
@@ -357,7 +357,7 @@ test("los hechos después de un si-sino incluyen la rama sino", () => {
             "        m = 5",
             "    c = 0",
             "    si m == 0",
-            "        para i = 0 hasta LONG(A) - 1",
+            "        para i = 0 hasta Longitud(A) - 1",
             "            c = c + 1",
             "    retornar c"
         ], "F", "best"),
@@ -376,7 +376,7 @@ test("un testigo que decide un si conserva los hechos de su rama", () => {
         "        m = 1",
         "    c = 0",
         "    si m == 1",
-        "        para i = 0 hasta LONG(A) - 1",
+        "        para i = 0 hasta Longitud(A) - 1",
         "            c = c + 1",
         "    retornar c"
     ];
@@ -391,7 +391,7 @@ const IMPOSSIBLE_BRANCH = [
     "G(A[])",
     "    c = 0",
     "    si A[0] > A[1] y A[1] > A[0]",
-    "        para i = 0 hasta LONG(A) - 1",
+    "        para i = 0 hasta Longitud(A) - 1",
     "            c = c + 1",
     "    retornar c"
 ];
@@ -426,9 +426,9 @@ test("quien llama no afirma exacto el peor caso que el llamado sólo acota", asy
             "        A[c] = t",
             "        i = c",
             "    retornar i",
-            "RAIZ(A[])",
-            "    HUNDIR(A, LONG(A))"
-        ], "RAIZ", "worst"),
+            "RaizCuadrada(A[])",
+            "    HUNDIR(A, Longitud(A))"
+        ], "RaizCuadrada", "worst"),
         { outcome: "upper-bound", notation: "O(log n)" }
     );
 });
@@ -440,8 +440,8 @@ test("una llamada incierta que no determina el orden no quita la exactitud", () 
             ...IMPOSSIBLE_BRANCH,
             "USA(A[])",
             "    c = 0",
-            "    para i = 0 hasta LONG(A) - 1",
-            "        para j = 0 hasta LONG(A) - 1",
+            "    para i = 0 hasta Longitud(A) - 1",
+            "        para j = 0 hasta Longitud(A) - 1",
             "            c = c + 1",
             "    retornar c + G(A)"
         ], "USA", "worst"),
@@ -451,7 +451,7 @@ test("una llamada incierta que no determina el orden no quita la exactitud", () 
     assert.deepEqual(
         scenario([
             "BUSCA(A[], x)",
-            "    para i = 0 hasta LONG(A) - 1",
+            "    para i = 0 hasta Longitud(A) - 1",
             "        si A[i] == x",
             "            retornar i",
             "    retornar -1",

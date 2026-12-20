@@ -160,7 +160,7 @@ test("publica cobertura nativa acumulada y por prueba", async () => {
     const functionPoint = coveragePoint(
         ExecutionCoverageKind.FUNCTION,
         1,
-        "PRINCIPAL"
+        "Principal"
     );
     const statement = coveragePoint(
         ExecutionCoverageKind.STATEMENT,
@@ -271,7 +271,7 @@ test("publica cobertura nativa acumulada y por prueba", async () => {
             cancellationToken()
         );
     const declaration = details.find(detail =>
-        detail.name === "PRINCIPAL"
+        detail.name === "Principal"
     );
     const condition = details.find(detail =>
         detail.branches?.length === 2

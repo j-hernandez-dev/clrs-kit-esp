@@ -86,7 +86,7 @@ export default function ComplexityReportApp() {
                     setReport(
                         module.reportPreviewFixture
                     );
-                    setSelectedId("TORDENA");
+                    setSelectedId("TOrdenar");
                 });
             }
 

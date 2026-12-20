@@ -7,6 +7,7 @@ import {
 import {
     SemanticSymbolKind
 } from "../../semantic/SemanticSymbol.js";
+import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
 
 export const BROKER_STATIC_EVIDENCE_LIMITS =
     Object.freeze({
@@ -1238,9 +1239,9 @@ function findReachableFunctions(scopes, edges) {
     const reachable = new Set();
     const queue = [];
 
-    if (functionNames.has("PRINCIPAL")) {
-        reachable.add("PRINCIPAL");
-        queue.push("PRINCIPAL");
+    if (functionNames.has(ENTRY_FUNCTION_NAME)) {
+        reachable.add(ENTRY_FUNCTION_NAME);
+        queue.push(ENTRY_FUNCTION_NAME);
     }
 
     for (const edge of edges) {

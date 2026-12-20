@@ -19,6 +19,7 @@ import {
 import {
     getStandardLibraryDefinition
 } from "../../standard-library/StandardLibraryCatalog.js";
+import { StandardFunctionName as S, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
 
 /**
  * Instancia resúmenes semánticos con los valores abstractos reales de cada
@@ -239,7 +240,7 @@ export class FunctionSemanticSummaryModel {
 
         return summary.dependencies.every(name => {
             if (getStandardLibraryDefinition(name) != null) {
-                return !["AGREGA", "INSER", "ELIM", "INVER", "ORDENA"].includes(name);
+                return ![S.APPEND, S.INSERT, S.REMOVE, S.REVERSE, S.SORT].includes(name);
             }
 
             const dependency = this.get(name);
@@ -269,10 +270,10 @@ function affineToCost(affine) {
     const terms = Object.entries(affine.coefficients)
         .filter(([, value]) => value !== 0)
         .map(([name, value]) => {
-            const symbol = /^LONG\((.+)\)$/u.exec(name);
-            const base = symbol == null
+            const target = lengthSymbolTarget(name);
+            const base = target == null
                 ? Cost.symbol(name)
-                : Cost.call("LONG", [Cost.symbol(symbol[1])]);
+                : Cost.call(S.LENGTH, [Cost.symbol(target)]);
 
             return value === 1
                 ? base

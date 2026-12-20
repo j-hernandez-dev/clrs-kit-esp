@@ -19,7 +19,7 @@ test("la instrumentación separa bindings globales, parámetros y locales", () =
         "CALCULA(x)",
         "    local = x + base",
         "    retornar local",
-        "PRINCIPAL()",
+        "Principal()",
         "    resultado = CALCULA(A[0])"
     ].join("\n"));
     const instrumentation =
@@ -78,7 +78,7 @@ test("el store DAP publica pila, ámbitos y valores expandibles", () => {
             }],
             frames: [{
                 id: 1,
-                name: "PRINCIPAL",
+                name: "Principal",
                 location: line(7),
                 parameters: [],
                 locals: [{
@@ -115,7 +115,7 @@ test("el store DAP publica pila, ámbitos y valores expandibles", () => {
         frames.map(frame => frame.name),
         [
             "CALCULA",
-            "PRINCIPAL",
+            "Principal",
             "Programa CLRS"
         ]
     );
@@ -211,7 +211,7 @@ test("el store DAP permite expandir arreglos literales anidados", () => {
             globals: [nestedArray],
             frames: [{
                 id: 1,
-                name: "PRINCIPAL",
+                name: "Principal",
                 location,
                 parameters: [],
                 locals: [{

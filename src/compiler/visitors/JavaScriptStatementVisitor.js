@@ -18,6 +18,7 @@ import {
 import {
     normalizeJavaScriptIdentifierResolver
 } from "../JavaScriptIdentifierResolver.js";
+import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
 
 /**
  * Emite instrucciones y bloques JavaScript.
@@ -230,7 +231,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         instruction += "\t}\n";
         instruction += "}\n";
 
-        if (publicIdentifier === "PRINCIPAL") {
+        if (publicIdentifier === ENTRY_FUNCTION_NAME) {
             instruction +=
                 this.runtimeLocations.mark(
                     statement.location,

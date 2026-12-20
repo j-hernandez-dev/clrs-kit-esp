@@ -1,5 +1,6 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { semanticGuard } from "../ir/SemanticExpression.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 function decisionsOnly(block) {
     return block.statements.every(statement =>
@@ -56,7 +57,7 @@ export function exclusiveDescent({ name, flow, measure, sites, transitions }) {
         sites.some((site, i) => sites.slice(0, i).some(other =>
             !site.constraints.some(a => other.constraints.some(b =>
                 a.condition === b.condition && a.truth !== b.truth)))) ||
-        flow.callSites.some(site => ![name, "PISO", "LONG"].includes(site.name)) ||
+        flow.callSites.some(site => ![name, S.FLOOR, S.LENGTH].includes(site.name)) ||
         flow.exits.some(path => path.calls.filter(call => call === name).length > 1)) return null;
 
     const additive = transitions.filter(t => t?.kind === "decrement" &&

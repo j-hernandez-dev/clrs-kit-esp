@@ -27,7 +27,7 @@ const N = Cost.symbol("n");
 test("las medidas estructurales usan claves canónicas equivalentes", () => {
     const first =
         Cost.call(
-            "LONG",
+            "Longitud",
             [
                 Cost.sum([
                     Cost.symbol("a"),
@@ -37,7 +37,7 @@ test("las medidas estructurales usan claves canónicas equivalentes", () => {
         );
     const equivalent =
         Cost.call(
-            "LONG",
+            "Longitud",
             [
                 Cost.sum([
                     Cost.symbol("b"),
@@ -362,15 +362,15 @@ test("resuelve llamadas entre funciones no recursivas", () => {
     );
 });
 
-test("normaliza LONG de parámetros estructurales sin alterar la función de costo", () => {
+test("normaliza Longitud de parámetros estructurales sin alterar la función de costo", () => {
     const report =
         analyzeSource([
             "RECORRE(A, B)",
-            "    para i = 0 hasta LONG(A) - 1",
+            "    para i = 0 hasta Longitud(A) - 1",
             "        escribir A[i]",
-            "    para j = 0 hasta LONG(B) - 1",
+            "    para j = 0 hasta Longitud(B) - 1",
             "        escribir B[j]",
-            "PRINCIPAL()",
+            "Principal()",
             "    RECORRE(A, B)"
         ]);
     const [
@@ -384,7 +384,7 @@ test("normaliza LONG de parámetros estructurales sin alterar la función de cos
     );
     assert.match(
         principal.expression,
-        /^TPRINCIPAL\(\) = TRECORRE\(A, B\)$/
+        /^TPrincipal\(\) = TRECORRE\(A, B\)$/
     );
     assert.equal(
         functionNode.bigO,
@@ -400,7 +400,7 @@ test("presenta el tamaño de un arreglo como n en ciclos anidados", () => {
     const bubble =
         analyzeSource([
             "BURBUJA(A)",
-            "    n = LONG(A)",
+            "    n = Longitud(A)",
             "    para i = 0 hasta n - 2",
             "        para j = 0 hasta n - i - 2",
             "            si A[j] > A[j + 1]",
@@ -438,7 +438,7 @@ test("evita colisiones entre parámetros escalares y tamaños normalizados", () 
             "COMBINA(n, A)",
             "    para i = 0 hasta n - 1",
             "        escribir i",
-            "    para j = 0 hasta LONG(A) - 1",
+            "    para j = 0 hasta Longitud(A) - 1",
             "        escribir A[j]"
         ]).statementsCost[0];
 

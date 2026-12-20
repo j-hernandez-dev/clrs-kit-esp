@@ -259,7 +259,7 @@ test(
             port.reviewSubmission({
                 ...common,
                 requestId: "request:2",
-                input: { source: "PRINCIPAL()" }
+                input: { source: "Principal()" }
             }),
             port.askSubmission({
                 ...common,
@@ -272,7 +272,7 @@ test(
             port.evaluateSubmission({
                 ...common,
                 requestId: "request:4",
-                input: { source: "PRINCIPAL()" }
+                input: { source: "Principal()" }
             }),
             port.chat({
                 ...common,

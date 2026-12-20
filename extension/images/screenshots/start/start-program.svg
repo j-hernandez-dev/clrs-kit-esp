@@ -26,7 +26,7 @@
        font-size="54" font-weight="400" letter-spacing="1.08">
       <text x="54" y="178" fill="#667084">1</text>
       <text x="138" y="178">
-        <tspan fill="#66b7f3">PRINCIPAL</tspan><tspan fill="#c9ced8">()</tspan>
+        <tspan fill="#66b7f3">Principal</tspan><tspan fill="#c9ced8">()</tspan>
       </text>
 
       <text x="54" y="267" fill="#667084">2</text>

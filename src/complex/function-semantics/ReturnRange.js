@@ -7,6 +7,7 @@ import {
     toAffine
 } from "../scenario/FactContext.js";
 import { createFactEnvironment } from "../scenario/FactTransfer.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 /**
  * Rango del valor devuelto en función de los parámetros.
@@ -25,7 +26,7 @@ import { createFactEnvironment } from "../scenario/FactTransfer.js";
  * @returns {{ lower: object[], upper: object[], variants: object[] } | null}
  */
 const OFFSETS = Object.freeze([-1, 0, 1]);
-const READ_ONLY_CALLS = new Set(["LONG"]);
+const READ_ONLY_CALLS = new Set([S.LENGTH]);
 
 export function inferReturnRange(functionNode) {
     const parameters = (functionNode?.parameters ?? [])

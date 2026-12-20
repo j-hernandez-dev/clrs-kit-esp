@@ -2,7 +2,7 @@
 
 La biblioteca GUI se resuelve desde los símbolos estándar mediante
 `GuiUsageDetector` y `GuiSemanticAnalysis`. No introduce sentencias ni cambia
-la forma de declarar funciones. `CONECTAR` valida referencias de función y
+la forma de declarar funciones. `Conectar` valida referencias de función y
 retorno inmediato cuando el evento lo exige. El literal `NULO` conserva el
 valor nulo en AST, ejecución y herramientas.
 

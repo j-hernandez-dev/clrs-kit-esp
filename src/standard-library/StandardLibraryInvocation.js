@@ -1,10 +1,11 @@
 import { CLRS_STANDARD_LIBRARY_NAMES } from "./StandardLibraryCatalog.js";
+import { StandardFunctionName as S } from "./LibraryNames.js";
 
 // El runtime histórico usa async también en operaciones que no suspenden.
-// PROM/VAR conservan por ahora sus implementaciones asíncronas existentes.
+// Promedio/Varianza conservan por ahora sus implementaciones asíncronas existentes.
 const ASYNC_IMPLEMENTATIONS = new Set([
-    "LEER_ARCHIVO", "EXISTE_ARCHIVO", "PESO_ARCHIVO", "CREAR_ARCHIVO",
-    "ESCRIBIR_ARCHIVO", "ELIMINAR_ARCHIVO", "PROM", "VAR"
+    S.READ_FILE, S.FILE_EXISTS, S.FILE_SIZE, S.CREATE_FILE,
+    S.WRITE_FILE, S.DELETE_FILE, S.MEAN, S.VARIANCE
 ]);
 export const SYNCHRONOUS_STANDARD_FUNCTIONS = Object.freeze(
     CLRS_STANDARD_LIBRARY_NAMES.filter(name => !ASYNC_IMPLEMENTATIONS.has(name))

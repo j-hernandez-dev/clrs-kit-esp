@@ -66,16 +66,16 @@ test("caracteriza asignaciones escalares y de arreglos", () => {
 
 test("caracteriza funciones, llamada automática y salida", () => {
     const ast = parseSource([
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir \"hola\", 1"
     ].join("\n")).ast;
     const transpiler = createTranspiler();
 
     assert.equal(
         transpiler.statementType(ast.statements[0]),
-        "async function PRINCIPAL() {\n" +
-        `\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"function:1:1:2:22:PRINCIPAL","kind":"function","location":{"startLine":1,"startColumn":1,"endLine":2,"endColumn":22},"name":"PRINCIPAL"});\n` +
-        `\tenterRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}("PRINCIPAL", {"startLine":1,"startColumn":1,"endLine":2,"endColumn":22}, [], [], () => ({}));\n` +
+        "async function Principal() {\n" +
+        `\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"function:1:1:2:22:Principal","kind":"function","location":{"startLine":1,"startColumn":1,"endLine":2,"endColumn":22},"name":"Principal"});\n` +
+        `\tenterRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}("Principal", {"startLine":1,"startColumn":1,"endLine":2,"endColumn":22}, [], [], () => ({}));\n` +
         "\ttry {\n" +
         `\t\tsetRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(2, 5, 2, 20);\n` +
         `\t\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"statement:2:5:2:20","kind":"statement","location":{"startLine":2,"startColumn":5,"endLine":2,"endColumn":20}});\n` +
@@ -85,7 +85,7 @@ test("caracteriza funciones, llamada automática y salida", () => {
         "\t}\n" +
         "}\n" +
         `setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(1, 1, 2, 22, false);\n` +
-        "await PRINCIPAL();\n"
+        "await Principal();\n"
     );
 });
 

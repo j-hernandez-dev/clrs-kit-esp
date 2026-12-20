@@ -1,48 +1,48 @@
 {
-    "Leer Archivo": {
-        "prefix": "archLeer",
+    "LeerArchivo": {
+        "prefix": "LeerArchivo",
         "body": [
-            "LEER_ARCHIVO(${1:ruta})"
+            "LeerArchivo(${1:ruta})"
         ],
         "description": "Lectura de archivo. Devuelve Cadena."
     },
 
-    "Existe Archivo": {
-        "prefix": "archExis",
+    "ExisteArchivo": {
+        "prefix": "ExisteArchivo",
         "body": [
-            "EXISTE_ARCHIVO(${1:ruta})"
+            "ExisteArchivo(${1:ruta})"
         ],
         "description": "Existencia de archivo. Devuelve Lógico."
     },
 
-    "Peso Archivo": {
-        "prefix": "archPeso",
+    "PesoArchivo": {
+        "prefix": "PesoArchivo",
         "body": [
-            "PESO_ARCHIVO(${1:ruta})"
+            "PesoArchivo(${1:ruta})"
         ],
         "description": "Peso del archivo en bytes. Devuelve Número."
     },
 
-    "Crear Archivo": {
-        "prefix": "archCrea",
+    "CrearArchivo": {
+        "prefix": "CrearArchivo",
         "body": [
-            "CREAR_ARCHIVO(${1:ruta})"
+            "CrearArchivo(${1:ruta})"
         ],
         "description": "Crea un archivo. No devuelve nada."
     },
 
-    "Escribir Archivo": {
-        "prefix": "archEscr",
+    "EscribirArchivo": {
+        "prefix": "EscribirArchivo",
         "body": [
-            "ESCRIBIR_ARCHIVO(${1:ruta}, ${2:contenido})"
+            "EscribirArchivo(${1:ruta}, ${2:contenido})"
         ],
         "description": "Escribe contenido al final del archivo. No devuelve nada."
     },
 
-    "Eliminar Archivo": {
-        "prefix": "archElim",
+    "EliminarArchivo": {
+        "prefix": "EliminarArchivo",
         "body": [
-            "ELIMINAR_ARCHIVO(${1:ruta})"
+            "EliminarArchivo(${1:ruta})"
         ],
         "description": "Elimina un archivo. No devuelve nada."
     }

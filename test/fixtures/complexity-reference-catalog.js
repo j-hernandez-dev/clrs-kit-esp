@@ -49,7 +49,7 @@ export const complexityReferenceCatalog = Object.freeze([
         family: "constante",
         source: `
 PRIMERO_Y_ULTIMO(A[])
-    retornar A[0] + A[LONG(A) - 1]`,
+    retornar A[0] + A[Longitud(A) - 1]`,
         expected: { best: "1", worst: "1" },
         input: size => [ascending(size)],
         sizes: SIZES.constant,
@@ -80,7 +80,7 @@ INTERCAMBIAR(A[], i, j)
         source: `
 SUMA_ARREGLO(A[])
     total = 0
-    para i = 0 hasta LONG(A) - 1
+    para i = 0 hasta Longitud(A) - 1
         total = total + A[i]
     retornar total`,
         expected: { best: "n", worst: "n" },
@@ -95,7 +95,7 @@ SUMA_ARREGLO(A[])
         source: `
 MAXIMO(A[])
     m = A[0]
-    para i = 1 hasta LONG(A) - 1
+    para i = 1 hasta Longitud(A) - 1
         si A[i] > m
             m = A[i]
     retornar m`,
@@ -115,7 +115,7 @@ MAXIMO(A[])
 PREFIJOS(A[])
     P = []
     P[0] = A[0]
-    para i = 1 hasta LONG(A) - 1
+    para i = 1 hasta Longitud(A) - 1
         P[i] = P[i - 1] + A[i]
     retornar P`,
         expected: { best: "n", worst: "n" },
@@ -130,7 +130,7 @@ PREFIJOS(A[])
         source: `
 INVERTIR(A[])
     i = 0
-    j = LONG(A) - 1
+    j = Longitud(A) - 1
     mientras i < j
         t = A[i]
         A[i] = A[j]
@@ -150,7 +150,7 @@ INVERTIR(A[])
         source: `
 HORNER(C[], x)
     r = 0
-    para i = LONG(C) - 1 bajando 0
+    para i = Longitud(C) - 1 bajando 0
         r = r * x + C[i]
     retornar r`,
         expected: { best: "n", worst: "n" },
@@ -228,7 +228,7 @@ FIBONACCI_ITERATIVO(n)
 KADANE(A[])
     mejor = A[0]
     actual = 0
-    para i = 0 hasta LONG(A) - 1
+    para i = 0 hasta Longitud(A) - 1
         actual = actual + A[i]
         si actual > mejor
             mejor = actual
@@ -248,7 +248,7 @@ KADANE(A[])
 MAYORITARIO(A[])
     candidato = A[0]
     cuenta = 0
-    para i = 0 hasta LONG(A) - 1
+    para i = 0 hasta Longitud(A) - 1
         si cuenta == 0
             candidato = A[i]
             cuenta = 1
@@ -271,7 +271,7 @@ CONTEO(A[], k)
     C = []
     para i = 0 hasta k
         C[i] = 0
-    para j = 0 hasta LONG(A) - 1
+    para j = 0 hasta Longitud(A) - 1
         C[A[j]] = C[A[j]] + 1
     retornar C`,
         expected: { best: "n + k", worst: "n + k" },
@@ -288,7 +288,7 @@ CONTEO(A[], k)
         source: `
 DOS_PUNTEROS(A[], objetivo)
     i = 0
-    j = LONG(A) - 1
+    j = Longitud(A) - 1
     mientras i < j
         si A[i] + A[j] > objetivo
             j = j - 1
@@ -310,7 +310,7 @@ MEZCLAR_ORDENADOS(A[], B[])
     i = 0
     j = 0
     k = 0
-    mientras i < LONG(A) y j < LONG(B)
+    mientras i < Longitud(A) y j < Longitud(B)
         si A[i] <= B[j]
             C[k] = A[i]
             i = i + 1
@@ -318,11 +318,11 @@ MEZCLAR_ORDENADOS(A[], B[])
             C[k] = B[j]
             j = j + 1
         k = k + 1
-    mientras i < LONG(A)
+    mientras i < Longitud(A)
         C[k] = A[i]
         i = i + 1
         k = k + 1
-    mientras j < LONG(B)
+    mientras j < Longitud(B)
         C[k] = B[j]
         j = j + 1
         k = k + 1
@@ -362,7 +362,7 @@ ESCALERAS(n)
         family: "búsqueda",
         source: `
 BUSQUEDA_LINEAL(A[], x)
-    para i = 0 hasta LONG(A) - 1
+    para i = 0 hasta Longitud(A) - 1
         si A[i] == x
             retornar i
     retornar -1`,
@@ -381,7 +381,7 @@ BUSQUEDA_LINEAL(A[], x)
         source: `
 BUSQUEDA_COMPUESTA(A[], x)
     i = 0
-    mientras i < LONG(A) y A[i] != x
+    mientras i < Longitud(A) y A[i] != x
         i = i + 1
     retornar i`,
         expected: { best: "1", worst: "n" },
@@ -399,7 +399,7 @@ BUSQUEDA_COMPUESTA(A[], x)
         source: `
 ES_PALINDROMO(A[])
     i = 0
-    j = LONG(A) - 1
+    j = Longitud(A) - 1
     mientras i < j
         si A[i] != A[j]
             retornar FALSO
@@ -421,7 +421,7 @@ ES_PALINDROMO(A[])
         family: "recorrido",
         source: `
 ESTA_ORDENADO(A[])
-    para i = 1 hasta LONG(A) - 1
+    para i = 1 hasta Longitud(A) - 1
         si A[i - 1] > A[i]
             retornar FALSO
     retornar VERDAD`,
@@ -444,7 +444,7 @@ ESTA_ORDENADO(A[])
         family: "ordenamiento",
         source: `
 INSERCION(A[])
-    para j = 1 hasta LONG(A) - 1
+    para j = 1 hasta Longitud(A) - 1
         clave = A[j]
         i = j - 1
         mientras i >= 0 y A[i] > clave
@@ -467,7 +467,7 @@ INSERCION(A[])
         family: "ordenamiento",
         source: `
 SELECCION(A[])
-    n = LONG(A)
+    n = Longitud(A)
     para i = 0 hasta n - 2
         m = i
         para j = i + 1 hasta n - 1
@@ -491,7 +491,7 @@ SELECCION(A[])
         family: "ordenamiento",
         source: `
 BURBUJA(A[])
-    n = LONG(A)
+    n = Longitud(A)
     para i = 0 hasta n - 2
         para j = 0 hasta n - i - 2
             si A[j] > A[j + 1]
@@ -513,7 +513,7 @@ BURBUJA(A[])
         family: "ordenamiento",
         source: `
 BURBUJA_BANDERA(A[])
-    n = LONG(A)
+    n = Longitud(A)
     cambio = VERDAD
     mientras cambio
         cambio = FALSO
@@ -554,7 +554,7 @@ TRIANGULAR(n)
         source: `
 CONTAR_INVERSIONES(A[])
     c = 0
-    n = LONG(A)
+    n = Longitud(A)
     para i = 0 hasta n - 1
         para j = i + 1 hasta n - 1
             si A[i] > A[j]
@@ -574,7 +574,7 @@ CONTAR_INVERSIONES(A[])
         family: "búsqueda",
         source: `
 HAY_DUPLICADOS(A[])
-    n = LONG(A)
+    n = Longitud(A)
     para i = 0 hasta n - 1
         para j = i + 1 hasta n - 1
             si A[i] == A[j]
@@ -628,7 +628,7 @@ TRANSPONER(M[][], n)
         family: "ciclos",
         source: `
 ROTAR(A[], k)
-    n = LONG(A)
+    n = Longitud(A)
     para r = 1 hasta k
         t = A[n - 1]
         para i = n - 1 bajando 1
@@ -648,7 +648,7 @@ ROTAR(A[], k)
         family: "ciclos",
         source: `
 SUBARREGLO_CUADRATICO(A[])
-    n = LONG(A)
+    n = Longitud(A)
     mejor = A[0]
     para i = 0 hasta n - 1
         s = 0
@@ -668,11 +668,11 @@ SUBARREGLO_CUADRATICO(A[])
         family: "llamadas",
         source: `
 RECORRER(A[])
-    para i = 0 hasta LONG(A) - 1
+    para i = 0 hasta Longitud(A) - 1
         escribir A[i]
 
 RECORRER_DOBLE(A[])
-    para i = 0 hasta LONG(A) - 1
+    para i = 0 hasta Longitud(A) - 1
         RECORRER(A)`,
         expected: { best: "n^2", worst: "n^2" },
         input: size => [ascending(size)],
@@ -742,7 +742,7 @@ BUSCAR_ESCALERA(M[][], n, x)
         family: "programación dinámica",
         source: `
 MOCHILA(P[], V[], W)
-    n = LONG(P)
+    n = Longitud(P)
     T = []
     para w = 0 hasta W
         T[w] = 0
@@ -768,8 +768,8 @@ MOCHILA(P[], V[], W)
         family: "programación dinámica",
         source: `
 LCS(X[], Y[])
-    n = LONG(X)
-    m = LONG(Y)
+    n = Longitud(X)
+    m = Longitud(Y)
     T = []
     para i = 0 hasta n
         T[i] = []
@@ -842,7 +842,7 @@ TRIOS(n)
         family: "ciclos",
         source: `
 SUBARREGLO_CUBICO(A[])
-    n = LONG(A)
+    n = Longitud(A)
     mejor = A[0]
     para i = 0 hasta n - 1
         para j = i hasta n - 1
@@ -890,7 +890,7 @@ CUADRATICO_LOG(n)
         para j = 1 hasta n
             k = n
             mientras k > 1
-                k = PISO(k / 2)
+                k = Piso(k / 2)
                 c = c + 1
     retornar c`,
         expected: { best: "n^2 log n", worst: "n^2 log n" },
@@ -943,7 +943,7 @@ TRIPLICACION(n)
 MITADES(n)
     i = n
     mientras i > 1
-        i = PISO(i / 2)
+        i = Piso(i / 2)
     retornar i`,
         expected: { best: "log n", worst: "log n" },
         input: size => [size],
@@ -958,7 +958,7 @@ MITADES(n)
 MITADES_HASTA_CERO(n)
     i = n
     mientras i > 0
-        i = PISO(i / 2)
+        i = Piso(i / 2)
     retornar i`,
         expected: { best: "log n", worst: "log n" },
         input: size => [size],
@@ -973,7 +973,7 @@ MITADES_HASTA_CERO(n)
 CONTAR_DIGITOS(n)
     c = 0
     mientras n > 0
-        n = PISO(n / 10)
+        n = Piso(n / 10)
         c = c + 1
     retornar c`,
         expected: { best: "log n", worst: "log n" },
@@ -988,9 +988,9 @@ CONTAR_DIGITOS(n)
         source: `
 BUSQUEDA_BINARIA(A[], x)
     p = 0
-    r = LONG(A) - 1
+    r = Longitud(A) - 1
     mientras p <= r
-        q = PISO((p + r) / 2)
+        q = Piso((p + r) / 2)
         si A[q] == x
             retornar q
         sino si A[q] < x
@@ -1005,7 +1005,7 @@ BUSQUEDA_BINARIA(A[], x)
         },
         sizes: SIZES.logarithmicArray,
         targetBlock: 8,
-        notes: "Función de rango por mitades y testigo sin coincidencia: Θ(1)/Θ(log n); LONG(A) + 1 > 1 vale a escala."
+        notes: "Función de rango por mitades y testigo sin coincidencia: Θ(1)/Θ(log n); Longitud(A) + 1 > 1 vale a escala."
     }),
     reference({
         id: "lower-bound-search",
@@ -1014,9 +1014,9 @@ BUSQUEDA_BINARIA(A[], x)
         source: `
 LIMITE_INFERIOR(A[], x)
     p = 0
-    r = LONG(A)
+    r = Longitud(A)
     mientras p < r
-        q = PISO((p + r) / 2)
+        q = Piso((p + r) / 2)
         si A[q] < x
             p = q + 1
         sino
@@ -1026,7 +1026,7 @@ LIMITE_INFERIOR(A[], x)
         input: size => [ascending(size), size],
         sizes: SIZES.logarithmicArray,
         targetBlock: 8,
-        notes: "Toda ejecución reduce el intervalo entre m/2 - 1 y m/2: Θ(log n) en ambos casos; LONG(A) + 1 > 1 vale a escala."
+        notes: "Toda ejecución reduce el intervalo entre m/2 - 1 y m/2: Θ(log n) en ambos casos; Longitud(A) + 1 > 1 vale a escala."
     }),
     reference({
         id: "iterative-fast-power",
@@ -1039,7 +1039,7 @@ POTENCIA_ITERATIVA(x, n)
         si n % 2 == 1
             resultado = resultado * x
         x = x * x
-        n = PISO(n / 2)
+        n = Piso(n / 2)
     retornar resultado`,
         expected: { best: "log n", worst: "log n" },
         input: size => [1, size],
@@ -1136,12 +1136,12 @@ CUADRADOS(n)
         family: "sumatorias",
         source: `
 N_LOG_N(A[])
-    n = LONG(A)
+    n = Longitud(A)
     c = 0
     para i = 0 hasta n - 1
         j = n
         mientras j > 1
-            j = PISO(j / 2)
+            j = Piso(j / 2)
             c = c + 1
     retornar c`,
         expected: { best: "n log n", worst: "n log n" },
@@ -1295,7 +1295,7 @@ FACTORIAL_RECURSIVO(n)
         family: "recursión",
         source: `
 SUMA_RECURSIVA(A[], i)
-    si i >= LONG(A)
+    si i >= Longitud(A)
         retornar 0
     retornar A[i] + SUMA_RECURSIVA(A, i + 1)`,
         expected: { best: "n", worst: "n" },
@@ -1303,7 +1303,7 @@ SUMA_RECURSIVA(A[], i)
         sizes: SIZES.linear,
         variables: size => ({ n: size, i: 0 }),
         targetBlock: 7,
-        notes: "Medida LONG(A) - i (lo que falta del arreglo): A conserva su longitud y la guarda i >= LONG(A) es la frontera."
+        notes: "Medida Longitud(A) - i (lo que falta del arreglo): A conserva su longitud y la guarda i >= Longitud(A) es la frontera."
     }),
     reference({
         id: "naive-power",
@@ -1342,7 +1342,7 @@ RECURSION_CUADRATICA(n)
 BUSQUEDA_BINARIA_RECURSIVA(A[], x, p, r)
     si p > r
         retornar -1
-    q = PISO((p + r) / 2)
+    q = Piso((p + r) / 2)
     si A[q] == x
         retornar q
     si A[q] < x
@@ -1365,7 +1365,7 @@ BUSQUEDA_BINARIA_RECURSIVA(A[], x, p, r)
 POTENCIA_RAPIDA(x, n)
     si n == 0
         retornar 1
-    z = POTENCIA_RAPIDA(x, PISO(n / 2))
+    z = POTENCIA_RAPIDA(x, Piso(n / 2))
     si n % 2 == 0
         retornar z * z
     retornar x * z * z`,
@@ -1413,7 +1413,7 @@ HUNDIR_RECURSIVO(A[], i, n)
         source: `
 DIVIDE(n)
     si n > 1
-        retornar DIVIDE(PISO(n / 2)) + DIVIDE(PISO(n / 2))
+        retornar DIVIDE(Piso(n / 2)) + DIVIDE(Piso(n / 2))
     retornar 0`,
         expected: { best: "n", worst: "n" },
         input: size => [size],
@@ -1429,7 +1429,7 @@ MITAD_LINEAL(n)
     si n > 1
         para i = 1 hasta n
             escribir i
-        MITAD_LINEAL(PISO(n / 2))`,
+        MITAD_LINEAL(Piso(n / 2))`,
         expected: { best: "n", worst: "n" },
         input: size => [size],
         sizes: SIZES.linear,
@@ -1442,8 +1442,8 @@ MITAD_LINEAL(n)
         source: `
 MEZCLA_ABSTRACTA(n)
     si n > 1
-        MEZCLA_ABSTRACTA(PISO(n / 2))
-        MEZCLA_ABSTRACTA(n - PISO(n / 2))
+        MEZCLA_ABSTRACTA(Piso(n / 2))
+        MEZCLA_ABSTRACTA(n - Piso(n / 2))
         para i = 1 hasta n
             escribir i`,
         expected: { best: "n log n", worst: "n log n" },
@@ -1478,7 +1478,7 @@ MEZCLA_ABSTRACTA(n)
 
 ORDENA_MEZCLA(A[], p, r)
     si p < r
-        q = PISO((p + r) / 2)
+        q = Piso((p + r) / 2)
         ORDENA_MEZCLA(A, p, q)
         ORDENA_MEZCLA(A, q + 1, r)
         MEZCLA(A, p, q, r)`,
@@ -1537,9 +1537,9 @@ QUICKSORT(A[], p, r)
         source: `
 KARATSUBA_ABSTRACTO(n)
     si n > 1
-        KARATSUBA_ABSTRACTO(PISO(n / 2))
-        KARATSUBA_ABSTRACTO(PISO(n / 2))
-        KARATSUBA_ABSTRACTO(PISO(n / 2))
+        KARATSUBA_ABSTRACTO(Piso(n / 2))
+        KARATSUBA_ABSTRACTO(Piso(n / 2))
+        KARATSUBA_ABSTRACTO(Piso(n / 2))
         para i = 1 hasta n
             escribir i`,
         expected: { best: "n^1.584963", worst: "n^1.584963" },
@@ -1554,13 +1554,13 @@ KARATSUBA_ABSTRACTO(n)
         source: `
 STRASSEN_ABSTRACTO(n)
     si n > 1
-        STRASSEN_ABSTRACTO(PISO(n / 2))
-        STRASSEN_ABSTRACTO(PISO(n / 2))
-        STRASSEN_ABSTRACTO(PISO(n / 2))
-        STRASSEN_ABSTRACTO(PISO(n / 2))
-        STRASSEN_ABSTRACTO(PISO(n / 2))
-        STRASSEN_ABSTRACTO(PISO(n / 2))
-        STRASSEN_ABSTRACTO(PISO(n / 2))
+        STRASSEN_ABSTRACTO(Piso(n / 2))
+        STRASSEN_ABSTRACTO(Piso(n / 2))
+        STRASSEN_ABSTRACTO(Piso(n / 2))
+        STRASSEN_ABSTRACTO(Piso(n / 2))
+        STRASSEN_ABSTRACTO(Piso(n / 2))
+        STRASSEN_ABSTRACTO(Piso(n / 2))
+        STRASSEN_ABSTRACTO(Piso(n / 2))
         para i = 1 hasta n
             para j = 1 hasta n
                 escribir j`,
@@ -1576,7 +1576,7 @@ STRASSEN_ABSTRACTO(n)
         source: `
 RAIZ_RECURSIVA(n)
     si n > 1
-        retornar RAIZ_RECURSIVA(PISO(RAIZ(n))) + 1
+        retornar RAIZ_RECURSIVA(Piso(RaizCuadrada(n))) + 1
     retornar 0`,
         expected: { best: "log log n", worst: "log log n" },
         input: size => [size],
@@ -1602,8 +1602,8 @@ HUNDIR_EN(A[], i, n)
     retornar i
 
 HEAPSORT(A[])
-    n = LONG(A)
-    para i = PISO(n / 2) - 1 bajando 0
+    n = Longitud(A)
+    para i = Piso(n / 2) - 1 bajando 0
         HUNDIR_EN(A, i, n)
     para fin = n - 1 bajando 1
         t = A[0]

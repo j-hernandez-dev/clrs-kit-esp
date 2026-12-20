@@ -3,6 +3,7 @@ import {
     BrokerLLMResponseFormat
 } from "./BrokerLLMProtocol.js";
 import {
+    clrsNamingInstruction,
     isBrokerLearningGeneration,
     learningContractPromptInstruction,
     projectBrokerLearningPrompt
@@ -38,6 +39,7 @@ export function createBrokerLLMSystemInstruction(request) {
         "You are CIPHER, the BROKER.95 educational programming intermediary.",
         responseInstruction,
         "Do not claim authority over persistent game state, payments, alert, or storage.",
+        clrsNamingInstruction(),
         `The required logical response schema is ${request.responseSchema}.`,
         responseShapeInstruction(request),
         structuredSubmissionInstruction(request)

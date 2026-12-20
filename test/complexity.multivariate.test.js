@@ -143,13 +143,13 @@ function exact(source, expected) {
 
 const simple = `F(n, m)
     s = 0
-    para i = 1 hasta MIN(n, m)
+    para i = 1 hasta Minimo(n, m)
         s = s + 1
     retornar s`;
 const paired = `F(A[], B[])
     s = 0
     i = 0
-    mientras i < LONG(A) y i < LONG(B)
+    mientras i < Longitud(A) y i < Longitud(B)
         s = s + 1
         i = i + 1
     retornar s`;
@@ -163,7 +163,7 @@ const counter = `F(n, m)
 const triangular = `F(n, m)
     s = 0
     para i = 1 hasta n
-        para j = 1 hasta MIN(i, m)
+        para j = 1 hasta Minimo(i, m)
             s = s + 1
     retornar s`;
 
@@ -179,10 +179,10 @@ test("misma guarda sobre un contador y dos límites estables en CLRS", () => {
     exact(counter.replace("F(n, m)", "F(n, m, k)").replace("i < m", "i < m y i < k"), "min(n, k, m)");
     exact(`F(A[], n, B[])
     s = 0
-    para i = 1 hasta LONG(A)
+    para i = 1 hasta Longitud(A)
         para j = 1 hasta n
             s = s + 1
-    para i = 1 hasta LONG(B)
+    para i = 1 hasta Longitud(B)
         s = s + 1
     retornar s`, "n m + k");
 });
@@ -191,9 +191,9 @@ test("límites móviles, cancelaciones y datos sin relación no se promueven a �
     for (const source of [
         counter.replace("s = s + 1", "m = m + 1"),
         paired.replace("s = s + 1", "B[i + 1] = 0"),
-        simple.replace("MIN(n, m)", "n - MIN(n, m)"),
-        simple.replace("MIN(n, m)", "MAX(n, m) - n"),
-        simple.replace("MIN(n, m)", "PISO(n / m)")
+        simple.replace("Minimo(n, m)", "n - Minimo(n, m)"),
+        simple.replace("Minimo(n, m)", "Maximo(n, m) - n"),
+        simple.replace("Minimo(n, m)", "Piso(n / m)")
     ]) {
         for (const item of scenarios(analyze(source))) assert.notEqual(item.outcome, "exact", source);
     }
@@ -217,7 +217,7 @@ test("programas instrumentados: variar cada eje sin imponer tamaños iguales", a
         j = i
         mientras j > 0
             s = s + 1
-            j = PISO(j / 2)
+            j = Piso(j / 2)
     retornar s`, "n log n + m log m", (x, y) => binaryWork(x + y)],
         [`F(n, m)
     s = 0
@@ -225,7 +225,7 @@ test("programas instrumentados: variar cada eje sin imponer tamaños iguales", a
         j = i
         mientras j > 0
             s = s + 1
-            j = PISO(j / 2)
+            j = Piso(j / 2)
     retornar s`, "n m log m + n m log n", (x, y) => binaryWork(x * y)]
     ];
     function binaryWork(size) {

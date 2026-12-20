@@ -50,7 +50,7 @@ import {
 } from "../frontend/src/services/DiagramService.js";
 
 const sourceCode = [
-    "PRINCIPAL()",
+    "Principal()",
     "    dato = 1",
     "    escribir dato"
 ].join("\n");
@@ -119,7 +119,7 @@ test("los cuatro casos de uso comparten el mismo contrato integral", async () =>
     assert.equal(generated.ok, true);
     assert.match(
         generated.value.generatedCode,
-        /async function \$clrs\$0\$f\$5052494e434950414c/
+        /async function \$clrs\$0\$f\$5072696e636970616c/
     );
     assert.equal(executed.ok, true);
     assert.equal(
@@ -137,7 +137,7 @@ test("los cuatro casos de uso comparten el mismo contrato integral", async () =>
             .subgraphs.some(
                 item =>
                     item.id ===
-                    "function_PRINCIPAL"
+                    "function_Principal"
             )
     );
     assert.equal(
@@ -736,7 +736,7 @@ test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear el
         },
         version: 7,
         getText: () =>
-            "PRINCIPAL()\n    escribir ausente"
+            "Principal()\n    escribir ausente"
     };
     const document = {
         document: rawDocument,
@@ -853,7 +853,7 @@ test("DiagramCommandController aplica una edición correlacionada y responde al 
         version: 9,
         fileName: "programa.clrs",
         getSource: () =>
-            "PRINCIPAL()\n    dato = 1",
+            "Principal()\n    dato = 1",
         getSourceOrigin: () => ({
             startLine: 1,
             startColumn: 1

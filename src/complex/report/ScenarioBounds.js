@@ -7,6 +7,7 @@ import {
     presentComplexityResult
 } from "./ComplexityResultPresentation.js";
 import { CELL_COUNT, ROW_WIDTH } from "../algebra/StructuralSize.js";
+import { StandardFunctionName as S, lengthSymbol } from "../../standard-library/LibraryNames.js";
 
 // Los alias los asigna el normalizador de cada función: n o m pueden
 // estar reservados y celdas(M) no representa el número de columnas.
@@ -21,13 +22,13 @@ export function describeStructuralSizes(node) {
         if (data?.kind !== "symbol") continue;
         if (!matrices.has(data.name)) {
             // En recurrencias n puede designar otra medida de descenso.
-            if (expression.name === "LONG" && !node.functionCostSummary?.directRecursion?.worst &&
+            if (expression.name === S.LENGTH && !node.functionCostSummary?.directRecursion?.worst &&
                 !node.functionCallComponent?.mutual) {
-                lines.push(alias + " = LONG(" + data.name + ")");
+                lines.push(alias + " = " + lengthSymbol(data.name));
             }
             continue;
         }
-        if (expression.name === "LONG") lines.push(alias + " = cantidad de filas de " + data.name);
+        if (expression.name === S.LENGTH) lines.push(alias + " = cantidad de filas de " + data.name);
         if (expression.name === CELL_COUNT) lines.push(index
             ? alias + " = total de posiciones del nivel " + index.value + " de " + data.name
             : alias + " = total de celdas de " + data.name);
@@ -110,7 +111,7 @@ export function describeScenarioBounds(node) {
 
 /**
  * En una recursión, `n` nombra su medida: lo que falta de un arreglo
- * (`LONG(A) - i`), un intervalo (`r - p + 1`), un índice que crece
+ * (`Longitud(A) - i`), un intervalo (`r - p + 1`), un índice que crece
  * (`(n + 1)/(i + 1)`) o un parámetro con otro nombre. Sin esta aclaración,
  * `Θ(n)` se leería como la longitud del arreglo. Devuelve `null` si la
  * medida ya se llama `n`.
@@ -130,12 +131,12 @@ export function measureLabel(measure) {
             label = `${measure.upper} - ${measure.lower} + 1`;
             break;
         case "length":
-            label = `LONG(${measure.array}) - ${measure.index}`;
+            label = `${lengthSymbol(measure.array)} - ${measure.index}`;
             break;
         case "growth": {
             const bound = measure.boundArray == null
                 ? measure.bound
-                : `LONG(${measure.boundArray})`;
+                : lengthSymbol(measure.boundArray);
 
             label = `(${bound} + 1)/(${measure.index} + 1)`;
             break;

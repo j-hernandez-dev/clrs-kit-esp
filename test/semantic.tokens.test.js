@@ -15,10 +15,10 @@ import {
 
 const VALID_SOURCE = [
     "PROCESA(A[], limite)",
-    "    total = LONG(A)",
+    "    total = Longitud(A)",
     "    total = total + limite",
     "    retornar total",
-    "PRINCIPAL()",
+    "Principal()",
     "    datos[0] = 1",
     "    resultado = PROCESA(datos, 2)"
 ].join("\n");
@@ -53,7 +53,7 @@ test("clasifica bindings, declaraciones, escrituras y biblioteca", () => {
         tokens,
         "A",
         2,
-        18,
+        22,
         SemanticTokenType.PARAMETER,
         []
     );
@@ -81,7 +81,7 @@ test("clasifica bindings, declaraciones, escrituras y biblioteca", () => {
     );
     assertToken(
         tokens,
-        "LONG",
+        "Longitud",
         2,
         13,
         SemanticTokenType.FUNCTION,
@@ -132,12 +132,12 @@ test("mantiene tokens tolerantes durante una llamada incompleta", () => {
     const sourceCode = [
         "PROCESA(A[], limite)",
         "    retornar limite",
-        "PRINCIPAL()",
+        "Principal()",
         "    datos[0] = 1",
         "    resultado = PROCESA(datos, ",
-        "    escribir \"PROCESA datos LONG\"",
+        "    escribir \"PROCESA datos Longitud\"",
         "    // PROCESA(datos)",
-        "    longitud = LONG(datos"
+        "    longitud = Longitud(datos"
     ].join("\n");
     const snapshot = analyze(sourceCode);
     const tokens =
@@ -180,7 +180,7 @@ test("mantiene tokens tolerantes durante una llamada incompleta", () => {
     );
     assertToken(
         tokens,
-        "LONG",
+        "Longitud",
         8,
         16,
         SemanticTokenType.FUNCTION,
@@ -210,16 +210,16 @@ test("mantiene tokens tolerantes durante una llamada incompleta", () => {
 
 test("una función local con nombre estándar no se marca como biblioteca", () => {
     const sourceCode = [
-        "LONG(x)",
+        "Longitud(x)",
         "    retornar x",
-        "PRINCIPAL()",
-        "    resultado = LONG(1)"
+        "Principal()",
+        "    resultado = Longitud(1)"
     ].join("\n");
     const tokens =
         createTokens(sourceCode);
     const call = tokens.find(
         token =>
-            token.name === "LONG" &&
+            token.name === "Longitud" &&
             token.location.startLine ===
                 4
     );
@@ -237,7 +237,7 @@ test("clasifica variables y llamadas dentro de arreglos literales", () => {
         "base = 2",
         "DUPLICA(valor)",
         "    retornar valor * 2",
-        "PRINCIPAL()",
+        "Principal()",
         "    datos = [base, DUPLICA(base), [base]]"
     ].join("\n");
     const tokens = createTokens(sourceCode);

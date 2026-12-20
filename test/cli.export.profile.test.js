@@ -10,14 +10,14 @@ import { CompilationService } from "../src/compiler/services/CompilationService.
 import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 
 const cliSource = [
-    "PRINCIPAL()",
-    "    escribir \"VENTANA BOTON node-gtk Gtk\""
+    "Principal()",
+    "    escribir \"Ventana Boton node-gtk Gtk\""
 ].join("\n");
 const guiSource = [
     "ventana = \"principal\"",
-    "PRINCIPAL()",
-    "    VENTANA(ventana, \"Perfil GUI\")",
-    "    MOSTRAR(ventana)"
+    "Principal()",
+    "    Ventana(ventana, \"Perfil GUI\")",
+    "    Mostrar(ventana)"
 ].join("\n");
 
 test("perfil de exportación: clasifica sólo desde la decisión semántica", () => {

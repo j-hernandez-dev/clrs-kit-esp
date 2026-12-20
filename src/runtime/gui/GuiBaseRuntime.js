@@ -1,3 +1,4 @@
+import { GuiFunctionName } from "../../standard-library/LibraryNames.js";
 /** Autocontenida: se serializa, no captura módulos ni carga GTK en el Extension Host. */
 export async function createGuiBaseRuntime(binding, options, contract) {
     const { GUI_COMPONENTS, GuiContractError, assertGuiArgumentDomains, assertGuiNewIdentifier,
@@ -41,7 +42,7 @@ export async function createGuiBaseRuntime(binding, options, contract) {
     };
     const reportFailure = error => {
         failure ??= error;
-        // Desbloquear un PRINCIPAL que estuviera esperando un diálogo cuando
+        // Desbloquear un Principal que estuviera esperando un diálogo cuando
         // falla otro callback. El primer error conserva su ubicación y prioridad.
         try { dialogs?.cancelAll(); } catch { /* Se conserva el error original. */ }
         checkIdle();
@@ -244,7 +245,7 @@ export async function createGuiBaseRuntime(binding, options, contract) {
     };
     const contain = (name, parent, args) => {
         const child = get(args[1]);
-        if (name === "QUITAR") {
+        if (name === GuiFunctionName.REMOVE_CHILD) {
             if (child.parent !== parent.id) { fail("CLRS_GUI_CHILD_NOT_FOUND"); }
             if (GUI_COMPONENTS[parent.type].containment === "single") { parent.native.setChild(null); }
             else if (parent.type === "ListBox") { controls.detachListChild(parent, child); }
@@ -262,9 +263,9 @@ export async function createGuiBaseRuntime(binding, options, contract) {
         for (let ancestor = parent; ancestor; ancestor = ancestor.parent === null ? null : get(ancestor.parent)) {
             if (ancestor === child) { fail("CLRS_GUI_PARENT_CONFLICT"); }
         }
-        if (name === "CONTENER") { parent.native.setChild(child.native); }
-        else if (name === "ANEXAR") { parent.native.append(child.native); }
-        else if (name === "PREPONER") { parent.native.prepend(child.native); }
+        if (name === GuiFunctionName.CONTAIN) { parent.native.setChild(child.native); }
+        else if (name === GuiFunctionName.APPEND_CHILD) { parent.native.append(child.native); }
+        else if (name === GuiFunctionName.PREPEND_CHILD) { parent.native.prepend(child.native); }
         else {
             const position = args.slice(2).map(nativeInteger);
             nativeInteger(position[0] + position[2]); nativeInteger(position[1] + position[3]);
@@ -298,10 +299,10 @@ export async function createGuiBaseRuntime(binding, options, contract) {
             return;
         }
         if (definition.kind === "theme") {
-            if (name === "OBTENER_TEMA") { return settings().gtkThemeName; }
-            if (name === "OBTENER_MODO_TEMA") { return themeMode; }
+            if (name === GuiFunctionName.GET_THEME) { return settings().gtkThemeName; }
+            if (name === GuiFunctionName.GET_THEME_MODE) { return themeMode; }
             rememberTheme();
-            if (name === "ESTABLECER_TEMA") { settings().gtkThemeName = args[0]; }
+            if (name === GuiFunctionName.SET_THEME) { settings().gtkThemeName = args[0]; }
             else {
                 settings().gtkApplicationPreferDarkTheme = args[0] === "sistema" ? themeBaseline.dark : args[0] === "oscuro";
                 themeMode = args[0];
@@ -309,25 +310,25 @@ export async function createGuiBaseRuntime(binding, options, contract) {
             return;
         }
         const record = get(args[0]);
-        if (name === "ESTABLECER" || name === "OBTENER") { return property(record, args[1], args[2], name === "ESTABLECER"); }
-        if (name === "CONECTAR") {
+        if (name === GuiFunctionName.SET || name === GuiFunctionName.GET) { return property(record, args[1], args[2], name === GuiFunctionName.SET); }
+        if (name === GuiFunctionName.CONNECT) {
             events.connect(record, args[1], args[2], requireGuiEvent(record.type, args[1]));
             return;
         }
         requireGuiAction(record.type, name);
         const dialogResult = dialogs.action(record, name, args);
         if (dialogResult) { return dialogResult.value; }
-        if (["CONTENER", "QUITAR", "ANEXAR", "PREPONER", "COLOCAR"].includes(name)) { return contain(name, record, args); }
+        if ([GuiFunctionName.CONTAIN, GuiFunctionName.REMOVE_CHILD, GuiFunctionName.APPEND_CHILD, GuiFunctionName.PREPEND_CHILD, GuiFunctionName.PLACE].includes(name)) { return contain(name, record, args); }
         if (controls.action(record, name, args)) { return; }
         switch (name) {
-            case "MOSTRAR": if (GUI_COMPONENTS[record.type].toplevel) { record.native.present(); } else { record.native.show(); } return;
-            case "OCULTAR": record.native.hide(); return;
-            case "ENFOCAR": return record.native.grabFocus();
-            case "CERRAR": record.native.close(); sweepWindows(); return;
-            case "MAXIMIZAR": record.native.maximize(); return;
-            case "MINIMIZAR": record.native.minimize(); return;
-            case "PANTALLA_COMPLETA": record.native.fullscreen(); return;
-            case "RESTAURAR": record.native.unfullscreen(); record.native.unmaximize(); record.native.unminimize(); return;
+            case GuiFunctionName.SHOW: if (GUI_COMPONENTS[record.type].toplevel) { record.native.present(); } else { record.native.show(); } return;
+            case GuiFunctionName.HIDE: record.native.hide(); return;
+            case GuiFunctionName.FOCUS: return record.native.grabFocus();
+            case GuiFunctionName.CLOSE: record.native.close(); sweepWindows(); return;
+            case GuiFunctionName.MAXIMIZE: record.native.maximize(); return;
+            case GuiFunctionName.MINIMIZE: record.native.minimize(); return;
+            case GuiFunctionName.FULLSCREEN: record.native.fullscreen(); return;
+            case GuiFunctionName.RESTORE: record.native.unfullscreen(); record.native.unmaximize(); record.native.unminimize(); return;
             default: fail("CLRS_GUI_RUNTIME_UNSUPPORTED");
         }
     };

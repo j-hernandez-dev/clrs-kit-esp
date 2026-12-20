@@ -13,7 +13,7 @@ import {
 
 test("cambia la asignación inequívoca de una condición por igualdad", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    edad = 18",
         "    si edad = 18",
         "        escribir edad"
@@ -59,7 +59,7 @@ test("cambia la asignación inequívoca de una condición por igualdad", () => {
 
 test("corrige conjuntamente varias asignaciones de la misma condición", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    a = 1",
         "    b = 2",
         "    mientras a = 1 y b = 2",
@@ -91,7 +91,7 @@ test("corrige conjuntamente varias asignaciones de la misma condición", () => {
 
 test("admite condiciones de sino si y conserva cadenas y comentarios", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    valor = 1",
         "    si valor == 0",
         "        escribir \"=\"",
@@ -114,7 +114,7 @@ test("admite condiciones de sino si y conserva cadenas y comentarios", () => {
 
 test("no altera asignaciones válidas ni inicializadores para", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    total = 0",
         "    para i = 1 hasta 3",
         "        total = total + i"
@@ -137,7 +137,7 @@ test("no altera asignaciones válidas ni inicializadores para", () => {
 
 test("rechaza condiciones incompletas aunque contengan el operador", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    si valor =",
         "        escribir valor"
     ].join("\n");
@@ -147,7 +147,7 @@ test("rechaza condiciones incompletas aunque contengan el operador", () => {
 
 test("no actúa sin el código, fase y ubicación diagnóstica correspondientes", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    si valor = 1",
         "        escribir valor"
     ].join("\n");
@@ -195,7 +195,7 @@ test("no actúa sin el código, fase y ubicación diagnóstica correspondientes"
 
 test("el plan y todas sus ediciones permanecen inmutables", () => {
     const result = plan([
-        "PRINCIPAL()",
+        "Principal()",
         "    si dato = 1",
         "        escribir dato"
     ].join("\n"));

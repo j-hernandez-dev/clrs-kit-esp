@@ -866,7 +866,7 @@ function createAlgorithmsCatalog() {
         examples: Object.freeze([Object.freeze({
             title: "Secuencia",
             language: "clrs",
-            content: "PRINCIPAL()\n    escribir 1",
+            content: "Principal()\n    escribir 1",
             explanation: null
         })]),
         introducedKnowledge: Object.freeze([

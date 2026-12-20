@@ -5,6 +5,7 @@ import { createUnknownOrder } from "./AsymptoticOrder.js";
 import { asymptoticOrderVariables } from "./AsymptoticOrderComposer.js";
 import { lengthArray } from "../recurrence/AffineExpression.js";
 import { indexGrowthExpression } from "../recurrence/IndexGrowthMeasure.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 function expressionUsesAnySymbol(
     expression,
@@ -196,7 +197,7 @@ function measureCostExpression(measure) {
         const symbol =
             array == null
                 ? Cost.symbol(name)
-                : Cost.call("LONG", [Cost.symbol(array)]);
+                : Cost.call(S.LENGTH, [Cost.symbol(array)]);
 
         terms.push(
             coefficient === 1
@@ -242,7 +243,7 @@ export function buildOrderReplacements(
     const missing = new Set(
         instantiation.missing
     );
-    // LONG(?) no es una dimensión nueva: si una medida exigida por el
+    // Longitud(?) no es una dimensión nueva: si una medida exigida por el
     // resumen perdió su argumento (p. ej. una fila mutable), no se conoce.
     const unresolved = new Set(bindings.filter(binding =>
         binding.expression?.kind === CostExpressionKind.UNKNOWN

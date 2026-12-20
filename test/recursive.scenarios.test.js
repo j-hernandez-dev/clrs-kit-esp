@@ -16,7 +16,7 @@ const RECURSIVE_SEARCH = [
     "BUSCA(A[], x, p, r)",
     "    si p > r",
     "        retornar -1",
-    "    q = PISO((p + r) / 2)",
+    "    q = Piso((p + r) / 2)",
     "    si A[q] == x",
     "        retornar q",
     "    si A[q] < x",
@@ -47,7 +47,7 @@ test("una única llamada recursiva en todos los caminos fija el mejor caso", () 
         "POTENCIA(x, n)",
         "    si n == 0",
         "        retornar 1",
-        "    z = POTENCIA(x, PISO(n / 2))",
+        "    z = POTENCIA(x, Piso(n / 2))",
         "    si n % 2 == 0",
         "        retornar z * z",
         "    retornar x * z * z"
@@ -117,7 +117,7 @@ test("las recursiones sin salida controlable no afirman un mejor caso", () => {
             "F(A[], p, r)",
             "    si p >= r",
             "        retornar 0",
-            "    q = PISO((p + r) / 2)",
+            "    q = Piso((p + r) / 2)",
             "    si A[q] == 7",
             "        retornar 1",
             "    retornar F(A, p, q) + F(A, q + 1, r)"

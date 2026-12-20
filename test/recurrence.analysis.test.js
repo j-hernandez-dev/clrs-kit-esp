@@ -96,7 +96,7 @@ test("infiere el tamaño de subarreglos mediante límites simbólicos", () => {
         analyzeFunction([
             "MERGE_SORT(A, p, r)",
             "    si p < r",
-            "        q = PISO((p + r) / 2)",
+            "        q = Piso((p + r) / 2)",
             "        MERGE_SORT(A, p, q)",
             "        MERGE_SORT(A, q + 1, r)",
             "        para i = p hasta r",
@@ -391,11 +391,11 @@ test("resuelve reducciones recursivas por potencia y propaga log log", () => {
     const report = analyzeSource([
         "RAIZ_RECURSIVA(n)",
         "    si n > 1",
-        "        retornar RAIZ_RECURSIVA(RAIZ(n))",
+        "        retornar RAIZ_RECURSIVA(RaizCuadrada(n))",
         "    retornar 0",
         "DOBLE_RAIZ(n)",
         "    si n > 1",
-        "        retornar DOBLE_RAIZ(RAIZ(n)) + DOBLE_RAIZ(RAIZ(n))",
+        "        retornar DOBLE_RAIZ(RaizCuadrada(n)) + DOBLE_RAIZ(RaizCuadrada(n))",
         "    retornar 0",
         "POTENCIA_EXPLICITA(n)",
         "    si n > 1",

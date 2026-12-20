@@ -18,7 +18,7 @@ import { SemanticTokenService } from "../src/language/intelligence/SemanticToken
 import { collectBrokerStaticAstEvidence } from "../src/broker95/submission/BrokerStaticEvidenceCollector.js";
 
 const SOURCE = [
-    "PRINCIPAL()",
+    "Principal()",
     "    ausencia = NULO",
     "    valores = [1, NULO, [NULO]]",
     "    si ausencia == NULO",

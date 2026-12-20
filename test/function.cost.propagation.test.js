@@ -155,7 +155,7 @@ test("propaga argumentos reales a través de varias funciones", () => {
         "AUXILIAR(q)",
         "    RECORRE(q^2)",
         "USA(A)",
-        "    AUXILIAR(LONG(A))"
+        "    AUXILIAR(Longitud(A))"
     ]);
     const [recorre, auxiliar, usa] =
         report.statementsCost;
@@ -259,13 +259,13 @@ test("compone la medida de intervalo de una recurrencia", () => {
     const report = analyze([
         "MERGE_SORT(A, p, r)",
         "    si p < r",
-        "        q = PISO((p + r) / 2)",
+        "        q = Piso((p + r) / 2)",
         "        MERGE_SORT(A, p, q)",
         "        MERGE_SORT(A, q + 1, r)",
         "        para i = p hasta r",
         "            escribir A[i]",
         "USA(A)",
-        "    MERGE_SORT(A, 0, LONG(A) - 1)"
+        "    MERGE_SORT(A, 0, Longitud(A) - 1)"
     ]);
 
     assert.equal(
@@ -405,10 +405,10 @@ test("compone logaritmos iterados sobre argumentos logaritmicos", () => {
     const report = analyze([
         "RAIZ_RECURSIVA(n)",
         "    si n > 1",
-        "        retornar RAIZ_RECURSIVA(RAIZ(n))",
+        "        retornar RAIZ_RECURSIVA(RaizCuadrada(n))",
         "    retornar 0",
         "USA(m)",
-        "    retornar RAIZ_RECURSIVA(LOG2(m))"
+        "    retornar RAIZ_RECURSIVA(Logaritmo2(m))"
     ]);
 
     assert.equal(
@@ -427,7 +427,7 @@ test("reutiliza el resumen semantico sin reutilizar la instanciacion", () => {
         "    para i = 0 hasta x - 1",
         "        escribir i",
         "USA(A)",
-        "    RECORRE(LONG(A))",
+        "    RECORRE(Longitud(A))",
         "OTRA(m)",
         "    RECORRE(m^2)"
     ]);

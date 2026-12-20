@@ -2,6 +2,7 @@ import { GUI_DOMAINS, getGuiOwnEntry } from "./GuiContract.js";
 import { getGuiComponentDefinition } from "./GuiComponentCatalog.js";
 import { GUI_FUNCTION_DEFINITIONS } from "./GuiFunctionCatalog.js";
 import { GuiContractError } from "./GuiErrors.js";
+import { GuiFunctionName } from "../LibraryNames.js";
 
 /** Validación pura del dominio, sin GTK, coerciones ni consultas al registro. */
 export function isGuiValueInDomain(value, domain, { isFunctionReference = () => false } = {}) {
@@ -126,8 +127,8 @@ export function assertGuiArgumentDomains(name, args, options) {
         if (!Object.hasOwn(args, index) || !isGuiValueInDomain(args[index], parameter.domain, options)) {
             const code = parameter.domain.role === "component-id" ? "CLRS_GUI_INVALID_ID"
                 : parameter.domain.role === "resolved-clrs-function" ? "CLRS_GUI_INVALID_CALLBACK"
-                : name === "ESTABLECER_TEMA" ? "CLRS_GUI_INVALID_THEME_NAME"
-                : name === "ESTABLECER_MODO_TEMA" ? "CLRS_GUI_INVALID_THEME_MODE"
+                : name === GuiFunctionName.SET_THEME ? "CLRS_GUI_INVALID_THEME_NAME"
+                : name === GuiFunctionName.SET_THEME_MODE ? "CLRS_GUI_INVALID_THEME_MODE"
                 : "CLRS_GUI_INVALID_ARGUMENT";
             throw new GuiContractError(code);
         }

@@ -6,13 +6,14 @@ import { comparisonFor, unwrapGroup } from "../ir/SemanticExpression.js";
 import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
 import { collectWrittenNames } from "./LoopControlVariables.js";
 import { stateFacts } from "./StateSpaceFacts.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 const id = node => unwrapGroup(node)?.type === T.IDENTIFIER ? unwrapGroup(node).name : null;
 const literal = node => unwrapGroup(node)?.type === T.NUMBER_LITERAL ? unwrapGroup(node).value : null;
-const length = value => Cost.call("LONG", [value]);
+const length = value => Cost.call(S.LENGTH, [value]);
 
 // Una escritura de celda no cambia el ancho si el para la mantiene
-// estrictamente dentro de ESA fila. No vale LONG(M[0]) para M[i][j].
+// estrictamente dentro de ESA fila. No vale Longitud(M[0]) para M[i][j].
 function boundedCell(target, loop, matrices) {
     if (loop?.type !== T.FOR_STATEMENT || target.indexes.length !== 2 ||
         !matrices.has(target.identifier.name)) return false;
@@ -27,13 +28,13 @@ function boundedCell(target, loop, matrices) {
         end.operator !== "-" || literal(end.right) !== 1) return false;
     const call = unwrapGroup(end.left);
     const arg = unwrapGroup(call?.arguments?.[0]);
-    return call?.identifier?.name === "LONG" && arg?.type === T.ACCESS &&
+    return call?.identifier?.name === S.LENGTH && arg?.type === T.ACCESS &&
         arg.identifier.name === target.identifier.name && arg.indexes.length === 1 &&
         id(arg.indexes[0]) === row;
 }
 
 // Sólo conservar formas que no pueden cambiar, ni siquiera por una fila
-// compartida o por COPIA (superficial). Ante un escape sin contrato, dejar
+// compartida o por Copiar (superficial). Ante un escape sin contrato, dejar
 // que el análisis normal de efectos decida; no suponer que no hay alias.
 function stableBindings(body, matrices, readOnly, localTables) {
     const writes = new Map();
@@ -70,7 +71,7 @@ function loopIndex(loop) {
 
 function shapeOf(node, shapes, indices, sites, projections) {
     if (node.type === T.IDENTIFIER) return shapes.get(node.name);
-    if (node.type === T.FUNCTION_CALL && node.identifier.name === "COPIA") {
+    if (node.type === T.FUNCTION_CALL && node.identifier.name === S.COPY) {
         return sites.get(node.arguments[0]);
     }
     if (node.type === T.ARRAY_EXPRESSION) {

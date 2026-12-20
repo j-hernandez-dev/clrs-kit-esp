@@ -1,2 +1,2 @@
-PRINCIPAL()
+Principal()
     escribir "Hola desde un proyecto CLI"

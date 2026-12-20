@@ -21,7 +21,7 @@ test("acepta APIs nombradas, dependencias del área, paquetes aprobados y recurs
         "src/compiler/Runner.js": 'import "node:child_process"; export const run = () => null;',
         "src/api/shared/language.js": 'export { parse } from "../../language/Parse.js";',
         "src/api/shared/standard-library.js": 'export { names } from "../../standard-library/Catalog.js";',
-        "src/standard-library/Catalog.js": 'export const names = ["LONG"];',
+        "src/standard-library/Catalog.js": 'export const names = ["Longitud"];',
         "src/language/Parse.js": 'import "../lexer/Scan.js"; export const parse = () => null;',
         "src/lexer/Scan.js": 'import "chevrotain";',
         "frontend/src/main.jsx": [
@@ -115,7 +115,7 @@ test("el catálogo y el núcleo no pueden llegar a implementaciones de ejecució
         "src/api/shared/standard-library.js": 'export { names } from "../../standard-library/Catalog.js";',
         "src/standard-library/Catalog.js": 'export { names } from "./gui/Definitions.js";',
         "src/standard-library/gui/Definitions.js": 'export { names } from "../../runtime/gui/PureImplementation.js";',
-        "src/runtime/gui/PureImplementation.js": 'export const names = ["VENTANA"];',
+        "src/runtime/gui/PureImplementation.js": 'export const names = ["Ventana"];',
         "src/semantic/Analyzer.js": 'import "../errors/Diagnostic.js";',
         "src/errors/Diagnostic.js": 'import "../application/Logic.js";',
         "src/application/Logic.js": 'import "../compiler/PureBuilder.js";',

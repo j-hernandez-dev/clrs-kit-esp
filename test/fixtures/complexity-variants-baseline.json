@@ -113,7 +113,7 @@
         "classification": "theta"
       }
     },
-    "matrix-sum--dimensiones-con-long-de-la-matriz-y-de-cada-fila": {
+    "matrix-sum--dimensiones-con-longitud-de-la-matriz-y-de-cada-fila": {
       "best": {
         "outcome": "exact",
         "notation": "O(n + m)",

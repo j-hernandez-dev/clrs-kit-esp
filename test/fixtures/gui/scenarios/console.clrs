@@ -1,3 +1,3 @@
-PRINCIPAL()
+Principal()
     datos = [1, 2, 3]
-    escribir LONG(datos)
+    escribir Longitud(datos)

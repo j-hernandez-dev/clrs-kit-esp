@@ -39,7 +39,7 @@ test("las rutas rápidas conservan el signo, la validación y la inmutabilidad d
     assert.strictEqual(Cost.constant(1), Cost.constant(1));
     assert.ok(Object.is(Cost.constant(-0).value, -0));
     const input = [N];
-    const call = Cost.call("LONG", input);
+    const call = Cost.call("Longitud", input);
     const product = Cost.product(input);
     const sum = Cost.sum(input);
     input[0] = C;
@@ -284,7 +284,7 @@ test("la forma canónica estructural no expande productos sobre sumas", () => {
 
 test("las sustituciones de biblioteca ofrecen modelo y fachada textual", () => {
     const medianCost =
-        costSubstitution("MED");
+        costSubstitution("Mediana");
 
     assert.equal(
         medianCost.kind,
@@ -297,7 +297,7 @@ test("las sustituciones de biblioteca ofrecen modelo y fachada textual", () => {
         "(n log n)"
     );
     assert.equal(
-        substitution("MED"),
+        substitution("Mediana"),
         "(n log n)"
     );
     assert.equal(
@@ -469,13 +469,13 @@ test("el visitante estructura costos de biblioteca con la medida del parámetro 
     const [functionNode] =
         analyzeAndFlatten([
             "PROCESA(datos)",
-            "    x = MED(datos)",
-            "    escribir VAR(datos), ORDENA(datos), ABS(x)"
+            "    x = Mediana(datos)",
+            "    escribir Varianza(datos), Ordenar(datos), Absoluto(x)"
         ].join("\n"));
 
     assert.equal(
         functionNode.expression,
-        "TPROCESA(datos) = c + (LONG(datos) log LONG(datos)) + c + (2LONG(datos)) + (LONG(datos) log LONG(datos)) + c"
+        "TPROCESA(datos) = c + (Longitud(datos) log Longitud(datos)) + c + (2Longitud(datos)) + (Longitud(datos) log Longitud(datos)) + c"
     );
     assert.equal(
         functionNode.costExpression.kind,

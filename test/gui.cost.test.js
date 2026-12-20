@@ -32,97 +32,97 @@ test("GUI costos: 61 modelos canónicos, 24 componentes y ninguna dependencia na
     }
     assert.equal(costSubstitution("VIDEO"), null);
     assert.equal(costSubstitution("VOLUMEN_GUI"), null);
-    const volumeFactories = new Set(["VENTANA", "VENTANA_APLICACION", "ETIQUETA", "BOTON", "CASILLA",
-        "BOTON_ALTERNABLE", "BOTON_ENLACE", "LISTA_DESPLEGABLE", "VISTA_COLUMNAS", "DIALOGO_ALERTA"]);
+    const volumeFactories = new Set(["Ventana", "VentanaAplicacion", "Etiqueta", "Boton", "Casilla",
+        "BotonAlternable", "BotonEnlace", "ListaDesplegable", "VistaColumnas", "DialogoAlerta"]);
     for (const component of Object.values(GUI_COMPONENTS)) {
         const name = component.factory.name;
         assert.equal(GUI_FUNCTION_DEFINITIONS[name].cost.kind,
-            name === "IMAGEN" ? "external" : volumeFactories.has(name) ? "volume" : "constant", name);
+            name === "Imagen" ? "external" : volumeFactories.has(name) ? "volume" : "constant", name);
     }
 });
 
 test("GUI costos: constantes, contenido literal y volumen de parámetros", () => {
-    assert.equal(notation(single('ENTRADA("e")\nESTABLECER("e", "visible", Verdadero)')), "O(1)");
-    assert.equal(notation(single('ETIQUETA("e", "Hola")')), "O(1)");
-    assert.equal(notation(single('LISTA_DESPLEGABLE("e", ["uno", "dos"])')), "O(1)");
-    assert.equal(notation(single('ETIQUETA("e", texto)', "texto")), "O(n)");
-    assert.equal(notation(single('LISTA_DESPLEGABLE("e", opciones)', "opciones")), "O(n)");
-    assert.equal(notation(single('ANEXAR_FILA("tabla", fila)', "fila")), "O(n)");
-    assert.equal(notation(single('ANEXAR_FILA("tabla", [-1, 0, 1])')), "O(1)");
+    assert.equal(notation(single('Entrada("e")\nEstablecer("e", "visible", Verdadero)')), "O(1)");
+    assert.equal(notation(single('Etiqueta("e", "Hola")')), "O(1)");
+    assert.equal(notation(single('ListaDesplegable("e", ["uno", "dos"])')), "O(1)");
+    assert.equal(notation(single('Etiqueta("e", texto)', "texto")), "O(n)");
+    assert.equal(notation(single('ListaDesplegable("e", opciones)', "opciones")), "O(n)");
+    assert.equal(notation(single('AnexarFila("tabla", fila)', "fila")), "O(n)");
+    assert.equal(notation(single('AnexarFila("tabla", [-1, 0, 1])')), "O(1)");
 });
 
 test("GUI costos: volumen incluye dimensiones interiores y cadenas, no sólo la longitud exterior", () => {
-    const source = 'F(texto)\n    G([[texto, ["abcd", "*.png"]]])\nG(filtros)\n    DIALOGO_ARCHIVO("f")\n    ESTABLECER("f", "filtros", filtros)';
-    const ast = parseSource('F()\n    ANEXAR_FILA("t", [1, "abcd", NULO])').ast;
+    const source = 'F(texto)\n    G([[texto, ["abcd", "*.png"]]])\nG(filtros)\n    DialogoArchivo("f")\n    Establecer("f", "filtros", filtros)';
+    const ast = parseSource('F()\n    AnexarFila("t", [1, "abcd", NULO])').ast;
     const record = analyzeGuiCosts(ast).calls[0];
     assert.equal(record.expression.terms[1].kind, "sum");
     const text = JSON.stringify(record.expression);
     assert.match(text, /"value":5/);
-    assert.equal(notation(analyze('F()\n    ANEXAR_FILA("t", [1, "abcd", NULO])')), "O(1)");
+    assert.equal(notation(analyze('F()\n    AnexarFila("t", [1, "abcd", NULO])')), "O(1)");
     const nested = analyze(source).statementsCost[0].costExpression;
     assert.match(JSON.stringify(nested), /dato GUI/);
     assert.match(JSON.stringify(nested), /volumen GUI/);
 });
 
 test("GUI costos: ciclos y ramas conservan escenarios y composición", () => {
-    const report = single('para i = 1 hasta n\n    ANEXAR_FILA("tabla", fila)', "n, fila");
+    const report = single('para i = 1 hasta n\n    AnexarFila("tabla", fila)', "n, fila");
     assert.match(notation(report), /O\((?:m n|n m|m\*n|n\*m)\)/);
-    const branch = single('si usar\n    ETIQUETA("e", texto)\nsino\n    ENTRADA("e")', "usar, texto");
+    const branch = single('si usar\n    Etiqueta("e", texto)\nsino\n    Entrada("e")', "usar, texto");
     assert.equal(formatOrder(branch.statementsCost[0].scenarioAsymptoticAnalysis.best.order), "O(1)");
     assert.equal(notation(branch), "O(n)");
 });
 
 test("GUI costos: estado, propiedades dinámicas e imagen no se inventan como constantes", () => {
-    for (const body of ['OBTENER("e", "texto")', 'ESTABLECER("e", propiedad, valor)',
-        'ESTABLECER("t", "datos", filas)', 'QUITAR_FILA("t", 0)', 'LIMPIAR_FILAS("t")',
-        'CONTENER("v", "e")', 'CERRAR("v")', 'IMAGEN("i", "foto.png")']) {
+    for (const body of ['Obtener("e", "texto")', 'Establecer("e", propiedad, valor)',
+        'Establecer("t", "datos", filas)', 'QuitarFila("t", 0)', 'LimpiarFilas("t")',
+        'Contener("v", "e")', 'Cerrar("v")', 'Imagen("i", "foto.png")']) {
         const report = single(body, "propiedad, valor, filas");
         assert.equal(notation(report), "O(?)", body);
         const rendered = JSON.stringify(new ComplexityReportBuilder().build(report));
-        assert.doesNotMatch(rendered, /No se encontró una función de costo para T(?:OBTENER|ESTABLECER|IMAGEN|CERRAR)/);
+        assert.doesNotMatch(rendered, /No se encontró una función de costo para T(?:Obtener|Establecer|Imagen|Cerrar)/);
         assert.match(rendered, /GUI:/);
     }
 });
 
 test("GUI costos: espera humana excluida y callbacks analizados por invocación", () => {
-    const report = analyze('EVENTO(id)\n    para i = 1 hasta 10\n        escribir i\nPRINCIPAL()\n    BOTON("b", "OK")\n    CONECTAR("b", "clic", EVENTO)');
+    const report = analyze('EVENTO(id)\n    para i = 1 hasta 10\n        escribir i\nPrincipal()\n    Boton("b", "OK")\n    Conectar("b", "clic", EVENTO)');
     assert.equal(notation(report, 1), "O(1)");
     assert.doesNotMatch(JSON.stringify(report.statementsCost[1].costExpression), /TEVENTO/);
-    const dialog = single('ABRIR_ARCHIVOS("f", NULO)');
+    const dialog = single('AbrirArchivos("f", NULO)');
     const view = new ComplexityReportBuilder().build(dialog);
     assert.equal(notation(dialog), "O(?)");
     assert.ok(view.functions[0].assumptions.some(a => a.includes("espera humana")));
     assert.match(JSON.stringify(view), /no lee los archivos/);
-    const asyncCallback = analyze('EVENTO(id)\n    ABRIR_ARCHIVO("f", NULO)\nPRINCIPAL()\n    DIALOGO_ARCHIVO("f")\n    BOTON("b", "OK")\n    CONECTAR("b", "clic", EVENTO)');
+    const asyncCallback = analyze('EVENTO(id)\n    AbrirArchivo("f", NULO)\nPrincipal()\n    DialogoArchivo("f")\n    Boton("b", "OK")\n    Conectar("b", "clic", EVENTO)');
     assert.equal(notation(asyncCallback), "O(?)", "El callback se analiza por separado");
     assert.equal(notation(asyncCallback, 1), "O(1)", "Registrar no suma el cuerpo ni la espera del callback");
 });
 
 test("GUI costos: respeta funciones homónimas y la medida interna no es una función del lenguaje", () => {
-    const report = analyze('ETIQUETA(n)\n    para i = 1 hasta n\n        escribir i\nUSA(n)\n    ETIQUETA(n)');
+    const report = analyze('Etiqueta(n)\n    para i = 1 hasta n\n        escribir i\nUSA(n)\n    Etiqueta(n)');
     assert.equal(report.guiCostModel, undefined);
     assert.equal(notation(report, 1), "O(n)");
     assert.equal(new AsymptoticClassifier().classify(Cost.call("VOLUMEN_GUI", [Cost.symbol("n")])).known, false);
 });
 
 test("GUI costos: no reutiliza una medida de entrada después de mutaciones o alias", () => {
-    const mutated = single('AGREGA(opciones, "otra")\nLISTA_DESPLEGABLE("e", opciones)', "opciones");
+    const mutated = single('Agregar(opciones, "otra")\nListaDesplegable("e", opciones)', "opciones");
     assert.equal(notation(mutated), "O(?)");
-    const local = single('texto = "hola"\nETIQUETA("e", texto)');
+    const local = single('texto = "hola"\nEtiqueta("e", texto)');
     assert.equal(notation(local), "O(1)");
 });
 
 test("GUI costos: compone parámetros, literales y volúmenes a través de funciones", () => {
     for (const [argument, expected] of [['["a", "b"]', "O(1)"], ['[texto, texto]', "O(n)"],
-        ['opciones', "O(n)"], ['MAYUS(texto)', "O(?)"], ['desconocido', "O(?)"]]) {
-        const report = analyze(`F(opciones)\n    LISTA_DESPLEGABLE("e", opciones)\nG(texto, opciones)\n    F(${argument})`);
+        ['opciones', "O(n)"], ['AMayusculas(texto)', "O(?)"], ['desconocido', "O(?)"]]) {
+        const report = analyze(`F(opciones)\n    ListaDesplegable("e", opciones)\nG(texto, opciones)\n    F(${argument})`);
         assert.equal(notation(report, 1), expected, argument);
     }
-    const forwarded = analyze('F(texto)\n    ETIQUETA("e", texto)\nG(texto)\n    F(texto)\nH()\n    G("hola")');
+    const forwarded = analyze('F(texto)\n    Etiqueta("e", texto)\nG(texto)\n    F(texto)\nH()\n    G("hola")');
     assert.equal(notation(forwarded, 1), "O(n)");
     assert.equal(notation(forwarded, 2), "O(1)");
-    const lengths = analyze('F(opciones)\n    LISTA_DESPLEGABLE("e", opciones)\n    para i = 0 hasta LONG(opciones) - 1\n        MOSTRAR("e")\nG()\n    F(["a", "b"])');
-    assert.equal(notation(lengths, 1), "O(1)", "LONG conserva longitud literal, no inventa otro tamaño libre");
+    const lengths = analyze('F(opciones)\n    ListaDesplegable("e", opciones)\n    para i = 0 hasta Longitud(opciones) - 1\n        Mostrar("e")\nG()\n    F(["a", "b"])');
+    assert.equal(notation(lengths, 1), "O(1)", "Longitud conserva longitud literal, no inventa otro tamaño libre");
 });
 
 test("GUI costos: una medida desconocida no recibe un alias asintótico conocido", () => {
@@ -136,28 +136,28 @@ test("GUI costos: una medida desconocida no recibe un alias asintótico conocido
     assert.equal(new AsymptoticClassifier().classify(data).known, false, "El volumen no convierte datos en un escalar CLRS");
     assert.deepEqual(simplifyCostExpression(Cost.call(GUI_VOLUME_MEASURE, [data])), Cost.constant(9));
     const array = Cost.call(GUI_DATA_VALUE, [Cost.constant(20), Cost.constant(2)]);
-    assert.deepEqual(simplifyCostExpression(Cost.call("LONG", [array])), Cost.constant(2));
-    assert.equal(simplifyCostExpression(Cost.call("LONG", [data])).kind, "unknown", "No sustituye volumen por longitud");
+    assert.deepEqual(simplifyCostExpression(Cost.call("Longitud", [array])), Cost.constant(2));
+    assert.equal(simplifyCostExpression(Cost.call("Longitud", [data])).kind, "unknown", "No sustituye volumen por longitud");
 });
 
 test("GUI costos: recurrencias conservan costo directo y volumen independiente", () => {
-    const scalar = analyze('F(n)\n    si n > 0\n        MOSTRAR("e")\n        F(n - 1)');
+    const scalar = analyze('F(n)\n    si n > 0\n        Mostrar("e")\n        F(n - 1)');
     assert.equal(notation(scalar), "O(n)");
-    const data = analyze('F(n, texto)\n    si n > 0\n        ESTABLECER("e", "texto", texto)\n        F(n - 1, texto)\nG(n)\n    F(n, "hola")');
+    const data = analyze('F(n, texto)\n    si n > 0\n        Establecer("e", "texto", texto)\n        F(n - 1, texto)\nG(n)\n    F(n, "hola")');
     assert.match(notation(data), /O\((?:m n|n m|m\*n|n\*m)\)/);
     assert.equal(notation(data, 1), "O(n)");
 });
 
 test("GUI costos: invalida alias, escrituras, lecturas, ramas y mutación entre funciones", () => {
-    for (const body of ['opciones = ["a"]\notras = opciones\nAGREGA(otras, "b")\nLISTA_DESPLEGABLE("e", opciones)',
-        'texto = "a"\nleer texto\nETIQUETA("e", texto)',
-        'si usar\n    texto = "a"\nETIQUETA("e", texto)',
-        'texto = "a"\ntexto = MAYUS(texto)\nETIQUETA("e", texto)']) {
+    for (const body of ['opciones = ["a"]\notras = opciones\nAgregar(otras, "b")\nListaDesplegable("e", opciones)',
+        'texto = "a"\nleer texto\nEtiqueta("e", texto)',
+        'si usar\n    texto = "a"\nEtiqueta("e", texto)',
+        'texto = "a"\ntexto = AMayusculas(texto)\nEtiqueta("e", texto)']) {
         assert.equal(notation(single(body, "usar")), "O(?)", body);
     }
-    const report = analyze('F(opciones)\n    LISTA_DESPLEGABLE("e", opciones)\nG(opciones)\n    AGREGA(opciones, "otra")\n    F(opciones)');
+    const report = analyze('F(opciones)\n    ListaDesplegable("e", opciones)\nG(opciones)\n    Agregar(opciones, "otra")\n    F(opciones)');
     assert.equal(notation(report, 1), "O(?)");
-    const indirect = analyze('MUTA(opciones)\n    AGREGA(opciones, "otra")\nG(opciones)\n    MUTA(opciones)\n    LISTA_DESPLEGABLE("e", opciones)');
+    const indirect = analyze('MUTA(opciones)\n    Agregar(opciones, "otra")\nG(opciones)\n    MUTA(opciones)\n    ListaDesplegable("e", opciones)');
     assert.equal(notation(indirect, 1), "O(?)");
 });
 
@@ -171,30 +171,30 @@ test("GUI costos: modelos para cada propiedad y resolución local del tipo real"
             }
         }
     }
-    assert.equal(notation(single('ENTRADA("e")\nESTABLECER("e", "texto", texto)', "texto")), "O(n)");
-    assert.equal(notation(single('VENTANA("v", "Título")\nESTABLECER("v", "modal", Verdadero)')), "O(1)");
-    assert.equal(notation(single('DIALOGO_ARCHIVO("v")\nESTABLECER("v", "modal", Verdadero)')), "O(?)");
-    assert.equal(notation(single('CALENDARIO("c")\nESTABLECER("c", "fecha", fecha)', "fecha")), "O(1)");
-    assert.equal(notation(single('LISTA_VISUAL("l")\nESTABLECER("l", "seleccion", seleccion)', "seleccion")), "O(?)");
-    assert.equal(notation(single('ESTABLECER("v", "modal", Verdadero)')), "O(?)", "Sin tipo demostrado no se escoge el más barato");
+    assert.equal(notation(single('Entrada("e")\nEstablecer("e", "texto", texto)', "texto")), "O(n)");
+    assert.equal(notation(single('Ventana("v", "Título")\nEstablecer("v", "modal", Verdadero)')), "O(1)");
+    assert.equal(notation(single('DialogoArchivo("v")\nEstablecer("v", "modal", Verdadero)')), "O(?)");
+    assert.equal(notation(single('Calendario("c")\nEstablecer("c", "fecha", fecha)', "fecha")), "O(1)");
+    assert.equal(notation(single('ListaVisual("l")\nEstablecer("l", "seleccion", seleccion)', "seleccion")), "O(?)");
+    assert.equal(notation(single('Establecer("v", "modal", Verdadero)')), "O(?)", "Sin tipo demostrado no se escoge el más barato");
     for (const property of ["__proto__", "constructor", "toString"]) {
-        assert.equal(notation(single(`ESTABLECER("e", "${property}", 1)`)), "O(?)");
+        assert.equal(notation(single(`Establecer("e", "${property}", 1)`)), "O(?)");
     }
 });
 
 test("GUI costos: registrar eventos de cambio considera su instantánea inicial", () => {
-    const prefix = 'EVENTO(id, texto)\n    escribir texto\nPRINCIPAL()\n    ENTRADA("e")\n';
-    assert.equal(notation(analyze(prefix + '    CONECTAR("e", "cambio", EVENTO)'), 1), "O(?)");
-    assert.equal(notation(analyze(prefix + '    CONECTAR("e", "activar", EVENTO)'), 1), "O(1)");
-    const report = analyze('EVENTO(id)\n    escribir id\nPRINCIPAL(evento)\n    BOTON("b", "OK")\n    CONECTAR("b", evento, EVENTO)');
+    const prefix = 'EVENTO(id, texto)\n    escribir texto\nPrincipal()\n    Entrada("e")\n';
+    assert.equal(notation(analyze(prefix + '    Conectar("e", "cambio", EVENTO)'), 1), "O(?)");
+    assert.equal(notation(analyze(prefix + '    Conectar("e", "activar", EVENTO)'), 1), "O(1)");
+    const report = analyze('EVENTO(id)\n    escribir id\nPrincipal(evento)\n    Boton("b", "OK")\n    Conectar("b", evento, EVENTO)');
     assert.equal(notation(report, 1), "O(?)");
     assert.doesNotMatch(JSON.stringify(report.statementsCost[1].costExpression), /TEVENTO/);
 });
 
 test("GUI costos: temas, ayuda y retorno GUI opaco mantienen el contrato", () => {
-    assert.equal(notation(single('ESTABLECER_TEMA(nombre)', "nombre")), "O(n)");
-    assert.equal(notation(single('ESTABLECER_MODO_TEMA("oscuro")')), "O(1)");
-    assert.equal(notation(single('OBTENER_TEMA()')), "O(?)");
+    assert.equal(notation(single('EstablecerTema(nombre)', "nombre")), "O(n)");
+    assert.equal(notation(single('EstablecerModoTema("oscuro")')), "O(1)");
+    assert.equal(notation(single('ObtenerTema()')), "O(?)");
     for (const definition of Object.values(GUI_FUNCTION_DEFINITIONS)) {
         assert.equal(getStandardLibraryContractHelp(definition.name).cost, definition.cost);
         assert.equal(definition.symbolicEffect.kind, "opaque");
@@ -204,9 +204,9 @@ test("GUI costos: temas, ayuda y retorno GUI opaco mantienen el contrato", () =>
 });
 
 test("GUI costos: costo de argumentos anidados y regresión de programas sin GUI", () => {
-    const report = single('ETIQUETA("e", MAYUS(texto))', "texto");
+    const report = single('Etiqueta("e", AMayusculas(texto))', "texto");
     assert.equal(notation(report), "O(?)");
-    assert.match(report.statementsCost[0].expression, /LONG\(texto\)/u);
+    assert.match(report.statementsCost[0].expression, /Longitud\(texto\)/u);
     const plain = single('para i = 1 hasta n\n    escribir i', "n");
     assert.equal(plain.guiCostModel, undefined);
     assert.equal(notation(plain), "O(n)");

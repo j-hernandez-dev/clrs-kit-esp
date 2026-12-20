@@ -36,7 +36,7 @@ test("mapea bindings CLRS a identificadores JavaScript higiénicos", () => {
     );
     assert.match(
         generated,
-        /await LONG\("hola"\)/
+        /await Longitud\("hola"\)/
     );
     assert.doesNotMatch(
         generated,
@@ -59,7 +59,7 @@ test("conserva nombres CLRS públicos en la instrumentación del runtime", () =>
     );
     assert.match(
         generated,
-        /enterRuntimeFrame_[a-zA-Z0-9_]+\("PRINCIPAL".*\[\], \["console","await"\]/
+        /enterRuntimeFrame_[a-zA-Z0-9_]+\("Principal".*\[\], \["console","await"\]/
     );
     assert.doesNotMatch(
         generated,
@@ -130,7 +130,7 @@ test("mantiene separados símbolos homónimos de ámbitos distintos", () => {
         "    retornar var",
         "DOS(var)",
         "    retornar var",
-        "PRINCIPAL()",
+        "Principal()",
         "    resultado = UNO(1) + DOS(2)",
         "    escribir resultado"
     ].join("\n"));
@@ -185,9 +185,9 @@ function reservedIdentifierProgram() {
         "    class = var + 1",
         "    retornar class",
         "",
-        "PRINCIPAL()",
+        "Principal()",
         "    console = function(4)",
-        "    await = LONG(\"hola\")",
+        "    await = Longitud(\"hola\")",
         "    escribir console, await"
     ].join("\n");
 }

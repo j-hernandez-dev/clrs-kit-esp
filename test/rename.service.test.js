@@ -17,7 +17,7 @@ const SOURCE = [
     "    total = valor + GLOBAL",
     "    total = total + 1",
     "    retornar total",
-    "PRINCIPAL()",
+    "Principal()",
     "    resultado = CALCULA(GLOBAL)"
 ].join("\n");
 
@@ -166,9 +166,9 @@ test("detecta capturas locales al renombrar un símbolo global", () => {
 
 test("impide renombrar predefinidos o documentos inválidos", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    A[0] = 1",
-        "    n = LONG(A)"
+        "    n = Longitud(A)"
     ].join("\n");
     const service = new RenameService();
 
@@ -185,7 +185,7 @@ test("impide renombrar predefinidos o documentos inválidos", () => {
     assertRenameError(
         () => service.prepareRename({
             snapshot:
-                analyze("PRINCIPAL("),
+                analyze("Principal("),
             position: {
                 line: 1,
                 column: 1
@@ -197,10 +197,10 @@ test("impide renombrar predefinidos o documentos inválidos", () => {
 
 test("una función local que sustituye un nombre estándar sí es renombrable", () => {
     const sourceCode = [
-        "LONG(x)",
+        "Longitud(x)",
         "    retornar x",
-        "PRINCIPAL()",
-        "    resultado = LONG(1)"
+        "Principal()",
+        "    resultado = Longitud(1)"
     ].join("\n");
     const plan =
         new RenameService()
@@ -222,7 +222,7 @@ test("renombra todas las referencias dentro de arreglos literales anidados", () 
         "base = 2",
         "DUPLICA(valor)",
         "    retornar valor * 2",
-        "PRINCIPAL()",
+        "Principal()",
         "    datos = [base, DUPLICA(base), [base]]"
     ].join("\n");
     const plan = new RenameService()

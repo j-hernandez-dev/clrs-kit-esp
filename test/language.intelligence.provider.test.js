@@ -21,7 +21,7 @@ test("adapta completado, hover y firmas a objetos de VS Code", () => {
         "SUMA(a, b)",
         "    resultado = a + b",
         "    retornar resultado",
-        "PRINCIPAL()",
+        "Principal()",
         "    total = SUMA(1, "
     ].join("\n"));
     const position = {
@@ -39,7 +39,7 @@ test("adapta completado, hover y firmas a objetos de VS Code", () => {
         item => item.label === "SUMA"
     );
     const long = completions.find(
-        item => item.label === "LONG"
+        item => item.label === "Longitud"
     );
 
     assert.equal(
@@ -53,14 +53,14 @@ test("adapta completado, hover y firmas a objetos de VS Code", () => {
     );
     assert.equal(
         long.insertText.value,
-        "LONG(${1:estructura})"
+        "Longitud(${1:estructura})"
     );
 
     const hoverDocument =
         createDocument([
-            "PRINCIPAL()",
+            "Principal()",
             "    arreglo[0] = 1",
-            "    longitud = LONG(arreglo)"
+            "    longitud = Longitud(arreglo)"
         ].join("\n"));
     const hover = provider.provideHover(
         hoverDocument,
@@ -70,7 +70,7 @@ test("adapta completado, hover y firmas a objetos de VS Code", () => {
     assert.equal(
         hover.contents.codeBlocks[0]
             .value,
-        "LONG(estructura)"
+        "Longitud(estructura)"
     );
     assert.match(
         hover.contents.value,

@@ -43,7 +43,7 @@ const projectRoot = path.resolve(
 
 test("Chevrotain presenta alternativas sintácticas en español y sin duplicados", () => {
     const result = tryParseSource([
-        "PRINCIPAL(",
+        "Principal(",
         "    escribir 1"
     ].join("\n"));
     const message =
@@ -56,7 +56,7 @@ test("Chevrotain presenta alternativas sintácticas en español y sin duplicados
     );
     assert.match(
         message,
-        /pero se encontró: «PRINCIPAL»\./
+        /pero se encontró: «Principal»\./
     );
     assert.doesNotMatch(
         message,
@@ -328,7 +328,7 @@ test("NodeProgramRunner reenvía un error controlado y traduce el estado", async
 
 test("el CLI muestra errores sintácticos con el formato público completo", async () => {
     const execution = await runCli([
-        "PRINCIPAL(",
+        "Principal(",
         "    escribir 1"
     ].join("\n"));
 
@@ -353,7 +353,7 @@ test("el CLI muestra errores sintácticos con el formato público completo", asy
 
 test("el runtime oculta el TypeError nativo y lo conserva en modo de desarrollo", async () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    dato()"
     ].join("\n");
@@ -404,11 +404,11 @@ test("el runtime oculta el TypeError nativo y lo conserva en modo de desarrollo"
     );
 });
 
-test("LANZAR_ERROR conserva el mensaje escrito por el usuario", async () => {
+test("LanzarError conserva el mensaje escrito por el usuario", async () => {
     const execution =
         await runCli([
-            "PRINCIPAL()",
-            "    LANZAR_ERROR(\"No se encontró una solución\")"
+            "Principal()",
+            "    LanzarError(\"No se encontró una solución\")"
         ].join("\n"));
 
     assert.equal(execution.exitCode, 1);
@@ -426,7 +426,7 @@ test("LANZAR_ERROR conserva el mensaje escrito por el usuario", async () => {
     );
     assert.doesNotMatch(
         execution.stderr,
-        /CLRSUserError|at PRINCIPAL/
+        /CLRSUserError|at Principal/
     );
 });
 
@@ -437,7 +437,7 @@ test("un error propagado conserva la ubicación interna de la función", async (
             "    dato = 1",
             "    dato()",
             "",
-            "PRINCIPAL()",
+            "Principal()",
             "    FALLA()"
         ].join("\n"));
 
@@ -455,9 +455,9 @@ test("un error propagado conserva la ubicación interna de la función", async (
 test("las condiciones repetidas restauran su ubicación antes de reevaluarse", async () => {
     const execution =
         await runCli([
-            "PRINCIPAL()",
+            "Principal()",
             "    A[0] = 1",
-            "    mientras ORDENA(A)",
+            "    mientras Ordenar(A)",
             "        A = 1"
         ].join("\n"));
 

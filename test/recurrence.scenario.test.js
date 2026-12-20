@@ -262,7 +262,7 @@ test("rechaza un ciclo mutuo compuesto sólo por transiciones neutras", () => {
 
 test("rechaza una vuelta decreciente que puede evitar para siempre la guarda base", () => {
     const nodes = analyze([
-        "ENTRADA(n, modo)",
+        "Entrada(n, modo)",
         "    si n > 0",
         "        retornar PASO(n - 1, modo)",
         "    retornar 0",
@@ -271,7 +271,7 @@ test("rechaza una vuelta decreciente que puede evitar para siempre la guarda bas
         "DESVIO(n, modo)",
         "    si modo > 0",
         "        retornar PASO(n - 1, modo)",
-        "    retornar ENTRADA(n - 1, modo)"
+        "    retornar Entrada(n - 1, modo)"
     ]).statementsCost;
 
     for (const node of nodes) {

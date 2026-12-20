@@ -79,8 +79,8 @@ export const complexityTransferCatalog = Object.freeze([
     example("tablas", "edit-distance", "n m",
         "Dos bordes lineales y n por m mínimos de tres alternativas constantes.",
         `DISTANCIA(A[], B[])
-    n = LONG(A)
-    m = LONG(B)
+    n = Longitud(A)
+    m = Longitud(B)
     D = []
     para i = 0 hasta n
         D[i] = []
@@ -92,15 +92,15 @@ export const complexityTransferCatalog = Object.freeze([
             c = 1
             si A[i - 1] == B[j - 1]
                 c = 0
-            D[i][j] = MIN(MIN(D[i - 1][j], D[i][j - 1]) + 1, D[i - 1][j - 1] + c)
+            D[i][j] = Minimo(Minimo(D[i - 1][j], D[i][j - 1]) + 1, D[i - 1][j - 1] + c)
     retornar D[n][m]`, pair, SIZES.quadratic, axes),
     example("tablas", "path-independent-set", "n",
         "En un camino ponderado sólo se consultan los dos óptimos previos.",
         `INDEPENDIENTE(A[])
     anterior = 0
     actual = 0
-    para i = 0 hasta LONG(A) - 1
-        mejor = MAX(actual, anterior + A[i])
+    para i = 0 hasta Longitud(A) - 1
+        mejor = Maximo(actual, anterior + A[i])
         anterior = actual
         actual = mejor
     retornar actual`, vector, SIZES.linear),
@@ -108,15 +108,15 @@ export const complexityTransferCatalog = Object.freeze([
     example("testigos", "first-zero-pair", { best: "1", worst: "n^2" },
         "Dos ceros bastan para salir en el primer par; con unos se prueban todos.",
         `PAR_CERO(A[])
-    para i = 0 hasta LONG(A) - 1
-        para j = i + 1 hasta LONG(A) - 1
+    para i = 0 hasta Longitud(A) - 1
+        para j = i + 1 hasta Longitud(A) - 1
             si A[i] + A[j] == 0
                 retornar VERDAD
     retornar FALSO`, { best: n => [filled(n, 0)], worst: n => [filled(n, 1)] }, SIZES.quadratic),
     example("testigos", "leftmost-peak", { best: "1", worst: "n" },
         "Un pico en el segundo elemento da salida inmediata; el arreglo creciente no tiene pico interior.",
         `PICO(A[])
-    para i = 1 hasta LONG(A) - 2
+    para i = 1 hasta Longitud(A) - 2
         si A[i] > A[i - 1] y A[i] > A[i + 1]
             retornar i
     retornar -1`, { best: n => [[0, 1, ...filled(n - 2, 0)]], worst: vector }, SIZES.linear),
@@ -124,46 +124,46 @@ export const complexityTransferCatalog = Object.freeze([
         "El barrido visita n marcas. Una marca positiva añade otra pasada completa.",
         `PRODUCTOS(A[])
     s = 0
-    para i = 0 hasta LONG(A) - 1
+    para i = 0 hasta Longitud(A) - 1
         si A[i] > 0
-            para j = 0 hasta LONG(A) - 1
+            para j = 0 hasta Longitud(A) - 1
                 s = s + A[i] * A[j]
     retornar s`, { best: n => [filled(n, 0)], worst: n => [filled(n, 1)] }, SIZES.quadratic),
     example("testigos", "guarded-reduction", { best: "1", worst: "n" },
         "La bandera falsa omite la suma; la verdadera exige recorrer la entrada.",
         `POSITIVA(A[], habilitar)
-    retornar habilitar y SUM(A) > 0`,
+    retornar habilitar y Suma(A) > 0`,
         { best: n => [ascending(n), false], worst: n => [ascending(n), true] }, SIZES.linear),
 
     example("composición", "two-masses", "n + m",
-        "Se leen ambos arreglos completos una sola vez mediante SUM.",
+        "Se leen ambos arreglos completos una sola vez mediante Suma.",
         `BALANCE(A[], B[])
-    retornar SUM(A) - SUM(B)`, pair, SIZES.linear, axes),
+    retornar Suma(A) - Suma(B)`, pair, SIZES.linear, axes),
     example("composición", "weighted-distances", "n m",
         "Cada uno de los n puntos origina un recorrido de las m referencias.",
         `DISTANCIAS(B[], x)
     t = 0
-    para j = 0 hasta LONG(B) - 1
+    para j = 0 hasta Longitud(B) - 1
         t = t + (B[j] - x) ^ 2
     retornar t
 ENERGIA(A[], B[])
     s = 0
-    para i = 0 hasta LONG(A) - 1
+    para i = 0 hasta Longitud(A) - 1
         s = s + DISTANCIAS(B, A[i])
     retornar s`, pair, SIZES.quadratic, axes),
     example("composición", "fixed-window-copy", "n",
         "La suma de tres muestras vecinas es constante; la ventana avanza n−2 veces.",
         `SUAVIZAR(A[])
     B = []
-    para i = 1 hasta LONG(A) - 2
-        B[i - 1] = SUM([A[i - 1], A[i], A[i + 1]]) / 3
+    para i = 1 hasta Longitud(A) - 2
+        B[i - 1] = Suma([A[i - 1], A[i], A[i + 1]]) / 3
     retornar B`, vector, SIZES.linear),
     example("composición", "alias-centering", "n",
         "El centro se calcula una vez; las escrituras por alias no amplían el arreglo.",
         `CENTRAR(A[])
     B = A
-    media = SUM(A) / LONG(A)
-    para i = 0 hasta LONG(A) - 1
+    media = Suma(A) / Longitud(A)
+    para i = 0 hasta Longitud(A) - 1
         B[i] = B[i] - media
     retornar A`, vector, SIZES.linear),
 
@@ -173,7 +173,7 @@ ENERGIA(A[], B[])
     unos = 0
     mientras n > 0
         unos = unos + n % 2
-        n = PISO(n / 2)
+        n = Piso(n / 2)
     retornar unos`, integer, SIZES.logarithmic),
     example("aritmética", "divisor-totals", "n log n",
         "Cada divisor i visita ⌊n/i⌋ múltiplos; la suma de todos es armónica.",
@@ -193,7 +193,7 @@ ENERGIA(A[], B[])
         valor = i
         mientras valor > 0
             total = total + 1
-            valor = PISO(valor / 2)
+            valor = Piso(valor / 2)
     retornar total`, integer, SIZES.linear),
     example("aritmética", "dyadic-products", "log n log m",
         "Los factores crecen por duplicación en ejes independientes y se recorren todos los pares.",

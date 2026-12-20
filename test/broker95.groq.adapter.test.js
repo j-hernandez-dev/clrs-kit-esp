@@ -469,7 +469,7 @@ test(
         const result = await adapter.reviewSubmission({
             requestId: "review:1",
             model: "modelo-configurado",
-            input: { source: "PRINCIPAL()" }
+            input: { source: "Principal()" }
         }, {
             onDelta(delta) {
                 deltas.push(delta.text);

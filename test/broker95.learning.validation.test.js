@@ -100,7 +100,7 @@ test("liga dificultad, familia, categoría, objetivo y criterios a la lección",
             ...source,
             category: {
                 ...source.category,
-                familyId: "DIV"
+                familyId: "Dividir"
             }
         }),
         source => ({

@@ -73,7 +73,7 @@ async function execute(t, source, input = []) {
 }
 
 test("CLI real: ESCRIBIR y LEER sucesivos preservan texto/número sin ANSI en pipes", async t => {
-    const result = await execute(t, ["PRINCIPAL()", "    dato = NULO", "    otro = NULO",
+    const result = await execute(t, ["Principal()", "    dato = NULO", "    otro = NULO",
         "    escribir \"Hola, CLRS\"", "    leer dato", "    escribir dato",
         "    leer otro", "    escribir otro"].join("\n"), ["texto exacto", "42"]);
     assert.equal(result.code, 0);
@@ -99,7 +99,7 @@ for (const [name, source, title, runtime] of [
     ["léxico", "dato = @", "Error léxico", false],
     ["sintáctico", "escribir ,", "Error de sintaxis", false],
     ["semántico", "escribir desconocido", "Error semántico", false],
-    ["runtime", 'PRINCIPAL()\n    LANZAR_ERROR("Mensaje exacto")', "Error de ejecución", true]
+    ["runtime", 'Principal()\n    LanzarError("Mensaje exacto")', "Error de ejecución", true]
 ]) {
     test(`CLI real: diagnóstico ${name} conserva ubicación y duración sólo tras spawn`, async t => {
         const result = await execute(t, source);

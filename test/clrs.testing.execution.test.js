@@ -176,7 +176,7 @@ test("aísla la cobertura y los resultados de rama de cada caso", async () => {
             })
         ]),
         sourceCode: [
-            "PRINCIPAL()",
+            "Principal()",
             "    valor = 0",
             "    leer valor",
             "    si valor > 0",
@@ -647,7 +647,7 @@ function without(source, keys) {
 
 function sumProgram() {
     return [
-        "PRINCIPAL()",
+        "Principal()",
         "    primerValor = 0",
         "    segundoValor = 0",
         "    leer primerValor",

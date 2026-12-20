@@ -9,7 +9,7 @@ import { GUI_BINDING_LOAD_PROTOCOL, GuiPackableSourceError,
 
 function fakeRuntime() {
     return {
-        invoke(name) { if (name === "MOSTRAR") { console.log("NORMAL"); } },
+        invoke(name) { if (name === "Mostrar") { console.log("NORMAL"); } },
         async waitForIdle() {},
         async dispose() {}
     };
@@ -18,7 +18,7 @@ function fakeRuntime() {
 function packagedRuntime(binding) {
     if (binding?.packaged !== true) { throw new Error("El bootstrap no entregó el binding esperado."); }
     return {
-        invoke(name) { if (name === "MOSTRAR") { console.log("PACKAGED"); } },
+        invoke(name) { if (name === "Mostrar") { console.log("PACKAGED"); } },
         async waitForIdle() {},
         async dispose() {}
     };
@@ -49,7 +49,7 @@ await new AsyncFunction("require", ${JSON.stringify(source)})(require);
 `);
 }
 
-const guiSource = 'PRINCIPAL()\n    VENTANA("v", "Prueba")\n    MOSTRAR("v")';
+const guiSource = 'Principal()\n    Ventana("v", "Prueba")\n    Mostrar("v")';
 const normalContext = { gui: {
     moduleUrl: new URL("./fixtures/gui/binding-stub.mjs", import.meta.url).href,
     factorySource: fakeRuntime.toString()

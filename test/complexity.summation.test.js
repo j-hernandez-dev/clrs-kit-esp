@@ -81,7 +81,7 @@ test("Faulhaber concuerda con la suma directa y respeta signos y redondeos", () 
     assert.equal(simplify(sum(clipped, -3, num(2))).value, 3);
     const scaled = C.difference(C.product([num(2), C.maximum([num(0), n])]), num(1));
     assert.equal(evaluate(simplify(scaled), { n: 9 }), 17);
-    assert.equal(closedFormSummation(sum(C.call("PISO", [C.quotient(i, num(2))]))), null);
+    assert.equal(closedFormSummation(sum(C.call("Piso", [C.quotient(i, num(2))]))), null);
     assert.equal(closedFormSummation(sum(i, 1, C.quotient(n, num(2)))), null);
     assert.equal(closedFormSummation(C.summation("i", m, n, i)), null);
     assert.equal(simplify(sum(power(i, 7))).kind, "summation");
@@ -89,7 +89,7 @@ test("Faulhaber concuerda con la suma directa y respeta signos y redondeos", () 
 });
 
 test("un orden por residuos exige el mismo grado en todas las clases", () => {
-    const floorDiv = divisor => C.call("PISO", [C.quotient(n, num(divisor))]);
+    const floorDiv = divisor => C.call("Piso", [C.quotient(n, num(divisor))]);
     for (const divisor of [2, 3, 4, 8]) {
         const triangular = sum(i, 1, floorDiv(divisor));
         assert.equal(closedFormSummation(triangular), null);
@@ -123,7 +123,7 @@ test("las geométricas conservan la escala del exponente y los pesos", () => {
     assert.equal(order(sum(C.product([i, exp]), 1, n, 3)), "O(n 2^n) tight");
     assert.equal(order(sum(C.product([power(i, 3), C.power(num(0.5), i)]))), "O(1) tight");
     assert.equal(order(sum(exp, 0, log(n))), "O(n) tight");
-    assert.equal(order(sum(C.power(num(4), i), 0, C.call("PISO", [log(n)]))), "O(n^2) tight");
+    assert.equal(order(sum(C.power(num(4), i), 0, C.call("Piso", [log(n)]))), "O(n^2) tight");
     assert.equal(order(sum(exp, 0, power(n, 2))), "O(2^(n^2)) tight");
 });
 
@@ -163,7 +163,7 @@ const examples = [
         source: `F(n)
     s = 0
     para i = 1 hasta n
-        para j = 1 hasta PISO(n / i)
+        para j = 1 hasta Piso(n / i)
             s = s + 1
     retornar s`,
         expected: "O(n log n)",

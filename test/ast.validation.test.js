@@ -24,7 +24,7 @@ test("un AST producido por el frontend satisface el contrato", () => {
         "SUMA(a, b[])",
         "    retornar a + b[0]",
         "",
-        "PRINCIPAL()",
+        "Principal()",
         "    valores[0] = 2",
         "    escribir SUMA(1, valores)"
     ].join("\n"));

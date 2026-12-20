@@ -286,34 +286,6 @@ const CLOSING_AFTER_COMMENT = new Set([
     "Comma"
 ]);
 
-function formatTokens(tokens) {
-    let result = "";
-
-    for (
-        let index = 0;
-        index < tokens.length;
-        index += 1
-    ) {
-        const token = tokens[index];
-        const previous =
-            tokens[index - 1] ?? null;
-
-        if (
-            previous != null &&
-            needsSpace(
-                tokens,
-                index
-            )
-        ) {
-            result += " ";
-        }
-
-        result += token.image;
-    }
-
-    return result;
-}
-
 function needsSpace(tokens, index) {
     const current = tokens[index];
     const previous = tokens[index - 1];

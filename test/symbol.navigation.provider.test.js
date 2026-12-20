@@ -35,7 +35,7 @@ test("adapta esquema, definición y referencias a VS Code", () => {
         "DUPLICA(valor)",
         "    resultado = valor + valor",
         "    retornar resultado",
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 2",
         "    salida = DUPLICA(dato)",
         "    escribir salida"
@@ -48,7 +48,7 @@ test("adapta esquema, definición y referencias a VS Code", () => {
 
     assert.deepEqual(
         symbols.map(symbol => symbol.name),
-        ["DUPLICA", "PRINCIPAL"]
+        ["DUPLICA", "Principal"]
     );
     assert.equal(
         symbols[0].kind,
@@ -135,7 +135,7 @@ test("no publica navegación parcial para documentos inválidos", () => {
             }
         });
     const document =
-        createDocument("PRINCIPAL(");
+        createDocument("Principal(");
 
     assert.deepEqual(
         provider.provideDocumentSymbols(

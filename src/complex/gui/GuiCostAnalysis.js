@@ -12,6 +12,7 @@ import { decodeLanguageStringLiteral } from "../../language/StringLiteralSemanti
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import { GUI_DATA_VALUE } from "./GuiCostMeasures.js";
+import { StandardFunctionName as S, GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
 
 const C = Cost.symbol("c");
 const unknown = detail => Cost.unknown("GUI: " + detail);
@@ -35,7 +36,7 @@ export function analyzeGuiCosts(ast) {
         if (node.type === N.FUNCTION_CALL && owner) { owners.set(node, owner); }
     });
     const mutableOwners = new WeakSet();
-    const mutatingBuiltins = new Set(["AGREGA", "ELIM", "INSER", "ORDENA", "INVER"]);
+    const mutatingBuiltins = new Set([S.APPEND, S.REMOVE, S.INSERT, S.SORT, S.REVERSE]);
     const readonlyBuiltin = node => getStandardLibraryDefinition(node.identifier.name)
         && model.getSymbol(node.identifier)?.declarations.length === 0
         && !mutatingBuiltins.has(node.identifier.name);
@@ -82,7 +83,7 @@ export function analyzeGuiCosts(ast) {
         const definition = resolvedGuiDefinition(node, model);
         if (!definition) { return; }
         let profile = definition.cost;
-        if (profile.kind === "property") { profile = resolveProperty(node, definition.name === "ESTABLECER", componentTypes.get(node)); }
+        if (profile.kind === "property") { profile = resolveProperty(node, definition.name === G.SET, componentTypes.get(node)); }
         if (profile.kind === "event") { profile = guiEventConnectionCost(literalString(node.arguments[1])); }
         const expression = profile.kind === "constant" ? C : profile.kind === "volume"
             ? Cost.sum([C, ...profile.arguments.map(index => volume(node.arguments[index], owner, node))])
@@ -141,7 +142,7 @@ function collectLocalComponentTypes(functions, model) {
             walkGuiAst(statement, node => {
                 if (node.type !== N.FUNCTION_CALL) { return; }
                 const definition = resolvedGuiDefinition(node, model);
-                if (!definition || definition.asynchronous || ["CERRAR", "CONECTAR"].includes(definition.name)) { known.clear(); }
+                if (!definition || definition.asynchronous || [G.CLOSE, G.CONNECT].includes(definition.name)) { known.clear(); }
             });
             walkGuiAst(statement, node => {
                 if (resolvedGuiDefinition(node, model)?.cost.kind === "property") {

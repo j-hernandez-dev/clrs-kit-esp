@@ -4,6 +4,7 @@ import {
     useRef,
     useState
 } from "react";
+import { ENTRY_FUNCTION_NAME } from "../../../src/api/shared/standard-library.js";
 import {
     createDiagramNodeDeleteIntent,
     createDiagramNodeDeletionPreview,
@@ -367,7 +368,7 @@ export default function DiagramNodeEditor({
                         className="diagram-node-editor-status"
                         role="status"
                     >
-                        Esta llamada a PRINCIPAL es implícita y sólo puede consultarse.
+                        Esta llamada a {ENTRY_FUNCTION_NAME} es implícita y sólo puede consultarse.
                     </p>
                 )}
 
@@ -418,7 +419,7 @@ export default function DiagramNodeEditor({
                         }
                         title={
                             draft.readOnly
-                                ? "La llamada implícita a PRINCIPAL es de solo lectura"
+                                ? `La llamada implícita a ${ENTRY_FUNCTION_NAME} es de solo lectura`
                                 : onAccept
                                 ? "Aplicar cambios"
                                 : "La aplicación se habilitará al conectar la transformación del documento"

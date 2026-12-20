@@ -25,6 +25,7 @@ import {
     createKnownIteration,
     createUnknownIteration
 } from "./LoopProgressionAnalysis.js";
+import { StandardFunctionName as S, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
 
 export class LoopIterationAnalyzer {
 
@@ -665,17 +666,17 @@ const NON_RANKABLE_CODES = new Set([
 ]);
 
 /**
- * Valor de una variable (o de `LONG(X)`) al entrar al ciclo, o `null` si no
+ * Valor de una variable (o de `Longitud(X)`) al entrar al ciclo, o `null` si no
  * se conoce.
  */
 function entryValue(name, resolver) {
-    const match = /^LONG\((.+)\)$/u.exec(name);
-    const abstract = match == null
+    const target = lengthSymbolTarget(name);
+    const abstract = target == null
         ? resolver.getAbstract(name)
         : resolver.resolveAbstract({
             type: NodeTypes.FUNCTION_CALL,
-            identifier: { type: NodeTypes.IDENTIFIER, name: "LONG" },
-            arguments: [{ type: NodeTypes.IDENTIFIER, name: match[1] }]
+            identifier: { type: NodeTypes.IDENTIFIER, name: S.LENGTH },
+            arguments: [{ type: NodeTypes.IDENTIFIER, name: target }]
         });
     const expression = abstract?.expression;
 
@@ -704,7 +705,7 @@ function sharedControlBound(node, atoms, first, resolver) {
         // Sólo lecturas puras. No eliminar una guarda con efectos, un
         // elemento de arreglo, otra variable de control o un límite móvil.
         if (bound.type !== NodeTypes.IDENTIFIER &&
-            !(bound.type === NodeTypes.FUNCTION_CALL && identifierName(bound.identifier) === "LONG" &&
+            !(bound.type === NodeTypes.FUNCTION_CALL && identifierName(bound.identifier) === S.LENGTH &&
                 bound.arguments.length === 1 && bound.arguments[0].type === NodeTypes.IDENTIFIER)) return null;
         bounds.push(resolver.resolveAbstract(bound).expression);
     }

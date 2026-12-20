@@ -128,7 +128,7 @@ test("nodos, listas y handlers inválidos tienen códigos específicos", () => {
 
 test("CostAnalysisVisitor usa ASTVisitor sin cambiar el informe", () => {
     const { ast } = parseSource([
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    escribir dato"
     ].join("\n"));
@@ -141,7 +141,7 @@ test("CostAnalysisVisitor usa ASTVisitor sin cambiar el informe", () => {
     assert.equal(report.statementsCost.length, 1);
     assert.equal(
         report.statementsCost[0].expression,
-        "TPRINCIPAL() = c + c"
+        "TPrincipal() = c + c"
     );
     assert.deepEqual(
         report.statementsCost[0].instructions.map(node => ({

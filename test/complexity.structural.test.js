@@ -7,15 +7,15 @@ import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js"
 
 const scan = `F(M[][])
     s = 0
-    para i = 0 hasta LONG(M) - 1
-        para j = 0 hasta LONG(M[i]) - 1
+    para i = 0 hasta Longitud(M) - 1
+        para j = 0 hasta Longitud(M[i]) - 1
             s = s + M[i][j]
     retornar s`;
 
 const reduce = `F(M[][])
     s = 0
-    para i = 0 hasta LONG(M) - 1
-        s = s + SUM(M[i])
+    para i = 0 hasta Longitud(M) - 1
+        s = s + Suma(M[i])
     retornar s`;
 
 function analyze(source) {
@@ -36,28 +36,28 @@ function tight(source, expected) {
 
 test("el costo de una matriz irregular distingue filas y celdas sin presuponer un cuadrado", () => {
     for (const source of [scan, reduce, scan.replace("s = s + M[i][j]", "M[i][j] = 0"),
-        scan.replace("para j", "fila = M[i]\n        para j").replace("LONG(M[i])", "LONG(fila)"),
-        scan.replace("s = 0", "n = LONG(M)\n    s = 0").replace("hasta LONG(M)", "hasta n"),
-        scan.replace("para j", "k = LONG(M[i])\n        para j").replace("hasta LONG(M[i])", "hasta k"),
-        reduce.replace("s = 0", "B = COPIA(M)\n    s = 0").replace("SUM(M[i])", "SUM(B[i])")
+        scan.replace("para j", "fila = M[i]\n        para j").replace("Longitud(M[i])", "Longitud(fila)"),
+        scan.replace("s = 0", "n = Longitud(M)\n    s = 0").replace("hasta Longitud(M)", "hasta n"),
+        scan.replace("para j", "k = Longitud(M[i])\n        para j").replace("hasta Longitud(M[i])", "hasta k"),
+        reduce.replace("s = 0", "B = Copiar(M)\n    s = 0").replace("Suma(M[i])", "Suma(B[i])")
     ]) {
         const { termination, expression } = tight(source, "n + m");
         assert.equal(termination, "terminates");
-        assert.match(expression, /LONG\(M\)/u);
+        assert.match(expression, /Longitud\(M\)/u);
         assert.match(expression, /celdas\(M\)/u);
-        assert.doesNotMatch(expression, /anchoFila|LONG\(fila\)/u);
+        assert.doesNotMatch(expression, /anchoFila|Longitud\(fila\)/u);
     }
 });
 
 test("el cierre exige visitar todas las filas una vez, no un sentido ni un origen textual", () => {
-    const reverse = scan.replace("0 hasta LONG(M) - 1", "LONG(M) - 1 bajando 0");
-    const shifted = scan.replace("0 hasta LONG(M) - 1", "1 hasta LONG(M)").replaceAll("M[i]", "M[i - 1]");
-    const loop = scan.replace("para i = 0 hasta LONG(M) - 1", "i = 0\n    mientras i < LONG(M)")
+    const reverse = scan.replace("0 hasta Longitud(M) - 1", "Longitud(M) - 1 bajando 0");
+    const shifted = scan.replace("0 hasta Longitud(M) - 1", "1 hasta Longitud(M)").replaceAll("M[i]", "M[i - 1]");
+    const loop = scan.replace("para i = 0 hasta Longitud(M) - 1", "i = 0\n    mientras i < Longitud(M)")
         .replace("    retornar", "        i = i + 1\n    retornar");
     for (const source of [reverse, shifted, loop]) tight(source, "n + m");
-    for (const partial of [scan.replace("i = 0", "i = 1"), scan.replace("LONG(M) - 1", "LONG(M) - 2"),
+    for (const partial of [scan.replace("i = 0", "i = 1"), scan.replace("Longitud(M) - 1", "Longitud(M) - 2"),
         loop.replace("i + 1", "i + 2"), reverse.replace("bajando 0", "bajando 1"),
-        scan.replace("M[][]", "M[][], B[][]").replace("LONG(M[i])", "LONG(B[i])")]) {
+        scan.replace("M[][]", "M[][], B[][]").replace("Longitud(M[i])", "Longitud(B[i])")]) {
         const { expression, worst, report } = analyze(partial);
         assert.doesNotMatch(expression, /celdas\(/u);
         assert.equal(worst.outcome, "unknown", partial);
@@ -67,11 +67,11 @@ test("el cierre exige visitar todas las filas una vez, no un sentido ni un orige
 });
 
 test("una fila fija aporta un ancho propio, no el total de celdas", () => {
-    const { expression, report } = tight(scan.replace("LONG(M[i])", "LONG(M[0])"), "n m");
+    const { expression, report } = tight(scan.replace("Longitud(M[i])", "Longitud(M[0])"), "n m");
     assert.match(expression, /anchoFila\(M, 0\)/u);
     assert.doesNotMatch(expression, /celdas\(/u);
     assert.match(presentCostLines(report)[0].hover, /m = longitud de M\[0\]/u);
-    tight("F(M[][])\n    retornar SUM(M[0]) + SUM(M[1])", "n + m");
+    tight("F(M[][])\n    retornar Suma(M[0]) + Suma(M[1])", "n + m");
 });
 
 test("se propagan longitud de copias y formas literales con anchos uniformes o diferentes", () => {
@@ -80,24 +80,24 @@ test("se propagan longitud de copias y formas literales con anchos uniformes o d
     tight(local("", "[[1],[],[2,3]]"), "1");
     tight(local("A[]", "[A, A]"), "n");
     tight(local("A[], B[]", "[A, B]"), "n + m");
-    const outside = analyze("F()\n    M = [[1], [2]]\n    retornar SUM(M[9])");
+    const outside = analyze("F()\n    M = [[1], [2]]\n    retornar Suma(M[9])");
     assert.equal(outside.worst.outcome, "unknown");
-    for (const value of ["A", "COPIA(A)"]) {
+    for (const value of ["A", "Copiar(A)"]) {
         const { expression } = tight("F(A[])\n    B = " + value +
-            "\n    para i = 0 hasta LONG(B) - 1\n        escribir i", "n");
-        assert.doesNotMatch(expression, /LONG\(B\)/u);
+            "\n    para i = 0 hasta Longitud(B) - 1\n        escribir i", "n");
+        assert.doesNotMatch(expression, /Longitud\(B\)/u);
     }
 });
 
 test("no se inventa la forma ante crecimiento, sustitución de fila o escape por alias", () => {
     const work = "s = s + M[i][j]";
     for (const source of [
-        scan.replace(work, "AGREGA(M[i], j)"),
+        scan.replace(work, "Agregar(M[i], j)"),
         scan.replace(work, "M[i][j + 1] = 0"),
         scan.replace("s = 0", "M[0] = [1, 2]\n    s = 0"),
-        scan.replace("s = 0", "B = COPIA(M)\n    AGREGA(B[0], 1)\n    s = 0"),
-        scan.replace("para j", "B = M[i]\n        AGREGA(B, i)\n        para j"),
-        "G(A[])\n    AGREGA(A, 1)\n\n" + scan.replace("s = 0", "G(M[0])\n    s = 0")
+        scan.replace("s = 0", "B = Copiar(M)\n    Agregar(B[0], 1)\n    s = 0"),
+        scan.replace("para j", "B = M[i]\n        Agregar(B, i)\n        para j"),
+        "G(A[])\n    Agregar(A, 1)\n\n" + scan.replace("s = 0", "G(M[0])\n    s = 0")
     ]) {
         const { expression, worst } = analyze(source);
         assert.doesNotMatch(expression, /celdas\(/u);
@@ -106,7 +106,7 @@ test("no se inventa la forma ante crecimiento, sustitución de fila o escape por
 });
 
 test("no se sustituye la suma de cuadrados de anchos por el total ni se fuerza una salida temprana", () => {
-    const nonlinear = analyze(scan.replace("s + M[i][j]", "s + SUM(M[i])"));
+    const nonlinear = analyze(scan.replace("s + M[i][j]", "s + Suma(M[i])"));
     assert.equal(nonlinear.worst.outcome, "unknown");
     assert.doesNotMatch(nonlinear.expression, /celdas\(/u);
     assert.match(presentCostLines(nonlinear.report)[0].hover, /Pendiente/u);

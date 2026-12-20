@@ -1,4 +1,5 @@
 import { freezeGuiContract, getGuiOwnEntry } from "./GuiContract.js";
+import { GuiFunctionName as G } from "../LibraryNames.js";
 
 /** Mensajes sin valores recibidos: nunca interpolar contraseñas u objetos nativos. */
 export const GUI_ERROR_MESSAGES = freezeGuiContract({
@@ -14,7 +15,7 @@ export const GUI_ERROR_MESSAGES = freezeGuiContract({
     CLRS_GUI_ACTION_NOT_SUPPORTED: "El componente no admite esta acción.",
     CLRS_GUI_PARENT_CONFLICT: "La relación de contención no es válida; retira explícitamente el hijo antes de cambiarla.",
     CLRS_GUI_CHILD_NOT_FOUND: "El componente no pertenece a este contenedor.",
-    CLRS_GUI_INVALID_CALLBACK: "CONECTAR requiere un identificador de función CLRS válido, no una cadena.",
+    CLRS_GUI_INVALID_CALLBACK: `${G.CONNECT} requiere un identificador de función CLRS válido, no una cadena.`,
     CLRS_GUI_FILE_NOT_LOCAL: "El recurso seleccionado no puede representarse como una ruta local.",
     CLRS_GUI_DIALOG_RESOURCES_UNAVAILABLE: "GTK no dispone de los recursos de configuración necesarios para abrir el selector de archivos. Comprueba que la instalación de GTK incluya sus esquemas de configuración (GSettings); una instalación nativa incompleta puede carecer de ellos.",
     CLRS_GUI_INVALID_THEME_NAME: "El nombre del tema debe ser una cadena no vacía.",

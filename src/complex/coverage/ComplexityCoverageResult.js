@@ -1,6 +1,8 @@
 import {
     TerminationAnalysisStatus
 } from "../iteration/TerminationAnalysis.js";
+import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
+import { withoutShadowMark } from "../algebra/ShadowedNameMark.js";
 
 /**
  * Resultados de alto nivel usados por la matriz de caracterización.
@@ -306,9 +308,11 @@ function summarizeFunctionCoverage(
     node,
     report
 ) {
-    const costName =
+    // Se informa con el nombre escrito por el usuario, sin la marca interna.
+    const costName = withoutShadowMark(
         node.functionCostSummary?.name ??
-        `T${node.id?.value ?? "FUNCION"}`;
+        `T${node.id?.value ?? "FUNCION"}`
+    );
     const name = sourceFunctionName(costName);
 
     return Object.freeze({
@@ -444,7 +448,7 @@ function selectFunctions(functions, functionName) {
     }
 
     const principal = functions.find(item =>
-        item.name === "PRINCIPAL"
+        item.name === ENTRY_FUNCTION_NAME
     );
 
     return principal == null

@@ -5,6 +5,11 @@ import {
 import {
     LanguageDiagnosticSeverity
 } from "./LanguageDiagnosticsService.js";
+import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
+import {
+    getStandardLibraryCapability,
+    getStandardLibraryContract
+} from "../../standard-library/StandardLibraryContracts.js";
 
 export const SemanticCallDiagnosticCode =
     Object.freeze({
@@ -13,7 +18,9 @@ export const SemanticCallDiagnosticCode =
         DIRECT_RECURSION:
             "CLRS_DIRECT_RECURSION",
         INDIRECT_RECURSION:
-            "CLRS_INDIRECT_RECURSION"
+            "CLRS_INDIRECT_RECURSION",
+        LIBRARY_FUNCTION_SHADOWED:
+            "CLRS_LIBRARY_FUNCTION_SHADOWED"
     });
 
 const DIAGNOSTIC_PHASE = "call-graph";
@@ -41,6 +48,9 @@ export class SemanticCallDiagnosticsService {
             ),
             ...createRecursionDiagnostics(
                 graph
+            ),
+            ...createShadowingDiagnostics(
+                graph
             )
         ];
 
@@ -66,7 +76,7 @@ function createUnusedDiagnostics(graph) {
                     SemanticCallDiagnosticCode
                         .UNUSED_FUNCTION,
                 message:
-                    `La función «${vertex.name}» no es alcanzable desde el flujo global ni desde PRINCIPAL.`,
+                    `La función «${vertex.name}» no es alcanzable desde el flujo global ni desde ${ENTRY_FUNCTION_NAME}.`,
                 severity:
                     LanguageDiagnosticSeverity
                         .HINT,
@@ -78,6 +88,38 @@ function createUnusedDiagnostics(graph) {
                 }
             })
         );
+}
+
+// En CLRS gana la función del usuario. El aviso evita que se confunda con la
+// incorporada: sus llamadas, su costo y sus efectos son los de su cuerpo.
+function createShadowingDiagnostics(graph) {
+    return graph.vertices
+        .filter(vertex =>
+            vertex.kind === SemanticCallVertexKind.FUNCTION &&
+            getStandardLibraryContract(vertex.name) != null)
+        .map(vertex => {
+            const gui = getStandardLibraryCapability(vertex.name) === "gui";
+            const library = gui ? "la biblioteca GUI" : "la biblioteca estándar";
+
+            return createDiagnostic({
+                code:
+                    SemanticCallDiagnosticCode
+                        .LIBRARY_FUNCTION_SHADOWED,
+                message:
+                    `La función «${vertex.name}» oculta la función del mismo nombre de ${library}. ` +
+                    `En este programa, las llamadas a «${vertex.name}» usan tu función.`,
+                severity:
+                    LanguageDiagnosticSeverity
+                        .WARNING,
+                location:
+                    vertex.selectionLocation,
+                data: {
+                    kind: "library-shadowing",
+                    functionName: vertex.name,
+                    library: gui ? "gui" : "standard"
+                }
+            });
+        });
 }
 
 function createRecursionDiagnostics(graph) {
@@ -160,7 +202,7 @@ function createRecursionDiagnostics(graph) {
 function collectReachableVertices(graph) {
     const roots = [
         graph.getVertex("program"),
-        graph.getVertex("PRINCIPAL")
+        graph.getVertex(ENTRY_FUNCTION_NAME)
     ].filter(Boolean);
     const reachable = new Set();
     const pending = [...roots];

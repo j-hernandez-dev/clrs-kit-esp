@@ -24,7 +24,7 @@ const choice = `F(n, k)
         retornar 1
     si k > 0
         retornar F(n - 1, k)
-    retornar F(PISO(n / 2), k)`;
+    retornar F(Piso(n / 2), k)`;
 const pivot = `P(p, r)
     escribir p
     si p <= r
@@ -125,13 +125,13 @@ test("no basta con disminuir una coordenada ya agotada", () => {
 
 test("los datos pueden elegir distintos saltos o divisores sin modificar el orden", () => {
     orders(`F(A[], i)
-    si i >= LONG(A)
+    si i >= Longitud(A)
         retornar 0
     si A[i] == 0
         retornar F(A, i + 1)
     retornar F(A, i + 2)`, "n");
-    orders(choice.replace("n - 1", "PISO(n / 3)"), "log n");
-    orders(choice.replace("PISO(n / 2)", "n - 2"), "n");
+    orders(choice.replace("n - 1", "Piso(n / 3)"), "log n");
+    orders(choice.replace("Piso(n / 2)", "n - 2"), "n");
 });
 
 test("selector invariable: se pueden repetir la división y el descenso aditivo", () => {

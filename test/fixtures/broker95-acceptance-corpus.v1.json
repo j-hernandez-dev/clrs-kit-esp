@@ -292,7 +292,7 @@
   "executionScenarios": [
     {
       "id": "execution-increment",
-      "sourceCode": "PRINCIPAL()\n    valor = 0\n    leer valor\n    escribir valor + 1",
+      "sourceCode": "Principal()\n    valor = 0\n    leer valor\n    escribir valor + 1",
       "expectedStatus": "completed",
       "testCases": [
         { "id": "EXEC-1", "kind": "normal", "requirementIds": ["REQ-1"], "stdin": "4\n", "expected": "5\n", "comparison": "exact", "timeoutMs": 1000 },
@@ -303,7 +303,7 @@
     },
     {
       "id": "execution-unordered-lines",
-      "sourceCode": "PRINCIPAL()\n    escribir \"uno\"\n    escribir \"dos\"",
+      "sourceCode": "Principal()\n    escribir \"uno\"\n    escribir \"dos\"",
       "expectedStatus": "completed",
       "testCases": [
         { "id": "EXEC-4", "kind": "normal", "requirementIds": ["REQ-1"], "stdin": "", "expected": "dos\nuno", "comparison": "unordered-lines", "timeoutMs": 1000 }
@@ -312,7 +312,7 @@
     },
     {
       "id": "execution-source-invalid",
-      "sourceCode": "PRINCIPAL()\n    escribir ,",
+      "sourceCode": "Principal()\n    escribir ,",
       "expectedStatus": "source-invalid",
       "testCases": [
         { "id": "EXEC-5", "kind": "normal", "requirementIds": ["REQ-1"], "stdin": "", "expected": "1\n", "comparison": "exact", "timeoutMs": 1000 }

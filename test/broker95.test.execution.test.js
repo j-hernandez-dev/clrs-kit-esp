@@ -27,7 +27,7 @@ const LANGUAGE_ID = "clrs-es";
 
 test("ejecuta casos declarativos contra el documento activo sin mostrar prompts de leer", async () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    primerValor = 0",
         "    segundoValor = 0",
         "    leer primerValor",
@@ -90,7 +90,7 @@ test("ejecuta casos declarativos contra el documento activo sin mostrar prompts 
 
 test("ejecuta contratos que inicializan arreglos literales anidados", async () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    datos = [2, 3, [4, 5]]",
         "    escribir datos[0] + datos[1] + datos[2][1]"
     ].join("\n");
@@ -329,7 +329,7 @@ test("compara todas las formas declarativas y rechaza patrones regex no lineales
 });
 
 function createExecutionService({
-    sourceCode = "PRINCIPAL()\n    escribir 1",
+    sourceCode = "Principal()\n    escribir 1",
     contract = activeContract(),
     programRunner = {
         async run() {

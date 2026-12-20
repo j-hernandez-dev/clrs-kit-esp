@@ -2,13 +2,14 @@ import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { comparisonFor, unwrapGroup } from "../ir/SemanticExpression.js";
 import { collectWrittenNames } from "./LoopControlVariables.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 export const id = node => unwrapGroup(node)?.type === T.IDENTIFIER ? unwrapGroup(node).name : null;
 export const num = node => unwrapGroup(node)?.type === T.NUMBER_LITERAL ? unwrapGroup(node).value : null;
 export const arrayName = node => unwrapGroup(node)?.type === T.ACCESS ? unwrapGroup(node).identifier.name : null;
 export const isCell = (node, array, index) => Boolean(array && index && arrayName(node) === array &&
     unwrapGroup(node).indexes.length === 1 && id(unwrapGroup(node).indexes[0]) === index);
-export const length = name => Cost.call("LONG", [Cost.symbol(name)]);
+export const length = name => Cost.call(S.LENGTH, [Cost.symbol(name)]);
 const empty = node => node?.type === T.ARRAY_EXPRESSION && !node.elements.length;
 
 export function unitStep(node, variable, op = "+") {
@@ -42,7 +43,7 @@ export function fullSize(interval) {
 
 export function lengthArgument(expr) {
     const call = unwrapGroup(expr);
-    return call?.type === T.FUNCTION_CALL && call.identifier.name === "LONG"
+    return call?.type === T.FUNCTION_CALL && call.identifier.name === S.LENGTH
         ? unwrapGroup(call.arguments[0]) : null;
 }
 
@@ -60,7 +61,7 @@ export function stateFacts(fn, functions) {
         if (!node || typeof node !== "object") return true;
         if (node.type === T.READ_STATEMENT || node.type === T.FUNCTION_DECLARATION) return false;
         if (node.type === T.FUNCTION_CALL &&
-            (functions.has(node.identifier.name) || !["LONG", "MIN", "MAX"].includes(node.identifier.name))) return false;
+            (functions.has(node.identifier.name) || ![S.LENGTH, S.MINIMUM, S.MAXIMUM].includes(node.identifier.name))) return false;
         if (node.type === T.ASSIGNMENT) {
             const name = id(node.left) ?? arrayName(node.left);
             if (!name || ranks.has(name)) return false;

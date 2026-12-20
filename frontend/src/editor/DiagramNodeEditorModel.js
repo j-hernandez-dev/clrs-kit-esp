@@ -1,3 +1,4 @@
+import { ENTRY_FUNCTION_NAME } from "../../../src/api/shared/standard-library.js";
 import {
     DIAGRAM_EDITABLE_FIGURES,
     DIAGRAM_ENTITY_TYPES,
@@ -143,7 +144,7 @@ const FIGURE_DEFINITIONS = deepFreeze({
                 name: "identifier",
                 label: "Identificador",
                 required: true,
-                placeholder: "PRINCIPAL"
+                placeholder: ENTRY_FUNCTION_NAME
             },
             {
                 name: "parameters",
@@ -153,7 +154,7 @@ const FIGURE_DEFINITIONS = deepFreeze({
             }
         ],
         defaults: {
-            identifier: "PRINCIPAL",
+            identifier: ENTRY_FUNCTION_NAME,
             parameters: ""
         }
     }

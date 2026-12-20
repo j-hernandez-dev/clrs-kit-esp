@@ -30,50 +30,50 @@ import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js"
  */
 const TERMINATION_CASES = Object.freeze([
     {
-        name: "PISO hasta 0 termina",
-        lines: ["F(n)", "    mientras n > 0", "        n = PISO(n / 10)"],
+        name: "Piso hasta 0 termina",
+        lines: ["F(n)", "    mientras n > 0", "        n = Piso(n / 10)"],
         status: TerminationAnalysisStatus.TERMINATES,
         runtime: "returned"
     },
     {
-        name: "PISO con guarda >= 0 queda en el punto fijo 0",
-        lines: ["F(n)", "    i = n", "    mientras i >= 0", "        i = PISO(i / 2)"],
+        name: "Piso con guarda >= 0 queda en el punto fijo 0",
+        lines: ["F(n)", "    i = n", "    mientras i >= 0", "        i = Piso(i / 2)"],
         status: TerminationAnalysisStatus.NON_TERMINATING,
         runtime: "exhausted"
     },
     {
-        name: "REDONDEA queda en el punto fijo 1 con guarda > 0",
-        lines: ["F(n)", "    i = n", "    mientras i > 0", "        i = REDONDEA(i / 2)"],
+        name: "Redondear queda en el punto fijo 1 con guarda > 0",
+        lines: ["F(n)", "    i = n", "    mientras i > 0", "        i = Redondear(i / 2)"],
         status: TerminationAnalysisStatus.NON_TERMINATING,
         runtime: "exhausted"
     },
     {
-        name: "REDONDEA termina con guarda > 1",
-        lines: ["F(n)", "    i = n", "    mientras i > 1", "        i = REDONDEA(i / 2)"],
+        name: "Redondear termina con guarda > 1",
+        lines: ["F(n)", "    i = n", "    mientras i > 1", "        i = Redondear(i / 2)"],
         status: TerminationAnalysisStatus.TERMINATES,
         runtime: "returned"
     },
     {
-        name: "REDONDEA con factor 3/4 queda en 2",
-        lines: ["F(n)", "    i = n", "    mientras i > 1", "        i = REDONDEA(i * 0.75)"],
+        name: "Redondear con factor 3/4 queda en 2",
+        lines: ["F(n)", "    i = n", "    mientras i > 1", "        i = Redondear(i * 0.75)"],
         status: TerminationAnalysisStatus.NON_TERMINATING,
         runtime: "exhausted"
     },
     {
-        name: "PISO creciente con factor 1.5 se estanca en 1",
-        lines: ["F(n)", "    i = 1", "    mientras i < n", "        i = PISO(i * 1.5)"],
+        name: "Piso creciente con factor 1.5 se estanca en 1",
+        lines: ["F(n)", "    i = 1", "    mientras i < n", "        i = Piso(i * 1.5)"],
         status: TerminationAnalysisStatus.NON_TERMINATING,
         runtime: "exhausted"
     },
     {
-        name: "PISO creciente con factor 2 termina",
-        lines: ["F(n)", "    i = 1", "    mientras i < n", "        i = PISO(i * 2)"],
+        name: "Piso creciente con factor 2 termina",
+        lines: ["F(n)", "    i = 1", "    mientras i < n", "        i = Piso(i * 2)"],
         status: TerminationAnalysisStatus.TERMINATES,
         runtime: "returned"
     },
     {
-        name: "PISO afín queda en el punto fijo 2",
-        lines: ["F(n)", "    i = n", "    mientras i > 1", "        i = PISO(i / 2) + 1"],
+        name: "Piso afín queda en el punto fijo 2",
+        lines: ["F(n)", "    i = n", "    mientras i > 1", "        i = Piso(i / 2) + 1"],
         status: TerminationAnalysisStatus.NON_TERMINATING,
         runtime: "exhausted"
     },
@@ -84,14 +84,14 @@ const TERMINATION_CASES = Object.freeze([
         runtime: "exhausted"
     },
     {
-        name: "dos ramas con PISO distinto terminan para cualquier elección",
+        name: "dos ramas con Piso distinto terminan para cualquier elección",
         lines: [
             "F(n)",
             "    mientras n > 0",
             "        si n % 2 == 0",
-            "            n = PISO(n / 2)",
+            "            n = Piso(n / 2)",
             "        sino",
-            "            n = PISO(n / 3)"
+            "            n = Piso(n / 3)"
         ],
         status: TerminationAnalysisStatus.TERMINATES,
         runtime: "returned"
@@ -128,10 +128,10 @@ test("la terminación de las progresiones redondeadas coincide con la ejecución
     }
 });
 
-test("dividir con PISO hasta 0 produce un orden logarítmico sin suponer positividad", () => {
+test("dividir con Piso hasta 0 produce un orden logarítmico sin suponer positividad", () => {
     for (const lines of [
-        ["F(n)", "    c = 0", "    mientras n > 0", "        n = PISO(n / 10)", "        c = c + 1"],
-        ["F(n)", "    i = n", "    mientras i > 0", "        i = PISO(i / 2)"]
+        ["F(n)", "    c = 0", "    mientras n > 0", "        n = Piso(n / 10)", "        c = c + 1"],
+        ["F(n)", "    i = n", "    mientras i > 0", "        i = Piso(i / 2)"]
     ]) {
         const worst = coverage(lines, "worst");
 
@@ -166,10 +166,10 @@ test("la división real hasta 0 queda sin conclusión en lugar de declararse inf
 
 test("las formas equivalentes de una misma actualización entera dan el mismo resultado", () => {
     const forms = [
-        "PISO(i / 2)",
-        "PISO(i * 0.5)",
-        "PISO(0.5 * i)",
-        "PISO((i) / 2)"
+        "Piso(i / 2)",
+        "Piso(i * 0.5)",
+        "Piso(0.5 * i)",
+        "Piso((i) / 2)"
     ];
     const notations = forms.map(update =>
         coverage(
@@ -178,7 +178,7 @@ test("las formas equivalentes de una misma actualización entera dan el mismo re
         ).notation
     );
     const renamed = coverage(
-        ["F(m)", "    k = m", "    mientras k > 0", "        k = PISO(k / 2)"],
+        ["F(m)", "    k = m", "    mientras k > 0", "        k = Piso(k / 2)"],
         "worst"
     ).notation;
 
@@ -192,7 +192,7 @@ test("las formas equivalentes de una misma actualización entera dan el mismo re
 test("la región pequeña decide terminación, punto fijo o abstención", () => {
     const i = Cost.symbol("i");
     const floorOf = (numerator, denominator) =>
-        Cost.call("PISO", [Cost.quotient(numerator, Cost.constant(denominator))]);
+        Cost.call("Piso", [Cost.quotient(numerator, Cost.constant(denominator))]);
     const describe = (...expressions) =>
         createControlUpdateFunction(expressions, "i");
     const descent = (update, operator, bound) =>
@@ -207,7 +207,7 @@ test("la región pequeña decide terminación, punto fijo o abstención", () => 
         { ...plusOne.updates[0].envelope },
         { slope: 0.5, low: 0, high: 1, monotone: true, integerValued: true }
     );
-    // PISO(i / 2) + 1 tiene el punto fijo 2.
+    // Piso(i / 2) + 1 tiene el punto fijo 2.
     assert.equal(descent(plusOne, ">", 1), IntegerLoopOutcome.NON_TERMINATING);
     assert.equal(descent(plusOne, ">", 2), IntegerLoopOutcome.TERMINATES);
     // Una composición anidada se acota con su envolvente afín.
@@ -219,7 +219,7 @@ test("la región pequeña decide terminación, punto fijo o abstención", () => 
     assert.equal(
         descent(
             describe(Cost.sum([
-                Cost.call("PISO", [Cost.product([Cost.constant(0.99999), i])]),
+                Cost.call("Piso", [Cost.product([Cost.constant(0.99999), i])]),
                 Cost.constant(1)
             ])),
             ">",
@@ -230,7 +230,7 @@ test("la región pequeña decide terminación, punto fijo o abstención", () => 
     assert.equal(
         analyzeRoundedAscent({
             updates: describe(
-                Cost.call("REDONDEA", [Cost.product([Cost.constant(1.5), i])])
+                Cost.call("Redondear", [Cost.product([Cost.constant(1.5), i])])
             ).updates,
             start: 1
         }).outcome,
@@ -257,7 +257,7 @@ test("la región pequeña decide terminación, punto fijo o abstención", () => 
 test("dos valores desconocidos u opacos no se consideran iguales", () => {
     const unknown = () => unknownAbstractValue();
     const random = () => createAbstractValue({
-        expression: Cost.call("ALEAT", [Cost.constant(1), Cost.constant(10)])
+        expression: Cost.call("Aleatorio", [Cost.constant(1), Cost.constant(10)])
     });
     const symbol = () => createAbstractValue({ expression: Cost.symbol("n") });
 
@@ -265,14 +265,14 @@ test("dos valores desconocidos u opacos no se consideran iguales", () => {
     assert.equal(compareAbstractValues(unknown(), unknown(), "!="), null);
     assert.equal(compareAbstractValues(random(), random(), "=="), null);
     assert.equal(compareAbstractValues(symbol(), symbol(), "=="), true);
-    assert.equal(denotesDefiniteValue(Cost.call("PISO", [Cost.symbol("n")])), true);
+    assert.equal(denotesDefiniteValue(Cost.call("Piso", [Cost.symbol("n")])), true);
     assert.equal(denotesDefiniteValue(Cost.call("PROPIA", [Cost.symbol("n")])), false);
 });
 
 test("comparar dos lecturas de un arreglo no elimina caminos reales", async () => {
     const duplicates = [
         "HAY_DUPLICADOS(A[])",
-        "    n = LONG(A)",
+        "    n = Longitud(A)",
         "    para i = 0 hasta n - 1",
         "        para j = i + 1 hasta n - 1",
         "            si A[i] == A[j]",
@@ -298,20 +298,20 @@ test("comparar dos lecturas de un arreglo no elimina caminos reales", async () =
     assert.ok(large.steps / small.steps > 12);
 });
 
-test("una recursión que divide con PISO alcanza exactamente el caso base 0", () => {
+test("una recursión que divide con Piso alcanza exactamente el caso base 0", () => {
     const [third, halves, power] = analyze([
         "TERCIOS(n)",
         "    si n == 0",
         "        retornar 0",
-        "    retornar TERCIOS(PISO(n / 3)) + 1",
+        "    retornar TERCIOS(Piso(n / 3)) + 1",
         "MITADES(n)",
         "    si n == 0",
         "        retornar 0",
-        "    retornar MITADES(PISO(n / 2)) + MITADES(PISO(n / 2))",
+        "    retornar MITADES(Piso(n / 2)) + MITADES(Piso(n / 2))",
         "POTENCIA(x, n)",
         "    si n == 0",
         "        retornar 1",
-        "    z = POTENCIA(x, PISO(n / 2))",
+        "    z = POTENCIA(x, Piso(n / 2))",
         "    si n % 2 == 0",
         "        retornar z * z",
         "    retornar x * z * z"
@@ -334,7 +334,7 @@ test("la frontera exacta sigue rechazando saltos y residuos imposibles", () => {
         "TRES(n)",
         "    si n == 3",
         "        retornar 0",
-        "    retornar TRES(PISO(n / 2))",
+        "    retornar TRES(Piso(n / 2))",
         "REAL(n)",
         "    si n == 0",
         "        retornar 0",
@@ -343,7 +343,7 @@ test("la frontera exacta sigue rechazando saltos y residuos imposibles", () => {
         "    si n == 0",
         "        retornar 0",
         "    si n % 2 == 5",
-        "        retornar IMPOSIBLE(PISO(n / 2))",
+        "        retornar IMPOSIBLE(Piso(n / 2))",
         "    retornar 1"
     ]).statementsCost;
 

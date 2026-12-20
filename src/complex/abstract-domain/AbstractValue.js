@@ -729,7 +729,7 @@ export function compareAbstractValues(
         operator === "!="
     ) {
         // Dos expresiones idénticas sólo prueban igualdad si denotan un valor
-        // definido: dos lecturas desconocidas (`?`), dos llamadas a ALEAT o
+        // definido: dos lecturas desconocidas (`?`), dos llamadas a Aleatorio o
         // dos resultados opacos pueden ser distintos aunque se escriban igual.
         const equal =
             (

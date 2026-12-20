@@ -27,7 +27,7 @@ const complexSource = [
     "        retornar a",
     "    sino",
     "        retornar b",
-    "PRINCIPAL()",
+    "Principal()",
     "    i = 0",
     "    mientras i < 2",
     "        escribir i",
@@ -85,9 +85,9 @@ test("normaliza el tamaño mínimo sin alterar los rombos", () => {
         buildNode({
             id: "INICIO_FUNCION",
             type: "start",
-            label: "PRINCIPAL(args)"
+            label: "Principal(args)"
         }),
-        '_INICIO_FUNCION(["PRINCIPAL(args)"])'
+        '_INICIO_FUNCION(["Principal(args)"])'
     );
     assert.equal(
         buildNode({
@@ -150,7 +150,7 @@ test("identifica nodos editables y puntos de inserción de flechas", () => {
     const source = [
         "AUX(valor)",
         "    retornar valor",
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 0",
         "    leer dato",
         "    escribir dato",
@@ -294,9 +294,9 @@ test("identifica nodos editables y puntos de inserción de flechas", () => {
     assert.deepEqual(
         thenArrow.insertion,
         {
-            scopeId: "function_PRINCIPAL",
+            scopeId: "function_Principal",
             containerId:
-                "function_PRINCIPAL/body/" +
+                "function_Principal/body/" +
                 "statement:3/then",
             branch: "then",
             index: 0,
@@ -328,7 +328,7 @@ test("identifica nodos editables y puntos de inserción de flechas", () => {
 
 test("caracteriza lectura, arreglos, lógica y sino-si", () => {
     const source = [
-        "PRINCIPAL(A[])",
+        "Principal(A[])",
         "    leer A[i]",
         "    si no (A[i] == 0) y VERDAD o FALSO",
         "        escribir A[i], F(A[i])",
@@ -344,7 +344,7 @@ test("caracteriza lectura, arreglos, lógica y sino-si", () => {
         diagram.subgraphs.find(
             subgraph =>
                 subgraph.id ===
-                "function_PRINCIPAL"
+                "function_Principal"
         );
 
     assert.deepEqual(
@@ -357,7 +357,7 @@ test("caracteriza lectura, arreglos, lógica y sino-si", () => {
         [
             [
                 "start",
-                "PRINCIPAL(A[])"
+                "Principal(A[])"
             ],
             ["read", "Entrada A[i]"],
             [
@@ -407,7 +407,7 @@ test("no crea un cruce huérfano cuando las ramas anidadas retornan", () => {
         "    sino",
         "        escribir \"Operación no válida\"",
         "        retornar 0",
-        "PRINCIPAL()",
+        "Principal()",
         "    resultado = CALCULAR(8, 2, \"/\")",
         "    escribir resultado"
     ].join("\n");
@@ -445,7 +445,7 @@ test("proyecta literales de arreglo en etiquetas y editores sincronizados", () =
     const source = [
         "DUPLICA(valor)",
         "    retornar valor * 2",
-        "PRINCIPAL()",
+        "Principal()",
         "    datos = [1, [2, 3], DUPLICA(4)]",
         "    escribir datos"
     ].join("\n");
@@ -456,7 +456,7 @@ test("proyecta literales de arreglo en etiquetas y editores sincronizados", () =
         diagram.subgraphs.find(
             subgraph =>
                 subgraph.id ===
-                    "function_PRINCIPAL"
+                    "function_Principal"
         );
     const assignment =
         principal.nodes.find(
@@ -490,7 +490,7 @@ test("proyecta literales de arreglo en etiquetas y editores sincronizados", () =
 test("conserva completa una cota compuesta y escapa comillas", () => {
     const source = [
         "PROCESA(A)",
-        "    n = LONG(A)",
+        "    n = Longitud(A)",
         "    para i = 0 hasta n - 1",
         '        escribir "Elemento", A[i]'
     ].join("\n");
@@ -572,13 +572,13 @@ function expectedComplexDiagram() {
                 ]
             },
             {
-                id: "function_PRINCIPAL",
-                title: "PRINCIPAL",
+                id: "function_Principal",
+                title: "Principal",
                 nodes: [
                     {
                         id: "N5",
                         type: "start",
-                        label: "PRINCIPAL()"
+                        label: "Principal()"
                     },
                     {
                         id: "N6",
@@ -658,12 +658,12 @@ function expectedComplexDiagram() {
                     {
                         id: "N16",
                         type: "call",
-                        label: "PRINCIPAL()",
+                        label: "Principal()",
                         reference: {
                             type: "function",
-                            name: "PRINCIPAL",
+                            name: "Principal",
                             subgraphId:
-                                "function_PRINCIPAL"
+                                "function_Principal"
                         }
                     },
                     {

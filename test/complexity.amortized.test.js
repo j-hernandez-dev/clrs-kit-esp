@@ -17,7 +17,7 @@ const independent = `F(n, m)
 const stack = `F(A[])
     pila = []
     t = 0
-    para i = 0 hasta LONG(A) - 1
+    para i = 0 hasta Longitud(A) - 1
         mientras t > 0 y pila[t - 1] > A[i]
             t = t - 1
         pila[t] = A[i]
@@ -43,22 +43,22 @@ const capacity = `F(n)
 const copy = `F(n)
     A = []
     para i = 1 hasta n
-        AGREGA(A, i)
-        B = COPIA(A)`;
+        Agregar(A, i)
+        B = Copiar(A)`;
 const insertion = `F(n)
     A = []
     para i = 1 hasta n
-        INSER(A, 0, i)`;
+        Insertar(A, 0, i)`;
 const pop = `F(A[])
-    mientras LONG(A) > 0
-        ELIM(A, LONG(A) - 1)`;
-const shift = pop.replace("LONG(A) - 1", "0");
+    mientras Longitud(A) > 0
+        Eliminar(A, Longitud(A) - 1)`;
+const shift = pop.replace("Longitud(A) - 1", "0");
 const arrayStack = `F(A[])
     L = []
-    para i = 0 hasta LONG(A) - 1
-        mientras LONG(L) > 0 y L[LONG(L) - 1] > A[i]
-            ELIM(L, LONG(L) - 1)
-        AGREGA(L, A[i])`;
+    para i = 0 hasta Longitud(A) - 1
+        mientras Longitud(L) > 0 y L[Longitud(L) - 1] > A[i]
+            Eliminar(L, Longitud(L) - 1)
+        Agregar(L, A[i])`;
 
 function analyze(source, functionName = "F") {
     const { report, summary, termination } = analyzeCoverageCase({
@@ -174,19 +174,19 @@ test("una reconstrucción geométrica se paga con el recorrido, no con cada inse
         capacity.replace("* 2", "+ 0"),
         capacity.replace("> capacidad", "> 0"),
         capacity + "\n        capacidad = 1",
-        capacity.replace("escribir j", "escribir COPIA([1, 2])")
+        capacity.replace("escribir j", "escribir Copiar([1, 2])")
     ]) assert.equal(analyze(source).node.amortized, undefined, source);
 });
 
 test("el trabajo de copia no desaparece en el costo amortizado de agregar", () => {
     assert.deepEqual(tight(copy, "n^2").amortized.rules, ["container-series"]);
     tight(insertion, "n^2");
-    tight(insertion.replace("0, i", "LONG(A), i"), "n");
-    tight(copy.replace("B = COPIA(A)", "ELIM(A, 0)"), "n");
+    tight(insertion.replace("0, i", "Longitud(A), i"), "n");
+    tight(copy.replace("B = Copiar(A)", "Eliminar(A, 0)"), "n");
     tight(`F(A[], n)
     para i = 1 hasta n
-        AGREGA(A, i)
-        B = COPIA(A)`, "n m + n^2");
+        Agregar(A, i)
+        B = Copiar(A)`, "n m + n^2");
 });
 
 test("si el tamaño puede cambiar por otro nombre o por una llamada no se extrapola", () => {
@@ -195,22 +195,22 @@ test("si el tamaño puede cambiar por otro nombre o por una llamada no se extrap
     A = []
     X = A
     para i = 1 hasta n
-        AGREGA(A, i)
-        B = COPIA(A)
-        AGREGA(X, i)`,
+        Agregar(A, i)
+        B = Copiar(A)
+        Agregar(X, i)`,
         `F(A[], n)
     para i = 1 hasta n
-        AGREGA(A, i)
+        Agregar(A, i)
         A = []
-        B = COPIA(A)`,
+        B = Copiar(A)`,
         `F(A[], n)
     j = 0
     X = A
     para i = 0 hasta n - 1
-        mientras j < LONG(A) y A[j] < A[i]
+        mientras j < Longitud(A) y A[j] < A[i]
             j = j + 1
         X[n * n] = 1`,
-        copy.replace("AGREGA(A, i)", "si i > 1\n            AGREGA(A, i)"),
+        copy.replace("Agregar(A, i)", "si i > 1\n            Agregar(A, i)"),
         "COSTO(n)\n    para j = 1 hasta n\n        escribir j\n" +
             cursor + "\n        COSTO(n)"
     ]) assert.equal(analyze(source).node.amortized, undefined, source);
@@ -223,22 +223,22 @@ test("el descenso por longitud separa extracciones de cola y desplazamientos de 
         assert.equal(termination.guaranteed, true);
         assert.equal(termination.rankingKind, "remaining-elements");
     }
-    tight(pop.replace("LONG(A) > 0", "0 < LONG(A)"), "n");
-    tight(pop.replace("LONG(A) - 1", "-1"), "n");
-    tight(pop.replace("LONG(A) > 0", "LONG(A) != 0"), "n");
-    tight(pop.replace("LONG(A) > 0", "LONG(A) >= 1"), "n");
+    tight(pop.replace("Longitud(A) > 0", "0 < Longitud(A)"), "n");
+    tight(pop.replace("Longitud(A) - 1", "-1"), "n");
+    tight(pop.replace("Longitud(A) > 0", "Longitud(A) != 0"), "n");
+    tight(pop.replace("Longitud(A) > 0", "Longitud(A) >= 1"), "n");
 });
 
 test("una reinserción o un índice de borrado no demostrado impiden certificar el vaciado", () => {
     for (const source of [
-        pop + "\n        AGREGA(A, 1)",
+        pop + "\n        Agregar(A, 1)",
         `F(A[])
     B = A
-    mientras LONG(A) > 0
-        ELIM(A, LONG(A) - 1)
-        AGREGA(B, 1)`,
-        pop.replace("LONG(A) - 1", "LONG(A)"),
-        pop.replace("LONG(A) > 0", "LONG(A) >= 0")
+    mientras Longitud(A) > 0
+        Eliminar(A, Longitud(A) - 1)
+        Agregar(B, 1)`,
+        pop.replace("Longitud(A) - 1", "Longitud(A)"),
+        pop.replace("Longitud(A) > 0", "Longitud(A) >= 0")
     ]) {
         const result = analyze(source);
         assert.equal(result.node.amortized, undefined, source);
@@ -248,7 +248,7 @@ test("una reinserción o un índice de borrado no demostrado impiden certificar 
 
 test("cada inserción aporta un crédito para una extracción posterior, no un desplazamiento", () => {
     assert.deepEqual(tight(arrayStack, "n").amortized.rules, ["stack-potential"]);
-    const front = arrayStack.replace("ELIM(L, LONG(L) - 1)", "ELIM(L, 0)");
+    const front = arrayStack.replace("Eliminar(L, Longitud(L) - 1)", "Eliminar(L, 0)");
     assert.equal(analyze(front).node.amortized, undefined);
 });
 
@@ -261,7 +261,7 @@ test("el oráculo empírico distingue recorridos y reconstrucciones de trabajo c
         [arrayStack, n => [Array.from({ length: n }, (_, i) => n - i)], true],
         [copy, n => [n], false],
         [pop, n => [Array(n).fill(0)], true],
-        [pop.replace("LONG(A) - 1", "-1"), n => [Array(n).fill(0)], true],
+        [pop.replace("Longitud(A) - 1", "-1"), n => [Array(n).fill(0)], true],
         [shift, n => [Array(n).fill(0)], false]
     ]) {
         const compiled = await compileMeasuredFunction(source, "F");

@@ -20,7 +20,7 @@ import {
 test("los resúmenes propagan una reducción segura de una función propia", () => {
     const ast = parse([
         "MITAD(x)",
-        "    retornar PISO(x / 2)",
+        "    retornar Piso(x / 2)",
         "REDUCE(n)",
         "    i = n",
         "    mientras i > 1",
@@ -39,7 +39,7 @@ test("los resúmenes propagan una reducción segura de una función propia", () 
         formatCostExpression(
             summary.returns[0].expression
         ),
-        "PISO(x / 2)"
+        "Piso(x / 2)"
     );
     assert.equal(
         functionNode(report, "REDUCE").bigO,
@@ -50,7 +50,7 @@ test("los resúmenes propagan una reducción segura de una función propia", () 
 test("los resúmenes se instancian de manera simultánea y se encadenan", () => {
     const ast = parse([
         "MITAD(x)",
-        "    retornar PISO(x / 2)",
+        "    retornar Piso(x / 2)",
         "CUARTO(x)",
         "    retornar MITAD(MITAD(x))",
         "REDUCE(n)",
@@ -78,7 +78,7 @@ test("los resúmenes se instancian de manera simultánea y se encadenan", () => 
                     .right
             )
         ),
-        "PISO(PISO(i / 2) / 2)"
+        "Piso(Piso(i / 2) / 2)"
     );
     assert.equal(
         functionNode(
@@ -93,7 +93,7 @@ test("los resúmenes se instancian de manera simultánea y se encadenan", () => 
 test("los resúmenes conservan reducciones de recurrencia entre funciones", () => {
     const ast = parse([
         "MITAD(x)",
-        "    retornar PISO(x / 2)",
+        "    retornar Piso(x / 2)",
         "DIVIDE(n)",
         "    si n > 1",
         "        retornar DIVIDE(MITAD(n))",
@@ -112,7 +112,7 @@ test("los resúmenes conservan reducciones de recurrencia entre funciones", () =
         formatCostExpression(
             recursiveCall.arguments[0]
         ),
-        "PISO(n / 2)"
+        "Piso(n / 2)"
     );
     assert.equal(
         functionNode(report, "DIVIDE").bigO,
@@ -123,7 +123,7 @@ test("los resúmenes conservan reducciones de recurrencia entre funciones", () =
 test("las escrituras observables o de parámetros mantienen la llamada opaca", () => {
     const ast = parse([
         "MUTA(x)",
-        "    x = PISO(x / 2)",
+        "    x = Piso(x / 2)",
         "    retornar x",
         "REDUCE(n)",
         "    i = n",
@@ -164,7 +164,7 @@ test("un resumen no hereda como puro una dependencia con efectos", () => {
     const ast = parse([
         "RUIDOSA(x)",
         "    escribir x",
-        "    retornar PISO(x / 2)",
+        "    retornar Piso(x / 2)",
         "ENVOLTURA(x)",
         "    retornar RUIDOSA(x)"
     ]);

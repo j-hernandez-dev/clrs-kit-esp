@@ -47,14 +47,14 @@ test("crecimiento: un punto inválido o una serie incompleta nunca certifican un
     assert.throws(() => check(samples(sizes), "n", "invalid"), RangeError);
 });
 
-test("biblioteca: SUM(A), SUM(literal), LONG(A) y llamadas no evaluadas se distinguen", async () => {
+test("biblioteca: Suma(A), Suma(literal), Longitud(A) y llamadas no evaluadas se distinguen", async () => {
     const input = n => [Array.from({ length: n }, () => 1)];
     for (const [expression, cost] of [
-        ["SUM(A)", n => n],
-        ["SUM([1, 2, 3])", () => 3],
-        ["LONG(A)", () => 0],
-        ["FALSO y SUM(A) > 0", () => 0],
-        ["SUM(COPIA(A))", n => 2 * n]
+        ["Suma(A)", n => n],
+        ["Suma([1, 2, 3])", () => 3],
+        ["Longitud(A)", () => 0],
+        ["FALSO y Suma(A) > 0", () => 0],
+        ["Suma(Copiar(A))", n => 2 * n]
     ]) {
         const fn = await compileMeasuredFunction(["F(A[])", "    retornar " + expression], "F");
         const measurements = await measureSteps(fn, { sizes, input });
@@ -67,8 +67,8 @@ test("biblioteca: SUM(A), SUM(literal), LONG(A) y llamadas no evaluadas se disti
     }
 
     const nested = await compileMeasuredFunction([
-        "F(A[])", "    s = 0", "    para i = 1 hasta LONG(A)",
-        "        s = s + SUM(A)", "    retornar s"
+        "F(A[])", "    s = 0", "    para i = 1 hasta Longitud(A)",
+        "        s = s + Suma(A)", "    retornar s"
     ], "F");
     const series = await measureSteps(nested, { sizes, input });
     assert.ok(series.every(item => item.librarySteps === item.size ** 2));
@@ -83,29 +83,29 @@ test("biblioteca: búsquedas parciales, mutación, subcadenas y comparaciones na
         assert.equal(result.status, "returned", expression);
         return result;
     };
-    assert.equal((await evaluate("CONT(A, 2)", [1, 2, 3])).librarySteps, 2);
-    assert.equal((await evaluate("INDICE(A, 4)", [1, 2, 3])).librarySteps, 3);
+    assert.equal((await evaluate("Contiene(A, 2)", [1, 2, 3])).librarySteps, 2);
+    assert.equal((await evaluate("IndiceDe(A, 4)", [1, 2, 3])).librarySteps, 3);
     const array = [3, 1, 2];
-    const inserted = await evaluate("INSER(A, 1, 4)", array);
+    const inserted = await evaluate("Insertar(A, 1, 4)", array);
     assert.equal(inserted.librarySteps, 2);
     assert.equal(inserted.value, array);
     assert.deepEqual(array, [3, 4, 1, 2]);
-    assert.equal((await evaluate("ELIM(A, 1)", array)).librarySteps, 2);
-    const median = await evaluate("MED(A)", array);
+    assert.equal((await evaluate("Eliminar(A, 1)", array)).librarySteps, 2);
+    const median = await evaluate("Mediana(A)", array);
     assert.equal(median.value, 2);
     assert.ok(median.librarySteps > array.length);
     assert.deepEqual(array, [3, 1, 2]);
-    const sorted = await evaluate("ORDENA(A)", array);
+    const sorted = await evaluate("Ordenar(A)", array);
     assert.equal(sorted.value, array);
     assert.deepEqual(sorted.value, [1, 2, 3]);
     assert.ok(sorted.librarySteps > array.length);
-    const text = await compileMeasuredFunction('F()\n    retornar SUBCAD("abcd", 2, 12)', "F");
+    const text = await compileMeasuredFunction('F()\n    retornar Subcadena("abcd", 2, 12)', "F");
     assert.equal((await text.invoke([])).librarySteps, 2);
 });
 
 test("las invocaciones aíslan contadores, estado global y cadenas que parecen marcadores", async () => {
     const target = await compileMeasuredFunction([
-        "historial = []", "F(A[])", "    AGREGA(historial, SUM(A))", "    retornar historial[0]"
+        "historial = []", "F(A[])", "    Agregar(historial, Suma(A))", "    retornar historial[0]"
     ], "F");
     const [first, second, third] = await Promise.all([
         target.invoke([[1, 2, 3]]), target.invoke([[4]]), target.invoke([[8, 9]], { budget: 1 })
@@ -121,7 +121,7 @@ test("las invocaciones aíslan contadores, estado global y cadenas que parecen m
 test("un presupuesto agotado no es una prueba de no terminación ni de complejidad errónea", async () => {
     const result = await checkRandomProgram({
         functionName: "F",
-        source: "F(A[], x)\n    s = 0\n    para i = 1 hasta LONG(A)\n        s = s + 1\n    retornar s"
+        source: "F(A[], x)\n    s = 0\n    para i = 1 hasta Longitud(A)\n        s = s + 1\n    retornar s"
     }, { sizes, budget: 1 });
     assert.ok(result.inconclusive.length > 0);
     assert.ok(result.inconclusive.every(item => item.code === "exhausted"));
@@ -131,7 +131,7 @@ test("un presupuesto agotado no es una prueba de no terminación ni de complejid
 });
 
 test("los errores del programa se distinguen de las contradicciones de crecimiento", async () => {
-    const fn = await compileMeasuredFunction('F()\n    LANZAR_ERROR("fallo de prueba")', "F");
+    const fn = await compileMeasuredFunction('F()\n    LanzarError("fallo de prueba")', "F");
     const measured = await measureSteps(fn, { sizes, input: () => [] });
     assert.ok(measured.every(item => item.status === "error" && item.error.message === "fallo de prueba"));
     assert.equal(check(measured).code, "error");

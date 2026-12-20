@@ -1,5 +1,5 @@
-BOTON(texto)
+Boton(texto)
     retornar texto
-PRINCIPAL()
-    // VENTANA("v", "Esto es un comentario")
-    escribir BOTON("sin GTK")
+Principal()
+    // Ventana("v", "Esto es un comentario")
+    escribir Boton("sin GTK")

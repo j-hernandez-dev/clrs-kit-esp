@@ -10,7 +10,7 @@ test("compila condiciones CLRS y llamadas estándar seguras", () => {
         new BreakpointExpressionCompiler();
     const result = compiler.compileBreakpoint({
         condition:
-            "i >= 3 y LONG(A) > 1"
+            "i >= 3 y Longitud(A) > 1"
     });
 
     assert.equal(result.ok, true);
@@ -21,7 +21,7 @@ test("compila condiciones CLRS y llamadas estándar seguras", () => {
     assert.equal(
         result.value.condition
             .right.left.name,
-        "LONG"
+        "Longitud"
     );
     assert.equal(
         result.value.condition
@@ -35,7 +35,7 @@ test("compila arreglos literales anidados en expresiones de depuración", () => 
         new BreakpointExpressionCompiler()
             .compileBreakpoint({
                 condition:
-                    "CONT([1, MAX(2, 3), [4]], i)"
+                    "Contiene([1, Maximo(2, 3), [4]], i)"
             });
     const literal =
         result.value.condition.arguments[0];
@@ -48,7 +48,7 @@ test("compila arreglos literales anidados en expresiones de depuración", () => 
     assert.equal(literal.elements.length, 3);
     assert.equal(
         literal.elements[1].name,
-        "MAX"
+        "Maximo"
     );
     assert.equal(
         literal.elements[2].type,
@@ -61,7 +61,7 @@ test("compila logpoints interpolados y llaves literales", () => {
         new BreakpointExpressionCompiler();
     const result = compiler.compileBreakpoint({
         logMessage:
-            "{{i}} = {i}; tamaño={LONG(A)}"
+            "{{i}} = {i}; tamaño={Longitud(A)}"
     });
 
     assert.equal(result.ok, true);

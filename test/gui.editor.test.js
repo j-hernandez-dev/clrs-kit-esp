@@ -12,10 +12,10 @@ import { CLRSLanguageIntelligenceProvider } from "../extension/providers/Languag
 
 const service = new LanguageIntelligenceService();
 const snapshot = source => { const ast = parseSource(source).ast; return { ok: true, ast, semanticModel: new SemanticAnalyzer().analyze(ast) }; };
-const source = ['CAMBIO(id, texto)', '    escribir texto', 'PRINCIPAL()', '    ENTRADA("e")', '    CONECTAR("e", "cambio", CAMBIO)'].join("\n");
+const source = ['CAMBIO(id, texto)', '    escribir texto', 'Principal()', '    Entrada("e")', '    Conectar("e", "cambio", CAMBIO)'].join("\n");
 
 test("GUI editor: todas las firmas, tipos y parámetros se proyectan desde el catálogo", () => {
-    const completions = service.getCompletions({ sourceCode: "PRINCIPAL()\n    ", position: { line: 2, column: 5 } });
+    const completions = service.getCompletions({ sourceCode: "Principal()\n    ", position: { line: 2, column: 5 } });
     for (const [name, definition] of Object.entries(GUI_FUNCTION_DEFINITIONS)) {
         const help = GUI_EDITOR_HELP[name], completion = completions.find(item => item.label === name);
         assert.equal(help.signature, definition.signature);
@@ -28,47 +28,47 @@ test("GUI editor: todas las firmas, tipos y parámetros se proyectan desde el ca
         assert.ok(signature.parameters.every(p => p.documentation && !p.documentation.includes("undefined")));
     }
     assert.equal(completions.some(c => c.label === "VIDEO"), false);
-    assert.match(GUI_EDITOR_HELP.ABRIR_ARCHIVO.returnLabel, /Cadena o NULO/);
-    assert.match(GUI_EDITOR_HELP.OBTENER.returnLabel, /tipo de la propiedad/);
+    assert.match(GUI_EDITOR_HELP.AbrirArchivo.returnLabel, /Cadena o NULO/);
+    assert.match(GUI_EDITOR_HELP.Obtener.returnLabel, /tipo de la propiedad/);
 });
 
 test("GUI editor: hover incluye propiedades y eventos públicos sin inventar objetos nativos", () => {
     const hover = service.getHover({ sourceCode: source, snapshot: snapshot(source), position: { line: 4, column: 7 } });
-    assert.match(hover.signature, /^ENTRADA/);
+    assert.match(hover.signature, /^Entrada/);
     assert.match(hover.documentation, /\*\*texto\*\*/);
     assert.match(hover.documentation, /cambio\(id, texto\)/);
     assert.match(hover.documentation, /respuesta inmediata/);
     assert.doesNotMatch(hover.documentation, /GObject|GtkEntry|VIDEO|GStreamer/);
     const hints = service.getInlayHints({ sourceCode: source });
-    assert.deepEqual(hints.filter(h => h.functionName === "CONECTAR").map(h => h.parameterName), ["componente", "evento", "FUNCION"]);
+    assert.deepEqual(hints.filter(h => h.functionName === "Conectar").map(h => h.parameterName), ["componente", "evento", "FUNCION"]);
 });
 
 test("GUI editor: tokens, navegación y referencias mantienen la identidad del callback", () => {
     const analysis = snapshot(source), tokens = new SemanticTokenService().getDocumentTokens({ sourceCode: source, snapshot: analysis });
-    assert.ok(tokens.some(t => t.name === "ENTRADA" && t.modifiers.includes("defaultLibrary")));
+    assert.ok(tokens.some(t => t.name === "Entrada" && t.modifiers.includes("defaultLibrary")));
     const position = { line: 5, column: source.split("\n")[4].indexOf("CAMBIO") + 1 };
     const index = getSemanticNavigationIndex(analysis);
     assert.equal(index.getDefinitionAt(position).location.startLine, 1);
     const callbackToken = tokens.find(t => t.name === "CAMBIO" && t.location.startLine === 5);
     assert.equal(callbackToken.type, "function");
     assert.equal(callbackToken.modifiers.includes("defaultLibrary"), false);
-    const incomplete = source + '\n    BOTON("b",';
-    assert.ok(new SemanticTokenService().getDocumentTokens({ sourceCode: incomplete }).some(t => t.name === "BOTON" && t.modifiers.includes("defaultLibrary")));
+    const incomplete = source + '\n    Boton("b",';
+    assert.ok(new SemanticTokenService().getDocumentTokens({ sourceCode: incomplete }).some(t => t.name === "Boton" && t.modifiers.includes("defaultLibrary")));
 });
 
-test("GUI editor: CONECTAR completa una referencia sin paréntesis y respeta funciones homónimas", () => {
+test("GUI editor: Conectar completa una referencia sin paréntesis y respeta funciones homónimas", () => {
     const incomplete = source.slice(0, source.lastIndexOf("CAMBIO"));
     const position = { line: 5, column: incomplete.split("\n")[4].length + 1 };
     const completions = service.getCompletions({ sourceCode: incomplete, position });
     assert.ok(completions.find(c => c.label === "CAMBIO").insertAsReference);
-    assert.equal(completions.some(c => c.label === "BOTON"), false);
+    assert.equal(completions.some(c => c.label === "Boton"), false);
     const item = CLRSLanguageIntelligenceProvider.prototype.createCompletionItem.call({ vscode: {
         CompletionItem: class { constructor(label) { this.label = label; } }, MarkdownString: class {}, CompletionItemKind: { Function: 3 }
     } }, completions.find(c => c.label === "CAMBIO"));
     assert.equal(item.insertText, undefined, "El editor inserta sólo el identificador por defecto");
-    const local = 'BOTON(valor)\n    retornar valor\nPRINCIPAL()\n    BOTON(1)';
+    const local = 'Boton(valor)\n    retornar valor\nPrincipal()\n    Boton(1)';
     const hover = service.getHover({ sourceCode: local, snapshot: snapshot(local), position: { line: 4, column: 6 } });
-    assert.equal(hover.signature, "BOTON(valor)");
+    assert.equal(hover.signature, "Boton(valor)");
     assert.doesNotMatch(hover.documentation, /Propiedades|Crea un botón/);
 });
 

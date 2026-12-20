@@ -37,7 +37,7 @@ test("el invariante de la partición relaciona sus dos índices", () => {
     const declaration = parse(PARTITION("i + 1")).statements[0];
     const environment = createFactEnvironment({
         parameterArrays: new Set(["A"]),
-        readOnlyCalls: new Set(["LONG"])
+        readOnlyCalls: new Set(["Longitud"])
     });
     let context = environment.empty();
 

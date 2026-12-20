@@ -19,8 +19,8 @@ Define:
 
 - nombres de funciones visibles desde CLRS;
 - firmas de creación;
-- propiedades aceptadas por `ESTABLECER` y `OBTENER`;
-- eventos aceptados por `CONECTAR`;
+- propiedades aceptadas por `Establecer` y `Obtener`;
+- eventos aceptados por `Conectar`;
 - acciones procedurales;
 - configuración global de tema;
 - tipos y dominios de los valores;
@@ -61,7 +61,7 @@ La API GUI debe conservar estas reglas:
 5. El identificador no determina el tipo.
 6. El identificador debe ser único dentro de la ejecución GUI.
 7. El objeto GTK nunca se devuelve al programa.
-8. `ESTABLECER`, `OBTENER` y `CONECTAR` validan contra este catálogo.
+8. `Establecer`, `Obtener` y `Conectar` validan contra este catálogo.
 9. No existe reflexión libre sobre propiedades o señales GTK.
 10. Los nombres públicos de propiedades y eventos se escriben en español, en minúsculas y con `_`.
 11. Las funciones siguen la convención CLRS: mayúsculas y `_`.
@@ -84,7 +84,7 @@ La GUI reutiliza los valores existentes de CLRS.
 | `Arreglo` | arreglo CLRS |
 | `Nulo` | valor nulo |
 | `IdentificadorGUI` | `Cadena` utilizada como identificador de componente |
-| `FunciónCLRS` | identificador de una función CLRS válido en la posición especial de `CONECTAR` |
+| `FunciónCLRS` | identificador de una función CLRS válido en la posición especial de `Conectar` |
 
 `IdentificadorGUI` no constituye un nuevo tipo del lenguaje.
 
@@ -93,7 +93,7 @@ Ejemplo:
 ```clrs
 id = "aceptar"
 
-BOTON(
+Boton(
     id,
     "Aceptar"
 )
@@ -109,8 +109,8 @@ Cada propiedad declara uno de estos accesos:
 
 | Acceso | Significado |
 |---|---|
-| `R` | sólo lectura mediante `OBTENER` |
-| `W` | sólo escritura mediante `ESTABLECER` |
+| `R` | sólo lectura mediante `Obtener` |
+| `W` | sólo escritura mediante `Establecer` |
 | `RW` | lectura y escritura |
 
 Ejemplo:
@@ -122,13 +122,13 @@ texto : Cadena : RW
 permite:
 
 ```clrs
-ESTABLECER(
+Establecer(
     "titulo",
     "texto",
     "Nuevo título"
 )
 
-texto = OBTENER(
+texto = Obtener(
     "titulo",
     "texto"
 )
@@ -142,10 +142,10 @@ Una propiedad marcada `W` debe producir error si se intenta consultar.
 
 ## 4. Funciones generales
 
-### 4.1 `ESTABLECER`
+### 4.1 `Establecer`
 
 ```clrs
-ESTABLECER(
+Establecer(
     componente,
     propiedad,
     dato
@@ -188,10 +188,10 @@ No debe acceder a propiedades GObject arbitrarias mediante el nombre suministrad
 
 ---
 
-### 4.2 `OBTENER`
+### 4.2 `Obtener`
 
 ```clrs
-valor = OBTENER(
+valor = Obtener(
     componente,
     propiedad
 )
@@ -208,14 +208,14 @@ propiedad  : Cadena
 
 El tipo declarado por la propiedad.
 
-`OBTENER` tampoco utiliza reflexión libre sobre GTK.
+`Obtener` tampoco utiliza reflexión libre sobre GTK.
 
 ---
 
-### 4.3 `CONECTAR`
+### 4.3 `Conectar`
 
 ```clrs
-CONECTAR(
+Conectar(
     componente,
     evento,
     FUNCION
@@ -225,13 +225,13 @@ CONECTAR(
 Ejemplo:
 
 ```clrs
-AL_CLIC(componente)
+AlClic(componente)
     escribir componente
 
-CONECTAR(
+Conectar(
     "aceptar",
     "clic",
-    AL_CLIC
+    AlClic
 )
 ```
 
@@ -240,12 +240,12 @@ El tercer argumento es un **identificador de función CLRS resuelto por el compi
 No es:
 
 ```clrs
-"AL_CLIC"
+"AlClic"
 ```
 
 y esta capacidad no obliga a convertir las funciones de CLRS en valores de primera clase para todos los contextos del lenguaje.
 
-El compilador/semántica puede tratar la tercera posición de `CONECTAR` como un contrato especial de la biblioteca estándar.
+El compilador/semántica puede tratar la tercera posición de `Conectar` como un contrato especial de la biblioteca estándar.
 
 ### 4.4 Regla de callbacks
 
@@ -254,7 +254,7 @@ Todos los callbacks GUI reciben como primer argumento el identificador público 
 Ejemplo:
 
 ```clrs
-CAMBIO_ENTRADA(componente, texto)
+CambioEntrada(componente, texto)
     escribir componente
     escribir texto
 ```
@@ -469,10 +469,10 @@ FileDialog
 
 ## 7. Acciones comunes a widgets
 
-### 7.1 `MOSTRAR`
+### 7.1 `Mostrar`
 
 ```clrs
-MOSTRAR(componente)
+Mostrar(componente)
 ```
 
 Para un widget ordinario:
@@ -491,10 +491,10 @@ porque representa correctamente la presentación de una ventana de nivel superio
 
 ---
 
-### 7.2 `OCULTAR`
+### 7.2 `Ocultar`
 
 ```clrs
-OCULTAR(componente)
+Ocultar(componente)
 ```
 
 Mapeo conceptual:
@@ -505,10 +505,10 @@ GtkWidget.hide()
 
 ---
 
-### 7.3 `ENFOCAR`
+### 7.3 `Enfocar`
 
 ```clrs
-resultado = ENFOCAR(componente)
+resultado = Enfocar(componente)
 ```
 
 **Retorno**
@@ -610,13 +610,13 @@ La configuración de tema es **global para la sesión GUI del programa** y no pe
 Si el programa no llama ninguna función de tema:
 
 ```clrs
-PRINCIPAL()
-    VENTANA_APLICACION(
+Principal()
+    VentanaAplicacion(
         "principal",
         "Aplicación"
     )
 
-    MOSTRAR(
+    Mostrar(
         "principal"
     )
 ```
@@ -627,10 +627,10 @@ GTK utiliza la configuración normal disponible en el entorno.
 
 ---
 
-## 9.2 `ESTABLECER_TEMA`
+## 9.2 `EstablecerTema`
 
 ```clrs
-ESTABLECER_TEMA(nombre)
+EstablecerTema(nombre)
 ```
 
 **Parámetros**
@@ -642,7 +642,7 @@ nombre : Cadena
 Ejemplo:
 
 ```clrs
-ESTABLECER_TEMA(
+EstablecerTema(
     "Adwaita"
 )
 ```
@@ -701,10 +701,10 @@ El runtime debe aplicar el cambio mediante `Gtk.Settings` y permitir que GTK vue
 
 ---
 
-## 9.3 `OBTENER_TEMA`
+## 9.3 `ObtenerTema`
 
 ```clrs
-tema = OBTENER_TEMA()
+tema = ObtenerTema()
 ```
 
 **Retorno**
@@ -726,17 +726,17 @@ gtk-theme-name
 Ejemplo:
 
 ```clrs
-tema = OBTENER_TEMA()
+tema = ObtenerTema()
 
 escribir tema
 ```
 
 ---
 
-## 9.4 `ESTABLECER_MODO_TEMA`
+## 9.4 `EstablecerModoTema`
 
 ```clrs
-ESTABLECER_MODO_TEMA(modo)
+EstablecerModoTema(modo)
 ```
 
 La API pública normaliza tres valores:
@@ -767,16 +767,16 @@ ninguno
 
 ### Importante
 
-`ESTABLECER_MODO_TEMA` expresa una **preferencia global de apariencia**, no sustituye al nombre del tema.
+`EstablecerModoTema` expresa una **preferencia global de apariencia**, no sustituye al nombre del tema.
 
 Por ejemplo:
 
 ```clrs
-ESTABLECER_TEMA(
+EstablecerTema(
     "Adwaita"
 )
 
-ESTABLECER_MODO_TEMA(
+EstablecerModoTema(
     "oscuro"
 )
 ```
@@ -808,12 +808,12 @@ y no eleve silenciosamente el mínimo GTK.
 
 ---
 
-## 9.5 `OBTENER_MODO_TEMA`
+## 9.5 `ObtenerModoTema`
 
 Se incorpora también la consulta simétrica:
 
 ```clrs
-modo = OBTENER_MODO_TEMA()
+modo = ObtenerModoTema()
 ```
 
 **Retorno**
@@ -847,31 +847,31 @@ es el valor inicial.
 Se recomienda configurar el tema antes de crear la interfaz:
 
 ```clrs
-PRINCIPAL()
-    ESTABLECER_TEMA(
+Principal()
+    EstablecerTema(
         "Adwaita"
     )
 
-    ESTABLECER_MODO_TEMA(
+    EstablecerModoTema(
         "oscuro"
     )
 
-    VENTANA_APLICACION(
+    VentanaAplicacion(
         "principal",
         "Aplicación"
     )
 
-    BOTON(
+    Boton(
         "aceptar",
         "Aceptar"
     )
 
-    CONTENER(
+    Contener(
         "principal",
         "aceptar"
     )
 
-    MOSTRAR(
+    Mostrar(
         "principal"
     )
 ```
@@ -920,7 +920,7 @@ El proyecto exportado no depende de VS Code para decidir el tema.
 Ejemplo:
 
 ```clrs
-ESTABLECER_TEMA(
+EstablecerTema(
     "Adwaita"
 )
 ```
@@ -985,7 +985,7 @@ Una futura API de estilos puede añadirse mediante una especificación independi
 ### Función de creación
 
 ```clrs
-VENTANA(
+Ventana(
     id,
     titulo
 )
@@ -1029,28 +1029,28 @@ Además de las propiedades comunes de `Gtk.Widget`:
 ### Acciones
 
 ```clrs
-CONTENER(ventana, componente)
-QUITAR(ventana, componente)
+Contener(ventana, componente)
+Quitar(ventana, componente)
 
-CERRAR(ventana)
-MAXIMIZAR(ventana)
-MINIMIZAR(ventana)
-PANTALLA_COMPLETA(ventana)
-RESTAURAR(ventana)
+Cerrar(ventana)
+Maximizar(ventana)
+Minimizar(ventana)
+PantallaCompleta(ventana)
+Restaurar(ventana)
 ```
 
 Mapeos principales:
 
 ```text
-CONTENER            → GtkWindow.set_child()
-CERRAR              → GtkWindow.close()
-MAXIMIZAR           → GtkWindow.maximize()
-MINIMIZAR           → GtkWindow.minimize()
-PANTALLA_COMPLETA   → GtkWindow.fullscreen()
-RESTAURAR           → unfullscreen + unmaximize + unminimize según estado
+Contener            → GtkWindow.set_child()
+Cerrar              → GtkWindow.close()
+Maximizar           → GtkWindow.maximize()
+Minimizar           → GtkWindow.minimize()
+PantallaCompleta   → GtkWindow.fullscreen()
+Restaurar           → unfullscreen + unmaximize + unminimize según estado
 ```
 
-Una ventana sólo admite un hijo principal mediante `CONTENER`.
+Una ventana sólo admite un hijo principal mediante `Contener`.
 
 ### Eventos
 
@@ -1072,7 +1072,7 @@ FALSO/Nulo → permitir el comportamiento normal
 ### Función de creación
 
 ```clrs
-VENTANA_APLICACION(
+VentanaAplicacion(
     id,
     titulo
 )
@@ -1109,7 +1109,7 @@ Los mismos que `Window`.
 ### Función de creación
 
 ```clrs
-ETIQUETA(
+Etiqueta(
     id,
     texto
 )
@@ -1148,7 +1148,7 @@ Los eventos genéricos de entrada continúan disponibles.
 ### Función de creación
 
 ```clrs
-ENTRADA(id)
+Entrada(id)
 ```
 
 **GTK**
@@ -1187,7 +1187,7 @@ Gtk.Entry
 ### Función de creación
 
 ```clrs
-ENTRADA_CONTRASENA(id)
+EntradaContrasena(id)
 ```
 
 **GTK**
@@ -1224,7 +1224,7 @@ El runtime no debe imprimir, registrar ni incluir automáticamente el contenido 
 ### Función de creación
 
 ```clrs
-AREA_TEXTO(id)
+AreaTexto(id)
 ```
 
 **GTK**
@@ -1264,7 +1264,7 @@ El evento se conecta al buffer, no a una señal ficticia de `Gtk.TextView`.
 ### Función de creación
 
 ```clrs
-BOTON(
+Boton(
     id,
     texto
 )
@@ -1304,7 +1304,7 @@ Si se cambia entre texto e icono, el runtime debe mantener un resultado determin
 ### Función de creación
 
 ```clrs
-CASILLA(
+Casilla(
     id,
     texto
 )
@@ -1345,7 +1345,7 @@ Agrupar casillas permite obtener comportamiento mutuamente excluyente según las
 ### Función de creación
 
 ```clrs
-BOTON_ALTERNABLE(
+BotonAlternable(
     id,
     texto
 )
@@ -1382,7 +1382,7 @@ Hereda las propiedades simples de `Button` y agrega:
 ### Función de creación
 
 ```clrs
-BOTON_ENLACE(
+BotonEnlace(
     id,
     uri,
     texto
@@ -1430,7 +1430,7 @@ Si devuelve `FALSO` o Nulo, se permite el comportamiento predeterminado de GTK.
 ### Función de creación
 
 ```clrs
-ENTRADA_NUMERICA(
+EntradaNumerica(
     id,
     minimo,
     maximo,
@@ -1483,7 +1483,7 @@ Modificar `paso` conserva un incremento de página interno definido por el runti
 ### Función de creación
 
 ```clrs
-DESLIZADOR(
+Deslizador(
     id,
     orientacion,
     minimo,
@@ -1527,7 +1527,7 @@ gtk_scale_new_with_range()
 ### Función de creación
 
 ```clrs
-BARRA_PROGRESO(id)
+BarraProgreso(id)
 ```
 
 **GTK**
@@ -1550,7 +1550,7 @@ Gtk.ProgressBar
 ### Acción específica
 
 ```clrs
-PULSAR_PROGRESO(id)
+PulsarProgreso(id)
 ```
 
 Mapeo:
@@ -1572,7 +1572,7 @@ Ninguno en el catálogo inicial.
 ### Función de creación
 
 ```clrs
-INDICADOR_CARGA(id)
+IndicadorCarga(id)
 ```
 
 **GTK**
@@ -1589,20 +1589,20 @@ La instancia se crea detenida.
 |---|---|---:|---|
 | `activo` | Lógico | R | `GtkSpinner:spinning` |
 
-El estado se modifica mediante acciones y no mediante `ESTABLECER`.
+El estado se modifica mediante acciones y no mediante `Establecer`.
 
 ### Acciones específicas
 
 ```clrs
-INICIAR(id)
-PARAR(id)
+Iniciar(id)
+Parar(id)
 ```
 
 Mapeo:
 
 ```text
-INICIAR → GtkSpinner.start()
-PARAR   → GtkSpinner.stop()
+Iniciar → GtkSpinner.start()
+Parar   → GtkSpinner.stop()
 ```
 
 ### Eventos específicos
@@ -1616,7 +1616,7 @@ Ninguno.
 ### Función de creación
 
 ```clrs
-LISTA_DESPLEGABLE(
+ListaDesplegable(
     id,
     opciones[]
 )
@@ -1674,7 +1674,7 @@ valor = Nulo
 ### Función de creación
 
 ```clrs
-CALENDARIO(id)
+Calendario(id)
 ```
 
 **GTK**
@@ -1719,9 +1719,9 @@ La implementación compatible con GTK 4.10 debe preferir las operaciones de fech
 ### Acciones específicas
 
 ```clrs
-MARCAR_DIA(calendario, dia)
-DESMARCAR_DIA(calendario, dia)
-LIMPIAR_MARCAS(calendario)
+MarcarDia(calendario, dia)
+DesmarcarDia(calendario, dia)
+LimpiarMarcas(calendario)
 ```
 
 `dia` debe estar entre `1` y `31`; GTK determina si tiene sentido dentro del mes actual.
@@ -1751,7 +1751,7 @@ y siempre entrega la fecha normalizada `[anio, mes, dia]`.
 ### Función de creación
 
 ```clrs
-IMAGEN(
+Imagen(
     id,
     archivo
 )
@@ -1788,7 +1788,7 @@ La API inicial conserva deliberadamente `Gtk.Image`; no sustituye silenciosament
 ### Acciones específicas
 
 ```clrs
-LIMPIAR_IMAGEN(id)
+LimpiarImagen(id)
 ```
 
 Mapeo:
@@ -1808,7 +1808,7 @@ Ninguno.
 ### Función de creación
 
 ```clrs
-CAJA(
+Caja(
     id,
     orientacion,
     separacion
@@ -1832,17 +1832,17 @@ Gtk.Box
 ### Acciones específicas
 
 ```clrs
-ANEXAR(caja, componente)
-PREPONER(caja, componente)
-QUITAR(caja, componente)
+Anexar(caja, componente)
+Preponer(caja, componente)
+Quitar(caja, componente)
 ```
 
 Mapeo:
 
 ```text
-ANEXAR   → GtkBox.append()
-PREPONER → GtkBox.prepend()
-QUITAR   → GtkBox.remove()
+Anexar   → GtkBox.append()
+Preponer → GtkBox.prepend()
+Quitar   → GtkBox.remove()
 ```
 
 Un componente ya contenido por otro padre debe producir un error controlado o ser retirado de forma explícita antes de anexarse; el runtime no debe reparentarlo silenciosamente.
@@ -1858,7 +1858,7 @@ Ninguno.
 ### Función de creación
 
 ```clrs
-CUADRICULA(id)
+Cuadricula(id)
 ```
 
 **GTK**
@@ -1876,10 +1876,10 @@ Gtk.Grid
 | `filas_homogeneas` | Lógico | RW | `GtkGrid:row-homogeneous` |
 | `columnas_homogeneas` | Lógico | RW | `GtkGrid:column-homogeneous` |
 
-### Acción `COLOCAR`
+### Acción `Colocar`
 
 ```clrs
-COLOCAR(
+Colocar(
     cuadricula,
     componente,
     columna,
@@ -1910,10 +1910,10 @@ GtkGrid.attach(
 )
 ```
 
-### Acción `QUITAR`
+### Acción `Quitar`
 
 ```clrs
-QUITAR(
+Quitar(
     cuadricula,
     componente
 )
@@ -1936,7 +1936,7 @@ Ninguno.
 ### Función de creación
 
 ```clrs
-CONTENEDOR_DESPLAZABLE(id)
+ContenedorDesplazable(id)
 ```
 
 **GTK**
@@ -1964,12 +1964,12 @@ GTK inserta internamente un `GtkViewport` cuando el hijo no implementa `GtkScrol
 ### Acciones específicas
 
 ```clrs
-CONTENER(
+Contener(
     desplazable,
     componente
 )
 
-QUITAR(
+Quitar(
     desplazable,
     componente
 )
@@ -2000,10 +2000,10 @@ Sólo puede existir un hijo principal.
 ### Función de creación
 
 ```clrs
-LISTA_VISUAL(id)
+ListaVisual(id)
 ```
 
-El nombre `LISTA_VISUAL` evita confundir este componente con los arreglos de datos de CLRS.
+El nombre `ListaVisual` evita confundir este componente con los arreglos de datos de CLRS.
 
 **GTK**
 
@@ -2027,13 +2027,13 @@ CLRS no expone `GtkListBoxRow` como componente separado en el catálogo inicial.
 Semántica de `seleccion`:
 
 ```text
-modo "ninguno"  → OBTENER devuelve Nulo
+modo "ninguno"  → Obtener devuelve Nulo
 modo "unica"    → Entero o -1
 modo "explorar" → Entero o -1
 modo "multiple" → Arreglo de enteros
 ```
 
-Para `ESTABLECER`:
+Para `Establecer`:
 
 ```text
 "unica"/"explorar" → recibe Entero
@@ -2043,9 +2043,9 @@ Para `ESTABLECER`:
 ### Acciones específicas
 
 ```clrs
-ANEXAR(lista, componente)
-PREPONER(lista, componente)
-QUITAR(lista, componente)
+Anexar(lista, componente)
+Preponer(lista, componente)
+Quitar(lista, componente)
 ```
 
 ### Eventos específicos
@@ -2064,7 +2064,7 @@ El runtime convierte `GtkListBoxRow` en el índice lógico visible para CLRS.
 ### Función de creación
 
 ```clrs
-VISTA_COLUMNAS(
+VistaColumnas(
     id,
     columnas[]
 )
@@ -2073,7 +2073,7 @@ VISTA_COLUMNAS(
 Ejemplo:
 
 ```clrs
-VISTA_COLUMNAS(
+VistaColumnas(
     "usuarios",
     ["Nombre", "Edad", "Activo"]
 )
@@ -2098,7 +2098,7 @@ Estos objetos no se exponen a CLRS.
 
 El runtime debe construirlos internamente y conservar un modelo real compatible con el framework de listas de GTK.
 
-No es válido implementar `VISTA_COLUMNAS` dibujando una tabla falsa con `Gtk.Grid` mientras el registro declare que el componente es `ColumnView`.
+No es válido implementar `VistaColumnas` dibujando una tabla falsa con `Gtk.Grid` mientras el registro declare que el componente es `ColumnView`.
 
 ### Propiedades específicas
 
@@ -2145,17 +2145,17 @@ La propiedad `seleccion` sigue el mismo contrato normalizado que `ListBox`.
 ### Acciones específicas
 
 ```clrs
-ANEXAR_FILA(
+AnexarFila(
     vista,
     fila[]
 )
 
-QUITAR_FILA(
+QuitarFila(
     vista,
     indice
 )
 
-LIMPIAR_FILAS(vista)
+LimpiarFilas(vista)
 ```
 
 Las acciones modifican el modelo interno conservando `Gtk.ColumnView` y sus factories.
@@ -2174,7 +2174,7 @@ Las acciones modifican el modelo interno conservando `Gtk.ColumnView` y sus fact
 ### Función de creación
 
 ```clrs
-DIALOGO_ALERTA(
+DialogoAlerta(
     id,
     mensaje
 )
@@ -2196,8 +2196,8 @@ Por ello no admite:
 visible
 márgenes
 alineación
-MOSTRAR(widget)
-OCULTAR(widget)
+Mostrar(widget)
+Ocultar(widget)
 eventos genéricos de puntero
 eventos genéricos de teclado
 ```
@@ -2219,10 +2219,10 @@ eventos genéricos de teclado
 
 Un índice distinto de `-1` debe estar dentro de `botones`.
 
-### Acción `MOSTRAR_ALERTA`
+### Acción `MostrarAlerta`
 
 ```clrs
-MOSTRAR_ALERTA(
+MostrarAlerta(
     dialogo,
     ventana
 )
@@ -2244,10 +2244,10 @@ GtkAlertDialog.show()
 
 No espera una respuesta.
 
-### Acción `ELEGIR_ALERTA`
+### Acción `ElegirAlerta`
 
 ```clrs
-respuesta = ELEGIR_ALERTA(
+respuesta = ElegirAlerta(
     dialogo,
     ventana
 )
@@ -2280,7 +2280,7 @@ Esto coincide con el comportamiento documentado de `gtk_alert_dialog_choose_fini
 
 Ninguno.
 
-La respuesta se obtiene mediante la acción asincrónica `ELEGIR_ALERTA`.
+La respuesta se obtiene mediante la acción asincrónica `ElegirAlerta`.
 
 ---
 
@@ -2289,7 +2289,7 @@ La respuesta se obtiene mediante la acción asincrónica `ELEGIR_ALERTA`.
 ### Función de creación
 
 ```clrs
-DIALOGO_ARCHIVO(id)
+DialogoArchivo(id)
 ```
 
 **GTK**
@@ -2354,10 +2354,10 @@ Si GTK devuelve un recurso que no puede representarse como ruta local, el runtim
 
 ### Acciones
 
-#### `ABRIR_ARCHIVO`
+#### `AbrirArchivo`
 
 ```clrs
-ruta = ABRIR_ARCHIVO(
+ruta = AbrirArchivo(
     dialogo,
     ventana
 )
@@ -2375,10 +2375,10 @@ La función **no lee el archivo**; únicamente selecciona una ruta.
 
 ---
 
-#### `ABRIR_ARCHIVOS`
+#### `AbrirArchivos`
 
 ```clrs
-rutas = ABRIR_ARCHIVOS(
+rutas = AbrirArchivos(
     dialogo,
     ventana
 )
@@ -2398,10 +2398,10 @@ Cancelación:
 
 ---
 
-#### `GUARDAR_ARCHIVO`
+#### `GuardarArchivo`
 
 ```clrs
-ruta = GUARDAR_ARCHIVO(
+ruta = GuardarArchivo(
     dialogo,
     ventana
 )
@@ -2419,10 +2419,10 @@ No crea ni escribe el archivo por sí misma.
 
 ---
 
-#### `ELEGIR_CARPETA`
+#### `ElegirCarpeta`
 
 ```clrs
-ruta = ELEGIR_CARPETA(
+ruta = ElegirCarpeta(
     dialogo,
     ventana
 )
@@ -2436,10 +2436,10 @@ Cadena o Nulo
 
 ---
 
-#### `ELEGIR_CARPETAS`
+#### `ElegirCarpetas`
 
 ```clrs
-rutas = ELEGIR_CARPETAS(
+rutas = ElegirCarpetas(
     dialogo,
     ventana
 )
@@ -2469,30 +2469,30 @@ Las operaciones se expresan mediante las acciones asincrónicas del diálogo.
 
 | CLRS | Componente | GTK |
 |---|---|---|
-| `VENTANA(id, titulo)` | Window | `Gtk.Window` |
-| `VENTANA_APLICACION(id, titulo)` | ApplicationWindow | `Gtk.ApplicationWindow` |
-| `ETIQUETA(id, texto)` | Label | `Gtk.Label` |
-| `ENTRADA(id)` | Entry | `Gtk.Entry` |
-| `ENTRADA_CONTRASENA(id)` | PasswordEntry | `Gtk.PasswordEntry` |
-| `AREA_TEXTO(id)` | TextView | `Gtk.TextView` |
-| `BOTON(id, texto)` | Button | `Gtk.Button` |
-| `CASILLA(id, texto)` | CheckButton | `Gtk.CheckButton` |
-| `BOTON_ALTERNABLE(id, texto)` | ToggleButton | `Gtk.ToggleButton` |
-| `BOTON_ENLACE(id, uri, texto)` | LinkButton | `Gtk.LinkButton` |
-| `ENTRADA_NUMERICA(id, minimo, maximo, paso)` | SpinButton | `Gtk.SpinButton` |
-| `DESLIZADOR(id, orientacion, minimo, maximo, paso)` | Scale | `Gtk.Scale` |
-| `BARRA_PROGRESO(id)` | ProgressBar | `Gtk.ProgressBar` |
-| `INDICADOR_CARGA(id)` | Spinner | `Gtk.Spinner` |
-| `LISTA_DESPLEGABLE(id, opciones[])` | DropDown | `Gtk.DropDown` |
-| `CALENDARIO(id)` | Calendar | `Gtk.Calendar` |
-| `IMAGEN(id, archivo)` | Image | `Gtk.Image` |
-| `CAJA(id, orientacion, separacion)` | Box | `Gtk.Box` |
-| `CUADRICULA(id)` | Grid | `Gtk.Grid` |
-| `CONTENEDOR_DESPLAZABLE(id)` | ScrolledWindow | `Gtk.ScrolledWindow` |
-| `LISTA_VISUAL(id)` | ListBox | `Gtk.ListBox` |
-| `VISTA_COLUMNAS(id, columnas[])` | ColumnView | `Gtk.ColumnView` |
-| `DIALOGO_ALERTA(id, mensaje)` | AlertDialog | `Gtk.AlertDialog` |
-| `DIALOGO_ARCHIVO(id)` | FileDialog | `Gtk.FileDialog` |
+| `Ventana(id, titulo)` | Window | `Gtk.Window` |
+| `VentanaAplicacion(id, titulo)` | ApplicationWindow | `Gtk.ApplicationWindow` |
+| `Etiqueta(id, texto)` | Label | `Gtk.Label` |
+| `Entrada(id)` | Entry | `Gtk.Entry` |
+| `EntradaContrasena(id)` | PasswordEntry | `Gtk.PasswordEntry` |
+| `AreaTexto(id)` | TextView | `Gtk.TextView` |
+| `Boton(id, texto)` | Button | `Gtk.Button` |
+| `Casilla(id, texto)` | CheckButton | `Gtk.CheckButton` |
+| `BotonAlternable(id, texto)` | ToggleButton | `Gtk.ToggleButton` |
+| `BotonEnlace(id, uri, texto)` | LinkButton | `Gtk.LinkButton` |
+| `EntradaNumerica(id, minimo, maximo, paso)` | SpinButton | `Gtk.SpinButton` |
+| `Deslizador(id, orientacion, minimo, maximo, paso)` | Scale | `Gtk.Scale` |
+| `BarraProgreso(id)` | ProgressBar | `Gtk.ProgressBar` |
+| `IndicadorCarga(id)` | Spinner | `Gtk.Spinner` |
+| `ListaDesplegable(id, opciones[])` | DropDown | `Gtk.DropDown` |
+| `Calendario(id)` | Calendar | `Gtk.Calendar` |
+| `Imagen(id, archivo)` | Image | `Gtk.Image` |
+| `Caja(id, orientacion, separacion)` | Box | `Gtk.Box` |
+| `Cuadricula(id)` | Grid | `Gtk.Grid` |
+| `ContenedorDesplazable(id)` | ScrolledWindow | `Gtk.ScrolledWindow` |
+| `ListaVisual(id)` | ListBox | `Gtk.ListBox` |
+| `VistaColumnas(id, columnas[])` | ColumnView | `Gtk.ColumnView` |
+| `DialogoAlerta(id, mensaje)` | AlertDialog | `Gtk.AlertDialog` |
+| `DialogoArchivo(id)` | FileDialog | `Gtk.FileDialog` |
 
 ---
 
@@ -2500,47 +2500,47 @@ Las operaciones se expresan mediante las acciones asincrónicas del diálogo.
 
 | Acción | Componentes principales |
 |---|---|
-| `MOSTRAR` | todos los widgets |
-| `OCULTAR` | todos los widgets |
-| `ENFOCAR` | todos los widgets |
-| `CONTENER` | Window, ApplicationWindow, ScrolledWindow |
-| `QUITAR` | Window, ApplicationWindow, Box, Grid, ScrolledWindow, ListBox |
-| `ANEXAR` | Box, ListBox |
-| `PREPONER` | Box, ListBox |
-| `COLOCAR` | Grid |
-| `CERRAR` | Window, ApplicationWindow |
-| `MAXIMIZAR` | Window, ApplicationWindow |
-| `MINIMIZAR` | Window, ApplicationWindow |
-| `PANTALLA_COMPLETA` | Window, ApplicationWindow |
-| `RESTAURAR` | Window, ApplicationWindow |
-| `PULSAR_PROGRESO` | ProgressBar |
-| `INICIAR` | Spinner |
-| `PARAR` | Spinner |
-| `MARCAR_DIA` | Calendar |
-| `DESMARCAR_DIA` | Calendar |
-| `LIMPIAR_MARCAS` | Calendar |
-| `LIMPIAR_IMAGEN` | Image |
-| `ANEXAR_FILA` | ColumnView |
-| `QUITAR_FILA` | ColumnView |
-| `LIMPIAR_FILAS` | ColumnView |
-| `MOSTRAR_ALERTA` | AlertDialog |
-| `ELEGIR_ALERTA` | AlertDialog |
-| `ABRIR_ARCHIVO` | FileDialog |
-| `ABRIR_ARCHIVOS` | FileDialog |
-| `GUARDAR_ARCHIVO` | FileDialog |
-| `ELEGIR_CARPETA` | FileDialog |
-| `ELEGIR_CARPETAS` | FileDialog |
+| `Mostrar` | todos los widgets |
+| `Ocultar` | todos los widgets |
+| `Enfocar` | todos los widgets |
+| `Contener` | Window, ApplicationWindow, ScrolledWindow |
+| `Quitar` | Window, ApplicationWindow, Box, Grid, ScrolledWindow, ListBox |
+| `Anexar` | Box, ListBox |
+| `Preponer` | Box, ListBox |
+| `Colocar` | Grid |
+| `Cerrar` | Window, ApplicationWindow |
+| `Maximizar` | Window, ApplicationWindow |
+| `Minimizar` | Window, ApplicationWindow |
+| `PantallaCompleta` | Window, ApplicationWindow |
+| `Restaurar` | Window, ApplicationWindow |
+| `PulsarProgreso` | ProgressBar |
+| `Iniciar` | Spinner |
+| `Parar` | Spinner |
+| `MarcarDia` | Calendar |
+| `DesmarcarDia` | Calendar |
+| `LimpiarMarcas` | Calendar |
+| `LimpiarImagen` | Image |
+| `AnexarFila` | ColumnView |
+| `QuitarFila` | ColumnView |
+| `LimpiarFilas` | ColumnView |
+| `MostrarAlerta` | AlertDialog |
+| `ElegirAlerta` | AlertDialog |
+| `AbrirArchivo` | FileDialog |
+| `AbrirArchivos` | FileDialog |
+| `GuardarArchivo` | FileDialog |
+| `ElegirCarpeta` | FileDialog |
+| `ElegirCarpetas` | FileDialog |
 
-La coincidencia de un nombre como `PARAR` en más de un tipo no implica reflexión. El runtime resuelve primero el tipo registrado y después consulta el catálogo de acciones permitido para ese tipo.
+La coincidencia de un nombre como `Parar` en más de un tipo no implica reflexión. El runtime resuelve primero el tipo registrado y después consulta el catálogo de acciones permitido para ese tipo.
 
 Las funciones globales de tema quedan fuera de esta tabla porque no operan sobre un componente:
 
 | Función global | Propósito |
 |---|---|
-| `ESTABLECER_TEMA(nombre)` | Seleccionar el nombre del tema GTK de la sesión |
-| `OBTENER_TEMA()` | Consultar el nombre de tema vigente |
-| `ESTABLECER_MODO_TEMA(modo)` | Establecer `"sistema"`, `"claro"` u `"oscuro"` |
-| `OBTENER_MODO_TEMA()` | Consultar la preferencia normalizada de modo |
+| `EstablecerTema(nombre)` | Seleccionar el nombre del tema GTK de la sesión |
+| `ObtenerTema()` | Consultar el nombre de tema vigente |
+| `EstablecerModoTema(modo)` | Establecer `"sistema"`, `"claro"` u `"oscuro"` |
+| `ObtenerModoTema()` | Consultar la preferencia normalizada de modo |
 
 ---
 
@@ -2555,25 +2555,25 @@ Un widget no puede pertenecer simultáneamente a dos padres.
 Esto debe rechazarse:
 
 ```clrs
-CAJA(
+Caja(
     "a",
     "vertical",
     5
 )
 
-CAJA(
+Caja(
     "b",
     "vertical",
     5
 )
 
-BOTON(
+Boton(
     "x",
     "Aceptar"
 )
 
-ANEXAR("a", "x")
-ANEXAR("b", "x")
+Anexar("a", "x")
+Anexar("b", "x")
 ```
 
 La segunda operación no debe reparentar silenciosamente `x`.
@@ -2586,9 +2586,9 @@ ApplicationWindow
 ScrolledWindow
 ```
 
-admiten un único hijo mediante `CONTENER`.
+admiten un único hijo mediante `Contener`.
 
-Si ya existe un hijo, otro `CONTENER` debe fallar hasta que se retire explícitamente con `QUITAR`.
+Si ya existe un hijo, otro `Contener` debe fallar hasta que se retire explícitamente con `Quitar`.
 
 ### 12.3 Contenedores múltiples
 
@@ -2623,17 +2623,17 @@ Cuando una propiedad o acción recibe otro `IdentificadorGUI`, el runtime debe v
 Ejemplo:
 
 ```clrs
-CASILLA(
+Casilla(
     "a",
     "A"
 )
 
-BOTON(
+Boton(
     "b",
     "B"
 )
 
-ESTABLECER(
+Establecer(
     "a",
     "grupo",
     "b"
@@ -2768,9 +2768,9 @@ const catalogo = {
         },
 
         acciones: [
-            "MOSTRAR",
-            "OCULTAR",
-            "ENFOCAR"
+            "Mostrar",
+            "Ocultar",
+            "Enfocar"
         ]
     }
 };
@@ -2804,17 +2804,17 @@ No se exige ninguna nomenclatura.
 Son válidos:
 
 ```clrs
-BOTON(
+Boton(
     "aceptar",
     "Aceptar"
 )
 
-BOTON(
+Boton(
     "boton principal",
     "Continuar"
 )
 
-BOTON(
+Boton(
     "x",
     "X"
 )
@@ -2854,7 +2854,7 @@ Como mínimo deben existir equivalentes a:
 | `CLRS_GUI_ACTION_NOT_SUPPORTED` | acción incompatible |
 | `CLRS_GUI_PARENT_CONFLICT` | widget ya contenido por otro padre |
 | `CLRS_GUI_CHILD_NOT_FOUND` | intento de retirar un hijo que no pertenece al contenedor |
-| `CLRS_GUI_INVALID_CALLBACK` | tercer argumento de `CONECTAR` no es función válida |
+| `CLRS_GUI_INVALID_CALLBACK` | tercer argumento de `Conectar` no es función válida |
 | `CLRS_GUI_FILE_NOT_LOCAL` | `Gio.File` sin ruta local representable |
 | `CLRS_GUI_DIALOG_RESOURCES_UNAVAILABLE` | faltan los recursos de configuración GTK necesarios para abrir el selector de archivos |
 | `CLRS_GUI_INVALID_THEME_NAME` | nombre de tema no válido |
@@ -2880,132 +2880,132 @@ TypeError: widget.setFraction is not a function
 # 20. Ejemplo mínimo completo
 
 ```clrs
-AL_PRESIONAR(componente)
-    nombre = OBTENER(
+AlPresionar(componente)
+    nombre = Obtener(
         "nombre",
         "texto"
     )
 
-    ESTABLECER(
+    Establecer(
         "resultado",
         "texto",
         "Hola, " + nombre
     )
 
 
-PRINCIPAL()
-    ESTABLECER_TEMA(
+Principal()
+    EstablecerTema(
         "Adwaita"
     )
 
-    ESTABLECER_MODO_TEMA(
+    EstablecerModoTema(
         "oscuro"
     )
 
-    VENTANA_APLICACION(
+    VentanaAplicacion(
         "principal",
         "Ejemplo"
     )
 
-    ESTABLECER(
+    Establecer(
         "principal",
         "ancho",
         420
     )
 
-    ESTABLECER(
+    Establecer(
         "principal",
         "alto",
         220
     )
 
-    CAJA(
+    Caja(
         "contenido",
         "vertical",
         10
     )
 
-    ESTABLECER(
+    Establecer(
         "contenido",
         "margen_superior",
         20
     )
 
-    ESTABLECER(
+    Establecer(
         "contenido",
         "margen_inferior",
         20
     )
 
-    ESTABLECER(
+    Establecer(
         "contenido",
         "margen_inicio",
         20
     )
 
-    ESTABLECER(
+    Establecer(
         "contenido",
         "margen_fin",
         20
     )
 
-    ETIQUETA(
+    Etiqueta(
         "titulo",
         "Escribe tu nombre"
     )
 
-    ENTRADA(
+    Entrada(
         "nombre"
     )
 
-    ESTABLECER(
+    Establecer(
         "nombre",
         "marcador",
         "Nombre"
     )
 
-    BOTON(
+    Boton(
         "aceptar",
         "Aceptar"
     )
 
-    ETIQUETA(
+    Etiqueta(
         "resultado",
         ""
     )
 
-    ANEXAR(
+    Anexar(
         "contenido",
         "titulo"
     )
 
-    ANEXAR(
+    Anexar(
         "contenido",
         "nombre"
     )
 
-    ANEXAR(
+    Anexar(
         "contenido",
         "aceptar"
     )
 
-    ANEXAR(
+    Anexar(
         "contenido",
         "resultado"
     )
 
-    CONTENER(
+    Contener(
         "principal",
         "contenido"
     )
 
-    CONECTAR(
+    Conectar(
         "aceptar",
         "clic",
-        AL_PRESIONAR
+        AlPresionar
     )
 
-    MOSTRAR(
+    Mostrar(
         "principal"
     )
 ```
@@ -3017,23 +3017,23 @@ El programa no manipula ningún objeto GTK.
 # 21. Ejemplo de diálogo
 
 ```clrs
-PRINCIPAL()
-    VENTANA_APLICACION(
+Principal()
+    VentanaAplicacion(
         "principal",
         "Archivos"
     )
 
-    DIALOGO_ARCHIVO(
+    DialogoArchivo(
         "selector"
     )
 
-    ESTABLECER(
+    Establecer(
         "selector",
         "titulo",
         "Seleccionar imagen"
     )
 
-    ESTABLECER(
+    Establecer(
         "selector",
         "filtros",
         [
@@ -3044,7 +3044,7 @@ PRINCIPAL()
         ]
     )
 
-    ruta = ABRIR_ARCHIVO(
+    ruta = AbrirArchivo(
         "selector",
         "principal"
     )
@@ -3052,12 +3052,12 @@ PRINCIPAL()
     si ruta != nulo
         escribir ruta
 
-    MOSTRAR(
+    Mostrar(
         "principal"
     )
 ```
 
-`ABRIR_ARCHIVO` devuelve una ruta; no un `Gio.File`.
+`AbrirArchivo` devuelve una ruta; no un `Gio.File`.
 
 ---
 
@@ -3095,7 +3095,7 @@ CARGAR_CSS
 Tampoco debe aceptar:
 
 ```clrs
-ESTABLECER(
+Establecer(
     "boton",
     "has-frame",
     VERDADERO
@@ -3136,7 +3136,7 @@ El catálogo es deliberadamente **curado**, no un mirror completo de GObject Int
 
 La implementación debe conservar:
 
-1. `ESTABLECER`, `OBTENER` y `CONECTAR` sólo aceptan nombres declarados.
+1. `Establecer`, `Obtener` y `Conectar` sólo aceptan nombres declarados.
 2. El componente real se resuelve antes que la propiedad/evento/acción.
 3. Un identificador GUI nunca implica un tipo.
 4. Las propiedades comunes sólo se heredan por recursos que sean `Gtk.Widget`.
@@ -3168,23 +3168,23 @@ Factory:
 - rechaza ID no cadena
 
 Propiedad:
-- ESTABLECER válido modifica estado
-- OBTENER válido recupera estado
+- Establecer válido modifica estado
+- Obtener válido recupera estado
 - propiedad inexistente falla
 - propiedad de otro tipo falla
 - lectura/escritura inválida falla
 - enum inválido falla
 
 Evento:
-- CONECTAR ejecuta callback CLRS
+- Conectar ejecuta callback CLRS
 - callback recibe ID original
 - datos se normalizan
 - evento inexistente falla
 
 Contención:
-- ANEXAR válido funciona
+- Anexar válido funciona
 - segundo padre falla
-- QUITAR valida pertenencia
+- Quitar valida pertenencia
 
 Diálogos:
 - cancelación se normaliza
@@ -3202,8 +3202,8 @@ Calendar:
 
 Tema:
 - sin funciones de tema → GTK conserva configuración normal
-- ESTABLECER_TEMA actualiza configuración global
-- OBTENER_TEMA devuelve el valor vigente
+- EstablecerTema actualiza configuración global
+- ObtenerTema devuelve el valor vigente
 - modo inválido falla
 - "sistema"/"claro"/"oscuro" se normalizan
 - widgets ya creados reaccionan al cambio cuando GTK lo soporte
@@ -3268,27 +3268,27 @@ registro por identificador
 
 CONFIGURAR
     ↓
-ESTABLECER / OBTENER
+Establecer / Obtener
     ↓
 catálogo tipado
 
 REACCIONAR
     ↓
-CONECTAR
+Conectar
     ↓
 señal / buffer / controller / gesture / notify
 
 COMPONER
     ↓
-ANEXAR / CONTENER / COLOCAR / QUITAR
+Anexar / Contener / Colocar / Quitar
 
 ACTUAR
     ↓
-MOSTRAR / CERRAR / INICIAR / etc.
+Mostrar / Cerrar / Iniciar / etc.
 
 CONFIGURAR APARIENCIA GLOBAL
     ↓
-ESTABLECER_TEMA / ESTABLECER_MODO_TEMA
+EstablecerTema / EstablecerModoTema
     ↓
 sistema de temas GTK
 ```

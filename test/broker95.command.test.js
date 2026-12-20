@@ -780,7 +780,7 @@ test("ejecuta ai -review como tutoría CIPHER correlacionada y no definitiva", a
                             Object.freeze({
                                 severity: "important",
                                 criterion: "F-COR",
-                                location: "PRINCIPAL",
+                                location: "Principal",
                                 problem:
                                     "Un resultado no coincide.",
                                 evidence:

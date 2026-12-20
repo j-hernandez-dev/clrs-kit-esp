@@ -25,14 +25,14 @@ const EVIDENCE_SOURCE = [
     '    dato = ""',
     "    resultado = 0",
     "    leer dato",
-    "    si ES_NUM(dato) y divisor != 0",
-    "        para i = 0 hasta LONG(datos) - 1",
+    "    si EsNumero(dato) y divisor != 0",
+    "        para i = 0 hasta Longitud(datos) - 1",
     "            resultado = resultado + datos[i] / divisor",
     "    sino",
     "        retornar 0",
     "    retornar resultado",
     '    escribir "inalcanzable"',
-    "PRINCIPAL()",
+    "Principal()",
     "    A[0] = 4",
     "    escribir PROCESA(A, 2, 99)"
 ].join("\n");
@@ -73,7 +73,7 @@ test("construye grafo de llamadas y detecta funciones no alcanzables", () => {
     );
 
     assert.deepEqual(userEdge, {
-        caller: "PRINCIPAL",
+        caller: "Principal",
         callee: "PROCESA",
         kind: "user",
         count: 1,
@@ -108,7 +108,7 @@ test("presenta validaciones sólo como candidatos y no inventa pruebas", () => {
 
     assert.equal(input.name, "dato");
     assert.equal(input.candidateGuardCount, 1);
-    assert.deepEqual(input.predicateCalls, ["ES_NUM"]);
+    assert.deepEqual(input.predicateCalls, ["EsNumero"]);
     assert.equal(input.validationProof, "candidate-only");
     assert.equal(division.nonZeroProof, "not-analyzed");
     assert.equal(
@@ -131,7 +131,7 @@ test("identifica componentes recursivos directos y mutuos", () => {
         "B(n)",
         "    si n > 0",
         "        A(n - 1)",
-        "PRINCIPAL()",
+        "Principal()",
         "    A(2)"
     ].join("\n");
     const { evidence } = collectEvidence(source);
@@ -150,7 +150,7 @@ test("recorre arreglos literales al construir evidencia estática", () => {
     const source = [
         "DUPLICA(valor)",
         "    retornar valor + valor",
-        "PRINCIPAL()",
+        "Principal()",
         "    base = 4",
         "    datos = [base, DUPLICA(2), [3, base]]",
         "    escribir datos[1]"
@@ -161,7 +161,7 @@ test("recorre arreglos literales al construir evidencia estática", () => {
     );
     const base = evidence.symbols.records.items.find(
         symbol =>
-            symbol.scope === "PRINCIPAL" &&
+            symbol.scope === "Principal" &&
             symbol.name === "base"
     );
 

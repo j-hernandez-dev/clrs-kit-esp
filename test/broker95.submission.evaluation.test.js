@@ -28,7 +28,7 @@ import {
 } from "./fixtures/broker95-algorithms-learning-fixture.js";
 
 const SOURCE = [
-    "PRINCIPAL()",
+    "Principal()",
     "    escribir 1"
 ].join("\n");
 
@@ -324,7 +324,7 @@ test("ai -push repara una evaluación educativa que recomienda conceptos futuros
             findings: [{
                 severity: "important",
                 criterion: "F-COR",
-                location: "PRINCIPAL",
+                location: "Principal",
                 problem:
                     "La salida no coincide.",
                 evidence:

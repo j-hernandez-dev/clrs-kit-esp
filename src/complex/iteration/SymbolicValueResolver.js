@@ -27,6 +27,7 @@ import {
 import {
     SymbolicEnvironment
 } from "./SymbolicEnvironment.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 const COMPARISON_OPERATORS =
     new Set([
@@ -417,7 +418,7 @@ export class SymbolicValueResolver {
     }
 
     resolveCallAbstract(node) {
-        if (node.identifier.name === "LONG") {
+        if (node.identifier.name === S.LENGTH) {
             const size = this.structuralLengths?.get(node.arguments[0]);
             if (size?.kind === "constant") return constantAbstractValue(size.value);
             if (size) return applyAbstractFunctionEffect(
@@ -701,7 +702,7 @@ export class SymbolicValueResolver {
     }
 }
 
-// En el CFG no hay memoria de alias: las relaciones con LONG se
+// En el CFG no hay memoria de alias: las relaciones con Longitud se
 // reservan al contexto de hechos, donde sí se invalidan por efectos.
 function differenceOf(node) {
     const left = toAffine(node.left, false);

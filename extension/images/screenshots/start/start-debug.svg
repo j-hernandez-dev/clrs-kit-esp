@@ -44,7 +44,7 @@
         font-size="52" font-weight="400" letter-spacing="0.78">1</text>
   <text x="218" y="236.72" dominant-baseline="middle"
         font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
-        font-size="52" font-weight="400" letter-spacing="0.78"><tspan fill="#66b7f3">PRINCIPAL</tspan><tspan fill="#c9ced8">()</tspan></text>
+        font-size="52" font-weight="400" letter-spacing="0.78"><tspan fill="#66b7f3">Principal</tspan><tspan fill="#c9ced8">()</tspan></text>
 
   <!-- Línea activa -->
   <path d="M140 281.44H218V370.88H140Q132 370.88 132 362.88V289.44Q132 281.44 140 281.44Z" fill="#9a8a00" fill-opacity=".38"/>

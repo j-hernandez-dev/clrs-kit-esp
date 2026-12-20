@@ -1,5 +1,6 @@
 import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { comparisonFor, semanticGuard, unwrapGroup } from "./SemanticExpression.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 /**
  * Vista de pruebas por función. No es un AST ejecutable: cada hecho conserva
@@ -77,7 +78,7 @@ function isSimpleValue(source) {
         case T.BOOLEAN_LITERAL:
             return true;
         case T.FUNCTION_CALL:
-            return node.identifier?.name === "LONG" && node.arguments?.length === 1 &&
+            return node.identifier?.name === S.LENGTH && node.arguments?.length === 1 &&
                 unwrapGroup(node.arguments[0])?.type === T.IDENTIFIER;
         case T.BINARY_EXPRESSION:
             return isSimpleValue(node.left) && isSimpleValue(node.right);
@@ -104,7 +105,7 @@ function loopView(source, previous) {
 }
 
 // Reconocer únicamente la expansión de un para con paso unitario.
-// Es evidencia sobre la ENTRADA, no una prueba de terminación del ciclo.
+// Es evidencia sobre la Entrada, no una prueba de terminación del ciclo.
 function matchesCountingLoop(loop, initializer, increment, variable, relation) {
     if (
         !relation || !["<=", ">="].includes(relation.operator) ||

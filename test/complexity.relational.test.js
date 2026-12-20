@@ -78,12 +78,12 @@ test("la unión conserva la envolvente común aunque las ramas no compartan una 
 });
 
 test("los índices usan el cierre sólo mientras la longitud sigue vigente", () => {
-    const context = FactContext.empty().assume(expression("0 <= i y i <= j y j <= k y k < LONG(A)"));
+    const context = FactContext.empty().assume(expression("0 <= i y i <= j y j <= k y k < Longitud(A)"));
     assert.equal(mayGrowArray(context, expression("A[i]")), false);
-    const changed = context.kill(["LONG(A)"]);
+    const changed = context.kill(["Longitud(A)"]);
     assert.equal(mayGrowArray(changed, expression("A[i]")), true);
     assert.equal(changed.decide("<=", affine("i - k")), true);
-    assert.equal(context.decide("<", affine("i - LONG(B)")), null);
+    assert.equal(context.decide("<", affine("i - Longitud(B)")), null);
 });
 
 test("una asignación afín desplaza o refleja cotas; una opaca olvida el destino", () => {
@@ -125,7 +125,7 @@ const guardedLoop = (guard, condition) => [
     "F(A[], a, b, c, d)",
     "    si " + guard,
     "        si " + condition,
-    "            para i = 1 hasta LONG(A)",
+    "            para i = 1 hasta Longitud(A)",
     "                escribir i",
     "    retornar 0"
 ].join("\n");
@@ -141,7 +141,7 @@ test("una rama vacía por transitividad no aporta el costo de su ciclo al inform
             assert.equal(scenario.outcome, "exact");
             assert.equal(scenario.notation, "O(1)");
         }
-        assert.doesNotMatch(result.expression, /LONG|\?/u);
+        assert.doesNotMatch(result.expression, /Longitud|\?/u);
     }
     const possible = analyze(guardedLoop("a <= b y b <= c y c <= d", "d <= a"));
     assert.equal(possible.worst.notation, "O(n)");
@@ -156,11 +156,11 @@ test("una unión phi conserva el intervalo relativo, sin fijar una sola alternat
         "    sino",
         "        i = n + 2",
         "    si i > n + 2",
-        "        escribir SUM(A)",
+        "        escribir Suma(A)",
         "    retornar 0"
     ].join("\n");
     assert.equal(analyze(program).worst.notation, "O(1)");
-    // El parámetro n ya existe: m es la medida de LONG(A).
+    // El parámetro n ya existe: m es la medida de Longitud(A).
     assert.equal(analyze(program.replace("i >", "i >=")).worst.notation, "O(m)");
 });
 
@@ -168,9 +168,9 @@ test("la guarda de la primera vuelta no se congela tras la retroarista", () => {
     const program = [
         "F(A[])",
         "    i = 0",
-        "    para j = 1 hasta LONG(A)",
+        "    para j = 1 hasta Longitud(A)",
         "        si i > 0",
-        "            escribir SUM(A)",
+        "            escribir Suma(A)",
         "        i = i + 1",
         "    retornar i"
     ].join("\n");
@@ -181,7 +181,7 @@ test("las contradicciones dentro de una guarda y su disyunción complementaria s
     const source = condition => [
         "F(A[], a, b, c, d)",
         "    si " + condition,
-        "        para i = 1 hasta LONG(A)",
+        "        para i = 1 hasta Longitud(A)",
         "            escribir i",
         "    retornar 0"
     ].join("\n");
@@ -199,7 +199,7 @@ test("una bandera que sólo toma 0 y 1 no activa una rama reservada a 2", () => 
         "    si A[0] > x",
         "        m = 1",
         "    si m == 2",
-        "        para i = 1 hasta LONG(A)",
+        "        para i = 1 hasta Longitud(A)",
         "            escribir i",
         "    retornar m"
     ].join("\n");
@@ -211,7 +211,7 @@ test("un retorno en un rango vacío no acorta el mejor caso del ciclo exterior",
     const result = analyze([
         "F(A[], x)",
         "    c = 0",
-        "    para i = 1 hasta LONG(A) - 1",
+        "    para i = 1 hasta Longitud(A) - 1",
         "        para j = i hasta i - 1",
         "            si A[i] == x",
         "                retornar c",

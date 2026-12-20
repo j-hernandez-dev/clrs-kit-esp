@@ -1,3 +1,4 @@
+import { GuiFunctionName } from "../../standard-library/LibraryNames.js";
 /** Modelos GTK reales; copias de valores CLRS, sin widgets de celda públicos. */
 export function createGuiModelsAdapter({ Gtk, fail, connect }) {
     const invalid = Gtk.INVALID_LIST_POSITION ?? 0xffffffff;
@@ -154,12 +155,12 @@ export function createGuiModelsAdapter({ Gtk, fail, connect }) {
         action(record, name, args) {
             if (record.type !== "ColumnView") { return false; }
             const state = record.state;
-            if (name === "ANEXAR_FILA") {
+            if (name === GuiFunctionName.APPEND_ROW) {
                 validateRows([args[1]], state.titles.length); state.model.append(JSON.stringify([...args[1]]));
-            } else if (name === "QUITAR_FILA") {
+            } else if (name === GuiFunctionName.REMOVE_ROW) {
                 if (args[1] >= state.model.getNItems()) { fail("CLRS_GUI_INVALID_ARGUMENT"); }
                 state.model.remove(args[1]);
-            } else if (name === "LIMPIAR_FILAS") { state.model.splice(0, state.model.getNItems(), []); }
+            } else if (name === GuiFunctionName.CLEAR_ROWS) { state.model.splice(0, state.model.getNItems(), []); }
             else { return false; }
             return true;
         },

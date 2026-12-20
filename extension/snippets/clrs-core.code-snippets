@@ -2,8 +2,8 @@
     "Función Principal": {
         "prefix": "prin",
         "body": [
-            "PRINCIPAL(${1:parametro})",
-            "\t${2}"
+            "Principal()",
+            "\t${1}"
         ],
         "description": "Declaración de función principal."
     },
@@ -95,7 +95,7 @@
     "Funcion": {
         "prefix": "func",
         "body": [
-            "${1:nombre}(${2:parametro})",
+            "${1:Nombre}(${2:parametro})",
             "\t${3}",
             "\tretornar ${4}"
         ],
@@ -105,7 +105,7 @@
     "Llamada Funcion": {
         "prefix": "llama",
         "body": [
-            "${1:nombre}(${2})"
+            "${1:Nombre}(${2})"
         ],
         "description": "Invocación de una función."
     },

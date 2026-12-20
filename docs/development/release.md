@@ -291,7 +291,7 @@ ciclos o cierres de función.
 
 La traza de ejecución por terminal emite las mismas transiciones estructurales
 de entrada y salida de función que ya estaban disponibles en GUI, respetando
-el límite global de pasos. Así, al terminar implícitamente `PRINCIPAL` después
+el límite global de pasos. Así, al terminar implícitamente `Principal` después
 de la salida de un ciclo, el diagramador recorre la flecha existente hacia
 `Fin` y marca su borde como ejecutado sin añadir una sentencia CLRS ficticia.
 

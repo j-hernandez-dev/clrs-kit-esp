@@ -9,6 +9,7 @@ import {
     sumOrders,
     withOrderMetadata
 } from "./AsymptoticOrder.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 /**
  * Eliminación de valores de salida de ciclos.
@@ -80,7 +81,7 @@ export function eliminateExitValues(expression, { classify, resolveSymbol }) {
  * queda acotado por abajo si cada esquina lo está: un orden ajustado con
  * signo no negativo. Para el orden constante eso no basta (el clasificador
  * da Θ(1) también al 0), así que cada esquina debe ser una constante
- * positiva: entre TECHO y PISO de n/2 la diferencia puede ser 0.
+ * positiva: entre TECHO y Piso de n/2 la diferencia puede ser 0.
  */
 function cornersBoundedBelow(orders, values) {
     if (
@@ -115,14 +116,14 @@ function isPositiveConstant(node) {
 }
 
 /**
- * Redondear cambia un valor en menos de una unidad: PISO(x) ∈ [x - 1, x] y
- * REDONDEA(x) ∈ [x - 1/2, x + 1/2]. Con esas cajas, las cancelaciones entre
- * un valor y su redondeo (n - PISO(n/2) = TECHO(n/2)) se deciden en las
+ * Redondear cambia un valor en menos de una unidad: Piso(x) ∈ [x - 1, x] y
+ * Redondear(x) ∈ [x - 1/2, x + 1/2]. Con esas cajas, las cancelaciones entre
+ * un valor y su redondeo (n - Piso(n/2) = TECHO(n/2)) se deciden en las
  * esquinas como los valores de salida. Llamadas iguales comparten la caja.
  */
 const ROUNDING_BOXES = Object.freeze({
-    PISO: [-1, 0],
-    REDONDEA: [-0.5, 0.5]
+    [S.FLOOR]: [-1, 0],
+    [S.ROUND]: [-0.5, 0.5]
 });
 
 export function eliminateRoundingBoxes(expression, options) {

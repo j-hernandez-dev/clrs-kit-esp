@@ -1,4 +1,4 @@
-PRINCIPAL()
+Principal()
     nombre = NULO
     escribir "Ingresa tu nombre:"
     leer nombre

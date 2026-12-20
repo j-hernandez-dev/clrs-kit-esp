@@ -38,12 +38,12 @@ const determinedCases = [
         name: "ciclo anidado n log n",
         source: [
             "N_LOG_N(A)",
-            "    n = LONG(A)",
+            "    n = Longitud(A)",
             "    para i = 0 hasta n - 1",
             "        j = n",
             "        mientras j > 1",
             "            escribir A[i]",
-            "            j = PISO(j / 2)"
+            "            j = Piso(j / 2)"
         ],
         expectedCurrentOutcome:
             Outcome.EXACT,
@@ -56,7 +56,7 @@ const determinedCases = [
             "actualización mediante función de usuario",
         source: [
             "MITAD(x)",
-            "    retornar PISO(x / 2)",
+            "    retornar Piso(x / 2)",
             "REDUCE(n)",
             "    i = n",
             "    mientras i > 1",
@@ -77,7 +77,7 @@ const determinedCases = [
         source: [
             "DIVIDE(n)",
             "    si n > 1",
-            "        retornar DIVIDE(PISO(n / 2)) + DIVIDE(PISO(n / 2))",
+            "        retornar DIVIDE(Piso(n / 2)) + DIVIDE(Piso(n / 2))",
             "    retornar 0"
         ],
         expectedCurrentOutcome:
@@ -91,7 +91,7 @@ const determinedCases = [
         source: [
             "PRIMERA(n)",
             "    si n > 1",
-            "        retornar SEGUNDA(n - 1) + SEGUNDA(PISO(n / 2))",
+            "        retornar SEGUNDA(n - 1) + SEGUNDA(Piso(n / 2))",
             "    retornar 0",
             "SEGUNDA(q)",
             "    si q > 1",
@@ -203,7 +203,7 @@ const determinedCases = [
             "CONTAR_DIGITOS(n)",
             "    c = 0",
             "    mientras n > 0",
-            "        n = PISO(n / 10)",
+            "        n = Piso(n / 10)",
             "        c = c + 1",
             "    retornar c"
         ],
@@ -219,12 +219,12 @@ const determinedCases = [
     coverageCase({
         id: "rounded-fixed-point",
         name:
-            "punto fijo de REDONDEA dentro de la guarda",
+            "punto fijo de Redondear dentro de la guarda",
         source: [
             "MITADES(n)",
             "    i = n",
             "    mientras i > 0",
-            "        i = REDONDEA(i / 2)"
+            "        i = Redondear(i / 2)"
         ],
         expectedCurrentOutcome:
             Outcome.NON_TERMINATING,
@@ -238,12 +238,12 @@ const determinedCases = [
     coverageCase({
         id: "floor-recursion-equality-base",
         name:
-            "recursión con PISO y caso base exacto en cero",
+            "recursión con Piso y caso base exacto en cero",
         source: [
             "TERCIOS(n)",
             "    si n == 0",
             "        retornar 0",
-            "    retornar TERCIOS(PISO(n / 3)) + 1"
+            "    retornar TERCIOS(Piso(n / 3)) + 1"
         ],
         expectedCurrentOutcome:
             Outcome.EXACT,

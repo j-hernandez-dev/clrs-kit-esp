@@ -29,7 +29,14 @@ la asistencia de IA y procede de la implementación y las pruebas de CLRS Kit.
 - Las palabras de control y E/S son minúsculas: `si`, `sino`, `mientras`,
   `para`, `hasta`, `bajando`, `retornar`, `leer`, `escribir`, `y`, `o`, `no`.
 - Los literales lógicos y nulo son exactamente `VERDAD`, `FALSO` y `NULO`.
-- Las funciones estándar y GUI usan sus nombres públicos en mayúsculas.
+- Las funciones estándar y GUI usan sus nombres públicos en PascalCase, con
+  palabras completas (`Longitud`, `CrearArchivo`, `EsNumero`); las únicas
+  excepciones son las constantes `PI()` y `E()`.
+- Para las funciones nuevas del usuario, prefiere también PascalCase con
+  palabras completas (`CalcularTotal`, `BuscarBinaria`). Es una recomendación,
+  no una regla del lenguaje: respeta el estilo que ya use el archivo.
+- No declares funciones de usuario con el nombre de una función de la
+  biblioteca: el programa usaría la función propia y el editor lo advierte.
 - No inventes declaraciones de tipos, llaves, dos puntos de bloque, palabras
   de inicio/fin ni terminadores de sentencia.
 
@@ -127,20 +134,20 @@ escribir matriz[1][0]
 Los índices públicos de arreglos y de la GUI comienzan en cero. En parámetros
 de función, `datos[]` declara una dimensión y `matriz[][]` dos dimensiones.
 
-## Funciones y `PRINCIPAL`
+## Funciones y `Principal`
 
-Una declaración es un encabezado `NOMBRE(parámetros)` seguido de un bloque
+Una declaración es un encabezado `Nombre(parámetros)` seguido de un bloque
 sangrado. No usa las palabras `funcion` o `procedimiento`. Una llamada usa el
 mismo nombre con argumentos, sin `CALL`.
 
 ```clrs
-SUMAR(a, b)
+Sumar(a, b)
     retornar a + b
 
-TOTAL(datos[])
-    retornar SUM(datos)
+Total(datos[])
+    retornar Suma(datos)
 
-resultado = SUMAR(2, 3)
+resultado = Sumar(2, 3)
 ```
 
 `retornar` sólo es válido dentro de una función y siempre lleva una expresión.
@@ -148,17 +155,17 @@ Los nombres de función no se pueden declarar dos veces y los parámetros de una
 misma función no pueden repetirse. Las llamadas deben referirse a una función
 de usuario o estándar existente.
 
-La función de entrada reconocida es exactamente `PRINCIPAL`. CLRS Kit la
+La función de entrada reconocida es exactamente `Principal`. CLRS Kit la
 invoca automáticamente; no escribas una segunda llamada manual sólo para
 iniciar el programa.
 
 ```clrs
-PRINCIPAL()
+Principal()
     escribir "Hola"
 ```
 
 CLRS también permite instrucciones globales. Conserva la organización elegida
-por el programa existente y no introduzcas `PRINCIPAL` si no hace falta para
+por el programa existente y no introduzcas `Principal` si no hace falta para
 la corrección solicitada.
 
 ## Biblioteca estándar
@@ -166,28 +173,28 @@ la corrección solicitada.
 Usa solamente nombres y cantidades de argumentos documentados. Funciones
 principales disponibles, agrupadas por dominio:
 
-- Archivos: `LEER_ARCHIVO(ruta)`, `EXISTE_ARCHIVO(ruta)`,
-  `PESO_ARCHIVO(ruta)`, `CREAR_ARCHIVO(ruta)`,
-  `ESCRIBIR_ARCHIVO(ruta, contenido)`, `ELIMINAR_ARCHIVO(ruta)`.
-- Matemáticas: `ABS(numero)`, `MIN(a, b)`, `MAX(a, b)`,
-  `REDONDEA(numero)`, `PISO(numero)`, `RAIZ(numero)`, `RAIZCUB(numero)`,
-  `EXP(numero)`, `LOGN(numero)`, `LOG10(numero)`, `LOG2(numero)`,
-  `SEN(radianes)`, `COS(radianes)`, `TAN(radianes)`, `ARC(numero)`,
-  `ARCOCOS(numero)`, `RAD(grados)`, `GRAD(radianes)`, `PI()`, `E()`,
-  `ALEAT(minimo, maximo)`, `PROM(arreglo)`, `SUM(arreglo)`,
-  `MED(arreglo)`, `VAR(arreglo)`.
-- Cadenas: `LONG(estructura)`, `CAR_EN(cadena, posicion)`,
-  `SUBCAD(cadena, inicio, fin)`, `MAYUS(cadena)`, `MINUS(cadena)`,
-  `RECORTA(cadena)`, `REEMP(cadena, viejo, nuevo)`,
-  `DIV(cadena, separador)`, `ES_CAD_NUM(cadena)`, `ES_VAC(cadena)`,
-  `EMP_CON(cadena, texto)`, `TERM_CON(cadena, texto)`.
-- Arreglos: `AGREGA(arreglo, valor)`, `ELIM(arreglo, indice)`,
-  `INSER(arreglo, indice, valor)`, `INDICE(arreglo, valor)`,
-  `CONT(arreglo, valor)`, `ORDENA(arreglo)`, `INVER(arreglo)`,
-  `COPIA(arreglo)`, `UNE(arreglo, separador)`.
-- Tipos: `ES_NUM(valor)`, `ES_CAD(valor)`, `ES_LOG(valor)`,
-  `A_NUM(valor)`, `A_CAD(valor)`, `A_LOG(valor)`.
-- Error explícito: `LANZAR_ERROR(mensaje)`.
+- Archivos: `LeerArchivo(ruta)`, `ExisteArchivo(ruta)`,
+  `PesoArchivo(ruta)`, `CrearArchivo(ruta)`,
+  `EscribirArchivo(ruta, contenido)`, `EliminarArchivo(ruta)`.
+- Matemáticas: `Absoluto(numero)`, `Minimo(a, b)`, `Maximo(a, b)`,
+  `Redondear(numero)`, `Piso(numero)`, `RaizCuadrada(numero)`, `RaizCubica(numero)`,
+  `Exponencial(numero)`, `LogaritmoN(numero)`, `Logaritmo10(numero)`, `Logaritmo2(numero)`,
+  `Seno(radianes)`, `Coseno(radianes)`, `Tangente(radianes)`, `Arcoseno(numero)`,
+  `Arcocoseno(numero)`, `ARadianes(grados)`, `AGrados(radianes)`, `PI()`, `E()`,
+  `Aleatorio(minimo, maximo)`, `Promedio(arreglo)`, `Suma(arreglo)`,
+  `Mediana(arreglo)`, `Varianza(arreglo)`.
+- Cadenas: `Longitud(estructura)`, `CaracterEn(cadena, posicion)`,
+  `Subcadena(cadena, inicio, fin)`, `AMayusculas(cadena)`, `AMinusculas(cadena)`,
+  `Recortar(cadena)`, `Reemplazar(cadena, viejo, nuevo)`,
+  `Dividir(cadena, separador)`, `EsCadenaNumerica(cadena)`, `EsVacia(cadena)`,
+  `EmpiezaCon(cadena, texto)`, `TerminaCon(cadena, texto)`.
+- Arreglos: `Agregar(arreglo, valor)`, `Eliminar(arreglo, indice)`,
+  `Insertar(arreglo, indice, valor)`, `IndiceDe(arreglo, valor)`,
+  `Contiene(arreglo, valor)`, `Ordenar(arreglo)`, `Invertir(arreglo)`,
+  `Copiar(arreglo)`, `Unir(arreglo, separador)`.
+- Tipos: `EsNumero(valor)`, `EsCadena(valor)`, `EsLogico(valor)`,
+  `ANumero(valor)`, `ACadena(valor)`, `ALogico(valor)`.
+- Error explícito: `LanzarError(mensaje)`.
 
 No inventes variantes traducidas como `LENGTH`, `RANDOM`, `PUSH` o `THROW`.
 
@@ -196,60 +203,60 @@ No inventes variantes traducidas como `LENGTH`, `RANDOM`, `PUSH` o `THROW`.
 La GUI es procedural. Cada factory registra un componente bajo un identificador
 de cadena único y no expone objetos GTK. Existen exactamente estas 24 factories:
 
-- Ventanas y texto: `VENTANA(id, titulo)`,
-  `VENTANA_APLICACION(id, titulo)`, `ETIQUETA(id, texto)`, `ENTRADA(id)`,
-  `ENTRADA_CONTRASENA(id)`, `AREA_TEXTO(id)`.
-- Controles: `BOTON(id, texto)`, `CASILLA(id, texto)`,
-  `BOTON_ALTERNABLE(id, texto)`, `BOTON_ENLACE(id, uri, texto)`,
-  `ENTRADA_NUMERICA(id, minimo, maximo, paso)`,
-  `DESLIZADOR(id, orientacion, minimo, maximo, paso)`,
-  `BARRA_PROGRESO(id)`, `INDICADOR_CARGA(id)`,
-  `LISTA_DESPLEGABLE(id, opciones)`, `CALENDARIO(id)`, `IMAGEN(id, archivo)`.
-- Contenedores y datos: `CAJA(id, orientacion, separacion)`,
-  `CUADRICULA(id)`, `CONTENEDOR_DESPLAZABLE(id)`, `LISTA_VISUAL(id)`,
-  `VISTA_COLUMNAS(id, columnas)`.
-- Diálogos: `DIALOGO_ALERTA(id, mensaje)`, `DIALOGO_ARCHIVO(id)`.
+- Ventanas y texto: `Ventana(id, titulo)`,
+  `VentanaAplicacion(id, titulo)`, `Etiqueta(id, texto)`, `Entrada(id)`,
+  `EntradaContrasena(id)`, `AreaTexto(id)`.
+- Controles: `Boton(id, texto)`, `Casilla(id, texto)`,
+  `BotonAlternable(id, texto)`, `BotonEnlace(id, uri, texto)`,
+  `EntradaNumerica(id, minimo, maximo, paso)`,
+  `Deslizador(id, orientacion, minimo, maximo, paso)`,
+  `BarraProgreso(id)`, `IndicadorCarga(id)`,
+  `ListaDesplegable(id, opciones)`, `Calendario(id)`, `Imagen(id, archivo)`.
+- Contenedores y datos: `Caja(id, orientacion, separacion)`,
+  `Cuadricula(id)`, `ContenedorDesplazable(id)`, `ListaVisual(id)`,
+  `VistaColumnas(id, columnas)`.
+- Diálogos: `DialogoAlerta(id, mensaje)`, `DialogoArchivo(id)`.
 
-Funciones generales: `ESTABLECER(componente, propiedad, dato)`,
-`OBTENER(componente, propiedad)` y `CONECTAR(componente, evento, FUNCION)`.
-El tercer argumento de `CONECTAR` es el identificador de una función CLRS, no
+Funciones generales: `Establecer(componente, propiedad, dato)`,
+`Obtener(componente, propiedad)` y `Conectar(componente, evento, Funcion)`.
+El tercer argumento de `Conectar` es el identificador de una función CLRS, no
 una cadena. El callback recibe primero el id público del componente.
 
-Acciones públicas: `MOSTRAR`, `OCULTAR`, `ENFOCAR`, `CONTENER`, `QUITAR`,
-`ANEXAR`, `PREPONER`, `COLOCAR`, `CERRAR`, `MAXIMIZAR`, `MINIMIZAR`,
-`PANTALLA_COMPLETA`, `RESTAURAR`, `PULSAR_PROGRESO`, `INICIAR`, `PARAR`,
-`MARCAR_DIA`, `DESMARCAR_DIA`, `LIMPIAR_MARCAS`, `LIMPIAR_IMAGEN`,
-`ANEXAR_FILA`, `QUITAR_FILA`, `LIMPIAR_FILAS`, `MOSTRAR_ALERTA`,
-`ELEGIR_ALERTA`, `ABRIR_ARCHIVO`, `ABRIR_ARCHIVOS`, `GUARDAR_ARCHIVO`,
-`ELEGIR_CARPETA` y `ELEGIR_CARPETAS`. Cada acción comienza con el id del
+Acciones públicas: `Mostrar`, `Ocultar`, `Enfocar`, `Contener`, `Quitar`,
+`Anexar`, `Preponer`, `Colocar`, `Cerrar`, `Maximizar`, `Minimizar`,
+`PantallaCompleta`, `Restaurar`, `PulsarProgreso`, `Iniciar`, `Parar`,
+`MarcarDia`, `DesmarcarDia`, `LimpiarMarcas`, `LimpiarImagen`,
+`AnexarFila`, `QuitarFila`, `LimpiarFilas`, `MostrarAlerta`,
+`ElegirAlerta`, `AbrirArchivo`, `AbrirArchivos`, `GuardarArchivo`,
+`ElegirCarpeta` y `ElegirCarpetas`. Cada acción comienza con el id del
 componente; las acciones de diálogo reciben después la ventana padre o `NULO`.
 
-Temas: `ESTABLECER_TEMA(nombre)`, `OBTENER_TEMA()`,
-`ESTABLECER_MODO_TEMA(modo)` y `OBTENER_MODO_TEMA()`. Los modos son
+Temas: `EstablecerTema(nombre)`, `ObtenerTema()`,
+`EstablecerModoTema(modo)` y `ObtenerModoTema()`. Los modos son
 `"sistema"`, `"claro"` y `"oscuro"`.
 
 Eventos catalogados incluyen `clic`, `activar`, `cambio`, `alternado`,
 `cerrar`, `valor_cambiado`, `seleccion_cambiada`, `fecha_cambiada`,
 `fila_activada`, eventos de puntero y teclado. No inventes señales GTK ni
 accedas a propiedades nativas: usa sólo nombres públicos de CLRS mediante
-`ESTABLECER`, `OBTENER` y `CONECTAR`.
+`Establecer`, `Obtener` y `Conectar`.
 
 Ejemplo GUI válido:
 
 ```clrs
-AL_PULSAR(componente)
-    ESTABLECER("mensaje", "texto", "¡Hola desde CLRS!")
+AlPulsar(componente)
+    Establecer("mensaje", "texto", "¡Hola desde CLRS!")
 
-PRINCIPAL()
-    VENTANA("ventana", "Ejemplo")
-    CAJA("contenido", "vertical", 8)
-    ETIQUETA("mensaje", "Pulsa el botón")
-    BOTON("saludar", "Saludar")
-    ANEXAR("contenido", "mensaje")
-    ANEXAR("contenido", "saludar")
-    CONTENER("ventana", "contenido")
-    CONECTAR("saludar", "clic", AL_PULSAR)
-    MOSTRAR("ventana")
+Principal()
+    Ventana("ventana", "Ejemplo")
+    Caja("contenido", "vertical", 8)
+    Etiqueta("mensaje", "Pulsa el botón")
+    Boton("saludar", "Saludar")
+    Anexar("contenido", "mensaje")
+    Anexar("contenido", "saludar")
+    Contener("ventana", "contenido")
+    Conectar("saludar", "clic", AlPulsar)
+    Mostrar("ventana")
 ```
 
 `VIDEO` no forma parte de la API pública de CLRS.
@@ -294,12 +301,12 @@ ni nombres `Gtk.*` dentro del código CLRS.
 ## Ejemplo completo válido
 
 ```clrs
-PROMEDIO(datos[])
-    retornar SUM(datos) / LONG(datos)
+CalcularPromedio(datos[])
+    retornar Suma(datos) / Longitud(datos)
 
-PRINCIPAL()
+Principal()
     valores = [8, 9, 10]
-    resultado = PROMEDIO(valores)
+    resultado = CalcularPromedio(valores)
     si resultado >= 9
         escribir "Promedio alto: ", resultado
     sino

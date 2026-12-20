@@ -427,7 +427,7 @@ test("CostAnalysisVisitor usa el conteo y adjunta el análisis sin alterar JSON"
 test("mientras interpreta redondeos estándar sobre progresiones geométricas", () => {
     for (
         const functionName
-        of ["PISO", "REDONDEA"]
+        of ["Piso", "Redondear"]
     ) {
         const ast =
             parse([
@@ -463,16 +463,16 @@ test("mientras interpreta redondeos estándar sobre progresiones geométricas", 
     }
 });
 
-test("el análisis compuesto obtiene n log n con PISO", () => {
+test("el análisis compuesto obtiene n log n con Piso", () => {
     const ast =
         parse([
             "PROCESA(A)",
-            "    n = LONG(A)",
+            "    n = Longitud(A)",
             "    para i = 0 hasta n - 1",
             "        j = n",
             "        mientras j > 1",
             "            escribir A[i]",
-            "            j = PISO(j / 2)"
+            "            j = Piso(j / 2)"
         ]);
     const report =
         new CostAnalysisVisitor()
@@ -489,9 +489,9 @@ test("el dominio relacional reconoce intervalos reducidos por punto medio", () =
     const ast = parse([
         "BUSCA(A, x)",
         "    p = 0",
-        "    r = LONG(A) - 1",
+        "    r = Longitud(A) - 1",
         "    mientras p <= r",
-        "        q = PISO((p + r) / 2)",
+        "        q = Piso((p + r) / 2)",
         "        si A[q] < x",
         "            p = q + 1",
         "        sino",
@@ -529,7 +529,7 @@ test("el dominio relacional reconoce intervalos reducidos por punto medio", () =
         formatCostExpression(
             analysis.relational.initialMeasure
         ),
-        "max(0, LONG(A))"
+        "max(0, Longitud(A))"
     );
     assert.equal(
         analysis.invariants.proven,
@@ -552,9 +552,9 @@ test("el dominio relacional no acepta ramas que no descartan el punto medio", ()
     const ast = parse([
         "INSEGURO(A, x)",
         "    p = 0",
-        "    r = LONG(A) - 1",
+        "    r = Longitud(A) - 1",
         "    mientras p <= r",
-        "        q = PISO((p + r) / 2)",
+        "        q = Piso((p + r) / 2)",
         "        si A[q] < x",
         "            p = q",
         "        sino",
@@ -661,20 +661,20 @@ test("las progresiones de potencia sin una base inicial segura permanecen conser
     assert.equal(analysis.nonlinear, null);
 });
 
-test("ABS sólo se interpreta cuando el dominio evita cambios de signo", () => {
+test("Absoluto sólo se interpreta cuando el dominio evita cambios de signo", () => {
     const safeAst =
         parse([
             "SEGURO(n)",
             "    i = n",
             "    mientras i > 1",
-            "        i = ABS(i - 1)"
+            "        i = Absoluto(i - 1)"
         ]);
     const unsafeAst =
         parse([
             "INSEGURO(n)",
             "    i = n",
             "    mientras i > -1",
-            "        i = ABS(i - 1)"
+            "        i = Absoluto(i - 1)"
         ]);
     const safeLoop =
         safeAst.statements[0]

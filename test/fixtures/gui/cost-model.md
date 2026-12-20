@@ -47,20 +47,20 @@ de cota ajustada cuando el tamaño del estado no está probado desde la entrada.
 
 | Operaciones | Modelo directo |
 | --- | --- |
-| VENTANA, VENTANA_APLICACION, ETIQUETA, BOTON, CASILLA, BOTON_ALTERNABLE, BOTON_ENLACE, LISTA_DESPLEGABLE, VISTA_COLUMNAS, DIALOGO_ALERTA | `c + volumen` de los textos/colecciones iniciales. |
-| ENTRADA, ENTRADA_CONTRASENA, AREA_TEXTO, ENTRADA_NUMERICA, DESLIZADOR, BARRA_PROGRESO, INDICADOR_CARGA, CALENDARIO, CAJA, CUADRICULA, CONTENEDOR_DESPLAZABLE, LISTA_VISUAL, DIALOGO_ARCHIVO | Cantidad acotada de campos y operaciones. |
-| IMAGEN | Carga/decodificación externa; la longitud de la ruta no determina los bytes ni píxeles procesados. |
-| MOSTRAR, OCULTAR, ENFOCAR, QUITAR, MAXIMIZAR, MINIMIZAR, PANTALLA_COMPLETA, RESTAURAR, PULSAR_PROGRESO, INICIAR, PARAR, MARCAR_DIA, DESMARCAR_DIA, LIMPIAR_MARCAS, LIMPIAR_IMAGEN | Trabajo acotado bajo el modelo; no incluye renderizado ni despacho. El calendario tiene a lo sumo 31 marcas. |
-| CONTENER, ANEXAR, PREPONER, COLOCAR | `c + h`, por comprobar los ancestros y evitar ciclos. |
-| CERRAR | Desmontaje del estado alcanzado: ventanas, recursos, conexiones y operaciones pendientes. Las búsquedas/retiradas de conexiones pueden ser cuadráticas; no se presume costo constante ni lineal. |
-| ANEXAR_FILA | `c + volumen(fila)`, por validación, copia y serialización; anexado amortizado, sin dibujado de celdas. |
-| QUITAR_FILA, LIMPIAR_FILAS | Actualización/liberación del modelo de filas existente; su tamaño no es el ID recibido. |
-| MOSTRAR_ALERTA, ELEGIR_ALERTA | Reconstrucción de la configuración existente, sin contar espera humana. |
-| ABRIR_ARCHIVO, ABRIR_ARCHIVOS, GUARDAR_ARCHIVO, ELEGIR_CARPETA, ELEGIR_CARPETAS | Reconstrucción del selector y conversión de las rutas obtenidas; los plurales recorren todos los resultados. |
-| ESTABLECER_TEMA, OBTENER_TEMA | Transferencia del nombre recibido o almacenado, sin recálculo de estilos/repintado. |
-| ESTABLECER_MODO_TEMA, OBTENER_MODO_TEMA | Modo de dominio acotado. |
-| CONECTAR | Registro de un número acotado de señales/controladores. `cambio` y `seleccion_cambiada` pueden leer y serializar una instantánea inicial de tamaño variable. Un evento dinámico no se presume constante. No ejecuta el callback al registrarlo. |
-| ESTABLECER, OBTENER | Depende de la propiedad y del tipo demostrado; véase abajo. |
+| Ventana, VentanaAplicacion, Etiqueta, Boton, Casilla, BotonAlternable, BotonEnlace, ListaDesplegable, VistaColumnas, DialogoAlerta | `c + volumen` de los textos/colecciones iniciales. |
+| Entrada, EntradaContrasena, AreaTexto, EntradaNumerica, Deslizador, BarraProgreso, IndicadorCarga, Calendario, Caja, Cuadricula, ContenedorDesplazable, ListaVisual, DialogoArchivo | Cantidad acotada de campos y operaciones. |
+| Imagen | Carga/decodificación externa; la longitud de la ruta no determina los bytes ni píxeles procesados. |
+| Mostrar, Ocultar, Enfocar, Quitar, Maximizar, Minimizar, PantallaCompleta, Restaurar, PulsarProgreso, Iniciar, Parar, MarcarDia, DesmarcarDia, LimpiarMarcas, LimpiarImagen | Trabajo acotado bajo el modelo; no incluye renderizado ni despacho. El calendario tiene a lo sumo 31 marcas. |
+| Contener, Anexar, Preponer, Colocar | `c + h`, por comprobar los ancestros y evitar ciclos. |
+| Cerrar | Desmontaje del estado alcanzado: ventanas, recursos, conexiones y operaciones pendientes. Las búsquedas/retiradas de conexiones pueden ser cuadráticas; no se presume costo constante ni lineal. |
+| AnexarFila | `c + volumen(fila)`, por validación, copia y serialización; anexado amortizado, sin dibujado de celdas. |
+| QuitarFila, LimpiarFilas | Actualización/liberación del modelo de filas existente; su tamaño no es el ID recibido. |
+| MostrarAlerta, ElegirAlerta | Reconstrucción de la configuración existente, sin contar espera humana. |
+| AbrirArchivo, AbrirArchivos, GuardarArchivo, ElegirCarpeta, ElegirCarpetas | Reconstrucción del selector y conversión de las rutas obtenidas; los plurales recorren todos los resultados. |
+| EstablecerTema, ObtenerTema | Transferencia del nombre recibido o almacenado, sin recálculo de estilos/repintado. |
+| EstablecerModoTema, ObtenerModoTema | Modo de dominio acotado. |
+| Conectar | Registro de un número acotado de señales/controladores. `cambio` y `seleccion_cambiada` pueden leer y serializar una instantánea inicial de tamaño variable. Un evento dinámico no se presume constante. No ejecuta el callback al registrarlo. |
+| Establecer, Obtener | Depende de la propiedad y del tipo demostrado; véase abajo. |
 
 ### Propiedades
 
@@ -92,7 +92,7 @@ original. Por ejemplo, repetir una transferencia de texto `n` veces produce
 La anotación algebraica `dato GUI(v, l)` preserva el volumen de arreglos y cadenas
 al sustituir parámetros entre funciones. No es una función del lenguaje ni
 convierte un arreglo en un número. El segundo argumento es opcional: sólo guarda
-la longitud exterior cuando se conoce. `volumen GUI` se reduce a `v` y `LONG` a
+la longitud exterior cuando se conoce. `volumen GUI` se reduce a `v` y `Longitud` a
 `l`; nunca se usa el volumen profundo como longitud exterior. Una medida de
 volumen desconocido no recibe un alias de tamaño conocido.
 Las recurrencias reutilizan los mecanismos existentes de composición y tamaños.

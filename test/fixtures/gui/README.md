@@ -40,7 +40,7 @@ reflexión. Los adaptadores deberán demostrar esos mapeos sobre GTK mínimo.
 ## Dominios y validación
 
 Los dominios refinan valores existentes: entero sigue siendo número; ID sigue
-siendo cadena. `CONECTAR` declara una posición especial para un símbolo de función
+siendo cadena. `Conectar` declara una posición especial para un símbolo de función
 resuelto. `isFunctionReference` es un puerto interno de validación que suministrará
 la semántica; no concede funciones de primera clase a CLRS.
 
@@ -78,7 +78,7 @@ El ensayo cubre ESM, Application/Window/ApplicationWindow, temporizadores de Nod
 callbacks informativos asíncronos, retornos booleanos reales de cierre/enlace/tecla,
 cancelación de AlertDialog/FileDialog y lectura de la configuración inicial del
 tema. La prueba adicional genera un programa CLRS y lo ejecuta con GTK real:
-su callback de cierre combina `LONG(id)` y `OBTENER(id, "visible")` sin entregar
+su callback de cierre combina `Longitud(id)` y `Obtener(id, "visible")` sin entregar
 una Promise a la señal nativa.
 
 La configuración comprobada usa un `GLib.MainLoop` explícito, como el ejemplo
@@ -107,13 +107,13 @@ ni introducir alias de funciones de primera clase.
 
 `GuiSemanticAnalysis` comprueba aridad y dominios demostrables a partir de
 literales; los valores dinámicos y las relaciones entre componentes quedan a cargo
-del runtime. `CONECTAR` sólo admite un identificador resuelto de función CLRS en
+del runtime. `Conectar` sólo admite un identificador resuelto de función CLRS en
 su tercer argumento, sin invocarlo, reconstruirlo por nombre ni perder su closure.
 
 Los callbacks sin suspensión y sus llamadas transitivas se emiten como funciones
 síncronas. La recursión se analiza mediante un punto fijo. `leer`, operaciones
 asíncronas de archivos/diálogos y llamadas indirectas impiden esa clasificación.
-Por conservación de sus implementaciones actuales, `PROM` y `VAR` también se
+Por conservación de sus implementaciones actuales, `Promedio` y `Varianza` también se
 consideran asíncronas; las demás funciones estándar declaradas seguras se emiten
 sin su envoltura `async` sólo cuando las necesita un callback síncrono GUI. Una
 prueba verifica que esos cuerpos de la biblioteca no contengan `await`.
@@ -275,13 +275,13 @@ otro pipeline. Su serialización se comprueba también después del bundling ESM
 
 El subconjunto ejecutable de este bloque incluye:
 
-- `VENTANA` y `VENTANA_APLICACION`, ambas asociadas a una única `Gtk.Application`
+- `Ventana` y `VentanaAplicacion`, ambas asociadas a una única `Gtk.Application`
   iniciada antes de añadir ventanas; aplicación `NON_UNIQUE`, sin datos del
   usuario en su identificador. Registro privado independiente por ejecución.
-- `CAJA`, `CUADRICULA` y `CONTENEDOR_DESPLAZABLE`, sus propiedades y las propiedades
+- `Caja`, `Cuadricula` y `ContenedorDesplazable`, sus propiedades y las propiedades
   comunes de Widget, con accesos curados y sin exponer GObject.
-- `MOSTRAR`, `OCULTAR`, `ENFOCAR` (retorno lógico), `CONTENER`, `ANEXAR`,
-  `PREPONER`, `COLOCAR`, `QUITAR` y las acciones de ventana. `ancho`/`alto`
+- `Mostrar`, `Ocultar`, `Enfocar` (retorno lógico), `Contener`, `Anexar`,
+  `Preponer`, `Colocar`, `Quitar` y las acciones de ventana. `ancho`/`alto`
   conservan el tamaño solicitado, no la asignación de píxeles del gestor de ventanas.
 - Evento `cerrar` con callback CLRS inmediato: `Verdadero` veta el cierre;
   `Falso`/`NULO` lo permiten. Se rechazan callbacks asincrónicos antes de conectarlos.
@@ -291,13 +291,13 @@ El subconjunto ejecutable de este bloque incluye:
 Cada ID queda reservado durante su ejecución. No se permite reparentado implícito,
 reemplazar un hijo único, crear ciclos, contener ventanas de nivel superior ni
 retirar hijos ajenos. El `GtkViewport` que GTK introduce en un contenedor
-desplazable es privado: la relación y `QUITAR` utilizan el hijo lógico CLRS.
+desplazable es privado: la relación y `Quitar` utilizan el hijo lógico CLRS.
 Las operaciones inválidas no actualizan el registro. Se verifican además los
 límites de enteros nativos, el extremo de las posiciones de Grid y los tamaños
 mínimo/máximo de ScrolledWindow antes de llamar a GTK.
 
 La aplicación conserva un hold durante el programa y espera sus ventanas al
-terminar `PRINCIPAL`. Cerrar una ventana no termina otra. Ocultar una ventana,
+terminar `Principal`. Cerrar una ventana no termina otra. Ocultar una ventana,
 incluido `ocultar_al_cerrar`, **no la destruye ni elimina su pertenencia a GTK**:
 el proceso puede seguir abierto; se puede volver a mostrar o detener mediante
 el comando existente. `dispose` desconecta señales, destruye las ventanas sin
@@ -361,7 +361,7 @@ de carga empieza detenido. Calendar utiliza la API compatible con GTK 4.10.
 
 ### Modelos y selección
 
-`LISTA_DESPLEGABLE` utiliza Gtk.StringList. En GTK 4.22.4, el SingleSelection
+`ListaDesplegable` utiliza Gtk.StringList. En GTK 4.22.4, el SingleSelection
 privado del widget ignora INVALID con opciones no vacías. El adaptador mantiene
 una opción vacía privada para representar realmente la ausencia de selección:
 el popup puede mostrar esa opción de limpieza, pero `opciones` no la incluye,
@@ -371,8 +371,8 @@ distinta de NULO. Reemplazar opciones conserva el índice válido, o lo limpia.
 Referencia de la discrepancia: [implementación GTK 4.22.4](https://github.com/GNOME/gtk/blob/4.22.4/gtk/gtkdropdown.c).
 El bloque de eventos deberá reutilizar esta normalización, no el índice nativo.
 
-`LISTA_VISUAL` usa Gtk.ListBox y sus Gtk.ListBoxRow privados. QUITAR retira
-el wrapper y libera el hijo para reutilizarlo en otro contenedor. `VISTA_COLUMNAS`
+`ListaVisual` usa Gtk.ListBox y sus Gtk.ListBoxRow privados. Quitar retira
+el wrapper y libera el hijo para reutilizarlo en otro contenedor. `VistaColumnas`
 es una Gtk.ColumnView real: Gtk.StringList almacena filas escalares serializadas,
 GtkSelectionModel representa la selección, Gtk.ColumnViewColumn y
 Gtk.SignalListItemFactory crean/enlazan las celdas. No se simula mediante una
@@ -389,8 +389,8 @@ señales internas de factories. Las señales públicas de selección son bloque 
 
 El contrato vigente contiene 24 componentes y 61 funciones GUI. La capacidad
 semántica es únicamente `gui`; la preparación y el probe sólo comprueban
-node-gtk y GTK >= 4.10. `IMAGEN`, sus propiedades y `LIMPIAR_IMAGEN` mantienen
-su implementación. `PARAR` se aplica exclusivamente al indicador de carga.
+node-gtk y GTK >= 4.10. `Imagen`, sus propiedades y `LimpiarImagen` mantienen
+su implementación. `Parar` se aplica exclusivamente al indicador de carga.
 
 El trabajo previo de multimedia se conserva en `test/internal/gui-media/`,
 separado del producto. Sus adaptadores/probes no se importan desde `src/`,
@@ -407,7 +407,7 @@ no requisitos de la biblioteca actual.
 y eventos declarados. `test/gui.controls.test.js` cubre modelos, selección,
 filas, grupos, rangos, buffer y limpieza con dobles. `test/gui.environment.test.js`
 verifica ausencia de símbolos multimedia, error ordinario de identificador no
-definido, probe mínimo, IMAGEN, bundling y JavaScript autónomo sin dependencia
+definido, probe mínimo, Imagen, bundling y JavaScript autónomo sin dependencia
 de VS Code. El contrato del exportador completo de proyecto sigue reservado
 al bloque 12; no se presenta un proyecto sintético de ensayo como su implementación.
 
@@ -438,7 +438,7 @@ Resultados de esta revisión:
   aprobadas en la suite principal, cero fallos y cero omisiones.
 - `npm run lint`: cero errores; seis advertencias previas no relacionadas.
 - GTK real, Windows x64, Node 24.16.0, node-gtk 4.1.1 y GTK 4.22.4:
-  17 controles e IMAGEN aprobados; regresión de ventanas/contención/temas aprobada.
+  17 controles e Imagen aprobados; regresión de ventanas/contención/temas aprobada.
   Evidencia: `controls-without-media.win32-x64.node24.json`.
 - Tres comprobaciones del archivo técnico interno aprobadas por ejecución
   explícita, fuera de la suite productiva.
@@ -540,7 +540,7 @@ GTK real: Windows x64, Node 24.16.0, node-gtk 4.1.1 y GTK 4.22.4. Se verifican l
 181 conexiones, eventos normalizados, elección de un botón de alerta, cancelación
 al cerrar el padre, disposición con alerta pendiente y programas CLRS generados
 con callback exitoso y con error localizado. Pasan también los ensayos previos
-de ventanas/temas y los 17 controles/modelos, incluida IMAGEN.
+de ventanas/temas y los 17 controles/modelos, incluida Imagen.
 
 La copia usada en el ensayo original carecía de los esquemas GSettings del
 selector GTK. La investigación posterior confirmó que el binario oficial sí
@@ -617,7 +617,7 @@ de control/trazas por archivo existentes. No hay otro adaptador ni importación
 del addon nativo en el Extension Host. El programa GUI generado mantiene pilas
 de callbacks informativos mediante contextos asincrónicos; los callbacks de
 retorno inmediato conservan el llamador CLRS sólo si existe en la pila activa.
-Un evento externo no adopta el stack de PRINCIPAL suspendido en un diálogo.
+Un evento externo no adopta el stack de Principal suspendido en un diálogo.
 
 Los pasos, breakpoints normales/condicionales, logpoints y conteos se aplican a
 instrucciones CLRS. Los snapshots contienen variables y parámetros CLRS, no el
@@ -667,7 +667,7 @@ firmas, argumentos, dominios y retornos, junto con propiedades y eventos de los
 al pasar el puntero, ayuda de parámetros e inlays. No supone costos constantes:
 el costo GUI permanece pendiente del bloque correspondiente.
 
-`CONECTAR` ofrece funciones locales como referencias, sin insertar paréntesis ni
+`Conectar` ofrece funciones locales como referencias, sin insertar paréntesis ni
 convertirlas en llamadas. La navegación, referencias y resaltado semántico
 mantienen la identidad del símbolo y respetan funciones locales homónimas. La
 gramática TextMate reconoce las funciones GUI también en expresiones anidadas.

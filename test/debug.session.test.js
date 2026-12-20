@@ -214,7 +214,7 @@ test("la sesión DAP controla breakpoints, avance y frame fuente", () => {
                 }],
                 frames: [{
                     id: 1,
-                    name: "PRINCIPAL",
+                    name: "Principal",
                     location:
                         debugLocation(2),
                     parameters: [],
@@ -290,7 +290,7 @@ test("la sesión DAP controla breakpoints, avance y frame fuente", () => {
         responseFor(messages, 5)
             .body.stackFrames
             .map(frame => frame.name),
-        ["PRINCIPAL", "Programa CLRS"]
+        ["Principal", "Programa CLRS"]
     );
     assert.deepEqual(
         responseFor(messages, 7)

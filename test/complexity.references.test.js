@@ -41,10 +41,10 @@ test("la unión conserva la incertidumbre, corta retornos y alcanza el punto fij
     assert.equal(conditional.relation("A", "B"), "may");
 });
 
-test("COPIA es superficial: estructura externa independiente y filas compartidas hasta reasignarlas", () => {
+test("Copiar es superficial: estructura externa independiente y filas compartidas hasta reasignarlas", () => {
     const { relation } = scope([
-        "B = COPIA(M)", "fila = M[0]", "M[0] = []", "vieja = B[0]", "nueva = M[0]",
-        "L = [[1], [2]]", "D = COPIA(L)", "x = L[0]", "z = D[0]", "w = D[1]", "r = D[n]"
+        "B = Copiar(M)", "fila = M[0]", "M[0] = []", "vieja = B[0]", "nueva = M[0]",
+        "L = [[1], [2]]", "D = Copiar(L)", "x = L[0]", "z = D[0]", "w = D[1]", "r = D[n]"
     ]);
     assert.equal(relation("B", "M"), "none");
     assert.equal(relation("fila", "vieja"), "must");
@@ -57,7 +57,7 @@ test("COPIA es superficial: estructura externa independiente y filas compartidas
 
 test("una escritura de fila afecta a su región y no a la longitud exterior", () => {
     const { statements, memory, relation } = scope([
-        "R = M[0]", "B = COPIA(M)", "S = B[0]", "B[0][n] = 1", "M[1] = A", "T = M[1]",
+        "R = M[0]", "B = Copiar(M)", "S = B[0]", "B[0][n] = 1", "M[1] = A", "T = M[1]",
         "L = [A, []]", "C = L[0]", "L[n] = R", "D = L[0]"
     ]);
     const refs = memory.receiver(statements[3].left);
@@ -76,7 +76,7 @@ test("los retornos se instancian con los argumentos del llamador sin confundir �
         "FRENTE(X[])", "    retornar IDENTIDAD(X)",
         "IDENTIDAD(B[])", "    aux = B", "    retornar aux",
         "FILA(X[][])", "    retornar X[0]",
-        "NUEVO(X[])", "    retornar COPIA(X)"
+        "NUEVO(X[])", "    retornar Copiar(X)"
     ].join("\n"));
     assert.equal(relation("A", "B"), "must");
     assert.equal(relation("A", "C"), "none");
@@ -86,7 +86,7 @@ test("los retornos se instancian con los argumentos del llamador sin confundir �
 
 test("el mismo parámetro real en dos posiciones y una copia independiente no son equivalentes", () => {
     const { statements, memory } = scope([
-        "B = A", "H(A, B)", "H(A, COPIA(A))"
+        "B = A", "H(A, B)", "H(A, Copiar(A))"
     ], "H(X[], Y[])\n    Y[0] = 0");
     const [, shared, separate] = statements;
     assert.equal(memory.relation(shared, ...shared.arguments), "must");
@@ -100,7 +100,7 @@ test("el mismo parámetro real en dos posiciones y una copia independiente no so
 
 test("los sitios repetidos no demuestran identidad y las operaciones in situ conservan el contenedor", () => {
     const { relation } = scope([
-        "B = AGREGA(A, 1)", "C = INVER(B)", "D = ORDENA(C)",
+        "B = Agregar(A, 1)", "C = Invertir(B)", "D = Ordenar(C)",
         "X = []", "mientras n > 0", "    Y = X", "    X = []", "    n = n - 1"
     ]);
     assert.equal(relation("D", "A"), "must");
@@ -124,7 +124,7 @@ function analyzeLoop(init, write, helper = "") {
     const source = [
         ...helper ? [helper] : [],
         "F(A[])", ...init.map(line => "    " + line),
-        "    i = 0", "    mientras i < LONG(A)", "        " + write,
+        "    i = 0", "    mientras i < Longitud(A)", "        " + write,
         "        i = i + 1", "    retornar i"
     ].join("\n");
     return analyzeCoverageCase({ source, scenario: "both", functionName: "F" });
@@ -174,7 +174,7 @@ test("una mutación posible por índice, lectura o llamada impide certificar el 
         [["B = A"], "PON(B, i + 1)", put],
         [["B = A"], "PON(B, i + 1)", put.replace("X[]", "X")],
         [["B = A"], "leer B[i]"],
-        [["B = A"], "AGREGA(B, 1)"],
+        [["B = A"], "Agregar(B, 1)"],
         [["B = []", "si A[0] > 0", "    B = A"], "B[i + 1] = 1"],
         [["B = DEV(A)"], "B[i + 1] = 0", "DEV(X[])\n    retornar X"],
         [["B = DEV(A)"], "B[i + 1] = 0", "DEV(X)\n    retornar X"],
@@ -183,7 +183,7 @@ test("una mutación posible por índice, lectura o llamada impide certificar el 
 });
 
 test("escribir en una copia dentro de una función no cambia la longitud recibida", () => {
-    const helper = "PON(X[], k)\n    Y = COPIA(X)\n    Y[k + 1] = 0";
+    const helper = "PON(X[], k)\n    Y = Copiar(X)\n    Y[k + 1] = 0";
     const { termination, summary } = analyzeLoop(["B = A"], "PON(B, i)", helper);
     assert.equal(termination, "terminates");
     const target = summary.functions.find(fn => fn.name === "F");
@@ -196,7 +196,7 @@ test("una cota probada por un alias seguro o un contenedor independiente conserv
         [["B = A"], "B[i] = 0"],
         [["B = A"], "PON(B, i)", put],
         [["B = A", "B = []"], "B[i + 1] = 0"],
-        [["B = COPIA(A)"], "B[i + 1] = 1"],
+        [["B = Copiar(A)"], "B[i + 1] = 1"],
         [["M = [A, []]"], "M[1][i + 1] = 1"]
     ]) {
         const { termination, summary } = analyzeLoop(init, write, helper);
@@ -213,7 +213,7 @@ test("un índice descendente acotado no alarga el arreglo; iniciar en su longitu
     // Reducido de la semilla 1079. La guarda externa garantiza una longitud positiva.
     for (const name of ["A", "B"]) {
         const descend = divisor => analyzeLoop(["B = A"], [
-            "para j = PISO(LONG(A) / " + divisor + ") bajando 0",
+            "para j = Piso(Longitud(A) / " + divisor + ") bajando 0",
             "    " + name + "[j] = 0"
         ].join("\n        "));
         const { summary, termination } = descend(2);

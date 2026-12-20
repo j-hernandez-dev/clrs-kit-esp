@@ -6,7 +6,7 @@ import { logicalValue } from "../src/complex/ir/ExpressionEvaluation.js";
 
 const linear = `COSTOSA(A[])
     s = 0
-    para i = 1 hasta LONG(A)
+    para i = 1 hasta Longitud(A)
         s = s + 1
     retornar s
 `;
@@ -110,7 +110,7 @@ test("una constante local se invalida al leer o al cambiar entre vueltas", () =>
     assert.notEqual(read.best.outcome, "exact");
     assert.equal(read.worst.notation, "O(n)");
     const loop = analyze(start + `i = 0
-    mientras i < LONG(A)
+    mientras i < Longitud(A)
         x = b y COSTOSA(A) > 0
         b = VERDAD
         i = i + 1
@@ -123,20 +123,20 @@ test("cabecera, cuerpo y última evaluación del ciclo respetan el cortocircuito
     exact(start + "mientras FALSO y COSTOSA(A) > 0\n        i = COSTOSA(A)\n    retornar i", "1");
     exact(start + "mientras COSTOSA(A) > 0 y FALSO\n        i = 1\n    retornar i", "n");
     exact(start + "mientras b y (COSTOSA(A) > 0 y FALSO)\n        retornar 1\n    retornar 2", "1", "n");
-    exact(start + `mientras i < LONG(A) y (VERDAD o COSTOSA(A) > 0)
+    exact(start + `mientras i < Longitud(A) y (VERDAD o COSTOSA(A) > 0)
         x = b y COSTOSA(A) > 0
         i = i + 1
     retornar i`, "n", "n^2");
 });
 
-test("una llamada omitida no invalida LONG, pero una posible sí puede alargar el ciclo", () => {
+test("una llamada omitida no invalida Longitud, pero una posible sí puede alargar el ciclo", () => {
     const program = guard => `CRECE(B[])
-    B[LONG(B)] = 0
+    B[Longitud(B)] = 0
     retornar VERDAD
 F(A[], b)
     local = FALSO
     i = 0
-    mientras i < LONG(A)
+    mientras i < Longitud(A)
         x = ${guard} y CRECE(A)
         i = i + 1
     retornar i`;

@@ -54,7 +54,7 @@ test("oráculo: factores constantes, potencias, logaritmos y desplazamientos", (
         ["2^(2 n + 3)", "4^n"], ["2^n 3^n", "6^n"], ["(2^n)^2", "4^n"],
         ["(n + 1)!", "n n!"], ["n! / (n - 1)!", "n"],
         ["min(n, n log n)", "n"], ["max(1, √n)", "√n"],
-        ["PISO(n/2)", "TECHO(n)"], ["floor(log n)", "ceil(ln n)"]
+        ["Piso(n/2)", "TECHO(n)"], ["floor(log n)", "ceil(ln n)"]
     ]) {
         equivalent(a, b);
     }

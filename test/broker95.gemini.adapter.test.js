@@ -126,7 +126,7 @@ test(
         const result = await adapter.reviewSubmission({
             requestId: "gemini:review:1",
             model: "ignored",
-            input: { source: "PRINCIPAL()" },
+            input: { source: "Principal()" },
             context: {}
         }, {
             onDelta(delta) {

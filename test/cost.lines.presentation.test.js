@@ -13,7 +13,7 @@ import { complexityVariantsCatalog } from "./fixtures/complexity-variants-catalo
 
 const INSERTION = [
     "INSERCION(A[])",
-    "    para j = 1 hasta LONG(A) - 1",
+    "    para j = 1 hasta Longitud(A) - 1",
     "        clave = A[j]",
     "        i = j - 1",
     "        mientras i >= 0 y A[i] > clave",
@@ -46,14 +46,14 @@ test("las estructuras de control muestran órdenes y el costo completo va al hov
 test("órdenes iguales en ambos casos se muestran una sola vez", () => {
     const search = byLine(presentCostLines(analyze([
         "BUSCA(A[], x)",
-        "    para i = 0 hasta LONG(A) - 1",
+        "    para i = 0 hasta Longitud(A) - 1",
         "        si A[i] == x",
         "            retornar i",
         "    retornar -1"
     ])));
     const selection = byLine(presentCostLines(analyze([
         "SELECCION(A[])",
-        "    n = LONG(A)",
+        "    n = Longitud(A)",
         "    para i = 0 hasta n - 2",
         "        m = i",
         "        para j = i + 1 hasta n - 1",
@@ -160,7 +160,7 @@ test("un resultado condicionado conserva sus condiciones en línea", () => {
     const lines = byLine(presentCostLines(analyze([
         "MINIMO(n, m, k)",
         "    c = 0",
-        "    para i = 1 hasta MIN(n, m + k)",
+        "    para i = 1 hasta Minimo(n, m + k)",
         "        c = c + 1",
         "    retornar c"
     ])));
@@ -265,18 +265,18 @@ test("en una recursión, el hover y el informe dicen qué es el n del orden", ()
         [
             [
                 "SUMA(A[], i)",
-                "    si i >= LONG(A)",
+                "    si i >= Longitud(A)",
                 "        retornar 0",
                 "    retornar A[i] + SUMA(A, i + 1)"
             ],
-            "LONG(A) - i"
+            "Longitud(A) - i"
         ],
         [
             [
                 "BUSCA(A[], x, p, r)",
                 "    si p > r",
                 "        retornar -1",
-                "    q = PISO((p + r) / 2)",
+                "    q = Piso((p + r) / 2)",
                 "    si A[q] == x",
                 "        retornar q",
                 "    si A[q] < x",

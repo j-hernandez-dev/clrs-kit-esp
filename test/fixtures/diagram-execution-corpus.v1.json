@@ -170,11 +170,11 @@
     {
       "id": "H",
       "name": "función natural",
-      "source": ["AUX()", "    escribir \"aux\"", "PRINCIPAL()", "    AUX()", "    escribir \"después\""],
-      "runtime": [[3, 1], [3, 1, "enter", "PRINCIPAL", 1, null], [4, 5], [1, 1, "enter", "AUX", 2, 1], [2, 5], [4, 5, "return", "AUX", 2, 1], [5, 5], [3, 1, "return", "PRINCIPAL", 1, null]],
+      "source": ["AUX()", "    escribir \"aux\"", "Principal()", "    AUX()", "    escribir \"después\""],
+      "runtime": [[3, 1], [3, 1, "enter", "Principal", 1, null], [4, 5], [1, 1, "enter", "AUX", 2, 1], [2, 5], [4, 5, "return", "AUX", 2, 1], [5, 5], [3, 1, "return", "Principal", 1, null]],
       "expected": [
-        ["N8", "Inicio", "entry", null, []], ["N9", "PRINCIPAL()", "runtime", null, [["E6", "sequence", null]]],
-        ["N4", "PRINCIPAL()", "function-entry", 1, []], ["N5", "AUX()", "runtime", 1, [["E4", "entry", null]]],
+        ["N8", "Inicio", "entry", null, []], ["N9", "Principal()", "runtime", null, [["E6", "sequence", null]]],
+        ["N4", "Principal()", "function-entry", 1, []], ["N5", "AUX()", "runtime", 1, [["E4", "entry", null]]],
         ["N1", "AUX()", "function-entry", 2, []], ["N2", "Salida \"aux\"", "runtime", 2, [["E1", "entry", null]]],
         ["N3", "Fin", "function-end", 2, [["E2", "exit", null]]], ["N6", "Salida \"después\"", "runtime", 1, [["E3", "sequence", null]]],
         ["N7", "Fin", "function-end", 1, [["E5", "exit", null]]], ["N10", "Fin", "end", null, [["E7", "exit", null]]]
@@ -183,11 +183,11 @@
     {
       "id": "I",
       "name": "función con retornar",
-      "source": ["AUX()", "    retornar 1", "PRINCIPAL()", "    dato = AUX()", "    escribir \"después\""],
-      "runtime": [[3, 1], [3, 1, "enter", "PRINCIPAL", 1, null], [4, 5], [1, 1, "enter", "AUX", 2, 1], [2, 5], [4, 5, "return", "AUX", 2, 1], [5, 5], [3, 1, "return", "PRINCIPAL", 1, null]],
+      "source": ["AUX()", "    retornar 1", "Principal()", "    dato = AUX()", "    escribir \"después\""],
+      "runtime": [[3, 1], [3, 1, "enter", "Principal", 1, null], [4, 5], [1, 1, "enter", "AUX", 2, 1], [2, 5], [4, 5, "return", "AUX", 2, 1], [5, 5], [3, 1, "return", "Principal", 1, null]],
       "expected": [
-        ["N7", "Inicio", "entry", null, []], ["N8", "PRINCIPAL()", "runtime", null, [["E5", "sequence", null]]],
-        ["N3", "PRINCIPAL()", "function-entry", 1, []], ["N4", "dato = AUX()", "runtime", 1, [["E3", "entry", null]]],
+        ["N7", "Inicio", "entry", null, []], ["N8", "Principal()", "runtime", null, [["E5", "sequence", null]]],
+        ["N3", "Principal()", "function-entry", 1, []], ["N4", "dato = AUX()", "runtime", 1, [["E3", "entry", null]]],
         ["N1", "AUX()", "function-entry", 2, []], ["N2", "Retornar 1", "return", 2, [["E1", "entry", null]]],
         ["N5", "Salida \"después\"", "runtime", 1, [["E2", "sequence", null]]], ["N6", "Fin", "function-end", 1, [["E4", "exit", null]]],
         ["N9", "Fin", "end", null, [["E6", "exit", null]]]
@@ -235,11 +235,11 @@
     {
       "id": "M",
       "name": "llamada dentro de ciclo",
-      "source": ["AUX()", "    retornar 1", "PRINCIPAL()", "    i = 0", "    mientras i < 1", "        AUX()", "        i = i + 1", "    escribir \"fin\""],
-      "runtime": [[3, 1], [3, 1, "enter", "PRINCIPAL", 1, null], [4, 5], [5, 5], [6, 9], [1, 1, "enter", "AUX", 2, 1], [2, 5], [6, 9, "return", "AUX", 2, 1], [7, 9], [5, 5], [8, 5], [3, 1, "return", "PRINCIPAL", 1, null]],
+      "source": ["AUX()", "    retornar 1", "Principal()", "    i = 0", "    mientras i < 1", "        AUX()", "        i = i + 1", "    escribir \"fin\""],
+      "runtime": [[3, 1], [3, 1, "enter", "Principal", 1, null], [4, 5], [5, 5], [6, 9], [1, 1, "enter", "AUX", 2, 1], [2, 5], [6, 9, "return", "AUX", 2, 1], [7, 9], [5, 5], [8, 5], [3, 1, "return", "Principal", 1, null]],
       "expected": [
-        ["N10", "Inicio", "entry", null, []], ["N11", "PRINCIPAL()", "runtime", null, [["E9", "sequence", null]]],
-        ["N3", "PRINCIPAL()", "function-entry", 1, []], ["N4", "i = 0", "runtime", 1, [["E7", "entry", null]]],
+        ["N10", "Inicio", "entry", null, []], ["N11", "Principal()", "runtime", null, [["E9", "sequence", null]]],
+        ["N3", "Principal()", "function-entry", 1, []], ["N4", "i = 0", "runtime", 1, [["E7", "entry", null]]],
         ["N5", "i < 1", "loop-decision", 1, [["E5", "sequence", null]]], ["N6", "AUX()", "runtime", 1, [["E3", "loop-entry", "Sí"]]],
         ["N1", "AUX()", "function-entry", 2, []], ["N2", "Retornar 1", "return", 2, [["E1", "entry", null]]],
         ["N7", "i = i + 1", "runtime", 1, [["E2", "sequence", null]]], ["N5", "i < 1", "loop-decision", 1, [["E4", "loop-back", null]]],
@@ -250,11 +250,11 @@
     {
       "id": "N",
       "name": "llamadas anidadas",
-      "source": ["C()", "    escribir \"c\"", "B()", "    C()", "    escribir \"b\"", "A()", "    B()", "    escribir \"a\"", "PRINCIPAL()", "    A()", "    escribir \"p\""],
-      "runtime": [[9, 1], [9, 1, "enter", "PRINCIPAL", 1, null], [10, 5], [6, 1, "enter", "A", 2, 1], [7, 5], [3, 1, "enter", "B", 3, 2], [4, 5], [1, 1, "enter", "C", 4, 3], [2, 5], [4, 5, "return", "C", 4, 3], [5, 5], [7, 5, "return", "B", 3, 2], [8, 5], [10, 5, "return", "A", 2, 1], [11, 5], [9, 1, "return", "PRINCIPAL", 1, null]],
+      "source": ["C()", "    escribir \"c\"", "B()", "    C()", "    escribir \"b\"", "A()", "    B()", "    escribir \"a\"", "Principal()", "    A()", "    escribir \"p\""],
+      "runtime": [[9, 1], [9, 1, "enter", "Principal", 1, null], [10, 5], [6, 1, "enter", "A", 2, 1], [7, 5], [3, 1, "enter", "B", 3, 2], [4, 5], [1, 1, "enter", "C", 4, 3], [2, 5], [4, 5, "return", "C", 4, 3], [5, 5], [7, 5, "return", "B", 3, 2], [8, 5], [10, 5, "return", "A", 2, 1], [11, 5], [9, 1, "return", "Principal", 1, null]],
       "expected": [
-        ["N16", "Inicio", "entry", null, []], ["N17", "PRINCIPAL()", "runtime", null, [["E12", "sequence", null]]],
-        ["N12", "PRINCIPAL()", "function-entry", 1, []], ["N13", "A()", "runtime", 1, [["E10", "entry", null]]],
+        ["N16", "Inicio", "entry", null, []], ["N17", "Principal()", "runtime", null, [["E12", "sequence", null]]],
+        ["N12", "Principal()", "function-entry", 1, []], ["N13", "A()", "runtime", 1, [["E10", "entry", null]]],
         ["N8", "A()", "function-entry", 2, []], ["N9", "B()", "runtime", 2, [["E7", "entry", null]]],
         ["N4", "B()", "function-entry", 3, []], ["N5", "C()", "runtime", 3, [["E4", "entry", null]]],
         ["N1", "C()", "function-entry", 4, []], ["N2", "Salida \"c\"", "runtime", 4, [["E1", "entry", null]]],
@@ -267,11 +267,11 @@
     {
       "id": "O",
       "name": "misma función desde dos callsites",
-      "source": ["AUX()", "    retornar 1", "PRINCIPAL()", "    AUX()", "    AUX()", "    escribir \"fin\""],
-      "runtime": [[3, 1], [3, 1, "enter", "PRINCIPAL", 10, null], [4, 5], [1, 1, "enter", "AUX", 11, 10], [2, 5], [4, 5, "return", "AUX", 11, 10], [5, 5], [1, 1, "enter", "AUX", 12, 10], [2, 5], [5, 5, "return", "AUX", 12, 10], [6, 5], [3, 1, "return", "PRINCIPAL", 10, null]],
+      "source": ["AUX()", "    retornar 1", "Principal()", "    AUX()", "    AUX()", "    escribir \"fin\""],
+      "runtime": [[3, 1], [3, 1, "enter", "Principal", 10, null], [4, 5], [1, 1, "enter", "AUX", 11, 10], [2, 5], [4, 5, "return", "AUX", 11, 10], [5, 5], [1, 1, "enter", "AUX", 12, 10], [2, 5], [5, 5, "return", "AUX", 12, 10], [6, 5], [3, 1, "return", "Principal", 10, null]],
       "expected": [
-        ["N8", "Inicio", "entry", null, []], ["N9", "PRINCIPAL()", "runtime", null, [["E6", "sequence", null]]],
-        ["N3", "PRINCIPAL()", "function-entry", 10, []], ["N4", "AUX()", "runtime", 10, [["E4", "entry", null]]],
+        ["N8", "Inicio", "entry", null, []], ["N9", "Principal()", "runtime", null, [["E6", "sequence", null]]],
+        ["N3", "Principal()", "function-entry", 10, []], ["N4", "AUX()", "runtime", 10, [["E4", "entry", null]]],
         ["N1", "AUX()", "function-entry", 11, []], ["N2", "Retornar 1", "return", 11, [["E1", "entry", null]]],
         ["N5", "AUX()", "runtime", 10, [["E2", "sequence", null]]], ["N1", "AUX()", "function-entry", 12, []],
         ["N2", "Retornar 1", "return", 12, [["E1", "entry", null]]], ["N6", "Salida \"fin\"", "runtime", 10, [["E3", "sequence", null]]],
@@ -281,11 +281,11 @@
     {
       "id": "P",
       "name": "recursión",
-      "source": ["CONTAR(n)", "    si n > 0", "        CONTAR(n - 1)", "    escribir n", "PRINCIPAL()", "    CONTAR(1)", "    escribir \"fin\""],
-      "runtime": [[5, 1], [5, 1, "enter", "PRINCIPAL", 1, null], [6, 5], [1, 1, "enter", "CONTAR", 2, 1], [2, 5], [3, 9], [1, 1, "enter", "CONTAR", 3, 2], [2, 5], [4, 5], [3, 9, "return", "CONTAR", 3, 2], [4, 5], [6, 5, "return", "CONTAR", 2, 1], [7, 5], [5, 1, "return", "PRINCIPAL", 1, null]],
+      "source": ["CONTAR(n)", "    si n > 0", "        CONTAR(n - 1)", "    escribir n", "Principal()", "    CONTAR(1)", "    escribir \"fin\""],
+      "runtime": [[5, 1], [5, 1, "enter", "Principal", 1, null], [6, 5], [1, 1, "enter", "CONTAR", 2, 1], [2, 5], [3, 9], [1, 1, "enter", "CONTAR", 3, 2], [2, 5], [4, 5], [3, 9, "return", "CONTAR", 3, 2], [4, 5], [6, 5, "return", "CONTAR", 2, 1], [7, 5], [5, 1, "return", "Principal", 1, null]],
       "expected": [
-        ["N11", "Inicio", "entry", null, []], ["N12", "PRINCIPAL()", "runtime", null, [["E10", "sequence", null]]],
-        ["N7", "PRINCIPAL()", "function-entry", 1, []], ["N8", "CONTAR(1)", "runtime", 1, [["E8", "entry", null]]],
+        ["N11", "Inicio", "entry", null, []], ["N12", "Principal()", "runtime", null, [["E10", "sequence", null]]],
+        ["N7", "Principal()", "function-entry", 1, []], ["N8", "CONTAR(1)", "runtime", 1, [["E8", "entry", null]]],
         ["N1", "CONTAR(n)", "function-entry", 2, []], ["N2", "n > 0", "runtime", 2, [["E5", "entry", null]]],
         ["N3", "CONTAR(n - 1)", "runtime", 2, [["E1", "branch", "Sí"]]], ["N1", "CONTAR(n)", "function-entry", 3, []],
         ["N2", "n > 0", "runtime", 3, [["E5", "entry", null]]], ["N5", "Salida n", "runtime", 3, [["E3", "branch", "No"], ["E4", "sequence", null]]],

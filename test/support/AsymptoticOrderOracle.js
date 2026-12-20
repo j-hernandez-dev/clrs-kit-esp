@@ -399,7 +399,7 @@ function call({ name, args }, recur) {
     if (name === "sqrt") {
         return power(terms, HALF);
     }
-    if (["floor", "ceil", "PISO", "TECHO"].includes(name)) {
+    if (["floor", "ceil", "Piso", "TECHO"].includes(name)) {
         requireProof(terms.some(term => bounded(new Map(), term) && !bounded(term, new Map())), "rounding");
     } else {
         requireProof(name === "abs", "unknown-function");

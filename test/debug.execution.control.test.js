@@ -52,7 +52,7 @@ test("el runtime se detiene en breakpoints y avanza a otra línea", {
         assert.equal(
             breakpoint.state.frames[0]
                 .name,
-            "PRINCIPAL"
+            "Principal"
         );
         assert.deepEqual(
             breakpoint.state.frames[0]
@@ -120,7 +120,7 @@ test("Step Into entra en la llamada y Step Out regresa al llamador", {
         "DOBLE(x)",
         "    temporal = x * 2",
         "    retornar temporal",
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 3",
         "    resultado = DOBLE(dato)",
         "    escribir resultado",
@@ -159,7 +159,7 @@ test("Step Into entra en la llamada y Step Out regresa al llamador", {
         assert.deepEqual(
             inside.state.frames
                 .map(frame => frame.name),
-            ["PRINCIPAL", "DOBLE"]
+            ["Principal", "DOBLE"]
         );
 
         control.stepOut();
@@ -177,7 +177,7 @@ test("Step Into entra en la llamada y Step Out regresa al llamador", {
         assert.deepEqual(
             returned.state.frames
                 .map(frame => frame.name),
-            ["PRINCIPAL"]
+            ["Principal"]
         );
         assert.equal(
             returned.state.frames[0]
@@ -208,7 +208,7 @@ test("Step Over ejecuta una llamada completa sin entrar en su frame", {
         "DOBLE(x)",
         "    temporal = x * 2",
         "    retornar temporal",
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 3",
         "    resultado = DOBLE(dato)",
         "    escribir resultado",
@@ -253,7 +253,7 @@ test("Step Over ejecuta una llamada completa sin entrar en su frame", {
         assert.deepEqual(
             returned.state.frames
                 .map(frame => frame.name),
-            ["PRINCIPAL"]
+            ["Principal"]
         );
         assert.equal(
             readTrace(fixture.tracePath)
@@ -286,7 +286,7 @@ test("los breakpoints combinan condición CLRS y conteo de impactos", {
     timeout: 15000
 }, async () => {
     const fixture = createFixture([
-        "PRINCIPAL()",
+        "Principal()",
         "    para i = 1 hasta 4",
         "        valor = i * 10",
         "        escribir valor",
@@ -363,7 +363,7 @@ test("los breakpoints evalúan arreglos literales en funciones estándar", {
     timeout: 15000
 }, async () => {
     const fixture = createFixture([
-        "PRINCIPAL()",
+        "Principal()",
         "    para i = 1 hasta 4",
         "        valor = i * 10",
         "        escribir valor",
@@ -374,7 +374,7 @@ test("los breakpoints evalúan arreglos literales en funciones estándar", {
         3,
         {
             condition:
-                "CONT([2, 4], i)"
+                "Contiene([2, 4], i)"
         }
     );
     const control =
@@ -429,7 +429,7 @@ test("los logpoints interpolan estado y funciones estándar sin pausar", {
     timeout: 15000
 }, async () => {
     const fixture = createFixture([
-        "PRINCIPAL()",
+        "Principal()",
         "    A[0] = 5",
         "    A[1] = 8",
         "    para i = 0 hasta 1",
@@ -442,7 +442,7 @@ test("los logpoints interpolan estado y funciones estándar sin pausar", {
         6,
         {
             logMessage:
-                "Iteración {i}: {valor}; tamaño={LONG(A)}"
+                "Iteración {i}: {valor}; tamaño={Longitud(A)}"
         }
     );
     const control =
@@ -499,7 +499,7 @@ test("un breakpoint alcanzado activa dinámicamente su breakpoint dependiente", 
     timeout: 15000
 }, async () => {
     const fixture = createFixture([
-        "PRINCIPAL()",
+        "Principal()",
         "    para i = 1 hasta 3",
         "        si i == 2",
         "            activador = i",
@@ -648,7 +648,7 @@ test("la pausa conserva globales, arreglos y activaciones anidadas", {
         "CALCULA(x)",
         "    local = x + base",
         "    retornar local",
-        "PRINCIPAL()",
+        "Principal()",
         "    resultado = CALCULA(A[0])",
         "    escribir resultado",
         ""
@@ -692,7 +692,7 @@ test("la pausa conserva globales, arreglos y activaciones anidadas", {
             array.children[0].value,
             "5"
         );
-        assert.equal(principal.name, "PRINCIPAL");
+        assert.equal(principal.name, "Principal");
         assert.equal(
             principal.locals[0].value,
             "indefinido"
@@ -730,7 +730,7 @@ test("depura arreglos literales anidados y conserva el origen de sus llamadas", 
         "CREA(valor)",
         "    local = [valor, [valor + 1]]",
         "    retornar local",
-        "PRINCIPAL()",
+        "Principal()",
         "    resultado = [CREA(base[0]), [base[1][0]]]",
         "    marcador = 1",
         "    escribir resultado[0][1][0]",
@@ -867,7 +867,7 @@ test("cada llamada recursiva conserva su propio parámetro", {
         "    si n > 0",
         "        retornar CUENTA(n - 1)",
         "    retornar n",
-        "PRINCIPAL()",
+        "Principal()",
         "    resultado = CUENTA(3)",
         ""
     ]);
@@ -985,7 +985,7 @@ test("la detenciÃ³n activa un corte forzado si el runtime no responde", () => 
     assert.equal(forcedCount, 1);
 });
 
-test("stopOnEntry omite la invocaciÃ³n automÃ¡tica y se detiene dentro de PRINCIPAL", {
+test("stopOnEntry omite la invocaciÃ³n automÃ¡tica y se detiene dentro de Principal", {
     timeout: 15000
 }, async () => {
     const fixture = createFixture();
@@ -1014,7 +1014,7 @@ test("stopOnEntry omite la invocaciÃ³n automÃ¡tica y se detiene dentro de PR
         );
         assert.equal(
             stopped.state.frames[0].name,
-            "PRINCIPAL"
+            "Principal"
         );
 
         control.terminate();
@@ -1063,7 +1063,7 @@ function createFixture(sourceLines = null) {
         sourcePath,
         (
             sourceLines ?? [
-                "PRINCIPAL()",
+                "Principal()",
                 "    dato = 1",
                 "    dato = 2",
                 "    escribir dato",

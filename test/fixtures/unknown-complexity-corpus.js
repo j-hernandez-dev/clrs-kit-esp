@@ -12,8 +12,8 @@ export const unknownComplexityCorpus =
             source: [
                 "PREFIJO(M[][])",
                 "    s = 0",
-                "    para i = 0 hasta LONG(M) - 2",
-                "        para j = 0 hasta LONG(M[i]) - 1",
+                "    para i = 0 hasta Longitud(M) - 2",
+                "        para j = 0 hasta Longitud(M[i]) - 1",
                 "            s = s + M[i][j]",
                 "    retornar s"
             ],
@@ -242,9 +242,9 @@ export const unknownComplexityCorpus =
             source: [
                 "BUSCA(A, x)",
                 "    p = 0",
-                "    r = LONG(A) - 1",
+                "    r = Longitud(A) - 1",
                 "    mientras p <= r",
-                "        q = PISO((p + r) / 2)",
+                "        q = Piso((p + r) / 2)",
                 "        si A[q] < x",
                 "            p = q + 1",
                 "        sino",
@@ -317,7 +317,7 @@ export const unknownComplexityCorpus =
             source: [
                 "RAIZ_RECURSIVA(n)",
                 "    si n > 1",
-                "        retornar RAIZ_RECURSIVA(RAIZ(n))",
+                "        retornar RAIZ_RECURSIVA(RaizCuadrada(n))",
                 "    retornar 0"
             ],
             expectedCurrentCodes: [],
@@ -342,7 +342,7 @@ export const unknownComplexityCorpus =
                 "    si n > 1",
                 "        para i = 1 hasta n",
                 "            VARIABLE_MIXTA(n - 1)",
-                "        VARIABLE_MIXTA(PISO(n / 2))",
+                "        VARIABLE_MIXTA(Piso(n / 2))",
                 "    retornar 0"
             ],
             expectedCurrentCodes: [
@@ -378,7 +378,7 @@ export const unknownComplexityCorpus =
             targetOutcome:
                 Outcome.UNKNOWN,
             expectedFuture:
-                "sin conclusión: con aritmética real no alcanza 0; PISO lo resuelve"
+                "sin conclusión: con aritmética real no alcanza 0; Piso lo resuelve"
         }),
         corpusCase({
             id: "equality-base-skipped",
@@ -388,7 +388,7 @@ export const unknownComplexityCorpus =
                 "TRES(n)",
                 "    si n == 3",
                 "        retornar 0",
-                "    retornar TRES(PISO(n / 2))"
+                "    retornar TRES(Piso(n / 2))"
             ],
             expectedCurrentCodes: [
                 "CLRS_ASYMPTOTIC_RECURRENCE_UNRESOLVED",

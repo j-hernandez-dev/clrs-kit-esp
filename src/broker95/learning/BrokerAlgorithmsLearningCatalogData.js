@@ -263,7 +263,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "MAXIMO(A[])",
                             "    mayor = A[0]",
                             "",
-                            "    para i = 1 hasta LONG(A) - 1",
+                            "    para i = 1 hasta Longitud(A) - 1",
                             "        si A[i] > mayor",
                             "            mayor = A[i]",
                             "",
@@ -709,7 +709,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "MINIMO(A[])",
                             "    menor = A[0]",
                             "",
-                            "    para i = 1 hasta LONG(A) - 1",
+                            "    para i = 1 hasta Longitud(A) - 1",
                             "        si A[i] < menor",
                             "            menor = A[i]",
                             "",
@@ -937,7 +937,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "CONTAR_POSITIVOS(A[])",
                             "    contador = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si A[i] > 0",
                             "            contador = contador + 1",
                             "",
@@ -1521,7 +1521,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "CONTAR_SUPERIORES(A[], limite)",
                             "    cantidad = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si A[i] > limite",
                             "            cantidad = cantidad + 1",
                             "",
@@ -1781,7 +1781,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "CONTAR_APARICIONES(A[], objetivo)",
                             "    cantidad = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si A[i] == objetivo",
                             "            cantidad = cantidad + 1",
                             "",
@@ -2013,7 +2013,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "MAXIMO(A[])",
                             "    mayor = A[0]",
                             "",
-                            "    para i = 1 hasta LONG(A) - 1",
+                            "    para i = 1 hasta Longitud(A) - 1",
                             "        si A[i] > mayor",
                             "            mayor = A[i]",
                             "",
@@ -2868,7 +2868,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "CONTAR_APROBADOS(A[], minimo)",
                             "    cantidad = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si A[i] >= minimo",
                             "            cantidad = cantidad + 1",
                             "",
@@ -3019,7 +3019,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "        →",
                             "",
-                            "ALGORITMO PRINCIPAL",
+                            "ALGORITMO Principal",
                             "",
                             "recorrer la colección",
                             "y contar resultados verdaderos"
@@ -3148,7 +3148,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "CONTAR_APROBADAS(A[], minimo)",
                             "    cantidad = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si ES_APROBATORIA(A[i], minimo)",
                             "            cantidad = cantidad + 1",
                             "",
@@ -3461,7 +3461,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         "algorithm-lesson-013-stop-early",
                         [
                             "EXISTE_HASTA_ENCONTRAR(A[], objetivo)",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si A[i] == objetivo",
                             "            retornar VERDAD",
                             "",
@@ -3477,7 +3477,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "EXISTE_RECORRIDO_COMPLETO(A[], objetivo)",
                             "    encontrado = FALSO",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si A[i] == objetivo",
                             "            encontrado = VERDAD",
                             "",
@@ -3757,7 +3757,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "SUMAR(A[])",
                             "    total = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        total = total + A[i]",
                             "",
                             "    retornar total"
@@ -3949,13 +3949,13 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "En CLRS podemos obtener esta medida para un arreglo mediante `LONG(A)`. Si asignamos ese resultado a una variable llamada `n`, hacemos explícito qué tamaño estamos utilizando para estudiar la entrada."
+                        "En CLRS podemos obtener esta medida para un arreglo mediante `Longitud(A)`. Si asignamos ese resultado a una variable llamada `n`, hacemos explícito qué tamaño estamos utilizando para estudiar la entrada."
                     ),
 
                     callout(
                         "Representar el tamaño en CLRS",
                         [
-                            "n = LONG(A)",
+                            "n = Longitud(A)",
                             "",
                             "        →",
                             "",
@@ -4067,7 +4067,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         "algorithm-lesson-015-clrs",
                         [
                             "CONTAR_NEGATIVOS(A[])",
-                            "    n = LONG(A)",
+                            "    n = Longitud(A)",
                             "    cantidad = 0",
                             "",
                             "    para i = 0 hasta n - 1",
@@ -4077,7 +4077,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "    retornar cantidad"
                         ].join("\n"),
                         "Hacer explícito el tamaño de entrada",
-                        "`n = LONG(A)` expresa que, para este algoritmo, utilizaremos la cantidad de elementos del arreglo como medida relevante de la entrada."
+                        "`n = Longitud(A)` expresa que, para este algoritmo, utilizaremos la cantidad de elementos del arreglo como medida relevante de la entrada."
                     ),
 
                     text(
@@ -4139,7 +4139,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                     "comprender el tamaño de entrada como una medida relevante de una instancia",
                     "utilizar n como símbolo convencional para representar un tamaño de entrada",
                     "identificar la cantidad de elementos como medida de tamaño para una colección",
-                    "obtener mediante LONG(A) el tamaño de un arreglo en CLRS",
+                    "obtener mediante Longitud(A) el tamaño de un arreglo en CLRS",
                     "comprender que el significado de n depende del problema estudiado",
                     "reconocer longitud, número de vértices, número de bits y dimensión como posibles medidas de entrada",
                     "distinguir el valor de un dato de una medida utilizada para representar su tamaño",
@@ -4642,7 +4642,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         "algorithm-lesson-017-source-example",
                         [
                             "MOSTRAR(A[])",
-                            "    n = LONG(A)",
+                            "    n = Longitud(A)",
                             "",
                             "    para i = 0 hasta n - 1",
                             "        escribir A[i]"
@@ -4699,7 +4699,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         "algorithm-lesson-017-two-operations",
                         [
                             "SUMA_CUADRADOS(A[])",
-                            "    n = LONG(A)",
+                            "    n = Longitud(A)",
                             "    total = 0",
                             "",
                             "    para i = 0 hasta n - 1",
@@ -5383,7 +5383,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         "algorithm-lesson-019-linear-search",
                         [
                             "BUSCAR_LINEAL(A[], objetivo)",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si A[i] == objetivo",
                             "            retornar VERDAD",
                             "",
@@ -5800,7 +5800,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "SUMAR(A[])",
                             "    total = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        total = total + A[i]",
                             "",
                             "    retornar total"
@@ -6171,7 +6171,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "CONTAR_PARES(A[])",
                             "    cantidad = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si A[i] % 2 == 0",
                             "            cantidad = cantidad + 1",
                             "",
@@ -6556,7 +6556,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "CONTAR_NO_NEGATIVOS(A[])",
                             "    cantidad = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si A[i] >= 0",
                             "            cantidad = cantidad + 1",
                             "",
@@ -6949,7 +6949,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "SUMAR(A[])",
                             "    total = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        total = total + A[i]",
                             "",
                             "    retornar total"
@@ -7381,7 +7381,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         "algorithm-lesson-024-nested-loops",
                         [
                             "SUMAR_PRODUCTOS(A[])",
-                            "    n = LONG(A)",
+                            "    n = Longitud(A)",
                             "    total = 0",
                             "",
                             "    para i = 0 hasta n - 1",
@@ -7868,7 +7868,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "MAXIMO(A[])",
                             "    mayor = A[0]",
                             "",
-                            "    para i = 1 hasta LONG(A) - 1",
+                            "    para i = 1 hasta Longitud(A) - 1",
                             "        si A[i] > mayor",
                             "            mayor = A[i]",
                             "",
@@ -8281,7 +8281,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         "algorithm-lesson-026-linear",
                         [
                             "MOSTRAR(A[])",
-                            "    n = LONG(A)",
+                            "    n = Longitud(A)",
                             "",
                             "    para i = 0 hasta n - 1",
                             "        escribir A[i]"
@@ -8294,7 +8294,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         "algorithm-lesson-026-quadratic",
                         [
                             "MOSTRAR_PARES(A[])",
-                            "    n = LONG(A)",
+                            "    n = Longitud(A)",
                             "",
                             "    para i = 0 hasta n - 1",
                             "        para j = 0 hasta n - 1",
@@ -8312,7 +8312,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "    pasos = 0",
                             "",
                             "    mientras actual > 1",
-                            "        actual = PISO(actual / 2)",
+                            "        actual = Piso(actual / 2)",
                             "        pasos = pasos + 1",
                             "",
                             "    retornar pasos"
@@ -8410,7 +8410,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                 ],
 
                 expectedContract:
-                    "Implementar en CLRS una función que reciba un entero positivo n y retorne cuántas veces puede reemplazarse sucesivamente por PISO(n / 2) antes de llegar a un valor menor o igual que 1.",
+                    "Implementar en CLRS una función que reciba un entero positivo n y retorne cuántas veces puede reemplazarse sucesivamente por Piso(n / 2) antes de llegar a un valor menor o igual que 1.",
 
                 category: "FND-ALG-ANALY"
             }),
@@ -8698,7 +8698,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         "algorithm-lesson-027-linear-search",
                         [
                             "BUSCAR_LINEAL(A[], objetivo)",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si A[i] == objetivo",
                             "            retornar i",
                             "",
@@ -8713,10 +8713,10 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         [
                             "BUSCAR_BINARIA(A[], objetivo)",
                             "    izquierda = 0",
-                            "    derecha = LONG(A) - 1",
+                            "    derecha = Longitud(A) - 1",
                             "",
                             "    mientras izquierda <= derecha",
-                            "        medio = PISO((izquierda + derecha) / 2)",
+                            "        medio = Piso((izquierda + derecha) / 2)",
                             "",
                             "        si A[medio] == objetivo",
                             "            retornar medio",
@@ -9281,7 +9281,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         "algorithm-lesson-028-manageable-problem",
                         [
                             "TIENE_DUPLICADO(A[])",
-                            "    n = LONG(A)",
+                            "    n = Longitud(A)",
                             "",
                             "    para i = 0 hasta n - 2",
                             "        para j = i + 1 hasta n - 1",
@@ -12690,7 +12690,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "    trabajo local",
                             "",
-                            "    F(PISO(n / 2))",
+                            "    F(Piso(n / 2))",
                             "",
                             "        →",
                             "",
@@ -12720,7 +12720,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "Consideremos una función que recibe una medida n y en cada llamada la reduce aproximadamente a la mitad mediante PISO(n / 2)."
+                        "Consideremos una función que recibe una medida n y en cada llamada la reduce aproximadamente a la mitad mediante Piso(n / 2)."
                     ),
 
                     callout(
@@ -12730,11 +12730,11 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "        →",
                             "",
-                            "PISO(n / 2)",
+                            "Piso(n / 2)",
                             "",
                             "        →",
                             "",
-                            "PISO(n / 4)",
+                            "Piso(n / 4)",
                             "",
                             "        →",
                             "",
@@ -12747,7 +12747,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "La llamada recursiva sobre una instancia de tamaño n / 2 se representa en la función de costo mediante T(n / 2). Si utilizamos explícitamente el redondeo del código, podemos escribir T(PISO(n / 2))."
+                        "La llamada recursiva sobre una instancia de tamaño n / 2 se representa en la función de costo mediante T(n / 2). Si utilizamos explícitamente el redondeo del código, podemos escribir T(Piso(n / 2))."
                     ),
 
                     callout(
@@ -12755,13 +12755,13 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         [
                             "CÓDIGO",
                             "",
-                            "F(PISO(n / 2))",
+                            "F(Piso(n / 2))",
                             "",
                             "        →",
                             "",
                             "COSTO",
                             "",
-                            "T(PISO(n / 2))",
+                            "T(Piso(n / 2))",
                             "",
                             "o, para expresar",
                             "el patrón:",
@@ -13008,7 +13008,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "    si n <= 1",
                             "        retornar n",
                             "",
-                            "    siguiente = PISO(n / 2)",
+                            "    siguiente = Piso(n / 2)",
                             "    retornar n + SUMA_MITADES(siguiente)"
                         ].join("\n"),
                         "Reducir a la mitad",
@@ -13023,14 +13023,14 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "trabajo local",
                             "        → c",
                             "",
-                            "SUMA_MITADES(PISO(n / 2))",
-                            "        → T(PISO(n / 2))",
+                            "SUMA_MITADES(Piso(n / 2))",
+                            "        → T(Piso(n / 2))",
                             "",
                             "================",
                             "",
                             "T(n)",
                             "=",
-                            "T(PISO(n / 2)) + c"
+                            "T(Piso(n / 2)) + c"
                         ].join("\n"),
                         "Traducir la estructura",
                         "La recurrencia de costo reproduce la reducción del tamaño realizada por la llamada recursiva."
@@ -13043,7 +13043,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "S(n)",
                             "=",
-                            "n + S(PISO(n / 2))",
+                            "n + S(Piso(n / 2))",
                             "",
                             "================",
                             "",
@@ -13051,7 +13051,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "T(n)",
                             "=",
-                            "T(PISO(n / 2)) + c",
+                            "T(Piso(n / 2)) + c",
                             "",
                             "Misma estructura",
                             "de llamadas,",
@@ -13099,7 +13099,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         2,
                         "Recurrencia siguiendo el redondeo",
                         "T(n) = T\\left(\\left\\lfloor\\frac{n}{2}\\right\\rfloor\\right) + c",
-                        "Cuando el código utiliza PISO(n / 2), la recurrencia puede conservar explícitamente esa transformación."
+                        "Cuando el código utiliza Piso(n / 2), la recurrencia puede conservar explícitamente esa transformación."
                     ),
 
                     formula(
@@ -13145,7 +13145,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                 ],
 
                 expectedContract:
-                    "Implementar en CLRS una función recursiva SUMA_MITADES(n) que reciba un entero positivo n y retorne la suma de los valores obtenidos al comenzar en n y reemplazarlo sucesivamente por PISO(n / 2) hasta alcanzar un valor menor o igual que 1.",
+                    "Implementar en CLRS una función recursiva SUMA_MITADES(n) que reciba un entero positivo n y retorne la suma de los valores obtenidos al comenzar en n y reemplazarlo sucesivamente por Piso(n / 2) hasta alcanzar un valor menor o igual que 1.",
 
                 category: "FND-ALG-RECUR"
             }),
@@ -14301,7 +14301,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "    si inicio == fin",
                             "        retornar A[inicio]",
                             "",
-                            "    medio = PISO((inicio + fin) / 2)",
+                            "    medio = Piso((inicio + fin) / 2)",
                             "",
                             "    izquierda = SUMAR_DIVIDE(A, inicio, medio)",
                             "    derecha = SUMAR_DIVIDE(A, medio + 1, fin)",
@@ -15143,7 +15143,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "    si inicio == fin",
                             "        retornar A[inicio]",
                             "",
-                            "    medio = PISO((inicio + fin) / 2)",
+                            "    medio = Piso((inicio + fin) / 2)",
                             "",
                             "    izquierda = MAXIMO_DIVIDE(A, inicio, medio)",
                             "    derecha = MAXIMO_DIVIDE(A, medio + 1, fin)",
@@ -15745,7 +15745,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "CONTAR_POSITIVOS(A[])",
                             "    cantidad = 0",
                             "",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si A[i] > 0",
                             "            cantidad = cantidad + 1",
                             "",
@@ -16061,13 +16061,13 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "MAXIMO(A[])",
                             "",
-                            "LONG(A) > 0",
+                            "Longitud(A) > 0",
                             "",
                             "----------------",
                             "",
                             "ELEMENTO(A[], i)",
                             "",
-                            "0 <= i < LONG(A)",
+                            "0 <= i < Longitud(A)",
                             "",
                             "----------------",
                             "",
@@ -16237,10 +16237,10 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         [
                             "BUSCAR_BINARIA(A[], objetivo)",
                             "    izquierda = 0",
-                            "    derecha = LONG(A) - 1",
+                            "    derecha = Longitud(A) - 1",
                             "",
                             "    mientras izquierda <= derecha",
-                            "        medio = PISO((izquierda + derecha) / 2)",
+                            "        medio = Piso((izquierda + derecha) / 2)",
                             "",
                             "        si A[medio] == objetivo",
                             "            retornar VERDAD",
@@ -16307,7 +16307,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         [
                             "PRECONDICIÓN",
                             "",
-                            "LONG(A) > 0",
+                            "Longitud(A) > 0",
                             "",
                             "        ↓",
                             "",
@@ -16319,7 +16319,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "VALIDACIÓN",
                             "",
-                            "si LONG(A) == 0",
+                            "si Longitud(A) == 0",
                             "    ...",
                             "",
                             "        ↓",
@@ -16509,7 +16509,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "0 <= i",
                             "",
-                            "i < LONG(A)",
+                            "i < Longitud(A)",
                             "",
                             "A[i] == objetivo"
                         ].join("\n")
@@ -16793,7 +16793,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         "algorithm-lesson-043-linear-search",
                         [
                             "BUSCAR(A[], objetivo)",
-                            "    para i = 0 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 1",
                             "        si A[i] == objetivo",
                             "            retornar i",
                             "",
@@ -16816,7 +16816,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "resultado = i",
                             "",
-                            "0 <= i < LONG(A)",
+                            "0 <= i < Longitud(A)",
                             "A[i] == objetivo",
                             "",
                             "================",
@@ -18415,7 +18415,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "Finalmente observamos qué ocurre cuando el ciclo termina. La condición del recorrido es i < LONG(A). Cuando deja de cumplirse, i es igual a LONG(A)."
+                        "Finalmente observamos qué ocurre cuando el ciclo termina. La condición del recorrido es i < Longitud(A). Cuando deja de cumplirse, i es igual a Longitud(A)."
                     ),
 
                     callout(
@@ -18423,7 +18423,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         [
                             "al terminar:",
                             "",
-                            "i == LONG(A)",
+                            "i == Longitud(A)",
                             "",
                             "el invariante dice:",
                             "",
@@ -18525,7 +18525,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "En el algoritmo del máximo, la propiedad sobre maximo ayuda a justificar el resultado. El avance de i hacia LONG(A) ayuda a justificar la terminación. Son razonamientos complementarios."
+                        "En el algoritmo del máximo, la propiedad sobre maximo ayuda a justificar el resultado. El avance de i hacia Longitud(A) ayuda a justificar la terminación. Son razonamientos complementarios."
                     ),
 
                     paragraph(
@@ -18606,13 +18606,13 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                     ),
 
                     paragraph(
-                        "Si la búsqueda termina porque i alcanza LONG(A) sin haber encontrado el objetivo, el invariante permite concluir que el objetivo no apareció en ninguna posición del arreglo."
+                        "Si la búsqueda termina porque i alcanza Longitud(A) sin haber encontrado el objetivo, el invariante permite concluir que el objetivo no apareció en ninguna posición del arreglo."
                     ),
 
                     callout(
                         "Finalización de búsqueda",
                         [
-                            "i == LONG(A)",
+                            "i == Longitud(A)",
                             "",
                             "y",
                             "",
@@ -18680,7 +18680,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "    maximo = A[0]",
                             "    i = 1",
                             "",
-                            "    mientras i < LONG(A)",
+                            "    mientras i < Longitud(A)",
                             "        si A[i] > maximo",
                             "            maximo = A[i]",
                             "",
@@ -18756,7 +18756,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "BUSCAR(A[], objetivo)",
                             "    i = 0",
                             "",
-                            "    mientras i < LONG(A)",
+                            "    mientras i < Longitud(A)",
                             "        si A[i] == objetivo",
                             "            retornar i",
                             "",
@@ -19323,7 +19323,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "MAXIMO(A[])",
                             "    maximo = A[0]",
                             "",
-                            "    para i = 1 hasta LONG(A) - 1",
+                            "    para i = 1 hasta Longitud(A) - 1",
                             "        si A[i] > maximo",
                             "            maximo = A[i]",
                             "",
@@ -19853,7 +19853,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "MAXIMO(A[])",
                             "    maximo = A[0]",
                             "",
-                            "    para i = 1 hasta LONG(A) - 1",
+                            "    para i = 1 hasta Longitud(A) - 1",
                             "        si A[i] > maximo",
                             "            maximo = A[i]",
                             "",
@@ -19867,8 +19867,8 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         "algorithm-lesson-048-pair-sum",
                         [
                             "EXISTE_PAR_SUMA(A[], objetivo)",
-                            "    para i = 0 hasta LONG(A) - 2",
-                            "        para j = i + 1 hasta LONG(A) - 1",
+                            "    para i = 0 hasta Longitud(A) - 2",
+                            "        para j = i + 1 hasta Longitud(A) - 1",
                             "            si A[i] + A[j] == objetivo",
                             "                retornar VERDAD",
                             "",
@@ -20621,14 +20621,14 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         "algorithm-lesson-049-activity-selection",
                         [
                             "CONTAR_ACTIVIDADES(inicios[], finales[])",
-                            "    si LONG(inicios) == 0",
+                            "    si Longitud(inicios) == 0",
                             "        retornar 0",
                             "",
                             "    cantidad = 1",
                             "    ultimoFin = finales[0]",
                             "    i = 1",
                             "",
-                            "    mientras i < LONG(inicios)",
+                            "    mientras i < Longitud(inicios)",
                             "        si inicios[i] >= ultimoFin",
                             "            cantidad = cantidad + 1",
                             "            ultimoFin = finales[i]",
@@ -21684,7 +21684,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                     callout(
                         "Primera combinación",
                         [
-                            "MIN(8, 3)",
+                            "Minimo(8, 3)",
                             "",
                             "        →",
                             "",
@@ -21692,7 +21692,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "================",
                             "",
-                            "MIN(6, 2)",
+                            "Minimo(6, 2)",
                             "",
                             "        →",
                             "",
@@ -21713,7 +21713,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "        →",
                             "",
-                            "MIN(3, 2)",
+                            "Minimo(3, 2)",
                             "",
                             "        →",
                             "",
@@ -21975,7 +21975,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "    si inicio == fin",
                             "        retornar A[inicio]",
                             "",
-                            "    medio = PISO((inicio + fin) / 2)",
+                            "    medio = Piso((inicio + fin) / 2)",
                             "",
                             "    izquierdo = MINIMO_DIVIDE(A, inicio, medio)",
                             "    derecho = MINIMO_DIVIDE(A, medio + 1, fin)",
@@ -22679,18 +22679,18 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                         "algorithm-lesson-052-merge-sort",
                         [
                             "ORDENAR_MEZCLA(A[])",
-                            "    si LONG(A) <= 1",
+                            "    si Longitud(A) <= 1",
                             "        retornar A",
                             "",
-                            "    auxiliar = COPIA(A)",
+                            "    auxiliar = Copiar(A)",
                             "",
-                            "    ORDENAR_REGION(A, auxiliar, 0, LONG(A) - 1)",
+                            "    ORDENAR_REGION(A, auxiliar, 0, Longitud(A) - 1)",
                             "",
                             "    retornar A",
                             "",
                             "ORDENAR_REGION(A[], auxiliar[], inicio, fin)",
                             "    si inicio < fin",
-                            "        medio = PISO((inicio + fin) / 2)",
+                            "        medio = Piso((inicio + fin) / 2)",
                             "",
                             "        ORDENAR_REGION(A, auxiliar, inicio, medio)",
                             "        ORDENAR_REGION(A, auxiliar, medio + 1, fin)",
@@ -23095,7 +23095,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                     callout(
                         "Sin alternativas restantes",
                         [
-                            "indice == LONG(A)",
+                            "indice == Longitud(A)",
                             "",
                             "y",
                             "",
@@ -23416,7 +23416,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "    si restante < 0",
                             "        retornar FALSO",
                             "",
-                            "    si indice >= LONG(A)",
+                            "    si indice >= Longitud(A)",
                             "        retornar FALSO",
                             "",
                             "    usandoActual = BUSCAR_SUMA(",
@@ -25011,7 +25011,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "    mientras i <= n",
                             "        siguiente = resultados[i - 1] + resultados[i - 2]",
-                            "        AGREGA(resultados, siguiente)",
+                            "        Agregar(resultados, siguiente)",
                             "        i = i + 1",
                             "",
                             "    retornar resultados[n]"
@@ -25823,7 +25823,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "    i = 0",
                             "",
                             "    mientras i <= n",
-                            "        AGREGA(memo, -1)",
+                            "        Agregar(memo, -1)",
                             "        i = i + 1",
                             "",
                             "    retornar FIB_MEM(n, memo)",
@@ -25858,7 +25858,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "",
                             "    mientras i <= n",
                             "        siguiente = tabla[i - 1] + tabla[i - 2]",
-                            "        AGREGA(tabla, siguiente)",
+                            "        Agregar(tabla, siguiente)",
                             "        i = i + 1",
                             "",
                             "    retornar tabla[n]"
@@ -25907,12 +25907,12 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "    c = 0",
                             "",
                             "    mientras c <= capacidad",
-                            "        AGREGA(mejor, 0)",
+                            "        Agregar(mejor, 0)",
                             "        c = c + 1",
                             "",
                             "    i = 0",
                             "",
-                            "    mientras i < LONG(pesos)",
+                            "    mientras i < Longitud(pesos)",
                             "        peso = pesos[i]",
                             "        valor = valores[i]",
                             "",
@@ -26996,7 +26996,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "    x = 0",
                             "",
                             "    mientras x <= cantidad",
-                            "        AGREGA(mejor, infinito)",
+                            "        Agregar(mejor, infinito)",
                             "        x = x + 1",
                             "",
                             "    mejor[0] = 0",
@@ -27005,7 +27005,7 @@ export const BROKER_ALGORITHMS_LEARNING_CURRICULUM_SOURCE =
                             "    mientras x <= cantidad",
                             "        i = 0",
                             "",
-                            "        mientras i < LONG(monedas)",
+                            "        mientras i < Longitud(monedas)",
                             "            moneda = monedas[i]",
                             "",
                             "            si moneda <= x y mejor[x - moneda] != infinito",

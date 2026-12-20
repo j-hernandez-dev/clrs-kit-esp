@@ -4,7 +4,7 @@ import * as Tokens from "../../lexer/tokens/Index.js";
 
 /**
  * ==================================
- * ENTRADA
+ * Entrada
  * ==================================
  *
  * entrada ::=

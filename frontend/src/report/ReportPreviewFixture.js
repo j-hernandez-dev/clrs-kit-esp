@@ -11,12 +11,12 @@ function scenario(
     bounds = null
 ) {
     const original = formula(
-        "TORDENA(A) = 4c + nc log n",
-        "TORDENA\\left(A\\right) = 4c + nc\\log\\left(n\\right)"
+        "TOrdenar(A) = 4c + nc log n",
+        "TOrdenar\\left(A\\right) = 4c + nc\\log\\left(n\\right)"
     );
     const simplified = formula(
-        "TORDENA(A) = 4c + cn log n",
-        "TORDENA\\left(A\\right) = 4c + cn\\log\\left(n\\right)"
+        "TOrdenar(A) = 4c + cn log n",
+        "TOrdenar\\left(A\\right) = 4c + cn\\log\\left(n\\right)"
     );
 
     // Con un intervalo disponible el escenario no tiene Θ: es una cota
@@ -101,11 +101,11 @@ export const reportPreviewFixture = {
     },
     status: "known",
     functions: [{
-        id: "TORDENA",
-        name: "ORDENA",
-        costName: "TORDENA",
+        id: "TOrdenar",
+        name: "Ordenar",
+        costName: "TOrdenar",
         parameters: ["A"],
-        signature: "ORDENA(A)",
+        signature: "Ordenar(A)",
         location: {
             startLine: 1,
             startColumn: 1,
@@ -167,16 +167,16 @@ export const reportPreviewFixture = {
         ],
         callGraph: {
             nodes: [{
-                id: "TPRINCIPAL",
-                label: "PRINCIPAL",
+                id: "TPrincipal",
+                label: "Principal",
                 current: false,
                 location: {
                     startLine: 14,
                     startColumn: 1
                 }
             }, {
-                id: "TORDENA",
-                label: "ORDENA",
+                id: "TOrdenar",
+                label: "Ordenar",
                 current: true,
                 location: {
                     startLine: 1,
@@ -185,16 +185,16 @@ export const reportPreviewFixture = {
             }],
             edges: [{
                 id: "call:0",
-                from: "TPRINCIPAL",
-                to: "TORDENA"
+                from: "TPrincipal",
+                to: "TOrdenar"
             }]
         }
     }, {
-        id: "TPRINCIPAL",
-        name: "PRINCIPAL",
-        costName: "TPRINCIPAL",
+        id: "TPrincipal",
+        name: "Principal",
+        costName: "TPrincipal",
         parameters: [],
-        signature: "PRINCIPAL()",
+        signature: "Principal()",
         location: {
             startLine: 14,
             startColumn: 1

@@ -6,6 +6,7 @@ import { collectWrittenNames } from "../iteration/LoopControlVariables.js";
 import { toAffine } from "../scenario/FactContext.js";
 import { isInputMeasure } from "../scenario/InputWitness.js";
 import { containerWork, drainWork, stackWork } from "./ContainerWork.js";
+import { StandardFunctionName as S, isLengthSymbol, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
 
 const ONE = Cost.constant(1);
 const symbol = name => ({ type: T.IDENTIFIER, name });
@@ -89,8 +90,8 @@ function extent(expr, context, atEntry = false) {
     if (terms.length !== 1) return null;
     const [[name, factor]] = terms;
     if (factor !== 1 || !isInputMeasure(name, inputs)) return null;
-    if (name.startsWith("LONG(")) {
-        const array = name.slice(5, -1);
+    if (isLengthSymbol(name)) {
+        const array = lengthSymbolTarget(name);
         const size = lengths.get(array);
         if (!size || size.changed || written.has(array) || context.writtenArrays().has(array)) return null;
         return { name, cost: size.cost };
@@ -241,7 +242,7 @@ export function amortizedLoopWork({ loop, analysis, entry, lengths, inputs, func
     if (!simpleProgression(analysis) || !analysis.tight || analysis.guard ||
         outer.start.kind !== "constant" || !Number.isSafeInteger(outer.start.value) ||
         !entry || entry.unreachable || !lengths ||
-        evaluatedCalls(loop).some(({ node }) => node.identifier.name !== "LONG" ||
+        evaluatedCalls(loop).some(({ node }) => node.identifier.name !== S.LENGTH ||
             functions.has(node.identifier.name))) return null;
     const sites = inspect(loop, functions);
     if (!sites || (!sites.inner.length && !sites.calls.length)) return null;
@@ -265,7 +266,7 @@ export function amortizedLoopWork({ loop, analysis, entry, lengths, inputs, func
         const work = containerWork(context, count);
         if (!work) return null;
         proofs = [work];
-    } else if (sites.calls.some(item => item.call.identifier.name !== "LONG")) {
+    } else if (sites.calls.some(item => item.call.identifier.name !== S.LENGTH)) {
         const stack = stackWork(context);
         if (!stack) return null;
         proofs = [stack];

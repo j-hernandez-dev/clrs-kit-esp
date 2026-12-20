@@ -20,7 +20,7 @@ exports.run = async () => {
         assert.ok(commands.includes(command), `Falta el comando registrado ${command}.`);
     }
     const symbols = await vscode.commands.executeCommand("vscode.executeDocumentSymbolProvider", document.uri);
-    assert.ok(symbols?.some(symbol => symbol.name.includes("PRINCIPAL")));
+    assert.ok(symbols?.some(symbol => symbol.name.includes("Principal")));
 
     const diagram = await vscode.commands.executeCommand("CLRS.toggleDiagram");
     assert.ok(diagram?.ok && diagram.value?.panel, "No se pudo abrir el diagrama desde el VSIX instalado.");

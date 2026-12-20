@@ -14,7 +14,7 @@ import {
 test("normaliza sangría y espacios sin alterar cadenas o comentarios", () => {
     const source = [
         "// Programa de prueba",
-        "PRINCIPAL( a,b[] )",
+        "Principal( a,b[] )",
         "  x=1+ -2 // conserva el comentario",
         "  si x==1",
         "      escribir \"http://ejemplo\",x",
@@ -40,7 +40,7 @@ test("normaliza sangría y espacios sin alterar cadenas o comentarios", () => {
         formatted,
         [
             "// Programa de prueba",
-            "PRINCIPAL(a, b[])",
+            "Principal(a, b[])",
             "    x = 1 + -2  // conserva el comentario",
             "    si x == 1",
             "        escribir \"http://ejemplo\", x",
@@ -91,7 +91,7 @@ test("distingue continuaciones agrupadas de bloques estructurales", () => {
     const source = [
         "SUMA(a,b)",
         "  retornar a+b",
-        "PRINCIPAL()",
+        "Principal()",
         "  resultado=SUMA(",
         "  1,",
         "  2",
@@ -112,7 +112,7 @@ test("distingue continuaciones agrupadas de bloques estructurales", () => {
         [
             "SUMA(a, b)",
             "    retornar a + b",
-            "PRINCIPAL()",
+            "Principal()",
             "    resultado = SUMA(",
             "        1,",
             "        2",
@@ -123,7 +123,7 @@ test("distingue continuaciones agrupadas de bloques estructurales", () => {
 
 test("formatea arreglos literales compactos y multidimensionales", () => {
     const source = [
-        "PRINCIPAL()",
+        "Principal()",
         "  compacto=[1,[\"a\",VERDAD],SUMA(1,2)]",
         "  matriz=[",
         "  1,",
@@ -149,7 +149,7 @@ test("formatea arreglos literales compactos y multidimensionales", () => {
     assert.equal(
         first,
         [
-            "PRINCIPAL()",
+            "Principal()",
             "    compacto = [1, [\"a\", VERDAD], SUMA(1, 2)]",
             "    matriz = [",
             "        1,",
@@ -166,7 +166,7 @@ test("formatea arreglos literales compactos y multidimensionales", () => {
 
 test("el proveedor produce una sola edición completa y evita fuentes inválidas", () => {
     const source =
-        "PRINCIPAL()\n  x=1\n";
+        "Principal()\n  x=1\n";
     const document = createDocument(source);
     const provider =
         new CLRSDocumentFormattingProvider({
@@ -200,7 +200,7 @@ test("el proveedor produce una sola edición completa y evita fuentes inválidas
     assert.equal(edits.length, 1);
     assert.equal(
         edits[0].newText,
-        "PRINCIPAL()\n    x = 1\n"
+        "Principal()\n    x = 1\n"
     );
     assert.equal(edits[0].range.end.offset, source.length);
 

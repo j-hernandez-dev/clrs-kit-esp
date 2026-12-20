@@ -108,34 +108,34 @@ F(n)
 
 test("una copia devuelta, directa o encadenada, conserva la longitud de la entrada", () => {
     const source = `COPIAR(A[])
-    retornar COPIA(A)
+    retornar Copiar(A)
 F(A[])
     B = COPIAR(A)
-    para i = 0 hasta LONG(B) - 1
+    para i = 0 hasta Longitud(B) - 1
         escribir B[i]`;
     const report = tight(source, "n");
     const expression = report.statementsCost.at(-1).expression;
     assert.match(expression, /TCOPIAR\(A\)/u);
-    assert.doesNotMatch(expression, /LONG\(COPIA|LONG\(B\)/u);
+    assert.doesNotMatch(expression, /Longitud\(Copiar|Longitud\(B\)/u);
     tight(`D(A[])
-    retornar COPIA(A)
+    retornar Copiar(A)
 B(A[])
     retornar D(A)
 F(A[])
-    retornar SUM(B(A))`, "n");
+    retornar Suma(B(A))`, "n");
     // Se vuelve a cobrar la copia en cada evaluación de la cabecera.
     tight(`D(A[])
-    retornar COPIA(A)
+    retornar Copiar(A)
 F(A[])
-    para i = 1 hasta LONG(D(A))
+    para i = 1 hasta Longitud(D(A))
         escribir i`, "n^2");
 });
 
 const matrix = `SUMA(A[])
-    retornar SUM(A)
+    retornar Suma(A)
 F(M[][])
     s = 0
-    para i = 0 hasta LONG(M) - 1
+    para i = 0 hasta Longitud(M) - 1
         s = s + SUMA(M[i])
     retornar s`;
 
@@ -143,18 +143,18 @@ test("la suma por filas se compone con el costo de leer o devolver la fila", () 
     const getter = `FILA(M[][], i)
     retornar M[i]
 F(M[][])
-    para i = 0 hasta LONG(M) - 1
-        s = SUM(FILA(M, i))`;
+    para i = 0 hasta Longitud(M) - 1
+        s = Suma(FILA(M, i))`;
     for (const source of [getter, matrix]) {
         const report = tight(source, "n + m");
         assert.match(report.statementsCost.at(-1).expression, /celdas\(M\)/u);
     }
 });
 
-test("una fila modificada no autoriza celdas(M) ni una dimensión inventada para LONG(?)", () => {
+test("una fila modificada no autoriza celdas(M) ni una dimensión inventada para Longitud(?)", () => {
     for (const source of [
-        matrix.replace("retornar SUM(A)", "AGREGA(A, 1)\n    retornar SUM(A)"),
-        matrix.replace("F(M[][])", "EDITAR(A[])\n    AGREGA(A, 1)\nF(M[][])")
+        matrix.replace("retornar Suma(A)", "Agregar(A, 1)\n    retornar Suma(A)"),
+        matrix.replace("F(M[][])", "EDITAR(A[])\n    Agregar(A, 1)\nF(M[][])")
             .replace("s = 0", "EDITAR(M[0])\n    s = 0")
     ]) {
         const { report, worst } = analyze(source);
@@ -181,8 +181,8 @@ test("los selectores lógicos y el piso constante se especializan sin borrar el 
     const logical = work.replace("k > 0", "k") + "\nF(n)\n    TRABAJO(n, ";
     tight(logical + "FALSO)", "1");
     tight(logical + "VERDAD)", "n");
-    tight(work + "\nF(n)\n    TRABAJO(n, PISO(1 / 2))", "1");
-    tight(work + "\nF(n)\n    TRABAJO(n, PISO(3 / 2))", "n");
+    tight(work + "\nF(n)\n    TRABAJO(n, Piso(1 / 2))", "1");
+    tight(work + "\nF(n)\n    TRABAJO(n, Piso(3 / 2))", "n");
 });
 
 test("el rango del retorno no elimina los efectos ni el costo propio de la función", () => {
@@ -208,11 +208,11 @@ F(n)
 
 test("no se considera pura una llamada con efectos por ignorar su resultado", () => {
     const { report } = analyze(`CAMBIAR(A[])
-    AGREGA(A, 1)
+    Agregar(A, 1)
     retornar 0
 MEDIR(A[])
     ignorado = CAMBIAR(A)
-    retornar LONG(A)
+    retornar Longitud(A)
 F(A[])
     retornar MEDIR(A)`);
     const model = report.functionSemanticSummaryAnalysis;

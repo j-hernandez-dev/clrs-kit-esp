@@ -27,7 +27,7 @@ test("las líneas interiores de un comentario no abren ni cierran bloques, sin i
     assertSameStructure([
         "SUMA(A[])",
         "    s = 0",
-        "    para i = 0 hasta LONG(A) - 1",
+        "    para i = 0 hasta Longitud(A) - 1",
         "        si A[i] > 0",
         "/* en la columna 1",
         "            más adentro que el bloque",
@@ -40,7 +40,7 @@ test("las líneas interiores de un comentario no abren ni cierran bloques, sin i
     ], [
         "SUMA(A[])",
         "    s = 0",
-        "    para i = 0 hasta LONG(A) - 1",
+        "    para i = 0 hasta Longitud(A) - 1",
         "        si A[i] > 0",
         "            s = s + A[i]",
         "    retornar s"
@@ -75,12 +75,12 @@ test("los comentarios conservan si, sino, mientras y los cierres de bloque", () 
 
 test("un comentario de una sola línea al inicio no cambia la sangría de su línea", () => {
     assertSameStructure([
-        "PRINCIPAL()",
+        "Principal()",
         "    /* nota */ escribir 1",
         "    para i = 1 hasta 3",
         "        /* a */ /* b */ escribir i"
     ], [
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir 1",
         "    para i = 1 hasta 3",
         "        escribir i"
@@ -89,12 +89,12 @@ test("un comentario de una sola línea al inicio no cambia la sangría de su lí
 
 test("el código antes de abrir un comentario de varias líneas se admite", () => {
     assertSameStructure([
-        "PRINCIPAL()",
+        "Principal()",
         "    x = 1 /* el comentario",
         "  sigue aquí */",
         "    escribir x"
     ], [
-        "PRINCIPAL()",
+        "Principal()",
         "    x = 1",
         "    escribir x"
     ]);
@@ -108,19 +108,19 @@ test("una función vacía con su marcador sigue siendo válida junto a comentari
         "PENDIENTE()",
         "    // Subproceso sin instrucciones",
         "/* comentario después */",
-        "PRINCIPAL()",
+        "Principal()",
         "    PENDIENTE()"
     ], [
         "PENDIENTE()",
         "    // Subproceso sin instrucciones",
-        "PRINCIPAL()",
+        "Principal()",
         "    PENDIENTE()"
     ]);
 });
 
 test("el código después del cierre de un comentario de varias líneas se rechaza", () => {
     const [diagnostic] = diagnose([
-        "PRINCIPAL()",
+        "Principal()",
         "    /* primera línea",
         "       segunda */ escribir 1"
     ]);
@@ -134,26 +134,26 @@ test("el código después del cierre de un comentario de varias líneas se recha
 
     // También si el comentario empezó después de otro código.
     assert.equal(diagnose([
-        "PRINCIPAL()",
+        "Principal()",
         "    x = 1 /* abre",
         "    cierra */ escribir x"
     ])[0].message, CODE_AFTER_COMMENT);
 
     // Y dentro de paréntesis: la regla es la misma en todo el programa.
     assert.throws(
-        () => tokenizeSource("x = MAX(1, /* a\n b */ 2)"),
+        () => tokenizeSource("x = Maximo(1, /* a\n b */ 2)"),
         error => error instanceof IndentationError && error.diagnostics[0].message === CODE_AFTER_COMMENT
     );
 });
 
 test("tras el cierre sólo se admiten espacios y otros comentarios", () => {
     assertSameStructure([
-        "PRINCIPAL()",
+        "Principal()",
         "    /* uno",
         "       dos */ /* tres */ // y una nota",
         "    escribir 1"
     ], [
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir 1"
     ]);
 });

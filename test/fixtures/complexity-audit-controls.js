@@ -6,10 +6,10 @@ const controls = [
     {
         id: "alias", targetBlock: 8, order: "n^2", observed: "O(n)",
         source: `F(A[])
-    n = LONG(A)
+    n = Longitud(A)
     B = A
     i = 0
-    mientras i < LONG(A)
+    mientras i < Longitud(A)
         B[n * n - 1] = 0
         i = i + 1
     retornar i`
@@ -19,7 +19,7 @@ const controls = [
         targetBlock: 9, order: "1", observed: "O(n)",
         source: `COSTOSA(A[])
     s = 0
-    para i = 1 hasta LONG(A)
+    para i = 1 hasta Longitud(A)
         s = s + 1
     retornar s
 F(A[])
@@ -31,8 +31,8 @@ F(A[])
         id: "sum-literal", targetBlock: 10, order: "n", observed: "O(n^2)",
         source: `F(A[])
     s = 0
-    para i = 1 hasta LONG(A)
-        s = s + SUM([1, 2, 3])
+    para i = 1 hasta Longitud(A)
+        s = s + Suma([1, 2, 3])
     retornar s`
     }
 ];

@@ -22,7 +22,7 @@ import {
 
 test("la indentación se caracteriza mediante tokens Indent y Dedent", () => {
     const tokens = tokenizeSource([
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir \"hola\"",
         "escribir \"fin\""
     ].join("\n"));
@@ -63,7 +63,7 @@ test("una función sin instrucciones conserva una declaración inequívoca", () 
         "NUEVA(dato)",
         "    // Subproceso sin instrucciones",
         "",
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir dato"
     ].join("\n");
     const result = parseSource(sourceCode);
@@ -86,7 +86,7 @@ test("una función sin instrucciones conserva una declaración inequívoca", () 
 
 test("retornar exige siempre una expresión", () => {
     const result = tryParseSource([
-        "PRINCIPAL()",
+        "Principal()",
         "    retornar"
     ].join("\n"));
 
@@ -99,7 +99,7 @@ test("retornar exige siempre una expresión", () => {
 
 test("tabulaciones y espacios visualmente equivalentes comparten nivel", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "\tescribir 1",
         "    escribir 2"
     ].join("\n");
@@ -134,7 +134,7 @@ test("tabulaciones y espacios visualmente equivalentes comparten nivel", () => {
 
 test("la sangría de continuación no crea bloques dentro de paréntesis o corchetes", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    resultado = (",
         "        1 + 2",
         "    )",
@@ -193,7 +193,7 @@ test("el AST conserva la precedencia de multiplicación sobre suma", () => {
 
 test("distingue la asignación con = de la comparación con ==", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 1",
         "    si dato == 1",
         "        escribir dato"
@@ -220,7 +220,7 @@ test("rechaza la flecha de asignación y el igual simple como comparación", () 
     );
     assert.throws(
         () => parseSource([
-            "PRINCIPAL()",
+            "Principal()",
             "    si dato = 1",
             "        escribir dato"
         ].join("\n")),
@@ -262,7 +262,7 @@ test("funciones y control de flujo conservan su forma y ubicación", () => {
         "SUMA(a, b)",
         "    retornar a + b",
         "",
-        "PRINCIPAL()",
+        "Principal()",
         "    resultado = SUMA(2, 3)",
         "    si resultado > 4",
         "        escribir resultado",
@@ -280,7 +280,7 @@ test("funciones y control de flujo conservan su forma y ubicación", () => {
     assert.equal(sum.body.statements[0].type, "ReturnStatement");
     assert.equal(sum.location.startLine, 1);
 
-    assert.equal(main.identifier.name, "PRINCIPAL");
+    assert.equal(main.identifier.name, "Principal");
     assert.equal(main.body.statements[0].type, "Assignment");
     assert.equal(conditional.type, "IfStatement");
     assert.equal(conditional.thenBlock.statements[0].type, "WriteStatement");
@@ -290,7 +290,7 @@ test("funciones y control de flujo conservan su forma y ubicación", () => {
 
 test("el frontend compartido y el pipeline Node conservan el mismo AST", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir \"hola\""
     ].join("\n");
 
@@ -306,7 +306,7 @@ test("el frontend compartido y el pipeline Node conservan el mismo AST", () => {
 
 test("arreglos y ciclos conservan sus nodos característicos", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    A[0] = 1",
         "    para i = 0 hasta 2",
         "        escribir A[i]",
@@ -332,7 +332,7 @@ test("arreglos y ciclos conservan sus nodos característicos", () => {
 
 test("los literales de arreglo admiten vacío, expresiones y anidamiento arbitrario", () => {
     const sourceCode = [
-        "PRINCIPAL()",
+        "Principal()",
         "    base = 2",
         "    frutas = [\"manzana\", \"pera\", \"uva\"]",
         "    vacio = []",
@@ -530,7 +530,7 @@ test("la decisión acotada conserva declaraciones y llamadas ambiguas válidas",
         "ejecutar(accion)",
         "    accion()",
         "",
-        "PRINCIPAL()",
+        "Principal()",
         "    ejecutar(tarea)"
     ].join("\n");
     const statements = parseSource(sourceCode).ast.statements;

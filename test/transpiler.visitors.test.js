@@ -78,7 +78,7 @@ test("los visitors JavaScript separan expresiones e instrucciones", () => {
 
 test("Transpiler coordina ambos visitors y conserva sus fachadas", () => {
     const { ast } = parseSource([
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 2 ^ 3"
     ].join("\n"));
     const transpiler = createTranspiler();
@@ -116,16 +116,16 @@ test("Transpiler coordina ambos visitors y conserva sus fachadas", () => {
 
 test("emitProgram produce solo código de usuario", () => {
     const { ast } = parseSource([
-        "PRINCIPAL()",
+        "Principal()",
         "    escribir \"hola\""
     ].join("\n"));
     const transpiler = createTranspiler();
 
     assert.equal(
         transpiler.emitProgram(ast),
-        "async function $clrs$0$f$5052494e434950414c() {\n" +
-        `\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"function:1:1:2:19:PRINCIPAL","kind":"function","location":{"startLine":1,"startColumn":1,"endLine":2,"endColumn":19},"name":"PRINCIPAL"});\n` +
-        `\tenterRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}("PRINCIPAL", {"startLine":1,"startColumn":1,"endLine":2,"endColumn":19}, [], [], () => ({}));\n` +
+        "async function $clrs$0$f$5072696e636970616c() {\n" +
+        `\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"function:1:1:2:19:Principal","kind":"function","location":{"startLine":1,"startColumn":1,"endLine":2,"endColumn":19},"name":"Principal"});\n` +
+        `\tenterRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}("Principal", {"startLine":1,"startColumn":1,"endLine":2,"endColumn":19}, [], [], () => ({}));\n` +
         "\ttry {\n" +
         `\t\tsetRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(2, 5, 2, 19);\n` +
         `\t\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"statement:2:5:2:19","kind":"statement","location":{"startLine":2,"startColumn":5,"endLine":2,"endColumn":19}});\n` +
@@ -135,7 +135,7 @@ test("emitProgram produce solo código de usuario", () => {
         "\t}\n" +
         "}\n" +
         `setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(1, 1, 2, 19, false);\n` +
-        "await $clrs$0$f$5052494e434950414c();\n"
+        "await $clrs$0$f$5072696e636970616c();\n"
     );
 });
 
@@ -209,7 +209,7 @@ test("assembleProgram conserva exactamente runtime, usuario y cierre", () => {
 
 test("el generador publica el mismo catálogo que instrumenta", () => {
     const { ast } = parseSource([
-        "PRINCIPAL()",
+        "Principal()",
         "    dato = 0",
         "    si dato > 0",
         "        escribir dato",

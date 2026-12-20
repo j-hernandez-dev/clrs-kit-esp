@@ -1,8 +1,9 @@
 import { addAffine, lengthSymbol, scaleAffine, subtractAffine, symbolAffine } from "../scenario/FactContext.js";
 import { LENGTH_VALUE } from "../LibraryCallContracts.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 // Para decidir un camino se exige igualdad, no equivalencia asintótica.
-// En particular no se pueden borrar PISO/TECHO, redondear fracciones o
+// En particular no se pueden borrar Piso/TECHO, redondear fracciones o
 // identificar dos llamadas opacas por tener el mismo nombre.
 function safe(form) {
     return form && Number.isSafeInteger(form.constant) &&
@@ -17,8 +18,8 @@ export function exactAffine(expr) {
         case "call": {
             if (expr.args.length !== 1) return null;
             const [arg] = expr.args;
-            if (expr.name === "LONG" && arg.kind === "symbol") return symbolAffine(lengthSymbol(arg.name));
-            if (expr.name === "PISO" && arg.kind === "constant") {
+            if (expr.name === S.LENGTH && arg.kind === "symbol") return symbolAffine(lengthSymbol(arg.name));
+            if (expr.name === S.FLOOR && arg.kind === "constant") {
                 return safe({ coefficients: {}, constant: Math.floor(arg.value) });
             }
             return null;

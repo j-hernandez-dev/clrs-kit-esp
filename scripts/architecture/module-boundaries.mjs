@@ -33,7 +33,9 @@ const COST_REPORT_VALUES = new Set([
     "src/complex/asymptotic/AsymptoticOrder.js",
     "src/complex/asymptotic/GrowthTerm.js",
     "src/errors/ComplexAnalysisError.js",
-    "src/errors/LanguageError.js"
+    "src/errors/LanguageError.js",
+    // Constantes de nombres públicos, sin dependencias ni análisis.
+    "src/standard-library/LibraryNames.js"
 ]);
 const LANGUAGE_CORE = new Set(["ast", "language", "lexer", "parser", "semantic"]);
 const EXECUTION_AREAS = ["src/compiler", "src/infrastructure", "src/runtime", GUI_RUNTIME];

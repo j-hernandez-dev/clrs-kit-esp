@@ -30,7 +30,7 @@ const SOURCE = [
     "    retornar A(n)",
     "HUERFANA()",
     "    retornar 0",
-    "PRINCIPAL()",
+    "Principal()",
     "    resultado = USADA(1)",
     "    ciclo = A(1)"
 ].join("\n");
@@ -118,7 +118,7 @@ test("deriva funciones inalcanzables y recursión sin activar el costo", () => {
             diagnostic =>
                 diagnostic.data
                     .functionName ===
-                "PRINCIPAL"
+                "Principal"
         ),
         false
     );
@@ -147,7 +147,7 @@ test("no deriva avisos cuando el análisis documental es inválido", () => {
     const service =
         new SemanticCallDiagnosticsService();
     const snapshot = analyzeSource(
-        "PRINCIPAL("
+        "Principal("
     );
     const diagnostics =
         service.diagnose(snapshot);

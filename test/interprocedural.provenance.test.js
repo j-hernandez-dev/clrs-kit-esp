@@ -22,7 +22,7 @@ test("conserva la cadena de sustituciones entre funciones", () => {
         "AUXILIAR(q)",
         "    RECORRE(q^2)",
         "USA(A)",
-        "    AUXILIAR(LONG(A))"
+        "    AUXILIAR(Longitud(A))"
     ]);
     const provenance =
         costReport.interproceduralProvenance;
@@ -41,7 +41,7 @@ test("conserva la cadena de sustituciones entre funciones", () => {
         formatCostExpression(
             auxiliary.bindings[0].expression
         ),
-        "LONG(A)"
+        "Longitud(A)"
     );
     assert.equal(linear.caller, "TAUXILIAR");
     assert.equal(linear.callee, "TRECORRE");
@@ -49,7 +49,7 @@ test("conserva la cadena de sustituciones entre funciones", () => {
         formatCostExpression(
             linear.bindings[0].expression
         ),
-        "LONG(A)^2"
+        "Longitud(A)^2"
     );
     assert.equal(linear.notation, "O(n^2)");
     assert.equal(
@@ -89,7 +89,7 @@ test("serializa una vista legible de la proveniencia sólo cuando hay llamadas i
             "    para i = 0 hasta x - 1",
             "        escribir i",
             "USA(A)",
-            "    RECORRE(LONG(A))",
+            "    RECORRE(Longitud(A))",
             "LOCAL(n)",
             "    escribir n"
         ]));
@@ -110,7 +110,7 @@ test("serializa una vista legible de la proveniencia sólo cuando hay llamadas i
     assert.equal(
         trace.traces[0].children[0]
             .bindings[0].argument.text,
-        "LONG(A)"
+        "Longitud(A)"
     );
     assert.deepEqual(
         trace.traces[0].children[0]
