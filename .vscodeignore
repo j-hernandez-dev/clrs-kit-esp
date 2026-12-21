@@ -14,7 +14,6 @@ frontend/package-lock.json
 frontend/vite.config.js
 extension/**/*.js
 src/**/*.js
-src/compiler/test/**
 scripts/**
 node_modules/**
 *.vsix
