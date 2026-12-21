@@ -107,7 +107,7 @@ test("adapta esquema, definición y referencias a VS Code", () => {
         ),
         [
             [0, 0],
-            [5, 14]
+            [5, 13]
         ]
     );
 

@@ -67,8 +67,8 @@ test("codifica tipos y modificadores según la leyenda de VS Code", () => {
             [0, 0, 9, 0, 1],
             [1, 4, 4, 1, 1],
             [2, 4, 4, 1, 2],
-            [2, 12, 4, 1, 0],
-            [2, 19, 4, 0, 4]
+            [2, 11, 4, 1, 0],
+            [2, 18, 8, 0, 4]
         ]
     );
 

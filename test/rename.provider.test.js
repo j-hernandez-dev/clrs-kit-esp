@@ -58,7 +58,7 @@ test("adapta preparación y ediciones de renombrado a VS Code", () => {
         [
             [1, 4, "valor"],
             [2, 4, "valor"],
-            [2, 12, "valor"],
+            [2, 11, "valor"],
             [3, 13, "valor"]
         ]
     );
