@@ -1,0 +1,5 @@
+// `Base` llega a través de medio.clrs.
+incluir "./medio.clrs"
+
+escribir Medio(1)
+escribir Base(1)

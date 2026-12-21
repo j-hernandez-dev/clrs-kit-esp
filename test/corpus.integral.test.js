@@ -26,6 +26,7 @@ const requiredCategories = [
     "call-hierarchy",
     "diagram",
     "array-literals",
+    "multi-file",
     "gui",
     "cli-export-architecture",
     "portable-export",

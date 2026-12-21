@@ -9,6 +9,7 @@ import {
     declaresJavaScriptBinding
 } from "../JavaScriptBindingDeclarations.js";
 import { DEFAULT_GENERATION_CONTEXT } from "../GenerationContext.js";
+import { RuntimeSourceTable } from "./RuntimeSourceTable.js";
 
 /**
  * Instrumenta el estado visible para el depurador. Con ámbito de bloque,
@@ -48,6 +49,18 @@ export class RuntimeStateInstrumentation {
             normalizeJavaScriptIdentifierResolver(
                 options.identifierResolver
             );
+        this.sources = new RuntimeSourceTable(options.sources);
+    }
+
+    /** Tabla de archivos: el marco de una función incluida indica el suyo. */
+    setSources(sources) {
+        const previous = this.sources;
+
+        this.sources = new RuntimeSourceTable(sources);
+
+        return () => {
+            this.sources = previous;
+        };
     }
 
     /** Variables declaradas directamente en el nivel superior del programa. */
@@ -81,7 +94,7 @@ export class RuntimeStateInstrumentation {
                 declaration.identifier.name
             )}, ` +
             `${JSON.stringify(
-                normalizeLocation(
+                this.frameLocation(
                     declaration.location
                 )
             )}, ` +
@@ -93,6 +106,15 @@ export class RuntimeStateInstrumentation {
             `${this.bindingsProvider(parameterBindings)}` +
             ");\n"
         );
+    }
+
+    frameLocation(location) {
+        const normalized = normalizeLocation(location);
+        const sourceIndex = this.sources.indexOf(location);
+
+        return normalized == null || sourceIndex == null
+            ? normalized
+            : { ...normalized, sourceIndex };
     }
 
     leaveFrame() {

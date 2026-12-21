@@ -41,9 +41,16 @@ export class ProgramNode extends ASTNode {
      * pertenecientes al programa.
      * @param {any} location
      */
-    constructor(statements = [], location) {
+    constructor(statements = [], location, includes = []) {
 
         super(NodeTypes.PROGRAM, location);
+
+        /**
+         * Cabecera del archivo: inclusiones en el orden escrito.
+         *
+         * @type {import("./IncludeNode.js").IncludeNode[]}
+         */
+        this.includes = includes;
 
         /**
          * Contenido principal

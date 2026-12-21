@@ -113,14 +113,34 @@ export class DiagramEditingError
         );
     }
 
-    static duplicateFunction(identifier) {
+    /** `file`: archivo incluido donde ya existe; null si es el documento. */
+    static duplicateFunction(identifier, file = null) {
         return new DiagramEditingError(
-            `Ya existe una función llamada «${identifier}».`,
+            file == null
+                ? `Ya existe una función llamada «${identifier}».`
+                : `Ya existe una función llamada «${identifier}» en ${file}, un archivo incluido.`,
             {
                 code:
                     "CLRS_DIAGRAM_EDIT_DUPLICATE_FUNCTION"
             }
         );
+    }
+
+    /** El archivo elegido no se puede incluir en el documento. */
+    static includeNotAllowed(reason, name = "") {
+        const messages = {
+            unsaved: "Guarda primero el documento: las rutas de los archivos incluidos se calculan desde su carpeta.",
+            drive: `«${name}» está en otra unidad. Solo se pueden incluir archivos de la misma unidad que el documento.`,
+            self: "Un archivo no puede incluirse a sí mismo.",
+            missing: `No se encontró el archivo «${name}».`,
+            path: `«${name}» no se puede escribir en una ruta de «incluir». El archivo debe terminar en «.clrs».`,
+            duplicate: `«${name}» ya está incluido en este documento.`,
+            fragment: "Para cambiar los archivos incluidos, abre el diagrama del documento completo."
+        };
+
+        return new DiagramEditingError(messages[reason], {
+            code: "CLRS_DIAGRAM_INCLUDE_NOT_ALLOWED"
+        });
     }
 
     static emptyRequiredBlock(

@@ -15,4 +15,4 @@ export { restoreDiagramModel } from "../../diagram/model/DiagramModelPacket.js";
 export { getDiagramNodes, findDiagramNodeAtLocation, shiftSourceLocation, localizeSourceLocation } from "../../diagram/model/DiagramLocations.js";
 export { DIAGRAM_EDGE_RELATIONS, DIAGRAM_NODE_ROLES, getDiagramIdentity, isEditableDiagramEntity,
     getDiagramEdges, getDiagramEntities, findDiagramEntityByIdentity } from "../../diagram/model/DiagramEditableIdentity.js";
-export { createDiagramPlaybackTrace, findDiagramExecutionNode, projectDiagramExecutionEdges } from "../../diagram/execution/DiagramExecutionProjection.js";
+export { createDiagramPlaybackTrace, INCLUDED_FILE_STEP, findDiagramExecutionNode, projectDiagramExecutionEdges } from "../../diagram/execution/DiagramExecutionProjection.js";

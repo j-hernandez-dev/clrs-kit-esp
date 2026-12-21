@@ -2048,6 +2048,132 @@ suite("CLRS Kit Extension Host", () => {
         }
     });
 
+    test("un programa con incluir se analiza, se navega y se actualiza con su archivo incluido", async () => {
+        const program = await createMultiFileProgram();
+        try {
+            const main = await vscode.workspace.openTextDocument(program.mainUri);
+            await vscode.window.showTextDocument(main);
+            await waitForDiagnostics(main.uri, items => items.length === 0);
+
+            const links = await vscode.commands.executeCommand("vscode.executeLinkProvider", main.uri);
+            assert.deepEqual(links.map(link => link.target.toString()), [program.utilUri.toString()]);
+
+            // «Duplicar» en la línea 4 de main.clrs, declarada en lib/util.clrs.
+            const [definition] = await vscode.commands.executeCommand(
+                "vscode.executeDefinitionProvider", main.uri, new vscode.Position(3, 15));
+            assert.equal((definition.uri ?? definition.targetUri).toString(), program.utilUri.toString());
+            assert.equal((definition.range ?? definition.targetRange).start.line, 0);
+
+            const completion = await vscode.commands.executeCommand(
+                "vscode.executeCompletionItemProvider", main.uri, new vscode.Position(0, "incluir \"./".length));
+            const labels = completion.items.map(item => item.label.label ?? item.label);
+            assert.ok(labels.some(label => label.startsWith("lib")), JSON.stringify(labels.slice(0, 10)));
+
+            // Un cambio sin guardar en el archivo incluido llega al que lo incluye.
+            const util = await vscode.workspace.openTextDocument(program.utilUri);
+            const utilEditor = await vscode.window.showTextDocument(util);
+            await utilEditor.edit(builder => builder.replace(new vscode.Range(0, 0, 0, "Duplicar".length), "Triplicar"));
+            assert.equal(util.isDirty, true);
+            const [missing] = await waitForDiagnostics(main.uri, items =>
+                items.some(item => item.code === "CLRS_UNDEFINED_IDENTIFIER"));
+            assert.equal(missing.range.start.line, 3);
+
+            // Y un error suyo se muestra en la línea incluir, con su ubicación real.
+            await utilEditor.edit(builder => builder.replace(new vscode.Range(0, 0, 1, 0), "Duplicar(x\n"));
+            const [failed] = await waitForDiagnostics(main.uri, items =>
+                items.some(item => item.code === "CLRS_INCLUDE_FAILED"));
+            assert.equal(failed.range.start.line, 0);
+            assert.equal(failed.relatedInformation?.[0]?.location.uri.toString(), program.utilUri.toString());
+
+            await vscode.window.showTextDocument(util);
+            await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+            await waitForDiagnostics(main.uri, items => items.length === 0);
+
+            // Con el archivo cerrado, el cambio llega desde el disco.
+            await vscode.workspace.fs.delete(program.utilUri);
+            await waitForDiagnostics(main.uri, items => items.some(item => item.code === "CLRS_INCLUDE_NOT_FOUND"));
+        } finally {
+            await program.dispose();
+        }
+    });
+
+    test("el diagrama real pasa a un archivo incluido y regresa", async () => {
+        application ??= await extension.activate();
+        const program = await createMultiFileProgram();
+        const diagram = application.controllers.diagram;
+        const previousReady = webviewReadyCount(application, "diagram");
+        let subscription;
+        try {
+            const main = await vscode.workspace.openTextDocument(program.mainUri);
+            await vscode.window.showTextDocument(main);
+            const opened = await vscode.commands.executeCommand("CLRS.toggleDiagram");
+            assert.equal(opened.ok, true);
+            const { panel } = opened.value;
+            const bindings = [];
+            subscription = panel.onMessage(message => {
+                if (message.type === "document-ready") { bindings.push(message.bindingId); }
+            });
+            await waitForWebviewReady(application, "diagram", previousReady);
+
+            const followed = await diagram.handlePanelMessage({
+                type: "include-open", documentVersion: main.version, index: 0, path: "./lib/util.clrs"
+            }, panel);
+            assert.equal(followed.value?.opened, true, followed.errors?.[0]?.message);
+            assert.equal(vscode.Uri.file(diagram.document.filePath).toString(), program.utilUri.toString());
+            assert.equal(diagram.panel, panel, "se conserva el mismo panel");
+            assert.deepEqual(diagram.trail.describe().map(step => step.name), ["main.clrs", "util.clrs"]);
+            // La vista real confirma el documento nuevo antes de que el host la atienda.
+            await waitUntil(() => bindings.includes(diagram.bindingId), "La vista no confirmó el archivo incluido.");
+
+            const [{ step }] = diagram.trail.describe();
+            const returned = await diagram.handlePanelMessage({ type: "trail-open", bindingId: diagram.bindingId, step }, panel);
+            assert.equal(returned.value?.opened, true, returned.errors?.[0]?.message);
+            assert.equal(vscode.Uri.file(diagram.document.filePath).toString(), program.mainUri.toString());
+            await waitUntil(() => bindings.includes(diagram.bindingId), "La vista no confirmó el regreso.");
+        } finally {
+            subscription?.dispose();
+            diagram.disposePanel();
+            await program.dispose();
+        }
+    });
+
+    test("un breakpoint en un archivo incluido detiene la sesión en ese archivo", async () => {
+        application ??= await extension.activate();
+        const program = await createMultiFileProgram();
+        const breakpoint = new vscode.SourceBreakpoint(
+            new vscode.Location(program.utilUri, new vscode.Position(1, 0)));
+        let launch;
+        let running = false;
+        try {
+            const main = await vscode.workspace.openTextDocument(program.mainUri);
+            await vscode.window.showTextDocument(main);
+            vscode.debug.addBreakpoints([breakpoint]);
+            launch = await launchCLRSSession(program.mainUri, main.version, false, "DAP con incluir");
+            running = true;
+
+            const included = await waitForStackLine(launch.session, 2);
+            assert.equal(vscode.Uri.file(included.source.path).toString(), program.utilUri.toString());
+
+            const { stackFrames } = await launch.session.customRequest("stackTrace", { threadId: 1 });
+            assert.deepEqual(
+                stackFrames.map(frame => path.basename(frame.source.path)).slice(0, 2),
+                ["util.clrs", "main.clrs"]
+            );
+
+            await launch.session.customRequest("stepOut", { threadId: 1 });
+            const caller = await waitForStackLine(launch.session, 5);
+            assert.equal(vscode.Uri.file(caller.source.path).toString(), program.mainUri.toString());
+            await launch.session.customRequest("continue", { threadId: 1 });
+            await withTimeout(launch.ended, 10_000, "No terminó la sesión con archivos incluidos.");
+            running = false;
+        } finally {
+            vscode.debug.removeBreakpoints([breakpoint]);
+            if (running) { await vscode.debug.stopDebugging(launch.session); }
+            launch?.dispose();
+            await program.dispose();
+        }
+    });
+
     test("alterna comentarios de bloque y de línea con los comandos del editor", async () => {
         const document = await vscode.workspace.openTextDocument({ language: "clrs-es", content: "x = 1" });
         const editor = await vscode.window.showTextDocument(document);
@@ -2109,6 +2235,43 @@ suite("CLRS Kit Extension Host", () => {
         );
     });
 });
+
+/** Un programa de dos archivos en la copia temporal del workspace. */
+async function createMultiFileProgram() {
+    const root = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, "varios-archivos");
+    const mainUri = vscode.Uri.joinPath(root, "main.clrs");
+    const utilUri = vscode.Uri.joinPath(root, "lib", "util.clrs");
+    const write = (uri, lines) => vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(`${lines.join("\n")}\n`));
+
+    await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(root, "lib"));
+    await write(utilUri, ["Duplicar(x)", "    retornar x * 2"]);
+    await write(mainUri, ["incluir \"./lib/util.clrs\"", "", "Principal()", "    valor = Duplicar(21)", "    escribir valor"]);
+
+    return {
+        mainUri,
+        utilUri,
+        async dispose() {
+            const inside = uri => uri?.toString().startsWith(`${root.toString()}/`);
+            for (const document of vscode.workspace.textDocuments) {
+                if (inside(document.uri) && document.isDirty) {
+                    await vscode.window.showTextDocument(document);
+                    await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+                }
+            }
+            const tabs = vscode.window.tabGroups.all.flatMap(group => group.tabs).filter(tab => inside(tab.input?.uri));
+            if (tabs.length > 0) { await vscode.window.tabGroups.close(tabs); }
+            await vscode.workspace.fs.delete(root, { recursive: true, useTrash: false });
+        }
+    };
+}
+
+async function waitUntil(condition, message) {
+    const deadline = Date.now() + 8000;
+    while (!condition()) {
+        if (Date.now() > deadline) { assert.fail(message); }
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+}
 
 function webviewReadyCount(application, mode) {
     return application.performance.getSnapshot().stages[`webview.${mode}.ready`]?.count ?? 0;

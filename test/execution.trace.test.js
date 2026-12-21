@@ -35,6 +35,11 @@ import {
     reduceExecutionTrace
 } from "../frontend/src/execution/ExecutionTraceState.js";
 
+// Límite de seguridad para los procesos hijos: solo corta un proceso colgado.
+// Con la suite completa en paralelo, arrancar Node puede tardar varios
+// segundos, así que no es una medida de rendimiento.
+const CHILD_TIMEOUT_MS = 60000;
+
 test("la sesión agrega pasos, limita la traza y conserva el estado final", () => {
     const service =
         new ExecutionTraceService({
@@ -580,7 +585,7 @@ test("el runtime emite una traza real sin alterar su salida", () => {
             ],
             {
                 encoding: "utf8",
-                timeout: 15000
+                timeout: CHILD_TIMEOUT_MS
             }
         );
         const events = readFileSync(
@@ -670,7 +675,7 @@ test("el runtime instrumenta funciones, ramas y ciclos sin cambiar el resultado"
             ],
             {
                 encoding: "utf8",
-                timeout: 15000
+                timeout: CHILD_TIMEOUT_MS
             }
         );
         const events = readFileSync(
@@ -792,7 +797,7 @@ test("una ejecución depurada consume la entrada declarada y publica su resultad
             ],
             {
                 encoding: "utf8",
-                timeout: 15000,
+                timeout: CHILD_TIMEOUT_MS,
                 env: {
                     ...process.env,
                     CLRS_TEST_MODE: "1",

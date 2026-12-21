@@ -44,6 +44,8 @@ export function createVisualizationCapability(host, { documentAnalysisService, c
             testCoverageStore:
                 clrsTestCoverageStore,
             documentAnalysisService,
+            // El mismo resolutor del análisis: rutas de `incluir`.
+            sourceResolver: options.sourceResolver,
             executeDocument,
             stopDocument,
             developerLogger:

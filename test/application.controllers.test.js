@@ -614,12 +614,20 @@ test("DiagramCommandController gestiona panel, mensajes y limpieza", async () =>
         executedDocuments[0].fileName,
         "programa.clrs"
     );
-    assert.deepEqual(messages.map(message => message.type), ["diagram-model", "diagram-model", "export-svg"]);
-    assert.equal(messages[0].projection, messages[1].projection, "La misma revisión reutiliza la proyección.");
-    assert.equal(messages[0].projection.status, "ready");
-    assert.equal(Object.hasOwn(messages[0], "source"), false);
-    assert.deepEqual(messages[0].selection, selection);
-    assert.deepEqual(messages[2], { type: "export-svg", documentVersion: null, requestId: ticket.requestId });
+    // Cada estado inicial presenta el documento, su modelo y sus inclusiones.
+    assert.deepEqual(messages.map(message => message.type), [
+        "diagram-document", "diagram-model", "diagram-includes",
+        "diagram-document", "diagram-model", "diagram-includes",
+        "export-svg"
+    ]);
+    const models = messages.filter(message => message.type === "diagram-model");
+    assert.equal(messages[0].fileName, "programa.clrs");
+    assert.equal(messages[0].bindingId, messages[3].bindingId, "El panel sigue en el mismo documento.");
+    assert.equal(models[0].projection, models[1].projection, "La misma revisión reutiliza la proyección.");
+    assert.equal(models[0].projection.status, "ready");
+    assert.equal(Object.hasOwn(models[0], "source"), false);
+    assert.deepEqual(models[0].selection, selection);
+    assert.deepEqual(messages[6], { type: "export-svg", documentVersion: null, requestId: ticket.requestId });
     assert.deepEqual(
         notices,
         [
@@ -825,7 +833,7 @@ test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear el
     assert.equal(controller.postDiagramModel(panel, document), false);
     controller.dispose();
 
-    assert.equal(messages.length, 1);
+    assert.deepEqual(messages.map(message => message.type), ["diagram-model", "diagram-includes"]);
     assert.equal(messages[0].projection.status, "ready");
     assert.deepEqual(
         messages[0].projection.semanticDiagnostics,

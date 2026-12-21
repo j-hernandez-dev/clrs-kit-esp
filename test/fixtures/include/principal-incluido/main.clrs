@@ -1,0 +1,3 @@
+incluir "./preparar.clrs"
+
+escribir "cuerpo de main"

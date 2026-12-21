@@ -21,10 +21,18 @@ export class DocumentAnalysisSnapshot {
             null;
         this.semanticModel =
             options.analysis.semanticModel;
+        // Ruta del documento y, si incluye otros archivos, el programa
+        // enlazado y los archivos de los que depende este resultado.
+        this.sourcePath = options.sourcePath ?? null;
+        this.linked = options.analysis.linked ?? null;
+        this.dependencies = Object.freeze([
+            ...(options.analysis.dependencies ?? [])
+        ]);
 
         COST_STATE.set(this, {
             resolved: false,
             result: null,
+            documentResult: null,
             analyzeCost:
                 options.analyzeCost,
             performanceMonitor:
@@ -38,6 +46,26 @@ export class DocumentAnalysisSnapshot {
     get hasCostAnalysis() {
         return COST_STATE.get(this)
             ?.resolved ?? false;
+    }
+
+    /**
+     * El costo limitado a este documento, para lo que se dibuja sobre su
+     * texto (el visualizador de costos): las instrucciones de los archivos
+     * incluidos quedan fuera. Sin cabecera es el mismo resultado.
+     */
+    getDocumentCostAnalysisResult() {
+        const state = COST_STATE.get(this);
+        const result = this.getCostAnalysisResult();
+
+        if (!result.ok || this.linked == null) {
+            return result;
+        }
+
+        state.documentResult ??= analysisSuccess(
+            localizeCostTree(result.value, this.linked.rootId)
+        );
+
+        return state.documentResult;
     }
 
     getCostAnalysisResult() {
@@ -58,9 +86,11 @@ export class DocumentAnalysisSnapshot {
         }
 
         try {
+            // Con cabecera, el costo es el del programa enlazado: las funciones
+            // incluidas se analizan con su cuerpo.
             const analyze = () =>
                 state.analyzeCost(
-                    this.ast,
+                    this.linked?.ast ?? this.ast,
                     this
                 );
             const value =
@@ -82,6 +112,18 @@ export class DocumentAnalysisSnapshot {
 
         return state.result;
     }
+}
+
+function localizeCostTree(tree, rootSourceId) {
+    const local = Object.create(Object.getPrototypeOf(tree));
+
+    Object.assign(local, tree);
+    local.statementsCost = (tree.statementsCost ?? []).filter(node =>
+        node?.location?.sourceId == null ||
+        node.location.sourceId === rootSourceId
+    );
+
+    return local;
 }
 
 function analysisSuccess(value) {

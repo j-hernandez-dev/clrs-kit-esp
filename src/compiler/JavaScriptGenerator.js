@@ -62,6 +62,7 @@ export class JavaScriptGenerator {
                 semanticModel
             );
         const restoreContext = this.statementVisitor.setGenerationContext?.(generationContext);
+        const restoreSources = this.statementVisitor.setSources?.(options.sources ?? null);
         const previousResolver =
             this.statementVisitor
                 .setIdentifierResolver(
@@ -79,6 +80,7 @@ export class JavaScriptGenerator {
                 .setIdentifierResolver(
                     previousResolver
                 );
+            restoreSources?.();
             restoreContext?.();
         }
     }
@@ -92,13 +94,13 @@ export class JavaScriptGenerator {
         const semanticModel = options.semanticModel ?? this.semanticAnalyzer.analyze(ast);
         const generationContext = normalizeGenerationContext(options.generationContext ?? this.generationContext);
         const emittedCode =
-            userCode ?? this.emitProgram(ast, { semanticModel, generationContext });
+            userCode ?? this.emitProgram(ast, { semanticModel, generationContext, sources: options.sources });
 
         if (userCode != null) {
             this.assertProgram(ast);
         }
 
-        const { dependencies, library, endProgram } = buildProgramRuntime(generationContext);
+        const { dependencies, library, endProgram } = buildProgramRuntime(generationContext, { sources: options.sources });
         if (semanticModel.gui?.usage.requiresGui) {
             return assembleGuiJavaScript({ dependencies, library, userCode: emittedCode,
                 endProgram, gui: semanticModel.gui, runtimeContext: options.runtimeContext, generationContext });
@@ -129,7 +131,7 @@ export class JavaScriptGenerator {
                 this.assembleProgram(ast, userCode, { ...options, semanticModel, generationContext }),
             requiredCapabilities: semanticModel.gui?.usage.capabilities ?? Object.freeze([]),
             coveragePoints:
-                collectRuntimeCoveragePoints(ast)
+                collectRuntimeCoveragePoints(ast, { sources: options.sources })
         };
     }
 

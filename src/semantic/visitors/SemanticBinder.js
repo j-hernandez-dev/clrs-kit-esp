@@ -13,6 +13,9 @@ import {
     isDescendingForLoop
 } from "../../ast/statements/ForNode.js";
 import {
+    includePathProblem
+} from "../../ast/core/IncludeNode.js";
+import {
     SemanticScopeType
 } from "../SemanticScope.js";
 import {
@@ -32,6 +35,11 @@ import {
  *   funciones se recorren cuando termina su región exterior, de modo que ven
  *   el ámbito exterior completo, como un cierre. Un nombre que la función
  *   asigna es local en toda ella.
+ *
+ * En un programa enlazado (`context.linkage`) el ámbito global reúne los
+ * archivos, pero cada uno solo usa los nombres de los archivos que ve: los
+ * suyos y los de lo que incluye. Dos archivos que no se ven entre sí y
+ * declaran el mismo nombre global chocan en la inclusión que los reúne.
  */
 export class SemanticBinder extends ASTVisitor {
 
@@ -40,6 +48,9 @@ export class SemanticBinder extends ASTVisitor {
 
         this.context = context;
         this.region = null;
+        this.linkage = context.linkage ?? null;
+        // Archivo del código que se recorre; null fuera de un programa enlazado.
+        this.unit = null;
 
         this.registerHandlers({
             [NodeTypes.PROGRAM]:
@@ -103,6 +114,10 @@ export class SemanticBinder extends ASTVisitor {
         // conserva las referencias en el orden del código fuente.
         this.context.references.sort(
             (left, right) =>
+                this.compareUnits(
+                    left.node?.location,
+                    right.node?.location
+                ) ||
                 compareLocations(
                     left.node?.location,
                     right.node?.location
@@ -116,6 +131,125 @@ export class SemanticBinder extends ASTVisitor {
         this.context.recordScope(node);
 
         return node;
+    }
+
+    // Archivos ---------------------------------------------------------------
+
+    /** Los archivos se ordenan como se ejecutan. */
+    compareUnits(left, right) {
+        if (this.linkage == null) {
+            return 0;
+        }
+
+        return (
+            this.linkage.orderOf(left?.sourceId) -
+            this.linkage.orderOf(right?.sourceId)
+        );
+    }
+
+    withUnit(node, operation) {
+        const previous = this.unit;
+
+        this.unit = unitOf(node) ?? previous;
+
+        try {
+            return operation();
+        } finally {
+            this.unit = previous;
+        }
+    }
+
+    /**
+     * Archivo que declaró por primera vez un nombre global del usuario, con
+     * la clase de esa declaración.
+     */
+    userOrigin(symbol) {
+        const declaration = symbol?.declarations.find(
+            item => unitOf(item.node) != null
+        );
+
+        return declaration == null
+            ? null
+            : { unit: unitOf(declaration.node), kind: declaration.kind };
+    }
+
+    /**
+     * Un nombre global solo es visible desde los archivos que ven alguna de
+     * sus declaraciones. Los nombres locales pertenecen al archivo que se
+     * recorre, y los incorporados se ven desde todos.
+     */
+    isVisible(symbol, unit = this.unit) {
+        if (
+            this.linkage == null ||
+            unit == null ||
+            symbol == null ||
+            symbol.scope !== this.context.globalScope ||
+            symbol.hasKind(SemanticSymbolKind.BUILTIN) ||
+            symbol.hasKind(SemanticSymbolKind.GLOBAL)
+        ) {
+            return true;
+        }
+
+        return this.declaredInView(symbol, unit);
+    }
+
+    /** Alguna declaración del usuario está en un archivo que `unit` ve. */
+    declaredInView(symbol, unit) {
+        const visible = this.linkage.visibleFrom(unit);
+
+        return symbol.declarations.some(
+            declaration => visible.has(unitOf(declaration.node))
+        );
+    }
+
+    /**
+     * Un nombre global que ya declaró un archivo que `unit` no ve: los dos
+     * archivos chocan en la inclusión que los reúne.
+     */
+    checkCollision(existing, kind, node) {
+        const unit = unitOf(node);
+        const origin = this.userOrigin(existing);
+
+        if (
+            this.linkage == null ||
+            unit == null ||
+            origin == null ||
+            existing.scope !== this.context.globalScope ||
+            this.declaredInView(existing, unit)
+        ) {
+            return false;
+        }
+
+        const [earlier, later] = [
+            origin,
+            { unit, kind }
+        ].sort((left, right) =>
+            this.linkage.orderOf(left.unit) -
+            this.linkage.orderOf(right.unit)
+        );
+        const site = this.linkage.collisionSite(
+            earlier.unit,
+            later.unit
+        );
+
+        this.context.report(
+            SemanticError.includeCollision(
+                site?.include.path ?? node,
+                {
+                    name: existing.name,
+                    earlier: {
+                        ...earlier,
+                        name: this.linkage.sourceName(earlier.unit)
+                    },
+                    later: {
+                        ...later,
+                        name: this.linkage.sourceName(later.unit)
+                    }
+                }
+            )
+        );
+
+        return true;
     }
 
     // Regiones ---------------------------------------------------------------
@@ -153,14 +287,19 @@ export class SemanticBinder extends ASTVisitor {
     }
 
     classifyPendingRead(region, pending) {
-        const { node } = pending;
+        const { node, unit } = pending;
         const name = node.name;
-        const outer =
-            region.boundary.parent?.resolve(name) ??
-            null;
+        const outer = this.resolveVisible(
+            region.boundary.parent,
+            name,
+            unit
+        );
         const later = pending.chain
             .map(scope => scope.resolveOwn(name))
-            .find(symbol => symbol != null);
+            .find(symbol =>
+                symbol != null &&
+                this.isVisible(symbol, unit)
+            );
 
         if (later != null) {
             this.context.report(
@@ -178,9 +317,14 @@ export class SemanticBinder extends ASTVisitor {
         }
 
         const declarations =
-            region.declarations.get(name);
+            region.declarations.get(name)
+                ?.filter(declaration =>
+                    this.linkage == null ||
+                    unit == null ||
+                    this.linkage.visibleFrom(unit).has(declaration.unit)
+                );
 
-        if (declarations != null) {
+        if (declarations?.length > 0) {
             this.context.report(
                 SemanticError.outOfScope(
                     node,
@@ -206,11 +350,29 @@ export class SemanticBinder extends ASTVisitor {
         });
     }
 
+    /** Busca hacia afuera un nombre que `unit` pueda ver. */
+    resolveVisible(scope, name, unit) {
+        for (let current = scope; current != null; current = current.parent) {
+            const symbol = current.resolveOwn(name);
+
+            if (symbol != null) {
+                return this.isVisible(symbol, unit)
+                    ? symbol
+                    : null;
+            }
+        }
+
+        return null;
+    }
+
     // Declaraciones ---------------------------------------------------------
 
     visitStatements(statements) {
         this.declareFunctions(statements);
-        this.visitMany(statements ?? []);
+
+        for (const statement of statements ?? []) {
+            this.withUnit(statement, () => this.visit(statement));
+        }
     }
 
     /** Las funciones de un bloque son visibles en todo el bloque. */
@@ -227,10 +389,19 @@ export class SemanticBinder extends ASTVisitor {
             const existing =
                 this.context.currentScope.resolveOwn(name);
 
-            if (existing?.hasKind(SemanticSymbolKind.FUNCTION)) {
+            if (
+                existing != null &&
+                !this.checkCollision(
+                    existing,
+                    SemanticSymbolKind.FUNCTION,
+                    statement.identifier
+                ) &&
+                existing.hasKind(SemanticSymbolKind.FUNCTION)
+            ) {
                 this.context.report(
                     SemanticError.duplicateFunction(
-                        statement.identifier
+                        statement.identifier,
+                        this.previousDeclaration(existing, statement.identifier)
                     )
                 );
             }
@@ -250,7 +421,32 @@ export class SemanticBinder extends ASTVisitor {
         }
     }
 
+    /** Declaración anterior de una función cuando está en otro archivo. */
+    previousDeclaration(existing, identifier) {
+        const previous = existing.declarations.find(
+            item => item.kind === SemanticSymbolKind.FUNCTION
+        );
+        const unit = unitOf(previous?.node);
+
+        if (
+            this.linkage == null ||
+            unit == null ||
+            unit === unitOf(identifier)
+        ) {
+            return null;
+        }
+
+        return {
+            name: this.linkage.sourceName(unit),
+            line: previous.node.location.startLine
+        };
+    }
+
     bindFunctionBody({ node, scope }) {
+        this.withUnit(node, () => this.bindFunctionBodyInUnit({ node, scope }));
+    }
+
+    bindFunctionBodyInUnit({ node, scope }) {
         this.context.withScope(scope, () => {
             const functionScope =
                 this.context.createFunctionScope(node);
@@ -320,6 +516,19 @@ export class SemanticBinder extends ASTVisitor {
 
         this.mark(identifier);
 
+        if (visible == null) {
+            const existing =
+                this.context.currentScope.resolveOwn(name);
+
+            if (existing != null) {
+                this.checkCollision(
+                    existing,
+                    SemanticSymbolKind.VARIABLE,
+                    identifier
+                );
+            }
+        }
+
         if (visible != null) {
             symbol = visible.addDeclaration(
                 SemanticSymbolKind.VARIABLE,
@@ -337,7 +546,8 @@ export class SemanticBinder extends ASTVisitor {
 
             declarations.push({
                 scope: this.context.currentScope,
-                loop
+                loop,
+                unit: this.unit
             });
             this.region.declarations.set(name, declarations);
         }
@@ -353,7 +563,11 @@ export class SemanticBinder extends ASTVisitor {
         for (const scope of this.context.currentScope.chainToBoundary) {
             const symbol = scope.resolveOwn(name);
 
-            if (symbol != null && accepts(symbol)) {
+            if (
+                symbol != null &&
+                accepts(symbol) &&
+                this.isVisible(symbol)
+            ) {
                 return symbol;
             }
         }
@@ -375,6 +589,7 @@ export class SemanticBinder extends ASTVisitor {
 
         this.region.pendingReads.push({
             node: identifier,
+            unit: this.unit,
             extraNodes,
             scope: this.context.currentScope,
             chain: this.context.currentScope.chainToBoundary
@@ -393,10 +608,34 @@ export class SemanticBinder extends ASTVisitor {
 
     visitProgram(node) {
         this.mark(node);
+        this.validateIncludes(node.includes ?? []);
         this.runRegion(
             this.context.globalScope,
             node.statements ?? []
         );
+    }
+
+    /**
+     * La cabecera no declara nombres por sí misma: el enlazador agrega lo que
+     * cada archivo incluye. Aquí solo se comprueba la forma de cada ruta.
+     */
+    validateIncludes(includes) {
+        for (const include of includes) {
+            this.mark(include);
+            this.mark(include.path);
+
+            const path = include.path?.value;
+            const reason = includePathProblem(path);
+
+            if (reason != null) {
+                this.context.report(
+                    SemanticError.invalidIncludePath(
+                        include.path,
+                        { reason, path }
+                    )
+                );
+            }
+        }
     }
 
     /** Cuerpo de `si`, `sino si`, `sino` o `mientras`: abre un bloque. */
@@ -589,6 +828,10 @@ export class SemanticBinder extends ASTVisitor {
     visitLeaf(node) {
         this.mark(node);
     }
+}
+
+function unitOf(node) {
+    return node?.location?.sourceId ?? null;
 }
 
 function compareLocations(left, right) {

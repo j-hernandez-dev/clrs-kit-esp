@@ -21,6 +21,8 @@ export class SemanticModel {
         this.symbolByNode =
             context.symbolByNode;
         this.gui = context.gui;
+        // Programa enlazado del que proviene el modelo, o null.
+        this.linkage = context.linkage ?? null;
     }
 
     getScope(node) {

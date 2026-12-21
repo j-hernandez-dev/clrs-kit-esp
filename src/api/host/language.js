@@ -19,6 +19,15 @@ export {
     SemanticTokenService
 } from "../../language/intelligence/SemanticTokenService.js";
 export { RenameService } from "../../language/refactoring/RenameService.js";
+export { normalizeSourcePath, relativeSourcePath, sourceDirectory, sourcePathKey } from "../../language/linking/SourcePaths.js";
+export { linkProgram } from "../../language/linking/ProgramLinker.js";
+export {
+    canonicalSource,
+    createIncludeSpecifier,
+    includesSource,
+    resolveIncludedSource,
+    scanIncludeHeader
+} from "../../language/linking/IncludeHeader.js";
 export {
     getSemanticCallGraph,
     SemanticCallVertexKind

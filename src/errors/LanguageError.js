@@ -12,7 +12,8 @@ export class LanguageError extends Error {
      *   audience?: "user"|"developer",
      *   publicMessage?: string,
      *   technicalMessage?: string,
-     *   presented?: boolean
+     *   presented?: boolean,
+     *   sourceId?: string|null
      * }} [options]
      */
     constructor(
@@ -62,6 +63,20 @@ export class LanguageError extends Error {
                     options.presented ??
                     false,
                 writable: true
+            },
+            // Archivo de origen del error cuando el programa reúne varios.
+            sourceId: {
+                value:
+                    options.sourceId ??
+                    location?.sourceId ??
+                    null,
+                writable: true
+            },
+            // Cómo nombrar los archivos del programa al presentarlo:
+            // `{ rootSourceId, sourceName }`, o null.
+            sourceDisplay: {
+                value: null,
+                writable: true
             }
         });
     }
@@ -73,7 +88,12 @@ export class LanguageError extends Error {
             phase: this.phase,
             code: this.code,
             location: this.location,
-            diagnostics: this.diagnostics
+            diagnostics: this.diagnostics,
+            ...(
+                this.sourceId == null
+                    ? {}
+                    : { sourceId: this.sourceId }
+            )
         };
     }
 }

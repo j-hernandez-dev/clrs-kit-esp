@@ -1,3 +1,4 @@
+import { useHeightVariable } from "../hooks/useHeightVariable.js";
 import { describeExecutionStep } from "../execution/ExecutionTraceState.js";
 import { getDiagramPlaybackNavigation } from "../execution/DiagramPlaybackNavigation.js";
 
@@ -23,6 +24,7 @@ export default function ExecutionToolbar({
     onNext,
     onLatest
 }) {
+    const toolbarRef = useHeightVariable("--diagram-execution-height");
     const navigation = getDiagramPlaybackNavigation(
         trace.steps.length,
         stepIndex
@@ -41,12 +43,12 @@ export default function ExecutionToolbar({
         trace.status === "running";
     const showsLatestStep =
         stepIndex === trace.steps.length - 1;
-    const stepDescription = describeExecutionStep(
+    const describedStep =
         showsLatestStep &&
         trace.presentationState
             ? trace.presentationState
-            : trace.steps[stepIndex]
-    );
+            : trace.steps[stepIndex];
+    const stepDescription = describeExecutionStep(describedStep);
     const executionAction =
         isRunning ? onStopCode : onRunCode;
     const executionLabel =
@@ -56,6 +58,7 @@ export default function ExecutionToolbar({
 
     return (
         <div
+            ref={toolbarRef}
             className={
                 "diagram-execution-toolbar " +
                 `execution-status-${trace.status}`
@@ -131,7 +134,11 @@ export default function ExecutionToolbar({
                 </select>
             </div>
 
-            {stepDescription && <span className="execution-flow-description" role="status">{stepDescription}</span>}
+            {stepDescription && (
+                <span className="execution-flow-description" role="status" title={describedStep.sourceName}>
+                    {stepDescription}
+                </span>
+            )}
         </div>
     );
 }

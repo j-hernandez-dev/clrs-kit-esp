@@ -4,6 +4,7 @@ import { documentAnalysisCancelled } from "../../language/analysis/DocumentAnaly
 import { DiagramModelProjector } from "../model/DiagramModelProjector.js";
 import { createDiagramModelPacket, freezeDiagramModel } from "../model/DiagramModelPacket.js";
 import { shiftSourceLocation } from "../model/DiagramLocations.js";
+import { projectDiagramIncludes } from "./DiagramIncludesProjection.js";
 
 /** Une un documento/scope del Host con su única proyección por revisión. */
 export class DiagramDocumentProjection {
@@ -27,20 +28,26 @@ export class DiagramDocumentProjection {
             (session.version ?? null) === documentVersion &&
             (session.isWholeDocument?.() === true) === wholeDocument && equalOrigin(session.getSourceOrigin(), sourceOrigin);
         if (!current()) { throw documentAnalysisCancelled(); }
-        if (previous && previous.rawDocument === rawDocument && previous.documentVersion === documentVersion &&
+        // El análisis también cambia, con el mismo texto, cuando cambia un
+        // archivo incluido: la captura vale mientras valga su análisis.
+        const snapshot = wholeDocument && rawDocument && this.documentAnalysisService
+            ? this.documentAnalysisService.analyzeDocument(rawDocument) : null;
+        if (previous && previous.snapshot === snapshot &&
+            previous.rawDocument === rawDocument && previous.documentVersion === documentVersion &&
             previous.wholeDocument === wholeDocument && previous.sourceCode === sourceCode && equalOrigin(previous.sourceOrigin, sourceOrigin)) {
             return previous;
         }
 
         let ast, syntaxErrors, semanticDiagnostics;
-        if (wholeDocument && rawDocument && this.documentAnalysisService) {
-            const snapshot = this.documentAnalysisService.analyzeDocument(rawDocument);
+        if (snapshot != null) {
             if (snapshot.version !== documentVersion || snapshot.sourceCode !== sourceCode || !current()) {
                 throw documentAnalysisCancelled();
             }
             ast = snapshot.ast;
-            syntaxErrors = snapshot.diagnostics.filter(diagnostic => diagnostic.phase !== "semantic");
-            semanticDiagnostics = snapshot.diagnostics.filter(diagnostic => diagnostic.phase === "semantic");
+            // Los errores de inclusión, como los semánticos, no impiden dibujar
+            // el documento: se muestran junto al diagrama.
+            syntaxErrors = snapshot.diagnostics.filter(diagnostic => !isProgramDiagnostic(diagnostic));
+            semanticDiagnostics = snapshot.diagnostics.filter(isProgramDiagnostic);
         } else {
             const analyze = () => this.parseFragment(sourceCode);
             const syntax = this.#measure("diagram.fragment.syntax", analyze);
@@ -67,11 +74,13 @@ export class DiagramDocumentProjection {
             status: model == null ? "error" : empty ? "idle" : "ready",
             model: model == null ? null : createDiagramModelPacket(model),
             // Las ubicaciones que cruzan el canal ya son absolutas, igual que las de las figuras.
-            errors: errors.map(error => ({ ...error, location: shiftSourceLocation(error.location, sourceOrigin) })),
-            semanticDiagnostics
+            errors: errors.map(error => toDiagramDiagnostic(error, shiftSourceLocation(error.location, sourceOrigin))),
+            semanticDiagnostics: semanticDiagnostics.map(diagnostic =>
+                toDiagramDiagnostic(diagnostic, plainLocation(diagnostic.location)))
         });
         const capture = Object.freeze({ rawDocument, documentVersion, sourceCode, sourceOrigin, wholeDocument,
-            ast, syntaxErrors: Object.freeze([...syntaxErrors]), model, presentation });
+            ast, syntaxErrors: Object.freeze([...syntaxErrors]), model, presentation, snapshot,
+            includes: projectDiagramIncludes(snapshot, sourceCode) });
         this.#captures.set(session, capture);
         return capture;
     }
@@ -80,6 +89,37 @@ export class DiagramDocumentProjection {
         return typeof this.performanceMonitor?.measure === "function"
             ? this.performanceMonitor.measure(stage, operation) : operation();
     }
+}
+
+/**
+ * Solo los campos del protocolo de la vista: los datos de una corrección,
+ * las ubicaciones relacionadas o el archivo de origen no cruzan el canal.
+ */
+function toDiagramDiagnostic(diagnostic, location) {
+    return {
+        code: diagnostic.code,
+        message: diagnostic.message,
+        phase: diagnostic.phase,
+        severity: diagnostic.severity,
+        location
+    };
+}
+
+function isProgramDiagnostic({ phase }) {
+    return phase === "semantic" || phase === "link";
+}
+
+function plainLocation(location) {
+    if (location?.startLine == null) {
+        return null;
+    }
+
+    return {
+        startLine: location.startLine,
+        startColumn: location.startColumn,
+        endLine: location.endLine ?? location.startLine,
+        endColumn: location.endColumn ?? location.startColumn
+    };
 }
 
 function equalOrigin(left, right) {

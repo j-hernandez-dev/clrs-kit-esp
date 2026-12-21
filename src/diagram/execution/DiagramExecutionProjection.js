@@ -20,6 +20,13 @@ const PASS_THROUGH_NODE_TYPES = new Set([
 ]);
 const IMMUTABLE_INDEXES = new WeakMap();
 
+/**
+ * Clase de un paso que ocurre en un archivo incluido. No tiene nodo propio en
+ * este diagrama: conserva el de la llamada que llevó la ejecución hasta ahí, o
+ * ninguno si es código global del archivo incluido.
+ */
+export const INCLUDED_FILE_STEP = "included-file";
+
 // La navegación sigue prefiriendo la declaración. La secuencia visual,
 // en cambio, resuelve primero la identidad estructural normalizada.
 export function findDiagramExecutionNode(
@@ -68,6 +75,9 @@ export function findDiagramExecutionNode(
  * Deriva la única secuencia que consume el diagramador. No modifica la
  * traza del runtime: agrega exclusivamente pasos estructurales existentes en
  * el modelo y deja en cada paso la transición entrante que lo hizo alcanzable.
+ *
+ * Los pasos de archivos incluidos también cuentan: mientras duran, el nodo
+ * activo es la llamada de este archivo.
  */
 export function createDiagramPlaybackTrace(
     diagram,
@@ -86,6 +96,9 @@ export function createDiagramPlaybackTrace(
     const lastByContextAndScope = new Map();
     const lastByScope = new Map();
     const framesByContext = new Map();
+    // Último nodo global de cada contexto. Los archivos incluidos se ejecutan
+    // antes que este: mientras no haya ninguno, llama el código de otro archivo.
+    const globalNodeByContext = new Map();
     let nextSyntheticFrameId =
         rawSteps.reduce(
             (maximum, step) => Math.max(
@@ -223,6 +236,46 @@ export function createDiagramPlaybackTrace(
         }
 
         return visualStep;
+    };
+
+    const appendIncludedStep = (
+        rawStep,
+        contextId,
+        frame,
+        callingNodeId
+    ) => {
+        visualSteps.push({
+            index: visualSteps.length,
+            location: null,
+            ...(rawStep.sourceName == null
+                ? {}
+                : { sourceName: rawStep.sourceName }),
+            ...(rawStep.flow
+                ? { flow: { ...rawStep.flow } }
+                : {}),
+            presentation: {
+                kind: INCLUDED_FILE_STEP,
+                nodeId: callingNodeId,
+                contextId,
+                ...(frame?.id != null
+                    ? { frameId: frame.id }
+                    : {}),
+                ...(frame?.parentFrameId != null
+                    ? {
+                        parentFrameId:
+                            frame.parentFrameId
+                    }
+                    : {}),
+                originIndex:
+                    Number.isInteger(rawStep.index)
+                        ? rawStep.index
+                        : null,
+                incomingTransition: {
+                    kind: "none",
+                    edgeIds: []
+                }
+            }
+        });
     };
 
     const appendPath = (
@@ -414,12 +467,49 @@ export function createDiagramPlaybackTrace(
         });
     }
 
+    // Nodo de este archivo desde el que se entra a una función incluida. Es
+    // null si la llama el código global de otro archivo, y undefined si el
+    // filtro del diagrama oculta a quien la llama: sus pasos no se cuentan,
+    // igual que los de cualquier función oculta.
+    const findCallingNodeId = (contextId, parentFrame) => {
+        if (parentFrame?.included) {
+            return parentFrame.callingNodeId;
+        }
+        if (parentFrame) {
+            return lastByContextAndScope.get(
+                contextScopeKey(
+                    contextId,
+                    parentFrame.scopeId,
+                    parentFrame.id
+                )
+            );
+        }
+        if (!globalEntry) {
+            return undefined;
+        }
+
+        return globalNodeByContext.get(
+            globalNodeByContext.has(contextId)
+                ? contextId
+                : 0
+        ) ?? null;
+    };
+
+    // Nodo de un paso que ya ocurre dentro de un archivo incluido.
+    const includedNodeId = frame => frame
+        ? frame.callingNodeId
+        : globalEntry
+            ? null
+            : undefined;
+
     for (const rawStep of rawSteps) {
         const flowKind = rawStep?.flow?.kind;
+        const included = isIncludedFileStep(rawStep);
 
         if (STATE_FLOW_KINDS.has(flowKind)) {
-            const stateNode =
-                findDiagramExecutionNode(
+            const stateNode = included
+                ? null
+                : findDiagramExecutionNode(
                     diagram,
                     rawStep
                 );
@@ -428,10 +518,19 @@ export function createDiagramPlaybackTrace(
                 activeContextId,
                 framesByContext
             );
+            const callingNodeId = included
+                ? includedNodeId(resolveActiveFrame(
+                    framesByContext.get(contextId),
+                    rawStep.flow.frameId
+                ))
+                : undefined;
             presentationState = {
                 flow: { ...rawStep.flow },
-                nodeId: stateNode?.id ?? null,
+                nodeId: callingNodeId ?? stateNode?.id ?? null,
                 contextId,
+                ...(callingNodeId === undefined
+                    ? {}
+                    : { included: true }),
                 ...(rawStep.flow.frameId != null
                     ? {
                         frameId:
@@ -462,7 +561,13 @@ export function createDiagramPlaybackTrace(
                 stack,
                 rawStep.flow.parentFrameId
             );
+            const callingNodeId = included
+                ? findCallingNodeId(contextId, parentFrame)
+                : undefined;
             const frame = {
+                ...(included
+                    ? { included, callingNodeId }
+                    : {}),
                 id:
                     rawStep.flow.frameId ??
                     nextSyntheticFrameId++,
@@ -477,7 +582,16 @@ export function createDiagramPlaybackTrace(
 
             activeContextId = contextId;
             stack.push(frame);
-            if (entry) {
+            if (included) {
+                if (callingNodeId !== undefined) {
+                    appendIncludedStep(
+                        rawStep,
+                        contextId,
+                        frame,
+                        callingNodeId
+                    );
+                }
+            } else if (entry) {
                 append({
                     node: entry,
                     rawStep,
@@ -556,11 +670,13 @@ export function createDiagramPlaybackTrace(
             continue;
         }
 
-        const node = findDiagramExecutionNode(
-            diagram,
-            rawStep
-        );
-        if (!node) {
+        const node = included
+            ? null
+            : findDiagramExecutionNode(
+                diagram,
+                rawStep
+            );
+        if (!node && !included) {
             continue;
         }
 
@@ -575,12 +691,33 @@ export function createDiagramPlaybackTrace(
             rawStep?.flow?.frameId
         );
 
-        appendObservedNode(
+        if (included) {
+            const callingNodeId = includedNodeId(frame);
+
+            if (callingNodeId !== undefined) {
+                appendIncludedStep(
+                    rawStep,
+                    contextId,
+                    frame,
+                    callingNodeId
+                );
+            }
+            continue;
+        }
+
+        const visualStep = appendObservedNode(
             node,
             rawStep,
             contextId,
             frame
         );
+
+        if (!frame && visualStep) {
+            globalNodeByContext.set(
+                contextId,
+                visualStep.presentation.nodeId
+            );
+        }
     }
 
     if (
@@ -687,7 +824,10 @@ export function projectDiagramExecutionEdges(
     const activeNode = showsLiveState
         ? presentationState.flow.kind === "idle"
             ? null
-            : topology?.byId.get(presentationState.nodeId) ?? sequenceActiveNode
+            : topology?.byId.get(presentationState.nodeId) ??
+                (presentationState.included === true
+                    ? null
+                    : sequenceActiveNode)
         : sequenceActiveNode;
 
     if (
@@ -724,6 +864,11 @@ export function projectDiagramExecutionEdges(
                 ? null
                 : activeNode?.id ?? null
     };
+}
+
+function isIncludedFileStep(step) {
+    return step?.sourceName != null ||
+        step?.location?.sourceIndex != null;
 }
 
 function executionIndex(diagram) {

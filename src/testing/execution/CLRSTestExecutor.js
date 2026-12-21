@@ -75,7 +75,9 @@ export class CLRSTestExecutor {
             .analyze({
                 key: normalized.sourceUri ?? normalized.suite.programPath,
                 version: normalized.sourceVersion,
-                sourceCode: normalized.sourceCode
+                sourceCode: normalized.sourceCode,
+                // Las rutas de `incluir` parten de la carpeta del programa.
+                sourcePath: normalized.suite.programPath
             });
 
         if (!analysis.ok || analysis.ast == null) {
@@ -105,9 +107,12 @@ export class CLRSTestExecutor {
             const prepared = await prepareCLRSTestRuntime(
                 this.runtimePreparation, analysis.semanticModel, normalized.signal);
             processOptions = prepared.processOptions;
+            // Un programa con cabecera se genera completo, con sus archivos
+            // incluidos y la tabla que nombra cada archivo en los errores.
             const generation = this.javaScriptGenerator
-                .generate(analysis.ast, {
+                .generate(analysis.linked?.ast ?? analysis.ast, {
                     ...(prepared.runtimeContext ? { runtimeContext: prepared.runtimeContext } : {}),
+                    ...(analysis.linked == null ? {} : { sources: analysis.linked.runtimeSources }),
                     semanticModel:
                         analysis.semanticModel
                 });

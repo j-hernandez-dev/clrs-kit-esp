@@ -1,0 +1,6 @@
+// Dependencia común de las dos formas: se carga una sola vez.
+cargas = 0
+escribir "contador"
+
+Siguiente(valor)
+    retornar valor + 1

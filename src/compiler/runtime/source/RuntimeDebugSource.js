@@ -59,7 +59,13 @@ function terminateRuntimeDebug_${programKey}() {
 `;
 }
 
-export function buildRuntimeDebugger(programKey) {
+/**
+ * En un programa de varios archivos, cada breakpoint indica además su
+ * archivo (`sourceIndex`, ausente en el archivo principal) y solo se detiene
+ * en las ubicaciones de ese archivo. Un programa de un solo archivo conserva
+ * el depurador original.
+ */
+export function buildRuntimeDebugger(programKey, { multiFile = false } = {}) {
     return `function normalizeRuntimeDebugBreakpoints_${programKey}(value) {
     if (!Array.isArray(value)) {
         return [];
@@ -97,7 +103,10 @@ export function buildRuntimeDebugger(programKey) {
             hitCondition: candidate?.hitCondition ?? null,
             logSegments: Array.isArray(candidate?.logSegments)
                 ? candidate.logSegments
-                : null
+                : null${multiFile ? `,
+            sourceIndex: Number.isInteger(candidate?.sourceIndex) && candidate.sourceIndex >= 0
+                ? candidate.sourceIndex
+                : null` : ""}
         });
     }
 
@@ -152,7 +161,8 @@ function runtimeDebugBreakpointFingerprint_${programKey}(
         column: breakpoint.column,
         condition: breakpoint.condition,
         hitCondition: breakpoint.hitCondition,
-        logSegments: breakpoint.logSegments
+        logSegments: breakpoint.logSegments${multiFile ? `,
+        sourceIndex: breakpoint.sourceIndex` : ""}
     });
 }
 
@@ -507,7 +517,8 @@ function renderRuntimeLogpoint_${programKey}(
 
 function inspectRuntimeDebugBreakpoints_${programKey}(location) {
     const matching = runtimeDebugBreakpoints_${programKey}
-        .filter(breakpoint => breakpoint.line === location.startLine);
+        .filter(breakpoint => breakpoint.line === location.startLine${multiFile ? ` &&
+            breakpoint.sourceIndex === (location.sourceIndex ?? null)` : ""});
     const result = {
         breakpointIds: [],
         text: null

@@ -87,10 +87,14 @@ export class CLRSCodeLensProvider {
             this.documentAnalysisService != null
         ) {
             try {
-                return this
+                // Solo las líneas de este documento, no las de sus incluidos.
+                const snapshot = this
                     .documentAnalysisService
-                    .analyzeDocument(document)
-                    .getCostAnalysisResult();
+                    .analyzeDocument(document);
+
+                return typeof snapshot.getDocumentCostAnalysisResult === "function"
+                    ? snapshot.getDocumentCostAnalysisResult()
+                    : snapshot.getCostAnalysisResult();
             } catch (error) {
                 return failedAnalysis(error);
             }
@@ -99,7 +103,11 @@ export class CLRSCodeLensProvider {
         return this.analyzeCostUseCase
             .execute({
                 sourceCode:
-                    document.getText()
+                    document.getText(),
+                sourcePath:
+                    document.uri?.scheme === "file"
+                        ? document.uri.fsPath
+                        : null
             });
     }
 

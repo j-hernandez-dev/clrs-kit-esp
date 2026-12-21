@@ -1,0 +1,86 @@
+/**
+ * Estado y textos del panel «Archivos incluidos», sin React.
+ *
+ * El panel está abierto a la izquierda, plegado como una pastilla en su
+ * esquina inferior, o no existe: un fragmento no tiene cabecera propia.
+ */
+
+/** Ancho del panel abierto y espacio que ocupa la pastilla, en píxeles. */
+export const INCLUDES_PANEL_WIDTH = 280;
+export const INCLUDES_PILL_WIDTH = 184;
+
+/** Desde este ancho hacia abajo no caben los dos paneles laterales. */
+export const NARROW_LAYOUT_QUERY = "(max-width: 760px)";
+
+const SIDE_MARGIN = 18;
+const SIDE_GAP = 12;
+
+const INITIAL_PANEL_STATE = Object.freeze({
+    open: false,
+    /** La primera lista recibida decide cómo empieza; después, la persona. */
+    decided: false
+});
+
+export function createIncludesPanelState() {
+    return INITIAL_PANEL_STATE;
+}
+
+/** Empieza abierto si hay algo que mostrar y no tapa el diagrama. */
+export function receiveIncludes(state, { editable, count, narrow }) {
+    return state.decided || !editable
+        ? state
+        : Object.freeze({ open: count > 0 && !narrow, decided: true });
+}
+
+export function setIncludesPanelOpen(state, open) {
+    return state.open === open && state.decided
+        ? state
+        : Object.freeze({ open, decided: true });
+}
+
+/** @returns {"none"|"open"|"collapsed"} */
+export function getIncludesPanelMode({ editable }, state) {
+    if (!editable) {
+        return "none";
+    }
+
+    return state.open ? "open" : "collapsed";
+}
+
+/** Franja izquierda del lienzo que tapa el panel abierto. */
+export function getCanvasLeftInset(mode, narrow) {
+    return mode === "open" && !narrow
+        ? SIDE_MARGIN + INCLUDES_PANEL_WIDTH + SIDE_GAP
+        : 0;
+}
+
+/** Cuánto se mueven la leyenda y los diagnósticos, que comparten la esquina. */
+export function getCornerOffset(mode, narrow) {
+    if (mode === "none" || narrow) {
+        return 0;
+    }
+
+    return SIDE_GAP + (mode === "open" ? INCLUDES_PANEL_WIDTH : INCLUDES_PILL_WIDTH);
+}
+
+/** Un archivo sin problemas no lleva indicador. */
+export function describeIncludeStatus({ status, message }) {
+    switch (status) {
+        case "missing":
+            return { kind: "error", label: "No existe", detail: message ?? "No se encontró el archivo." };
+        case "error":
+            return { kind: "error", label: "Con errores", detail: message ?? "El archivo tiene errores." };
+        case "unchecked":
+            return {
+                kind: "muted",
+                label: "Sin revisar",
+                detail: "Se revisará cuando este archivo no tenga errores de sintaxis."
+            };
+        default:
+            return null;
+    }
+}
+
+export function hasIncludeProblems(includes) {
+    return includes.some(include => describeIncludeStatus(include)?.kind === "error");
+}

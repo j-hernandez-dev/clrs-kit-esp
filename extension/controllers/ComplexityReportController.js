@@ -201,7 +201,14 @@ export class ComplexityReportController {
                 if (!isCurrent()) { return false; }
                 if (!result.ok) { return postError(result.errors[0]); }
 
-                const report = this.reportBuilder.build(result.value, document.metadata());
+                const linked = snapshot.linked ?? null;
+                const report = this.reportBuilder.build(result.value, {
+                    ...document.metadata(),
+                    ...(linked == null ? {} : {
+                        rootSourceId: linked.rootId,
+                        sourceName: sourceId => linked.sourceName(sourceId)
+                    })
+                });
                 if (!isCurrent()) { return false; }
                 const posted = panel.postMessage({
                     type: "complexity-report",

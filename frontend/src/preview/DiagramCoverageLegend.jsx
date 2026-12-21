@@ -1,10 +1,15 @@
+import { useHeightVariable } from "../hooks/useHeightVariable.js";
+
 export default function DiagramCoverageLegend({
     coverage
 }) {
-    if (coverage == null) {
-        return null;
-    }
+    return coverage == null
+        ? null
+        : <CoverageLegend coverage={coverage} />;
+}
 
+function CoverageLegend({ coverage }) {
+    const legendRef = useHeightVariable("--diagram-legend-height");
     const total = coverage.summary.totalPoints;
     const covered =
         coverage.summary.coveredPoints;
@@ -16,6 +21,7 @@ export default function DiagramCoverageLegend({
 
     return (
         <aside
+            ref={legendRef}
             className="diagram-coverage-legend"
             aria-label="Cobertura de pruebas del diagrama"
         >

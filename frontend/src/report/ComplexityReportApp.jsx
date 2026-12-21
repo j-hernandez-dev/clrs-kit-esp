@@ -166,7 +166,9 @@ export default function ComplexityReportApp() {
                                 key={item.id}
                                 value={item.id}
                             >
-                                {item.signature}
+                                {item.file
+                                    ? `${item.signature} — ${item.file}`
+                                    : item.signature}
                             </option>
                         )
                     )}
@@ -187,6 +189,11 @@ export default function ComplexityReportApp() {
                             }
                         >
                             <span>{item.name}</span>
+                            {item.file && (
+                                <small className="function-file">
+                                    {item.file}
+                                </small>
+                            )}
                             <i className={item.status}>
                                 {statusLabel(
                                     item.status
@@ -230,6 +237,11 @@ export default function ComplexityReportApp() {
                                 <h1>
                                     {selected.signature}
                                 </h1>
+                                {selected.file && (
+                                    <p className="function-file">
+                                        Declarada en {selected.file}
+                                    </p>
+                                )}
                                 <p>
                                     Comparación separada del mejor y peor caso para la versión {report.document.version ?? "actual"} del documento.
                                 </p>

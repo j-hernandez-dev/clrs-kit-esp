@@ -27,8 +27,9 @@ la asistencia de IA y procede de la implementación y las pruebas de CLRS Kit.
 - Los identificadores comienzan con una letra ASCII o `_` y continúan con
   letras ASCII, dígitos o `_`. Los nombres distinguen mayúsculas de minúsculas.
 - Las palabras de control y E/S son minúsculas: `si`, `sino`, `mientras`,
-  `para`, `hasta`, `bajahasta`, `paso`, `retornar`, `leer`, `escribir`, `y`,
-  `o`, `no`. Son reservadas: no las uses como nombres de variables.
+  `para`, `hasta`, `bajahasta`, `paso`, `retornar`, `leer`, `escribir`,
+  `incluir`, `y`, `o`, `no`. Son reservadas: no las uses como nombres de
+  variables.
 - Los literales lógicos y nulo son exactamente `VERDAD`, `FALSO` y `NULO`.
 - Las funciones estándar y GUI usan sus nombres públicos en PascalCase, con
   palabras completas (`Longitud`, `CrearArchivo`, `EsNumero`); las únicas
@@ -202,6 +203,38 @@ CLRS también permite instrucciones globales. Conserva la organización elegida
 por el programa existente y no introduzcas `Principal` si no hace falta para
 la corrección solicitada.
 
+## Inclusión de archivos
+
+`incluir` permite usar las funciones y variables globales de otro archivo
+`.clrs`. Va en la cabecera, una por línea y antes de cualquier otra
+instrucción; sólo puede haber comentarios y líneas vacías entre ellas. Nunca
+la escribas dentro de una función o un bloque, ni después de otra instrucción.
+
+```clrs
+incluir "./lib/figuras.clrs"
+incluir "../comun/texto.clrs"
+
+Principal()
+    escribir AreaRectangulo(4, 3)
+```
+
+- La ruta es una cadena que termina en `.clrs` y usa `/`, también en Windows.
+  Empieza con `./` (la carpeta de este archivo), `../` (la superior) o `/` (la
+  raíz de su unidad). No son válidas `figuras.clrs` sin `./`, `D:/lib/x.clrs`
+  ni rutas con `\`.
+- Los archivos incluidos se ejecutan completos antes que éste, una sola vez,
+  también su `Principal`. En todo el programa sólo puede haber un `Principal`:
+  no lo declares en un archivo pensado para ser incluido.
+- Un archivo usa los nombres de los archivos que incluye y los que éstos
+  incluyen. Un archivo incluido no puede usar los nombres del que lo incluye:
+  pásale los datos como parámetros.
+- No repitas un archivo en la misma cabecera ni formes ciclos. Si dos archivos
+  se necesitan mutuamente, mueve lo común a un tercero.
+- No declares en dos archivos del programa una función con el mismo nombre. Dos
+  archivos que no se incluyen entre sí tampoco pueden compartir el nombre de
+  una variable global.
+- No inventes archivos: incluye sólo los que existan o los que se te pida crear.
+
 ## Biblioteca estándar
 
 Usa solamente nombres y cantidades de argumentos documentados. Funciones
@@ -329,8 +362,9 @@ var              let               const
 { }              ;                 :=                <-
 ```
 
-Tampoco uses imports, clases, tipos, promesas, `async`/`await`, APIs de Node.js
-ni nombres `Gtk.*` dentro del código CLRS.
+Tampoco uses `import`, `require` ni `#include` (para usar otro archivo existe
+`incluir`), clases, tipos, promesas, `async`/`await`, APIs de Node.js ni nombres
+`Gtk.*` dentro del código CLRS.
 
 ## Ejemplo completo válido
 

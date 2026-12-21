@@ -1,4 +1,5 @@
 import { DEFAULT_GENERATION_CONTEXT } from "../GenerationContext.js";
+import { RuntimeSourceTable } from "./RuntimeSourceTable.js";
 
 /**
  * Emite puntos de seguimiento que enlazan la ejecución de JavaScript con
@@ -15,6 +16,24 @@ export class RuntimeLocationInstrumentation {
         this.markerName =
             options.markerName ??
             `setRuntimeLocation_${programKey}`;
+        this.sources = new RuntimeSourceTable(options.sources);
+    }
+
+    /**
+     * Tabla de archivos de un programa enlazado. Las ubicaciones de los
+     * archivos incluidos llevan su índice; las del archivo principal no.
+     *
+     * @param {{ rootId: string, ids: ReadonlyArray<string> }|null} sources
+     * @returns {() => void} restaura la tabla anterior
+     */
+    setSources(sources) {
+        const previous = this.sources;
+
+        this.sources = new RuntimeSourceTable(sources);
+
+        return () => {
+            this.sources = previous;
+        };
     }
 
     /**
@@ -51,6 +70,8 @@ export class RuntimeLocationInstrumentation {
             return "";
         }
 
+        const sourceIndex = this.sources.indexOf(location);
+
         return (
             `${this.markerName}(` +
             `${normalized.startLine}, ` +
@@ -58,9 +79,11 @@ export class RuntimeLocationInstrumentation {
             `${normalized.endLine}, ` +
             `${normalized.endColumn}` +
             (
-                options.debug === false
-                    ? ", false"
-                    : ""
+                sourceIndex != null
+                    ? `, ${options.debug === false ? "false" : "true"}, ${sourceIndex}`
+                    : options.debug === false
+                        ? ", false"
+                        : ""
             ) +
             ")"
         );

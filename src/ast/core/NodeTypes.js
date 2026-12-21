@@ -14,6 +14,7 @@ export const NodeTypes = Object.freeze({
      */
     PROGRAM: "Program",
     BLOCK: "Block",
+    INCLUDE: "Include",
 
     /**
      * =========================

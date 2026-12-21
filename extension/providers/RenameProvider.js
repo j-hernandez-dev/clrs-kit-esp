@@ -110,6 +110,12 @@ export class CLRSRenameProvider {
                 );
             }
 
+            // Aviso breve, sin interrumpir: los archivos que incluyen a este
+            // no se editaron.
+            if (plan.notice) {
+                this.vscode.window?.setStatusBarMessage?.(plan.notice, 8000);
+            }
+
             return workspaceEdit;
         } catch (error) {
             return this.handleError(error);

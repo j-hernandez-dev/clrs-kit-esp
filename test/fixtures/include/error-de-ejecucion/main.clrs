@@ -1,0 +1,4 @@
+incluir "./lib/util.clrs"
+
+escribir "antes"
+escribir Contar(0)

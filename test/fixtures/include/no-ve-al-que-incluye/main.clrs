@@ -1,0 +1,6 @@
+incluir "./util.clrs"
+
+Propia()
+    retornar 1
+
+escribir Usa()

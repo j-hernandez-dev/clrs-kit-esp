@@ -1,0 +1,4 @@
+incluir "./util.clrs"
+
+Uno()
+    retornar 1

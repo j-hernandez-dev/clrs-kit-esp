@@ -82,6 +82,7 @@ export function createVSCodeWebviewPanel(vscode, loadWebviewHtml, {
             return { dispose: () => onDispose.delete(listener) };
         },
         reveal() { if (!closed) { panel.reveal(panel.viewColumn, true); } },
+        setTitle(value) { if (!closed) { panel.title = value; } },
         dispose() { if (!closed) { close(); panel.dispose(); } }
     });
     return currentPort;

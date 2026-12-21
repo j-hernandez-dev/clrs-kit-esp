@@ -16,7 +16,7 @@ su implementación, está fijada en la
 
 ## Compilación, transpilación y ejecución
 
-[`CompilationService`](../../src/compiler/services/CompilationService.js) es la fachada principal:
+[`CompilationService`](../../src/compiler/services/CompilationService.js) es la fachada principal. Extiende [`ProgramCompilationService`](../../src/compiler/services/ProgramCompilationService.js), que compila y ejecuta sin el análisis de costo y es la que usa la CLI:
 
 ```mermaid
 sequenceDiagram
@@ -53,6 +53,7 @@ sequenceDiagram
 | `NodeProgramRunner.js` | Lanza el hijo Node.js con argumentos separados y adapta el resultado a la terminal. |
 | `RuntimeLocationInstrumentation.js` | Mapea errores JavaScript a ubicaciones CLRS. |
 | `RuntimeStateInstrumentation.js` | Captura estado para trazas y DAP. |
+| `RuntimeSourceTable.js` | Índice de cada archivo incluido; lo comparten las instrumentaciones de ubicación, estado y cobertura. |
 | `ProgramRuntimeSource.js` | Ensambla código autónomo: biblioteca estándar, arreglos, entrada, estado, cobertura, traza y depuración. `StandartLibrary.js` conserva la fachada histórica. |
 
 Las exportaciones permanentes solicitadas por **Generar código JavaScript** se
@@ -93,6 +94,16 @@ host.
 `JavaScriptExpressionVisitor` transpila recursivamente cada `ArrayExpression` a un literal JavaScript equivalente. Esto permite usar arreglos vacíos, valores anidados y expresiones en asignaciones, argumentos, retornos y llamadas de biblioteca sin introducir una ruta de ejecución especial. Cada evaluación materializa las colecciones internas como arreglos independientes y conserva la instrumentación de ubicación, estado y cobertura del código CLRS original.
 
 El Webview consume el modelo de diagrama del Host; no necesita una fachada propia de parsing. `src/compiler/Pipeline.js` se conserva para los consumidores internos que aún usan su contrato histórico. Las nuevas capacidades deben preferir `LanguageFrontend` y `CompilationService`.
+
+### Programas de varios archivos
+
+`prepareSource(sourceCode, sourcePath)` analiza el archivo solo si no tiene cabecera. Si [incluye otros](frontend.md#inclusión-de-archivos), los enlaza con el `sourceResolver` del servicio y devuelve el AST combinado, su modelo semántico y la tabla de archivos (`LinkedProgram.runtimeSources`). La ruta del archivo es obligatoria en ese caso, porque las inclusiones parten de su carpeta.
+
+El resultado es un solo JavaScript, también en **Generar código JavaScript**. El código de cada archivo aparece en orden de ejecución. `Principal` se ejecuta en el lugar de su declaración, como en un programa de un solo archivo, y termina antes de que comience el archivo siguiente.
+
+Las ubicaciones de los archivos incluidos llevan `sourceIndex`, su posición en la tabla; las del archivo principal no lo llevan. La tabla sólo contiene nombres relativos al archivo principal, nunca rutas absolutas, porque el JavaScript puede distribuirse. El código generado para un programa de un solo archivo no cambia.
+
+Un error de ejecución en un archivo incluido se presenta como «Archivo lib/util.clrs, línea 3, columna 29». La cobertura sólo instrumenta el archivo principal.
 
 ### Presentación de terminal y tiempo de ejecución
 

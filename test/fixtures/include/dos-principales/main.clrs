@@ -1,0 +1,4 @@
+incluir "./otro.clrs"
+
+Principal()
+    escribir "main"

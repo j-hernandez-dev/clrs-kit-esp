@@ -58,9 +58,11 @@ export function parserCode(tokens) {
  * @param {any} ast
  * @param {string} absolutePath
  * @param {boolean} runProgram
+ * @param {{ semanticModel?: any, sources?: any }} [prepared]
+ * modelo y tabla de archivos de un programa enlazado
  * @returns {Promise<Transpiler|null>}
  */
-export async function transpileCode(ast, absolutePath, runProgram) {
+export async function transpileCode(ast, absolutePath, runProgram, prepared = {}) {
   const transpiler = new Transpiler(
     absolutePath,
     runProgram,
@@ -77,7 +79,9 @@ export async function transpileCode(ast, absolutePath, runProgram) {
         absolutePath,
         {
           temporary: runProgram,
-          generator: transpiler
+          generator: transpiler,
+          ...(prepared.semanticModel == null ? {} : { semanticModel: prepared.semanticModel }),
+          ...(prepared.sources == null ? {} : { sources: prepared.sources })
         }
       );
 
@@ -113,14 +117,14 @@ export function costCode(ast) {
  * @param {string} absolutePath
  */
 export async function run(sourceCode, absolutePath) {
-  const ast = parseCode(sourceCode);
+  const prepared = prepareCode(sourceCode, absolutePath);
 
-  if (ast == null) {
+  if (prepared == null) {
     return;
   }
 
   const transpiler =
-    await transpileCode(ast, absolutePath, true);
+    await transpileCode(prepared.ast, absolutePath, true, prepared);
 
   if (transpiler == null) {
     return;
@@ -143,10 +147,10 @@ export async function run(sourceCode, absolutePath) {
  * @param {string} absolutePath
  */
 export async function generate(sourceCode, absolutePath) {
-  const ast = parseCode(sourceCode);
+  const prepared = prepareCode(sourceCode, absolutePath);
 
-  if (ast != null) {
-    await transpileCode(ast, absolutePath, false);
+  if (prepared != null) {
+    await transpileCode(prepared.ast, absolutePath, false, prepared);
   }
 }
 
@@ -162,6 +166,22 @@ export function cost(sourceCode) {
   return ast == null
     ? null
     : costCode(ast);
+}
+
+/** Enlaza los archivos incluidos; sin cabecera solo analiza el archivo. */
+function prepareCode(sourceCode, absolutePath) {
+  const ast = parseCode(sourceCode);
+
+  if (ast == null || (ast.includes ?? []).length === 0) {
+    return ast == null ? null : { ast };
+  }
+
+  try {
+    return compilationService.prepareSource(sourceCode, absolutePath);
+  } catch (error) {
+    reportError(error);
+    return null;
+  }
 }
 
 function parseCode(sourceCode) {

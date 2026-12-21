@@ -136,7 +136,8 @@ test("exportación CLI/GUI: la identidad app no invade los artefactos temporales
 test("exportación CLI/GUI: la clasificación explícita está localizada fuera del AST", async () => {
     const [service, router, cliExporter, cliValidator, exporter, transaction, descriptor, lockAdapter, lockGraph,
         output, host] = await Promise.all([
-        source("src/compiler/services/CompilationService.js"),
+        // La compilación y la exportación viven en el servicio sin costo.
+        source("src/compiler/services/ProgramCompilationService.js"),
         source("src/compiler/export/JavaScriptProjectExportRouter.js"),
         source("src/compiler/export/CliJavaScriptProjectExporter.js"),
         source("src/compiler/export/CliJavaScriptProjectValidator.js"),

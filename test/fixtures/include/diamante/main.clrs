@@ -1,0 +1,6 @@
+incluir "./formas/circulo.clrs"
+incluir "./formas/rectangulo.clrs"
+
+Principal()
+    escribir cargas
+    escribir AreaCirculo(2) + AreaRectangulo(3, 4)

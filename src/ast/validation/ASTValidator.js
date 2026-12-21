@@ -121,8 +121,16 @@ function visitNode(node, path, diagnostics, ancestors) {
 
     switch (node.type) {
         case NodeTypes.PROGRAM:
+            validateIncludes(node.includes, `${path}.includes`, diagnostics, ancestors);
+            validateStatements(node.statements, `${path}.statements`, diagnostics, ancestors);
+            break;
+
         case NodeTypes.BLOCK:
             validateStatements(node.statements, `${path}.statements`, diagnostics, ancestors);
+            break;
+
+        case NodeTypes.INCLUDE:
+            visitExpectedType(node.path, NodeTypes.STRING_LITERAL, `${path}.path`, diagnostics, ancestors);
             break;
 
         case NodeTypes.IDENTIFIER:
@@ -294,6 +302,21 @@ function visitNode(node, path, diagnostics, ancestors) {
     }
 
     ancestors.delete(node);
+}
+
+/** La cabecera es opcional en ASTs sintéticos; si existe, solo admite inclusiones. */
+function validateIncludes(includes, path, diagnostics, ancestors) {
+    if (includes === undefined) {
+        return;
+    }
+
+    if (!requireArray(includes, path, diagnostics, null)) {
+        return;
+    }
+
+    includes.forEach((include, index) => {
+        visitExpectedType(include, NodeTypes.INCLUDE, `${path}[${index}]`, diagnostics, ancestors);
+    });
 }
 
 function validateStatements(statements, path, diagnostics, ancestors) {
@@ -548,6 +571,23 @@ function validateLocation(location, path, diagnostics, node) {
             diagnostics,
             "CLRS_AST_INVALID_LOCATION",
             "The source location must contain positive integer lines and columns.",
+            path,
+            node
+        );
+        return;
+    }
+
+    if (
+        location.sourceId !== undefined &&
+        (
+            typeof location.sourceId !== "string" ||
+            location.sourceId.trim() === ""
+        )
+    ) {
+        addDiagnostic(
+            diagnostics,
+            "CLRS_AST_INVALID_LOCATION",
+            "The source location file id must be a non-empty string.",
             path,
             node
         );

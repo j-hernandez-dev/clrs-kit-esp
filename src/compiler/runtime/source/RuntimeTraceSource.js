@@ -114,19 +114,28 @@ function finishRuntimeTrace_${programKey}(status) {
 `;
 }
 
-export function buildLocationTracking(programKey) {
+/**
+ * En un programa de varios archivos el marcador recibe además el índice del
+ * archivo en `runtimeSources`; el archivo principal no lo indica. La traza
+ * empieza con los nombres de esos archivos, para que quien la lea sepa a cuál
+ * pertenece cada paso. Un programa de un solo archivo conserva el marcador y
+ * el inicio originales.
+ */
+export function buildLocationTracking(programKey, { sourceNames = null } = {}) {
+    const multiFile = sourceNames != null;
+
     return `function setRuntimeLocation_${programKey}(
     startLine,
     startColumn,
     endLine,
     endColumn,
-    debug = true
+    debug = true${multiFile ? ",\n    sourceIndex = null" : ""}
 ) {
     runtimeLocation_${programKey} = {
         startLine,
         startColumn,
         endLine,
-        endColumn
+        endColumn${multiFile ? ",\n        ...(sourceIndex == null ? {} : { sourceIndex })" : ""}
     };
     const guiContext = runtimeGuiContext_${programKey}?.getStore();
     if (guiContext) { guiContext.location = runtimeLocation_${programKey}; }
@@ -159,7 +168,7 @@ export function buildLocationTracking(programKey) {
     }
 }
 
-writeRuntimeTrace_${programKey}({ type: "start" });
+writeRuntimeTrace_${programKey}({ type: "start"${multiFile ? `, sourceNames: ${JSON.stringify(sourceNames)}` : ""} });
 
 try {
 

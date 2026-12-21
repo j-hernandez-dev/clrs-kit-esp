@@ -1,0 +1,5 @@
+// La ruta parte de la carpeta de este archivo, no de la del programa.
+incluir "./interno/base.clrs"
+
+Doblar(x)
+    retornar x * FACTOR

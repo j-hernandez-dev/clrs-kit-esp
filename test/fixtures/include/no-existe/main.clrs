@@ -1,0 +1,3 @@
+incluir "./falta.clrs"
+
+escribir "nunca"

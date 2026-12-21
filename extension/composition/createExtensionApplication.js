@@ -4,6 +4,7 @@ import { createLanguageCapability } from "./createLanguageCapability.js";
 import { createTestingCapability } from "./createTestingCapability.js";
 import { createVisualizationCapability } from "./createVisualizationCapability.js";
 import { createOnboardingCapability } from "./createOnboardingCapability.js";
+import { VSCodeSourceResolver } from "../adapters/VSCodeSourceResolver.js";
 
 /** Conecta las capacidades; cada una posee sus registros y recursos. */
 export function createExtensionApplication(options = {}) {
@@ -12,8 +13,11 @@ export function createExtensionApplication(options = {}) {
 
     try {
         lifecycle.add(performanceMonitor);
-        const compilation = createCompilationServices(options);
-        const language = createLanguageCapability(host, compilation, options);
+        // El análisis y la generación leen los archivos incluidos igual: del
+        // buffer abierto si lo hay, si no del disco.
+        const sourceResolver = options.sourceResolver ?? new VSCodeSourceResolver({ vscodeApi: host.vscode });
+        const compilation = createCompilationServices({ ...options, sourceResolver });
+        const language = createLanguageCapability(host, compilation, { ...options, sourceResolver });
         const execution = createExecutionCapability(host, {
             compilation,
             clrsDocumentResolver: language.clrsDocumentResolver,
@@ -31,7 +35,7 @@ export function createExtensionApplication(options = {}) {
             executionTraceService: execution.executionTraceService,
             executeDocument: execution.executeDocument,
             stopDocument: execution.stopDocument
-        }, options);
+        }, { ...options, sourceResolver });
         const onboarding = createOnboardingCapability(host);
 
         const application = Object.freeze({

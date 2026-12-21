@@ -88,6 +88,30 @@ El menú superior del editor ordena sus accesos como **Ejecutar**, **Análisis**
 
 Los brillos de hover, error e indicación de ubicación (`Ir`) interpolan su filtro durante 180 ms, sin retraso inicial y con el mismo desvanecido al retirarse. El filtro neutro y los colores directos evitan un salto de color al final de la interpolación. Seleccionar una figura mantiene el brillo de su contorno junto a las hormigas marchantes; seleccionar una flecha conserva brillo y grosor mientras siga abierto el editor de inserción. Las flechas visitadas usan el mismo verde que las figuras ejecutadas y también crecen de 3 a 6 px durante hover. La ejecución activa mantiene prioridad sobre la selección de una figura, sin modificar geometría, relleno ni texto.
 
+### Archivos incluidos
+
+El diagrama muestra sólo el archivo enlazado al panel, aunque el programa [incluya otros](../language/frontend.md#inclusión-de-archivos). `incluir` no tiene figura y las definiciones de otros archivos no se dibujan. Las llamadas a ellas son nodos normales y editables, porque pertenecen al archivo visible.
+
+| Parte | Implementación |
+|---|---|
+| Proyección de la cabecera y de las funciones que se pueden llamar | `DiagramIncludesProjection` |
+| Edición de la cabecera | `DiagramIncludeEdits` |
+| Ruta de archivos recorridos | `DiagramIncludeTrail` |
+| Panel y ruta en la vista | `DiagramIncludesPanel`, `DiagramTrail`, `DiagramIncludesModel` |
+| Sugerencias del formulario de llamada | `DiagramCallCatalog`, `DiagramCallAssistance` |
+
+El panel **Archivos incluidos** lista las inclusiones directas con su estado: correcta, `No existe`, `Con errores` o `Sin revisar`, que se usa mientras el archivo tiene errores de sintaxis. La cabecera se lee con `scanIncludeHeader`, así que el panel sigue disponible aunque el resto del código no se pueda analizar.
+
+- **Agregar:** el Host abre el selector de archivos, calcula la ruta relativa y la escribe al final de la cabecera. Rechaza duplicados y archivos de otra unidad.
+- **Quitar:** retira la línea de la cabecera. Las llamadas que queden sin definición se informan como al editar el texto.
+- **Abrir:** el mismo panel pasa a mostrar el archivo incluido, que también se abre en el editor. La ruta de archivos permite volver. Si un archivo de la ruta deja de incluir al siguiente, los pasos afectados se ocultan hasta que la inclusión regrese.
+
+Ambas ediciones usan el mismo camino que las demás: revisión comprobada, un solo `WorkspaceEdit` y Deshacer nativo. El diagrama de una selección no tiene cabecera, así que no ofrece el panel.
+
+Durante la reproducción, los pasos de otros archivos cuentan como `INCLUDED_FILE_STEP`: conservan resaltada la llamada desde la que se entró y la barra muestra «Ejecutando util.clrs». El código global de un archivo incluido no tiene una llamada que resaltar y sólo muestra el mensaje. El evento `start` de la traza lleva los nombres relativos de los archivos, y cada paso recibe el suyo en `sourceName`.
+
+La cobertura que se proyecta sobre el diagrama corresponde sólo al archivo que se prueba.
+
 ### Contrato de recorrido visual
 
 La traza del runtime es la evidencia de la ejecución real y no se reescribe

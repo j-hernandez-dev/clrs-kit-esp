@@ -6,6 +6,8 @@ export const ExecutionTraceStatus =
         CANCELLED: "cancelled"
     });
 
+const MAX_SOURCE_NAME_LENGTH = 4096;
+
 export function normalizeLocation(location) {
     const startLine =
         positiveInteger(
@@ -29,6 +31,8 @@ export function normalizeLocation(location) {
             location?.endColumn
         ) ?? startColumn;
 
+    const sourceIndex = location?.sourceIndex;
+
     return {
         startLine,
         startColumn,
@@ -39,8 +43,27 @@ export function normalizeLocation(location) {
         endColumn:
             endLine < startLine
                 ? startColumn
-                : endColumn
+                : endColumn,
+        // Archivo incluido de un programa enlazado; el principal no lo indica.
+        ...(Number.isInteger(sourceIndex) && sourceIndex >= 0
+            ? { sourceIndex }
+            : {})
     };
+}
+
+/**
+ * Nombres de los archivos de un programa enlazado, en el orden de
+ * `sourceIndex`. Son relativos al archivo principal.
+ */
+export function normalizeSourceNames(value) {
+    return Array.isArray(value) &&
+        value.every(name =>
+            typeof name === "string" &&
+            name.length > 0 &&
+            name.length <= MAX_SOURCE_NAME_LENGTH
+        )
+        ? Object.freeze([...value])
+        : null;
 }
 
 export function normalizeStatus(status) {

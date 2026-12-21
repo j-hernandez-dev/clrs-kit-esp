@@ -11,6 +11,7 @@
  * @property {number} startColumn
  * @property {number} endLine
  * @property {number} endColumn
+ * @property {string} [sourceId] Archivo de origen cuando el programa reúne varios.
  */
 
 /**
@@ -217,13 +218,22 @@
 /**
  * @typedef {ASTNodeBase & {
  *   type: "Program",
- *   statements: ASTStatement[]
+ *   statements: ASTStatement[],
+ *   includes?: IncludeNode[]
  * }} ProgramNode
+ */
+
+/**
+ * @typedef {ASTNodeBase & {
+ *   type: "Include",
+ *   path: LiteralNode & { type: "StringLiteral", value: string }
+ * }} IncludeNode
  */
 
 /**
  * @typedef {
  *   ProgramNode |
+ *   IncludeNode |
  *   BlockNode |
  *   ASTExpression |
  *   ASTStatement |

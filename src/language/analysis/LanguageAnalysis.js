@@ -9,8 +9,9 @@ export class LanguageAnalysis {
         this.semanticAnalyzer = options.semanticAnalyzer ?? new SemanticAnalyzer();
     }
 
-    parse(sourceCode) {
-        return this.parseSource(sourceCode);
+    /** `options.sourceId` marca las ubicaciones con su archivo de origen. */
+    parse(sourceCode, options = {}) {
+        return this.parseSource(sourceCode, options);
     }
 
     analyzeAST(ast) {

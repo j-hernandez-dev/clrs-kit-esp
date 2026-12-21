@@ -10,6 +10,7 @@ import {
     SemanticSymbolKind
 } from "../../src/api/host/language.js";
 import {
+    createVSCodeLocation,
     createVSCodeRange
 } from "./StaticDiagnosticsProvider.js";
 
@@ -47,7 +48,7 @@ export class CLRSSymbolNavigationProvider {
         return this.tryProvide(
             [],
             index =>
-                index.documentSymbols.map(
+                index.localDocumentSymbols.map(
                     symbol =>
                         this.createDocumentSymbol(
                             document,
@@ -156,14 +157,12 @@ export class CLRSSymbolNavigationProvider {
         return item;
     }
 
+    /** En el documento o en el archivo incluido donde está la ubicación. */
     createLocation(document, location) {
-        return new this.vscode.Location(
-            document.uri,
-            createVSCodeRange(
-                this.vscode,
-                document,
-                location
-            )
+        return createVSCodeLocation(
+            this.vscode,
+            document,
+            location
         );
     }
 

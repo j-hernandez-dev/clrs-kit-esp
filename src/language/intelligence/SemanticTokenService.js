@@ -49,6 +49,7 @@ const LANGUAGE_WORDS = new Set([
     "hasta",
     "bajahasta",
     "paso",
+    "incluir",
     "retornar",
     "leer",
     "escribir",
@@ -120,7 +121,7 @@ function createModelTokens(index) {
 
     for (
         const occurrence
-        of index.occurrences
+        of index.localOccurrences
     ) {
         const type =
             tokenTypeForOccurrence(

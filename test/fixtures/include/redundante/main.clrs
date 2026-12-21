@@ -1,0 +1,5 @@
+// medio.clrs ya trae base.clrs: incluirlo también aquí no es un error.
+incluir "./medio.clrs"
+incluir "./base.clrs"
+
+escribir Medio(1) + Base(1)

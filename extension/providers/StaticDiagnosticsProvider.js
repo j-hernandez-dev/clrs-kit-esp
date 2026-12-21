@@ -5,7 +5,7 @@ import {
 import {
     formatDeveloperError
 } from "../../src/api/shared/diagnostics.js";
-import { isDocumentAnalysisCancelled } from "../../src/api/host/language.js";
+import { isDocumentAnalysisCancelled, sourcePathKey } from "../../src/api/host/language.js";
 
 const DIAGNOSTIC_SOURCE = "CLRS";
 
@@ -116,6 +116,23 @@ export class CLRSStaticDiagnosticsProvider {
                     }
                 )
         );
+
+        // Un archivo incluido cambió: los documentos que lo usan se vuelven a
+        // analizar para actualizar sus diagnósticos.
+        const invalidations =
+            this.documentAnalysisService?.onDidInvalidate?.(keys => {
+                const pending = new Set(keys);
+
+                for (const document of workspace.textDocuments ?? []) {
+                    if (pending.has(document.uri.toString())) {
+                        this.schedule(document);
+                    }
+                }
+            });
+
+        if (invalidations != null) {
+            this.disposables.push(invalidations);
+        }
 
         this.started = true;
 
@@ -330,7 +347,84 @@ export function createVSCodeDiagnostic(
     item.code = diagnostic.code;
     item.source = DIAGNOSTIC_SOURCE;
 
+    const related = createRelatedInformation(vscode, diagnostic.related);
+
+    if (related.length > 0) {
+        item.relatedInformation = related;
+    }
+
     return item;
+}
+
+/**
+ * La ubicación real de un error dentro de un archivo incluido: VS Code la
+ * muestra como enlace bajo el diagnóstico de la línea `incluir`.
+ */
+function createRelatedInformation(vscode, related) {
+    return (related ?? [])
+        .filter(item => typeof item.location?.sourceId === "string")
+        .map(item => {
+            const location = item.location;
+            const startLine = Math.max((location.startLine ?? 1) - 1, 0);
+
+            return new vscode.DiagnosticRelatedInformation(
+                new vscode.Location(
+                    vscode.Uri.file(location.sourceId),
+                    new vscode.Range(
+                        startLine,
+                        Math.max((location.startColumn ?? 1) - 1, 0),
+                        Math.max((location.endLine ?? location.startLine ?? 1) - 1, startLine),
+                        Math.max(location.endColumn ?? location.startColumn ?? 1, 0)
+                    )
+                ),
+                item.message
+            );
+        });
+}
+
+/**
+ * Ubicación de VS Code para una ubicación del lenguaje: en el documento
+ * actual o, si pertenece a un archivo incluido, en ese archivo.
+ */
+export function createVSCodeLocation(
+    vscode,
+    document,
+    location
+) {
+    const { uri, range } = resolveVSCodeLocation(vscode, document, location);
+
+    return new vscode.Location(uri, range);
+}
+
+/** La URI y el rango de una ubicación, sin crear un `vscode.Location`. */
+export function resolveVSCodeLocation(
+    vscode,
+    document,
+    location
+) {
+    const sourceId = location?.sourceId;
+    const own = document?.uri?.scheme === "file"
+        ? sourcePathKey(document.uri.fsPath)
+        : null;
+
+    if (sourceId == null || sourcePathKey(sourceId) === own) {
+        return {
+            uri: document.uri,
+            range: createVSCodeRange(vscode, document, location)
+        };
+    }
+
+    const startLine = Math.max((location.startLine ?? 1) - 1, 0);
+
+    return {
+        uri: vscode.Uri.file(sourceId),
+        range: new vscode.Range(
+            startLine,
+            Math.max((location.startColumn ?? 1) - 1, 0),
+            Math.max((location.endLine ?? location.startLine ?? 1) - 1, startLine),
+            Math.max(location.endColumn ?? location.startColumn ?? 1, 0)
+        )
+    };
 }
 
 export function createVSCodeRange(

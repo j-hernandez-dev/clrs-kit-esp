@@ -433,6 +433,13 @@ El informe se construye en `ComplexityReportBuilder` y se presenta mediante `fro
 
 `ComplexityReportController` mantiene una única sesión por informe enlazado. Si el foco está en el propio Webview y ya no existe un editor de texto activo, ejecutar de nuevo `CLRS.showComplexityReport` revela y actualiza el panel existente en su grupo actual, en lugar de crear otra pestaña o devolver un falso error de documento ausente. La sesión puede adoptar otra instancia visible del mismo documento sin perder su URI ni sus listeners.
 
+### Programas de varios archivos
+
+El análisis trabaja sobre el AST combinado del [programa enlazado](../language/frontend.md#inclusión-de-archivos), de modo que una llamada a una función incluida usa su costo real, igual que si estuviera en el mismo archivo.
+
+- **Costo en línea:** `getDocumentCostAnalysisResult()` conserva sólo las instrucciones del archivo abierto. `CodeLensProvider` y `DecoratorProvider` usan esa vista; sin ella, las líneas de otro archivo se dibujarían sobre las del abierto.
+- **Informe:** presenta las funciones de todo el programa. `file` contiene el nombre relativo del archivo de cada función, o `null` si está en el documento, y **Ir al código fuente** abre el que corresponda.
+
 ### Banco de referencia y oráculos de validación
 
 El catálogo de referencia mide cuántos algoritmos analiza correctamente el módulo y detecta afirmaciones falsas. Es la métrica de cualquier ampliación del analizador.

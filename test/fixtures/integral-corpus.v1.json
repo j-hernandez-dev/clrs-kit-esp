@@ -131,6 +131,24 @@
       ]
     },
     {
+      "id": "multi-file",
+      "name": "Programas de varios archivos",
+      "tests": [
+        "test/include.corpus.test.js",
+        "test/syntax.include.test.js",
+        "test/linking.program.test.js",
+        "test/semantic.linked.test.js",
+        "test/transpiler.linked.test.js",
+        "test/editor.linked.analysis.test.js",
+        "test/editor.linked.navigation.test.js",
+        "test/debug.linked.test.js",
+        "test/complexity.linked.test.js",
+        "test/diagram.linked.host.test.js",
+        "test/diagram.linked.panel.test.js",
+        "test/diagram.linked.playback.test.js"
+      ]
+    },
+    {
       "id": "gui",
       "name": "Biblioteca GUI y corpus transversal",
       "tests": ["test/gui.corpus.test.js", "test/gui.dependencies.test.js"]

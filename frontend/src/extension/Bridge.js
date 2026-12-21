@@ -33,6 +33,9 @@ export class WebviewBridge {
         this.connected = false;
         this.warnedOutsideVsCode = false;
         this.onDiagramModel = null;
+        this.onDocument = null;
+        this.onIncludes = null;
+        this.onTrail = null;
         this.onSelection = null;
         this.onExecutionTrace = null;
         this.onTestCoverage = null;
@@ -42,6 +45,7 @@ export class WebviewBridge {
         this.editRequestCounter = 0;
         this.documentVersion = null;
         this.receivedSource = false;
+        this.bindingId = null;
         this.exportRequests = new Set();
         this.messageListener = event => {
             void this.handleMessage(event)
@@ -53,6 +57,9 @@ export class WebviewBridge {
 
     connect(options = {}) {
         this.onDiagramModel = options.onDiagramModel ?? this.onDiagramModel;
+        this.onDocument = options.onDocument ?? this.onDocument;
+        this.onIncludes = options.onIncludes ?? this.onIncludes;
+        this.onTrail = options.onTrail ?? this.onTrail;
         this.onError =
             options.onError ??
             this.onError;
@@ -117,6 +124,7 @@ export class WebviewBridge {
         let message;
         try { message = decodeVisualizationMessage(WebviewMode.DIAGRAM, WebviewDirection.RESPONSE, event.data); }
         catch { return { handled: false, type: null }; }
+        if (message.type === "diagram-document") { return this.bindDocument(message); }
         const hasRevision = Object.hasOwn(message, "documentVersion");
         const isSource = message.type === "diagram-model" || message.type === "source-unavailable";
         if (isSource) {
@@ -136,6 +144,14 @@ export class WebviewBridge {
                 this.onSelection?.(
                     message.selection ?? null
                 );
+
+                return {
+                    handled: true,
+                    type: message.type
+                };
+
+            case "diagram-includes":
+                this.onIncludes?.(message);
 
                 return {
                     handled: true,
@@ -205,6 +221,25 @@ export class WebviewBridge {
         }
     }
 
+    /**
+     * El panel muestra otro documento: su numeración de versiones empieza de
+     * nuevo. La confirmación permite al host volver a atender esta vista.
+     */
+    bindDocument(message) {
+        if (message.bindingId !== this.bindingId) {
+            this.bindingId = message.bindingId;
+            this.documentVersion = null;
+            this.receivedSource = false;
+            this.onDocument?.(message);
+        }
+
+        // La ruta puede cambiar sin que cambie el documento.
+        this.onTrail?.(message.trail);
+        this.post({ type: "document-ready", bindingId: message.bindingId });
+
+        return { handled: true, type: message.type };
+    }
+
     async exportDiagram(ticket) {
         if (this.exportRequests.has(ticket.requestId)) { return { handled: false, type: "export-svg" }; }
         this.exportRequests.add(ticket.requestId);
@@ -264,6 +299,27 @@ export class WebviewBridge {
 
     requestCodeStop() {
         return this.requestForSource("stop-document");
+    }
+
+    /** Volver no depende de la revisión del documento actual. */
+    requestTrailOpen(step) {
+        return this.bindingId != null && this.post({ type: "trail-open", bindingId: this.bindingId, step });
+    }
+
+    requestIncludeAdd() {
+        return this.requestForSource("include-add");
+    }
+
+    requestIncludeRemove(include) {
+        return this.requestForInclude("include-remove", include);
+    }
+
+    requestIncludeOpen(include) {
+        return this.requestForInclude("include-open", include);
+    }
+
+    requestForInclude(type, { index, path }) {
+        return this.receivedSource && this.post({ type, documentVersion: this.documentVersion, index, path });
     }
 
     requestForSource(type) {

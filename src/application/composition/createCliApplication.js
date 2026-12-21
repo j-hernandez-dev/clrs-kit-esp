@@ -3,9 +3,10 @@ import { NodeGtkDependencyManager } from "../../infrastructure/gui/NodeGtkDepend
 import { GuiRuntimePreparation } from "../../compiler/gui/GuiRuntimePreparation.js";
 import { NodeProgramRunner } from "../../compiler/adapters/NodeProgramRunner.js";
 
+// La CLI solo ejecuta: el servicio sin análisis de costo arranca más rápido.
 import {
-    CompilationService
-} from "../../compiler/services/CompilationService.js";
+    ProgramCompilationService
+} from "../../compiler/services/ProgramCompilationService.js";
 import {
     NodeSourceFileReader
 } from "../adapters/NodeSourceFileReader.js";
@@ -49,7 +50,7 @@ export function createCliApplication(
         });
     const compilationService =
         options.compilationService ??
-        new CompilationService({
+        new ProgramCompilationService({
             runtimeSignal: options.signal,
             programRunner: options.programRunner ?? new NodeProgramRunner({
                 command: options.nodeCommand,

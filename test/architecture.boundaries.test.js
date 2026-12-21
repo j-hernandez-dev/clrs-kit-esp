@@ -177,6 +177,17 @@ test("el análisis de costo no usa la presentación y el informe no vuelve a ana
     assert.ok(!violations.some(v => v.rule === "cost-report-consumer" && v.file.endsWith("/Report.js")));
 });
 
+test("la CLI no carga el análisis de costo, ni siquiera de forma indirecta", async t => {
+    const { violations } = await scenario(t, {
+        "src/compiler/CliEntry.js": 'import "../application/Composition.js";',
+        "src/application/Composition.js": 'import "../compiler/services/Service.js";',
+        "src/compiler/services/Service.js": 'import "../../complex/CostAnalysisVisitor.js";',
+        "src/complex/CostAnalysisVisitor.js": "export {};"
+    });
+    assert.match(expectViolation(violations, "cli-cost-analysis", "src/compiler/services/Service.js").message,
+        /CliEntry\.js → src\/application\/Composition\.js → src\/compiler\/services\/Service\.js → src\/complex\/CostAnalysisVisitor\.js/u);
+});
+
 test("el emisor no puede escribir ni lanzar procesos, directa o indirectamente", async t => {
     const { violations } = await scenario(t, {
         "src/compiler/JavaScriptGenerator.js": 'import "node:fs/promises"; import "./gui/Assembly.js";',

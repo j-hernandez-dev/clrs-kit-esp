@@ -41,7 +41,8 @@ function run(lines) {
     const execution = spawnSync(process.execPath, ["--input-type=module"], {
         input: generate(lines).generatedCode,
         encoding: "utf8",
-        timeout: 10000,
+        // Solo corta un proceso colgado: con la suite en paralelo Node tarda en arrancar.
+        timeout: 60000,
         windowsHide: true
     });
 

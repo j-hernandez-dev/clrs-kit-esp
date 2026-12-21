@@ -1,0 +1,4 @@
+incluir "./b.clrs"
+incluir "./c.clrs"
+
+escribir x

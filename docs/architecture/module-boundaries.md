@@ -51,6 +51,10 @@ catálogo estándar no alcancen áreas de ejecución, compilación o
 infraestructura, ni siquiera mediante módulos intermedios que usen sólo
 JavaScript.
 
+La CLI sólo ejecuta programas: su entrada no alcanza `src/complex/`. Usa
+`ProgramCompilationService`, que compila y ejecuta sin el análisis de costo;
+`CompilationService` lo extiende con ese análisis para la extensión.
+
 El generador JavaScript, sus visitantes y el ensamblado del runtime tampoco
 pueden depender de IO o lanzadores. El módulo existente de probe GTK se usa
 en el ensamblado únicamente como fuente serializable; sus operaciones

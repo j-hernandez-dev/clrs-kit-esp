@@ -1,0 +1,248 @@
+{
+  "schemaVersion": 1,
+  "suite": "CLRS multi-file inclusion acceptance corpus",
+  "programs": [
+    {
+      "id": "diamante",
+      "name": "Dos archivos incluyen la misma dependencia, que se carga una sola vez y antes que ellos",
+      "files": ["comun/contador.clrs", "formas/circulo.clrs", "formas/rectangulo.clrs", "main.clrs"],
+      "output": ["contador", "circulo", "rectangulo", "2", "24"]
+    },
+    {
+      "id": "carpeta-superior",
+      "name": "../ sale de la carpeta del programa y cada ruta parte de la carpeta de su archivo",
+      "main": "app/main.clrs",
+      "files": ["lib/interno/base.clrs", "lib/util.clrs", "app/main.clrs"],
+      "output": ["42"]
+    },
+    {
+      "id": "transitiva",
+      "name": "Los nombres de una dependencia indirecta están disponibles",
+      "files": ["base.clrs", "medio.clrs", "main.clrs"],
+      "output": ["20", "2"]
+    },
+    {
+      "id": "redundante",
+      "name": "Incluir directamente lo que ya trae otro archivo no es un error ni lo ejecuta dos veces",
+      "files": ["base.clrs", "medio.clrs", "main.clrs"],
+      "output": ["base", "22"]
+    },
+    {
+      "id": "principal-incluido",
+      "name": "El Principal de un archivo incluido termina antes del cuerpo del que lo incluye",
+      "files": ["preparar.clrs", "main.clrs"],
+      "output": ["global de preparar", "Principal de preparar", "cuerpo de main"]
+    },
+    {
+      "id": "reasignar",
+      "name": "Reasignar una variable incluida cambia el valor que lee la función incluida",
+      "files": ["ajustes.clrs", "main.clrs"],
+      "output": ["5", "3"]
+    },
+    {
+      "id": "error-de-ejecucion",
+      "name": "Un error de ejecución dice en qué archivo incluido ocurrió",
+      "files": ["lib/util.clrs", "main.clrs"],
+      "output": ["antes"],
+      "error": {
+        "message": "El paso del ciclo «para» debe ser un número mayor que cero; en esta vuelta valió 0.",
+        "place": "Archivo lib/util.clrs, línea 3, columna 29"
+      }
+    }
+  ],
+  "rejections": [
+    {
+      "id": "ciclo",
+      "name": "Un ciclo que pasa por el programa",
+      "diagnostics": [
+        {
+          "code": "CLRS_INCLUDE_FAILED",
+          "line": 2,
+          "message": "En el archivo incluido «./a.clrs»: Inclusión circular: main.clrs → a.clrs → b.clrs → main.clrs.",
+          "related": [{ "file": "b.clrs", "line": 1 }]
+        }
+      ]
+    },
+    {
+      "id": "ciclo-propio",
+      "name": "Un archivo que se incluye a sí mismo",
+      "diagnostics": [
+        { "code": "CLRS_INCLUDE_CYCLE", "line": 1, "message": "El archivo «./main.clrs» se incluye a sí mismo." }
+      ]
+    },
+    {
+      "id": "ciclo-entre-incluidos",
+      "name": "Un ciclo entre dos archivos incluidos",
+      "diagnostics": [
+        {
+          "code": "CLRS_INCLUDE_FAILED",
+          "line": 1,
+          "message": "En el archivo incluido «./a.clrs»: Inclusión circular: a.clrs → b.clrs → a.clrs.",
+          "related": [{ "file": "b.clrs", "line": 1 }]
+        }
+      ]
+    },
+    {
+      "id": "duplicado",
+      "name": "El mismo archivo dos veces en una cabecera",
+      "diagnostics": [
+        {
+          "code": "CLRS_INCLUDE_DUPLICATE",
+          "line": 2,
+          "message": "El archivo «./lib/util.clrs» ya se incluyó en la línea 1 de la cabecera."
+        }
+      ]
+    },
+    {
+      "id": "duplicado-otra-ruta",
+      "name": "El mismo archivo dos veces, escrito de dos formas",
+      "diagnostics": [
+        {
+          "code": "CLRS_INCLUDE_DUPLICATE",
+          "line": 2,
+          "message": "El archivo «./lib/../util.clrs» ya se incluyó como «./util.clrs» en la línea 1 de la cabecera."
+        }
+      ]
+    },
+    {
+      "id": "rutas-no-admitidas",
+      "name": "Otra unidad, red, barras invertidas, sin ./ y sin extensión",
+      "diagnostics": [
+        {
+          "code": "CLRS_INCLUDE_INVALID_PATH",
+          "line": 1,
+          "message": "La ruta de «incluir» no puede indicar una unidad como «C:»; usa «./» o «../» desde este archivo, o «/» para la raíz de su unidad."
+        },
+        {
+          "code": "CLRS_INCLUDE_INVALID_PATH",
+          "line": 2,
+          "message": "La ruta de «incluir» no puede empezar con «//»; solo se incluyen archivos de la unidad de este archivo."
+        },
+        {
+          "code": "CLRS_INCLUDE_INVALID_PATH",
+          "line": 3,
+          "message": "La ruta de «incluir» no puede usar «\\»; separa las carpetas con «/»."
+        },
+        {
+          "code": "CLRS_INCLUDE_INVALID_PATH",
+          "line": 4,
+          "message": "La ruta de «incluir» debe empezar con «./», «../» o «/», por ejemplo «./util.clrs»."
+        },
+        {
+          "code": "CLRS_INCLUDE_INVALID_PATH",
+          "line": 5,
+          "message": "La ruta de «incluir» debe terminar en «.clrs»."
+        }
+      ]
+    },
+    {
+      "id": "no-existe",
+      "name": "Un archivo que no existe",
+      "diagnostics": [
+        { "code": "CLRS_INCLUDE_NOT_FOUND", "line": 1, "message": "No se encontró el archivo «./falta.clrs»." }
+      ]
+    },
+    {
+      "id": "fuera-de-la-cabecera",
+      "name": "Un incluir después de otra instrucción",
+      "diagnostics": [
+        {
+          "code": "CLRS_PARSER_ERROR",
+          "line": 2,
+          "message": "«incluir» debe ir en la cabecera del archivo, antes de cualquier otra instrucción."
+        }
+      ]
+    },
+    {
+      "id": "choque-de-variables",
+      "name": "Dos archivos hermanos con la misma variable global",
+      "diagnostics": [
+        {
+          "code": "CLRS_INCLUDE_COLLISION",
+          "line": 2,
+          "message": "La variable global «x» de c.clrs choca con la de b.clrs."
+        }
+      ]
+    },
+    {
+      "id": "choque-de-funciones",
+      "name": "Dos archivos hermanos con la misma función",
+      "diagnostics": [
+        {
+          "code": "CLRS_INCLUDE_COLLISION",
+          "line": 2,
+          "message": "La función «Uno» de c.clrs choca con la de b.clrs."
+        }
+      ]
+    },
+    {
+      "id": "choque-de-funcion-y-variable",
+      "name": "Una función y una variable global con el mismo nombre en archivos hermanos",
+      "diagnostics": [
+        {
+          "code": "CLRS_INCLUDE_COLLISION",
+          "line": 2,
+          "message": "La función «Total» de c.clrs choca con la variable global «Total» de b.clrs."
+        }
+      ]
+    },
+    {
+      "id": "dos-principales",
+      "name": "Dos Principal en el mismo programa",
+      "diagnostics": [
+        {
+          "code": "CLRS_DUPLICATE_FUNCTION",
+          "line": 3,
+          "message": "La función «Principal» ya fue declarada en otro.clrs, línea 1."
+        }
+      ]
+    },
+    {
+      "id": "funcion-repetida",
+      "name": "Declarar una función que ya trae un archivo incluido",
+      "diagnostics": [
+        {
+          "code": "CLRS_DUPLICATE_FUNCTION",
+          "line": 3,
+          "message": "La función «Uno» ya fue declarada en util.clrs, línea 2."
+        }
+      ]
+    },
+    {
+      "id": "no-ve-al-que-incluye",
+      "name": "Un archivo incluido no ve las funciones del que lo incluye",
+      "diagnostics": [
+        {
+          "code": "CLRS_INCLUDE_FAILED",
+          "line": 1,
+          "message": "En el archivo incluido «./util.clrs»: El identificador «Propia» no está definido.",
+          "related": [{ "file": "util.clrs", "line": 2 }]
+        }
+      ]
+    },
+    {
+      "id": "no-ve-a-su-hermano",
+      "name": "Un archivo incluido no ve las variables de su hermano",
+      "diagnostics": [
+        {
+          "code": "CLRS_INCLUDE_FAILED",
+          "line": 2,
+          "message": "En el archivo incluido «./c.clrs»: El identificador «dato» no está definido.",
+          "related": [{ "file": "c.clrs", "line": 2 }]
+        }
+      ]
+    },
+    {
+      "id": "error-en-el-incluido",
+      "name": "Un error de sintaxis en una dependencia indirecta",
+      "diagnostics": [
+        {
+          "code": "CLRS_INCLUDE_FAILED",
+          "line": 1,
+          "message": "En el archivo incluido «./lib/util.clrs»: Falta cerrar el paréntesis «(».",
+          "related": [{ "file": "lib/base.clrs", "line": 2 }]
+        }
+      ]
+    }
+  ]
+}

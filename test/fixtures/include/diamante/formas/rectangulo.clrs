@@ -1,0 +1,7 @@
+incluir "../comun/contador.clrs"
+
+cargas = Siguiente(cargas)
+escribir "rectangulo"
+
+AreaRectangulo(base, altura)
+    retornar base * altura

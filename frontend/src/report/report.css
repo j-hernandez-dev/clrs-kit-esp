@@ -121,6 +121,23 @@ html[data-webview-mode="complexity-report"] select {
     text-align: left;
 }
 
+/* Archivo incluido donde está la función. */
+.function-list .function-file {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--vscode-descriptionForeground, #9aa0a6);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.function-header .function-file {
+    margin: 2px 0 6px;
+    color: var(--vscode-descriptionForeground, #9aa0a6);
+    font-size: 12px;
+}
+
 .function-list button:hover,
 .function-list button.selected {
     background: var(--vscode-list-hoverBackground, #242830);

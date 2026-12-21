@@ -1,0 +1,4 @@
+limite = 10
+
+Permitidos(cantidad)
+    retornar Minimo(cantidad, limite)

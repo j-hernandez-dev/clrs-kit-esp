@@ -83,7 +83,7 @@ clrs-kit-esp-gpt/
 | `compiler/` | Generación JavaScript, artefactos, runtime, emisión y ejecución. |
 | `complex/` | Álgebra de costos, CFG/SSA, ciclos, sumatorias, recurrencias, cobertura e informe. |
 | `errors/` | Jerarquía de errores estructurados y formateadores. |
-| `language/` | Frontend compartido, sesión documental, diagnósticos e inteligencia. |
+| `language/` | Frontend compartido, enlace de los archivos de un programa, sesión documental, diagnósticos e inteligencia. |
 | `lexer/` | Tokens Chevrotain e inserción de indentación. |
 | `parser/` | Gramática Chevrotain dividida por construcciones. |
 | `runtime/` | Captura y reproducción de trazas de ejecución. |

@@ -1,5 +1,6 @@
 import { ApplicationError } from "../../errors/ApplicationError.js";
 import { DocumentAnalysisSnapshot } from "./DocumentAnalysisSnapshot.js";
+import { sourcePathKey } from "../linking/SourcePaths.js";
 import {
     awaitDocumentAnalysis,
     checkDocumentAnalysisSignal,
@@ -14,12 +15,19 @@ const DEFAULT_MAXIMUM_SNAPSHOTS = 16;
 /**
  * Una revisión activa por URI y una caché LRU de snapshots. Las capturas
  * independientes se pueden analizar sin desplazar una revisión abierta.
+ *
+ * Un documento que incluye otros archivos depende de ellos: cuando quien
+ * aloja el servicio avisa que uno cambió (`invalidateSource`), se descartan
+ * los resultados que lo usaban y se avisa a los oyentes de `onDidInvalidate`.
  */
 export class DocumentAnalysisService {
 
     #snapshots = new Map();
     #documents = new Map();
     #invalidation = 0;
+    #dependencies = new Map();
+    #invalidationListeners = new Set();
+    #dependencyListeners = new Set();
     disposed = false;
 
     constructor(options = {}) {
@@ -119,6 +127,67 @@ export class DocumentAnalysisService {
         }
     }
 
+    /**
+     * Un archivo incluido cambió, apareció o desapareció. Descarta los
+     * resultados que dependían de él y devuelve sus claves.
+     *
+     * @param {string} sourcePath ruta del archivo
+     * @returns {string[]}
+     */
+    invalidateSource(sourcePath) {
+        const changed = sourceIdentity(sourcePath);
+
+        if (changed == null) {
+            return [];
+        }
+
+        const keys = [...this.#dependencies]
+            .filter(([, dependencies]) => dependencies.has(changed))
+            .map(([key]) => key);
+
+        // Sus dependencias se conservan hasta que el documento se vuelva a
+        // analizar: un cambio posterior también debe avisar.
+        for (const key of keys) {
+            this.#invalidation += 1;
+            this.#snapshots.delete(key);
+            this.#cancel(this.#documents.get(key));
+            this.#documents.delete(key);
+        }
+
+        if (keys.length > 0) {
+            for (const listener of this.#invalidationListeners) {
+                listener(keys);
+            }
+        }
+
+        return keys;
+    }
+
+    /** Oyentes de las claves cuyos resultados se descartaron. */
+    onDidInvalidate(listener) {
+        this.#invalidationListeners.add(listener);
+        return { dispose: () => this.#invalidationListeners.delete(listener) };
+    }
+
+    /** Oyentes del conjunto de archivos de los que dependen los documentos. */
+    onDidChangeDependencies(listener) {
+        this.#dependencyListeners.add(listener);
+        return { dispose: () => this.#dependencyListeners.delete(listener) };
+    }
+
+    /** Rutas de los archivos incluidos por los documentos analizados. */
+    get dependencies() {
+        const all = new Set();
+
+        for (const paths of this.#dependencies.values()) {
+            for (const path of paths.values()) {
+                all.add(path);
+            }
+        }
+
+        return [...all];
+    }
+
     peek(key) {
         const identity = String(key);
         const entry = this.#documents.get(identity);
@@ -133,6 +202,7 @@ export class DocumentAnalysisService {
         this.#documents.delete(identity);
         const removed = this.#snapshots.delete(identity);
         this.#cancel(entry);
+        this.#trackDependencies(identity, null);
         return removed;
     }
 
@@ -149,6 +219,10 @@ export class DocumentAnalysisService {
         this.#documents.clear();
         this.#snapshots.clear();
         for (const entry of entries) { this.#cancel(entry); }
+        if (this.#dependencies.size > 0) {
+            this.#dependencies.clear();
+            this.#notifyDependencies();
+        }
     }
 
     get size() { return this.#snapshots.size; }
@@ -157,6 +231,8 @@ export class DocumentAnalysisService {
         if (this.disposed) { return; }
         this.disposed = true;
         this.clear();
+        this.#invalidationListeners.clear();
+        this.#dependencyListeners.clear();
     }
 
     #capture(document) {
@@ -196,6 +272,7 @@ export class DocumentAnalysisService {
     }
 
     #store(snapshot) {
+        this.#trackDependencies(snapshot.key, snapshot.dependencies);
         this.#snapshots.delete(snapshot.key);
         if (this.#snapshots.size >= this.maximumSnapshots) {
             this.#snapshots.delete(this.#snapshots.keys().next().value);
@@ -203,8 +280,42 @@ export class DocumentAnalysisService {
         this.#snapshots.set(snapshot.key, snapshot);
     }
 
+    /**
+     * Las dependencias se recuerdan por documento aunque la caché LRU
+     * descarte su resultado: sus diagnósticos siguen publicados.
+     */
+    #trackDependencies(key, dependencies) {
+        const previous = this.#dependencies.get(key);
+        const next = new Map(
+            (dependencies ?? [])
+                .map(path => [sourceIdentity(path), path])
+                .filter(([identity]) => identity != null)
+        );
+
+        if (next.size === 0) {
+            if (!this.#dependencies.delete(key)) { return; }
+        } else if (previous != null && sameKeys(previous, next)) {
+            return;
+        } else {
+            this.#dependencies.set(key, next);
+        }
+
+        this.#notifyDependencies();
+    }
+
+    #notifyDependencies() {
+        const dependencies = this.dependencies;
+
+        for (const listener of this.#dependencyListeners) {
+            listener(dependencies);
+        }
+    }
+
     #analyze(source, signal) {
-        const analyze = () => this.languageDiagnosticsService.analyze(source.sourceCode, { signal });
+        const analyze = () => this.languageDiagnosticsService.analyze(source.sourceCode, {
+            signal,
+            sourcePath: source.sourcePath
+        });
         return this.performanceMonitor == null ? analyze() : this.performanceMonitor.measure("analysis.document", analyze);
     }
 
@@ -267,8 +378,47 @@ export function createDocumentRequest(document) {
     return normalizeRequest({
         key: getDocumentKey(document),
         version: document.version,
-        sourceCode: document.getText()
+        sourceCode: document.getText(),
+        sourcePath: getDocumentSourcePath(document)
     });
+}
+
+/**
+ * Ruta en disco de un documento guardado, o null si no la tiene (por
+ * ejemplo, un documento nuevo sin guardar).
+ */
+export function getDocumentSourcePath(document) {
+    if (typeof document?.sourcePath === "string") {
+        return document.sourcePath;
+    }
+
+    const uri = document?.uri;
+
+    if (uri != null && typeof uri === "object") {
+        return uri.scheme === "file" && typeof uri.fsPath === "string"
+            ? uri.fsPath
+            : null;
+    }
+
+    if (typeof uri === "string" && uri.startsWith("file://")) {
+        try {
+            const pathname = decodeURIComponent(new URL(uri).pathname);
+
+            return /^\/[A-Za-z]:\//u.test(pathname) ? pathname.slice(1) : pathname;
+        } catch {
+            return null;
+        }
+    }
+
+    return null;
+}
+
+function sourceIdentity(path) {
+    return sourcePathKey(path);
+}
+
+function sameKeys(left, right) {
+    return left.size === right.size && [...left.keys()].every(key => right.has(key));
 }
 
 export function getDocumentKey(document) {
@@ -276,11 +426,16 @@ export function getDocumentKey(document) {
     return requireKey(typeof uri === "string" ? uri : uri?.toString?.());
 }
 
-function normalizeRequest({ key, version, sourceCode }) {
+function normalizeRequest({ key, version, sourceCode, sourcePath = null }) {
     if (typeof sourceCode !== "string") {
         throw ApplicationError.invalidRequest("El análisis documental requiere código fuente.");
     }
-    return { key: requireKey(key), version: version ?? null, sourceCode };
+    return {
+        key: requireKey(key),
+        version: version ?? null,
+        sourceCode,
+        sourcePath: typeof sourcePath === "string" && sourcePath !== "" ? sourcePath : null
+    };
 }
 
 function requireKey(value) {

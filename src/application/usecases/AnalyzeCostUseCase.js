@@ -20,8 +20,9 @@ export class AnalyzeCostUseCase {
             );
     }
 
+    /** `sourcePath` es necesaria si el archivo incluye otros. */
     execute(request = {}) {
-        const { sourceCode } = request;
+        const { sourceCode, sourcePath = null } = request;
 
         if (typeof sourceCode !== "string") {
             return applicationFailure(
@@ -34,7 +35,7 @@ export class AnalyzeCostUseCase {
         return tryApplicationOperationSync(
             () =>
                 this.compilationService
-                    .analyzeSource(sourceCode),
+                    .analyzeSource(sourceCode, sourcePath),
             { useCase: "analyze-cost" }
         );
     }

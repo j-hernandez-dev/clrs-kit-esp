@@ -33,7 +33,7 @@ flowchart LR
 | Validación | `src/ast/validation/ASTValidator.js` | AST estructuralmente válido. |
 | API compartida | `src/api/shared/language.js` → `src/language/LanguageFrontend.js` | `{ sourceCode, tokens, cst, ast }` o errores del frontend. |
 
-La gramática se distribuye por dominio dentro de `src/parser/`: declaraciones, expresiones, control, entrada/salida, llamadas y sentencias. Los tokens siguen la misma separación en `src/lexer/tokens/`.
+La gramática se distribuye por dominio dentro de `src/parser/`: cabecera de inclusiones, declaraciones, expresiones, control, entrada/salida, llamadas y sentencias. Los tokens siguen la misma separación en `src/lexer/tokens/`.
 
 ### Invariante de sintaxis vigente
 
@@ -55,6 +55,33 @@ Los literales de arreglo utilizan corchetes y separan sus elementos mediante com
 La regla es `para id = expr (hasta | bajahasta) expr [paso expr]`. Las cuatro formas siguen a CLRS: `hasta` (`To`, *to*), `bajahasta` (`Downto`, *downto*) y la cláusula opcional `paso` (`By`, *by*), siempre al final del encabezado. `paso` y `bajahasta` son palabras reservadas; `bajando` ya no existe y produce el error de sintaxis normal.
 
 `ForNode` guarda el ciclo desazucarado: `initializer` (`i = inicio`), `condition` (`i <= límite` o `i >= límite`) e `increment` (`i = i + paso` o `i = i - paso`, con el literal 1 si no hay cláusula). `explicitStep` indica si el usuario escribió `paso`. La expresión del paso vive sólo en `increment.right.right`, para que los recorridos genéricos del AST no la visiten dos veces; se obtiene con `forLoopStep(nodo)` (`src/ast/statements/ForNode.js`), que también funciona con copias planas del AST. `isDescendingForLoop` indica la dirección y `evaluateLiteralStep` evalúa un paso escrito como literal, con signos y paréntesis.
+
+### Inclusión de archivos
+
+La regla del programa es `program ::= { incluir "ruta" } { sentencia }`: la cabecera sólo admite inclusiones. Un `incluir` en otro lugar es un error de sintaxis con un mensaje propio. `incluir` es una palabra reservada.
+
+`IncludeNode` guarda la ruta como literal de cadena en `path`. Vive en `ProgramNode.includes`, fuera de `statements`, así que los visitantes de sentencias no lo ven; un programa sin cabecera tiene `includes = []`. `includePathProblem` (`src/ast/core/IncludeNode.js`) decide si la forma de la ruta es válida sin consultar el disco, y el análisis semántico produce `CLRS_INCLUDE_INVALID_PATH` si no lo es.
+
+El frontend analiza un archivo a la vez. `src/language/linking/` reúne los archivos de un programa:
+
+| Pieza | Responsabilidad |
+|---|---|
+| `SourcePaths` | Rutas normalizadas: barras `/`, unidad en mayúscula y destino de cada ruta escrita. |
+| `SourceResolver` | Puerto con `canonicalize(ruta)` y `read(sourceId)`. `NodeSourceResolver` lee el disco, `VSCodeSourceResolver` prefiere el buffer abierto y `MemorySourceResolver` sirve a las pruebas. |
+| `ProgramLinker` | `linkProgram` carga cada archivo una vez, con sus dependencias antes que él, y detecta duplicados, ciclos y archivos ausentes. |
+| `LinkedSemantics` | `analyzeLinkedSemantics` analiza el programa completo y lleva los errores de cada archivo incluido a la línea `incluir` del archivo analizado. |
+| `IncludeHeader` | Lee la cabecera aunque el resto del archivo tenga errores y calcula la ruta relativa de una inclusión nueva. |
+
+Los archivos se enlazan por su AST, no por su texto. Cada ubicación conserva su línea original y lleva `sourceId`, la ruta canónica de su archivo (`src/language/SourceIdentity.js`). Un análisis sin `sourceId` produce las mismas ubicaciones que antes.
+
+`LinkedProgram` contiene las unidades en orden de ejecución y un AST combinado. Sus reglas son:
+
+- **Identidad:** dos escrituras de una ruta que llegan al mismo archivo son el mismo archivo. Repetirlo en una cabecera es un error; llegar a él por dos caminos, no.
+- **Visibilidad:** `visibleFrom(sourceId)` contiene el archivo y todo lo que incluye, de forma transitiva. `SemanticBinder` filtra con ella los nombres globales, así que un archivo nunca ve al que lo incluye.
+- **Choques:** si dos archivos que no se ven declaran la misma función o variable global, `CLRS_INCLUDE_COLLISION` se ubica en el `incluir` que los reúne. Redeclarar una función visible es `CLRS_DUPLICATE_FUNCTION`; asignar una variable visible la reasigna.
+- **Errores de enlace:** si el enlace falla, no se informan los errores semánticos, que podrían ser su consecuencia. El modelo se construye de todos modos para que el editor pueda navegar.
+
+`test/fixtures/include-corpus.v1.json` describe programas de varios archivos con su salida o sus diagnósticos. `test/include.corpus.test.js` comprueba que la compilación, la ejecución y el editor coincidan en cada uno.
 
 ### AST
 

@@ -1,4 +1,4 @@
-import { normalizeExecutionFlow } from "../../../src/api/shared/visualization.js";
+import { INCLUDED_FILE_STEP, normalizeExecutionFlow } from "../../../src/api/shared/visualization.js";
 
 export function createEmptyExecutionTrace() {
     return {
@@ -104,11 +104,15 @@ function normalizeStep(step) {
         location: step?.location ? {
             ...step?.location
         } : null,
+        ...(typeof step?.sourceName === "string" ? { sourceName: step.sourceName } : {}),
         ...(flow ? { flow } : {})
     };
 }
 
 export function describeExecutionStep(step) {
+    if (step?.presentation?.kind === INCLUDED_FILE_STEP) {
+        return `Ejecutando ${step.sourceName?.split("/").at(-1) || "un archivo incluido"}`;
+    }
     if (step?.presentation?.kind === "entry") {
         return "Inicio del flujo";
     }

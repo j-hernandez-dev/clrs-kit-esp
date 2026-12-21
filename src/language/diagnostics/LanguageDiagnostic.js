@@ -51,7 +51,19 @@ export function createLanguageDiagnostics(
                         ),
                     ...(diagnostic.data == null
                         ? {}
-                        : { data: Object.freeze({ ...diagnostic.data }) })
+                        : { data: Object.freeze({ ...diagnostic.data }) }),
+                    // Ubicaciones en otros archivos, como el error real dentro
+                    // de un archivo incluido.
+                    ...(diagnostic.related == null || diagnostic.related.length === 0
+                        ? {}
+                        : {
+                            related: Object.freeze(
+                                diagnostic.related.map(item => Object.freeze({
+                                    message: item.message,
+                                    location: freezeLocation(item.location)
+                                }))
+                            )
+                        })
                 })
         )
     );
@@ -78,7 +90,12 @@ function freezeLocation(location) {
         endColumn:
             finiteOrNull(
                 location.endColumn
-            )
+            ),
+        ...(
+            location.sourceId == null
+                ? {}
+                : { sourceId: location.sourceId }
+        )
     });
 }
 

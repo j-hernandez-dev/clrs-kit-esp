@@ -7,6 +7,7 @@ import {
 } from "./BreakpointExpressionCompiler.js";
 import { WORKSPACE_TRUST_REQUIRED } from "../security/WorkspaceCapabilities.js";
 import { CLRSDebugExecutionSession } from "./CLRSDebugExecutionSession.js";
+import { CLRSDebugSources } from "./CLRSDebugSources.js";
 
 export class CLRSDebugAdapter {
 
@@ -33,6 +34,12 @@ export class CLRSDebugAdapter {
         this.sequence = 1;
         this.launchConfiguration = null;
         this.breakpoints = [];
+        // Breakpoints del runtime por archivo del programa.
+        this.breakpointsBySource = new Map();
+        this.createDebugSources =
+            options.createDebugSources ??
+            (program => new CLRSDebugSources(program));
+        this.debugSources = null;
         this.breakpointIds = new Map();
         this.nextBreakpointId = 1;
         this.currentLocation = null;
@@ -99,6 +106,7 @@ export class CLRSDebugAdapter {
                 this.launchConfiguration = {
                     ...request.arguments
                 };
+                this.debugSources = null;
                 this.sendResponse(request);
                 this.sendInitialized();
                 return;
@@ -186,18 +194,27 @@ export class CLRSDebugAdapter {
         }
     }
 
+    /** Archivos del programa iniciado, calculados una vez por lanzamiento. */
+    getDebugSources() {
+        this.debugSources ??= this.createDebugSources(
+            this.launchConfiguration?.program
+        );
+
+        return this.debugSources;
+    }
+
     setBreakpoints(request) {
         const sourcePath =
             request.arguments
                 ?.source?.path ??
             this.launchConfiguration
                 ?.program;
-        const sourceMatches =
-            samePath(
-                sourcePath,
-                this.launchConfiguration
-                    ?.program
-            );
+        // El programa o uno de los archivos que incluye.
+        const target =
+            typeof this.launchConfiguration?.program === "string"
+                ? this.getDebugSources().lookup(sourcePath)
+                : null;
+        const sourceMatches = target != null;
         const requestedBreakpoints =
             (
                 request.arguments
@@ -235,6 +252,9 @@ export class CLRSDebugAdapter {
                 if (verified) {
                     runtimeBreakpoints.push({
                         id,
+                        ...(target.sourceIndex == null
+                            ? {}
+                            : { sourceIndex: target.sourceIndex }),
                         line: breakpoint.line,
                         column:
                             positiveInteger(
@@ -267,7 +287,7 @@ export class CLRSDebugAdapter {
                                         ? validLine
                                             ? compiled.error
                                             : "El punto de interrupción no tiene una línea válida."
-                                        : "El depurador CLRS sólo controla el archivo iniciado."
+                                        : "El archivo no forma parte del programa iniciado."
                             }
                     )
                 };
@@ -279,8 +299,12 @@ export class CLRSDebugAdapter {
         // responde como no verificada y nunca debe borrar la configuración
         // válida del archivo que se está ejecutando.
         if (sourceMatches) {
+            this.breakpointsBySource.set(
+                normalizePath(sourcePath),
+                runtimeBreakpoints
+            );
             this.breakpoints =
-                runtimeBreakpoints;
+                [...this.breakpointsBySource.values()].flat();
             this.execution.control
                 ?.setBreakpoints(
                     this.breakpoints
@@ -534,7 +558,8 @@ export class CLRSDebugAdapter {
                 event.state,
                 this.launchConfiguration
                     ?.program,
-                event.location
+                event.location,
+                this.getDebugSources()
             );
             this.stopped = true;
             this.sendEvent(
@@ -577,16 +602,7 @@ export class CLRSDebugAdapter {
                         String(
                             event.output ?? ""
                         ),
-                    source: {
-                        name: path.basename(
-                            this.launchConfiguration
-                                ?.program ?? ""
-                        ),
-                        path:
-                            this.launchConfiguration
-                                ?.program,
-                        sourceReference: 0
-                    },
+                    source: this.createSource(event.location),
                     ...(
                         event.location
                             ?.startLine != null
@@ -634,6 +650,20 @@ export class CLRSDebugAdapter {
         }
 
         this.sendTerminated();
+    }
+
+    /** El archivo de una ubicación del runtime: el programa o un incluido. */
+    createSource(location) {
+        const sourcePath =
+            typeof this.launchConfiguration?.program === "string"
+                ? this.getDebugSources().pathOf(location?.sourceIndex)
+                : this.launchConfiguration?.program;
+
+        return {
+            name: path.basename(sourcePath ?? ""),
+            path: sourcePath,
+            sourceReference: 0
+        };
     }
 
     sendResponse(request, body = undefined) {
@@ -727,20 +757,6 @@ function stopDescription(reason) {
         default:
             return "Ejecución pausada.";
     }
-}
-
-function samePath(left, right) {
-    if (!left || !right) {
-        return false;
-    }
-
-    const normalizedLeft = path.resolve(left);
-    const normalizedRight = path.resolve(right);
-
-    return process.platform === "win32"
-        ? normalizedLeft.toLocaleLowerCase("en") ===
-            normalizedRight.toLocaleLowerCase("en")
-        : normalizedLeft === normalizedRight;
 }
 
 function normalizePath(value) {

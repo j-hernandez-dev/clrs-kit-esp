@@ -1,0 +1,4 @@
+escribir "global de preparar"
+
+Principal()
+    escribir "Principal de preparar"

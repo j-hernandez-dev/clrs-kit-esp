@@ -166,9 +166,10 @@ test("bajando ya no es parte del lenguaje y da el error de sintaxis normal", () 
     const error = parseError(["para i = 10 bajando 1", "    escribir(i)"]);
 
     assert.equal(error.code, "CLRS_PARSER_ERROR");
-    assert.match(error.message, /\[hasta\]/u);
-    assert.match(error.message, /\[bajahasta\]/u);
-    assert.match(error.message, /«bajando»/u);
+    assert.equal(
+        error.message,
+        "Después de «10» se esperaba «hasta» o «bajahasta», pero se encontró «bajando»."
+    );
 });
 
 test("paso es palabra reservada y no puede nombrar una variable", () => {

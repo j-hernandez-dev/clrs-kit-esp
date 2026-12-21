@@ -11,8 +11,8 @@ la acción sensible se rechaza con `CLRS_WORKSPACE_TRUST_REQUIRED`.
 
 | Operación | Política y punto de control |
 |---|---|
-| Resaltado, análisis, diagnósticos, autocompletado, formato y correcciones | Disponibles. Las ediciones nativas del editor y el guardado manual se mantienen bajo el control del usuario. |
-| Diagrama, navegación e informe de complejidad | Disponibles para consultar. El Host verifica por separado las solicitudes del diagrama para ejecutar, editar, guardar y exportar SVG, incluso si vienen de un panel que ya estaba abierto. |
+| Resaltado, análisis, diagnósticos, autocompletado, formato y correcciones | Disponibles. Las ediciones nativas del editor y el guardado manual se mantienen bajo el control del usuario. Analizar un archivo con `incluir` lee los `.clrs` que indica su cabecera, también fuera del espacio de trabajo; no los ejecuta ni los modifica. |
+| Diagrama, navegación e informe de complejidad | Disponibles para consultar. El Host verifica por separado las solicitudes del diagrama para ejecutar, editar, agregar o quitar archivos incluidos, guardar y exportar SVG, incluso si vienen de un panel que ya estaba abierto. |
 | Plantillas sin guardar y descubrimiento de suites declarativas | Disponibles. Detectar y presentar una prueba no ejecuta código CLRS. |
 | Ejecución y depuración | Requieren confianza. Se verifica antes de guardar el programa, iniciar la terminal o lanzar el DAP. F5 y `launch.json` pasan por el proveedor de configuración y el lanzador DAP. Detener y cancelar siguen disponibles. |
 | Perfiles Ejecutar, Cobertura y Depurar de Testing | Requieren confianza. Un perfil restringido marca los casos seleccionados con un mensaje y no inicia el ejecutor. El puerto de procesos vuelve a comprobar la confianza. |

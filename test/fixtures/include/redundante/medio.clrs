@@ -1,0 +1,4 @@
+incluir "./base.clrs"
+
+Medio(x)
+    retornar Base(x) * 10

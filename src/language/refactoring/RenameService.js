@@ -18,6 +18,7 @@ const RESERVED_NAMES = new Set([
     "hasta",
     "bajahasta",
     "paso",
+    "incluir",
     "retornar",
     "leer",
     "escribir",
@@ -73,13 +74,14 @@ export class RenameService {
             );
         }
 
+        // Solo se edita este archivo: los que lo incluyen no se conocen.
         const occurrences =
             context.index.getReferences(
                 context.symbol,
                 {
                     includeDefinition: true
                 }
-            );
+            ).filter(occurrence => isLocal(context.index, occurrence.location));
 
         validateCollisions(
             context,
@@ -110,9 +112,31 @@ export class RenameService {
                         location,
                         newText: newName
                     })
-            )
+            ),
+            createNotice(context, newName)
         );
     }
+}
+
+/**
+ * Un nombre global puede usarse en archivos que incluyen a este, y esos no
+ * se editan: el aviso lo recuerda.
+ */
+function createNotice(context, newName) {
+    if (context.symbol.scope?.type !== SemanticScopeType.GLOBAL) {
+        return null;
+    }
+
+    return `Se renombró «${context.symbol.name}» a «${newName}» en este archivo. ` +
+        "Si otros archivos lo incluyen, actualiza allí sus usos.";
+}
+
+function isLocal(index, location) {
+    return (
+        index.rootSourceId == null ||
+        location?.sourceId == null ||
+        location.sourceId === index.rootSourceId
+    );
 }
 
 function resolveRenameContext(request) {
@@ -151,6 +175,17 @@ function resolveRenameContext(request) {
         throw LanguageRefactoringError
             .builtin(
                 occurrence.name,
+                occurrence.location
+            );
+    }
+
+    if (!isLocal(index, definition.location)) {
+        throw LanguageRefactoringError
+            .foreignSymbol(
+                occurrence.name,
+                snapshot.semanticModel.linkage.sourceName(
+                    definition.location.sourceId
+                ),
                 occurrence.location
             );
     }
@@ -265,7 +300,8 @@ function innerBlocks(scope) {
 function createPlan(
     oldName,
     newName,
-    edits
+    edits,
+    notice = null
 ) {
     return Object.freeze({
         oldName,
@@ -273,7 +309,8 @@ function createPlan(
         edits:
             Object.freeze([
                 ...edits
-            ])
+            ]),
+        notice
     });
 }
 

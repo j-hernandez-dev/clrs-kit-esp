@@ -10,6 +10,7 @@ import {
     normalizeExecutionTestResult,
     normalizeLocation,
     normalizeOutputCategory,
+    normalizeSourceNames,
     normalizeStatus,
     normalizeStopReason
 } from "./ExecutionTraceProtocol.js";
@@ -104,6 +105,7 @@ export class ExecutionTraceService {
 
         switch (event?.type) {
             case "start":
+                trace.sourceNames = normalizeSourceNames(event.sourceNames);
                 return true;
 
             case "location":
@@ -268,9 +270,12 @@ export class ExecutionTraceService {
             return this.markTruncated(trace);
         }
 
+        // Un paso de un archivo incluido lleva el nombre de su archivo.
+        const sourceName = trace.sourceNames?.[normalized?.sourceIndex] ?? null;
         const step = {
             index: trace.steps.length,
             location: normalized,
+            ...(sourceName == null ? {} : { sourceName }),
             ...(flow ? { flow } : {})
         };
 
@@ -571,6 +576,7 @@ function cloneTrace(trace) {
         )
     };
     delete snapshot.flowBeforePause;
+    delete snapshot.sourceNames;
     return snapshot;
 }
 
@@ -641,6 +647,7 @@ function cloneStep(step) {
         location: step.location ? {
             ...step.location
         } : null,
+        ...(step.sourceName == null ? {} : { sourceName: step.sourceName }),
         ...(step.flow ? { flow: { ...step.flow } } : {})
     };
 }

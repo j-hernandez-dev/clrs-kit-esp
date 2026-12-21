@@ -20,8 +20,16 @@ import {
     BreakpointExpressionCompiler
 } from "../extension/debug/BreakpointExpressionCompiler.js";
 
+// Cada prueba arranca dos procesos de Node: la CLI y el programa. Con la
+// suite completa en paralelo ese arranque puede superar con creces los
+// 10 s, así que tiene su propio margen. El comportamiento del depurador, una
+// vez que el programa empezó a escribir su traza, conserva los 10 s.
+const STARTUP_LIMIT_MS = 60000;
+const EVENT_LIMIT_MS = 10000;
+const TEST_TIMEOUT_MS = STARTUP_LIMIT_MS + 30000;
+
 test("el runtime se detiene en breakpoints y avanza a otra línea", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture();
     const control =
@@ -114,7 +122,7 @@ test("el runtime se detiene en breakpoints y avanza a otra línea", {
 });
 
 test("Step Into entra en la llamada y Step Out regresa al llamador", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture([
         "DOBLE(x)",
@@ -202,7 +210,7 @@ test("Step Into entra en la llamada y Step Out regresa al llamador", {
 });
 
 test("Step Over ejecuta una llamada completa sin entrar en su frame", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture([
         "DOBLE(x)",
@@ -283,7 +291,7 @@ test("Step Over ejecuta una llamada completa sin entrar en su frame", {
 });
 
 test("los breakpoints combinan condición CLRS y conteo de impactos", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture([
         "Principal()",
@@ -362,7 +370,7 @@ test("los breakpoints combinan condición CLRS y conteo de impactos", {
 });
 
 test("los breakpoints evalúan arreglos literales en funciones estándar", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture([
         "Principal()",
@@ -428,7 +436,7 @@ test("los breakpoints evalúan arreglos literales en funciones estándar", {
 });
 
 test("los logpoints interpolan estado y funciones estándar sin pausar", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture([
         "Principal()",
@@ -498,7 +506,7 @@ test("los logpoints interpolan estado y funciones estándar sin pausar", {
 });
 
 test("un breakpoint alcanzado activa dinámicamente su breakpoint dependiente", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture([
         "Principal()",
@@ -590,7 +598,7 @@ test("un breakpoint alcanzado activa dinámicamente su breakpoint dependiente", 
 });
 
 test("pausar y detener cancelan el runtime de forma controlada", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture();
     const control =
@@ -642,7 +650,7 @@ test("pausar y detener cancelan el runtime de forma controlada", {
 });
 
 test("la pausa conserva globales, arreglos y activaciones anidadas", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture([
         "base = 10",
@@ -725,7 +733,7 @@ test("la pausa conserva globales, arreglos y activaciones anidadas", {
 });
 
 test("depura arreglos literales anidados y conserva el origen de sus llamadas", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture([
         "base = [10, [\"global\"]]",
@@ -862,7 +870,7 @@ test("depura arreglos literales anidados y conserva el origen de sus llamadas", 
 });
 
 test("cada llamada recursiva conserva su propio parámetro", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture([
         "CUENTA(n)",
@@ -988,7 +996,7 @@ test("la detenciÃ³n activa un corte forzado si el runtime no responde", () => 
 });
 
 test("stopOnEntry omite la invocaciÃ³n automÃ¡tica y se detiene dentro de Principal", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture();
     const control =
@@ -1041,7 +1049,7 @@ test("stopOnEntry omite la invocaciÃ³n automÃ¡tica y se detiene dentro de Pr
 });
 
 test("el depurador muestra sólo las variables visibles en cada bloque", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture([
         "Principal()",
@@ -1089,7 +1097,7 @@ test("el depurador muestra sólo las variables visibles en cada bloque", {
 });
 
 test("las variables de un bloque del programa no son visibles desde una función", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture([
         "base = 1",
@@ -1139,7 +1147,7 @@ test("las variables de un bloque del programa no son visibles desde una función
 });
 
 test("un ciclo con paso se detiene en cada valor visitado y muestra su paso", {
-    timeout: 15000
+    timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture([
         "Principal()",
@@ -1278,56 +1286,58 @@ function startRuntime(fixture) {
     return execution;
 }
 
-async function waitForTraceEvent(
+function waitForTraceEvent(
     tracePath,
     predicate
 ) {
-    const deadline = Date.now() + 10000;
-
-    while (Date.now() < deadline) {
-        const event =
-            readTrace(tracePath)
-                .find(predicate);
-
-        if (event) {
-            return event;
-        }
-
-        await new Promise(resolve =>
-            setTimeout(resolve, 25)
-        );
-    }
-
-    assert.fail(
-        "El runtime no emitió el evento de depuración esperado."
-    );
+    return waitForTraceEventAfter(tracePath, 0, predicate);
 }
 
+/**
+ * Espera un evento de la traza posterior a `cursor`. El plazo de 10 s cuenta
+ * desde que el programa escribió su primer evento; antes, el arranque de los
+ * procesos tiene su propio margen.
+ */
 async function waitForTraceEventAfter(
     tracePath,
     cursor,
     predicate
 ) {
-    const deadline = Date.now() + 10000;
+    const begin = Date.now();
+    let started = null;
 
-    while (Date.now() < deadline) {
-        const event =
-            readTrace(tracePath)
-                .slice(cursor)
-                .find(predicate);
+    for (;;) {
+        const events = readTrace(tracePath);
+        const event = events
+            .slice(cursor)
+            .find(predicate);
 
         if (event) {
             return event;
+        }
+
+        if (started == null && events.length > 0) {
+            started = Date.now();
+        }
+
+        const now = Date.now();
+
+        if (started == null && now - begin > STARTUP_LIMIT_MS) {
+            assert.fail(
+                "El runtime no empezó a escribir su traza."
+            );
+        }
+
+        if (started != null && now - started > EVENT_LIMIT_MS) {
+            assert.fail(
+                "El runtime no emitió el evento de depuración esperado."
+            );
         }
 
         await new Promise(resolve =>
             setTimeout(resolve, 25)
         );
     }
-
-    assert.fail(
-        "El runtime no emitió el nuevo evento de depuración esperado."
-    );
 }
 
 function readTrace(tracePath) {

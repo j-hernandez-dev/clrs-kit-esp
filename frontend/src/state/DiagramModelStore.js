@@ -62,10 +62,26 @@ export class DiagramModelStore {
         const previous = this.state;
         if (isOlderRevision(previous.version, documentVersion)) { return previous; }
         if (previous.fromHost && previous.version === documentVersion && previous.status === projection.status &&
-            previous.wholeDocument === wholeDocument && sameOrigin(previous.sourceOrigin, sourceOrigin)) { return previous; }
+            previous.wholeDocument === wholeDocument && sameOrigin(previous.sourceOrigin, sourceOrigin)) {
+            // Con el mismo texto, un archivo incluido puede cambiar los errores.
+            if (!sameDiagnostics(previous, projection)) {
+                this.updateState({ ...previous, errors: projection.errors, semanticDiagnostics: projection.semanticDiagnostics });
+            }
+            return this.state;
+        }
         this.lastValidModel = projection.model == null ? this.lastValidModel : restoreDiagramModel(projection.model);
         this.updateState({ fromHost: true, status: projection.status, version: documentVersion, wholeDocument, sourceOrigin,
             model: this.lastValidModel, errors: projection.errors, semanticDiagnostics: projection.semanticDiagnostics });
+        return this.state;
+    }
+
+    /**
+     * El panel pasa a otro documento. El dibujo actual queda hasta que llegue
+     * el nuevo, pero ya no sirve de respaldo si ese documento tiene errores.
+     */
+    startDocument() {
+        this.lastValidModel = this.defaultDiagramFactory();
+        this.updateState({ ...this.state, fromHost: false, version: null, errors: [], semanticDiagnostics: [] });
         return this.state;
     }
 
@@ -164,6 +180,11 @@ export class DiagramModelStore {
 
 function isOlderRevision(previous, next) {
     return previous != null && (next == null || next < previous);
+}
+
+function sameDiagnostics(left, right) {
+    return JSON.stringify([left.errors, left.semanticDiagnostics]) ===
+        JSON.stringify([right.errors, right.semanticDiagnostics]);
 }
 
 function sameOrigin(left, right) {

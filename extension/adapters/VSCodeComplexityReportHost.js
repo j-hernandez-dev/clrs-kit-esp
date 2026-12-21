@@ -1,5 +1,6 @@
 import path from "node:path";
 import { WebviewMode } from "../../src/api/shared/webview.js";
+import { sourcePathKey } from "../../src/api/host/language.js";
 import { createVSCodeWebviewPanel } from "./VSCodeWebviewPanel.js";
 
 export class VSCodeComplexityReportHost {
@@ -134,12 +135,50 @@ export class ComplexityReportDocumentSession {
         };
     }
 
+    /** La ubicación está en un archivo incluido, no en este documento. */
+    isForeign(sourceId) {
+        return typeof sourceId === "string" &&
+            sourcePathKey(sourceId) !== sourcePathKey(this.document.uri.fsPath ?? this.document.fileName);
+    }
+
+    /**
+     * Una función de un archivo incluido se muestra en ese archivo; el
+     * informe sigue enlazado a su documento.
+     */
+    async revealInIncludedFile(sourceId, normalized) {
+        const document = await this.vscode.workspace.openTextDocument(
+            this.vscode.Uri.file(sourceId)
+        );
+        const range = document.validateRange(
+            new this.vscode.Range(
+                normalized.startLine - 1,
+                normalized.startColumn - 1,
+                normalized.endLine - 1,
+                normalized.endColumn - 1
+            )
+        );
+        const editor = await this.vscode.window.showTextDocument(document, {
+            viewColumn: this.editor.viewColumn,
+            preserveFocus: false,
+            preview: false
+        });
+
+        editor.selection = new this.vscode.Selection(range.start, range.start);
+        editor.revealRange(range, this.vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+
+        return true;
+    }
+
     async revealLocation(location) {
         const normalized =
             normalizeLocation(location);
 
         if (!normalized) {
             return false;
+        }
+
+        if (this.isForeign(location?.sourceId)) {
+            return this.revealInIncludedFile(location.sourceId, normalized);
         }
 
         const rawRange =

@@ -31,7 +31,30 @@ export class SemanticAnalyzer {
             ]);
     }
 
-    analyze(ast) {
+    /**
+     * @param {any} ast
+     * @param {{ linkage?: object|null }} [options]
+     * `linkage`: programa enlazado cuando el AST reúne varios archivos.
+     */
+    analyze(ast, options = {}) {
+        const { model, errors } = this.collect(ast, options);
+
+        if (errors.length === 1) {
+            throw errors[0];
+        }
+
+        if (errors.length > 1) {
+            throw SemanticError.aggregate(errors);
+        }
+
+        return model;
+    }
+
+    /**
+     * Como `analyze`, pero devuelve los errores del usuario en lugar de
+     * lanzarlos, junto con el modelo construido.
+     */
+    collect(ast, options = {}) {
         if (ast == null) {
             throw SemanticError.astRequired();
         }
@@ -44,22 +67,16 @@ export class SemanticAnalyzer {
         const context =
             bindSemanticContext(
                 ast,
-                this.globalNames
+                this.globalNames,
+                options
             );
 
         context.gui = analyzeGuiSemantics(ast, context);
 
-        if (context.errors.length === 1) {
-            throw context.errors[0];
-        }
-
-        if (context.errors.length > 1) {
-            throw SemanticError.aggregate(
-                context.errors
-            );
-        }
-
-        return new SemanticModel(context);
+        return {
+            model: new SemanticModel(context),
+            errors: [...context.errors]
+        };
     }
 }
 
@@ -67,11 +84,12 @@ export class SemanticAnalyzer {
  * Construye el contexto semántico sin lanzar los errores del usuario: quien
  * llama decide si los informa.
  */
-export function bindSemanticContext(ast, globalNames = DEFAULT_GLOBAL_SYMBOLS) {
+export function bindSemanticContext(ast, globalNames = DEFAULT_GLOBAL_SYMBOLS, options = {}) {
     const context =
         new SemanticContext(
             ast,
-            globalNames
+            globalNames,
+            options
         );
 
     new SemanticBinder(context).bind(ast);

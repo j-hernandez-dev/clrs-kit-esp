@@ -41,41 +41,100 @@ const projectRoot = path.resolve(
     )
 );
 
-test("Chevrotain presenta alternativas sintácticas en español y sin duplicados", () => {
-    const result = tryParseSource([
-        "Principal(",
-        "    escribir 1"
-    ].join("\n"));
-    const message =
-        result.errors[0].message;
+/** Mensaje y posición («línea:columna») del error de sintaxis. */
+function syntaxError(...lines) {
+    const [error] = tryParseSource(lines.join("\n")).errors;
 
-    assert.equal(result.ok, false);
-    assert.match(
-        message,
-        /Se esperaba una de las siguientes secuencias:/
-    );
-    assert.match(
-        message,
-        /pero se encontró: «Principal»\./
-    );
-    assert.doesNotMatch(
-        message,
-        /Expecting|but found/
-    );
-    assert.equal(
-        occurrences(
-            message,
-            "[identificador, (, identificador]"
-        ),
-        1
-    );
-    assert.equal(
-        occurrences(
-            message,
-            "[identificador, (, )]"
-        ),
-        1
-    );
+    assert.equal(error.code, "CLRS_PARSER_ERROR");
+
+    return [
+        error.message,
+        `${error.location.startLine}:${error.location.startColumn}`
+    ];
+}
+
+test("un paréntesis o corchete sin cerrar se nombra y señala su apertura", () => {
+    const parenthesis = "Falta cerrar el paréntesis «(».";
+    const bracket = "Falta cerrar el corchete «[».";
+
+    assert.deepEqual(syntaxError("Principal()", "    x = (1"), [parenthesis, "2:9"]);
+    assert.deepEqual(syntaxError("Principal(", "    escribir 1"), [parenthesis, "1:10"]);
+    assert.deepEqual(syntaxError("F(x", "    retornar x"), [parenthesis, "1:2"]);
+    assert.deepEqual(syntaxError("x = ((1)"), [parenthesis, "1:5"]);
+    assert.deepEqual(syntaxError("x = f(1", "", "escribir (3)"), [parenthesis, "1:6"]);
+    assert.deepEqual(syntaxError("A[1 = 3"), [bracket, "1:2"]);
+    assert.deepEqual(syntaxError("x = [1, 2"), [bracket, "1:5"]);
+});
+
+test("un cierre que no corresponde o un operando de más no se toman por falta de cierre", () => {
+    assert.deepEqual(syntaxError("x = [1, 2)"), ["Se esperaba «]», pero se encontró «)».", "1:10"]);
+    assert.deepEqual(syntaxError("x = (1]"), [
+        "Después de «1» se esperaba un operador o «)», pero se encontró «]».", "1:7"
+    ]);
+    assert.deepEqual(syntaxError("x = (1 2)"), [
+        "Después de «1» se esperaba un operador o «)», pero se encontró «2».", "1:8"
+    ]);
+});
+
+test("lo que se esperaba se resume y se señala el símbolo que falla", () => {
+    assert.deepEqual(syntaxError("x = 1 + * 2"), [
+        "Después de «+» se esperaba una expresión, pero se encontró «*».", "1:9"
+    ]);
+    assert.deepEqual(syntaxError("x 5"), [
+        "Después de «x» se esperaba «(», «[» o «=», pero se encontró «5».", "1:3"
+    ]);
+    assert.deepEqual(syntaxError("x ="), [
+        "Después de «=» se esperaba una expresión, pero se encontró el final del archivo.", "1:3"
+    ]);
+    assert.deepEqual(syntaxError("leer 5"), [
+        "Se esperaba un identificador, pero se encontró «5».", "1:6"
+    ]);
+});
+
+test("la sangría se explica sin nombres internos del compilador", () => {
+    const deeper = "La línea tiene más sangría de la esperada: la anterior no abre un bloque.";
+
+    assert.deepEqual(syntaxError("F()", "    retornar 1 +", ""), [
+        "Después de «+» se esperaba una expresión, pero se encontró el final de la línea.", "2:16"
+    ]);
+    assert.deepEqual(syntaxError("si x > 1", "escribir 2"), [
+        "Se esperaba un bloque con sangría, pero se encontró «escribir».", "2:1"
+    ]);
+    assert.deepEqual(syntaxError("F()", "    x = 1", "        z = 2"), [deeper, "3:9"]);
+    assert.deepEqual(syntaxError("F(x, 1)", "    retornar x"), [deeper, "2:5"]);
+    assert.deepEqual(syntaxError("si x = 3", "    escribir 1"), [
+        "Se encontró contenido adicional no esperado: «=».", "1:6"
+    ]);
+});
+
+test("ningún programa roto produce un mensaje largo, en inglés o con nombres internos", () => {
+    const program = [
+        "F(A, n)", "    para i = 1 hasta n paso 2", "        A[i] = (A[i] + 1) * f(i, [1, 2])",
+        "    si no (n == 0) y VERDAD", "        leer A[1], n", "    sino",
+        "        escribir \"a\", -n ^ 2", "    retornar NULO", "F([1], 2)"
+    ].join("\n");
+    const source = tryParseSource(program);
+
+    assert.equal(source.ok, true);
+
+    // Quita o repite cada símbolo del programa, uno a la vez.
+    for (const { image, startOffset, endOffset } of source.value.tokens) {
+        for (const replacement of ["", `${image} ${image}`, ")", "("]) {
+            const broken = program.slice(0, startOffset) + replacement + program.slice(endOffset + 1);
+
+            for (const error of tryParseSource(broken).errors) {
+                assert.ok(error.message.length > 0 && error.message.length < 160, `${error.message}\n${broken}`);
+                assert.doesNotMatch(error.message, /undefined|DENT>|dentación»|Expecting|but found|\n/u);
+                assert.ok(error.location?.startLine >= 1, broken);
+            }
+        }
+    }
+});
+
+test("una cadena larga se recorta en el mensaje", () => {
+    const [message] = syntaxError(`x = 1 "${"a".repeat(500)}"`);
+
+    assert.match(message, /«"a{39}…»\.$/u);
 });
 
 test("el lexer describe caracteres desconocidos en español", () => {
@@ -472,9 +531,6 @@ test("las condiciones repetidas restauran su ubicación antes de reevaluarse", a
     );
 });
 
-function occurrences(text, fragment) {
-    return text.split(fragment).length - 1;
-}
 
 async function runCli(
     sourceCode,

@@ -1,0 +1,4 @@
+// main → a → b → main
+incluir "./a.clrs"
+
+escribir "nunca"

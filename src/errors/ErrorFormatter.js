@@ -13,6 +13,7 @@ const PHASE_TITLES = Object.freeze({
         "Error interno del compilador",
     "ast-visitor":
         "Error interno del compilador",
+    link: "Error de inclusión",
     semantic: "Error semántico",
     transpiler: "Error de compilación",
     "compiler-io":
@@ -24,19 +25,35 @@ const PHASE_TITLES = Object.freeze({
 });
 
 /**
+ * @typedef {{
+ *   rootSourceId?: string|null,
+ *   sourceName?: (sourceId: string) => string|null|undefined
+ * }} SourceDisplayOptions
+ * Una ubicación de otro archivo que `rootSourceId` se presenta con su nombre:
+ * el de `sourceName` o, si no lo da, el propio identificador.
+ */
+
+/**
  * Convierte un error del lenguaje en texto apto para consola o webview.
  *
  * @param {any} error
  * @param {string|null} [fallbackTitle]
+ * @param {SourceDisplayOptions} [options]
  * @returns {string}
  */
-export function formatLanguageError(error, fallbackTitle = null) {
+export function formatLanguageError(
+    error,
+    fallbackTitle = null,
+    displayOptions = {}
+) {
     if (!(error instanceof LanguageError)) {
         return (
             "[Error interno] " +
             "Ocurrió un error interno inesperado."
         );
     }
+
+    const options = withSourceDisplay(error, displayOptions);
 
     const title = getErrorTitle(
         error,
@@ -47,7 +64,11 @@ export function formatLanguageError(error, fallbackTitle = null) {
     ];
 
     if (error.location?.startLine != null) {
-        lines.push(formatLocation(error.location));
+        lines.push(formatLocation(error.location, options));
+    }
+
+    for (const related of summaryRelated(error)) {
+        lines.push(`  ${formatRelated(related, options)}`);
     }
 
     for (
@@ -57,7 +78,11 @@ export function formatLanguageError(error, fallbackTitle = null) {
         lines.push(`- ${diagnostic.message}`);
 
         if (diagnostic.location?.startLine != null) {
-            lines.push(`  ${formatLocation(diagnostic.location)}`);
+            lines.push(`  ${formatLocation(diagnostic.location, options)}`);
+        }
+
+        for (const related of diagnostic.related ?? []) {
+            lines.push(`    ${formatRelated(related, options)}`);
         }
     }
 
@@ -65,12 +90,32 @@ export function formatLanguageError(error, fallbackTitle = null) {
 }
 
 /**
- * Aplica la presentación minimalista del ejecutor de consola.
+ * Presenta un diagnóstico que ya es solo datos, como los que recibe una
+ * vista: su mensaje es público, pero no es una instancia de `LanguageError`.
+ *
+ * @param {{ message: string, phase?: string|null, location?: any }} diagnostic
+ * @param {string|null} [fallbackTitle]
+ */
+export function formatDiagnostic(diagnostic, fallbackTitle = null) {
+    const title = PHASE_TITLES[diagnostic.phase] ?? fallbackTitle ?? "Error";
+    const lines = [`[${title}] ${diagnostic.message}`];
+
+    if (diagnostic.location?.startLine != null) {
+        lines.push(formatLocation(diagnostic.location));
+    }
+
+    return lines.join("\n");
+}
+
+/**
+ * Aplica la presentación minimalista del ejecutor de consola. Acepta también
+ * `rootSourceId` y `sourceName` para nombrar ubicaciones de otros archivos.
  */
 export function formatTerminalError(
     error,
-    options = {}
+    terminalOptions = {}
 ) {
+    const options = withSourceDisplay(error, terminalOptions);
     const terminalUI =
         options.terminalUI ??
         new TerminalUI({
@@ -123,7 +168,15 @@ export function formatTerminalError(
     if (error?.location?.startLine != null) {
         lines.push(
             terminalUI.secondary(
-                `  ${formatLocation(error.location)}`
+                `  ${formatLocation(error.location, options)}`
+            )
+        );
+    }
+
+    for (const related of summaryRelated(error)) {
+        lines.push(
+            terminalUI.secondary(
+                `    ${formatRelated(related, options)}`
             )
         );
     }
@@ -155,8 +208,17 @@ export function formatTerminalError(
                 terminalUI.secondary(
                     "    " +
                     formatLocation(
-                        diagnostic.location
+                        diagnostic.location,
+                        options
                     )
+                )
+            );
+        }
+
+        for (const related of diagnostic.related ?? []) {
+            lines.push(
+                terminalUI.secondary(
+                    `      ${formatRelated(related, options)}`
                 )
             );
         }
@@ -246,13 +308,69 @@ export function getPublicMessage(error) {
     return "Ocurrió un error interno inesperado.";
 }
 
-export function formatLocation(location) {
+/**
+ * @param {any} location
+ * @param {SourceDisplayOptions} [options]
+ */
+export function formatLocation(location, options = {}) {
     const line = location.startLine;
     const column = location.startColumn;
+    const position =
+        column == null
+            ? `línea ${line}`
+            : `línea ${line}, columna ${column}`;
+    const source = foreignSourceName(
+        location.sourceId,
+        options
+    );
 
-    return column == null
-        ? `Línea ${line}`
-        : `Línea ${line}, columna ${column}`;
+    return source == null
+        ? position.charAt(0).toUpperCase() + position.slice(1)
+        : `Archivo ${source}, ${position}`;
+}
+
+function foreignSourceName(sourceId, options) {
+    if (
+        sourceId == null ||
+        sourceId === (options?.rootSourceId ?? null)
+    ) {
+        return null;
+    }
+
+    return options?.sourceName?.(sourceId) ?? sourceId;
+}
+
+/** Las opciones explícitas mandan sobre las que trae el error. */
+function withSourceDisplay(error, options) {
+    return error?.sourceDisplay == null
+        ? options
+        : { ...error.sourceDisplay, ...options };
+}
+
+/**
+ * Ubicaciones relacionadas, por ejemplo el error real dentro de un archivo
+ * incluido: «↳ Archivo util.clrs, línea 3, columna 9: mensaje».
+ */
+function formatRelated(related, options) {
+    return related.location?.startLine == null
+        ? `↳ ${related.message}`
+        : `↳ ${formatLocation(related.location, options)}: ${related.message}`;
+}
+
+/** Las relacionadas del diagnóstico que repite el mensaje principal. */
+function summaryRelated(error) {
+    if (
+        !(error instanceof LanguageError) ||
+        error.audience === "developer"
+    ) {
+        return [];
+    }
+
+    const first = error.diagnostics[0];
+
+    return first?.message === error.message
+        ? first.related ?? []
+        : [];
 }
 
 function visibleDiagnostics(error) {

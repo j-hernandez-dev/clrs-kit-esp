@@ -82,6 +82,22 @@ export class LanguageRefactoringError extends ApplicationError {
         );
     }
 
+    /** El símbolo nace en un archivo incluido: se renombra desde allí. */
+    static foreignSymbol(
+        name,
+        sourceName,
+        location = null
+    ) {
+        return new LanguageRefactoringError(
+            `«${name}» está declarado en ${sourceName}; renómbralo desde ese archivo.`,
+            {
+                code:
+                    "CLRS_RENAME_FOREIGN_SYMBOL",
+                location
+            }
+        );
+    }
+
     static collision(
         name,
         location = null

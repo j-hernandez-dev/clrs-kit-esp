@@ -19,8 +19,16 @@ export function collectVisibleSymbols(semanticModel, position, sourceCode) {
         return [];
     }
 
+    // En un programa enlazado, las líneas y la sangría son las de este
+    // documento: las funciones y los bloques de otros archivos no ubican el
+    // cursor, y sus variables globales ya existen cuando empieza.
+    const rootId = semanticModel.linkage?.rootId ?? null;
+    const foreign = node =>
+        rootId != null &&
+        node?.location?.sourceId != null &&
+        node.location.sourceId !== rootId;
     const lines = String(sourceCode ?? "").split(/\r?\n/u);
-    const boundary = findCursorBoundary(semanticModel, position, lines);
+    const boundary = findCursorBoundary(semanticModel, position, lines, foreign);
     const visible = [];
     const seen = new Set();
     const add = (symbol, local) => {
@@ -30,11 +38,12 @@ export function collectVisibleSymbols(semanticModel, position, sourceCode) {
         }
     };
 
-    for (const scope of scopesWithinBoundary(boundary)) {
+    for (const scope of scopesWithinBoundary(boundary, foreign)) {
         for (const symbol of scope.symbols.values()) {
             if (
                 symbol.hasKind(SemanticSymbolKind.PARAMETER) ||
                 symbol.hasKind(SemanticSymbolKind.FUNCTION) ||
+                declaredElsewhere(symbol, foreign) ||
                 isVisibleAt(symbol, position, lines)
             ) {
                 add(symbol, boundary.type === SemanticScopeType.FUNCTION);
@@ -52,7 +61,7 @@ export function collectVisibleSymbols(semanticModel, position, sourceCode) {
 }
 
 /** La función más interna cuyo cuerpo contiene la posición, o el programa. */
-function findCursorBoundary(semanticModel, position, lines) {
+function findCursorBoundary(semanticModel, position, lines, foreign) {
     let innermost = semanticModel.globalScope;
     let innermostLine = 0;
 
@@ -61,7 +70,8 @@ function findCursorBoundary(semanticModel, position, lines) {
 
         if (
             scope.type !== SemanticScopeType.FUNCTION ||
-            node?.type !== NodeTypes.FUNCTION_DECLARATION
+            node?.type !== NodeTypes.FUNCTION_DECLARATION ||
+            foreign(node)
         ) {
             continue;
         }
@@ -84,12 +94,21 @@ function findCursorBoundary(semanticModel, position, lines) {
     return innermost;
 }
 
-function scopesWithinBoundary(boundary) {
+/** Variable global de un archivo incluido: existe desde antes de este. */
+function declaredElsewhere(symbol, foreign) {
+    const declaration = symbol.declarations.find(
+        item => item.kind === SemanticSymbolKind.VARIABLE
+    );
+
+    return declaration != null && foreign(declaration.node);
+}
+
+function scopesWithinBoundary(boundary, foreign) {
     const scopes = [boundary];
 
     for (let index = 0; index < scopes.length; index += 1) {
         for (const child of scopes[index].children) {
-            if (child.type === SemanticScopeType.BLOCK) {
+            if (child.type === SemanticScopeType.BLOCK && !foreign(child.node)) {
                 scopes.push(child);
             }
         }

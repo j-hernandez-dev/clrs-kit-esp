@@ -5,6 +5,8 @@ import {
     useState
 } from "react";
 import { ENTRY_FUNCTION_NAME } from "../../../src/api/shared/standard-library.js";
+import { DIAGRAM_EDITABLE_FIGURES } from "../../../src/api/shared/visualization.js";
+import DiagramCallAssistance, { CALL_FUNCTIONS_LIST_ID } from "./DiagramCallAssistance.jsx";
 import {
     createDiagramNodeDeleteIntent,
     createDiagramNodeDeletionPreview,
@@ -19,6 +21,7 @@ export default function DiagramNodeEditor({
     onGoTo = null,
     onCancel = null,
     onAccept = null,
+    callableFunctions = null,
     onDelete = null,
     operation = null
 }) {
@@ -39,6 +42,9 @@ export default function DiagramNodeEditor({
         ),
         [node]
     );
+    const isCall =
+        draft.figure ===
+        DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL;
     const firstFieldRef = useRef(null);
     const validation =
         validateDiagramNodeEditorDraft(draft);
@@ -324,6 +330,11 @@ export default function DiagramNodeEditor({
                                         }
                                         type="text"
                                         name={field.name}
+                                        list={
+                                            isCall && field.name === "identifier"
+                                                ? CALL_FUNCTIONS_LIST_ID
+                                                : undefined
+                                        }
                                         value={
                                             draft.values[
                                                 field.name
@@ -362,6 +373,13 @@ export default function DiagramNodeEditor({
                         )
                     )}
                 </div>
+
+                {isCall && !draft.readOnly && (
+                    <DiagramCallAssistance
+                        functions={callableFunctions}
+                        values={draft.values}
+                    />
+                )}
 
                 {draft.readOnly && (
                     <p

@@ -27,6 +27,7 @@ const EMITTER_ROOTS = new Set([
     "src/compiler/JavaScriptGenerator.js", "src/compiler/GenerationContext.js",
     "src/compiler/JavaScriptIdentifierResolver.js", "src/compiler/gui/GuiJavaScriptAssembly.js"
 ]);
+const CLI_ENTRY = "src/compiler/CliEntry.js";
 const PASSIVE_ASSET = /\.(?:css|gif|ico|jpe?g|png|svg|webp|woff2?)$/u;
 
 export function checkModuleBoundaries(graph, { rootPackages, frontendPackages }) {
@@ -42,6 +43,9 @@ export function checkModuleBoundaries(graph, { rootPackages, frontendPackages })
     const emitterPaths = tracePaths(modules, file => EMITTER_ROOTS.has(file) ||
         inside(file, "src/compiler/visitors") ||
         (inside(file, "src/compiler/runtime") && file !== "src/compiler/runtime/CliTraceConfiguration.js"));
+    // La CLI sólo ejecuta programas: cargar el análisis de costo retrasaba
+    // cada arranque y hacía fallar por tiempo las pruebas que la lanzan.
+    const cliPaths = tracePaths(modules, file => file === CLI_ENTRY);
     const browserPackages = new Set(approvedBrowserPackages.filter(name =>
         name === "chevrotain" ? rootPackages.includes(name) : frontendPackages.includes(name)));
     const registeredRootPackages = new Set(rootPackages);
@@ -123,6 +127,10 @@ export function checkModuleBoundaries(graph, { rootPackages, frontendPackages })
                     !inside(target, "src/complex/algebra") && !COST_REPORT_VALUES.has(target)) {
                     report("cost-report-consumer", "El informe consume resultados y utilidades de representación, sin recalcular el análisis. Ruta: " +
                         dependencyPath(costReportPaths, file) + " → " + target + ".");
+                }
+                if (cliPaths.has(file) && inside(target, "src/complex")) {
+                    report("cli-cost-analysis", "La CLI sólo ejecuta programas y no carga el análisis de costo. Ruta: " +
+                        dependencyPath(cliPaths, file) + " → " + target + ".");
                 }
                 if (inside(file, "src/runtime") && !inside(file, GUI_RUNTIME) && inside(target, GUI_RUNTIME)) {
                     report("runtime-direction", "Los contratos de traza no dependen del runtime GTK.");

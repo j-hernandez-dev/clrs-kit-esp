@@ -52,6 +52,18 @@ export const By = createToken({
 
 /**
  * =========================
+ * FILES
+ * =========================
+ */
+
+export const Include = createToken({
+  name: "Include",
+  pattern: /\bincluir\b/,
+  label: "incluir"
+});
+
+/**
+ * =========================
  * SUBPROGRAMS
  * =========================
  */
@@ -117,6 +129,8 @@ export const KEYWORDS = [
   To,
   Downto,
   By,
+
+  Include,
 
   Return,
 

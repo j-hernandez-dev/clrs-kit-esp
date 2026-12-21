@@ -58,7 +58,24 @@ export class SemanticCallDiagnosticsService {
     }
 }
 
+/**
+ * Un archivo sin `Principal` ni llamadas a funciones del usuario en su nivel
+ * superior es una biblioteca: sus funciones las usan otros archivos, así que
+ * no se marcan como inalcanzables. En un programa enlazado solo se revisan
+ * las funciones del archivo analizado.
+ */
 function createUnusedDiagnostics(graph) {
+    const program = graph.getVertex("program");
+    const rootSource = program?.location?.sourceId ?? null;
+    const inRoot = location =>
+        rootSource == null ||
+        location?.sourceId == null ||
+        location.sourceId === rootSource;
+
+    if (!hasEntryPoint(graph, program, inRoot)) {
+        return EMPTY_LIST;
+    }
+
     const reachable =
         collectReachableVertices(graph);
 
@@ -68,6 +85,7 @@ function createUnusedDiagnostics(graph) {
                 vertex.kind ===
                     SemanticCallVertexKind
                         .FUNCTION &&
+                inRoot(vertex.location) &&
                 !reachable.has(vertex.id)
         )
         .map(vertex =>
@@ -197,6 +215,24 @@ function createRecursionDiagnostics(graph) {
     }
 
     return diagnostics;
+}
+
+function hasEntryPoint(graph, program, inRoot) {
+    const entry = graph.getVertex(ENTRY_FUNCTION_NAME);
+
+    if (
+        entry?.kind === SemanticCallVertexKind.FUNCTION &&
+        inRoot(entry.location)
+    ) {
+        return true;
+    }
+
+    return program != null && graph.outgoing(program.id).some(
+        edge =>
+            inRoot(edge.location) &&
+            graph.getVertex(edge.callee)?.kind ===
+                SemanticCallVertexKind.FUNCTION
+    );
 }
 
 function collectReachableVertices(graph) {

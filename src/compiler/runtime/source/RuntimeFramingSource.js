@@ -8,7 +8,14 @@ import { appendFileSync, readFileSync } from 'node:fs';
 
 `;
 
-export function buildRuntimeEnd(programKey) {
+/**
+ * @param {string} programKey
+ * @param {{ sourceNames?: ReadonlyArray<string>|null }} [options]
+ * Nombres relativos de los archivos de un programa enlazado, por índice.
+ */
+export function buildRuntimeEnd(programKey, { sourceNames = null } = {}) {
+    const multiFile = Array.isArray(sourceNames) && sourceNames.length > 1;
+
     return `
 finishRuntimeTrace_${programKey}("correct");
 process.exit(0);
@@ -84,7 +91,12 @@ function runtimeErrorMessage_${programKey}(error) {
     }
 }
 
-function runtimeLocationMessage_${programKey}(location) {
+${multiFile ? `// Una declaración de función: el error puede ocurrir antes de esta línea.
+function runtimeSourceName_${programKey}(index) {
+    return ${JSON.stringify(sourceNames)}[index] ?? null;
+}
+
+` : ""}function runtimeLocationMessage_${programKey}(location) {
     if (location?.startLine == null) {
         return "";
     }
@@ -92,7 +104,12 @@ function runtimeLocationMessage_${programKey}(location) {
     const column = location.startColumn == null
         ? ""
         : \`, columna \${location.startColumn}\`;
+${multiFile ? `    const source = runtimeSourceName_${programKey}(location.sourceIndex);
 
+    if (source != null) {
+        return \`\\n  Archivo \${source}, línea \${location.startLine}\${column}\`;
+    }
+` : ""}
     return \`\\n  Línea \${location.startLine}\${column}\`;
 }
 

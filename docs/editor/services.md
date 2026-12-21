@@ -23,6 +23,7 @@ La extensión registra proveedores nativos de VS Code; actualmente no existe un 
 | Formato documental | `CLRSFormatter` | `CLRSDocumentFormattingProvider` |
 | CodeLens de complejidad | análisis documental | `CodeLensProvider` |
 | Costos inline | análisis de costo | `DecoratorProvider` |
+| Rutas de `incluir` | `ProgramLinker` | `CLRSIncludePathProvider` |
 
 ### Formateador documental
 
@@ -93,6 +94,22 @@ Referencias, definiciones, hover, tokens y rename trabajan por símbolo, así qu
 `paso` y `bajahasta` figuran en las palabras del lenguaje (autocompletado y hover), en las palabras reservadas de rename, en la gramática TextMate y en el formateador, que trata `paso` como contexto de prefijo para conservar un signo unario. Hay un fragmento por cada forma (`para`, `bajahasta`, `parapaso`, `bajahastapaso`). En los fragmentos GUI, el argumento de `EntradaNumerica` y `Deslizador` se llama `incremento`, para no insertar la palabra reservada.
 
 `CLRSCorrectionPlanner.planPositiveStep` propone dos correcciones seguras para `CLRS_FOR_STEP_NOT_POSITIVE` con un paso literal negativo: `use-descending-step` cambia `hasta … paso -k` por `bajahasta … paso k` y `use-positive-step` quita el signo con `bajahasta`. Se basan en los datos del diagnóstico, conservan los comentarios de la línea y sólo se ofrecen si la línea corregida es válida. Con `paso 0` o un paso que no es número no hay corrección automática.
+
+### Programas de varios archivos
+
+Un documento con [`incluir`](../language/frontend.md#inclusión-de-archivos) se analiza como programa enlazado. `VSCodeSourceResolver` lee cada archivo incluido del buffer abierto, aunque tenga cambios sin guardar, y los demás del disco. El snapshot conserva el enlace en `linked` y la lista de archivos de los que depende en `dependencies`, que incluye los que todavía no existen.
+
+`IncludeDependencyMonitor` vigila esas dependencias en los buffers abiertos y en el disco, también fuera del workspace. Cuando una cambia, `DocumentAnalysisService.invalidateSource(ruta)` descarta los snapshots que la usaban, y sus diagnósticos, costos y diagramas se actualizan sin editar el documento.
+
+| Servicio | Comportamiento con archivos incluidos |
+|---|---|
+| Diagnósticos | Los problemas de un archivo incluido aparecen en su línea `incluir`, con la ubicación real relacionada. |
+| Esquema, tokens semánticos y costo en línea | Sólo el archivo abierto. |
+| Definición, referencias y jerarquía de llamadas | Todo el programa; cada resultado abre su archivo. |
+| Autocompletado, hover y firmas | Ofrecen los nombres visibles e indican de qué archivo provienen. |
+| Rename | Sólo símbolos declarados en el archivo abierto, y sólo edita ese archivo. Un símbolo ajeno se rechaza con `CLRS_RENAME_FOREIGN_SYMBOL`. Si el símbolo es global, un aviso recuerda actualizar los archivos que lo usan. |
+| Funciones sin uso | Sólo se revisan si el archivo abierto tiene `Principal` o una llamada global a una función propia o incluida. Sin eso es una biblioteca y no hay avisos. |
+| Rutas | `CLRSIncludePathProvider` enlaza cada ruta con su archivo y sugiere carpetas y archivos `.clrs` mientras se escribe. |
 
 ### Integración declarativa
 

@@ -263,7 +263,11 @@ function normalizeBreakpoint(candidate) {
         hitCondition:
             clonePlain(candidate.hitCondition),
         logSegments:
-            clonePlain(candidate.logSegments)
+            clonePlain(candidate.logSegments),
+        // Archivo incluido de un programa enlazado; el principal no lo indica.
+        ...(Number.isInteger(candidate.sourceIndex) && candidate.sourceIndex >= 0
+            ? { sourceIndex: candidate.sourceIndex }
+            : {})
     };
 }
 

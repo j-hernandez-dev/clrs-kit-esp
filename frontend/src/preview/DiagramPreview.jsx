@@ -65,8 +65,10 @@ import {
 import {
     createDiagramPlaybackTrace,
     findDiagramExecutionNode,
+    INCLUDED_FILE_STEP,
     projectDiagramExecutionEdges
 } from "../../../src/api/shared/visualization.js";
+import { useHeightVariable } from "../hooks/useHeightVariable.js";
 import { createDiagramPlaybackAnimation, getDiagramPlaybackDuration } from "../execution/DiagramPlaybackAnimation.js";
 import { moveDiagramPlaybackIndex } from "../execution/DiagramPlaybackNavigation.js";
 
@@ -89,12 +91,19 @@ export default function DiagramPreview({
     onRunCode = null,
     onStopCode = null,
     canCreateFunction = true,
+    callableFunctions = null,
+    canvasLeftInset = 0,
     nodeEditOperation = null,
     executionTrace = EMPTY_EXECUTION_TRACE,
     diagnostics = EMPTY_DIAGNOSTICS,
     testCoverage = null
 }) {
     const containerRef = useRef(null);
+    // La barra ocupa una o varias filas según el ancho: los paneles y la ruta
+    // de archivos empiezan debajo de ella.
+    const toolbarRef = useHeightVariable("--diagram-toolbar-bottom", { fromTop: true });
+    const canvasLeftInsetRef =
+        useRef(canvasLeftInset);
     const minimapContainerRef =
         useRef(null);
     const interactionRef = useRef(null);
@@ -124,6 +133,8 @@ export default function DiagramPreview({
         nodes: []
     });
 
+    canvasLeftInsetRef.current =
+        canvasLeftInset;
     activeLocationRef.current =
         activeLocation;
     selectedEntityIdRef.current =
@@ -425,6 +436,11 @@ export default function DiagramPreview({
     }, [themeName, ownerDocument]);
 
     useEffect(() => {
+        viewportRef.current
+            ?.setLeftInset(canvasLeftInset);
+    }, [canvasLeftInset]);
+
+    useEffect(() => {
         const document =
             containerRef.current
                 ?.ownerDocument;
@@ -459,6 +475,7 @@ export default function DiagramPreview({
             onRendered({ svgElement, viewport }) {
                 svgElementRef.current = svgElement;
                 viewportRef.current = viewport;
+                viewport?.setLeftInset(canvasLeftInsetRef.current);
                 interactionRef.current = bindDiagramInteractions({
                     svgElement,
                     diagram: focusedModel,
@@ -667,7 +684,10 @@ export default function DiagramPreview({
         const previous = playbackStepRef.current;
         playbackStepRef.current = boundedExecutionIndex;
         if (followExecution || previous == null || previous === boundedExecutionIndex) { return; }
-        if (boundedExecutionIndex !== previous + 1) {
+        // Dentro de un archivo incluido no se llega a ningún nodo: la llamada
+        // sigue resaltada, sin un destello por cada paso.
+        if (boundedExecutionIndex !== previous + 1 ||
+            playbackTrace.steps[boundedExecutionIndex]?.presentation?.kind === INCLUDED_FILE_STEP) {
             playbackAnimationRef.current?.cancel();
             return;
         }
@@ -769,7 +789,10 @@ export default function DiagramPreview({
                 `diagram-preview ${backgroundClass}`
             }
         >
-            <div className="diagram-toolbar-floating">
+            <div
+                ref={toolbarRef}
+                className="diagram-toolbar-floating"
+            >
                 <PreviewToolbar
                     theme={themeName}
                     direction={direction}
@@ -934,6 +957,9 @@ export default function DiagramPreview({
                                 .identity?.id
                         }
                         node={selectedEditableNode}
+                        callableFunctions={
+                            callableFunctions
+                        }
                         onGoTo={onNodeSelect}
                         onCancel={() =>
                             onEntitySelect?.(null)
@@ -965,6 +991,9 @@ export default function DiagramPreview({
                                 .identity?.id
                         }
                         edge={selectedEditableEdge}
+                        callableFunctions={
+                            callableFunctions
+                        }
                         onCancel={() =>
                             onEntitySelect?.(null)
                         }

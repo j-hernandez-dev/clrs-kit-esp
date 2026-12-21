@@ -4,7 +4,8 @@ import { CstParser, EOF } from "chevrotain";
 
 import { TOKEN_VOCABULARY } from "../lexer/TokenVocabulary.js";
 import {
-  spanishParserErrorMessageProvider
+  createSpanishParserErrorMessageProvider,
+  unexpectedContentMessage
 } from "../language/diagnostics/SpanishParserErrorMessageProvider.js";
 
 /**
@@ -70,15 +71,31 @@ export class GaddisParser extends CstParser {
    */
   parse(tokens) {
     this.input = tokens;
+    this.errorFocus = null;
 
     try {
       const cst = this.program();
       this.reportTrailingInput();
-      return { cst, errors: [...this.errors] };
+      return { cst, errors: this.locateErrors() };
     } finally {
+      this.errorFocus = null;
       // El parser compartido conserva las reglas, no los tokens de la última revisión.
       this.input = [];
     }
+  }
+
+  /**
+   * Sin recuperación hay un solo error por revisión. Se señala el símbolo que
+   * describe su mensaje, no el primero que miró la gramática.
+   */
+  locateErrors() {
+    const errors = [...this.errors];
+
+    if (this.errorFocus && errors.length === 1) {
+      Object.assign(errors[0], this.errorFocus);
+    }
+
+    return errors;
   }
 
   /**
@@ -95,8 +112,7 @@ export class GaddisParser extends CstParser {
     ) {
       this.errors.push({
         message:
-          spanishParserErrorMessageProvider
-            .buildNotAllInputParsedMessage({ firstRedundant }),
+          unexpectedContentMessage(firstRedundant),
         token: firstRedundant,
         previousToken: null,
         context: {
@@ -110,7 +126,11 @@ export class GaddisParser extends CstParser {
 
     super(TOKEN_VOCABULARY, {
       errorMessageProvider:
-        spanishParserErrorMessageProvider
+        createSpanishParserErrorMessageProvider({
+          getTokens: () => this.input,
+          isSpeculative: () => this.isBackTracking(),
+          onError: focus => { this.errorFocus = focus; }
+        })
     });
 
     /**

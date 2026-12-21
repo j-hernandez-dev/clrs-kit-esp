@@ -26,6 +26,7 @@ import { DeclarationVisitor } from "./DeclarationVisitor.js";
 
 import { CSTAdapter } from "../utils/CSTAdapter.js";
 import { LocationHelper } from "../utils/LocationHelper.js";
+import { NodeTypes } from "../core/NodeTypes.js";
 
 
 export class ASTBuilder {
@@ -117,9 +118,42 @@ export class ASTBuilder {
 
         }
 
+        const includes =
+            CSTAdapter.get(
+                ctx,
+                "includeStatement"
+            ).map(include => this.visitInclude(include));
+
         const location = LocationHelper.from(ctx);
 
-        return ASTFactory.program(nodes, location);
+        return ASTFactory.program(nodes, location, includes);
+
+    }
+
+    /**
+     * `incluir "ruta"`: conserva la ruta sin comillas, como cualquier literal
+     * de cadena; su forma se valida en el análisis semántico.
+     *
+     * @param {any} ctx
+     */
+    visitInclude(ctx) {
+
+        const token =
+            CSTAdapter.token(
+                ctx,
+                "StringLiteral"
+            );
+
+        const path = ASTFactory.literal(
+            NodeTypes.STRING_LITERAL,
+            token.image.substring(1, token.image.length - 1),
+            LocationHelper.fromTokens(token)
+        );
+
+        return ASTFactory.include(
+            path,
+            LocationHelper.from(ctx)
+        );
 
     }
 

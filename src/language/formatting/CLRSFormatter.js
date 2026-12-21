@@ -466,6 +466,15 @@ function countLeadingClosures(tokens) {
 function collectLineDepths(ast) {
     const depths = new Map();
 
+    // La cabecera de inclusiones siempre va en el margen.
+    for (const include of ast.includes ?? []) {
+        markLine(
+            depths,
+            include.location?.startLine,
+            0
+        );
+    }
+
     for (const statement of ast.statements) {
         visitStatement(
             statement,

@@ -12,6 +12,7 @@ import { UnaryNode } from "../expressions/UnaryNode.js";
 import { ArrayExpressionNode } from "../expressions/ArrayExpressionNode.js";
 
 import { ProgramNode } from "../core/ProgramNode.js";
+import { IncludeNode } from "../core/IncludeNode.js";
 
 import { AssignmentNode } from "../statements/AssignmentNode.js";
 import { BlockNode } from "../statements/BlockNode.js";
@@ -37,8 +38,16 @@ export class ASTFactory {
      * @param {any[]} statements
      * @param {any} location
      */
-    static program(statements = [], location) {
-        return new ProgramNode(statements, location);
+    static program(statements = [], location, includes = []) {
+        return new ProgramNode(statements, location, includes);
+    }
+
+    /**
+     * @param {any} path Literal de cadena con la ruta.
+     * @param {any} location
+     */
+    static include(path, location) {
+        return new IncludeNode(path, location);
     }
 
     // =========================

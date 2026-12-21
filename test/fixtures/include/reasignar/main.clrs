@@ -1,0 +1,5 @@
+incluir "./ajustes.clrs"
+
+escribir Permitidos(5)
+limite = 3
+escribir Permitidos(5)

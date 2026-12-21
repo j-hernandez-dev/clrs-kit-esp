@@ -6,10 +6,18 @@ export class CLRSDebugStateStore {
         this.reset();
     }
 
+    /**
+     * @param {any} state estado del runtime
+     * @param {string} program ruta del programa
+     * @param {any} fallbackLocation
+     * @param {{ pathOf(sourceIndex: number|null|undefined): string }|null} [sources]
+     * archivos de un programa enlazado: cada marco muestra el suyo
+     */
     update(
         state,
         program,
-        fallbackLocation
+        fallbackLocation,
+        sources = null
     ) {
         this.reset();
 
@@ -78,6 +86,7 @@ export class CLRSDebugStateStore {
                     frame.location ??
                     fallbackLocation,
                 program,
+                sources,
                 scopes
             });
         }
@@ -88,6 +97,7 @@ export class CLRSDebugStateStore {
                 state?.globalLocation ??
                 fallbackLocation,
             program,
+            sources,
             scopes: [{
                 name: "Variables globales",
                 variablesReference:
@@ -106,7 +116,11 @@ export class CLRSDebugStateStore {
                 options.location
             );
         const program =
-            String(options.program ?? "");
+            String(
+                options.sources?.pathOf(options.location?.sourceIndex) ??
+                options.program ??
+                ""
+            );
         const frame = {
             id,
             name: String(options.name),

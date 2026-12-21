@@ -1,4 +1,12 @@
 {
+    "Incluir": {
+        "prefix": "incluir",
+        "body": [
+            "incluir \"./${1:archivo}.clrs\""
+        ],
+        "description": "Incluye otro archivo .clrs; va en la cabecera, antes del código."
+    },
+
     "Función Principal": {
         "prefix": "prin",
         "body": [

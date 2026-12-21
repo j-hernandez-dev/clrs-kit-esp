@@ -44,7 +44,25 @@ body {
 }
 
 .flow-app {
+    /* Los paneles laterales empiezan a la misma altura, bajo la barra. */
+    --diagram-panels-top: max(
+        104px,
+        var(--diagram-toolbar-bottom, 0px) + 12px
+    );
+    /*
+     * Abajo se apilan la barra de ejecución, la leyenda y los errores. La
+     * barra crece al describir un paso; sin leyenda, los errores bajan.
+     */
+    --diagram-stack-bottom: max(
+        78px,
+        var(--diagram-execution-height, 0px) + 28px
+    );
+    --diagram-diagnostics-bottom: calc(
+        var(--diagram-stack-bottom) +
+        var(--diagram-legend-height, -8px) + 8px
+    );
     box-sizing: border-box;
+    position: relative;
     width: 100%;
     height: 100%;
     margin: 0;
@@ -855,7 +873,7 @@ svg
 .diagram-minimap {
     position: absolute;
     right: 18px;
-    bottom: 78px;
+    bottom: var(--diagram-stack-bottom);
     z-index: 8;
     box-sizing: border-box;
     width: min(220px, calc(100% - 36px));
@@ -879,15 +897,19 @@ svg
 
 .diagram-coverage-legend {
     position: absolute;
-    left: 18px;
-    bottom: 78px;
+    /* A la derecha del panel «Archivos incluidos» o de su pastilla. */
+    left: calc(18px + var(--diagram-corner-offset, 0px));
+    bottom: var(--diagram-stack-bottom);
     z-index: 8;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 7px 11px;
     box-sizing: border-box;
-    max-width: min(520px, calc(100% - 270px));
+    max-width: min(
+        520px,
+        calc(100% - 270px - var(--diagram-corner-offset, 0px))
+    );
     padding: 7px 10px;
     border: 1px solid var(
         --vscode-widget-border,
@@ -1176,14 +1198,14 @@ svg
 
 .diagram-node-editor {
     position: absolute;
-    top: 104px;
+    top: var(--diagram-panels-top);
     right: 18px;
     z-index: 16;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     width: min(390px, calc(100% - 36px));
-    max-height: calc(100% - 198px);
+    max-height: calc(100% - var(--diagram-panels-top) - 94px);
     overflow: hidden;
     border: 1px solid var(
         --vscode-widget-border,
@@ -1664,6 +1686,25 @@ svg
     font-size: 10px;
 }
 
+/* Orientación sobre la función que se llama; no impide aceptar. */
+.diagram-call-hint {
+    margin: 0;
+    padding: 0 14px 10px;
+    color: var(
+        --vscode-descriptionForeground,
+        #94a3b8
+    );
+    font-size: 10px;
+    overflow-wrap: anywhere;
+}
+
+.diagram-call-hint-warning {
+    color: var(
+        --vscode-editorWarning-foreground,
+        #fbbf24
+    );
+}
+
 .diagram-node-editor-field input:disabled,
 .diagram-node-editor-field textarea:disabled {
     cursor: wait;
@@ -1837,7 +1878,405 @@ svg
     filter: brightness(1.08);
 }
 
+/* Lateral izquierdo: ruta de archivos y, debajo, los archivos incluidos. */
+.diagram-files-dock {
+    position: absolute;
+    top: var(--diagram-panels-top);
+    bottom: 94px;
+    left: 18px;
+    z-index: 16;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    width: max(
+        var(--diagram-includes-width),
+        calc(100% - 490px)
+    );
+    /* El espacio libre sigue siendo del lienzo. */
+    pointer-events: none;
+}
+
+.diagram-files-dock > * {
+    pointer-events: auto;
+}
+
+/* La ruta cabe en el hueco entre la barra y el panel. */
+.diagram-files-dock:has(> .diagram-trail) {
+    top: max(
+        var(--diagram-toolbar-bottom, 0px) + 6px,
+        var(--diagram-panels-top) - 28px
+    );
+}
+
+.diagram-trail {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    max-width: 100%;
+    min-height: 22px;
+    padding: 0 4px;
+    border: 1px solid var(
+        --vscode-widget-border,
+        rgba(148, 163, 184, 0.42)
+    );
+    border-radius: 7px;
+    color: var(
+        --vscode-editorWidget-foreground,
+        #e5e7eb
+    );
+    background: var(
+        --vscode-editorWidget-background,
+        rgba(15, 23, 42, 0.92)
+    );
+    font-size: 11px;
+    line-height: 20px;
+}
+
+.diagram-trail ol {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.diagram-trail li {
+    display: flex;
+    min-width: 0;
+}
+
+.diagram-trail button,
+.diagram-trail [aria-current] {
+    overflow: hidden;
+    padding: 0 4px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.diagram-trail button {
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
+    color: var(
+        --vscode-textLink-foreground,
+        #60a5fa
+    );
+    background: transparent;
+    font: inherit;
+}
+
+.diagram-trail button:hover {
+    text-decoration: underline;
+}
+
+.diagram-trail button:focus-visible {
+    outline: 1px solid var(
+        --vscode-focusBorder,
+        #60a5fa
+    );
+    outline-offset: -1px;
+}
+
+.diagram-trail [aria-current] {
+    font-weight: 650;
+}
+
+.diagram-trail-separator {
+    color: var(
+        --vscode-descriptionForeground,
+        #94a3b8
+    );
+}
+
+.diagram-includes-panel {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    width: var(--diagram-includes-width);
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(
+        --vscode-widget-border,
+        rgba(148, 163, 184, 0.48)
+    );
+    border-radius: 13px;
+    color: var(
+        --vscode-editorWidget-foreground,
+        #e5e7eb
+    );
+    background: var(
+        --vscode-editorWidget-background,
+        rgba(15, 23, 42, 0.96)
+    );
+    box-shadow:
+        0 18px 48px rgba(0, 0, 0, 0.38);
+    backdrop-filter: blur(16px);
+    transform-origin: bottom left;
+    animation:
+        diagram-editor-appear 160ms
+        cubic-bezier(0.2, 0.75, 0.3, 1)
+        both;
+}
+
+.diagram-includes-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 10px 9px 14px;
+    border-bottom: 1px solid var(
+        --vscode-widget-border,
+        rgba(148, 163, 184, 0.28)
+    );
+}
+
+.diagram-includes-header h2 {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+.diagram-includes-icon-button {
+    box-sizing: border-box;
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    color: inherit;
+    background: transparent;
+    font: 18px/1 var(
+        --vscode-editor-font-family,
+        monospace
+    );
+}
+
+.diagram-includes-icon-button:hover,
+.diagram-includes-icon-button:focus-visible {
+    outline: none;
+    border-color: var(
+        --vscode-focusBorder,
+        #60a5fa
+    );
+    background: var(
+        --vscode-toolbar-hoverBackground,
+        rgba(96, 165, 250, 0.16)
+    );
+}
+
+.diagram-includes-empty {
+    flex: 1;
+    margin: 0;
+    padding: 14px;
+    color: var(
+        --vscode-descriptionForeground,
+        #94a3b8
+    );
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.diagram-includes-list {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    scrollbar-color:
+        var(--vscode-scrollbarSlider-background)
+        transparent;
+    scrollbar-width: thin;
+}
+
+.diagram-include {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding-right: 4px;
+    border-radius: 7px;
+}
+
+.diagram-include:hover,
+.diagram-include:focus-within {
+    background: var(
+        --vscode-list-hoverBackground,
+        rgba(148, 163, 184, 0.12)
+    );
+}
+
+.diagram-include-open {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+    padding: 7px 8px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    cursor: pointer;
+    color: inherit;
+    background: transparent;
+    font: 12px var(
+        --vscode-editor-font-family,
+        monospace
+    );
+    text-align: left;
+}
+
+.diagram-include-open:focus-visible {
+    outline: none;
+    border-color: var(
+        --vscode-focusBorder,
+        #60a5fa
+    );
+}
+
+.diagram-include-name {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.diagram-include-name strong,
+.diagram-include-path {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.diagram-include-path {
+    color: var(
+        --vscode-descriptionForeground,
+        #94a3b8
+    );
+    font-size: 10px;
+}
+
+.diagram-include-status {
+    flex: 0 0 auto;
+    padding: 1px 5px;
+    border: 1px solid currentColor;
+    border-radius: 5px;
+    font-size: 9px;
+    line-height: 1.3;
+}
+
+.diagram-include-status-error {
+    color: var(
+        --vscode-errorForeground,
+        #f87171
+    );
+}
+
+.diagram-include-status-muted {
+    color: var(
+        --vscode-descriptionForeground,
+        #94a3b8
+    );
+}
+
+.diagram-include-remove {
+    opacity: 0;
+}
+
+.diagram-include:hover .diagram-include-remove,
+.diagram-include:focus-within .diagram-include-remove {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .diagram-include-remove {
+        opacity: 1;
+    }
+}
+
+.diagram-includes-footer {
+    display: flex;
+    padding: 7px 10px 8px;
+    border-top: 1px solid var(
+        --vscode-widget-border,
+        rgba(148, 163, 184, 0.28)
+    );
+}
+
+.diagram-includes-pill {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    /* En la esquina inferior del panel que reemplaza. */
+    margin-top: auto;
+    max-width: var(--diagram-includes-pill-width);
+    height: 28px;
+    padding: 0 12px;
+    border: 1px solid var(
+        --vscode-widget-border,
+        rgba(148, 163, 184, 0.42)
+    );
+    border-radius: 14px;
+    cursor: pointer;
+    color: var(
+        --vscode-editorWidget-foreground,
+        #e5e7eb
+    );
+    background: var(
+        --vscode-editorWidget-background,
+        rgba(15, 23, 42, 0.92)
+    );
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+    font: 11px var(
+        --vscode-editor-font-family,
+        monospace
+    );
+    white-space: nowrap;
+}
+
+.diagram-includes-pill > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.diagram-includes-pill:hover,
+.diagram-includes-pill:focus-visible {
+    outline: none;
+    border-color: var(
+        --vscode-focusBorder,
+        #60a5fa
+    );
+}
+
+.diagram-includes-pill-problem {
+    color: var(
+        --vscode-errorForeground,
+        #f87171
+    );
+    font-weight: 700;
+}
+
 @media (max-width: 760px) {
+    /* Abajo y a todo lo ancho, como el editor de figuras: nunca coinciden. */
+    .diagram-files-dock {
+        right: 12px;
+        bottom: 92px;
+        left: 12px;
+        z-index: 21;
+        width: auto;
+    }
+
+    .diagram-includes-panel {
+        flex: 0 1 auto;
+        width: 100%;
+        max-height: min(58vh, 430px);
+        margin-top: auto;
+    }
+
     .diagram-toolbar-floating {
         left: 12px;
         right: 12px;
@@ -1874,7 +2313,6 @@ svg
 
     .diagram-coverage-legend {
         right: 12px;
-        bottom: 140px;
         left: 12px;
         max-width: none;
         justify-content: center;
@@ -1898,6 +2336,10 @@ svg
         left: 12px;
         width: auto;
         max-height: min(58%, 430px);
+    }
+
+    .flow-app:has(.diagram-includes-pill) .diagram-node-editor {
+        bottom: 128px;
     }
 
     .diagram-node-editor-header {
@@ -1943,6 +2385,10 @@ svg
         will-change: auto;
     }
 
+    .diagram-includes-panel {
+        animation: none;
+    }
+
     .diagram-editor-presence-closing {
         display: none;
     }
@@ -1956,10 +2402,15 @@ svg
 
 .diagram-diagnostics {
     position: fixed;
-    left: 20px;
-    bottom: 20px;
-    z-index: 20;
-    width: min(560px, calc(100vw - 40px));
+    left: calc(18px + var(--diagram-corner-offset, 0px));
+    bottom: var(--diagram-diagnostics-bottom);
+    /* Debajo de los editores: nunca tapa sus botones. */
+    z-index: 15;
+    /* A la derecha queda libre el minimapa. */
+    width: min(
+        560px,
+        calc(100vw - 270px - var(--diagram-corner-offset, 0px))
+    );
     max-height: 35vh;
     overflow: auto;
     box-sizing: border-box;
@@ -1989,4 +2440,30 @@ svg
     white-space: pre-wrap;
     font: inherit;
     font-size: 12px;
+}
+
+/* Junto al editor de figuras, en el espacio que este deja. */
+.flow-app:has(.diagram-node-editor) .diagram-diagnostics {
+    width: min(
+        560px,
+        max(
+            240px,
+            calc(100vw - 440px - var(--diagram-corner-offset, 0px))
+        )
+    );
+}
+
+@media (max-width: 760px) {
+    /* Encima de la pastilla, donde se corrige una inclusión rota. */
+    .flow-app {
+        --diagram-stack-bottom: max(
+            140px,
+            var(--diagram-execution-height, 0px) + 72px
+        );
+    }
+
+    .flow-app .diagram-diagnostics {
+        left: 12px;
+        width: calc(100vw - 24px);
+    }
 }

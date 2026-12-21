@@ -5,6 +5,20 @@ export class DiagramViewportController {
         this.svgElement = svgElement;
         this.listeners = new Set();
         this.disposed = false;
+        this.leftInset = 0;
+    }
+
+    /**
+     * Franja izquierda del lienzo cubierta por un panel. Los ajustes y los
+     * enfoques usan el resto; el diagrama no se mueve al cambiarla.
+     */
+    setLeftInset(value) {
+        this.leftInset = Math.max(0, value);
+    }
+
+    /** Franja que se descuenta: nunca más de la mitad del lienzo. */
+    getEffectiveLeftInset({ width }) {
+        return Math.min(this.leftInset, width / 2);
     }
 
     subscribe(listener) {
@@ -48,9 +62,45 @@ export class DiagramViewportController {
 
     fitAll() {
         this.panZoom.resize();
-        this.panZoom.fit();
-        this.panZoom.center();
+        this.fitUncoveredArea();
+        this.centerUncoveredArea();
         this.notify();
+    }
+
+    fitUncoveredArea() {
+        this.panZoom.fit();
+
+        const sizes = this.panZoom.getSizes();
+        const inset = this.getEffectiveLeftInset(sizes);
+
+        if (inset === 0) {
+            return;
+        }
+
+        const realZoom = Math.min(
+            (sizes.width - inset) / Math.max(1, sizes.viewBox.width),
+            sizes.height / Math.max(1, sizes.viewBox.height)
+        );
+
+        if (realZoom < sizes.realZoom) {
+            this.panZoom.zoom(clamp(
+                this.panZoom.getZoom() * realZoom / sizes.realZoom,
+                MINIMUM_ZOOM,
+                MAXIMUM_ZOOM
+            ));
+        }
+    }
+
+    centerUncoveredArea() {
+        this.panZoom.center();
+
+        const inset = this.getEffectiveLeftInset(this.panZoom.getSizes());
+
+        if (inset > 0) {
+            const { x, y } = this.panZoom.getPan();
+
+            this.panZoom.pan({ x: x + inset / 2, y });
+        }
     }
 
     /**
@@ -67,7 +117,7 @@ export class DiagramViewportController {
             DEFAULT_MINIMUM_READABLE_REAL_ZOOM
     ) {
         this.panZoom.resize();
-        this.panZoom.fit();
+        this.fitUncoveredArea();
 
         const sizes =
             this.panZoom.getSizes();
@@ -105,7 +155,7 @@ export class DiagramViewportController {
             }
         }
 
-        this.panZoom.center();
+        this.centerUncoveredArea();
         this.notify();
     }
 
@@ -150,7 +200,7 @@ export class DiagramViewportController {
                 options.padding ?? 2.4;
             const desiredRealZoom =
                 Math.min(
-                    sizes.width /
+                    (sizes.width - this.getEffectiveLeftInset(sizes)) /
                         Math.max(
                             1,
                             box.width * padding
@@ -185,7 +235,8 @@ export class DiagramViewportController {
 
         this.panZoom.pan({
             x:
-                nextSizes.width / 2 -
+                (nextSizes.width +
+                    this.getEffectiveLeftInset(nextSizes)) / 2 -
                 centerX *
                     nextSizes.realZoom,
             y:

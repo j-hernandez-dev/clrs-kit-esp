@@ -11,6 +11,8 @@ import {
     CLRSCorrectionPlanner
 } from "../../src/api/host/language.js";
 import { VSCodeClrsDocumentResolver } from "../adapters/VSCodeClrsDocumentResolver.js";
+import { VSCodeSourceResolver } from "../adapters/VSCodeSourceResolver.js";
+import { IncludeDependencyMonitor } from "../adapters/IncludeDependencyMonitor.js";
 import { registerLanguageNavigation } from "../commands/LanguageNavigation.js";
 import { registerLanguageRefactoring } from "../commands/LanguageRefactoring.js";
 import { registerLanguageFormatting } from "../commands/LanguageFormatting.js";
@@ -27,6 +29,8 @@ import { CLRSSemanticTokensProvider } from "../providers/SemanticTokensProvider.
 import { CLRSRenameProvider } from "../providers/RenameProvider.js";
 import { CLRSDocumentFormattingProvider } from "../providers/FormattingProvider.js";
 import { CLRSCodeActionProvider } from "../providers/CodeActionProvider.js";
+import { CLRSIncludePathProvider } from "../providers/IncludePathProvider.js";
+import { trackDisposable } from "../application/DisposableStore.js";
 import { createViewState } from "../providers/ViewState.js";
 
 export function createLanguageCapability(host, { compilationService, analyzeCostUseCase }, options) {
@@ -35,7 +39,11 @@ export function createLanguageCapability(host, { compilationService, analyzeCost
     const diagnosticsService =
         options.diagnosticsService ??
         new LanguageDiagnosticsService({
-            languageAnalysis: compilationService.languageAnalysis
+            languageAnalysis: compilationService.languageAnalysis,
+            // Los archivos incluidos se leen del buffer abierto o del disco.
+            sourceResolver:
+                options.sourceResolver ??
+                new VSCodeSourceResolver({ vscodeApi: vscode })
         });
     const callGraphDiagnosticsService =
         options
@@ -77,6 +85,15 @@ export function createLanguageCapability(host, { compilationService, analyzeCost
     lifecycle.add(
         documentAnalysisService
     );
+
+    if (typeof documentAnalysisService.onDidChangeDependencies === "function") {
+        lifecycle.add(
+            new IncludeDependencyMonitor({
+                vscodeApi: vscode,
+                documentAnalysisService
+            }).start()
+        );
+    }
 
     const viewState =
         options.viewState ??
@@ -418,6 +435,33 @@ export function createLanguageCapability(host, { compilationService, analyzeCost
             languageId:
                 config.languageId
         });
+    // Enlace y autocompletado de las rutas de `incluir`.
+    const includePathProvider =
+        options.includePathProvider ??
+        new CLRSIncludePathProvider({
+            vscodeApi: vscode,
+            documentAnalysisService,
+            languageId: config.languageId,
+            developerLogger: options.developerLogger ?? console
+        });
+
+    lifecycle.add(includePathProvider);
+
+    const includeSelector = { language: config.languageId };
+
+    if (typeof vscode.languages.registerDocumentLinkProvider === "function") {
+        trackDisposable(lifecycle, vscode.languages.registerDocumentLinkProvider(includeSelector, includePathProvider));
+    }
+
+    if (typeof vscode.languages.registerCompletionItemProvider === "function") {
+        trackDisposable(lifecycle, vscode.languages.registerCompletionItemProvider(
+            includeSelector,
+            { provideCompletionItems: (document, position) => includePathProvider.provideCompletionItems(document, position) },
+            "\"",
+            "/"
+        ));
+    }
+
     const intelligenceRegistration =
         registerLanguageIntelligence({
             vscodeApi: vscode,

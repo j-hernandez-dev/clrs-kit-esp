@@ -30,7 +30,7 @@ frame; se verifica el padre cuando el contenedor no oculta `window.parent`.
 
 | Vista | Acciones Webview → Host | Alcance |
 |---|---|---|
-| Diagrama | Abrir canal, navegar, editar, guardar, ejecutar, detener y solicitar/contestar exportación SVG | Panel, documento enlazado y revisión. La edición exige un plan válido contra el AST; detener sólo afecta a la ejecución del documento enlazado. |
+| Diagrama | Abrir canal, navegar, editar, agregar, quitar y abrir archivos incluidos, volver a un archivo anterior, guardar, ejecutar, detener y solicitar/contestar exportación SVG | Panel, documento enlazado y revisión. La edición exige un plan válido contra el AST; detener sólo afecta a la ejecución del documento enlazado. |
 | Informe | Abrir canal, elegir función, navegar | Panel y revisión del informe publicado; sólo se puede elegir una función que aparezca en él. |
 
 Las vistas descartan actualizaciones documentales atrasadas. El Host verifica
@@ -43,6 +43,18 @@ abre una nueva sesión, sin adoptar el editor que accidentalmente quedó activo.
 con el origen, la selección y la versión. No lleva el documento fuente ni
 su AST. El navegador proyecta la traza sobre ese grafo y gestiona el SVG y
 su viewport; el Host mantiene la captura y aplica la edición.
+
+El panel del diagrama puede cambiar de documento al abrir un archivo incluido.
+El Host envía entonces `diagram-document` con un `bindingId` nuevo y el nombre
+del archivo, e ignora los mensajes de la vista hasta recibir `document-ready`
+con ese mismo identificador. Así ninguna acción pedida sobre el archivo
+anterior llega al nuevo. `diagram-includes` lleva la cabecera, su estado y las
+funciones que se pueden llamar.
+
+La vista nunca envía una ruta para abrir. `include-open` e `include-remove`
+indican la posición y el texto de una inclusión, que el Host comprueba contra
+la cabecera vigente. `include-add` no lleva ruta: el archivo se elige en el
+diálogo nativo. `trail-open` indica un paso de la ruta que conserva el Host.
 
 La petición de guardar un SVG recibe un ticket de un solo uso, válido por 30 s
 para ese panel y esa revisión. La vista debe exportar una imagen renderizada

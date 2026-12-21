@@ -1,0 +1,7 @@
+incluir "D:/lib/util.clrs"
+incluir "//servidor/lib/util.clrs"
+incluir "..\lib\util.clrs"
+incluir "util.clrs"
+incluir "./util"
+
+escribir "nunca"

@@ -1,6 +1,5 @@
 import {
-    formatLanguageError,
-    formatLocation
+    formatDiagnostic
 } from "../../../src/api/shared/diagnostics.js";
 
 export default function DiagramDiagnostics({
@@ -38,13 +37,11 @@ export default function DiagramDiagnostics({
                     {blockingErrors.map(
                         (error, index) => (
                             <pre
-                                key={
-                                    error.code ??
-                                    `${error.name}-${index}`
-                                }
+                                key={`${error.code}-${index}`}
                             >
-                                {formatLanguageError(
-                                    error
+                                {formatDiagnostic(
+                                    error,
+                                    "Error de diagrama"
                                 )}
                             </pre>
                         )
@@ -55,18 +52,15 @@ export default function DiagramDiagnostics({
             {semanticDiagnostics.length > 0 && (
                 <section>
                     <strong>
-                        Problemas semánticos detectados
+                        Problemas detectados
                     </strong>
 
                     {semanticDiagnostics.map(
                         (diagnostic, index) => (
                             <pre
-                                key={
-                                    diagnostic.code ??
-                                    `semantic-${index}`
-                                }
+                                key={`${diagnostic.code}-${index}`}
                             >
-                                {formatSemanticDiagnostic(
+                                {formatDiagnostic(
                                     diagnostic
                                 )}
                             </pre>
@@ -76,22 +70,4 @@ export default function DiagramDiagnostics({
             )}
         </aside>
     );
-}
-
-function formatSemanticDiagnostic(diagnostic) {
-    const lines = [
-        `[Error semántico] ${diagnostic.message}`
-    ];
-
-    if (
-        diagnostic.location?.startLine != null
-    ) {
-        lines.push(
-            formatLocation(
-                diagnostic.location
-            )
-        );
-    }
-
-    return lines.join("\n");
 }

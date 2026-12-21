@@ -22,6 +22,30 @@ import {
 import {
     createDiagramCoverageState
 } from "./coverage/DiagramCoverageState.js";
+import { useMediaQuery } from "./hooks/useMediaQuery.js";
+import DiagramIncludesPanel
+    from "./includes/DiagramIncludesPanel.jsx";
+import DiagramTrail
+    from "./includes/DiagramTrail.jsx";
+import {
+    createIncludesPanelState,
+    getCanvasLeftInset,
+    getCornerOffset,
+    getIncludesPanelMode,
+    INCLUDES_PANEL_WIDTH,
+    INCLUDES_PILL_WIDTH,
+    NARROW_LAYOUT_QUERY,
+    receiveIncludes,
+    setIncludesPanelOpen
+} from "./includes/DiagramIncludesModel.js";
+
+/** Sin datos del host no se conoce qué funciones se pueden llamar. */
+const UNKNOWN_INCLUDES = Object.freeze({
+    editable: false,
+    includes: Object.freeze([]),
+    functions: null
+});
+const EMPTY_TRAIL = Object.freeze([]);
 
 export default function App({
     application
@@ -32,6 +56,16 @@ export default function App({
         useState(createEmptyExecutionTrace);
     const [testCoverage, setTestCoverage] =
         useState(null);
+    const [includes, setIncludes] =
+        useState(UNKNOWN_INCLUDES);
+    const [trail, setTrail] =
+        useState(EMPTY_TRAIL);
+    const [includesPanel, setIncludesPanel] =
+        useState(createIncludesPanelState);
+    const narrow =
+        useMediaQuery(NARROW_LAYOUT_QUERY);
+    const narrowRef = useRef(narrow);
+    narrowRef.current = narrow;
     const [selectedEntityId, setSelectedEntityId] =
         useState(null);
     const [editOperation, setEditOperationState] =
@@ -77,6 +111,19 @@ export default function App({
             setTestCoverage(null);
         }
     }, [store]);
+    const handleDocument = useCallback(() => {
+        store.startDocument();
+        setSelection(null);
+        setExecutionTrace(createEmptyExecutionTrace());
+        setTestCoverage(null);
+        // La lista anterior queda a la vista los instantes que tarda la nueva;
+        // el puente no atiende sus botones mientras tanto.
+        setIncludes(current => ({ ...current, functions: null }));
+        // Una edición pendiente era del documento anterior.
+        setEditOperation(null);
+        setSelectedEntityId(null);
+        setFunctionEditorOpen(false);
+    }, [store, setEditOperation]);
     const handleNodeSelect = useCallback(
         node => {
             if (renderedDocumentVersion === undefined) { return; }
@@ -118,6 +165,34 @@ export default function App({
                 setFunctionEditorOpen(false);
             }
         }, [editOperation?.pending, setEditOperation]);
+    const editorOpen =
+        selectedEntityId != null ||
+        functionEditorOpen;
+    const handleIncludes = useCallback(message => {
+        setIncludes({
+            editable: message.editable,
+            includes: message.includes,
+            functions: message.editable ? message.functions : null
+        });
+        setIncludesPanel(current => receiveIncludes(current, {
+            editable: message.editable,
+            count: message.includes.length,
+            narrow: narrowRef.current
+        }));
+    }, []);
+    // En una vista angosta no caben los dos paneles laterales: abrir uno
+    // cierra el otro.
+    const handleIncludesOpenChange = open => {
+        if (open && narrow && editorOpen) {
+            if (editOperation?.pending) {
+                return;
+            }
+
+            handleEntitySelect(null);
+        }
+
+        setIncludesPanel(current => setIncludesPanelOpen(current, open));
+    };
     const submitDiagramEdit = useCallback(
         intent => {
             if (editOperationRef.current?.pending || renderedDocumentVersion === undefined) {
@@ -199,6 +274,13 @@ export default function App({
     );
 
     useEffect(() => {
+        if (narrow && editorOpen) {
+            setIncludesPanel(current =>
+                setIncludesPanelOpen(current, false));
+        }
+    }, [narrow, editorOpen]);
+
+    useEffect(() => {
         if (
             selectedEntityId &&
             !findDiagramEntityByIdentity(
@@ -217,8 +299,12 @@ export default function App({
         () =>
             bridge.connect({
                 onDiagramModel: acceptProjection,
+                onDocument: handleDocument,
+                onTrail: setTrail,
+                onIncludes: handleIncludes,
                 onSourceUnavailable: message => {
                     store.rejectProjection(message);
+                    setIncludes(UNKNOWN_INCLUDES);
                     setExecutionTrace(createEmptyExecutionTrace());
                     setTestCoverage(null);
                 },
@@ -244,12 +330,27 @@ export default function App({
             bridge,
             store,
             acceptProjection,
+            handleDocument,
+            handleIncludes,
             handleDiagramEditResult
         ]
     );
 
+    const includesMode =
+        getIncludesPanelMode(includes, includesPanel);
+
     return (
-        <main className="flow-app">
+        <main
+            className="flow-app"
+            style={{
+                "--diagram-includes-width":
+                    `${INCLUDES_PANEL_WIDTH}px`,
+                "--diagram-includes-pill-width":
+                    `${INCLUDES_PILL_WIDTH}px`,
+                "--diagram-corner-offset":
+                    `${getCornerOffset(includesMode, narrow)}px`
+            }}
+        >
             <DiagramPreview
                 model={diagramState.model}
                 renderedDocumentVersion={renderedDocumentVersion}
@@ -299,6 +400,12 @@ export default function App({
                 canCreateFunction={
                     diagramState.wholeDocument
                 }
+                callableFunctions={
+                    includes.functions
+                }
+                canvasLeftInset={
+                    getCanvasLeftInset(includesMode, narrow)
+                }
                 nodeEditOperation={
                     editOperation
                 }
@@ -310,6 +417,34 @@ export default function App({
                 }
                 testCoverage={diagramCoverage}
             />
+
+            <div className="diagram-files-dock">
+                <DiagramTrail
+                    trail={trail}
+                    onOpenStep={step =>
+                        bridge.requestTrailOpen(step)
+                    }
+                />
+
+                {includesMode !== "none" && (
+                    <DiagramIncludesPanel
+                        open={includesMode === "open"}
+                        includes={includes.includes}
+                        onOpenChange={
+                            handleIncludesOpenChange
+                        }
+                        onAdd={() =>
+                            bridge.requestIncludeAdd()
+                        }
+                        onRemove={include =>
+                            bridge.requestIncludeRemove(include)
+                        }
+                        onSelect={include =>
+                            bridge.requestIncludeOpen(include)
+                        }
+                    />
+                )}
+            </div>
 
             <DiagramDiagnostics
                 status={

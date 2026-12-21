@@ -99,6 +99,14 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         );
     }
 
+    /** Tabla de archivos de un programa enlazado para la instrumentación. */
+    setSources(sources) {
+        const restore = [this.runtimeLocations, this.runtimeCoverage, this.runtimeState]
+            .map(instrumentation => instrumentation.setSources?.(sources ?? null));
+
+        return () => restore.forEach(callback => callback?.());
+    }
+
     setGenerationContext(generationContext) {
         const { programKey } = generationContext;
         if (programKey === this.generationContext.programKey) { return () => {}; }

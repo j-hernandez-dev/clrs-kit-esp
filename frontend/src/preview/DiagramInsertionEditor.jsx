@@ -11,11 +11,14 @@ import {
     updateDiagramInsertionDraft,
     validateDiagramInsertionDraft
 } from "../editor/DiagramInsertionEditorModel.js";
+import { DIAGRAM_EDITABLE_FIGURES } from "../../../src/api/shared/visualization.js";
+import DiagramCallAssistance, { CALL_FUNCTIONS_LIST_ID } from "./DiagramCallAssistance.jsx";
 
 export default function DiagramInsertionEditor({
     edge,
     onCancel = null,
     onAccept = null,
+    callableFunctions = null,
     operation = null
 }) {
     const initialDraft = useMemo(
@@ -27,6 +30,9 @@ export default function DiagramInsertionEditor({
     const [draft, setDraft] = useState(
         initialDraft
     );
+    const isCall =
+        draft.figure ===
+        DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL;
     const firstFieldRef = useRef(null);
     const validation =
         validateDiagramInsertionDraft(draft);
@@ -224,6 +230,11 @@ export default function DiagramInsertionEditor({
                                         }
                                         type="text"
                                         name={field.name}
+                                        list={
+                                            isCall && field.name === "identifier"
+                                                ? CALL_FUNCTIONS_LIST_ID
+                                                : undefined
+                                        }
                                         value={
                                             draft.values[
                                                 field.name
@@ -255,6 +266,13 @@ export default function DiagramInsertionEditor({
                         )
                     )}
                 </div>
+
+                {isCall && (
+                    <DiagramCallAssistance
+                        functions={callableFunctions}
+                        values={draft.values}
+                    />
+                )}
 
                 {!validation.valid && (
                     <p

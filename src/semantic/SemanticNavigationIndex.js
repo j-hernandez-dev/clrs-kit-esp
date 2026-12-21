@@ -18,22 +18,47 @@ const INDEX_BY_SNAPSHOT = new WeakMap();
 /**
  * Índice neutral de navegación construido a partir del modelo semántico.
  * Todas las posiciones permanecen en el formato 1-based del AST.
+ *
+ * En un programa enlazado (`semanticModel.linkage`) el índice abarca todos
+ * sus archivos: `occurrences` y `documentSymbols` incluyen los de los
+ * archivos incluidos, con su `sourceId`, en orden de ejecución. Las
+ * posiciones que se consultan pertenecen al archivo analizado, y
+ * `localOccurrences` y `localDocumentSymbols` se limitan a él.
  */
 export class SemanticNavigationIndex {
 
     constructor(semanticModel = null) {
         const state =
             buildIndex(semanticModel);
+        const rootSourceId =
+            semanticModel?.linkage?.rootId ?? null;
+        const isLocal = location =>
+            rootSourceId == null ||
+            location?.sourceId == null ||
+            location.sourceId === rootSourceId;
 
         this.semanticModel =
             semanticModel;
+        this.rootSourceId = rootSourceId;
         this.symbols =
             Object.freeze(state.symbols);
         this.occurrences =
             Object.freeze(state.occurrences);
+        this.localOccurrences =
+            Object.freeze(
+                state.occurrences.filter(
+                    occurrence => isLocal(occurrence.location)
+                )
+            );
         this.documentSymbols =
             Object.freeze(
                 state.documentSymbols
+            );
+        this.localDocumentSymbols =
+            Object.freeze(
+                state.documentSymbols.filter(
+                    symbol => isLocal(symbol.location)
+                )
             );
 
         INDEX_STATE.set(this, {
@@ -55,7 +80,7 @@ export class SemanticNavigationIndex {
 
         for (
             const occurrence
-            of this.occurrences
+            of this.localOccurrences
         ) {
             if (
                 !containsPosition(
@@ -181,7 +206,26 @@ export function getSemanticNavigationIndex(
     return index;
 }
 
+/** Orden de los archivos de un programa enlazado: el de ejecución. */
+let compareSources = () => 0;
+
 function buildIndex(semanticModel) {
+    const linkage = semanticModel?.linkage ?? null;
+
+    compareSources = linkage == null
+        ? () => 0
+        : (left, right) =>
+            linkage.orderOf(left?.sourceId ?? linkage.rootId) -
+            linkage.orderOf(right?.sourceId ?? linkage.rootId);
+
+    try {
+        return buildIndexInOrder(semanticModel);
+    } finally {
+        compareSources = () => 0;
+    }
+}
+
+function buildIndexInOrder(semanticModel) {
     const symbols =
         collectSymbols(semanticModel);
     const occurrences = [];
@@ -554,7 +598,8 @@ function createFunctionLocation(
         endLine:
             endLocation.endLine,
         endColumn:
-            endLocation.endColumn
+            endLocation.endColumn,
+        ...sourceOf(definitionLocation)
     });
 }
 
@@ -665,8 +710,16 @@ function normalizeLocation(location) {
         endLine:
             location.endLine,
         endColumn:
-            location.endColumn
+            location.endColumn,
+        ...sourceOf(location)
     });
+}
+
+/** Conserva el archivo de origen cuando la ubicación lo indica. */
+function sourceOf(location) {
+    return location?.sourceId == null
+        ? {}
+        : { sourceId: location.sourceId };
 }
 
 function isValidPosition(position) {
@@ -739,6 +792,7 @@ function compareLocations(
     right
 ) {
     return (
+        compareSources(left, right) ||
         left.startLine -
             right.startLine ||
         left.startColumn -

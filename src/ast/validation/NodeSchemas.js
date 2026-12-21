@@ -42,6 +42,7 @@ export const EXECUTABLE_NODE_TYPES = Object.freeze([
 export const VALIDATED_NODE_TYPES = Object.freeze([
     NodeTypes.PROGRAM,
     NodeTypes.BLOCK,
+    NodeTypes.INCLUDE,
     ...EXPRESSION_NODE_TYPES,
     ...EXECUTABLE_NODE_TYPES,
     NodeTypes.PARAMETER,

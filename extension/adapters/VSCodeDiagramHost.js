@@ -1,5 +1,7 @@
 import path from "node:path";
 import { WebviewMode } from "../../src/api/shared/webview.js";
+import { sourcePathKey } from "../../src/api/host/language.js";
+import { watchSourceFile } from "./SourceFileWatcher.js";
 import { createVSCodeWebviewPanel } from "./VSCodeWebviewPanel.js";
 import {
     createWorkspaceCapabilities,
@@ -50,8 +52,75 @@ export class VSCodeDiagramHost {
 
     createPanel(context, document) {
         return createVSCodeWebviewPanel(this.vscode, this.loadWebviewHtml, {
-            context, viewType: this.viewType, title: `${this.titlePrefix} - ${document.fileName}`, mode: WebviewMode.DIAGRAM
+            context, viewType: this.viewType, title: this.panelTitle(document), mode: WebviewMode.DIAGRAM
         });
+    }
+
+    panelTitle(document) {
+        return `${this.titlePrefix} - ${document.fileName}`;
+    }
+
+    /**
+     * Pide el archivo que se incluirá, empezando en la carpeta del proyecto.
+     * Devuelve su ruta en disco, o null si se canceló.
+     */
+    async pickIncludeFile(document) {
+        const uri = document.document.uri;
+        const folder = this.vscode.workspace.getWorkspaceFolder?.(uri)?.uri ??
+            this.vscode.Uri.file(path.dirname(document.filePath));
+        const selection = await this.vscode.window.showOpenDialog({
+            canSelectFiles: true,
+            canSelectFolders: false,
+            canSelectMany: false,
+            defaultUri: folder,
+            filters: { "Archivos CLRS": ["clrs"] },
+            openLabel: "Incluir",
+            title: `Selecciona el archivo CLRS que se incluirá en ${document.fileName}`
+        });
+
+        return selection?.[0]?.fsPath ?? null;
+    }
+
+    /** Abre un archivo incluido junto a su documento, sin tapar el diagrama. */
+    async openIncludedDocument(document, sourceId) {
+        const target = await this.vscode.workspace.openTextDocument(
+            this.vscode.Uri.file(sourceId)
+        );
+        const editor = await this.vscode.window.showTextDocument(target, {
+            viewColumn: document.resolveEditor?.()?.viewColumn ?? this.vscode.ViewColumn.One,
+            preserveFocus: false,
+            preview: false
+        });
+
+        return new DiagramDocumentSession(this.vscode, editor, {
+            wholeDocument: true,
+            documentResolver: this.documentResolver
+        });
+    }
+
+    /** Avisa si cambia alguno de estos archivos, en el editor o en el disco. */
+    onSourcesChange(sourceIds, listener) {
+        const { workspace } = this.vscode;
+        const watched = new Set(sourceIds.map(sourcePathKey));
+        const fromDocument = document => {
+            if (document?.uri?.scheme === "file" && watched.has(sourcePathKey(document.uri.fsPath))) {
+                listener();
+            }
+        };
+        const resources = [
+            workspace.onDidChangeTextDocument(event => fromDocument(event.document)),
+            // Al cerrarse sin guardar, el contenido vuelve a ser el del disco.
+            workspace.onDidCloseTextDocument(fromDocument),
+            ...sourceIds.map(sourceId => watchSourceFile(this.vscode, sourceId, listener))
+        ];
+
+        return {
+            dispose() {
+                for (const resource of resources) {
+                    resource.dispose();
+                }
+            }
+        };
     }
 
     onDocumentChange(

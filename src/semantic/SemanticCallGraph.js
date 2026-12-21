@@ -86,6 +86,9 @@ export class SemanticCallGraph {
 
         this.sourceKey = sourceKey;
         this.documentVersion = documentVersion;
+        // Archivo analizado de un programa enlazado: las posiciones que se
+        // consultan son de ese archivo.
+        this.rootSourceId = semanticModel?.linkage?.rootId ?? null;
         this.vertices = topology.vertices;
         this.edges = topology.edges;
         this.components = topology.components;
@@ -167,9 +170,18 @@ export class SemanticCallGraph {
             .topology.recursiveComponents();
     }
 
+    /** La ubicación pertenece al archivo analizado. */
+    isLocal(location) {
+        return (
+            this.rootSourceId == null ||
+            location?.sourceId == null ||
+            location.sourceId === this.rootSourceId
+        );
+    }
+
     findCallAt(position) {
         return selectSmallestRange(
-            this.edges,
+            this.edges.filter(edge => this.isLocal(edge.location)),
             position,
             edge => edge.location
         );
@@ -181,7 +193,8 @@ export class SemanticCallGraph {
                 vertex =>
                     vertex.kind ===
                     SemanticCallVertexKind
-                        .FUNCTION
+                        .FUNCTION &&
+                    this.isLocal(vertex.selectionLocation)
             );
         const selected = selectSmallestRange(
             functions,
@@ -443,7 +456,8 @@ function normalizeLocation(location) {
         startLine: location.startLine,
         startColumn: location.startColumn,
         endLine: location.endLine,
-        endColumn: location.endColumn
+        endColumn: location.endColumn,
+        ...sourceOf(location)
     });
 }
 
@@ -459,8 +473,16 @@ function createStartLocation(location) {
         startLine: normalized.startLine,
         startColumn: normalized.startColumn,
         endLine: normalized.startLine,
-        endColumn: normalized.startColumn
+        endColumn: normalized.startColumn,
+        ...sourceOf(normalized)
     });
+}
+
+/** Conserva el archivo de origen cuando la ubicación lo indica. */
+function sourceOf(location) {
+    return location?.sourceId == null
+        ? {}
+        : { sourceId: location.sourceId };
 }
 
 function isValidPosition(position) {

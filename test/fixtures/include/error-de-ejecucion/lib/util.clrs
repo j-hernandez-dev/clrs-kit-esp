@@ -1,0 +1,5 @@
+Contar(salto)
+    total = 0
+    para i = 1 hasta 3 paso salto
+        total = total + 1
+    retornar total

@@ -10,7 +10,7 @@ import {
     SemanticCallVertexKind
 } from "../../src/api/host/language.js";
 import {
-    createVSCodeRange
+    resolveVSCodeLocation
 } from "./StaticDiagnosticsProvider.js";
 
 /**
@@ -35,6 +35,7 @@ export class CLRSCallHierarchyProvider {
             options.developerLogger ?? console;
         this.sessions = new Map();
         this.vertexByItem = new WeakMap();
+        this.sessionByItem = new WeakMap();
         this.disposed = false;
     }
 
@@ -181,7 +182,10 @@ export class CLRSCallHierarchyProvider {
         }
 
         try {
+            // Un elemento de un archivo incluido pertenece a la sesión del
+            // documento desde el que se abrió la jerarquía.
             const session =
+                this.sessionByItem.get(item) ??
                 this.sessions.get(
                     item.uri?.toString()
                 );
@@ -222,7 +226,13 @@ export class CLRSCallHierarchyProvider {
         );
     }
 
+    /** El elemento apunta al archivo donde está la función, incluido o no. */
     createItem(session, vertex) {
+        const location = resolveVSCodeLocation(
+            this.vscode,
+            session.document,
+            vertex.location
+        );
         const item =
             new this.vscode.CallHierarchyItem(
                 vertex.kind ===
@@ -234,31 +244,29 @@ export class CLRSCallHierarchyProvider {
                         .Module,
                 vertex.displayName,
                 vertex.detail,
-                session.document.uri,
-                createVSCodeRange(
-                    this.vscode,
-                    session.document,
-                    vertex.location
-                ),
-                createVSCodeRange(
+                location.uri,
+                location.range,
+                resolveVSCodeLocation(
                     this.vscode,
                     session.document,
                     vertex.selectionLocation
-                )
+                ).range
             );
 
         this.vertexByItem.set(item, vertex);
+        this.sessionByItem.set(item, session);
 
         return item;
     }
 
+    /** Las llamadas están en el archivo de quien llama. */
     createRanges(document, edges) {
         return edges.map(edge =>
-            createVSCodeRange(
+            resolveVSCodeLocation(
                 this.vscode,
                 document,
                 edge.location
-            )
+            ).range
         );
     }
 
@@ -281,6 +289,7 @@ export class CLRSCallHierarchyProvider {
         this.disposed = true;
         this.sessions.clear();
         this.vertexByItem = new WeakMap();
+        this.sessionByItem = new WeakMap();
     }
 }
 

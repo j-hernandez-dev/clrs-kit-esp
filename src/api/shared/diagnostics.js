@@ -1,6 +1,7 @@
 // Errores y presentación de diagnósticos para distintas superficies.
 export {
     formatDeveloperError,
+    formatDiagnostic,
     formatLanguageError,
     formatLocation,
     getPublicMessage,

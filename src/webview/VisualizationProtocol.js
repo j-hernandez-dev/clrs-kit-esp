@@ -75,7 +75,9 @@ function documentVersion(value) { return value === null || index(value); }
 function requestId(value) { return typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/u.test(value); }
 /** @param {unknown} value */
 function location(value) {
-    if (!isWebviewRecord(value) || !keys(value, ["startLine", "startColumn"], ["endLine", "endColumn"])) { return false; }
+    // `sourceId`: archivo incluido de un programa enlazado, en el informe.
+    if (!isWebviewRecord(value) || !keys(value, ["startLine", "startColumn"], ["endLine", "endColumn", "sourceId"])) { return false; }
+    if (value.sourceId !== undefined && !isWebviewText(value.sourceId, 4096)) { return false; }
     const { startLine, startColumn, endLine = startLine, endColumn = startColumn } = value;
     return position(startLine) && position(startColumn) && position(endLine) && position(endColumn) &&
         (endLine > startLine || (endLine === startLine && endColumn >= startColumn));
@@ -144,6 +146,7 @@ function coverage(value) {
 /** @param {unknown} value */
 function step(value) {
     return isWebviewRecord(value) && index(value.index) && nullableLocation(value.location) &&
+        (value.sourceName === undefined || identifier(value.sourceName, 4096)) &&
         (!Object.hasOwn(value, "flow") || (isWebviewRecord(value.flow) && identifier(value.flow.kind, 64)));
 }
 /** @param {unknown} value */
@@ -163,9 +166,35 @@ function event(value) {
     }
 }
 
+/** @type {PayloadCheck} */
+const includeReference = p => keys(p, ["documentVersion", "index", "path"]) && documentVersion(p.documentVersion) &&
+    index(p.index) && isWebviewText(p.path, 4096);
+/** @param {unknown} value */
+function include(value) {
+    return isWebviewRecord(value) && keys(value, ["index", "path", "name", "status", "message"]) &&
+        index(value.index) && isWebviewText(value.path, 4096) && isWebviewText(value.name, 4096) &&
+        typeof value.status === "string" && ["ok", "missing", "error", "unchecked"].includes(value.status) &&
+        (value.message === null || isWebviewText(value.message, 16 * 1024));
+}
+/** Paso de la ruta de migas. @param {unknown} value */
+function trailStep(value) {
+    return isWebviewRecord(value) && keys(value, ["step", "name", "path"]) && index(value.step) &&
+        isWebviewText(value.name, 4096) && isWebviewText(value.path, 4096);
+}
+/** @param {unknown} value */
+function callableFunction(value) {
+    return isWebviewRecord(value) && keys(value, ["name", "parameters", "file"]) && identifier(value.name, 1024) &&
+        Array.isArray(value.parameters) && value.parameters.every(name => identifier(name, 1024)) &&
+        nullableIdentifier(value.file, 4096);
+}
+
 /** @type {Map<string, PayloadCheck>} */
 const diagramRequests = new Map([
     ["webview-ready", ready],
+    // Confirma el documento enlazado: antes, el host ignora la vista.
+    ["document-ready", p => keys(p, ["bindingId"]) && index(p.bindingId)],
+    ["trail-open", p => keys(p, ["bindingId", "step"]) && index(p.bindingId) && index(p.step)],
+    ["include-add", revision], ["include-remove", includeReference], ["include-open", includeReference],
     ["navigate", p => keys(p, ["location", "nodeId", "documentVersion"]) && location(p.location) &&
         nullableIdentifier(p.nodeId, 256) && documentVersion(p.documentVersion)],
     ["diagram-edit", p => keys(p, ["requestId", "expectedDocumentVersion", "intent"]) && requestId(p.requestId) &&
@@ -177,6 +206,12 @@ const diagramRequests = new Map([
 ]);
 /** @type {Map<string, PayloadCheck>} */
 const diagramResponses = new Map([
+    ["diagram-document", p => keys(p, ["bindingId", "fileName", "trail"]) && index(p.bindingId) &&
+        isWebviewText(p.fileName, 4096) && Array.isArray(p.trail) && p.trail.every(trailStep)],
+    ["diagram-includes", p => keys(p, ["documentVersion", "editable", "includes", "functions"]) &&
+        documentVersion(p.documentVersion) && typeof p.editable === "boolean" &&
+        Array.isArray(p.includes) && p.includes.every(include) &&
+        Array.isArray(p.functions) && p.functions.every(callableFunction)],
     ["diagram-model", p => keys(p, ["projection", "sourceOrigin", "documentVersion", "wholeDocument", "selection"]) &&
         isDiagramProjection(p.projection) && origin(p.sourceOrigin) && documentVersion(p.documentVersion) &&
         typeof p.wholeDocument === "boolean" && nullableLocation(p.selection)],

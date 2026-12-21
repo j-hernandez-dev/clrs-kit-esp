@@ -1,0 +1,4 @@
+incluir "./base.clrs"
+
+Uno()
+    retornar BASE

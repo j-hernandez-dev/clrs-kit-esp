@@ -3,10 +3,14 @@ import {
     ExecutionCoverageKind
 } from "../../runtime/ExecutionCoverageEvent.js";
 import { DEFAULT_GENERATION_CONTEXT } from "../GenerationContext.js";
+import { RuntimeSourceTable } from "./RuntimeSourceTable.js";
 
 /**
  * Emite evidencia de cobertura sin conservar estado en el código generado.
  * El runtime sólo escribe los eventos cuando existe una traza activa.
+ *
+ * La cobertura mide el archivo que se prueba: el código de los archivos
+ * incluidos se ejecuta, pero no emite puntos.
  */
 export class RuntimeCoverageInstrumentation {
 
@@ -21,6 +25,17 @@ export class RuntimeCoverageInstrumentation {
         this.conditionMarkerName =
             options.conditionMarkerName ??
             `recordRuntimeCoverageCondition_${programKey}`;
+        this.sources = new RuntimeSourceTable(options.sources);
+    }
+
+    setSources(sources) {
+        const previous = this.sources;
+
+        this.sources = new RuntimeSourceTable(sources);
+
+        return () => {
+            this.sources = previous;
+        };
     }
 
     markStatement(location) {
@@ -58,7 +73,7 @@ export class RuntimeCoverageInstrumentation {
     }
 
     mark(kind, location, options = {}) {
-        const point = createExecutionCoveragePoint(
+        const point = this.createPoint(
             kind,
             location,
             options
@@ -69,8 +84,14 @@ export class RuntimeCoverageInstrumentation {
             : `${this.markerName}(${JSON.stringify(point)});\n`;
     }
 
+    createPoint(kind, location, options = {}) {
+        return this.sources.isIncluded(location)
+            ? null
+            : createExecutionCoveragePoint(kind, location, options);
+    }
+
     wrapCondition(expression, kind, location) {
-        const point = createExecutionCoveragePoint(
+        const point = this.createPoint(
             kind,
             location
         );

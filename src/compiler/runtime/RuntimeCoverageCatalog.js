@@ -5,6 +5,7 @@ import {
     createExecutionCoveragePoint,
     ExecutionCoverageKind
 } from "../../runtime/ExecutionCoverageEvent.js";
+import { RuntimeSourceTable } from "./RuntimeSourceTable.js";
 
 const STATEMENT_TYPES = new Set([
     NodeTypes.ASSIGNMENT,
@@ -18,16 +19,26 @@ const STATEMENT_TYPES = new Set([
  * Enumera los puntos que el emisor JavaScript instrumentará. El catálogo es
  * estático: permite reconocer también instrucciones, funciones y resultados
  * de control que una prueba concreta nunca visitó.
+ *
+ * En un programa enlazado sólo enumera el archivo principal: `sources` es su
+ * tabla de archivos. Los puntos no indican archivo, y dos archivos pueden
+ * tener instrucciones en la misma posición.
+ *
+ * @param {any} ast
+ * @param {{ sources?: { rootId: string, ids: ReadonlyArray<string> }|null }} [options]
  */
-export function collectRuntimeCoveragePoints(ast) {
+export function collectRuntimeCoveragePoints(ast, { sources = null } = {}) {
     if (ast?.type !== NodeTypes.PROGRAM) {
         return Object.freeze([]);
     }
 
     const points = new Map();
+    const table = new RuntimeSourceTable(sources);
 
     collectStatements(
-        ast.statements ?? [],
+        (ast.statements ?? []).filter(statement =>
+            !table.isIncluded(statement?.location)
+        ),
         points
     );
 

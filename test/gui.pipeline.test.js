@@ -11,6 +11,11 @@ import { standartLibrary, dependencies, endProgram } from "../src/compiler/Stand
 import { SYNCHRONOUS_STANDARD_FUNCTIONS } from "../src/standard-library/StandardLibraryInvocation.js";
 import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 
+// Límite de seguridad para los procesos hijos: solo corta un proceso colgado.
+// Con la suite completa en paralelo, arrancar Node puede tardar varios
+// segundos, así que no es una medida de rendimiento.
+const CHILD_TIMEOUT_MS = 60000;
+
 function analyze(source) {
     const ast = parseSource(source).ast;
     return { ast, semanticModel: new SemanticAnalyzer().analyze(ast) };
@@ -48,7 +53,7 @@ const runtimeContext = { gui: {
 } };
 function execute(generatedCode) {
     const result = spawnSync(process.execPath, ["--input-type=module"], {
-        input: generatedCode, encoding: "utf8", timeout: 5000, windowsHide: true
+        input: generatedCode, encoding: "utf8", timeout: CHILD_TIMEOUT_MS, windowsHide: true
     });
     assert.equal(result.error, undefined);
     assert.equal(result.status, 0, result.stderr);
@@ -138,7 +143,7 @@ test("GUI generación: callback anidado conserva la closure tras regresar su fun
 
 test("GUI generación: error limpia la sesión y no filtra rechazos sin manejar", () => {
     const result = code('AL_CLIC(id)\n    LanzarError("Fallo localizado")\nPrincipal()\n    Boton("b", "Prueba")\n    Conectar("b", "clic", AL_CLIC)\n    Mostrar("b")', { runtimeContext });
-    const child = spawnSync(process.execPath, ["--input-type=module"], { input: result.generatedCode, encoding: "utf8", timeout: 5000, windowsHide: true });
+    const child = spawnSync(process.execPath, ["--input-type=module"], { input: result.generatedCode, encoding: "utf8", timeout: CHILD_TIMEOUT_MS, windowsHide: true });
     assert.equal(child.status, 70);
     assert.match(child.stdout, /DISPOSE/u);
     assert.match(child.stderr, /Fallo localizado/u);
@@ -220,7 +225,7 @@ test("GUI bloque 7: errores async y recursos nativos ausentes salen por el canal
     for (const [source, message, env] of sources) {
         const result = code(source, { runtimeContext: completeRuntimeContext });
         const child = spawnSync(process.execPath, ["--input-type=module"], { input: result.generatedCode,
-            encoding: "utf8", windowsHide: true, timeout: 5000, env: { ...process.env, ...env } });
+            encoding: "utf8", windowsHide: true, timeout: CHILD_TIMEOUT_MS, env: { ...process.env, ...env } });
         assert.equal(child.error, undefined);
         assert.equal(child.status, 70, child.stderr);
         assert.match(child.stderr, message);

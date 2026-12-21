@@ -37,6 +37,7 @@ const LANGUAGE_WORDS = Object.freeze([
     keyword("hasta", "Indica el límite ascendente de un ciclo para; avanza de 1 en 1 salvo que se indique un paso."),
     keyword("bajahasta", "Indica el límite descendente de un ciclo para; retrocede de 1 en 1 salvo que se indique un paso."),
     keyword("paso", "Indica de cuánto en cuánto avanza un ciclo para: un número mayor que cero. La dirección la dan hasta o bajahasta."),
+    keyword("incluir", "Incluye otro archivo .clrs en la cabecera: sus funciones y variables quedan disponibles en este archivo."),
     keyword("retornar", "Devuelve un valor desde una función."),
     keyword("leer", "Lee un valor desde la entrada estándar."),
     keyword("escribir", "Escribe valores en la salida estándar."),
@@ -496,7 +497,8 @@ function addSemanticCompletions(
                 completions,
                 createSymbolCompletion(
                     entry,
-                    local ? 0 : 1
+                    local ? 0 : 1,
+                    index
                 )
             );
         }
@@ -589,7 +591,8 @@ function addTolerantCompletions(
 
 function createSymbolCompletion(
     symbol,
-    priority
+    priority,
+    index = null
 ) {
     const kind =
         completionKindForSymbol(
@@ -612,7 +615,7 @@ function createSymbolCompletion(
             ? symbol.name + symbol.detail
             : symbol.detail,
         documentation: isFunction
-            ? "Función declarada en este documento."
+            ? describeFunctionOrigin(index, symbol.location)
             : symbol.kind ===
                 SemanticSymbolKind.PARAMETER
                 ? "Parámetro de la función actual."
@@ -707,7 +710,9 @@ function createSemanticHover(index, word) {
     const definitionText =
         definition == null
             ? ""
-            : " Definición: línea " +
+            : " Definición: " +
+                describeDefinitionFile(index, definition.location) +
+                "línea " +
                 definition.location
                     .startLine +
                 ".";
@@ -718,7 +723,7 @@ function createSemanticHover(index, word) {
                 occurrence.name +
                     (outline?.detail ??
                         "()"),
-                "Función declarada en este documento." +
+                describeFunctionOrigin(index, definition?.location) +
                     definitionText,
                 word.location
             );
@@ -817,6 +822,30 @@ function createTolerantHover(
         );
 }
 
+/** De qué archivo viene una función: este documento o uno incluido. */
+function describeFunctionOrigin(index, location) {
+    const file = index == null ? "" : describeDefinitionFile(index, location);
+
+    return file === ""
+        ? "Función declarada en este documento."
+        : `Función declarada en ${file.slice(0, -2)}.`;
+}
+
+/** «lib.clrs, » si la definición está en un archivo incluido. */
+function describeDefinitionFile(index, location) {
+    const linkage = index.semanticModel?.linkage ?? null;
+
+    if (
+        linkage == null ||
+        location?.sourceId == null ||
+        location.sourceId === linkage.rootId
+    ) {
+        return "";
+    }
+
+    return `${linkage.sourceName(location.sourceId)}, `;
+}
+
 function findSemanticSignature(
     index,
     name
@@ -845,7 +874,7 @@ function findSemanticSignature(
                 )
             ),
         documentation:
-            "Función declarada en este documento."
+            describeFunctionOrigin(index, symbol.location)
     });
 }
 

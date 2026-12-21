@@ -9,14 +9,36 @@ import {
     FrontendInputError,
     ParserError
 } from "../errors/FrontendErrors.js";
+import {
+    assignASTSource,
+    assignErrorSource,
+    readSourceId
+} from "./SourceIdentity.js";
+
+/**
+ * @typedef {{ sourceId?: string|null }} FrontendOptions
+ * `sourceId` identifica el archivo de origen; sus ubicaciones y errores lo
+ * conservan. Sin él, el resultado es el de un programa de un solo archivo.
+ */
 
 /**
  * Ejecuta exclusivamente las fases léxicas del frontend.
  *
  * @param {string} sourceCode
+ * @param {FrontendOptions} [options]
  * @returns {import("chevrotain").IToken[]}
  */
-export function tokenizeSource(sourceCode) {
+export function tokenizeSource(sourceCode, options = {}) {
+    const sourceId = readSourceId(options);
+
+    try {
+        return tokenizeLexicalPhases(sourceCode);
+    } catch (error) {
+        throw assignErrorSource(error, sourceId);
+    }
+}
+
+function tokenizeLexicalPhases(sourceCode) {
     if (typeof sourceCode !== "string") {
         throw new FrontendInputError(
             "El código fuente debe ser una cadena."
@@ -39,12 +61,23 @@ export function tokenizeSource(sourceCode) {
  * Convierte tokens normalizados en CST y AST.
  *
  * @param {import("chevrotain").IToken[]} tokens
+ * @param {FrontendOptions} [options]
  * @returns {{
  *   cst: any,
  *   ast: import("../ast/core/ASTTypes.js").ProgramNode
  * }}
  */
-export function buildASTFromTokens(tokens) {
+export function buildASTFromTokens(tokens, options = {}) {
+    const sourceId = readSourceId(options);
+
+    try {
+        return buildSyntaxPhases(tokens, sourceId);
+    } catch (error) {
+        throw assignErrorSource(error, sourceId);
+    }
+}
+
+function buildSyntaxPhases(tokens, sourceId) {
     if (!Array.isArray(tokens)) {
         throw new FrontendInputError(
             "Los tokens deben proporcionarse como un arreglo."
@@ -59,7 +92,10 @@ export function buildASTFromTokens(tokens) {
 
     try {
         const builder = new ASTBuilder();
-        const ast = builder.build(cst);
+        const ast = assignASTSource(
+            builder.build(cst),
+            sourceId
+        );
 
         validateAST(ast);
 
@@ -86,6 +122,7 @@ export function buildASTFromTokens(tokens) {
  * Frontend compartido por Node.js y el navegador.
  *
  * @param {string} sourceCode
+ * @param {FrontendOptions} [options]
  * @returns {{
  *   sourceCode: string,
  *   tokens: import("chevrotain").IToken[],
@@ -93,9 +130,9 @@ export function buildASTFromTokens(tokens) {
  *   ast: import("../ast/core/ASTTypes.js").ProgramNode
  * }}
  */
-export function parseSource(sourceCode) {
-    const tokens = tokenizeSource(sourceCode);
-    const { cst, ast } = buildASTFromTokens(tokens);
+export function parseSource(sourceCode, options = {}) {
+    const tokens = tokenizeSource(sourceCode, options);
+    const { cst, ast } = buildASTFromTokens(tokens, options);
 
     return {
         sourceCode,
@@ -109,6 +146,7 @@ export function parseSource(sourceCode) {
  * Variante sin excepciones para consumidores interactivos.
  *
  * @param {string} sourceCode
+ * @param {FrontendOptions} [options]
  * @returns {{
  *   ok: true,
  *   value: ReturnType<typeof parseSource>,
@@ -119,19 +157,33 @@ export function parseSource(sourceCode) {
  *   errors: any[]
  * }}
  */
-export function tryParseSource(sourceCode) {
+export function tryParseSource(sourceCode, options = {}) {
     try {
         return {
             ok: true,
-            value: parseSource(sourceCode),
+            value: parseSource(sourceCode, options),
             errors: []
         };
     } catch (error) {
         return {
             ok: false,
             value: null,
-            errors: [normalizeFrontendError(error)]
+            errors: [
+                assignErrorSource(
+                    normalizeFrontendError(error),
+                    validSourceIdOrNull(options)
+                )
+            ]
         };
+    }
+}
+
+/** Un identificador inválido ya se informó como error de entrada. */
+function validSourceIdOrNull(options) {
+    try {
+        return readSourceId(options);
+    } catch {
+        return null;
     }
 }
 

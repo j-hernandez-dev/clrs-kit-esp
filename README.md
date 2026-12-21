@@ -107,6 +107,7 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 - Transpilador de CLRS a JavaScript.
 - Generación de proyecto transpilado a JavaScript.
 - Proyectos generados preparados para construir ejecutables distribuibles.
+- Programas de varios archivos mediante `incluir`.
 - Lanzador de programas CLRS mediante Node.js integrado con VS Code.
 - Reporte de errores de sintaxis, semántica y ejecución.
 - Biblioteca estándar para manejo de operaciones matemáticas, cadenas, arreglos y archivos.
@@ -133,6 +134,7 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 - Informe interactivo de complejidad algorítmica, clasificación asintótica, mejor y peor caso con su entrada testigo y su regla, navegación al código, cadena de llamadas y alcance explícito de cada conclusión.
 - Visualizador en tiempo real de diagrama de flujo, con minimapa interactivo, temas visuales, sincronización bidireccional y reproducción paso a paso de ejecución.
 - Edición visual del código desde el diagrama mediante figuras y flechas seleccionables.
+- Panel de archivos incluidos en el diagrama, para agregar, quitar y abrir los archivos del programa.
 - Exportación de diagramas de flujo en formato SVG.
 - Depurador DAP integrado con pausa y continuación (Continue), entrar (Step Into), pasar por encima (Step Over), salir (Step Out) y cancelación (Stop) controlada sobre la ejecución real.
 - Puntos de interrupción (Breakpoints) básicos, condicionales, por conteo de impactos, disparados y punto de registro (Logpoints) con expresiones CLRS.
@@ -214,6 +216,8 @@ Una variable puede cambiar el tipo de valor que almacena durante la ejecución.
 dato = 10
 dato = "texto"
 ```
+
+<a id="ambito-variables"></a>
 
 ## **Ámbito de las variables**
 
@@ -608,6 +612,95 @@ Principal()
 ```
 
 se ejecuta automáticamente como punto de inicio del programa.
+
+<a id="inclusion-archivos"></a>
+
+## **Inclusión de archivos**
+
+Un programa puede repartirse en varios archivos `.clrs`. La instrucción `incluir` permite usar en un archivo las funciones y las variables globales de otro.
+
+```clrs-es
+// figuras.clrs
+escribir "figuras.clrs está listo"
+
+AreaRectangulo(base, altura)
+    retornar base * altura
+```
+
+```clrs-es
+// programa.clrs
+incluir "./figuras.clrs"
+
+Principal()
+    escribir "Área:", AreaRectangulo(4, 3)
+```
+
+Al ejecutar `programa.clrs`, la salida es:
+
+```text
+figuras.clrs está listo
+Área: 12
+```
+
+Los `incluir` van en la **cabecera** del archivo, uno por línea y antes de cualquier otra instrucción. Sólo pueden acompañarlos comentarios y líneas vacías.
+
+### **Rutas**
+
+| La ruta empieza con | Se busca desde | Ejemplo |
+| ------------------- | -------------- | ------- |
+| `./`  | La carpeta del archivo que incluye. | `"./lib/util.clrs"` |
+| `../` | La carpeta superior. Puede repetirse y salir de la carpeta abierta en VS Code. | `"../comun/util.clrs"` |
+| `/`   | La raíz de la unidad donde está el archivo que incluye. | `"/algoritmos/util.clrs"` |
+
+* La ruta debe terminar en `.clrs` y sus carpetas se separan con `/`, también en Windows.
+* No se admiten letras de unidad (`D:/…`) ni rutas de red (`//…`).
+* Conviene respetar mayúsculas y minúsculas en los nombres: Windows no las distingue, pero Linux sí.
+* Un archivo nuevo debe guardarse antes de usar `incluir`, porque las rutas parten de su carpeta.
+
+El editor sugiere carpetas y archivos mientras escribes la ruta. `Ctrl` + clic sobre ella abre el archivo.
+
+### **Orden de ejecución**
+
+Los archivos incluidos se ejecutan primero, en el orden de la cabecera. Cada uno se ejecuta completo: sus instrucciones globales y su función `Principal`, si la tiene. Después comienza el archivo que los incluye.
+
+Cada archivo se carga **una sola vez** por programa, aunque lo incluyan varios archivos.
+
+### **Qué puede usar cada archivo**
+
+* Un archivo usa sus propios nombres y los de los archivos que incluye, directa o indirectamente. Si `a.clrs` incluye `b.clrs` y éste incluye `c.clrs`, entonces `a.clrs` también puede usar las funciones de `c.clrs`.
+* Un archivo incluido no puede usar los nombres del archivo que lo incluye ni los de otros archivos que él no incluya.
+* Una variable global de un archivo incluido puede leerse y reasignarse, y el valor nuevo también lo leen las funciones de ese archivo. Dentro de una función se aplica la regla de siempre: [asignar un nombre crea una variable local](#ambito-variables).
+
+### **Errores al incluir**
+
+| Situación | Resultado |
+| --------- | --------- |
+| El archivo no existe o su ruta no es válida. | Error en ese `incluir`. |
+| La misma cabecera incluye dos veces un archivo, aunque la ruta esté escrita de otra forma. | Error en el segundo `incluir`. |
+| Los archivos se incluyen en círculo. | Error que muestra el recorrido: `Inclusión circular: a.clrs → b.clrs → a.clrs.` |
+| Dos archivos que no se incluyen entre sí declaran la misma función o variable global. | Error en el segundo `incluir`: `La variable global «x» de c.clrs choca con la de b.clrs.` |
+| Un archivo declara una función que ya existe en uno que incluye. | Error en esa declaración. |
+| Hay más de una función `Principal` en el programa. | Error, como con cualquier otra función repetida. |
+| Un archivo incluido tiene sus propios errores. | Error en el `incluir` que lleva a él, con el archivo y la línea donde está el problema. |
+
+Si un error ocurre al ejecutar un archivo incluido, el mensaje indica cuál:
+
+```text
+✕ Error de ejecución
+
+  El paso del ciclo «para» debe ser un número mayor que cero; en esta vuelta valió 0.
+  Archivo lib/util.clrs, línea 3, columna 29
+```
+
+### **Trabajar con varios archivos**
+
+* **Ir a la definición**, las referencias y la jerarquía de llamadas pasan de un archivo a otro.
+* **Cambiar el nombre** de una función o variable sólo se permite desde el archivo donde se declaró, y sólo modifica ese archivo. Después hay que actualizar los archivos que la usan.
+* El depurador entra en las funciones de los archivos incluidos y se detiene en los puntos de interrupción que tengan.
+* **Generar código JavaScript** reúne todo el programa en un solo archivo JavaScript.
+* Un archivo sin `Principal` ni llamadas globales a funciones propias se considera una biblioteca, así que el editor no avisa que sus funciones no se usan.
+
+Para el costo y la complejidad, consulta [Llamadas entre funciones](#llamadas-entre-funciones) e [Informe de complejidad](#informe-complejidad). Para el diagrama, [Archivos incluidos en el diagrama](#diagrama-archivos-incluidos).
 
 ## **Ejemplo funcional de código**
 
@@ -1467,6 +1560,8 @@ Esto puede ocurrir, por ejemplo, cuando:
 
 El analizador evita asumir automáticamente que un ciclo realiza `n` iteraciones cuando no existe evidencia suficiente.
 
+<a id="llamadas-entre-funciones"></a>
+
 ## **Llamadas entre funciones**
 
 El costo puede propagarse entre funciones propias del programa.
@@ -1487,6 +1582,8 @@ El análisis conserva:
 Los parámetros que no participan en la complejidad no afectan innecesariamente el resultado.
 
 Si el mejor o el peor caso de la función llamada sólo tiene una cota (O u Ω), quien la llama la hereda, salvo que su propio trabajo decida el orden.
+
+Las funciones de los [archivos incluidos](#inclusion-archivos) también se analizan, así que una llamada a una de ellas tiene su costo real. El costo en línea sólo aparece junto al código del archivo abierto.
 
 ---
 
@@ -1707,6 +1804,8 @@ Si el sistema no puede demostrar una reducción válida, un caso base o una fami
 No determinado
 ```
 
+<a id="informe-complejidad"></a>
+
 ## **Informe de complejidad**
 
 El botón **Mostrar informe de complejidad algorítmica** abre una vista dedicada al análisis de las funciones del documento.
@@ -1731,6 +1830,8 @@ Particionar
 ```
 
 Desde el informe es posible regresar a la declaración correspondiente mediante **Ir al código fuente**.
+
+Si el programa incluye otros archivos, el informe también presenta sus funciones e indica en qué archivo está cada una. **Ir al código fuente** abre ese archivo.
 
 ## **Mejor y peor caso**
 
@@ -1962,6 +2063,8 @@ Cuando una prueba falla, su resultado puede mostrar:
 
 La cobertura registra qué instrucciones, declaraciones y resultados de decisión fueron recorridos. VS Code puede mostrar la cobertura de un caso o la acumulada por varias pruebas, y el diagrama de flujo proyecta la misma evidencia como nodos ejecutados, parciales o no recorridos.
 
+Si el programa [incluye otros archivos](#inclusion-archivos), la prueba ejecuta el programa completo, pero la cobertura sólo mide el archivo que indica la suite.
+
 Una cobertura alta no demuestra por sí sola que el programa sea correcto: indica qué partes fueron ejecutadas y ayuda a descubrir caminos que todavía no poseen un caso representativo.
 
 ## **Si una suite no aparece**
@@ -2018,6 +2121,22 @@ Al seleccionar una figura puedes:
 Al seleccionar una flecha compatible puedes insertar una nueva asignación, entrada, salida, decisión, ciclo, retorno o llamada a función en ese punto del flujo.
 
 El botón **`ƒ`** permite agregar una función nueva al documento completo. Antes de aplicar cada cambio se comprueba que el código resultante continúe siendo válido, y las ediciones pueden deshacerse normalmente desde Visual Studio Code.
+
+<a id="diagrama-archivos-incluidos"></a>
+
+## **Archivos incluidos en el diagrama**
+
+Si el programa usa [`incluir`](#inclusion-archivos), el diagrama muestra sólo el archivo abierto. Las llamadas a funciones de otros archivos aparecen como cualquier llamada y pueden editarse, pero esas funciones no se dibujan.
+
+El panel **Archivos incluidos**, a la izquierda, lista los archivos de la cabecera. Desde él puedes:
+
+* agregar un archivo con **`+`**; la ruta relativa se escribe automáticamente en la cabecera;
+* quitar un archivo de la cabecera, sin borrarlo del disco;
+* ver el diagrama de un archivo incluido al seleccionar su nombre.
+
+Al abrir un archivo incluido aparece arriba la ruta recorrida, por ejemplo `programa.clrs › figuras.clrs`. Selecciona un nombre anterior para volver a él.
+
+El panel señala los archivos que no existen o tienen errores. Puede ocultarse con el botón **Ocultar**.
 
 ## **Diagramar sólo una parte del código**
 
@@ -2208,6 +2327,8 @@ La reproducción admite diferentes velocidades:
 ```
 
 Cuando estás situado en el paso más reciente, los nuevos eventos pueden seguirse en vivo.
+
+Mientras se ejecuta una función de un archivo incluido, sus pasos también se cuentan. La llamada permanece resaltada y la barra indica el archivo, por ejemplo **Ejecutando figuras.clrs**.
 
 ### **La traza corresponde al código ejecutado**
 

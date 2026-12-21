@@ -236,7 +236,9 @@ export function createExecutionCapability(host, { compilation, clrsDocumentResol
 export function createCompilationServices(options) {
     const compilationService =
         options.compilationService ??
-        new CompilationService();
+        new CompilationService(
+            options.sourceResolver == null ? {} : { sourceResolver: options.sourceResolver }
+        );
     const generateJavaScriptUseCase =
         options
             .generateJavaScriptUseCase ??

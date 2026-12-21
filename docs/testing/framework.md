@@ -83,6 +83,8 @@ La generación JavaScript incorpora puntos de instrumentación estables para ins
 
 `CLRSTestCoveragePresenter` publica conteos y rangos mediante la Coverage API de VS Code, conserva detalles por caso y acumula únicamente ejecuciones del mismo archivo y versión documental. `CLRSTestCoverageStore` expone esa proyección al diagrama enlazado, que representa estados ejecutado, parcial o no ejecutado sin implementar una segunda métrica. Evidencia ausente, truncada o perteneciente a una versión obsoleta se marca como incompleta en lugar de inferirse.
 
+Si el programa [incluye otros archivos](../language/frontend.md#inclusión-de-archivos), cada caso ejecuta el programa completo, pero la cobertura sólo mide el archivo que indica `program`. Las funciones incluidas no generan puntos de instrumentación ni aparecen en el catálogo. Sin esa separación, una línea ejecutada en un archivo incluido podría contarse como ejecutada en el mismo número de línea del programa.
+
 ### Fuentes externas de casos
 
 La capacidad de Testing admite fuentes de casos además de las suites declarativas. Una fuente se registra con un identificador propio y publica instantáneas de raíces y casos; el árbol sólo guarda identificadores, y la entrada, la expectativa, la comparación y el timeout se resuelven en el Extension Host al ejecutar o depurar. La ejecución delega en `CLRSTestExecutor` mediante el puerto `execute` de la fuente y la depuración mediante `prepareDebug`, de modo que todos los casos comparten `compareCLRSTestOutput` y el mismo runtime determinista. El fallo de una fuente opcional no bloquea el descubrimiento declarativo, y una suscripción pendiente no repuebla el árbol después de desactivar.

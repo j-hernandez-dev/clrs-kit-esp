@@ -139,6 +139,10 @@
         {
           "name": "keyword.control.io.clrs",
           "match": "\\b(escribir|leer|retornar)\\b"
+        },
+        {
+          "name": "keyword.control.import.clrs",
+          "match": "\\bincluir\\b"
         }
       ]
     },

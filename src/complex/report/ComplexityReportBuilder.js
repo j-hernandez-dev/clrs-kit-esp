@@ -34,6 +34,18 @@ export const ComplexityReportStatus =
  */
 export class ComplexityReportBuilder {
 
+    /**
+     * @param {any} costReport
+     * @param {{
+     *   uri?: string|null,
+     *   fileName?: string,
+     *   version?: number|null,
+     *   rootSourceId?: string|null,
+     *   sourceName?: (sourceId: string) => string
+     * }} [document]
+     * `rootSourceId` y `sourceName` nombran el archivo de las funciones que
+     * vienen de un archivo incluido.
+     */
     build(costReport, document = {}) {
         requireCostReport(costReport);
 
@@ -44,9 +56,13 @@ export class ComplexityReportBuilder {
                     "FunctionDeclaration"
             );
         const functions = functionNodes.map(
-            node => this.buildFunction(
-                node,
-                costReport
+            node => withSourceFile(
+                this.buildFunction(
+                    node,
+                    costReport
+                ),
+                node.location,
+                document
             )
         );
 
@@ -792,6 +808,25 @@ function sourceFunctionName(name) {
     return value.startsWith("T")
         ? value.slice(1)
         : value;
+}
+
+/**
+ * `file`: nombre del archivo incluido donde está la función, o null si está
+ * en el documento del informe.
+ */
+function withSourceFile(item, location, document) {
+    const sourceId = location?.sourceId ?? null;
+    const foreign =
+        sourceId != null &&
+        document.rootSourceId != null &&
+        sourceId !== document.rootSourceId;
+
+    return Object.freeze({
+        ...item,
+        file: foreign
+            ? document.sourceName?.(sourceId) ?? sourceId
+            : null
+    });
 }
 
 function freezeLocation(location) {

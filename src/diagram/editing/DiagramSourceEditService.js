@@ -39,6 +39,7 @@ export class DiagramSourceEditService {
             throw DiagramEditingError.invalidResult(capture.syntaxErrors, intent.source?.location ?? null);
         }
         validateModelTarget(capture.model, intent);
+        validateIncludedNames(capture, intent);
         return this.#plan(request, intent, capture.ast, capture);
     }
 
@@ -88,6 +89,14 @@ function requireRequest(request) {
     if (typeof request.sourceCode !== "string") { throw DiagramEditingError.invalidIntent("La fuente debe ser una cadena."); }
     validateVersion(request);
     return intent;
+}
+
+/** Una función nueva o renombrada tampoco puede llamarse como una incluida. */
+function validateIncludedNames(capture, intent) {
+    if (intent.operation === DELETE || intent.figure !== DIAGRAM_STRUCTURAL_FIGURES.FUNCTION_DECLARATION) { return; }
+    const name = String(intent.values?.identifier ?? "").trim();
+    const included = (capture.includes?.functions ?? []).find(item => item.file != null && item.name === name);
+    if (included != null) { throw DiagramEditingError.duplicateFunction(name, included.file); }
 }
 
 function validateModelTarget(model, intent) {

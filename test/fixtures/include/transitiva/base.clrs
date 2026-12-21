@@ -1,0 +1,2 @@
+Base(x)
+    retornar x + 1

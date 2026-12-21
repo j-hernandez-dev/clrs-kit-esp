@@ -11,7 +11,14 @@ import {
  */
 export class SemanticContext {
 
-    constructor(ast, globalNames = []) {
+    /**
+     * @param {any} ast
+     * @param {string[]} [globalNames]
+     * @param {{ linkage?: object|null }} [options]
+     * `linkage` es el programa enlazado cuando el AST reúne varios archivos.
+     */
+    constructor(ast, globalNames = [], options = {}) {
+        this.linkage = options.linkage ?? null;
         this.globalScope = new SemanticScope({
             type: SemanticScopeType.GLOBAL,
             node: ast,

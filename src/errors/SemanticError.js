@@ -238,6 +238,46 @@ export class SemanticError extends LanguageError {
         return error;
     }
 
+    /**
+     * Ruta de `incluir` con una forma no admitida.
+     *
+     * @param {any} node literal de la ruta
+     * @param {{ reason: string, path: string }} details
+     */
+    static invalidIncludePath(node, { reason, path }) {
+        const messages = {
+            empty:
+                "La ruta de «incluir» está vacía; escribe la ruta del archivo, por ejemplo «./util.clrs».",
+            backslash:
+                "La ruta de «incluir» no puede usar «\\»; separa las carpetas con «/».",
+            drive:
+                "La ruta de «incluir» no puede indicar una unidad como «C:»; usa «./» o «../» desde este archivo, o «/» para la raíz de su unidad.",
+            network:
+                "La ruta de «incluir» no puede empezar con «//»; solo se incluyen archivos de la unidad de este archivo.",
+            prefix:
+                `La ruta de «incluir» debe empezar con «./», «../» o «/», por ejemplo «./${path}».`,
+            extension:
+                "La ruta de «incluir» debe terminar en «.clrs»."
+        };
+        const error = new SemanticError(
+            messages[reason] ??
+                "La ruta de «incluir» no es válida.",
+            node,
+            {
+                code:
+                    "CLRS_INCLUDE_INVALID_PATH"
+            }
+        );
+
+        error.diagnostics[0].data = {
+            kind: "include-path",
+            reason,
+            path
+        };
+
+        return error;
+    }
+
     static returnOutsideFunction(node) {
         return new SemanticError(
             "La instrucción «retornar» solo puede utilizarse dentro de una función.",
@@ -268,12 +308,19 @@ export class SemanticError extends LanguageError {
         return error;
     }
 
-    static duplicateFunction(node) {
+    /**
+     * @param {any} node identificador de la segunda declaración
+     * @param {{ name: string, line: number }|null} [previous]
+     * la primera, cuando está en otro archivo del programa
+     */
+    static duplicateFunction(node, previous = null) {
         const identifier =
             node?.name ??
             "<desconocido>";
         const error = new SemanticError(
-            `La función «${identifier}» ya fue declarada.`,
+            previous == null
+                ? `La función «${identifier}» ya fue declarada.`
+                : `La función «${identifier}» ya fue declarada en ${previous.name}, línea ${previous.line}.`,
             node,
             {
                 code:
@@ -283,6 +330,44 @@ export class SemanticError extends LanguageError {
 
         error.diagnostics[0].identifier =
             identifier;
+
+        return error;
+    }
+
+    /**
+     * Dos archivos que no se ven entre sí declaran el mismo nombre global.
+     * Se informa en la inclusión que los reúne en un programa.
+     *
+     * @param {any} node ruta de la inclusión que llega al archivo cargado después
+     * @param {{
+     *   name: string,
+     *   earlier: { unit: string, kind: string, name: string },
+     *   later: { unit: string, kind: string, name: string }
+     * }} details
+     */
+    static includeCollision(node, { name, earlier, later }) {
+        const describe = kind => kind === "function"
+            ? "la función"
+            : "la variable global";
+        const other = earlier.kind === later.kind
+            ? "la"
+            : `${describe(earlier.kind)} «${name}»`;
+        const subject = describe(later.kind);
+        const error = new SemanticError(
+            `${subject.charAt(0).toUpperCase()}${subject.slice(1)} «${name}» de ${later.name} choca con ${other} de ${earlier.name}.`,
+            node,
+            {
+                code:
+                    "CLRS_INCLUDE_COLLISION"
+            }
+        );
+
+        error.diagnostics[0].data = {
+            kind: "include-collision",
+            name,
+            earlier: { sourceId: earlier.unit, kind: earlier.kind },
+            later: { sourceId: later.unit, kind: later.kind }
+        };
 
         return error;
     }
