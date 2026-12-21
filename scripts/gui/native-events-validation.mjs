@@ -33,24 +33,31 @@ const session = await Function(`return (${runtimeSource})`)()({ default: {
 } }, { invokeCallback: invokeGuiCallback });
 const call = (name, ...args) => session.invoke(name, args);
 const on = (id, event, callback = (...args) => observed.push([event, ...args]), sync = false) =>
-    call("CONECTAR", id, event, createGuiCallbackReference(callback, sync, { line: 7, column: 1 }));
+    call("Conectar", id, event, createGuiCallbackReference(callback, sync, { line: 7, column: 1 }));
 const pause = () => new Promise(resolve => setTimeout(resolve, 40));
+// El ciclo de GTK puede retrasar la E/S de Node: se espera el hecho, no un tiempo fijo.
+const waitForObserved = async (event, timeoutMs = 5000) => {
+    const deadline = performance.now() + timeoutMs;
+    while (!observed.some(row => row[0] === event)) {
+        assert.ok(performance.now() < deadline, `No se observó ${event} en ${timeoutMs} ms.`);
+        await pause();
+    }
+};
 try {
-    call("VENTANA_APLICACION", "v", "CLRS: ensayo automático de eventos");
+    call("VentanaAplicacion", "v", "CLRS: ensayo automático de eventos");
     const testApp = nativeObjects.find(object => object instanceof Gtk.Application);
     assert.equal(testApp.getWindows().length, 1);
     assert.ok(nativeObjects.find(object => object instanceof Gtk.ApplicationWindow).getApplication());
-    call("CAJA", "box", "vertical", 2); call("CONTENER", "v", "box");
-    call("BOTON", "b", "Acción"); call("ANEXAR", "box", "b");
-    call("MOSTRAR", "v");
+    call("Caja", "box", "vertical", 2); call("Contener", "v", "box");
+    call("Boton", "b", "Acción"); call("Anexar", "box", "b");
+    call("Mostrar", "v");
     const button = nativeObjects.find(object => object instanceof Gtk.Button);
     on("b", "clic", async id => {
         assert.equal(id, "b");
         assert.match(await readFile(new URL(import.meta.url), "utf8"), /readFile/);
         await pause(); observed.push(["io-completed"]);
     });
-    button.emit("clicked"); await pause(); await pause();
-    assert.ok(observed.some(row => row[0] === "io-completed"));
+    button.emit("clicked"); await waitForObserved("io-completed");
     on("b", "puntero_entro"); on("b", "presionado");
     on("b", "tecla_presionada", (id, key, code, modifiers) => {
         assert.equal(key, "a"); assert.equal(code, 38); assert.deepEqual(modifiers, ["shift", "control"]); return true;
@@ -59,12 +66,12 @@ try {
     motion.emit("enter", 1.5, 2.5);
     const key = nativeObjects.find(object => object instanceof Gtk.EventControllerKey);
     assert.equal(key.emit("key-pressed", Gdk.KEY_a, 38, Gdk.ModifierType.SHIFT_MASK | Gdk.ModifierType.CONTROL_MASK), true);
-    call("ENTRADA", "e"); on("e", "cambio"); call("ESTABLECER", "e", "texto", "España");
-    call("CALENDARIO", "c"); on("c", "fecha_cambiada"); call("ESTABLECER", "c", "fecha", [2024, 2, 29]);
-    call("LISTA_DESPLEGABLE", "d", ["A", "B"]); on("d", "seleccion_cambiada"); call("ESTABLECER", "d", "seleccion", -1);
-    call("VISTA_COLUMNAS", "t", ["Letra"]); call("ESTABLECER", "t", "datos", [["A"], ["B"]]);
-    on("t", "seleccion_cambiada"); call("ESTABLECER", "t", "modo_seleccion", "multiple");
-    call("ESTABLECER", "t", "seleccion", [0, 1]);
+    call("Entrada", "e"); on("e", "cambio"); call("Establecer", "e", "texto", "España");
+    call("Calendario", "c"); on("c", "fecha_cambiada"); call("Establecer", "c", "fecha", [2024, 2, 29]);
+    call("ListaDesplegable", "d", ["A", "B"]); on("d", "seleccion_cambiada"); call("Establecer", "d", "seleccion", -1);
+    call("VistaColumnas", "t", ["Letra"]); call("Establecer", "t", "datos", [["A"], ["B"]]);
+    on("t", "seleccion_cambiada"); call("Establecer", "t", "modo_seleccion", "multiple");
+    call("Establecer", "t", "seleccion", [0, 1]);
     await pause();
     assert.ok(observed.some(row => JSON.stringify(row) === JSON.stringify(["seleccion_cambiada", "d", -1, null])));
     assert.ok(observed.some(row => JSON.stringify(row) === JSON.stringify(["seleccion_cambiada", "t", [0, 1]])));
@@ -85,11 +92,11 @@ try {
             catch (error) { console.error("Evento no conectado:", type, event); throw error; }
         }
     }
-    call("DIALOGO_ALERTA", "alert", "Elección");
-    call("ESTABLECER", "alert", "botones", ["No", "Sí"]);
-    call("ESTABLECER", "alert", "boton_cancelar", 0);
-    assert.deepEqual(call("OBTENER", "alert", "botones"), ["No", "Sí"]);
-    const acceptedAlert = call("ELEGIR_ALERTA", "alert", "v");
+    call("DialogoAlerta", "alert", "Elección");
+    call("Establecer", "alert", "botones", ["No", "Sí"]);
+    call("Establecer", "alert", "boton_cancelar", 0);
+    assert.deepEqual(call("Obtener", "alert", "botones"), ["No", "Sí"]);
+    const acceptedAlert = call("ElegirAlerta", "alert", "v");
     await pause();
     const toplevels = Gtk.Window.getToplevels();
     const alertWindow = Array.from({ length: toplevels.getNItems() }, (_, i) => toplevels.getItem(i))
@@ -97,20 +104,20 @@ try {
     assert.ok(alertWindow, "Gtk.AlertDialog debe crear un diálogo nativo para el ensayo de elección");
     alertWindow.response(1);
     assert.equal(await acceptedAlert, 1);
-    call("DIALOGO_ARCHIVO", "files");
-    call("ESTABLECER", "files", "filtros", [["Texto", ["*.txt", "*.clrs"]]]);
-    call("ESTABLECER", "files", "filtro_predeterminado", 0);
-    assert.deepEqual(call("OBTENER", "files", "filtros"), [["Texto", ["*.txt", "*.clrs"]]]);
+    call("DialogoArchivo", "files");
+    call("Establecer", "files", "filtros", [["Texto", ["*.txt", "*.clrs"]]]);
+    call("Establecer", "files", "filtro_predeterminado", 0);
+    assert.deepEqual(call("Obtener", "files", "filtros"), [["Texto", ["*.txt", "*.clrs"]]]);
     for (const [property, value] of [["detalle", "Información"], ["detalle", null], ["modal", false]]) {
-        call("ESTABLECER", "alert", property, value); assert.deepEqual(call("OBTENER", "alert", property), value);
+        call("Establecer", "alert", property, value); assert.deepEqual(call("Obtener", "alert", property), value);
     }
     for (const [property, value] of [["titulo", "Selecciona un archivo"], ["titulo", null],
         ["archivo_inicial", process.execPath], ["carpeta_inicial", process.cwd()], ["nombre_inicial", "ensayo.txt"],
         ["etiqueta_aceptar", "Seleccionar"], ["etiqueta_aceptar", null]]) {
-        call("ESTABLECER", "files", property, value); assert.deepEqual(call("OBTENER", "files", property), value);
+        call("Establecer", "files", property, value); assert.deepEqual(call("Obtener", "files", property), value);
     }
-    for (const [action, empty] of [["ABRIR_ARCHIVO", null], ["ABRIR_ARCHIVOS", []], ["GUARDAR_ARCHIVO", null],
-        ["ELEGIR_CARPETA", null], ["ELEGIR_CARPETAS", []]]) {
+    for (const [action, empty] of [["AbrirArchivo", null], ["AbrirArchivos", []], ["GuardarArchivo", null],
+        ["ElegirCarpeta", null], ["ElegirCarpetas", []]]) {
         if (!hasFileDialogResources) {
             assert.throws(() => call(action, "files", "v"), { code: "CLRS_GUI_DIALOG_RESOURCES_UNAVAILABLE" });
             continue;
@@ -120,23 +127,23 @@ try {
         setTimeout(() => cancel.cancel(), 80);
         assert.deepEqual(await result, empty, action);
     }
-    const choice = call("ELEGIR_ALERTA", "alert", "v");
+    const choice = call("ElegirAlerta", "alert", "v");
     await pause();
-    call("CERRAR", "v");
+    call("Cerrar", "v");
     assert.equal(await choice, -1);
     // Cerrar las dos ventanas auxiliares; sus callbacks estaban vetando el cierre.
     for (const window of testApp.getWindows()) { window.destroy(); }
     await session.waitForIdle();
-    call("MOSTRAR_ALERTA", "alert", null);
-    const pendingOpen = hasFileDialogResources ? call("ABRIR_ARCHIVOS", "files", null) : null;
+    call("MostrarAlerta", "alert", null);
+    const pendingOpen = hasFileDialogResources ? call("AbrirArchivos", "files", null) : null;
     await pause();
     await session.dispose();
     if (pendingOpen) { assert.deepEqual(await pendingOpen, []); }
     for (const [label, body, status, output] of [
-        ["event-success", '    escribir texto\n    CERRAR("v")', 0, /CALLBACK_GENERATED_OK/],
-        ["event-failure", '    LANZAR_ERROR("Fallo localizado del callback")', 70, /Fallo localizado del callback/]
+        ["event-success", '    escribir texto\n    Cerrar("v")', 0, /CALLBACK_GENERATED_OK/],
+        ["event-failure", '    LanzarError("Fallo localizado del callback")', 70, /Fallo localizado del callback/]
     ]) {
-        const source = `AL_CAMBIO(id, texto)\n${body}\nPRINCIPAL()\n    VENTANA_APLICACION("v", "Ensayo generado")\n    ENTRADA("e")\n    CONTENER("v", "e")\n    CONECTAR("e", "cambio", AL_CAMBIO)\n    MOSTRAR("v")\n    ESTABLECER("e", "texto", "CALLBACK_GENERATED_OK")`;
+        const source = `AL_CAMBIO(id, texto)\n${body}\nPrincipal()\n    VentanaAplicacion("v", "Ensayo generado")\n    Entrada("e")\n    Contener("v", "e")\n    Conectar("e", "cambio", AL_CAMBIO)\n    Mostrar("v")\n    Establecer("e", "texto", "CALLBACK_GENERATED_OK")`;
         // La resolución por nombre es la misma que usa el JS autónomo; sólo se
         // reutiliza la instalación privada ya existente para no descargar paquetes.
         const generated = new JavaScriptGenerator().generate(parseSource(source).ast, {

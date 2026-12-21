@@ -6,6 +6,7 @@
 dist/**
 test/**
 docs/**
+maquetas/**
 frontend/src/**
 frontend/node_modules/**
 frontend/index.html

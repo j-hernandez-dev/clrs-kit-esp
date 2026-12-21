@@ -22,7 +22,7 @@ const report = { ok: false, platform: process.platform, arch: process.arch, node
     npm: null, checks, notValidated: ["cross-compilation", "other hosts or architectures",
         "code signing and distribution", "interactive terminal appearance"] };
 const source = [
-    "PRINCIPAL()",
+    "Principal()",
     "    dato = NULO",
     "    leer dato",
     "    escribir \"stdout:\", dato"

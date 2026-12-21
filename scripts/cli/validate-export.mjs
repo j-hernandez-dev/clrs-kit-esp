@@ -24,7 +24,7 @@ const source = [
     "DOBLE(valor)",
     "    retornar valor * 2",
     "",
-    "PRINCIPAL()",
+    "Principal()",
     "    escribir \"CLI normal\"",
     "    escribir DOBLE(21)"
 ].join("\n");

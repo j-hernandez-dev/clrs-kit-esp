@@ -23,13 +23,13 @@ const session = await Function(`return (${getGuiRuntimeFactorySource()})`)()({ d
 const call = (name, ...args) => session.invoke(name, args);
 const checks = [];
 try {
-    call("VENTANA_APLICACION", "parent", "CLRS: validación de selector de archivos");
-    call("MOSTRAR", "parent");
-    call("DIALOGO_ARCHIVO", "files");
+    call("VentanaAplicacion", "parent", "CLRS: validación de selector de archivos");
+    call("Mostrar", "parent");
+    call("DialogoArchivo", "files");
     // Carpeta inicial válida evita que el backend reciba una ruta nula.
-    call("ESTABLECER", "files", "carpeta_inicial", process.cwd());
-    for (const [action, expected] of [["ABRIR_ARCHIVO", null], ["ABRIR_ARCHIVOS", []],
-        ["GUARDAR_ARCHIVO", null], ["ELEGIR_CARPETA", null], ["ELEGIR_CARPETAS", []]]) {
+    call("Establecer", "files", "carpeta_inicial", process.cwd());
+    for (const [action, expected] of [["AbrirArchivo", null], ["AbrirArchivos", []],
+        ["GuardarArchivo", null], ["ElegirCarpeta", null], ["ElegirCarpetas", []]]) {
         const pending = call(action, "files", "parent");
         assert.ok(dialogs.at(-1) instanceof Gtk.FileDialog);
         const cancel = cancellables.at(-1);
@@ -37,7 +37,7 @@ try {
         try { assert.deepEqual(await pending, expected); } finally { clearTimeout(timer); }
         checks.push(action);
     }
-    const pending = call("ABRIR_ARCHIVOS", "files", "parent");
+    const pending = call("AbrirArchivos", "files", "parent");
     await new Promise(resolve => setTimeout(resolve, 200));
     await session.dispose();
     assert.deepEqual(await pending, []);

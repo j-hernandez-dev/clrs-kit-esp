@@ -21,7 +21,7 @@ const report = { ok: false, platform: process.platform, arch: process.arch, node
         "cross-compilation", "otros hosts, arquitecturas o ABI", "firma y distribución del ejecutable",
         "GTK exactamente 4.10", "interacción manual o apariencia visual"
     ] };
-const source = 'PRINCIPAL()\n    ESTABLECER_TEMA("Adwaita")\n    ESTABLECER_MODO_TEMA("oscuro")\n    VENTANA("v", "Smoke portable")\n    ETIQUETA("e", "Portable")\n    CONTENER("v", "e")\n    MOSTRAR("v")\n    escribir "portable-ok"\n    escribir OBTENER_MODO_TEMA()\n    CERRAR("v")';
+const source = 'Principal()\n    EstablecerTema("Adwaita")\n    EstablecerModoTema("oscuro")\n    Ventana("v", "Smoke portable")\n    Etiqueta("e", "Portable")\n    Contener("v", "e")\n    Mostrar("v")\n    escribir "portable-ok"\n    escribir ObtenerModoTema()\n    Cerrar("v")';
 
 async function run(command, args, options = {}) {
     const result = await processes.run(command, args, { timeoutMs: 300_000, ...options });

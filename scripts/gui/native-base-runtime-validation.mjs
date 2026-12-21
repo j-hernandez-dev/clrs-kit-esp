@@ -15,40 +15,40 @@ const session = await factory(namespace, { programKey: "native-base-validation",
 const call = (name, ...args) => session.invoke(name, args);
 const checks = [];
 try {
-    const theme = call("OBTENER_TEMA");
+    const theme = call("ObtenerTema");
     const dark = Gtk.Settings.getDefault().gtkApplicationPreferDarkTheme;
-    assert.equal(call("OBTENER_MODO_TEMA"), "sistema");
-    call("ESTABLECER_MODO_TEMA", "oscuro");
+    assert.equal(call("ObtenerModoTema"), "sistema");
+    call("EstablecerModoTema", "oscuro");
     assert.equal(Gtk.Settings.getDefault().gtkApplicationPreferDarkTheme, true);
-    call("ESTABLECER_TEMA", theme);
-    call("ESTABLECER_MODO_TEMA", "sistema");
+    call("EstablecerTema", theme);
+    call("EstablecerModoTema", "sistema");
     assert.equal(Gtk.Settings.getDefault().gtkApplicationPreferDarkTheme, dark);
     checks.push("theme-baseline-mode-and-name");
-    call("VENTANA", "v1", "CLRS runtime base · cierre automático");
-    call("VENTANA_APLICACION", "v2", "CLRS runtime base · segunda ventana");
-    call("CAJA", "box", "vertical", 4);
-    call("CUADRICULA", "grid");
-    call("CONTENEDOR_DESPLAZABLE", "scroll");
-    call("CONTENER", "v1", "scroll");
-    call("CONTENER", "scroll", "box");
-    call("ANEXAR", "box", "grid");
-    call("QUITAR", "box", "grid");
-    call("PREPONER", "box", "grid");
-    call("QUITAR", "scroll", "box");
-    call("CONTENER", "scroll", "box");
-    assert.throws(() => call("CONTENER", "v2", "box"), { code: "CLRS_GUI_PARENT_CONFLICT" });
+    call("Ventana", "v1", "CLRS runtime base · cierre automático");
+    call("VentanaAplicacion", "v2", "CLRS runtime base · segunda ventana");
+    call("Caja", "box", "vertical", 4);
+    call("Cuadricula", "grid");
+    call("ContenedorDesplazable", "scroll");
+    call("Contener", "v1", "scroll");
+    call("Contener", "scroll", "box");
+    call("Anexar", "box", "grid");
+    call("Quitar", "box", "grid");
+    call("Preponer", "box", "grid");
+    call("Quitar", "scroll", "box");
+    call("Contener", "scroll", "box");
+    assert.throws(() => call("Contener", "v2", "box"), { code: "CLRS_GUI_PARENT_CONFLICT" });
     checks.push("native-containment-and-private-viewport-detach");
-    call("ESTABLECER", "v1", "ancho", 420);
-    call("ESTABLECER", "v1", "alto", 160);
-    assert.equal(call("OBTENER", "v1", "ancho"), 420);
+    call("Establecer", "v1", "ancho", 420);
+    call("Establecer", "v1", "alto", 160);
+    assert.equal(call("Obtener", "v1", "ancho"), 420);
     for (const [id, property, value] of [["box", "alineacion_horizontal", "rellenar"],
         ["box", "orientacion", "horizontal"], ["box", "margen_inicio", 8], ["grid", "separacion_filas", 6],
         ["scroll", "politica_horizontal", "siempre"], ["scroll", "marco", true], ["v1", "titulo", "CLRS base"]]) {
-        call("ESTABLECER", id, property, value);
-        assert.equal(call("OBTENER", id, property), value);
+        call("Establecer", id, property, value);
+        assert.equal(call("Obtener", id, property), value);
     }
     for (const property of ["activa", "maximizada", "pantalla_completa"]) {
-        assert.equal(typeof call("OBTENER", "v1", property), "boolean");
+        assert.equal(typeof call("Obtener", "v1", property), "boolean");
     }
     checks.push("curated-properties-enums-and-requested-size");
     for (const [id, values] of [
@@ -62,37 +62,37 @@ try {
         ["v1", { redimensionable: true, modal: false, decorada: true, cerrable: true, ocultar_al_cerrar: false }]
     ]) {
         for (const [name, value] of Object.entries(values)) {
-            call("ESTABLECER", id, name, value);
-            assert.equal(call("OBTENER", id, name), value, `${id}.${name}`);
+            call("Establecer", id, name, value);
+            assert.equal(call("Obtener", id, name), value, `${id}.${name}`);
         }
     }
-    call("ESTABLECER", "box", "ayuda", null);
-    assert.equal(call("OBTENER", "box", "ayuda"), null);
-    call("ESTABLECER_MODO_TEMA", "claro");
-    assert.equal(call("OBTENER", "v1", "ancho"), 420);
+    call("Establecer", "box", "ayuda", null);
+    assert.equal(call("Obtener", "box", "ayuda"), null);
+    call("EstablecerModoTema", "claro");
+    assert.equal(call("Obtener", "v1", "ancho"), 420);
     checks.push("all-base-properties-and-theme-after-widget-creation");
     let veto = true;
     let seen;
-    call("CONECTAR", "v1", "cerrar", createGuiCallbackReference(id => { seen = id; return veto; }, true));
-    call("MOSTRAR", "v1"); call("MOSTRAR", "v2");
+    call("Conectar", "v1", "cerrar", createGuiCallbackReference(id => { seen = id; return veto; }, true));
+    call("Mostrar", "v1"); call("Mostrar", "v2");
     await new Promise(resolve => setTimeout(resolve, 30));
-    call("CERRAR", "v1");
+    call("Cerrar", "v1");
     assert.equal(seen, "v1");
-    assert.equal(call("OBTENER", "v1", "visible"), true);
-    call("ESTABLECER", "v2", "ocultar_al_cerrar", true);
-    call("CERRAR", "v2");
-    assert.equal(call("OBTENER", "v2", "visible"), false);
+    assert.equal(call("Obtener", "v1", "visible"), true);
+    call("Establecer", "v2", "ocultar_al_cerrar", true);
+    call("Cerrar", "v2");
+    assert.equal(call("Obtener", "v2", "visible"), false);
     let ended = false;
     const idle = session.waitForIdle().then(() => { ended = true; });
     await new Promise(resolve => setTimeout(resolve, 25));
     assert.equal(ended, false);
-    call("MOSTRAR", "v2");
-    call("ESTABLECER", "v2", "ocultar_al_cerrar", false);
-    call("CERRAR", "v2");
+    call("Mostrar", "v2");
+    call("Establecer", "v2", "ocultar_al_cerrar", false);
+    call("Cerrar", "v2");
     await new Promise(resolve => setTimeout(resolve, 25));
     assert.equal(ended, false);
     veto = false;
-    call("CERRAR", "v1");
+    call("Cerrar", "v1");
     await idle;
     checks.push("close-veto-hide-not-destroy-and-last-window-lifetime");
 } finally {
@@ -101,12 +101,12 @@ try {
 }
 assert.ok(original === null || typeof original === "object");
 for (const [source, status, expected] of [
-    ['PRINCIPAL()\n    escribir OBTENER_MODO_TEMA()', 0, /sistema/u],
-    [["AL_CERRAR(id)", '    retornar LONG(id) == 0', "PRINCIPAL()",
-        '    VENTANA_APLICACION("v", "CLRS generado · cierre automático")', '    CAJA("c", "vertical", 0)',
-        '    CONTENER("v", "c")', '    CONECTAR("v", "cerrar", AL_CERRAR)',
-        '    MOSTRAR("v")', '    CERRAR("v")', '    escribir "GUI_GENERATED_BASE_OK"'].join("\n"), 0, /GUI_GENERATED_BASE_OK/u],
-    ['PRINCIPAL()\n    VENTANA("v", "")\n    CUADRICULA("v")', 70, /Ya existe un componente/u]
+    ['Principal()\n    escribir ObtenerModoTema()', 0, /sistema/u],
+    [["AL_CERRAR(id)", '    retornar Longitud(id) == 0', "Principal()",
+        '    VentanaAplicacion("v", "CLRS generado · cierre automático")', '    Caja("c", "vertical", 0)',
+        '    Contener("v", "c")', '    Conectar("v", "cerrar", AL_CERRAR)',
+        '    Mostrar("v")', '    Cerrar("v")', '    escribir "GUI_GENERATED_BASE_OK"'].join("\n"), 0, /GUI_GENERATED_BASE_OK/u],
+    ['Principal()\n    Ventana("v", "")\n    Cuadricula("v")', 70, /Ya existe un componente/u]
 ]) {
     const generated = new JavaScriptGenerator().generate(parseSource(source).ast, {
         runtimeContext: { gui: { moduleUrl: process.argv[2], factorySource: getGuiRuntimeFactorySource() } }

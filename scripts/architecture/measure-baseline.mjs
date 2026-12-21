@@ -136,7 +136,7 @@ function syntheticSource() {
         "            total = total + i",
         "    retornar total"
     ].join("\n"));
-    return [...functions, "PRINCIPAL()\n    escribir SUMAR_19(10)"].join("\n\n") + "\n";
+    return [...functions, "Principal()\n    escribir SUMAR_19(10)"].join("\n\n") + "\n";
 }
 
 async function relativeFiles(root, directory) {

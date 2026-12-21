@@ -20,21 +20,21 @@ async function nativeFixture(binding, { invokeCallback }) {
     return {
         invoke(name, args) {
             switch (name) {
-                case "VENTANA_APLICACION": {
+                case "VentanaAplicacion": {
                     const window = new Gtk.ApplicationWindow(app);
                     window.setTitle(args[1]); window.setDefaultSize(340, 100);
                     widgets.set(args[0], window); return;
                 }
-                case "BOTON": widgets.set(args[0], new Gtk.Button({ label: args[1] })); return;
-                case "CONTENER": widgets.get(args[0]).setChild(widgets.get(args[1])); return;
-                case "OBTENER": return widgets.get(args[0]).getVisible();
-                case "CONECTAR":
+                case "Boton": widgets.set(args[0], new Gtk.Button({ label: args[1] })); return;
+                case "Contener": widgets.get(args[0]).setChild(widgets.get(args[1])); return;
+                case "Obtener": return widgets.get(args[0]).getVisible();
+                case "Conectar":
                     widgets.get(args[0]).on("close-request", () => {
                         try { return invokeCallback(args[2], args[0], [], true); }
                         catch (error) { failure = error; return true; }
                     });
                     return;
-                case "MOSTRAR": {
+                case "Mostrar": {
                     const window = widgets.get(args[0]); window.present();
                     if (window.emit("close-request") !== true) { throw new Error("El callback generado no devolvió un booleano síncrono."); }
                     console.log("GTK_GENERATED_CALLBACK_OK"); return;
@@ -55,13 +55,13 @@ async function nativeFixture(binding, { invokeCallback }) {
 
 const source = [
     "AL_CERRAR(id)",
-    '    retornar LONG(id) > 0 y OBTENER(id, "visible")',
-    "PRINCIPAL()",
-    '    VENTANA_APLICACION("principal", "CLRS generado · GTK")',
-    '    BOTON("b", "Prueba generada")',
-    '    CONTENER("principal", "b")',
-    '    CONECTAR("principal", "cerrar", AL_CERRAR)',
-    '    MOSTRAR("principal")'
+    '    retornar Longitud(id) > 0 y Obtener(id, "visible")',
+    "Principal()",
+    '    VentanaAplicacion("principal", "CLRS generado · GTK")',
+    '    Boton("b", "Prueba generada")',
+    '    Contener("principal", "b")',
+    '    Conectar("principal", "cerrar", AL_CERRAR)',
+    '    Mostrar("principal")'
 ].join("\n");
 const ast = parseSource(source).ast;
 const generated = new JavaScriptGenerator().generate(ast, {

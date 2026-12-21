@@ -35,7 +35,7 @@ try {
         call(GUI_COMPONENTS[type].factory.name, type, ...args);
         for (const [name, descriptor] of Object.entries(GUI_COMPONENTS[type].properties)) {
             if (!descriptor.read) { continue; }
-            call("OBTENER", type, name);
+            call("Obtener", type, name);
         }
     }
     recordCheck("17-native-controls-and-readable-properties");
@@ -57,66 +57,66 @@ try {
     };
     for (const [type, properties] of Object.entries(values)) {
         for (const [name, value] of Object.entries(properties)) {
-            call("ESTABLECER", type, name, value);
-            assert.deepEqual(call("OBTENER", type, name), value, `${type}.${name}`);
+            call("Establecer", type, name, value);
+            assert.deepEqual(call("Obtener", type, name), value, `${type}.${name}`);
         }
     }
     for (const [id, property] of [["PasswordEntry", "marcador"], ["Entry", "marcador"], ["ProgressBar", "texto"],
         ["Button", "icono"], ["ToggleButton", "icono"], ["LinkButton", "icono"], ["Image", "icono"]]) {
-        call("ESTABLECER", id, property, null);
-        assert.equal(call("OBTENER", id, property), null);
+        call("Establecer", id, property, null);
+        assert.equal(call("Obtener", id, property), null);
     }
     recordCheck("curated-properties-text-buffers-enums-and-null");
-    call("LIMPIAR_IMAGEN", "Image");
-    call("ESTABLECER", "Image", "archivo", imagePath);
-    call("ESTABLECER", "Image", "tamano_pixel", 32);
-    assert.equal(call("OBTENER", "Image", "tamano_pixel"), 32);
+    call("LimpiarImagen", "Image");
+    call("Establecer", "Image", "archivo", imagePath);
+    call("Establecer", "Image", "tamano_pixel", 32);
+    assert.equal(call("Obtener", "Image", "tamano_pixel"), 32);
     recordCheck("image-file-clear-reload-without-media");
-    call("ESTABLECER", "DropDown", "seleccion", 1);
-    call("ESTABLECER", "DropDown", "opciones", ["Primera", "Segunda", "Tercera"]);
-    assert.equal(call("OBTENER", "DropDown", "valor"), "Segunda");
-    call("ESTABLECER", "DropDown", "opciones", ["Única"]);
-    assert.equal(call("OBTENER", "DropDown", "seleccion"), -1);
-    assert.equal(call("OBTENER", "DropDown", "valor"), null);
-    call("ESTABLECER", "DropDown", "opciones", []);
-    assert.deepEqual(call("OBTENER", "DropDown", "opciones"), []);
-    call("ESTABLECER", "ColumnView", "datos", [["Ana", 24, true], ["Luis", null, false]]);
-    for (const id of ["Label", "Button", "Entry"]) { call("ANEXAR", "ListBox", id); }
+    call("Establecer", "DropDown", "seleccion", 1);
+    call("Establecer", "DropDown", "opciones", ["Primera", "Segunda", "Tercera"]);
+    assert.equal(call("Obtener", "DropDown", "valor"), "Segunda");
+    call("Establecer", "DropDown", "opciones", ["Única"]);
+    assert.equal(call("Obtener", "DropDown", "seleccion"), -1);
+    assert.equal(call("Obtener", "DropDown", "valor"), null);
+    call("Establecer", "DropDown", "opciones", []);
+    assert.deepEqual(call("Obtener", "DropDown", "opciones"), []);
+    call("Establecer", "ColumnView", "datos", [["Ana", 24, true], ["Luis", null, false]]);
+    for (const id of ["Label", "Button", "Entry"]) { call("Anexar", "ListBox", id); }
     for (const id of ["ListBox", "ColumnView"]) {
         for (const [mode, selection] of [["unica", 1], ["multiple", [0, 1]], ["explorar", 0], ["explorar", -1]]) {
-            call("ESTABLECER", id, "modo_seleccion", mode); call("ESTABLECER", id, "seleccion", selection);
-            assert.deepEqual(call("OBTENER", id, "seleccion"), selection, `${id}:${mode}`);
+            call("Establecer", id, "modo_seleccion", mode); call("Establecer", id, "seleccion", selection);
+            assert.deepEqual(call("Obtener", id, "seleccion"), selection, `${id}:${mode}`);
         }
-        call("ESTABLECER", id, "modo_seleccion", "ninguno");
-        assert.equal(call("OBTENER", id, "seleccion"), null);
+        call("Establecer", id, "modo_seleccion", "ninguno");
+        assert.equal(call("Obtener", id, "seleccion"), null);
     }
-    call("QUITAR", "ListBox", "Button"); call("PREPONER", "ListBox", "Button");
-    call("ESTABLECER", "ColumnView", "columnas", ["Persona", "Años", "Estado"]);
-    call("ANEXAR_FILA", "ColumnView", ["Eva", 19, null]); call("QUITAR_FILA", "ColumnView", 0);
-    assert.deepEqual(call("OBTENER", "ColumnView", "datos"), [["Luis", null, false], ["Eva", 19, null]]);
-    assert.throws(() => call("ESTABLECER", "ColumnView", "columnas", ["No compatible"]), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
+    call("Quitar", "ListBox", "Button"); call("Preponer", "ListBox", "Button");
+    call("Establecer", "ColumnView", "columnas", ["Persona", "Años", "Estado"]);
+    call("AnexarFila", "ColumnView", ["Eva", 19, null]); call("QuitarFila", "ColumnView", 0);
+    assert.deepEqual(call("Obtener", "ColumnView", "datos"), [["Luis", null, false], ["Eva", 19, null]]);
+    assert.throws(() => call("Establecer", "ColumnView", "columnas", ["No compatible"]), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
     recordCheck("real-string-models-selection-modes-row-width-and-listbox-wrapper");
-    call("CASILLA", "otherCheck", "Otra");
-    call("ESTABLECER", "otherCheck", "grupo", "CheckButton");
-    call("ESTABLECER", "otherCheck", "activo", true);
-    assert.equal(call("OBTENER", "CheckButton", "activo"), false);
-    call("ESTABLECER", "otherCheck", "grupo", null);
-    assert.equal(call("OBTENER", "otherCheck", "grupo"), null);
-    call("ESTABLECER", "Calendar", "fecha", [2024, 2, 29]);
-    assert.deepEqual(call("OBTENER", "Calendar", "fecha"), [2024, 2, 29]);
-    call("MARCAR_DIA", "Calendar", 29); call("DESMARCAR_DIA", "Calendar", 29); call("LIMPIAR_MARCAS", "Calendar");
-    call("INICIAR", "Spinner"); assert.equal(call("OBTENER", "Spinner", "activo"), true);
-    call("PARAR", "Spinner"); assert.equal(call("OBTENER", "Spinner", "activo"), false);
-    call("PULSAR_PROGRESO", "ProgressBar");
-    call("DESLIZADOR", "equalRange", "horizontal", 5, 5, 1);
-    assert.equal(call("OBTENER", "equalRange", "minimo"), 5);
-    call("ENTRADA_NUMERICA", "equalSpin", 5, 5, 1);
-    assert.equal(call("OBTENER", "equalSpin", "maximo"), 5);
+    call("Casilla", "otherCheck", "Otra");
+    call("Establecer", "otherCheck", "grupo", "CheckButton");
+    call("Establecer", "otherCheck", "activo", true);
+    assert.equal(call("Obtener", "CheckButton", "activo"), false);
+    call("Establecer", "otherCheck", "grupo", null);
+    assert.equal(call("Obtener", "otherCheck", "grupo"), null);
+    call("Establecer", "Calendar", "fecha", [2024, 2, 29]);
+    assert.deepEqual(call("Obtener", "Calendar", "fecha"), [2024, 2, 29]);
+    call("MarcarDia", "Calendar", 29); call("DesmarcarDia", "Calendar", 29); call("LimpiarMarcas", "Calendar");
+    call("Iniciar", "Spinner"); assert.equal(call("Obtener", "Spinner", "activo"), true);
+    call("Parar", "Spinner"); assert.equal(call("Obtener", "Spinner", "activo"), false);
+    call("PulsarProgreso", "ProgressBar");
+    call("Deslizador", "equalRange", "horizontal", 5, 5, 1);
+    assert.equal(call("Obtener", "equalRange", "minimo"), 5);
+    call("EntradaNumerica", "equalSpin", 5, 5, 1);
+    assert.equal(call("Obtener", "equalSpin", "maximo"), 5);
     recordCheck("groups-calendar-actions-and-equal-range");
-    call("VENTANA", "window", "CLRS · controles y modelos (cierre automático)");
-    call("CAJA", "root", "vertical", 4); call("CONTENER", "window", "root");
-    call("ANEXAR", "root", "ColumnView"); call("ANEXAR", "root", "ListBox");
-    call("MOSTRAR", "window");
+    call("Ventana", "window", "CLRS · controles y modelos (cierre automático)");
+    call("Caja", "root", "vertical", 4); call("Contener", "window", "root");
+    call("Anexar", "root", "ColumnView"); call("Anexar", "root", "ListBox");
+    call("Mostrar", "window");
     await new Promise(resolve => setTimeout(resolve, 100));
     const rendered = [];
     const visit = widget => {
@@ -127,17 +127,17 @@ try {
     for (let index = 0; index < windows.getNItems(); index++) { visit(windows.getItem(index)); }
     for (const text of ["Luis", "Eva", "NULO", "Falso", "19"]) { assert.ok(rendered.includes(text), `Celda nativa: ${text}`); }
     recordCheck("native-column-factories-render-and-node-timer");
-    call("CERRAR", "window"); await session.waitForIdle();
+    call("Cerrar", "window"); await session.waitForIdle();
 } finally {
     await session.dispose(); clearTimeout(watchdog);
     await rm(temporary, { recursive: true, force: true });
 }
-const source = ["PRINCIPAL()", '    LISTA_DESPLEGABLE("opciones", ["Manzana", "Pera"])',
-    '    ESTABLECER("opciones", "seleccion", 1)', '    escribir OBTENER("opciones", "valor")',
-    '    VISTA_COLUMNAS("tabla", ["Nombre", "Edad"])', '    ANEXAR_FILA("tabla", ["Ana", 24])',
-    '    ESTABLECER("tabla", "seleccion", 0)', '    escribir OBTENER("tabla", "seleccion")',
-    '    AREA_TEXTO("editor")', '    ESTABLECER("editor", "texto", "GUI_GENERATED_CONTROLS_OK")',
-    '    escribir OBTENER("editor", "texto")'].join("\n");
+const source = ["Principal()", '    ListaDesplegable("opciones", ["Manzana", "Pera"])',
+    '    Establecer("opciones", "seleccion", 1)', '    escribir Obtener("opciones", "valor")',
+    '    VistaColumnas("tabla", ["Nombre", "Edad"])', '    AnexarFila("tabla", ["Ana", 24])',
+    '    Establecer("tabla", "seleccion", 0)', '    escribir Obtener("tabla", "seleccion")',
+    '    AreaTexto("editor")', '    Establecer("editor", "texto", "GUI_GENERATED_CONTROLS_OK")',
+    '    escribir Obtener("editor", "texto")'].join("\n");
 const generated = new JavaScriptGenerator().generate(parseSource(source).ast, {
     runtimeContext: { gui: { moduleUrl: process.argv[2], factorySource: getGuiRuntimeFactorySource() } }
 });

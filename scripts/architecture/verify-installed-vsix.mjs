@@ -55,7 +55,7 @@ try {
     }
 
     const program = path.join(profile.root, "programa.clrs");
-    await writeFile(program, 'PRINCIPAL()\n    escribir "CLRS_VSIX_SMOKE_OK"\n');
+    await writeFile(program, 'Principal()\n    escribir "CLRS_VSIX_SMOKE_OK"\n');
     const cliResult = await run(process.execPath, [path.join(installed, "extension-dist", "clrs-cli.js"), program], {
         cwd: profile.root, windowsHide: true, timeout: 30_000, env: { ...process.env, NO_COLOR: "1" }
     });

@@ -16,11 +16,11 @@ let runtime;
 try {
     runtime = await new NodeGtkDependencyManager({ extensionRoot: root, nodeCommand: process.execPath,
         onState: state => console.log("STATE", state) }).ensure();
-    const base = ['PRINCIPAL()', '    VENTANA_APLICACION("v", "CLRS: validación DAP GTK")',
-        '    ENTRADA("e")', '    CONTENER("v", "e")', '    MOSTRAR("v")'];
+    const base = ['Principal()', '    VentanaAplicacion("v", "CLRS: validación DAP GTK")',
+        '    Entrada("e")', '    Contener("v", "e")', '    Mostrar("v")'];
     const options = { parent: root, moduleUrl: runtime.entryUrl };
     let f = await guiDapHarness(['AL_CERRAR(id)', '    permitido = VERDAD', '    retornar no permitido',
-        ...base, '    CONECTAR("v", "cerrar", AL_CERRAR)', '    CERRAR("v")', '    escribir "FIN_DAP_GTK"'].join("\n"),
+        ...base, '    Conectar("v", "cerrar", AL_CERRAR)', '    Cerrar("v")', '    escribir "FIN_DAP_GTK"'].join("\n"),
     { ...options, breakpoints: [{ line: 10 }] });
     try {
         assert.equal((await stopped(f, 1)).location.startLine, 10);
@@ -31,10 +31,10 @@ try {
         assert.equal(result.code, 0, result.stderr); assert.match(result.stdout, /FIN_DAP_GTK/);
         checks.push("native-close-callback-step-in-out-and-normal-termination");
     } finally { await f.dispose(); }
-    f = await guiDapHarness(['AL_CAMBIO(id, texto)', '    copia = texto', '    ruta = ABRIR_ARCHIVO("f", "v")',
-        '    escribir "DESPUES_DEL_DIALOGO"', ...base, '    DIALOGO_ARCHIVO("f")',
-        `    ESTABLECER("f", "carpeta_inicial", ${JSON.stringify(root.replaceAll("\\", "/"))})`,
-        '    CONECTAR("e", "cambio", AL_CAMBIO)', '    ESTABLECER("e", "texto", "GTK_REAL")'].join("\n"),
+    f = await guiDapHarness(['AL_CAMBIO(id, texto)', '    copia = texto', '    ruta = AbrirArchivo("f", "v")',
+        '    escribir "DESPUES_DEL_DIALOGO"', ...base, '    DialogoArchivo("f")',
+        `    Establecer("f", "carpeta_inicial", ${JSON.stringify(root.replaceAll("\\", "/"))})`,
+        '    Conectar("e", "cambio", AL_CAMBIO)', '    Establecer("e", "texto", "GTK_REAL")'].join("\n"),
     { ...options, breakpoints: [{ line: 3 }] });
     try {
         const event = await stopped(f, 1);
@@ -47,7 +47,7 @@ try {
         assert.equal(stops(f).length, 1, "Step Over aún espera al diálogo");
         const waiting = f.snapshot().steps.at(-1);
         assert.equal(waiting.flow.kind, "wait");
-        assert.equal(waiting.flow.functionName, "ABRIR_ARCHIVO");
+        assert.equal(waiting.flow.functionName, "AbrirArchivo");
         assert.equal(waiting.location.startLine, 3);
         f.request("pause"); assert.equal((await stopped(f, 2)).reason, "pause");
         assert.equal(f.snapshot().steps.at(-1).flow.kind, "paused");
