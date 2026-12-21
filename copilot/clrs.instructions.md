@@ -27,7 +27,8 @@ la asistencia de IA y procede de la implementación y las pruebas de CLRS Kit.
 - Los identificadores comienzan con una letra ASCII o `_` y continúan con
   letras ASCII, dígitos o `_`. Los nombres distinguen mayúsculas de minúsculas.
 - Las palabras de control y E/S son minúsculas: `si`, `sino`, `mientras`,
-  `para`, `hasta`, `bajando`, `retornar`, `leer`, `escribir`, `y`, `o`, `no`.
+  `para`, `hasta`, `bajahasta`, `paso`, `retornar`, `leer`, `escribir`, `y`,
+  `o`, `no`. Son reservadas: no las uses como nombres de variables.
 - Los literales lógicos y nulo son exactamente `VERDAD`, `FALSO` y `NULO`.
 - Las funciones estándar y GUI usan sus nombres públicos en PascalCase, con
   palabras completas (`Longitud`, `CrearArchivo`, `EsNumero`); las únicas
@@ -134,12 +135,23 @@ mientras contador < 3
 para i = 0 hasta 4
     escribir i
 
-para i = 4 bajando 0
+para i = 4 bajahasta 0
+    escribir i
+
+para i = 0 hasta 10 paso 2
+    escribir i
+
+para i = 10 bajahasta 0 paso 3
     escribir i
 ```
 
-Los límites de `para` son inclusivos en la ejecución actual. No agregues
-`paso`, `hacer`, `do`, `end while`, `fin para`, `break` ni `continue`.
+El `para` tiene las cuatro formas de CLRS: `hasta` (to), `bajahasta` (downto)
+y la cláusula opcional `paso` (by) al final del encabezado. Los límites son
+inclusivos y el límite sólo se visita si el paso lo alcanza. El paso es un
+número mayor que cero: la dirección la da `hasta` o `bajahasta`, así que no
+escribas un paso negativo (usa `bajahasta … paso 2`, no `hasta … paso -2`).
+No existe `bajando`. No agregues `hacer`, `do`, `end while`, `fin para`,
+`break`, `continue` ni recorridos `para cada`.
 
 ## Arreglos
 
@@ -230,8 +242,8 @@ de cadena único y no expone objetos GTK. Existen exactamente estas 24 factories
   `EntradaContrasena(id)`, `AreaTexto(id)`.
 - Controles: `Boton(id, texto)`, `Casilla(id, texto)`,
   `BotonAlternable(id, texto)`, `BotonEnlace(id, uri, texto)`,
-  `EntradaNumerica(id, minimo, maximo, paso)`,
-  `Deslizador(id, orientacion, minimo, maximo, paso)`,
+  `EntradaNumerica(id, minimo, maximo, incremento)`,
+  `Deslizador(id, orientacion, minimo, maximo, incremento)`,
   `BarraProgreso(id)`, `IndicadorCarga(id)`,
   `ListaDesplegable(id, opciones)`, `Calendario(id)`, `Imagen(id, archivo)`.
 - Contenedores y datos: `Caja(id, orientacion, separacion)`,

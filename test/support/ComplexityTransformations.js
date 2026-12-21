@@ -96,7 +96,7 @@ function rewriteStatement({ lines, tokens, fresh }, node, rule) {
         const temporary = fresh("auxRetorno");
         result.splice(startLine - 1, 1, pad + temporary + " = " + body, pad + "retornar " + temporary);
     } else if (rule === "for-while" && node.type === Type.FOR_STATEMENT) {
-        const divider = header.findIndex(token => ["hasta", "bajando"].includes(token.image));
+        const divider = header.findIndex(token => ["hasta", "bajahasta"].includes(token.image));
         if (divider < 4 || !header[divider + 1] || header.some(t => t.image === "paso")) {
             return null;
         }

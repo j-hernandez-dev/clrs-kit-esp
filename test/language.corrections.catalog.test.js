@@ -31,6 +31,8 @@ test("cataloga las correcciones previstas con identidad estable", () => {
             "remove-extra-arguments",
             "delete-unreachable-branch",
             "change-loop-bound",
+            "use-descending-step",
+            "use-positive-step",
             "capture-function-result"
         ]
     );

@@ -49,9 +49,9 @@ test("una variable declarada en cada vuelta conserva el costo del ciclo", () => 
     assert.deepEqual(both([
         "F(A[])",
         "    para i = 0 hasta Longitud(A) - 1",
-        "        paso = 0",
-        "        mientras paso < 3",
-        "            paso = paso + 1",
+        "        avance = 0",
+        "        mientras avance < 3",
+        "            avance = avance + 1",
         "    retornar 0"
     ]), ["O(n)", "O(n)"]);
 });

@@ -80,16 +80,34 @@
             "para ${1:i} = ${2:0} hasta ${3:10}",
             "\t${4}"
         ],
-        "description": "Bucle ascendente."
+        "description": "Bucle ascendente de 1 en 1 (CLRS: for i = a to b)."
     },
 
-    "Para Bajando": {
-        "prefix": "baja",
+    "Para Bajahasta": {
+        "prefix": "bajahasta",
         "body": [
-            "para ${1:i} = ${2:10} bajando ${3:0}",
+            "para ${1:i} = ${2:10} bajahasta ${3:0}",
             "\t${4}"
         ],
-        "description": "Bucle descendente."
+        "description": "Bucle descendente de 1 en 1 (CLRS: for i = a downto b)."
+    },
+
+    "Para Hasta Paso": {
+        "prefix": "parapaso",
+        "body": [
+            "para ${1:i} = ${2:0} hasta ${3:10} paso ${4:2}",
+            "\t${5}"
+        ],
+        "description": "Bucle ascendente con paso mayor que cero (CLRS: for i = a to b by k)."
+    },
+
+    "Para Bajahasta Paso": {
+        "prefix": "bajahastapaso",
+        "body": [
+            "para ${1:i} = ${2:10} bajahasta ${3:0} paso ${4:2}",
+            "\t${5}"
+        ],
+        "description": "Bucle descendente con paso mayor que cero (CLRS: for i = a downto b by k)."
     },
 
     "Funcion": {

@@ -8,6 +8,11 @@ import {
     SemanticError
 } from "../../errors/SemanticError.js";
 import {
+    evaluateLiteralStep,
+    forLoopStep,
+    isDescendingForLoop
+} from "../../ast/statements/ForNode.js";
+import {
     SemanticScopeType
 } from "../SemanticScope.js";
 import {
@@ -466,8 +471,40 @@ export class SemanticBinder extends ASTVisitor {
 
             this.visit(node.condition);
             this.visit(node.increment);
+            this.validateLiteralStep(node);
             this.visitBlock(node.body);
         });
+    }
+
+    /**
+     * Un paso escrito como literal se comprueba aquí; uno calculado se
+     * comprueba al ejecutar el ciclo.
+     */
+    validateLiteralStep(node) {
+        const step = forLoopStep(node);
+
+        if (step == null) {
+            return;
+        }
+
+        const literal = evaluateLiteralStep(step);
+        const descending = isDescendingForLoop(node);
+
+        if (literal?.kind === "number" && !(literal.value > 0)) {
+            this.context.report(
+                SemanticError.forStepNotPositive(
+                    step,
+                    { value: literal.value, descending }
+                )
+            );
+        } else if (literal?.kind === "non-number") {
+            this.context.report(
+                SemanticError.forStepNotNumber(
+                    step,
+                    { literal: literal.literal, descending }
+                )
+            );
+        }
     }
 
     visitReturn(node) {

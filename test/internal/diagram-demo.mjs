@@ -9,7 +9,7 @@ PRINCIPAL()
     mientras a > 0
         retornar a
 
-    para i = 10 bajando 0
+    para i = 10 bajahasta 0
         retornar a
 `;
 

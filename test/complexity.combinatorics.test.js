@@ -96,7 +96,7 @@ test("no se suman sólo primos si cambia el paso, la marca, el orden o la propie
         sieve.replace("j + i", "j + 1"),
         sieve.replace("i * i", "3 * i"),
         sieve.replace("FALSO", "VERDAD"),
-        sieve.replace("2 hasta n", "n bajando 2"),
+        sieve.replace("2 hasta n", "n bajahasta 2"),
         sieve.replace("para i = 2", "Q = P\n    para i = 2"),
         sieve.replace("P[i] = VERDAD", "si i > 5\n            P[i] = VERDAD")
     ]) {

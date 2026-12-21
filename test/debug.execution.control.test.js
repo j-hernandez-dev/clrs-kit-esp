@@ -1138,6 +1138,51 @@ test("las variables de un bloque del programa no son visibles desde una función
     }
 });
 
+test("un ciclo con paso se detiene en cada valor visitado y muestra su paso", {
+    timeout: 15000
+}, async () => {
+    const fixture = createFixture([
+        "Principal()",
+        "    salto = 3",
+        "    para i = 10 bajahasta 0 paso salto",
+        "        escribir i",
+        ""
+    ]);
+    const breakpoint = compileBreakpoint(
+        31,
+        4,
+        {
+            hitCondition: "3"
+        }
+    );
+    const control =
+        new ExecutionControlFileSession({
+            controlPath: fixture.controlPath,
+            logger: silentLogger()
+        }).start({
+            breakpoints: [breakpoint]
+        });
+    const execution = startRuntime(fixture);
+
+    try {
+        const stopped = await waitForTraceEvent(
+            fixture.tracePath,
+            event => event.type === "stopped" && event.reason === "breakpoint"
+        );
+        const locals = stopped.state.frames[0].locals
+            .map(variable => [variable.name, variable.value]);
+
+        // 10, 7, 4: la tercera vuelta del ciclo descendente de 3 en 3.
+        assert.equal(stopped.location.startLine, 4);
+        assert.deepEqual(locals, [["salto", "3"], ["i", "4"]]);
+
+        control.continue();
+        assert.equal((await execution.close).code, 0);
+    } finally {
+        await finishFixture(fixture, control, execution);
+    }
+});
+
 function createFixture(sourceLines = null) {
     const directory =
         mkdtempSync(

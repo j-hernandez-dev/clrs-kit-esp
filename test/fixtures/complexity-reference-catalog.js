@@ -150,7 +150,7 @@ INVERTIR(A[])
         source: `
 HORNER(C[], x)
     r = 0
-    para i = Longitud(C) - 1 bajando 0
+    para i = Longitud(C) - 1 bajahasta 0
         r = r * x + C[i]
     retornar r`,
         expected: { best: "n", worst: "n" },
@@ -180,7 +180,7 @@ PASO_DOS(n)
         family: "ciclos",
         source: `
 CUENTA_REGRESIVA(n)
-    para i = n bajando 1
+    para i = n bajahasta 1
         escribir i`,
         expected: { best: "n", worst: "n" },
         input: size => [size],
@@ -631,7 +631,7 @@ ROTAR(A[], k)
     n = Longitud(A)
     para r = 1 hasta k
         t = A[n - 1]
-        para i = n - 1 bajando 1
+        para i = n - 1 bajahasta 1
             A[i] = A[i - 1]
         A[0] = t
     retornar A`,
@@ -747,7 +747,7 @@ MOCHILA(P[], V[], W)
     para w = 0 hasta W
         T[w] = 0
     para i = 0 hasta n - 1
-        para w = W bajando P[i]
+        para w = W bajahasta P[i]
             si T[w - P[i]] + V[i] > T[w]
                 T[w] = T[w - P[i]] + V[i]
     retornar T[W]`,
@@ -1603,9 +1603,9 @@ HUNDIR_EN(A[], i, n)
 
 HEAPSORT(A[])
     n = Longitud(A)
-    para i = Piso(n / 2) - 1 bajando 0
+    para i = Piso(n / 2) - 1 bajahasta 0
         HUNDIR_EN(A, i, n)
-    para fin = n - 1 bajando 1
+    para fin = n - 1 bajahasta 1
         t = A[0]
         A[0] = A[fin]
         A[fin] = t

@@ -1,5 +1,12 @@
 import { LanguageError } from "./LanguageError.js";
 
+const STEP_LITERAL_DESCRIPTIONS = Object.freeze({
+    string: "una cadena",
+    boolean: "un valor lógico",
+    null: "nulo",
+    array: "un arreglo"
+});
+
 /**
  * Error producido por las reglas semánticas del lenguaje CLRS.
  */
@@ -156,6 +163,76 @@ export class SemanticError extends LanguageError {
             kind: "block-scope",
             identifier,
             loopVariable: loop
+        };
+
+        return error;
+    }
+
+    /**
+     * Paso literal de un ciclo `para` que no es un número mayor que cero.
+     * Como en CLRS (`by`), el paso es una magnitud: la dirección la da
+     * `hasta` o `bajahasta`.
+     *
+     * @param {any} node expresión del paso
+     * @param {{ value: number, descending: boolean }} details
+     */
+    static forStepNotPositive(node, { value, descending }) {
+        const magnitude = String(Math.abs(value));
+        let message =
+            "El paso del ciclo «para» debe ser un número mayor que cero.";
+
+        if (value < 0) {
+            message += descending
+                ? ` «bajahasta» ya indica el recorrido descendente; escribe «paso ${magnitude}».`
+                : ` Para recorrer hacia abajo, usa «bajahasta» con «paso ${magnitude}».`;
+        } else {
+            message +=
+                " Con paso 0 la variable del ciclo nunca cambiaría.";
+        }
+
+        const error = new SemanticError(
+            message,
+            node,
+            {
+                code:
+                    "CLRS_FOR_STEP_NOT_POSITIVE"
+            }
+        );
+
+        error.diagnostics[0].data = {
+            kind: "for-step",
+            reason: "not-positive",
+            value,
+            descending
+        };
+
+        return error;
+    }
+
+    /**
+     * Paso literal de un ciclo `para` que no es un número.
+     *
+     * @param {any} node expresión del paso
+     * @param {{ literal: string, descending: boolean }} details
+     */
+    static forStepNotNumber(node, { literal, descending }) {
+        const description =
+            STEP_LITERAL_DESCRIPTIONS[literal] ??
+            "un valor que no es número";
+        const error = new SemanticError(
+            `El paso del ciclo «para» debe ser un número mayor que cero, no ${description}.`,
+            node,
+            {
+                code:
+                    "CLRS_FOR_STEP_NOT_NUMBER"
+            }
+        );
+
+        error.diagnostics[0].data = {
+            kind: "for-step",
+            reason: "not-number",
+            literal,
+            descending
         };
 
         return error;

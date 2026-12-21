@@ -200,7 +200,7 @@ const components = {
     },
     SpinButton: {
         factory: factory(G.NUMERIC_ENTRY, [arg("minimo", D.number, "Límite inferior."),
-            arg("maximo", D.number, "Límite superior."), arg("paso", D.positive, "Incremento positivo.")]),
+            arg("maximo", D.number, "Límite superior."), arg("incremento", D.positive, "Incremento positivo; inicializa la propiedad paso.")]),
         description: "Crea una entrada numérica con rango e incremento.",
         properties: { ...rangeProperties,
             solo_numeros: property(D.boolean, "GtkSpinButton:numeric"),
@@ -213,7 +213,7 @@ const components = {
     Scale: {
         factory: factory(G.SLIDER, [arg("orientacion", D.orientation, "Orientación del deslizador."),
             arg("minimo", D.number, "Límite inferior."), arg("maximo", D.number, "Límite superior."),
-            arg("paso", D.positive, "Incremento positivo.")]),
+            arg("incremento", D.positive, "Incremento positivo; inicializa la propiedad paso.")]),
         description: "Crea un deslizador numérico con orientación y rango.",
         properties: { ...rangeProperties, orientacion: property(D.orientation, "GtkOrientable:orientation"),
             mostrar_valor: property(D.boolean, "GtkScale:draw-value"),

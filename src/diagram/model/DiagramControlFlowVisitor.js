@@ -13,6 +13,7 @@ import {
     blockFallsThrough,
     isTerminal
 } from "./DiagramUtilities.js";
+import { forLoopStep } from "../../ast/statements/ForNode.js";
 
 export class DiagramControlFlowVisitor
     extends DiagramASTVisitor {
@@ -493,11 +494,15 @@ export class DiagramControlFlowVisitor
         const direction =
             incrementOperator === "+"
                 ? "hasta"
-                : "bajando";
+                : "bajahasta";
+        const step = forLoopStep(statement);
 
         return (
             `Para ${variable} = ${initialValue} ` +
-            `${direction} ${finalValue}`
+            `${direction} ${finalValue}` +
+            (step == null
+                ? ""
+                : ` paso ${this.expressionVisitor.visit(step)}`)
         );
     }
 
@@ -514,7 +519,14 @@ export class DiagramControlFlowVisitor
             finalValue:
                 this.expressionVisitor.visit(
                     statement.condition.right
-                )
+                ),
+            // Vacío si el ciclo usa el paso implícito 1.
+            step:
+                forLoopStep(statement) == null
+                    ? ""
+                    : this.expressionVisitor.visit(
+                        forLoopStep(statement)
+                    )
         };
     }
 

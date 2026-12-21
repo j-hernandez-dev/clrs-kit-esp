@@ -213,7 +213,7 @@ test("un índice descendente acotado no alarga el arreglo; iniciar en su longitu
     // Reducido de la semilla 1079. La guarda externa garantiza una longitud positiva.
     for (const name of ["A", "B"]) {
         const descend = divisor => analyzeLoop(["B = A"], [
-            "para j = Piso(Longitud(A) / " + divisor + ") bajando 0",
+            "para j = Piso(Longitud(A) / " + divisor + ") bajahasta 0",
             "    " + name + "[j] = 0"
         ].join("\n        "));
         const { summary, termination } = descend(2);

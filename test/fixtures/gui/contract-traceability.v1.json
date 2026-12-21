@@ -6,7 +6,7 @@
     { "name": "docs/gui/architecture.md", "sha256": "d89f69b3d583c48ed5ca3e7d223b7e94455992cce9d2e04c1788342f9cfd5a30" },
     { "name": "docs/gui/runtime-pipeline.md", "sha256": "60533c38d92714f83d6acd2808d94d46b847fe7f5585a396aaee3ecb71074741" },
     { "name": "docs/gui/javascript-export.md", "sha256": "e18ea2216857fe1ec60876a1170309354a01c3bc752e76a1658e5e7e1a96cef1" },
-    { "name": "docs/gui/api-catalog.md", "sha256": "f0d636a3247229507422ca90860826a63aa7eb4bb6ecb0d2c07affea834a937a" }
+    { "name": "docs/gui/api-catalog.md", "sha256": "1ff07d95acb0142d810fdc7250650056351ae52aec2fcc7b5a50826483091a84" }
   ],
   "requirements": [
     {

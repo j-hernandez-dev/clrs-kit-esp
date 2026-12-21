@@ -236,6 +236,15 @@ function visitNode(node, path, diagnostics, ancestors) {
                 diagnostics,
                 ancestors
             );
+            if (typeof node.explicitStep !== "boolean") {
+                addDiagnostic(
+                    diagnostics,
+                    "CLRS_AST_INVALID_FOR_STEP",
+                    "A for statement must state whether its step is explicit.",
+                    `${path}.explicitStep`,
+                    node
+                );
+            }
             visitBlock(node.body, `${path}.body`, diagnostics, ancestors);
             break;
 

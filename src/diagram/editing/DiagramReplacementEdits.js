@@ -117,7 +117,7 @@ export function buildStatement(
         case DIAGRAM_EDITABLE_FIGURES.FOR_TO:
             return buildFor(values, "hasta");
         case DIAGRAM_EDITABLE_FIGURES.FOR_DOWNTO:
-            return buildFor(values, "bajando");
+            return buildFor(values, "bajahasta");
         case DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL:
             return `${value("identifier")}(${value("arguments")})`;
         case DIAGRAM_STRUCTURAL_FIGURES.FUNCTION_DECLARATION:
@@ -131,11 +131,14 @@ export function buildStatement(
 }
 
 function buildFor(values, direction) {
+    const step = (values.step ?? "").trim();
+
     return (
         `para ${values.variable.trim()} = ` +
         `${values.initialValue.trim()} ` +
         `${direction} ` +
-        values.finalValue.trim()
+        values.finalValue.trim() +
+        (step === "" ? "" : ` paso ${step}`)
     );
 }
 

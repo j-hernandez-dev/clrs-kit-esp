@@ -40,8 +40,14 @@ export const To = createToken({
 
 export const Downto = createToken({
   name: "Downto",
-  pattern: /\bbajando\b/,
-  label: "bajando"
+  pattern: /\bbajahasta\b/,
+  label: "bajahasta"
+});
+
+export const By = createToken({
+  name: "By",
+  pattern: /\bpaso\b/,
+  label: "paso"
 });
 
 /**
@@ -110,6 +116,7 @@ export const KEYWORDS = [
   For,
   To,
   Downto,
+  By,
 
   Return,
 

@@ -1,6 +1,7 @@
 import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
+import { formatCostExpression } from "../algebra/CostExpressionFormatter.js";
 import {
     createIterationAnalysis,
     IterationAnalysisKind,
@@ -1617,6 +1618,93 @@ function shiftExpression(
             Cost.constant(amount)
         ])
     );
+}
+
+/**
+ * `para v = a hasta b paso k` o `para v = a bajahasta b paso k` con un paso
+ * `k` que el ciclo no cambia pero que no es una constante numérica.
+ *
+ * Como en CLRS (`by`), el lenguaje garantiza que el paso es mayor que cero
+ * en cada vuelta: un literal inválido es un error semántico y un valor
+ * calculado inválido detiene el programa. Con esa garantía, el ciclo da
+ * ⌊(b − a)/k⌋ + 1 vueltas (o 0 si el rango está vacío), la misma forma que
+ * un paso constante.
+ */
+export function analyzeSymbolicStep({
+    node,
+    variable,
+    condition,
+    step,
+    descending,
+    start,
+    bound,
+    boundKind = "tight",
+    pathAnalysis = null
+}) {
+    if (
+        containsUnknown(start) ||
+        containsUnknown(bound) ||
+        containsUnknown(step)
+    ) {
+        return createUnknownIteration(
+            node,
+            "CLRS_ITERATION_VALUE_UNRESOLVED",
+            "No se pudieron resolver los valores inicial, límite o paso del ciclo.",
+            variable
+        );
+    }
+
+    const distance =
+        simplifyCostExpression(
+            descending
+                ? Cost.difference(start, bound)
+                : Cost.difference(bound, start)
+        );
+    const quotient =
+        Cost.quotient(distance, step);
+    const inclusive =
+        condition.operator === "<=" ||
+        condition.operator === ">=";
+    const iterations =
+        inclusive
+            ? shiftExpression(
+                Cost.call("floor", [quotient]),
+                1
+            )
+            : Cost.call("ceil", [quotient]);
+
+    const amount = describeStep(step);
+
+    return createKnownIteration({
+        node,
+        variable,
+        progression:
+            IterationProgression.ADDITIVE,
+        iterations:
+            Cost.maximum([
+                Cost.constant(0),
+                simplifyCostExpression(iterations)
+            ]),
+        exact: false,
+        boundKind,
+        pathAnalysis,
+        assumptions: [
+            "La variable de control y el límite toman valores enteros.",
+            `El paso ${amount} es mayor que cero en cada vuelta, como garantiza el lenguaje: el índice avanza de ${amount} en ${amount} ${descending ? "hacia abajo" : "hacia arriba"}.`
+        ],
+        terminationEvidence: [
+            `El índice se acerca al límite en ${amount} > 0 por vuelta.`
+        ]
+    });
+}
+
+function describeStep(step) {
+    const text = formatCostExpression(simplifyCostExpression(step));
+
+    return step?.kind === CostExpressionKind.SYMBOL ||
+        step?.kind === CostExpressionKind.CONSTANT
+        ? text
+        : `(${text})`;
 }
 
 export function analyzeProgression({

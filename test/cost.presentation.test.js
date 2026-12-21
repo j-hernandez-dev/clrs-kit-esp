@@ -176,7 +176,7 @@ test("el decorador muestra if, sino si, sino y ambos sentidos de para", () => {
         "sino si otra",
         "sino",
         "para i = 0 hasta n",
-        "para i = n bajando hasta 0"
+        "para i = n bajahasta hasta 0"
     ]);
 
     decorator.update(editor);

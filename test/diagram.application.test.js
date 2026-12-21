@@ -234,7 +234,7 @@ test("DiagramSourceEditService actualiza las nueve figuras desde valores AST", (
         "        dato = dato + 1",
         "    para i = 0 hasta 2",
         "        escribir i",
-        "    para j = 2 bajando 0",
+        "    para j = 2 bajahasta 0",
         "        escribir j",
         "    AUX(dato)"
     ].join("\n");
@@ -246,7 +246,7 @@ test("DiagramSourceEditService actualiza las nueve figuras desde valores AST", (
         ["if", "condition", "dato > 0", "si dato > 0"],
         ["while", "condition", "dato < 5", "mientras dato < 5"],
         ["for-to", "finalValue", "n - 1", "para i = 0 hasta n - 1"],
-        ["for-downto", "finalValue", "1", "para j = 2 bajando 1"],
+        ["for-downto", "finalValue", "1", "para j = 2 bajahasta 1"],
         ["function-call", "arguments", "dato, 2", "AUX(dato, 2)"]
     ];
     const service =
@@ -1192,7 +1192,7 @@ test("DiagramSourceEditService inserta las nueve figuras en una conexión segura
         ],
         [
             "for-downto",
-            "para i = fin bajando inicio\n        escribir i"
+            "para i = fin bajahasta inicio\n        escribir i"
         ],
         ["function-call", "PROCESAR(dato)"]
     ];

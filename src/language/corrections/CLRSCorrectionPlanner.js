@@ -55,6 +55,25 @@ export class CLRSCorrectionPlanner {
         const plans = [];
 
         for (const diagnostic of diagnostics) {
+            const stepPlan =
+                planPositiveStep({
+                    diagnostic,
+                    lineTokens:
+                        tokensByLine.get(
+                            diagnostic.location.startLine
+                        ) ?? [],
+                    sourceLine:
+                        lines[diagnostic.location.startLine - 1] ??
+                        "",
+                    tryParseSource:
+                        this.tryParseSource
+                });
+
+            if (stepPlan != null) {
+                plans.push(stepPlan);
+                continue;
+            }
+
             const definition =
                 resolveSafeConditionalDefinition(
                     diagnostic
@@ -123,6 +142,119 @@ function resolveSafeConditionalDefinition(
             definition.safety ===
                 CLRSCorrectionSafety.SAFE
     ) ?? null;
+}
+
+/**
+ * `para i = a hasta b paso -k` → `para i = a bajahasta b paso k` y
+ * `para i = a bajahasta b paso -k` → `… paso k`. Como en CLRS (`by`), el
+ * paso es una magnitud y la dirección la dan hasta o bajahasta. Sólo se
+ * propone para un paso literal negativo y si la línea corregida es válida.
+ */
+function planPositiveStep({
+    diagnostic,
+    lineTokens,
+    sourceLine,
+    tryParseSource: parse
+}) {
+    const data = diagnostic.data;
+
+    if (
+        data?.kind !== "for-step" ||
+        data.reason !== "not-positive" ||
+        !(data.value < 0)
+    ) {
+        return null;
+    }
+
+    const definition = resolveCLRSCorrectionDefinitions(
+        diagnostic,
+        {
+            stepSign: "negative",
+            direction:
+                data.descending === true
+                    ? "descending"
+                    : "ascending"
+        }
+    ).find(
+        candidate =>
+            candidate.safety ===
+                CLRSCorrectionSafety.SAFE
+    );
+    const names = lineTokens.map(tokenName);
+    const forIndex = names.indexOf("For");
+    const directionIndex = names.findIndex(
+        name => name === "To" || name === "Downto"
+    );
+    const byIndex = names.indexOf("By");
+    const stepTokens = lineTokens.slice(byIndex + 1);
+
+    if (
+        definition == null ||
+        forIndex < 0 ||
+        directionIndex < forIndex ||
+        byIndex < directionIndex ||
+        stepTokens.length === 0
+    ) {
+        return null;
+    }
+
+    const stepStart = stepTokens[0];
+    const stepEnd = stepTokens.at(-1);
+    const edits = [];
+
+    if (
+        data.descending !== true &&
+        names[directionIndex] === "To"
+    ) {
+        edits.push({
+            token: lineTokens[directionIndex],
+            newText: "bajahasta"
+        });
+    }
+
+    edits.push({
+        location: Object.freeze({
+            startLine: stepStart.startLine,
+            startColumn: stepStart.startColumn,
+            endLine: stepEnd.endLine,
+            endColumn: stepEnd.endColumn
+        }),
+        newText: String(Math.abs(data.value))
+    });
+
+    const located = edits.map(item =>
+        Object.freeze({
+            location:
+                item.location ??
+                tokenLocation(item.token),
+            newText: item.newText
+        })
+    );
+    const header = applyLineEdits(
+        sourceLine,
+        located.map(item => ({
+            start:
+                item.location.startColumn - 1,
+            end: item.location.endColumn,
+            newText: item.newText
+        }))
+    ).slice(lineTokens[forIndex].startColumn - 1);
+
+    if (
+        parse([
+            "__CORRECCION_CLRS__()",
+            `    ${header.trim()}`,
+            "        escribir 0"
+        ].join("\n")).ok !== true
+    ) {
+        return null;
+    }
+
+    return createPlan({
+        definition,
+        diagnostic,
+        located: Object.freeze(located)
+    });
 }
 
 function findConditionalAssignments(tokens) {
@@ -213,9 +345,10 @@ function conditionBecomesValid({
 function createPlan({
     definition,
     diagnostic,
-    assignments
+    assignments = [],
+    located = null
 }) {
-    const edits = Object.freeze(
+    const edits = located ?? Object.freeze(
         assignments.map(
             assignment =>
                 Object.freeze({

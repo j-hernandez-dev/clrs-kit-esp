@@ -141,7 +141,7 @@ test("la poscondición actualiza el contador y los alias, pero no la captura ant
 test("un recorrido descendente conserva la longitud sólo si cada vuelta preserva la cota", () => {
     // Semilla 175: la escritura en el índice descendente ya está en rango.
     const setup = [
-        "para k = Longitud(A) - 1 bajando 1",
+        "para k = Longitud(A) - 1 bajahasta 1",
         "    si A[k] > A[0]",
         "        t = A[k]",
         "        A[k] = A[0]",

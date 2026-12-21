@@ -72,16 +72,16 @@
     "EntradaNumerica": {
         "prefix": "guiEntradaNumerica",
         "body": [
-            "EntradaNumerica(${1:id}, ${2:minimo}, ${3:maximo}, ${4:paso})"
+            "EntradaNumerica(${1:id}, ${2:minimo}, ${3:maximo}, ${4:incremento})"
         ],
-        "description": "Crea una entrada numérica con rango e incremento. No devuelve nada. Recibe id: Cadena; minimo: Número; maximo: Número; paso: Número."
+        "description": "Crea una entrada numérica con rango e incremento. No devuelve nada. Recibe id: Cadena; minimo: Número; maximo: Número; incremento: Número."
     },
     "Deslizador": {
         "prefix": "guiDeslizador",
         "body": [
-            "Deslizador(${1:id}, ${2:orientacion}, ${3:minimo}, ${4:maximo}, ${5:paso})"
+            "Deslizador(${1:id}, ${2:orientacion}, ${3:minimo}, ${4:maximo}, ${5:incremento})"
         ],
-        "description": "Crea un deslizador numérico con orientación y rango. No devuelve nada. Recibe id: Cadena; orientacion: \"horizontal\", \"vertical\"; minimo: Número; maximo: Número; paso: Número."
+        "description": "Crea un deslizador numérico con orientación y rango. No devuelve nada. Recibe id: Cadena; orientacion: \"horizontal\", \"vertical\"; minimo: Número; maximo: Número; incremento: Número."
     },
     "BarraProgreso": {
         "prefix": "guiBarraProgreso",

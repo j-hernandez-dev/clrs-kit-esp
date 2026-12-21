@@ -1962,7 +1962,7 @@ test("diagramador: para ascendente separa inicialización, actualizaciones y eva
 
 test("diagramador: para descendente conserva iteraciones separadas y termina por loop-exit", () => {
     const model = build(parseSource([
-        "para i = 2 bajando 1",
+        "para i = 2 bajahasta 1",
         "    escribir i"
     ].join("\n")).ast);
     const at = (
@@ -2002,13 +2002,13 @@ test("diagramador: para descendente conserva iteraciones separadas y termina por
         ]),
         [
             ["N1", "Inicio"],
-            ["N2", "Para i = 2 bajando 1"],
+            ["N2", "Para i = 2 bajahasta 1"],
             ["N3", "i >= 1"],
             ["N4", "Salida i"],
-            ["N2", "Para i = 2 bajando 1"],
+            ["N2", "Para i = 2 bajahasta 1"],
             ["N3", "i >= 1"],
             ["N4", "Salida i"],
-            ["N2", "Para i = 2 bajando 1"],
+            ["N2", "Para i = 2 bajahasta 1"],
             ["N3", "i >= 1"],
             ["N5", "Fin"]
         ]

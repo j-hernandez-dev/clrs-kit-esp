@@ -1434,7 +1434,7 @@ EntradaNumerica(
     id,
     minimo,
     maximo,
-    paso
+    incremento
 )
 ```
 
@@ -1442,8 +1442,10 @@ EntradaNumerica(
 
 ```text
 minimo <= maximo
-paso > 0
+incremento > 0
 ```
+
+El argumento `incremento` inicializa la propiedad `paso`. Se llama distinto porque `paso` es una palabra reservada del ciclo `para`; la propiedad conserva su nombre porque se usa como cadena.
 
 **GTK**
 
@@ -1488,9 +1490,11 @@ Deslizador(
     orientacion,
     minimo,
     maximo,
-    paso
+    incremento
 )
 ```
+
+Como en `EntradaNumerica`, el argumento `incremento` inicializa la propiedad `paso`.
 
 **GTK**
 
@@ -2479,8 +2483,8 @@ Las operaciones se expresan mediante las acciones asincrónicas del diálogo.
 | `Casilla(id, texto)` | CheckButton | `Gtk.CheckButton` |
 | `BotonAlternable(id, texto)` | ToggleButton | `Gtk.ToggleButton` |
 | `BotonEnlace(id, uri, texto)` | LinkButton | `Gtk.LinkButton` |
-| `EntradaNumerica(id, minimo, maximo, paso)` | SpinButton | `Gtk.SpinButton` |
-| `Deslizador(id, orientacion, minimo, maximo, paso)` | Scale | `Gtk.Scale` |
+| `EntradaNumerica(id, minimo, maximo, incremento)` | SpinButton | `Gtk.SpinButton` |
+| `Deslizador(id, orientacion, minimo, maximo, incremento)` | Scale | `Gtk.Scale` |
 | `BarraProgreso(id)` | ProgressBar | `Gtk.ProgressBar` |
 | `IndicadorCarga(id)` | Spinner | `Gtk.Spinner` |
 | `ListaDesplegable(id, opciones[])` | DropDown | `Gtk.DropDown` |

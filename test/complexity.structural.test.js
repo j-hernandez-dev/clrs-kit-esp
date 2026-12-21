@@ -50,13 +50,13 @@ test("el costo de una matriz irregular distingue filas y celdas sin presuponer u
 });
 
 test("el cierre exige visitar todas las filas una vez, no un sentido ni un origen textual", () => {
-    const reverse = scan.replace("0 hasta Longitud(M) - 1", "Longitud(M) - 1 bajando 0");
+    const reverse = scan.replace("0 hasta Longitud(M) - 1", "Longitud(M) - 1 bajahasta 0");
     const shifted = scan.replace("0 hasta Longitud(M) - 1", "1 hasta Longitud(M)").replaceAll("M[i]", "M[i - 1]");
     const loop = scan.replace("para i = 0 hasta Longitud(M) - 1", "i = 0\n    mientras i < Longitud(M)")
         .replace("    retornar", "        i = i + 1\n    retornar");
     for (const source of [reverse, shifted, loop]) tight(source, "n + m");
     for (const partial of [scan.replace("i = 0", "i = 1"), scan.replace("Longitud(M) - 1", "Longitud(M) - 2"),
-        loop.replace("i + 1", "i + 2"), reverse.replace("bajando 0", "bajando 1"),
+        loop.replace("i + 1", "i + 2"), reverse.replace("bajahasta 0", "bajahasta 1"),
         scan.replace("M[][]", "M[][], B[][]").replace("Longitud(M[i])", "Longitud(B[i])")]) {
         const { expression, worst, report } = analyze(partial);
         assert.doesNotMatch(expression, /celdas\(/u);

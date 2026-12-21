@@ -22,10 +22,27 @@ import {
     analyzeProgression,
     analyzeRelationalInterval,
     analyzeNonlinearProgression,
+    analyzeSymbolicStep,
     createKnownIteration,
     createUnknownIteration
 } from "./LoopProgressionAnalysis.js";
 import { StandardFunctionName as S, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
+import { forLoopStep, isDescendingForLoop } from "../../ast/statements/ForNode.js";
+
+/**
+ * Un paso explícito varía durante el ciclo si usa la variable de control o
+ * algo que el cuerpo escribe. Sin paso explícito (el 1 implícito), nunca.
+ */
+function variesDuringLoop(step, variable, bodyWrites) {
+    if (step == null) {
+        return false;
+    }
+
+    const names = collectIdentifierNames(step);
+
+    return names.has(variable) ||
+        [...names].some(name => bodyWrites.has(name));
+}
 
 export class LoopIterationAnalyzer {
 
@@ -118,13 +135,17 @@ export class LoopIterationAnalyzer {
             );
         }
 
+        // Un paso que cambia durante el ciclo no puede resolverse con su
+        // valor de entrada: se analiza como el mientras equivalente.
         const update =
-            parseUpdate(
-                node.increment.right,
-                variable,
-                resolver,
-                condition
-            );
+            variesDuringLoop(forLoopStep(node), variable, bodyWrites)
+                ? null
+                : parseUpdate(
+                    node.increment.right,
+                    variable,
+                    resolver,
+                    condition
+                );
 
         const startValue =
             resolver.resolveAbstract(
@@ -134,6 +155,23 @@ export class LoopIterationAnalyzer {
             resolver.resolveAbstract(
                 condition.bound
             );
+
+        if (update == null && forLoopStep(node) != null) {
+            const stepped = this.analyzeExplicitStep({
+                node,
+                variable,
+                condition,
+                bodyWrites,
+                bodyPaths,
+                resolver,
+                start: startValue.expression,
+                bound: boundValue.expression
+            });
+
+            if (stepped != null) {
+                return stepped;
+            }
+        }
 
         return withExitFreeTightness(
             analyzeProgression({
@@ -155,6 +193,60 @@ export class LoopIterationAnalyzer {
             }),
             true
         );
+    }
+
+    /**
+     * `para … paso k` con un paso que no es una constante numérica.
+     *
+     * - Si el ciclo no cambia el paso, se cuenta ⌊(b − a)/k⌋ + 1 con el paso
+     *   simbólico: el lenguaje garantiza que es mayor que cero.
+     * - Si el paso depende de la variable de control o de lo que escribe el
+     *   cuerpo (`paso i`), se analiza el `mientras` equivalente, cuyo cuerpo
+     *   termina con el incremento.
+     */
+    analyzeExplicitStep({ node, variable, condition, bodyWrites, bodyPaths, resolver, start, bound }) {
+        const step = forLoopStep(node);
+
+        if (!variesDuringLoop(step, variable, bodyWrites)) {
+            return withExitFreeTightness(
+                analyzeSymbolicStep({
+                    node,
+                    variable,
+                    condition,
+                    step: resolver.resolve(step),
+                    descending: isDescendingForLoop(node),
+                    start,
+                    bound,
+                    boundKind:
+                        bodyPaths.hasEarlyExit
+                            ? "upper"
+                            : "tight",
+                    pathAnalysis: bodyPaths
+                }),
+                true
+            );
+        }
+
+        const loopResolver = resolver.clone();
+
+        loopResolver.assign(variable, node.initializer.right);
+
+        const equivalent = this.analyzeWhile(
+            {
+                type: NodeTypes.WHILE_STATEMENT,
+                location: node.location,
+                condition: node.condition,
+                body: {
+                    ...node.body,
+                    statements: [...node.body.statements, node.increment]
+                }
+            },
+            loopResolver
+        );
+
+        return equivalent.kind === "unknown"
+            ? null
+            : equivalent;
     }
 
     /**

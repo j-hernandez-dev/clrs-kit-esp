@@ -8,22 +8,19 @@ import * as Tokens from "../../lexer/tokens/Index.js";
  * ==================================
  *
  * for_stmt ::=
- *     "Para"
- *     identificador
- *     "="
- *     expresion
+ *     "para" identificador "=" expresion
+ *     ( "hasta" | "bajahasta" ) expresion
+ *     [ "paso" expresion ]
+ *     INDENT bloque DEDENT ;
  *
- *     "Hasta"
- *     expresion
+ * Las cuatro formas siguen a CLRS (to, downto, by):
  *
- *     "Paso"
- * 
- *     expresion
+ *     para i = a hasta b
+ *     para i = a bajahasta b
+ *     para i = a hasta b paso k
+ *     para i = a bajahasta b paso k
  *
- *     bloque
- *
- *     "Fin"
- *     "Para" ;
+ * El paso es una magnitud: la dirección la da hasta o bajahasta.
  */
 
 /**
@@ -51,6 +48,14 @@ export function registerForRules(parser) {
     ]);
 
     parser.SUBRULE2(parser.expression);
+
+    parser.OPTION(() => {
+
+      parser.CONSUME(Tokens.By);
+
+      parser.SUBRULE3(parser.expression);
+
+    });
 
     parser.CONSUME(Tokens.Indent);
 

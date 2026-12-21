@@ -9,6 +9,7 @@ import {
 } from "../algebra/CostExpressionFactory.js";
 import { LoopIterationAnalyzer } from "./LoopIterationAnalyzer.js";
 import { collectWrittenNames } from "./LoopControlVariables.js";
+import { forLoopStep, isDescendingForLoop } from "../../ast/statements/ForNode.js";
 import {
     createAbstractInterval,
     symbolicAbstractValue
@@ -586,8 +587,19 @@ function forVariableInterval(statement, resolver) {
     )?.expression;
     const step = statement.increment?.right;
 
+    if (start?.kind !== "constant") {
+        return undefined;
+    }
+
+    // Con un paso explícito, el lenguaje garantiza que es mayor que cero en
+    // cada vuelta: la dirección la fija hasta o bajahasta.
+    if (forLoopStep(statement) != null) {
+        return isDescendingForLoop(statement)
+            ? createAbstractInterval(-Infinity, start.value)
+            : createAbstractInterval(start.value, Infinity);
+    }
+
     if (
-        start?.kind !== "constant" ||
         step?.type !== NodeTypes.BINARY_EXPRESSION ||
         step.right?.type !== NodeTypes.NUMBER_LITERAL
     ) {

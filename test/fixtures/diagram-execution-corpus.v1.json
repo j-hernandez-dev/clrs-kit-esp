@@ -152,17 +152,17 @@
     {
       "id": "G",
       "name": "para descendente",
-      "source": ["para i = 2 bajando 1", "    escribir i"],
+      "source": ["para i = 2 bajahasta 1", "    escribir i"],
       "runtime": [[1, 10], [1, 20], [2, 5], [1, 20], [1, 20], [2, 5], [1, 20], [1, 20]],
       "expected": [
         ["N1", "Inicio", "entry", null, []],
-        ["N2", "Para i = 2 bajando 1", "for-preparation", null, [["E4", "sequence", null]]],
+        ["N2", "Para i = 2 bajahasta 1", "for-preparation", null, [["E4", "sequence", null]]],
         ["N3", "i >= 1", "loop-decision", null, [["E1", "sequence", null]]],
         ["N4", "Salida i", "runtime", null, [["E2", "loop-entry", "Sí"]]],
-        ["N2", "Para i = 2 bajando 1", "for-preparation", null, [["E3", "loop-back", null]]],
+        ["N2", "Para i = 2 bajahasta 1", "for-preparation", null, [["E3", "loop-back", null]]],
         ["N3", "i >= 1", "loop-decision", null, [["E1", "sequence", null]]],
         ["N4", "Salida i", "runtime", null, [["E2", "loop-entry", "Sí"]]],
-        ["N2", "Para i = 2 bajando 1", "for-preparation", null, [["E3", "loop-back", null]]],
+        ["N2", "Para i = 2 bajahasta 1", "for-preparation", null, [["E3", "loop-back", null]]],
         ["N3", "i >= 1", "loop-decision", null, [["E1", "sequence", null]]],
         ["N5", "Fin", "end", null, [["E5", "loop-exit", "No"]]]
       ]

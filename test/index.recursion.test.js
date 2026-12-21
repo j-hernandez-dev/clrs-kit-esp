@@ -197,7 +197,7 @@ test("quien llama al hundimiento con la raíz paga log n", () => {
     const result = scenarios([
         ...SIFT_DOWN,
         "EXTRAER(A[])",
-        "    para k = Longitud(A) - 1 bajando 1",
+        "    para k = Longitud(A) - 1 bajahasta 1",
         "        t = A[0]",
         "        A[0] = A[k]",
         "        A[k] = t",

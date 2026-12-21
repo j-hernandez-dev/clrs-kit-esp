@@ -139,7 +139,7 @@ test("las guardas sólo leen temporales simples, de uso único e inmediatamente 
 
 test("para y mientras exponen el mismo conteo en ambos sentidos sin sintetizar instrucciones", () => {
     for (const [start, direction, bound, operator, step] of [
-        ["0", "hasta", "n", "<=", "+"], ["n", "bajando", "0", ">=", "-"]
+        ["0", "hasta", "n", "<=", "+"], ["n", "bajahasta", "0", ">=", "-"]
     ]) {
         const counted = declaration("para i = " + start + " " + direction + " " + bound, "    c = i");
         const explicit = declaration("i = " + start, "mientras i " + operator + " (" + bound + ")",

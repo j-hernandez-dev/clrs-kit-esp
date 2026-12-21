@@ -103,16 +103,17 @@ const FIGURE_DEFINITIONS = deepFreeze({
     },
     [DIAGRAM_EDITABLE_FIGURES.FOR_TO]: {
         title: "Preparación ascendente · para",
-        fields: forFields(),
+        fields: forFields("Hasta"),
         defaults: forDefaults()
     },
     [DIAGRAM_EDITABLE_FIGURES.FOR_DOWNTO]: {
         title: "Preparación descendente · para",
-        fields: forFields(),
+        fields: forFields("Bajahasta"),
         defaults: {
             variable: "i",
             initialValue: "fin",
-            finalValue: "inicio"
+            finalValue: "inicio",
+            step: ""
         }
     },
     [DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL]: {
@@ -506,7 +507,9 @@ function getFigureDefinition(figure) {
     return definition;
 }
 
-function forFields() {
+// Como en CLRS (`by`), el paso es opcional y es una magnitud mayor que
+// cero: vacío significa avanzar de 1 en 1.
+function forFields(limitLabel) {
     return [
         {
             name: "variable",
@@ -522,9 +525,15 @@ function forFields() {
         },
         {
             name: "finalValue",
-            label: "Hasta",
+            label: limitLabel,
             required: true,
             placeholder: "n - 1"
+        },
+        {
+            name: "step",
+            label: "Paso",
+            required: false,
+            placeholder: "1"
         }
     ];
 }
@@ -533,7 +542,8 @@ function forDefaults() {
     return {
         variable: "i",
         initialValue: "0",
-        finalValue: "n - 1"
+        finalValue: "n - 1",
+        step: ""
     };
 }
 

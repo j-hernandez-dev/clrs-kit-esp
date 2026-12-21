@@ -34,6 +34,7 @@ const PREFIX_CONTEXT = new Set([
     "While",
     "To",
     "Downto",
+    "By",
     "Not"
 ]);
 

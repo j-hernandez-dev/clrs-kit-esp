@@ -60,7 +60,7 @@ const SOURCE = [
     "        dato = dato + 1",
     "    para i = 0 hasta 2",
     "        escribir i",
-    "    para j = 2 bajando 0",
+    "    para j = 2 bajahasta 0",
     "        escribir j",
     "    AUX(dato)"
 ].join("\n");

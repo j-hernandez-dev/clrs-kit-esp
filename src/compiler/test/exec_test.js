@@ -67,7 +67,7 @@ Principal()
 
     escribir "Cuenta regresiva para finalizar:"
 
-    para i = 3 bajando 1
+    para i = 3 bajahasta 1
         escribir i
 
     escribir "Fin del programa."

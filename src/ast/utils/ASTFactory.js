@@ -186,9 +186,10 @@ export class ASTFactory {
      * @param {any} increment
      * @param {any} body
      * @param {any} location
+     * @param {boolean} [explicitStep]
      */
-    static for(initializer, condition, increment, body, location) {
-        return new ForNode(initializer, condition, increment, body, location);
+    static for(initializer, condition, increment, body, location, explicitStep = false) {
+        return new ForNode(initializer, condition, increment, body, location, explicitStep);
     }
 
     /**

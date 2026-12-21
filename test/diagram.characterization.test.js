@@ -32,7 +32,7 @@ const complexSource = [
     "    mientras i < 2",
     "        escribir i",
     "        i = i + 1",
-    "    para j = 2 bajando 0",
+    "    para j = 2 bajahasta 0",
     "        escribir j",
     "    SUMA(i, 2)"
 ].join("\n");
@@ -162,7 +162,7 @@ test("identifica nodos editables y puntos de inserción de flechas", () => {
         "        dato = dato + 1",
         "    para i = 0 hasta 1",
         "        escribir i",
-        "    para j = 1 bajando 0",
+        "    para j = 1 bajahasta 0",
         "        escribir j",
         "    AUX(dato)",
         "    retornar dato"
@@ -260,7 +260,8 @@ test("identifica nodos editables y puntos de inserción de flechas", () => {
         {
             variable: "i",
             initialValue: "0",
-            finalValue: "1"
+            finalValue: "1",
+            step: ""
         }
     );
     assert.ok(
@@ -603,7 +604,7 @@ function expectedComplexDiagram() {
                     {
                         id: "N10",
                         type: "preparation",
-                        label: "Para j = 2 bajando 0"
+                        label: "Para j = 2 bajahasta 0"
                     },
                     {
                         id: "N11",

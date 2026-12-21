@@ -44,7 +44,9 @@ export const CLRSCorrectionStrategy =
         ASSIGN_BEFORE_READ:
             "assign-before-read",
         DECLARE_BEFORE_BLOCK:
-            "declare-before-block"
+            "declare-before-block",
+        USE_POSITIVE_STEP:
+            "use-positive-step"
     });
 
 /**
@@ -69,7 +71,9 @@ export const CLRSCorrectionDiagnosticCode =
         LOOP_DIRECTION_MISMATCH:
             "CLRS_ITERATION_DIRECTION_MISMATCH",
         IGNORED_RETURN_VALUE:
-            "CLRS_IGNORED_RETURN_VALUE"
+            "CLRS_IGNORED_RETURN_VALUE",
+        FOR_STEP_NOT_POSITIVE:
+            "CLRS_FOR_STEP_NOT_POSITIVE"
     });
 
 const D = CLRSCorrectionDiagnosticCode;
@@ -221,6 +225,42 @@ const DEFINITIONS = deepFreeze([
         requirements: {
             loopMismatch:
                 ["direction-versus-bound"]
+        }
+    }),
+    correction({
+        id: "use-descending-step",
+        title:
+            "Usar «bajahasta» con el paso positivo",
+        description:
+            "Como en CLRS, el paso es una magnitud y la dirección la da bajahasta: cambia «hasta» por «bajahasta» y quita el signo del paso literal.",
+        diagnosticCodes:
+            [D.FOR_STEP_NOT_POSITIVE],
+        phases: ["semantic"],
+        strategy: T.USE_POSITIVE_STEP,
+        editKind: E.UPDATE_EXPRESSION,
+        safety: S.SAFE,
+        preferred: true,
+        requirements: {
+            stepSign: ["negative"],
+            direction: ["ascending"]
+        }
+    }),
+    correction({
+        id: "use-positive-step",
+        title:
+            "Quitar el signo negativo del paso",
+        description:
+            "«bajahasta» ya indica el recorrido descendente: el paso literal se escribe sin signo.",
+        diagnosticCodes:
+            [D.FOR_STEP_NOT_POSITIVE],
+        phases: ["semantic"],
+        strategy: T.USE_POSITIVE_STEP,
+        editKind: E.UPDATE_EXPRESSION,
+        safety: S.SAFE,
+        preferred: true,
+        requirements: {
+            stepSign: ["negative"],
+            direction: ["descending"]
         }
     }),
     correction({

@@ -30,7 +30,7 @@ import {
  * La otra mitad de un Θ (que alguna entrada alcance el orden) depende de
  * encontrar esa entrada y no se comprueba aquí.
  */
-export function generateRandomProgram(seed) {
+export function generateRandomProgram(seed, { steps = false } = {}) {
     // Semillas consecutivas dan programas distintos desde el primer valor.
     const random = pseudoRandom(Math.imul(seed, 2654435761) ^ 0x9e3779b9);
     const pick = items => items[Math.floor(random() * items.length)];
@@ -112,6 +112,12 @@ export function generateRandomProgram(seed) {
         const outer = scope.filter(item => item.index);
         const outerName = outer.length === 0 ? null : outer.at(-1).name;
         const kinds = ["up", "up", "down", "halving", "doubling", "search"];
+
+        // Con `steps`, también ciclos para con paso explícito (CLRS `by`).
+        if (steps) {
+            kinds.push("up-step", "up-step", "down-step");
+        }
+
         const kind = pick(kinds);
 
         loops += 1;
@@ -126,7 +132,27 @@ export function generateRandomProgram(seed) {
 
             lines.push(kind === "up"
                 ? `${pad(indent)}para ${variable} = ${low} hasta ${high}`
-                : `${pad(indent)}para ${variable} = ${high} bajando ${low}`);
+                : `${pad(indent)}para ${variable} = ${high} bajahasta ${low}`);
+            block(depth + 1, [...scope, { name: variable, index: true }], indent + 1);
+            return;
+        }
+
+        if (kind === "up-step" || kind === "down-step") {
+            const low = pick(["0", "1", ...(outerName == null ? [] : [outerName])]);
+            const high = pick([
+                "Longitud(A) - 1",
+                ...(outerName == null ? [] : [outerName, `Longitud(A) - 1 - ${outerName}`])
+            ]);
+            const step = pick([
+                "2",
+                "3",
+                "Piso(Longitud(A) / 4) + 1",
+                ...(outerName == null ? [] : [`${outerName} + 1`])
+            ]);
+
+            lines.push(kind === "up-step"
+                ? `${pad(indent)}para ${variable} = ${low} hasta ${high} paso ${step}`
+                : `${pad(indent)}para ${variable} = ${high} bajahasta ${low} paso ${step}`);
             block(depth + 1, [...scope, { name: variable, index: true }], indent + 1);
             return;
         }

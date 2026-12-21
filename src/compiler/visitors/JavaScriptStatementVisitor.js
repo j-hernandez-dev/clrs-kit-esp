@@ -20,6 +20,7 @@ import {
 } from "../JavaScriptIdentifierResolver.js";
 import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
 import { declaresJavaScriptBinding } from "../JavaScriptBindingDeclarations.js";
+import { evaluateLiteralStep, forLoopStep } from "../../ast/statements/ForNode.js";
 
 /**
  * Emite instrucciones y bloques JavaScript.
@@ -476,9 +477,7 @@ if (${expression}.trim() !== "" && !Number.isNaN(Number(${expression}))) {
                 statement.condition?.right
             );
         const incrementValue =
-            this.expressionVisitor.visit(
-                statement.increment?.right?.right
-            );
+            this.forStepValue(statement);
         const body =
             this.buildBlock(
                 statement.body?.statements
@@ -527,6 +526,38 @@ if (${expression}.trim() !== "" && !Number.isNaN(Number(${expression}))) {
                 ? this.runtimeState.leaveBlock()
                 : "")
         );
+    }
+
+    /**
+     * Valor que se suma (hasta) o resta (bajahasta) en cada vuelta.
+     *
+     * - Sin cláusula paso: el 1 implícito.
+     * - Paso literal mayor que cero: se emite tal cual.
+     * - Paso calculado: se evalúa en cada vuelta y se comprueba en ejecución.
+     *
+     * Todo paso que no sea un número ni esté ya entre paréntesis se agrupa, para que
+     * `i - (a - b)` no se convierta en `i - a - b`.
+     */
+    forStepValue(statement) {
+        const step = forLoopStep(statement);
+        const value =
+            this.expressionVisitor.visit(
+                statement.increment?.right?.right
+            );
+
+        if (step == null) {
+            return value;
+        }
+
+        const literal = evaluateLiteralStep(step);
+
+        if (literal?.kind === "number" && literal.value > 0) {
+            return [NodeTypes.NUMBER_LITERAL, NodeTypes.GROUP_EXPRESSION].includes(step.type)
+                ? value
+                : `(${value})`;
+        }
+
+        return `checkForStep_${this.generationContext.programKey}(${value})`;
     }
 
     /**

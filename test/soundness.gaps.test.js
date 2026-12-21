@@ -188,7 +188,7 @@ test("un ciclo que un testigo no recorre no cuesta su trayectoria completa", asy
         "    c = 0",
         "    i = 0",
         "    mientras i < Longitud(A) y A[i] != x",
-        "        para j = i bajando 1",
+        "        para j = i bajahasta 1",
         "            c = c + 1",
         "        i = i + 1",
         "    retornar c"
@@ -210,7 +210,7 @@ test("una función con varios ciclos y condicionales se analiza sin abortar", ()
     const lines = [
         "F(A[], x)",
         "    c = 0",
-        "    para i = Piso(Longitud(A) / 2) bajando 0",
+        "    para i = Piso(Longitud(A) / 2) bajahasta 0",
         "        j = Longitud(A)",
         "        mientras j > 1",
         "            c = c + 1",

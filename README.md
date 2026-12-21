@@ -429,7 +429,7 @@ si edad >= 18 y activo
 
 ## **Estructura iterativa ascendente**
 
-La variante `hasta` incrementa automáticamente la variable de iteración hasta alcanzar el valor final.
+La variante `hasta` incrementa automáticamente la variable de iteración, de 1 en 1, hasta alcanzar el valor final.
 
 ```clrs-es
 para i = 1 hasta 5
@@ -448,10 +448,10 @@ Resultado:
 
 ## **Estructura iterativa descendente**
 
-La variante `bajando` realiza el recorrido en sentido descendente.
+La variante `bajahasta` realiza el recorrido en sentido descendente, de 1 en 1.
 
 ```clrs-es
-para i = 5 bajando 1
+para i = 5 bajahasta 1
     escribir i
 ```
 
@@ -464,6 +464,55 @@ Resultado:
 2
 1
 ```
+
+## **Estructura iterativa con paso**
+
+La cláusula `paso` indica de cuánto en cuánto avanza la variable de iteración. Va al final del encabezado y se usa tanto con `hasta` como con `bajahasta`:
+
+```clrs-es
+para i = 1 hasta 10 paso 3
+    escribir i
+```
+
+Resultado:
+
+```clrs-es
+1
+4
+7
+10
+```
+
+```clrs-es
+para i = 10 bajahasta 1 paso 4
+    escribir i
+```
+
+Resultado:
+
+```clrs-es
+10
+6
+2
+```
+
+Así, el ciclo `para` tiene las cuatro formas del pseudocódigo de CLRS:
+
+| CLRS Kit Español | CLRS | Recorrido |
+|------------------|------|-----------|
+| `para i = a hasta b` | `for i = a to b` | Ascendente, de 1 en 1 |
+| `para i = a bajahasta b` | `for i = a downto b` | Descendente, de 1 en 1 |
+| `para i = a hasta b paso k` | `for i = a to b by k` | Ascendente, de `k` en `k` |
+| `para i = a bajahasta b paso k` | `for i = a downto b by k` | Descendente, de `k` en `k` |
+
+Reglas del paso:
+
+- **Es un número mayor que cero**, y admite decimales (`paso 0.5`). Como en CLRS, el paso indica la magnitud del avance y la dirección la dan `hasta` o `bajahasta`. Un paso escrito como `0`, `-2` o `"a"` es un error que el editor señala; para `paso -2`, la acción rápida propone `bajahasta … paso 2`.
+- **Los límites son inclusivos**, pero el límite sólo se visita si el paso lo alcanza: `para i = 1 hasta 10 paso 4` visita 1, 5 y 9.
+- **El paso se evalúa en cada vuelta**, igual que el límite. Si un paso calculado deja de ser un número mayor que cero, el programa se detiene con un error de ejecución.
+- **`paso` es una palabra reservada** y no puede usarse como nombre de variable.
+
+Si el avance no es constante o el límite puede saltarse de forma delicada, CLRS recomienda escribir el ciclo con `mientras`, que deja explícita la condición de parada.
 
 ## **Estructura iterativa condicional**
 
@@ -765,8 +814,8 @@ Las funciones de creación **no retornan el componente ni su identificador.** El
 | `Casilla(id, texto)` | Crea una casilla de selección. |
 | `BotonAlternable(id, texto)` | Crea un botón con estado activo o inactivo. |
 | `BotonEnlace(id, uri, texto)` | Crea un botón que abre un enlace. |
-| `EntradaNumerica(id, minimo, maximo, paso)` | Permite introducir un número dentro de un rango. |
-| `Deslizador(id, orientacion, minimo, maximo, paso)` | Permite elegir un número desplazando un control. |
+| `EntradaNumerica(id, minimo, maximo, incremento)` | Permite introducir un número dentro de un rango. |
+| `Deslizador(id, orientacion, minimo, maximo, incremento)` | Permite elegir un número desplazando un control. |
 | `BarraProgreso(id)` | Representa el progreso de una operación. |
 | `IndicadorCarga(id)` | Muestra actividad de duración indeterminada. |
 | `ListaDesplegable(id, opciones)` | Permite elegir entre cadenas de un arreglo. |
@@ -1317,7 +1366,7 @@ El analizador intenta determinar cuántas veces se ejecuta cada ciclo.
 
 ### **Ciclos `para`**
 
-Reconoce recorridos ascendentes y descendentes:
+Reconoce recorridos ascendentes y descendentes, con o sin paso:
 
 ```clrs-es
 para i = 0 hasta n - 1
@@ -1325,9 +1374,20 @@ para i = 0 hasta n - 1
 ```
 
 ```clrs-es
-para i = n bajando 1
+para i = n bajahasta 1
     escribir i
 ```
+
+Con `paso k`, el ciclo da ⌊(b − a)/k⌋ + 1 vueltas, o ninguna si el rango está vacío. El lenguaje garantiza que el paso es mayor que cero, así que el analizador lo usa aunque `k` sea un parámetro:
+
+| Ciclo | Orden |
+|-------|-------|
+| `para i = 1 hasta n paso 2` | Θ(n) |
+| `para i = 1 hasta n paso k` | Θ(n k^-1 + 1), es decir, Θ(n/k + 1) |
+| `para i = 1 hasta n paso i` | Θ(log n): el índice se duplica |
+| `para j = 1 hasta n paso i`, dentro de `para i = 1 hasta n` | Θ(n log n): suma armónica |
+
+El informe explica que el índice avanza de `k` en `k`. Si el cuerpo cambia el paso, el analizador no lo trata como constante.
 
 ### **Ciclos `mientras`**
 

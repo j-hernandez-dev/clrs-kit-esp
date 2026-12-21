@@ -63,7 +63,7 @@ export const complexityTransferCatalog = Object.freeze([
         C[j] = 0
     C[0] = 1
     para i = 1 hasta n
-        para j = i bajando 1
+        para j = i bajahasta 1
             C[j] = C[j] + C[j - 1]
     retornar C`, integer, [16, 32, 64, 128, 256]),
     example("tablas", "lattice-paths", "n m",

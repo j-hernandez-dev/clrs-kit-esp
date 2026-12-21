@@ -50,7 +50,7 @@ SUMA_MIENTRAS(A[])
         source: `
 SUMA_DESCENDENTE(A[])
     total = 0
-    para i = Longitud(A) - 1 bajando 0
+    para i = Longitud(A) - 1 bajahasta 0
         total = total + A[i]
     retornar total`,
         expected: { best: "n", worst: "n" },
@@ -177,7 +177,7 @@ BUSCA_BANDERA(A[], x)
         rewrite: "desde el final",
         source: `
 BUSCA_DESDE_EL_FINAL(A[], x)
-    para i = Longitud(A) - 1 bajando 0
+    para i = Longitud(A) - 1 bajahasta 0
         si A[i] == x
             retornar i
     retornar -1`,
@@ -360,7 +360,7 @@ SELECCION_MIENTRAS(A[])
         source: `
 BURBUJA_DESCENDENTE(A[])
     n = Longitud(A)
-    para i = n - 1 bajando 1
+    para i = n - 1 bajahasta 1
         para j = 0 hasta i - 1
             si A[j] > A[j + 1]
                 t = A[j]

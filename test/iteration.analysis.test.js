@@ -30,7 +30,7 @@ test("los ciclos para ascendentes y descendentes obtienen límites simbólicos",
             "RECORRE(n)",
             "    para i = 0 hasta n - 1",
             "        escribir i",
-            "    para j = n bajando 1",
+            "    para j = n bajahasta 1",
             "        escribir j"
         ]);
     const loops =
@@ -75,7 +75,7 @@ test("los límites numéricos producen una cantidad exacta", () => {
             "CONSTANTES()",
             "    para i = 2 hasta 5",
             "        escribir i",
-            "    para j = 5 bajando 2",
+            "    para j = 5 bajahasta 2",
             "        escribir j"
         ]);
     const model =
@@ -293,11 +293,11 @@ test("los casos no demostrables conservan un motivo estructurado", () => {
     const changingStepAst =
         parse([
             "PASO_MUTABLE(n)",
-            "    paso = 1",
+            "    avance = 1",
             "    i = 0",
             "    mientras i < n",
-            "        i = i + paso",
-            "        paso = paso + 1"
+            "        i = i + avance",
+            "        avance = avance + 1"
         ]);
     const zeroBoundAst =
         parse([

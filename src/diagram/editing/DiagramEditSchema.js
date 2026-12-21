@@ -65,15 +65,18 @@ export const DIAGRAM_EDIT_FIELD_SCHEMA =
         [DIAGRAM_EDITABLE_FIGURES.WHILE]: [
             field("condition")
         ],
+        // El paso es opcional: vacío significa el 1 implícito de CLRS.
         [DIAGRAM_EDITABLE_FIGURES.FOR_TO]: [
             field("variable"),
             field("initialValue"),
-            field("finalValue")
+            field("finalValue"),
+            field("step", false)
         ],
         [DIAGRAM_EDITABLE_FIGURES.FOR_DOWNTO]: [
             field("variable"),
             field("initialValue"),
-            field("finalValue")
+            field("finalValue"),
+            field("step", false)
         ],
         [DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL]: [
             field("identifier"),

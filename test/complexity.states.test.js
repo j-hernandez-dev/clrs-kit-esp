@@ -51,7 +51,7 @@ const band = `F(P[], V[], W)
     para w = 0 hasta W
         T[w] = 0
     para i = 0 hasta n - 1
-        para w = W bajando P[i]
+        para w = W bajahasta P[i]
             si T[w - P[i]] + V[i] > T[w]
                 T[w] = T[w - P[i]] + V[i]
     retornar T[W]`;
@@ -84,9 +84,9 @@ const degrees = `F(G[][])
             grados[v] = grados[v] + 1
     retornar grados`;
 
-const guarded = band.replace("para w = W bajando P[i]", "si P[i] >= 0\n            para w = W bajando P[i]")
+const guarded = band.replace("para w = W bajahasta P[i]", "si P[i] >= 0\n            para w = W bajahasta P[i]")
     .replace("            si T", "                si T").replace("                T[w]", "                    T[w]");
-const clipped = band.replace("bajando P[i]", "bajando Maximo(0, P[i])");
+const clipped = band.replace("bajahasta P[i]", "bajahasta Maximo(0, P[i])");
 
 function analyze(source) {
     const { report, summary, termination } = analyzeCoverageCase({ source, functionName: "F", scenario: "both" });
@@ -142,13 +142,13 @@ test("no se inventa cobertura completa ni unicidad de los estados", () => {
 
 test("una franja acotada cubre como máximo la capacidad y alcanza ambos extremos", () => {
     for (const source of [
-        guarded, clipped, guarded.replace("W bajando P[i]", "P[i] hasta W"),
+        guarded, clipped, guarded.replace("W bajahasta P[i]", "P[i] hasta W"),
         guarded.replace("P[i] >= 0", "P[i] > 0"),
         clipped.replace("Maximo(0, P[i])", "Maximo(P[i], 1)"),
         guarded.replace("P[i] >= 0", "P[i] >= 1 y P[i] <= W")
-            .replace("W bajando P[i]", "0 hasta P[i]"),
+            .replace("W bajahasta P[i]", "0 hasta P[i]"),
         guarded.replace("P[i] >= 0", "0 <= P[i] y P[i] <= W"),
-        clipped.replace("W bajando Maximo(0, P[i])", "0 hasta Minimo(P[i], W)")
+        clipped.replace("W bajahasta Maximo(0, P[i])", "0 hasta Minimo(P[i], W)")
     ]) {
         const { witnesses } = exact(source, "n + W", "n W");
         assert.equal(witnesses.length, 2);
@@ -163,14 +163,14 @@ test("un dato estable no es un peso no negativo ni una dimensión acotada", () =
     assert.equal(result.worst.outcome, "unknown");
     for (const source of [
         guarded.replace("si P[i]", "si V[i]"),
-        guarded.replace("W bajando P[i]", "0 hasta P[i]"),
+        guarded.replace("W bajahasta P[i]", "0 hasta P[i]"),
         guarded.replace("P[i] >= 0", "P[i] >= 2"),
-        guarded.replace("P[i] >= 0", "P[i] <= W").replace("W bajando P[i]", "W * W bajando P[i]"),
+        guarded.replace("P[i] >= 0", "P[i] <= W").replace("W bajahasta P[i]", "W * W bajahasta P[i]"),
         guarded.replace("si P[i]", "si P[0]"),
         guarded.replace("    retornar", "        P[i] = 1\n    retornar"),
         band.replace("T = []", "T = P"),
         clipped.replace("Longitud(P)", "Longitud(V)"),
-        band.replace("bajando P[i]", "bajando P[0]")
+        band.replace("bajahasta P[i]", "bajahasta P[0]")
     ]) assert.equal(analyze(source).witnesses.length, 0, source);
 });
 

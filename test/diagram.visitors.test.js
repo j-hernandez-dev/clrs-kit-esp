@@ -237,7 +237,7 @@ test("modela para ascendente y descendente con preparación, decisión y salida 
         "    para i = 0 hasta 2",
         "        escribir i",
         "    escribir \"entre ciclos\"",
-        "    para j = 2 bajando 0",
+        "    para j = 2 bajahasta 0",
         "        escribir j"
     ].join("\n");
     const first = new DiagramVisitor().build(
@@ -263,7 +263,7 @@ test("modela para ascendente y descendente con preparación, decisión y salida 
         preparations.map(node => node.label),
         [
             "Para i = 0 hasta 2",
-            "Para j = 2 bajando 0"
+            "Para j = 2 bajahasta 0"
         ]
     );
     assert.deepEqual(

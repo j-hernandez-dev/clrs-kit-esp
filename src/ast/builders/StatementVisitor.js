@@ -300,20 +300,37 @@ export class StatementVisitor {
                 conditionLocation
             );
 
+        const explicitStep =
+            expressions.length > 2;
+
+        const step =
+            explicitStep
+                ? this.expressionVisitor.visitExpression(
+                    expressions[2]
+                )
+                : ASTFactory.literal(
+                    NodeTypes.NUMBER_LITERAL,
+                    1,
+                    conditionLocation
+                );
+
+        const incrementLocation =
+            explicitStep
+                ? LocationHelper.from(
+                    expressions[2]
+                )
+                : conditionLocation;
+
         const increment =
             ASTFactory.assignment(
                 variable,
                 ASTFactory.binary(
                     arithmeticOperator,
                     variable,
-                    ASTFactory.literal(
-                        NodeTypes.NUMBER_LITERAL,
-                        1,
-                        conditionLocation
-                    ),
-                    conditionLocation
+                    step,
+                    incrementLocation
                 ),
-                conditionLocation
+                incrementLocation
             );
 
         const body =
@@ -332,7 +349,8 @@ export class StatementVisitor {
             condition,
             increment,
             body,
-            location
+            location,
+            explicitStep
         );
     }
 

@@ -134,7 +134,7 @@
         },
         {
           "name": "keyword.control.loop.direction.clrs",
-          "match": "\\b(hasta|bajando)\\b"
+          "match": "\\b(hasta|bajahasta|paso)\\b"
         },
         {
           "name": "keyword.control.io.clrs",

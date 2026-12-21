@@ -132,6 +132,15 @@ Como el resto de los testigos, este análisis supone que los índices de lectura
 
 El peor caso de la burbuja con bandera sigue sin determinarse. Acotar el número de pasadas exige demostrar que cada una fija un elemento, un argumento de corrección del ordenamiento que las regiones de orígenes no expresan.
 
+### Ciclos `para` con paso
+
+Como en CLRS (`by`), el lenguaje garantiza que el paso de un `para` es mayor que cero en cada vuelta: un literal inválido es un error semántico y un valor calculado inválido detiene el programa. [`LoopIterationAnalyzer.analyzeExplicitStep`](../../src/complex/iteration/LoopIterationAnalyzer.js) usa esa garantía:
+
+- **Paso que el ciclo no cambia.** `analyzeSymbolicStep` ([`LoopProgressionAnalysis.js`](../../src/complex/iteration/LoopProgressionAnalysis.js)) cuenta `max(0, ⌊(b − a)/k⌋ + 1)` vueltas aunque `k` sea simbólico: `paso k` da Θ(n k^-1 + 1) y, con el índice de un ciclo externo como paso, la suma armónica da Θ(n log n). El supuesto del informe explica que el índice avanza de `k` en `k`.
+- **Paso que depende del ciclo.** Si el paso usa la variable de control o algo que el cuerpo escribe, se analiza el `mientras` equivalente, cuyo cuerpo termina con el incremento: `paso i` duplica el índice y da Θ(log n). Un paso así nunca se resuelve con su valor de entrada (`variesDuringLoop`): con `k = 1` antes del ciclo y `k = k * 2` en el cuerpo, tratarlo como 1 afirmaría un Θ(n) falso.
+
+Con paso explícito, la variable del ciclo nunca cruza su valor inicial en la dirección contraria (`forVariableInterval`). Un paso constante sigue la ruta aditiva de siempre.
+
 ### Funciones de rango, valores de salida y medidas de segmento
 
 Cuando el análisis estructural no reconoce un ciclo `mientras`, [`RankingAnalysis.js`](../../src/complex/iteration/RankingAnalysis.js) busca una **función de rango**. Cada camino del cuerpo se ejecuta simbólicamente con intervalos de expresiones afines; `Piso` se aproxima con su error de redondeo. Las medidas candidatas salen de la guarda: la holgura de cada átomo afín (`b - a` para `a < b`, que vale al menos 1 mientras se cumple) y la suma de todas. Una medida acota las iteraciones si en todo camino que continúa:
@@ -469,7 +478,7 @@ No cuenta para la métrica y las mejoras no deben ajustarse a él. `npm run repo
 
 **Pruebas diferenciales** ([`RandomProgramDifferential.js`](../../test/support/RandomProgramDifferential.js)). Un generador con semilla escribe funciones `F(A[], x)` con las formas que aparecen en los cursos:
 
-- `para` ascendentes y descendentes, con límites que dependen del ciclo externo;
+- `para` ascendentes y descendentes, con límites que dependen del ciclo externo, y con `paso` si se pide `generateRandomProgram(semilla, { steps: true })`;
 - ciclos que dividen o duplican;
 - búsquedas con dos condiciones;
 - condiciones sobre los datos, salidas tempranas e intercambios.
