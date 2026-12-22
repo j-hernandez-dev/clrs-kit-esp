@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import {
     createVisualizationMessage, decodeVisualizationMessage, WebviewDirection, WebviewMode, WebviewProtocolError,
-    MAX_DIAGRAM_SVG_UNITS
+    MAX_DIAGRAM_SVG_UNITS, MAX_REPORT_PDF_UNITS
 } from "../src/api/shared/webview.js";
 import { createVSCodeWebviewPanel } from "../extension/adapters/VSCodeWebviewPanel.js";
 import { VSCodeDiagramHost, DiagramDocumentSession } from "../extension/adapters/VSCodeDiagramHost.js";
@@ -177,7 +177,8 @@ test("el bridge del informe sólo recibe mensajes del padre y nunca rebobina una
     const eventTarget = { parent, addEventListener(_type, listener) { receive = listener; }, removeEventListener() {} };
     const posted = [], reports = [];
     const bridge = new ComplexityReportBridge({ eventTarget, acquireVsCodeApi: () => ({ postMessage: message => posted.push(message) }) });
-    const disconnect = bridge.connect(message => reports.push(message.report));
+    const received = [];
+    const disconnect = bridge.connect(message => message.report ? reports.push(message.report) : received.push(message));
     const report = version => emit({ type: "complexity-report", documentVersion: version, selectedFunctionId: null,
         report: { kind: "complexity-report", document: { version }, functions: [] } }, REPORT);
     assert.equal(bridge.navigate(location(1)), false);
@@ -188,6 +189,20 @@ test("el bridge del informe sólo recibe mensajes del padre y nunca rebobina una
     assert.deepEqual(reports.map(item => item.document.version), [3]);
     assert.equal(bridge.navigate(location(2)), true);
     assert.equal(posted.at(-1).payload.documentVersion, 3);
+
+    const ticket = { requestId: "pdf-1", documentVersion: 3 };
+    receive({ source: parent, isTrusted: true, data: emit({ type: "export-pdf", ...ticket, functionId: "TF", source: null,
+        product: { name: "CLRS", version: "1.0.0" } }, REPORT) });
+    assert.equal(received[0].functionId, "TF");
+    assert.equal(bridge.requestPdf("TF"), true, "Pedir un PDF no retira el informe publicado.");
+    assert.deepEqual(posted.at(-1).payload, { functionId: "TF", documentVersion: 3 });
+    for (const [pdf, type, payload] of [
+        ["JVBERg==", "pdf", { ...ticket, pdf: "JVBERg==" }], [null, "pdf-error", ticket],
+        ["A".repeat(MAX_REPORT_PDF_UNITS + 1), "pdf-error", ticket]
+    ]) {
+        assert.equal(bridge.answerPdf(received[0], pdf), true);
+        assert.deepEqual([posted.at(-1).type, posted.at(-1).payload], [type, payload]);
+    }
     disconnect();
 });
 

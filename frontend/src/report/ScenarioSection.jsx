@@ -2,19 +2,22 @@ import Formula from "./Formula.jsx";
 import InterproceduralTrace from "./InterproceduralTrace.jsx";
 import AsymptoticGrowthChart from "./AsymptoticGrowthChart.jsx";
 import Icon from "../icons/Icon.jsx";
-
-const SCENARIO_LABELS = {
-    best: "Mejor caso",
-    worst: "Peor caso"
-};
+import {
+    boundKindLabel,
+    boundOriginLabel,
+    confidenceLabel,
+    proofEvidence as readProofEvidence,
+    proofStatusLabel,
+    recurrenceLabel,
+    SCENARIO_LABELS,
+    statusLabel
+} from "./ReportLabels.js";
 
 export default function ScenarioSection({
     scenario,
     onNavigate
 }) {
-    const proofEvidence = scenario.conclusion?.proof?.evidence.filter(
-        line => !scenario.recurrence?.evidence.includes(line)
-    ) ?? [];
+    const proofEvidence = readProofEvidence(scenario);
 
     return (
         <section
@@ -142,11 +145,7 @@ export default function ScenarioSection({
                             Resolución de la recurrencia
                         </span>
                         <small>
-                            {scenario.recurrence.status === "unsupported"
-                                ? "no resuelta"
-                                : scenario.recurrence.tight
-                                    ? "ajustada"
-                                    : "cota superior"}
+                            {recurrenceLabel(scenario.recurrence)}
                         </small>
                     </summary>
                     <div className="scenario-meta">
@@ -351,10 +350,7 @@ function BoundSide({ label, side }) {
             />
             {side.from != null && (
                 <small>
-                    {side.from === "worst"
-                        ? "(del peor caso)"
-                        : "(del mejor caso)"}
-                    {side.conditions.length > 0 && " si: " + side.conditions.join("; ")}
+                    {boundOriginLabel(side)}
                 </small>
             )}
         </span>
@@ -390,58 +386,4 @@ export function ResultBadge({ conclusion }) {
                 "No determinado"}
         </span>
     );
-}
-
-export function statusLabel(status) {
-    switch (status) {
-        case "known":
-            return "Resultado disponible";
-        case "conditional":
-            return "Bajo condiciones";
-        case "partial":
-            return "Parcial";
-        default:
-            return "No determinado";
-    }
-}
-
-function proofStatusLabel(status) {
-    switch (status) {
-        case "verified":
-            return "demostrado";
-        case "conditional":
-            return "condicionado";
-        case "partial":
-            return "parcial";
-        default:
-            return "sin demostrar";
-    }
-}
-
-function confidenceLabel(confidence) {
-    switch (confidence) {
-        case "exact":
-            return "ajustada";
-        case "upper-bound":
-            return "cota superior";
-        case "lower-bound":
-            return "cota inferior";
-        case "syntactic-bound":
-            return "cota estructural";
-        default:
-            return "no concluyente";
-    }
-}
-
-function boundKindLabel(boundKind) {
-    switch (boundKind) {
-        case "tight":
-            return "superior e inferior";
-        case "upper":
-            return "s\u00f3lo superior";
-        case "lower":
-            return "s\u00f3lo inferior";
-        default:
-            return "no determinado";
-    }
 }

@@ -16,6 +16,7 @@ import {
 
 import {
     createAsymptoticGrowthProfile,
+    formatGrowthTime,
     growthColor
 } from "./AsymptoticGrowthProfile.js";
 
@@ -189,7 +190,7 @@ function createChart(canvas, profile) {
                             return `Tamaño de entrada: ${items[0].parsed.x}`;
                         },
                         label(context) {
-                            return `Tiempo de ejecución: ${formatTime(context.parsed.y)}`;
+                            return `Tiempo de ejecución: ${formatGrowthTime(context.parsed.y)}`;
                         }
                     }
                 }
@@ -270,14 +271,4 @@ function themeChannels(canvas, color) {
 function cssColor(styles, name, fallback) {
     return styles.getPropertyValue(name)
         .trim() || fallback;
-}
-
-function formatTime(value) {
-    return new Intl.NumberFormat("es-MX", {
-        maximumFractionDigits: 2,
-        notation:
-            Math.abs(value) >= 1_000_000
-                ? "compact"
-                : "standard"
-    }).format(value);
 }

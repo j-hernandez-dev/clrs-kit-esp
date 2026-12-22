@@ -180,10 +180,27 @@ body {
 }
 
 /*
+ * Las etiquetas son código: llevan la fuente que el usuario eligió en el
+ * editor, con su tamaño y grosor. La CSP no aplica la hoja que Mermaid
+ * incrusta en el SVG, así que su tipografía se fija aquí. Estas reglas
+ * alcanzan también al SVG provisional donde Mermaid mide cada etiqueta: si
+ * midiera con otra fuente u otros márgenes, las figuras no se ajustarían.
+ */
+svg[id^="diagram-"] {
+    font:
+        var(--ui-code-font-weight) var(--ui-code-font-size)/1.5
+        var(--ui-code-font);
+}
+
+svg[id^="diagram-"] foreignObject p {
+    margin: 0;
+}
+
+/*
  * Mermaid aplica dos unidades de padding a procesos y una al resto de las
  * figuras CLRS. Estas alturas mínimas compensan esa diferencia durante el
- * cálculo nativo del layout: todas las figuras de instrucción parten de
- * 36 px de alto, crecen con su contenido y conservan anclajes correctos.
+ * cálculo nativo del layout: todas las figuras de instrucción de una línea
+ * miden lo mismo, crecen con su contenido y conservan anclajes correctos.
  * Los rombos usan el padding global reducido y los pequeños nodos de fusión
  * mantienen su geometría específica.
  */
@@ -208,7 +225,7 @@ svg
 
 svg .node-process
     .nodeLabel {
-    min-height: 20px;
+    min-height: 1.5em;
 }
 
 svg
@@ -221,7 +238,7 @@ svg
         .node-write
     )
     .nodeLabel {
-    min-height: 28px;
+    min-height: calc(1.5em + 8px);
 }
 
 /*
@@ -1417,11 +1434,13 @@ svg
     outline: none;
     color: var(--ui-field-foreground);
     background: var(--ui-field-background);
-    font: 13px/18px var(--ui-code-font);
+    font:
+        var(--ui-code-font-weight) var(--ui-code-font-size)/1.4
+        var(--ui-code-font);
 }
 
 .diagram-node-editor-field textarea {
-    min-height: 62px;
+    min-height: calc(3 * 1.4em + 8px);
     resize: vertical;
 }
 

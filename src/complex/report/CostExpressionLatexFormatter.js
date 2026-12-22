@@ -127,7 +127,8 @@ function identifier(value) {
         return text;
     }
 
-    return `\\mathrm{${escapeText(text)}}`;
+    // En modo matemático un espacio sin escapar no se dibuja.
+    return `\\mathrm{${escapeText(text).replaceAll(" ", "\\ ")}}`;
 }
 
 function escapeText(value) {

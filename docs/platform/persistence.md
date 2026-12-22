@@ -2,7 +2,7 @@
 
 ## Persistencia y versiones de datos
 
-CLRS Kit no guarda datos propios en el perfil de VS Code: no usa `ExtensionContext.globalState`, `workspaceState` ni `SecretStorage`. Lo que persiste son archivos del usuario, que el usuario elige y guarda: programas `.clrs`, suites `*.clrs-tests.json`, proyectos JavaScript exportados, diagramas SVG y, si se solicita, las instrucciones personales de Copilot CLI.
+CLRS Kit no guarda datos propios en el perfil de VS Code: no usa `ExtensionContext.globalState`, `workspaceState` ni `SecretStorage`. Lo que persiste son archivos del usuario, que el usuario elige y guarda: programas `.clrs`, suites `*.clrs-tests.json`, proyectos JavaScript exportados, diagramas SVG, informes PDF y, si se solicita, las instrucciones personales de Copilot CLI.
 
 ### Datos de BROKER.95 en versiones anteriores
 

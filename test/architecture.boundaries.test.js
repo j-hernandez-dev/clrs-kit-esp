@@ -29,9 +29,11 @@ test("acepta APIs nombradas, dependencias del área, paquetes aprobados y recurs
             'import "react/jsx-runtime";',
             'import "katex/dist/katex.min.css";',
             'import "./style.css";',
+            'import icon from "./icon.png?inline";',
             'void import(`./Lazy.mjs`);'
         ].join("\n"),
         "frontend/src/Lazy.mjs": "export const view = <span />;",
+        "frontend/src/icon.png": "",
         "frontend/src/style.css": ""
     });
     assert.deepEqual(violations, []);
@@ -202,13 +204,13 @@ test("el emisor no puede escribir ni lanzar procesos, directa o indirectamente",
 test("falla si una importación se pierde del grafo, incluso cuando el archivo existe pero Git lo ignora", async t => {
     const { graph, violations } = await scenario(t, {
         ".gitignore": "/frontend/src/Untracked.js\n",
-        "frontend/src/main.jsx": 'import "./Untracked"; import "./DoesNotExist.js"; import "../../helper.mjs";',
+        "frontend/src/main.jsx": 'import "./Untracked"; import "./DoesNotExist.js"; import "../../helper.mjs"; import "./missing.png?inline";',
         "frontend/src/Untracked.js": "export {};",
         "helper.mjs": "export {};"
     });
     assert.deepEqual(graph.modules.find(m => m.file === "frontend/src/main.jsx").references.map(ref => ref.category),
-        ["outside-graph", "unresolved", "outside-graph"]);
-    assert.equal(violations.filter(v => v.rule === "untracked-import").length, 3);
+        ["outside-graph", "unresolved", "outside-graph", "unresolved"]);
+    assert.equal(violations.filter(v => v.rule === "untracked-import").length, 4);
 });
 
 test("detecta ciclos entre módulos y autoimportaciones, también mediante referencias literales diferidas", async t => {

@@ -7,6 +7,8 @@ import {
 import {
     VSCodeComplexityReportHost
 } from "../extension/adapters/VSCodeComplexityReportHost.js";
+import { createWorkspaceCapabilities } from "../extension/security/WorkspaceCapabilities.js";
+import { trustedTestCapabilities } from "./support/trusted-workspace.js";
 
 test("el panel comparte el snapshot documental y conserva su versión exacta", () => {
     const fixture = createFixture();
@@ -205,7 +207,117 @@ test("el host revela el informe en su grupo actual", () => {
     );
 });
 
-function createFixture(analysisOverrides) {
+const PDF = Buffer.from("%PDF-1.7\n1 0 obj\n<< >>\nendobj\n%%EOF\n", "latin1");
+const FUNCTIONS = [{ id: "TF", name: "F", location: { startLine: 2, startColumn: 1, endLine: 4, endColumn: 1 } }];
+
+function analyzeSource(document) {
+    return {
+        version: document.version,
+        sourceCode: "// F\nF(n)\n    retornar n\nG()\n    F(1)\n",
+        getCostAnalysisResult: () => ({ ok: true, value: {} })
+    };
+}
+
+test("exporta el PDF de una función con su código y lo guarda una sola vez", async () => {
+    const fixture = createFixture({ analyzeDocument: analyzeSource }, { functions: FUNCTIONS });
+    const { controller, panel, messages, saved } = fixture;
+    const ask = functionId => controller.handlePanelMessage({ type: "request-export-pdf", functionId, documentVersion: 3 }, panel);
+    controller.openReport({ extensionUri: {} });
+
+    assert.equal((await ask("TOtra")).value.ignored, true);
+    assert.equal((await ask("TF")).value.requested, true);
+    const request = messages.at(-1);
+    assert.deepEqual({ ...request, requestId: null }, {
+        type: "export-pdf",
+        requestId: null,
+        documentVersion: 3,
+        functionId: "TF",
+        source: {
+            startLine: 2,
+            lines: [
+                [{ text: "F", kind: "function" }, { text: "(n)", kind: "plain" }],
+                [{ text: "    ", kind: "plain" }, { text: "retornar", kind: "keyword" }, { text: " n", kind: "plain" }]
+            ]
+        },
+        product: { name: "CLRS Kit", version: "9.9.9" }
+    });
+    assert.equal((await ask("TF")).value.requested, false, "Ya hay una exportación en curso.");
+
+    const answer = { type: "pdf", requestId: request.requestId, documentVersion: 3, pdf: PDF.toString("base64") };
+    assert.equal((await controller.handlePanelMessage({ ...answer, requestId: "otra" }, panel)).value.ignored, true);
+    // Editar el programa mientras se genera no descarta lo que ya se pidió.
+    fixture.rawDocument.version = 4;
+    assert.equal((await controller.handlePanelMessage(answer, panel)).value.saved, true);
+    assert.deepEqual(saved.map(item => [item.pdf.equals(PDF), item.functionName, item.document]), [[true, "F", fixture.document]]);
+    assert.equal(saved[0].isCurrent(), true);
+    assert.deepEqual(fixture.notices, ["Informe exportado correctamente."]);
+    assert.equal((await controller.handlePanelMessage(answer, panel)).value.ignored, true);
+    assert.equal(saved.length, 1);
+    controller.dispose();
+    assert.equal(saved[0].isCurrent(), false);
+});
+
+test("no escribe un PDF inválido, fallido o pedido en un área restringida", async () => {
+    const fixture = createFixture({ analyzeDocument: analyzeSource }, { functions: FUNCTIONS });
+    const { controller, panel, messages, saved } = fixture;
+    controller.openReport({ extensionUri: {} });
+    const answer = async message => {
+        await controller.handlePanelMessage({ type: "request-export-pdf", functionId: "TF", documentVersion: 3 }, panel);
+        return controller.handlePanelMessage({ requestId: messages.at(-1).requestId, documentVersion: 3, ...message }, panel);
+    };
+    const encoded = text => Buffer.from(text, "latin1").toString("base64");
+
+    for (const message of [
+        { type: "pdf-error" },
+        { type: "pdf", pdf: "no es base64" },
+        { type: "pdf", pdf: encoded("<html></html>") },
+        { type: "pdf", pdf: encoded("%PDF-1.7\n<< /OpenAction 1 0 R >>\n%%EOF\n") }
+    ]) {
+        assert.equal((await answer(message)).ok, false);
+    }
+    assert.equal(fixture.presented.length, 4);
+
+    const restricted = createFixture({ analyzeDocument: analyzeSource }, {
+        functions: FUNCTIONS, capabilities: createWorkspaceCapabilities({ isTrusted: false })
+    });
+    restricted.controller.openReport({ extensionUri: {} });
+    const denied = await restricted.controller.handlePanelMessage(
+        { type: "request-export-pdf", functionId: "TF", documentVersion: 3 }, restricted.panel
+    );
+    assert.equal(denied.errors[0].code, "CLRS_WORKSPACE_TRUST_REQUIRED");
+    assert.deepEqual(restricted.messages.map(message => message.type), ["complexity-report"]);
+    assert.deepEqual([...saved, ...restricted.saved], []);
+});
+
+test("el host propone el PDF junto al programa y vuelve a comprobar el panel antes de escribir", async () => {
+    const written = [];
+    const dialogs = [];
+    let answer = "/w/elegido.pdf";
+    const vscode = {
+        Uri: { joinPath: (base, ...parts) => [base.path ?? base, ...parts].join("/") },
+        window: { async showSaveDialog(options) { dialogs.push(options); return answer; } },
+        workspace: { fs: { async writeFile(...args) { written.push(args); } } }
+    };
+    const host = new VSCodeComplexityReportHost(vscode, () => "", {
+        complexityReportViewType: "report", complexityReportTitlePrefix: "Informe", capabilities: trustedTestCapabilities
+    });
+    const document = { fileName: "orden.clrs", document: { uri: { scheme: "file", path: "/w/orden.clrs" } } };
+    const save = options => host.savePdf(PDF, { document, functionName: "MERGE_SORT", ...options });
+
+    assert.equal(await save(), true);
+    assert.equal(dialogs[0].defaultUri, "/w/orden.clrs/../orden-MERGE_SORT-complejidad.pdf");
+    assert.deepEqual(dialogs[0].filters, { PDF: ["pdf"] });
+    assert.deepEqual(written, [["/w/elegido.pdf", PDF]]);
+    assert.equal(await save({ isCurrent: () => false }), false);
+    answer = undefined;
+    assert.equal(await save(), false);
+    assert.equal(written.length, 1);
+});
+
+function createFixture(analysisOverrides, { functions = [], capabilities = trustedTestCapabilities } = {}) {
+    const presented = [];
+    const notices = [];
+    const saved = [];
     const messages = [];
     const analysisRequests = [];
     const buildMetadata = [];
@@ -216,7 +328,7 @@ function createFixture(analysisOverrides) {
         document: {
             version: 3
         },
-        functions: []
+        functions
     });
     const rawDocument = {
         version: 3,
@@ -291,11 +403,22 @@ function createFixture(analysisOverrides) {
                 ) {
                     navigated.push(location);
                     return true;
+                },
+                async savePdf(pdf, target) {
+                    saved.push({ pdf, ...target });
+                    return true;
                 }
             },
             presenter: {
-                present() {}
+                present(result) {
+                    presented.push(result);
+                },
+                info(message) {
+                    notices.push(message);
+                }
             },
+            capabilities,
+            product: { name: "CLRS Kit", version: "9.9.9" },
             documentAnalysisService: {
                 analyzeDocument(request) {
                     analysisRequests.push(
@@ -343,6 +466,9 @@ function createFixture(analysisOverrides) {
         analysisRequests,
         buildMetadata,
         navigated,
+        presented,
+        notices,
+        saved,
         loggedErrors,
         setActiveDocument(value) {
             activeDocument = value;

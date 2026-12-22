@@ -38,7 +38,10 @@ export function setExportSource(source) {
                             ?.fontFamily ?? null,
                     fontSize:
                         source.presentation
-                            ?.fontSize ?? null
+                            ?.fontSize ?? null,
+                    fontWeight:
+                        source.presentation
+                            ?.fontWeight ?? null
                 }
             }
             : null;
@@ -57,7 +60,8 @@ export function capturePreviewSvg(
 ) {
 
     const source =
-        svgElement?.outerHTML ?? null;
+        markWrappedLines(svgElement)
+            ?.outerHTML ?? null;
 
     if (!source) {
         return null;
@@ -105,6 +109,95 @@ export function capturePreviewSvg(
         standaloneOpeningTag +
         source.slice(openingTag.length)
     );
+
+}
+
+/**
+ * El navegador reparte las etiquetas largas en líneas; el texto SVG nativo no
+ * lo hace. Devuelve una copia donde cada salto automático es un `<br>`.
+ */
+function markWrappedLines(svgElement) {
+
+    const document =
+        svgElement?.ownerDocument;
+
+    if (
+        !document?.createRange ||
+        !svgElement.cloneNode
+    ) {
+        return svgElement;
+    }
+
+    const labels = svgElement
+        .querySelectorAll("foreignObject");
+    const copy = svgElement.cloneNode(true);
+    const copies = copy
+        .querySelectorAll("foreignObject");
+
+    labels.forEach((label, index) => {
+        const texts = readTextNodes(label);
+        const targets =
+            readTextNodes(copies[index]);
+
+        texts.forEach((text, position) => {
+            const starts =
+                readWrappedLineStarts(text);
+            const target = targets[position];
+
+            // De la última a la primera: las posiciones anteriores no cambian.
+            for (const start of starts.reverse()) {
+                target.splitText(start)
+                    .before(document.createElement("br"));
+            }
+        });
+    });
+
+    return copy;
+
+}
+
+function readTextNodes(element) {
+
+    return [...element.childNodes].flatMap(node =>
+        node.nodeType === 3
+            ? [node]
+            : readTextNodes(node)
+    );
+
+}
+
+/** Posiciones del texto donde empieza una línea por falta de espacio. */
+function readWrappedLineStarts(text) {
+
+    const range =
+        text.ownerDocument.createRange();
+
+    range.selectNodeContents(text);
+
+    if (range.getClientRects().length < 2) {
+        return [];
+    }
+
+    const starts = [];
+    let bottom = null;
+
+    for (let index = 0; index < text.length; index += 1) {
+        range.setStart(text, index);
+        range.setEnd(text, index + 1);
+        const box = range.getClientRects()[0];
+
+        if (!box || box.width === 0) {
+            continue;
+        }
+
+        if (bottom != null && box.top >= bottom - 1) {
+            starts.push(index);
+        }
+
+        bottom = box.bottom;
+    }
+
+    return starts;
 
 }
 
@@ -444,7 +537,9 @@ function createExportLabelStyles(
         // de etiqueta. El texto SVG nativo debe neutralizar explícitamente
         // esa herencia; de otro modo cada glifo se dibuja con un contorno de
         // 2 px y parece una tipografía distinta o dañada.
-        "font-weight:400;stroke:none;" +
+        `font-weight:${normalizeFontWeight(
+            presentation?.fontWeight
+        )};stroke:none;` +
         "stroke-width:0;paint-order:normal;fill:" +
         `${edgeText};}` +
         ".clrs-export-label-background{" +
@@ -550,6 +645,18 @@ function normalizeFontSize(value) {
         size <= 72
         ? size
         : 16;
+
+}
+
+function normalizeFontWeight(value) {
+
+    const weight = Number(value);
+
+    return Number.isInteger(weight) &&
+        weight >= 100 &&
+        weight <= 900
+        ? weight
+        : 400;
 
 }
 

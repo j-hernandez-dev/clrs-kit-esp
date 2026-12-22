@@ -261,6 +261,10 @@ function readDiagramPresentation(
         fontSize:
             labelStyle?.fontSize ||
             svgStyle?.fontSize ||
+            null,
+        fontWeight:
+            labelStyle?.fontWeight ||
+            svgStyle?.fontWeight ||
             null
     };
 

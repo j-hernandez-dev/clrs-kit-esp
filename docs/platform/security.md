@@ -39,6 +39,11 @@ scripts, eventos, imágenes, DTD, instrucciones de procesamiento ni CSS que
 cargue recursos. La captura conserva la geometría previa al zoom y convierte
 las etiquetas HTML a texto SVG autónomo.
 
+El PDF del informe se escribe con un generador propio, sin dependencias ni
+conexiones. [ReportPdf](../../extension/security/ReportPdf.js) comprueba en el
+Host la codificación, el tamaño, el encabezado y el cierre del archivo, y
+rechaza los nombres de acciones, scripts, formularios y adjuntos.
+
 ### Protocolo
 
 El [contrato Host ↔ Webviews](../webviews/frontend.md#protocolo-y-sesión)
@@ -47,7 +52,8 @@ vincula acciones al panel real, documento y revisión. El adaptador limita a
 solicitudes concurrentes por panel documental. La validación acota profundidad,
 elementos y texto sin volver a serializar datos no confiables. Los mensajes
 documentales tienen 96 Ki unidades de texto de presupuesto normal para
-peticiones, con límites explícitos de 512 Ki para fuente y 8 Mi para SVG. Los
+peticiones, con límites explícitos de 512 Ki para fuente, 8 Mi para SVG y
+16 Mi para el PDF en base64. Los
 presupuestos se aplican después de que VS Code deserializa el mensaje y no
 convierten al webview en un origen de confianza.
 

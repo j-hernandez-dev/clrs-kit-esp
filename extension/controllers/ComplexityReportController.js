@@ -1,10 +1,16 @@
+import { randomUUID } from "node:crypto";
+
 import {
     ApplicationError,
     applicationFailure,
     applicationSuccess,
     requirePort
 } from "../../src/api/shared/application.js";
-import { isDocumentAnalysisCancelled } from "../../src/api/host/language.js";
+import { highlightFunctionSource, isDocumentAnalysisCancelled } from "../../src/api/host/language.js";
+import { decodeReportPdf } from "../security/ReportPdf.js";
+import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
+
+const PDF_EXPORT_TIMEOUT_MS = 60_000;
 
 export class ComplexityReportController {
 
@@ -17,14 +23,22 @@ export class ComplexityReportController {
                 "createPanel",
                 "onDocumentChange",
                 "schedule",
-                "revealLocation"
+                "revealLocation",
+                "savePdf"
             ]
         );
         this.presenter = requirePort(
             options.presenter,
             "notificationPresenter",
-            ["present"]
+            ["present", "info"]
         );
+        this.capabilities = requirePort(
+            options.capabilities,
+            "workspaceCapabilities",
+            ["check", "require"]
+        );
+        // Nombre y versión de la extensión, para el encabezado del PDF.
+        this.product = options.product;
         this.documentAnalysisService =
             requirePort(
                 options.documentAnalysisService,
@@ -56,6 +70,8 @@ export class ComplexityReportController {
         this.pendingAnalysis = null;
         this.selectedFunctionId = null;
         this.publishedReport = null;
+        this.exportTicket = null;
+        this.savingPdf = false;
         this.webviewOpenedAt = null;
     }
 
@@ -217,7 +233,8 @@ export class ComplexityReportController {
                     documentVersion: requestedVersion
                 });
                 if (posted === false) { return postError(new Error("El informe supera los límites de la vista.")); }
-                this.publishedReport = { documentVersion: requestedVersion, functionIds: new Set(report.functions.map(item => item.id)) };
+                this.publishedReport = { documentVersion: requestedVersion, snapshot,
+                    functions: new Map(report.functions.map(item => [item.id, item])) };
                 return posted;
             } catch (error) {
                 return fail(error);
@@ -255,13 +272,15 @@ export class ComplexityReportController {
             });
         }
 
+        if (message?.type === "pdf" || message?.type === "pdf-error") { return this.finishPdfExport(message, panel, document); }
+
         if (this.publishedReport == null || message?.documentVersion !== (document.version ?? null) ||
             message?.documentVersion !== this.publishedReport.documentVersion) {
             return applicationSuccess({ ignored: true, reason: "stale-document" });
         }
 
         if (message?.type === "select-function") {
-            if (!this.publishedReport.functionIds.has(message.functionId)) { return applicationSuccess({ ignored: true }); }
+            if (!this.publishedReport.functions.has(message.functionId)) { return applicationSuccess({ ignored: true }); }
             this.selectedFunctionId = message.functionId;
 
             return applicationSuccess({
@@ -269,6 +288,8 @@ export class ComplexityReportController {
                     this.selectedFunctionId
             });
         }
+
+        if (message?.type === "request-export-pdf") { return this.exportPdf(message.functionId, panel, document); }
 
         if (message?.type === "navigate") {
             try {
@@ -280,6 +301,72 @@ export class ComplexityReportController {
         return applicationSuccess({
             ignored: true
         });
+    }
+
+    /**
+     * Pide a la vista el PDF de una función. El Host aporta lo que la vista no
+     * tiene: el código de la función y los datos de la extensión.
+     */
+    async exportPdf(functionId, panel, document) {
+        const denied = this.capabilities.check(WorkspaceCapability.WRITE_FILES);
+        if (denied) { return this.presentFailure(denied); }
+
+        const report = this.publishedReport;
+        const item = report.functions.get(functionId);
+        if (!item) { return applicationSuccess({ ignored: true }); }
+        if (this.savingPdf || (this.exportTicket && this.exportTicket.expiresAt > Date.now())) {
+            return applicationSuccess({ requested: false });
+        }
+
+        const ticket = {
+            panel, document, item, documentVersion: report.documentVersion, requestId: randomUUID(),
+            expiresAt: Date.now() + PDF_EXPORT_TIMEOUT_MS
+        };
+        this.exportTicket = ticket;
+        let posted = false;
+        try {
+            posted = await panel.postMessage({
+                type: "export-pdf",
+                requestId: ticket.requestId,
+                documentVersion: ticket.documentVersion,
+                functionId,
+                source: functionSource(report.snapshot, item.location),
+                product: this.product
+            });
+        } catch (error) {
+            if (this.exportTicket === ticket) { this.exportTicket = null; }
+            return this.presentFailure(error);
+        }
+        if (posted === false && this.exportTicket === ticket) { this.exportTicket = null; }
+
+        return applicationSuccess({ requested: posted !== false });
+    }
+
+    async finishPdfExport(message, panel, document) {
+        const ticket = this.exportTicket;
+        if (!ticket || ticket.panel !== panel || ticket.document !== document || message.requestId !== ticket.requestId ||
+            message.documentVersion !== ticket.documentVersion) { return applicationSuccess({ ignored: true }); }
+        this.exportTicket = null;
+        // El PDF describe la revisión que se pidió: una edición posterior no lo invalida.
+        const isCurrent = () => this.panel === panel && this.document === document;
+        if (ticket.expiresAt <= Date.now() || !isCurrent()) { return applicationSuccess({ ignored: true }); }
+        if (message.type === "pdf-error") {
+            return this.presentFailure(ApplicationError.invalidRequest("No se pudo generar el PDF del informe."));
+        }
+
+        try {
+            this.capabilities.require(WorkspaceCapability.WRITE_FILES);
+            const pdf = decodeReportPdf(message.pdf);
+            this.savingPdf = true;
+            const saved = await this.host.savePdf(pdf, { document, functionName: ticket.item.name, isCurrent });
+            if (saved) { this.presenter.info("Informe exportado correctamente."); }
+
+            return applicationSuccess({ saved });
+        } catch (error) {
+            return this.presentFailure(error);
+        } finally {
+            this.savingPdf = false;
+        }
     }
 
     recordWebviewReady() {
@@ -319,6 +406,7 @@ export class ComplexityReportController {
 
     disposeResources() {
         this.publishedReport = null;
+        this.exportTicket = null;
         this.cancelPendingAnalysis();
         this.pendingUpdate?.dispose?.();
         this.pendingUpdate = null;
@@ -337,6 +425,13 @@ export class ComplexityReportController {
         this.presenter.present(result);
         return result;
     }
+}
+
+/** Código de la función en la revisión analizada, también si está en un archivo incluido. */
+function functionSource(snapshot, location) {
+    const sourceCode = snapshot.linked?.unit(location?.sourceId)?.sourceCode ?? snapshot.sourceCode;
+
+    return highlightFunctionSource(sourceCode, location);
 }
 
 function presentableError(error) {

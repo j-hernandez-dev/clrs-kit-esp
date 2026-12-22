@@ -46,6 +46,12 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - Added the **Mostrar/ocultar indicaciones (Inlay Hints)** command, which shows or hides the parameter names in calls. They are visible by default.
 - **Breaking change (3.0.0):** the **Exportar diagrama de flujo SVG** command (`CLRS.exportSVG`) is removed. Use the export button in the flow diagram toolbar.
 - **Generar código JavaScript** produces a single JavaScript file for the whole program, with no absolute paths in it.
+- The complexity report exports each function as a PDF with the new **PDF** button. The document has a page header with the extension icon and name and the file name, the asymptotic notation and growth chart of each case, the highlighted source of the function, and every section of the report broken down. Its text can be selected and searched. In a restricted workspace, exporting requires trust.
+- The **Ir al código fuente** button of the complexity report is now **Ir**.
+- Fixed long names, titles, badges and formulas spilling out of their panels and controls in the complexity report. The function selector cuts a long signature with an ellipsis, and in a narrow editor group the report uses its whole width.
+- The figures and edit fields of the flow diagram use the font family, size and weight set for the code editor, and each figure is sized for that font. Figures used to be measured with a different font, which left them too wide or too narrow.
+- Fixed exported SVG diagrams drawing a long label on a single line that spilled out of its figure.
+- Fixed formulas in the complexity report that showed names of several words, such as `dato de longitud`, without spaces.
 
 ## [2.2.0] - 2026-12-19
 

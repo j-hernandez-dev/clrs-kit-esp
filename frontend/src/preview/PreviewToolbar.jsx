@@ -7,6 +7,7 @@ import {
 import {
     CONNECTION_STYLES
 } from "../config/ConnectionStyles.js";
+import Select from "../controls/Select.jsx";
 import Icon from "../icons/Icon.jsx";
 
 export default function PreviewToolbar({
@@ -153,26 +154,17 @@ export default function PreviewToolbar({
                 ))}
             </select>
 
-            <select
-                className="ui-select toolbar-select toolbar-scope-select"
+            <Select
+                className="toolbar-select toolbar-scope-select"
                 value={scopeId}
+                options={scopes.map(scope => ({
+                    value: scope.id,
+                    label: scope.label
+                }))}
                 aria-label="Flujo visible"
                 title="Mostrar el diagrama completo o aislar un flujo"
-                onChange={event =>
-                    onScopeChange(
-                        event.target.value
-                    )
-                }
-            >
-                {scopes.map(scope => (
-                    <option
-                        key={scope.id}
-                        value={scope.id}
-                    >
-                        {scope.label}
-                    </option>
-                ))}
-            </select>
+                onChange={onScopeChange}
+            />
 
             <div className="toolbar-search">
                 <input

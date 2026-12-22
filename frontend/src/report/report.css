@@ -32,6 +32,15 @@ html[data-webview-mode="complexity-report"] * {
     grid-template-rows: minmax(0, 1fr);
     width: 100%;
     height: 100%;
+    /*
+     * Los nombres, firmas y órdenes pueden ser más largos que su panel. Se
+     * parten ahí donde haga falta; las fórmulas se desplazan en su recuadro.
+     */
+    overflow-wrap: anywhere;
+}
+
+.complexity-report-app .katex {
+    overflow-wrap: normal;
 }
 
 /* Lateral: como el índice del editor de configuración. */
@@ -57,6 +66,7 @@ html[data-webview-mode="complexity-report"] * {
 }
 
 .report-brand > div {
+    min-width: 0;
     display: flex;
     flex-direction: column;
 }
@@ -76,6 +86,7 @@ html[data-webview-mode="complexity-report"] * {
 }
 
 .brand-mark {
+    flex: 0 0 auto;
     display: grid;
     place-items: center;
     width: 32px;
@@ -95,6 +106,7 @@ html[data-webview-mode="complexity-report"] * {
 }
 
 .function-sidebar select {
+    min-width: 0;
     width: calc(100% - 16px);
     margin: 0 8px 10px;
     flex: 0 0 auto;
@@ -111,37 +123,42 @@ html[data-webview-mode="complexity-report"] * {
 .function-list button {
     display: flex;
     flex: 0 0 auto;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    flex-direction: column;
     width: 100%;
-    min-height: 24px;
-    padding: 2px 8px;
+    min-width: 0;
+    padding: 4px 8px;
     border: 0;
     border-radius: var(--ui-radius-small);
     color: inherit;
     background: transparent;
     cursor: pointer;
-    font: 13px/20px var(--ui-font);
+    font: 13px/18px var(--ui-font);
     text-align: left;
 }
 
-.function-list button > span:first-child {
+/* El nombre ocupa toda la línea; debajo van el estado y el archivo. */
+.function-list .function-name,
+.function-list .function-file {
+    display: block;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.function-list .function-detail {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
 }
 
 /* Archivo incluido donde está la función. */
 .function-list .function-file {
     flex: 1;
-    min-width: 0;
-    overflow: hidden;
     color: var(--ui-muted);
-    font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: 11px;
+    text-align: right;
 }
 
 .function-header .function-file {
@@ -221,6 +238,7 @@ html[data-webview-mode="complexity-report"] * {
 }
 
 .report-toolbar > div {
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -238,6 +256,10 @@ html[data-webview-mode="complexity-report"] * {
     justify-content: space-between;
     gap: 24px;
     margin-bottom: 20px;
+}
+
+.function-header > div:first-child {
+    min-width: 0;
 }
 
 .function-header h1 {
@@ -261,6 +283,15 @@ html[data-webview-mode="complexity-report"] * {
     gap: 10px;
 }
 
+.function-buttons {
+    display: flex;
+    gap: 6px;
+}
+
+.function-buttons .ui-button {
+    min-width: 48px;
+}
+
 .eyebrow {
     color: var(--ui-muted);
     font-size: 12px;
@@ -271,9 +302,10 @@ html[data-webview-mode="complexity-report"] * {
 .result-badge,
 .trace-result {
     display: inline-flex;
-    flex: 0 0 auto;
+    flex: 0 1 auto;
     align-items: center;
     width: fit-content;
+    max-width: 100%;
     padding: 1px 6px;
     border: 1px solid currentColor;
     border-radius: var(--ui-radius-small);
@@ -281,6 +313,11 @@ html[data-webview-mode="complexity-report"] * {
     background: color-mix(in srgb, currentColor 10%, transparent);
     font-size: 11px;
     line-height: 16px;
+}
+
+.status-badge,
+.result-badge {
+    overflow-wrap: normal;
 }
 
 .result-badge {
@@ -404,9 +441,10 @@ html[data-webview-mode="complexity-report"] * {
 
 .growth-chart > header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 2px 12px;
     margin-bottom: 8px;
 }
 
@@ -415,6 +453,8 @@ html[data-webview-mode="complexity-report"] * {
 }
 
 .growth-chart > header span {
+    min-width: 0;
+    text-align: right;
     color: var(--ui-muted);
     font: 12px/1.4 var(--ui-code-font);
 }
@@ -457,6 +497,8 @@ html[data-webview-mode="complexity-report"] * {
 
 .bound-side {
     display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 100%;
     align-items: baseline;
     gap: 5px;
     margin-right: 14px;
@@ -520,6 +562,10 @@ html[data-webview-mode="complexity-report"] * {
 
 .report-section[open] > summary .clrs-icon {
     transform: rotate(90deg);
+}
+
+.report-section > summary > span {
+    min-width: 0;
 }
 
 .report-section > summary small {
@@ -655,6 +701,10 @@ html[data-webview-mode="complexity-report"] * {
     padding: 8px 10px;
 }
 
+.trace-step-header > div {
+    min-width: 0;
+}
+
 .trace-step-header {
     display: flex;
     align-items: flex-start;
@@ -677,6 +727,7 @@ html[data-webview-mode="complexity-report"] * {
     background: transparent;
     cursor: pointer;
     font: 13px/1.4 var(--ui-code-font);
+    text-align: left;
 }
 
 .trace-function:hover {
@@ -712,6 +763,7 @@ html[data-webview-mode="complexity-report"] * {
     align-items: center;
     gap: 5px;
     min-width: 0;
+    max-width: 100%;
     padding: 1px 6px;
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-radius-small);
@@ -727,6 +779,8 @@ html[data-webview-mode="complexity-report"] * {
 
 .report-formula-inline {
     display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
     overflow: auto hidden;
     font-size: 12px;
 }
@@ -783,9 +837,12 @@ html[data-webview-mode="complexity-report"] * {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .ui-button.call-node {
+    min-width: 0;
     font: 12px/16px var(--ui-code-font);
 }
 
@@ -799,11 +856,13 @@ html[data-webview-mode="complexity-report"] * {
 
 .report-state {
     display: grid;
+    grid-template-columns: minmax(0, 60ch);
     place-content: center;
     width: 100%;
     height: 100%;
     padding: 30px;
     color: var(--ui-muted);
+    overflow-wrap: anywhere;
     text-align: center;
 }
 
@@ -860,6 +919,32 @@ html[data-webview-mode="complexity-report"] * {
 
     .function-actions {
         align-items: flex-start;
+    }
+}
+
+/* En un grupo de editores estrecho la función se elige sólo con la lista. */
+@media (max-width: 560px) {
+    .complexity-report-app {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .function-sidebar {
+        border-right: 0;
+        border-bottom: 1px solid var(
+            --vscode-sideBar-border,
+            var(--report-line)
+        );
+    }
+
+    .function-sidebar .report-brand,
+    .function-sidebar .function-list,
+    .function-sidebar .document-version {
+        display: none;
+    }
+
+    .proof-grid {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 

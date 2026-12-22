@@ -1254,6 +1254,24 @@ suite("CLRS Kit Extension Host", () => {
             "TPrincipal"
         );
 
+        // La vista real genera el PDF; sólo se sustituye el diálogo de guardado.
+        const report = application.controllers.complexityReport;
+        const { savePdf } = report.host;
+        let exported = null;
+        report.host.savePdf = async (pdf, { functionName }) => { exported = { pdf, functionName }; return false; };
+        try {
+            await waitUntil(() => report.publishedReport, "El informe no llegó a publicarse.");
+            const requested = await report.handlePanelMessage({
+                type: "request-export-pdf", functionId: "TPrincipal", documentVersion: document.version
+            }, report.panel);
+            assert.equal(requested.value.requested, true);
+            await waitUntil(() => exported, "La vista no devolvió el PDF.");
+        } finally {
+            report.host.savePdf = savePdf;
+        }
+        assert.equal(exported.functionName, "Principal");
+        assert.equal(exported.pdf.subarray(0, 8).toString("latin1"), "%PDF-1.7");
+
         application.controllers
             .complexityReport
             .disposePanel();

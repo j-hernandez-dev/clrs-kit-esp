@@ -195,12 +195,37 @@ test("compensa la altura de figuras y compacta el rombo", () => {
     );
     assert.match(
         stylesheet,
-        /\.node-process[\s\S]*?min-height:\s*20px/u
+        /\.node-process[\s\S]*?min-height:\s*1\.5em/u
     );
     assert.match(
         stylesheet,
-        /\.node-call[\s\S]*?\.node-write[\s\S]*?min-height:\s*28px/u
+        /\.node-call[\s\S]*?\.node-write[\s\S]*?min-height:\s*calc\(1\.5em \+ 8px\)/u
     );
+});
+
+test("las figuras se miden y se muestran con la fuente del editor", () => {
+    const read = file => readFileSync(new URL(`../frontend/src/${file}`, import.meta.url), "utf8")
+        .replaceAll("\r\n", "\n");
+    const stylesheet = read("style.css");
+    const label = stylesheet.match(/^svg\[id\^="diagram-"\] \{([^}]*)\}/mu)?.[1];
+    const field = stylesheet.match(
+        /\.diagram-node-editor-field textarea \{\n[^}]*?(font:[^;]*);/u
+    )?.[1];
+
+    // La CSP descarta la hoja que Mermaid incrusta: sin estas reglas mediría
+    // con otra fuente y con los márgenes de un párrafo.
+    for (const font of [label, field]) {
+        for (const property of ["weight", "size"]) {
+            assert.match(font ?? "", new RegExp(`var\\(--ui-code-font-${property}\\)`, "u"));
+        }
+        assert.match(font, /var\(--ui-code-font\)/u);
+    }
+    assert.match(stylesheet, /^svg\[id\^="diagram-"\] foreignObject p \{\s*margin: 0;/mu);
+    for (const name of ["family", "size", "weight"]) {
+        assert.match(read("controls.css"), new RegExp(`--ui-code-font\\S*: var\\(--vscode-editor-font-${name},`, "u"));
+    }
+    // El SVG provisional donde Mermaid mide lleva el mismo identificador.
+    assert.match(read("renderer/MermaidRenderer.js"), /`diagram-\$\{/u);
 });
 
 test("el tema de VS Code es el predeterminado y aparece primero", () => {

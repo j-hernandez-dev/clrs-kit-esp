@@ -165,7 +165,8 @@ test("conserva la geometría del editor y convierte sus etiquetas a SVG", async 
         },
         presentation: {
             fontFamily: '"JetBrains Mono"',
-            fontSize: "16px"
+            fontSize: "16px",
+            fontWeight: "600"
         }
     });
 
@@ -205,10 +206,74 @@ test("conserva la geometría del editor y convierte sus etiquetas a SVG", async 
     );
     assert.match(
         svg,
-        /font-weight:400;stroke:none;stroke-width:0;paint-order:normal/u
+        /font-weight:600;stroke:none;stroke-width:0;paint-order:normal/u
     );
     assert.doesNotMatch(svg, /foreignObject/iu);
     assert.doesNotMatch(svg, /xhtml/iu);
+});
+
+test("una etiqueta repartida por el navegador conserva sus líneas al exportarla", () => {
+    // Un texto de cinco columnas por línea, medido como lo haría el navegador.
+    const COLUMNS = 5;
+    const document = {
+        createRange() {
+            let text, start, end;
+            return {
+                selectNodeContents(node) { [text, start, end] = [node, 0, node.length]; },
+                setStart(_node, index) { start = index; },
+                setEnd(_node, index) { end = index; },
+                getClientRects() {
+                    const lines = new Set();
+                    for (let index = start; index < end; index += 1) {
+                        lines.add(Math.floor(index / COLUMNS));
+                    }
+                    return [...lines].map(line => ({
+                        top: line * 20, bottom: line * 20 + 20, width: text.length && 8
+                    }));
+                }
+            };
+        },
+        createElement: name => ({ nodeType: 1, childNodes: [], html: `<${name}/>` })
+    };
+    const createText = (parent, value) => {
+        const node = {
+            nodeType: 3, ownerDocument: document,
+            get length() { return this.html.length; },
+            html: value,
+            splitText(index) {
+                const rest = createText(parent, this.html.slice(index));
+                this.html = this.html.slice(0, index);
+                parent.childNodes.splice(parent.childNodes.indexOf(this) + 1, 0, rest);
+                return rest;
+            },
+            before(other) { parent.childNodes.splice(parent.childNodes.indexOf(this), 0, other); }
+        };
+        return node;
+    };
+    const createSvg = () => {
+        const labels = ["corta", "una dos tres"].map(value => {
+            const label = { nodeType: 1, childNodes: [] };
+            label.childNodes.push(createText(label, value));
+            return label;
+        });
+        return {
+            ownerDocument: document,
+            querySelectorAll: () => labels,
+            cloneNode: createSvg,
+            get outerHTML() {
+                return `<svg viewBox="0 0 90 90">${labels.map(label =>
+                    `<foreignObject><p>${label.childNodes.map(node => node.html).join("")}</p></foreignObject>`
+                ).join("")}</svg>`;
+            }
+        };
+    };
+    const svg = createSvg();
+    const original = svg.outerHTML;
+    const captured = capturePreviewSvg(svg);
+
+    assert.match(captured, /<p>corta<\/p>/u);
+    assert.match(captured, /<p>una d<br\/>os tr<br\/>es<\/p>/u);
+    assert.equal(svg.outerHTML, original, "El diagrama en pantalla no cambia.");
 });
 
 test("deriva el viewBox real antes de que el zoom transforme el SVG", () => {

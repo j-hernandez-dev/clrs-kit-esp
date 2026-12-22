@@ -1,5 +1,6 @@
 import Formula from "./Formula.jsx";
 import Icon from "../icons/Icon.jsx";
+import { countCalls, traceNotes, traceResultLabel } from "./ReportLabels.js";
 
 export default function InterproceduralTrace({
     trace,
@@ -39,12 +40,6 @@ export default function InterproceduralTrace({
 
 function TraceStep({ step, onNavigate }) {
     const caller = step.caller?.name;
-    const ignoredMissing =
-        step.transfer?.ignoredMissing ?? [];
-    const relevantMissing =
-        step.missing.filter(parameter =>
-            !ignoredMissing.includes(parameter)
-        );
 
     return (
         <section className="trace-step">
@@ -109,23 +104,14 @@ function TraceStep({ step, onNavigate }) {
                 </div>
             )}
 
-            {relevantMissing.length > 0 && (
-                <p className="trace-warning">
-                    Faltan argumentos relevantes para: {relevantMissing.join(", ")}.
+            {traceNotes(step).map(note => (
+                <p
+                    key={note.text}
+                    className={`trace-${note.kind}`}
+                >
+                    {note.text}
                 </p>
-            )}
-
-            {ignoredMissing.length > 0 && (
-                <p className="trace-note">
-                    Los argumentos ausentes para {ignoredMissing.join(", ")} no intervienen en el orden propagado.
-                </p>
-            )}
-
-            {step.extraArguments.length > 0 && (
-                <p className="trace-note">
-                    La llamada incluye argumentos adicionales que no intervienen en este costo.
-                </p>
-            )}
+            ))}
 
             {step.children.length > 0 && (
                 <div className="trace-children">
@@ -149,25 +135,7 @@ function TraceResult({ result }) {
                 `trace-result ${result.status}`
             }
         >
-            {result.status === "resolved"
-                ? result.notation
-                : "Sin resolver"}
+            {traceResultLabel(result)}
         </span>
-    );
-}
-
-function countCalls(traces) {
-    return traces.reduce(
-        (count, trace) =>
-            count + countTrace(trace),
-        0
-    );
-}
-
-function countTrace(trace) {
-    return 1 + trace.children.reduce(
-        (count, child) =>
-            count + countTrace(child),
-        0
     );
 }

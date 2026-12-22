@@ -9,7 +9,10 @@
         --vscode-font-family,
         "Segoe WPC", "Segoe UI", system-ui, sans-serif
     );
+    /* El código se muestra con la fuente que el usuario eligió en el editor. */
     --ui-code-font: var(--vscode-editor-font-family, monospace);
+    --ui-code-font-size: var(--vscode-editor-font-size, 13px);
+    --ui-code-font-weight: var(--vscode-editor-font-weight, normal);
     --ui-control-height: 26px;
     --ui-radius-small: var(--vscode-cornerRadius-small, 4px);
     --ui-radius-large: var(--vscode-cornerRadius-large, 8px);
@@ -110,6 +113,27 @@
         background: var(--ui-select-background);
     }
 
+    /* Texto elegido de `Select.jsx`: nunca es más ancho que el control. */
+    .ui-select > button {
+        display: block;
+        flex: 1;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        color: inherit;
+        background: none;
+        font: inherit;
+        text-align: left;
+        pointer-events: none;
+    }
+
+    .ui-select-value {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     /* Sobre el texto, para que un nombre largo no tape la flecha. */
     .ui-select::picker-icon {
         content: "";
@@ -127,6 +151,7 @@
     .ui-select::picker(select) {
         box-sizing: border-box;
         min-width: anchor-size(width);
+        max-width: calc(100vw - 16px);
         margin: 2px 0;
         padding: 4px;
         border: 1px solid var(
@@ -151,6 +176,8 @@
         padding: 0 8px;
         border-radius: var(--ui-radius-small);
         font: 13px/22px var(--ui-font);
+        overflow-wrap: anywhere;
+        white-space: normal;
     }
 
     .ui-select option::checkmark {

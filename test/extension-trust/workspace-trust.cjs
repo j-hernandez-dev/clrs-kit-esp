@@ -73,6 +73,15 @@ exports.run = async function () {
     await vscode.window.showTextDocument(document);
     const report = await vscode.commands.executeCommand("CLRS.showComplexityReport");
     assert.equal(report.ok, true, "El informe de complejidad se puede consultar.");
+    const complexityReport = application.controllers.complexityReport;
+    try {
+        const published = await until(() => complexityReport.publishedReport);
+        assertDenied(await complexityReport.handlePanelMessage({
+            type: "request-export-pdf", functionId: [...published.functions.keys()][0], documentVersion: published.documentVersion
+        }, complexityReport.panel), "request-export-pdf");
+    } finally {
+        complexityReport.disposePanel();
+    }
 
     assert.equal(document.isDirty, true, "Una acción denegada no puede guardar el documento.");
     assert.equal(vscode.window.terminals.length, terminals);
@@ -81,6 +90,13 @@ exports.run = async function () {
     assert.deepEqual(files.map(([name]) => name).sort(), ["programa.clrs", "programa.clrs-tests.json"]);
     await writeFile(process.env.CLRS_TRUST_TEST_MARKER, JSON.stringify({ trusted: false, completed: true }));
 };
+
+async function until(read) {
+    const deadline = Date.now() + 10_000;
+    while (!read() && Date.now() < deadline) { await new Promise(resolve => setTimeout(resolve, 25)); }
+    assert.ok(read(), "El informe no llegó a publicarse.");
+    return read();
+}
 
 function assertDenied(result, operation) {
     assert.equal(result?.ok, false, operation);

@@ -48,6 +48,7 @@ export function createHostEnvironment(options) {
     const developerLogger = options.developerLogger ?? console;
     const performanceMonitor = requirePort(options.performanceMonitor ?? new RuntimePerformanceMonitor(),
         "performanceMonitor", ["now", "record", "measure", "getSnapshot", "dispose"]);
+    const manifest = context.extension?.packageJSON;
     const presenter = options.presenter ?? new VSCodeNotificationPresenter(vscode.window, { developerLogger });
 
     const host = Object.freeze({
@@ -55,6 +56,10 @@ export function createHostEnvironment(options) {
         context: Object.freeze({
             extensionPath: context.extensionPath,
             extensionUri: context.extensionUri
+        }),
+        product: Object.freeze({
+            name: manifest?.displayName ?? "CLRS Kit Español",
+            version: manifest?.version ?? "0.0.0"
         }),
         config,
         lifecycle,

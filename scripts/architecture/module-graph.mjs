@@ -9,6 +9,8 @@ import { DirectedCallGraph } from "../../src/call-graph/DirectedCallGraph.js";
 
 const ROOTS = ["src", "extension", "frontend/src"];
 const SOURCE_EXTENSION = /\.[cm]?jsx?$/u;
+// `?inline` pide a Vite el contenido de un recurso en lugar de su dirección.
+const INLINE_ASSET = /(?<=\.(?:png|ttf))\?inline$/u;
 const TYPED_SOURCE_EXTENSION = /(?<!\.d)\.(?:[cm]?ts|tsx)$/u;
 const BROWSER_ENTRY = "frontend/src/main.jsx";
 
@@ -163,11 +165,12 @@ function literalSpecifier(node) {
     return null;
 }
 
-function resolveReference(root, known, file, reference) {
-    const { specifier } = reference;
-    if (specifier === null) {
-        return { ...reference, category: "computed" };
+function resolveReference(root, known, file, found) {
+    if (found.specifier === null) {
+        return { ...found, category: "computed" };
     }
+    const specifier = found.specifier.replace(INLINE_ASSET, "");
+    const reference = { ...found, specifier };
     if (!specifier.startsWith("./") && !specifier.startsWith("../")) {
         return { ...reference, category: isBuiltin(specifier) ? "node" : "external" };
     }

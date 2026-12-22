@@ -152,6 +152,7 @@ Los demás comandos se usan desde la paleta. El inicio guiado también aparece e
 - Edición visual del código desde el diagrama mediante figuras y flechas seleccionables.
 - Panel de archivos incluidos en el diagrama, para agregar, quitar y abrir los archivos del programa.
 - Exportación de diagramas de flujo en formato SVG.
+- Exportación del informe de complejidad de cada función en formato PDF.
 - Depurador DAP integrado con pausa y continuación (Continue), entrar (Step Into), pasar por encima (Step Over), salir (Step Out) y cancelación (Stop) controlada sobre la ejecución real.
 - Puntos de interrupción (Breakpoints) básicos, condicionales, por conteo de impactos, disparados y punto de registro (Logpoints) con expresiones CLRS.
 - Estado de depuración con pila de llamadas, parámetros, variables locales, variables globales y valores expandibles.
@@ -1619,7 +1620,8 @@ El informe puede analizar cada función de manera independiente.
 | **Mejor caso**          | Analiza el escenario de menor trabajo cuando puede determinarse. |
 | **Peor caso**           | Analiza el escenario de mayor trabajo cuando puede determinarse. |
 | **CodeLens**            | Muestra `Ver análisis de complejidad` sobre las funciones.       |
-| **Ir al código fuente** | Permite regresar directamente a la declaración analizada.        |
+| **Ir**                  | Permite regresar directamente a la declaración analizada.        |
+| **PDF**                 | Exporta el informe de la función como documento PDF.             |
 | **Verificación**        | Explica qué evidencia respalda la conclusión obtenida.           |
 | **Entrada testigo**     | Nombra la entrada que realiza cada caso, si existe una concreta. |
 | **Regla**               | Indica qué razonamiento decidió la cota (teorema maestro, etc.). |
@@ -1847,9 +1849,24 @@ OrdenarRapido
 Particionar
 ```
 
-Desde el informe es posible regresar a la declaración correspondiente mediante **Ir al código fuente**.
+Desde el informe es posible regresar a la declaración correspondiente mediante **Ir**.
 
-Si el programa incluye otros archivos, el informe también presenta sus funciones e indica en qué archivo está cada una. **Ir al código fuente** abre ese archivo.
+Si el programa incluye otros archivos, el informe también presenta sus funciones e indica en qué archivo está cada una. **Ir** abre ese archivo.
+
+### **Exportar el informe en PDF**
+
+El botón **PDF**, junto a **Ir**, guarda el informe de la función elegida como documento PDF. Selecciona la ubicación y el nombre del archivo en el diálogo.
+
+El documento tiene un formato propio de CLRS Kit Español, en tamaño A4:
+
+* encabezado en cada página, con el icono y el nombre de la extensión y el nombre del archivo;
+* datos del informe: programa, función, líneas, estado y fecha;
+* notación asintótica del mejor y del peor caso, cada una con su gráfica de crecimiento;
+* código de la función, con números de línea y colores;
+* cada escenario desglosado: verificación del resultado, recurrencia, simplificación y propagación entre funciones;
+* supuestos, evidencia y grafo de llamadas.
+
+El texto del PDF se puede seleccionar y buscar. En un espacio de trabajo restringido, la exportación requiere confianza.
 
 ## **Mejor y peor caso**
 
@@ -2376,6 +2393,8 @@ Utiliza el botón **Exportar diagrama de flujo** de la barra del diagramador, ju
 Después selecciona la ubicación y el nombre del archivo.
 
 El formato SVG puede ampliarse sin perder calidad.
+
+Las figuras y los campos de edición usan la fuente, el tamaño y el grosor que tengas configurados para el código en VS Code (`editor.fontFamily`, `editor.fontSize` y `editor.fontWeight`). Si los cambias, el diagrama vuelve a dibujarse con el tamaño que necesita cada texto.
 
 Es especialmente útil para:
 

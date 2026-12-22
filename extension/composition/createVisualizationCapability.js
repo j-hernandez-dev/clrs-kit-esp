@@ -78,13 +78,15 @@ export function createVisualizationCapability(host, { documentAnalysisService, c
         new VSCodeComplexityReportHost(
             vscode,
             reportHtmlLoader,
-            config
+            { ...config, capabilities }
         );
     const complexityReportController =
         options.complexityReportController ??
         new ComplexityReportController({
             host:
                 complexityReportHost,
+            capabilities,
+            product: host.product,
             presenter,
             documentAnalysisService,
             reportBuilder,

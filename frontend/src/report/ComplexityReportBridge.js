@@ -34,7 +34,7 @@ export class ComplexityReportBridge {
             catch { return; }
             if (this.documentVersion != null && (message.documentVersion == null || message.documentVersion < this.documentVersion)) { return; }
             this.documentVersion = message.documentVersion;
-            this.reportAvailable = message.type === "complexity-report";
+            if (message.type !== "export-pdf") { this.reportAvailable = message.type === "complexity-report"; }
             listener(message);
         };
         this.listener = receive;
@@ -64,6 +64,22 @@ export class ComplexityReportBridge {
             location,
             documentVersion: this.documentVersion
         });
+    }
+
+    requestPdf(functionId) {
+        return this.reportAvailable && this.post({
+            type: "request-export-pdf",
+            functionId,
+            documentVersion: this.documentVersion
+        });
+    }
+
+    /** Contesta una solicitud `export-pdf`; sin archivo, informa el error. */
+    answerPdf({ requestId, documentVersion }, pdf) {
+        const ticket = { requestId, documentVersion };
+
+        return (pdf != null && this.post({ type: "pdf", ...ticket, pdf })) ||
+            this.post({ type: "pdf-error", ...ticket });
     }
 
     post(message) {

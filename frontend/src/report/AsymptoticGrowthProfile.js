@@ -281,16 +281,29 @@ function safeGrowthValue(value) {
  * Color de la curva: del extremo bajo al alto según el orden. Los extremos
  * son canales RGB que la gráfica toma del tema activo de VS Code.
  */
-export function growthColor(rank, { low, high }, alpha = 1) {
+export function growthColor(rank, scale, alpha = 1) {
+    return `rgba(${growthChannels(rank, scale).join(", ")}, ${alpha})`;
+}
+
+export function growthChannels(rank, { low, high }) {
     const ratio = Math.min(
         1,
         Math.max(0, (rank ?? 0) / 10)
     );
-    const channels = low.map(
+
+    return low.map(
         (start, index) => Math.round(
             start + (high[index] - start) * ratio
         )
     );
+}
 
-    return `rgba(${channels.join(", ")}, ${alpha})`;
+export function formatGrowthTime(value) {
+    return new Intl.NumberFormat("es-MX", {
+        maximumFractionDigits: 2,
+        notation:
+            Math.abs(value) >= 1_000_000
+                ? "compact"
+                : "standard"
+    }).format(value);
 }

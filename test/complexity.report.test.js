@@ -52,6 +52,11 @@ test("formatea el álgebra de costos como LaTeX apto para KaTeX", () => {
         ),
         "\\text{costo\\_\\{x\\}\\textbackslash{}ruta}"
     );
+    // KaTeX no dibuja un espacio sin escapar en modo matemático.
+    assert.equal(
+        formatCostExpressionLatex(Cost.symbol("dato de longitud")),
+        "\\mathrm{dato\\ de\\ longitud}"
+    );
 });
 
 test("construye un informe serializable con escenarios, pasos y navegación", () => {

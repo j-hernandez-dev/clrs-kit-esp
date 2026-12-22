@@ -1,4 +1,5 @@
 import {
+    Fragment,
     useEffect,
     useMemo,
     useState
@@ -7,13 +8,14 @@ import CallGraph from "./CallGraph.jsx";
 import { ReportFormulaRenderer } from "./Formula.jsx";
 import { createReportFormulaRenderer } from "../math/RenderFormula.js";
 import ScenarioSection, {
-    StatusBadge,
-    statusLabel
+    StatusBadge
 } from "./ScenarioSection.jsx";
+import { statusLabel } from "./ReportLabels.js";
 import {
     complexityReportBridge
 } from "./ComplexityReportBridge.js";
 import "./report.css";
+import Select from "../controls/Select.jsx";
 import Icon from "../icons/Icon.jsx";
 
 export default function ComplexityReportApp() {
@@ -22,6 +24,8 @@ export default function ComplexityReportApp() {
     const [error, setError] =
         useState(null);
     const [selectedId, setSelectedId] =
+        useState(null);
+    const [pdfRequest, setPdfRequest] =
         useState(null);
     const selected = useMemo(
         () =>
@@ -73,6 +77,13 @@ export default function ComplexityReportApp() {
                 ) {
                     setError(message.error);
                 }
+
+                if (
+                    message?.type ===
+                    "export-pdf"
+                ) {
+                    setPdfRequest(message);
+                }
                     });
 
             if (
@@ -94,6 +105,23 @@ export default function ComplexityReportApp() {
             return disconnect;
         },
         []
+    );
+
+    useEffect(
+        () => {
+            if (pdfRequest == null) {
+                return;
+            }
+
+            void createPdf(report, pdfRequest).then(pdf => {
+                complexityReportBridge.answerPdf(pdfRequest, pdf);
+                setPdfRequest(current =>
+                    current === pdfRequest ? null : current
+                );
+            });
+        },
+        // El informe es el de la solicitud, aunque llegue otro mientras tanto.
+        [pdfRequest]
     );
 
     const handleSelect = functionId => {
@@ -152,36 +180,27 @@ export default function ComplexityReportApp() {
                 <label htmlFor="function-selector">
                     Función
                 </label>
-                <select
+                <Select
                     id="function-selector"
-                    className="ui-select"
                     value={selected?.id ?? ""}
-                    onChange={event =>
-                        handleSelect(
-                            event.target.value
-                        )
-                    }
-                >
-                    {report.functions.map(
-                        item => (
-                            <option
-                                key={item.id}
-                                value={item.id}
-                            >
-                                {item.file
-                                    ? `${item.signature} — ${item.file}`
-                                    : item.signature}
-                            </option>
-                        )
-                    )}
-                </select>
+                    title={selected?.signature}
+                    options={report.functions.map(item => ({
+                        value: item.id,
+                        label: item.file
+                            ? `${item.signature} — ${item.file}`
+                            : item.signature
+                    }))}
+                    onChange={handleSelect}
+                />
 
                 <nav className="function-list">
                     {report.functions.map(item => (
                         <button
                             type="button"
                             key={item.id}
-                            title={item.signature}
+                            title={item.file
+                                ? `${item.signature} — ${item.file}`
+                                : item.signature}
                             className={
                                 item.id === selected?.id
                                     ? "selected"
@@ -196,23 +215,27 @@ export default function ComplexityReportApp() {
                                 handleSelect(item.id)
                             }
                         >
-                            <span>{item.name}</span>
-                            {item.file && (
-                                <small className="function-file">
-                                    {item.file}
-                                </small>
-                            )}
-                            <i className={item.status}>
-                                {statusLabel(
-                                    item.status
+                            <span className="function-name">
+                                {item.name}
+                            </span>
+                            <span className="function-detail">
+                                <i className={item.status}>
+                                    {statusLabel(
+                                        item.status
+                                    )}
+                                </i>
+                                {item.file && (
+                                    <small className="function-file">
+                                        {item.file}
+                                    </small>
                                 )}
-                            </i>
+                            </span>
                         </button>
                     ))}
                 </nav>
 
                 <div className="document-version">
-                    <span>
+                    <span title={report.document.fileName}>
                         {report.document.fileName}
                     </span>
                     <small>
@@ -243,7 +266,7 @@ export default function ComplexityReportApp() {
                                     Análisis de función
                                 </span>
                                 <h1>
-                                    {selected.signature}
+                                    {breakable(selected.signature)}
                                 </h1>
                                 {selected.file && (
                                     <p className="function-file">
@@ -260,17 +283,32 @@ export default function ComplexityReportApp() {
                                         selected.status
                                     }
                                 />
-                                <button
-                                    type="button"
-                                    className="ui-button ui-button-primary"
-                                    onClick={() =>
-                                        handleNavigate(
-                                            selected.location
-                                        )
-                                    }
-                                >
-                                    Ir al código fuente
-                                </button>
+                                <div className="function-buttons">
+                                    <button
+                                        type="button"
+                                        className="ui-button ui-button-secondary"
+                                        title="Exportar el informe de esta función como PDF"
+                                        disabled={pdfRequest != null}
+                                        onClick={() =>
+                                            complexityReportBridge
+                                                .requestPdf(selected.id)
+                                        }
+                                    >
+                                        PDF
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="ui-button ui-button-primary"
+                                        title="Ir al código fuente"
+                                        onClick={() =>
+                                            handleNavigate(
+                                                selected.location
+                                            )
+                                        }
+                                    >
+                                        Ir
+                                    </button>
+                                </div>
                             </div>
                         </header>
 
@@ -325,6 +363,40 @@ export default function ComplexityReportApp() {
             </section>
         </main>
     );
+}
+
+/** El generador se carga al usarlo. Devuelve null si no pudo crear el archivo. */
+async function createPdf(report, request) {
+    try {
+        if (report.document.version !== request.documentVersion) {
+            throw new Error("El informe cambió antes de generar el PDF.");
+        }
+
+        const item = report.functions.find(
+            candidate => candidate.id === request.functionId
+        );
+        const { exportReportPdf } = await import("./pdf/ExportReportPdf.js");
+
+        return await exportReportPdf({
+            report,
+            item,
+            source: request.source,
+            product: request.product
+        });
+    } catch (error) {
+        console.error("No se pudo generar el PDF del informe.", error);
+        return null;
+    }
+}
+
+/** Permite partir una firma larga tras «_», «(» y «,», no a media palabra. */
+function breakable(text) {
+    return text.split(/(?<=[_(,])/u).map((part, index) => (
+        <Fragment key={index}>
+            {index > 0 && <wbr />}
+            {part}
+        </Fragment>
+    ));
 }
 
 function ContextList({ title, values }) {

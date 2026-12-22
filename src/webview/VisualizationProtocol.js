@@ -8,6 +8,8 @@ export const WebviewDirection = Object.freeze({ REQUEST: "webview_to_host", RESP
 export const VISUALIZATION_PROTOCOL_VERSION = 1;
 export const MAX_DIAGRAM_SOURCE_UNITS = 512 * 1024;
 export const MAX_DIAGRAM_SVG_UNITS = 8 * 1024 * 1024;
+// En base64.
+export const MAX_REPORT_PDF_UNITS = 16 * 1024 * 1024;
 
 /** @typedef {"diagram"|"complexity-report"} VisualizationView */
 /** @typedef {"webview_to_host"|"host_to_webview"} VisualizationDirection */
@@ -46,9 +48,11 @@ export function decodeVisualizationMessage(protocol, direction, envelope) {
     const schema = schemas.get(type);
     if (schema === undefined) { throw new WebviewProtocolError("WEBVIEW_PAYLOAD"); }
     const request = direction === WebviewDirection.REQUEST;
-    const svg = request && protocol === WebviewMode.DIAGRAM && type === "svg";
+    const file = !request ? 0
+        : protocol === WebviewMode.DIAGRAM && type === "svg" ? MAX_DIAGRAM_SVG_UNITS
+            : protocol === WebviewMode.REPORT && type === "pdf" ? MAX_REPORT_PDF_UNITS : 0;
     if (!fitsWebviewData(payload, request
-        ? { units: svg ? MAX_DIAGRAM_SVG_UNITS + 1024 : 96 * 1024, items: 512, depth: 12 }
+        ? { units: file > 0 ? file + 1024 : 96 * 1024, items: 512, depth: 12 }
         : { units: 16 * 1024 * 1024, items: 1_000_000, depth: 64 })) {
         throw new WebviewProtocolError("WEBVIEW_SIZE");
     }
@@ -136,7 +140,7 @@ const ready = p => keys(p, []);
 /** @type {PayloadCheck} */
 const revision = p => keys(p, ["documentVersion"]) && documentVersion(p.documentVersion);
 /** @type {PayloadCheck} */
-const svgTicket = p => keys(p, ["documentVersion", "requestId"]) && documentVersion(p.documentVersion) && requestId(p.requestId);
+const exportTicket = p => keys(p, ["documentVersion", "requestId"]) && documentVersion(p.documentVersion) && requestId(p.requestId);
 /** @param {unknown} value */
 function coverage(value) {
     return value === null || (isWebviewRecord(value) && Array.isArray(value.points) &&
@@ -200,7 +204,7 @@ const diagramRequests = new Map([
     ["diagram-edit", p => keys(p, ["requestId", "expectedDocumentVersion", "intent"]) && requestId(p.requestId) &&
         index(p.expectedDocumentVersion) && editIntent(p.intent)],
     ["save-document", revision], ["execute-document", revision], ["stop-document", revision],
-    ["request-export-svg", revision], ["svg-error", svgTicket],
+    ["request-export-svg", revision], ["svg-error", exportTicket],
     ["svg", p => keys(p, ["requestId", "documentVersion", "svg"]) && documentVersion(p.documentVersion) &&
         requestId(p.requestId) && identifier(p.svg, MAX_DIAGRAM_SVG_UNITS)]
 ]);
@@ -223,7 +227,7 @@ const diagramResponses = new Map([
         ? keys(p, ["requestId", "ok", "operation"]) && typeof p.operation === "string" &&
             ["update-node", "delete-node", "insert-node", "create-function"].includes(p.operation)
         : p.ok === false && keys(p, ["requestId", "ok", "code", "error"]) && nullableIdentifier(p.code, 128) && isWebviewText(p.error, 4096))],
-    ["export-svg", svgTicket],
+    ["export-svg", exportTicket],
     ["source-unavailable", p => keys(p, ["documentVersion", "error"]) && documentVersion(p.documentVersion) && isWebviewText(p.error, 4096)]
 ]);
 /** @param {unknown} value */
@@ -241,14 +245,29 @@ function diagramDiagnostic(value) {
         typeof value.severity === "string" && ["error", "warning", "information", "hint"].includes(value.severity) &&
         (value.location === null || location(value.location));
 }
+/** @type {PayloadCheck} */
+const functionReference = p => keys(p, ["functionId", "documentVersion"]) && identifier(p.functionId, 1024) &&
+    documentVersion(p.documentVersion);
+/** Código de una función, resaltado por tramos. @param {unknown} value */
+function sourceExcerpt(value) {
+    return value === null || (isWebviewRecord(value) && keys(value, ["startLine", "lines"]) && position(value.startLine) &&
+        Array.isArray(value.lines) && value.lines.every(line => Array.isArray(line) && line.every(span =>
+            isWebviewRecord(span) && keys(span, ["text", "kind"]) && typeof span.text === "string" && identifier(span.kind, 32))));
+}
 /** @type {Map<string, PayloadCheck>} */
 const reportRequests = new Map([
     ["ready", ready],
     ["navigate", p => keys(p, ["location", "documentVersion"]) && location(p.location) && documentVersion(p.documentVersion)],
-    ["select-function", p => keys(p, ["functionId", "documentVersion"]) && identifier(p.functionId, 1024) && documentVersion(p.documentVersion)]
+    ["select-function", functionReference], ["request-export-pdf", functionReference], ["pdf-error", exportTicket],
+    ["pdf", p => keys(p, ["requestId", "documentVersion", "pdf"]) && documentVersion(p.documentVersion) &&
+        requestId(p.requestId) && identifier(p.pdf, MAX_REPORT_PDF_UNITS)]
 ]);
 /** @type {Map<string, PayloadCheck>} */
 const reportResponses = new Map([
+    ["export-pdf", p => keys(p, ["requestId", "documentVersion", "functionId", "source", "product"]) && requestId(p.requestId) &&
+        documentVersion(p.documentVersion) && identifier(p.functionId, 1024) && sourceExcerpt(p.source) &&
+        isWebviewRecord(p.product) && keys(p.product, ["name", "version"]) && identifier(p.product.name, 256) &&
+        identifier(p.product.version, 64)],
     ["complexity-report", p => keys(p, ["report", "selectedFunctionId", "documentVersion"]) && documentVersion(p.documentVersion) &&
         nullableIdentifier(p.selectedFunctionId, 1024) && isWebviewRecord(p.report) && p.report.kind === "complexity-report" &&
         isWebviewRecord(p.report.document) && p.report.document.version === p.documentVersion && Array.isArray(p.report.functions) &&
