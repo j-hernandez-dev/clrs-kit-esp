@@ -35,7 +35,7 @@ const SOURCE = [
     "    ciclo = A(1)"
 ].join("\n");
 
-test("deriva funciones inalcanzables y recursión sin activar el costo", () => {
+test("deriva funciones inalcanzables, sin avisar de la recursión ni activar el costo", () => {
     const snapshot = analyzeSource(SOURCE);
     const service =
         new SemanticCallDiagnosticsService();
@@ -55,39 +55,12 @@ test("deriva funciones inalcanzables y recursión sin activar el costo", () => {
                 SemanticCallDiagnosticCode
                     .UNUSED_FUNCTION
     );
-    const direct = diagnostics.filter(
-        diagnostic =>
-            diagnostic.code ===
-                SemanticCallDiagnosticCode
-                    .DIRECT_RECURSION
-    );
-    const indirect = diagnostics.filter(
-        diagnostic =>
-            diagnostic.code ===
-                SemanticCallDiagnosticCode
-                    .INDIRECT_RECURSION
-    );
-
     assert.deepEqual(
         unused.map(
             diagnostic =>
                 diagnostic.data.functionName
         ),
         ["DIRECTA", "HUERFANA"]
-    );
-    assert.deepEqual(
-        direct.map(
-            diagnostic =>
-                diagnostic.data.functionName
-        ),
-        ["DIRECTA"]
-    );
-    assert.deepEqual(
-        indirect.map(
-            diagnostic =>
-                diagnostic.data.functionName
-        ),
-        ["A", "B"]
     );
     assert.ok(
         unused.every(
@@ -97,14 +70,8 @@ test("deriva funciones inalcanzables y recursión sin activar el costo", () => {
                         .HINT
         )
     );
-    assert.ok(
-        [...direct, ...indirect].every(
-            diagnostic =>
-                diagnostic.severity ===
-                    LanguageDiagnosticSeverity
-                        .INFORMATION
-        )
-    );
+    // DIRECTA se llama a sí misma y A y B se llaman entre sí: no es un aviso.
+    assert.deepEqual(diagnostics, unused);
     assert.ok(
         diagnostics.every(
             diagnostic =>

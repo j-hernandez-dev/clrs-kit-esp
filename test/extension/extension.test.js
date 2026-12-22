@@ -883,33 +883,16 @@ suite("CLRS Kit Extension Host", () => {
         const diagnostics =
             await waitForDiagnostics(
                 document.uri,
-                items => {
-                    const codes = new Set(
-                        items.map(
-                            diagnostic =>
-                                diagnostic.code
-                        )
-                    );
-
-                    return (
-                        codes.has(
+                items => items.some(
+                    diagnostic =>
+                        diagnostic.code ===
                             "CLRS_UNUSED_FUNCTION"
-                        ) &&
-                        codes.has(
-                            "CLRS_DIRECT_RECURSION"
-                        )
-                    );
-                }
+                )
             );
         const unused = diagnostics.filter(
             diagnostic =>
                 diagnostic.code ===
                     "CLRS_UNUSED_FUNCTION"
-        );
-        const recursion = diagnostics.find(
-            diagnostic =>
-                diagnostic.code ===
-                    "CLRS_DIRECT_RECURSION"
         );
 
         assert.equal(unused.length, 2);
@@ -922,12 +905,14 @@ suite("CLRS Kit Extension Host", () => {
                             .Hint
             )
         );
-        assert.equal(
-            recursion.severity,
-            vscode.DiagnosticSeverity
-                .Information
+        assert.ok(
+            unused.every(
+                diagnostic =>
+                    diagnostic.source === "CLRS"
+            )
         );
-        assert.equal(recursion.source, "CLRS");
+        // La recursión de DIRECTA no genera ningún aviso.
+        assert.equal(diagnostics.length, unused.length);
 
         await vscode.commands
             .executeCommand(

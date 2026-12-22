@@ -75,7 +75,7 @@ antes de publicar diagnósticos, informes o errores.
 
 `src/call-graph/DirectedCallGraph.js` aporta la topología dirigida neutral, componentes fuertemente conexos, orden de evaluación y detección de ciclos. `src/semantic/SemanticCallGraph.js` la proyecta sobre las funciones y referencias ya resueltas por `SemanticModel`, conserva los rangos CLRS y almacena exactamente una instancia por snapshot documental.
 
-`extension/providers/CallHierarchyProvider.js` adapta esa proyección a la Call Hierarchy API para consultas entrantes y salientes. `SemanticCallDiagnosticsService` consume el mismo grafo para detectar funciones inalcanzables desde el flujo global o `Principal`, recursión directa y recursión indirecta. Estos diagnósticos se publican como sugerencias o información: no se agregan a `DocumentAnalysisSnapshot.diagnostics`, no invalidan el programa y no fuerzan el análisis de costo perezoso.
+`extension/providers/CallHierarchyProvider.js` adapta esa proyección a la Call Hierarchy API para consultas entrantes y salientes. `SemanticCallDiagnosticsService` consume el mismo grafo para detectar funciones inalcanzables desde el flujo global o `Principal`. Estos diagnósticos se publican como sugerencias; la recursión, directa o indirecta, no genera avisos. No se agregan a `DocumentAnalysisSnapshot.diagnostics`, no invalidan el programa y no fuerzan el análisis de costo perezoso.
 
 ### Nombres de la biblioteca y funciones propias homónimas
 

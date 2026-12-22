@@ -15,10 +15,6 @@ export const SemanticCallDiagnosticCode =
     Object.freeze({
         UNUSED_FUNCTION:
             "CLRS_UNUSED_FUNCTION",
-        DIRECT_RECURSION:
-            "CLRS_DIRECT_RECURSION",
-        INDIRECT_RECURSION:
-            "CLRS_INDIRECT_RECURSION",
         LIBRARY_FUNCTION_SHADOWED:
             "CLRS_LIBRARY_FUNCTION_SHADOWED"
     });
@@ -28,7 +24,8 @@ const EMPTY_LIST = Object.freeze([]);
 
 /**
  * Deriva información demostrable del grafo de llamadas sin convertirla en
- * errores de compilación ni alterar el snapshot documental.
+ * errores de compilación ni alterar el snapshot documental. La recursión no
+ * se avisa: es una técnica normal y no hay nada que corregir.
  */
 export class SemanticCallDiagnosticsService {
 
@@ -44,9 +41,6 @@ export class SemanticCallDiagnosticsService {
             getSemanticCallGraph(snapshot);
         const diagnostics = [
             ...createUnusedDiagnostics(
-                graph
-            ),
-            ...createRecursionDiagnostics(
                 graph
             ),
             ...createShadowingDiagnostics(
@@ -140,83 +134,6 @@ function createShadowingDiagnostics(graph) {
         });
 }
 
-function createRecursionDiagnostics(graph) {
-    const diagnostics = [];
-
-    for (
-        const component
-        of graph.recursiveComponents()
-    ) {
-        if (!component.mutual) {
-            const vertex = component.vertices[0];
-
-            diagnostics.push(
-                createDiagnostic({
-                    code:
-                        SemanticCallDiagnosticCode
-                            .DIRECT_RECURSION,
-                    message:
-                        `La función «${vertex.name}» se llama a sí misma: recursión directa.`,
-                    severity:
-                        LanguageDiagnosticSeverity
-                            .INFORMATION,
-                    location:
-                        vertex.selectionLocation,
-                    data: {
-                        kind: "direct-recursion",
-                        functionName:
-                            vertex.name,
-                        functions: [vertex.name]
-                    }
-                })
-            );
-            continue;
-        }
-
-        for (const vertex of component.vertices) {
-            const related =
-                component.vertices
-                    .filter(
-                        candidate =>
-                            candidate !== vertex
-                    )
-                    .map(
-                        candidate =>
-                            candidate.name
-                    );
-
-            diagnostics.push(
-                createDiagnostic({
-                    code:
-                        SemanticCallDiagnosticCode
-                            .INDIRECT_RECURSION,
-                    message:
-                        `La función «${vertex.name}» participa en recursión indirecta con ${formatNames(related)}.`,
-                    severity:
-                        LanguageDiagnosticSeverity
-                            .INFORMATION,
-                    location:
-                        vertex.selectionLocation,
-                    data: {
-                        kind:
-                            "indirect-recursion",
-                        functionName:
-                            vertex.name,
-                        functions:
-                            component.vertices
-                                .map(
-                                    candidate =>
-                                        candidate.name
-                                )
-                    }
-                })
-            );
-        }
-    }
-
-    return diagnostics;
-}
-
 function hasEntryPoint(graph, program, inRoot) {
     const entry = graph.getVertex(ENTRY_FUNCTION_NAME);
 
@@ -278,42 +195,12 @@ function createDiagnostic({
     location,
     data
 }) {
-    const diagnosticData = {
-        ...data
-    };
-
-    if (Array.isArray(data.functions)) {
-        diagnosticData.functions =
-            Object.freeze([
-                ...data.functions
-            ]);
-    }
-
     return Object.freeze({
         code,
         message,
         phase: DIAGNOSTIC_PHASE,
         severity,
         location,
-        data: Object.freeze(
-            diagnosticData
-        )
+        data: Object.freeze({ ...data })
     });
-}
-
-function formatNames(names) {
-    const quoted = names.map(
-        name => `«${name}»`
-    );
-
-    if (quoted.length <= 1) {
-        return quoted[0] ??
-            "otra función";
-    }
-
-    return (
-        quoted.slice(0, -1).join(", ") +
-        " y " +
-        quoted.at(-1)
-    );
 }

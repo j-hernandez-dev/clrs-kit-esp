@@ -126,7 +126,7 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 - Explicación pedagógica de fallos para comprender de forma sencilla la causa probable de una diferencia.
 - Acciones rápidas para corregir errores inequívocos o consultar una orientación contextual.
 - Cobertura visual de cada prueba y del conjunto completo en el panel nativo y el diagrama de flujo.
-- Jerarquía nativa de llamadas con navegación entre funciones y avisos informativos sobre funciones sin uso o recursivas.
+- Jerarquía nativa de llamadas con navegación entre funciones y sugerencias sobre funciones sin uso.
 - Inicio guiado nativo, creación de proyectos e inicio contextual para descubrir las herramientas según el estado del proyecto.
 - Soporte de integración con Copilot CLI y Copilot chat.
 ## **Herramientas de aprendizaje integradas a VS Code**
