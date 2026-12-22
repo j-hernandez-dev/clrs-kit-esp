@@ -16,7 +16,7 @@ export function registerDiagramCommands(
         requirePort(
             options.controller,
             "diagramCommandController",
-            ["toggleDiagram", "exportSvg"]
+            ["toggleDiagram"]
         );
     const lifecycle =
         requirePort(
@@ -31,13 +31,6 @@ export function registerDiagramCommands(
             () =>
                 controller
                     .toggleDiagram(context)
-        )
-    );
-    lifecycle.add(
-        vscode.commands.registerCommand(
-            "CLRS.exportSVG",
-            () =>
-                controller.exportSvg()
         )
     );
 

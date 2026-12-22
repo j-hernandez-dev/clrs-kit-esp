@@ -41,6 +41,10 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - The menus and controls of the flow diagram now follow the style of the VS Code settings editor, in light, dark and high-contrast themes. Its toolbar uses SVG icons in the style of Codicons for saving, exporting, creating a subprocess, centering, fitting the flow and toggling the minimap.
 - The complexity report follows the same style and takes every color from the active VS Code theme. Its status colors and growth curves used to be fixed and were hard to read in light themes.
 - Hiding the **Archivos incluidos** panel now has a short exit transition, like the one it already had when shown. It is disabled when the system asks for reduced motion.
+- The editor toolbar is reorganized. It now shows, in this order, the **Crear** and **Ejecutar** menus and the **Depurar**, **Diagrama de flujo**, **Complejidad algorítmica** and **Generar código JavaScript** buttons. The **Inicio** menu is gone: the guided start, the contextual start and Copilot CLI support are available from the Command Palette, and the guided start still appears in the VS Code walkthroughs.
+- **Mostrar/ocultar costo algorítmico** is now available only from the Command Palette. Inline costs stay hidden by default.
+- Added the **Mostrar/ocultar indicaciones (Inlay Hints)** command, which shows or hides the parameter names in calls. They are visible by default.
+- **Breaking change (3.0.0):** the **Exportar diagrama de flujo SVG** command (`CLRS.exportSVG`) is removed. Use the export button in the flow diagram toolbar.
 - **Generar código JavaScript** produces a single JavaScript file for the whole program, with no absolute paths in it.
 
 ## [2.2.0] - 2026-12-19

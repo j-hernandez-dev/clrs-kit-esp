@@ -41,6 +41,15 @@ export class CLRSLanguageIntelligenceProvider {
                     "getInlayHints"
                 ]
             );
+        this.viewState =
+            requireObject(
+                options.viewState,
+                "viewState"
+            );
+        this.inlayHintsEmitter =
+            new this.vscode.EventEmitter();
+        this.onDidChangeInlayHints =
+            this.inlayHintsEmitter.event;
         this.languageId =
             options.languageId;
         this.developerLogger =
@@ -164,11 +173,18 @@ export class CLRSLanguageIntelligenceProvider {
         );
     }
 
+    refreshInlayHints() {
+        this.inlayHintsEmitter.fire();
+    }
+
     provideInlayHints(
         document,
         range
     ) {
-        if (!this.isSupported(document)) {
+        if (
+            !this.viewState.showInlayHints ||
+            !this.isSupported(document)
+        ) {
             return [];
         }
 
@@ -328,6 +344,7 @@ export class CLRSLanguageIntelligenceProvider {
 
     dispose() {
         this.disposed = true;
+        this.inlayHintsEmitter.dispose();
     }
 }
 

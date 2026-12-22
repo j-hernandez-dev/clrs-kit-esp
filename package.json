@@ -21,11 +21,11 @@
     "onCommand:CLRS.stopCode",
     "onCommand:CLRS.copyCostExpression",
     "onCommand:CLRS.toggleCost",
+    "onCommand:CLRS.toggleInlayHints",
     "onCommand:CLRS.showComplexityReport",
     "onCommand:CLRS.generateCodeDiagram",
     "onCommand:CLRS.generateCode",
     "onCommand:CLRS.toggleDiagram",
-    "onCommand:CLRS.exportSVG",
     "onCommand:CLRS.debugCode",
     "onCommand:CLRS.formatDocument",
     "onCommand:CLRS.openWalkthrough",
@@ -42,7 +42,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "El modo restringido permite editar y analizar CLRS y consultar sus diagramas e informes. Se necesita confianza para ejecutar, depurar, correr pruebas, preparar la GUI, guardar o generar archivos desde CLRS y usar BROKER.95."
+      "description": "El modo restringido permite editar y analizar CLRS y consultar sus diagramas e informes. Se necesita confianza para ejecutar, depurar, correr pruebas, preparar la GUI y guardar o generar archivos desde CLRS."
     }
   },
   "contributes": {
@@ -135,29 +135,14 @@
     ],
     "submenus": [
       {
-        "id": "clrs.editor.execute",
-        "label": "Ejecutar",
-        "icon": "$(play)"
-      },
-      {
-        "id": "clrs.editor.start",
-        "label": "Inicio",
-        "icon": "$(rocket)"
-      },
-      {
         "id": "clrs.editor.create",
         "label": "Crear",
         "icon": "$(diff-added)"
       },
       {
-        "id": "clrs.editor.analyze",
-        "label": "Analizar",
-        "icon": "$(graph-line)"
-      },
-      {
-        "id": "clrs.editor.diagram",
-        "label": "Diagrama",
-        "icon": "$(type-hierarchy-sub)"
+        "id": "clrs.editor.execute",
+        "label": "Ejecutar",
+        "icon": "$(play)"
       }
     ],
     "menus": {
@@ -170,61 +155,34 @@
       ],
       "editor/title": [
         {
-          "submenu": "clrs.editor.execute",
+          "submenu": "clrs.editor.create",
           "group": "navigation@0",
           "when": "resourceLangId == clrs-es"
         },
         {
-          "submenu": "clrs.editor.analyze",
+          "submenu": "clrs.editor.execute",
           "group": "navigation@1",
           "when": "resourceLangId == clrs-es"
         },
         {
-          "submenu": "clrs.editor.diagram",
+          "command": "CLRS.debugCode",
           "group": "navigation@2",
           "when": "resourceLangId == clrs-es"
         },
         {
-          "submenu": "clrs.editor.create",
+          "command": "CLRS.toggleDiagram",
           "group": "navigation@3",
           "when": "resourceLangId == clrs-es"
         },
         {
-          "submenu": "clrs.editor.start",
+          "command": "CLRS.showComplexityReport",
           "group": "navigation@4",
           "when": "resourceLangId == clrs-es"
-        }
-      ],
-      "clrs.editor.execute": [
-        {
-          "command": "CLRS.runCode",
-          "group": "navigation@1"
-        },
-        {
-          "command": "CLRS.stopCode",
-          "group": "navigation@2"
-        },
-        {
-          "command": "CLRS.debugCode",
-          "group": "navigation@3"
         },
         {
           "command": "CLRS.generateCode",
-          "group": "generation@1"
-        }
-      ],
-      "clrs.editor.start": [
-        {
-          "command": "CLRS.openWalkthrough",
-          "group": "navigation@1"
-        },
-        {
-          "command": "CLRS.openContextualStart",
-          "group": "navigation@2"
-        },
-        {
-          "command": "CLRS.installCopilotCliSupport",
-          "group": "copilot@1"
+          "group": "navigation@5",
+          "when": "resourceLangId == clrs-es"
         }
       ],
       "clrs.editor.create": [
@@ -245,23 +203,13 @@
           "group": "navigation@4"
         }
       ],
-      "clrs.editor.analyze": [
+      "clrs.editor.execute": [
         {
-          "command": "CLRS.showComplexityReport",
+          "command": "CLRS.runCode",
           "group": "navigation@1"
         },
         {
-          "command": "CLRS.toggleCost",
-          "group": "navigation@2"
-        }
-      ],
-      "clrs.editor.diagram": [
-        {
-          "command": "CLRS.toggleDiagram",
-          "group": "navigation@1"
-        },
-        {
-          "command": "CLRS.exportSVG",
+          "command": "CLRS.stopCode",
           "group": "navigation@2"
         }
       ]
@@ -284,13 +232,19 @@
         "icon": "$(symbol-numeric)"
       },
       {
+        "command": "CLRS.toggleInlayHints",
+        "title": "Mostrar/ocultar indicaciones (Inlay Hints)"
+      },
+      {
         "command": "CLRS.showComplexityReport",
         "title": "Mostrar complejidad algorítmica",
+        "shortTitle": "Complejidad algorítmica",
         "icon": "$(graph-line)"
       },
       {
         "command": "CLRS.toggleDiagram",
         "title": "Mostrar diagrama de flujo",
+        "shortTitle": "Diagrama de flujo",
         "icon": "$(type-hierarchy-sub)"
       },
       {
@@ -300,16 +254,11 @@
         "icon": "$(file-code)"
       },
       {
-        "command": "CLRS.exportSVG",
-        "title": "Exportar diagrama de flujo SVG",
-        "enablement": "isWorkspaceTrusted",
-        "icon": "$(file-media)"
-      },
-      {
         "command": "CLRS.debugCode",
         "title": "Depurar código CLRS",
+        "shortTitle": "Depurar",
         "enablement": "isWorkspaceTrusted",
-        "icon": "$(debug-alt)"
+        "icon": "$(bug)"
       },
       {
         "command": "CLRS.formatDocument",

@@ -11,6 +11,7 @@ const manifest = JSON.parse(await readFile(new URL("../package.json", import.met
 
 test("el manifiesto no contribuye comandos, menús ni activación de BROKER.95", () => {
     const { contributes, activationEvents = [] } = manifest;
+    assert.doesNotMatch(JSON.stringify(manifest.capabilities), BROKER_REFERENCE);
     assert.deepEqual(contributes.commands.filter(item => BROKER_REFERENCE.test(JSON.stringify(item))), []);
     assert.deepEqual(activationEvents.filter(event => BROKER_REFERENCE.test(event)), []);
     for (const [menu, items] of Object.entries(contributes.menus)) {

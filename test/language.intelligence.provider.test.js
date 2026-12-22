@@ -16,7 +16,8 @@ import {
 
 test("adapta completado, hover y firmas a objetos de VS Code", () => {
     const vscode = createFakeVSCode();
-    const provider = createProvider(vscode);
+    const viewState = { showInlayHints: true };
+    const provider = createProvider(vscode, viewState);
     const document = createDocument([
         "SUMA(a, b)",
         "    resultado = a + b",
@@ -144,6 +145,25 @@ test("adapta completado, hover y firmas a objetos de VS Code", () => {
         /SUMA/
     );
 
+    let refreshes = 0;
+    provider.onDidChangeInlayHints(() => {
+        refreshes += 1;
+    });
+    viewState.showInlayHints = false;
+    provider.refreshInlayHints();
+
+    assert.equal(refreshes, 1);
+    assert.deepEqual(
+        provider.provideInlayHints(
+            document,
+            {
+                start: { line: 0, character: 0 },
+                end: { line: 4, character: 19 }
+            }
+        ),
+        []
+    );
+
     provider.dispose();
     assert.deepEqual(
         provider.provideCompletionItems(
@@ -154,7 +174,10 @@ test("adapta completado, hover y firmas a objetos de VS Code", () => {
     );
 });
 
-function createProvider(vscode) {
+function createProvider(
+    vscode,
+    viewState = { showInlayHints: true }
+) {
     return new CLRSLanguageIntelligenceProvider({
         vscodeApi: vscode,
         documentAnalysisService:
@@ -167,6 +190,7 @@ function createProvider(vscode) {
             }),
         intelligenceService:
             new LanguageIntelligenceService(),
+        viewState,
         languageId: "clrs-es",
         developerLogger: {
             error() {
@@ -310,7 +334,28 @@ function createFakeVSCode() {
         }
     }
 
+    class EventEmitter {
+        listeners = new Set();
+        event = listener => {
+            this.listeners.add(listener);
+            return {
+                dispose: () => this.listeners.delete(listener)
+            };
+        };
+
+        fire(value) {
+            for (const listener of this.listeners) {
+                listener(value);
+            }
+        }
+
+        dispose() {
+            this.listeners.clear();
+        }
+    }
+
     return {
+        EventEmitter,
         Range,
         MarkdownString,
         CompletionItem,

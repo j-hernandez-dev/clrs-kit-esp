@@ -21,8 +21,8 @@ programa correcto.
 
 ## Copilot CLI opcional
 
-El comando de paleta **Instalar soporte para Copilot CLI** también está
-en el grupo separado del menú **Inicio**. Sólo instala instrucciones: no
+**Instalar soporte para Copilot CLI** sólo está en la paleta de comandos.
+Únicamente instala instrucciones: no
 instala Copilot CLI, no descarga paquetes, no inicia sesión ni ejecuta comandos
 de GitHub.
 

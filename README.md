@@ -20,7 +20,7 @@ Es necesario tener Node.js instalado en el sistema. CLRS Kit Español lo utiliza
 
 Si es tu primera vez con CLRS Kit Español, abre la guía interactiva para conocer las herramientas principales paso a paso:
 
-* **Paleta de comandos → `Abrir inicio guiado de CLRS`**
+* **Paleta de comandos → `Abrir inicio guiado CLRS`**
 
 Si ya comenzaste y quieres saber cuál es el siguiente paso recomendado según tu archivo o proyecto actual:
 
@@ -81,20 +81,36 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 | Paleta de comandos | Descripción |
 |--------------------|-------------|
 | Ejecutar código CLRS | Transpila el código a JavaScript y lo ejecuta inmediatamente. |
-| Mostrar/ocultar costo algorítmico | Muestra u oculta los costos algorítmicos del código activo. |
-| Mostrar informe de complejidad algorítmica | Abre informe de complejidad algorítmica del código activo. |
+| Detener ejecución de código CLRS | Detiene el programa en ejecución. |
+| Mostrar/ocultar costo algorítmico | Muestra u oculta los costos algorítmicos del código activo. Están ocultos al abrir VS Code. |
+| Mostrar/ocultar indicaciones (Inlay Hints) | Muestra u oculta los nombres de los parámetros junto a los argumentos de cada llamada. Están visibles al abrir VS Code. |
+| Mostrar complejidad algorítmica | Abre informe de complejidad algorítmica del código activo. |
 | Mostrar diagrama de flujo | Abre visualizador de diagrama de flujo del código activo. |
-| Exportar diagrama de flujo SVG | Exporta el diagrama de flujo activo en formato SVG. |
 | Depurar código CLRS | Inicia la sesión DAP del código activo. |
 | Generar código JavaScript | Genera un proyecto JavaScript ejecutable y compilable, con perfil CLI o GUI según el programa. |
 | Formatear documento CLRS | Normaliza la indentación y los espacios del documento activo. |
-| Abrir inicio guiado de CLRS | Abre el recorrido nativo por las herramientas principales. |
+| Abrir inicio guiado CLRS | Abre el recorrido nativo por las herramientas principales. |
 | Abrir inicio contextual de CLRS | Sugiere las siguientes acciones según los archivos y el editor actual. |
 | Crear programa CLRS | Abre una plantilla inicial sin guardarla automáticamente. |
 | Crear suite de pruebas CLRS | Abre una definición inicial de pruebas sin guardarla automáticamente. |
 | Crear proyecto CLRS de CLI | Genera un programa de CLI y una suite de pruebas. |
 | Crear proyecto CLRS de GUI | Genera un programa de GUI y una suite de pruebas. |
 | Instalar soporte para Copilot CLI | Instala las instrucciones personales de CLRS para Copilot CLI, limitadas a archivos `.clrs`. |
+
+## **Botones del editor**
+
+Con un archivo `.clrs` abierto, la barra superior del editor muestra las acciones más usadas, en este orden:
+
+| Botón | Acciones |
+|-------|----------|
+| **Crear** | Proyecto CLRS de CLI, proyecto CLRS de GUI, programa CLRS y suite de pruebas CLRS. |
+| **Ejecutar** | Ejecutar o detener el código. |
+| **Depurar** | Inicia la depuración del archivo. |
+| **Diagrama de flujo** | Abre el diagrama. |
+| **Complejidad algorítmica** | Abre el informe de complejidad. |
+| **Generar código JavaScript** | Genera el proyecto JavaScript. |
+
+Los demás comandos se usan desde la paleta. El inicio guiado también aparece en los tutoriales de VS Code.
 
 ---
 
@@ -1414,6 +1430,8 @@ El analizador puede reconocer que el cuerpo del ciclo se ejecuta aproximadamente
 
 ## **Lectura del costo en línea**
 
+El costo en línea está oculto al abrir VS Code. Para verlo, usa **Paleta de comandos → `Mostrar/ocultar costo algorítmico`**.
+
 Junto a cada línea aparece su costo:
 
 - **Funciones y estructuras de control** (`si`, `sino si`, `sino`, `para`, `mientras`): el orden de crecimiento de su mejor y su peor ejecución, `mejor │ peor`, o uno solo si coinciden.
@@ -1808,7 +1826,7 @@ No determinado
 
 ## **Informe de complejidad**
 
-El botón **Mostrar informe de complejidad algorítmica** abre una vista dedicada al análisis de las funciones del documento.
+El botón **Complejidad algorítmica** de la barra superior del editor abre una vista dedicada al análisis de las funciones del documento.
 
 Cada función puede mostrar:
 
@@ -2092,6 +2110,7 @@ El diagrama se abre dentro de Visual Studio Code y permanece sincronizado con el
 
 Puedes abrirlo desde:
 
+* el botón **Diagrama de flujo** de la barra superior del editor;
 * **Paleta de comandos → `Mostrar diagrama de flujo`**
 
 El diagrama aparecerá en un panel junto al editor.
@@ -2352,9 +2371,7 @@ Si el programa supera esta cantidad, la ejecución continúa normalmente, pero e
 
 Los diagramas pueden exportarse como archivos **SVG**.
 
-Utiliza:
-
-* **Paleta de comandos → `Exportar diagrama de flujo SVG`**
+Utiliza el botón **Exportar diagrama de flujo** de la barra del diagramador, junto al de guardar.
 
 Después selecciona la ubicación y el nombre del archivo.
 

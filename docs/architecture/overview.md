@@ -143,10 +143,10 @@ El manifiesto también activa la extensión cuando un workspace contiene `*.clrs
 | `CLRS.runCode` | `CodeCommands` | Compila y ejecuta el documento. |
 | `CLRS.stopCode` | `CodeCommands` | Detiene la ejecución normal activa y limpia sus artefactos temporales. |
 | `CLRS.generateCode` | `CodeCommands` | Genera el artefacto JavaScript. |
-| `CLRS.toggleCost` | `CodeCommands` | Alterna decoraciones y CodeLens de costo. |
+| `CLRS.toggleCost` | `CodeCommands` | Alterna decoraciones y CodeLens de costo, ocultos al iniciar. |
+| `CLRS.toggleInlayHints` | `LanguageIntelligence` | Alterna los Inlay Hints, visibles al iniciar. |
 | `CLRS.showComplexityReport` | `ComplexityReportCommands` | Abre el informe por función. |
 | `CLRS.toggleDiagram` | `DiagramCommands` | Abre o revela el diagrama sincronizado. |
-| `CLRS.exportSVG` | `DiagramCommands` | Solicita y guarda el SVG autónomo. |
 | `CLRS.debugCode` | `DebugCommands` | Inicia una configuración DAP `clrs`. |
 | `CLRS.formatDocument` | `LanguageFormatting` | Formatea el documento CLRS activo. |
 | `CLRS.openWalkthrough` | `GettingStartedCommands` | Abre el walkthrough nativo de la extensión. |
@@ -157,6 +157,10 @@ El manifiesto también activa la extensión cuando un workspace contiene `*.clrs
 | `CLRS.openContextualStart` | `ContextualStartCommands` | Descubre el contexto local y presenta acciones nativas relevantes. |
 
 `CLRS.copyCostExpression` y `CLRS.generateCodeDiagram` son comandos internos registrados para CodeLens y compatibilidad; no aparecen como acciones principales en `editor/title`.
+
+`editor/title` muestra, en este orden, los submenús **Crear** y **Ejecutar** y los comandos **Depurar**, **Diagrama de flujo**, **Complejidad algorítmica** y **Generar código JavaScript**. Los nombres breves salen de `shortTitle`; la paleta conserva el título completo. El inicio guiado y contextual, el soporte para Copilot CLI, el costo en línea y los Inlay Hints sólo tienen comando. La exportación SVG no tiene comando: se solicita desde el diagramador.
+
+Lo que muestran u ocultan `CLRS.toggleCost` y `CLRS.toggleInlayHints` vive en `ViewState` y dura la sesión de la ventana.
 
 ---
 

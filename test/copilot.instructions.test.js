@@ -127,21 +127,15 @@ test("registra Copilot Chat para el languageId real y el mismo recurso canónico
         "Instalar soporte para Copilot CLI"
     );
 
-    const startMenu =
-        manifest.contributes.menus[
-            "clrs.editor.start"
-        ];
-    const supportEntry = startMenu.find(
-        item =>
-            item.command ===
-                CLRS_INSTALL_COPILOT_CLI_COMMAND
-    );
-
-    assert.equal(supportEntry.group, "copilot@1");
+    // Sólo se ofrece en la paleta de comandos.
     assert.equal(
-        manifest.contributes.menus["clrs.editor.create"].some(
-            item => item.command === CLRS_INSTALL_COPILOT_CLI_COMMAND
-        ),
+        Object.values(manifest.contributes.menus)
+            .flat()
+            .some(
+                item =>
+                    item.command ===
+                        CLRS_INSTALL_COPILOT_CLI_COMMAND
+            ),
         false
     );
 });

@@ -25,7 +25,7 @@ exports.run = async function () {
     const terminals = vscode.window.terminals.length;
 
     for (const command of [
-        "CLRS.runCode", "CLRS.debugCode", "CLRS.generateCode", "CLRS.exportSVG"
+        "CLRS.runCode", "CLRS.debugCode", "CLRS.generateCode"
     ]) {
         assertDenied(await vscode.commands.executeCommand(command), command);
     }

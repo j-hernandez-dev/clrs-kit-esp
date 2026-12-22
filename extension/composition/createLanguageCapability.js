@@ -34,7 +34,7 @@ import { trackDisposable } from "../application/DisposableStore.js";
 import { createViewState } from "../providers/ViewState.js";
 
 export function createLanguageCapability(host, { compilationService, analyzeCostUseCase }, options) {
-    const { vscode, config, performanceMonitor, developerLogger } = host;
+    const { vscode, config, performanceMonitor, developerLogger, presenter } = host;
     const lifecycle = host.createScope();
     const diagnosticsService =
         options.diagnosticsService ??
@@ -248,6 +248,7 @@ export function createLanguageCapability(host, { compilationService, analyzeCost
             documentAnalysisService,
             intelligenceService:
                 languageIntelligenceService,
+            viewState,
             languageId:
                 config.languageId,
             developerLogger:
@@ -263,6 +264,7 @@ export function createLanguageCapability(host, { compilationService, analyzeCost
             "provideHover",
             "provideSignatureHelp",
             "provideInlayHints",
+            "refreshInlayHints",
             "dispose"
         ]
     );
@@ -467,6 +469,8 @@ export function createLanguageCapability(host, { compilationService, analyzeCost
             vscodeApi: vscode,
             provider:
                 languageIntelligenceProvider,
+            viewState,
+            presenter,
             lifecycle,
             languageId:
                 config.languageId

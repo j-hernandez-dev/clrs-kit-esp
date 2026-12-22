@@ -1,4 +1,5 @@
 import {
+    applicationSuccess,
     requireObject,
     requirePort
 } from "../../src/api/shared/application.js";
@@ -23,8 +24,20 @@ export function registerLanguageIntelligence(
                 "provideCompletionItems",
                 "provideHover",
                 "provideSignatureHelp",
-                "provideInlayHints"
+                "provideInlayHints",
+                "refreshInlayHints"
             ]
+        );
+    const viewState =
+        requireObject(
+            options.viewState,
+            "viewState"
+        );
+    const presenter =
+        requirePort(
+            options.presenter,
+            "notificationPresenter",
+            ["info"]
         );
     const lifecycle =
         requirePort(
@@ -35,6 +48,29 @@ export function registerLanguageIntelligence(
     const selector = {
         language: options.languageId
     };
+
+    lifecycle.add(
+        vscode.commands.registerCommand(
+            "CLRS.toggleInlayHints",
+            () => {
+                viewState.showInlayHints =
+                    !viewState.showInlayHints;
+                provider.refreshInlayHints();
+                presenter.info(
+                    viewState.showInlayHints
+                        ? "Mostrando indicaciones (Inlay Hints)."
+                        : "Ocultando indicaciones (Inlay Hints).",
+                    3000
+                );
+
+                return applicationSuccess({
+                    showInlayHints:
+                        viewState.showInlayHints
+                });
+            }
+        )
+    );
+
     return Object.freeze({
         completion: trackDisposable(lifecycle, vscode.languages.registerCompletionItemProvider(selector, provider)),
         hover: trackDisposable(lifecycle, vscode.languages.registerHoverProvider(selector, provider)),

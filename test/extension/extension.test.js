@@ -14,10 +14,10 @@ const expectedCommands = [
     "CLRS.stopCode",
     "CLRS.copyCostExpression",
     "CLRS.toggleCost",
+    "CLRS.toggleInlayHints",
     "CLRS.generateCodeDiagram",
     "CLRS.generateCode",
     "CLRS.toggleDiagram",
-    "CLRS.exportSVG",
     "CLRS.showComplexityReport",
     "CLRS.debugCode",
     "CLRS.openWalkthrough",
@@ -141,6 +141,11 @@ suite("CLRS Kit Extension Host", () => {
                 `Falta el comando ${command}.`
             );
         }
+
+        assert.ok(
+            !commands.includes("CLRS.exportSVG"),
+            "El SVG sólo se exporta desde el diagramador."
+        );
 
         if (
             !application
@@ -1254,6 +1259,22 @@ suite("CLRS Kit Extension Host", () => {
             .disposePanel();
     });
 
+    test("muestra y oculta los Inlay Hints con su comando", async () => {
+        const document = await vscode.workspace.openTextDocument({
+            language: "clrs-es",
+            content: "Sumar(a, b)\n    retornar a + b\nPrincipal()\n    escribir Sumar(1, 2)\n"
+        });
+        const labels = async () => (await vscode.commands.executeCommand("vscode.executeInlayHintProvider",
+            document.uri, new vscode.Range(0, 0, document.lineCount, 0))).map(hint => hint.label);
+
+        assert.deepEqual(await labels(), ["a:", "b:"], "Se muestran de forma predeterminada.");
+        const hidden = await vscode.commands.executeCommand("CLRS.toggleInlayHints");
+        assert.equal(hidden.value.showInlayHints, false);
+        assert.deepEqual(await labels(), []);
+        await vscode.commands.executeCommand("CLRS.toggleInlayHints");
+        assert.deepEqual(await labels(), ["a:", "b:"]);
+    });
+
     test("abre el diagrama y valida el SVG devuelto por la vista real", async () => {
         application ??= await extension.activate();
         const previousReady = webviewReadyCount(application, "diagram");
@@ -1287,7 +1308,8 @@ suite("CLRS Kit Extension Host", () => {
             assert.notEqual(postedModel, false, "El Host envió el modelo validado al panel.");
             const deadline = Date.now() + 8000;
             while (!savedSvg && Date.now() < deadline) {
-                const requested = await vscode.commands.executeCommand("CLRS.exportSVG");
+                const requested = await diagram.handlePanelMessage({ type: "request-export-svg",
+                    requestId: `svg-${requests.length}`, documentVersion: document.version }, opened.value.panel);
                 assert.equal(requested.ok, true);
                 requests.push(requested.value.requested);
                 if (!savedSvg) { await new Promise(resolve => setTimeout(resolve, 350)); }

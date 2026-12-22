@@ -17,7 +17,7 @@ La extensión registra proveedores nativos de VS Code; actualmente no existe un 
 | Definiciones y referencias | `SemanticNavigationIndex` | `SymbolNavigationProvider` |
 | Jerarquía de llamadas | `SemanticCallGraph` | `CallHierarchyProvider` |
 | Completion, hover y firmas | `LanguageIntelligenceService` | `LanguageIntelligenceProvider` |
-| Inlay Hints | `LanguageIntelligenceService` | `LanguageIntelligenceProvider` |
+| Inlay Hints (`CLRS.toggleInlayHints` los muestra u oculta) | `LanguageIntelligenceService` | `LanguageIntelligenceProvider` |
 | Tokens semánticos | `SemanticTokenService` | `SemanticTokensProvider` |
 | Rename | `RenameService` | `RenameProvider` |
 | Formato documental | `CLRSFormatter` | `CLRSDocumentFormattingProvider` |

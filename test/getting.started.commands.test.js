@@ -174,115 +174,113 @@ test("agrupa las acciones del editor y conserva su orden visual", () => {
     );
     const menus = manifest.contributes.menus;
 
+    const commands = Object.fromEntries(
+        manifest.contributes.commands.map(
+            item => [item.command, item]
+        )
+    );
+    const submenus = Object.fromEntries(
+        manifest.contributes.submenus.map(
+            item => [item.id, item]
+        )
+    );
+
     assert.deepEqual(
-        menus["editor/title"].map(
-            item => item.submenu ?? item.command
+        menus["editor/title"].map(item => {
+            const { label, shortTitle, title, icon } =
+                submenus[item.submenu] ??
+                commands[item.command];
+
+            return [item.group, label ?? shortTitle ?? title, icon];
+        }),
+        [
+            ["navigation@0", "Crear", "$(diff-added)"],
+            ["navigation@1", "Ejecutar", "$(play)"],
+            ["navigation@2", "Depurar", "$(bug)"],
+            ["navigation@3", "Diagrama de flujo", "$(type-hierarchy-sub)"],
+            ["navigation@4", "Complejidad algorítmica", "$(graph-line)"],
+            ["navigation@5", "Generar código JavaScript", "$(file-code)"]
+        ]
+    );
+    assert.ok(
+        menus["editor/title"].every(
+            item =>
+                item.when ===
+                    "resourceLangId == clrs-es"
+        )
+    );
+    assert.deepEqual(
+        Object.keys(submenus),
+        ["clrs.editor.create", "clrs.editor.execute"]
+    );
+    assert.deepEqual(
+        menus["clrs.editor.create"].map(
+            item => commands[item.command].title
         ),
         [
-            "clrs.editor.execute",
-            "clrs.editor.analyze",
-            "clrs.editor.diagram",
-            "clrs.editor.create",
-            "clrs.editor.start"
+            "Crear proyecto CLRS de CLI",
+            "Crear proyecto CLRS de GUI",
+            "Crear programa CLRS",
+            "Crear suite de pruebas CLRS"
         ]
     );
     assert.deepEqual(
         menus["clrs.editor.execute"].map(
-            item => item.command
+            item => commands[item.command].title
         ),
         [
-            "CLRS.runCode",
-            "CLRS.stopCode",
-            "CLRS.debugCode",
-            "CLRS.generateCode"
+            "Ejecutar código CLRS",
+            "Detener ejecución de código CLRS"
         ]
     );
-    assert.equal(
-        menus["clrs.editor.execute"][2].group,
-        "navigation@3"
-    );
-    assert.equal(
-        menus["clrs.editor.execute"][3].group,
-        "generation@1"
-    );
-    assert.deepEqual(
-        menus["clrs.editor.start"].map(
-            item => item.command
-        ),
-        [
-            "CLRS.openWalkthrough",
-            "CLRS.openContextualStart",
-            "CLRS.installCopilotCliSupport"
-        ]
-    );
-    assert.notEqual(
-        menus["clrs.editor.start"][1]
-            .group.split("@")[0],
-        menus["clrs.editor.start"][2]
-            .group.split("@")[0]
-    );
-    assert.deepEqual(
-        menus["clrs.editor.create"].map(
-            item => item.command
-        ),
-        [
-            "CLRS.createExampleProject",
-            "CLRS.createGuiProject",
-            "CLRS.createFirstProgram",
-            "CLRS.createFirstTestSuite"
-        ]
-    );
-    const commandTitles = Object.fromEntries(
-        manifest.contributes.commands.map(
-            item => [item.command, item.title]
-        )
-    );
-    assert.equal(
-        commandTitles["CLRS.createExampleProject"],
-        "Crear proyecto CLRS de CLI"
-    );
-    assert.equal(
-        commandTitles["CLRS.createGuiProject"],
-        "Crear proyecto CLRS de GUI"
-    );
-    assert.deepEqual(
-        menus["clrs.editor.analyze"].map(
-            item => item.command
-        ),
-        [
-            "CLRS.showComplexityReport",
-            "CLRS.toggleCost"
-        ]
-    );
-    assert.deepEqual(
-        menus["clrs.editor.diagram"].map(
-            item => item.command
-        ),
-        [
-            "CLRS.toggleDiagram",
-            "CLRS.exportSVG"
-        ]
-    );
-
-    const submenuIcons = Object.fromEntries(
-        manifest.contributes.submenus.map(
-            submenu => [
-                submenu.id,
-                submenu.icon
-            ]
-        )
-    );
-    assert.deepEqual(submenuIcons, {
-        "clrs.editor.execute": "$(play)",
-        "clrs.editor.start": "$(rocket)",
-        "clrs.editor.create": "$(diff-added)",
-        "clrs.editor.analyze": "$(graph-line)",
-        "clrs.editor.diagram":
-            "$(type-hierarchy-sub)"
-    });
 });
 
-test("oculta inicialmente el costo algorítmico", () => {
+test("deja sólo como comando el inicio, los costos y los Inlay Hints", () => {
+    const manifest = JSON.parse(
+        fs.readFileSync(
+            new URL(
+                "../package.json",
+                import.meta.url
+            ),
+            "utf8"
+        )
+    );
+    const contributed = new Set(
+        manifest.contributes.commands.map(
+            item => item.command
+        )
+    );
+    const inMenus = new Set(
+        Object.values(manifest.contributes.menus)
+            .flat()
+            .map(item => item.command)
+    );
+
+    for (const command of [
+        "CLRS.openWalkthrough",
+        "CLRS.openContextualStart",
+        "CLRS.installCopilotCliSupport",
+        "CLRS.toggleCost",
+        "CLRS.toggleInlayHints"
+    ]) {
+        assert.ok(contributed.has(command), command);
+        assert.ok(!inMenus.has(command), command);
+        assert.ok(
+            manifest.activationEvents.includes(
+                `onCommand:${command}`
+            ),
+            command
+        );
+    }
+
+    // El SVG se exporta desde el diagramador, no con un comando.
+    assert.doesNotMatch(
+        JSON.stringify(manifest),
+        /CLRS\.exportSVG/u
+    );
+});
+
+test("oculta inicialmente el costo algorítmico y muestra los Inlay Hints", () => {
     assert.equal(
         createExtensionConfiguration()
             .initialShowCost,
@@ -291,6 +289,10 @@ test("oculta inicialmente el costo algorítmico", () => {
     assert.equal(
         createViewState().showCost,
         false
+    );
+    assert.equal(
+        createViewState().showInlayHints,
+        true
     );
 });
 

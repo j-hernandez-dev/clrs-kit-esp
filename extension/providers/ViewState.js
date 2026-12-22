@@ -1,8 +1,11 @@
+/** Lo que el usuario muestra u oculta en el editor durante esta sesión. */
 export function createViewState(
-    showCost = false
+    showCost = false,
+    showInlayHints = true
 ) {
     return {
-        showCost
+        showCost,
+        showInlayHints
     };
 }
 
