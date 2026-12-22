@@ -101,12 +101,12 @@ try {
 }
 assert.ok(original === null || typeof original === "object");
 for (const [source, status, expected] of [
-    ['Principal()\n    escribir ObtenerModoTema()', 0, /sistema/u],
-    [["AL_CERRAR(id)", '    retornar Longitud(id) == 0', "Principal()",
+    ['incluir "clrs.lib.gui"\nPrincipal()\n    escribir ObtenerModoTema()', 0, /sistema/u],
+    [['incluir "clrs.lib.std"', 'incluir "clrs.lib.gui"', "AL_CERRAR(id)", '    retornar Longitud(id) == 0', "Principal()",
         '    VentanaAplicacion("v", "CLRS generado · cierre automático")', '    Caja("c", "vertical", 0)',
         '    Contener("v", "c")', '    Conectar("v", "cerrar", AL_CERRAR)',
         '    Mostrar("v")', '    Cerrar("v")', '    escribir "GUI_GENERATED_BASE_OK"'].join("\n"), 0, /GUI_GENERATED_BASE_OK/u],
-    ['Principal()\n    Ventana("v", "")\n    Cuadricula("v")', 70, /Ya existe un componente/u]
+    ['incluir "clrs.lib.gui"\nPrincipal()\n    Ventana("v", "")\n    Cuadricula("v")', 70, /Ya existe un componente/u]
 ]) {
     const generated = new JavaScriptGenerator().generate(parseSource(source).ast, {
         runtimeContext: { gui: { moduleUrl: process.argv[2], factorySource: getGuiRuntimeFactorySource() } }

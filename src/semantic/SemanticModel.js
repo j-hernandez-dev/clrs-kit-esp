@@ -23,6 +23,23 @@ export class SemanticModel {
         this.gui = context.gui;
         // Programa enlazado del que proviene el modelo, o null.
         this.linkage = context.linkage ?? null;
+        this.libraries = context.libraries;
+    }
+
+    /** Bibliotecas cuyas funciones puede usar un archivo del programa. */
+    librariesFrom(sourceId = null) {
+        return this.linkage == null
+            ? this.libraries
+            : this.linkage.librariesFrom(sourceId ?? this.linkage.rootId);
+    }
+
+    /** Funciones de una biblioteca que usa el programa. */
+    usedFunctions(library) {
+        return new Set(
+            this.references
+                .filter(({ symbol }) => symbol.library === library)
+                .map(({ symbol }) => symbol.name)
+        );
     }
 
     getScope(node) {

@@ -10,8 +10,10 @@ import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { complexityReferenceCatalog } from "./fixtures/complexity-reference-catalog.js";
 import { complexityVariantsCatalog } from "./fixtures/complexity-variants-catalog.js";
+import { withLibraries } from "./support/LibraryPrograms.js";
 
 const INSERTION = [
+    "incluir \"clrs.lib.std\"",
     "INSERCION(A[])",
     "    para j = 1 hasta Longitud(A) - 1",
     "        clave = A[j]",
@@ -26,25 +28,26 @@ const INSERTION = [
 test("las estructuras de control muestran órdenes y el costo completo va al hover", () => {
     const lines = byLine(presentCostLines(analyze(INSERTION)));
 
-    assert.equal(lines.get(0).text, "Θ(n) │ Θ(n^2)");
     assert.equal(lines.get(1).text, "Θ(n) │ Θ(n^2)");
-    assert.equal(lines.get(4).text, "Θ(1) │ Θ(j)");
+    assert.equal(lines.get(2).text, "Θ(n) │ Θ(n^2)");
+    assert.equal(lines.get(5).text, "Θ(1) │ Θ(j)");
     // Las instrucciones simples conservan su costo operacional.
-    assert.equal(lines.get(2).text, "c");
+    assert.equal(lines.get(3).text, "c");
 
     // El hover conserva el costo completo, las entradas testigo y t_j.
-    assert.match(lines.get(4).hover, /entre `c` \(con arreglos constantes/u);
-    assert.match(lines.get(4).hover, /y `c \+ 3c max\(0, j\)` \(con arreglos en orden descendente/u);
-    assert.match(lines.get(4).hover, /Con `t_j` vueltas: `c \+ 3c·t_j`/u);
-    assert.match(lines.get(4).hover, /entre `0` y `max\(0, j\)` según los datos/u);
+    assert.match(lines.get(5).hover, /entre `c` \(con arreglos constantes/u);
+    assert.match(lines.get(5).hover, /y `c \+ 3c max\(0, j\)` \(con arreglos en orden descendente/u);
+    assert.match(lines.get(5).hover, /Con `t_j` vueltas: `c \+ 3c·t_j`/u);
+    assert.match(lines.get(5).hover, /entre `0` y `max\(0, j\)` según los datos/u);
     // El de la declaración da la regla, el testigo y la función de costo.
-    assert.match(lines.get(0).hover, /Peor caso\*\* — Orden ajustado: `Θ\(n\^2\)`/u);
-    assert.match(lines.get(0).hover, /Entrada testigo: arreglos en orden descendente con valores distintos/u);
-    assert.match(lines.get(0).hover, /Función de costo: `TINSERCION\(A\) = /u);
+    assert.match(lines.get(1).hover, /Peor caso\*\* — Orden ajustado: `Θ\(n\^2\)`/u);
+    assert.match(lines.get(1).hover, /Entrada testigo: arreglos en orden descendente con valores distintos/u);
+    assert.match(lines.get(1).hover, /Función de costo: `TINSERCION\(A\) = /u);
 });
 
 test("órdenes iguales en ambos casos se muestran una sola vez", () => {
     const search = byLine(presentCostLines(analyze([
+        "incluir \"clrs.lib.std\"",
         "BUSCA(A[], x)",
         "    para i = 0 hasta Longitud(A) - 1",
         "        si A[i] == x",
@@ -52,6 +55,7 @@ test("órdenes iguales en ambos casos se muestran una sola vez", () => {
         "    retornar -1"
     ])));
     const selection = byLine(presentCostLines(analyze([
+        "incluir \"clrs.lib.std\"",
         "SELECCION(A[])",
         "    n = Longitud(A)",
         "    para i = 0 hasta n - 2",
@@ -65,11 +69,11 @@ test("órdenes iguales en ambos casos se muestran una sola vez", () => {
         "    retornar A"
     ])));
 
-    assert.equal(search.get(1).text, "Θ(1) │ Θ(n)");
-    assert.equal(search.get(2).text, "Θ(1)");
-    assert.equal(selection.get(2).text, "Θ(n^2)");
-    assert.equal(selection.get(4).text, "Θ(n - i)");
-    assert.equal(selection.get(1).text, "2c");
+    assert.equal(search.get(2).text, "Θ(1) │ Θ(n)");
+    assert.equal(search.get(3).text, "Θ(1)");
+    assert.equal(selection.get(3).text, "Θ(n^2)");
+    assert.equal(selection.get(5).text, "Θ(n - i)");
+    assert.equal(selection.get(2).text, "2c");
 });
 
 test("una recursión decora cada línea de su código una sola vez", () => {
@@ -158,6 +162,7 @@ test("en quicksort, el si recursivo toma el orden de la función y las llamadas 
 
 test("un resultado condicionado conserva sus condiciones en línea", () => {
     const lines = byLine(presentCostLines(analyze([
+        "incluir \"clrs.lib.std\"",
         "MINIMO(n, m, k)",
         "    c = 0",
         "    para i = 1 hasta Minimo(n, m + k)",
@@ -165,9 +170,9 @@ test("un resultado condicionado conserva sus condiciones en línea", () => {
         "    retornar c"
     ])));
 
-    assert.equal(lines.get(0).text, "Θ(n) [k + m - n >= 0]");
-    assert.equal(lines.get(2).text, "Θ(n) [k + m - n >= 0]");
-    assert.match(lines.get(2).hover, /Condiciones: k \+ m - n >= 0/u);
+    assert.equal(lines.get(1).text, "Θ(n) [k + m - n >= 0]");
+    assert.equal(lines.get(3).text, "Θ(n) [k + m - n >= 0]");
+    assert.match(lines.get(3).hover, /Condiciones: k \+ m - n >= 0/u);
 });
 
 test("lo desconocido se muestra como ? con un código breve y su motivo", () => {
@@ -378,7 +383,7 @@ function byLine(lines) {
 }
 
 function analyze(lines) {
-    const { ast } = parseSource(lines.join("\n"));
+    const { ast } = parseSource(withLibraries(lines.join("\n")));
 
     new SemanticAnalyzer().analyze(ast);
 

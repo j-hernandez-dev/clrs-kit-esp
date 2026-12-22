@@ -13,7 +13,7 @@ import { PACKABLE_SUPPORTED_PLATFORMS, assertPackablePlatform,
     createPackablePreparationScript } from "../src/compiler/export/PackablePreparationScriptBuilder.js";
 
 function generatedGuiSource() {
-    const ast = parseSource('Principal()\n    Ventana("v", "Prueba")\n    Mostrar("v")').ast;
+    const ast = parseSource('incluir "clrs.lib.gui"\nPrincipal()\n    Ventana("v", "Prueba")\n    Mostrar("v")').ast;
     const semanticModel = new SemanticAnalyzer().analyze(ast);
     return new JavaScriptGenerator().generate(ast, { semanticModel, runtimeContext: { gui: {
         moduleUrl: "node-gtk",

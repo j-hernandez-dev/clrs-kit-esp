@@ -22,6 +22,7 @@ import { TerminationAnalysisStatus } from "../src/complex/iteration/TerminationA
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js";
+import { withLibraries } from "./support/LibraryPrograms.js";
 
 /**
  * Cada caso declara el veredicto de terminación esperado y se contrasta con la
@@ -360,7 +361,7 @@ test("la frontera exacta sigue rechazando saltos y residuos imposibles", () => {
 });
 
 function parse(lines) {
-    const { ast } = parseSource(lines.join("\n"));
+    const { ast } = parseSource(withLibraries(lines.join("\n")));
 
     new SemanticAnalyzer().analyze(ast);
 

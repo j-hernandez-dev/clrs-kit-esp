@@ -1,0 +1,4 @@
+incluir "clrs.lib.std"
+
+Total(A)
+    retornar Suma(A)

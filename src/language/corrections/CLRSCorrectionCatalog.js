@@ -1,3 +1,7 @@
+import {
+    LIBRARY_MODULE_NAMES
+} from "../../standard-library/LibraryNames.js";
+
 export const CLRSCorrectionSafety =
     Object.freeze({
         SAFE: "safe",
@@ -14,6 +18,7 @@ export const CLRSCorrectionEditKind =
             "insert-statement",
         INSERT_DECLARATION:
             "insert-declaration",
+        INSERT_INCLUDE: "insert-include",
         UPDATE_ARGUMENTS:
             "update-arguments",
         DELETE_BRANCH: "delete-branch",
@@ -46,7 +51,9 @@ export const CLRSCorrectionStrategy =
         DECLARE_BEFORE_BLOCK:
             "declare-before-block",
         USE_POSITIVE_STEP:
-            "use-positive-step"
+            "use-positive-step",
+        INCLUDE_LIBRARY:
+            "include-library"
     });
 
 /**
@@ -73,7 +80,9 @@ export const CLRSCorrectionDiagnosticCode =
         IGNORED_RETURN_VALUE:
             "CLRS_IGNORED_RETURN_VALUE",
         FOR_STEP_NOT_POSITIVE:
-            "CLRS_FOR_STEP_NOT_POSITIVE"
+            "CLRS_FOR_STEP_NOT_POSITIVE",
+        LIBRARY_NOT_INCLUDED:
+            "CLRS_LIBRARY_NOT_INCLUDED"
     });
 
 const D = CLRSCorrectionDiagnosticCode;
@@ -99,6 +108,23 @@ const DEFINITIONS = deepFreeze([
         requirements: {
             syntaxKind:
                 ["assignment-in-condition"]
+        }
+    }),
+    correction({
+        id: "include-library",
+        title:
+            "Incluir la biblioteca que falta",
+        description:
+            "Agrega a la cabecera la biblioteca de la función utilizada.",
+        diagnosticCodes:
+            [D.LIBRARY_NOT_INCLUDED],
+        phases: ["semantic"],
+        strategy: T.INCLUDE_LIBRARY,
+        editKind: E.INSERT_INCLUDE,
+        safety: S.SAFE,
+        preferred: true,
+        requirements: {
+            library: [...LIBRARY_MODULE_NAMES]
         }
     }),
     correction({

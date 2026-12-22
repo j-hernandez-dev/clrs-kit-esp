@@ -6,6 +6,7 @@ import {
     formatDeveloperError
 } from "../../src/api/shared/diagnostics.js";
 import {
+    createVSCodeOffsetRange,
     createVSCodeRange
 } from "./StaticDiagnosticsProvider.js";
 
@@ -81,13 +82,15 @@ export class CLRSCodeActionProvider {
                         request
                     );
             const actions = [
-                ...editPlans
-                    .filter(plan =>
-                        isPlanRelevant(
-                            plan,
-                            range
+                ...withoutRepeatedEdits(
+                    editPlans
+                        .filter(plan =>
+                            isPlanRelevant(
+                                plan,
+                                range
+                            )
                         )
-                    )
+                )
                     .map(plan =>
                         this.createEditAction(
                             document,
@@ -138,10 +141,10 @@ export class CLRSCodeActionProvider {
         for (const item of plan.edits) {
             edit.replace(
                 document.uri,
-                createVSCodeRange(
+                createEditRange(
                     this.vscode,
                     document,
-                    item.location
+                    item
                 ),
                 item.newText
             );
@@ -225,6 +228,40 @@ export class CLRSCodeActionProvider {
     dispose() {
         this.disposed = true;
     }
+}
+
+/** Una edición abarca una ubicación o un rango de desplazamientos. */
+function createEditRange(vscode, document, edit) {
+    return edit.location == null
+        ? createVSCodeOffsetRange(
+            vscode,
+            document,
+            edit.startOffset,
+            edit.endOffset
+        )
+        : createVSCodeRange(
+            vscode,
+            document,
+            edit.location
+        );
+}
+
+/**
+ * Dos diagnósticos del rango pueden tener la misma corrección, como dos
+ * funciones de una biblioteca sin incluir: se ofrece una vez.
+ */
+function withoutRepeatedEdits(plans) {
+    const unique = new Map();
+
+    for (const plan of plans) {
+        const key = JSON.stringify(plan.edits);
+
+        if (!unique.has(key)) {
+            unique.set(key, plan);
+        }
+    }
+
+    return [...unique.values()];
 }
 
 function isPlanRelevant(plan, range) {

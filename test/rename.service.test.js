@@ -166,6 +166,7 @@ test("detecta capturas locales al renombrar un símbolo global", () => {
 
 test("impide renombrar predefinidos o documentos inválidos", () => {
     const sourceCode = [
+        "incluir \"clrs.lib.std\"",
         "Principal()",
         "    A[0] = 1",
         "    n = Longitud(A)"
@@ -176,7 +177,7 @@ test("impide renombrar predefinidos o documentos inválidos", () => {
         () => service.prepareRename({
             snapshot: analyze(sourceCode),
             position: {
-                line: 3,
+                line: 4,
                 column: 10
             }
         }),

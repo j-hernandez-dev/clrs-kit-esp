@@ -30,9 +30,9 @@ exportProject: true
 ```
 
 `CompilationService` analiza primero el programa. La autoridad que determina
-si existe GUI es `semanticModel.gui.usage.requiresGui`. Esa propiedad proviene
-de símbolos resueltos contra el catálogo estándar; `GuiUsageDetector` recorre
-el AST y no inspecciona texto fuente ni JavaScript generado.
+si existe GUI es `semanticModel.gui.usage.requiresGui`. Esa propiedad es
+verdadera si el programa incluye `clrs.lib.gui`, de forma directa o a través
+de otro archivo; no se inspecciona texto fuente ni JavaScript generado.
 
 El recorrido auditado antes del Bloque 2 se dividía después de generar el
 artefacto:
@@ -92,8 +92,8 @@ requiresGui === true  → gui
 
 No se permite clasificar buscando `Ventana`, `Boton`, `Gtk`, `node-gtk` ni
 otras cadenas en la fuente o en el JavaScript generado. Una cadena del programa
-que contenga esos textos no convierte el programa en GUI. Una llamada estándar
-GUI resuelta sí lo hace, aunque esté en una función no alcanzable.
+que contenga esos textos no convierte el programa en GUI. Incluir
+`clrs.lib.gui` sí lo hace, aunque no se llame a ninguna de sus funciones.
 
 ### Perfil CLI
 

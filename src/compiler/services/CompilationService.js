@@ -18,18 +18,20 @@ export class CompilationService extends ProgramCompilationService {
     }
 
     analyzeAST(ast) {
-        this.analyzeSemantics(ast);
-
-        return this.analyzeCostAST(ast);
+        return this.analyzeCostAST(
+            ast,
+            this.analyzeSemantics(ast)
+        );
     }
 
     /**
      * Calcula el costo de un AST que ya superó el frontend y la semántica.
      * Permite que consumidores interactivos reutilicen un snapshot previo.
+     * `semanticModel` es el de ese AST.
      */
-    analyzeCostAST(ast) {
+    analyzeCostAST(ast, semanticModel = null) {
         return this.costAnalyzerFactory()
-            .costAnalysis(ast);
+            .costAnalysis(ast, { semanticModel });
     }
 
     /** `sourcePath` hace falta si el archivo incluye otros. */
@@ -38,7 +40,7 @@ export class CompilationService extends ProgramCompilationService {
             this.prepareSource(sourceCode, sourcePath);
 
         if (semanticModel != null) {
-            return this.analyzeCostAST(ast);
+            return this.analyzeCostAST(ast, semanticModel);
         }
 
         return this.analyzeAST(ast);

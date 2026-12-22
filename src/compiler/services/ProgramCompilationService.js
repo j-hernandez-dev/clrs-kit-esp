@@ -25,6 +25,7 @@ import { JavaScriptProjectExportRouter } from "../export/JavaScriptProjectExport
 import { checkExportCancellation } from "../export/JavaScriptExportError.js";
 import path from "node:path";
 import { FrontendInputError } from "../../errors/FrontendErrors.js";
+import { includesFiles } from "../../ast/core/IncludeNode.js";
 import { linkProgram } from "../../language/linking/ProgramLinker.js";
 import { analyzeLinkedSemantics } from "../../language/linking/LinkedSemantics.js";
 import { NodeSourceResolver } from "../../infrastructure/sources/NodeSourceResolver.js";
@@ -61,9 +62,9 @@ export class ProgramCompilationService {
     }
 
     /**
-     * Prepara un archivo para compilarlo o analizarlo. Sin cabecera de
-     * inclusiones se analiza solo, como siempre; con ella se enlaza con los
-     * archivos que incluye y se analiza el programa completo.
+     * Prepara un archivo para compilarlo o analizarlo. Si no incluye otros
+     * archivos se analiza solo; si lo hace, se enlaza con ellos y se analiza
+     * el programa completo.
      *
      * @returns {{
      *   ast: any,
@@ -75,7 +76,7 @@ export class ProgramCompilationService {
     prepareSource(sourceCode, sourcePath = null) {
         const { ast } = this.languageAnalysis.parse(sourceCode);
 
-        if ((ast.includes ?? []).length === 0) {
+        if (!includesFiles(ast)) {
             return { ast, semanticModel: null, sources: null, linked: null };
         }
 

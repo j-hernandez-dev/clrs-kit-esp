@@ -1,3 +1,5 @@
+incluir "clrs.lib.std"
+
 Principal()
     datos = [1, 2, 3]
     escribir Longitud(datos)

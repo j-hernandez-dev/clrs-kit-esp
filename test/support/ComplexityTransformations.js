@@ -3,6 +3,7 @@ import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
 import { SemanticNavigationIndex, SemanticOccurrenceKind } from "../../src/semantic/SemanticNavigationIndex.js";
 import { SemanticSymbolKind } from "../../src/semantic/SemanticSymbol.js";
+import { withLibraries } from "./LibraryPrograms.js";
 
 // Únicamente programas del banco. Ninguna transformación se aplica al editor.
 function* blocks(block) {
@@ -20,7 +21,8 @@ function* blocks(block) {
     }
 }
 
-function program(source) {
+function program(text) {
+    const source = withLibraries(text);
     const { ast, tokens } = parseSource(source);
     const model = new SemanticAnalyzer().analyze(ast);
     const lines = source.split("\n");

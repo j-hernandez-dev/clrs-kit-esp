@@ -185,7 +185,7 @@ test("las referencias del modelo siguen el orden de ejecución de los archivos",
 test("el uso de la GUI en un archivo incluido se detecta en el programa", () => {
     const { result } = analyze({
         "/p/main.clrs": "incluir \"./ventana.clrs\"\nescribir 1",
-        "/p/ventana.clrs": "Ventana(\"v\", \"Título\")"
+        "/p/ventana.clrs": "incluir \"clrs.lib.gui\"\nVentana(\"v\", \"Título\")"
     });
 
     assert.equal(result.ok, true);
@@ -365,7 +365,7 @@ test("collect devuelve los errores sin lanzarlos y analyze los sigue lanzando", 
 
 test("un archivo sin Principal ni llamadas en su nivel superior es una biblioteca", () => {
     assert.deepEqual(unusedInSource("F()\n    retornar 1\nG()\n    retornar F()\nx = 3"), []);
-    assert.deepEqual(unusedInSource("F()\n    retornar 1\nescribir Longitud([1])"), []);
+    assert.deepEqual(unusedInSource("incluir \"clrs.lib.std\"\nF()\n    retornar 1\nescribir Longitud([1])"), []);
 });
 
 test("una llamada global a una función del usuario convierte el archivo en programa", () => {

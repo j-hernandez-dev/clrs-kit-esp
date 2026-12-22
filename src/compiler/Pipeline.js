@@ -3,6 +3,7 @@ import {
   tokenizeSource,
   tryParseSource
 } from "../language/LanguageFrontend.js";
+import { includesFiles } from "../ast/core/IncludeNode.js";
 import { formatLanguageError } from "../errors/ErrorFormatter.js";
 import { Transpiler } from "./Transpiler.js";
 import {
@@ -168,11 +169,11 @@ export function cost(sourceCode) {
     : costCode(ast);
 }
 
-/** Enlaza los archivos incluidos; sin cabecera solo analiza el archivo. */
+/** Enlaza los archivos incluidos; si no hay, solo analiza el archivo. */
 function prepareCode(sourceCode, absolutePath) {
   const ast = parseCode(sourceCode);
 
-  if (ast == null || (ast.includes ?? []).length === 0) {
+  if (ast == null || !includesFiles(ast)) {
     return ast == null ? null : { ast };
   }
 

@@ -49,7 +49,7 @@ await new AsyncFunction("require", ${JSON.stringify(source)})(require);
 `);
 }
 
-const guiSource = 'Principal()\n    Ventana("v", "Prueba")\n    Mostrar("v")';
+const guiSource = 'incluir "clrs.lib.gui"\nPrincipal()\n    Ventana("v", "Prueba")\n    Mostrar("v")';
 const normalContext = { gui: {
     moduleUrl: new URL("./fixtures/gui/binding-stub.mjs", import.meta.url).href,
     factorySource: fakeRuntime.toString()

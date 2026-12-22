@@ -33,7 +33,10 @@ la asistencia de IA y procede de la implementación y las pruebas de CLRS Kit.
 - Los literales lógicos y nulo son exactamente `VERDAD`, `FALSO` y `NULO`.
 - Las funciones estándar y GUI usan sus nombres públicos en PascalCase, con
   palabras completas (`Longitud`, `CrearArchivo`, `EsNumero`); las únicas
-  excepciones son las constantes `PI()` y `E()`.
+  excepciones son las constantes `PI()` y `E()`. Para usarlas hay que incluir
+  su biblioteca en la cabecera: `incluir "clrs.lib.std"` para las estándar e
+  `incluir "clrs.lib.gui"` para las gráficas. `leer` y `escribir` son parte
+  del lenguaje y no necesitan ninguna.
 - Para las funciones nuevas del usuario, prefiere también PascalCase con
   palabras completas (`CalcularTotal`, `BuscarBinaria`). Es una recomendación,
   no una regla del lenguaje: respeta el estilo que ya use el archivo.
@@ -176,6 +179,8 @@ sangrado. No usa las palabras `funcion` o `procedimiento`. Una llamada usa el
 mismo nombre con argumentos, sin `CALL`.
 
 ```clrs
+incluir "clrs.lib.std"
+
 Sumar(a, b)
     retornar a + b
 
@@ -188,7 +193,7 @@ resultado = Sumar(2, 3)
 `retornar` sólo es válido dentro de una función y siempre lleva una expresión.
 Los nombres de función no se pueden declarar dos veces y los parámetros de una
 misma función no pueden repetirse. Las llamadas deben referirse a una función
-de usuario o estándar existente.
+de usuario o a una función de una biblioteca incluida.
 
 La función de entrada reconocida es exactamente `Principal`. CLRS Kit la
 invoca automáticamente; no escribas una segunda llamada manual sólo para
@@ -203,12 +208,35 @@ CLRS también permite instrucciones globales. Conserva la organización elegida
 por el programa existente y no introduzcas `Principal` si no hace falta para
 la corrección solicitada.
 
-## Inclusión de archivos
+## Inclusión de bibliotecas y archivos
 
-`incluir` permite usar las funciones y variables globales de otro archivo
-`.clrs`. Va en la cabecera, una por línea y antes de cualquier otra
-instrucción; sólo puede haber comentarios y líneas vacías entre ellas. Nunca
-la escribas dentro de una función o un bloque, ni después de otra instrucción.
+`incluir` permite usar las funciones de una biblioteca de CLRS, o las funciones
+y variables globales de otro archivo `.clrs`. Va en la cabecera, una por línea
+y antes de cualquier otra instrucción; sólo puede haber comentarios y líneas
+vacías entre ellas. Nunca la escribas dentro de una función o un bloque, ni
+después de otra instrucción.
+
+### Bibliotecas
+
+```clrs
+incluir "clrs.lib.std"
+
+Principal()
+    escribir Longitud([4, 8, 15])
+```
+
+- Sólo existen dos: `clrs.lib.std` (funciones estándar) y `clrs.lib.gui`
+  (interfaz gráfica). No inventes otras, como `clrs.lib.matematicas` o
+  `clrs.lib.estandar`, ni las escribas con `./` o `.clrs`.
+- Todas las funciones de biblioteca la necesitan, también `Longitud`. Sin ella,
+  la llamada es un error: corrígelo agregando la línea a la cabecera, sin
+  cambiar la llamada.
+- Incluye sólo las que el programa usa. `clrs.lib.gui` convierte el programa
+  en gráfico aunque no llame a sus funciones, y no incluye `clrs.lib.std`: un
+  programa que usa ambas escribe las dos líneas.
+- No repitas una biblioteca en la misma cabecera.
+
+### Archivos
 
 ```clrs
 incluir "./lib/figuras.clrs"
@@ -226,8 +254,9 @@ Principal()
   también su `Principal`. En todo el programa sólo puede haber un `Principal`:
   no lo declares en un archivo pensado para ser incluido.
 - Un archivo usa los nombres de los archivos que incluye y los que éstos
-  incluyen. Un archivo incluido no puede usar los nombres del que lo incluye:
-  pásale los datos como parámetros.
+  incluyen, también las funciones de sus bibliotecas. Un archivo incluido no
+  puede usar los nombres ni las bibliotecas del que lo incluye: pásale los datos
+  como parámetros e incluye en él las bibliotecas que use.
 - No repitas un archivo en la misma cabecera ni formes ciclos. Si dos archivos
   se necesitan mutuamente, mueve lo común a un tercero.
 - No declares en dos archivos del programa una función con el mismo nombre. Dos
@@ -237,8 +266,9 @@ Principal()
 
 ## Biblioteca estándar
 
-Usa solamente nombres y cantidades de argumentos documentados. Funciones
-principales disponibles, agrupadas por dominio:
+Requiere `incluir "clrs.lib.std"`. Usa solamente nombres y cantidades de
+argumentos documentados. Funciones principales disponibles, agrupadas por
+dominio:
 
 - Archivos: `LeerArchivo(ruta)`, `ExisteArchivo(ruta)`,
   `PesoArchivo(ruta)`, `CrearArchivo(ruta)`,
@@ -267,8 +297,9 @@ No inventes variantes traducidas como `LENGTH`, `RANDOM`, `PUSH` o `THROW`.
 
 ## Biblioteca gráfica pública
 
-La GUI es procedural. Cada factory registra un componente bajo un identificador
-de cadena único y no expone objetos GTK. Existen exactamente estas 24 factories:
+Requiere `incluir "clrs.lib.gui"`. La GUI es procedural. Cada factory
+registra un componente bajo un identificador de cadena único y no expone
+objetos GTK. Existen exactamente estas 24 factories:
 
 - Ventanas y texto: `Ventana(id, titulo)`,
   `VentanaAplicacion(id, titulo)`, `Etiqueta(id, texto)`, `Entrada(id)`,
@@ -311,6 +342,8 @@ accedas a propiedades nativas: usa sólo nombres públicos de CLRS mediante
 Ejemplo GUI válido:
 
 ```clrs
+incluir "clrs.lib.gui"
+
 AlPulsar(componente)
     Establecer("mensaje", "texto", "¡Hola desde CLRS!")
 
@@ -348,6 +381,9 @@ nombre = NULO
 
 No cambies por ello la E/S, las funciones ni la estructura del programa.
 
+Ante «La función «Longitud» es de «clrs.lib.std»…», agrega sólo la línea
+`incluir "clrs.lib.std"` a la cabecera, después de los `incluir` que ya haya.
+
 ## Sintaxis que no pertenece a CLRS
 
 No generes ni recomiendes como CLRS:
@@ -362,13 +398,15 @@ var              let               const
 { }              ;                 :=                <-
 ```
 
-Tampoco uses `import`, `require` ni `#include` (para usar otro archivo existe
-`incluir`), clases, tipos, promesas, `async`/`await`, APIs de Node.js ni nombres
-`Gtk.*` dentro del código CLRS.
+Tampoco uses `import`, `require` ni `#include` (para usar una biblioteca u
+otro archivo existe `incluir`), clases, tipos, promesas, `async`/`await`, APIs
+de Node.js ni nombres `Gtk.*` dentro del código CLRS.
 
 ## Ejemplo completo válido
 
 ```clrs
+incluir "clrs.lib.std"
+
 CalcularPromedio(datos[])
     retornar Suma(datos) / Longitud(datos)
 

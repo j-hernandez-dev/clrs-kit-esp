@@ -16,6 +16,17 @@ Revisar, como mínimo:
 8. catálogos curriculares y fixtures CLRS;
 9. pruebas de caracterización e integración.
 
+### Añadir una función a una biblioteca
+
+1. Nombre en `src/standard-library/LibraryNames.js`, que también decide su biblioteca.
+2. Contrato y ayuda en los catálogos de `src/standard-library/`.
+3. Implementación en `StandardFunctionsSource.js`, con las funciones que usa (`uses`) y sus importaciones, o en el runtime GUI.
+4. Costo en el analizador de complejidad.
+5. TextMate, snippets, `copilot/clrs.instructions.md` y las tablas del README.
+6. Pruebas `test/library.*.test.js`, que comprueban que ningún catálogo quede incompleto.
+
+Los ejemplos de código del README, de las plantillas y de Copilot deben incluir las bibliotecas que usan: `test/library.documentation.test.js` lo comprueba.
+
 ### Añadir una capacidad del editor
 
 1. Implementar lógica independiente de VS Code en `src/language/` o el dominio correspondiente.

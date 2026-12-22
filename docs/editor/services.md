@@ -23,7 +23,7 @@ La extensión registra proveedores nativos de VS Code; actualmente no existe un 
 | Formato documental | `CLRSFormatter` | `CLRSDocumentFormattingProvider` |
 | CodeLens de complejidad | análisis documental | `CodeLensProvider` |
 | Costos inline | análisis de costo | `DecoratorProvider` |
-| Rutas de `incluir` | `ProgramLinker` | `CLRSIncludePathProvider` |
+| Rutas y bibliotecas de `incluir` | `ProgramLinker` | `CLRSIncludePathProvider` |
 
 ### Formateador documental
 
@@ -81,7 +81,9 @@ antes de publicar diagnósticos, informes o errores.
 
 Los nombres públicos de la biblioteca estándar y de la GUI, junto con la función de entrada `Principal`, se definen una sola vez en `src/standard-library/LibraryNames.js` (`StandardFunctionName`, `GuiFunctionName` y `ENTRY_FUNCTION_NAME`). Los catálogos, el runtime, el diagrama y el analizador de complejidad los obtienen de ahí; el código de la extensión los importa mediante `src/api/shared/standard-library.js`. `test/library.names.test.js` impide volver a escribir un nombre público como literal fuera de ese módulo. La gramática TextMate y los snippets estándar son archivos declarativos: `test/editor.library.names.test.js` comprueba que coincidan exactamente con la biblioteca.
 
-Si el programa declara una función con el nombre de una función de la biblioteca, las llamadas usan la función del usuario en ejecución, semántica, editor y análisis de complejidad. `SemanticCallDiagnosticsService` publica la advertencia `CLRS_LIBRARY_FUNCTION_SHADOWED` sobre la declaración, con `data.kind = "library-shadowing"`, el nombre y la biblioteca (`standard` o `gui`). Para el análisis de costo, `src/complex/LibraryShadowing.js` trabaja sobre una copia del AST en la que esos nombres llevan una marca invisible, de modo que el modelo de costo de la biblioteca no se aplique a la función propia. `ShadowedNameMark.js` retira la marca antes de presentar el informe, el CodeLens y el costo en línea.
+Cada función pertenece a una biblioteca (`libraryModuleOf`): `clrs.lib.std` o `clrs.lib.gui`. Un archivo la ve si incluye esa biblioteca, de forma directa o a través de otro archivo. Sin ella, cada uso es un error `CLRS_LIBRARY_NOT_INCLUDED` con `data.kind = "missing-library"`, el nombre y la biblioteca que falta, y el nombre queda libre para una función o variable del programa.
+
+Si un archivo declara una función con el nombre de una función de una biblioteca que ve, sus llamadas y las de los archivos que lo incluyen usan la función del usuario; los demás archivos siguen usando la de la biblioteca. `SemanticCallDiagnosticsService` publica la advertencia `CLRS_LIBRARY_FUNCTION_SHADOWED` sobre la declaración o, si la función llega de un archivo incluido, sobre la línea `incluir` que lo trae. Sus datos son `data.kind = "library-shadowing"`, el nombre y la biblioteca. Para el análisis de costo, `src/complex/LibraryShadowing.js` trabaja sobre una copia del AST en la que los identificadores que nombran la función del usuario llevan una marca invisible, de modo que el modelo de costo de la biblioteca no se aplique a la función propia. El modelo semántico decide a cuál se refiere cada identificador, así que en un programa de varios archivos cada uno usa el costo de la versión que ve; `analyzeCostAST(ast, semanticModel)` lo recibe, y el costo de la GUI usa además el programa enlazado. Sin modelo semántico decide el nombre: si el programa declara la función, todas sus llamadas son a ella. `ShadowedNameMark.js` retira la marca antes de presentar el informe, el CodeLens y el costo en línea.
 
 ### Ámbito de bloque en el editor
 
@@ -106,10 +108,26 @@ Un documento con [`incluir`](../language/frontend.md#inclusión-de-archivos) se 
 | Diagnósticos | Los problemas de un archivo incluido aparecen en su línea `incluir`, con la ubicación real relacionada. |
 | Esquema, tokens semánticos y costo en línea | Sólo el archivo abierto. |
 | Definición, referencias y jerarquía de llamadas | Todo el programa; cada resultado abre su archivo. |
-| Autocompletado, hover y firmas | Ofrecen los nombres visibles e indican de qué archivo provienen. |
+| Autocompletado, hover y firmas | Ofrecen los nombres visibles e indican de qué archivo provienen. Mientras el documento tiene errores, los obtienen del texto de los archivos incluidos (`scanVisibleSources`). |
 | Rename | Sólo símbolos declarados en el archivo abierto, y sólo edita ese archivo. Un símbolo ajeno se rechaza con `CLRS_RENAME_FOREIGN_SYMBOL`. Si el símbolo es global, un aviso recuerda actualizar los archivos que lo usan. |
-| Funciones sin uso | Sólo se revisan si el archivo abierto tiene `Principal` o una llamada global a una función propia o incluida. Sin eso es una biblioteca y no hay avisos. |
+| Funciones sin uso | Sólo se revisan si el archivo abierto tiene `Principal` o una llamada global a una función propia o incluida. Sin eso se supone que otros archivos lo incluyen y no hay avisos. |
 | Rutas | `CLRSIncludePathProvider` enlaza cada ruta con su archivo y sugiere carpetas y archivos `.clrs` mientras se escribe. |
+
+### Bibliotecas
+
+Las funciones de `clrs.lib.std` y `clrs.lib.gui` se pueden usar en los archivos que ven su biblioteca. El editor ayuda a incluirla, también en un documento sin guardar:
+
+| Servicio | Comportamiento |
+|---|---|
+| Corrección rápida | `include-library` agrega la biblioteca que falta para `CLRS_LIBRARY_NOT_INCLUDED`. |
+| Autocompletado de funciones | Las de una biblioteca que el archivo no ve se ofrecen al final, con el nombre de la biblioteca. Al aceptarlas también se agrega su línea `incluir`. |
+| Autocompletado de rutas | `CLRSIncludePathProvider` sugiere las bibliotecas que la cabecera todavía no incluye. |
+| Hover | Indica la biblioteca de cada función y si falta incluirla. Sobre la línea `incluir`, explica qué contiene. |
+| Rename | El nombre de una función de biblioteca está libre si el archivo no ve esa biblioteca. |
+| Snippets | `incluirbiblioteca` escribe la línea de la cabecera. Los de cada función sólo insertan la llamada. |
+| Biblioteca sin uso | `CLRS_UNUSED_LIBRARY` atenúa la línea `incluir` si el archivo no usa ninguna función de esa biblioteca. No se revisan los archivos que sólo declaran funciones y variables, porque otros pueden usar la biblioteca a través de ellos. |
+
+`includeAdditionEdit` (`src/language/linking/IncludeHeaderEdits.js`) decide dónde va la línea para la corrección, el autocompletado y el diagramador. Mientras el documento tiene errores de sintaxis, `scanVisibleLibraries` obtiene las bibliotecas visibles de las cabeceras, sin analizar el resto.
 
 ### Integración declarativa
 

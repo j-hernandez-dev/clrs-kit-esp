@@ -1,0 +1,5 @@
+incluir "clrs.lib.std"
+incluir "./util.clrs"
+
+Ventana("v", "Hola")
+escribir Medir([1, 2, 3])

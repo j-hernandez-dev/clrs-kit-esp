@@ -61,8 +61,9 @@ un build solicitado después por el usuario.
 ## 3. Perfil CLI: programa sin GUI
 
 La necesidad de GUI se obtiene de
-`semanticModel.gui.usage.requiresGui`; nunca se infiere buscando nombres en el
-texto o en el JavaScript generado. Cuando es falsa, el resultado inicial es:
+`semanticModel.gui.usage.requiresGui`, verdadera si el programa incluye
+`clrs.lib.gui`; nunca se infiere buscando nombres en el texto o en el
+JavaScript generado. Cuando es falsa, el resultado inicial es:
 
 ```text
 app/<programa>/

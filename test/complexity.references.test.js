@@ -157,7 +157,7 @@ test("el control de alias alcanza n² vueltas y su límite estabilizado demuestr
     }
     const [loop] = analyzed.report.iterationAnalysis.all();
     assert.equal(loop.termination.guaranteed, true);
-    assert.match(loop.termination.evidence[0], /línea 6.*B, que comparte referencia con A/u);
+    assert.match(loop.termination.evidence[0], /línea 7.*B, que comparte referencia con A/u);
     const fn = await compileMeasuredFunction(entry.source, "F");
     for (const size of [4, 8, 16, 32]) {
         const result = await fn.invoke([Array(size).fill(1)]);

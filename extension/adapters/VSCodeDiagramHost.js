@@ -1,6 +1,7 @@
 import path from "node:path";
 import { WebviewMode } from "../../src/api/shared/webview.js";
 import { sourcePathKey } from "../../src/api/host/language.js";
+import { LIBRARY_MODULE_HELP } from "../../src/api/shared/standard-library.js";
 import { watchSourceFile } from "./SourceFileWatcher.js";
 import { createVSCodeWebviewPanel } from "./VSCodeWebviewPanel.js";
 import {
@@ -58,6 +59,25 @@ export class VSCodeDiagramHost {
 
     panelTitle(document) {
         return `${this.titlePrefix} - ${document.fileName}`;
+    }
+
+    /**
+     * Pregunta qué incluir: una de estas bibliotecas o un archivo. Devuelve
+     * `{ library }`, con null si se eligió un archivo, o null si se canceló.
+     */
+    async pickIncludeKind(document, libraries) {
+        const { window, QuickPickItemKind } = this.vscode;
+        const choice = await window.showQuickPick([
+            { label: "Bibliotecas", kind: QuickPickItemKind.Separator },
+            ...libraries.map(library => ({ label: library, detail: LIBRARY_MODULE_HELP[library], library })),
+            { label: "Archivos", kind: QuickPickItemKind.Separator },
+            { label: "Elegir un archivo…", library: null }
+        ], {
+            title: `Incluir en ${document.fileName}`,
+            placeHolder: "Elige una biblioteca o un archivo CLRS"
+        });
+
+        return choice == null ? null : { library: choice.library };
     }
 
     /**

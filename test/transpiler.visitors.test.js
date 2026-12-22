@@ -9,10 +9,8 @@ import {
 } from "../src/ast/visitors/ASTVisitorError.js";
 import { TranspilerError } from "../src/errors/TranspilerError.js";
 import {
-    dependencies,
-    endProgram,
-    standartLibrary
-} from "../src/compiler/StandartLibrary.js";
+    buildProgramRuntime
+} from "../src/compiler/runtime/ProgramRuntimeSource.js";
 import { Transpiler } from "../src/compiler/Transpiler.js";
 import {
     JavaScriptExpressionVisitor
@@ -197,11 +195,16 @@ test("assembleProgram conserva exactamente runtime, usuario y cierre", () => {
     const { ast } = parseSource("dato = 1");
     const transpiler = createTranspiler();
     const userCode = transpiler.emitProgram(ast);
+    const { dependencies, library, endProgram } =
+        buildProgramRuntime(
+            undefined,
+            { standardFunctions: [] }
+        );
 
     assert.equal(
         transpiler.assembleProgram(ast),
         dependencies +
-        standartLibrary +
+        library +
         userCode +
         endProgram
     );

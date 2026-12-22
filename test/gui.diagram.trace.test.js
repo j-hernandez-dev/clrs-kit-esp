@@ -18,6 +18,7 @@ import {
     getDiagramEdges
 } from "../src/diagram/model/DiagramEditableIdentity.js";
 
+const GUI = 'incluir "clrs.lib.gui"';
 const base = ['Principal()', '    VentanaAplicacion("v", "Traza")', '    Entrada("e")',
     '    Contener("v", "e")', '    Mostrar("v")', '    DialogoArchivo("f")', '    Conectar("e", "cambio", CAMBIO)'];
 const flows = f => f.snapshot().steps.filter(step => step.flow);
@@ -115,7 +116,7 @@ function svgFor(diagram) {
 }
 
 test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y reproducción sin figuras nuevas", { timeout: 15000 }, async t => {
-    const source = ['AUX(valor)', '    retornar valor', 'CAMBIO(id, texto)', '    copia = AUX(texto)',
+    const source = [GUI, 'AUX(valor)', '    retornar valor', 'CAMBIO(id, texto)', '    copia = AUX(texto)',
         '    ruta = AbrirArchivo("f", "v")', '    escribir copia, ruta', ...base].join("\n");
     const model = build(parseSource(source).ast), before = JSON.stringify(model), mermaid = generateDiagram(model);
     const f = await guiDapHarness(source, { debug: false }); t.after(() => f.dispose());
@@ -124,14 +125,14 @@ test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y re
     assert.match(describeExecutionStep(last(f)), /ventana permanece abierta/);
     await f.action({ type: "text", value: "evento" }); await waitKind(f, "wait");
     const wait = last(f);
-    assert.equal(wait.location.startLine, 5);
+    assert.equal(wait.location.startLine, 6);
     assert.equal(findDiagramNodeAtLocation(model, wait.location).type, "process");
     assert.match(describeExecutionStep(wait), /cuadro de diálogo/);
     const entry = flows(f).find(s => s.flow.kind === "enter" && s.flow.functionName === "CAMBIO");
-    assert.equal(entry.location.startLine, 3);
+    assert.equal(entry.location.startLine, 4);
     assert.ok(Number.isSafeInteger(entry.flow.frameId));
     const returned = flows(f).find(s => s.flow.kind === "return" && s.flow.functionName === "AUX");
-    assert.equal(returned.location.startLine, 4, "El retorno vuelve a la llamada sintáctica, no a Conectar");
+    assert.equal(returned.location.startLine, 5, "El retorno vuelve a la llamada sintáctica, no a Conectar");
     const auxiliaryEntry = flows(f).find(s =>
         s.flow.kind === "enter" &&
         s.flow.functionName === "AUX"
@@ -149,7 +150,7 @@ test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y re
         entry.flow.frameId
     );
     await f.action({ type: "dialog", value: "/archivo.clrs" }); await waitKind(f, "idle");
-    assert.ok(flows(f).some(s => s.flow.kind === "resume" && s.location.startLine === 5));
+    assert.ok(flows(f).some(s => s.flow.kind === "resume" && s.location.startLine === 6));
     await close(f);
     const trace = f.snapshot();
     const mainCall = getDiagramNodes(model).find(node => node.synthetic && node.reference?.name === "Principal");
@@ -2454,7 +2455,7 @@ test("diagramador: espera, retorno y cambio de contexto no inventan desplazamien
 });
 
 test("GUI diagramador: callback durante un diálogo devuelve el foco al flujo suspendido", { timeout: 15000 }, async t => {
-    const source = ['CAMBIO(id, texto)', '    escribir texto', ...base,
+    const source = [GUI, 'CAMBIO(id, texto)', '    escribir texto', ...base,
         '    ruta = AbrirArchivo("f", "v")', '    escribir "CONTINUADO"', '    Cerrar("v")'].join("\n");
     const f = await guiDapHarness(source, { debug: false }); t.after(() => f.dispose());
     await waitKind(f, "wait"); const suspended = last(f);
@@ -2470,7 +2471,7 @@ test("GUI diagramador: callback durante un diálogo devuelve el foco al flujo su
 });
 
 test("GUI diagramador: callbacks solapados reanudan su contexto y preservan la espera restante", { timeout: 15000 }, async t => {
-    const source = ['CAMBIO(id, texto)', '    ruta = AbrirArchivo("f", "v")', '    escribir texto, ruta', ...base].join("\n");
+    const source = [GUI, 'CAMBIO(id, texto)', '    ruta = AbrirArchivo("f", "v")', '    escribir texto, ruta', ...base].join("\n");
     const f = await guiDapHarness(source, { debug: false }); t.after(() => f.dispose());
     await waitKind(f, "idle");
     await f.action({ type: "text", value: "primero" }); await waitKind(f, "wait"); const first = last(f).flow.contextId;
@@ -2486,7 +2487,7 @@ test("GUI diagramador: callbacks solapados reanudan su contexto y preservan la e
 });
 
 test("GUI diagramador: pausa y reanudación DAP se conservan en el historial", { timeout: 15000 }, async t => {
-    const f = await guiDapHarness(['CAMBIO(id, texto)', '    escribir texto', ...base].join("\n")); t.after(() => f.dispose());
+    const f = await guiDapHarness([GUI, 'CAMBIO(id, texto)', '    escribir texto', ...base].join("\n")); t.after(() => f.dispose());
     await waitKind(f, "idle"); f.request("pause"); await waitKind(f, "paused");
     assert.match(describeExecutionStep(last(f)), /depurador/);
     f.request("continue"); await waitKind(f, "idle");

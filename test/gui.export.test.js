@@ -48,7 +48,7 @@ async function workspace(t) {
     t.after(() => fs.rm(root, { recursive: true, force: true }));
     return root;
 }
-const source = 'CAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Prueba")\n    Entrada("e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola")\n    EstablecerModoTema("oscuro")\n    escribir ObtenerModoTema()\n    Cerrar("v")';
+const source = 'incluir "clrs.lib.gui"\nCAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Prueba")\n    Entrada("e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola")\n    EstablecerModoTema("oscuro")\n    escribir ObtenerModoTema()\n    Cerrar("v")';
 const makeService = options => new CompilationService({ projectExporter: new JavaScriptProjectExportRouter({
     cliExporter: new CliJavaScriptProjectExporter({ lockGenerator, ...options }),
     guiExporter: new JavaScriptProjectExporter({ lockGenerator, ...options }) }),
@@ -180,7 +180,7 @@ test("GUI exportación: conserva consola, homónimos y datos de rutas del usuari
     assert.equal(consoleArtifact.kind, undefined);
     assert.equal(consoleArtifact.outputPath, path.join(root, ".clrs/js/consola.js"));
     assert.doesNotMatch(consoleArtifact.generatedCode, /node-gtk|checkGuiEnvironment/);
-    const gui = await exportGui(service, 'Principal()\n    Imagen("i", "C:/datos/foto.png")', path.join(root, "imagen.clrs"));
+    const gui = await exportGui(service, 'incluir "clrs.lib.gui"\nPrincipal()\n    Imagen("i", "C:/datos/foto.png")', path.join(root, "imagen.clrs"));
     assert.match(gui.generatedCode, /C:\/datos\/foto.png/);
     assert.equal((await fs.readdir(gui.projectDirectory)).length, 5);
 });

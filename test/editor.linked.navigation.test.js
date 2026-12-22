@@ -242,7 +242,8 @@ function createFakeVSCode(directories = {}) {
                 Object.assign(this, { label, kind });
             }
         },
-        CompletionItemKind: { File: 16, Folder: 18 },
+        CompletionItemKind: { File: 16, Folder: 18, Module: 8 },
+        MarkdownString: record("markdown"),
         FileType: { File: 1, Directory: 2 },
         window: { setStatusBarMessage: (text, time) => status.push([text, time]) },
         workspace: {
@@ -383,7 +384,9 @@ test("el autocompletado de rutas ofrece carpetas y archivos .clrs", async () => 
             .map(item => [item.label, item.kind, item.range.start.character]);
     };
 
-    assert.deepEqual(await complete("incluir \""), [["./", 18, 9], ["../", 18, 9]]);
+    assert.deepEqual(await complete("incluir \""), [
+        ["./", 18, 9], ["../", 18, 9], ["clrs.lib.std", 8, 9], ["clrs.lib.gui", 8, 9]
+    ]);
     assert.deepEqual(await complete("incluir \"./"), [["lib.clrs", 16, 11], ["comun/", 18, 11]]);
     assert.deepEqual(await complete("incluir \"./li"), [["lib.clrs", 16, 11]]);
     assert.deepEqual(await complete("incluir \"./comun/"), [["mat.clrs", 16, 17]]);

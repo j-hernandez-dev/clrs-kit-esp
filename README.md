@@ -123,7 +123,7 @@ Los demás comandos se usan desde la paleta. El inicio guiado también aparece e
 - Transpilador de CLRS a JavaScript.
 - Generación de proyecto transpilado a JavaScript.
 - Proyectos generados preparados para construir ejecutables distribuibles.
-- Programas de varios archivos mediante `incluir`.
+- Programas de varios archivos y bibliotecas mediante `incluir`.
 - Lanzador de programas CLRS mediante Node.js integrado con VS Code.
 - Reporte de errores de sintaxis, semántica y ejecución.
 - Biblioteca estándar para manejo de operaciones matemáticas, cadenas, arreglos y archivos.
@@ -150,7 +150,7 @@ Los demás comandos se usan desde la paleta. El inicio guiado también aparece e
 - Informe interactivo de complejidad algorítmica, clasificación asintótica, mejor y peor caso con su entrada testigo y su regla, navegación al código, cadena de llamadas y alcance explícito de cada conclusión.
 - Visualizador en tiempo real de diagrama de flujo, con minimapa interactivo, temas visuales, sincronización bidireccional y reproducción paso a paso de ejecución.
 - Edición visual del código desde el diagrama mediante figuras y flechas seleccionables.
-- Panel de archivos incluidos en el diagrama, para agregar, quitar y abrir los archivos del programa.
+- Panel de inclusiones en el diagrama, para agregar y quitar bibliotecas y archivos, y abrir los archivos del programa.
 - Exportación de diagramas de flujo en formato SVG.
 - Exportación del informe de complejidad de cada función en formato PDF.
 - Depurador DAP integrado con pausa y continuación (Continue), entrar (Step Into), pasar por encima (Step Over), salir (Step Out) y cancelación (Stop) controlada sobre la ejecución real.
@@ -557,7 +557,7 @@ Las funciones se definen mediante:
 
 Se recomienda escribir los nombres de las funciones en **PascalCase**: palabras completas, cada una con inicial mayúscula y sin `_` entre ellas, como `Sumar`, `CalcularTotal` o `BuscarBinaria`. Es la misma convención que sigue toda la biblioteca de CLRS. Se trata de una recomendación: el lenguaje acepta cualquier identificador válido como nombre de función.
 
-Si una función propia tiene el mismo nombre que una función de la biblioteca, las llamadas del programa usan la función propia, tanto al ejecutar como en el análisis de complejidad, y el editor lo advierte para evitar confusiones.
+Si una función propia tiene el mismo nombre que una función de una [biblioteca incluida](#inclusion-bibliotecas), las llamadas del programa usan la función propia, tanto al ejecutar como en el análisis de complejidad, y el editor lo advierte para evitar confusiones. Si el archivo no incluye esa biblioteca, el nombre está libre y no hay advertencia.
 
 ```clrs-es
 Sumar(a, b)
@@ -596,6 +596,8 @@ Las funciones pueden recibir arreglos.
 Para indicar que un parámetro es un arreglo se especifica su número de dimensiones:
 
 ```clrs-es
+incluir "clrs.lib.std"
+
 MostrarDatos(datos[])
     para i = 0 hasta Longitud(datos) - 1
         escribir datos[i]
@@ -630,6 +632,44 @@ Principal()
 
 se ejecuta automáticamente como punto de inicio del programa.
 
+<a id="inclusion-bibliotecas"></a>
+
+## **Inclusión de bibliotecas**
+
+Las funciones integradas de CLRS están en dos bibliotecas. Para usarlas, el programa incluye la que necesita:
+
+| Biblioteca | Contenido |
+| ---------- | --------- |
+| `"clrs.lib.std"` | [Biblioteca estándar](#biblioteca-estandar): matemáticas, cadenas, arreglos, archivos y tipos. |
+| `"clrs.lib.gui"` | [Biblioteca de interfaces gráficas](#biblioteca-gui): ventanas, controles y cuadros de diálogo. |
+
+```clrs-es
+incluir "clrs.lib.std"
+
+Principal()
+    datos = [4, 8, 15]
+    escribir "Elementos:", Longitud(datos)
+    escribir "Suma:", Suma(datos)
+```
+
+* La línea va en la **cabecera** del archivo, antes de cualquier otra instrucción. Un programa que usa las dos bibliotecas escribe una línea para cada una.
+* Todas las funciones integradas necesitan su biblioteca, también `Longitud`. `leer` y `escribir` son parte del lenguaje y no necesitan ninguna.
+* Funciona igual en un documento sin guardar.
+* El código JavaScript generado contiene sólo las funciones que el programa usa.
+* Un programa que incluye `"clrs.lib.gui"` es un programa gráfico, aunque no llame a ninguna de sus funciones: al ejecutarlo se prepara GTK.
+
+Si falta la biblioteca de una función, el editor lo indica:
+
+```text
+La función «Longitud» es de «clrs.lib.std». Para usarla, agrega «incluir "clrs.lib.std"» al inicio del archivo.
+```
+
+La acción rápida **Agregar «incluir "clrs.lib.std"»** escribe la línea en su lugar. El autocompletado también ofrece las funciones de las bibliotecas que faltan y, al aceptar una, agrega su línea. Si el archivo no usa nada de una biblioteca incluida, el editor muestra esa línea atenuada.
+
+### **Programas de versiones anteriores**
+
+Hasta la versión 2.x estas funciones estaban siempre disponibles y tenían otros nombres, como `LONG` en lugar de `Longitud`. Para usar un programa anterior, cambia esos nombres por los actuales y agrega a cada archivo las bibliotecas que utiliza; la acción rápida escribe la línea por ti.
+
 <a id="inclusion-archivos"></a>
 
 ## **Inclusión de archivos**
@@ -659,7 +699,7 @@ figuras.clrs está listo
 Área: 12
 ```
 
-Los `incluir` van en la **cabecera** del archivo, uno por línea y antes de cualquier otra instrucción. Sólo pueden acompañarlos comentarios y líneas vacías.
+Los `incluir` van en la **cabecera** del archivo, uno por línea y antes de cualquier otra instrucción. Sólo pueden acompañarlos comentarios y líneas vacías. Los de archivos y los de [bibliotecas](#inclusion-bibliotecas) pueden ir en cualquier orden.
 
 ### **Rutas**
 
@@ -672,7 +712,7 @@ Los `incluir` van en la **cabecera** del archivo, uno por línea y antes de cual
 * La ruta debe terminar en `.clrs` y sus carpetas se separan con `/`, también en Windows.
 * No se admiten letras de unidad (`D:/…`) ni rutas de red (`//…`).
 * Conviene respetar mayúsculas y minúsculas en los nombres: Windows no las distingue, pero Linux sí.
-* Un archivo nuevo debe guardarse antes de usar `incluir`, porque las rutas parten de su carpeta.
+* Un archivo nuevo debe guardarse antes de incluir otros archivos, porque las rutas parten de su carpeta.
 
 El editor sugiere carpetas y archivos mientras escribes la ruta. `Ctrl` + clic sobre ella abre el archivo.
 
@@ -685,7 +725,8 @@ Cada archivo se carga **una sola vez** por programa, aunque lo incluyan varios a
 ### **Qué puede usar cada archivo**
 
 * Un archivo usa sus propios nombres y los de los archivos que incluye, directa o indirectamente. Si `a.clrs` incluye `b.clrs` y éste incluye `c.clrs`, entonces `a.clrs` también puede usar las funciones de `c.clrs`.
-* Un archivo incluido no puede usar los nombres del archivo que lo incluye ni los de otros archivos que él no incluya.
+* Las bibliotecas siguen la misma regla: si `util.clrs` incluye `"clrs.lib.std"`, el archivo que incluye `util.clrs` también puede usar sus funciones.
+* Un archivo incluido no puede usar los nombres ni las bibliotecas del archivo que lo incluye, ni los de otros archivos que él no incluya.
 * Una variable global de un archivo incluido puede leerse y reasignarse, y el valor nuevo también lo leen las funciones de ese archivo. Dentro de una función se aplica la regla de siempre: [asignar un nombre crea una variable local](#ambito-variables).
 
 ### **Errores al incluir**
@@ -693,7 +734,8 @@ Cada archivo se carga **una sola vez** por programa, aunque lo incluyan varios a
 | Situación | Resultado |
 | --------- | --------- |
 | El archivo no existe o su ruta no es válida. | Error en ese `incluir`. |
-| La misma cabecera incluye dos veces un archivo, aunque la ruta esté escrita de otra forma. | Error en el segundo `incluir`. |
+| La biblioteca no existe. | Error en ese `incluir`, con los nombres disponibles. |
+| La misma cabecera incluye dos veces una biblioteca o un archivo, aunque la ruta esté escrita de otra forma. | Error en el segundo `incluir`. |
 | Los archivos se incluyen en círculo. | Error que muestra el recorrido: `Inclusión circular: a.clrs → b.clrs → a.clrs.` |
 | Dos archivos que no se incluyen entre sí declaran la misma función o variable global. | Error en el segundo `incluir`: `La variable global «x» de c.clrs choca con la de b.clrs.` |
 | Un archivo declara una función que ya existe en uno que incluye. | Error en esa declaración. |
@@ -715,15 +757,17 @@ Si un error ocurre al ejecutar un archivo incluido, el mensaje indica cuál:
 * **Cambiar el nombre** de una función o variable sólo se permite desde el archivo donde se declaró, y sólo modifica ese archivo. Después hay que actualizar los archivos que la usan.
 * El depurador entra en las funciones de los archivos incluidos y se detiene en los puntos de interrupción que tengan.
 * **Generar código JavaScript** reúne todo el programa en un solo archivo JavaScript.
-* Un archivo sin `Principal` ni llamadas globales a funciones propias se considera una biblioteca, así que el editor no avisa que sus funciones no se usan.
+* Si un archivo no tiene `Principal` ni llamadas globales a funciones propias, el editor supone que otros archivos lo incluyen y no avisa que sus funciones no se usan.
 
-Para el costo y la complejidad, consulta [Llamadas entre funciones](#llamadas-entre-funciones) e [Informe de complejidad](#informe-complejidad). Para el diagrama, [Archivos incluidos en el diagrama](#diagrama-archivos-incluidos).
+Para el costo y la complejidad, consulta [Llamadas entre funciones](#llamadas-entre-funciones) e [Informe de complejidad](#informe-complejidad). Para el diagrama, [Inclusiones en el diagrama](#diagrama-inclusiones).
 
 ## **Ejemplo funcional de código**
 
 Algoritmo clásico de ordenamiento burbuja.
 
 ```clrs-es
+incluir "clrs.lib.std"
+
 Burbuja(A)
     n = Longitud(A)
 
@@ -771,7 +815,11 @@ Estado: No ejecutado
 
 # **📚 Biblioteca estándar de CLRS**
 
-La biblioteca estándar de CLRS proporciona funciones integradas para el manejo operaciones matemáticas, cadenas, arreglos y archivos.
+La biblioteca estándar de CLRS proporciona funciones integradas para el manejo de operaciones matemáticas, cadenas, arreglos y archivos. Para usarlas, [incluye la biblioteca](#inclusion-bibliotecas) al inicio del archivo:
+
+```clrs-es
+incluir "clrs.lib.std"
+```
 
 Todas las funciones de la biblioteca, tanto la estándar como la de interfaces gráficas, se escriben en PascalCase con palabras completas, por ejemplo `Longitud`, `LogaritmoN` o `EsNumero`. Las únicas excepciones son las constantes `PI()` y `E()`, que conservan su notación matemática.
 
@@ -870,7 +918,13 @@ Todas las funciones de la biblioteca, tanto la estándar como la de interfaces g
 
 # **🎨 Biblioteca de interfaces gráficas CLRS**
 
-La biblioteca gráfica permite crear ventanas, controles y cuadros de diálogo desde un programa CLRS. Utiliza funciones de la biblioteca estándar y conserva la sintaxis habitual del lenguaje.
+La biblioteca gráfica permite crear ventanas, controles y cuadros de diálogo desde un programa CLRS y conserva la sintaxis habitual del lenguaje. Para usarla, [incluye la biblioteca](#inclusion-bibliotecas) al inicio del archivo:
+
+```clrs-es
+incluir "clrs.lib.gui"
+```
+
+Si el programa también usa funciones de la biblioteca estándar, incluye además `"clrs.lib.std"`.
 
 Cada componente se identifica mediante una cadena única dentro del programa. Ese identificador permite modificar sus propiedades, consultar su estado y conectar funciones a sus eventos.
 
@@ -887,6 +941,8 @@ Cada componente se identifica mediante una cadena única dentro del programa. Es
 Cada componente se crea mediante una función de la biblioteca y se registra con un **identificador** único de tipo **Cadena** proporcionado por el programa. El identificador funciona como el nombre mediante el cual CLRS localiza y administra internamente el componente.
 
 ```clrs-es
+incluir "clrs.lib.gui"
+
 boton = "guardar"
 
 Boton(boton, "Guardar")
@@ -1246,6 +1302,8 @@ Los índices de opciones, filas, columnas, botones y filtros comienzan en cero.
 Los eventos permiten asociar una función CLRS a una acción o cambio que ocurre sobre un componente. La conexión se realiza mediante `Conectar`, utilizando el identificador del componente, el nombre del evento y la función que debe ejecutarse.
 
 ```clrs-es
+incluir "clrs.lib.gui"
+
 Saludar(id)
     escribir "Se pulsó: " + id
 
@@ -1258,6 +1316,8 @@ Cuando ocurre el evento `"clic"` sobre el botón `"saludar"`, CLRS ejecuta la fu
 La función conectada recibe siempre primero el **identificador del componente** que originó el evento y, según el tipo de evento, puede recibir después información adicional como texto, valores, índices, coordenadas o teclas.
 
 ```clrs-es
+incluir "clrs.lib.gui"
+
 Cambiar(id, texto)
     escribir texto
 
@@ -1330,6 +1390,8 @@ GTK también puede utilizar otros temas instalados en el sistema. Esto se aplica
 Interfaz gráfica de usuario para cambiar el mensaje en una etiqueta.
 
 ```clrs-es
+incluir "clrs.lib.gui"
+
 principalVentana = "principalVentana"
 saludoCaja = "saludoCaja"
 saludoEtiqueta = "saludoEtiqueta"
@@ -1360,7 +1422,7 @@ Principal()
 
 La GUI requiere Node.js 22, 24 o 26 y GTK 4.10 o superior. Al ejecutar por primera vez un programa gráfico, CLRS prepara automáticamente una instalación privada de `node-gtk@4.1.1`.
 
-En Windows, la distribución compatible de `node-gtk` incluye los recursos de GTK. En Linux y macOS, GTK debe estar disponible en el sistema; CLRS comprueba su disponibilidad, pero no instala paquetes del sistema. Los programas sin GUI no utilizan GTK.
+En Windows, la distribución compatible de `node-gtk` incluye los recursos de GTK. En Linux y macOS, GTK debe estar disponible en el sistema; CLRS comprueba su disponibilidad, pero no instala paquetes del sistema. Los programas que no incluyen `"clrs.lib.gui"` no utilizan GTK.
 
 **Generar código JavaScript** crea el proyecto en `app/<nombre-del-programa>/`. Los proyectos CLI incluyen `<programa>.js`, `package.json` y `package-lock.json`; los proyectos GUI añaden `prepare-packable.cjs` y `bootstrap.cjs`. Los nombres se normalizan automáticamente.
 
@@ -1418,6 +1480,8 @@ Las expresiones se generan automáticamente a partir del Árbol de Sintaxis Abst
 Por ejemplo:
 
 ```clrs-es
+incluir "clrs.lib.std"
+
 Sumar(A[])
     total = 0
 
@@ -1538,12 +1602,16 @@ En una búsqueda en anchura, el final de la cola crece dentro del ciclo, pero s�
 También se reconocen algunas transformaciones equivalentes:
 
 ```clrs-es
+incluir "clrs.lib.std"
+
 Reducir(i)
     mientras i > 0
         i = Piso(i / 2)
 ```
 
 ```clrs-es
+incluir "clrs.lib.std"
+
 Reducir(i)
     mientras i > 0
         i = Redondear(i / 2)
@@ -1552,6 +1620,8 @@ Reducir(i)
 `Piso` y `Redondear` producen números enteros, y el analizador lo tiene en cuenta. Con `Piso` la variable llega exactamente a 0, así que este ciclo termina en un número logarítmico de pasos:
 
 ```clrs-es
+incluir "clrs.lib.std"
+
 Digitos(n)
     mientras n > 0
         n = Piso(n / 10)
@@ -2154,25 +2224,25 @@ Al seleccionar una figura puedes:
 * utilizar **Ir** para abrir su línea en el editor;
 * eliminar la instrucción o el bloque que representa.
 
-Al seleccionar una flecha compatible puedes insertar una nueva asignación, entrada, salida, decisión, ciclo, retorno o llamada a función en ese punto del flujo.
+Al seleccionar una flecha compatible puedes insertar una nueva asignación, entrada, salida, decisión, ciclo, retorno o llamada a función en ese punto del flujo. Al editar una llamada, el diagrama sugiere las funciones que el archivo puede usar: las propias, las de los archivos incluidos y las de las bibliotecas incluidas.
 
 El botón **Crear subproceso** permite agregar una función nueva al documento completo. Antes de aplicar cada cambio se comprueba que el código resultante continúe siendo válido, y las ediciones pueden deshacerse normalmente desde Visual Studio Code.
 
-<a id="diagrama-archivos-incluidos"></a>
+<a id="diagrama-inclusiones"></a>
 
-## **Archivos incluidos en el diagrama**
+## **Inclusiones en el diagrama**
 
-Si el programa usa [`incluir`](#inclusion-archivos), el diagrama muestra sólo el archivo abierto. Las llamadas a funciones de otros archivos aparecen como cualquier llamada y pueden editarse, pero esas funciones no se dibujan.
+Si el programa [incluye otros archivos](#inclusion-archivos), el diagrama muestra sólo el archivo abierto. Las llamadas a funciones de otros archivos aparecen como cualquier llamada y pueden editarse, pero esas funciones no se dibujan.
 
-El panel **Archivos incluidos**, a la izquierda, lista los archivos de la cabecera. Desde él puedes:
+El panel **Inclusiones**, a la izquierda, lista las bibliotecas y los archivos de la cabecera. Desde él puedes:
 
-* agregar un archivo con **`+`**; la ruta relativa se escribe automáticamente en la cabecera;
-* quitar un archivo de la cabecera, sin borrarlo del disco;
+* agregar una biblioteca o un archivo con **`+`**; la línea se escribe automáticamente en la cabecera, con la ruta relativa si es un archivo;
+* quitar una biblioteca o un archivo de la cabecera, sin borrar el archivo del disco;
 * ver el diagrama de un archivo incluido al seleccionar su nombre.
 
 Al abrir un archivo incluido aparece arriba la ruta recorrida, por ejemplo `programa.clrs › figuras.clrs`. Selecciona un nombre anterior para volver a él.
 
-El panel señala los archivos que no existen o tienen errores. Puede ocultarse con el botón **Ocultar**.
+El panel señala las bibliotecas y los archivos que no existen, y los archivos con errores. Puede ocultarse con el botón **Ocultar** y, si sólo hay bibliotecas, empieza oculto.
 
 ## **Diagramar sólo una parte del código**
 

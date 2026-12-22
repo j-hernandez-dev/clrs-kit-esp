@@ -1,12 +1,14 @@
 import path from "node:path";
 import { formatDeveloperError } from "../../src/api/shared/diagnostics.js";
-import { sourcePathKey } from "../../src/api/host/language.js";
+import { scanIncludeHeader, sourcePathKey } from "../../src/api/host/language.js";
+import { LIBRARY_MODULE_HELP, LIBRARY_MODULE_NAMES } from "../../src/api/shared/standard-library.js";
 
 const INCLUDE_PREFIX = /^\s*incluir\s+"([^"\\]*)$/u;
 
 /**
  * Las rutas de `incluir`: un enlace que abre el archivo incluido y el
- * autocompletado de carpetas y archivos `.clrs` mientras se escribe la ruta.
+ * autocompletado de bibliotecas, carpetas y archivos `.clrs` mientras se
+ * escribe la ruta.
  */
 export class CLRSIncludePathProvider {
 
@@ -54,11 +56,12 @@ export class CLRSIncludePathProvider {
     }
 
     /**
-     * Dentro de `incluir "…"`: los inicios de ruta y, después, las carpetas
-     * y los archivos `.clrs` de la carpeta escrita.
+     * Dentro de `incluir "…"`: las bibliotecas y los inicios de ruta y,
+     * después, las carpetas y los archivos `.clrs` de la carpeta escrita. Un
+     * documento sin guardar solo puede incluir bibliotecas.
      */
     async provideCompletionItems(document, position) {
-        if (!this.isSupported(document) || document.uri?.scheme !== "file") {
+        if (!this.isSupported(document)) {
             return [];
         }
 
@@ -69,10 +72,21 @@ export class CLRSIncludePathProvider {
             return [];
         }
 
+        const saved = document.uri?.scheme === "file";
+
         if (!/^(\.\.?\/|\/)/u.test(typed)) {
-            return ["./", "../"]
-                .filter(start => start.startsWith(typed))
-                .map(start => this.createItem(start, position, typed.length, true));
+            const starts = saved ? ["./", "../"] : [];
+
+            return [
+                ...starts
+                    .filter(start => start.startsWith(typed))
+                    .map(start => this.createItem(start, position, typed.length, true)),
+                ...this.createLibraryItems(document, position, typed)
+            ];
+        }
+
+        if (!saved) {
+            return [];
         }
 
         const separator = typed.lastIndexOf("/");
@@ -104,17 +118,45 @@ export class CLRSIncludePathProvider {
                 : this.createItem(name, position, partial.length, false));
     }
 
-    createItem(text, position, replaced, folder) {
-        const item = new this.vscode.CompletionItem(
-            text,
-            folder ? this.vscode.CompletionItemKind.Folder : this.vscode.CompletionItemKind.File
+    /** Las bibliotecas que la cabecera todavía no incluye. */
+    createLibraryItems(document, position, typed) {
+        const included = new Set(
+            scanIncludeHeader(document.getText()).map(include => include.path)
         );
+
+        return LIBRARY_MODULE_NAMES
+            .filter(library =>
+                library.startsWith(typed) &&
+                (library === typed || !included.has(library)))
+            .map(library => {
+                const item = this.createReplacement(
+                    library, this.vscode.CompletionItemKind.Module, position, typed.length);
+
+                item.documentation = new this.vscode.MarkdownString(LIBRARY_MODULE_HELP[library]);
+
+                return item;
+            });
+    }
+
+    createReplacement(text, kind, position, replaced) {
+        const item = new this.vscode.CompletionItem(text, kind);
 
         item.range = new this.vscode.Range(
             position.line,
             position.character - replaced,
             position.line,
             position.character
+        );
+
+        return item;
+    }
+
+    createItem(text, position, replaced, folder) {
+        const item = this.createReplacement(
+            text,
+            folder ? this.vscode.CompletionItemKind.Folder : this.vscode.CompletionItemKind.File,
+            position,
+            replaced
         );
 
         // Al elegir una carpeta, se siguen ofreciendo sus archivos.

@@ -33,8 +33,9 @@ export class SemanticAnalyzer {
 
     /**
      * @param {any} ast
-     * @param {{ linkage?: object|null }} [options]
+     * @param {{ linkage?: object|null, libraries?: Iterable<string> }} [options]
      * `linkage`: programa enlazado cuando el AST reúne varios archivos.
+     * `libraries`: bibliotecas disponibles en lugar de las de la cabecera.
      */
     analyze(ast, options = {}) {
         const { model, errors } = this.collect(ast, options);

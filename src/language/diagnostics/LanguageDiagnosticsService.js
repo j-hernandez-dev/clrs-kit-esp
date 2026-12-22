@@ -1,7 +1,8 @@
 import { LanguageError } from "../../errors/LanguageError.js";
 import { IncludeError } from "../../errors/IncludeError.js";
 import { SemanticError } from "../../errors/SemanticError.js";
-import { includePathProblem } from "../../ast/core/IncludeNode.js";
+import { firstFileInclude, includesFiles } from "../../ast/core/IncludeNode.js";
+import { includeProblem } from "../../semantic/IncludeValidation.js";
 import { LanguageAnalysis } from "../analysis/LanguageAnalysis.js";
 import { linkProgram } from "../linking/ProgramLinker.js";
 import { analyzeLinkedSemantics } from "../linking/LinkedSemantics.js";
@@ -14,7 +15,7 @@ const NO_DEPENDENCIES = Object.freeze([]);
 /**
  * Proyecta diagnósticos sin conocer el editor, la transpilación ni el runtime.
  *
- * Un documento con cabecera de inclusiones se analiza como programa enlazado:
+ * Un documento que incluye archivos se analiza como programa enlazado:
  * hace falta su ruta y un resolutor de fuentes (`sourceResolver`) que lea los
  * archivos incluidos. El resultado indica de qué archivos depende.
  */
@@ -37,7 +38,7 @@ export class LanguageDiagnosticsService {
             frontend = this.languageAnalysis.parse(sourceCode);
             signal?.throwIfAborted();
 
-            if ((frontend.ast?.includes ?? []).length > 0) {
+            if (includesFiles(frontend.ast)) {
                 return this.analyzeLinked(sourceCode, frontend, { signal, sourcePath });
             }
 
@@ -67,7 +68,7 @@ export class LanguageDiagnosticsService {
      * en su línea `incluir`, con la ubicación real como relacionada.
      */
     analyzeLinked(sourceCode, frontend, { signal, sourcePath }) {
-        const first = frontend.ast.includes[0];
+        const first = firstFileInclude(frontend.ast);
 
         if (typeof sourcePath !== "string" || sourcePath === "") {
             return this.unlinkable(frontend, IncludeError.unsaved(first.path));
@@ -107,7 +108,7 @@ export class LanguageDiagnosticsService {
      */
     unlinkable(frontend, reason) {
         const pathErrors = frontend.ast.includes.flatMap(include => {
-            const problem = includePathProblem(include.path?.value);
+            const problem = includeProblem(include.path?.value);
 
             return problem == null
                 ? []

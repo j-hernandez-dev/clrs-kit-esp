@@ -7,6 +7,14 @@
         "description": "Incluye otro archivo .clrs; va en la cabecera, antes del código."
     },
 
+    "Incluir Biblioteca": {
+        "prefix": "incluirbiblioteca",
+        "body": [
+            "incluir \"${1|clrs.lib.std,clrs.lib.gui|}\""
+        ],
+        "description": "Incluye la biblioteca estándar o la de interfaz gráfica; va en la cabecera, antes del código."
+    },
+
     "Función Principal": {
         "prefix": "prin",
         "body": [

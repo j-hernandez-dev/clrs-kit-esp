@@ -28,6 +28,8 @@ const PAGE = { width: 595.28, margin: 48 };
 
 const LONG = "ORDENA_CON_UN_NOMBRE_TAN_LARGO_QUE_NO_CABE_EN_UNA_SOLA_LINEA_DEL_DOCUMENTO";
 const SOURCE = `/* Encabezado */
+incluir "clrs.lib.std"
+
 MERGE_SORT(A, p, r)
     si p < r
         q = Piso((p + r) / 2)
@@ -108,8 +110,8 @@ test("el código de una función se separa de lo que la rodea y conserva sus cla
     const result = highlightFunctionSource(SOURCE, location);
     const text = result.lines.map(line => line.map(span => span.text).join(""));
 
-    assert.equal(result.startLine, 2);
-    assert.deepEqual(text, SOURCE.split("\n").slice(1, 7));
+    assert.equal(result.startLine, 4);
+    assert.deepEqual(text, SOURCE.split("\n").slice(3, 9));
     assert.deepEqual(result.lines[1], [
         { text: "    ", kind: "plain" }, { text: "si", kind: "keyword" }, { text: " p < r", kind: "plain" }
     ]);
@@ -139,7 +141,7 @@ test("el PDF es un documento completo con encabezado, icono, datos y numeración
     for (const expected of [
         "1. Notación asintótica", "Crecimiento asintótico", "2. Código de la función", "3. Mejor caso", "4. Peor caso",
         "Verificación del resultado", "Resolución de la recurrencia", "Desarrollo de la simplificación",
-        "Propagación entre funciones", "5. Supuestos y evidencia", "6. Grafo de llamadas", "2 a 7", "Tamaño de entrada"
+        "Propagación entre funciones", "5. Supuestos y evidencia", "6. Grafo de llamadas", "4 a 9", "Tamaño de entrada"
     ]) { assert.ok(document.includes(expected), expected); }
     assert.ok(texts[0].some(item => item.vertical && item.text === "Tiempo de ejecución"));
 

@@ -105,6 +105,7 @@ test("exportación CLI/GUI: la clasificación semántica no confunde texto con u
         "    escribir \"Ventana Boton node-gtk Gtk\""
     ].join("\n")).ast);
     const gui = analyzer.analyze(parseSource([
+        "incluir \"clrs.lib.gui\"",
         "ventana = \"principal\"",
         "Principal()",
         "    Ventana(ventana, \"Auditoría\")",

@@ -151,7 +151,13 @@ export class CostAnalysisVisitor extends ASTVisitor {
         });
     }
 
-    costAnalysis(ast) {
+    /**
+     * @param {any} ast
+     * @param {{ semanticModel?: import("../semantic/SemanticModel.js").SemanticModel|null }} [options]
+     * El modelo semántico del mismo AST. Hace falta en un programa de varios
+     * archivos: cada uno puede ver una versión distinta de una función.
+     */
+    costAnalysis(ast, { semanticModel = null } = {}) {
         if (!ast) {
             throw new ComplexAnalysisError(
                 "There is no AST to analyze"
@@ -166,9 +172,12 @@ export class CostAnalysisVisitor extends ASTVisitor {
 
         // Una función del usuario con nombre de biblioteca gana en CLRS: el
         // motor la analiza con su cuerpo y nunca con la regla incorporada.
-        ast = isolateShadowedFunctions(ast);
+        ast = isolateShadowedFunctions(ast, semanticModel);
 
-        this.guiCostAnalysis = analyzeGuiCosts(ast);
+        this.guiCostAnalysis = analyzeGuiCosts(
+            ast,
+            semanticModel?.linkage
+        );
         this.oracles =
             createInputWitnessOracles(null).slice(0, 1);
         this.inputFacts =

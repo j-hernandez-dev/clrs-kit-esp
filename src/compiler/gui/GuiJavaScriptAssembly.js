@@ -10,7 +10,7 @@ export function assembleGuiJavaScript({ dependencies, library, userCode, endProg
     const { programKey } = generationContext;
     const context = runtimeContext?.gui;
     if (!context || typeof context.factorySource !== "string" || !context.factorySource.trim()) {
-        throw new TranspilerError("El código usa GUI, pero el runtime gráfico aún no está preparado. Se requiere el contexto de ejecución GUI.", gui.usage.calls[0]?.node.location ?? null,
+        throw new TranspilerError("El programa incluye la biblioteca GUI, pero el runtime gráfico aún no está preparado. Se requiere el contexto de ejecución GUI.", gui.usage.location,
             { code: "CLRS_GUI_RUNTIME_NOT_READY", publicMessage: "El runtime gráfico aún no está preparado para ejecutar este programa." });
     }
     let url;

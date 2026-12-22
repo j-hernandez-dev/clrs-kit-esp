@@ -115,6 +115,8 @@ export function createController(session, services, overrides = {}) {
                 return { dispose: () => watched.delete(entry) };
             },
             revealLocation: async () => true,
+            // Sin otra indicación, se elige incluir un archivo.
+            pickIncludeKind: async () => ({ library: null }),
             saveDocument: async () => true,
             saveSvg: async () => true,
             async applySourceEdits(document, plan) {

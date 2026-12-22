@@ -12,6 +12,7 @@ import { formatOrder, orderKey } from "../src/complex/asymptotic/AsymptoticOrder
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { withLibraries } from "./support/LibraryPrograms.js";
 
 const n = Cost.symbol("n");
 const m = Cost.symbol("m");
@@ -371,7 +372,7 @@ function containsGroup(node) {
 }
 
 function analyze(lines) {
-    const { ast } = parseSource(lines.join("\n"));
+    const { ast } = parseSource(withLibraries(lines.join("\n")));
 
     new SemanticAnalyzer().analyze(ast);
 

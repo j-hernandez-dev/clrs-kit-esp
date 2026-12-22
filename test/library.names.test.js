@@ -15,7 +15,7 @@ import {
 import { CLRS_STANDARD_LIBRARY } from "../src/standard-library/StandardLibraryCatalog.js";
 import { CLRS_STANDARD_LIBRARY_HELP } from "../src/standard-library/StandardLibraryHelpCatalog.js";
 import { GUI_FUNCTION_DEFINITIONS } from "../src/standard-library/gui/GuiFunctionCatalog.js";
-import { standardFunctionsSource } from "../src/compiler/runtime/source/StandardFunctionsSource.js";
+import { buildStandardFunctions } from "../src/compiler/runtime/source/StandardFunctionsSource.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const sorted = values => [...values].sort();
@@ -23,9 +23,10 @@ const sorted = values => [...values].sort();
 test("los catálogos usan exactamente los nombres del módulo central", () => {
     assert.deepEqual(sorted(Object.keys(CLRS_STANDARD_LIBRARY)), sorted(Object.values(StandardFunctionName)));
     assert.deepEqual(sorted(Object.keys(GUI_FUNCTION_DEFINITIONS)), sorted(Object.values(GuiFunctionName)));
+    const { source } = buildStandardFunctions();
     for (const name of Object.values(StandardFunctionName)) {
         assert.ok(CLRS_STANDARD_LIBRARY_HELP[name], `Falta la ayuda de ${name}.`);
-        assert.match(standardFunctionsSource, new RegExp(`(?:async )?function ${name}\\(`, "u"), `Falta el runtime de ${name}.`);
+        assert.match(source, new RegExp(`(?:async )?function ${name}\\(`, "u"), `Falta el runtime de ${name}.`);
     }
 
     const all = [...Object.values(StandardFunctionName), ...Object.values(GuiFunctionName), ENTRY_FUNCTION_NAME];

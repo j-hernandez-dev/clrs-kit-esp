@@ -12,7 +12,7 @@ import { CLRSLanguageIntelligenceProvider } from "../extension/providers/Languag
 
 const service = new LanguageIntelligenceService();
 const snapshot = source => { const ast = parseSource(source).ast; return { ok: true, ast, semanticModel: new SemanticAnalyzer().analyze(ast) }; };
-const source = ['CAMBIO(id, texto)', '    escribir texto', 'Principal()', '    Entrada("e")', '    Conectar("e", "cambio", CAMBIO)'].join("\n");
+const source = ['incluir "clrs.lib.gui"', 'CAMBIO(id, texto)', '    escribir texto', 'Principal()', '    Entrada("e")', '    Conectar("e", "cambio", CAMBIO)'].join("\n");
 
 test("GUI editor: todas las firmas, tipos y parámetros se proyectan desde el catálogo", () => {
     const completions = service.getCompletions({ sourceCode: "Principal()\n    ", position: { line: 2, column: 5 } });
@@ -33,7 +33,7 @@ test("GUI editor: todas las firmas, tipos y parámetros se proyectan desde el ca
 });
 
 test("GUI editor: hover incluye propiedades y eventos públicos sin inventar objetos nativos", () => {
-    const hover = service.getHover({ sourceCode: source, snapshot: snapshot(source), position: { line: 4, column: 7 } });
+    const hover = service.getHover({ sourceCode: source, snapshot: snapshot(source), position: { line: 5, column: 7 } });
     assert.match(hover.signature, /^Entrada/);
     assert.match(hover.documentation, /\*\*texto\*\*/);
     assert.match(hover.documentation, /cambio\(id, texto\)/);
@@ -46,10 +46,10 @@ test("GUI editor: hover incluye propiedades y eventos públicos sin inventar obj
 test("GUI editor: tokens, navegación y referencias mantienen la identidad del callback", () => {
     const analysis = snapshot(source), tokens = new SemanticTokenService().getDocumentTokens({ sourceCode: source, snapshot: analysis });
     assert.ok(tokens.some(t => t.name === "Entrada" && t.modifiers.includes("defaultLibrary")));
-    const position = { line: 5, column: source.split("\n")[4].indexOf("CAMBIO") + 1 };
+    const position = { line: 6, column: source.split("\n")[5].indexOf("CAMBIO") + 1 };
     const index = getSemanticNavigationIndex(analysis);
-    assert.equal(index.getDefinitionAt(position).location.startLine, 1);
-    const callbackToken = tokens.find(t => t.name === "CAMBIO" && t.location.startLine === 5);
+    assert.equal(index.getDefinitionAt(position).location.startLine, 2);
+    const callbackToken = tokens.find(t => t.name === "CAMBIO" && t.location.startLine === 6);
     assert.equal(callbackToken.type, "function");
     assert.equal(callbackToken.modifiers.includes("defaultLibrary"), false);
     const incomplete = source + '\n    Boton("b",';
@@ -58,7 +58,7 @@ test("GUI editor: tokens, navegación y referencias mantienen la identidad del c
 
 test("GUI editor: Conectar completa una referencia sin paréntesis y respeta funciones homónimas", () => {
     const incomplete = source.slice(0, source.lastIndexOf("CAMBIO"));
-    const position = { line: 5, column: incomplete.split("\n")[4].length + 1 };
+    const position = { line: 6, column: incomplete.split("\n")[5].length + 1 };
     const completions = service.getCompletions({ sourceCode: incomplete, position });
     assert.ok(completions.find(c => c.label === "CAMBIO").insertAsReference);
     assert.equal(completions.some(c => c.label === "Boton"), false);

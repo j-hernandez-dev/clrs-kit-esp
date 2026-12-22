@@ -32,7 +32,7 @@ frame; se verifica el padre cuando el contenedor no oculta `window.parent`.
 
 | Vista | Acciones Webview → Host | Alcance |
 |---|---|---|
-| Diagrama | Abrir canal, navegar, editar, agregar, quitar y abrir archivos incluidos, volver a un archivo anterior, guardar, ejecutar, detener y solicitar/contestar exportación SVG | Panel, documento enlazado y revisión. La edición exige un plan válido contra el AST; detener sólo afecta a la ejecución del documento enlazado. |
+| Diagrama | Abrir canal, navegar, editar, agregar y quitar inclusiones, abrir archivos incluidos, volver a un archivo anterior, guardar, ejecutar, detener y solicitar/contestar exportación SVG | Panel, documento enlazado y revisión. La edición exige un plan válido contra el AST; detener sólo afecta a la ejecución del documento enlazado. |
 | Informe | Abrir canal, elegir función, navegar y solicitar/contestar la exportación PDF | Panel y revisión del informe publicado; sólo se puede elegir o exportar una función que aparezca en él. |
 
 Las vistas descartan actualizaciones documentales atrasadas. El Host verifica
@@ -50,13 +50,14 @@ El panel del diagrama puede cambiar de documento al abrir un archivo incluido.
 El Host envía entonces `diagram-document` con un `bindingId` nuevo y el nombre
 del archivo, e ignora los mensajes de la vista hasta recibir `document-ready`
 con ese mismo identificador. Así ninguna acción pedida sobre el archivo
-anterior llega al nuevo. `diagram-includes` lleva la cabecera, su estado y las
-funciones que se pueden llamar.
+anterior llega al nuevo. `diagram-includes` lleva la cabecera, su estado, las
+funciones del programa que se pueden llamar y los nombres de las bibliotecas que
+ve el documento; la vista ya conoce las funciones de cada una.
 
 La vista nunca envía una ruta para abrir. `include-open` e `include-remove`
 indican la posición y el texto de una inclusión, que el Host comprueba contra
-la cabecera vigente. `include-add` no lleva ruta: el archivo se elige en el
-diálogo nativo. `trail-open` indica un paso de la ruta que conserva el Host.
+la cabecera vigente. `include-add` no lleva ruta: la biblioteca o el archivo se
+eligen en los diálogos nativos. `trail-open` indica un paso de la ruta que conserva el Host.
 
 La petición de guardar un SVG recibe un ticket de un solo uso, válido por 30 s
 para ese panel y esa revisión. La vista debe exportar una imagen renderizada

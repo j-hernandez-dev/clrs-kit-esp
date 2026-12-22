@@ -93,6 +93,8 @@ test("sin colisiones el análisis usa el mismo programa", () => {
 
 test("una función que oculta otra de la biblioteca recibe una advertencia", () => {
     const diagnostics = new SemanticCallDiagnosticsService().diagnose(snapshot([
+        "incluir \"clrs.lib.std\"",
+        "incluir \"clrs.lib.gui\"",
         "Suma(A[])",
         "    retornar 0",
         "Mostrar(texto)",
@@ -105,18 +107,19 @@ test("una función que oculta otra de la biblioteca recibe una advertencia", () 
     ])).filter(item => item.code === SemanticCallDiagnosticCode.LIBRARY_FUNCTION_SHADOWED);
 
     assert.deepEqual(diagnostics.map(item => [item.data.functionName, item.data.library, item.location.startLine]), [
-        ["Suma", "standard", 1],
-        ["Mostrar", "gui", 3]
+        ["Suma", "clrs.lib.std", 3],
+        ["Mostrar", "clrs.lib.gui", 5]
     ]);
     assert.ok(diagnostics.every(item => item.severity === LanguageDiagnosticSeverity.WARNING));
     assert.equal(diagnostics[0].message,
-        "La función «Suma» oculta la función del mismo nombre de la biblioteca estándar. " +
-        "En este programa, las llamadas a «Suma» usan tu función.");
-    assert.match(diagnostics[1].message, /de la biblioteca GUI\./u);
+        "La función «Suma» oculta la función del mismo nombre de «clrs.lib.std». " +
+        "En este archivo y en los que lo incluyan, las llamadas a «Suma» usan tu función.");
+    assert.match(diagnostics[1].message, /de «clrs\.lib\.gui»\./u);
 });
 
 test("las ayudas del editor describen la función del usuario", () => {
     const lines = [
+        "incluir \"clrs.lib.std\"",
         "Maximo(a, b, c)",
         "    retornar a + b + c",
         "Principal()",
@@ -126,7 +129,7 @@ test("las ayudas del editor describen la función del usuario", () => {
     const analysis = snapshot(lines);
     const service = new LanguageIntelligenceService();
     const hints = service.getInlayHints({
-        sourceCode, snapshot: analysis, range: { start: { line: 4, column: 1 }, end: { line: 4, column: 80 } }
+        sourceCode, snapshot: analysis, range: { start: { line: 5, column: 1 }, end: { line: 5, column: 80 } }
     });
 
     assert.deepEqual(hints.map(hint => [hint.functionName, hint.label]),
@@ -134,11 +137,11 @@ test("las ayudas del editor describen la función del usuario", () => {
     assert.equal(service.getSignatureHelp({
         sourceCode: sourceCode + "\n    y = Maximo(1, ",
         snapshot: analysis,
-        position: { line: 5, column: 19 }
+        position: { line: 6, column: 19 }
     }).label, "Maximo(a, b, c)");
 
     const tokens = new SemanticTokenService().getDocumentTokens({ sourceCode, snapshot: analysis })
-        .filter(token => token.location.startLine === 4 && /^(Maximo|Minimo)$/u.test(token.name));
+        .filter(token => token.location.startLine === 5 && /^(Maximo|Minimo)$/u.test(token.name));
     assert.deepEqual(tokens.map(token => [token.name, token.modifiers.includes(SemanticTokenModifier.DEFAULT_LIBRARY)]),
         [["Maximo", false], ["Minimo", true]]);
 });

@@ -869,7 +869,8 @@ function closeDelimiter(stack, closing) {
     }
 }
 
-function offsetAt(sourceCode, position) {
+/** Desplazamiento de una posición 1-based. */
+export function offsetAt(sourceCode, position) {
     const targetLine = Math.max(
         (position?.line ?? 1) - 1,
         0

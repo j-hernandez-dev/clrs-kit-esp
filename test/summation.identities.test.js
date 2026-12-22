@@ -15,6 +15,7 @@ import {
     compileMeasuredFunction,
     measureSteps
 } from "./support/EmpiricalComplexityOracle.js";
+import { withLibraries } from "./support/LibraryPrograms.js";
 
 const n = Cost.symbol("n");
 const i = Cost.symbol("i");
@@ -291,7 +292,7 @@ function exact(notation) {
 }
 
 function analyze(lines) {
-    const { ast } = parseSource(lines.join("\n"));
+    const { ast } = parseSource(withLibraries(lines.join("\n")));
 
     new SemanticAnalyzer().analyze(ast);
 

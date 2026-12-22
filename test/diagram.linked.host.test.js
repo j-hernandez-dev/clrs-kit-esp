@@ -148,7 +148,7 @@ test("la vista recibe las inclusiones directas y las funciones que puede llamar"
 
     assert.equal(includes.editable, true);
     assert.deepEqual(includes.includes, [
-        { index: 0, path: "./lib/util.clrs", name: "util.clrs", status: "ok", message: null }
+        { index: 0, path: "./lib/util.clrs", name: "util.clrs", library: false, status: "ok", message: null }
     ]);
     // También las que llegan por medio de otro archivo; Principal no se llama.
     assert.deepEqual(includes.functions, [
@@ -194,7 +194,9 @@ test("un documento sin guardar explica por qué no se enlaza y un fragmento no s
 
     assert.equal(unsaved.includes[0].status, "error");
     assert.match(unsaved.includes[0].message, /guarda primero el archivo/u);
-    assert.deepEqual(project(services, "escribir 1", { wholeDocument: false }).includes, { editable: false, includes: [], functions: [] });
+    assert.deepEqual(project(services, "escribir 1", { wholeDocument: false }).includes, {
+        editable: false, includes: [], functions: [], libraries: []
+    });
 });
 
 test("una función nueva no puede llamarse como una incluida", () => {
@@ -336,6 +338,22 @@ test("la vista solo puede abrir lo que está escrito en la cabecera", async () =
 
     assert.deepEqual(opened, []);
     assert.deepEqual(context.failures.map(error => error.code), ["CLRS_DIAGRAM_EDIT_STALE_DOCUMENT", "CLRS_DIAGRAM_INCLUDE_NOT_ALLOWED"]);
+});
+
+test("una biblioteca se quita como cualquier inclusión, pero no tiene archivo que abrir", async () => {
+    const source = `incluir "clrs.lib.std"\n${MAIN}`;
+    const session = createSession("C:/p/main.clrs", source);
+    const context = createController(session, createServices({ "C:/p/lib/util.clrs": LIB }), {
+        host: { openIncludedDocument: () => assert.fail("No hay archivo que abrir.") }
+    });
+    const library = { documentVersion: session.version, index: 0, path: "clrs.lib.std" };
+
+    await context.send({ type: "webview-ready" });
+    await context.send({ type: "include-open", ...library });
+    assert.match(context.failures[0].message, /«clrs\.lib\.std» es una biblioteca de CLRS/u);
+    await context.send({ type: "include-remove", ...library });
+    assert.equal(context.applied.length, 1);
+    assert.equal(session.getSource(), MAIN);
 });
 
 test("un cambio en un archivo incluido actualiza el diagrama del documento", async () => {
@@ -487,8 +505,10 @@ test("el almacén actualiza los errores sin rehacer el dibujo y no arrastra el d
 test("el protocolo rechaza inclusiones y peticiones mal formadas", () => {
     const request = payload => () => createVisualizationMessage("diagram", "webview_to_host", payload);
     const response = payload => () => createVisualizationMessage("diagram", "host_to_webview", payload);
-    const include = { index: 0, path: "./a.clrs", name: "a.clrs", status: "ok", message: null };
-    const base = { type: "diagram-includes", documentVersion: 1, editable: true, includes: [include], functions: [] };
+    const include = { index: 0, path: "./a.clrs", name: "a.clrs", library: false, status: "ok", message: null };
+    const base = {
+        type: "diagram-includes", documentVersion: 1, editable: true, includes: [include], functions: [], libraries: ["clrs.lib.std"]
+    };
 
     assert.doesNotThrow(response(base));
     assert.doesNotThrow(request({ type: "include-add", documentVersion: 1 }));
@@ -498,7 +518,10 @@ test("el protocolo rechaza inclusiones y peticiones mal formadas", () => {
     assert.throws(request({ type: "document-ready", bindingId: "1" }));
     assert.throws(response({ ...base, includes: [{ ...include, status: "otro" }] }));
     assert.throws(response({ ...base, includes: [{ ...include, sourceId: "C:/p/a.clrs" }] }));
+    assert.throws(response({ ...base, includes: [{ ...include, library: undefined }] }));
     assert.throws(response({ ...base, functions: [{ name: "F", parameters: [1], file: null }] }));
+    assert.throws(response({ ...base, libraries: [1] }));
+    assert.throws(response({ ...base, libraries: undefined }));
 });
 
 // Formulario de llamadas ----------------------------------------------------------------------
@@ -524,7 +547,6 @@ test("el formulario avisa si la función no existe o recibe otra cantidad de arg
     assert.deepEqual(describe("Propia", "1"), { kind: "warning", message: "«Propia» no recibe argumentos. Se escribió 1." });
     assert.equal(describe("Sumar", "[1, 2], Doble(1, 2)").kind, "info");
     assert.match(describe("Nada", "").message, /No hay una función «Nada»/u);
-    assert.equal(describe("Longitud", "A").kind, "info");
     assert.equal(describeCall(null, "Nada", ""), null, "Sin catálogo no se puede afirmar nada.");
     assert.equal(describe("", ""), null);
 });

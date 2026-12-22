@@ -11,6 +11,8 @@
 
 ---
 
+> **Convención de los ejemplos.** Un programa usa estas funciones cuando incluye su biblioteca con `incluir "clrs.lib.gui"`. Los ejemplos de este documento omiten esa línea de la cabecera para mostrar sólo la llamada que explican.
+
 ## 0. Propósito y autoridad
 
 Este documento es la **fuente de verdad de la API pública GUI de CLRS**.

@@ -40,7 +40,7 @@ test("adapta completado, hover y firmas a objetos de VS Code", () => {
         item => item.label === "SUMA"
     );
     const long = completions.find(
-        item => item.label === "Longitud"
+        item => item.label.label === "Longitud"
     );
 
     assert.equal(
@@ -233,6 +233,11 @@ function createDocument(sourceCode) {
                         .split("\n")[line] ??
                     ""
             };
+        },
+        positionAt(offset) {
+            const lines = this.sourceCode.slice(0, offset).split("\n");
+
+            return { line: lines.length - 1, character: lines.at(-1).length };
         }
     };
 }
@@ -280,6 +285,13 @@ function createFakeVSCode() {
         constructor(label, kind) {
             this.label = label;
             this.kind = kind;
+        }
+    }
+
+    class TextEdit {
+        constructor(range, newText) {
+            this.range = range;
+            this.newText = newText;
         }
     }
 
@@ -359,6 +371,7 @@ function createFakeVSCode() {
         Range,
         MarkdownString,
         CompletionItem,
+        TextEdit,
         SnippetString,
         Hover,
         SignatureHelp,

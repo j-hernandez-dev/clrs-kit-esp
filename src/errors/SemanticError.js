@@ -1,3 +1,4 @@
+import { LIBRARY_MODULE_NAMES } from "../standard-library/LibraryNames.js";
 import { LanguageError } from "./LanguageError.js";
 
 const STEP_LITERAL_DESCRIPTIONS = Object.freeze({
@@ -101,6 +102,33 @@ export class SemanticError extends LanguageError {
 
         error.diagnostics[0].identifier =
             identifier;
+
+        return error;
+    }
+
+    /**
+     * Uso de una función de una biblioteca que el archivo no incluye.
+     *
+     * @param {any} node identificador de la función
+     * @param {string} library
+     */
+    static libraryNotIncluded(node, library) {
+        const error = new SemanticError(
+            `La función «${node.name}» es de «${library}». Para usarla, agrega «incluir "${library}"» al inicio del archivo.`,
+            node,
+            {
+                code:
+                    "CLRS_LIBRARY_NOT_INCLUDED"
+            }
+        );
+
+        error.diagnostics[0].identifier =
+            node.name;
+        error.diagnostics[0].data = {
+            kind: "missing-library",
+            identifier: node.name,
+            library
+        };
 
         return error;
     }
@@ -257,7 +285,9 @@ export class SemanticError extends LanguageError {
             prefix:
                 `La ruta de «incluir» debe empezar con «./», «../» o «/», por ejemplo «./${path}».`,
             extension:
-                "La ruta de «incluir» debe terminar en «.clrs»."
+                "La ruta de «incluir» debe terminar en «.clrs».",
+            library:
+                `No existe la biblioteca «${path}». Las disponibles son ${LIBRARY_MODULE_NAMES.map(name => `«${name}»`).join(" y ")}; para incluir un archivo, escribe su ruta desde «./».`
         };
         const error = new SemanticError(
             messages[reason] ??
@@ -273,6 +303,34 @@ export class SemanticError extends LanguageError {
             kind: "include-path",
             reason,
             path
+        };
+
+        return error;
+    }
+
+    /**
+     * La misma biblioteca aparece dos veces en una cabecera.
+     *
+     * @param {any} node literal de la segunda inclusión
+     * @param {any} firstNode literal de la primera
+     */
+    static duplicateLibrary(node, firstNode) {
+        const firstLine = firstNode.location?.startLine;
+        const error = new SemanticError(
+            `La biblioteca «${node.value}» ya se incluyó en la línea ${firstLine} de la cabecera.`,
+            node,
+            {
+                code:
+                    "CLRS_INCLUDE_DUPLICATE"
+            }
+        );
+
+        error.diagnostics[0].data = {
+            kind: "include",
+            reason: "duplicate",
+            path: node.value,
+            library: node.value,
+            firstLine
         };
 
         return error;

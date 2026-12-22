@@ -1,3 +1,5 @@
+incluir "clrs.lib.std"
+
 limite = 10
 
 Permitidos(cantidad)

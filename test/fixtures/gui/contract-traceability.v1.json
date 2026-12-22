@@ -3,10 +3,10 @@
   "block": "1–14 — Biblioteca GUI, corpus integral, documentación y empaquetado",
   "hashNormalization": "utf8-lf",
   "sources": [
-    { "name": "docs/gui/architecture.md", "sha256": "d89f69b3d583c48ed5ca3e7d223b7e94455992cce9d2e04c1788342f9cfd5a30" },
-    { "name": "docs/gui/runtime-pipeline.md", "sha256": "60533c38d92714f83d6acd2808d94d46b847fe7f5585a396aaee3ecb71074741" },
-    { "name": "docs/gui/javascript-export.md", "sha256": "e18ea2216857fe1ec60876a1170309354a01c3bc752e76a1658e5e7e1a96cef1" },
-    { "name": "docs/gui/api-catalog.md", "sha256": "1ff07d95acb0142d810fdc7250650056351ae52aec2fcc7b5a50826483091a84" }
+    { "name": "docs/gui/architecture.md", "sha256": "539fe5d08da45f1491933a82a47fa68e0accec21584c29fb77d15fca61a1d3ed" },
+    { "name": "docs/gui/runtime-pipeline.md", "sha256": "22d1d1f108fe882192458395cadbc64b272333e3582c4c2b5147903aac7f6fdd" },
+    { "name": "docs/gui/javascript-export.md", "sha256": "c45097f101934ebbf2df6ee6324eae501b45b15114013dd537e48fceec44631a" },
+    { "name": "docs/gui/api-catalog.md", "sha256": "e4191e4a02921a83c10bb6f7b76b13df49f11aac6b44bea82e0a15c82dc4d56e" }
   ],
   "requirements": [
     {

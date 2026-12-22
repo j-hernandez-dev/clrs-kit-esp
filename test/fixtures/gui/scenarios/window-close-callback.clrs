@@ -1,3 +1,5 @@
+incluir "clrs.lib.gui"
+
 CERRADA(id)
     escribir id
     retornar FALSO

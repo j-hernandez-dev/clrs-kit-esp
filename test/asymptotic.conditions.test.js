@@ -126,6 +126,7 @@ test("el informe muestra órdenes condicionados sin convertirlos en O(?)", () =>
     const costReport =
         new CompilationService()
             .analyzeSource([
+                "incluir \"clrs.lib.std\"",
                 "MINIMO(n, m, k)",
                 "    c = 0",
                 "    para i = 1 hasta Minimo(n, m + k)",
@@ -169,6 +170,7 @@ test("un costo que depende de una variable local sin valor conocido no tiene ord
     // Antes se aceptaba O(log k) condicionado a k > 1.
     for (const lines of [
         [
+            "incluir \"clrs.lib.std\"",
             "LOGARITMICA(n)",
             "    k = 0",
             "    leer k",
@@ -195,11 +197,11 @@ test("un costo que depende de una variable local sin valor conocido no tiene ord
                 );
         const scenario = report.functions.at(-1).worst;
 
-        assert.equal(scenario.asymptotic.notation, "O(?)", lines[0]);
+        assert.equal(scenario.asymptotic.notation, "O(?)", lines.join("\n"));
         assert.equal(
             scenario.asymptotic.code,
             "CLRS_ASYMPTOTIC_INTERNAL_SYMBOL_UNRESOLVED",
-            lines[0]
+            lines.join("\n")
         );
     }
 
@@ -219,12 +221,14 @@ test("un costo que depende de una variable local sin valor conocido no tiene ord
 test("las condiciones de dominio sobre las medidas de entrada valen a escala", () => {
     for (const lines of [
         [
+            "incluir \"clrs.lib.std\"",
             "LOGARITMICA(n)",
             "    i = n",
             "    mientras i > 1",
             "        i = Piso(i / 2)"
         ],
         [
+            "incluir \"clrs.lib.std\"",
             "BUSCA(A[], x)",
             "    p = 0",
             "    r = Longitud(A) - 1",
@@ -244,9 +248,9 @@ test("las condiciones de dominio sobre las medidas de entrada valen a escala", (
                 );
         const worst = report.functions[0].worst;
 
-        assert.equal(worst.status, "known", lines[0]);
-        assert.equal(worst.asymptotic.notation, "O(log n)", lines[0]);
-        assert.deepEqual(worst.asymptotic.conditions, [], lines[0]);
+        assert.equal(worst.status, "known", lines.join("\n"));
+        assert.equal(worst.asymptotic.notation, "O(log n)", lines.join("\n"));
+        assert.deepEqual(worst.asymptotic.conditions, [], lines.join("\n"));
     }
 });
 

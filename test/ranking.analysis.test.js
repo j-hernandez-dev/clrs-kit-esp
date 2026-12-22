@@ -15,6 +15,7 @@ import {
     compileMeasuredFunction,
     measureSteps
 } from "./support/EmpiricalComplexityOracle.js";
+import { withLibraries } from "./support/LibraryPrograms.js";
 
 const STAIRCASE = [
     "BUSCAR_ESCALERA(M[][], n, x)",
@@ -366,7 +367,7 @@ function exact(notation) {
 }
 
 function analyze(lines) {
-    const { ast } = parseSource(lines.join("\n"));
+    const { ast } = parseSource(withLibraries(lines.join("\n")));
 
     new SemanticAnalyzer().analyze(ast);
 

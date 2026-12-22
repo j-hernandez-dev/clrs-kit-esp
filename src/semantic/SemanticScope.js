@@ -3,6 +3,7 @@ import {
 } from "./SemanticSymbol.js";
 
 export const SemanticScopeType = Object.freeze({
+    ENVIRONMENT: "environment",
     GLOBAL: "global",
     FUNCTION: "function",
     BLOCK: "block"
@@ -12,6 +13,10 @@ export const SemanticScopeType = Object.freeze({
  * Ámbito léxico de nombres. El programa y cada función abren un ámbito
  * propio; los cuerpos de `si`, `sino si`, `sino`, `mientras` y `para`, y el
  * propio ciclo `para` para su variable de control, abren ámbitos de bloque.
+ *
+ * El ámbito del entorno contiene al del programa y reúne lo que CLRS ya trae:
+ * las funciones de sus bibliotecas y los nombres de JavaScript. Declarar uno
+ * de esos nombres crea un símbolo propio que lo oculta, sin modificarlo.
  */
 export class SemanticScope {
 

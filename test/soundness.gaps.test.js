@@ -12,6 +12,7 @@ import {
     compileMeasuredFunction,
     measureSteps
 } from "./support/EmpiricalComplexityOracle.js";
+import { withLibraries } from "./support/LibraryPrograms.js";
 
 const PARTITION = [
     "PARTICION(A[], p, r)",
@@ -475,7 +476,7 @@ function scenario(lines, name, which) {
 }
 
 function parse(lines) {
-    const { ast } = parseSource(lines.join("\n"));
+    const { ast } = parseSource(withLibraries(lines.join("\n")));
 
     new SemanticAnalyzer().analyze(ast);
 

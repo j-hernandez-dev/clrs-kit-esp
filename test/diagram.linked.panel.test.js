@@ -24,7 +24,7 @@ import { DiagramViewportController } from "../frontend/src/navigation/DiagramVie
 import { createController, createServices, createSession } from "./support/DiagramHostHarness.js";
 
 /**
- * Bloque 11 de `incluir`: el panel «Archivos incluidos» y la ruta de migas
+ * Bloque 11 de `incluir`: el panel «Inclusiones» y la ruta de migas
  * con la que se vuelve al archivo anterior.
  */
 
@@ -35,6 +35,9 @@ const FILES = {
 };
 
 // Ruta de migas -------------------------------------------------------------------------
+
+const include = (index, path, status = "ok", message = null) =>
+    ({ index, path, name: path.split("/").at(-1), library: false, status, message });
 
 /** Panel sobre main.clrs, con todos los archivos abribles. */
 async function createTrailContext(files = FILES) {
@@ -317,17 +320,18 @@ test("el protocolo rechaza migas mal formadas", () => {
 });
 
 test("el panel empieza abierto si hay inclusiones y cabe; después decide la persona", () => {
-    const receive = (state, options) => receiveIncludes(state, { editable: true, count: 1, narrow: false, ...options });
+    const includes = [include(0, "./a.clrs")];
+    const receive = (state, options) => receiveIncludes(state, { editable: true, includes, narrow: false, ...options });
     const initial = createIncludesPanelState();
 
     assert.equal(receive(initial).open, true);
-    assert.equal(receive(initial, { count: 0 }).open, false);
+    assert.equal(receive(initial, { includes: [] }).open, false);
     assert.equal(receive(initial, { narrow: true }).open, false);
     assert.equal(receive(initial, { editable: false }), initial, "Un fragmento no decide nada.");
 
     const hidden = setIncludesPanelOpen(receive(initial), false);
 
-    assert.equal(receive(hidden, { count: 5 }), hidden, "Una lista nueva no lo vuelve a abrir.");
+    assert.equal(receive(hidden, { includes: [...includes, include(1, "./b.clrs")] }), hidden, "Una lista nueva no lo vuelve a abrir.");
     assert.equal(setIncludesPanelOpen(hidden, false), hidden);
 });
 
@@ -468,7 +472,6 @@ async function loadComponents() {
 }
 
 const components = await loadComponents();
-const include = (index, path, status = "ok", message = null) => ({ index, path, name: path.split("/").at(-1), status, message });
 
 test("el panel lista cada archivo con su ruta, su estado y sus botones", () => {
     const html = components.panel({
@@ -476,8 +479,8 @@ test("el panel lista cada archivo con su ruta, su estado y sus botones", () => {
         includes: [include(0, "./lib/util.clrs"), include(1, "./falta.clrs", "missing", "No se encontró el archivo «./falta.clrs».")]
     });
 
-    assert.match(html, /<aside[^>]*aria-label="Archivos incluidos"/u);
-    assert.match(html, /<button[^>]*aria-label="Incluir un archivo"/u);
+    assert.match(html, /<aside[^>]*aria-label="Inclusiones"/u);
+    assert.match(html, /<button[^>]*aria-label="Incluir una biblioteca o un archivo"/u);
     assert.match(html, /title="\.\/lib\/util\.clrs"[^>]*>.*?<strong>util\.clrs<\/strong><\/span>/u, "Sin indicador si está bien.");
     assert.match(html, /title="No se encontró el archivo «\.\/falta\.clrs»\."[^>]*>No existe</u);
     assert.match(html, /aria-label="Quitar falta\.clrs"/u);
@@ -487,14 +490,14 @@ test("el panel lista cada archivo con su ruta, su estado y sus botones", () => {
 test("sin inclusiones el panel lo dice y conserva el botón para agregar", () => {
     const html = components.panel({ open: true, includes: [] });
 
-    assert.match(html, /Este archivo no incluye otros archivos/u);
-    assert.match(html, /aria-label="Incluir un archivo"/u);
+    assert.match(html, /Este archivo no incluye bibliotecas ni otros archivos/u);
+    assert.match(html, /aria-label="Incluir una biblioteca o un archivo"/u);
 });
 
 test("plegado queda una pastilla con el total y un aviso si algo falla", () => {
     const pill = includes => components.panel({ open: false, includes });
 
-    assert.match(pill([include(0, "./a.clrs"), include(1, "./b.clrs")]), /^<button[^>]*aria-expanded="false"[^>]*><span>Archivos incluidos \(2\)<\/span><\/button>$/u);
+    assert.match(pill([include(0, "./a.clrs"), include(1, "./b.clrs")]), /^<button[^>]*aria-expanded="false"[^>]*><span>Inclusiones \(2\)<\/span><\/button>$/u);
     assert.match(pill([include(0, "./a.clrs", "error", "x")]), /aria-label="Con problemas"/u);
     // Con errores de sintaxis no se sabe si la inclusión está mal.
     assert.doesNotMatch(pill([include(0, "./a.clrs", "unchecked")]), /Con problemas/u);

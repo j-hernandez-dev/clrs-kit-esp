@@ -114,7 +114,7 @@ test("el proyecto GUI conserva el programa solicitado y una suite válida", () =
     );
     assert.match(
         CLRS_GUI_PROGRAM_SOURCE,
-        /Conectar\(saludarBoton, "clic", SALUDAR\)/
+        /Conectar\(saludarBoton, "clic", Saludar\)/
     );
 });
 

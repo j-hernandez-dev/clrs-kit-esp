@@ -152,6 +152,28 @@ export const GuiFunctionName = Object.freeze({
     GET_THEME_MODE: "ObtenerModoTema"
 });
 
+/** Bibliotecas que un programa puede incluir: `incluir "clrs.lib.std"`. */
+export const LibraryModule = Object.freeze({
+    STANDARD: "clrs.lib.std",
+    GUI: "clrs.lib.gui"
+});
+
+export const LIBRARY_MODULE_NAMES = Object.freeze(Object.values(LibraryModule));
+
+export function isLibraryModule(name) {
+    return LIBRARY_MODULE_NAMES.includes(name);
+}
+
+const MODULE_BY_FUNCTION = new Map([
+    ...Object.values(StandardFunctionName).map(name => [name, LibraryModule.STANDARD]),
+    ...Object.values(GuiFunctionName).map(name => [name, LibraryModule.GUI])
+]);
+
+/** Biblioteca a la que pertenece una función, o null si no es de ninguna. */
+export function libraryModuleOf(functionName) {
+    return MODULE_BY_FUNCTION.get(functionName) ?? null;
+}
+
 /**
  * Símbolo que el análisis usa para la longitud de una estructura, con la
  * misma forma que su llamada en CLRS: `Longitud(A)`.

@@ -74,6 +74,7 @@ test("la división y la multiplicación no cambian", () => {
 
 test("un programa con comentarios de bloque tiene la misma estructura que sin ellos", () => {
     const plain = [
+        "incluir \"clrs.lib.std\"",
         "SUMA(A[])",
         "    s = 0",
         "    para i = 0 hasta Longitud(A) - 1",
@@ -87,6 +88,7 @@ test("un programa con comentarios de bloque tiene la misma estructura que sin el
         "/*",
         " * Suma los elementos de A.",
         " */",
+        "incluir \"clrs.lib.std\" /* antes de la firma */",
         "SUMA(A[]) /* firma */",
         "    s = 0",
         "    /* comentario en el cuerpo */",

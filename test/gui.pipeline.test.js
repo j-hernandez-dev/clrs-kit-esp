@@ -7,8 +7,10 @@ import { detectGuiUsage } from "../src/semantic/gui/GuiUsageDetector.js";
 import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { createGuiCallbackReference, invokeGuiCallback } from "../src/compiler/gui/GuiCallbackBridge.js";
-import { standartLibrary, dependencies, endProgram } from "../src/compiler/StandartLibrary.js";
+import { buildProgramRuntime } from "../src/compiler/runtime/ProgramRuntimeSource.js";
+import { standartLibrary } from "../src/compiler/StandartLibrary.js";
 import { SYNCHRONOUS_STANDARD_FUNCTIONS } from "../src/standard-library/StandardLibraryInvocation.js";
+import { withLibraries } from "./support/LibraryPrograms.js";
 import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 
 // Límite de seguridad para los procesos hijos: solo corta un proceso colgado.
@@ -16,8 +18,9 @@ import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.
 // segundos, así que no es una medida de rendimiento.
 const CHILD_TIMEOUT_MS = 60000;
 
+// Estas fuentes prueban las reglas de la interfaz; la cabecera la pone el banco.
 function analyze(source) {
-    const ast = parseSource(source).ast;
+    const ast = parseSource(withLibraries(source)).ast;
     return { ast, semanticModel: new SemanticAnalyzer().analyze(ast) };
 }
 function code(source, options = {}) {
@@ -61,7 +64,7 @@ function execute(generatedCode) {
 }
 
 test("GUI semántica: nombres estándar, aridad y dominios sin cambios al AST", () => {
-    const ast = parseSource('Principal()\n    Boton("b", "Aceptar")\n    EstablecerModoTema("oscuro")').ast;
+    const ast = parseSource('incluir "clrs.lib.gui"\nPrincipal()\n    Boton("b", "Aceptar")\n    EstablecerModoTema("oscuro")').ast;
     const before = JSON.stringify(ast);
     const model = new SemanticAnalyzer().analyze(ast);
     assert.equal(JSON.stringify(ast), before);
@@ -76,19 +79,25 @@ test("GUI semántica: nombres estándar, aridad y dominios sin cambios al AST", 
     assert.doesNotThrow(() => analyze('CONFIGURA(id, tema)\n    Boton(id, "a")\n    EstablecerTema(tema)'));
 });
 
-test("GUI detección: sólo llamadas estándar resueltas, no texto, alias ni símbolos homónimos", () => {
+test("GUI detección: la biblioteca incluida decide GTK; las llamadas resueltas, las funciones", () => {
     for (const source of [
         'escribir "Boton(123)"', '// Ventana("v", "x")\nescribir 1',
         'Boton(a)\n    retornar a\nPrincipal()\n    Boton(1)',
         'PRUEBA(Boton)\n    Boton(1)',
         'OTRA()\n    Boton = 1\n    escribir Boton'
     ]) {
-        const { ast, semanticModel } = analyze(source);
-        assert.equal(detectGuiUsage(ast, semanticModel).requiresGui, false, source);
+        for (const included of [false, true]) {
+            const { ast } = parseSource(included ? 'incluir "clrs.lib.gui"\n' + source : source);
+            const usage = detectGuiUsage(ast, new SemanticAnalyzer().analyze(ast));
+            assert.equal(usage.requiresGui, included, source);
+            assert.deepEqual(usage.capabilities, included ? ["gui"] : []);
+            assert.deepEqual(usage.functionNames, []);
+            assert.equal(usage.location?.startLine ?? null, included ? 1 : null);
+        }
     }
-    const unreachable = analyze('NO_USADA()\n    Boton("b", "a")');
-    assert.equal(unreachable.semanticModel.gui.usage.requiresGui, true);
-    assert.equal(analyze('tema = ObtenerTema()').semanticModel.gui.usage.requiresGui, true);
+    assert.deepEqual(analyze('tema = ObtenerTema()').semanticModel.gui.usage.functionNames, ["ObtenerTema"]);
+    // Una función que nadie llama también se emite: su código queda en el programa.
+    assert.deepEqual(analyze('NO_USADA()\n    Boton("b", "a")').semanticModel.gui.usage.functionNames, ["Boton"]);
     const nested = analyze('Principal()\n    valores = [[Obtener("b", "texto")]]');
     assert.deepEqual(nested.semanticModel.gui.usage.functionNames, ["Obtener"]);
     assert.throws(() => analyze('alias = Boton'), error => hasCode(error, "CLRS_GUI_FUNCTION_REFERENCE_NOT_ALLOWED"));
@@ -104,7 +113,7 @@ test("GUI callbacks: sólo identificador de función CLRS en la posición especi
     assert.throws(() => analyze(prefix + 'AL_CLIC = 2\nConectar("b", "clic", AL_CLIC)'), error => hasCode(error, "CLRS_GUI_INVALID_CALLBACK"));
     assert.doesNotThrow(() => analyze(prefix + 'Conectar("b", "clic", AL_CLIC)'));
     // Una función del usuario llamada Conectar no adquiere reglas GUI.
-    assert.equal(analyze('Conectar(x)\n    retornar x\nPrincipal()\n    Conectar(2)').semanticModel.gui.usage.requiresGui, false);
+    assert.deepEqual(analyze('Conectar(x)\n    retornar x\nPrincipal()\n    Conectar(2)').semanticModel.gui.usage.calls, []);
 });
 
 test("GUI callbacks: propaga suspensión transitiva, recursión y eventos dinámicos", () => {
@@ -150,18 +159,19 @@ test("GUI generación: error limpia la sesión y no filtra rechazos sin manejar"
     assert.doesNotMatch(child.stderr, /UnhandledPromiseRejection/u);
 });
 
-test("GUI generación: sin contexto falla antes de escribir y sin GUI conserva el ensamblado histórico", async () => {
+test("GUI generación: sin contexto falla antes de escribir y sin GUI ensambla solo su runtime", async () => {
     let writes = 0;
     const service = new CompilationService({ fileEmitter: { writeArtifact() { writes += 1; } } });
-    const result = await service.tryCompileSource('Boton("b", "a")', 'prueba.clrs', { temporary: true });
+    const result = await service.tryCompileSource('incluir "clrs.lib.gui"\nBoton("b", "a")', 'prueba.clrs', { temporary: true });
     assert.equal(result.ok, false);
     assert.equal(result.errors[0].code, "CLRS_GUI_RUNTIME_NOT_READY");
     assert.equal(writes, 0);
     const pure = code('Principal()\n    escribir Longitud("abc")');
-    assert.equal(pure.generatedCode, dependencies + standartLibrary + pure.userCode + endProgram);
+    const { dependencies, library, endProgram } = buildProgramRuntime(undefined, { standardFunctions: ["Longitud"] });
+    assert.equal(pure.generatedCode, dependencies + library + pure.userCode + endProgram);
     assert.doesNotMatch(pure.generatedCode, /node-gtk|\$clrs\$gui/u);
     assert.deepEqual(pure.requiredCapabilities, []);
-    const artifact = await service.compileSource('Boton("b", "a")', 'prueba.clrs', { temporary: true, runtimeContext });
+    const artifact = await service.compileSource('incluir "clrs.lib.gui"\nBoton("b", "a")', 'prueba.clrs', { temporary: true, runtimeContext });
     try {
         assert.deepEqual(artifact.requiredCapabilities, ["gui"]);
         assert.equal(writes, 1);

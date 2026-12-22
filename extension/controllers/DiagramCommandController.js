@@ -9,6 +9,8 @@ import {
     getPublicMessage
 } from "../../src/api/shared/diagnostics.js";
 import { isDocumentAnalysisCancelled } from "../../src/api/host/language.js";
+import { isLibraryPath } from "../../src/api/shared/syntax.js";
+import { LIBRARY_MODULE_NAMES } from "../../src/api/shared/standard-library.js";
 import { createIncludeSpecifier, resolveIncludedSource, scanIncludeHeader } from "../../src/api/host/language.js";
 import {
     DiagramEditingError,
@@ -528,39 +530,34 @@ export class DiagramCommandController {
         return applicationSuccess({ ignored: true });
     }
 
-    /** Elige un archivo y lo agrega al final de la cabecera. */
+    /** Elige una biblioteca o un archivo y lo agrega al final de la cabecera. */
     async addInclude(document, panel) {
         if (this.includeInFlight) { return applicationSuccess({ ignored: true, reason: "in-flight" }); }
 
         this.includeInFlight = true;
         try {
             this.capabilities.require(WorkspaceCapability.EDIT_DIAGRAM_SOURCE);
-            this.requireIncludeDocument(document);
+            this.requireWholeDocument(document);
 
-            const picked = await this.host.pickIncludeFile(document);
+            const picked = await this.pickInclude(document, panel);
             if (picked == null) { return applicationSuccess({ added: false }); }
             // El diálogo pudo quedar abierto mientras el panel cambiaba.
-            if (this.panel !== panel || this.document !== document || document.document?.isClosed === true) {
+            if (!this.showsDocument(document, panel)) {
                 return applicationSuccess({ ignored: true, reason: "stale-document" });
             }
 
-            const name = fileNameOf(picked);
-            const target = createIncludeSpecifier(this.sourceResolver, document.filePath, picked);
-            if (target.problem) { throw DiagramEditingError.includeNotAllowed(target.problem, name); }
-
             const sourceCode = document.getSource();
-            const { includes } = this.projection.read(document, sourceCode).includes;
-            if (includes.some(include => this.resolveInclude(document, include.path) === target.sourceId)) {
-                throw DiagramEditingError.includeNotAllowed("duplicate", name);
-            }
+            const { path, name } = picked.library == null
+                ? this.describeIncludedFile(document, sourceCode, picked.file)
+                : describeIncludedLibrary(sourceCode, picked.library);
 
             this.capabilities.require(WorkspaceCapability.EDIT_DIAGRAM_SOURCE);
             await this.applyIncludePlan(document, planIncludeAddition({
-                sourceCode, path: target.specifier, documentVersion: document.version
+                sourceCode, path, documentVersion: document.version
             }));
             this.presenter.info(`Se incluyó «${name}».`);
 
-            return applicationSuccess({ added: true, path: target.specifier });
+            return applicationSuccess({ added: true, path });
         } catch (error) {
             return this.presentIncludeFailure(error);
         } finally {
@@ -568,10 +565,44 @@ export class DiagramCommandController {
         }
     }
 
+    /**
+     * La biblioteca o el archivo elegido, o null si se canceló. Si el
+     * documento ya incluye todas las bibliotecas, pasa directo a los archivos.
+     */
+    async pickInclude(document, panel) {
+        const included = new Set(scanIncludeHeader(document.getSource()).map(include => include.path));
+        const libraries = LIBRARY_MODULE_NAMES.filter(library => !included.has(library));
+
+        if (libraries.length > 0) {
+            const choice = await this.host.pickIncludeKind(document, libraries);
+            if (choice == null || choice.library != null) { return choice; }
+            if (!this.showsDocument(document, panel)) { return null; }
+        }
+
+        // Las bibliotecas sirven sin guardar; los archivos necesitan una carpeta.
+        this.requireIncludeDocument(document);
+        const file = await this.host.pickIncludeFile(document);
+
+        return file == null ? null : { library: null, file };
+    }
+
+    describeIncludedFile(document, sourceCode, file) {
+        const name = fileNameOf(file);
+        const target = createIncludeSpecifier(this.sourceResolver, document.filePath, file);
+        if (target.problem) { throw DiagramEditingError.includeNotAllowed(target.problem, name); }
+
+        const { includes } = this.projection.read(document, sourceCode).includes;
+        if (includes.some(include => this.resolveInclude(document, include.path) === target.sourceId)) {
+            throw DiagramEditingError.includeNotAllowed("duplicate", name);
+        }
+
+        return { path: target.specifier, name };
+    }
+
     async removeInclude(document, { index, path }) {
         try {
             this.capabilities.require(WorkspaceCapability.EDIT_DIAGRAM_SOURCE);
-            if (document.isWholeDocument?.() === false) { throw DiagramEditingError.includeNotAllowed("fragment"); }
+            this.requireWholeDocument(document);
             await this.applyIncludePlan(document, planIncludeRemoval({
                 sourceCode: document.getSource(), index, path, documentVersion: document.version
             }));
@@ -585,6 +616,7 @@ export class DiagramCommandController {
     /** Abre el archivo incluido y pasa a mostrar su diagrama en este panel. */
     async openInclude(document, panel, { index, path }) {
         try {
+            if (isLibraryPath(path)) { throw DiagramEditingError.includeNotAllowed("library", path); }
             this.requireIncludeDocument(document);
 
             // La vista solo elige entre lo que está escrito en la cabecera.
@@ -634,8 +666,17 @@ export class DiagramCommandController {
         }
     }
 
-    requireIncludeDocument(document) {
+    showsDocument(document, panel) {
+        return this.panel === panel && this.document === document && document.document?.isClosed !== true;
+    }
+
+    requireWholeDocument(document) {
         if (document.isWholeDocument?.() === false) { throw DiagramEditingError.includeNotAllowed("fragment"); }
+    }
+
+    /** La ruta de un archivo se escribe desde la carpeta del documento. */
+    requireIncludeDocument(document) {
+        this.requireWholeDocument(document);
         if (this.sourceResolver == null || document.document?.isUntitled === true || !document.filePath) {
             throw DiagramEditingError.includeNotAllowed("unsaved");
         }
@@ -652,7 +693,7 @@ export class DiagramCommandController {
     presentIncludeFailure(error) {
         return this.presentFailure(
             isDocumentAnalysisCancelled(error) ? DiagramEditingError.staleDocument() : error,
-            "Archivos incluidos"
+            "Inclusiones"
         );
     }
 
@@ -1153,6 +1194,15 @@ function validRequestId(value) {
 
 function fileNameOf(filePath) {
     return filePath.slice(Math.max(filePath.lastIndexOf("/"), filePath.lastIndexOf("\\")) + 1);
+}
+
+/** El documento pudo cambiar mientras se elegía la biblioteca. */
+function describeIncludedLibrary(sourceCode, library) {
+    if (scanIncludeHeader(sourceCode).some(include => include.path === library)) {
+        throw DiagramEditingError.includeNotAllowed("duplicate", library);
+    }
+
+    return { path: library, name: library };
 }
 
 function sameDiagramDocument(left, right) {

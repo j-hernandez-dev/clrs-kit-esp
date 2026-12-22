@@ -1,0 +1,9 @@
+incluir "./propia.clrs"
+incluir "./util.clrs"
+
+Longitud(A)
+    retornar 0
+
+escribir Total([1, 2, 3])
+escribir Suma([1, 2, 3])
+escribir Longitud([1, 2, 3])

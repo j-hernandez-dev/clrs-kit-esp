@@ -1107,6 +1107,8 @@ recorrido de abajo, sean `n = Longitud(M)`, `wᵢ = Longitud(M[i])` y
 filas que comparten una referencia se recorren dos veces.
 
 ```clrs
+incluir "clrs.lib.std"
+
 SUMAR(M[][])
     s = 0
     para i = 0 hasta Longitud(M) - 1
@@ -1209,6 +1211,8 @@ familias a los testigos constantes y ordenados de
   progresión: sustituir `A[k] = p·k` en `A[i + 1] - A[i] == 2` da `p = 2`.
 
 ```clrs
+incluir "clrs.lib.std"
+
 F(A[])
     para i = 0 hasta Longitud(A) - 2
         si A[i] + 2 != A[i + 1]

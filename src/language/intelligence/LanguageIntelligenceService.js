@@ -10,15 +10,24 @@ import {
 } from "../../standard-library/StandardLibraryCatalog.js";
 import {
     CLRS_STANDARD_LIBRARY_HELP,
-    getStandardLibraryHelp
+    getStandardLibraryHelp,
+    LIBRARY_MODULE_HELP
 } from "../../standard-library/StandardLibraryHelpCatalog.js";
 import {
     analyzeTolerantSource,
     findCallContext,
     findFunctionCalls,
-    findWordAtPosition
+    findWordAtPosition,
+    offsetAt
 } from "./TolerantSourceAnalyzer.js";
-import { GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
+import { scanIncludeHeader, scanVisibleLibraries, scanVisibleSources } from "../linking/IncludeHeader.js";
+import { includeAdditionEdit } from "../linking/IncludeHeaderEdits.js";
+import {
+    GuiFunctionName as G,
+    LIBRARY_MODULE_NAMES,
+    isLibraryModule,
+    libraryModuleOf
+} from "../../standard-library/LibraryNames.js";
 import { collectVisibleSymbols } from "./VisibleSymbols.js";
 
 export const LanguageCompletionKind =
@@ -37,7 +46,7 @@ const LANGUAGE_WORDS = Object.freeze([
     keyword("hasta", "Indica el límite ascendente de un ciclo para; avanza de 1 en 1 salvo que se indique un paso."),
     keyword("bajahasta", "Indica el límite descendente de un ciclo para; retrocede de 1 en 1 salvo que se indique un paso."),
     keyword("paso", "Indica de cuánto en cuánto avanza un ciclo para: un número mayor que cero. La dirección la dan hasta o bajahasta."),
-    keyword("incluir", "Incluye otro archivo .clrs en la cabecera: sus funciones y variables quedan disponibles en este archivo."),
+    keyword("incluir", "Incluye en la cabecera otro archivo .clrs o una biblioteca, como «clrs.lib.std»: sus nombres quedan disponibles en este archivo."),
     keyword("retornar", "Devuelve un valor desde una función."),
     keyword("leer", "Lee un valor desde la entrada estándar."),
     keyword("escribir", "Escribe valores en la salida estándar."),
@@ -49,10 +58,19 @@ const LANGUAGE_WORDS = Object.freeze([
     keyword("NULO", "Representa la ausencia de un valor.")
 ]);
 
+const EMPTY_COMPLETIONS = Object.freeze([]);
+
 /**
  * Fachada neutral para características de asistencia del editor.
+ *
+ * Con `sourceResolver` reconoce también los nombres y las bibliotecas que un
+ * documento ve a través de sus archivos incluidos mientras tiene errores.
  */
 export class LanguageIntelligenceService {
+
+    constructor({ sourceResolver = null } = {}) {
+        this.sourceResolver = sourceResolver;
+    }
 
     getCompletions(request = {}) {
         const sourceCode =
@@ -64,6 +82,16 @@ export class LanguageIntelligenceService {
             normalizePosition(
                 request.position
             );
+
+        if (
+            isInsideIncludePath(
+                sourceCode,
+                position
+            )
+        ) {
+            return EMPTY_COMPLETIONS;
+        }
+
         const snapshot =
             request.snapshot ?? null;
         const tolerant =
@@ -89,9 +117,25 @@ export class LanguageIntelligenceService {
             addTolerantCompletions(
                 completions,
                 tolerant,
-                position
+                position,
+                this.includedNames(
+                    sourceCode,
+                    snapshot
+                )
             );
         }
+
+        const libraries =
+            this.visibleLibraries(
+                sourceCode,
+                snapshot
+            );
+        const includeEdits =
+            planLibraryIncludes(
+                sourceCode,
+                position,
+                libraries
+            );
 
         for (
             const help
@@ -102,7 +146,8 @@ export class LanguageIntelligenceService {
             addCompletion(
                 completions,
                 createStandardCompletion(
-                    help
+                    help,
+                    includeEdits
                 )
             );
         }
@@ -135,6 +180,16 @@ export class LanguageIntelligenceService {
             normalizePosition(
                 request.position
             );
+        const includeHover =
+            createIncludeHover(
+                sourceCode,
+                position
+            );
+
+        if (includeHover != null) {
+            return includeHover;
+        }
+
         const word =
             findWordAtPosition(
                 sourceCode,
@@ -178,6 +233,19 @@ export class LanguageIntelligenceService {
             return tolerantHover;
         }
 
+        const includedHover =
+            createIncludedHover(
+                this.includedNames(
+                    sourceCode,
+                    snapshot
+                ),
+                word
+            );
+
+        if (includedHover != null) {
+            return includedHover;
+        }
+
         const standardHelp =
             getStandardLibraryHelp(
                 word.value
@@ -187,7 +255,15 @@ export class LanguageIntelligenceService {
             return createHover(
                 standardHelp.signature,
                 formatStandardDocumentation(
-                    standardHelp
+                    standardHelp,
+                    this.visibleLibraries(
+                        sourceCode,
+                        snapshot
+                    ).has(
+                        libraryModuleOf(
+                            standardHelp.name
+                        )
+                    )
                 ),
                 word.location
             );
@@ -252,6 +328,13 @@ export class LanguageIntelligenceService {
 
         signature ??=
             tolerant.functions.find(
+                item =>
+                    item.name === call.name
+            ) ??
+            this.includedNames(
+                sourceCode,
+                snapshot
+            ).functions.find(
                 item =>
                     item.name === call.name
             ) ??
@@ -397,6 +480,110 @@ export class LanguageIntelligenceService {
 
         return Object.freeze(hints);
     }
+
+    /**
+     * Las funciones y las variables globales de los archivos incluidos, leídas
+     * de su texto: con errores en el documento no hay un modelo que las tenga.
+     */
+    includedNames(sourceCode, snapshot) {
+        const files = scanVisibleSources(sourceCode, {
+            sourcePath: snapshot?.sourcePath ?? null,
+            resolver: this.sourceResolver
+        })
+            .slice(1)
+            .map(({ name, sourceCode: text }) => ({ name, tolerant: analyzeTolerantSource(text) }));
+
+        return {
+            functions: files.flatMap(({ name, tolerant }) =>
+                tolerant.functions.map(item => ({
+                    ...item,
+                    file: name,
+                    documentation: `Función declarada en ${name}.`
+                }))),
+            // Las que no empiezan su línea pertenecen a un bloque o a un ciclo.
+            variables: files.flatMap(({ name, tolerant }) =>
+                tolerant.globalVariables
+                    .filter(item => item.location.startColumn === 1)
+                    .map(item => ({ ...item, file: name })))
+        };
+    }
+
+    visibleLibraries(sourceCode, snapshot) {
+        const linked = snapshot?.linked ?? null;
+
+        return linked != null
+            ? linked.librariesFrom(linked.rootId)
+            : scanVisibleLibraries(sourceCode, {
+                sourcePath: snapshot?.sourcePath ?? null,
+                resolver: this.sourceResolver
+            });
+    }
+}
+
+/** En la ruta de `incluir` solo caben archivos y bibliotecas. */
+function isInsideIncludePath(sourceCode, position) {
+    const line = sourceCode.split("\n")[position.line - 1] ?? "";
+
+    return /^\s*incluir\s*"[^"]*$/u.test(line.slice(0, position.column - 1));
+}
+
+/**
+ * Las ediciones que incluyen cada biblioteca que el documento no ve. La
+ * cabecera va antes de lo que se está escribiendo, aunque todavía no haya
+ * nada escrito en esa posición.
+ */
+function planLibraryIncludes(sourceCode, position, libraries) {
+    const offset = offsetAt(sourceCode, position);
+    const written = sourceCode.slice(0, offset) + "x" + sourceCode.slice(offset);
+
+    return new Map(
+        LIBRARY_MODULE_NAMES
+            .filter(library => !libraries.has(library))
+            .map(library => [
+                library,
+                Object.freeze(includeAdditionEdit(written, library))
+            ])
+    );
+}
+
+/** Ayuda de la biblioteca que nombra una línea `incluir` de la cabecera. */
+function createIncludeHover(sourceCode, position) {
+    const offset = offsetAt(sourceCode, position);
+    const include = scanIncludeHeader(sourceCode).find(item =>
+        isLibraryModule(item.path) &&
+        offset >= item.startOffset &&
+        offset < item.endOffset
+    );
+
+    if (include == null) {
+        return null;
+    }
+
+    // La ayuda es de la biblioteca, no de la palabra `incluir`.
+    const word = findWordAtPosition(sourceCode, position);
+
+    if (word?.value === "incluir") {
+        return null;
+    }
+
+    return createHover(
+        `incluir "${include.path}"`,
+        LIBRARY_MODULE_HELP[include.path],
+        locationBetween(sourceCode, include.startOffset, include.endOffset)
+    );
+}
+
+/** Ubicación 1-based de un rango del texto con final exclusivo. */
+function locationBetween(sourceCode, startOffset, endOffset) {
+    const before = sourceCode.slice(0, startOffset).split("\n");
+    const through = sourceCode.slice(0, endOffset).split("\n");
+
+    return Object.freeze({
+        startLine: before.length,
+        startColumn: before.at(-1).length + 1,
+        endLine: through.length,
+        endColumn: through.at(-1).length
+    });
 }
 
 function normalizeParameterName(parameter) {
@@ -508,7 +695,8 @@ function addSemanticCompletions(
 function addTolerantCompletions(
     completions,
     tolerant,
-    position
+    position,
+    included
 ) {
     const enclosingFunction =
         tolerant.findFunction(
@@ -559,7 +747,10 @@ function addTolerantCompletions(
 
     for (
         const variable
-        of tolerant.globalVariables
+        of [
+            ...tolerant.globalVariables,
+            ...included.variables
+        ]
     ) {
         addCompletion(
             completions,
@@ -570,7 +761,13 @@ function addTolerantCompletions(
         );
     }
 
-    for (const item of tolerant.functions) {
+    for (
+        const item
+        of [
+            ...tolerant.functions,
+            ...included.functions
+        ]
+    ) {
         addCompletion(
             completions,
             Object.freeze({
@@ -644,7 +841,15 @@ function createTolerantVariableCompletion(
     });
 }
 
-function createStandardCompletion(help) {
+/**
+ * Una función de una biblioteca sin incluir también se ofrece, después de las
+ * disponibles: `includeEdit` agrega la línea que le falta al documento.
+ */
+function createStandardCompletion(help, includeEdits) {
+    const library = libraryModuleOf(help.name);
+    const includeEdit =
+        includeEdits.get(library) ?? null;
+
     return Object.freeze({
         label: help.name,
         kind:
@@ -657,12 +862,22 @@ function createStandardCompletion(help) {
                 help.returnType
             )),
         documentation:
-            formatStandardDocumentation(
-                help
-            ),
+            includeEdit == null
+                ? formatStandardDocumentation(
+                    help,
+                    true
+                )
+                : `Agrega \`incluir "${library}"\` al inicio del archivo.\n\n` +
+                    formatStandardDocumentation(
+                        help
+                    ),
         parameters:
             help.parameters,
-        priority: 2
+        priority: includeEdit == null ? 2 : 4,
+        library,
+        ...(includeEdit == null
+            ? {}
+            : { includeEdit })
     });
 }
 
@@ -692,7 +907,8 @@ function createSemanticHover(index, word) {
         return createHover(
             standardHelp.signature,
             formatStandardDocumentation(
-                standardHelp
+                standardHelp,
+                true
             ),
             word.location
         );
@@ -820,6 +1036,25 @@ function createTolerantHover(
                 ".",
             word.location
         );
+}
+
+function createIncludedHover(included, word) {
+    const isWord = item => item.name === word.value;
+    const functionItem = included.functions.find(isWord);
+    const item = functionItem ?? included.variables.find(isWord);
+
+    if (item == null) {
+        return null;
+    }
+
+    const line = (functionItem?.selectionLocation ?? item.location).startLine;
+
+    return createHover(
+        functionItem?.signature ?? "variable " + item.name,
+        (functionItem?.documentation ?? "Variable global.") +
+            ` Definición: ${item.file}, línea ${line}.`,
+        word.location
+    );
 }
 
 /** De qué archivo viene una función: este documento o uno incluido. */
@@ -994,7 +1229,17 @@ function normalizePosition(position) {
     });
 }
 
-function formatStandardDocumentation(help) {
+/** Con `included` se agrega de qué biblioteca es la función y si falta incluirla. */
+function formatStandardDocumentation(help, included = null) {
+    const documentation = formatStandardHelp(help);
+
+    return included == null
+        ? documentation
+        : `${documentation}\n\nBiblioteca: \`${libraryModuleOf(help.name)}\`` +
+            (included ? "." : ", que este archivo no incluye.");
+}
+
+function formatStandardHelp(help) {
     if (help.capability === "gui") {
         return help.documentation + "\n\nDevuelve: **" + help.returnLabel + "**." +
             "\n\nCosto directo (modelo GUI): **" + help.cost.formula + "**. " + help.cost.detail +

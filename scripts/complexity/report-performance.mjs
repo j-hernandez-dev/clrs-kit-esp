@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { complexityReferenceCatalog } from "../../test/fixtures/complexity-reference-catalog.js";
 import { complexityTransferCatalog } from "../../test/fixtures/complexity-transfer-catalog.js";
 import { summarizePerformance } from "../../test/support/ComplexityQualityMetrics.js";
+import { withLibraries } from "../../test/support/LibraryPrograms.js";
 import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
 import { CostAnalysisVisitor } from "../../src/complex/CostAnalysisVisitor.js";
@@ -18,7 +19,7 @@ const cases = [
     "recursive-gcd", "permutations", "edit-distance", "divisor-totals"
 ].map(id => {
     const { source } = catalog.find(item => item.id === id);
-    return { id, source };
+    return { id, source: withLibraries(source) };
 });
 const analysis = [];
 const presentation = [];

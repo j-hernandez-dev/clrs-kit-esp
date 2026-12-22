@@ -34,6 +34,18 @@
       "output": ["global de preparar", "Principal de preparar", "cuerpo de main"]
     },
     {
+      "id": "bibliotecas",
+      "name": "Dos archivos incluyen la misma biblioteca junto con otros archivos",
+      "files": ["util.clrs", "main.clrs"],
+      "output": ["6", "3"]
+    },
+    {
+      "id": "biblioteca-redefinida",
+      "name": "Redefinir una función de biblioteca no cambia los archivos que no ven esa versión",
+      "files": ["propia.clrs", "util.clrs", "main.clrs"],
+      "output": ["6", "99", "0"]
+    },
+    {
       "id": "reasignar",
       "name": "Reasignar una variable incluida cambia el valor que lee la función incluida",
       "files": ["ajustes.clrs", "main.clrs"],
@@ -229,6 +241,39 @@
           "line": 2,
           "message": "En el archivo incluido «./c.clrs»: El identificador «dato» no está definido.",
           "related": [{ "file": "c.clrs", "line": 2 }]
+        }
+      ]
+    },
+    {
+      "id": "bibliotecas-no-admitidas",
+      "name": "Una biblioteca que no existe y otra repetida",
+      "diagnostics": [
+        {
+          "code": "CLRS_INCLUDE_INVALID_PATH",
+          "line": 2,
+          "message": "No existe la biblioteca «clrs.lib.estandar». Las disponibles son «clrs.lib.std» y «clrs.lib.gui»; para incluir un archivo, escribe su ruta desde «./»."
+        },
+        {
+          "code": "CLRS_INCLUDE_DUPLICATE",
+          "line": 4,
+          "message": "La biblioteca «clrs.lib.std» ya se incluyó en la línea 1 de la cabecera."
+        }
+      ]
+    },
+    {
+      "id": "biblioteca-sin-incluir",
+      "name": "Usar funciones de bibliotecas que el archivo no incluye",
+      "diagnostics": [
+        {
+          "code": "CLRS_INCLUDE_FAILED",
+          "line": 2,
+          "message": "En el archivo incluido «./util.clrs»: La función «Longitud» es de «clrs.lib.std». Para usarla, agrega «incluir \"clrs.lib.std\"» al inicio del archivo.",
+          "related": [{ "file": "util.clrs", "line": 2 }]
+        },
+        {
+          "code": "CLRS_LIBRARY_NOT_INCLUDED",
+          "line": 4,
+          "message": "La función «Ventana» es de «clrs.lib.gui». Para usarla, agrega «incluir \"clrs.lib.gui\"» al inicio del archivo."
         }
       ]
     },

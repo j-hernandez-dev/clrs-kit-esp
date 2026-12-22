@@ -143,7 +143,7 @@ try {
         ["event-success", '    escribir texto\n    Cerrar("v")', 0, /CALLBACK_GENERATED_OK/],
         ["event-failure", '    LanzarError("Fallo localizado del callback")', 70, /Fallo localizado del callback/]
     ]) {
-        const source = `AL_CAMBIO(id, texto)\n${body}\nPrincipal()\n    VentanaAplicacion("v", "Ensayo generado")\n    Entrada("e")\n    Contener("v", "e")\n    Conectar("e", "cambio", AL_CAMBIO)\n    Mostrar("v")\n    Establecer("e", "texto", "CALLBACK_GENERATED_OK")`;
+        const source = `incluir "clrs.lib.std"\nincluir "clrs.lib.gui"\nAL_CAMBIO(id, texto)\n${body}\nPrincipal()\n    VentanaAplicacion("v", "Ensayo generado")\n    Entrada("e")\n    Contener("v", "e")\n    Conectar("e", "cambio", AL_CAMBIO)\n    Mostrar("v")\n    Establecer("e", "texto", "CALLBACK_GENERATED_OK")`;
         // La resolución por nombre es la misma que usa el JS autónomo; sólo se
         // reutiliza la instalación privada ya existente para no descargar paquetes.
         const generated = new JavaScriptGenerator().generate(parseSource(source).ast, {

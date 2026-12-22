@@ -58,6 +58,8 @@ La regla es `para id = expr (hasta | bajahasta) expr [paso expr]`. Las cuatro fo
 
 ### Inclusión de archivos
 
+Esta sección trata los archivos; las bibliotecas comparten la cabecera y se describen [al final](#inclusión-de-bibliotecas).
+
 La regla del programa es `program ::= { incluir "ruta" } { sentencia }`: la cabecera sólo admite inclusiones. Un `incluir` en otro lugar es un error de sintaxis con un mensaje propio. `incluir` es una palabra reservada.
 
 `IncludeNode` guarda la ruta como literal de cadena en `path`. Vive en `ProgramNode.includes`, fuera de `statements`, así que los visitantes de sentencias no lo ven; un programa sin cabecera tiene `includes = []`. `includePathProblem` (`src/ast/core/IncludeNode.js`) decide si la forma de la ruta es válida sin consultar el disco, y el análisis semántico produce `CLRS_INCLUDE_INVALID_PATH` si no lo es.
@@ -82,6 +84,15 @@ Los archivos se enlazan por su AST, no por su texto. Cada ubicación conserva su
 - **Errores de enlace:** si el enlace falla, no se informan los errores semánticos, que podrían ser su consecuencia. El modelo se construye de todos modos para que el editor pueda navegar.
 
 `test/fixtures/include-corpus.v1.json` describe programas de varios archivos con su salida o sus diagnósticos. `test/include.corpus.test.js` comprueba que la compilación, la ejecución y el editor coincidan en cada uno.
+
+### Inclusión de bibliotecas
+
+`incluir "clrs.lib.std"` e `incluir "clrs.lib.gui"` usan la misma instrucción y el mismo `IncludeNode`. `isLibraryPath` reconoce un nombre sin carpetas ni extensión `.clrs`; `isLibraryModule` (`src/standard-library/LibraryNames.js`) decide si ese nombre existe. `ast` no importa la biblioteca estándar, así que las dos comprobaciones se reúnen en `includeProblem` (`src/semantic/IncludeValidation.js`).
+
+- **Sin archivos:** una biblioteca no se lee del disco ni es una unidad de `LinkedProgram`. Un programa que sólo incluye bibliotecas no se enlaza y funciona sin guardar.
+- **Visibilidad:** cada función integrada pertenece a una biblioteca (`libraryModuleOf`). Sus símbolos viven en `environmentScope`, el ámbito exterior al global, y un archivo los ve si la biblioteca está en `librariesFrom(sourceId)`: las de su cabecera y las de los archivos que incluye, de forma transitiva. Usar una función que el archivo no ve es `CLRS_LIBRARY_NOT_INCLUDED`.
+- **Nombres libres:** declarar una función con el nombre de una integrada la oculta sólo en los archivos que ven esa versión. Los demás siguen usando la de la biblioteca.
+- **Emisión:** `SemanticModel.usedFunctions(biblioteca)` decide qué funciones estándar lleva el JavaScript. La capacidad gráfica depende de la inclusión, no de las llamadas.
 
 ### AST
 

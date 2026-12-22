@@ -3,8 +3,13 @@ import {
     SemanticScopeType
 } from "./SemanticScope.js";
 import {
+    SemanticSymbol,
     SemanticSymbolKind
 } from "./SemanticSymbol.js";
+import {
+    isLibraryModule,
+    libraryModuleOf
+} from "../standard-library/LibraryNames.js";
 
 /**
  * Estado compartido del análisis semántico.
@@ -14,13 +19,20 @@ export class SemanticContext {
     /**
      * @param {any} ast
      * @param {string[]} [globalNames]
-     * @param {{ linkage?: object|null }} [options]
+     * @param {{ linkage?: object|null, libraries?: Iterable<string> }} [options]
      * `linkage` es el programa enlazado cuando el AST reúne varios archivos.
+     * `libraries` reemplaza a las bibliotecas que incluye la cabecera.
      */
     constructor(ast, globalNames = [], options = {}) {
         this.linkage = options.linkage ?? null;
+        this.libraries = new Set(
+            options.libraries ??
+            includedLibraries(ast)
+        );
+        this.environmentScope = createEnvironment(globalNames);
         this.globalScope = new SemanticScope({
             type: SemanticScopeType.GLOBAL,
+            parent: this.environmentScope,
             node: ast,
             name: "<programa>"
         });
@@ -34,13 +46,16 @@ export class SemanticContext {
         this.errors = [];
 
         this.recordScope(ast);
+    }
 
-        for (const name of globalNames) {
-            this.globalScope.define(
-                name,
-                SemanticSymbolKind.BUILTIN
-            );
-        }
+    /**
+     * Bibliotecas cuyas funciones puede usar un archivo: las que incluye y,
+     * en un programa enlazado, también las que incluyen sus dependencias.
+     */
+    librariesFrom(sourceId = null) {
+        return this.linkage == null
+            ? this.libraries
+            : this.linkage.librariesFrom(sourceId ?? this.linkage.rootId);
     }
 
     recordScope(node, scope = this.currentScope) {
@@ -143,4 +158,31 @@ export class SemanticContext {
 
         return error;
     }
+}
+
+function createEnvironment(names) {
+    const scope = new SemanticScope({
+        type: SemanticScopeType.ENVIRONMENT,
+        name: "<entorno>"
+    });
+
+    for (const name of names) {
+        scope.symbols.set(
+            name,
+            new SemanticSymbol({
+                name,
+                kind: SemanticSymbolKind.BUILTIN,
+                scope,
+                library: libraryModuleOf(name)
+            })
+        );
+    }
+
+    return scope;
+}
+
+function includedLibraries(ast) {
+    return (ast?.includes ?? [])
+        .map(include => include.path?.value)
+        .filter(isLibraryModule);
 }

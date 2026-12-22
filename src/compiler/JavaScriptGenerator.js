@@ -17,6 +17,7 @@ import {
 import {
     collectRuntimeCoveragePoints
 } from "./runtime/RuntimeCoverageCatalog.js";
+import { LibraryModule } from "../standard-library/LibraryNames.js";
 import { assembleGuiJavaScript } from "./gui/GuiJavaScriptAssembly.js";
 
 /**
@@ -100,7 +101,10 @@ export class JavaScriptGenerator {
             this.assertProgram(ast);
         }
 
-        const { dependencies, library, endProgram } = buildProgramRuntime(generationContext, { sources: options.sources });
+        const { dependencies, library, endProgram } = buildProgramRuntime(generationContext, {
+            sources: options.sources,
+            standardFunctions: semanticModel.usedFunctions(LibraryModule.STANDARD)
+        });
         if (semanticModel.gui?.usage.requiresGui) {
             return assembleGuiJavaScript({ dependencies, library, userCode: emittedCode,
                 endProgram, gui: semanticModel.gui, runtimeContext: options.runtimeContext, generationContext });

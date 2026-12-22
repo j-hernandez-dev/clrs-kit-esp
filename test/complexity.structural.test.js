@@ -61,7 +61,7 @@ test("el cierre exige visitar todas las filas una vez, no un sentido ni un orige
         const { expression, worst, report } = analyze(partial);
         assert.doesNotMatch(expression, /celdas\(/u);
         assert.equal(worst.outcome, "unknown", partial);
-        const outer = presentCostLines(report).find(line => line.line === (partial.includes("mientras") ? 3 : 2));
+        const outer = presentCostLines(report).find(line => line.line === (partial.includes("mientras") ? 4 : 3));
         assert.equal(outer.kind, "unknown", partial);
     }
 });

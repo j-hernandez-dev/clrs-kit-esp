@@ -3,17 +3,20 @@ import {
     useRef
 } from "react";
 import {
+    describeInclude,
     describeIncludeStatus,
     hasIncludeProblems
 } from "./DiagramIncludesModel.js";
 import { useExitPresence } from "../hooks/useExitPresence.js";
 import Icon from "../icons/Icon.jsx";
 
-const TITLE = "Archivos incluidos";
+const TITLE = "Inclusiones";
+const ADD_LABEL = "Incluir una biblioteca o un archivo";
 
 /**
- * Inclusiones directas del archivo: abrirlas, agregarlas y quitarlas. Se
- * muestra aunque el código tenga errores, que es cuando más se necesita.
+ * Inclusiones directas del archivo: agregarlas, quitarlas y abrir las que son
+ * archivos. Se muestra aunque el código tenga errores, que es cuando más se
+ * necesita.
  */
 export default function DiagramIncludesPanel({
     open,
@@ -50,8 +53,8 @@ export default function DiagramIncludesPanel({
                 className="diagram-includes-pill"
                 aria-expanded="false"
                 title={problems
-                    ? "Mostrar los archivos incluidos. Alguno tiene problemas."
-                    : "Mostrar los archivos incluidos"}
+                    ? "Mostrar las inclusiones. Alguna tiene problemas."
+                    : "Mostrar las inclusiones"}
                 onClick={() => toggle(true)}
             >
                 <span>{TITLE} ({includes.length})</span>
@@ -83,8 +86,8 @@ export default function DiagramIncludesPanel({
                 <button
                     type="button"
                     className="diagram-includes-icon-button"
-                    title="Incluir un archivo"
-                    aria-label="Incluir un archivo"
+                    title={ADD_LABEL}
+                    aria-label={ADD_LABEL}
                     onClick={onAdd}
                 >
                     <Icon name="add" />
@@ -93,7 +96,7 @@ export default function DiagramIncludesPanel({
 
             {includes.length === 0 ? (
                 <p className="diagram-includes-empty">
-                    Este archivo no incluye otros archivos
+                    Este archivo no incluye bibliotecas ni otros archivos
                 </p>
             ) : (
                 <ul className="diagram-includes-list">
@@ -129,33 +132,49 @@ function DiagramInclude({
     onSelect
 }) {
     const status = describeIncludeStatus(include);
+    const { detail, title } = describeInclude(include);
+    const content = (
+        <>
+            <span className="diagram-include-name">
+                <strong>{include.name}</strong>
+                {status && (
+                    <span
+                        className={
+                            "diagram-include-status " +
+                            `diagram-include-status-${status.kind}`
+                        }
+                        title={status.detail}
+                    >
+                        {status.label}
+                    </span>
+                )}
+            </span>
+            <span className="diagram-include-path">
+                {detail}
+            </span>
+        </>
+    );
 
     return (
         <li className="diagram-include">
-            <button
-                type="button"
-                className="diagram-include-open"
-                title={include.path}
-                onClick={() => onSelect(include)}
-            >
-                <span className="diagram-include-name">
-                    <strong>{include.name}</strong>
-                    {status && (
-                        <span
-                            className={
-                                "diagram-include-status " +
-                                `diagram-include-status-${status.kind}`
-                            }
-                            title={status.detail}
-                        >
-                            {status.label}
-                        </span>
-                    )}
-                </span>
-                <span className="diagram-include-path">
-                    {include.path}
-                </span>
-            </button>
+            {/* Una biblioteca no tiene un archivo que abrir. */}
+            {include.library ? (
+                <div
+                    className="diagram-include-summary"
+                    title={title}
+                >
+                    {content}
+                </div>
+            ) : (
+                <button
+                    type="button"
+                    className="diagram-include-summary diagram-include-open"
+                    title={title}
+                    onClick={() => onSelect(include)}
+                >
+                    {content}
+                </button>
+            )}
             <button
                 type="button"
                 className={

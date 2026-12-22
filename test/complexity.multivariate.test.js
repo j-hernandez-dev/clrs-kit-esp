@@ -173,7 +173,8 @@ test("misma guarda sobre un contador y dos límites estables en CLRS", () => {
         assert.equal(exact(source, "min(n, m)").termination, "terminates");
     }
     const lines = presentCostLines(analyze(simple).report);
-    for (const line of [0, 2]) {
+    // La línea 0 es la que incluye la biblioteca.
+    for (const line of [1, 3]) {
         assert.equal(lines.find(item => item.line === line).text, "Θ(min(n, m))");
     }
     exact(counter.replace("F(n, m)", "F(n, m, k)").replace("i < m", "i < m y i < k"), "min(n, k, m)");

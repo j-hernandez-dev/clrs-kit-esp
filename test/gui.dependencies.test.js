@@ -516,10 +516,10 @@ test("GUI pipeline: sólo run válido provisiona, nunca análisis/exportación; 
     await service.runSource("escribir 1", "p.clrs");
     assert.deepEqual(calls, ["emit", "run"]);
     calls.length = 0;
-    await service.tryRunSource('Boton("b")', "p.clrs");
-    await service.tryCompileSource('Boton("b", "x")', "p.clrs");
+    await service.tryRunSource('incluir "clrs.lib.gui"\nBoton("b")', "p.clrs");
+    await service.tryCompileSource('incluir "clrs.lib.gui"\nBoton("b", "x")', "p.clrs");
     assert.deepEqual(calls, []);
-    const result = await service.runSource('Boton("b", "x")', "p.clrs");
+    const result = await service.runSource('incluir "clrs.lib.gui"\nBoton("b", "x")', "p.clrs");
     assert.deepEqual(calls, ["ensure", "emit", "run"]);
     assert.equal(result.execution.command, process.execPath);
     assert.match(result.artifact.outputPath, /\.mjs$/u);
@@ -532,7 +532,7 @@ test("GUI pipeline: rechaza una fuente de runtime explícitamente ausente", asyn
         dependencyManager: { async ensure() { ensured = true; return { entryUrl: "file:///binding.mjs" }; } },
         getFactorySource: () => null
     }), fileEmitter: { async writeArtifact() { emitted = true; } } });
-    const result = await service.tryRunSource('ObtenerTema()', "p.clrs");
+    const result = await service.tryRunSource('incluir "clrs.lib.gui"\nObtenerTema()', "p.clrs");
     assert.equal(ensured, true); assert.equal(emitted, false);
     assert.equal(result.errors[0].code, "CLRS_GUI_RUNTIME_NOT_READY");
 });

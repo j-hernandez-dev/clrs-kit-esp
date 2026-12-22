@@ -5,6 +5,7 @@ import { analyzeCoverageCase } from "./ComplexityAnalysis.js";
 import { measurementProfiles } from "./ComplexityReferenceEvaluation.js";
 import { compareAsymptoticGrowth, tryParseAsymptoticNotation } from "./AsymptoticNotation.js";
 import { compileMeasuredFunction } from "./EmpiricalComplexityOracle.js";
+import { withLibraries } from "./LibraryPrograms.js";
 import { generateTransformations, smallerPrograms } from "./ComplexityTransformations.js";
 
 const scenarios = ["best", "worst"];
@@ -243,9 +244,12 @@ async function reduce(entry, pair, original, samples, { budget, maxAttempts }) {
     };
 }
 
-export async function checkTransformations(entry, {
+export async function checkTransformations(original, {
     rule, sizes = [4, 8, 16, 32], budget = 50000, maxAttempts = 32
 } = {}) {
+    // Con su cabecera desde el principio, las líneas de cada reducción se
+    // cuentan sobre el mismo programa.
+    const entry = { ...original, source: withLibraries(original.source) };
     if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 0) {
         throw new RangeError("El límite de intentos de reducción no es válido.");
     }
@@ -261,21 +265,21 @@ export async function checkTransformations(entry, {
     if (!samples.length) {
         throw new RangeError("El par necesita entradas de control.");
     }
-    const original = await evaluate(entry, entry.source, samples, budget);
+    const baseline = await evaluate(entry, entry.source, samples, budget);
     const pairs = [];
     for (const { rule: name, source: variant } of selected) {
         if (!variant || variant === entry.source) {
             throw new Error("No se pudo materializar la transformación " + name + " de " + entry.id);
         }
         const after = await evaluate(entry, variant, samples, budget);
-        const comparison = comparePair(entry, samples, original, after);
+        const comparison = comparePair(entry, samples, baseline, after);
         const pair = { id: entry.id, group: entry.group, rule: name, ...comparison };
         if (comparison.status !== "stable") {
             pair.source = entry.source;
             pair.variant = variant;
         }
         if (["conflict", "refuted", "loss", "changed"].includes(comparison.status) && maxAttempts > 0) {
-            pair.reduction = await reduce(entry, pair, original, samples, { budget, maxAttempts });
+            pair.reduction = await reduce(entry, pair, baseline, samples, { budget, maxAttempts });
         }
         pairs.push(pair);
     }

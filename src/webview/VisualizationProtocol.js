@@ -175,8 +175,8 @@ const includeReference = p => keys(p, ["documentVersion", "index", "path"]) && d
     index(p.index) && isWebviewText(p.path, 4096);
 /** @param {unknown} value */
 function include(value) {
-    return isWebviewRecord(value) && keys(value, ["index", "path", "name", "status", "message"]) &&
-        index(value.index) && isWebviewText(value.path, 4096) && isWebviewText(value.name, 4096) &&
+    return isWebviewRecord(value) && keys(value, ["index", "path", "name", "library", "status", "message"]) &&
+        index(value.index) && typeof value.library === "boolean" && isWebviewText(value.path, 4096) && isWebviewText(value.name, 4096) &&
         typeof value.status === "string" && ["ok", "missing", "error", "unchecked"].includes(value.status) &&
         (value.message === null || isWebviewText(value.message, 16 * 1024));
 }
@@ -212,10 +212,11 @@ const diagramRequests = new Map([
 const diagramResponses = new Map([
     ["diagram-document", p => keys(p, ["bindingId", "fileName", "trail"]) && index(p.bindingId) &&
         isWebviewText(p.fileName, 4096) && Array.isArray(p.trail) && p.trail.every(trailStep)],
-    ["diagram-includes", p => keys(p, ["documentVersion", "editable", "includes", "functions"]) &&
+    ["diagram-includes", p => keys(p, ["documentVersion", "editable", "includes", "functions", "libraries"]) &&
         documentVersion(p.documentVersion) && typeof p.editable === "boolean" &&
         Array.isArray(p.includes) && p.includes.every(include) &&
-        Array.isArray(p.functions) && p.functions.every(callableFunction)],
+        Array.isArray(p.functions) && p.functions.every(callableFunction) &&
+        Array.isArray(p.libraries) && p.libraries.every(library => identifier(library, 1024))],
     ["diagram-model", p => keys(p, ["projection", "sourceOrigin", "documentVersion", "wholeDocument", "selection"]) &&
         isDiagramProjection(p.projection) && origin(p.sourceOrigin) && documentVersion(p.documentVersion) &&
         typeof p.wholeDocument === "boolean" && nullableLocation(p.selection)],

@@ -1,3 +1,5 @@
+incluir "clrs.lib.gui"
+
 CAMBIO(id, texto)
     escribir texto
 Principal()

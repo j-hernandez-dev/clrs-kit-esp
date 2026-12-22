@@ -36,14 +36,15 @@ import { createViewState } from "../providers/ViewState.js";
 export function createLanguageCapability(host, { compilationService, analyzeCostUseCase }, options) {
     const { vscode, config, performanceMonitor, developerLogger, presenter } = host;
     const lifecycle = host.createScope();
+    // Los archivos incluidos se leen del buffer abierto o del disco.
+    const sourceResolver =
+        options.sourceResolver ??
+        new VSCodeSourceResolver({ vscodeApi: vscode });
     const diagnosticsService =
         options.diagnosticsService ??
         new LanguageDiagnosticsService({
             languageAnalysis: compilationService.languageAnalysis,
-            // Los archivos incluidos se leen del buffer abierto o del disco.
-            sourceResolver:
-                options.sourceResolver ??
-                new VSCodeSourceResolver({ vscodeApi: vscode })
+            sourceResolver
         });
     const callGraphDiagnosticsService =
         options
@@ -62,9 +63,12 @@ export function createLanguageCapability(host, { compilationService, analyzeCost
             languageDiagnosticsService:
                 diagnosticsService,
             analyzeCost:
-                ast =>
+                (ast, snapshot) =>
                     compilationService
-                        .analyzeCostAST(ast),
+                        .analyzeCostAST(
+                            ast,
+                            snapshot.semanticModel
+                        ),
             maximumSnapshots:
                 config
                     .maximumAnalysisSnapshots,
@@ -227,7 +231,7 @@ export function createLanguageCapability(host, { compilationService, analyzeCost
     const languageIntelligenceService =
         options
             .languageIntelligenceService ??
-        new LanguageIntelligenceService();
+        new LanguageIntelligenceService({ sourceResolver });
 
     requirePort(
         languageIntelligenceService,

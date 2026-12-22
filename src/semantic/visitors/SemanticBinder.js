@@ -13,8 +13,11 @@ import {
     isDescendingForLoop
 } from "../../ast/statements/ForNode.js";
 import {
-    includePathProblem
+    isLibraryPath
 } from "../../ast/core/IncludeNode.js";
+import {
+    includeProblem
+} from "../IncludeValidation.js";
 import {
     SemanticScopeType
 } from "../SemanticScope.js";
@@ -40,6 +43,9 @@ import {
  * archivos, pero cada uno solo usa los nombres de los archivos que ve: los
  * suyos y los de lo que incluye. Dos archivos que no se ven entre sí y
  * declaran el mismo nombre global chocan en la inclusión que los reúne.
+ *
+ * Las funciones de las bibliotecas se ven igual que las de un archivo: solo
+ * desde los archivos que incluyen la suya, directa o indirectamente.
  */
 export class SemanticBinder extends ASTVisitor {
 
@@ -176,15 +182,22 @@ export class SemanticBinder extends ASTVisitor {
     /**
      * Un nombre global solo es visible desde los archivos que ven alguna de
      * sus declaraciones. Los nombres locales pertenecen al archivo que se
-     * recorre, y los incorporados se ven desde todos.
+     * recorre. Una función de biblioteca se ve si el archivo la incluye, y
+     * los nombres de JavaScript se ven desde todos.
      */
     isVisible(symbol, unit = this.unit) {
+        if (symbol?.hasKind(SemanticSymbolKind.BUILTIN)) {
+            return (
+                symbol.library == null ||
+                this.context.librariesFrom(unit).has(symbol.library)
+            );
+        }
+
         if (
             this.linkage == null ||
             unit == null ||
             symbol == null ||
             symbol.scope !== this.context.globalScope ||
-            symbol.hasKind(SemanticSymbolKind.BUILTIN) ||
             symbol.hasKind(SemanticSymbolKind.GLOBAL)
         ) {
             return true;
@@ -324,7 +337,13 @@ export class SemanticBinder extends ASTVisitor {
                     this.linkage.visibleFrom(unit).has(declaration.unit)
                 );
 
-        if (declarations?.length > 0) {
+        // Fuera de toda función, asignar un nombre dentro de un bloque no
+        // oculta la función de biblioteca del mismo nombre después de él.
+        const hidesOuter =
+            outer == null ||
+            region.boundary !== this.context.globalScope;
+
+        if (declarations?.length > 0 && hidesOuter) {
             this.context.report(
                 SemanticError.outOfScope(
                     node,
@@ -339,8 +358,15 @@ export class SemanticBinder extends ASTVisitor {
         }
 
         if (outer == null) {
+            const library =
+                this.context.environmentScope
+                    .resolveOwn(name)
+                    ?.library;
+
             this.context.report(
-                SemanticError.undefinedIdentifier(node)
+                library == null
+                    ? SemanticError.undefinedIdentifier(node)
+                    : SemanticError.libraryNotIncluded(node, library)
             );
             return;
         }
@@ -350,15 +376,16 @@ export class SemanticBinder extends ASTVisitor {
         });
     }
 
-    /** Busca hacia afuera un nombre que `unit` pueda ver. */
+    /**
+     * Busca hacia afuera un nombre que `unit` pueda ver. El que declara un
+     * archivo que no ve no oculta la función de biblioteca que sí ve.
+     */
     resolveVisible(scope, name, unit) {
         for (let current = scope; current != null; current = current.parent) {
             const symbol = current.resolveOwn(name);
 
-            if (symbol != null) {
-                return this.isVisible(symbol, unit)
-                    ? symbol
-                    : null;
+            if (symbol != null && this.isVisible(symbol, unit)) {
+                return symbol;
             }
         }
 
@@ -617,15 +644,18 @@ export class SemanticBinder extends ASTVisitor {
 
     /**
      * La cabecera no declara nombres por sí misma: el enlazador agrega lo que
-     * cada archivo incluye. Aquí solo se comprueba la forma de cada ruta.
+     * cada archivo incluye. Aquí solo se comprueban la forma de cada ruta y
+     * las bibliotecas repetidas, que no dependen de otros archivos.
      */
     validateIncludes(includes) {
+        const libraries = new Map();
+
         for (const include of includes) {
             this.mark(include);
             this.mark(include.path);
 
             const path = include.path?.value;
-            const reason = includePathProblem(path);
+            const reason = includeProblem(path);
 
             if (reason != null) {
                 this.context.report(
@@ -634,6 +664,15 @@ export class SemanticBinder extends ASTVisitor {
                         { reason, path }
                     )
                 );
+            } else if (libraries.has(path)) {
+                this.context.report(
+                    SemanticError.duplicateLibrary(
+                        include.path,
+                        libraries.get(path)
+                    )
+                );
+            } else if (isLibraryPath(path)) {
+                libraries.set(path, include.path);
             }
         }
     }

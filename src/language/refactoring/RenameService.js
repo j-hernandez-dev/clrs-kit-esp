@@ -253,7 +253,8 @@ function validateCollisions(
 
         if (
             resolved != null &&
-            resolved !== context.symbol
+            resolved !== context.symbol &&
+            !isUnavailable(context, resolved)
         ) {
             throw LanguageRefactoringError
                 .collision(
@@ -279,6 +280,19 @@ function validateCollisions(
                 );
         }
     }
+}
+
+/**
+ * El nombre de una función de biblioteca está libre en un archivo que no ve
+ * esa biblioteca.
+ */
+function isUnavailable(context, symbol) {
+    return (
+        symbol.library != null &&
+        !context.snapshot.semanticModel
+            .librariesFrom()
+            .has(symbol.library)
+    );
 }
 
 function innerBlocks(scope) {

@@ -1,0 +1,5 @@
+incluir "clrs.lib.std"
+incluir "./util.clrs"
+
+escribir Total([1, 2, 3])
+escribir Longitud([1, 2, 3])

@@ -19,6 +19,7 @@ import {
 } from "../src/semantic/SemanticSymbol.js";
 
 const SOURCE = [
+    "incluir \"clrs.lib.std\"",
     "dato = 1",
     "SUMA(a, b[])",
     "    total = a + b[0]",
@@ -73,8 +74,8 @@ test("construye un esquema jerárquico con definiciones efectivas", () => {
             SemanticSymbolKind.VARIABLE
         ]
     );
-    assert.equal(suma.location.startLine, 2);
-    assert.equal(suma.location.endLine, 5);
+    assert.equal(suma.location.startLine, 3);
+    assert.equal(suma.location.endLine, 6);
     assert.equal(
         suma.selectionLocation
             .startColumn,
@@ -96,7 +97,7 @@ test("distingue definición, escrituras posteriores y lecturas", () => {
     const { index } = analyzeSource();
     const definition =
         index.getDefinitionAt({
-            line: 5,
+            line: 6,
             column: 14
         });
 
@@ -108,7 +109,7 @@ test("distingue definición, escrituras posteriores y lecturas", () => {
     );
     assert.equal(
         definition.location.startLine,
-        3
+        4
     );
     assert.equal(
         definition.location.startColumn,
@@ -117,7 +118,7 @@ test("distingue definición, escrituras posteriores y lecturas", () => {
 
     const references =
         index.getReferencesAt({
-            line: 5,
+            line: 6,
             column: 14
         });
 
@@ -133,17 +134,17 @@ test("distingue definición, escrituras posteriores y lecturas", () => {
         ),
         [
             [
-                4,
+                5,
                 5,
                 SemanticOccurrenceKind.WRITE
             ],
             [
-                4,
+                5,
                 13,
                 SemanticOccurrenceKind.REFERENCE
             ],
             [
-                5,
+                6,
                 14,
                 SemanticOccurrenceKind.REFERENCE
             ]
@@ -152,7 +153,7 @@ test("distingue definición, escrituras posteriores y lecturas", () => {
     assert.equal(
         index.getReferencesAt(
             {
-                line: 5,
+                line: 6,
                 column: 14
             },
             { includeDefinition: true }
@@ -165,7 +166,7 @@ test("resuelve llamadas locales y conserva built-ins sin definición fuente", ()
     const { index } = analyzeSource();
     const functionDefinition =
         index.getDefinitionAt({
-            line: 9,
+            line: 10,
             column: 18
         });
 
@@ -177,11 +178,11 @@ test("resuelve llamadas locales y conserva built-ins sin definición fuente", ()
     assert.equal(
         functionDefinition.location
             .startLine,
-        2
+        3
     );
     assert.equal(
         index.getDefinitionAt({
-            line: 8,
+            line: 9,
             column: 17
         }),
         null
@@ -189,7 +190,7 @@ test("resuelve llamadas locales y conserva built-ins sin definición fuente", ()
 
     const builtinReferences =
         index.getReferencesAt({
-            line: 8,
+            line: 9,
             column: 17
         });
 

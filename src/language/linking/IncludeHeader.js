@@ -7,7 +7,8 @@ import {
     sourcePathKey,
     sourceRoot
 } from "./SourcePaths.js";
-import { includePathProblem } from "../../ast/core/IncludeNode.js";
+import { includePathProblem, isLibraryPath } from "../../ast/core/IncludeNode.js";
+import { isLibraryModule } from "../../standard-library/LibraryNames.js";
 
 // La misma forma que reconocen el lexer y el parser para una inclusión.
 const INCLUDE_STATEMENT = /incluir\s*"((?:[^"\\]|\\.)*)"/uy;
@@ -48,8 +49,77 @@ export function scanIncludeHeader(sourceCode) {
 }
 
 /**
+ * Los textos de un documento y de los archivos que incluye, también a través
+ * de otros; el documento va primero. Solo lee las cabeceras, así que también
+ * responde mientras se escribe y el documento tiene errores de sintaxis.
+ *
+ * `name` es la ruta respecto de la carpeta del documento, o null para él.
+ * Sin ruta o sin resolutor, los archivos incluidos no se pueden consultar.
+ *
+ * @param {string} sourceCode
+ * @param {{ sourcePath?: string|null, resolver?: import("./SourceResolver.js").SourceResolver|null }} [options]
+ * @returns {Array<{ name: string|null, sourceCode: string }>}
+ */
+export function scanVisibleSources(sourceCode, { sourcePath = null, resolver = null } = {}) {
+    const rootId = resolver == null || sourcePath == null
+        ? null
+        : canonicalSource(resolver, sourcePath);
+    const sources = [{ id: rootId, name: null, sourceCode }];
+
+    if (rootId == null) {
+        return sources;
+    }
+
+    const visited = new Set([rootId]);
+
+    // La lista crece mientras se recorre.
+    for (const { id, sourceCode: text } of sources) {
+        for (const { path } of scanIncludeHeader(text)) {
+            const target = isFilePath(path)
+                ? resolver.canonicalize(resolveIncludeTarget(id, path))
+                : null;
+
+            if (target == null || visited.has(target)) {
+                continue;
+            }
+
+            visited.add(target);
+
+            try {
+                sources.push({
+                    id: target,
+                    name: relativeSourcePath(sourceDirectory(rootId), target),
+                    sourceCode: resolver.read(target)
+                });
+            } catch {
+                // El análisis ya informa que el archivo no se puede leer.
+            }
+        }
+    }
+
+    return sources;
+}
+
+/**
+ * Bibliotecas cuyas funciones ve un documento: las que incluye y las que
+ * incluyen sus archivos (ver `scanVisibleSources`).
+ *
+ * @param {string} sourceCode
+ * @param {Parameters<typeof scanVisibleSources>[1]} [options]
+ * @returns {Set<string>}
+ */
+export function scanVisibleLibraries(sourceCode, options) {
+    return new Set(
+        scanVisibleSources(sourceCode, options)
+            .flatMap(source => scanIncludeHeader(source.sourceCode))
+            .map(include => include.path)
+            .filter(isLibraryModule)
+    );
+}
+
+/**
  * Archivo que nombra una ruta de `incluir` escrita en `documentPath`, o null
- * si la ruta está mal escrita o el archivo no existe.
+ * si es una biblioteca, la ruta está mal escrita o el archivo no existe.
  *
  * @param {import("./SourceResolver.js").SourceResolver} resolver
  * @param {string} documentPath
@@ -58,7 +128,7 @@ export function scanIncludeHeader(sourceCode) {
 export function resolveIncludedSource(resolver, documentPath, specifier) {
     const documentId = canonicalSource(resolver, documentPath);
 
-    return documentId == null || includePathProblem(specifier) != null
+    return documentId == null || !isFilePath(specifier)
         ? null
         : resolver.canonicalize(resolveIncludeTarget(documentId, specifier));
 }
@@ -85,7 +155,7 @@ export function includesSource(resolver, documentId, targetId) {
     }
 
     return scanIncludeHeader(source).some(({ path }) => {
-        if (includePathProblem(path) != null) {
+        if (!isFilePath(path)) {
             return false;
         }
 
@@ -152,6 +222,10 @@ export function canonicalSource(resolver, path) {
     return normalized == null
         ? null
         : resolver.canonicalize(normalized) ?? normalized;
+}
+
+function isFilePath(path) {
+    return !isLibraryPath(path) && includePathProblem(path) == null;
 }
 
 function skipSpace(source, offset) {

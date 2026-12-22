@@ -132,7 +132,7 @@ try {
     await session.dispose(); clearTimeout(watchdog);
     await rm(temporary, { recursive: true, force: true });
 }
-const source = ["Principal()", '    ListaDesplegable("opciones", ["Manzana", "Pera"])',
+const source = ['incluir "clrs.lib.gui"', "Principal()", '    ListaDesplegable("opciones", ["Manzana", "Pera"])',
     '    Establecer("opciones", "seleccion", 1)', '    escribir Obtener("opciones", "valor")',
     '    VistaColumnas("tabla", ["Nombre", "Edad"])', '    AnexarFila("tabla", ["Ana", 24])',
     '    Establecer("tabla", "seleccion", 0)', '    escribir Obtener("tabla", "seleccion")',

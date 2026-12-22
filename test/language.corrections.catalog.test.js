@@ -23,6 +23,7 @@ test("cataloga las correcciones previstas con identidad estable", () => {
         identifiers,
         [
             "replace-assignment-with-equality",
+            "include-library",
             "initialize-undefined-variable",
             "assign-before-first-read",
             "declare-before-block",

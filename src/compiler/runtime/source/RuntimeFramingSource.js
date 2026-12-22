@@ -1,12 +1,22 @@
 // Imports y cierre de un programa JavaScript autónomo.
-export const runtimeDependencies = `
+const FILE_IMPORTS = Object.freeze(["readFile", "stat", "writeFile", "appendFile", "unlink"]);
+
+/**
+ * @param {ReadonlySet<string>} fileImports nombres de `fs/promises` que usan
+ * las funciones de archivos del programa.
+ */
+export function buildRuntimeDependencies(fileImports) {
+    const names = FILE_IMPORTS.filter(name => fileImports.has(name));
+
+    return `
 // @ts-nocheck
 import { createInterface } from 'node:readline/promises'
 import { stdin as input, stdout as output } from 'node:process'
-import { readFile, stat, writeFile, appendFile, unlink } from 'fs/promises';
-import { appendFileSync, readFileSync } from 'node:fs';
+${names.length === 0 ? "" : `import { ${names.join(", ")} } from 'fs/promises';
+`}import { appendFileSync, readFileSync } from 'node:fs';
 
 `;
+}
 
 /**
  * @param {string} programKey

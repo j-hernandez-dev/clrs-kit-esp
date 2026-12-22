@@ -21,6 +21,7 @@ import {
 import {
     complexityReferenceCatalog
 } from "./fixtures/complexity-reference-catalog.js";
+import { withLibraries } from "./support/LibraryPrograms.js";
 
 test("formatea el álgebra de costos como LaTeX apto para KaTeX", () => {
     const expression = Cost.equation(
@@ -179,6 +180,7 @@ test("aísla órdenes y proveniencia entre análisis con las mismas funciones", 
     const service = new CompilationService({ costAnalyzerFactory: () => analyzer });
     const builder = new ComplexityReportBuilder();
     const analyze = start => service.analyzeSource([
+        "incluir \"clrs.lib.std\"",
         "RECORRE(n, A)",
         `    para i = ${start} hasta n - 1`,
         "        escribir i",
@@ -354,6 +356,7 @@ test("formatea logaritmos iterados como LaTeX anidado", () => {
             .build(
                 new CompilationService()
                     .analyzeSource([
+                        "incluir \"clrs.lib.std\"",
                         "RAIZ_RECURSIVA(n)",
                         "    si n > 1",
                         "        retornar RAIZ_RECURSIVA(RaizCuadrada(n))",
@@ -378,7 +381,7 @@ test("formatea logaritmos iterados como LaTeX anidado", () => {
 test("cada escenario expone la mejor cota disponible, su testigo y su regla", () => {
     const scenarios = id => {
         const entry = complexityReferenceCatalog.find(item => item.id === id);
-        const report = new CompilationService().analyzeSource(entry.source);
+        const report = new CompilationService().analyzeSource(withLibraries(entry.source));
         const built = new ComplexityReportBuilder().build(report);
 
         return built.functions.find(item => item.name === entry.functionName);

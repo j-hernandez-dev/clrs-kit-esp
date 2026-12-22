@@ -956,7 +956,9 @@ suite("CLRS Kit Extension Host", () => {
         assert.ok(
             completions.some(
                 item =>
-                    item.label === "Longitud" &&
+                    // El programa no incluye su biblioteca.
+                    item.label.label === "Longitud" &&
+                    item.label.description === "clrs.lib.std" &&
                     item.kind ===
                         vscode
                             .CompletionItemKind
@@ -2094,6 +2096,15 @@ suite("CLRS Kit Extension Host", () => {
             const labels = completion.items.map(item => item.label.label ?? item.label);
             assert.ok(labels.some(label => label.startsWith("lib")), JSON.stringify(labels.slice(0, 10)));
 
+            // Una función incluida se sugiere aunque el nombre a medio escribir sea un error.
+            const mainEditor = vscode.window.activeTextEditor;
+            await mainEditor.edit(builder => builder.insert(new vscode.Position(4, 0), "    otro = Dupl\n"));
+            const typing = await vscode.commands.executeCommand(
+                "vscode.executeCompletionItemProvider", main.uri, new vscode.Position(4, "    otro = Dupl".length));
+            assert.ok(typing.items.some(item => item.label === "Duplicar"));
+            await mainEditor.edit(builder => builder.delete(new vscode.Range(4, 0, 5, 0)));
+            await waitForDiagnostics(main.uri, items => items.length === 0);
+
             // Un cambio sin guardar en el archivo incluido llega al que lo incluye.
             const util = await vscode.workspace.openTextDocument(program.utilUri);
             const utilEditor = await vscode.window.showTextDocument(util);
@@ -2119,6 +2130,100 @@ suite("CLRS Kit Extension Host", () => {
             await waitForDiagnostics(main.uri, items => items.some(item => item.code === "CLRS_INCLUDE_NOT_FOUND"));
         } finally {
             await program.dispose();
+        }
+    });
+
+    test("las bibliotecas se incluyen con la corrección rápida y el autocompletado", async () => {
+        const open = async content => {
+            const document = await vscode.workspace.openTextDocument({ language: "clrs-es", content });
+
+            await vscode.window.showTextDocument(document);
+            return document;
+        };
+        const close = () => vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+
+        const missing = await open("Principal()\n    escribir Longitud([1, 2])");
+        const [diagnostic] = await waitForDiagnostics(missing.uri, items =>
+            items.some(item => item.code === "CLRS_LIBRARY_NOT_INCLUDED"));
+        const actions = await vscode.commands.executeCommand(
+            "vscode.executeCodeActionProvider", missing.uri, diagnostic.range);
+        const include = actions.find(action => action.title === "Agregar «incluir \"clrs.lib.std\"»");
+
+        assert.equal(include.isPreferred, true);
+        assert.equal(await vscode.workspace.applyEdit(include.edit), true);
+        assert.equal(missing.getText().replaceAll("\r\n", "\n"),
+            "incluir \"clrs.lib.std\"\n\nPrincipal()\n    escribir Longitud([1, 2])");
+        await waitForDiagnostics(missing.uri, items => items.length === 0);
+        await close();
+
+        // Aceptar la sugerencia escribe la llamada y agrega su biblioteca.
+        // También si la cabecera va justo donde empieza la palabra escrita.
+        for (const before of ["Principal()\n    x = ", ""]) {
+            const typed = await open(before + "Longit");
+            const end = typed.positionAt(typed.getText().length);
+
+            vscode.window.activeTextEditor.selection = new vscode.Selection(end, end);
+            await vscode.commands.executeCommand("editor.action.triggerSuggest");
+            await waitUntil(async () => {
+                await vscode.commands.executeCommand("acceptSelectedSuggestion");
+                return typed.getText().includes("Longitud(");
+            }, "No se aceptó la sugerencia «Longitud».");
+            assert.equal(typed.getText().replaceAll("\r\n", "\n"),
+                `incluir "clrs.lib.std"\n\n${before}Longitud(estructura)`);
+            await close();
+        }
+
+        const path = await open("incluir \"\"");
+        const { items } = await vscode.commands.executeCommand(
+            "vscode.executeCompletionItemProvider", path.uri, new vscode.Position(0, "incluir \"".length));
+        assert.deepEqual(items.map(item => item.label).filter(label => String(label).startsWith("clrs.lib.")).sort(),
+            ["clrs.lib.gui", "clrs.lib.std"]);
+        await close();
+
+        const unused = await open("incluir \"clrs.lib.gui\"\nescribir 1");
+        const [notice] = await waitForDiagnostics(unused.uri, all =>
+            all.some(item => item.code === "CLRS_UNUSED_LIBRARY"));
+        assert.equal(notice.severity, vscode.DiagnosticSeverity.Hint);
+        assert.deepEqual(notice.tags, [vscode.DiagnosticTag.Unnecessary]);
+        await close();
+    });
+
+    test("el diagrama agrega y quita una biblioteca en un documento sin guardar", async () => {
+        application ??= await extension.activate();
+        const diagram = application.controllers.diagram;
+        const previousReady = webviewReadyCount(application, "diagram");
+        try {
+            const document = await vscode.workspace.openTextDocument({
+                language: "clrs-es", content: "escribir Longitud([1, 2])"
+            });
+            await vscode.window.showTextDocument(document);
+            const opened = await vscode.commands.executeCommand("CLRS.toggleDiagram");
+            assert.equal(opened.ok, true);
+            const { panel } = opened.value;
+            await waitForWebviewReady(application, "diagram", previousReady);
+
+            // El selector nativo empieza en la primera biblioteca que falta.
+            let added = null;
+            const adding = diagram.handlePanelMessage({ type: "include-add", documentVersion: document.version }, panel)
+                .then(result => { added = result; });
+            await waitUntil(async () => {
+                await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
+                return added != null;
+            }, "No se eligió la biblioteca.");
+            await adding;
+            assert.deepEqual(added.value, { added: true, path: "clrs.lib.std" }, added.errors?.[0]?.message);
+            assert.equal(document.getText().replaceAll("\r\n", "\n"),
+                "incluir \"clrs.lib.std\"\n\nescribir Longitud([1, 2])");
+            await waitForDiagnostics(document.uri, items => items.length === 0);
+
+            const removed = await diagram.handlePanelMessage({
+                type: "include-remove", documentVersion: document.version, index: 0, path: "clrs.lib.std"
+            }, panel);
+            assert.equal(removed.value?.removed, true, removed.errors?.[0]?.message);
+            assert.equal(document.getText(), "escribir Longitud([1, 2])");
+        } finally {
+            diagram.disposePanel();
+            await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
         }
     });
 
@@ -2292,7 +2397,7 @@ async function createMultiFileProgram() {
 
 async function waitUntil(condition, message) {
     const deadline = Date.now() + 8000;
-    while (!condition()) {
+    while (!await condition()) {
         if (Date.now() > deadline) { assert.fail(message); }
         await new Promise(resolve => setTimeout(resolve, 50));
     }

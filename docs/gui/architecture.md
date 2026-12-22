@@ -27,6 +27,8 @@ La versión `node-gtk 4.1.1` queda fijada por esta especificación. A la fecha d
 
 ---
 
+> **Convención de los ejemplos.** Un programa usa estas funciones cuando incluye su biblioteca con `incluir "clrs.lib.gui"`. Los ejemplos de este documento omiten esa línea de la cabecera para mostrar sólo la llamada que explican.
+
 ## 1. Propósito
 
 Este documento define la arquitectura de incorporación de interfaces gráficas de usuario (GUI) al lenguaje CLRS.
@@ -747,7 +749,7 @@ Los detalles técnicos de `node-gtk`, GTK, rutas y procesos pueden registrarse i
 
 ## 17. Biblioteca estándar
 
-GUI forma parte de la biblioteca estándar de CLRS.
+GUI forma parte de las bibliotecas integradas de CLRS y comparte su catálogo con las funciones estándar. Un programa la incluye por separado, con `incluir "clrs.lib.gui"`; las funciones estándar están en `clrs.lib.std`.
 
 Esto incluye tanto las funciones que operan sobre componentes como la configuración global de tema:
 
@@ -768,7 +770,7 @@ Sus funciones deben incorporarse al mismo catálogo canónico utilizado por las 
 - generación JavaScript;
 - clasificación de efectos cuando corresponda.
 
-No debe crearse una segunda biblioteca estándar paralela.
+Son dos módulos para el programa, pero un solo catálogo para CLRS: no debe crearse un segundo catálogo paralelo.
 
 ### 17.1 Runtime GUI incluido
 
@@ -1097,7 +1099,7 @@ La ubicación concreta puede ajustarse mientras cumpla estas propiedades:
 
 ## 21. Detección de uso GUI
 
-Aunque GUI forme parte permanente de la biblioteca estándar, la dependencia nativa no debe instalarse para programas que no utilizan GUI.
+Aunque GUI forme parte permanente de CLRS, la dependencia nativa no debe instalarse para programas que no incluyen su biblioteca.
 
 Ejemplo:
 
@@ -1124,7 +1126,7 @@ programa CLRS
       ↓
 análisis normal
       ↓
-¿existen llamadas a funciones GUI?
+¿el programa incluye «clrs.lib.gui»?
       │
       ├── no → pipeline convencional
       │
@@ -1434,7 +1436,7 @@ La implementación se considera incompatible con esta especificación si viola c
 5. **Los identificadores GUI son únicos dentro de la ejecución.**
 6. **El registro está aislado mediante la key privada del programa.**
 7. **GTK y `node-gtk` pertenecen al runtime, no al modelo paradigmático de CLRS.**
-8. **GUI forma parte de la biblioteca estándar existente; no existe una biblioteca paralela.**
+8. **GUI comparte el catálogo de la biblioteca estándar; no existe un catálogo paralelo. Un programa la usa al incluir `clrs.lib.gui`.**
 9. **`Establecer`, `Obtener` y `Conectar` sólo operan sobre capacidades declaradas en el catálogo.**
 10. **Las acciones se mantienen separadas de las propiedades cuando representan comportamiento.**
 11. **`Window` y `ApplicationWindow` continúan siendo conceptos públicos distintos.**

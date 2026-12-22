@@ -8,6 +8,12 @@ import {
     createCliApplication
 } from "../src/application/composition/createCliApplication.js";
 import {
+    complexityReportBuilder
+} from "../src/complex/report/ComplexityReportBuilder.js";
+import {
+    MemorySourceResolver
+} from "../src/language/linking/SourceResolver.js";
+import {
     RunProgramUseCase
 } from "../src/application/usecases/RunProgramUseCase.js";
 import {
@@ -497,6 +503,44 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
         fake.testControllers.every(
             item => item.disposed
         )
+    );
+});
+
+test("el costo que muestra el editor usa la versión de biblioteca que ve cada archivo", t => {
+    const fake = createFakeVSCode();
+    const application = createExtensionApplication({
+        vscodeApi: fake.api,
+        context: {
+            extensionPath: "/extension",
+            extensionUri: fake.api.Uri.file("/extension"),
+            subscriptions: [],
+            globalState: createFakeGlobalState(),
+            secrets: createFakeSecrets()
+        },
+        developerLogger: silentLogger(),
+        sourceResolver: new MemorySourceResolver({
+            "/p/util.clrs": [
+                "incluir \"clrs.lib.std\"",
+                "Recorrer(A[])",
+                "    para i = 1 hasta Longitud(A)",
+                "        escribir i"
+            ].join("\n")
+        })
+    });
+    t.after(() => application.dispose());
+
+    const cost = application.documentAnalysisService.analyze({
+        key: "main",
+        version: 1,
+        sourcePath: "/p/main.clrs",
+        sourceCode: "incluir \"./util.clrs\"\nLongitud(A[])\n    retornar 5"
+    }).getCostAnalysisResult();
+
+    assert.equal(cost.ok, true);
+    assert.deepEqual(
+        complexityReportBuilder.build(cost.value).functions
+            .map(item => [item.name, item.worst.conclusion.notation]),
+        [["Recorrer", "Θ(n)"], ["Longitud", "Θ(1)"]]
     );
 });
 
@@ -1093,6 +1137,7 @@ function createFakeVSCode() {
             ViewColumn: {
                 Beside: 2
             },
+            RelativePattern: class {},
             Uri
         }
     };

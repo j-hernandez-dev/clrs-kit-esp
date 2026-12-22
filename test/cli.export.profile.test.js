@@ -14,6 +14,7 @@ const cliSource = [
     "    escribir \"Ventana Boton node-gtk Gtk\""
 ].join("\n");
 const guiSource = [
+    "incluir \"clrs.lib.gui\"",
     "ventana = \"principal\"",
     "Principal()",
     "    Ventana(ventana, \"Perfil GUI\")",

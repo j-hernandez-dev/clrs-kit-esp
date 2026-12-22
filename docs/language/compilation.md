@@ -54,7 +54,7 @@ sequenceDiagram
 | `RuntimeLocationInstrumentation.js` | Mapea errores JavaScript a ubicaciones CLRS. |
 | `RuntimeStateInstrumentation.js` | Captura estado para trazas y DAP. |
 | `RuntimeSourceTable.js` | Índice de cada archivo incluido; lo comparten las instrumentaciones de ubicación, estado y cobertura. |
-| `ProgramRuntimeSource.js` | Ensambla código autónomo: biblioteca estándar, arreglos, entrada, estado, cobertura, traza y depuración. `StandartLibrary.js` conserva la fachada histórica. |
+| `ProgramRuntimeSource.js` | Ensambla código autónomo: arreglos, entrada, estado, cobertura, traza, depuración y las funciones de la biblioteca estándar que usa el programa, con las que ellas llaman (`StandardFunctionsSource.js`). El uso proviene de `SemanticModel.usedFunctions`. Sin esa lista, el runtime lleva la biblioteca completa, como la fachada histórica `StandartLibrary.js`. |
 
 Las exportaciones permanentes solicitadas por **Generar código JavaScript** se
 ubican bajo `app/<nombre-del-programa>/`. El nombre de carpeta y el archivo de

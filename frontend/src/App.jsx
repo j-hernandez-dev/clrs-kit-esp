@@ -38,12 +38,14 @@ import {
     receiveIncludes,
     setIncludesPanelOpen
 } from "./includes/DiagramIncludesModel.js";
+import { listCallableFunctions } from "./editor/DiagramCallCatalog.js";
 
 /** Sin datos del host no se conoce qué funciones se pueden llamar. */
 const UNKNOWN_INCLUDES = Object.freeze({
     editable: false,
     includes: Object.freeze([]),
-    functions: null
+    functions: null,
+    libraries: Object.freeze([])
 });
 const EMPTY_TRAIL = Object.freeze([]);
 
@@ -172,11 +174,12 @@ export default function App({
         setIncludes({
             editable: message.editable,
             includes: message.includes,
-            functions: message.editable ? message.functions : null
+            functions: message.editable ? message.functions : null,
+            libraries: message.libraries
         });
         setIncludesPanel(current => receiveIncludes(current, {
             editable: message.editable,
-            count: message.includes.length,
+            includes: message.includes,
             narrow: narrowRef.current
         }));
     }, []);
@@ -336,6 +339,10 @@ export default function App({
         ]
     );
 
+    const callableFunctions = useMemo(
+        () => listCallableFunctions(includes),
+        [includes]
+    );
     const includesMode =
         getIncludesPanelMode(includes, includesPanel);
 
@@ -401,7 +408,7 @@ export default function App({
                     diagramState.wholeDocument
                 }
                 callableFunctions={
-                    includes.functions
+                    callableFunctions
                 }
                 canvasLeftInset={
                     getCanvasLeftInset(includesMode, narrow)

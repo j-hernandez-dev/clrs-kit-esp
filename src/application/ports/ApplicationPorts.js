@@ -9,7 +9,7 @@ import {
  *   tryRunSource(sourceCode: string, sourcePath: string): Promise<object>,
  *   tryCompileSource(sourceCode: string, sourcePath: string, options?: object): Promise<object>,
  *   analyzeSource(sourceCode: string): object,
- *   analyzeCostAST(ast: object): object
+ *   analyzeCostAST(ast: object, semanticModel?: object|null): object
  * }} CompilationPort
  */
 

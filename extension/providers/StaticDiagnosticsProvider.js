@@ -347,6 +347,10 @@ export function createVSCodeDiagnostic(
     item.code = diagnostic.code;
     item.source = DIAGNOSTIC_SOURCE;
 
+    if (diagnostic.unnecessary === true) {
+        item.tags = [vscode.DiagnosticTag.Unnecessary];
+    }
+
     const related = createRelatedInformation(vscode, diagnostic.related);
 
     if (related.length > 0) {
@@ -425,6 +429,24 @@ export function resolveVSCodeLocation(
             Math.max(location.endColumn ?? location.startColumn ?? 1, 0)
         )
     };
+}
+
+/** Rango entre dos desplazamientos del texto; puede estar vacío. */
+export function createVSCodeOffsetRange(
+    vscode,
+    document,
+    startOffset,
+    endOffset
+) {
+    const start = document.positionAt(startOffset);
+    const end = document.positionAt(endOffset);
+
+    return new vscode.Range(
+        start.line,
+        start.character,
+        end.line,
+        end.character
+    );
 }
 
 export function createVSCodeRange(

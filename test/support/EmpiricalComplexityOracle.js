@@ -21,6 +21,7 @@ import { JavaScriptStatementVisitor } from "../../src/compiler/visitors/JavaScri
 import { instrumentLibrary, wrapOperation } from "./EmpiricalLibraryMeter.js";
 import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
+import { withLibraries } from "./LibraryPrograms.js";
 export { checkGrowth, DEFAULT_GROWTH_TOLERANCE } from "./EmpiricalGrowth.js";
 
 export const DEFAULT_STEP_BUDGET = 3_000_000;
@@ -62,7 +63,7 @@ export async function compileMeasuredFunction(source, functionName, { maxDepth }
     if (maxDepth != null && (!Number.isSafeInteger(maxDepth) || maxDepth < 1)) {
         throw new RangeError("La profundidad debe ser un entero positivo.");
     }
-    const text = Array.isArray(source) ? source.join("\n") : String(source);
+    const text = withLibraries(Array.isArray(source) ? source.join("\n") : String(source));
     const { ast } = parseSource(text);
     const semanticModel = new SemanticAnalyzer().analyze(ast);
     const declaration = ast.statements.find(statement =>

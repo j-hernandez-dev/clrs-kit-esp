@@ -189,6 +189,7 @@ test("no modifica los identificadores conservados en el AST", () => {
 
 function reservedIdentifierProgram() {
     return [
+        "incluir \"clrs.lib.std\"",
         "function(var)",
         "    class = var + 1",
         "    retornar class",

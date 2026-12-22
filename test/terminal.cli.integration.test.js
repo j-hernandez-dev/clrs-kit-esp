@@ -99,7 +99,7 @@ for (const [name, source, title, runtime] of [
     ["léxico", "dato = @", "Error léxico", false],
     ["sintáctico", "escribir ,", "Error de sintaxis", false],
     ["semántico", "escribir desconocido", "Error semántico", false],
-    ["runtime", 'Principal()\n    LanzarError("Mensaje exacto")', "Error de ejecución", true]
+    ["runtime", 'incluir "clrs.lib.std"\nPrincipal()\n    LanzarError("Mensaje exacto")', "Error de ejecución", true]
 ]) {
     test(`CLI real: diagnóstico ${name} conserva ubicación y duración sólo tras spawn`, async t => {
         const result = await execute(t, source);

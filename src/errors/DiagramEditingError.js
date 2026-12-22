@@ -134,8 +134,9 @@ export class DiagramEditingError
             self: "Un archivo no puede incluirse a sí mismo.",
             missing: `No se encontró el archivo «${name}».`,
             path: `«${name}» no se puede escribir en una ruta de «incluir». El archivo debe terminar en «.clrs».`,
+            library: `«${name}» es una biblioteca de CLRS: no tiene un archivo que abrir.`,
             duplicate: `«${name}» ya está incluido en este documento.`,
-            fragment: "Para cambiar los archivos incluidos, abre el diagrama del documento completo."
+            fragment: "Para cambiar las inclusiones, abre el diagrama del documento completo."
         };
 
         return new DiagramEditingError(messages[reason], {

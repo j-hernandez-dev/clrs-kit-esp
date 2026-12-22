@@ -28,11 +28,14 @@ function setup(overrides = {}) {
         processRunner: runner, runtimePreparation: preparation, ...overrides });
     return { analysis, generator, preparation, runner, executor, prepared, processes };
 }
-const suite = (expected = "1\n", count = 1, timeoutMs = 5000) => createCLRSTestSuite({ id: "gui-suite", name: "GUI",
+// El límite solo corta un proceso colgado: con la suite en paralelo Node tarda en arrancar.
+const suite = (expected = "1\n", count = 1, timeoutMs = 60000) => createCLRSTestSuite({ id: "gui-suite", name: "GUI",
     programPath: "programa.clrs", cases: Array.from({ length: count }, (_, index) => ({ id: `caso-${index}`, name: `Caso ${index}`,
         input: { stdin: "" }, expectation: { stdout: expected }, timeoutMs })) });
-const run = (s, sourceCode, expected = "1\n", count = 1) => s.executor.execute({ suite: suite(expected, count), sourceCode, seed: 45 });
-const callbackSource = 'CAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Prueba")\n    Entrada("e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola")\n    Cerrar("v")';
+const run = (s, sourceCode, expected = "1\n", count = 1, timeoutMs = undefined) => s.executor.execute({ suite: suite(expected, count, timeoutMs), sourceCode, seed: 45 });
+// Cabecera de las fuentes que usan la interfaz.
+const GUI = 'incluir "clrs.lib.gui"\n';
+const callbackSource = GUI + 'CAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Prueba")\n    Entrada("e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola")\n    Cerrar("v")';
 
 test("GUI pruebas: runtime productivo, callbacks, cobertura y aislamiento por caso", async () => {
     const s = setup();
@@ -60,21 +63,21 @@ test("GUI pruebas: registrar un callback no acredita su ejecución ni su cobertu
 });
 
 test("GUI pruebas: cancelación de FileDialog retorna NULO y limpia el runtime", async () => {
-    const result = await run(setup(), 'Principal()\n    DialogoArchivo("f")\n    ruta = AbrirArchivo("f", NULO)\n    escribir ruta == NULO', "true\n");
+    const result = await run(setup(), GUI + 'Principal()\n    DialogoArchivo("f")\n    ruta = AbrirArchivo("f", NULO)\n    escribir ruta == NULO', "true\n");
     assert.equal(result.summary.passed, 1, JSON.stringify(result));
 });
 
 test("GUI pruebas: errores de API conservan diagnóstico y línea CLRS", async () => {
-    const result = await run(setup(), 'Principal()\n    Entrada("e")\n    Entrada("e")');
+    const result = await run(setup(), GUI + 'Principal()\n    Entrada("e")\n    Entrada("e")');
     const failure = result.results[0].failure;
     assert.equal(result.summary.errored, 1);
     assert.match(result.results[0].stderr, /Ya existe un componente con ese identificador/);
-    assert.equal(failure.location.startLine, 3);
+    assert.equal(failure.location.startLine, 4);
 });
 
 test("GUI pruebas: timeout de ventana y cancelación detienen el proceso y limpian temporales", async () => {
     const s = setup();
-    const sourceCode = 'Principal()\n    Ventana("v", "Pendiente")\n    Mostrar("v")';
+    const sourceCode = GUI + 'Principal()\n    Ventana("v", "Pendiente")\n    Mostrar("v")';
     const result = await s.executor.execute({ sourceCode, suite: suite("", 1, 5000) });
     assert.equal(result.results[0].failure.kind, "timeout");
     assert.equal(result.results[0].coverage.complete, false);
@@ -93,10 +96,16 @@ test("GUI pruebas: timeout de ventana y cancelación detienen el proceso y limpi
 test("GUI pruebas: consola, fuente inválida y cancelación previa no aprovisionan GTK", async () => {
     const s = setup();
     assert.equal((await run(s, 'Principal()\n    escribir 1')).summary.passed, 1);
-    assert.equal((await run(s, 'Principal()\n    Entrada(1)')).status, "source-invalid");
+    assert.equal((await run(s, GUI + 'Principal()\n    Entrada(1)')).status, "source-invalid");
     const controller = new AbortController(); controller.abort();
     assert.equal((await s.executor.execute({ sourceCode: callbackSource, suite: suite(), signal: controller.signal })).status, "cancelled");
     assert.equal(s.prepared.length, 0);
+});
+
+test("GUI pruebas: incluir la biblioteca sin usarla prepara GTK y termina", async () => {
+    const s = setup();
+    assert.equal((await run(s, GUI + 'Principal()\n    escribir 1')).summary.passed, 1);
+    assert.equal(s.prepared.length, 1);
 });
 
 test("GUI pruebas: cancelación alcanza los probes descendientes y espera el cierre", async () => {
@@ -122,7 +131,7 @@ test("GUI pruebas: cancelación alcanza los probes descendientes y espera el cie
 });
 
 test("GUI pruebas: un diálogo pendiente agota el tiempo sin fabricar entrada humana", async () => {
-    const result = await run(setup(), 'Principal()\n    DialogoArchivo("f")\n    Establecer("f", "titulo", "pendiente")\n    ruta = AbrirArchivo("f", NULO)\n    escribir "no alcanzado"', "");
+    const result = await run(setup(), GUI + 'Principal()\n    DialogoArchivo("f")\n    Establecer("f", "titulo", "pendiente")\n    ruta = AbrirArchivo("f", NULO)\n    escribir "no alcanzado"', "", 1, 5000);
     assert.equal(result.results[0].failure.kind, "timeout");
     assert.equal(result.results[0].stdout, "");
     assert.equal(result.results[0].coverage.complete, false);
@@ -148,7 +157,7 @@ test("GUI pruebas: entorno gráfico selectivo y Node validado sin credenciales n
     const s = setup({ runnerOptions: { environment: { ...process.env, DISPLAY: ":77", WAYLAND_DISPLAY: "wayland-test",
         NODE_OPTIONS: "--invalid", NODE_PATH: "privado", OPENAI_API_KEY: "secreto", GSETTINGS_SCHEMA_DIR: "externo" } } });
     await run(s, 'Principal()\n    escribir 1');
-    await run(s, 'Principal()\n    EstablecerModoTema("claro")\n    escribir 1');
+    await run(s, GUI + 'Principal()\n    EstablecerModoTema("claro")\n    escribir 1');
     assert.equal(s.processes[0].options.env.DISPLAY, undefined);
     assert.equal(s.processes[1].options.env.DISPLAY, ":77");
     for (const key of ["NODE_OPTIONS", "NODE_PATH", "OPENAI_API_KEY", "GSETTINGS_SCHEMA_DIR"]) {

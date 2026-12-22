@@ -1,0 +1,6 @@
+incluir "clrs.lib.std"
+incluir "clrs.lib.estandar"
+incluir "clrs.lib.gui"
+incluir "clrs.lib.std"
+
+escribir 1

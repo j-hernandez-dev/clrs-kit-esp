@@ -8,6 +8,7 @@ import {
     compileMeasuredFunction,
     measureSteps
 } from "./EmpiricalComplexityOracle.js";
+import { withLibraries } from "./LibraryPrograms.js";
 
 /**
  * Pruebas diferenciales con programas aleatorios.
@@ -318,7 +319,7 @@ export async function checkRandomProgram(program, { budget, sizes = SIZES } = {}
  * Las conclusiones condicionadas o con símbolos distintos de n se omiten.
  */
 function analyzeClaims(program) {
-    const { ast } = parseSource(program.source);
+    const { ast } = parseSource(withLibraries(program.source));
 
     new SemanticAnalyzer().analyze(ast);
 

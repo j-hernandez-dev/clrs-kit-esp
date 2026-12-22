@@ -21,4 +21,11 @@ export {
     getStandardLibraryHelp
 } from "../../standard-library/index.js";
 export { GUI_FUNCTION_DEFINITIONS } from "../../standard-library/gui/GuiFunctionCatalog.js";
-export { ENTRY_FUNCTION_NAME, GuiFunctionName, StandardFunctionName } from "../../standard-library/LibraryNames.js";
+export { LIBRARY_MODULE_HELP, LIBRARY_MODULE_LABEL } from "../../standard-library/StandardLibraryHelpCatalog.js";
+export {
+    ENTRY_FUNCTION_NAME,
+    GuiFunctionName,
+    LIBRARY_MODULE_NAMES,
+    StandardFunctionName,
+    libraryModuleOf
+} from "../../standard-library/LibraryNames.js";

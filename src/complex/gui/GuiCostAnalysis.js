@@ -10,20 +10,27 @@ import { decodeLanguageStringLiteral } from "../../language/StringLiteralSemanti
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import { GUI_DATA_VALUE } from "./GuiCostMeasures.js";
-import { StandardFunctionName as S, GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
+import { LIBRARY_MODULE_NAMES, StandardFunctionName as S, GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
 
 const C = Cost.symbol("c");
 const unknown = detail => Cost.unknown("GUI: " + detail);
 const isGuiName = name => Object.hasOwn(GUI_FUNCTION_DEFINITIONS, name);
 
-/** Sólo datos estáticos y resolución de símbolos; no carga el runtime GTK. */
-export function analyzeGuiCosts(ast) {
+/**
+ * Sólo datos estáticos y resolución de símbolos; no carga el runtime GTK.
+ *
+ * @param {any} ast
+ * @param {object|null} [linkage] Programa enlazado, si reúne varios archivos:
+ * cada uno resuelve los nombres de la GUI con lo que ve.
+ */
+export function analyzeGuiCosts(ast, linkage = null) {
     let candidate = false;
     walkGuiAst(ast, node => { if (node.type === N.FUNCTION_CALL && Object.hasOwn(GUI_FUNCTION_DEFINITIONS, node.identifier.name)) { candidate = true; } });
     if (!candidate) { return { get: () => null, isGuiName, assumptions: [], calls: [] }; }
     // El mismo análisis que la semántica; los diagnósticos siguen siendo
     // responsabilidad del frontend, no se relanza aquí un error de usuario.
-    const context = bindSemanticContext(ast, DEFAULT_GLOBAL_SYMBOLS);
+    const context = bindSemanticContext(ast, DEFAULT_GLOBAL_SYMBOLS,
+        linkage == null ? { libraries: LIBRARY_MODULE_NAMES } : { linkage });
     const model = new SemanticModel(context);
     const byCall = new WeakMap(), calls = [], owners = new WeakMap();
     const functions = new Map(), forwarding = [];

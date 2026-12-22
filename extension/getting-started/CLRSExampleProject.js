@@ -26,13 +26,15 @@ export const CLRS_CLI_TEST_SUITE_SOURCE =
     )}\n`;
 
 export const CLRS_GUI_PROGRAM_SOURCE = [
+    "incluir \"clrs.lib.gui\"",
+    "",
     "principalVentana = \"principalVentana\"",
     "saludoCaja = \"saludoCaja\"",
     "saludoEtiqueta = \"saludoEtiqueta\"",
     "saludarBoton = \"saludarBoton\"",
     "sistemaTema = \"sistema\"",
     "",
-    "SALUDAR()",
+    "Saludar()",
     "    Establecer(saludoEtiqueta, \"texto\", \"¡Hola mundo desde GUI!\")",
     "    escribir \"¡Hola mundo desde CLI!\"",
     "",
@@ -47,7 +49,7 @@ export const CLRS_GUI_PROGRAM_SOURCE = [
     "    Contener(principalVentana, saludoCaja)",
     "    Anexar(saludoCaja, saludoEtiqueta)",
     "    Anexar(saludoCaja, saludarBoton)",
-    "    Conectar(saludarBoton, \"clic\", SALUDAR)",
+    "    Conectar(saludarBoton, \"clic\", Saludar)",
     "",
     "    Mostrar(principalVentana)",
     ""

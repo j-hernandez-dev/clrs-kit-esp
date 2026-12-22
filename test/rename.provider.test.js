@@ -80,6 +80,7 @@ test("presenta en español los rechazos esperados sin registrarlos como fallos i
         logs
     );
     const document = createDocument([
+        "incluir \"clrs.lib.std\"",
         "Principal()",
         "    A[0] = 1",
         "    n = Longitud(A)"
@@ -88,7 +89,7 @@ test("presenta en español los rechazos esperados sin registrarlos como fallos i
     assert.throws(
         () => provider.prepareRename(
             document,
-            { line: 2, character: 10 }
+            { line: 3, character: 10 }
         ),
         /predefinido/
     );

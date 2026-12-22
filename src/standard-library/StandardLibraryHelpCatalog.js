@@ -3,7 +3,23 @@ import {
     getStandardLibraryDefinition
 } from "./StandardLibraryCatalog.js";
 import { GUI_EDITOR_HELP } from "./gui/GuiEditorCatalog.js";
-import { StandardFunctionName as S } from "./LibraryNames.js";
+import { LibraryModule, StandardFunctionName as S } from "./LibraryNames.js";
+
+/** Nombre corriente de cada biblioteca que se puede incluir. */
+export const LIBRARY_MODULE_LABEL = Object.freeze({
+    [LibraryModule.STANDARD]: "Biblioteca estándar",
+    [LibraryModule.GUI]: "Biblioteca de interfaz gráfica"
+});
+
+/** Qué contiene cada una. */
+export const LIBRARY_MODULE_HELP = Object.freeze({
+    [LibraryModule.STANDARD]:
+        `${LIBRARY_MODULE_LABEL[LibraryModule.STANDARD]}: ` +
+        "funciones de matemáticas, estadística, cadenas, arreglos, tipos y archivos.",
+    [LibraryModule.GUI]:
+        `${LIBRARY_MODULE_LABEL[LibraryModule.GUI]}: ventanas, controles, eventos, diálogos y temas. ` +
+        "Al ejecutar un programa que la incluye se prepara GTK, aunque no use sus funciones."
+});
 
 const RAW_HELP = Object.freeze({
     [S.READ_FILE]: help(

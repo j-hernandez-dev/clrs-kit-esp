@@ -9,6 +9,7 @@ import {
     compileMeasuredFunction,
     measureSteps
 } from "./support/EmpiricalComplexityOracle.js";
+import { withLibraries } from "./support/LibraryPrograms.js";
 
 // Recursiones que avanzan un índice hacia un límite: lo que falta de un
 // arreglo (`Longitud(A) - i`), un intervalo con los extremos en cualquier orden
@@ -210,7 +211,7 @@ test("quien llama al hundimiento con la raíz paga log n", () => {
 });
 
 function analyze(lines) {
-    const { ast } = parseSource(lines.join("\n"));
+    const { ast } = parseSource(withLibraries(lines.join("\n")));
 
     new SemanticAnalyzer().analyze(ast);
 

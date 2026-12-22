@@ -13,11 +13,13 @@
 
 ---
 
+> **Convención de los ejemplos.** Un programa usa estas funciones cuando incluye su biblioteca con `incluir "clrs.lib.gui"`. Los ejemplos de este documento omiten esa línea de la cabecera para mostrar sólo la llamada que explican.
+
 ## 0. Propósito
 
 Este documento define cómo se integra la GUI al **pipeline convencional de ejecución de CLRS**.
 
-La incorporación no crea un segundo compilador, runner o frontend. Su función es ampliar el flujo existente para que, cuando un programa utilice funciones GUI de la biblioteca estándar:
+La incorporación no crea un segundo compilador, runner o frontend. Su función es ampliar el flujo existente para que, cuando un programa incluya la biblioteca gráfica (`incluir "clrs.lib.gui"`):
 
 1. se detecte estructuralmente esa necesidad;
 2. se compruebe la compatibilidad del entorno;
@@ -389,34 +391,21 @@ EstablecerModoTema
 ObtenerModoTema
 ```
 
-Por tanto, un programa que únicamente consulta o configura el tema **también requiere la capacidad GUI**, aunque todavía no haya creado un widget.
-
-El detector se apoya en la resolución semántica de llamadas.
-
-Ejemplo:
+Un programa requiere la capacidad GUI cuando incluye su biblioteca, de forma
+directa o a través de otro archivo:
 
 ```clrs
-Boton(
-    "aceptar",
-    "Aceptar"
-)
+incluir "clrs.lib.gui"
 ```
 
-La llamada está resuelta como símbolo estándar:
+La capacidad se activa aunque el programa no llame a ninguna de esas funciones.
+Sin la inclusión, usar una de ellas es un error semántico, así que nunca falta
+la dependencia.
 
-```text
-Boton
-    ↓
-standard-library
-    ↓
-runtimeCapability = gui
-```
+`GuiUsageDetector` publica el resultado en `semanticModel.gui.usage`:
+`requiresGui` y `location` provienen de la inclusión; `calls` y `functionNames`,
+de las llamadas resueltas, y deciden qué funciones se comprueban y se emiten.
 
-Resultado:
-
-```text
-requiresGui = true
-```
 
 ---
 
@@ -440,33 +429,12 @@ comentarios, sombreado futuro o construcciones equivalentes.
 
 ---
 
-## 5.3 Propagación por funciones
+## 5.3 Llamadas no alcanzables
 
-Si:
+Una llamada resuelta a una función GUI se emite aunque ninguna otra función
+llegue a ella. No se construye un análisis de alcanzabilidad: el código de esa
+función queda en el programa y necesita su definición.
 
-```clrs
-CREAR_UI()
-    Boton(
-        "x",
-        "Aceptar"
-    )
-
-Principal()
-    CREAR_UI()
-```
-
-el programa requiere GUI porque el AST contiene una llamada resuelta a una función estándar GUI.
-
-No es obligatorio construir análisis de alcanzabilidad para la primera versión.
-
-La presencia semántica de una llamada GUI en el programa es suficiente para activar la capacidad.
-
-Esto es conservador:
-
-```text
-puede instalar node-gtk para una función no ejecutada,
-pero nunca omitirá una dependencia realmente presente.
-```
 
 ---
 

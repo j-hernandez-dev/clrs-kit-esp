@@ -11,6 +11,7 @@ import {
     compileMeasuredFunction,
     measureSteps
 } from "./support/EmpiricalComplexityOracle.js";
+import { withLibraries } from "./support/LibraryPrograms.js";
 
 const RECURSIVE_SEARCH = [
     "BUSCA(A[], x, p, r)",
@@ -151,7 +152,7 @@ test("el oráculo empírico confirma la búsqueda binaria recursiva", async () =
 });
 
 function analyze(lines) {
-    const { ast } = parseSource(lines.join("\n"));
+    const { ast } = parseSource(withLibraries(lines.join("\n")));
 
     new SemanticAnalyzer().analyze(ast);
 

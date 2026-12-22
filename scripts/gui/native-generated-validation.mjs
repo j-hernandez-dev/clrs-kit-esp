@@ -54,6 +54,8 @@ async function nativeFixture(binding, { invokeCallback }) {
 }
 
 const source = [
+    'incluir "clrs.lib.std"',
+    'incluir "clrs.lib.gui"',
     "AL_CERRAR(id)",
     '    retornar Longitud(id) > 0 y Obtener(id, "visible")',
     "Principal()",

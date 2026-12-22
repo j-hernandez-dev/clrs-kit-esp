@@ -7,6 +7,7 @@ import { ComplexityReportBuilder } from "../src/complex/report/ComplexityReportB
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { withLibraries } from "./support/LibraryPrograms.js";
 
 // Como en CLRS (`by`), el paso es una magnitud que el lenguaje garantiza
 // mayor que cero en cada vuelta. Con esa garantía, un ciclo
@@ -15,7 +16,7 @@ import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 // mientras equivalente.
 
 function scenario(lines, which) {
-    const { ast } = parseSource(lines.join("\n"));
+    const { ast } = parseSource(withLibraries(lines.join("\n")));
 
     new SemanticAnalyzer().analyze(ast);
 

@@ -221,8 +221,9 @@ test("rechaza la redeclaración de una función con ubicación precisa", () => {
     );
 });
 
-test("la biblioteca CLRS y los globales JavaScript están disponibles", () => {
+test("la biblioteca incluida y los globales JavaScript están disponibles", () => {
     const ast = parseSource([
+        "incluir \"clrs.lib.std\"",
         "Principal()",
         "    absoluto = Absoluto(-1)",
         "    numero = Number(\"2\")"

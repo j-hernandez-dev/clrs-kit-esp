@@ -23,7 +23,7 @@ const report = { ok: false, platform: process.platform, arch: process.arch, node
         "otras plataformas/arquitecturas/versiones de Node", "GTK exactamente 4.10",
         "interacción manual o apariencia visual", "selección manual de archivos"
     ] };
-const source = 'CAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Exportación autónoma")\n    Entrada("e")\n    Contener("v", "e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola exportado")\n    EstablecerModoTema("oscuro")\n    escribir ObtenerModoTema()\n    Mostrar("v")\n    Cerrar("v")';
+const source = 'incluir "clrs.lib.gui"\nCAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Exportación autónoma")\n    Entrada("e")\n    Contener("v", "e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola exportado")\n    EstablecerModoTema("oscuro")\n    escribir ObtenerModoTema()\n    Mostrar("v")\n    Cerrar("v")';
 async function run(command, args, options) {
     const result = await processes.run(command, args, { timeoutMs: 300_000, ...options });
     assert.equal(result.code, 0, result.stderr.slice(-4000));

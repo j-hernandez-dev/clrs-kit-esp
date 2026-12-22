@@ -1,14 +1,16 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { isLibraryPath } from "../../ast/core/IncludeNode.js";
 import { scanIncludeHeader } from "../../language/linking/IncludeHeader.js";
-import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
+import { ENTRY_FUNCTION_NAME, isLibraryModule, LIBRARY_MODULE_NAMES } from "../../standard-library/LibraryNames.js";
 
 export const DiagramIncludeStatus = Object.freeze({
     /**
-     * El archivo se encontró y no se conocen errores suyos. Si otra inclusión
-     * falla, sus nombres no se revisan hasta corregirla.
+     * La biblioteca existe, o el archivo se encontró y no se conocen errores
+     * suyos. Si otra inclusión falla, sus nombres no se revisan hasta
+     * corregirla.
      */
     OK: "ok",
-    /** No se encontró el archivo. */
+    /** No se encontró el archivo, o no hay una biblioteca con ese nombre. */
     MISSING: "missing",
     /** La inclusión o el archivo incluido tienen errores. */
     ERROR: "error",
@@ -19,13 +21,14 @@ export const DiagramIncludeStatus = Object.freeze({
 const EMPTY = Object.freeze({
     editable: false,
     includes: Object.freeze([]),
-    functions: Object.freeze([])
+    functions: Object.freeze([]),
+    libraries: Object.freeze([])
 });
 
 /**
  * Lo que el diagramador necesita saber de otros archivos: las inclusiones
- * directas del documento, con su estado, y las funciones que puede llamar.
- * El diagrama nunca dibuja las definiciones de otros archivos.
+ * directas del documento, con su estado, y las funciones y bibliotecas que
+ * puede usar. El diagrama nunca dibuja las definiciones de otros archivos.
  *
  * @param {any|null} snapshot análisis del documento completo; null para un
  * fragmento, que no tiene cabecera propia
@@ -36,17 +39,20 @@ export function projectDiagramIncludes(snapshot, sourceCode) {
         return EMPTY;
     }
 
+    const header = scanIncludeHeader(sourceCode);
+
     return Object.freeze({
         editable: true,
         includes: Object.freeze(
-            scanIncludeHeader(sourceCode).map((include, index) =>
-                projectInclude(snapshot, include, index))
+            header.map((_, index) => projectInclude(snapshot, header, index))
         ),
-        functions: projectFunctions(snapshot)
+        functions: projectFunctions(snapshot),
+        libraries: projectLibraries(snapshot, header)
     });
 }
 
-function projectInclude(snapshot, include, index) {
+function projectInclude(snapshot, header, index) {
+    const { path } = header[index];
     const node = snapshot.ast?.includes?.[index] ?? null;
     const record = snapshot.linked?.root?.includes?.[index] ?? null;
     const message = node == null
@@ -55,23 +61,34 @@ function projectInclude(snapshot, include, index) {
 
     return Object.freeze({
         index,
-        path: include.path,
-        name: include.path.slice(include.path.lastIndexOf("/") + 1) || include.path,
-        status: includeStatus(node, record, message),
+        path,
+        name: path.slice(path.lastIndexOf("/") + 1) || path,
+        // Una biblioteca no tiene un archivo que abrir.
+        library: isLibraryPath(path),
+        status: node == null
+            ? uncheckedStatus(header, index)
+            : includeStatus(record, message, path),
         message
     });
 }
 
-function includeStatus(node, record, message) {
-    if (node == null) {
-        return DiagramIncludeStatus.UNCHECKED;
-    }
+/** Una biblioteca no depende del resto del archivo para saberse correcta. */
+function uncheckedStatus(header, index) {
+    const { path } = header[index];
 
-    if (record?.status === "not-found") {
+    return isLibraryModule(path) && header.findIndex(include => include.path === path) === index
+        ? DiagramIncludeStatus.OK
+        : DiagramIncludeStatus.UNCHECKED;
+}
+
+function includeStatus(record, message, path) {
+    const library = isLibraryPath(path);
+
+    if (library ? !isLibraryModule(path) : record?.status === "not-found") {
         return DiagramIncludeStatus.MISSING;
     }
 
-    return message == null && record?.status === "linked"
+    return message == null && (library || record?.status === "linked")
         ? DiagramIncludeStatus.OK
         : DiagramIncludeStatus.ERROR;
 }
@@ -90,10 +107,24 @@ function includeMessage(snapshot, node) {
     }
 
     // Sin enlazar (por ejemplo, un documento sin guardar) ninguna inclusión
-    // se pudo revisar: vale el motivo que se informó en la primera.
-    return snapshot.linked == null
+    // se pudo revisar: vale el motivo que se informó en la primera. Las
+    // bibliotecas no dependen de eso.
+    return snapshot.linked == null && !isLibraryPath(node.path.value)
         ? snapshot.diagnostics.find(diagnostic => diagnostic.phase === "link")?.message ?? null
         : null;
+}
+
+/**
+ * Las bibliotecas cuyas funciones puede llamar el documento: las que incluye
+ * y las que le llegan de otros archivos. Sin enlazar solo se conocen las
+ * suyas.
+ */
+function projectLibraries({ linked }, header) {
+    const visible = linked == null
+        ? new Set(header.map(include => include.path))
+        : linked.librariesFrom(linked.rootId);
+
+    return Object.freeze(LIBRARY_MODULE_NAMES.filter(library => visible.has(library)));
 }
 
 /** Las funciones propias llevan `file: null`; las incluidas, su archivo. */

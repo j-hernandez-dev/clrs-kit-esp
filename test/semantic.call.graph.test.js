@@ -19,6 +19,7 @@ import {
 } from "../src/semantic/SemanticCallGraph.js";
 
 const SOURCE = [
+    "incluir \"clrs.lib.std\"",
     "dato = BASE(1)",
     "BASE(n)",
     "    retornar n",
@@ -170,18 +171,18 @@ test("conserva rangos para definiciones y sitios de llamada", () => {
         analyzeSource()
     );
     const call = graph.findCallAt({
-        line: 10,
+        line: 11,
         column: 20
     });
     const definition = graph.findVertexAt({
-        line: 4,
+        line: 5,
         column: 2
     });
 
     assert.ok(call);
     assert.equal(call.callerName, "IMPAR");
     assert.equal(call.calleeName, "PAR");
-    assert.equal(call.location.startLine, 10);
+    assert.equal(call.location.startLine, 11);
     assert.equal(definition.name, "PAR");
     assert.equal(
         graph.getVertex(definition.symbol),

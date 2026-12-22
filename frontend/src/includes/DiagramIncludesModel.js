@@ -1,5 +1,10 @@
+import {
+    LIBRARY_MODULE_HELP,
+    LIBRARY_MODULE_LABEL
+} from "../../../src/api/shared/standard-library.js";
+
 /**
- * Estado y textos del panel «Archivos incluidos», sin React.
+ * Estado y textos del panel «Inclusiones», sin React.
  *
  * El panel está abierto a la izquierda, plegado como una pastilla en su
  * esquina inferior, o no existe: un fragmento no tiene cabecera propia.
@@ -25,11 +30,19 @@ export function createIncludesPanelState() {
     return INITIAL_PANEL_STATE;
 }
 
-/** Empieza abierto si hay algo que mostrar y no tapa el diagrama. */
-export function receiveIncludes(state, { editable, count, narrow }) {
-    return state.decided || !editable
-        ? state
-        : Object.freeze({ open: count > 0 && !narrow, decided: true });
+/**
+ * Empieza abierto si hay archivos que recorrer o problemas que ver, y no tapa
+ * el diagrama. Casi todo programa incluye alguna biblioteca: para mostrarlas
+ * basta la pastilla.
+ */
+export function receiveIncludes(state, { editable, includes, narrow }) {
+    if (state.decided || !editable) {
+        return state;
+    }
+
+    const relevant = includes.some(include => !include.library) || hasIncludeProblems(includes);
+
+    return Object.freeze({ open: relevant && !narrow, decided: true });
 }
 
 export function setIncludesPanelOpen(state, open) {
@@ -63,7 +76,19 @@ export function getCornerOffset(mode, narrow) {
     return SIDE_GAP + (mode === "open" ? INCLUDES_PANEL_WIDTH : INCLUDES_PILL_WIDTH);
 }
 
-/** Un archivo sin problemas no lleva indicador. */
+/** Segunda línea de una inclusión y su ayuda. */
+export function describeInclude({ path, library }) {
+    if (!library) {
+        return { detail: path, title: path };
+    }
+
+    return {
+        detail: LIBRARY_MODULE_LABEL[path] ?? "Biblioteca desconocida",
+        title: LIBRARY_MODULE_HELP[path] ?? path
+    };
+}
+
+/** Una inclusión sin problemas no lleva indicador. */
 export function describeIncludeStatus({ status, message }) {
     switch (status) {
         case "missing":

@@ -54,7 +54,7 @@ test("GUI semántica: VIDEO es una función inexistente salvo declaración de us
     for (const source of ['escribir "VIDEO(a,b)"', 'VIDEO(a,b)\n    retornar a\nPrincipal()\n    escribir VIDEO(1,2)']) {
         assert.deepEqual(analyze(source).semanticModel.gui.usage.capabilities, []);
     }
-    assert.deepEqual(analyze('Boton("b","x")').semanticModel.gui.usage.capabilities, ["gui"]);
+    assert.deepEqual(analyze('incluir "clrs.lib.gui"\nBoton("b","x")').semanticModel.gui.usage.capabilities, ["gui"]);
 });
 
 test("GUI entorno: sin GUI no carga nada; GUI comprueba binding, versión GTK y GSettings", async () => {
@@ -149,7 +149,7 @@ test("GUI preparación: sólo provisiona npm y GTK sin comprobaciones adicionale
         async checkCapabilities() { assert.fail("No debe comprobar otras capacidades"); }
     }, getFactorySource: () => "factory" });
     await preparation.prepare(analyze("escribir 1")); assert.deepEqual(calls, []);
-    await preparation.prepare(analyze('Boton("b","x")')); assert.deepEqual(calls, ["ensure"]);
+    await preparation.prepare(analyze('incluir "clrs.lib.gui"\nBoton("b","x")')); assert.deepEqual(calls, ["ensure"]);
 });
 
 test("GUI runtime: Imagen y Parar funcionan sin adaptador multimedia", async () => {
@@ -194,7 +194,7 @@ test("GUI generación y bundling: grafo productivo sin archivos ni código multi
         outdir: "unused-output", bundle: true, write: false, metafile: true, platform: "node", format: "esm", logLevel: "silent" });
     assert.doesNotMatch(JSON.stringify(Object.keys(result.metafile.inputs)), /internal[/]gui-media|GuiMediaAdapter/);
     for (const output of result.outputFiles) { assert.doesNotMatch(output.text, forbidden); }
-    const source = 'Principal()\n    Imagen("imagen", "foto.png")\n    LimpiarImagen("imagen")';
+    const source = 'incluir "clrs.lib.gui"\nPrincipal()\n    Imagen("imagen", "foto.png")\n    LimpiarImagen("imagen")';
     const generator = new JavaScriptGenerator();
     const generated = generator.generate(analyze(source).ast, { runtimeContext: { gui: { moduleUrl: "node-gtk", factorySource: getGuiRuntimeFactorySource() } } }).generatedCode;
     assert.doesNotMatch(generated, forbidden);
@@ -208,7 +208,7 @@ test("GUI exportada: GTK a stderr sin VS Code ni multimedia y única dependencia
     const dependency = path.join(root, "node_modules/node-gtk"); await mkdir(dependency, { recursive: true });
     await writeFile(path.join(dependency, "package.json"), '{"name":"node-gtk","version":"4.1.1","type":"module","exports":"./index.js"}');
     await writeFile(path.join(dependency, "index.js"), 'export default {require(){throw new Error("private GTK typelib")}}');
-    const generated = new JavaScriptGenerator().generate(analyze('Boton("b","x")').ast, { runtimeContext: { gui: { moduleUrl: "node-gtk", factorySource: getGuiRuntimeFactorySource() } } }).generatedCode;
+    const generated = new JavaScriptGenerator().generate(analyze('incluir "clrs.lib.gui"\nBoton("b","x")').ast, { runtimeContext: { gui: { moduleUrl: "node-gtk", factorySource: getGuiRuntimeFactorySource() } } }).generatedCode;
     assert.doesNotMatch(generated, forbidden);
     await writeFile(path.join(root, "programa.js"), generated);
     const result = spawnSync(process.execPath, ["programa.js"], { cwd: root, encoding: "utf8", windowsHide: true, timeout: 15000 });

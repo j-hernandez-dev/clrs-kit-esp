@@ -466,6 +466,7 @@ test("el runtime oculta el TypeError nativo y lo conserva en modo de desarrollo"
 test("LanzarError conserva el mensaje escrito por el usuario", async () => {
     const execution =
         await runCli([
+            "incluir \"clrs.lib.std\"",
             "Principal()",
             "    LanzarError(\"No se encontró una solución\")"
         ].join("\n"));
@@ -477,7 +478,7 @@ test("LanzarError conserva el mensaje escrito por el usuario", async () => {
     );
     assert.match(
         execution.stderr,
-        /Línea 2, columna 5/
+        /Línea 3, columna 5/
     );
     assert.match(
         execution.stdout,

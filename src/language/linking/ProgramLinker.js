@@ -1,8 +1,9 @@
 import { ASTFactory } from "../../ast/utils/ASTFactory.js";
-import { includePathProblem } from "../../ast/core/IncludeNode.js";
+import { isLibraryPath } from "../../ast/core/IncludeNode.js";
 import { FrontendInputError } from "../../errors/FrontendErrors.js";
 import { IncludeError } from "../../errors/IncludeError.js";
 import { SemanticError } from "../../errors/SemanticError.js";
+import { includeProblem } from "../../semantic/IncludeValidation.js";
 import { tryParseSource } from "../LanguageFrontend.js";
 import { readSourceId } from "../SourceIdentity.js";
 import {
@@ -26,8 +27,11 @@ import {
  * - Cada archivo ve sus propios nombres y los de lo que incluye, de forma
  *   transitiva; nunca los del archivo que lo incluye.
  *
- * La forma de las rutas del archivo analizado la informa su análisis
- * semántico; aquí solo se omiten las inclusiones mal formadas.
+ * - Una biblioteca no es un archivo: no se lee ni ocupa un lugar en el orden
+ *   de ejecución. Se ve igual que un archivo, también de forma transitiva.
+ *
+ * La forma de las rutas del archivo analizado y sus bibliotecas repetidas las
+ * informa su análisis semántico; aquí solo se omiten esas inclusiones.
  *
  * @param {{
  *   sourceId: string,
@@ -75,6 +79,11 @@ export class LinkedProgram {
     /** Archivos cuyos nombres puede usar `sourceId`, incluido él mismo. */
     visibleFrom(sourceId) {
         return this.unit(sourceId)?.visible ?? new Set();
+    }
+
+    /** Bibliotecas cuyos nombres puede usar `sourceId`. */
+    librariesFrom(sourceId) {
+        return this.unit(sourceId)?.libraries ?? new Set();
     }
 
     /** Posición del archivo en el orden de ejecución, o -1 si no está. */
@@ -280,6 +289,7 @@ class ProgramLinker {
             includes: [],
             dependencies: [],
             visible: null,
+            libraries: new Set(),
             errors: parsed.ok ? [] : parsed.errors
         };
 
@@ -310,14 +320,31 @@ class ProgramLinker {
     resolveInclude(unit, include, entry, seen) {
         const pathNode = include.path;
         const path = pathNode?.value;
-        const record = { node: include, path, candidate: null, targetId: null, status: "invalid" };
-        const reason = includePathProblem(path);
+        const record = {
+            node: include, path, candidate: null, targetId: null, library: null, status: "invalid"
+        };
+        const reason = includeProblem(path);
 
         if (reason != null) {
             if (unit.id !== this.rootId) {
                 this.report(unit, entry, SemanticError.invalidIncludePath(pathNode, { reason, path }));
             }
 
+            return record;
+        }
+
+        if (isLibraryPath(path)) {
+            const first = seen.get(path);
+
+            record.library = path;
+            record.status = first == null ? "linked" : "duplicate";
+
+            if (first != null && unit.id !== this.rootId) {
+                this.report(unit, entry, SemanticError.duplicateLibrary(pathNode, first));
+            }
+
+            seen.set(path, first ?? pathNode);
+            unit.libraries.add(path);
             return record;
         }
 
@@ -433,6 +460,10 @@ class ProgramLinker {
             for (const dependency of unit.dependencies) {
                 for (const id of this.units.get(dependency)?.visible ?? []) {
                     visible.add(id);
+                }
+
+                for (const library of this.units.get(dependency)?.libraries ?? []) {
+                    unit.libraries.add(library);
                 }
             }
 

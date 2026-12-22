@@ -67,7 +67,8 @@ sin dependencias: el compilador, el análisis, el diagrama y los errores
 lo importan en lugar de escribir esos nombres como texto, y el
 informe de costo puede consumirlo como valor. El runtime GUI serializado
 lo recibe declarado en su fuente con el mismo identificador,
-`GuiFunctionName`.
+`GuiFunctionName`. El mismo módulo define las bibliotecas que se pueden
+incluir (`LibraryModule`) y a cuál pertenece cada función.
 
 El catálogo GUI vive en `src/standard-library/gui/`; el runtime Node vive en
 `src/runtime/gui/`. Sólo la infraestructura GUI puede acceder al probe desde

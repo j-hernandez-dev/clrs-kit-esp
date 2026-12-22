@@ -9,6 +9,7 @@ import {
     LanguageCompletionKind
 } from "../../src/api/host/language.js";
 import {
+    createVSCodeOffsetRange,
     createVSCodeRange
 } from "./StaticDiagnosticsProvider.js";
 
@@ -82,7 +83,8 @@ export class CLRSLanguageIntelligenceProvider {
                     })
                     .map(item =>
                         this.createCompletionItem(
-                            item
+                            item,
+                            document
                         )
                     )
         );
@@ -210,10 +212,18 @@ export class CLRSLanguageIntelligenceProvider {
         );
     }
 
-    createCompletionItem(completion) {
+    createCompletionItem(completion, document) {
+        const { includeEdit } = completion;
         const item =
             new this.vscode.CompletionItem(
-                completion.label,
+                // La biblioteca que se incluirá se ve junto al nombre.
+                includeEdit == null
+                    ? completion.label
+                    : {
+                        label: completion.label,
+                        description:
+                            completion.library
+                    },
                 getCompletionItemKind(
                     this.vscode,
                     completion.kind
@@ -229,6 +239,20 @@ export class CLRSLanguageIntelligenceProvider {
             String(completion.priority) +
             "-" +
             completion.label;
+
+        if (includeEdit != null) {
+            item.additionalTextEdits = [
+                new this.vscode.TextEdit(
+                    createVSCodeOffsetRange(
+                        this.vscode,
+                        document,
+                        includeEdit.startOffset,
+                        includeEdit.endOffset
+                    ),
+                    includeEdit.newText
+                )
+            ];
+        }
 
         if (
             completion.kind ===

@@ -40,6 +40,7 @@ function run(lines) {
 
 test("el JavaScript generado no contiene declaraciones var", () => {
     const { generatedCode } = generate([
+        "incluir \"clrs.lib.std\"",
         "total = 0",
         "Sumar(A[])",
         "    s = 0",

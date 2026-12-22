@@ -12,6 +12,9 @@ import {
     LanguageIntelligenceService
 } from "../src/language/intelligence/LanguageIntelligenceService.js";
 import {
+    MemorySourceResolver
+} from "../src/language/linking/SourceResolver.js";
+import {
     findCallContext,
     findFunctionCalls
 } from "../src/language/intelligence/TolerantSourceAnalyzer.js";
@@ -491,3 +494,62 @@ function analyze(sourceCode) {
         sourceCode
     });
 }
+
+test("los nombres de los archivos incluidos se ofrecen igual con errores que sin ellos", () => {
+    const sourceResolver = new MemorySourceResolver({
+        "/p/lib/util.clrs": [
+            "incluir \"./base.clrs\"", "LIMITE = 10", "si LIMITE > 1", "    interna = 2",
+            "para i = 1 hasta 2", "    escribir i",
+            "Total(A[], n)", "    suma = 0", "    retornar suma"
+        ].join("\n"),
+        "/p/lib/base.clrs": "Base(x)\n    retornar x\nMaximo(a, b)\n    retornar a"
+    });
+    const service = new LanguageIntelligenceService({ sourceResolver });
+    const request = (marked, sourcePath = "/p/main.clrs") => {
+        const before = marked.slice(0, marked.indexOf("|")).split("\n");
+        const sourceCode = marked.replace("|", "");
+
+        return {
+            sourceCode,
+            position: { line: before.length, column: before.at(-1).length + 1 },
+            snapshot: new DocumentAnalysisService({
+                languageDiagnosticsService: new LanguageDiagnosticsService({ sourceResolver }),
+                analyzeCost() { return null; }
+            }).analyze({ key: "main", version: 1, sourceCode, sourcePath })
+        };
+    };
+    const names = input => service.getCompletions(input)
+        .filter(item => item.priority < 2)
+        .map(({ label, kind, detail, documentation }) => ({ label, kind, detail, documentation }));
+    const header = "incluir \"./lib/util.clrs\"\n";
+    const valid = request(`${header}x = 1\n|`);
+
+    assert.equal(valid.snapshot.ok, true);
+    assert.deepEqual(names(valid).map(item => item.label), ["Base", "LIMITE", "Maximo", "Total", "x"]);
+
+    // Un nombre a medias y una llamada sin cerrar.
+    for (const line of ["x = Tot|", "x = (Tot|", "x = Total([1], |"]) {
+        const broken = request(header + line);
+
+        assert.equal(broken.snapshot.ok, false, line);
+        assert.deepEqual(names(broken), names(valid), line);
+    }
+
+    const signature = service.getSignatureHelp(request(`${header}x = Total([1], |`));
+    assert.equal(signature.label, "Total(A[], n)");
+    assert.equal(signature.activeParameter, 1);
+    // La función incluida gana a la de la biblioteca, y la propia a ambas.
+    assert.match(service.getSignatureHelp(request(`${header}x = Maximo(|`)).documentation, /lib\/base\.clrs/u);
+    assert.equal(service.getSignatureHelp(request(`${header}Total(z)\n    retornar z\nx = Total(|`)).label, "Total(z)");
+
+    // La ayuda dice lo mismo que con el documento correcto.
+    const hovered = service.getHover(request(`${header}escribir To|tal([1], 1)`));
+    assert.match(hovered.documentation, /lib\/util\.clrs, línea 7/u);
+    assert.deepEqual(service.getHover(request(`${header}escribir To|tal([1], y)`)), hovered);
+    assert.match(service.getHover(request(`${header}escribir LIM|ITE + y`)).documentation, /lib\/util\.clrs, línea 2/u);
+
+    // Sin archivo, o si no existe, las demás sugerencias siguen disponibles.
+    for (const input of [request(`${header}x = Tot|`, null), request("incluir \"./nada.clrs\"\nx = Tot|")]) {
+        assert.deepEqual(names(input).map(item => item.label), ["x"]);
+    }
+});

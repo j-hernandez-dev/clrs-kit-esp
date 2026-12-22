@@ -138,6 +138,7 @@ test("ejecuta literales de arreglo en asignaciones, argumentos y retornos", asyn
     try {
         const artifact = await service.compileSource(
             [
+                "incluir \"clrs.lib.std\"",
                 "CONSTRUIR(base)",
                 "    retornar [[base, base + 1], [\"texto\"], []]",
                 "",

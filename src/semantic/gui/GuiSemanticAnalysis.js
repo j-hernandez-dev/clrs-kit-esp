@@ -12,7 +12,8 @@ const immediateEvents = new Set(Object.values(GUI_COMPONENTS).flatMap(component 
     Object.values(component.events).filter(event => event.returnPolicy === "synchronous-boolean").map(event => event.name)));
 
 export function analyzeGuiSemantics(ast, context) {
-    const model = { getSymbol: node => context.symbolByNode.get(node) ?? null };
+    const model = { getSymbol: node => context.symbolByNode.get(node) ?? null,
+        librariesFrom: () => context.librariesFrom(), linkage: context.linkage };
     const usage = detectGuiUsage(ast, model);
     const callbacks = new WeakMap();
     const synchronousFunctions = new Set();

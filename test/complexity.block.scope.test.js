@@ -5,6 +5,7 @@ import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { summarizeComplexityCoverage } from "../src/complex/coverage/index.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { withLibraries } from "./support/LibraryPrograms.js";
 
 // El analizador razona por nombre. Con ámbito de bloque, dos bloques hermanos
 // pueden declarar variables distintas con el mismo nombre; cada una se asigna
@@ -12,7 +13,7 @@ import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 // ámbito por función y sus cotas no cambian.
 
 function scenario(lines, which) {
-    const { ast } = parseSource(lines.join("\n"));
+    const { ast } = parseSource(withLibraries(lines.join("\n")));
 
     new SemanticAnalyzer().analyze(ast);
 

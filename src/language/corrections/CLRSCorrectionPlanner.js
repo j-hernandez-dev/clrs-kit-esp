@@ -3,6 +3,9 @@ import {
     tryParseSource
 } from "../LanguageFrontend.js";
 import {
+    includeAdditionEdit
+} from "../linking/IncludeHeaderEdits.js";
+import {
     CLRSCorrectionSafety,
     resolveCLRSCorrectionDefinitions
 } from "./CLRSCorrectionCatalog.js";
@@ -15,6 +18,9 @@ const ASSIGNMENT_TOKEN_NAME =
 /**
  * Planifica ediciones neutrales que no requieren adivinar la intención del
  * usuario. El resultado no depende de VS Code y nunca modifica el documento.
+ *
+ * Una edición reemplaza la ubicación `location` o, si inserta texto, el rango
+ * de desplazamientos `startOffset`–`endOffset`.
  */
 export class CLRSCorrectionPlanner {
 
@@ -55,6 +61,17 @@ export class CLRSCorrectionPlanner {
         const plans = [];
 
         for (const diagnostic of diagnostics) {
+            const libraryPlan =
+                planMissingLibrary(
+                    diagnostic,
+                    sourceCode
+                );
+
+            if (libraryPlan != null) {
+                plans.push(libraryPlan);
+                continue;
+            }
+
             const stepPlan =
                 planPositiveStep({
                     diagnostic,
@@ -142,6 +159,39 @@ function resolveSafeConditionalDefinition(
             definition.safety ===
                 CLRSCorrectionSafety.SAFE
     ) ?? null;
+}
+
+/** Agrega a la cabecera la biblioteca de una función sin incluir. */
+function planMissingLibrary(
+    diagnostic,
+    sourceCode
+) {
+    const library = diagnostic.data?.library;
+    const definition =
+        resolveCLRSCorrectionDefinitions(
+            diagnostic,
+            { library }
+        ).find(
+            candidate =>
+                candidate.safety ===
+                    CLRSCorrectionSafety.SAFE
+        );
+
+    return definition == null
+        ? null
+        : describePlan({
+            definition,
+            diagnostic,
+            title:
+                `Agregar «incluir "${library}"»`,
+            target: diagnostic.location,
+            edits: [
+                includeAdditionEdit(
+                    sourceCode,
+                    library
+                )
+            ]
+        });
 }
 
 /**
@@ -363,13 +413,33 @@ function createPlan({
     const first = edits[0].location;
     const last = edits.at(-1).location;
 
+    return describePlan({
+        definition,
+        diagnostic,
+        target: {
+            startLine: first.startLine,
+            startColumn: first.startColumn,
+            endLine: last.endLine,
+            endColumn: last.endColumn
+        },
+        edits
+    });
+}
+
+function describePlan({
+    definition,
+    diagnostic,
+    title = definition.title,
+    target,
+    edits
+}) {
     return Object.freeze({
         id:
             `${definition.id}:` +
-            `${first.startLine}:` +
-            `${first.startColumn}`,
+            `${target.startLine}:` +
+            `${target.startColumn}`,
         correctionId: definition.id,
-        title: definition.title,
+        title,
         preferred:
             definition.preferred,
         safety: definition.safety,
@@ -382,15 +452,12 @@ function createPlan({
                 diagnostic.location
             ),
         targetLocation:
-            Object.freeze({
-                startLine:
-                    first.startLine,
-                startColumn:
-                    first.startColumn,
-                endLine: last.endLine,
-                endColumn: last.endColumn
-            }),
-        edits
+            freezeLocation(target),
+        edits: Object.freeze(
+            edits.map(
+                edit => Object.freeze(edit)
+            )
+        )
     });
 }
 

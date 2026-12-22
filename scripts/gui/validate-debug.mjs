@@ -16,26 +16,27 @@ let runtime;
 try {
     runtime = await new NodeGtkDependencyManager({ extensionRoot: root, nodeCommand: process.execPath,
         onState: state => console.log("STATE", state) }).ensure();
+    const GUI = 'incluir "clrs.lib.gui"';
     const base = ['Principal()', '    VentanaAplicacion("v", "CLRS: validación DAP GTK")',
         '    Entrada("e")', '    Contener("v", "e")', '    Mostrar("v")'];
     const options = { parent: root, moduleUrl: runtime.entryUrl };
-    let f = await guiDapHarness(['AL_CERRAR(id)', '    permitido = VERDAD', '    retornar no permitido',
+    let f = await guiDapHarness([GUI, 'AL_CERRAR(id)', '    permitido = VERDAD', '    retornar no permitido',
         ...base, '    Conectar("v", "cerrar", AL_CERRAR)', '    Cerrar("v")', '    escribir "FIN_DAP_GTK"'].join("\n"),
-    { ...options, breakpoints: [{ line: 10 }] });
+    { ...options, breakpoints: [{ line: 11 }] });
     try {
-        assert.equal((await stopped(f, 1)).location.startLine, 10);
-        f.request("stepIn"); assert.equal((await stopped(f, 2)).location.startLine, 2);
+        assert.equal((await stopped(f, 1)).location.startLine, 11);
+        f.request("stepIn"); assert.equal((await stopped(f, 2)).location.startLine, 3);
         assert.equal(f.request("stackTrace").stackFrames[0].name, "AL_CERRAR");
-        f.request("stepOut"); assert.equal((await stopped(f, 3)).location.startLine, 11);
+        f.request("stepOut"); assert.equal((await stopped(f, 3)).location.startLine, 12);
         f.request("continue"); const result = await f.completion;
         assert.equal(result.code, 0, result.stderr); assert.match(result.stdout, /FIN_DAP_GTK/);
         checks.push("native-close-callback-step-in-out-and-normal-termination");
     } finally { await f.dispose(); }
-    f = await guiDapHarness(['AL_CAMBIO(id, texto)', '    copia = texto', '    ruta = AbrirArchivo("f", "v")',
+    f = await guiDapHarness([GUI, 'AL_CAMBIO(id, texto)', '    copia = texto', '    ruta = AbrirArchivo("f", "v")',
         '    escribir "DESPUES_DEL_DIALOGO"', ...base, '    DialogoArchivo("f")',
         `    Establecer("f", "carpeta_inicial", ${JSON.stringify(root.replaceAll("\\", "/"))})`,
         '    Conectar("e", "cambio", AL_CAMBIO)', '    Establecer("e", "texto", "GTK_REAL")'].join("\n"),
-    { ...options, breakpoints: [{ line: 3 }] });
+    { ...options, breakpoints: [{ line: 4 }] });
     try {
         const event = await stopped(f, 1);
         assert.equal(event.state.frames.length, 1);
@@ -48,7 +49,7 @@ try {
         const waiting = f.snapshot().steps.at(-1);
         assert.equal(waiting.flow.kind, "wait");
         assert.equal(waiting.flow.functionName, "AbrirArchivo");
-        assert.equal(waiting.location.startLine, 3);
+        assert.equal(waiting.location.startLine, 4);
         f.request("pause"); assert.equal((await stopped(f, 2)).reason, "pause");
         assert.equal(f.snapshot().steps.at(-1).flow.kind, "paused");
         f.request("terminate"); const result = await f.completion;

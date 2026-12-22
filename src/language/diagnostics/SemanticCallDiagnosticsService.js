@@ -5,25 +5,29 @@ import {
 import {
     LanguageDiagnosticSeverity
 } from "./LanguageDiagnosticsService.js";
-import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
+import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import {
-    getStandardLibraryCapability,
-    getStandardLibraryContract
-} from "../../standard-library/StandardLibraryContracts.js";
+    ENTRY_FUNCTION_NAME,
+    LibraryModule,
+    isLibraryModule,
+    libraryModuleOf
+} from "../../standard-library/LibraryNames.js";
 
 export const SemanticCallDiagnosticCode =
     Object.freeze({
         UNUSED_FUNCTION:
             "CLRS_UNUSED_FUNCTION",
         LIBRARY_FUNCTION_SHADOWED:
-            "CLRS_LIBRARY_FUNCTION_SHADOWED"
+            "CLRS_LIBRARY_FUNCTION_SHADOWED",
+        UNUSED_LIBRARY:
+            "CLRS_UNUSED_LIBRARY"
     });
 
 const DIAGNOSTIC_PHASE = "call-graph";
 const EMPTY_LIST = Object.freeze([]);
 
 /**
- * Deriva información demostrable del grafo de llamadas sin convertirla en
+ * Deriva información demostrable de un programa sin errores sin convertirla en
  * errores de compilación ni alterar el snapshot documental. La recursión no
  * se avisa: es una técnica normal y no hay nada que corregir.
  */
@@ -40,16 +44,72 @@ export class SemanticCallDiagnosticsService {
         const graph =
             getSemanticCallGraph(snapshot);
         const diagnostics = [
+            ...createUnusedLibraryDiagnostics(
+                snapshot
+            ),
             ...createUnusedDiagnostics(
                 graph
             ),
             ...createShadowingDiagnostics(
-                graph
+                graph,
+                snapshot.semanticModel
             )
         ];
 
         return Object.freeze(diagnostics);
     }
+}
+
+/**
+ * Las bibliotecas que incluye el documento y de las que no usa nada. Un
+ * archivo que solo declara funciones y variables no se revisa: otros archivos
+ * pueden incluirlo y usar las bibliotecas a través de él.
+ */
+function createUnusedLibraryDiagnostics({ ast, semanticModel }) {
+    if (!ast.statements.some(isProgramStatement)) {
+        return EMPTY_LIST;
+    }
+
+    const rootSource = semanticModel.linkage?.rootId ?? null;
+    const used = new Set(
+        semanticModel.references
+            .filter(({ node }) =>
+                rootSource == null ||
+                node.location?.sourceId === rootSource)
+            .map(({ symbol }) => symbol.library)
+    );
+
+    return ast.includes
+        .filter(({ path }) =>
+            isLibraryModule(path.value) &&
+            !used.has(path.value))
+        .map(({ path, location }) =>
+            createDiagnostic({
+                code:
+                    SemanticCallDiagnosticCode
+                        .UNUSED_LIBRARY,
+                message:
+                    `Este archivo no usa ninguna función de «${path.value}».` +
+                    (path.value === LibraryModule.GUI
+                        ? " Al ejecutarlo se prepara GTK de todos modos."
+                        : ""),
+                severity:
+                    LanguageDiagnosticSeverity
+                        .HINT,
+                location,
+                data: {
+                    kind: "unused-library",
+                    library: path.value
+                },
+                unnecessary: true
+            })
+        );
+}
+
+function isProgramStatement(statement) {
+    return statement.type === NodeTypes.FUNCTION_DECLARATION
+        ? statement.identifier.name === ENTRY_FUNCTION_NAME
+        : statement.type !== NodeTypes.ASSIGNMENT;
 }
 
 /**
@@ -102,34 +162,48 @@ function createUnusedDiagnostics(graph) {
         );
 }
 
-// En CLRS gana la función del usuario. El aviso evita que se confunda con la
-// incorporada: sus llamadas, su costo y sus efectos son los de su cuerpo.
-function createShadowingDiagnostics(graph) {
+// Gana la función del usuario, pero solo en los archivos que la ven. El aviso
+// evita que se confunda con la de la biblioteca: sus llamadas, su costo y sus
+// efectos son los de su cuerpo. Sin incluir la biblioteca no se oculta nada.
+function createShadowingDiagnostics(graph, semanticModel) {
+    const { linkage } = semanticModel;
+    const libraries = semanticModel.librariesFrom();
+
     return graph.vertices
         .filter(vertex =>
             vertex.kind === SemanticCallVertexKind.FUNCTION &&
-            getStandardLibraryContract(vertex.name) != null)
+            libraries.has(libraryModuleOf(vertex.name)))
         .map(vertex => {
-            const gui = getStandardLibraryCapability(vertex.name) === "gui";
-            const library = gui ? "la biblioteca GUI" : "la biblioteca estándar";
+            const { name, selectionLocation } = vertex;
+            const library = libraryModuleOf(name);
+            const file = graph.isLocal(selectionLocation)
+                ? null
+                : linkage.sourceName(selectionLocation.sourceId);
 
             return createDiagnostic({
                 code:
                     SemanticCallDiagnosticCode
                         .LIBRARY_FUNCTION_SHADOWED,
-                message:
-                    `La función «${vertex.name}» oculta la función del mismo nombre de ${library}. ` +
-                    `En este programa, las llamadas a «${vertex.name}» usan tu función.`,
+                message: file == null
+                    ? `La función «${name}» oculta la función del mismo nombre de «${library}». ` +
+                        `En este archivo y en los que lo incluyan, las llamadas a «${name}» usan tu función.`
+                    : `La función «${name}» de «${file}» oculta la función del mismo nombre de «${library}». ` +
+                        `En este archivo, las llamadas a «${name}» usan la de «${file}».`,
                 severity:
                     LanguageDiagnosticSeverity
                         .WARNING,
-                location:
-                    vertex.selectionLocation,
+                // La de un archivo incluido se avisa donde se incluye.
+                location: file == null
+                    ? selectionLocation
+                    : linkage.entryOf(selectionLocation.sourceId).path.location,
                 data: {
                     kind: "library-shadowing",
-                    functionName: vertex.name,
-                    library: gui ? "gui" : "standard"
-                }
+                    functionName: name,
+                    library
+                },
+                related: file == null
+                    ? null
+                    : [{ message: `Aquí se declara «${name}».`, location: selectionLocation }]
             });
         });
 }
@@ -193,7 +267,9 @@ function createDiagnostic({
     message,
     severity,
     location,
-    data
+    data,
+    related = null,
+    unnecessary = false
 }) {
     return Object.freeze({
         code,
@@ -201,6 +277,9 @@ function createDiagnostic({
         phase: DIAGNOSTIC_PHASE,
         severity,
         location,
-        data: Object.freeze({ ...data })
+        data: Object.freeze({ ...data }),
+        ...(related == null ? {} : { related: Object.freeze(related) }),
+        // Código que se puede quitar: el editor lo muestra atenuado.
+        ...(unnecessary ? { unnecessary } : {})
     });
 }

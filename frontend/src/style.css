@@ -833,7 +833,7 @@ svg
 
 .diagram-coverage-legend {
     position: absolute;
-    /* A la derecha del panel «Archivos incluidos» o de su pastilla. */
+    /* A la derecha del panel «Inclusiones» o de su pastilla. */
     left: calc(18px + var(--diagram-corner-offset, 0px));
     bottom: var(--diagram-stack-bottom);
     z-index: 8;
@@ -1779,7 +1779,7 @@ svg
     );
 }
 
-.diagram-include-open {
+.diagram-include-summary {
     display: grid;
     flex: 1;
     gap: 0;
@@ -1787,11 +1787,14 @@ svg
     padding: 4px 9px;
     border: 1px solid transparent;
     border-radius: var(--ui-radius-small);
-    cursor: pointer;
     color: inherit;
     background: transparent;
     font: 13px/1.4 var(--ui-font);
     text-align: left;
+}
+
+.diagram-include-open {
+    cursor: pointer;
 }
 
 .diagram-include-open:focus-visible {

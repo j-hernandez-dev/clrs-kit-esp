@@ -1,25 +1,54 @@
 import {
+    CLRS_STANDARD_LIBRARY_CONTRACT_NAMES,
     ENTRY_FUNCTION_NAME,
-    getStandardLibraryHelp
+    getStandardLibraryHelp,
+    libraryModuleOf
 } from "../../../src/api/shared/standard-library.js";
 
 /**
  * Ayuda del formulario de llamadas: las funciones que el documento puede
- * llamar, propias o de sus archivos incluidos. Orienta, pero no impide
- * escribir una llamada a una función que todavía no existe.
+ * llamar, sean propias, de sus archivos incluidos o de las bibliotecas que
+ * ve. Orienta, pero no impide escribir una llamada a una función que todavía
+ * no existe.
  *
- * `functions` es el catálogo del host, o null si no se conoce (por ejemplo,
- * en el diagrama de un fragmento).
+ * El catálogo es null si no se conoce (por ejemplo, en el diagrama de un
+ * fragmento).
  */
 
-/** Opciones del identificador: primero las del documento. */
+/**
+ * Reúne las funciones que envió el host con las de las bibliotecas que ve el
+ * documento. Una función del programa oculta la de biblioteca con su nombre.
+ */
+export function listCallableFunctions({ functions, libraries }) {
+    if (functions == null) {
+        return null;
+    }
+
+    const declared = new Set(functions.map(item => item.name));
+
+    return Object.freeze([
+        ...functions,
+        ...CLRS_STANDARD_LIBRARY_CONTRACT_NAMES
+            .filter(name =>
+                libraries.includes(libraryModuleOf(name)) &&
+                !declared.has(name))
+            .map(name => Object.freeze({
+                name,
+                parameters: getStandardLibraryHelp(name).parameters,
+                file: null,
+                library: libraryModuleOf(name)
+            }))
+    ]);
+}
+
+/** Opciones del identificador: las propias, las incluidas y las de biblioteca. */
 export function getCallSuggestions(functions) {
     const seen = new Set();
 
     return Object.freeze(
         [...(functions ?? [])]
             .sort((left, right) =>
-                Number(left.file != null) - Number(right.file != null) ||
+                originRank(left) - originRank(right) ||
                 left.name.localeCompare(right.name, "es"))
             .filter(item => !seen.has(item.name) && seen.add(item.name))
             .map(item => Object.freeze({
@@ -60,11 +89,11 @@ export function describeCall(functions, identifier, argumentsText) {
         return null;
     }
 
-    const library = getStandardLibraryHelp(name);
+    const library = libraryModuleOf(name);
 
     return library == null
-        ? hint("warning", `No hay una función «${name}» en este documento ni en sus archivos incluidos.`)
-        : hint("info", library.signature);
+        ? hint("warning", `No hay una función «${name}» en este documento ni en lo que incluye.`)
+        : hint("warning", `«${name}» es de «${library}», que este documento no incluye. Agrégala en el panel Inclusiones.`);
 }
 
 /** Argumentos separados por comas, sin contar las de cadenas ni las anidadas. */
@@ -97,10 +126,15 @@ export function countArguments(text) {
     return count;
 }
 
-function describeFunction({ name, parameters, file }) {
-    const signature = `${name}(${parameters.join(", ")})`;
+function originRank({ file, library }) {
+    return library != null ? 2 : file != null ? 1 : 0;
+}
 
-    return file == null ? signature : `${signature} — ${file}`;
+function describeFunction({ name, parameters, file, library }) {
+    const signature = `${name}(${parameters.join(", ")})`;
+    const origin = library ?? file;
+
+    return origin == null ? signature : `${signature} — ${origin}`;
 }
 
 function hint(kind, message) {
