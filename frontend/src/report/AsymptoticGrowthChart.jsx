@@ -15,7 +15,8 @@ import {
 } from "chart.js";
 
 import {
-    createAsymptoticGrowthProfile
+    createAsymptoticGrowthProfile,
+    growthColor
 } from "./AsymptoticGrowthProfile.js";
 
 Chart.register(
@@ -123,6 +124,25 @@ function createChart(canvas, profile) {
         "--vscode-font-family",
         "Segoe UI"
     );
+    const scale = {
+        low: themeChannels(
+            canvas,
+            cssColor(
+                styles,
+                "--vscode-charts-green",
+                "#89d185"
+            )
+        ),
+        high: themeChannels(
+            canvas,
+            cssColor(
+                styles,
+                "--vscode-charts-orange",
+                "#d18616"
+            )
+        )
+    };
+    const color = growthColor(profile.rank, scale);
     const points = profile.samples.map(
         sample => ({
             x: sample.size,
@@ -136,14 +156,14 @@ function createChart(canvas, profile) {
             datasets: profile.available ? [{
                 label: profile.notation,
                 data: points,
-                borderColor: profile.color,
+                borderColor: color,
                 backgroundColor:
-                    profile.fillColor,
+                    growthColor(profile.rank, scale, 0.12),
                 borderWidth: 2,
                 pointRadius: 0,
                 pointHoverRadius: 3,
                 pointHoverBackgroundColor:
-                    profile.color,
+                    color,
                 fill: true,
                 tension: 0.3
             }] : []
@@ -210,7 +230,7 @@ function axisOptions({
             color: foreground,
             font: {
                 family: fontFamily,
-                size: 10,
+                size: 12,
                 weight: "normal"
             }
         },
@@ -219,7 +239,7 @@ function axisOptions({
             maxTicksLimit: 6,
             font: {
                 family: fontFamily,
-                size: 9
+                size: 11
             }
         },
         grid: {
@@ -229,6 +249,22 @@ function axisOptions({
             color: border
         }
     };
+}
+
+/** Canales RGB de cualquier color CSS: el lienzo los normaliza al leerlos. */
+function themeChannels(canvas, color) {
+    const context = canvas.getContext("2d");
+
+    context.save();
+    context.fillStyle = "#000000";
+    context.fillStyle = color;
+    const value = context.fillStyle;
+    context.restore();
+
+    return value.startsWith("#")
+        ? [1, 3, 5].map(index =>
+            Number.parseInt(value.slice(index, index + 2), 16))
+        : value.match(/[\d.]+/gu).slice(0, 3).map(Number);
 }
 
 function cssColor(styles, name, fallback) {

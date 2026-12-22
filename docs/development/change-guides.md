@@ -33,5 +33,26 @@ Revisar, como mínimo:
 4. Ejecutar pruebas relevantes.
 5. Ejecutar `npm run build:webview`.
 
+### Añadir o usar un icono
+
+`resources/icons/source/` es el banco de iconos de toda la extensión. Cada icono es un SVG y todo lo demás se genera desde ahí, así que un icono nunca se dibuja dentro de un componente.
+
+Para añadir uno:
+
+1. Crear `resources/icons/source/<nombre>.svg`, con el nombre en inglés, en minúsculas y con guiones, según lo que representa (`fit-view`, no `boton-ajustar`).
+2. Dibujarlo como los Codicons: cuadrícula de 16 × 16, trazo de 1 px con extremos redondeados y sólo `path`, `circle` o `rect`. El color es siempre `currentColor`. Copiar la etiqueta `<svg>` de otro icono del banco.
+3. Ejecutar `npm run build:icons` y guardar en Git también lo generado. El comando rechaza un SVG que no cumple estas reglas, y `test/icon.bank.test.js` falla si lo generado quedó desactualizado.
+
+Para usarlo:
+
+| Lugar | Uso |
+|---|---|
+| Webviews de React | `<Icon name="save" />`, de `frontend/src/icons/Icon.jsx`. Toma el color del texto. |
+| Otro código, sin React | `ICONS`, de `src/api/shared/icons.js`: las figuras de cada icono. |
+| Comandos y menús en `package.json` | `"icon": { "light": "./resources/icons/light/save.svg", "dark": "./resources/icons/dark/save.svg" }` |
+| Vistas y paneles desde el Host | Un `Uri` a esos mismos archivos `light` y `dark`. |
+
+En comandos y vistas nativas conviene seguir usando un Codicon (`$(play)`) cuando ya existe uno adecuado: VS Code lo adapta a cada tema.
+
 ---
 

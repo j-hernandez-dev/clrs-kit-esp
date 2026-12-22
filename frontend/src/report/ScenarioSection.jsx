@@ -1,6 +1,7 @@
 import Formula from "./Formula.jsx";
 import InterproceduralTrace from "./InterproceduralTrace.jsx";
 import AsymptoticGrowthChart from "./AsymptoticGrowthChart.jsx";
+import Icon from "../icons/Icon.jsx";
 
 const SCENARIO_LABELS = {
     best: "Mejor caso",
@@ -69,6 +70,7 @@ export default function ScenarioSection({
                     open
                 >
                     <summary>
+                        <Icon name="chevron-right" />
                         <span>
                             {"Verificaci\u00f3n del resultado"}
                         </span>
@@ -112,6 +114,7 @@ export default function ScenarioSection({
             {scenario.asymptotic.conditions.length > 0 && (
                 <details className="report-section conditions" open>
                     <summary>
+                        <Icon name="chevron-right" />
                         <span>
                             Condiciones asintóticas
                         </span>
@@ -134,6 +137,7 @@ export default function ScenarioSection({
             {scenario.recurrence != null && (
                 <details className="report-section conditions" open>
                     <summary>
+                        <Icon name="chevron-right" />
                         <span>
                             Resolución de la recurrencia
                         </span>
@@ -167,6 +171,7 @@ export default function ScenarioSection({
                 open
             >
                 <summary>
+                    <Icon name="chevron-right" />
                     <span>
                         Desarrollo de la simplificación
                     </span>
@@ -213,6 +218,7 @@ export default function ScenarioSection({
             {scenario.reasons.length > 0 && (
                 <details className="report-section unresolved">
                     <summary>
+                        <Icon name="chevron-right" />
                         <span>
                             Información pendiente
                         </span>

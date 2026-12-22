@@ -116,7 +116,7 @@ export default function ExecutionToolbar({
                 />
 
                 <select
-                    className="execution-speed"
+                    className="ui-select"
                     value={speed}
                     aria-label="Velocidad de reproducción"
                     title="Velocidad de reproducción"

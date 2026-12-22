@@ -69,10 +69,12 @@ body {
     padding: 0;
     border: 0;
     outline: 0;
+    color: var(--ui-foreground);
     background: var(
         --diagram-background,
         #020817
     );
+    font: 13px/1.4 var(--ui-font);
 }
 
 .diagram-preview {
@@ -117,12 +119,6 @@ body {
     z-index: 10;
     width: max-content;
     max-width: calc(100% - 32px);
-    opacity: 0.85;
-    transition: opacity .2s ease;
-}
-
-.diagram-toolbar-floating:hover {
-    opacity: 1;
 }
 
 .diagram-toolbar-container {
@@ -655,22 +651,15 @@ svg
     justify-content: center;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
     box-sizing: border-box;
     max-width: 100%;
-    padding: 8px;
-    border: 1px solid var(
-        --vscode-dropdown-border,
-        rgba(148, 163, 184, 0.28)
-    );
-    border-radius: 14px;
-    background: var(
-        --vscode-editorWidget-background,
-        rgba(15, 23, 42, 0.88)
-    );
-    box-shadow:
-        0 8px 24px rgba(0, 0, 0, 0.28);
-    backdrop-filter: blur(14px);
+    padding: 6px 8px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-large);
+    color: var(--ui-surface-foreground);
+    background: var(--ui-surface);
+    box-shadow: var(--ui-shadow);
 }
 
 
@@ -681,193 +670,127 @@ svg
 
 
 .toolbar-select {
-
-    min-width: 142px;
-    height: 34px;
-    padding: 0 32px 0 11px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-family: "JetBrains Mono", monospace;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(
-        --vscode-dropdown-foreground,
-        #e5e7eb
-    );
-    background: var(
-        --vscode-dropdown-background,
-        rgba(15, 23, 42, 0.92)
-    );
-    border: 1px solid var(
-        --vscode-dropdown-border,
-        rgba(148, 163, 184, 0.28)
-    );
-    box-shadow: none;
-    transition:
-        border-color .2s ease,
-        background-color .2s ease,
-        transform .2s ease;
-}
-
-.toolbar-select-compact {
-    min-width: 132px;
+    min-width: 120px;
 }
 
 .toolbar-connection-select {
-    min-width: 116px;
+    min-width: 108px;
 }
 
 .toolbar-scope-select {
-    min-width: 180px;
+    min-width: 160px;
     max-width: 260px;
 }
 
-
-.toolbar-select:hover {
-    background: var(
-        --vscode-list-hoverBackground,
-        rgba(30, 41, 59, 0.92)
-    );
-    border-color:
-        var(
-            --vscode-focusBorder,
-            rgba(96, 165, 250, 0.65)
-        );
-}
-
-
-.toolbar-select:focus {
-    outline: none;
-    border-color:
-        var(
-            --vscode-focusBorder,
-            #60a5fa
-        );
-    box-shadow:
-        0 0 0 3px rgba(96, 165, 250, 0.15);
-}
-
 .toolbar-search {
+    box-sizing: border-box;
     display: flex;
     align-items: center;
-    height: 34px;
-    min-width: 252px;
-    border: 1px solid var(
-        --vscode-input-border,
-        rgba(148, 163, 184, 0.28)
-    );
-    border-radius: 8px;
-    overflow: hidden;
-    color: var(
-        --vscode-input-foreground,
-        #e5e7eb
-    );
-    background: var(
-        --vscode-input-background,
-        rgba(15, 23, 42, 0.92)
-    );
+    height: var(--ui-control-height);
+    min-width: 240px;
+    padding-right: 1px;
+    border: 1px solid var(--ui-field-border);
+    border-radius: var(--ui-radius-small);
+    color: var(--ui-field-foreground);
+    background: var(--ui-field-background);
 }
 
 .toolbar-search:focus-within {
-    border-color: var(
-        --vscode-focusBorder,
-        #60a5fa
-    );
+    border-color: var(--ui-focus);
 }
 
 .toolbar-input {
-    width: 150px;
+    flex: 1;
+    width: 140px;
     min-width: 80px;
     height: 100%;
-    padding: 0 8px;
+    padding: 0 6px;
     border: 0;
     outline: 0;
-    font: 12px "JetBrains Mono", monospace;
+    font: inherit;
     color: inherit;
     background: transparent;
 }
 
 .toolbar-input::placeholder {
-    color: var(
-        --vscode-input-placeholderForeground,
-        #94a3b8
-    );
+    color: var(--vscode-input-placeholderForeground, var(--ui-muted));
 }
 
 .toolbar-counter {
-    min-width: 38px;
-    padding: 0 5px;
+    min-width: 34px;
+    padding: 0 4px;
     text-align: center;
-    font-size: 10px;
-    color: var(
-        --vscode-descriptionForeground,
-        #94a3b8
-    );
+    font-size: 11px;
+    color: var(--ui-muted);
 }
 
 .toolbar-actions {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
 }
 
 .toolbar-separator {
     width: 1px;
-    height: 20px;
-    margin: 0 5px;
-    background: var(--vscode-widget-border, #48505c);
+    height: 16px;
+    margin: 0 4px;
+    background: var(--ui-border);
     flex: 0 0 1px;
 }
 
-.toolbar-button {
+/* Botones de sólo icono: los de las barras de VS Code. */
+.toolbar-button,
+.execution-button,
+.diagram-includes-icon-button {
     box-sizing: border-box;
-    width: 32px;
-    height: 32px;
+    display: inline-grid;
+    flex: 0 0 auto;
+    place-items: center;
+    min-width: var(--ui-control-height);
+    height: var(--ui-control-height);
     padding: 0;
     border: 1px solid transparent;
-    border-radius: 7px;
+    border-radius: var(--ui-radius-small);
     cursor: pointer;
-    font: 15px "JetBrains Mono", monospace;
-    color: var(
-        --vscode-button-secondaryForeground,
-        #e5e7eb
-    );
+    color: var(--vscode-icon-foreground, inherit);
     background: transparent;
+    font: 13px/1 var(--ui-code-font);
 }
 
 .toolbar-search .toolbar-button {
-    width: 28px;
-    height: 100%;
-    border-radius: 0;
+    min-width: 22px;
+    height: 22px;
 }
 
 .toolbar-button:hover:not(:disabled),
-.toolbar-button-active {
-    border-color: var(
-        --vscode-focusBorder,
-        #60a5fa
-    );
-    color: var(
-        --vscode-button-foreground,
-        #ffffff
-    );
+.execution-button:hover:not(:disabled),
+.diagram-includes-icon-button:hover {
+    background: var(--ui-hover);
+    outline: 1px dashed var(--ui-contrast-outline);
+    outline-offset: -1px;
+}
+
+.toolbar-button-active,
+.toolbar-button-active:hover:not(:disabled) {
+    border-color: var(--vscode-inputOption-activeBorder, transparent);
+    color: var(--vscode-inputOption-activeForeground, inherit);
     background: var(
-        --vscode-button-secondaryHoverBackground,
-        rgba(96, 165, 250, 0.22)
+        --vscode-inputOption-activeBackground,
+        var(--ui-hover)
     );
 }
 
-.toolbar-button:focus-visible {
-    outline: 1px solid var(
-        --vscode-focusBorder,
-        #60a5fa
-    );
-    outline-offset: 1px;
+.toolbar-button:focus-visible,
+.execution-button:focus-visible,
+.diagram-includes-icon-button:focus-visible {
+    outline: 1px solid var(--ui-focus);
+    outline-offset: -1px;
 }
 
-.toolbar-button:disabled {
+.toolbar-button:disabled,
+.execution-button:disabled {
     cursor: default;
-    opacity: 0.38;
+    opacity: 0.4;
 }
 
 .diagram-minimap {
@@ -880,17 +803,13 @@ svg
     height: 142px;
     overflow: hidden;
     cursor: crosshair;
-    border: 1px solid var(
-        --vscode-widget-border,
-        rgba(148, 163, 184, 0.42)
-    );
-    border-radius: 10px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-large);
     background: var(
         --diagram-background,
         #020817
     );
-    box-shadow:
-        0 8px 24px rgba(0, 0, 0, 0.3);
+    box-shadow: var(--ui-shadow);
     opacity: 1;
     transition: border-color 150ms ease;
 }
@@ -911,26 +830,16 @@ svg
         calc(100% - 270px - var(--diagram-corner-offset, 0px))
     );
     padding: 7px 10px;
-    border: 1px solid var(
-        --vscode-widget-border,
-        rgba(148, 163, 184, 0.42)
-    );
-    border-radius: 9px;
-    color: var(
-        --vscode-editorWidget-foreground,
-        #e5e7eb
-    );
-    background: var(
-        --vscode-editorWidget-background,
-        rgba(15, 23, 42, 0.92)
-    );
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
-    font-size: 10px;
-    backdrop-filter: blur(12px);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-large);
+    color: var(--ui-surface-foreground);
+    background: var(--ui-surface);
+    box-shadow: var(--ui-shadow);
+    font-size: 12px;
 }
 
 .coverage-summary {
-    font-weight: 650;
+    font-weight: 600;
 }
 
 .coverage-key {
@@ -938,10 +847,7 @@ svg
     align-items: center;
     gap: 4px;
     white-space: nowrap;
-    color: var(
-        --vscode-descriptionForeground,
-        #9ca3af
-    );
+    color: var(--ui-muted);
 }
 
 .coverage-key b {
@@ -969,28 +875,17 @@ svg
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
     box-sizing: border-box;
     width: max-content;
     max-width: calc(100% - 32px);
-    min-height: 44px;
-    padding: 6px 8px 6px 12px;
-    border: 1px solid var(
-        --vscode-widget-border,
-        rgba(148, 163, 184, 0.42)
-    );
-    border-radius: 12px;
-    color: var(
-        --vscode-editorWidget-foreground,
-        #e5e7eb
-    );
-    background: var(
-        --vscode-editorWidget-background,
-        rgba(15, 23, 42, 0.92)
-    );
-    box-shadow:
-        0 8px 24px rgba(0, 0, 0, 0.3);
-    backdrop-filter: blur(14px);
+    min-height: 38px;
+    padding: 5px 8px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-large);
+    color: var(--ui-surface-foreground);
+    background: var(--ui-surface);
+    box-shadow: var(--ui-shadow);
 }
 
 .execution-toolbar-controls {
@@ -998,7 +893,7 @@ svg
     align-items: center;
     justify-content: center;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
     width: 100%;
 }
 
@@ -1007,7 +902,7 @@ svg
     align-items: center;
     gap: 7px;
     white-space: nowrap;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
 }
 
@@ -1062,11 +957,8 @@ svg
     min-width: 94px;
     white-space: nowrap;
     text-align: center;
-    font-size: 10px;
-    color: var(
-        --vscode-descriptionForeground,
-        #94a3b8
-    );
+    font-size: 12px;
+    color: var(--ui-muted);
 }
 
 .execution-flow-description {
@@ -1075,8 +967,8 @@ svg
     max-width: 100%;
     overflow-wrap: anywhere;
     text-align: center;
-    font-size: 11px;
-    color: var(--vscode-descriptionForeground, #94a3b8);
+    font-size: 12px;
+    color: var(--ui-muted);
 }
 
 .diagram-canvas svg .node.clrs-diagram-execution-waiting > :is(rect, polygon, circle, ellipse, path),
@@ -1090,20 +982,7 @@ svg
 .execution-actions {
     display: flex;
     align-items: center;
-    gap: 3px;
-}
-
-.execution-button {
-    box-sizing: border-box;
-    min-width: 29px;
-    height: 29px;
-    padding: 0 5px;
-    border: 1px solid transparent;
-    border-radius: 6px;
-    cursor: pointer;
-    font: 12px "JetBrains Mono", monospace;
-    color: inherit;
-    background: transparent;
+    gap: 2px;
 }
 
 .execution-play-button {
@@ -1119,43 +998,6 @@ svg
         #89d185
     );
     font-size: 15px;
-}
-
-.execution-button:hover:not(:disabled),
-.execution-button:focus-visible {
-    outline: none;
-    border-color: var(
-        --vscode-focusBorder,
-        #60a5fa
-    );
-    background: var(
-        --vscode-toolbar-hoverBackground,
-        rgba(96, 165, 250, 0.18)
-    );
-}
-
-.execution-button:disabled {
-    cursor: default;
-    opacity: 0.35;
-}
-
-.execution-speed {
-    height: 29px;
-    padding: 0 7px;
-    border: 1px solid var(
-        --vscode-dropdown-border,
-        rgba(148, 163, 184, 0.28)
-    );
-    border-radius: 6px;
-    font: 10px "JetBrains Mono", monospace;
-    color: var(
-        --vscode-dropdown-foreground,
-        #e5e7eb
-    );
-    background: var(
-        --vscode-dropdown-background,
-        rgba(15, 23, 42, 0.92)
-    );
 }
 
 .diagram-minimap:hover {
@@ -1207,22 +1049,11 @@ svg
     width: min(390px, calc(100% - 36px));
     max-height: calc(100% - var(--diagram-panels-top) - 94px);
     overflow: hidden;
-    border: 1px solid var(
-        --vscode-widget-border,
-        rgba(148, 163, 184, 0.48)
-    );
-    border-radius: 13px;
-    color: var(
-        --vscode-editorWidget-foreground,
-        #e5e7eb
-    );
-    background: var(
-        --vscode-editorWidget-background,
-        rgba(15, 23, 42, 0.96)
-    );
-    box-shadow:
-        0 18px 48px rgba(0, 0, 0, 0.38);
-    backdrop-filter: blur(16px);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-large);
+    color: var(--ui-surface-foreground);
+    background: var(--ui-surface);
+    box-shadow: var(--ui-shadow);
 }
 
 .diagram-editor-presence
@@ -1291,11 +1122,8 @@ svg
     display: grid;
     gap: 7px;
     padding: 10px;
-    border: 1px solid var(
-        --vscode-widget-border,
-        rgba(148, 163, 184, 0.28)
-    );
-    border-radius: 7px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-small);
     background: var(
         --vscode-textCodeBlock-background,
         rgba(15, 23, 42, 0.72)
@@ -1307,9 +1135,8 @@ svg
         --vscode-descriptionForeground,
         #94a3b8
     );
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
+    font-size: 12px;
+    font-weight: 600;
 }
 
 .diagram-function-preview pre {
@@ -1331,113 +1158,84 @@ svg
         --vscode-descriptionForeground,
         #94a3b8
     );
-    font-size: 9px;
+    font-size: 12px;
     line-height: 1.4;
-}
-
-.toolbar-button-create-function {
-    min-width: 32px;
-}
-
-.toolbar-button-save {
-    font-size: 18px;
-    line-height: 1;
 }
 
 .diagram-insertion-placement {
     display: grid;
-    gap: 3px;
-    padding: 9px 10px;
-    border: 1px solid var(
-        --vscode-widget-border,
-        rgba(148, 163, 184, 0.28)
+    gap: 2px;
+    padding: 6px 10px;
+    border-left: 2px solid var(
+        --vscode-textBlockQuote-border,
+        var(--ui-focus)
     );
-    border-left: 3px solid var(
-        --vscode-focusBorder,
-        #60a5fa
-    );
-    border-radius: 7px;
-    background: color-mix(
-        in srgb,
-        var(
-            --vscode-editorWidget-background,
-            #0f172a
-        ) 88%,
-        var(
-            --vscode-focusBorder,
-            #60a5fa
-        )
+    background: var(
+        --vscode-textBlockQuote-background,
+        transparent
     );
 }
 
 .diagram-insertion-placement span,
 .diagram-insertion-placement small {
-    color: var(
-        --vscode-descriptionForeground,
-        #94a3b8
-    );
-    font-size: 9px;
+    color: var(--ui-muted);
+    font-size: 12px;
 }
 
-.diagram-insertion-placement span {
-    font-weight: 700;
-    letter-spacing: 0.1em;
-}
 
 .diagram-insertion-placement strong {
-    font-size: 11px;
+    font-size: 13px;
+    font-weight: 600;
 }
 
 .diagram-insertion-figures {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    gap: 4px;
 }
 
 .diagram-insertion-figure {
     display: grid;
-    grid-template-columns: 30px minmax(0, 1fr);
+    grid-template-columns: 28px minmax(0, 1fr);
     align-items: center;
     gap: 8px;
     min-width: 0;
-    min-height: 48px;
-    padding: 7px 8px;
-    border: 1px solid var(
-        --vscode-input-border,
-        rgba(148, 163, 184, 0.3)
-    );
-    border-radius: 8px;
+    min-height: 42px;
+    padding: 4px 8px;
+    border: 1px solid var(--ui-select-border);
+    border-radius: var(--ui-radius-small);
     cursor: pointer;
-    color: var(
-        --vscode-foreground,
-        #e5e7eb
-    );
-    background: color-mix(
-        in srgb,
-        var(
-            --vscode-editorWidget-background,
-            #0f172a
-        ) 78%,
-        var(
-            --vscode-editor-background,
-            #020817
-        )
-    );
+    color: var(--ui-select-foreground);
+    background: var(--ui-select-background);
+    font: inherit;
     text-align: left;
 }
 
-.diagram-insertion-figure:hover:not(:disabled),
-.diagram-insertion-figure:focus-visible,
-.diagram-insertion-figure-selected {
-    outline: none;
-    border-color: var(
-        --vscode-focusBorder,
-        #60a5fa
+.diagram-insertion-figure:hover:not(:disabled) {
+    background: var(
+        --vscode-list-hoverBackground,
+        rgba(128, 128, 128, 0.15)
+    );
+    outline: 1px dashed var(--ui-contrast-outline);
+    outline-offset: -1px;
+}
+
+.diagram-insertion-figure-selected,
+.diagram-insertion-figure-selected:hover:not(:disabled) {
+    border-color: var(--ui-focus);
+    color: var(
+        --vscode-list-activeSelectionForeground,
+        inherit
     );
     background: var(
         --vscode-list-activeSelectionBackground,
-        rgba(37, 99, 235, 0.28)
+        rgba(128, 128, 128, 0.3)
     );
+}
+
+.diagram-insertion-figure:focus-visible {
+    outline: 1px solid var(--ui-focus);
+    outline-offset: -1px;
 }
 
 .diagram-insertion-figure:disabled {
@@ -1450,10 +1248,7 @@ svg
     place-items: center;
     width: 28px;
     height: 28px;
-    color: var(
-        --vscode-symbolIcon-keywordForeground,
-        #60a5fa
-    );
+    color: inherit;
     font: 19px/1 var(
         --vscode-editor-font-family,
         monospace
@@ -1469,50 +1264,30 @@ svg
 }
 
 .diagram-insertion-figure strong {
-    font: 10px/1.35 var(
-        --vscode-editor-font-family,
-        monospace
-    );
+    font: 600 12px/1.35 var(--ui-font);
 }
 
 .diagram-insertion-figure small {
-    margin-top: 2px;
-    color: var(
-        --vscode-descriptionForeground,
-        #94a3b8
-    );
-    font: 9px/1.35 var(
-        --vscode-editor-font-family,
-        monospace
-    );
+    margin-top: 1px;
+    opacity: 0.8;
+    font: 12px/1.35 var(--ui-font);
 }
 
 .diagram-insertion-fields-separator {
-    padding-top: 2px;
-    border-top: 1px solid var(
-        --vscode-widget-border,
-        rgba(148, 163, 184, 0.28)
-    );
-    color: var(
-        --vscode-descriptionForeground,
-        #94a3b8
-    );
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    padding-top: 10px;
+    border-top: 1px solid var(--ui-border);
+    color: var(--ui-heading);
+    font-size: 13px;
+    font-weight: 600;
 }
 
 .diagram-node-editor-header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 14px 14px 12px;
-    border-bottom: 1px solid var(
-        --vscode-widget-border,
-        rgba(148, 163, 184, 0.28)
-    );
+    padding: 10px 12px 10px 16px;
+    border-bottom: 1px solid var(--ui-border);
 }
 
 .diagram-node-editor-heading {
@@ -1521,21 +1296,17 @@ svg
 
 .diagram-node-editor-eyebrow {
     display: block;
-    margin-bottom: 4px;
-    color: var(
-        --vscode-descriptionForeground,
-        #94a3b8
-    );
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
+    color: var(--ui-muted);
+    font-size: 12px;
 }
 
 .diagram-node-editor-heading h2 {
     margin: 0;
     overflow-wrap: anywhere;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.35;
+    color: var(--ui-heading);
+    font-weight: 600;
 }
 
 .diagram-node-editor-header-actions {
@@ -1546,43 +1317,34 @@ svg
 
 .diagram-node-editor-action {
     box-sizing: border-box;
-    min-height: 27px;
-    padding: 0 8px;
+    min-height: 24px;
+    padding: 2px 8px;
     border: 1px solid transparent;
-    border-radius: 6px;
+    border-radius: var(--ui-radius-small);
     cursor: pointer;
     color: inherit;
     background: transparent;
-    font: 10px var(
-        --vscode-editor-font-family,
-        monospace
-    );
+    font: 12px/16px var(--ui-font);
 }
 
-.diagram-node-editor-action:hover:not(:disabled),
+.diagram-node-editor-action:hover:not(:disabled) {
+    background: var(--ui-hover);
+    outline: 1px dashed var(--ui-contrast-outline);
+    outline-offset: -1px;
+}
+
 .diagram-node-editor-action:focus-visible {
-    outline: none;
-    border-color: var(
-        --vscode-focusBorder,
-        #60a5fa
-    );
-    background: var(
-        --vscode-toolbar-hoverBackground,
-        rgba(96, 165, 250, 0.16)
-    );
+    outline: 1px solid var(--ui-focus);
+    outline-offset: -1px;
 }
 
 .diagram-node-editor-action-danger {
-    color: var(
-        --vscode-errorForeground,
-        #f87171
-    );
+    color: var(--vscode-errorForeground, #f48771);
 }
 
-.diagram-node-editor-action:disabled,
-.diagram-node-editor-button:disabled {
-    cursor: not-allowed;
-    opacity: 0.42;
+.diagram-node-editor-action:disabled {
+    cursor: default;
+    opacity: 0.4;
 }
 
 .diagram-node-editor-form {
@@ -1594,107 +1356,107 @@ svg
 
 .diagram-node-editor-fields {
     display: grid;
-    gap: 12px;
+    gap: 4px;
     overflow: auto;
-    padding: 14px;
+    padding: 8px;
     scrollbar-color:
         var(--vscode-scrollbarSlider-background)
         transparent;
     scrollbar-width: thin;
 }
 
+/* Cada campo es una fila de configuración: título, control y resalte. */
 .diagram-node-editor-field {
     display: grid;
-    gap: 6px;
-    color: var(
-        --vscode-descriptionForeground,
-        #94a3b8
-    );
-    font-size: 10px;
+    gap: 5px;
+    padding: 6px 8px 8px;
+    border-radius: var(--ui-radius-small);
+    color: var(--ui-heading);
+    font-size: 13px;
     font-weight: 600;
+}
+
+.diagram-node-editor-field:hover {
+    background: var(
+        --vscode-settings-rowHoverBackground,
+        transparent
+    );
+}
+
+.diagram-node-editor-field:focus-within {
+    background: var(
+        --vscode-settings-focusedRowBackground,
+        transparent
+    );
+}
+
+.diagram-node-editor-fields
+    > :is(
+        .diagram-insertion-placement,
+        .diagram-insertion-figures,
+        .diagram-insertion-fields-separator
+    ) {
+    margin: 4px 8px;
 }
 
 .diagram-node-editor-required {
     margin-left: 3px;
-    color: var(
-        --vscode-errorForeground,
-        #f87171
-    );
+    color: var(--vscode-errorForeground, #f48771);
 }
 
+/* El contenido es código CLRS: conserva la fuente del editor. */
 .diagram-node-editor-field input,
 .diagram-node-editor-field textarea {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    padding: 8px 9px;
-    border: 1px solid var(
-        --vscode-input-border,
-        rgba(148, 163, 184, 0.38)
-    );
-    border-radius: 7px;
+    min-height: var(--ui-control-height);
+    padding: 3px 6px;
+    border: 1px solid var(--ui-field-border);
+    border-radius: var(--ui-radius-small);
     outline: none;
-    color: var(
-        --vscode-input-foreground,
-        #e5e7eb
-    );
-    background: var(
-        --vscode-input-background,
-        rgba(2, 8, 23, 0.72)
-    );
-    font: 11px/1.45 var(
-        --vscode-editor-font-family,
-        monospace
-    );
+    color: var(--ui-field-foreground);
+    background: var(--ui-field-background);
+    font: 13px/18px var(--ui-code-font);
 }
 
 .diagram-node-editor-field textarea {
-    min-height: 64px;
+    min-height: 62px;
     resize: vertical;
+}
+
+.diagram-node-editor-field :is(input, textarea)::placeholder {
+    color: var(--vscode-input-placeholderForeground, var(--ui-muted));
 }
 
 .diagram-node-editor-field input:focus,
 .diagram-node-editor-field textarea:focus {
-    border-color: var(
-        --vscode-focusBorder,
-        #60a5fa
-    );
-    box-shadow:
-        0 0 0 1px var(
-            --vscode-focusBorder,
-            #60a5fa
-        );
+    border-color: var(--ui-focus);
 }
 
 .diagram-node-editor-validation {
     margin: 0;
-    padding: 0 14px 10px;
+    padding: 0 16px 10px;
     color: var(
         --vscode-errorForeground,
         #f87171
     );
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .diagram-node-editor-status {
     margin: 0;
-    padding: 0 14px 10px;
-    color: var(
-        --vscode-descriptionForeground,
-        #94a3b8
-    );
-    font-size: 10px;
+    padding: 0 16px 10px;
+    color: var(--ui-muted);
+    font-size: 12px;
 }
 
 /* Orientación sobre la función que se llama; no impide aceptar. */
 .diagram-call-hint {
     margin: 0;
-    padding: 0 14px 10px;
-    color: var(
-        --vscode-descriptionForeground,
-        #94a3b8
-    );
-    font-size: 10px;
+    padding: 0 16px 10px;
+    color: var(--ui-muted);
+    font-size: 12px;
     overflow-wrap: anywhere;
 }
 
@@ -1730,64 +1492,10 @@ svg
 
 .diagram-node-editor-footer {
     display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 11px 14px 13px;
-    border-top: 1px solid var(
-        --vscode-widget-border,
-        rgba(148, 163, 184, 0.28)
-    );
-}
-
-.diagram-node-editor-button {
-    box-sizing: border-box;
-    min-width: 94px;
-    min-height: 31px;
-    padding: 0 12px;
-    border: 1px solid transparent;
-    border-radius: 7px;
-    cursor: pointer;
-    font: 10px var(
-        --vscode-editor-font-family,
-        monospace
-    );
-}
-
-.diagram-node-editor-button-secondary {
-    border-color: var(
-        --vscode-button-secondaryBackground,
-        rgba(148, 163, 184, 0.28)
-    );
-    color: var(
-        --vscode-button-secondaryForeground,
-        #e5e7eb
-    );
-    background: var(
-        --vscode-button-secondaryBackground,
-        rgba(148, 163, 184, 0.14)
-    );
-}
-
-.diagram-node-editor-button-primary {
-    color: var(
-        --vscode-button-foreground,
-        #ffffff
-    );
-    background: var(
-        --vscode-button-background,
-        #2563eb
-    );
-}
-
-.diagram-node-editor-button-danger {
-    color: var(
-        --vscode-button-foreground,
-        #ffffff
-    );
-    background: var(
-        --vscode-errorForeground,
-        #dc2626
-    );
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 10px 16px 12px;
+    border-top: 1px solid var(--ui-border);
 }
 
 .diagram-deletion-confirmation {
@@ -1801,7 +1509,7 @@ svg
     display: grid;
     gap: 10px;
     overflow: auto;
-    padding: 16px 14px;
+    padding: 14px 16px;
 }
 
 .diagram-deletion-confirmation-body h3,
@@ -1812,14 +1520,13 @@ svg
 .diagram-deletion-confirmation-body h3 {
     font-size: 13px;
     line-height: 1.4;
+    color: var(--ui-heading);
+    font-weight: 600;
 }
 
 .diagram-deletion-confirmation-body p {
-    color: var(
-        --vscode-descriptionForeground,
-        #94a3b8
-    );
-    font-size: 10px;
+    color: var(--ui-muted);
+    font-size: 12px;
     line-height: 1.55;
 }
 
@@ -1832,14 +1539,13 @@ svg
             58%,
         transparent
     );
-    border-radius: 999px;
+    border-radius: var(--ui-radius-small);
     color: var(
         --vscode-errorForeground,
         #f87171
     );
-    font-size: 8px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
+    font-size: 11px;
+    font-weight: 600;
 }
 
 .diagram-deletion-location {
@@ -1866,16 +1572,6 @@ svg
 .diagram-deletion-confirmation-body
     .diagram-node-editor-validation {
     padding: 0;
-}
-
-.diagram-node-editor-button:hover:not(:disabled),
-.diagram-node-editor-button:focus-visible {
-    outline: 1px solid var(
-        --vscode-focusBorder,
-        #60a5fa
-    );
-    outline-offset: 1px;
-    filter: brightness(1.08);
 }
 
 /* Lateral izquierdo: ruta de archivos y, debajo, los archivos incluidos. */
@@ -1916,20 +1612,11 @@ svg
     max-width: 100%;
     min-height: 22px;
     padding: 0 4px;
-    border: 1px solid var(
-        --vscode-widget-border,
-        rgba(148, 163, 184, 0.42)
-    );
-    border-radius: 7px;
-    color: var(
-        --vscode-editorWidget-foreground,
-        #e5e7eb
-    );
-    background: var(
-        --vscode-editorWidget-background,
-        rgba(15, 23, 42, 0.92)
-    );
-    font-size: 11px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-small);
+    color: var(--ui-surface-foreground);
+    background: var(--ui-surface);
+    font-size: 12px;
     line-height: 20px;
 }
 
@@ -1997,26 +1684,24 @@ svg
     width: var(--diagram-includes-width);
     min-height: 0;
     overflow: hidden;
-    border: 1px solid var(
-        --vscode-widget-border,
-        rgba(148, 163, 184, 0.48)
-    );
-    border-radius: 13px;
-    color: var(
-        --vscode-editorWidget-foreground,
-        #e5e7eb
-    );
-    background: var(
-        --vscode-editorWidget-background,
-        rgba(15, 23, 42, 0.96)
-    );
-    box-shadow:
-        0 18px 48px rgba(0, 0, 0, 0.38);
-    backdrop-filter: blur(16px);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-large);
+    color: var(--ui-surface-foreground);
+    background: var(--ui-surface);
+    box-shadow: var(--ui-shadow);
     transform-origin: bottom left;
     animation:
         diagram-editor-appear 160ms
         cubic-bezier(0.2, 0.75, 0.3, 1)
+        both;
+}
+
+/* Mientras dura la salida ya no responde: la pastilla la reemplaza. */
+.diagram-files-dock > .diagram-includes-panel-closing {
+    pointer-events: none;
+    animation:
+        diagram-editor-disappear 130ms
+        cubic-bezier(0.4, 0, 1, 1)
         both;
 }
 
@@ -2025,60 +1710,24 @@ svg
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 9px 10px 9px 14px;
-    border-bottom: 1px solid var(
-        --vscode-widget-border,
-        rgba(148, 163, 184, 0.28)
-    );
+    padding: 7px 8px 7px 14px;
+    border-bottom: 1px solid var(--ui-border);
 }
 
 .diagram-includes-header h2 {
     margin: 0;
     font-size: 13px;
     line-height: 1.35;
-}
-
-.diagram-includes-icon-button {
-    box-sizing: border-box;
-    display: grid;
-    flex: 0 0 auto;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: 6px;
-    cursor: pointer;
-    color: inherit;
-    background: transparent;
-    font: 18px/1 var(
-        --vscode-editor-font-family,
-        monospace
-    );
-}
-
-.diagram-includes-icon-button:hover,
-.diagram-includes-icon-button:focus-visible {
-    outline: none;
-    border-color: var(
-        --vscode-focusBorder,
-        #60a5fa
-    );
-    background: var(
-        --vscode-toolbar-hoverBackground,
-        rgba(96, 165, 250, 0.16)
-    );
+    color: var(--ui-heading);
+    font-weight: 600;
 }
 
 .diagram-includes-empty {
     flex: 1;
     margin: 0;
     padding: 14px;
-    color: var(
-        --vscode-descriptionForeground,
-        #94a3b8
-    );
-    font-size: 11px;
+    color: var(--ui-muted);
+    font-size: 13px;
     line-height: 1.5;
 }
 
@@ -2087,7 +1736,7 @@ svg
     min-height: 0;
     overflow: auto;
     margin: 0;
-    padding: 6px;
+    padding: 4px;
     list-style: none;
     scrollbar-color:
         var(--vscode-scrollbarSlider-background)
@@ -2099,8 +1748,8 @@ svg
     display: flex;
     align-items: center;
     gap: 2px;
-    padding-right: 4px;
-    border-radius: 7px;
+    padding-right: 2px;
+    border-radius: var(--ui-radius-small);
 }
 
 .diagram-include:hover,
@@ -2114,18 +1763,15 @@ svg
 .diagram-include-open {
     display: grid;
     flex: 1;
-    gap: 2px;
+    gap: 0;
     min-width: 0;
-    padding: 7px 8px;
+    padding: 4px 9px;
     border: 1px solid transparent;
-    border-radius: 7px;
+    border-radius: var(--ui-radius-small);
     cursor: pointer;
     color: inherit;
     background: transparent;
-    font: 12px var(
-        --vscode-editor-font-family,
-        monospace
-    );
+    font: 13px/1.4 var(--ui-font);
     text-align: left;
 }
 
@@ -2144,6 +1790,10 @@ svg
     min-width: 0;
 }
 
+.diagram-include-name strong {
+    font-weight: 600;
+}
+
 .diagram-include-name strong,
 .diagram-include-path {
     overflow: hidden;
@@ -2152,19 +1802,16 @@ svg
 }
 
 .diagram-include-path {
-    color: var(
-        --vscode-descriptionForeground,
-        #94a3b8
-    );
-    font-size: 10px;
+    color: var(--ui-muted);
+    font-size: 12px;
 }
 
 .diagram-include-status {
     flex: 0 0 auto;
-    padding: 1px 5px;
+    padding: 0 5px;
     border: 1px solid currentColor;
-    border-radius: 5px;
-    font-size: 9px;
+    border-radius: var(--ui-radius-small);
+    font-size: 11px;
     line-height: 1.3;
 }
 
@@ -2199,11 +1846,8 @@ svg
 
 .diagram-includes-footer {
     display: flex;
-    padding: 7px 10px 8px;
-    border-top: 1px solid var(
-        --vscode-widget-border,
-        rgba(148, 163, 184, 0.28)
-    );
+    padding: 6px 8px;
+    border-top: 1px solid var(--ui-border);
 }
 
 .diagram-includes-pill {
@@ -2214,28 +1858,18 @@ svg
     /* En la esquina inferior del panel que reemplaza. */
     margin-top: auto;
     max-width: var(--diagram-includes-pill-width);
-    height: 28px;
-    padding: 0 12px;
-    border: 1px solid var(
-        --vscode-widget-border,
-        rgba(148, 163, 184, 0.42)
-    );
-    border-radius: 14px;
+    height: var(--ui-control-height);
+    padding: 0 10px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-small);
     cursor: pointer;
-    color: var(
-        --vscode-editorWidget-foreground,
-        #e5e7eb
-    );
-    background: var(
-        --vscode-editorWidget-background,
-        rgba(15, 23, 42, 0.92)
-    );
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
-    font: 11px var(
-        --vscode-editor-font-family,
-        monospace
-    );
+    color: var(--ui-surface-foreground);
+    background: var(--ui-surface);
+    box-shadow: var(--ui-shadow);
+    font: 12px/1 var(--ui-font);
     white-space: nowrap;
+    animation: diagram-editor-appear 160ms cubic-bezier(0.2, 0.75, 0.3, 1) both;
+    transform-origin: bottom left;
 }
 
 .diagram-includes-pill > span:first-child {
@@ -2243,13 +1877,17 @@ svg
     text-overflow: ellipsis;
 }
 
-.diagram-includes-pill:hover,
+.diagram-includes-pill:hover {
+    background:
+        linear-gradient(var(--ui-hover), var(--ui-hover)),
+        var(--ui-surface);
+    outline: 1px dashed var(--ui-contrast-outline);
+    outline-offset: -1px;
+}
+
 .diagram-includes-pill:focus-visible {
-    outline: none;
-    border-color: var(
-        --vscode-focusBorder,
-        #60a5fa
-    );
+    outline: 1px solid var(--ui-focus);
+    outline-offset: -1px;
 }
 
 .diagram-includes-pill-problem {
@@ -2361,7 +1999,7 @@ svg
         flex-wrap: wrap;
     }
 
-    .diagram-node-editor-button {
+    .diagram-node-editor-footer .ui-button {
         flex: 1 1 120px;
     }
 
@@ -2385,11 +2023,13 @@ svg
         will-change: auto;
     }
 
-    .diagram-includes-panel {
+    .diagram-includes-panel,
+    .diagram-includes-pill {
         animation: none;
     }
 
-    .diagram-editor-presence-closing {
+    .diagram-editor-presence-closing,
+    .diagram-files-dock > .diagram-includes-panel-closing {
         display: none;
     }
 
@@ -2414,25 +2054,25 @@ svg
     max-height: 35vh;
     overflow: auto;
     box-sizing: border-box;
-    padding: 14px 16px;
-    border: 1px solid rgba(248, 113, 113, 0.45);
-    border-radius: 12px;
-    color: #fee2e2;
-    background: rgba(69, 10, 10, 0.92);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-    backdrop-filter: blur(12px);
+    padding: 10px 14px;
+    border: 1px solid var(--vscode-inputValidation-errorBorder, #be1100);
+    border-radius: var(--ui-radius-large);
+    color: var(--vscode-inputValidation-errorForeground, var(--ui-foreground));
+    background: var(--vscode-inputValidation-errorBackground, var(--ui-surface));
+    box-shadow: var(--ui-shadow);
 }
 
 .diagram-diagnostics strong {
     display: block;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
     font-size: 13px;
+    font-weight: 600;
 }
 
 .diagram-diagnostics section + section {
     margin-top: 12px;
     padding-top: 12px;
-    border-top: 1px solid rgba(248, 113, 113, 0.28);
+    border-top: 1px solid var(--vscode-inputValidation-errorBorder, #be1100);
 }
 
 .diagram-diagnostics pre {

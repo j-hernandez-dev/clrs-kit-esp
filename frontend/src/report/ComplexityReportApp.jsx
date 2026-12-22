@@ -14,6 +14,7 @@ import {
     complexityReportBridge
 } from "./ComplexityReportBridge.js";
 import "./report.css";
+import Icon from "../icons/Icon.jsx";
 
 export default function ComplexityReportApp() {
     const [report, setReport] =
@@ -153,6 +154,7 @@ export default function ComplexityReportApp() {
                 </label>
                 <select
                     id="function-selector"
+                    className="ui-select"
                     value={selected?.id ?? ""}
                     onChange={event =>
                         handleSelect(
@@ -179,10 +181,16 @@ export default function ComplexityReportApp() {
                         <button
                             type="button"
                             key={item.id}
+                            title={item.signature}
                             className={
                                 item.id === selected?.id
                                     ? "selected"
                                     : ""
+                            }
+                            aria-current={
+                                item.id === selected?.id
+                                    ? "true"
+                                    : undefined
                             }
                             onClick={() =>
                                 handleSelect(item.id)
@@ -254,6 +262,7 @@ export default function ComplexityReportApp() {
                                 />
                                 <button
                                     type="button"
+                                    className="ui-button ui-button-primary"
                                     onClick={() =>
                                         handleNavigate(
                                             selected.location
@@ -282,6 +291,7 @@ export default function ComplexityReportApp() {
                             selected.evidence.length > 0) && (
                             <details className="report-section context-section">
                                 <summary>
+                                    <Icon name="chevron-right" />
                                     <span>
                                         Supuestos y evidencia
                                     </span>

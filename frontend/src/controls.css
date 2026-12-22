@@ -1,0 +1,242 @@
+/*
+ * Controles comunes a los Webviews: el diagramador y el informe de
+ * complejidad. Siguen al editor de configuración de VS Code y siempre toman
+ * el tema activo del editor. Los respaldos cubren las versiones de VS Code
+ * que no publican alguna variable.
+ */
+:root {
+    --ui-font: var(
+        --vscode-font-family,
+        "Segoe WPC", "Segoe UI", system-ui, sans-serif
+    );
+    --ui-code-font: var(--vscode-editor-font-family, monospace);
+    --ui-control-height: 26px;
+    --ui-radius-small: var(--vscode-cornerRadius-small, 4px);
+    --ui-radius-large: var(--vscode-cornerRadius-large, 8px);
+    --ui-foreground: var(--vscode-foreground, #cccccc);
+    --ui-muted: var(--vscode-descriptionForeground, #9d9d9d);
+    --ui-heading: var(--vscode-settings-headerForeground, var(--ui-foreground));
+    --ui-surface: var(--vscode-editorWidget-background, #202020);
+    --ui-surface-foreground: var(
+        --vscode-editorWidget-foreground,
+        var(--ui-foreground)
+    );
+    --ui-border: var(
+        --vscode-widget-border,
+        var(--vscode-contrastBorder, rgba(128, 128, 128, 0.35))
+    );
+    --ui-focus: var(--vscode-focusBorder, #0078d4);
+    --ui-hover: var(--vscode-toolbar-hoverBackground, transparent);
+    /* Sólo los temas de alto contraste definen este borde. */
+    --ui-contrast-outline: var(--vscode-contrastActiveBorder, transparent);
+    --ui-shadow:
+        0 0 12px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.14));
+    --ui-field-background: var(
+        --vscode-settings-textInputBackground,
+        var(--vscode-input-background, #191a1b)
+    );
+    --ui-field-foreground: var(
+        --vscode-settings-textInputForeground,
+        var(--vscode-input-foreground, var(--ui-foreground))
+    );
+    --ui-field-border: var(
+        --vscode-settings-textInputBorder,
+        var(--vscode-input-border, var(--ui-border))
+    );
+    --ui-select-background: var(
+        --vscode-settings-dropdownBackground,
+        var(--vscode-dropdown-background, #191a1b)
+    );
+    --ui-select-foreground: var(
+        --vscode-settings-dropdownForeground,
+        var(--vscode-dropdown-foreground, var(--ui-foreground))
+    );
+    --ui-select-border: var(
+        --vscode-settings-dropdownBorder,
+        var(--vscode-dropdown-border, var(--ui-border))
+    );
+    /* Estados. Son los colores de gráficas del tema, legibles como texto. */
+    --ui-success: var(--vscode-charts-green, #89d185);
+    --ui-warning: var(--vscode-charts-yellow, #cca700);
+    --ui-info: var(--vscode-charts-blue, #59a4f9);
+    --ui-conditional: var(--vscode-charts-purple, #b180d7);
+    --ui-error: var(--vscode-errorForeground, #f48771);
+}
+
+.clrs-icon {
+    display: block;
+    flex: 0 0 auto;
+}
+
+/* Listas desplegables, como las del editor de configuración. */
+.ui-select {
+    box-sizing: border-box;
+    height: var(--ui-control-height);
+    padding: 2px 6px;
+    border: 1px solid var(--ui-select-border);
+    border-radius: var(--ui-radius-small);
+    cursor: pointer;
+    color: var(--ui-select-foreground);
+    background: var(--ui-select-background);
+    font: inherit;
+}
+
+.ui-select:focus {
+    outline: 1px solid var(--ui-focus);
+    outline-offset: -1px;
+}
+
+/*
+ * Menú propio, con el tema de VS Code también en la lista abierta. Donde el
+ * motor no lo admite queda la lista nativa, con la misma funcionalidad.
+ */
+@supports (appearance: base-select) {
+    .ui-select,
+    .ui-select::picker(select) {
+        appearance: base-select;
+    }
+
+    .ui-select {
+        position: relative;
+        align-items: center;
+        min-height: 0;
+        padding-right: 24px;
+        overflow: hidden;
+        line-height: 20px;
+        white-space: nowrap;
+    }
+
+    .ui-select:hover {
+        background: var(--ui-select-background);
+    }
+
+    /* Sobre el texto, para que un nombre largo no tape la flecha. */
+    .ui-select::picker-icon {
+        content: "";
+        position: absolute;
+        top: 50%;
+        right: 9px;
+        width: 5px;
+        height: 5px;
+        border-right: 1px solid currentColor;
+        border-bottom: 1px solid currentColor;
+        box-shadow: none;
+        transform: translateY(-70%) rotate(45deg);
+    }
+
+    .ui-select::picker(select) {
+        box-sizing: border-box;
+        min-width: anchor-size(width);
+        margin: 2px 0;
+        padding: 4px;
+        border: 1px solid var(
+            --vscode-settings-dropdownListBorder,
+            var(--ui-border)
+        );
+        border-radius: var(--ui-radius-large);
+        color: var(--ui-select-foreground);
+        background: var(
+            --vscode-dropdown-listBackground,
+            var(--ui-select-background)
+        );
+        box-shadow: var(--ui-shadow);
+        scrollbar-color:
+            var(--vscode-scrollbarSlider-background)
+            transparent;
+        scrollbar-width: thin;
+    }
+
+    .ui-select option {
+        min-height: 22px;
+        padding: 0 8px;
+        border-radius: var(--ui-radius-small);
+        font: 13px/22px var(--ui-font);
+    }
+
+    .ui-select option::checkmark {
+        display: none;
+    }
+
+    .ui-select option:checked {
+        color: var(
+            --vscode-list-activeSelectionForeground,
+            inherit
+        );
+        background: var(
+            --vscode-list-activeSelectionBackground,
+            rgba(128, 128, 128, 0.3)
+        );
+    }
+
+    .ui-select option:not(:checked):is(:hover, :focus) {
+        color: var(--vscode-list-hoverForeground, inherit);
+        background: var(
+            --vscode-list-hoverBackground,
+            rgba(128, 128, 128, 0.15)
+        );
+    }
+
+    .ui-select option:focus-visible {
+        outline: 1px solid var(--ui-focus);
+        outline-offset: -1px;
+    }
+}
+
+.ui-button {
+    box-sizing: border-box;
+    min-height: var(--ui-control-height);
+    padding: 4px 12px;
+    border: 1px solid var(--vscode-button-border, transparent);
+    border-radius: var(--ui-radius-small);
+    cursor: pointer;
+    font: 12px/16px var(--ui-font);
+}
+
+.ui-button-secondary {
+    border-color: var(
+        --vscode-button-secondaryBorder,
+        var(--vscode-button-border, transparent)
+    );
+    color: var(--vscode-button-secondaryForeground, var(--ui-foreground));
+    background: var(
+        --vscode-button-secondaryBackground,
+        rgba(128, 128, 128, 0.2)
+    );
+}
+
+.ui-button-primary {
+    color: var(--vscode-button-foreground, #ffffff);
+    background: var(--vscode-button-background, #0078d4);
+}
+
+.ui-button-danger {
+    border-color: var(--vscode-inputValidation-errorBorder, #be1100);
+    color: var(--vscode-inputValidation-errorForeground, var(--ui-foreground));
+    background: var(--vscode-inputValidation-errorBackground, var(--ui-surface));
+}
+
+.ui-button:hover:not(:disabled) {
+    outline: 1px dashed var(--ui-contrast-outline);
+    outline-offset: 1px;
+}
+
+.ui-button-secondary:hover:not(:disabled) {
+    background: var(
+        --vscode-button-secondaryHoverBackground,
+        rgba(128, 128, 128, 0.3)
+    );
+}
+
+.ui-button-primary:hover:not(:disabled) {
+    background: var(--vscode-button-hoverBackground, #026ec1);
+}
+
+.ui-button:focus-visible {
+    outline: 1px solid var(--ui-focus);
+    outline-offset: 2px;
+}
+
+.ui-button:disabled {
+    cursor: default;
+    opacity: 0.4;
+}

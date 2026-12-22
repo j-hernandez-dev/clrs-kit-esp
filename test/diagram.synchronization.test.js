@@ -712,7 +712,7 @@ test("anima sutilmente los editores y respeta movimiento reducido", () => {
     );
     const presence = readFileSync(
         new URL(
-            "../frontend/src/preview/DiagramEditorPresence.jsx",
+            "../frontend/src/hooks/useExitPresence.js",
             import.meta.url
         ),
         "utf8"
@@ -729,6 +729,14 @@ test("anima sutilmente los editores y respeta movimiento reducido", () => {
     assert.match(
         css,
         /prefers-reduced-motion:[\s\S]*?diagram-editor-presence-closing[\s\S]*?display:\s*none;/u
+    );
+    assert.match(
+        css,
+        /\.diagram-includes-panel-closing \{[^}]*pointer-events:\s*none;[^}]*diagram-editor-disappear 130ms/u
+    );
+    assert.match(
+        css,
+        /prefers-reduced-motion:[\s\S]*?\.diagram-includes-panel-closing \{\s*display:\s*none;/u
     );
     assert.match(
         presence,
@@ -1183,7 +1191,7 @@ test("expone la ejecución directa junto al estado con un icono distinto de la r
     );
     assert.match(
         previewToolbar,
-        /aria-label="Exportar diagrama de flujo"[\s\S]*?⤒/u
+        /aria-label="Exportar diagrama de flujo"[\s\S]*?<Icon name="export" \/>/u
     );
 });
 

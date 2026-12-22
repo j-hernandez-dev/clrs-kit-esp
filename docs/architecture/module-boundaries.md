@@ -9,6 +9,7 @@ el código del repositorio; no son una API pública del paquete npm o del VSIX.
 | Capacidad | Compartida con el navegador (`src/api/shared/`) | Sólo Extension Host (`src/api/host/`) |
 |---|---|---|
 | Composición | `application.js`: validación de puertos y resultados. | — |
+| Iconos | `icons.js`: figuras del banco de iconos, generadas desde `resources/icons/source`. | — |
 | Lenguaje | `language.js`, `syntax.js`, `diagnostics.js`: parseo, literales, AST y errores. | `language.js`: análisis documental, diagnósticos, inteligencia, navegación, formato y correcciones. |
 | Biblioteca estándar | `standard-library.js`: catálogo declarativo de CLI y GUI. | Las implementaciones pertenecen a ejecución; no se reexportan a través del catálogo. |
 | Complejidad | El navegador recibe el informe por el bridge y lo presenta. | `analysis.js`: análisis de costo y construcción del informe. |

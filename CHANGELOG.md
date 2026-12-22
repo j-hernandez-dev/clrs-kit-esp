@@ -38,6 +38,9 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - The debugger steps into included files and accepts breakpoints in them. Test suites run the whole program. Test coverage measures only the file named by the suite.
 - The complexity analyzer uses the real cost of included functions. The report lists the functions of every file and names the file of each one. Inline costs cover only the open file.
 - The flow diagram has an **Archivos incluidos** panel to add, remove and open included files, and a trail of file names to go back. It draws only the open file: calls to included functions are ordinary, editable nodes, and the call form suggests the functions of included files. During playback, steps in other files are counted and shown as `Ejecutando util.clrs` while the call stays highlighted.
+- The menus and controls of the flow diagram now follow the style of the VS Code settings editor, in light, dark and high-contrast themes. Its toolbar uses SVG icons in the style of Codicons for saving, exporting, creating a subprocess, centering, fitting the flow and toggling the minimap.
+- The complexity report follows the same style and takes every color from the active VS Code theme. Its status colors and growth curves used to be fixed and were hard to read in light themes.
+- Hiding the **Archivos incluidos** panel now has a short exit transition, like the one it already had when shown. It is disabled when the system asks for reduced motion.
 - **Generar código JavaScript** produces a single JavaScript file for the whole program, with no absolute paths in it.
 
 ## [2.2.0] - 2026-12-19

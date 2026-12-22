@@ -7,6 +7,7 @@ import {
 import {
     CONNECTION_STYLES
 } from "../config/ConnectionStyles.js";
+import Icon from "../icons/Icon.jsx";
 
 export default function PreviewToolbar({
     theme,
@@ -90,7 +91,7 @@ export default function PreviewToolbar({
     return (
         <div className="diagram-toolbar">
             <select
-                className="toolbar-select"
+                className="ui-select toolbar-select"
                 value={theme}
                 aria-label="Tema del diagrama"
                 title="Tema del diagrama"
@@ -111,7 +112,7 @@ export default function PreviewToolbar({
             </select>
 
             <select
-                className="toolbar-select toolbar-select-compact"
+                className="ui-select toolbar-select"
                 value={direction}
                 aria-label="Dirección del diagrama"
                 title="Dirección del diagrama"
@@ -132,7 +133,7 @@ export default function PreviewToolbar({
             </select>
 
             <select
-                className="toolbar-select toolbar-connection-select"
+                className="ui-select toolbar-select toolbar-connection-select"
                 value={connectionStyle}
                 aria-label="Estilo de conexiones"
                 title="Estilo de conexiones"
@@ -153,7 +154,7 @@ export default function PreviewToolbar({
             </select>
 
             <select
-                className="toolbar-select toolbar-scope-select"
+                className="ui-select toolbar-select toolbar-scope-select"
                 value={scopeId}
                 aria-label="Flujo visible"
                 title="Mostrar el diagrama completo o aislar un flujo"
@@ -205,7 +206,7 @@ export default function PreviewToolbar({
                     title="Coincidencia anterior (Mayús+Enter)"
                     onClick={onPreviousResult}
                 >
-                    ↑
+                    <Icon name="arrow-up" />
                 </button>
                 <button
                     className="toolbar-button"
@@ -217,13 +218,13 @@ export default function PreviewToolbar({
                     title="Coincidencia siguiente (Enter)"
                     onClick={onNextResult}
                 >
-                    ↓
+                    <Icon name="arrow-down" />
                 </button>
             </div>
 
             <div className="toolbar-actions">
                 <button
-                    className="toolbar-button toolbar-button-save"
+                    className="toolbar-button"
                     type="button"
                     disabled={
                         editPending ||
@@ -233,21 +234,21 @@ export default function PreviewToolbar({
                     title="Guardar los cambios del archivo CLRS enlazado"
                     onClick={onSaveDocument}
                 >
-                    ⭳
+                    <Icon name="save" />
                 </button>
                 <button
-                    className="toolbar-button toolbar-button-export"
+                    className="toolbar-button"
                     type="button"
                     disabled={!onExportDiagram}
                     aria-label="Exportar diagrama de flujo"
                     title="Exportar diagrama de flujo"
                     onClick={onExportDiagram}
                 >
-                ⤒
+                    <Icon name="export" />
                 </button>
                 <span className="toolbar-separator" aria-hidden="true" />
                 <button
-                    className="toolbar-button toolbar-button-create-function"
+                    className="toolbar-button"
                     type="button"
                     disabled={
                         editPending ||
@@ -262,7 +263,7 @@ export default function PreviewToolbar({
                     }
                     onClick={onCreateFunction}
                 >
-                    ƒ
+                    <Icon name="create-subprocess" />
                 </button>
                 <button
                     className="toolbar-button"
@@ -272,7 +273,7 @@ export default function PreviewToolbar({
                     title="Centrar y ajustar el nodo activo"
                     onClick={onFitSelection}
                 >
-                    ◎
+                    <Icon name="center-node" />
                 </button>
                 <button
                     className="toolbar-button"
@@ -281,7 +282,7 @@ export default function PreviewToolbar({
                     title="Ajustar el flujo visible"
                     onClick={onFitAll}
                 >
-                    ⛶
+                    <Icon name="fit-view" />
                 </button>
                 <button
                     className={
@@ -296,7 +297,11 @@ export default function PreviewToolbar({
                     title="Mostrar u ocultar minimapa"
                     onClick={onToggleMinimap}
                 >
-                    ▣
+                    <Icon
+                        name={showMinimap
+                            ? "minimap-filled"
+                            : "minimap"}
+                    />
                 </button>
             </div>
         </div>

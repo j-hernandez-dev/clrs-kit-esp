@@ -1,3 +1,5 @@
+import Icon from "../icons/Icon.jsx";
+
 export default function CallGraph({
     graph,
     onNavigate
@@ -19,6 +21,7 @@ export default function CallGraph({
     return (
         <details className="report-section">
             <summary>
+                <Icon name="chevron-right" />
                 <span>Grafo de llamadas</span>
                 <small>
                     Relaciones directas
@@ -70,8 +73,8 @@ function GraphNode({ node, onNavigate }) {
         <button
             className={
                 node.current
-                    ? "call-node current"
-                    : "call-node"
+                    ? "ui-button ui-button-secondary call-node current"
+                    : "ui-button ui-button-secondary call-node"
             }
             type="button"
             onClick={() =>

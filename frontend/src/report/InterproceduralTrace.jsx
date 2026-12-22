@@ -1,4 +1,5 @@
 import Formula from "./Formula.jsx";
+import Icon from "../icons/Icon.jsx";
 
 export default function InterproceduralTrace({
     trace,
@@ -14,6 +15,7 @@ export default function InterproceduralTrace({
             open
         >
             <summary>
+                <Icon name="chevron-right" />
                 <span>{trace.title}</span>
                 <small>
                     {countCalls(trace.traces)} llamadas

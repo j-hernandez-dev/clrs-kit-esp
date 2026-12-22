@@ -4,6 +4,7 @@ import React, {
 } from "react";
 import ReactDOM from "react-dom/client";
 
+import "./controls.css";
 import "./style.css";
 
 const webviewMode =

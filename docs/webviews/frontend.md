@@ -11,6 +11,8 @@
 
 Las aplicaciones se cargan de forma diferida. Vite produce un único `frontend/dist/index.html` y chunks separados para `DiagramRoot` y `ComplexityReportApp`. Mermaid sólo entra al solicitar el diagramador; KaTeX y su CSS se importan mediante `useKaTeXHtml` cuando una fórmula necesita renderizado.
 
+Las dos vistas comparten [`controls.css`](../../frontend/src/controls.css): las variables `--ui-*` (medidas, tipografía y colores tomados del tema activo de VS Code) y los controles `ui-select` y `ui-button`, con el estilo de su editor de configuración. Una vista nueva debe partir de ahí y no fijar colores propios. Los iconos salen del [banco de iconos](../development/change-guides.md#añadir-o-usar-un-icono).
+
 El [adaptador común](../../extension/adapters/VSCodeWebviewPanel.js) crea un canal aislado por panel. `loadWebviewHtml`:
 
 1. lee el build;

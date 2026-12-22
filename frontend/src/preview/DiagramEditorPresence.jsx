@@ -1,10 +1,6 @@
-import {
-    useEffect,
-    useRef,
-    useState
-} from "react";
+import { useRef } from "react";
 
-const EXIT_DURATION_MS = 130;
+import { useExitPresence } from "../hooks/useExitPresence.js";
 
 /**
  * Conserva brevemente el último editor al cerrarse para que la salida
@@ -14,43 +10,17 @@ const EXIT_DURATION_MS = 130;
 export default function DiagramEditorPresence({
     children
 }) {
-    const present = children != null;
+    const present = children != null &&
+        children !== false;
     const lastChildRef = useRef(children);
-    const [mounted, setMounted] = useState(
-        present
-    );
-    const [closing, setClosing] = useState(false);
+    const { mounted, closing } =
+        useExitPresence(present);
 
     if (present) {
         lastChildRef.current = children;
     }
 
-    useEffect(() => {
-        if (present) {
-            setMounted(true);
-            setClosing(false);
-            return undefined;
-        }
-
-        if (!mounted) {
-            return undefined;
-        }
-
-        setClosing(true);
-        const timeout = globalThis.setTimeout(
-            () => {
-                setMounted(false);
-                setClosing(false);
-                lastChildRef.current = null;
-            },
-            EXIT_DURATION_MS
-        );
-
-        return () =>
-            globalThis.clearTimeout(timeout);
-    }, [present, mounted]);
-
-    if (!present && !mounted) {
+    if (!mounted) {
         return null;
     }
 
@@ -63,9 +33,7 @@ export default function DiagramEditorPresence({
                     : "")
             }
         >
-            {present
-                ? children
-                : lastChildRef.current}
+            {lastChildRef.current}
         </div>
     );
 }

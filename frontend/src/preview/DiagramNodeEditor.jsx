@@ -145,8 +145,8 @@ export default function DiagramNodeEditor({
                 <div className="diagram-node-editor-heading">
                     <span className="diagram-node-editor-eyebrow">
                         {draft.readOnly
-                            ? "CONSULTAR FIGURA"
-                            : "EDITAR FIGURA"}
+                            ? "Consultar figura"
+                            : "Editar figura"}
                     </span>
                     <h2 id="diagram-node-editor-title">
                         {draft.title}
@@ -195,7 +195,7 @@ export default function DiagramNodeEditor({
                 <div className="diagram-deletion-confirmation">
                     <div className="diagram-deletion-confirmation-body">
                         <span className="diagram-deletion-impact">
-                            ACCIÓN DESTRUCTIVA
+                            Acción destructiva
                         </span>
                         <h3>
                             {deletionPreview.title}
@@ -234,7 +234,7 @@ export default function DiagramNodeEditor({
                     <footer className="diagram-node-editor-footer">
                         <button
                             type="button"
-                            className="diagram-node-editor-button diagram-node-editor-button-secondary"
+                            className="ui-button ui-button-secondary"
                             onClick={() =>
                                 setConfirmingDelete(false)
                             }
@@ -244,7 +244,7 @@ export default function DiagramNodeEditor({
                         </button>
                         <button
                             type="button"
-                            className="diagram-node-editor-button diagram-node-editor-button-danger"
+                            className="ui-button ui-button-danger"
                             onClick={handleConfirmDelete}
                             disabled={
                                 !onDelete ||
@@ -420,7 +420,7 @@ export default function DiagramNodeEditor({
                 <footer className="diagram-node-editor-footer">
                     <button
                         type="button"
-                        className="diagram-node-editor-button diagram-node-editor-button-secondary"
+                        className="ui-button ui-button-secondary"
                         onClick={() => onCancel?.()}
                         disabled={operationPending}
                     >
@@ -428,7 +428,7 @@ export default function DiagramNodeEditor({
                     </button>
                     <button
                         type="submit"
-                        className="diagram-node-editor-button diagram-node-editor-button-primary"
+                        className="ui-button ui-button-primary"
                         disabled={
                             draft.readOnly ||
                             !validation.valid ||

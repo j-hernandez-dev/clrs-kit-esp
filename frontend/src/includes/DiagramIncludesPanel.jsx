@@ -6,6 +6,8 @@ import {
     describeIncludeStatus,
     hasIncludeProblems
 } from "./DiagramIncludesModel.js";
+import { useExitPresence } from "../hooks/useExitPresence.js";
+import Icon from "../icons/Icon.jsx";
 
 const TITLE = "Archivos incluidos";
 
@@ -23,6 +25,8 @@ export default function DiagramIncludesPanel({
 }) {
     const toggleRef = useRef(null);
     const restoreFocusRef = useRef(false);
+    // Al ocultarlo, la pastilla espera a que termine de salir.
+    const { mounted, closing } = useExitPresence(open);
     const toggle = next => {
         restoreFocusRef.current = true;
         onOpenChange(next);
@@ -30,13 +34,13 @@ export default function DiagramIncludesPanel({
 
     // El botón usado desaparece: el foco pasa al que deshace la acción.
     useEffect(() => {
-        if (restoreFocusRef.current) {
+        if (restoreFocusRef.current && open === mounted) {
             restoreFocusRef.current = false;
             toggleRef.current?.focus();
         }
-    }, [open]);
+    }, [open, mounted]);
 
-    if (!open) {
+    if (!mounted) {
         const problems = hasIncludeProblems(includes);
 
         return (
@@ -66,7 +70,12 @@ export default function DiagramIncludesPanel({
 
     return (
         <aside
-            className="diagram-includes-panel"
+            className={
+                "diagram-includes-panel" +
+                (closing
+                    ? " diagram-includes-panel-closing"
+                    : "")
+            }
             aria-label={TITLE}
         >
             <header className="diagram-includes-header">
@@ -78,7 +87,7 @@ export default function DiagramIncludesPanel({
                     aria-label="Incluir un archivo"
                     onClick={onAdd}
                 >
-                    +
+                    <Icon name="add" />
                 </button>
             </header>
 
@@ -157,26 +166,8 @@ function DiagramInclude({
                 aria-label={`Quitar ${include.name}`}
                 onClick={() => onRemove(include)}
             >
-                <TrashIcon />
+                <Icon name="trash" />
             </button>
         </li>
-    );
-}
-
-function TrashIcon() {
-    return (
-        <svg
-            viewBox="0 0 16 16"
-            width="14"
-            height="14"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-        >
-            <path d="M2.5 4.5h11M6 4.5V3a.7.7 0 0 1 .7-.7h2.6A.7.7 0 0 1 10 3v1.5M4 4.5l.6 8.4a.9.9 0 0 0 .9.8h5a.9.9 0 0 0 .9-.8l.6-8.4M6.7 7v4M9.3 7v4" />
-        </svg>
     );
 }

@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
-    createAsymptoticGrowthProfile
+    createAsymptoticGrowthProfile,
+    growthColor
 } from "../frontend/src/report/AsymptoticGrowthProfile.js";
 
 test("ordena las familias visuales de verde a naranja", () => {
@@ -16,6 +17,7 @@ test("ordena las familias visuales de verde a naranja", () => {
         "O(2^n)",
         "O(n!)"
     ];
+    const scale = { low: [56, 138, 52], high: [209, 134, 22] };
     const profiles = notations.map(
         createAsymptoticGrowthProfile
     );
@@ -33,11 +35,13 @@ test("ordena las familias visuales de verde a naranja", () => {
     assert.equal(
         new Set(
             profiles.map(profile =>
-                profile.color
+                growthColor(profile.rank, scale)
             )
         ).size,
         profiles.length
     );
+    assert.equal(growthColor(0, scale), "rgba(56, 138, 52, 1)");
+    assert.equal(growthColor(10, scale, 0.12), "rgba(209, 134, 22, 0.12)");
 });
 
 test("genera muestras estables y conserva desconocido sin inventar curva", () => {

@@ -76,7 +76,7 @@ export default function DiagramFunctionEditor({
             <header className="diagram-node-editor-header">
                 <div className="diagram-node-editor-heading">
                     <span className="diagram-node-editor-eyebrow">
-                        CREAR SUBPROCESO
+                        Crear subproceso
                     </span>
                     <h2 id="diagram-function-editor-title">
                         Subproceso · función
@@ -174,7 +174,7 @@ export default function DiagramFunctionEditor({
                 <footer className="diagram-node-editor-footer">
                     <button
                         type="button"
-                        className="diagram-node-editor-button diagram-node-editor-button-secondary"
+                        className="ui-button ui-button-secondary"
                         disabled={pending}
                         onClick={() => onCancel?.()}
                     >
@@ -182,7 +182,7 @@ export default function DiagramFunctionEditor({
                     </button>
                     <button
                         type="submit"
-                        className="diagram-node-editor-button diagram-node-editor-button-primary"
+                        className="ui-button ui-button-primary"
                         disabled={
                             !validation.valid ||
                             pending ||

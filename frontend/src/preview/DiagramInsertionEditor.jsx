@@ -85,7 +85,7 @@ export default function DiagramInsertionEditor({
             <header className="diagram-node-editor-header">
                 <div className="diagram-node-editor-heading">
                     <span className="diagram-node-editor-eyebrow">
-                        INSERTAR FIGURA
+                        Insertar figura
                     </span>
                     <h2 id="diagram-insertion-editor-title">
                         {draft.title}
@@ -100,7 +100,7 @@ export default function DiagramInsertionEditor({
                 <div className="diagram-node-editor-fields">
                     <div className="diagram-insertion-placement">
                         <span>
-                            PUNTO DE INSERCIÓN
+                            Punto de inserción
                         </span>
                         <strong>
                             {draft.placement.branchLabel}
@@ -304,7 +304,7 @@ export default function DiagramInsertionEditor({
                 <footer className="diagram-node-editor-footer">
                     <button
                         type="button"
-                        className="diagram-node-editor-button diagram-node-editor-button-secondary"
+                        className="ui-button ui-button-secondary"
                         onClick={() => onCancel?.()}
                         disabled={operationPending}
                     >
@@ -312,7 +312,7 @@ export default function DiagramInsertionEditor({
                     </button>
                     <button
                         type="submit"
-                        className="diagram-node-editor-button diagram-node-editor-button-primary"
+                        className="ui-button ui-button-primary"
                         disabled={
                             !validation.valid ||
                             !onAccept ||

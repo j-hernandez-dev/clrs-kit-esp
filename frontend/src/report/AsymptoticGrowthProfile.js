@@ -12,17 +12,6 @@ const SAMPLE_SIZES = Object.freeze([
     10
 ]);
 
-const COLOR_START = Object.freeze([
-    73,
-    190,
-    111
-]);
-const COLOR_END = Object.freeze([
-    238,
-    126,
-    55
-]);
-
 export function createAsymptoticGrowthProfile(
     notation
 ) {
@@ -36,13 +25,10 @@ export function createAsymptoticGrowthProfile(
             available: false,
             notation: String(notation ?? "O(?)"),
             family: "unknown",
-            color: growthColor(0),
-            fillColor: growthColor(0, 0.12),
             samples: Object.freeze([])
         });
     }
 
-    const color = growthColor(family.rank);
     const samples = SAMPLE_SIZES.map(size =>
         Object.freeze({
             size,
@@ -57,12 +43,6 @@ export function createAsymptoticGrowthProfile(
         notation: String(notation),
         family: family.id,
         rank: family.rank,
-        color,
-        fillColor:
-            growthColor(
-                family.rank,
-                0.12
-            ),
         samples: Object.freeze(samples)
     });
 }
@@ -297,16 +277,18 @@ function safeGrowthValue(value) {
     );
 }
 
-function growthColor(rank, alpha = 1) {
+/**
+ * Color de la curva: del extremo bajo al alto según el orden. Los extremos
+ * son canales RGB que la gráfica toma del tema activo de VS Code.
+ */
+export function growthColor(rank, { low, high }, alpha = 1) {
     const ratio = Math.min(
         1,
-        Math.max(0, rank / 10)
+        Math.max(0, (rank ?? 0) / 10)
     );
-    const channels = COLOR_START.map(
+    const channels = low.map(
         (start, index) => Math.round(
-            start +
-            (COLOR_END[index] - start) *
-                ratio
+            start + (high[index] - start) * ratio
         )
     );
 
