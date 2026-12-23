@@ -4,12 +4,7 @@ import { fakeGtk } from "./FakeGtk.js";
 import { fakeDialogs } from "./FakeDialogs.js";
 const native = fakeGtk(), dialogs = fakeDialogs();
 Object.assign(native.Gtk, dialogs.Gtk, {
-    getMajorVersion: () => 4, getMinorVersion: () => 10, getMicroVersion: () => 0,
-    Entry: class extends native.Gtk.Box {
-        text = "";
-        getText() { return this.text; }
-        setText(value) { this.text = value; this.emit("changed"); }
-    }
+    getMajorVersion: () => 4, getMinorVersion: () => 10, getMicroVersion: () => 0
 });
 Object.assign(native.binding.default.require("Gio"), dialogs.Gio);
 native.binding.default.getGType = dialogs.gi.getGType;
@@ -19,7 +14,7 @@ const timer = setInterval(() => {
     try {
         const action = JSON.parse(readFileSync(process.env.CLRS_GUI_TEST_ACTION_FILE, "utf8"));
         if (action.sequence <= sequence) { return; }
-        if (action.type === "text") { native.all.find(x => x instanceof native.Gtk.Entry).setText(action.value); }
+        if (action.type === "text") { native.all.find(x => x instanceof native.Gtk.Entry).type(action.value); }
         if (action.type === "dialog") {
             const operation = dialogs.operations.filter(x => !x.completed)[action.index ?? 0];
             operation.complete(action.error ? new Error(action.error) : null, dialogs.file(action.value ?? "/seleccion.clrs"));

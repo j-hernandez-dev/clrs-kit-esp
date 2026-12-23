@@ -6,6 +6,13 @@ import { getGuiRuntimeValidationSource } from "../../standard-library/gui/GuiCon
 import { createGuiBaseRuntime } from "./GuiBaseRuntime.js";
 import { createGuiControlsAdapter } from "./GuiControlsAdapter.js";
 import { createGuiModelsAdapter } from "./GuiModelsAdapter.js";
+import { createGuiCompositesAdapter } from "./GuiCompositesAdapter.js";
+import { createGuiInputComposites } from "./GuiInputComposites.js";
+import { createGuiSectionComposites } from "./GuiSectionComposites.js";
+import { createGuiMenuComposites } from "./GuiMenuComposites.js";
+import { createGuiNavigationComposites } from "./GuiNavigationComposites.js";
+import { createGuiTreeComposites } from "./GuiTreeComposites.js";
+import { createGuiWindowsAdapter } from "./GuiWindowsAdapter.js";
 import { createGuiEventsAdapter } from "./GuiEventsAdapter.js";
 import { createGuiDialogsAdapter } from "./GuiDialogsAdapter.js";
 import { createGuiEventLoop } from "./GuiEventLoop.js";
@@ -13,15 +20,27 @@ import { GuiFunctionName } from "../../standard-library/LibraryNames.js";
 
 /** Una sola implementación, autocontenida tanto en JS temporal como exportado. */
 export function getGuiRuntimeFactorySource() {
-    // El modelo de costo pertenece al análisis/editor, no al programa generado.
-    const runtimeDefinitions = Object.fromEntries(Object.entries(GUI_FUNCTION_DEFINITIONS).map(([name, definition]) => [
-        name, Object.fromEntries(Object.entries(definition).filter(([key]) => key !== "cost" && key !== "costStatus"))
-    ]));
+    // Costos, textos de ayuda y trazabilidad pertenecen al análisis y al editor.
+    const parameters = list => list.map(({ name, domain }) => ({ name, domain }));
+    const project = (entries, projection) => Object.fromEntries(
+        Object.entries(entries).map(([name, entry]) => [name, projection(entry)]));
+    const runtimeDefinitions = project(GUI_FUNCTION_DEFINITIONS, definition => ({
+        kind: definition.kind, componentType: definition.componentType, arity: definition.arity,
+        parameters: parameters(definition.parameters),
+        constraints: definition.constraints.filter(rule => rule.kind === "ordered-range")
+    }));
+    const runtimeComponents = project(GUI_COMPONENTS, component => ({
+        profile: component.profile, children: component.children, anchor: component.anchor, owner: component.owner,
+        properties: project(component.properties, ({ domain, readDomain, read, write }) => ({ domain, readDomain, read, write })),
+        events: project(component.events, ({ parameters: list, backend, notifies, payload, returnPolicy }) =>
+            ({ parameters: parameters(list), backend, notifies, payload, returnPolicy })),
+        actions: project(component.actions, () => true)
+    }));
     return `async function(binding, options) {
         // Las funciones serializadas usan estos nombres con el mismo identificador.
         const GuiFunctionName = ${JSON.stringify(GuiFunctionName)};
         const GUI_DOMAINS = ${JSON.stringify(GUI_DOMAINS)};
-        const GUI_COMPONENTS = ${JSON.stringify(GUI_COMPONENTS)};
+        const GUI_COMPONENTS = ${JSON.stringify(runtimeComponents)};
         const GUI_FUNCTION_DEFINITIONS = ${JSON.stringify(runtimeDefinitions)};
         const GUI_ERROR_MESSAGES = ${JSON.stringify(GUI_ERROR_MESSAGES)};
         ${getGuiOwnEntry.toString()}
@@ -34,6 +53,13 @@ export function getGuiRuntimeFactorySource() {
                 requireGuiProperty, assertGuiPropertyDomain, requireGuiEvent, requireGuiAction, isGuiValueInDomain,
                 createControls: (${createGuiControlsAdapter.toString()}),
                 createModels: (${createGuiModelsAdapter.toString()}),
+                createComposites: (${createGuiCompositesAdapter.toString()}),
+                createInputs: (${createGuiInputComposites.toString()}),
+                createSections: (${createGuiSectionComposites.toString()}),
+                createMenus: (${createGuiMenuComposites.toString()}),
+                createNavigation: (${createGuiNavigationComposites.toString()}),
+                createTrees: (${createGuiTreeComposites.toString()}),
+                createWindows: (${createGuiWindowsAdapter.toString()}),
                 createEvents: (${createGuiEventsAdapter.toString()}),
                 createDialogs: (${createGuiDialogsAdapter.toString()}),
                 createEventLoop: (${createGuiEventLoop.toString()})

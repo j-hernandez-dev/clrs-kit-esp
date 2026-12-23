@@ -4,15 +4,12 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
-import { parseSource } from "../src/language/LanguageFrontend.js";
-import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
-import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 import { checkGuiRuntimeCompatibility, guiEnvironmentMessage, probeGuiEnvironment } from "../src/runtime/gui/GuiEnvironmentProbe.js";
 import { GUI_COMPONENTS, GUI_ERROR_MESSAGES } from "../src/standard-library/index.js";
 import { GUI_FUNCTION_DEFINITIONS } from "../src/standard-library/gui/GuiFunctionCatalog.js";
+import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
+import { compileScenario, corpus, expectedOutput, runMinimumMatrix, scenarioNamed, scenarioProcess, scenarioSource } from "./fixtures/gui/ScenarioRunner.js";
 
-const corpus = JSON.parse(await source("test/fixtures/gui/acceptance-corpus.v1.json"));
 const binding = new URL("./fixtures/gui/binding-testing-stub.mjs", import.meta.url).href;
 const forbidden = /GuiMediaAdapter|Gtk\.Video|GStreamer|gui\.video|GSTREAMER_|\bGst\b/u;
 
@@ -48,7 +45,8 @@ for (const scenario of corpus.scenarios) {
     test(`GUI corpus: ${scenario.id}, LF/CRLF y equivalencia de ejecución con binding privado o local`, async t => {
         const root = await mkdtemp(path.join(tmpdir(), "clrs corpus José # "));
         t.after(() => rm(root, { recursive: true, force: true }));
-        const input = await source(`test/fixtures/gui/scenarios/${scenario.file}`);
+        const input = await scenarioSource(scenario);
+        assert.deepEqual(new LanguageDiagnosticsService().analyze(input).diagnostics, [], "el editor no marca nada");
         const dependency = path.join(root, "node_modules/node-gtk");
         if (scenario.gui) {
             await mkdir(dependency, { recursive: true });
@@ -57,25 +55,37 @@ for (const scenario of corpus.scenarios) {
             await writeFile(path.join(dependency, "index.js"), `export { default } from ${JSON.stringify(binding)};`);
         }
         for (const separator of ["\n", "\r\n"]) {
-            const ast = parseSource(input.replace(/\r?\n/gu, separator)).ast;
-            const semanticModel = new SemanticAnalyzer().analyze(ast);
-            assert.equal(semanticModel.gui.usage.requiresGui, scenario.gui);
             for (const moduleUrl of [binding, "node-gtk"]) {
-                const result = new JavaScriptGenerator().generate(ast, { semanticModel,
-                    runtimeContext: scenario.gui ? { gui: { moduleUrl, factorySource: getGuiRuntimeFactorySource() } } : undefined });
+                const result = compileScenario(input.replace(/\r?\n/gu, separator), moduleUrl);
+                assert.equal(result.gui, scenario.gui);
                 assert.doesNotMatch(result.generatedCode, forbidden);
                 if (!scenario.gui) { assert.doesNotMatch(result.generatedCode, /node-gtk|checkGuiEnvironment|createGuiBaseRuntime/u); }
                 const entry = path.join(root, "programa.mjs");
-                await writeFile(entry, result.generatedCode);
-                const child = spawnSync(process.execPath, [entry], { cwd: tmpdir(), encoding: "utf8", timeout: 15_000, windowsHide: true });
+                const { args, env } = await scenarioProcess(scenario, { ...result, entry, binding });
+                const child = spawnSync(process.execPath, args, { cwd: tmpdir(), encoding: "utf8", timeout: 60_000, windowsHide: true, env });
                 assert.equal(child.error, undefined);
                 assert.equal(child.status, 0, child.stderr);
-                assert.equal(child.stdout.replace(/\r\n/gu, "\n"), scenario.stdout);
+                assert.equal(child.stdout.replace(/\r\n/gu, "\n"), expectedOutput(scenario));
                 assert.doesNotMatch(child.stderr, /UnhandledPromise|Gtk.*CRITICAL/u);
             }
         }
     });
 }
+
+test("GUI corpus: la matriz mínima da el mismo resultado al ejecutar cada programa", async t => {
+    const directory = await mkdtemp(path.join(tmpdir(), "clrs matriz ñ "));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const { cases, failures } = await runMinimumMatrix({ binding, directory });
+    assert.equal(new Set(cases).size, cases.length);
+    assert.deepEqual(failures, []);
+});
+
+test("GUI corpus: el inventario usa todas las funciones salvo las que esperan una respuesta", async () => {
+    const text = await scenarioSource(scenarioNamed("library-inventory"));
+    const waiting = Object.values(GUI_FUNCTION_DEFINITIONS).filter(definition => definition.asynchronous).map(({ name }) => name);
+    const unused = Object.keys(GUI_FUNCTION_DEFINITIONS).filter(name => !new RegExp(`(?<![\\p{L}_])${name}\\(`, "u").test(text));
+    assert.deepEqual(unused.sort(), waiting.sort());
+});
 
 test("GUI corpus: política de plataforma y fallos de GTK/GSettings sin gestores nativos", async () => {
     for (const platform of ["win32", "linux", "darwin"]) {

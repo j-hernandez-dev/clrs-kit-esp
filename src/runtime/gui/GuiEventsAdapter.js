@@ -1,9 +1,35 @@
 /** Traducción cerrada de señales GTK a valores CLRS; no expone objetos nativos. */
-export function createGuiEventsAdapter({ Gtk, gi, connect, read, fail, dispatch, reportFailure, isGuiValueInDomain }) {
+export function createGuiEventsAdapter({ Gtk, gi, connect, observe, turnOf, read, fail, dispatch, reportFailure, isGuiValueInDomain }) {
     const subscriptions = new Map();
     const dirty = new Set();
     let mutationDepth = 0;
     const copy = value => Array.isArray(value) ? value.map(copy) : value;
+    const modifiers = ["shift", "lock", "control", "alt", "button1", "button2", "button3", "button4", "button5", "super", "hyper", "meta"];
+    const positions = { izquierda: Gtk.PositionType.LEFT, derecha: Gtk.PositionType.RIGHT,
+        arriba: Gtk.PositionType.TOP, abajo: Gtk.PositionType.BOTTOM };
+    let Gdk;
+    // Lista cerrada: el catálogo elige una de estas formas, nunca una señal o miembro de GTK.
+    const payloads = {
+        none: () => [],
+        properties: (_args, record, { payload }) => payload.properties.map(name => read(record, name)),
+        pointer: ([x, y]) => [x, y],
+        gesture: ([count, x, y], _record, _descriptor, controller) => [count, x, y, controller.getCurrentButton()],
+        key([keyval, code, flags]) {
+            Gdk ??= gi.require("Gdk", "4.0");
+            return [Gdk.keyvalName(keyval) ?? null, code,
+                modifiers.filter(key => (flags & Gdk.ModifierType[key.toUpperCase() + "_MASK"]) !== 0)];
+        },
+        edge: ([value]) => [Object.keys(positions).find(key => positions[key] === value)],
+        "list-row": ([row]) => [row.getIndex()],
+        // Índice elegido y texto de esa opción.
+        "selected-option"(_args, record, { payload }) {
+            const [index, options] = payload.properties.map(name => read(record, name));
+            return [index, index === -1 ? null : options[index]];
+        },
+        // Una opción de menú, un elemento de una ruta o el nodo de un árbol, con el texto que tenía al elegirlo.
+        option: ([index, text]) => [index, text],
+        "model-row": ([index], record) => [index, read(record, "datos")[index]]
+    };
     const release = record => {
         let failure;
         for (const subscription of subscriptions.get(record) ?? []) {
@@ -19,14 +45,16 @@ export function createGuiEventsAdapter({ Gtk, gi, connect, read, fail, dispatch,
             if (--mutationDepth !== 0) { return; }
             for (const entry of [...dirty]) { dirty.delete(entry); entry.send(); }
         },
-        connect(record, name, reference, descriptor) {
+        connect(record, reference, descriptor) {
             const immediate = descriptor.returnPolicy === "synchronous-boolean";
             if (immediate && !reference.synchronous) { fail("CLRS_GUI_CALLBACK_REQUIRES_SYNC"); }
             const stops = [];
             let controller;
             let previous;
-            const stateEvent = ["cambio", "alternado", "valor_cambiado", "seleccion_cambiada", "fecha_cambiada"].includes(name);
-            let normalize = () => [];
+            const stateEvent = descriptor.notifies === "state";
+            // Cada evento declara en el catálogo de dónde salen sus argumentos.
+            const normalize = (...nativeArgs) => payloads[descriptor.payload.kind](nativeArgs, record, descriptor, controller);
+            const signature = args => JSON.stringify([args, turnOf(record)]);
             const subscription = {
                 stop() {
                     let failure;
@@ -46,7 +74,7 @@ export function createGuiEventsAdapter({ Gtk, gi, connect, read, fail, dispatch,
                             fail("CLRS_GUI_NATIVE_OPERATION_FAILED");
                         }
                         if (stateEvent) {
-                            const current = JSON.stringify(args);
+                            const current = signature(args);
                             if (current === previous) { return; }
                             previous = current;
                         }
@@ -65,37 +93,12 @@ export function createGuiEventsAdapter({ Gtk, gi, connect, read, fail, dispatch,
                 if (kind === "event-controller-motion" || kind === "gesture-click" || kind === "event-controller-key") {
                     controller = kind === "event-controller-motion" ? new Gtk.EventControllerMotion()
                         : kind === "gesture-click" ? new Gtk.GestureClick() : new Gtk.EventControllerKey();
-                    if (kind === "event-controller-key") {
-                        const Gdk = gi.require("Gdk", "4.0");
-                        const modifiers = ["shift", "lock", "control", "alt", "button1", "button2", "button3", "button4", "button5", "super", "hyper", "meta"];
-                        normalize = (keyval, code, flags) => [Gdk.keyvalName(keyval) ?? null, code,
-                            modifiers.filter(key => (flags & Gdk.ModifierType[key.toUpperCase() + "_MASK"]) !== 0)];
-                    } else if (kind === "gesture-click") {
-                        controller.setButton(0);
-                        normalize = (count, x, y) => [count, x, y, controller.getCurrentButton()];
-                    } else { normalize = name === "puntero_salio" ? () => [] : (x, y) => [x, y]; }
+                    if (kind === "gesture-click") { controller.setButton(0); }
                     record.native.addController(controller);
                     wire(controller, descriptor.backend.members[0]);
                 } else {
-                    if (name === "cambio" || (["Entry", "PasswordEntry"].includes(record.type) && name === "activar")) {
-                        normalize = () => [read(record, "texto")];
-                    } else if (name === "alternado") { normalize = () => [read(record, "activo")]; }
-                    else if (name === "valor_cambiado" || (record.type === "SpinButton" && name === "activar")) {
-                        normalize = () => [read(record, "valor")];
-                    } else if (name === "activar_enlace") { normalize = () => [read(record, "uri")]; }
-                    else if (name === "fecha_cambiada") { normalize = () => [read(record, "fecha")]; }
-                    else if (name === "seleccion_cambiada") {
-                        normalize = () => record.type === "DropDown"
-                            ? [read(record, "seleccion"), read(record, "valor")] : [read(record, "seleccion")];
-                    } else if (name === "fila_activada") {
-                        normalize = record.type === "ListBox" ? row => [row.getIndex()]
-                            : index => [index, read(record, "datos")[index]];
-                    } else if (name === "borde_alcanzado" || name === "borde_excedido") {
-                        const positions = { izquierda: Gtk.PositionType.LEFT, derecha: Gtk.PositionType.RIGHT,
-                            arriba: Gtk.PositionType.TOP, abajo: Gtk.PositionType.BOTTOM };
-                        normalize = value => [Object.keys(positions).find(key => positions[key] === value)];
-                    }
                     if (kind === "buffer-signal") { wire(record.native.getBuffer(), "changed"); }
+                    else if (kind === "composite") { stops.push(observe(record, descriptor.backend.members[0], changed)); }
                     else if (kind === "selection-model-signal") {
                         let stopSelection;
                         const attach = () => {
@@ -114,7 +117,7 @@ export function createGuiEventsAdapter({ Gtk, gi, connect, read, fail, dispatch,
                                 kind === "synthesized-signals");
                         }
                     }
-                    if (stateEvent) { previous = JSON.stringify(normalize()); }
+                    if (stateEvent) { previous = signature(normalize()); }
                 }
                 if (!subscriptions.has(record)) { subscriptions.set(record, new Set()); }
                 subscriptions.get(record).add(subscription);

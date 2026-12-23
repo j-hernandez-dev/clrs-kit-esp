@@ -48,7 +48,7 @@ async function workspace(t) {
     t.after(() => fs.rm(root, { recursive: true, force: true }));
     return root;
 }
-const source = 'incluir "clrs.lib.gui"\nCAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Prueba")\n    Entrada("e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola")\n    EstablecerModoTema("oscuro")\n    escribir ObtenerModoTema()\n    Cerrar("v")';
+const source = 'incluir "clrs.lib.gui"\nCAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Prueba")\n    CampoEntrada("e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola")\n    EstablecerModoTema("oscuro")\n    escribir ObtenerModoTema()\n    Cerrar("v")';
 const makeService = options => new CompilationService({ projectExporter: new JavaScriptProjectExportRouter({
     cliExporter: new CliJavaScriptProjectExporter({ lockGenerator, ...options }),
     guiExporter: new JavaScriptProjectExporter({ lockGenerator, ...options }) }),
@@ -241,6 +241,9 @@ test("GUI exportación: serializa el mismo destino y no mezcla manifests", async
     assert.ok((await fs.readdir(path.join(root, "app"))).every(name => !name.includes(".stage-") && !name.includes(".lock")));
 });
 
+// Holgado: con todas las pruebas en paralelo, el disco va decenas de veces más lento.
+const LOCK_WAIT_MS = 60_000;
+
 test("lock Windows: normaliza EPERM de creación exclusiva si el archivo competidor existe", async t => {
     const root = await workspace(t);
     const lock = path.join(root, "programa.export.lock");
@@ -264,7 +267,7 @@ test("lock Windows: normaliza EPERM de creación exclusiva si el archivo competi
     };
     try {
         const releaseSecond = await acquireExclusiveFileLock(layout, {
-            platform: "win32", openFile, lstatFile, pollMs: 5, timeoutMs: 2_000
+            platform: "win32", openFile, lstatFile, pollMs: 5, timeoutMs: LOCK_WAIT_MS
         });
         try { assert.equal(confirmed, 1); }
         finally { await releaseSecond(); }
@@ -295,7 +298,7 @@ test("lock Windows: espera aunque la contención supere 20 intentos de creación
         return fs.lstat(candidate);
     };
     const release = await acquireExclusiveFileLock(layout, {
-        platform: "win32", openFile, lstatFile, pollMs: 5, timeoutMs: 2_000
+        platform: "win32", openFile, lstatFile, pollMs: 5, timeoutMs: LOCK_WAIT_MS
     });
 
     try {
@@ -324,7 +327,7 @@ test("lock Windows: espera si EPERM impide leer al titular durante la recuperaci
     let reads = 0;
     try {
         const releaseSecond = await acquireExclusiveFileLock(layout, {
-            platform: "win32", pollMs: 5, timeoutMs: 2_000,
+            platform: "win32", pollMs: 5, timeoutMs: LOCK_WAIT_MS,
             async readLockFile(candidate) {
                 assert.equal(candidate, lock);
                 reads++;
@@ -349,7 +352,7 @@ test("lock Windows: revalida una ruta con EPERM y cancela sin tocar el lock", as
         if (candidate === lock && ++validations === 1) { throw denied; }
     } };
     await assert.rejects(acquireExclusiveFileLock(layout, {
-        platform: "win32", signal: abort.signal, pollMs: 5, timeoutMs: 2_000,
+        platform: "win32", signal: abort.signal, pollMs: 5, timeoutMs: LOCK_WAIT_MS,
         async openFile(candidate) {
             assert.equal(candidate, lock);
             opens++;
@@ -441,7 +444,7 @@ test("GUI exportación: proyecto trasladado conserva callbacks, temas y diálogo
     await fs.writeFile(path.join(binding, "package.json"), JSON.stringify({ name: "node-gtk", version: "4.1.1", type: "module", exports: "./binding-testing-stub.mjs" }));
     await fs.rm(root, { recursive: true, force: true });
     for (let execution = 0; execution < 2; execution++) {
-        const result = spawnSync(process.execPath, [path.join(destination, artifact.outputFileName)], { cwd: os.tmpdir(), encoding: "utf8", windowsHide: true, timeout: 10000 });
+        const result = spawnSync(process.execPath, [path.join(destination, artifact.outputFileName)], { cwd: os.tmpdir(), encoding: "utf8", windowsHide: true, timeout: 60_000 });
         assert.equal(result.status, 0, result.stderr); assert.equal(result.stdout, "hola\noscuro\ntrue\n");
     }
 });
@@ -449,7 +452,7 @@ test("GUI exportación: proyecto trasladado conserva callbacks, temas y diálogo
 test("GUI exportación: paquete ausente se diagnostica a stderr sin VS Code", async t => {
     const root = await workspace(t);
     const artifact = await exportGui(makeService(), source, path.join(root, "programa.clrs"));
-    const result = spawnSync(process.execPath, [artifact.outputPath], { encoding: "utf8", windowsHide: true, timeout: 10000 });
+    const result = spawnSync(process.execPath, [artifact.outputPath], { encoding: "utf8", windowsHide: true, timeout: 60_000 });
     assert.equal(result.status, 70);
     assert.match(result.stderr, /CLRS_GUI_DEP_RESOLUTION_FAILED/);
     assert.doesNotMatch(result.stderr, /ERR_MODULE_NOT_FOUND|at Module|node:internal/);

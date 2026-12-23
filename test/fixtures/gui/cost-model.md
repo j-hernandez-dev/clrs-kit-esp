@@ -3,8 +3,10 @@
 ## Alcance
 
 `src/standard-library/gui/GuiCostCatalog.js` es la autoridad del costo directo
-de las **61 funciones** y las propiedades de los **24 componentes** públicos.
-`GuiFunctionCatalog.js` y la ayuda del editor proyectan ese contrato. No se
+de las funciones y las propiedades de los componentes públicos.
+`GuiFunctionCatalog.js` y la ayuda del editor proyectan ese contrato. Cada
+propiedad declara su perfil de costo en `GuiComponentCatalog.js`; sin perfil, el
+costo se deduce de su dominio. No se
 agregan funciones CLRS, capacidades de runtime ni dependencias nativas.
 
 El análisis usa la resolución semántica existente, no coincidencias de texto:
@@ -25,7 +27,8 @@ analizador ni los metadatos de costos del catálogo.
 - Para literales: un escalar cuesta una unidad; una cadena, una unidad más sus
   caracteres decodificados; un arreglo, una unidad más los volúmenes de sus
   elementos. Los factores constantes no pretenden medir instrucciones de CPU.
-- IDs y nombres de propiedades/eventos tienen tamaño acotado en este modelo.
+- IDs y nombres de propiedades/eventos tienen tamaño acotado en este modelo,
+  y también la cantidad de menús de una barra.
   Los nombres de tema no son un enum cerrado y sí tienen longitud variable.
 - Se excluyen aprovisionamiento/inicialización del entorno, dibujado y
   composición nativa, latencia de E/S y espera humana. Seleccionar una ruta
@@ -47,11 +50,12 @@ de cota ajustada cuando el tamaño del estado no está probado desde la entrada.
 
 | Operaciones | Modelo directo |
 | --- | --- |
-| Ventana, VentanaAplicacion, Etiqueta, Boton, Casilla, BotonAlternable, BotonEnlace, ListaDesplegable, VistaColumnas, DialogoAlerta | `c + volumen` de los textos/colecciones iniciales. |
-| Entrada, EntradaContrasena, AreaTexto, EntradaNumerica, Deslizador, BarraProgreso, IndicadorCarga, Calendario, Caja, Cuadricula, ContenedorDesplazable, ListaVisual, DialogoArchivo | Cantidad acotada de campos y operaciones. |
+| Ventana, VentanaAplicacion, Etiqueta, Boton, Casilla, BotonRadio, BotonAlternable, Enlace, ListaDesplegable, Tabla, DialogoAlerta, Grupo, Expandible, Encabezado, AyudaEmergente, Insignia, CuadroCombinado, Dialogo, Menu, MenuContextual, MigasPan | `c + volumen` de los textos/colecciones iniciales. |
+| CampoEntrada, CampoContrasena, AreaTexto, CampoNumerico, Deslizador, BarraProgreso, IndicadorCarga, Interruptor, SelectorFecha, SelectorHora, Caja, Cuadricula, ContenedorDesplazable, CuadroLista, DialogoArchivo, Separador, Pestanas, Acordeon, BarraMenu, BarraHerramientas, BarraDesplazamiento, ListaJerarquica | Cantidad acotada de campos y operaciones. |
 | Imagen | Carga/decodificación externa; la longitud de la ruta no determina los bytes ni píxeles procesados. |
 | Mostrar, Ocultar, Enfocar, Quitar, Maximizar, Minimizar, PantallaCompleta, Restaurar, PulsarProgreso, Iniciar, Parar, MarcarDia, DesmarcarDia, LimpiarMarcas, LimpiarImagen | Trabajo acotado bajo el modelo; no incluye renderizado ni despacho. El calendario tiene a lo sumo 31 marcas. |
 | Contener, Anexar, Preponer, Colocar | `c + h`, por comprobar los ancestros y evitar ciclos. |
+| AgregarSeccion | `c + h + longitud del título`. |
 | Cerrar | Desmontaje del estado alcanzado: ventanas, recursos, conexiones y operaciones pendientes. Las búsquedas/retiradas de conexiones pueden ser cuadráticas; no se presume costo constante ni lineal. |
 | AnexarFila | `c + volumen(fila)`, por validación, copia y serialización; anexado amortizado, sin dibujado de celdas. |
 | QuitarFila, LimpiarFilas | Actualización/liberación del modelo de filas existente; su tamaño no es el ID recibido. |
@@ -64,15 +68,28 @@ de cota ajustada cuando el tamaño del estado no está probado desde la entrada.
 
 ### Propiedades
 
-- Escalares/enums y fecha de tres números: trabajo acotado.
+- Escalares/enums, fecha y hora de hasta tres números: trabajo acotado.
 - Texto: el setter valida/transfiere el dato; el getter depende de la longitud
   almacenada. Los setters de imagen dependen del recurso, no sólo de su nombre.
 - `datos`, `opciones`, `columnas`: recorridos, validación, copia o serialización.
   Reemplazar columnas también valida filas existentes y reconstruye conexiones.
 - `seleccion`: DropDown conserva el índice escalar; listas/tablas pueden recorrer
   filas o selecciones y ordenar índices. Cambiar `modo_seleccion` puede reconstruir
-  estado; consultar su enum es acotado. `grupo` puede recorrer miembros existentes.
-- Diálogos: cualquier setter reconstruye la configuración, incluidos los botones
+  estado; consultar su enum es acotado. `grupo` puede recorrer miembros existentes, igual que
+  escribir `activo` en un `BotonRadio`.
+- `CuadroCombinado`: asignar `opciones` prepara un índice de sus textos, así que
+  escribir `texto` depende sólo del texto recibido. Escribir `seleccion` copia el
+  texto de la opción guardada; leerla es acotado.
+- `Pestanas` y `Acordeon`: leer `cantidad` o `seleccion` es acotado. Escribir la
+  `seleccion` de un `Acordeon` busca la sección entre las que tiene.
+- `Menu` y `MenuContextual`: asignar `opciones` recorre las anteriores y las nuevas.
+  Cambiar `titulo` o `habilitado` busca el menú entre los de su barra, igual que
+  `Quitar`.
+- `MigasPan`: asignar `ruta` retira los elementos anteriores y crea los nuevos.
+- `ListaJerarquica`: asignar `datos` valida y reemplaza los elementos; leerlos los
+  copia. Asignar `seleccion` o `expandidos` recorre las ramas que se abren o se
+  pliegan y sus elementos. Leer `seleccion` es acotado; leer `expandidos`, no.
+- Alertas y selectores: cualquier setter reconstruye la configuración, incluidos los botones
   o filtros ya guardados. No se atribuye O(1) sólo porque el nuevo dato sea booleano.
 
 El tipo se obtiene de una factory dominante en un tramo lineal de la misma
@@ -109,7 +126,7 @@ incluso en casos que una persona podría resolver manualmente.
 ## Verificación
 
 `npm run test:gui:cost` ejecuta 16 pruebas enfocadas, incluidas también en
-`npm run test:unit`. Cubren los 61 descriptores, 24 factories y todas las
+`npm run test:unit`. Cubren todos los descriptores, factories y
 propiedades; constantes/volúmenes; modelos dinámicos; nombres homónimos y
 prototipos; ramas, ciclos, recurrencias, reenvíos y mutaciones; instantáneas de
 eventos; callbacks separados; ayuda y ausencia del analizador en JS generado.

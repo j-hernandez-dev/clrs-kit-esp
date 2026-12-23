@@ -54,7 +54,7 @@ try {
     for (const [id, values] of [
         ["box", { visible: true, habilitado: true, opacidad: 1, ancho_minimo: 50, alto_minimo: 20,
             expandir_horizontal: true, expandir_vertical: true, alineacion_vertical: "centro",
-            margen_superior: 3, margen_inferior: 3, margen_inicio: 3, margen_fin: 3, ayuda: "Ayuda",
+            margen_superior: 3, margen_inferior: 3, margen_inicio: 3, margen_fin: 3,
             enfocable: true, separacion: 4, homogeneo: true }],
         ["grid", { separacion_columnas: 4, filas_homogeneas: true, columnas_homogeneas: true }],
         ["scroll", { politica_vertical: "automatico", desplazamiento_cinetico: true, desplazamiento_superpuesto: false,
@@ -66,8 +66,6 @@ try {
             assert.equal(call("Obtener", id, name), value, `${id}.${name}`);
         }
     }
-    call("Establecer", "box", "ayuda", null);
-    assert.equal(call("Obtener", "box", "ayuda"), null);
     call("EstablecerModoTema", "claro");
     assert.equal(call("Obtener", "v1", "ancho"), 420);
     checks.push("all-base-properties-and-theme-after-widget-creation");
@@ -82,6 +80,23 @@ try {
     call("Establecer", "v2", "ocultar_al_cerrar", true);
     call("Cerrar", "v2");
     assert.equal(call("Obtener", "v2", "visible"), false);
+    // Un diálogo depende de su ventana: se oculta y termina con ella, y oculto no mantiene vivo el programa.
+    const closes = []; let keepOpen = true;
+    call("Dialogo", "d1", "CLRS diálogo · cierre automático", "v1"); call("Dialogo", "d2", "CLRS diálogo interno · cierre automático", "d1");
+    call("Etiqueta", "note", "Contenido"); call("Contener", "d1", "note");
+    call("Conectar", "d1", "cerrar", createGuiCallbackReference(id => { closes.push(id); return keepOpen; }, true));
+    const visible = (...ids) => ids.map(id => call("Obtener", id, "visible"));
+    const settle = () => new Promise(resolve => setTimeout(resolve, 30));
+    assert.deepEqual([call("Obtener", "d1", "modal"), call("Obtener", "d1", "padre"), ...visible("d1", "d2")], [true, "v1", false, false]);
+    call("Cerrar", "d1"); assert.deepEqual(closes, []);
+    call("Mostrar", "d1"); await settle();
+    call("Cerrar", "d1"); assert.deepEqual([visible("d1"), closes.splice(0)], [[true], ["d1"]]);
+    keepOpen = false; call("Cerrar", "d1"); await settle();
+    assert.deepEqual([visible("d1"), closes.splice(0), call("Obtener", "note", "texto")], [[false], ["d1"], "Contenido"]);
+    call("Mostrar", "d1"); call("Mostrar", "d2"); await settle();
+    call("Ocultar", "v1"); await settle(); assert.deepEqual([visible("v1", "d1", "d2"), closes], [[false, false, false], []]);
+    call("Mostrar", "v1");
+    checks.push("dialog-close-veto-hides-keeps-content-and-follows-its-owner");
     let ended = false;
     const idle = session.waitForIdle().then(() => { ended = true; });
     await new Promise(resolve => setTimeout(resolve, 25));
@@ -94,6 +109,8 @@ try {
     veto = false;
     call("Cerrar", "v1");
     await idle;
+    for (const id of ["d1", "d2", "note"]) { assert.throws(() => call("Mostrar", id), { code: "CLRS_GUI_COMPONENT_NOT_FOUND" }); }
+    checks.push("hidden-dialogs-end-with-their-owner");
     checks.push("close-veto-hide-not-destroy-and-last-window-lifetime");
 } finally {
     await session.dispose();

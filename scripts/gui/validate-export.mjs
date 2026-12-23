@@ -10,9 +10,12 @@ import { NpmPackageLockAdapter } from "../../src/compiler/export/NpmPackageLockA
 import { GuiProcessAdapter } from "../../src/infrastructure/gui/GuiProcessAdapter.js";
 import { findNpmCli } from "../../src/infrastructure/gui/NodeRuntimeInspector.js";
 import { getGuiRuntimeFactorySource } from "../../src/runtime/gui/GuiRuntimeSource.js";
+import { expectedOutput, scenarioNamed, scenarioSource } from "../../test/fixtures/gui/ScenarioRunner.js";
+import { copyLocalBinding, LOCAL_BINDING_LIMIT, OFFLINE_INSTALL, readLocalBinding } from "./local-binding.mjs";
 import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { JavaScriptGenerator } from "../../src/compiler/JavaScriptGenerator.js";
 
+const { positional: [evidence], folder: localBinding } = readLocalBinding();
 const origin = await mkdtemp(path.join(os.tmpdir(), "clrs-export-origen ñ-"));
 const destination = await mkdtemp(path.join(os.tmpdir(), "clrs-export-autonomo ñ-"));
 const processes = new GuiProcessAdapter();
@@ -21,9 +24,10 @@ const report = { ok: false, platform: process.platform, arch: process.arch, node
     abi: process.versions.modules, npm: null, binding: "4.1.1", checks, notValidated: [
         "build real con pkg", "ejecutable portable", "extracción o reutilización de bin/",
         "otras plataformas/arquitecturas/versiones de Node", "GTK exactamente 4.10",
-        "interacción manual o apariencia visual", "selección manual de archivos"
+        "interacción manual o apariencia visual", "selección manual de archivos",
+        ...(localBinding ? [LOCAL_BINDING_LIMIT] : [])
     ] };
-const source = 'incluir "clrs.lib.gui"\nCAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Exportación autónoma")\n    Entrada("e")\n    Contener("v", "e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola exportado")\n    EstablecerModoTema("oscuro")\n    escribir ObtenerModoTema()\n    Mostrar("v")\n    Cerrar("v")';
+const source = 'incluir "clrs.lib.gui"\nCAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Exportación autónoma")\n    CampoEntrada("e")\n    Contener("v", "e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola exportado")\n    EstablecerModoTema("oscuro")\n    escribir ObtenerModoTema()\n    Mostrar("v")\n    Cerrar("v")';
 async function run(command, args, options) {
     const result = await processes.run(command, args, { timeoutMs: 300_000, ...options });
     assert.equal(result.code, 0, result.stderr.slice(-4000));
@@ -68,13 +72,14 @@ try {
     for (const target of [path.join(destination, "node_modules"), packable,
         path.join(destination, "dist"), path.join(destination, "bin")]) { await missing(target); }
     console.log("Lock real generado y proyecto trasladado. Instalando dependencias locales con npm ci…");
-    const installed = await run(process.execPath, [npm, "ci", "--no-audit", "--no-fund"], { cwd: destination });
+    const installed = await run(process.execPath, localBinding ? [npm, ...OFFLINE_INSTALL] : [npm, "ci", "--no-audit", "--no-fund"], { cwd: destination });
+    await copyLocalBinding(localBinding, destination);
     const installOutput = `${installed.stdout}\n${installed.stderr}`;
     assert.doesNotMatch(installOutput,
         /install scripts? blocked|blocked because .*allowScripts|node-gtk@4\.1\.1[^\r\n]*blocked/iu);
     assert.equal(await readFile(lockPath, "utf8"), original.lock);
     checks.push("npm-ci-in-relocated-project-without-origin");
-    checks.push("npm-ci-no-unapproved-node-gtk-script-and-lock-unchanged");
+    checks.push(localBinding ? "npm-ci-offline-with-local-binding-and-lock-unchanged" : "npm-ci-no-unapproved-node-gtk-script-and-lock-unchanged");
     const nodeGtkManifest = JSON.parse(await readFile(path.join(destination,
         "node_modules", "node-gtk", "package.json"), "utf8"));
     const pkgManifest = JSON.parse(await readFile(path.join(destination,
@@ -123,6 +128,14 @@ try {
     const managed = await run(process.execPath, [temporary], { cwd: destination });
     assert.equal(managed.stdout, direct.stdout);
     checks.push("native-semantic-equivalence-private-binding-and-npm-binding");
+    // El mismo programa con todos los componentes da la misma salida en el proyecto exportado.
+    const inventory = scenarioNamed("library-inventory");
+    const complete = await service.compileSource(await scenarioSource(inventory), path.join(origin, "Inventario.clrs"), { exportProject: true });
+    const completeEntry = path.join(destination, complete.outputFileName);
+    await cp(complete.outputPath, completeEntry);
+    const everything = await run(process.execPath, [completeEntry], { cwd: os.tmpdir(), timeoutMs: 60_000 });
+    assert.equal(everything.stdout.replace(/\r\n/gu, "\n"), expectedOutput(inventory));
+    checks.push("native-exported-inventory-of-every-component");
     report.ok = true;
 } catch (error) {
     report.failure = { code: error.code, message: error.publicMessage ?? error.message };
@@ -132,8 +145,8 @@ try {
     await rm(origin, { recursive: true, force: true });
     await rm(destination, { recursive: true, force: true });
     report.cleaned = true;
-    if (process.argv[2]) {
-        const evidencePath = path.resolve(process.argv[2]);
+    if (evidence) {
+        const evidencePath = path.resolve(evidence);
         const repository = fileURLToPath(new URL("../../", import.meta.url));
         if (!evidencePath.startsWith(repository)) { throw new Error("La evidencia debe guardarse dentro del repositorio."); }
         await writeFile(evidencePath, JSON.stringify(report, null, 2) + "\n");

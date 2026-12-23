@@ -40,15 +40,20 @@ function infrastructure() {
             const token = object.connect(signal, callback); connected.push({ object, signal });
             return () => object.disconnect(token);
         },
+        observe(record, member, callback) {
+            const token = record.native.connect(member, callback); connected.push({ object: record.native, signal: member });
+            return () => record.native.disconnect(token);
+        },
+        turnOf: record => record.turn ?? null,
         read: (record, name) => record.values[name],
         fail: code => { throw new GuiContractError(code); },
         dispatch(_reference, record, args, immediate) { results.push([record.id, ...args]); return immediate; },
         reportFailure: error => failures.push(error), isGuiValueInDomain
     });
     const record = type => ({ type, id: "original", native: new Signals(), live: true,
-        values: { texto: "Hola", activo: false, valor: 5, uri: "https://example.invalid", fecha: [2024, 2, 29],
-            seleccion: type === "DropDown" ? -1 : [0, 2], datos: [[1, "a"], [false, null]] } });
-    const on = (r, name, sync = true) => adapter.connect(r, name, createGuiCallbackReference(() => {}, sync), GUI_COMPONENTS[r.type].events[name]);
+        values: { texto: "Hola", activo: false, valor: type === "TimePicker" ? [9, 5] : 5, opciones: ["Uno", "Dos"], uri: "https://example.invalid", fecha: [2024, 2, 29],
+            seleccion: ["DropDown", "ComboBox", "Tabs", "Accordion"].includes(type) ? -1 : [0, 2], datos: [[1, "a"], [false, null]] } });
+    const on = (r, name, sync = true) => adapter.connect(r, createGuiCallbackReference(() => {}, sync), GUI_COMPONENTS[r.type].events[name]);
     return { adapter, results, failures, connected, record, on };
 }
 
@@ -65,6 +70,50 @@ test("GUI eventos: todos los eventos del catálogo tienen conexión implementada
             for (const { object } of connected) { assert.equal(object.listeners.size, 0, `${type}.${name}`); }
         }
     }
+});
+
+test("GUI eventos: la opción elegida llega con su texto, o con NULO si no hay ninguna", () => {
+    const { record, on, results, failures } = infrastructure();
+    const r = record("ComboBox");
+    on(r, "seleccion_cambiada");
+    r.native.emit("selection"); // El estado inicial no es un cambio.
+    r.values.seleccion = 1; r.native.emit("selection"); r.native.emit("selection");
+    r.values.seleccion = -1; r.native.emit("selection");
+    assert.deepEqual(results, [["original", 1, "Dos"], ["original", -1, null]]);
+    assert.deepEqual(failures, []);
+});
+
+test("GUI eventos: otra página con el mismo índice también es un cambio de selección", () => {
+    const { record, on, results, failures } = infrastructure();
+    const r = record("Tabs");
+    on(r, "seleccion_cambiada");
+    r.values.seleccion = 0; r.native.emit("selection"); r.native.emit("selection");
+    r.turn = 1; r.native.emit("selection"); r.native.emit("selection");
+    assert.deepEqual(results, [["original", 0], ["original", 0]]);
+    assert.deepEqual(failures, []);
+});
+
+test("GUI eventos: una opción de menú o un elemento de una ruta llega con su índice y su texto, aunque se elija otra vez la misma", () => {
+    for (const [type, event] of [["Menu", "opcion_activada"], ["ContextMenu", "opcion_activada"], ["Breadcrumbs", "elemento_activado"]]) {
+        const { record, on, results, failures, adapter } = infrastructure();
+        const r = record(type);
+        on(r, event);
+        r.native.emit("activate", 1, "Dos"); r.native.emit("activate", 1, "Dos"); r.native.emit("activate", 0, "Dos");
+        assert.deepEqual(results, [["original", 1, "Dos"], ["original", 1, "Dos"], ["original", 0, "Dos"]], type);
+        adapter.dispose(); r.native.emit("activate", 0, "Uno");
+        assert.deepEqual([results.length, failures], [3, []]);
+    }
+});
+
+test("GUI eventos: una lista jerárquica avisa si cambian sus ramas abiertas o su selección, y siempre que se activa un elemento", () => {
+    const { record, on, results, failures } = infrastructure();
+    const r = record("Tree"); r.values.expandidos = ["a"]; r.values.seleccion = null;
+    for (const event of ["expansion_cambiada", "seleccion_cambiada", "elemento_activado"]) { on(r, event); }
+    r.values.expandidos = ["a"]; r.native.emit("expansion"); r.native.emit("selection"); assert.deepEqual(results, [], "otro arreglo con las mismas claves no es un cambio");
+    r.values.expandidos = ["a", "b"]; r.values.seleccion = "b"; r.native.emit("expansion"); r.native.emit("selection");
+    r.values.seleccion = null; r.native.emit("selection"); r.native.emit("activate", "b", "Texto"); r.native.emit("activate", "b", "Texto");
+    assert.deepEqual(results, [["original", ["a", "b"]], ["original", "b"], ["original", null], ["original", "b", "Texto"], ["original", "b", "Texto"]]);
+    assert.deepEqual(failures, []);
 });
 
 test("GUI eventos: normaliza puntero, gestos, teclas y bordes sin entregar objetos GTK", () => {

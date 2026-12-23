@@ -206,7 +206,7 @@ function resolveProperty(node, write, componentType) {
     const profiles = components.flatMap(component => {
         const descriptor = Object.hasOwn(component.properties, name) ? component.properties[name] : null;
         if (!descriptor || !descriptor.access.includes(write ? "W" : "R")) { return []; }
-        return [guiPropertyCost(component.type, name, descriptor, write)];
+        return [guiPropertyCost(descriptor, write)];
     });
     if (profiles.length && profiles.every(profile => profile.kind === "constant")) { return profiles[0]; }
     if (profiles.length && profiles.every(profile => profile.kind === "volume")) {

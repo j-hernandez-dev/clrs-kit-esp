@@ -1,115 +1,153 @@
-# Aceptación y publicación GUI
+# Aceptación de la biblioteca GUI
 
-La entrega 1.9.6 conserva el cierre de los bloques 1–14 de implementación. El contrato vigente
-es el [catálogo GUI](api-catalog.md); el corpus verifica su integración con el
-resto de CLRS. El cierre de implementación no certifica combinaciones nativas
-que no se hayan ejecutado.
+Este documento dice qué se comprueba de `clrs.lib.gui` 3.0.0, cómo repetirlo y
+en qué plataformas se ha hecho. El contrato es el
+[catálogo de la API](api-catalog.md) y las decisiones están en
+[library-3.0.md](library-3.0.md). Una combinación que no se ha ejecutado queda
+**pendiente**, no aprobada.
 
-Para la exportación vigente, el contrato operativo es
-[Exportación JavaScript y proyecto GUI portable](javascript-export.md): `app`
-contiene el proyecto fuente y su `dist` interno aparece únicamente después de
-`build:win` o `build:unix`.
+## 1. Programas de aceptación
 
-## Corpus reproducible
+Son programas `.clrs` completos de
+[`test/fixtures/gui/scenarios/`](../../test/fixtures/gui/scenarios/). Pasan por el
+análisis, la semántica y la generación, y se ejecutan en un proceso de Node:
 
-[`acceptance-corpus.v1.json`](../../test/fixtures/gui/acceptance-corpus.v1.json)
-declara diez áreas: contrato/semántica, entorno privado, controles/runtime,
-eventos/diálogos, depuración, editor/diagramador, costos, pruebas,
-exportación y regresiones multiplataforma.
+| Programa | Qué recorre |
+| --- | --- |
+| [first-interface.clrs](../../test/fixtures/gui/scenarios/first-interface.clrs) | Etiqueta, campo y botón; dos clics producen dos avisos. |
+| [reservation-form.clrs](../../test/fixtures/gui/scenarios/reservation-form.clrs) | Formulario con hora, radios, ayuda, validación y un diálogo que se oculta y vuelve. |
+| [course-navigation.clrs](../../test/fixtures/gui/scenarios/course-navigation.clrs) | Barra de menú, pestañas, tabla y lista jerárquica en una ventana. |
+| [library-inventory.clrs](../../test/fixtures/gui/scenarios/library-inventory.clrs) | Los 44 componentes y todas las funciones que no esperan a una persona. |
 
-`test/gui.corpus.test.js` recorre el grafo de scripts de `release:check`,
-incluidos prehooks, y comprueba que cada evidencia se ejecute realmente. Los
-escenarios CLRS de consola, símbolos homónimos, contención, eventos y
-cancelación atraviesan parser, semántica, generación y procesos Node reales.
-Se prueban LF/CRLF, rutas con espacios, caracteres no ASCII y `#`, y resolución
-del binding mediante URL privada o paquete local. GTK se sustituye por dobles
-explícitos en esta suite.
+Los tres primeros esperan a una persona.
+[ScenarioPerson.mjs](../../test/fixtures/gui/ScenarioPerson.mjs) hace su papel en las
+pruebas: pulsa, escribe y elige sobre los controles nativos.
+
+## 2. Matriz mínima
+
+[`minimum-matrix.v1.json`](../../test/fixtures/gui/minimum-matrix.v1.json) declara un
+programa por caso, con el error o la salida que debe dar. Cada uno se ejecuta en
+su propio proceso, con el doble y con GTK real.
+
+| Área | Dónde se comprueba |
+| --- | --- |
+| Contratos | `gui.contract.test.js`: 44 nombres únicos, firmas y dominios. |
+| Migración | `gui.pipeline.test.js`: los siete nombres anteriores ya no existen; en textos y comentarios se respetan. |
+| Visibilidad | `library.visibility.test.js`: sin biblioteca, con ella y a través de otro archivo. |
+| Validación | Matriz mínima: ids, propiedades, lectura, escritura, dominios, acciones y eventos. |
+| Creación | Inventario y `gui.runtime.test.js`: crear, configurar, mostrar, ocultar y terminar. |
+| Vínculos | Matriz mínima: mover un hijo, ciclos y dos menús o ayudas para un destino. |
+| Eventos | `gui.events.test.js`: mismo estado, dos clics, reentrada y cierre durante una espera. |
+| Selección | Matriz mínima: dos grupos de radios, varias filas, texto libre y opciones repetidas. |
+| Datos | Matriz mínima: `24:00`, segundos, año bisiesto, intervalos, filas cortas y ciclos. |
+| Navegación | Matriz mínima: quitar la página activa, cambiar la ruta y rehacer un menú. |
+| Accesibilidad | Ensayos nativos y [ventanas reales](#4-ventanas-reales). |
+| Herramientas | `gui.editor`, `gui.cost`, `gui.debug`, `gui.testing` y `gui.diagram.trace`. |
+| Distribución | Inventario ejecutado de forma normal, exportado y como ejecutable. |
+
+## 3. Cómo repetirlo
 
 ```powershell
 npm run test:gui:corpus
 npm run release:check
 ```
 
-El segundo comando incluye corpus generales, GUI, lint, build y
-Extension Host. Las pruebas puras no requieren bibliotecas GTK instaladas.
-`.github/workflows/integral-corpus.yml` declara Windows/Linux/macOS con Node
-22/24/26. Declarar la matriz no significa que ya se haya ejecutado remotamente.
+El primero ejecuta los programas y la matriz con un doble de GTK. El segundo
+añade los demás corpus, lint, build y Extension Host. Ninguno necesita GTK.
+`test/gui.corpus.test.js` comprueba además que `release:check` ejecute cada prueba
+que el [corpus](../../test/fixtures/gui/acceptance-corpus.v1.json) presenta como
+evidencia.
 
-## Aceptación nativa
+Los ensayos con GTK real se piden de forma expresa:
 
 ```powershell
 npm run test:gui:corpus:native
+npm run test:gui:scenarios -- .runtime/packages
 npm run test:gui:debug:native
+npm run test:gui:portable-install:native
+npm run test:gui:portable-build:native
 node scripts/gui/validate-schema-repair.mjs
-npm run test:gui:portable-install:native -- test/fixtures/gui/export.win32-x64.node24.json
-npm run test:gui:portable-build:native -- test/fixtures/gui/portable-build.win32-x64.node24.json
 ```
 
-Los ensayos nativos son opt-in. El corpus instala y reutiliza node-gtk privado
-en un directorio de prueba dentro de `.runtime/`, valida GTK/GSettings, ejecuta
-controles, eventos y FileDialog en procesos hijos con tiempo límite y retira la
-instalación aislada. La reparación de schemas es un ensayo específico de Windows.
-Ninguno administra paquetes del sistema.
+El primero instala node-gtk en una carpeta de prueba de `.runtime/`, la usa en
+procesos con tiempo límite y la retira. Incluye los programas y la matriz, que el
+segundo ejecuta solos con un node-gtk ya instalado. Ningún ensayo administra
+paquetes del sistema, y la reparación de schemas es específica de Windows.
 
-El exportador se valida con un lock real: se traslada el proyecto, se elimina
-el origen y se ejecuta `npm ci` sin ignorar scripts. El ensayo rechaza avisos de
-install bloqueado, comprueba el binding ABI de `node-gtk@4.1.1`, el CLI de
-`@yao-pkg/pkg`, la inmutabilidad del lock y luego ejecuta `npm start` y el entry
-directamente desde otro directorio. `npm start` no pasa por bootstrap, no
-genera la variante packable y no crea `dist/` ni `bin/`. La comprobación DAP
-cubre entrada/salida de callbacks, variables, espera de FileDialog, pausa y
-terminación.
+Para trabajar sin red, `validate-corpus`, `validate-debug`, `validate-export` y
+`validate-portable-build` aceptan la carpeta de un node-gtk ya instalado. El
+informe lo declara, porque entonces no se comprueba su descarga:
 
-El build portable permanece en un smoke test distinto. Construye sólo para el
-host, copia el ejecutable fuera del proyecto y elimina fuentes y `node_modules`.
-El primer arranque debe extraer addon y typelibs junto al ejecutable; el segundo
-debe reutilizar exactamente el mismo árbol. El workflow manual
-`portable_build_native` ofrece una matriz Windows/Ubuntu/macOS Node 24 sin
-convertirla en gate normal de publicación.
+```powershell
+node scripts/gui/validate-corpus.mjs informe.json --node-gtk .runtime/packages
+```
 
-En CI, la entrada manual `gui_native` permite ejecutar este conjunto sobre
-Windows x64 con Node 24. Los informes registran las versiones efectivamente
-encontradas; las bibliotecas GTK externas de Linux/macOS requieren un entorno
-adecuado antes de ejecutar estos ensayos.
+En GitHub Actions, `integral-corpus.yml` ejecuta `release:check` en Windows, Linux y
+macOS con Node 22, 24 y 26. Sus entradas manuales `gui_native` (Windows) y
+`portable_build_native` (Windows, Linux y macOS) usan GTK real.
 
-## Evidencia y límites
+## 4. Ventanas reales
+
+Los cuatro programas se abrieron en Windows y se usaron con ratón y teclado:
+
+| Programa | Comprobado |
+| --- | --- |
+| Primera interfaz | Se abre sin avisos; dos clics escriben dos líneas; cerrar termina el programa. |
+| Reserva | Una sola modalidad marcada, ayuda al detener el puntero, cambio de hora, diálogo que se oculta y vuelve. Repetido sólo con `Tab`, `Mayús` + `Tab`, flechas y `Entrar`. |
+| Curso | El menú cambia de página, la flecha abre la unidad, las teclas mueven la selección y la tabla conserva la suya. |
+| Inventario | Tema oscuro, páginas, acordeón, alerta y cierre. |
+
+## 5. Plataformas
+
+| Combinación | Estado |
+| --- | --- |
+| Windows 11 x64, Node 24.16.0, node-gtk 4.1.1, GTK 4.22.4 | comprobada el 22 de diciembre de 2026 |
+| Windows con Node 22 o 26 y GTK real | pendiente |
+| GTK 4.10, la versión mínima | pendiente |
+| Linux y macOS con GTK real | pendiente |
+| Windows, Linux y macOS en arm64 | pendiente |
+
+El detalle de la combinación comprobada, con cada ensayo y lo que omitió, está en
+[library-3.0.win32-x64.node24.json](../../test/fixtures/gui/library-3.0.win32-x64.node24.json).
+También quedan pendientes:
+
+- la descarga de node-gtk con esta versión: los ensayos usaron un binario ya instalado;
+- elegir a mano un archivo o una carpeta en el selector: sólo se comprobó abrirlo y cancelarlo;
+- la pulsación larga en una pantalla táctil, que abre `MenuContextual`.
+
+Linux y macOS necesitan GTK 4, GLib y sus bibliotecas dinámicas instaladas por el
+sistema.
+
+### Límite conocido en Windows
+
+El selector de carpetas de Windows puede fallar y terminar el programa si se
+cancela apenas se abre y, justo después, el programa queda ocupado unos segundos.
+El fallo ocurre dentro de Windows (`DUI70.dll` o `explorerframe.dll`), no en la
+biblioteca. Medido con ocho selectores por ejecución:
+
+| Cancelado a los | Programa | Ejecuciones con fallo |
+| ---: | --- | ---: |
+| 80 ms | ocupado 3 s | 3 de 25 |
+| 80 ms | libre | 0 de 25 |
+| 3 s | ocupado 3 s | 0 de 16 |
+
+Lo descubrió el ensayo de eventos, que se detenía tras cancelar sus selectores.
+Ahora ejecuta esa parte antes de abrirlos.
+
+## 6. Evidencias anteriores
+
+Corresponden a las versiones 1.9 y 2.0, con 24 componentes y los nombres de entonces:
 
 | Alcance | Evidencia |
-|---|---|
-| Instalación privada, reutilización, ventanas, controles, eventos y FileDialog reales en Windows x64 | [acceptance.win32-x64.node24.json](../../test/fixtures/gui/acceptance.win32-x64.node24.json) |
-| Instalación npm autónoma, binding, CLI `pkg`, arranque normal y equivalencia con GTK real | [export.win32-x64.node24.json](../../test/fixtures/gui/export.win32-x64.node24.json) |
-| Build `pkg`, ejecutable aislado, extracción y reutilización en Windows x64 | [portable-build.win32-x64.node24.json](../../test/fixtures/gui/portable-build.win32-x64.node24.json) |
-| DAP con GTK real | [debug.win32-x64.node24.json](../../test/fixtures/gui/debug.win32-x64.node24.json) |
-| Detección de copia dañada y reparación privada de schemas | [schema-repair.win32-x64.node24.json](../../test/fixtures/gui/schema-repair.win32-x64.node24.json) |
-| Matriz de requisitos e implementación | [contract-traceability.v1.json](../../test/fixtures/gui/contract-traceability.v1.json) |
-| Resultado del cierre, contenido del VSIX, ejecución del CLI empaquetado y SHA-256 | [release-1.9.0.json](../../test/fixtures/gui/release-1.9.0.json) |
+| --- | --- |
+| Instalación privada, reutilización, controles, eventos y selectores de archivo | [acceptance.win32-x64.node24.json](../../test/fixtures/gui/acceptance.win32-x64.node24.json) |
+| Instalación npm con red, binding, `pkg` y arranque normal | [export.win32-x64.node24.json](../../test/fixtures/gui/export.win32-x64.node24.json) |
+| Ejecutable aislado, extracción y reutilización | [portable-build.win32-x64.node24.json](../../test/fixtures/gui/portable-build.win32-x64.node24.json) |
+| Depuración con GTK real | [debug.win32-x64.node24.json](../../test/fixtures/gui/debug.win32-x64.node24.json) |
+| Detección y reparación de schemas dañados | [schema-repair.win32-x64.node24.json](../../test/fixtures/gui/schema-repair.win32-x64.node24.json) |
+| Requisitos e implementación | [contract-traceability.v1.json](../../test/fixtures/gui/contract-traceability.v1.json) |
+| Cierre de la 1.9.0 y contenido de su VSIX | [release-1.9.0.json](../../test/fixtures/gui/release-1.9.0.json) |
 
-Los ensayos locales nativos utilizan Windows x64, Node 24.16.0, node-gtk
-4.1.1 y GTK 4.22.4. La apertura y cancelación de las cinco operaciones de
-FileDialog se verifican realmente. La selección interactiva de una ruta,
-la apariencia visual, GTK exactamente 4.10 y la ejecución nativa en otras
-plataformas/arquitecturas/versiones permanecen fuera de esa evidencia.
-En particular, Linux y macOS pueden necesitar GTK 4, GLib y bibliotecas
-dinámicas instaladas por el sistema; CLRS no ejecuta gestores de paquetes para
-proporcionarlas.
-
-## Artefacto publicable
-
-El procedimiento general es [Build, VSIX y publicación](../development/release.md).
-La distribución incluye bundles, frontend y recursos declarativos; excluye
-`docs/`, `test/`, `.runtime/`, fuentes y dependencias de desarrollo.
-node-gtk permanece fuera del VSIX y del manifest raíz.
-
-La preparación del VSIX no sube automáticamente la extensión al Marketplace.
-La publicación remota es un paso posterior del mantenedor.
-
-El cierre local pasó el gate completo: 1,578 ejecuciones de pruebas Node en
-18 grupos de comandos (algunas repetidas), incluidas 1,103 pruebas de la suite
-principal y 97 previas, más 25 pruebas del Extension Host. El build pasó y lint
-conservó seis advertencias preexistentes sin errores. Vite y vsce mantuvieron
-sus avisos de tamaño/cantidad de chunks del frontend.
-
-El VSIX contiene 201 entradas y mide 10,111,111 bytes. Se extrajo en una carpeta
-aislada y su CLI empaquetado ejecutó consola y nombres homónimos sin crear
-runtime GUI; después instaló su dependencia privada y ejecutó un callback de
-cierre con GTK real. La copia, staging y locks se limpiaron.
+La publicación sigue el procedimiento general de
+[Build, VSIX y publicación](../development/release.md). node-gtk no forma parte del
+VSIX.

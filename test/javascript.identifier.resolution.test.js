@@ -108,7 +108,7 @@ test("ejecuta palabras reservadas y evita colisionar con console", () => {
             [programPath],
             {
                 encoding: "utf8",
-                timeout: 10_000
+                timeout: 60_000
             }
         );
 

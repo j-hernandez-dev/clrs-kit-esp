@@ -2564,6 +2564,8 @@ Window
 ApplicationWindow
 ```
 
+Un `Dialog` sólo cuenta mientras se ve: oculto no mantiene vivo el programa. Al cerrarse su ventana padre, el runtime cierra también el diálogo, porque GTK no lo hace.
+
 ---
 
 # 45. Programa GUI sin ventana persistente

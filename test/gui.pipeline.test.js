@@ -74,9 +74,24 @@ test("GUI semántica: nombres estándar, aridad y dominios sin cambios al AST", 
         ['EstablecerModoTema("dark")', "CLRS_GUI_INVALID_THEME_MODE"],
         ['EstablecerTema(3)', "CLRS_GUI_INVALID_THEME_NAME"],
         ['Caja("c", "horizontal", -1)', "CLRS_GUI_INVALID_ARGUMENT"],
-        ['EntradaNumerica("e", 10, 1, 1)', "CLRS_GUI_INVALID_ARGUMENT"]
+        ['CampoNumerico("e", 10, 1, 1)', "CLRS_GUI_INVALID_ARGUMENT"],
+        ['Colocar("g", "h", -1, 0, 1, 1)', "CLRS_GUI_INVALID_ARGUMENT"],
+        ['Colocar("g", "h", 0, -1, 1, 1)', "CLRS_GUI_INVALID_ARGUMENT"]
     ]) { assert.throws(() => analyze(source), failure => hasCode(failure, error)); }
     assert.doesNotThrow(() => analyze('CONFIGURA(id, tema)\n    Boton(id, "a")\n    EstablecerTema(tema)'));
+});
+
+test("GUI renombres: los nombres anteriores quedan libres para el programa", () => {
+    const previous = ["Entrada", "EntradaContrasena", "EntradaNumerica", "BotonEnlace", "Calendario", "ListaVisual", "VistaColumnas"];
+    for (const name of previous) {
+        const library = 'incluir "clrs.lib.gui"\n';
+        const { ast } = parseSource(`${library}${name}(n)\n    retornar n + 1\nPrincipal()\n    escribir ${name}(1)`);
+        const model = new SemanticAnalyzer().analyze(ast);
+        assert.deepEqual(model.gui.usage.functionNames, [], name);
+        // Sin declararla es una función desconocida: no hay alias.
+        const missing = parseSource(`${library}Principal()\n    ${name}("e")`).ast;
+        assert.throws(() => new SemanticAnalyzer().analyze(missing), new RegExp(`«${name}» no está definido`, "u"));
+    }
 });
 
 test("GUI detección: la biblioteca incluida decide GTK; las llamadas resueltas, las funciones", () => {
@@ -210,7 +225,7 @@ const completeRuntimeContext = { gui: {
 test("GUI bloque 7: JavaScript generado ejecuta callback, await de diálogo y cierre con runtime canónico", () => {
     const result = code([
         "AL_CAMBIO(id, texto)", '    archivo = AbrirArchivo("f", "v")', "    escribir texto, archivo", '    Cerrar("v")',
-        "Principal()", '    VentanaAplicacion("v", "Prueba")', '    Entrada("e")', '    DialogoArchivo("f")',
+        "Principal()", '    VentanaAplicacion("v", "Prueba")', '    CampoEntrada("e")', '    DialogoArchivo("f")',
         '    Contener("v", "e")', '    Conectar("e", "cambio", AL_CAMBIO)', '    Mostrar("v")',
         '    Establecer("e", "texto", "CALLBACK")'
     ].join("\n"), { runtimeContext: completeRuntimeContext });
@@ -229,7 +244,7 @@ test("GUI bloque 7: JavaScript generado espera diálogos sin ventana y retorna v
 
 test("GUI bloque 7: errores async y recursos nativos ausentes salen por el canal CLRS", () => {
     const sources = [
-        ['AL_CAMBIO(id, texto)\n    LanzarError("Callback fallido")\nPrincipal()\n    Entrada("e")\n    Conectar("e", "cambio", AL_CAMBIO)\n    Establecer("e", "texto", "x")', /Callback fallido/, {}],
+        ['AL_CAMBIO(id, texto)\n    LanzarError("Callback fallido")\nPrincipal()\n    CampoEntrada("e")\n    Conectar("e", "cambio", AL_CAMBIO)\n    Establecer("e", "texto", "x")', /Callback fallido/, {}],
         ['Principal()\n    DialogoArchivo("f")\n    archivo = AbrirArchivo("f", NULO)', /recursos de configuración/, { CLRS_GUI_TEST_MISSING_SCHEMAS: "1" }]
     ];
     for (const [source, message, env] of sources) {

@@ -5,12 +5,7 @@ import { fakeDialogs } from "./FakeDialogs.js";
 const native = fakeGtk();
 const dialogs = fakeDialogs();
 Object.assign(native.Gtk, dialogs.Gtk, {
-    getMajorVersion: () => 4, getMinorVersion: () => 10, getMicroVersion: () => 0,
-    Entry: class extends native.Gtk.Box {
-        text = "";
-        getText() { return this.text; }
-        setText(value) { this.text = value; this.emit("changed"); }
-    }
+    getMajorVersion: () => 4, getMinorVersion: () => 10, getMicroVersion: () => 0
 });
 Object.assign(native.binding.default.require("Gio"), dialogs.Gio);
 native.binding.default.getGType = dialogs.gi.getGType;

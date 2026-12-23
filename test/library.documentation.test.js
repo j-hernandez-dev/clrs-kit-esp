@@ -70,7 +70,7 @@ test("cada ejemplo publicado incluye las bibliotecas que usa", () => {
 
         // Una cabecera sola muestra cómo se escribe la línea.
         if (parseSource(source).ast.statements.length > 0) {
-            assert.deepEqual([...included].sort(), used, source);
+            assert.deepEqual([...included].sort(), [...used].sort(), source);
         }
         withLibrary += Number(used.length > 0);
     }

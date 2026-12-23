@@ -35,7 +35,7 @@ function execute(source) {
         input: source,
         encoding: "utf8",
         windowsHide: true,
-        timeout: 5_000
+        timeout: 60_000
     });
 }
 

@@ -1,9 +1,16 @@
 # GUI — Evidencias de la integración
 
-El cierre vigente de los bloques 13–14 para la versión 1.9.0 se documenta en
-[aceptación GUI](../../../docs/gui/acceptance.md).
-`acceptance-corpus.v1.json` es la matriz transversal, y
-`acceptance.win32-x64.node24.json` contiene el ensayo nativo de cierre.
+El estado vigente, de la biblioteca 3.0.0, está en
+[aceptación GUI](../../../docs/gui/acceptance.md):
+
+| Archivo | Contenido |
+| --- | --- |
+| `acceptance-corpus.v1.json` | Áreas, pruebas que las respaldan y programas de `scenarios/` con su salida. |
+| `minimum-matrix.v1.json` | Un programa por caso, con el error o la salida que debe dar. |
+| `ScenarioRunner.js` | Compila y ejecuta ambos; lo comparten la suite y los ensayos nativos. |
+| `ScenarioPerson.mjs` | Pulsa, escribe y elige en los programas que esperan a una persona. |
+| `library-3.0.win32-x64.node24.json` | Ensayos de la 3.0.0 con GTK real. |
+
 Los contratos normativos están en [docs/gui](../../../docs/gui/README.md).
 Los hashes de trazabilidad se calculan sobre UTF-8 con saltos LF, también
 cuando Git materializa archivos CRLF en Windows.
@@ -22,8 +29,10 @@ no dependen de que exista la carpeta Downloads del autor.
 `src/standard-library/StandardLibraryContracts.js` compone el catálogo estándar
 existente con los descriptores GUI. No copia las definiciones convencionales ni
 crea otro runtime. `getStandardLibraryContract(nombre)` y la ayuda de contrato
-permiten consultar las 61 funciones GUI: 24 factories, 30 acciones, tres funciones
-generales y cuatro funciones de tema.
+permiten consultar las funciones GUI: factories, acciones, tres funciones
+generales y cuatro funciones de tema. Las cantidades vigentes las comprueba
+`test/gui.contract.test.js`; las que aparecen más abajo son las de cada bloque
+cuando se cerró.
 
 La proyección **ejecutable** `CLRS_STANDARD_LIBRARY` conserva sus nombres actuales.
 Las entradas GUI llevan `availability: "semantic-and-codegen"`: la semántica ya
@@ -345,17 +354,18 @@ Linux, macOS, Node 22/26 y GTK exactamente 4.10 siguen pendientes de ensayo nati
 La misma factory productiva incorpora `GuiControlsAdapter` y `GuiModelsAdapter`.
 Se serializan desde sus implementaciones originales; no
 importan GTK en el Extension Host y no duplican el catálogo ni el pipeline.
-Se añaden las 17 factories no dialogales restantes: etiquetas, entradas normales
-y de contraseña, área de texto, cuatro tipos de botón, entrada numérica,
-deslizador, progreso, carga, desplegable, calendario, imagen, lista visual
-y vista de columnas.
+Se añaden las 17 factories no dialogales restantes: etiqueta, campos de entrada
+y de contraseña, área de texto, botón, casilla, botón alternable, enlace, campo
+numérico, deslizador, progreso, carga, lista desplegable, selector de fecha,
+imagen, cuadro de lista y tabla.
 
 Las propiedades utilizan accesos curados y los validadores comunes. El texto
 de etiquetas/celdas es literal, sin interpretar markup; TextView usa su buffer
 privado. Se normalizan enums, valores nullable y fechas `[año, mes, día]` sin
 exponer objetos GTK. Los grupos sólo admiten botones del mismo tipo, y se
 desvinculan al cerrar sus ventanas. Cambiar un extremo de un rango comprueba
-el otro antes de modificar GTK; un intervalo de un único valor es válido.
+el otro antes de modificar GTK; un intervalo de un único valor es válido. Un
+`valor` fuera del intervalo se rechaza antes de llegar a GTK, que lo recortaría.
 La precisión respeta los límites nativos de SpinButton/Scale. El indicador
 de carga empieza detenido. Calendar utiliza la API compatible con GTK 4.10.
 
@@ -371,8 +381,8 @@ distinta de NULO. Reemplazar opciones conserva el índice válido, o lo limpia.
 Referencia de la discrepancia: [implementación GTK 4.22.4](https://github.com/GNOME/gtk/blob/4.22.4/gtk/gtkdropdown.c).
 El bloque de eventos deberá reutilizar esta normalización, no el índice nativo.
 
-`ListaVisual` usa Gtk.ListBox y sus Gtk.ListBoxRow privados. Quitar retira
-el wrapper y libera el hijo para reutilizarlo en otro contenedor. `VistaColumnas`
+`CuadroLista` usa Gtk.ListBox y sus Gtk.ListBoxRow privados. Quitar retira
+el wrapper y libera el hijo para reutilizarlo en otro contenedor. `Tabla`
 es una Gtk.ColumnView real: Gtk.StringList almacena filas escalares serializadas,
 GtkSelectionModel representa la selección, Gtk.ColumnViewColumn y
 Gtk.SignalListItemFactory crean/enlazan las celdas. No se simula mediante una
@@ -387,7 +397,7 @@ señales internas de factories. Las señales públicas de selección son bloque 
 
 ### Aislamiento del archivo técnico
 
-El contrato vigente contiene 24 componentes y 61 funciones GUI. La capacidad
+El contrato de este bloque contiene 24 componentes y 61 funciones GUI. La capacidad
 semántica es únicamente `gui`; la preparación y el probe sólo comprueban
 node-gtk y GTK >= 4.10. `Imagen`, sus propiedades y `LimpiarImagen` mantienen
 su implementación. `Parar` se aplica exclusivamente al indicador de carga.
@@ -403,7 +413,7 @@ no requisitos de la biblioteca actual.
 
 ### Pruebas y alcance del bloque 6
 
-`test/gui.contract.test.js` verifica las 24 fichas, firmas, propiedades, acciones
+`test/gui.contract.test.js` verifica las fichas, firmas, propiedades, acciones
 y eventos declarados. `test/gui.controls.test.js` cubre modelos, selección,
 filas, grupos, rangos, buffer y limpieza con dobles. `test/gui.environment.test.js`
 verifica ausencia de símbolos multimedia, error ordinario de identificador no

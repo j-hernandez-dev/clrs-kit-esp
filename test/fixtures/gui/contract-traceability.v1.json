@@ -3,21 +3,21 @@
   "block": "1–14 — Biblioteca GUI, corpus integral, documentación y empaquetado",
   "hashNormalization": "utf8-lf",
   "sources": [
-    { "name": "docs/gui/architecture.md", "sha256": "539fe5d08da45f1491933a82a47fa68e0accec21584c29fb77d15fca61a1d3ed" },
-    { "name": "docs/gui/runtime-pipeline.md", "sha256": "22d1d1f108fe882192458395cadbc64b272333e3582c4c2b5147903aac7f6fdd" },
+    { "name": "docs/gui/architecture.md", "sha256": "984d2a4d3e71f6d5ebb7dea217b6ca27aeb8a5667b485810e875387a137da8cd" },
+    { "name": "docs/gui/runtime-pipeline.md", "sha256": "fbc7005a05323c33fbe79571843faf48812c0558ffbae2cd294ac7e30e43a75b" },
     { "name": "docs/gui/javascript-export.md", "sha256": "c45097f101934ebbf2df6ee6324eae501b45b15114013dd537e48fceec44631a" },
-    { "name": "docs/gui/api-catalog.md", "sha256": "e4191e4a02921a83c10bb6f7b76b13df49f11aac6b44bea82e0a15c82dc4d56e" }
+    { "name": "docs/gui/api-catalog.md", "sha256": "ecce99de3bfa2a61e5ed811e7ebbd915f0075c5da0d28b028eb0260f6586a9ae" }
   ],
   "requirements": [
     {
       "id": "GUI-01", "source": "docs/gui/architecture.md", "sections": ["4", "5", "6", "7", "17"],
       "requirement": "Extensión de la biblioteca existente, valores CLRS y registro privado por programKey; no nuevo tipo del lenguaje.",
       "status": "contract-tested", "implementation": "src/standard-library/StandardLibraryContracts.js",
-      "test": "GUI: catálogo común conserva la proyección ejecutable y declara 61 contratos GUI"
+      "test": "GUI: catálogo común conserva la proyección ejecutable y declara los contratos GUI"
     },
     {
       "id": "GUI-02", "source": "docs/gui/api-catalog.md", "sections": ["2", "10", "11", "18"],
-      "requirement": "24 factories con firmas exactas, retorno vacío e identificadores de cadena no vacíos y únicos.",
+      "requirement": "Factories con firmas exactas, retorno vacío e identificadores de cadena no vacíos y únicos.",
       "status": "contract-tested", "implementation": "src/standard-library/gui/GuiComponentCatalog.js",
       "test": "GUI: todas las factories tienen firma, tipo, dominio e identidad canónicos"
     },
@@ -25,7 +25,7 @@
       "id": "GUI-03", "source": "docs/gui/api-catalog.md", "sections": ["3", "4", "5", "6", "7", "8", "10", "12", "23"],
       "requirement": "Propiedades, acciones y eventos curados; acceso R/W/RW; sin reflexión GTK ni CSS.",
       "status": "contract-tested", "implementation": "src/standard-library/gui/GuiComponentCatalog.js",
-      "test": "GUI: propiedades, eventos y acciones coinciden con las 24 fichas normativas"
+      "test": "GUI: propiedades, eventos y acciones coinciden con las fichas normativas"
     },
     {
       "id": "GUI-04", "source": "docs/gui/api-catalog.md", "sections": ["2", "5", "10", "19"],
@@ -116,7 +116,7 @@
       "status": "compiler-tested", "blocks": [9],
       "implementation": "src/standard-library/gui/GuiEditorCatalog.js",
       "testFile": "test/gui.editor.test.js",
-      "test": "GUI editor: snippets y gramática publican exactamente las 61 funciones canónicas"
+      "test": "GUI editor: snippets y gramática publican exactamente las funciones canónicas"
     },
     {
       "id": "GUI-17", "source": "docs/gui/architecture.md", "sections": ["17", "29"],
@@ -199,7 +199,7 @@
       "implementation": "src/complex/gui/GuiCostAnalysis.js",
       "testFile": "test/gui.cost.test.js",
       "test": "GUI costos: recurrencias conservan costo directo y volumen independiente",
-      "scope": "61 funciones y 24 componentes. Análisis estático sin cargar GTK; no es un benchmark nativo ni una cota de la sesión interactiva completa. Detalle: test/fixtures/gui/cost-model.md."
+      "scope": "Todas las funciones y componentes. Análisis estático sin cargar GTK; no es un benchmark nativo ni una cota de la sesión interactiva completa. Detalle: test/fixtures/gui/cost-model.md."
     }
   ]
 }

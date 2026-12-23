@@ -6,6 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { NodeGtkDependencyManager } from "../../src/infrastructure/gui/NodeGtkDependencyManager.js";
 import { guiDapHarness } from "../../test/fixtures/gui/GuiDapHarness.js";
+import { localEntryUrl, readLocalBinding } from "./local-binding.mjs";
+const { folder: localBinding } = readLocalBinding();
 const parent = fileURLToPath(new URL("../../.runtime/", import.meta.url));
 await mkdir(parent, { recursive: true });
 const root = await mkdtemp(path.join(parent, "debug-validation-"));
@@ -14,11 +16,12 @@ const stops = f => f.events.filter(e => e.type === "stopped");
 async function stopped(f, count) { await f.wait(() => stops(f).length >= count); return stops(f)[count - 1]; }
 let runtime;
 try {
-    runtime = await new NodeGtkDependencyManager({ extensionRoot: root, nodeCommand: process.execPath,
-        onState: state => console.log("STATE", state) }).ensure();
+    runtime = localBinding ? { entryUrl: localEntryUrl(localBinding), version: "instalación local" }
+        : await new NodeGtkDependencyManager({ extensionRoot: root, nodeCommand: process.execPath,
+            onState: state => console.log("STATE", state) }).ensure();
     const GUI = 'incluir "clrs.lib.gui"';
     const base = ['Principal()', '    VentanaAplicacion("v", "CLRS: validación DAP GTK")',
-        '    Entrada("e")', '    Contener("v", "e")', '    Mostrar("v")'];
+        '    CampoEntrada("e")', '    Contener("v", "e")', '    Mostrar("v")'];
     const options = { parent: root, moduleUrl: runtime.entryUrl };
     let f = await guiDapHarness([GUI, 'AL_CERRAR(id)', '    permitido = VERDAD', '    retornar no permitido',
         ...base, '    Conectar("v", "cerrar", AL_CERRAR)', '    Cerrar("v")', '    escribir "FIN_DAP_GTK"'].join("\n"),
@@ -60,7 +63,7 @@ try {
         checks.push("native-change-callback-locals-and-file-dialog-step-over-pause-terminate");
         checks.push("native-gui-dialog-wait-flow-and-dap-pause");
     } finally { await f.dispose(); }
-    for (const directory of ["staging", "locks"]) { assert.deepEqual(await readdir(path.join(root, ".runtime", directory)), []); }
+    for (const directory of localBinding ? [] : ["staging", "locks"]) { assert.deepEqual(await readdir(path.join(root, ".runtime", directory)), []); }
 } finally {
     assert.equal(path.dirname(root), path.resolve(parent));
     assert.ok(path.basename(root).startsWith("debug-validation-"));

@@ -12,7 +12,7 @@ import { CLRSLanguageIntelligenceProvider } from "../extension/providers/Languag
 
 const service = new LanguageIntelligenceService();
 const snapshot = source => { const ast = parseSource(source).ast; return { ok: true, ast, semanticModel: new SemanticAnalyzer().analyze(ast) }; };
-const source = ['incluir "clrs.lib.gui"', 'CAMBIO(id, texto)', '    escribir texto', 'Principal()', '    Entrada("e")', '    Conectar("e", "cambio", CAMBIO)'].join("\n");
+const source = ['incluir "clrs.lib.gui"', 'CAMBIO(id, texto)', '    escribir texto', 'Principal()', '    CampoEntrada("e")', '    Conectar("e", "cambio", CAMBIO)'].join("\n");
 
 test("GUI editor: todas las firmas, tipos y parámetros se proyectan desde el catálogo", () => {
     const completions = service.getCompletions({ sourceCode: "Principal()\n    ", position: { line: 2, column: 5 } });
@@ -34,7 +34,7 @@ test("GUI editor: todas las firmas, tipos y parámetros se proyectan desde el ca
 
 test("GUI editor: hover incluye propiedades y eventos públicos sin inventar objetos nativos", () => {
     const hover = service.getHover({ sourceCode: source, snapshot: snapshot(source), position: { line: 5, column: 7 } });
-    assert.match(hover.signature, /^Entrada/);
+    assert.match(hover.signature, /^CampoEntrada/);
     assert.match(hover.documentation, /\*\*texto\*\*/);
     assert.match(hover.documentation, /cambio\(id, texto\)/);
     assert.match(hover.documentation, /respuesta inmediata/);
@@ -45,7 +45,7 @@ test("GUI editor: hover incluye propiedades y eventos públicos sin inventar obj
 
 test("GUI editor: tokens, navegación y referencias mantienen la identidad del callback", () => {
     const analysis = snapshot(source), tokens = new SemanticTokenService().getDocumentTokens({ sourceCode: source, snapshot: analysis });
-    assert.ok(tokens.some(t => t.name === "Entrada" && t.modifiers.includes("defaultLibrary")));
+    assert.ok(tokens.some(t => t.name === "CampoEntrada" && t.modifiers.includes("defaultLibrary")));
     const position = { line: 6, column: source.split("\n")[5].indexOf("CAMBIO") + 1 };
     const index = getSemanticNavigationIndex(analysis);
     assert.equal(index.getDefinitionAt(position).location.startLine, 2);
@@ -72,11 +72,11 @@ test("GUI editor: Conectar completa una referencia sin paréntesis y respeta fun
     assert.doesNotMatch(hover.documentation, /Propiedades|Crea un botón/);
 });
 
-test("GUI editor: snippets y gramática publican exactamente las 61 funciones canónicas", () => {
+test("GUI editor: snippets y gramática publican exactamente las funciones canónicas", () => {
     const read = file => JSON.parse(readFileSync(new URL("../" + file, import.meta.url), "utf8"));
     const snippets = read("extension/snippets/clrs-gui.code-snippets");
     assert.deepEqual(snippets, createGuiSnippets());
-    assert.equal(Object.keys(snippets).length, 61);
+    assert.deepEqual(Object.keys(snippets), Object.keys(GUI_FUNCTION_DEFINITIONS));
     const prefixes = Object.values(snippets).map(s => s.prefix);
     assert.equal(new Set(prefixes).size, prefixes.length);
     const grammar = read("extension/syntaxes/clrs.tmLanguage.json");

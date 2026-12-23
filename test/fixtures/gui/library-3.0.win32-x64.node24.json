@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "library": "clrs.lib.gui 3.0.0",
+  "date": "2026-12-22",
+  "environment": {
+    "platform": "win32",
+    "arch": "x64",
+    "os": "Windows 11 Pro 10.0.26300",
+    "node": "24.16.0",
+    "nodeGtk": "4.1.1",
+    "gtk": "4.22.4",
+    "npm": "11.13.0",
+    "pkg": "6.27.0"
+  },
+  "modes": [
+    "ejecución normal",
+    "proyecto exportado",
+    "ejecutable portable",
+    "depuración"
+  ],
+  "native": {
+    "base": [
+      "theme-baseline-mode-and-name",
+      "native-containment-and-private-viewport-detach",
+      "curated-properties-enums-and-requested-size",
+      "all-base-properties-and-theme-after-widget-creation",
+      "dialog-close-veto-hides-keeps-content-and-follows-its-owner",
+      "hidden-dialogs-end-with-their-owner",
+      "close-veto-hide-not-destroy-and-last-window-lifetime",
+      "generated-clrs-theme-only-window-callback-and-localized-error"
+    ],
+    "controls": [
+      "native-controls-and-readable-properties",
+      "curated-properties-text-buffers-enums-and-null",
+      "time-shape-and-combo-text-selection-agreement",
+      "image-file-clear-reload-without-media",
+      "real-string-models-selection-modes-row-width-and-listbox-wrapper",
+      "radio-groups-exclude-only-their-members",
+      "curated-cursor-on-every-control",
+      "group-expander-and-badge-own-one-child",
+      "tabs-and-accordion-sections-and-indices",
+      "tooltips-follow-their-target",
+      "menus-follow-their-bar-or-target",
+      "breadcrumb-route-and-toolbar-children",
+      "tree-model-selection-and-open-branches",
+      "groups-calendar-actions-and-equal-range",
+      "out-of-range-values-rejected-and-limits-adjust-current-value",
+      "native-column-factories-render-and-node-timer",
+      "generated-clrs-dropdown-table-and-textview"
+    ],
+    "events": [
+      "all-catalogued-event-connections",
+      "async-callback-node-io-and-timers",
+      "motion-and-immediate-key",
+      "text-calendar-and-selection-snapshots",
+      "time-and-combo-single-ordered-notifications",
+      "section-changes-and-focus-kept-visible",
+      "menu-options-reported-once-by-keyboard-and-activation",
+      "breadcrumb-and-scrollbar-report-once-and-keep-focus",
+      "dialog-properties-and-filters",
+      "native-alert-button-choice",
+      "five-file-dialog-cancellations",
+      "application-window-parent-close-cancels-dialog",
+      "dispose-drains-native-dialog-cancellations",
+      "standalone-generated-event-success-and-localized-failure"
+    ],
+    "file-dialog": [
+      "AbrirArchivo",
+      "AbrirArchivos",
+      "GuardarArchivo",
+      "ElegirCarpeta",
+      "ElegirCarpetas",
+      "dispose-cancels-pending-dialog"
+    ],
+    "scenarios": [
+      "scenario-callback-and-containment",
+      "scenario-window-close-callback",
+      "scenario-first-interface",
+      "scenario-reservation-form",
+      "scenario-course-navigation",
+      "scenario-library-inventory",
+      "minimum-matrix-32-cases"
+    ]
+  },
+  "debug": [
+    "native-close-callback-step-in-out-and-normal-termination",
+    "native-change-callback-locals-and-file-dialog-step-over-pause-terminate",
+    "native-gui-dialog-wait-flow-and-dap-pause"
+  ],
+  "export": [
+    "real-npm-lock-without-node-modules-or-private-gtk",
+    "exact-node-gtk-install-authorization-and-normal-start-script",
+    "npm-ci-in-relocated-project-without-origin",
+    "npm-ci-offline-with-local-binding-and-lock-unchanged",
+    "node-gtk-native-binding-installed",
+    "yao-pkg-cli-available",
+    "native-npm-start-normal-entry-without-portable-build-side-effects",
+    "native-node-entry-independent-of-cwd",
+    "native-semantic-equivalence-private-binding-and-npm-binding",
+    "native-exported-inventory-of-every-component"
+  ],
+  "executable": {
+    "checks": [
+      "five-file-export-with-dynamic-normalized-name",
+      "offline-npm-ci-with-local-binding-before-host-build",
+      "host-build-created-packable-with-normal-entry-intact",
+      "host-executable-in-dist-dynamic-project-directory",
+      "first-run-extracted-native-runtime-and-started-gtk",
+      "second-run-reused-byte-identical-runtime",
+      "executable-inventory-of-every-component"
+    ],
+    "size": 191250841,
+    "binding": "node-v137-win32-x64"
+  },
+  "windows": {
+    "first-interface": [
+      "abre sin avisos",
+      "dos clics, dos líneas",
+      "cerrar termina el programa"
+    ],
+    "reservation-form": [
+      "una sola modalidad marcada",
+      "ayuda al detener el puntero",
+      "diálogo que se oculta y vuelve",
+      "completo sólo con el teclado"
+    ],
+    "course-navigation": [
+      "menú que cambia de página",
+      "rama abierta con la flecha",
+      "selección con el teclado",
+      "la tabla conserva su selección"
+    ],
+    "library-inventory": [
+      "tema oscuro",
+      "páginas y acordeón",
+      "alerta respondida con el ratón",
+      "cierre"
+    ]
+  },
+  "skipped": [
+    {
+      "id": "dialog-cancellation",
+      "reason": "Usa las respuestas del doble; el ensayo file-dialog hace lo mismo con selectores reales."
+    }
+  ],
+  "pending": [
+    "Linux y macOS con GTK real",
+    "GTK 4.10, la versión mínima",
+    "Windows con Node 22 o 26 y GTK real",
+    "arquitectura arm64",
+    "Descarga de node-gtk: se usó un binario ya instalado",
+    "Elegir a mano un archivo o una carpeta",
+    "Pulsación larga en una pantalla táctil"
+  ]
+}

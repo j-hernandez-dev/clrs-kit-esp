@@ -8,6 +8,7 @@ import { findDiagramNodeAtLocation, getDiagramNodes } from "../src/diagram/model
 import { highlightDiagramExecution } from "../frontend/src/interaction/DiagramDomInteraction.js";
 import { createEmptyExecutionTrace, describeExecutionStep, reduceExecutionTrace } from "../frontend/src/execution/ExecutionTraceState.js";
 import { ExecutionTraceService } from "../src/runtime/ExecutionTraceService.js";
+import { scenarioNamed, scenarioSource } from "./fixtures/gui/ScenarioRunner.js";
 import {
     createDiagramPlaybackTrace,
     findDiagramExecutionNode,
@@ -19,7 +20,7 @@ import {
 } from "../src/diagram/model/DiagramEditableIdentity.js";
 
 const GUI = 'incluir "clrs.lib.gui"';
-const base = ['Principal()', '    VentanaAplicacion("v", "Traza")', '    Entrada("e")',
+const base = ['Principal()', '    VentanaAplicacion("v", "Traza")', '    CampoEntrada("e")',
     '    Contener("v", "e")', '    Mostrar("v")', '    DialogoArchivo("f")', '    Conectar("e", "cambio", CAMBIO)'];
 const flows = f => f.snapshot().steps.filter(step => step.flow);
 const last = f => f.snapshot().steps.at(-1);
@@ -2438,6 +2439,15 @@ test("diagramador: el cierre implícito de Principal alcanza Fin después de un 
         projection.activeFocusId,
         terminal.id
     );
+});
+
+test("GUI diagramador: cada paso de un programa con todos los componentes tiene su figura", { timeout: 60000 }, async t => {
+    const source = await scenarioSource(scenarioNamed("library-inventory")), model = build(parseSource(source).ast);
+    const f = await guiDapHarness(source, { debug: false }); t.after(() => f.dispose());
+    assert.equal((await f.completion).code, 0, f.stderr);
+    const { steps } = createDiagramPlaybackTrace(model, f.snapshot());
+    assert.ok(steps.length > 400);
+    assert.deepEqual(steps.filter(step => step.location && !findDiagramExecutionNode(model, step)), []);
 });
 
 test("diagramador: espera, retorno y cambio de contexto no inventan desplazamientos", () => {

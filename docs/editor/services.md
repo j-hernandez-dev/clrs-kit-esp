@@ -93,7 +93,7 @@ Referencias, definiciones, hover, tokens y rename trabajan por símbolo, así qu
 
 ### Ciclo `para` con paso
 
-`paso` y `bajahasta` figuran en las palabras del lenguaje (autocompletado y hover), en las palabras reservadas de rename, en la gramática TextMate y en el formateador, que trata `paso` como contexto de prefijo para conservar un signo unario. Hay un fragmento por cada forma (`para`, `bajahasta`, `parapaso`, `bajahastapaso`). En los fragmentos GUI, el argumento de `EntradaNumerica` y `Deslizador` se llama `incremento`, para no insertar la palabra reservada.
+`paso` y `bajahasta` figuran en las palabras del lenguaje (autocompletado y hover), en las palabras reservadas de rename, en la gramática TextMate y en el formateador, que trata `paso` como contexto de prefijo para conservar un signo unario. Hay un fragmento por cada forma (`para`, `bajahasta`, `parapaso`, `bajahastapaso`). En los fragmentos GUI, el argumento de `CampoNumerico` y `Deslizador` se llama `incremento`, para no insertar la palabra reservada.
 
 `CLRSCorrectionPlanner.planPositiveStep` propone dos correcciones seguras para `CLRS_FOR_STEP_NOT_POSITIVE` con un paso literal negativo: `use-descending-step` cambia `hasta … paso -k` por `bajahasta … paso k` y `use-positive-step` quita el signo con `bajahasta`. Se basan en los datos del diagnóstico, conservan los comentarios de la línea y sólo se ofrecen si la línea corregida es válida. Con `paso 0` o un paso que no es número no hay corrección automática.
 

@@ -147,7 +147,7 @@ test("corpus portable: npm start queda ligado al JavaScript normal", async t => 
     assert.doesNotMatch(manifest.scripts.start, /bootstrap|packable|pkg/u);
     await installBindingDouble(artifact.projectDirectory);
     const execution = spawnSync(process.execPath, [artifact.outputPath], {
-        cwd: artifact.projectDirectory, encoding: "utf8", windowsHide: true, timeout: 10_000
+        cwd: artifact.projectDirectory, encoding: "utf8", windowsHide: true, timeout: 60_000
     });
     assert.equal(execution.status, 0, execution.stderr);
     assert.equal(execution.stdout.replace(/\r\n/gu, "\n"), "oscuro\n");

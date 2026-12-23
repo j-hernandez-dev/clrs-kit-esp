@@ -23,6 +23,20 @@ export const GUI_CONTRACT = freezeGuiContract({
         exposeNativeObjects: false
     },
     detection: "resolved-standard-library-call",
+    // Identidad CLRS, no clase GTK: dos componentes pueden usar la misma clase.
+    profiles: {
+        visual: { widget: true, toplevel: false },
+        window: { widget: true, toplevel: true },
+        resource: { widget: false, toplevel: false }
+    },
+    // Relaciones distintas: cada una valida y libera de otra forma.
+    // Anclar admite ventanas: también son un widget que puede ser destino.
+    relations: {
+        contain: { related: "visual", changesParent: true, endsWith: "child-removal-or-parent-release" },
+        associate: { related: "resource", changesParent: true, endsWith: "child-removal-or-parent-release" },
+        anchor: { related: "widget", changesParent: false, endsWith: "target-release" },
+        own: { related: "toplevel", changesParent: false, endsWith: "owner-release" }
+    },
     session: {
         registry: "component-id-to-record",
         recordFields: ["id", "type", "gtk", "programKey"],
@@ -75,7 +89,9 @@ export const GUI_ENUMS = freezeGuiContract({
     position: ["izquierda", "derecha", "arriba", "abajo"],
     selection: ["ninguno", "unica", "explorar", "multiple"],
     scrollPolicy: ["automatico", "siempre", "nunca"],
-    themeMode: ["sistema", "claro", "oscuro"]
+    themeMode: ["sistema", "claro", "oscuro"],
+    badgePosition: ["inicio", "fin"],
+    cursor: ["normal", "puntero", "texto", "espera", "cruz", "mover", "prohibido"]
 });
 
 // Los dominios refinan valores CLRS existentes; no agregan tipos al lenguaje.
@@ -86,6 +102,9 @@ const boolean = { type: "boolean" };
 const nil = { type: "null" };
 const scalar = { oneOf: [string, number, boolean, nil] };
 const strings = { type: "array", items: string };
+const menuOption = { ...string, minLength: 1, role: "menu-option" };
+const routeStep = { ...string, minLength: 1, role: "route-step" };
+const nodeKey = { ...string, minLength: 1, role: "node-key" };
 const selection = { oneOf: [
     { ...integer, minimum: -1 },
     { type: "array", items: { ...integer, minimum: 0 } }
@@ -97,22 +116,37 @@ export const GUI_DOMAINS = freezeGuiContract({
     value: { type: "clrs-value" },
     id: { ...string, minLength: 1, role: "component-id" },
     themeName: { ...string, minLength: 1, role: "theme-name" },
+    groupKey: { ...string, minLength: 1, role: "group-key" },
+    sectionTitle: { ...string, minLength: 1, role: "section-title" },
+    menuOption,
+    menuOptions: { type: "array", items: menuOption },
+    routeStep,
+    route: { type: "array", items: routeStep },
+    nodeKey,
+    nullableNodeKey: { oneOf: [nodeKey, nil] },
+    nodeKeys: { type: "array", items: nodeKey },
+    // [clave, padre, texto], con claves únicas y cada padre antes que sus hijos.
+    nodes: { type: "array", items: { type: "array", tuple: [nodeKey, { oneOf: [nodeKey, nil] }, string] }, format: "tree-nodes" },
     nullableString: { oneOf: [string, nil] },
     nonNegative: { ...number, minimum: 0 },
     positive: { ...number, exclusiveMinimum: 0 },
     unit: { ...number, minimum: 0, maximum: 1 },
     natural: { ...integer, minimum: 0 },
     positiveInteger: { ...integer, minimum: 1 },
+    headingLevel: { ...integer, minimum: 1, maximum: 3 },
     naturalOrUnset: { ...integer, minimum: -1 },
     day: { ...integer, minimum: 1, maximum: 31 },
     date: { type: "array", tuple: [integer,
         { ...integer, minimum: 1, maximum: 12 },
         { ...integer, minimum: 1, maximum: 31 }], format: "calendar-date" },
+    time: { oneOf: [[23, 59], [23, 59, 59]].map(limits => ({ type: "array",
+        tuple: limits.map(maximum => ({ ...integer, minimum: 0, maximum })) })) },
     row: { type: "array", items: scalar },
     rows: { type: "array", items: { type: "array", items: scalar } },
     filters: { type: "array", items: { type: "array", tuple: [string, strings] } },
     selectionValue: selection,
     selectionResult: { oneOf: [...selection.oneOf, nil] },
+    nullableCursor: { oneOf: [{ type: "string", enum: GUI_ENUMS.cursor }, nil] },
     functionReference: { type: "function-reference", languageType: null,
         role: "resolved-clrs-function", specialArgumentOnly: true },
     ...Object.fromEntries(Object.entries(GUI_ENUMS).map(([name, values]) => [
@@ -120,9 +154,10 @@ export const GUI_DOMAINS = freezeGuiContract({
     ]))
 });
 
-export function guiReference(componentTypes, nullable = false) {
+/** `allowed`: una capacidad de los perfiles («widget» o «toplevel») o una lista de tipos. */
+export function guiReference(allowed, nullable = false) {
     const reference = { ...GUI_DOMAINS.id,
-        ...(componentTypes === "widget" ? { componentCapability: "widget" } : { componentTypes }),
+        ...(typeof allowed === "string" ? { componentCapability: allowed } : { componentTypes: allowed }),
         sameSession: true };
     return nullable ? { oneOf: [reference, GUI_DOMAINS.null] } : reference;
 }

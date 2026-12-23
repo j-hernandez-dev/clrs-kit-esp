@@ -115,7 +115,7 @@ Se mantienen como invariantes del proyecto:
 
 ## 3. Alcance
 
-La primera versión de la GUI comprende 24 componentes públicos:
+La primera versión de la GUI comprendió los 24 componentes siguientes. La versión 3.0.0 los amplía; el inventario y su avance están en [library-3.0.md](library-3.0.md).
 
 ```text
 Window
@@ -220,7 +220,7 @@ Ejemplo:
 
 ```clrs
 Boton("guardar", "Guardar")
-Entrada("nombre")
+CampoEntrada("nombre")
 Etiqueta("titulo", "Usuario")
 ```
 
@@ -250,7 +250,7 @@ Esto debe rechazarse:
 
 ```clrs
 Boton("principal", "Aceptar")
-Entrada("principal")
+CampoEntrada("principal")
 ```
 
 El segundo intento debe producir un error de interfaz por identificador duplicado.
@@ -421,7 +421,7 @@ Cada componente posee una función factory procedural:
 
 ```clrs
 Boton(id, ...)
-Entrada(id, ...)
+CampoEntrada(id, ...)
 Ventana(id, ...)
 ```
 
@@ -533,6 +533,30 @@ Una propiedad o evento específico de un componente no debe agregarse al núcleo
 
 La reutilización debe modelarse mediante capacidades compartidas o composición de catálogos, no mediante una falsa universalización.
 
+### 10.1 Reglas declaradas por componente
+
+El catálogo separa la identidad CLRS de la clase GTK: dos componentes pueden usar la misma clase. El runtime, el editor y el análisis de costos leen estas reglas y no las deducen del nombre de una propiedad o de un evento, porque el mismo nombre puede tener otro sentido en otro componente.
+
+| Regla | Valores | Quién la usa |
+| --- | --- | --- |
+| `profile` | `visual`, `window`, `resource` | capacidades comunes, sesión y padres de diálogos |
+| `children` | `null` o relación, capacidad (`single`, `multiple`) y tipos aceptados | acciones de composición |
+| `anchor` | `null` o relación, argumento que nombra el destino y tipos aceptados | creación y cierre de recursos anclados |
+| `owner` | `null` o relación, argumento que nombra la ventana padre y capacidad aceptada | creación, visibilidad y cierre de diálogos |
+| `notifies` de un evento | `state` (no repite el mismo valor), `action` (avisa siempre), `response` (espera respuesta inmediata) | adaptador de eventos y costos |
+| `payload` de un evento | propiedades que entrega o una forma nativa de una lista cerrada | adaptador de eventos |
+| `cost` de una propiedad | perfil de `GuiCostCatalog`; si falta, se deduce del dominio | análisis de complejidad |
+
+`GUI_CONTRACT.relations` distingue cuatro relaciones: *contener* un hijo visual, *asociar* un menú a una barra, *anclar* un recurso a un destino sin cambiar su padre y *depender* una ventana de otra. Un destino admite un anclaje de cada tipo, que se libera con él. Una ventana puede tener varios diálogos, que se cierran con ella.
+
+Donde se pide una ventana se declara la capacidad `toplevel`, no una lista de tipos. Por eso un diálogo sirve como padre de alertas, selectores de archivo y otros diálogos.
+
+`GuiCompositesAdapter.js` reúne los componentes con piezas, estilo o destino privados. Sus piezas nunca se registran: el programa no puede nombrarlas ni recibir eventos suyos. Los campos formados por varias piezas están en `GuiInputComposites.js`. Tienen un solo estado y avisan ellos mismos, en un orden fijo, mediante el origen `composite` del adaptador de eventos. `GuiSectionComposites.js` contiene `Pestanas` y `Acordeon`, que comparten las acciones y el aviso de selección. `GuiMenuComposites.js` contiene `Menu`, `BarraMenu` y `MenuContextual`: cada menú tiene un solo modelo y una sola acción, que recibe el índice elegido, y la barra usa ambos sin tratar el menú como un widget. `GuiNavigationComposites.js` contiene `MigasPan`, `BarraHerramientas` y `BarraDesplazamiento`; esta guarda los límites públicos y calcula con ellos los del ajuste de GTK. `GuiTreeComposites.js` contiene `ListaJerarquica`: las claves, la expansión y la selección viven en un modelo propio, y el de GTK sólo muestra las filas visibles. El estilo interno se carga con el primer componente que lo necesita y se retira al terminar la sesión.
+
+`GuiWindowsAdapter.js` crea los diálogos, los une a su ventana padre e impide que una ventana modal se quede con las pulsaciones hechas en las que bloquea.
+
+El JavaScript generado recibe sólo lo que ejecuta: dominios, accesos, eventos, acciones y relaciones. Los textos de ayuda, los costos y la trazabilidad se quedan en el editor.
+
 ---
 
 ## 11. Propiedades comunes y específicas
@@ -579,13 +603,16 @@ En particular:
 ```text
 AlertDialog
 FileDialog
+Tooltip
+Menu
+ContextMenu
 ```
 
 deben tratarse como recursos GUI registrados, pero no deben recibir automáticamente propiedades, eventos o acciones de `Widget`.
 
 Esto evita inconsistencias como permitir márgenes, visibilidad o composición de contenedores sobre un recurso que GTK no modela como widget.
 
-El catálogo es la fuente de autoridad, no una supuesta herencia universal.
+Su perfil en el catálogo es `resource`. El catálogo es la fuente de autoridad, no una supuesta herencia universal.
 
 ---
 
@@ -642,7 +669,7 @@ Etiqueta(
     "Nombre"
 )
 
-Entrada("nombre")
+CampoEntrada("nombre")
 Boton("aceptar", "Aceptar")
 
 Anexar("contenido", "titulo")
@@ -656,7 +683,7 @@ La relación:
 Caja "contenido"
 │
 ├── Etiqueta "titulo"
-├── Entrada "nombre"
+├── CampoEntrada "nombre"
 └── Boton "aceptar"
 ```
 

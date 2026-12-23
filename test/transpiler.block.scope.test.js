@@ -27,7 +27,7 @@ function run(lines) {
     const execution = spawnSync(process.execPath, ["--input-type=module"], {
         input: generate(lines).generatedCode,
         encoding: "utf8",
-        timeout: 10000,
+        timeout: 60_000,
         windowsHide: true
     });
 

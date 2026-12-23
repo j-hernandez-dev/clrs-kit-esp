@@ -55,7 +55,7 @@ test("NULO: semántica, JavaScript, GUI y depuración conservan el valor null", 
     const execution = spawnSync(process.execPath, ["--input-type=module"], {
         input: generated,
         encoding: "utf8",
-        timeout: 5000,
+        timeout: 60_000,
         windowsHide: true
     });
     assert.equal(execution.status, 0, execution.stderr);

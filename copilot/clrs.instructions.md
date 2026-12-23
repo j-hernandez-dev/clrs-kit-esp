@@ -299,21 +299,31 @@ No inventes variantes traducidas como `LENGTH`, `RANDOM`, `PUSH` o `THROW`.
 
 Requiere `incluir "clrs.lib.gui"`. La GUI es procedural. Cada factory
 registra un componente bajo un identificador de cadena único y no expone
-objetos GTK. Existen exactamente estas 24 factories:
+objetos GTK. Existen exactamente estas 44 factories:
 
 - Ventanas y texto: `Ventana(id, titulo)`,
-  `VentanaAplicacion(id, titulo)`, `Etiqueta(id, texto)`, `Entrada(id)`,
-  `EntradaContrasena(id)`, `AreaTexto(id)`.
+  `VentanaAplicacion(id, titulo)`, `Etiqueta(id, texto)`, `CampoEntrada(id)`,
+  `CampoContrasena(id)`, `AreaTexto(id)`, `Encabezado(id, texto)`.
 - Controles: `Boton(id, texto)`, `Casilla(id, texto)`,
-  `BotonAlternable(id, texto)`, `BotonEnlace(id, uri, texto)`,
-  `EntradaNumerica(id, minimo, maximo, incremento)`,
+  `BotonRadio(id, texto, grupo)`, `Interruptor(id)`,
+  `BotonAlternable(id, texto)`, `Enlace(id, uri, texto)`,
+  `CampoNumerico(id, minimo, maximo, incremento)`,
   `Deslizador(id, orientacion, minimo, maximo, incremento)`,
   `BarraProgreso(id)`, `IndicadorCarga(id)`,
-  `ListaDesplegable(id, opciones)`, `Calendario(id)`, `Imagen(id, archivo)`.
+  `ListaDesplegable(id, opciones)`, `CuadroCombinado(id, opciones)`,
+  `SelectorFecha(id)`, `SelectorHora(id)`, `Imagen(id, archivo)`,
+  `Separador(id, orientacion)`, `Insignia(id, texto)`,
+  `AyudaEmergente(id, destino, texto)`.
 - Contenedores y datos: `Caja(id, orientacion, separacion)`,
-  `Cuadricula(id)`, `ContenedorDesplazable(id)`, `ListaVisual(id)`,
-  `VistaColumnas(id, columnas)`.
-- Diálogos: `DialogoAlerta(id, mensaje)`, `DialogoArchivo(id)`.
+  `Cuadricula(id)`, `ContenedorDesplazable(id)`, `CuadroLista(id)`,
+  `Tabla(id, columnas)`, `Grupo(id, titulo)`, `Expandible(id, titulo)`,
+  `Pestanas(id)`, `Acordeon(id)`, `ListaJerarquica(id)`.
+- Menús: `Menu(id, titulo, opciones)`, `BarraMenu(id)`,
+  `MenuContextual(id, destino, opciones)`.
+- Navegación: `MigasPan(id, ruta)`, `BarraHerramientas(id)`,
+  `BarraDesplazamiento(id, orientacion)`.
+- Diálogos: `Dialogo(id, titulo, padre)`, `DialogoAlerta(id, mensaje)`,
+  `DialogoArchivo(id)`.
 
 Funciones generales: `Establecer(componente, propiedad, dato)`,
 `Obtener(componente, propiedad)` y `Conectar(componente, evento, Funcion)`.
@@ -321,13 +331,55 @@ El tercer argumento de `Conectar` es el identificador de una función CLRS, no
 una cadena. El callback recibe primero el id público del componente.
 
 Acciones públicas: `Mostrar`, `Ocultar`, `Enfocar`, `Contener`, `Quitar`,
-`Anexar`, `Preponer`, `Colocar`, `Cerrar`, `Maximizar`, `Minimizar`,
+`Anexar`, `Preponer`, `Colocar`, `AgregarSeccion`, `Cerrar`, `Maximizar`, `Minimizar`,
 `PantallaCompleta`, `Restaurar`, `PulsarProgreso`, `Iniciar`, `Parar`,
 `MarcarDia`, `DesmarcarDia`, `LimpiarMarcas`, `LimpiarImagen`,
 `AnexarFila`, `QuitarFila`, `LimpiarFilas`, `MostrarAlerta`,
 `ElegirAlerta`, `AbrirArchivo`, `AbrirArchivos`, `GuardarArchivo`,
 `ElegirCarpeta` y `ElegirCarpetas`. Cada acción comienza con el id del
-componente; las acciones de diálogo reciben después la ventana padre o `NULO`.
+componente; las de `DialogoAlerta` y `DialogoArchivo` reciben después la ventana
+padre o `NULO`.
+En `Colocar(cuadricula, componente, columna, fila, ancho, alto)`, `columna` y
+`fila` empiezan en 0. El `valor` de `CampoNumerico` y `Deslizador` debe estar
+entre `minimo` y `maximo`; fuera de ese intervalo es un error. Lo mismo vale para
+`BarraDesplazamiento`, que además tiene `paso` y `pagina` y empieza en 0, de 0 a 100;
+sólo maneja un número: para desplazar contenido usa `ContenedorDesplazable`.
+Para elegir una sola opción usa varios `BotonRadio` con el mismo `grupo`, un
+texto que no es el id de ningún componente. `Casilla` no tiene `grupo`.
+`Grupo`, `Expandible` e `Insignia` admiten un solo hijo con `Contener`; para
+varios, usa una `Caja` dentro. La propiedad `ayuda` no existe: usa
+`AyudaEmergente`, una por destino, sin anexarla a ningún contenedor.
+`Pestanas` y `Acordeon` se llenan sólo con
+`AgregarSeccion(contenedor, titulo, contenido)`, un componente por sección y un
+título no vacío. Su `seleccion` es el índice de la página visible o de la sección
+abierta, -1 si no hay ninguna.
+`opciones` de los menús es un arreglo de textos no vacíos, sin submenús. Cada
+`Menu` se agrega con `Anexar(barra, menu)` a una `BarraMenu`, que es la que va en
+la interfaz; una `BarraMenu` no admite otros hijos. `MenuContextual`, uno por
+destino, no se anexa. Conecta `opcion_activada` al `Menu` o al `MenuContextual`,
+nunca a la barra: `Funcion(id, indice, texto)`.
+`ruta` de `MigasPan` es un arreglo de textos no vacíos desde la raíz y `actual`, de
+sólo lectura, el último. `elemento_activado`, `Funcion(id, indice, texto)`, ocurre
+al elegir un elemento anterior y no cambia la ruta: hazlo con `Establecer`.
+`BarraHerramientas` sólo admite `Boton`, `BotonAlternable`, `Enlace` y `Separador`,
+con `Anexar` o `Preponer`; conecta los eventos a cada uno, no a la barra.
+`datos` de `ListaJerarquica` es un arreglo de `[clave, padre, texto]`: claves únicas
+no vacías y `padre`, la clave de un elemento anterior o `NULO`. `seleccion` es una
+clave o `NULO`, nunca un índice, y `expandidos`, las claves de las ramas abiertas.
+Sus eventos son `seleccion_cambiada`, `Funcion(id, clave)`, donde `clave` puede ser
+`NULO`; `expansion_cambiada`, `Funcion(id, expandidos)`; y `elemento_activado`,
+`Funcion(id, clave, texto)`. Para agregar o quitar elementos asigna `datos` de nuevo.
+`Dialogo` es una ventana oculta hasta `Mostrar`; `padre` es el id de una ventana,
+de otro `Dialogo` o `NULO`. No espera respuesta ni devuelve valores: usa los
+eventos de sus componentes y `Cerrar`, que lo oculta sin borrar su contenido.
+`nivel` de `Encabezado` es 1, 2 o 3; `posicion` de `Insignia`, `"inicio"` o
+`"fin"`; `expandido` de `Expandible`, lógico.
+El `valor` de `SelectorHora` es `[hora, minuto]` o `[hora, minuto, segundo]`.
+`CuadroCombinado` admite texto libre: su `texto` es lo escrito y su `seleccion`,
+el índice en `opciones` o -1 si no coincide con ninguna. `ListaDesplegable` no
+tiene `texto`.
+`cursor` admite `"normal"`, `"puntero"`, `"texto"`, `"espera"`, `"cruz"`,
+`"mover"`, `"prohibido"` o `NULO`.
 
 Temas: `EstablecerTema(nombre)`, `ObtenerTema()`,
 `EstablecerModoTema(modo)` y `ObtenerModoTema()`. Los modos son
@@ -335,7 +387,7 @@ Temas: `EstablecerTema(nombre)`, `ObtenerTema()`,
 
 Eventos catalogados incluyen `clic`, `activar`, `cambio`, `alternado`,
 `cerrar`, `valor_cambiado`, `seleccion_cambiada`, `fecha_cambiada`,
-`fila_activada`, eventos de puntero y teclado. No inventes señales GTK ni
+`fila_activada`, `opcion_activada`, `elemento_activado`, `expansion_cambiada`, eventos de puntero y teclado. No inventes señales GTK ni
 accedas a propiedades nativas: usa sólo nombres públicos de CLRS mediante
 `Establecer`, `Obtener` y `Conectar`.
 

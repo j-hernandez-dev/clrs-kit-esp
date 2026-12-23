@@ -1,10 +1,11 @@
 import { freezeGuiContract } from "./GuiContract.js";
+import { GUI_COMPONENTS } from "./GuiComponentCatalog.js";
 import { GuiFunctionName as G } from "../LibraryNames.js";
 
 /** Modelo estático del trabajo directo de la API; no es una medida de latencia GTK. */
 export const GUI_COST_ASSUMPTIONS = freezeGuiContract([
     "GUI: se cuenta el trabajo directo de cada llamada con argumentos válidos; accesos al registro y operaciones GTK elementales tienen costo unitario en este modelo.",
-    "GUI: volumen GUI(dato) mide caracteres y valores/celdas recorridos, incluidas dimensiones interiores; los identificadores, nombres de propiedades y eventos se consideran acotados.",
+    "GUI: volumen GUI(dato) mide caracteres y valores/celdas recorridos, incluidas dimensiones interiores; los identificadores, los nombres de propiedades y eventos y la cantidad de menús de una barra se consideran acotados.",
     "GUI: dato GUI(v, l) sólo anota volumen v y longitud exterior l, cuando se conoce, durante la composición algebraica; no es un número ni una función CLRS. Las medidas de entrada presuponen que otros callbacks no mutan esos datos concurrentemente.",
     "GUI: se excluyen aprovisionamiento/inicialización del entorno, dibujado/composición nativa, latencia de E/S y espera humana. Una ventana abierta no determina por sí misma la complejidad del algoritmo.",
     `GUI: ${G.CONNECT} registra, no ejecuta el callback. Cada callback se analiza por invocación; ni la cantidad de eventos ni su despacho (incluidos payloads y callbacks inmediatos) forman parte del costo directo de las llamadas GUI. El informe no acota la sesión interactiva completa.`
@@ -24,6 +25,7 @@ const ACTION_COSTS = {
     [G.APPEND_CHILD]: state("c + h", "Recorre h ancestros antes de anexar el hijo."),
     [G.PREPEND_CHILD]: state("c + h", "Recorre h ancestros antes de anteponer el hijo."),
     [G.PLACE]: state("c + h", "Recorre h ancestros y valida una cantidad fija de coordenadas."),
+    [G.ADD_SECTION]: state("c + h + longitud del título", "Recorre h ancestros antes de agregar la sección y transfiere su título."),
     [G.REMOVE_CHILD]: constant("Retira un hijo y actualiza el registro, sin destruir su subárbol."),
     [G.CLOSE]: state("costo de desmontar el estado alcanzado", "El cierre recorre ventanas y puede liberar subárboles, handlers y diálogos. La búsqueda y retirada de conexiones puede ser cuadrática en su cantidad; no se presume un cierre constante o lineal."),
     [G.MAXIMIZE]: constant("Una solicitud de estado de ventana."), [G.MINIMIZE]: constant("Una solicitud de estado de ventana."),
@@ -46,12 +48,12 @@ const ACTION_COSTS = {
 function variableDomain(domain) {
     if (domain.oneOf) { return domain.oneOf.some(variableDomain); }
     if (domain.tuple) { return domain.tuple.some(variableDomain); }
-    return domain.type === "array" || (domain.type === "string" && !domain.enum && domain.role !== "component-id");
+    return domain.type === "array" || (domain.type === "string" && !domain.enum && !["component-id", "group-key"].includes(domain.role));
 }
 
 export function guiFunctionCost(name, definition) {
     if (definition.kind === "factory") {
-        if (definition.componentType === "Image") {
+        if (GUI_COMPONENTS[definition.componentType].factoryCost === "resource") {
             return freezeGuiContract({ kind: "external", formula: "c + carga y decodificación de la imagen",
                 detail: "La longitud de la ruta no mide los bytes ni los píxeles decodificados; no se conoce ese costo desde el AST." });
         }
@@ -72,38 +74,41 @@ export function guiFunctionCost(name, definition) {
     return freezeGuiContract(ACTION_COSTS[name]);
 }
 
+// Eventos que copian un valor de tamaño variable al conectarse, para no repetirlo.
+const SNAPSHOT_EVENTS = new Set(Object.values(GUI_COMPONENTS).flatMap(component =>
+    Object.values(component.events).filter(event => event.notifies === "state"
+        && event.payload.properties.some(name => variableDomain(readDomainOf(component.properties[name]))))
+        .map(event => event.name)));
+
+function readDomainOf(property) {
+    return property.readDomain ?? property.domain;
+}
+
 export function guiEventConnectionCost(event) {
-    if (event == null || ["cambio", "seleccion_cambiada"].includes(event)) {
+    if (event == null || SNAPSHOT_EVENTS.has(event)) {
         return state("c + volumen de la instantánea inicial", "La conexión puede leer, copiar y serializar texto o selección almacenados para evitar eventos duplicados; el callback no se ejecuta al registrarlo.");
     }
     return constant("Registra un número acotado de señales/controladores y, cuando corresponde, una instantánea escalar o de fecha fija; no suma el cuerpo del callback.");
 }
 
-/** El tipo efectivo se resuelve desde el catálogo, no por el prefijo de un ID. */
-export function guiPropertyCost(componentType, property, descriptor, write) {
-    if (["AlertDialog", "FileDialog"].includes(componentType) && write) {
-        return state("c + volumen de la configuración", "El setter reconstruye toda la instantánea del diálogo, incluidos botones o filtros anteriores.");
-    }
-    if (["datos", "columnas", "opciones", "seleccion", "modo_seleccion", "grupo", "valor"].includes(property)) {
-        // selección/valor escalares sí son acotados fuera de listas/tablas.
-        if ((property === "modo_seleccion" && !write)
-            || (property === "seleccion" && componentType === "DropDown")
-            || (property === "valor" && !["DropDown", "ColumnView", "ListBox"].includes(componentType))) {
-            return constant("Consulta o modifica un escalar.");
-        }
-        if (property === "grupo") { return state("c + tamaño de los grupos afectados", "La consulta o reasignación puede recorrer los miembros ya registrados del grupo."); }
-        if (property === "columnas" && write) {
-            return state("validación de filas y reconstrucción de columnas/conexiones", "Valida las filas existentes, desmonta columnas anteriores y reconstruye sus factories y conexiones; el costo no depende sólo de los nuevos títulos.");
-        }
-        if (!write && ["datos", "columnas", "opciones", "valor"].includes(property)) {
-            return state("c + volumen del valor almacenado", "Recorre, valida o copia los datos devueltos desde el modelo de GTK.");
-        }
-        return state(property === "seleccion" ? "c + filas + seleccionados log(seleccionados)" : "c + volumen del modelo anterior y del nuevo",
-            "El costo depende del modelo, el modo de selección o el grupo ya almacenado; puede recorrer, validar, copiar u ordenar valores.");
-    }
-    if (componentType === "Image" && ["archivo", "icono"].includes(property) && write) {
-        return { kind: "external", formula: "c + carga del recurso", detail: "La ruta o nombre no determina el costo de cargar la imagen." };
-    }
+// Perfiles que declara el catálogo cuando el dominio no basta para conocer el costo.
+const PROPERTY_COSTS = freezeGuiContract({
+    scalar: constant("Consulta o modifica un escalar."),
+    group: state("c + tamaño de los grupos afectados", "La consulta o reasignación puede recorrer los miembros ya registrados del grupo."),
+    columns: state("validación de filas y reconstrucción de columnas/conexiones", "Valida las filas existentes, desmonta columnas anteriores y reconstruye sus factories y conexiones; el costo no depende sólo de los nuevos títulos."),
+    branches: state("c + ramas que se abren o se pliegan y sus elementos", "Recorre las ramas afectadas para mostrar u ocultar sus elementos; depende de los datos y de la expansión ya almacenados."),
+    sections: state("c + secciones", "Recorre las secciones hasta la que ocupa ese índice."),
+    "stored-model": state("c + volumen del valor almacenado", "Recorre, valida o copia los datos devueltos desde el modelo de GTK."),
+    model: state("c + volumen del modelo anterior y del nuevo", "El costo depende del modelo, el modo de selección o el grupo ya almacenado; puede recorrer, validar, copiar u ordenar valores."),
+    selection: state("c + filas + seleccionados log(seleccionados)", "El costo depende del modelo, el modo de selección o el grupo ya almacenado; puede recorrer, validar, copiar u ordenar valores."),
+    resource: { kind: "external", formula: "c + carga del recurso", detail: "La ruta o nombre no determina el costo de cargar la imagen." },
+    configuration: state("c + volumen de la configuración", "El setter reconstruye toda la instantánea del diálogo, incluidos botones o filtros anteriores.")
+});
+
+/** El costo lo declara cada propiedad en su componente; si no, se deduce de su dominio. */
+export function guiPropertyCost(descriptor, write) {
+    const profile = descriptor.cost?.[write ? "write" : "read"];
+    if (profile) { return PROPERTY_COSTS[profile]; }
     if (variableDomain(descriptor.domain)) {
         return write ? volume([2], "Valida y transfiere el texto o colección recibidos.")
             : state("c + volumen del valor almacenado", "La lectura copia o valida un valor cuyo tamaño depende del estado del componente.");

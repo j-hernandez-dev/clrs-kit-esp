@@ -1,6 +1,6 @@
 import { GuiFunctionName } from "../../standard-library/LibraryNames.js";
 /** Diálogos GTK 4.10: configuración CLRS y operaciones independientes cancelables. */
-export function createGuiDialogsAdapter({ Gtk, Gio, gi, get, fail, track }) {
+export function createGuiDialogsAdapter({ Gtk, Gio, gi, get, fail, track, isWindow }) {
     const pending = new Set();
     const completions = new Set();
     let disposed = false;
@@ -99,7 +99,7 @@ export function createGuiDialogsAdapter({ Gtk, Gio, gi, get, fail, track }) {
             if (!Object.hasOwn(methods, name)) { return null; }
             if (disposed) { fail("CLRS_GUI_RUNTIME_CLOSED"); }
             const parent = args[1] === null ? null : get(args[1]);
-            if (parent && !["Window", "ApplicationWindow"].includes(parent.type)) { fail("CLRS_GUI_WRONG_COMPONENT_TYPE"); }
+            if (parent && !isWindow(parent)) { fail("CLRS_GUI_WRONG_COMPONENT_TYPE"); }
             const [start, finish, kind] = methods[name];
             if (kind !== "alert") {
                 // GtkFileChooser puede recurrir al selector GTK aun en Windows.

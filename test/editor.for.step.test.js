@@ -192,7 +192,7 @@ test("hay un fragmento por cada una de las cuatro formas y todos compilan", () =
 test("los fragmentos GUI ya no insertan la palabra reservada paso", () => {
     const snippets = json("extension/snippets/clrs-gui.code-snippets");
 
-    for (const name of ["EntradaNumerica", "Deslizador"]) {
+    for (const name of ["CampoNumerico", "Deslizador"]) {
         const body = snippets[name].body.join("\n");
 
         assert.doesNotMatch(body, /\bpaso\b/u, name);

@@ -46,7 +46,8 @@ function matches(value, domain, isFunctionReference, ancestors) {
                 }
             }
             ancestors.delete(value);
-            return valid && (domain.format !== "calendar-date" || isCalendarDate(value));
+            return valid && (domain.format !== "calendar-date" || isCalendarDate(value))
+                && (domain.format !== "tree-nodes" || isTreeNodeList(value));
         }
         default: return false;
     }
@@ -56,6 +57,16 @@ function isCalendarDate([year, month, day]) {
     const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
     const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     return day <= days[month - 1];
+}
+
+// Un padre siempre anterior impide los ciclos y permite leer los nodos en una sola pasada.
+function isTreeNodeList(nodes) {
+    const keys = new Set();
+    for (const [key, parent] of nodes) {
+        if (keys.has(key) || (parent !== null && !keys.has(parent))) { return false; }
+        keys.add(key);
+    }
+    return true;
 }
 
 export function assertGuiIdentifier(id) {
@@ -146,7 +157,7 @@ export function assertGuiArgumentDomains(name, args, options) {
 
 /** Reutiliza las mismas reglas en el proceso generado, sin importar GTK en el Host. */
 export function getGuiRuntimeValidationSource() {
-    return [isGuiValueInDomain, matches, isCalendarDate, assertGuiIdentifier,
+    return [isGuiValueInDomain, matches, isCalendarDate, isTreeNodeList, assertGuiIdentifier,
         assertGuiNewIdentifier, requireGuiComponentDefinition, requireGuiProperty,
         assertGuiPropertyDomain, requireGuiEvent, requireGuiAction, assertGuiArgumentDomains]
         .map(fn => fn.toString()).join("\n");

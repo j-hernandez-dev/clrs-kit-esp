@@ -9,6 +9,7 @@ import { LanguageDiagnosticsService } from "../src/language/diagnostics/Language
 import { GuiRuntimePreparation } from "../src/compiler/gui/GuiRuntimePreparation.js";
 import { GuiDependencyError } from "../src/infrastructure/gui/GuiDependencyError.js";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
+import { expectedOutput, scenarioNamed, scenarioSource } from "./fixtures/gui/ScenarioRunner.js";
 
 function setup(overrides = {}) {
     const prepared = [], processes = [];
@@ -35,7 +36,7 @@ const suite = (expected = "1\n", count = 1, timeoutMs = 60000) => createCLRSTest
 const run = (s, sourceCode, expected = "1\n", count = 1, timeoutMs = undefined) => s.executor.execute({ suite: suite(expected, count, timeoutMs), sourceCode, seed: 45 });
 // Cabecera de las fuentes que usan la interfaz.
 const GUI = 'incluir "clrs.lib.gui"\n';
-const callbackSource = GUI + 'CAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Prueba")\n    Entrada("e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola")\n    Cerrar("v")';
+const callbackSource = GUI + 'CAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Prueba")\n    CampoEntrada("e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola")\n    Cerrar("v")';
 
 test("GUI pruebas: runtime productivo, callbacks, cobertura y aislamiento por caso", async () => {
     const s = setup();
@@ -55,6 +56,11 @@ test("GUI pruebas: runtime productivo, callbacks, cobertura y aislamiento por ca
     }
 });
 
+test("GUI pruebas: un programa con todos los componentes se prueba completo", async () => {
+    const inventory = scenarioNamed("library-inventory"), result = await run(setup(), await scenarioSource(inventory), expectedOutput(inventory));
+    assert.equal(result.summary.passed, 1, JSON.stringify(result.results[0]).slice(0, 2000));
+});
+
 test("GUI pruebas: registrar un callback no acredita su ejecución ni su cobertura", async () => {
     const s = setup();
     const result = await run(s, callbackSource.replace('    Establecer("e", "texto", "hola")\n', ''), "");
@@ -68,7 +74,7 @@ test("GUI pruebas: cancelación de FileDialog retorna NULO y limpia el runtime",
 });
 
 test("GUI pruebas: errores de API conservan diagnóstico y línea CLRS", async () => {
-    const result = await run(setup(), GUI + 'Principal()\n    Entrada("e")\n    Entrada("e")');
+    const result = await run(setup(), GUI + 'Principal()\n    CampoEntrada("e")\n    CampoEntrada("e")');
     const failure = result.results[0].failure;
     assert.equal(result.summary.errored, 1);
     assert.match(result.results[0].stderr, /Ya existe un componente con ese identificador/);
@@ -96,7 +102,7 @@ test("GUI pruebas: timeout de ventana y cancelación detienen el proceso y limpi
 test("GUI pruebas: consola, fuente inválida y cancelación previa no aprovisionan GTK", async () => {
     const s = setup();
     assert.equal((await run(s, 'Principal()\n    escribir 1')).summary.passed, 1);
-    assert.equal((await run(s, GUI + 'Principal()\n    Entrada(1)')).status, "source-invalid");
+    assert.equal((await run(s, GUI + 'Principal()\n    CampoEntrada(1)')).status, "source-invalid");
     const controller = new AbortController(); controller.abort();
     assert.equal((await s.executor.execute({ sourceCode: callbackSource, suite: suite(), signal: controller.signal })).status, "cancelled");
     assert.equal(s.prepared.length, 0);

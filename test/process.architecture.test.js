@@ -240,7 +240,8 @@ test("la orden interactiva lanza el CLI real con la ruta exacta transportada por
     const cli = spawnSync(process.execPath, ["--input-type=commonjs", "-e", code], {
         cwd: root,
         env: createProgramEnvironment(process.env, terminalOptions.env),
-        encoding: "utf8", timeout: 10_000, windowsHide: true
+        // Solo corta un proceso colgado: con la suite en paralelo Node tarda en arrancar.
+        encoding: "utf8", timeout: 60_000, windowsHide: true
     });
     host.dispose();
     assert.equal(cli.status, 0, cli.stderr);

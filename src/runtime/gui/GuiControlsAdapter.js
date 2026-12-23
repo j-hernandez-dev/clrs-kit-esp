@@ -19,7 +19,7 @@ export function createGuiControlsAdapter(context) {
     };
     const baseButton = { texto: ["getLabel", "setLabel"], icono: ["getIconName", "setIconName"], marco: ["getHasFrame", "setHasFrame"] };
     const editable = { texto: ["getText", "setText"], editable: ["getEditable", "setEditable"] };
-    const ranges = { valor: ["getValue", "setValue"], decimales: ["getDigits", "setDigits"] };
+    const ranges = { decimales: ["getDigits", "setDigits"] };
     const mappings = {
         Label: { texto: ["getText", "setText"], seleccionable: ["getSelectable", "setSelectable"],
             ajuste_linea: ["getWrap", "setWrap"], justificacion: ["getJustify", "setJustify"],
@@ -33,6 +33,12 @@ export function createGuiControlsAdapter(context) {
             sobrescritura: ["getOverwrite", "setOverwrite"] },
         Button: baseButton,
         CheckButton: { texto: ["getLabel", "setLabel"], activo: ["getActive", "setActive"], indeterminado: ["getInconsistent", "setInconsistent"] },
+        RadioButton: { texto: ["getLabel", "setLabel"], activo: ["getActive", "setActive"] },
+        Switch: { activo: ["getActive", "setActive"] },
+        Group: { titulo: ["getLabel", "setLabel"] },
+        Expander: { titulo: ["getLabel", "setLabel"], expandido: ["getExpanded", "setExpanded"] },
+        Separator: { orientacion: ["getOrientation", "setOrientation"] },
+        Scrollbar: { orientacion: ["getOrientation", "setOrientation"] },
         ToggleButton: { ...baseButton, activo: ["getActive", "setActive"] },
         LinkButton: { ...baseButton, uri: ["getUri", "setUri"], visitado: ["getVisited", "setVisited"] },
         SpinButton: { ...ranges, solo_numeros: ["getNumeric", "setNumeric"], ajustar_saltos: ["getSnapToTicks", "setSnapToTicks"], ciclico: ["getWrap", "setWrap"] },
@@ -53,14 +59,28 @@ export function createGuiControlsAdapter(context) {
     const constructors = {
         Label: args => new Gtk.Label({ label: args[1] }), Entry: () => new Gtk.Entry(), PasswordEntry: () => new Gtk.PasswordEntry(),
         TextView: () => new Gtk.TextView(), Button: args => new Gtk.Button({ label: args[1] }),
-        CheckButton: args => new Gtk.CheckButton({ label: args[1] }), ToggleButton: args => new Gtk.ToggleButton({ label: args[1] }),
+        CheckButton: args => new Gtk.CheckButton({ label: args[1] }), RadioButton: args => new Gtk.CheckButton({ label: args[1] }),
+        // Rellenar el espacio, como hace GTK por defecto, deforma el interruptor.
+        Switch: () => new Gtk.Switch({ halign: Gtk.Align.START, valign: Gtk.Align.CENTER }), ToggleButton: args => new Gtk.ToggleButton({ label: args[1] }),
         LinkButton: args => Gtk.LinkButton.newWithLabel(args[1], args[2]),
         SpinButton: args => Gtk.SpinButton.newWithRange(args[1], args[2], args[3]),
         Scale: args => args[2] === args[3]
             ? Gtk.Scale.new(orientation[args[1]], Gtk.Adjustment.new(args[2], args[2], args[3], args[4], args[4], 0))
             : Gtk.Scale.newWithRange(orientation[args[1]], args[2], args[3], args[4]),
         ProgressBar: () => new Gtk.ProgressBar(), Spinner: () => new Gtk.Spinner(), Calendar: () => new Gtk.Calendar(),
-        Image: args => Gtk.Image.newFromFile(args[1])
+        Image: args => Gtk.Image.newFromFile(args[1]),
+        // Un título vacío no reserva sitio para la leyenda del marco.
+        Group: args => new Gtk.Frame(args[1] === "" ? {} : { label: args[1] }), Expander: args => new Gtk.Expander({ label: args[1] }),
+        Separator: args => new Gtk.Separator({ orientation: orientation[args[1]] })
+    };
+    // Un enlace trae su propio menú contextual; se recuerda su gesto antes de que haya otros.
+    const ownMenuOf = native => {
+        const controllers = native.observeControllers();
+        for (let index = 0; index < controllers.getNItems(); index++) {
+            const controller = controllers.getItem(index);
+            if (controller instanceof Gtk.GestureClick && controller.getButton() === 0) { return controller; }
+        }
+        return null;
     };
     const groups = new Map();
     const groupProperty = (record, value, write) => {
@@ -78,9 +98,30 @@ export function createGuiControlsAdapter(context) {
         if (target) { groups.set(target.id, group); }
         return { value: undefined };
     };
+    // GTK dibuja como casilla un botón sin grupo: cada grupo de radios conserva uno
+    // oculto, que además evita depender de cuál se creó primero.
+    const radioGroups = new Map();
+    const joinRadioGroup = (native, key) => {
+        const group = radioGroups.get(key) ?? { anchor: new Gtk.CheckButton(), members: 0 };
+        native.setGroup(group.anchor); group.members++;
+        radioGroups.set(key, group);
+        return { native, state: { group: key } };
+    };
+    const leaveRadioGroup = ({ native, state }) => {
+        const group = radioGroups.get(state.group);
+        native.setGroup(null);
+        if (group && --group.members === 0) { radioGroups.delete(state.group); }
+    };
     const rangeProperty = (record, name, value, write) => {
         const adjustment = record.native.getAdjustment();
         const lower = adjustment.getLower(), upper = adjustment.getUpper();
+        if (name === "valor") {
+            if (!write) { return { value: record.native.getValue() }; }
+            // GTK recorta en silencio; el contrato exige un valor dentro del intervalo.
+            if (value < lower || value > upper) { fail("CLRS_GUI_INVALID_PROPERTY_VALUE"); }
+            record.native.setValue(value);
+            return { value: undefined };
+        }
         if (!write) { return { value: name === "minimo" ? lower : name === "maximo" ? upper : adjustment.getStepIncrement() }; }
         if (name === "paso") { record.native.setIncrements(value, adjustment.getPageIncrement()); }
         else {
@@ -94,7 +135,9 @@ export function createGuiControlsAdapter(context) {
         create(type, args) {
             if (["DropDown", "ListBox", "ColumnView"].includes(type)) { return models.create(type, args); }
             if (!Object.hasOwn(constructors, type)) { return null; }
-            return { native: constructors[type](args), state: {} };
+            const native = constructors[type](args);
+            if (type === "RadioButton") { return joinRadioGroup(native, args[2]); }
+            return { native, state: type === "LinkButton" ? { ownMenu: ownMenuOf(native) } : {} };
         },
         property(record, name, value, write) {
             const { native, type } = record;
@@ -102,8 +145,9 @@ export function createGuiControlsAdapter(context) {
                 const result = models.property(record, name, value, write);
                 if (result) { return result; }
             }
-            if (["CheckButton", "ToggleButton"].includes(type) && name === "grupo") { return groupProperty(record, value, write); }
-            if (["SpinButton", "Scale"].includes(type) && ["minimo", "maximo", "paso"].includes(name)) {
+            if (type === "ToggleButton" && name === "grupo") { return groupProperty(record, value, write); }
+            if (type === "RadioButton" && name === "grupo") { return { value: record.state.group }; }
+            if (["SpinButton", "Scale"].includes(type) && ["minimo", "maximo", "paso", "valor"].includes(name)) {
                 return rangeProperty(record, name, value, write);
             }
             if (type === "TextView" && name === "texto") {
@@ -141,6 +185,7 @@ export function createGuiControlsAdapter(context) {
                 const date = native.getDate();
                 return { value: [date.getYear(), date.getMonth(), date.getDayOfMonth()] };
             }
+            if (type === "Group" && write && value === "") { native.setLabel(null); return { value: undefined }; }
             if (type === "Image" && name === "archivo") { native.setFromFile(value); return { value: undefined }; }
             if (name === "decimales" && value > (type === "SpinButton" ? 20 : 64) && write) { fail("CLRS_GUI_INVALID_PROPERTY_VALUE"); }
             const table = Object.hasOwn(mappings, type) ? mappings[type] : null;
@@ -153,8 +198,8 @@ export function createGuiControlsAdapter(context) {
                 return { value: undefined };
             }
             let result = access === "property" ? native[getter] : native[getter]();
-            // GtkButton devuelve NULL cuando su contenido simple es un icono.
-            if (name === "texto" && result === null && type !== "ProgressBar") { result = ""; }
+            // GtkButton devuelve NULL cuando su contenido simple es un icono, y GtkFrame sin leyenda.
+            if ((name === "texto" || name === "titulo") && result === null && type !== "ProgressBar") { result = ""; }
             if (choices) { result = Object.keys(choices).find(key => choices[key] === result); }
             return { value: result };
         },
@@ -174,10 +219,11 @@ export function createGuiControlsAdapter(context) {
         },
         detachListChild: models.detachListChild,
         release(record) {
-            if (["CheckButton", "ToggleButton"].includes(record.type)) { record.native.setGroup(null); }
+            if (record.type === "RadioButton") { leaveRadioGroup(record); }
+            if (record.type === "ToggleButton") { record.native.setGroup(null); }
             groups.get(record.id)?.delete(record.id); groups.delete(record.id);
             models.release(record);
         },
-        dispose() { models.dispose(); groups.clear(); }
+        dispose() { models.dispose(); groups.clear(); radioGroups.clear(); }
     };
 }

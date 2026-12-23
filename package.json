@@ -442,6 +442,7 @@
     "test:gui:base": "node scripts/gui/validate-base-runtime.mjs",
     "test:gui:controls": "node scripts/gui/validate-controls.mjs",
     "test:gui:events": "node scripts/gui/validate-events.mjs",
+    "test:gui:scenarios": "node scripts/gui/validate-scenarios.mjs",
     "test:gui:debug": "node --test test/gui.debug.test.js",
     "test:gui:editor": "node --test test/gui.editor.test.js test/gui.diagram.trace.test.js",
     "test:gui:debug:native": "node scripts/gui/validate-debug.mjs",

@@ -21,9 +21,7 @@ const analyze = source => new CostAnalysisVisitor().costAnalysis(parseSource(sou
 const notation = (report, index = 0) => formatOrder(report.statementsCost[index].scenarioAsymptoticAnalysis.worst.order);
 const single = (body, params = "") => analyze(`PRUEBA(${params})\n${body.split("\n").map(line => "    " + line).join("\n")}`);
 
-test("GUI costos: 61 modelos canónicos, 24 componentes y ninguna dependencia nativa", () => {
-    assert.equal(Object.keys(GUI_COMPONENTS).length, 24);
-    assert.equal(Object.keys(GUI_FUNCTION_DEFINITIONS).length, 61);
+test("GUI costos: un modelo canónico por función y ninguna dependencia nativa", () => {
     for (const [name, definition] of Object.entries(GUI_FUNCTION_DEFINITIONS)) {
         assert.equal(definition.costStatus, "modeled");
         assert.ok(Object.isFrozen(definition.cost));
@@ -32,8 +30,9 @@ test("GUI costos: 61 modelos canónicos, 24 componentes y ninguna dependencia na
     }
     assert.equal(costSubstitution("VIDEO"), null);
     assert.equal(costSubstitution("VOLUMEN_GUI"), null);
-    const volumeFactories = new Set(["Ventana", "VentanaAplicacion", "Etiqueta", "Boton", "Casilla",
-        "BotonAlternable", "BotonEnlace", "ListaDesplegable", "VistaColumnas", "DialogoAlerta"]);
+    const volumeFactories = new Set(["Ventana", "VentanaAplicacion", "Etiqueta", "Boton", "Casilla", "BotonRadio",
+        "BotonAlternable", "Enlace", "ListaDesplegable", "Tabla", "DialogoAlerta",
+        "Grupo", "Expandible", "Encabezado", "AyudaEmergente", "Insignia", "CuadroCombinado", "Dialogo", "Menu", "MenuContextual", "MigasPan"]);
     for (const component of Object.values(GUI_COMPONENTS)) {
         const name = component.factory.name;
         assert.equal(GUI_FUNCTION_DEFINITIONS[name].cost.kind,
@@ -42,11 +41,33 @@ test("GUI costos: 61 modelos canónicos, 24 componentes y ninguna dependencia na
 });
 
 test("GUI costos: constantes, contenido literal y volumen de parámetros", () => {
-    assert.equal(notation(single('Entrada("e")\nEstablecer("e", "visible", Verdadero)')), "O(1)");
+    assert.equal(notation(single('CampoEntrada("e")\nEstablecer("e", "visible", Verdadero)')), "O(1)");
     assert.equal(notation(single('Etiqueta("e", "Hola")')), "O(1)");
     assert.equal(notation(single('ListaDesplegable("e", ["uno", "dos"])')), "O(1)");
     assert.equal(notation(single('Etiqueta("e", texto)', "texto")), "O(n)");
+    assert.equal(notation(single('AyudaEmergente("a", "boton", texto)', "texto")), "O(n)");
+    assert.equal(notation(single('AyudaEmergente("a", destino, "Texto")', "destino")), "O(1)");
+    assert.equal(notation(single('Encabezado("e", "Datos")\nEstablecer("e", "nivel", 2)')), "O(1)");
     assert.equal(notation(single('ListaDesplegable("e", opciones)', "opciones")), "O(n)");
+    assert.equal(notation(single('CuadroCombinado("e", opciones)', "opciones")), "O(n)");
+    assert.equal(notation(single('CuadroCombinado("e", ["uno"])\nEstablecer("e", "texto", texto)', "texto")), "O(n)");
+    assert.equal(notation(single('SelectorHora("e")\nEstablecer("e", "valor", [9, 5])')), "O(1)");
+    assert.equal(notation(single('Pestanas("p")\nEstablecer("p", "seleccion", 1)')), "O(1)");
+    assert.equal(notation(single('Menu("m", "Ver", opciones)', "opciones")), "O(n)");
+    assert.equal(notation(single('MenuContextual("m", "boton", opciones)', "opciones")), "O(n)");
+    assert.equal(notation(single('MenuContextual("m", destino, ["Uno"])', "destino")), "O(1)");
+    assert.equal(notation(single('BarraMenu("b")\nMenu("m", "Ver", ["Uno"])\nQuitar("b", "m")')), "O(1)");
+    assert.equal(notation(single('Menu("m", "Ver", ["Uno"])\nEstablecer("m", "habilitado", FALSO)')), "O(1)");
+    assert.equal(notation(single('Menu("m", "Ver", ["Uno"])\nEstablecer("m", "opciones", opciones)', "opciones")), "O(?)", "depende también de las anteriores");
+    assert.equal(notation(single('Dialogo("d", titulo, NULO)', "titulo")), "O(n)");
+    assert.equal(notation(single('MigasPan("m", ruta)', "ruta")), "O(n)");
+    assert.equal(notation(single('MigasPan("m", ["Inicio"])\nEstablecer("m", "ruta", ruta)', "ruta")), "O(?)", "depende también de la anterior");
+    assert.equal(notation(single('BarraDesplazamiento("b", "horizontal")\nEstablecer("b", "maximo", 50)\nEstablecer("b", "valor", 5)')), "O(1)");
+    assert.equal(notation(single('ListaJerarquica("l")\nx = Obtener("l", "seleccion")')), "O(1)");
+    for (const body of ['Establecer("l", "datos", datos)', 'Establecer("l", "seleccion", "a")', 'Establecer("l", "expandidos", ["a"])', 'x = Obtener("l", "expandidos")']) {
+        assert.equal(notation(single('ListaJerarquica("l")\n' + body, "datos")), "O(?)", body + ": depende de los elementos guardados");
+    }
+    assert.equal(notation(single('Dialogo("d", "Datos", padre)', "padre")), "O(1)");
     assert.equal(notation(single('AnexarFila("tabla", fila)', "fila")), "O(n)");
     assert.equal(notation(single('AnexarFila("tabla", [-1, 0, 1])')), "O(1)");
 });
@@ -67,7 +88,7 @@ test("GUI costos: volumen incluye dimensiones interiores y cadenas, no sólo la 
 test("GUI costos: ciclos y ramas conservan escenarios y composición", () => {
     const report = single('para i = 1 hasta n\n    AnexarFila("tabla", fila)', "n, fila");
     assert.match(notation(report), /O\((?:m n|n m|m\*n|n\*m)\)/);
-    const branch = single('si usar\n    Etiqueta("e", texto)\nsino\n    Entrada("e")', "usar, texto");
+    const branch = single('si usar\n    Etiqueta("e", texto)\nsino\n    CampoEntrada("e")', "usar, texto");
     assert.equal(formatOrder(branch.statementsCost[0].scenarioAsymptoticAnalysis.best.order), "O(1)");
     assert.equal(notation(branch), "O(n)");
 });
@@ -75,13 +96,23 @@ test("GUI costos: ciclos y ramas conservan escenarios y composición", () => {
 test("GUI costos: estado, propiedades dinámicas e imagen no se inventan como constantes", () => {
     for (const body of ['Obtener("e", "texto")', 'Establecer("e", propiedad, valor)',
         'Establecer("t", "datos", filas)', 'QuitarFila("t", 0)', 'LimpiarFilas("t")',
-        'Contener("v", "e")', 'Cerrar("v")', 'Imagen("i", "foto.png")']) {
+        'Contener("v", "e")', 'Cerrar("v")', 'Imagen("i", "foto.png")',
+        'BotonRadio("r", "Uno", "g")\nEstablecer("r", "activo", VERDAD)']) {
         const report = single(body, "propiedad, valor, filas");
         assert.equal(notation(report), "O(?)", body);
         const rendered = JSON.stringify(new ComplexityReportBuilder().build(report));
         assert.doesNotMatch(rendered, /No se encontró una función de costo para T(?:Obtener|Establecer|Imagen|Cerrar)/);
         assert.match(rendered, /GUI:/);
     }
+});
+
+test("GUI costos: interruptor, cursor y grupo de un radio son datos acotados", () => {
+    for (const body of ['Interruptor("i")\nEstablecer("i", "activo", VERDAD)\nObtener("i", "activo")',
+        'Boton("b", "OK")\nEstablecer("b", "cursor", "espera")\nObtener("b", "cursor")',
+        'BotonRadio("r", "Uno", grupo)\nObtener("r", "grupo")\nObtener("r", "activo")']) {
+        assert.equal(notation(single(body, "grupo")), "O(1)", body);
+    }
+    assert.equal(notation(single('BotonRadio("r", texto, "g")', "texto")), "O(n)");
 });
 
 test("GUI costos: espera humana excluida y callbacks analizados por invocación", () => {
@@ -166,16 +197,16 @@ test("GUI costos: modelos para cada propiedad y resolución local del tipo real"
         for (const [name, descriptor] of Object.entries(component.properties)) {
             for (const write of [false, true]) {
                 if (!descriptor.access.includes(write ? "W" : "R")) { continue; }
-                const cost = guiPropertyCost(component.type, name, descriptor, write);
+                const cost = guiPropertyCost(descriptor, write);
                 assert.ok(cost.kind && cost.formula && cost.detail, `${component.type}.${name}`);
             }
         }
     }
-    assert.equal(notation(single('Entrada("e")\nEstablecer("e", "texto", texto)', "texto")), "O(n)");
+    assert.equal(notation(single('CampoEntrada("e")\nEstablecer("e", "texto", texto)', "texto")), "O(n)");
     assert.equal(notation(single('Ventana("v", "Título")\nEstablecer("v", "modal", Verdadero)')), "O(1)");
     assert.equal(notation(single('DialogoArchivo("v")\nEstablecer("v", "modal", Verdadero)')), "O(?)");
-    assert.equal(notation(single('Calendario("c")\nEstablecer("c", "fecha", fecha)', "fecha")), "O(1)");
-    assert.equal(notation(single('ListaVisual("l")\nEstablecer("l", "seleccion", seleccion)', "seleccion")), "O(?)");
+    assert.equal(notation(single('SelectorFecha("c")\nEstablecer("c", "fecha", fecha)', "fecha")), "O(1)");
+    assert.equal(notation(single('CuadroLista("l")\nEstablecer("l", "seleccion", seleccion)', "seleccion")), "O(?)");
     assert.equal(notation(single('Establecer("v", "modal", Verdadero)')), "O(?)", "Sin tipo demostrado no se escoge el más barato");
     for (const property of ["__proto__", "constructor", "toString"]) {
         assert.equal(notation(single(`Establecer("e", "${property}", 1)`)), "O(?)");
@@ -183,7 +214,7 @@ test("GUI costos: modelos para cada propiedad y resolución local del tipo real"
 });
 
 test("GUI costos: registrar eventos de cambio considera su instantánea inicial", () => {
-    const prefix = 'EVENTO(id, texto)\n    escribir texto\nPrincipal()\n    Entrada("e")\n';
+    const prefix = 'EVENTO(id, texto)\n    escribir texto\nPrincipal()\n    CampoEntrada("e")\n';
     assert.equal(notation(analyze(prefix + '    Conectar("e", "cambio", EVENTO)'), 1), "O(?)");
     assert.equal(notation(analyze(prefix + '    Conectar("e", "activar", EVENTO)'), 1), "O(1)");
     const report = analyze('EVENTO(id)\n    escribir id\nPrincipal(evento)\n    Boton("b", "OK")\n    Conectar("b", evento, EVENTO)');
@@ -200,7 +231,7 @@ test("GUI costos: temas, ayuda y retorno GUI opaco mantienen el contrato", () =>
         assert.equal(definition.symbolicEffect.kind, "opaque");
     }
     const runtime = getGuiRuntimeFactorySource();
-    assert.doesNotMatch(runtime, /analyzeGuiCosts|GuiCostAnalysis|volumen GUI|costStatus|createGuiMediaAdapter|gui\.video|GStreamer/);
+    assert.doesNotMatch(runtime, /analyzeGuiCosts|GuiCostAnalysis|volumen GUI|costStatus|"cost"|api-catalog|createGuiMediaAdapter|gui\.video|GStreamer/);
 });
 
 test("GUI costos: costo de argumentos anidados y regresión de programas sin GUI", () => {

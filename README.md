@@ -127,7 +127,7 @@ Los demás comandos se usan desde la paleta. El inicio guiado también aparece e
 - Lanzador de programas CLRS mediante Node.js integrado con VS Code.
 - Reporte de errores de sintaxis, semántica y ejecución.
 - Biblioteca estándar para manejo de operaciones matemáticas, cadenas, arreglos y archivos.
-- Biblioteca de interfaces gráficas con 24 componentes, propiedades, eventos y configuración de tema.
+- Biblioteca de interfaces gráficas con 44 componentes, propiedades, eventos y configuración de tema.
 - Corpus de pruebas de la suite completa.
 ## **Herramientas de edición integradas a VS Code**
 - Configuración del lenguaje con indentación automática y plegado de código.
@@ -967,35 +967,60 @@ Las funciones de creación **no retornan el componente ni su identificador.** El
 | `Caja(id, orientacion, separacion)` | Organiza componentes en horizontal o vertical. |
 | `Cuadricula(id)` | Organiza componentes en filas y columnas. |
 | `ContenedorDesplazable(id)` | Contiene un componente con desplazamiento. |
+| `Grupo(id, titulo)` | Rodea con un marco y un título un conjunto de controles relacionados. |
+| `Expandible(id, titulo)` | Contiene un componente que se muestra o se oculta al pulsar el título. |
+| `Pestanas(id)` | Reúne varias páginas y muestra una a la vez. |
+| `Acordeon(id)` | Reúne varias secciones con título y mantiene abierta una como máximo. |
 
 ### **Creación de controles**
 
 | Función CLRS | Descripción |
 |--------------|-------------|
 | `Etiqueta(id, texto)` | Muestra texto. |
-| `Entrada(id)` | Permite escribir una línea de texto. |
-| `EntradaContrasena(id)` | Permite introducir texto protegido visualmente. |
+| `Encabezado(id, texto)` | Muestra el título de una parte del contenido. |
+| `CampoEntrada(id)` | Permite escribir una línea de texto. |
+| `CampoContrasena(id)` | Permite introducir texto protegido visualmente. |
 | `AreaTexto(id)` | Permite editar varias líneas. |
 | `Boton(id, texto)` | Crea un botón. |
 | `Casilla(id, texto)` | Crea una casilla de selección. |
+| `BotonRadio(id, texto, grupo)` | Crea una opción de la que sólo puede haber una activa en su grupo. |
+| `Interruptor(id)` | Permite activar o desactivar una opción. |
 | `BotonAlternable(id, texto)` | Crea un botón con estado activo o inactivo. |
-| `BotonEnlace(id, uri, texto)` | Crea un botón que abre un enlace. |
-| `EntradaNumerica(id, minimo, maximo, incremento)` | Permite introducir un número dentro de un rango. |
+| `Enlace(id, uri, texto)` | Crea un enlace que abre una dirección. |
+| `CampoNumerico(id, minimo, maximo, incremento)` | Permite introducir un número dentro de un rango. |
 | `Deslizador(id, orientacion, minimo, maximo, incremento)` | Permite elegir un número desplazando un control. |
 | `BarraProgreso(id)` | Representa el progreso de una operación. |
 | `IndicadorCarga(id)` | Muestra actividad de duración indeterminada. |
 | `ListaDesplegable(id, opciones)` | Permite elegir entre cadenas de un arreglo. |
-| `Calendario(id)` | Permite seleccionar una fecha. |
+| `CuadroCombinado(id, opciones)` | Permite escribir un texto libre o elegirlo entre las opciones que sugiere. |
+| `SelectorFecha(id)` | Permite seleccionar una fecha. |
+| `SelectorHora(id)` | Permite seleccionar una hora, con o sin segundos. |
 | `Imagen(id, archivo)` | Muestra una imagen desde una ruta. |
-| `ListaVisual(id)` | Organiza componentes en filas seleccionables. |
-| `VistaColumnas(id, columnas)` | Presenta filas de datos con encabezados. |
+| `CuadroLista(id)` | Organiza componentes en filas seleccionables. |
+| `Tabla(id, columnas)` | Presenta filas de datos con encabezados. |
+| `ListaJerarquica(id)` | Presenta elementos dentro de otros, en ramas que se abren y se pliegan. |
+| `Separador(id, orientacion)` | Dibuja una línea entre dos partes de la interfaz. |
+| `Insignia(id, texto)` | Muestra un distintivo corto, solo o en la esquina de un control. |
+| `AyudaEmergente(id, destino, texto)` | Muestra un texto al dejar el puntero sobre el componente `destino`. |
 
 Las funciones de creación no retornan nada. El argumento `id` registra el componente bajo una cadena única que posteriormente se utiliza con `Establecer`, `Obtener`, `Conectar` y las respectivas acciones compatibles.
+
+### **Creación de menús y navegación**
+
+| Función CLRS | Descripción |
+|--------------|-------------|
+| `Menu(id, titulo, opciones)` | Crea un menú con un título y una lista de opciones. Se muestra en una `BarraMenu`. |
+| `BarraMenu(id)` | Reúne los títulos de varios menús, normalmente en la parte superior de una ventana. |
+| `MenuContextual(id, destino, opciones)` | Crea el menú que se abre con el botón derecho sobre el componente `destino`. |
+| `MigasPan(id, ruta)` | Muestra el lugar actual y los anteriores, y permite volver a cualquiera de ellos. |
+| `BarraHerramientas(id)` | Reúne botones, enlaces y separadores en una fila o una columna. |
+| `BarraDesplazamiento(id, orientacion)` | Permite elegir una posición entre dos límites. No desplaza otro componente. |
 
 ### **Creación de cuadros de diálogo**
 
 | Función CLRS | Descripción | Retorno |
 |--------------|-------------|---------|
+| `Dialogo(id, titulo, padre)` | Crea una ventana de diálogo con el contenido que elijas. `padre` es la ventana de la que depende o `NULO`. | - |
 | `DialogoAlerta(id, mensaje)` | Crea y registra una alerta configurable. | - |
 | `DialogoArchivo(id)` | Crea y registra un selector de archivos o carpetas. | - |
 
@@ -1029,10 +1054,12 @@ Algunas propiedades aceptan un conjunto cerrado de cadenas. Deben utilizarse exa
 | Posición | `"izquierda"`, `"derecha"`, `"arriba"`, `"abajo"` |
 | Modo de selección | `"ninguno"`, `"unica"`, `"explorar"`, `"multiple"` |
 | Política de desplazamiento | `"automatico"`, `"siempre"`, `"nunca"` |
+| Cursor | `"normal"`, `"puntero"`, `"texto"`, `"espera"`, `"cruz"`, `"mover"`, `"prohibido"` |
+| Posición de la insignia | `"inicio"`, `"fin"` |
 
 ### **Propiedades comunes de componentes visuales**
 
-Todos los componentes visuales admiten las siguientes propiedades. No se aplican a `DialogoAlerta` ni `DialogoArchivo`, porque estos diálogos no son componentes visuales insertables en la interfaz.
+Todos los componentes visuales admiten las siguientes propiedades. No se aplican a `DialogoAlerta`, `DialogoArchivo`, `AyudaEmergente`, `Menu` ni `MenuContextual`, porque no son componentes visuales insertables en la interfaz.
 
 | Propiedad | Valor admitido | Acceso |
 |-----------|----------------|--------|
@@ -1049,8 +1076,12 @@ Todos los componentes visuales admiten las siguientes propiedades. No se aplican
 | `"margen_inferior"` | Entero `>= 0` | RW |
 | `"margen_inicio"` | Entero `>= 0` | RW |
 | `"margen_fin"` | Entero `>= 0` | RW |
-| `"ayuda"` | Cadena o `NULO` | RW |
 | `"enfocable"` | Lógico | RW |
+| `"cursor"` | `"normal"`, `"puntero"`, `"texto"`, `"espera"`, `"cruz"`, `"mover"` o `"prohibido"`; `NULO` vuelve al cursor propio del componente | RW |
+
+`"cursor"` cambia la forma del puntero del ratón mientras está sobre el componente. Si lo cambias en una ventana o en un contenedor, también lo usan los componentes que contiene, salvo los que tienen un cursor propio, como los campos de texto. Es distinto de `"cursor_visible"` de `AreaTexto`, que muestra u oculta el punto donde se escribe.
+
+Los componentes empiezan con las dos alineaciones en `"rellenar"`. La excepción es `Interruptor`, que tiene un tamaño fijo y empieza con `"inicio"` en horizontal y `"centro"` en vertical.
 
 ### **Propiedades específicas por componente**
 
@@ -1060,11 +1091,12 @@ Las siguientes propiedades se agregan a las propiedades comunes anteriores.
 
 | Componente | Propiedad | Valor admitido | Acceso |
 |------------|-----------|----------------|--------|
-| `Ventana`, `VentanaAplicacion` | `"titulo"` | Cadena | RW |
-| `Ventana`, `VentanaAplicacion` | `"ancho"` | Entero `>= -1` | RW |
-| `Ventana`, `VentanaAplicacion` | `"alto"` | Entero `>= -1` | RW |
-| `Ventana`, `VentanaAplicacion` | `"redimensionable"` | Lógico | RW |
-| `Ventana`, `VentanaAplicacion` | `"modal"` | Lógico | RW |
+| `Ventana`, `VentanaAplicacion`, `Dialogo` | `"titulo"` | Cadena | RW |
+| `Ventana`, `VentanaAplicacion`, `Dialogo` | `"ancho"` | Entero `>= -1` | RW |
+| `Ventana`, `VentanaAplicacion`, `Dialogo` | `"alto"` | Entero `>= -1` | RW |
+| `Ventana`, `VentanaAplicacion`, `Dialogo` | `"redimensionable"` | Lógico | RW |
+| `Ventana`, `VentanaAplicacion`, `Dialogo` | `"modal"` | Lógico; en `Dialogo` empieza en `VERDAD` | RW |
+| `Dialogo` | `"padre"` | ID de la ventana o del diálogo del que depende, o `NULO` | R |
 | `Ventana`, `VentanaAplicacion` | `"decorada"` | Lógico | RW |
 | `Ventana`, `VentanaAplicacion` | `"cerrable"` | Lógico | RW |
 | `Ventana`, `VentanaAplicacion` | `"ocultar_al_cerrar"` | Lógico | RW |
@@ -1073,6 +1105,46 @@ Las siguientes propiedades se agregan a las propiedades comunes anteriores.
 | `Ventana`, `VentanaAplicacion` | `"activa"` | Lógico | R |
 
 `"ancho"` y `"alto"` representan el tamaño solicitado para la ventana, no necesariamente el tamaño efectivo instantáneo asignado por el sistema de ventanas.
+
+Usa `Dialogo` cuando el usuario deba llenar o revisar algo aparte, y `DialogoAlerta` cuando baste un mensaje con botones. Mostrar un `Dialogo` no detiene el programa: la respuesta llega por los eventos de sus componentes.
+
+```clrs-es
+incluir "clrs.lib.gui"
+
+Abrir(id)
+    Mostrar("datos")
+
+Guardar(id)
+    Establecer("saludo", "texto", "Hola, " + Obtener("nombre", "texto"))
+    Cerrar("datos")
+
+Principal()
+    Ventana("ventana", "Alumnos")
+    Caja("contenido", "vertical", 8)
+    Contener("ventana", "contenido")
+    Etiqueta("saludo", "Sin nombre")
+    Boton("abrir", "Cambiar nombre")
+    Anexar("contenido", "saludo")
+    Anexar("contenido", "abrir")
+
+    Dialogo("datos", "Datos del alumno", "ventana")
+    Caja("campos", "vertical", 8)
+    Contener("datos", "campos")
+    CampoEntrada("nombre")
+    Boton("guardar", "Guardar")
+    Anexar("campos", "nombre")
+    Anexar("campos", "guardar")
+
+    Conectar("abrir", "clic", Abrir)
+    Conectar("guardar", "clic", Guardar)
+    Mostrar("ventana")
+```
+
+- Un `Dialogo` empieza oculto. Mientras se ve y `"modal"` es `VERDAD`, su ventana `padre` no responde.
+- `Cerrar`, la X y la tecla `Escape` avisan con `"cerrar"` y ocultan el diálogo; devolver `VERDAD` en ese evento lo deja abierto. Su contenido se conserva y `Mostrar` lo presenta de nuevo.
+- `Ocultar` lo quita de la vista sin avisar. También se oculta, sin avisar, cuando se oculta su `padre`, y termina cuando éste se cierra.
+- El programa termina al cerrarse sus ventanas aunque quede un diálogo oculto.
+- Un `Dialogo` puede ser el `padre` de otro, y también la ventana de una alerta o de un selector de archivos.
 
 #### **Texto y entradas**
 
@@ -1085,18 +1157,20 @@ Las siguientes propiedades se agregan a las propiedades comunes anteriores.
 | `Etiqueta` | `"justificacion"` | `"izquierda"`, `"derecha"`, `"centro"` o `"rellenar"` | RW |
 | `Etiqueta` | `"elipsis"` | `"ninguno"`, `"inicio"`, `"medio"` o `"fin"` | RW |
 | `Etiqueta` | `"ancho_caracteres"` | Entero `>= -1` | RW |
-| `Entrada` | `"texto"` | Cadena | RW |
-| `Entrada` | `"marcador"` | Cadena o `NULO` | RW |
-| `Entrada` | `"editable"` | Lógico | RW |
-| `Entrada` | `"longitud_maxima"` | Entero `>= 0` | RW |
-| `Entrada` | `"ancho_caracteres"` | Entero `>= -1` | RW |
-| `Entrada` | `"alineacion_texto"` | Número entre `0` y `1` | RW |
-| `Entrada` | `"marco"` | Lógico | RW |
-| `EntradaContrasena` | `"texto"` | Cadena | RW |
-| `EntradaContrasena` | `"marcador"` | Cadena o `NULO` | RW |
-| `EntradaContrasena` | `"editable"` | Lógico | RW |
-| `EntradaContrasena` | `"mostrar_revelar"` | Lógico | RW |
-| `EntradaContrasena` | `"activar_predeterminado"` | Lógico | RW |
+| `Encabezado` | `"texto"` | Cadena | RW |
+| `Encabezado` | `"nivel"` | `1`, `2` o `3`; empieza en `1`, el más grande | RW |
+| `CampoEntrada` | `"texto"` | Cadena | RW |
+| `CampoEntrada` | `"marcador"` | Cadena o `NULO` | RW |
+| `CampoEntrada` | `"editable"` | Lógico | RW |
+| `CampoEntrada` | `"longitud_maxima"` | Entero `>= 0` | RW |
+| `CampoEntrada` | `"ancho_caracteres"` | Entero `>= -1` | RW |
+| `CampoEntrada` | `"alineacion_texto"` | Número entre `0` y `1` | RW |
+| `CampoEntrada` | `"marco"` | Lógico | RW |
+| `CampoContrasena` | `"texto"` | Cadena | RW |
+| `CampoContrasena` | `"marcador"` | Cadena o `NULO` | RW |
+| `CampoContrasena` | `"editable"` | Lógico | RW |
+| `CampoContrasena` | `"mostrar_revelar"` | Lógico | RW |
+| `CampoContrasena` | `"activar_predeterminado"` | Lógico | RW |
 | `AreaTexto` | `"texto"` | Cadena | RW |
 | `AreaTexto` | `"editable"` | Lógico | RW |
 | `AreaTexto` | `"modo_ajuste"` | `"ninguno"`, `"caracter"`, `"palabra"` o `"palabra_caracter"` | RW |
@@ -1115,30 +1189,51 @@ Las siguientes propiedades se agregan a las propiedades comunes anteriores.
 | `Casilla` | `"texto"` | Cadena | RW |
 | `Casilla` | `"activo"` | Lógico | RW |
 | `Casilla` | `"indeterminado"` | Lógico | RW |
-| `Casilla` | `"grupo"` | ID de otra `Casilla` o `NULO` | RW |
+| `BotonRadio` | `"texto"` | Cadena | RW |
+| `BotonRadio` | `"activo"` | Lógico | RW |
+| `BotonRadio` | `"grupo"` | Cadena no vacía, la que recibió al crearse | R |
+| `Interruptor` | `"activo"` | Lógico | RW |
 | `BotonAlternable` | `"texto"` | Cadena | RW |
 | `BotonAlternable` | `"icono"` | Cadena o `NULO` | RW |
 | `BotonAlternable` | `"marco"` | Lógico | RW |
 | `BotonAlternable` | `"activo"` | Lógico | RW |
 | `BotonAlternable` | `"grupo"` | ID de otro `BotonAlternable` o `NULO` | RW |
-| `BotonEnlace` | `"texto"` | Cadena | RW |
-| `BotonEnlace` | `"icono"` | Cadena o `NULO` | RW |
-| `BotonEnlace` | `"marco"` | Lógico | RW |
-| `BotonEnlace` | `"uri"` | Cadena | RW |
-| `BotonEnlace` | `"visitado"` | Lógico | RW |
+| `Enlace` | `"texto"` | Cadena | RW |
+| `Enlace` | `"icono"` | Cadena o `NULO` | RW |
+| `Enlace` | `"marco"` | Lógico | RW |
+| `Enlace` | `"uri"` | Cadena | RW |
+| `Enlace` | `"visitado"` | Lógico | RW |
+
+Los `BotonRadio` que reciben el mismo `grupo` son excluyentes: al activar uno se desactiva el que estaba activo. El grupo es un nombre que eliges, no un componente, y no importa en qué orden se crean. Al empezar ninguno está activo.
+
+```clrs-es
+incluir "clrs.lib.gui"
+
+Elegir(id, activo)
+    si activo
+        escribir Obtener(id, "texto")
+
+BotonRadio("sala", "Presencial", "modalidad")
+BotonRadio("remoto", "En línea", "modalidad")
+Establecer("sala", "activo", VERDAD)
+Conectar("sala", "alternado", Elegir)
+Conectar("remoto", "alternado", Elegir)
+```
+
+Cada cambio avisa a los dos botones: primero al que se desactiva y después al que se activa. Pulsar el que ya está activo no hace nada. Para dejar el grupo sin selección, asigna `FALSO` a `"activo"`.
 
 #### **Controles numéricos y progreso**
 
 | Componente | Propiedad | Valor admitido | Acceso |
 |------------|-----------|----------------|--------|
-| `EntradaNumerica` | `"valor"` | Número dentro del rango configurado | RW |
-| `EntradaNumerica` | `"minimo"` | Número; debe conservar `minimo <= maximo` | RW |
-| `EntradaNumerica` | `"maximo"` | Número; debe conservar `minimo <= maximo` | RW |
-| `EntradaNumerica` | `"paso"` | Número `> 0` | RW |
-| `EntradaNumerica` | `"decimales"` | Entero `>= 0` | RW |
-| `EntradaNumerica` | `"solo_numeros"` | Lógico | RW |
-| `EntradaNumerica` | `"ajustar_saltos"` | Lógico | RW |
-| `EntradaNumerica` | `"ciclico"` | Lógico | RW |
+| `CampoNumerico` | `"valor"` | Número dentro del rango configurado | RW |
+| `CampoNumerico` | `"minimo"` | Número; debe conservar `minimo <= maximo` | RW |
+| `CampoNumerico` | `"maximo"` | Número; debe conservar `minimo <= maximo` | RW |
+| `CampoNumerico` | `"paso"` | Número `> 0` | RW |
+| `CampoNumerico` | `"decimales"` | Entero `>= 0` | RW |
+| `CampoNumerico` | `"solo_numeros"` | Lógico | RW |
+| `CampoNumerico` | `"ajustar_saltos"` | Lógico | RW |
+| `CampoNumerico` | `"ciclico"` | Lógico | RW |
 | `Deslizador` | `"orientacion"` | `"horizontal"` o `"vertical"` | RW |
 | `Deslizador` | `"valor"` | Número dentro del rango configurado | RW |
 | `Deslizador` | `"minimo"` | Número; debe conservar `minimo <= maximo` | RW |
@@ -1157,7 +1252,9 @@ Las siguientes propiedades se agregan a las propiedades comunes anteriores.
 | `BarraProgreso` | `"paso_pulso"` | Número entre `0` y `1` | RW |
 | `IndicadorCarga` | `"activo"` | Lógico | R |
 
-#### **Selección, fecha e imagen**
+Asignar a `"valor"` un número menor que `"minimo"` o mayor que `"maximo"` es un error y el control conserva el valor que tenía. Para evitarlo, compara antes el número con `Obtener(id, "minimo")` y `Obtener(id, "maximo")`. En cambio, si cambias un límite y el valor actual queda fuera, el control lo ajusta al límite más cercano.
+
+#### **Selección, fecha, hora e imagen**
 
 | Componente | Propiedad | Valor admitido | Acceso |
 |------------|-----------|----------------|--------|
@@ -1166,15 +1263,48 @@ Las siguientes propiedades se agregan a las propiedades comunes anteriores.
 | `ListaDesplegable` | `"valor"` | Cadena o `NULO`; corresponde a la opción seleccionada | R |
 | `ListaDesplegable` | `"busqueda"` | Lógico | RW |
 | `ListaDesplegable` | `"mostrar_flecha"` | Lógico | RW |
-| `Calendario` | `"fecha"` | `[anio, mes, dia]`; mes `1..12` y fecha válida | RW |
-| `Calendario` | `"mostrar_dias_semana"` | Lógico | RW |
-| `Calendario` | `"mostrar_encabezado"` | Lógico | RW |
-| `Calendario` | `"mostrar_numeros_semana"` | Lógico | RW |
+| `CuadroCombinado` | `"opciones"` | Arreglo de cadenas; puede estar vacío | RW |
+| `CuadroCombinado` | `"texto"` | Cadena | RW |
+| `CuadroCombinado` | `"marcador"` | Cadena o `NULO` | RW |
+| `CuadroCombinado` | `"seleccion"` | Entero base cero; `-1` significa que el texto no es una opción | RW |
+| `SelectorFecha` | `"fecha"` | `[anio, mes, dia]`; mes `1..12` y fecha válida | RW |
+| `SelectorFecha` | `"mostrar_dias_semana"` | Lógico | RW |
+| `SelectorFecha` | `"mostrar_encabezado"` | Lógico | RW |
+| `SelectorFecha` | `"mostrar_numeros_semana"` | Lógico | RW |
+| `SelectorHora` | `"valor"` | `[hora, minuto]` o `[hora, minuto, segundo]`; hora `0..23`, minuto y segundo `0..59` | RW |
 | `Imagen` | `"archivo"` | Cadena con una ruta de archivo local | W |
 | `Imagen` | `"icono"` | Cadena o `NULO` | RW |
 | `Imagen` | `"tamano_pixel"` | Entero `>= -1`; `-1` permite el tamaño natural/configurado | RW |
 
 `"archivo"` e `"icono"` son fuentes alternativas para `Imagen`; establecer una nueva fuente reemplaza la anterior.
+
+Usa `ListaDesplegable` cuando sólo valen las opciones de la lista y `CuadroCombinado` cuando también se admite otro texto. Al escribir en un `CuadroCombinado` aparecen las opciones que contienen ese texto, sin distinguir mayúsculas. Se eligen con el ratón, o con las flechas y `Entrar`; `Escape` cierra la lista sin elegir.
+
+```clrs-es
+incluir "clrs.lib.gui"
+
+Confirmar(id, texto)
+    si Obtener(id, "seleccion") == -1
+        escribir texto, " no está en la lista"
+    sino
+        escribir "Elegiste ", texto
+
+CambiarHora(id, valor)
+    escribir "Hora: ", valor[0], ":", valor[1]
+
+CuadroCombinado("pais", ["Cuba", "México", "Nicaragua"])
+Establecer("pais", "marcador", "Escribe o elige un país")
+Conectar("pais", "activar", Confirmar)
+
+SelectorHora("inicio")
+Establecer("inicio", "valor", [14, 30])
+Conectar("inicio", "valor_cambiado", CambiarHora)
+```
+
+- Elegir una opción copia su texto en el campo. Escribir exactamente el texto de una opción también la selecciona, distinguiendo mayúsculas. Si hay textos repetidos se selecciona el primero, salvo que ya esté elegida otra copia.
+- `"seleccion"` es siempre la posición en `"opciones"`, no en la lista filtrada. Asignarle `-1` no borra el texto.
+- Reemplazar `"opciones"` conserva el texto y vuelve a buscar cuál le corresponde.
+- El `SelectorHora` empieza en `[0, 0]`. Muestra los segundos sólo si asignas tres números, y `Obtener` devuelve la misma cantidad que asignaste. Cambiar varias partes con un solo `Establecer` produce un solo aviso.
 
 #### **Contenedores**
 
@@ -1196,24 +1326,218 @@ Las siguientes propiedades se agregan a las propiedades comunes anteriores.
 | `ContenedorDesplazable` | `"alto_contenido_minimo"` | Entero `>= -1` | RW |
 | `ContenedorDesplazable` | `"ancho_contenido_maximo"` | Entero `>= -1` | RW |
 | `ContenedorDesplazable` | `"alto_contenido_maximo"` | Entero `>= -1` | RW |
+| `Grupo` | `"titulo"` | Cadena; vacía quita el título y deja el marco | RW |
+| `Expandible` | `"titulo"` | Cadena | RW |
+| `Expandible` | `"expandido"` | Lógico; empieza en `FALSO` | RW |
+| `Pestanas` | `"cantidad"` | Entero; número de páginas | R |
+| `Pestanas` | `"seleccion"` | Entero base cero de la página que se ve; sólo vale `-1` si no hay páginas | RW |
+| `Acordeon` | `"cantidad"` | Entero; número de secciones | R |
+| `Acordeon` | `"seleccion"` | Entero base cero de la sección abierta; `-1` cierra todas y es el valor inicial | RW |
+| `Insignia` | `"texto"` | Cadena; vacía oculta el distintivo, no el control | RW |
+| `Insignia` | `"posicion"` | `"inicio"` o `"fin"`; empieza en `"fin"` | RW |
+| `Separador` | `"orientacion"` | `"horizontal"` o `"vertical"`, la de la línea | RW |
+
+`Grupo`, `Expandible` e `Insignia` contienen un solo componente. Para reunir varios controles, coloca dentro una `Caja` o una `Cuadricula`. Un `Grupo` sólo delimita: no hace excluyentes las opciones que contiene. Cerrar un `Expandible` no borra lo que hay dentro ni cambia sus datos.
+
+`Pestanas` y `Acordeon` se llenan con `AgregarSeccion(contenedor, titulo, contenido)`. El título no puede estar vacío y el contenido es un solo componente, así que para reunir varios se usa también una `Caja` o una `Cuadricula`:
+
+```clrs-es
+incluir "clrs.lib.gui"
+
+CambiarPagina(id, indice)
+    escribir "Página ", indice
+
+Principal()
+    Ventana("ventana", "Curso")
+    Pestanas("paginas")
+    Contener("ventana", "paginas")
+
+    Acordeon("temas")
+    Etiqueta("listas", "Pilas, colas y listas enlazadas")
+    Etiqueta("arboles", "Árboles binarios de búsqueda")
+    AgregarSeccion("temas", "Estructuras lineales", "listas")
+    AgregarSeccion("temas", "Árboles", "arboles")
+    Establecer("temas", "seleccion", 0)
+
+    Etiqueta("notas", "Aún no hay notas")
+    AgregarSeccion("paginas", "Temario", "temas")
+    AgregarSeccion("paginas", "Notas", "notas")
+    Conectar("paginas", "seleccion_cambiada", CambiarPagina)
+    Mostrar("ventana")
+```
+
+- La primera página agregada queda elegida; las demás se agregan al final sin cambiar la elección. En un `Acordeon`, agregar una sección tampoco abre ni cierra ninguna.
+- `Quitar(contenedor, contenido)` retira la sección completa y deja libre su contenido. Si era la página elegida, pasa a verse la siguiente, o la anterior si era la última. Si era la sección abierta del `Acordeon`, no queda ninguna abierta.
+- Ocultar el contenido con `Ocultar` no quita la sección: su título permanece.
+
+`Insignia` sirve sola, como una etiqueta corta, o sobre un control. En el segundo caso contiene el control, y es la insignia la que se agrega a la interfaz:
+
+```clrs-es
+incluir "clrs.lib.gui"
+
+Principal()
+    Ventana("ventana", "Correo")
+    Grupo("bandeja", "Bandeja")
+    Contener("ventana", "bandeja")
+    Boton("mensajes", "Mensajes")
+    Insignia("pendientes", "3")
+    Contener("pendientes", "mensajes")
+    Contener("bandeja", "pendientes")
+    AyudaEmergente("pista", "mensajes", "Tienes 3 mensajes sin leer")
+    Mostrar("ventana")
+```
+
+#### **Ayuda emergente**
+
+| Componente | Propiedad | Valor admitido | Acceso |
+|------------|-----------|----------------|--------|
+| `AyudaEmergente` | `"texto"` | Cadena; vacía suspende la ayuda | RW |
+| `AyudaEmergente` | `"habilitado"` | Lógico; empieza en `VERDAD` | RW |
+| `AyudaEmergente` | `"destino"` | Cadena con el ID del componente que acompaña | R |
+
+El destino puede ser cualquier componente visual o una ventana, y admite una sola ayuda: crear otra para el mismo destino es un error. No se agrega a ningún contenedor. Dura lo mismo que su destino; para dejar de mostrarla, asigna `FALSO` a `"habilitado"`. No pongas en ella la única explicación de una operación importante, porque no se ve hasta dejar quieto el puntero.
+
+#### **Menús**
+
+| Componente | Propiedad | Valor admitido | Acceso |
+|------------|-----------|----------------|--------|
+| `Menu` | `"titulo"` | Cadena | RW |
+| `Menu`, `MenuContextual` | `"opciones"` | Arreglo de cadenas no vacías; puede estar vacío | RW |
+| `Menu`, `MenuContextual` | `"habilitado"` | Lógico; empieza en `VERDAD` | RW |
+| `MenuContextual` | `"destino"` | Cadena con el ID del componente que acompaña | R |
+| `BarraMenu` | `"cantidad"` | Entero; número de menús | R |
+
+Un `Menu` se agrega a una `BarraMenu`, y la barra, a la interfaz. Un `MenuContextual` no se agrega a nada: acompaña a su destino. En los dos casos, al elegir una opción ocurre `"opcion_activada"`, con el índice y el texto de la opción:
+
+```clrs-es
+incluir "clrs.lib.gui"
+
+ElegirVista(id, indice, texto)
+    Establecer("paginas", "seleccion", indice)
+
+ElegirTarea(id, indice, texto)
+    si indice == 0
+        Establecer("notas", "texto", "")
+    sino
+        Establecer("notas", "editable", FALSO)
+
+Principal()
+    Ventana("ventana", "Curso")
+    Caja("contenido", "vertical", 6)
+    Contener("ventana", "contenido")
+
+    Menu("ver", "Ver", ["Temario", "Notas"])
+    BarraMenu("barra")
+    Anexar("barra", "ver")
+    Anexar("contenido", "barra")
+
+    Pestanas("paginas")
+    Etiqueta("temario", "Pilas, colas y árboles")
+    AreaTexto("notas")
+    AgregarSeccion("paginas", "Temario", "temario")
+    AgregarSeccion("paginas", "Notas", "notas")
+    Anexar("contenido", "paginas")
+
+    MenuContextual("tareas", "notas", ["Borrar todo", "Terminar"])
+    Conectar("ver", "opcion_activada", ElegirVista)
+    Conectar("tareas", "opcion_activada", ElegirTarea)
+    Mostrar("ventana")
+```
+
+- Usa el índice para saber qué opción se eligió: dos opciones pueden tener el mismo texto. Cerrar un menú sin elegir no produce ningún evento, y cambiar `"opciones"`, tampoco.
+- Un menú sin opciones o con `"habilitado"` en `FALSO` aparece atenuado en la barra. Un `MenuContextual` en ese estado no se abre.
+- Un menú está en una sola barra. `Quitar(barra, menu)` lo deja libre para otra, sin perder sus opciones ni sus eventos.
+- El destino de un `MenuContextual` puede ser cualquier componente visual o una ventana, y admite uno solo. El menú también se abre con la tecla Menú o con `Mayús` + `F10` cuando el destino, o algo que contiene, tiene el foco. Dura lo mismo que su destino.
+- En los campos de texto y en las etiquetas seleccionables, las opciones se agregan al final del menú de edición, después de cortar, copiar y pegar.
+
+#### **Navegación**
+
+| Componente | Propiedad | Valor admitido | Acceso |
+|------------|-----------|----------------|--------|
+| `MigasPan` | `"ruta"` | Arreglo de cadenas no vacías, desde la raíz; puede estar vacío | RW |
+| `MigasPan` | `"actual"` | Última cadena de la ruta, o `NULO` si está vacía | R |
+| `BarraHerramientas` | `"orientacion"` | `"horizontal"` o `"vertical"`; empieza en `"horizontal"` | RW |
+| `BarraHerramientas` | `"separacion"` | Entero `>= 0`; empieza en `4` | RW |
+| `BarraDesplazamiento` | `"orientacion"` | `"horizontal"` o `"vertical"` | RW |
+| `BarraDesplazamiento` | `"minimo"` | Número; debe conservar `minimo <= maximo`; empieza en `0` | RW |
+| `BarraDesplazamiento` | `"maximo"` | Número; debe conservar `minimo <= maximo`; empieza en `100` | RW |
+| `BarraDesplazamiento` | `"valor"` | Número entre `minimo` y `maximo`; empieza en `0` | RW |
+| `BarraDesplazamiento` | `"paso"` | Número `> 0`; empieza en `1` | RW |
+| `BarraDesplazamiento` | `"pagina"` | Número `> 0`; empieza en `10` | RW |
+
+Elegir un elemento de `MigasPan` no cambia su ruta: el programa decide qué hacer en `"elemento_activado"`. Lo habitual es dejar la ruta hasta ese elemento:
+
+```clrs-es
+incluir "clrs.lib.std"
+incluir "clrs.lib.gui"
+
+Volver(id, indice, texto)
+    ruta = Obtener("lugar", "ruta")
+    nueva = []
+    para i = 0 hasta indice
+        Agregar(nueva, ruta[i])
+    Establecer("lugar", "ruta", nueva)
+
+Entrar(id)
+    ruta = Obtener("lugar", "ruta")
+    Agregar(ruta, "Tema " + Longitud(ruta))
+    Establecer("lugar", "ruta", ruta)
+
+VerPagina(id, valor)
+    Establecer("pagina", "texto", "Página " + Redondear(valor))
+
+Principal()
+    Ventana("ventana", "Apuntes")
+    Caja("contenido", "vertical", 6)
+    Contener("ventana", "contenido")
+
+    BarraHerramientas("herramientas")
+    Boton("entrar", "Entrar en un tema")
+    Separador("division", "vertical")
+    BotonAlternable("favorito", "Favorito")
+    Anexar("herramientas", "entrar")
+    Anexar("herramientas", "division")
+    Anexar("herramientas", "favorito")
+    Anexar("contenido", "herramientas")
+
+    MigasPan("lugar", ["Inicio"])
+    Anexar("contenido", "lugar")
+    Etiqueta("pagina", "Página 1")
+    Anexar("contenido", "pagina")
+    BarraDesplazamiento("paginas", "horizontal")
+    Establecer("paginas", "minimo", 1)
+    Establecer("paginas", "maximo", 20)
+    Anexar("contenido", "paginas")
+
+    Conectar("lugar", "elemento_activado", Volver)
+    Conectar("entrar", "clic", Entrar)
+    Conectar("paginas", "valor_cambiado", VerPagina)
+    Mostrar("ventana")
+```
+
+- El último elemento de `MigasPan` es el lugar actual y no se puede elegir. Usa el índice para saber cuál se eligió: dos elementos pueden tener el mismo texto. La ruta es sólo texto, no la de una carpeta del equipo, y asignar `"ruta"` no produce ningún evento.
+- `BarraHerramientas` sólo admite `Boton`, `BotonAlternable`, `Enlace` y `Separador`. Los eventos se conectan a cada uno, no a la barra. En una barra horizontal, usa separadores verticales, y al revés.
+- `BarraDesplazamiento` avisa del valor que elige el usuario, y el programa decide qué mostrar. Para desplazar un contenido más grande que la ventana, usa `ContenedorDesplazable`, que ya tiene sus barras.
+- `"maximo"` es el último valor que se puede alcanzar. `"paso"` es lo que avanza con las flechas, y `"pagina"`, con `RePág` y `AvPág`; esta también decide el largo de la parte que se arrastra. Al arrastrarla o usar la rueda, `"valor"` puede tener decimales: redondéalo si necesitas un entero.
+- Asignar a `"valor"` un número fuera de los límites es un error. Si cambias un límite y el valor queda fuera, se ajusta al más cercano y ocurre `"valor_cambiado"`.
 
 #### **Listas y tablas**
 
 | Componente | Propiedad | Valor admitido | Acceso |
 |------------|-----------|----------------|--------|
-| `ListaVisual` | `"modo_seleccion"` | `"ninguno"`, `"unica"`, `"explorar"` o `"multiple"` | RW |
-| `ListaVisual` | `"activar_un_clic"` | Lógico | RW |
-| `ListaVisual` | `"separadores"` | Lógico | RW |
-| `ListaVisual` | `"seleccion"` | Según `"modo_seleccion"`: `NULO`; entero o `-1`; o arreglo de enteros base cero | RW |
-| `VistaColumnas` | `"columnas"` | Arreglo de cadenas | RW |
-| `VistaColumnas` | `"datos"` | Arreglo bidimensional; cada fila debe tener el mismo número de celdas que `"columnas"` | RW |
-| `VistaColumnas` | `"modo_seleccion"` | `"ninguno"`, `"unica"`, `"explorar"` o `"multiple"` | RW |
-| `VistaColumnas` | `"seleccion"` | Según `"modo_seleccion"`: `NULO`; entero o `-1`; o arreglo de enteros base cero | RW |
-| `VistaColumnas` | `"reordenable"` | Lógico | RW |
-| `VistaColumnas` | `"separadores_filas"` | Lógico | RW |
-| `VistaColumnas` | `"separadores_columnas"` | Lógico | RW |
-| `VistaColumnas` | `"activar_un_clic"` | Lógico | RW |
-| `VistaColumnas` | `"seleccion_arrastre"` | Lógico | RW |
+| `CuadroLista` | `"modo_seleccion"` | `"ninguno"`, `"unica"`, `"explorar"` o `"multiple"` | RW |
+| `CuadroLista` | `"activar_un_clic"` | Lógico | RW |
+| `CuadroLista` | `"separadores"` | Lógico | RW |
+| `CuadroLista` | `"seleccion"` | Según `"modo_seleccion"`: `NULO`; entero o `-1`; o arreglo de enteros base cero | RW |
+| `Tabla` | `"columnas"` | Arreglo de cadenas | RW |
+| `Tabla` | `"datos"` | Arreglo bidimensional; cada fila debe tener el mismo número de celdas que `"columnas"` | RW |
+| `Tabla` | `"modo_seleccion"` | `"ninguno"`, `"unica"`, `"explorar"` o `"multiple"` | RW |
+| `Tabla` | `"seleccion"` | Según `"modo_seleccion"`: `NULO`; entero o `-1`; o arreglo de enteros base cero | RW |
+| `Tabla` | `"reordenable"` | Lógico | RW |
+| `Tabla` | `"separadores_filas"` | Lógico | RW |
+| `Tabla` | `"separadores_columnas"` | Lógico | RW |
+| `Tabla` | `"activar_un_clic"` | Lógico | RW |
+| `Tabla` | `"seleccion_arrastre"` | Lógico | RW |
 
 Las celdas de `"datos"` admiten `Cadena`, `Número`, `Lógico` o `NULO`.
 
@@ -1222,6 +1546,78 @@ Para `"seleccion"`:
 - con `"ninguno"`, `Obtener` devuelve `NULO`;
 - con `"unica"` o `"explorar"`, se utiliza un entero base cero y `-1` representa ausencia de selección;
 - con `"multiple"`, se utiliza un arreglo de enteros base cero.
+
+#### **Lista jerárquica**
+
+| Componente | Propiedad | Valor admitido | Acceso |
+|------------|-----------|----------------|--------|
+| `ListaJerarquica` | `"datos"` | Arreglo de elementos con formato `[clave, padre, texto]`; empieza vacío | RW |
+| `ListaJerarquica` | `"seleccion"` | Clave del elemento elegido o `NULO`; empieza en `NULO` | RW |
+| `ListaJerarquica` | `"expandidos"` | Arreglo con las claves de las ramas abiertas, sin repetir; empieza vacío | RW |
+
+Cada elemento tiene una clave, que es una cadena no vacía y única en la lista. `padre` es la clave de un elemento que ya apareció antes en el arreglo, o `NULO` si está en el primer nivel. Los textos se pueden repetir; las claves no.
+
+```clrs-es
+incluir "clrs.lib.std"
+incluir "clrs.lib.gui"
+
+VerElegido(id, clave)
+    si clave == NULO
+        Establecer("detalle", "texto", "Elige un elemento")
+    sino
+        Establecer("detalle", "texto", "Elegido: " + clave)
+
+AbrirElemento(id, clave, texto)
+    Establecer("detalle", "texto", "Abriste " + texto)
+
+AgregarTema(id)
+    datos = Obtener("temario", "datos")
+    clave = "nuevo" + Longitud(datos)
+    Agregar(datos, [clave, "grafos", "Tema nuevo"])
+    Establecer("temario", "datos", datos)
+    Establecer("temario", "seleccion", clave)
+
+Principal()
+    Ventana("ventana", "Temario")
+    Establecer("ventana", "ancho", 320)
+    Establecer("ventana", "alto", 360)
+    Caja("contenido", "vertical", 6)
+    Contener("ventana", "contenido")
+
+    ListaJerarquica("temario")
+    Establecer("temario", "datos", [
+        ["orden", NULO, "Ordenamiento"],
+        ["insercion", "orden", "Por inserción"],
+        ["mezcla", "orden", "Por mezcla"],
+        ["grafos", NULO, "Grafos"],
+        ["recorridos", "grafos", "Recorridos"],
+        ["anchura", "recorridos", "En anchura"],
+        ["profundidad", "recorridos", "En profundidad"]
+    ])
+    Establecer("temario", "expandidos", ["orden"])
+
+    ContenedorDesplazable("zona")
+    Establecer("zona", "expandir_vertical", VERDAD)
+    Contener("zona", "temario")
+    Anexar("contenido", "zona")
+    Etiqueta("detalle", "Elige un elemento")
+    Anexar("contenido", "detalle")
+    Boton("agregar", "Agregar tema")
+    Anexar("contenido", "agregar")
+
+    Conectar("temario", "seleccion_cambiada", VerElegido)
+    Conectar("temario", "elemento_activado", AbrirElemento)
+    Conectar("agregar", "clic", AgregarTema)
+    Mostrar("ventana")
+```
+
+- Una rama es un elemento que contiene otros. Se abre y se pliega con su flecha o con las teclas de izquierda y derecha. Un doble clic o `Entrar` producen `"elemento_activado"`, en una rama o en cualquier otro elemento.
+- Al plegar una rama y volver a abrirla, las ramas que contiene siguen como estaban. Por eso `"expandidos"` puede incluir ramas que no se ven en ese momento.
+- El elemento elegido siempre está a la vista en la jerarquía. Asignar `"seleccion"` abre las ramas que lo contienen, y plegar una rama que contiene el elemento elegido elige la rama.
+- El usuario puede quitar la selección con `Ctrl` + clic. Entonces `clave` es `NULO` en `"seleccion_cambiada"`.
+- Para agregar, quitar o renombrar elementos, asigna `"datos"` de nuevo. Se conservan el elemento elegido y las ramas abiertas cuya clave siga en la lista. Si algún elemento es incorrecto, no cambia nada y ocurre un error.
+- Si un mismo cambio afecta las ramas abiertas y la selección, `"expansion_cambiada"` ocurre antes que `"seleccion_cambiada"`.
+- Colócala dentro de un `ContenedorDesplazable` cuando pueda tener más elementos de los que caben.
 
 ### **Propiedades de cuadros de diálogo**
 
@@ -1264,12 +1660,13 @@ Los índices de opciones, filas, columnas, botones y filtros comienzan en cero.
 | `Mostrar(id)` | Todos los componentes visuales | - |
 | `Ocultar(id)` | Todos los componentes visuales | - |
 | `Enfocar(id)` | Todos los componentes | Lógico |
-| `Contener(contenedor, componente)` | `Ventana`, `VentanaAplicacion`, `ContenedorDesplazable` | - |
-| `Anexar(contenedor, componente)` | `Caja`, `ListaVisual` | - |
-| `Preponer(contenedor, componente)` | `Caja`, `ListaVisual` | - |
-| `Quitar(contenedor, componente)` | `Ventana`, `VentanaAplicacion`, `Caja`, `Cuadricula`, `ContenedorDesplazable`, `ListaVisual` | - |
+| `Contener(contenedor, componente)` | `Ventana`, `VentanaAplicacion`, `Dialogo`, `ContenedorDesplazable`, `Grupo`, `Expandible`, `Insignia` | - |
+| `Anexar(contenedor, componente)` | `Caja`, `CuadroLista`; `BarraMenu`, sólo con un `Menu`; `BarraHerramientas`, sólo con botones, enlaces y separadores | - |
+| `Preponer(contenedor, componente)` | Los mismos que `Anexar` | - |
+| `Quitar(contenedor, componente)` | `Ventana`, `VentanaAplicacion`, `Dialogo`, `Caja`, `Cuadricula`, `ContenedorDesplazable`, `CuadroLista`, `Grupo`, `Expandible`, `Insignia`, `Pestanas`, `Acordeon`, `BarraMenu`, `BarraHerramientas` | - |
 | `Colocar(cuadricula, componente, columna, fila, ancho, alto)` | `Cuadricula` | - |
-| `Cerrar(id)` | `Ventana`, `VentanaAplicacion` | - |
+| `AgregarSeccion(contenedor, titulo, contenido)` | `Pestanas`, `Acordeon` | - |
+| `Cerrar(id)` | `Ventana`, `VentanaAplicacion`, `Dialogo` | - |
 | `Maximizar(id)` | `Ventana`, `VentanaAplicacion` | - |
 | `Minimizar(id)` | `Ventana`, `VentanaAplicacion` | - |
 | `PantallaCompleta(id)` | `Ventana`, `VentanaAplicacion` | - |
@@ -1277,13 +1674,15 @@ Los índices de opciones, filas, columnas, botones y filtros comienzan en cero.
 | `PulsarProgreso(id)` | `BarraProgreso` | - |
 | `Iniciar(id)` | `IndicadorCarga` | - |
 | `Parar(id)` | `IndicadorCarga` | - |
-| `MarcarDia(id, dia)` | `Calendario` | - |
-| `DesmarcarDia(id, dia)` | `Calendario` | - |
-| `LimpiarMarcas(id)` | `Calendario` | - |
+| `MarcarDia(id, dia)` | `SelectorFecha` | - |
+| `DesmarcarDia(id, dia)` | `SelectorFecha` | - |
+| `LimpiarMarcas(id)` | `SelectorFecha` | - |
 | `LimpiarImagen(id)` | `Imagen` | - |
-| `AnexarFila(id, fila)` | `VistaColumnas` | - |
-| `QuitarFila(id, indice)` | `VistaColumnas` | - |
-| `LimpiarFilas(id)` | `VistaColumnas` | - |
+| `AnexarFila(id, fila)` | `Tabla` | - |
+| `QuitarFila(id, indice)` | `Tabla` | - |
+| `LimpiarFilas(id)` | `Tabla` | - |
+
+En `Colocar`, `columna` y `fila` son enteros que empiezan en `0`; `ancho` y `alto` son las columnas y filas que ocupa el componente y deben ser al menos `1`. Una posición negativa es un error.
 
 ## **Acciones de cuadros de diálogo**
 
@@ -1321,13 +1720,13 @@ incluir "clrs.lib.gui"
 Cambiar(id, texto)
     escribir texto
 
-Entrada("nombre")
+CampoEntrada("nombre")
 Conectar("nombre", "cambio", Cambiar)
 ```
 
 ### **Eventos comunes de componentes visuales**
 
-Los siguientes eventos pueden conectarse a cualquier componente visual. No se aplican a `DialogoAlerta` ni `DialogoArchivo`.
+Los siguientes eventos pueden conectarse a cualquier componente visual. No se aplican a `DialogoAlerta`, `DialogoArchivo`, `AyudaEmergente`, `Menu` ni `MenuContextual`.
 
 | Evento | Callback |
 |--------|----------|
@@ -1343,26 +1742,37 @@ Los siguientes eventos pueden conectarse a cualquier componente visual. No se ap
 
 | Evento | Componentes admitidos | Callback |
 |--------|-----------------------|----------|
-| `"cerrar"` | `Ventana`, `VentanaAplicacion` | `Funcion(id)` |
-| `"cambio"` | `Entrada`, `EntradaContrasena`, `AreaTexto` | `Funcion(id, texto)` |
-| `"clic"` | `Boton`, `BotonAlternable`, `BotonEnlace` | `Funcion(id)` |
-| `"activar"` | `Entrada`, `EntradaContrasena` | `Funcion(id, texto)` |
+| `"cerrar"` | `Ventana`, `VentanaAplicacion`, `Dialogo` | `Funcion(id)` |
+| `"cambio"` | `CampoEntrada`, `CampoContrasena`, `AreaTexto`, `CuadroCombinado` | `Funcion(id, texto)` |
+| `"clic"` | `Boton`, `BotonAlternable`, `Enlace` | `Funcion(id)` |
+| `"activar"` | `CampoEntrada`, `CampoContrasena`, `CuadroCombinado` | `Funcion(id, texto)` |
 | `"activar"` | `Boton`, `Casilla`, `ListaDesplegable` | `Funcion(id)` |
-| `"activar"` | `EntradaNumerica` | `Funcion(id, valor)` |
-| `"alternado"` | `Casilla`, `BotonAlternable` | `Funcion(id, activo)` |
-| `"activar_enlace"` | `BotonEnlace` | `Funcion(id, uri)` |
-| `"valor_cambiado"` | `EntradaNumerica`, `Deslizador` | `Funcion(id, valor)` |
-| `"seleccion_cambiada"` | `ListaDesplegable` | `Funcion(id, indice, valor)` |
-| `"seleccion_cambiada"` | `ListaVisual`, `VistaColumnas` | `Funcion(id, seleccion)` |
-| `"fila_activada"` | `ListaVisual` | `Funcion(id, indice)` |
-| `"fila_activada"` | `VistaColumnas` | `Funcion(id, indice, fila)` |
-| `"fecha_cambiada"` | `Calendario` | `Funcion(id, fecha)` |
+| `"activar"` | `CampoNumerico` | `Funcion(id, valor)` |
+| `"alternado"` | `Casilla`, `BotonAlternable`, `BotonRadio`, `Interruptor` | `Funcion(id, activo)` |
+| `"alternado"` | `Expandible` | `Funcion(id, expandido)` |
+| `"activar_enlace"` | `Enlace` | `Funcion(id, uri)` |
+| `"valor_cambiado"` | `CampoNumerico`, `Deslizador`, `BarraDesplazamiento`, `SelectorHora` | `Funcion(id, valor)` |
+| `"seleccion_cambiada"` | `ListaDesplegable`, `CuadroCombinado` | `Funcion(id, indice, valor)` |
+| `"seleccion_cambiada"` | `CuadroLista`, `Tabla` | `Funcion(id, seleccion)` |
+| `"seleccion_cambiada"` | `Pestanas`, `Acordeon` | `Funcion(id, indice)` |
+| `"seleccion_cambiada"` | `ListaJerarquica` | `Funcion(id, clave)` |
+| `"expansion_cambiada"` | `ListaJerarquica` | `Funcion(id, expandidos)` |
+| `"opcion_activada"` | `Menu`, `MenuContextual` | `Funcion(id, indice, texto)` |
+| `"elemento_activado"` | `MigasPan` | `Funcion(id, indice, texto)` |
+| `"elemento_activado"` | `ListaJerarquica` | `Funcion(id, clave, texto)` |
+| `"fila_activada"` | `CuadroLista` | `Funcion(id, indice)` |
+| `"fila_activada"` | `Tabla` | `Funcion(id, indice, fila)` |
+| `"fecha_cambiada"` | `SelectorFecha` | `Funcion(id, fecha)` |
 | `"borde_alcanzado"` | `ContenedorDesplazable` | `Funcion(id, borde)` |
 | `"borde_excedido"` | `ContenedorDesplazable` | `Funcion(id, borde)` |
 
+Al elegir una opción, `CuadroCombinado` avisa en este orden: `"cambio"`, `"seleccion_cambiada"` y `"activar"`. Los dos primeros sólo ocurren si cambió el texto o la selección, y `valor` es `NULO` cuando el índice es `-1`. `"activar"` ocurre al confirmar con `Entrar` o al elegir una opción, nunca por usar `Establecer`.
+
+En `Pestanas`, `"seleccion_cambiada"` ocurre cuando cambia la página que se ve, aunque su índice sea el mismo porque otra ocupó su lugar. En `Acordeon`, cambiar de una sección a otra produce un solo aviso, y cerrar la que estaba abierta entrega `-1`.
+
 Los eventos `"cerrar"`, `"activar_enlace"` y `"tecla_presionada"` requieren una respuesta inmediata. Sus callbacks no pueden realizar operaciones que suspendan la ejecución.
 
-Devolver `VERDADERO` detiene la acción predeterminada; `FALSO` o `NULO` permiten continuar.
+Devolver `VERDAD` detiene la acción predeterminada; `FALSO` o `NULO` permiten continuar.
 
 ## **Tema y apariencia**
 

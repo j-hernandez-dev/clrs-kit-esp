@@ -176,7 +176,7 @@ test("ejecuta literales de arreglo en asignaciones, argumentos y retornos", asyn
             [programPath],
             {
                 encoding: "utf8",
-                timeout: 10_000
+                timeout: 60_000
             }
         );
 

@@ -16,7 +16,7 @@ async function setup(t) {
     return { ...dialogs, native, session, call: (name, ...args) => session.invoke(name, args) };
 }
 
-test("GUI diálogos: 24 componentes; configuración, copias, índices y padre de misma sesión", async t => {
+test("GUI diálogos: configuración, copias, índices y padre de misma sesión", async t => {
     const { call, operations } = await setup(t);
     call("DialogoAlerta", "a", "Mensaje"); call("DialogoArchivo", "f");
     assert.throws(() => call("Mostrar", "a"), { code: "CLRS_GUI_ACTION_NOT_SUPPORTED" });
@@ -90,6 +90,18 @@ test("GUI diálogos: operaciones concurrentes aisladas y cancelación al destrui
     assert.deepEqual(await Promise.all([first, second]), [-1, -1]);
     await session.waitForIdle();
     assert.ok(operations.every(operation => operation.cancellable.cancelled && operation.completed));
+});
+
+test("GUI diálogos: un Dialogo puede ser la ventana de una alerta y de un selector de archivos", async t => {
+    const { call, session, operations } = await setup(t);
+    call("Ventana", "v", "Principal"); call("Dialogo", "d", "Datos", "v");
+    call("DialogoAlerta", "a", "¿Guardar?"); call("DialogoArchivo", "f");
+    call("Mostrar", "v"); call("Mostrar", "d");
+    const choice = call("ElegirAlerta", "a", "d"), path = call("AbrirArchivo", "f", "d");
+    assert.equal(operations.length, 2);
+    call("Cerrar", "v"); // El diálogo se cierra con su ventana y cancela lo que esperaba.
+    assert.deepEqual(await Promise.all([choice, path]), [-1, null]);
+    await session.waitForIdle();
 });
 
 test("GUI diálogos: dispose cancela pendientes y los errores de alertas sin espera se observan", async t => {

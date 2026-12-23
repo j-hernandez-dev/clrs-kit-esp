@@ -1,0 +1,21 @@
+incluir "clrs.lib.gui"
+
+ventana = "principal"
+caja = "contenido"
+mensaje = "mensaje"
+boton = "saludar"
+
+Saludar(id)
+    Establecer(mensaje, "texto", "¡Hola, clase!")
+    escribir Obtener(mensaje, "texto")
+
+Principal()
+    Ventana(ventana, "Mi primera interfaz")
+    Caja(caja, "vertical", 8)
+    Etiqueta(mensaje, "Pulsa el botón")
+    Boton(boton, "Saludar")
+    Contener(ventana, caja)
+    Anexar(caja, mensaje)
+    Anexar(caja, boton)
+    Conectar(boton, "clic", Saludar)
+    Mostrar(ventana)

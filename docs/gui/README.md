@@ -10,10 +10,9 @@ la documentación no dependan de rutas externas.
 | [runtime-pipeline.md](runtime-pipeline.md) | Semántica, generación, runtime, callbacks, diálogos y sesiones. |
 | [api-catalog.md](api-catalog.md) | Factories, propiedades, acciones, eventos, dominios y diagnósticos. |
 | [javascript-export.md](javascript-export.md) | Contrato operativo de `app/`, proyecto de cinco archivos, `npm start` y builds host. |
+| [library-3.0.md](library-3.0.md) | Diseño acordado de la biblioteca 3.0.0, decisiones y comportamiento de GTK que resuelve. |
+| [acceptance.md](acceptance.md) | Programas de aceptación, matriz mínima, plataformas comprobadas y pendientes. |
 | [portable-executable-export.md](portable-executable-export.md) | Arquitectura, implementación, pruebas y evidencias del ejecutable portable. |
-
-La [aceptación y publicación](acceptance.md) describe el corpus de cierre,
-los comandos reproducibles y el alcance exacto de las evidencias nativas.
 
 Las evidencias ejecutables y los experimentos históricos permanecen en
 [`test/fixtures/gui/`](../../test/fixtures/gui/) y

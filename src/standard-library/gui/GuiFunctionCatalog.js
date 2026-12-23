@@ -11,7 +11,9 @@ const functions = Object.fromEntries(Object.values(GUI_COMPONENTS).map(component
         componentType: component.type, documentation: component.description,
         effects: ["create-component", "write-session"],
         constraints: [{ kind: "unique-id", argument: 0, scope: "programKey" },
-            ...component.constraints.filter(rule => rule.kind === "ordered-range")],
+            // Sólo si el rango se da al crear el componente.
+            ...component.constraints.filter(rule => rule.kind === "ordered-range"
+                && component.factory.parameters.some(({ name }) => name === rule.minimum))],
         errors: ["CLRS_GUI_INVALID_ARGUMENT", "CLRS_GUI_INVALID_ID", "CLRS_GUI_DUPLICATE_ID"],
         source: component.source
     }
@@ -46,8 +48,11 @@ Object.assign(functions, {
     }
 });
 
-const windows = arg("ventana", guiReference(["Window", "ApplicationWindow"], true), "Ventana padre de la sesión o NULO.");
+const windows = arg("ventana", guiReference("toplevel", true), "Ventana padre de la sesión o NULO.");
 const child = arg("componente", guiReference("widget"), "Hijo widget de la misma sesión.");
+// Una barra de menú no contiene widgets, sino menús; la de herramientas, sólo algunos controles.
+const listed = arg("componente", { ...guiReference("widget"), componentTypes: ["Menu"] },
+    "Hijo de la misma sesión: un widget, o un menú si el contenedor es una barra de menú. Una barra de herramientas sólo admite botones, enlaces y separadores.");
 const day = arg("dia", D.day, "Día entre 1 y 31; GTK valida su sentido en el mes actual.");
 const action = (documentation, parameters = [], options = {}) => ({ documentation, parameters, ...options });
 const actions = {
@@ -55,13 +60,16 @@ const actions = {
     [G.HIDE]: action("Oculta un widget."),
     [G.FOCUS]: action("Intenta enfocar el widget. Devuelve Lógico.", [], { returns: D.boolean }),
     [G.CONTAIN]: action("Establece el único hijo principal de un contenedor vacío.", [child], { relation: "attach-single" }),
-    [G.REMOVE_CHILD]: action("Retira un hijo que pertenece al contenedor indicado.", [child], { relation: "remove-child" }),
-    [G.APPEND_CHILD]: action("Agrega un componente al final del contenedor.", [child], { relation: "attach" }),
-    [G.PREPEND_CHILD]: action("Agrega un componente al principio del contenedor.", [child], { relation: "attach" }),
+    [G.REMOVE_CHILD]: action("Retira un hijo que pertenece al contenedor indicado.", [listed], { relation: "remove-child" }),
+    [G.APPEND_CHILD]: action("Agrega un componente al final del contenedor.", [listed], { relation: "attach" }),
+    [G.PREPEND_CHILD]: action("Agrega un componente al principio del contenedor.", [listed], { relation: "attach" }),
     [G.PLACE]: action("Coloca un componente en una cuadrícula.", [child,
-        arg("columna", D.integer, "Columna de inicio."), arg("fila", D.integer, "Fila de inicio."),
+        arg("columna", D.natural, "Columna de inicio, desde 0."), arg("fila", D.natural, "Fila de inicio, desde 0."),
         arg("ancho", D.positiveInteger, "Cantidad de columnas ocupadas."),
         arg("alto", D.positiveInteger, "Cantidad de filas ocupadas.")], { relation: "attach" }),
+    [G.ADD_SECTION]: action("Agrega al final una sección con su título y su contenido.", [
+        arg("titulo", D.sectionTitle, "Título no vacío de la sección."),
+        arg("contenido", guiReference("widget"), "Componente visual sin padre que se muestra en la sección.")], { relation: "attach" }),
     [G.CLOSE]: action("Solicita el cierre de una ventana respetando su evento cerrar."),
     [G.MAXIMIZE]: action("Maximiza una ventana."),
     [G.MINIMIZE]: action("Minimiza una ventana."),
@@ -74,9 +82,9 @@ const actions = {
     [G.UNMARK_DAY]: action("Retira la marca de un día del calendario.", [day]),
     [G.CLEAR_MARKS]: action("Retira todas las marcas del calendario."),
     [G.CLEAR_IMAGE]: action("Limpia la fuente de una imagen."),
-    [G.APPEND_ROW]: action("Agrega una fila a la vista de columnas.", [arg("fila", D.row, "Una celda por columna.")], { constraints: [{ kind: "row-width", argument: 1, model: "columnas" }] }),
-    [G.REMOVE_ROW]: action("Retira una fila de la vista de columnas.", [arg("indice", D.natural, "Índice de una fila existente.")], { constraints: [{ kind: "existing-row", argument: 1 }] }),
-    [G.CLEAR_ROWS]: action("Retira todas las filas de la vista de columnas."),
+    [G.APPEND_ROW]: action("Agrega una fila a la tabla.", [arg("fila", D.row, "Una celda por columna.")], { constraints: [{ kind: "row-width", argument: 1, model: "columnas" }] }),
+    [G.REMOVE_ROW]: action("Retira una fila de la tabla.", [arg("indice", D.natural, "Índice de una fila existente.")], { constraints: [{ kind: "existing-row", argument: 1 }] }),
+    [G.CLEAR_ROWS]: action("Retira todas las filas de la tabla."),
     [G.SHOW_ALERT]: action("Muestra una alerta sin esperar respuesta.", [windows], { wait: false }),
     [G.CHOOSE_ALERT]: action("Espera la elección de un botón de alerta. Devuelve su índice o -1 al cancelar sin botón de cancelación.", [windows],
         { returns: D.naturalOrUnset, wait: true, cancellation: { when: "no-cancel-button", value: -1 } }),
@@ -95,7 +103,7 @@ for (const [name, descriptor] of Object.entries(actions)) {
     const componentTypes = Object.values(GUI_COMPONENTS).filter(component => Object.hasOwn(component.actions, name)).map(component => component.type);
     functions[name] = {
         kind: "action", documentation: descriptor.documentation,
-        parameters: [arg(descriptor.parameters.length && descriptor.parameters[0] === child ? "contenedor" : "componente",
+        parameters: [arg(descriptor.relation ? "contenedor" : "componente",
             guiReference(componentTypes), "Componente que admite esta acción."), ...descriptor.parameters],
         returns: descriptor.returns ?? D.void,
         componentTypes, effects: ["act-on-component", ...(descriptor.wait ? ["await-user"] : []), ...(descriptor.selectsPath ? ["select-local-path"] : [])],

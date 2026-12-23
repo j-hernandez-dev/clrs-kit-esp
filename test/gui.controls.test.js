@@ -118,7 +118,7 @@ function controlsSetup() {
 test("GUI controles: grupos homogéneos, unión transitiva y retirada sin IDs muertos", () => {
     const { adapter, records, read, write } = controlsSetup();
     for (const id of ["a", "b", "c", "d"]) {
-        records.set(id, { id, type: id === "d" ? "ToggleButton" : "CheckButton", native: { setGroup(value) { this.group = value; } } });
+        records.set(id, { id, type: id === "d" ? "CheckButton" : "ToggleButton", native: { setGroup(value) { this.group = value; } } });
     }
     const [a, b, c] = ["a", "b", "c"].map(id => records.get(id));
     write(b, "grupo", "a"); write(c, "grupo", "b");
@@ -134,8 +134,17 @@ test("GUI controles: límites de rango coherentes antes de mutar y precisión na
     const native = { lower: 0, upper: 10, step: 1, page: 5, getAdjustment() { return this; },
         getLower() { return this.lower; }, getUpper() { return this.upper; }, getStepIncrement() { return this.step; },
         getPageIncrement() { return this.page; }, setRange(a, b) { this.lower = a; this.upper = b; },
-        setIncrements(step, page) { this.step = step; this.page = page; } };
+        setIncrements(step, page) { this.step = step; this.page = page; },
+        value: 0, getValue() { return this.value; }, setValue(value) { this.value = value; } };
     const record = { type: "Scale", native };
+    for (const type of ["Scale", "SpinButton"]) {
+        const range = { type, native };
+        for (const limit of [0, 10]) { write(range, "valor", limit); assert.equal(read(range, "valor"), limit); }
+        for (const outside of [-0.5, 10.5, 999]) {
+            assert.throws(() => write(range, "valor", outside), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
+            assert.equal(read(range, "valor"), 10, "un valor rechazado no cambia el control");
+        }
+    }
     write(record, "minimo", 10); assert.equal(read(record, "minimo"), 10);
     assert.throws(() => write(record, "maximo", 9), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
     assert.equal(read(record, "maximo"), 10);

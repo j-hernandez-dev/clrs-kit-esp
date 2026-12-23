@@ -16,7 +16,7 @@ async function completed(f, status = "correct", code = 0) {
 }
 // Las fuentes empiezan por la biblioteca, así que su primera línea es la 2.
 const GUI = 'incluir "clrs.lib.gui"';
-const base = ['Principal()', '    VentanaAplicacion("v", "Depurar")', '    Entrada("e")',
+const base = ['Principal()', '    VentanaAplicacion("v", "Depurar")', '    CampoEntrada("e")',
     '    Contener("v", "e")', '    Mostrar("v")'];
 
 test("GUI DAP: entry, breakpoints y pasos sobre API sin exponer GTK", { timeout: 15000 }, async t => {

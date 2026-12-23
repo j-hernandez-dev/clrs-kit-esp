@@ -10,7 +10,10 @@ import { JavaScriptProjectExporter } from "../../src/compiler/export/JavaScriptP
 import { NpmPackageLockAdapter } from "../../src/compiler/export/NpmPackageLockAdapter.js";
 import { GuiProcessAdapter } from "../../src/infrastructure/gui/GuiProcessAdapter.js";
 import { findNpmCli } from "../../src/infrastructure/gui/NodeRuntimeInspector.js";
+import { expectedOutput, scenarioNamed, scenarioSource } from "../../test/fixtures/gui/ScenarioRunner.js";
+import { copyLocalBinding, LOCAL_BINDING_LIMIT, OFFLINE_INSTALL, readLocalBinding } from "./local-binding.mjs";
 
+const { positional: [evidence], folder: localBinding } = readLocalBinding();
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const origin = await fs.mkdtemp(path.join(os.tmpdir(), "clrs portable build origen ñ-"));
 const portable = await fs.mkdtemp(path.join(os.tmpdir(), "clrs portable ejecutable ñ-"));
@@ -19,9 +22,12 @@ const checks = [];
 const report = { ok: false, platform: process.platform, arch: process.arch, node: process.versions.node,
     abi: process.versions.modules, npm: null, checks, notValidated: [
         "cross-compilation", "otros hosts, arquitecturas o ABI", "firma y distribución del ejecutable",
-        "GTK exactamente 4.10", "interacción manual o apariencia visual"
+        "GTK exactamente 4.10", "interacción manual o apariencia visual",
+        ...(localBinding ? [LOCAL_BINDING_LIMIT] : [])
     ] };
-const source = 'incluir "clrs.lib.gui"\nPrincipal()\n    EstablecerTema("Adwaita")\n    EstablecerModoTema("oscuro")\n    Ventana("v", "Smoke portable")\n    Etiqueta("e", "Portable")\n    Contener("v", "e")\n    Mostrar("v")\n    escribir "portable-ok"\n    escribir ObtenerModoTema()\n    Cerrar("v")';
+// Usa todos los componentes: el ejecutable debe dar la misma salida que el programa normal.
+const inventory = scenarioNamed("library-inventory"), source = await scenarioSource(inventory), expected = expectedOutput(inventory);
+const programOutput = ({ stdout }) => stdout.replace(/\r\n/gu, "\n").replace(/^(?:\[[^\n]*\n)+/u, "");
 
 async function run(command, args, options = {}) {
     const result = await processes.run(command, args, { timeoutMs: 300_000, ...options });
@@ -80,8 +86,9 @@ try {
 
     const npm = await findNpmCli({ executable: process.execPath });
     report.npm = (await run(process.execPath, [npm, "--version"], { cwd: artifact.projectDirectory })).stdout.trim();
-    await run(process.execPath, [npm, "ci", "--no-audit", "--no-fund"], { cwd: artifact.projectDirectory });
-    checks.push("real-npm-ci-before-host-build");
+    await run(process.execPath, localBinding ? [npm, ...OFFLINE_INSTALL] : [npm, "ci", "--no-audit", "--no-fund"], { cwd: artifact.projectDirectory });
+    await copyLocalBinding(localBinding, artifact.projectDirectory);
+    checks.push(localBinding ? "offline-npm-ci-with-local-binding-before-host-build" : "real-npm-ci-before-host-build");
 
     const entryBefore = await fs.readFile(artifact.outputPath, "utf8");
     const buildScript = process.platform === "win32" ? "build:win" : "build:unix";
@@ -112,7 +119,7 @@ try {
     const first = await run(portableExecutable, [], { cwd: os.tmpdir(), timeoutMs: 90_000 });
     assert.match(first.stdout, new RegExp(`\\[${name}\\] Runtime GTK portable preparado\\.`, "u"));
     assert.match(first.stdout, new RegExp(`\\[${name}\\] Iniciando aplicación empaquetada\\.`, "u"));
-    assert.match(first.stdout, /portable-ok\r?\noscuro/u);
+    assert.equal(programOutput(first), expected);
     await regularFile(path.join(runtime, "node_gtk.node"), "Binding extraído");
     if (process.platform === "win32") {
         await plainDirectory(path.join(runtime, "girepository-1.0"), "Typelibs extraídos");
@@ -129,10 +136,10 @@ try {
     const second = await run(portableExecutable, [], { cwd: portable, timeoutMs: 90_000 });
     assert.match(second.stdout, new RegExp(`\\[${name}\\] Runtime GTK portable reutilizado\\.`, "u"));
     assert.doesNotMatch(second.stdout, /Runtime GTK portable preparado\./u);
-    assert.match(second.stdout, /portable-ok\r?\noscuro/u);
+    assert.equal(programOutput(second), expected);
     assert.equal(await treeDigest(runtime), firstDigest);
     assert.ok((await fs.readdir(path.join(portable, "bin"))).every(item => !item.includes(".stage-")));
-    checks.push("second-run-reused-byte-identical-runtime");
+    checks.push("second-run-reused-byte-identical-runtime", "executable-inventory-of-every-component");
 
     report.runtime = { bindingName, marker: path.basename(markerPath), digest: firstDigest };
     report.gtk = "loaded-by-packaged-application";
@@ -144,8 +151,8 @@ try {
     await fs.rm(origin, { recursive: true, force: true });
     await fs.rm(portable, { recursive: true, force: true });
     report.cleaned = true;
-    if (process.argv[2]) {
-        const evidencePath = path.resolve(process.argv[2]);
+    if (evidence) {
+        const evidencePath = path.resolve(evidence);
         const relative = path.relative(repository, evidencePath);
         if (relative === "" || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
             throw new Error("La evidencia debe guardarse dentro del repositorio.");
