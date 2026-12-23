@@ -3,10 +3,10 @@
   "block": "1–14 — Biblioteca GUI, corpus integral, documentación y empaquetado",
   "hashNormalization": "utf8-lf",
   "sources": [
-    { "name": "docs/gui/architecture.md", "sha256": "984d2a4d3e71f6d5ebb7dea217b6ca27aeb8a5667b485810e875387a137da8cd" },
+    { "name": "docs/gui/architecture.md", "sha256": "66a156a23ebd52efaf5355be1df9a11dccc4e07d8c47b921dc0f545bbde4ea17" },
     { "name": "docs/gui/runtime-pipeline.md", "sha256": "fbc7005a05323c33fbe79571843faf48812c0558ffbae2cd294ac7e30e43a75b" },
     { "name": "docs/gui/javascript-export.md", "sha256": "c45097f101934ebbf2df6ee6324eae501b45b15114013dd537e48fceec44631a" },
-    { "name": "docs/gui/api-catalog.md", "sha256": "ecce99de3bfa2a61e5ed811e7ebbd915f0075c5da0d28b028eb0260f6586a9ae" }
+    { "name": "docs/gui/api-catalog.md", "sha256": "b9c45ae5d27cd2f1856aa577d476781cd3e6441b8f87e72b2cee0e8f5063a042" }
   ],
   "requirements": [
     {

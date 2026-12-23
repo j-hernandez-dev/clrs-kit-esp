@@ -220,7 +220,7 @@ El tipo declarado por la propiedad.
 Conectar(
     componente,
     evento,
-    FUNCION
+    funcion
 )
 ```
 
@@ -567,9 +567,9 @@ El runtime crea el controlador o gesto **solamente cuando el programa conecta el
 
 | Evento CLRS | Callback | Backend GTK |
 |---|---|---|
-| `puntero_entro` | `FUNCION(id, x, y)` | `GtkEventControllerMotion::enter` |
-| `puntero_salio` | `FUNCION(id)` | `GtkEventControllerMotion::leave` |
-| `puntero_movido` | `FUNCION(id, x, y)` | `GtkEventControllerMotion::motion` |
+| `puntero_entro` | `funcion(id, x, y)` | `GtkEventControllerMotion::enter` |
+| `puntero_salio` | `funcion(id)` | `GtkEventControllerMotion::leave` |
+| `puntero_movido` | `funcion(id, x, y)` | `GtkEventControllerMotion::motion` |
 
 `x` y `y` son números en coordenadas del widget.
 
@@ -577,8 +577,8 @@ El runtime crea el controlador o gesto **solamente cuando el programa conecta el
 
 | Evento CLRS | Callback | Backend GTK |
 |---|---|---|
-| `presionado` | `FUNCION(id, veces, x, y, boton)` | `GtkGestureClick::pressed` |
-| `liberado` | `FUNCION(id, veces, x, y, boton)` | `GtkGestureClick::released` |
+| `presionado` | `funcion(id, veces, x, y, boton)` | `GtkGestureClick::pressed` |
+| `liberado` | `funcion(id, veces, x, y, boton)` | `GtkGestureClick::released` |
 
 `boton` utiliza la numeración de botones de puntero de GDK.
 
@@ -588,8 +588,8 @@ Estos eventos no reemplazan eventos semánticos como `"clic"` de `Button`.
 
 | Evento CLRS | Callback | Backend GTK |
 |---|---|---|
-| `tecla_presionada` | `FUNCION(id, tecla, codigo, modificadores[])` | `GtkEventControllerKey::key-pressed` |
-| `tecla_liberada` | `FUNCION(id, tecla, codigo, modificadores[])` | `GtkEventControllerKey::key-released` |
+| `tecla_presionada` | `funcion(id, tecla, codigo, modificadores[])` | `GtkEventControllerKey::key-pressed` |
+| `tecla_liberada` | `funcion(id, tecla, codigo, modificadores[])` | `GtkEventControllerKey::key-released` |
 
 `tecla` es el nombre normalizado disponible para el keyval cuando GTK puede resolverlo.
 
@@ -1088,7 +1088,7 @@ Una ventana sólo admite un hijo principal mediante `Contener`.
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `cerrar` | `FUNCION(id)` | `GtkWindow::close-request` |
+| `cerrar` | `funcion(id)` | `GtkWindow::close-request` |
 
 Si el callback de `cerrar` devuelve:
 
@@ -1207,8 +1207,8 @@ Gtk.Entry
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `cambio` | `FUNCION(id, texto)` | `GtkEditable::changed` |
-| `activar` | `FUNCION(id, texto)` | `GtkEntry::activate` |
+| `cambio` | `funcion(id, texto)` | `GtkEditable::changed` |
+| `activar` | `funcion(id, texto)` | `GtkEntry::activate` |
 
 `activar` representa normalmente la activación mediante Enter.
 
@@ -1244,8 +1244,8 @@ Debe utilizarse `Gtk.PasswordEntry` en lugar de simular una contraseña mediante
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `cambio` | `FUNCION(id, texto)` | `GtkEditable::changed` |
-| `activar` | `FUNCION(id, texto)` | `GtkPasswordEntry::activate` |
+| `cambio` | `funcion(id, texto)` | `GtkEditable::changed` |
+| `activar` | `funcion(id, texto)` | `GtkPasswordEntry::activate` |
 
 El runtime no debe imprimir, registrar ni incluir automáticamente el contenido de una contraseña en diagnósticos técnicos.
 
@@ -1285,7 +1285,7 @@ Para `modo_ajuste`, `"ninguno"` se traduce a `Gtk.WrapMode.NONE`.
 
 | Evento | Callback | Backend |
 |---|---|---|
-| `cambio` | `FUNCION(id, texto)` | `GtkTextBuffer::changed` |
+| `cambio` | `funcion(id, texto)` | `GtkTextBuffer::changed` |
 
 El evento se conecta al buffer, no a una señal ficticia de `Gtk.TextView`.
 
@@ -1324,8 +1324,8 @@ Si se cambia entre texto e icono, el runtime debe mantener un resultado determin
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `clic` | `FUNCION(id)` | `GtkButton::clicked` |
-| `activar` | `FUNCION(id)` | `GtkButton::activate` |
+| `clic` | `funcion(id)` | `GtkButton::clicked` |
+| `activar` | `funcion(id)` | `GtkButton::activate` |
 
 `clic` es un evento semántico del botón y es distinto de los eventos genéricos `presionado` y `liberado`.
 
@@ -1362,8 +1362,8 @@ Una casilla siempre es independiente. Las opciones excluyentes usan [`RadioButto
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `alternado` | `FUNCION(id, activo)` | `GtkCheckButton::toggled` |
-| `activar` | `FUNCION(id)` | `GtkCheckButton::activate` |
+| `alternado` | `funcion(id, activo)` | `GtkCheckButton::toggled` |
+| `activar` | `funcion(id)` | `GtkCheckButton::activate` |
 
 ---
 
@@ -1399,8 +1399,8 @@ Hereda las propiedades simples de `Button` y agrega:
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `clic` | `FUNCION(id)` | heredado de `GtkButton::clicked` |
-| `alternado` | `FUNCION(id, activo)` | `GtkToggleButton::toggled` |
+| `clic` | `funcion(id)` | heredado de `GtkButton::clicked` |
+| `alternado` | `funcion(id, activo)` | `GtkToggleButton::toggled` |
 
 ---
 
@@ -1443,8 +1443,8 @@ Hereda las propiedades públicas simples de `Button` y agrega:
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `clic` | `FUNCION(id)` | heredado de `GtkButton::clicked` |
-| `activar_enlace` | `FUNCION(id, uri)` | `GtkLinkButton::activate-link` |
+| `clic` | `funcion(id)` | heredado de `GtkButton::clicked` |
+| `activar_enlace` | `funcion(id, uri)` | `GtkLinkButton::activate-link` |
 
 Si el callback de `activar_enlace` devuelve `VERDAD`, se considera que el programa manejó el enlace y puede impedirse la apertura predeterminada.
 
@@ -1504,8 +1504,8 @@ Modificar `paso` conserva un incremento de página interno definido por el runti
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `valor_cambiado` | `FUNCION(id, valor)` | `GtkSpinButton::value-changed` |
-| `activar` | `FUNCION(id, valor)` | `GtkSpinButton::activate` |
+| `valor_cambiado` | `funcion(id, valor)` | `GtkSpinButton::value-changed` |
+| `activar` | `funcion(id, valor)` | `GtkSpinButton::activate` |
 
 ---
 
@@ -1551,7 +1551,7 @@ gtk_scale_new_with_range()
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `valor_cambiado` | `FUNCION(id, valor)` | `GtkRange::value-changed` |
+| `valor_cambiado` | `funcion(id, valor)` | `GtkRange::value-changed` |
 
 ---
 
@@ -1690,8 +1690,8 @@ Si se reemplaza `opciones`, la selección se conserva sólo cuando el índice co
 
 | Evento | Callback | Backend |
 |---|---|---|
-| `seleccion_cambiada` | `FUNCION(id, indice, valor)` | `notify::selected` |
-| `activar` | `FUNCION(id)` | `GtkDropDown::activate` |
+| `seleccion_cambiada` | `funcion(id, indice, valor)` | `notify::selected` |
+| `activar` | `funcion(id)` | `GtkDropDown::activate` |
 
 Cuando no existe selección:
 
@@ -1763,7 +1763,7 @@ LimpiarMarcas(id)
 
 | Evento | Callback | Backend |
 |---|---|---|
-| `fecha_cambiada` | `FUNCION(id, fecha[])` | síntesis sobre señales de calendario |
+| `fecha_cambiada` | `funcion(id, fecha[])` | síntesis sobre señales de calendario |
 
 El runtime puede sintetizar `fecha_cambiada` a partir de:
 
@@ -2014,8 +2014,8 @@ Sólo puede existir un hijo principal.
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `borde_alcanzado` | `FUNCION(id, borde)` | `GtkScrolledWindow::edge-reached` |
-| `borde_excedido` | `FUNCION(id, borde)` | `GtkScrolledWindow::edge-overshot` |
+| `borde_alcanzado` | `funcion(id, borde)` | `GtkScrolledWindow::edge-reached` |
+| `borde_excedido` | `funcion(id, borde)` | `GtkScrolledWindow::edge-overshot` |
 
 `borde` se normaliza como:
 
@@ -2085,8 +2085,8 @@ Quitar(lista, componente)
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `fila_activada` | `FUNCION(id, indice)` | `GtkListBox::row-activated` |
-| `seleccion_cambiada` | `FUNCION(id, seleccion)` | `row-selected` / `selected-rows-changed` |
+| `fila_activada` | `funcion(id, indice)` | `GtkListBox::row-activated` |
+| `seleccion_cambiada` | `funcion(id, seleccion)` | `row-selected` / `selected-rows-changed` |
 
 El runtime convierte `GtkListBoxRow` en el índice lógico visible para CLRS.
 
@@ -2197,8 +2197,8 @@ Las acciones modifican el modelo interno conservando `Gtk.ColumnView` y sus fact
 
 | Evento | Callback | Backend |
 |---|---|---|
-| `fila_activada` | `FUNCION(id, indice, fila[])` | `GtkColumnView::activate` |
-| `seleccion_cambiada` | `FUNCION(id, seleccion)` | `Gtk.SelectionModel::selection-changed` |
+| `fila_activada` | `funcion(id, indice, fila[])` | `GtkColumnView::activate` |
+| `seleccion_cambiada` | `funcion(id, seleccion)` | `Gtk.SelectionModel::selection-changed` |
 
 ---
 
@@ -2534,7 +2534,7 @@ GTK dibuja como casilla un `Gtk.CheckButton` sin grupo. El runtime conserva por 
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `alternado` | `FUNCION(id, activo)` | `GtkCheckButton::toggled` |
+| `alternado` | `funcion(id, activo)` | `GtkCheckButton::toggled` |
 
 Al cambiar de opción se avisa una vez a cada control que cambió: primero al que se desactiva y después al que se activa. Cuando se ejecuta el primer callback, el grupo ya tiene su estado final.
 
@@ -2568,7 +2568,7 @@ Un interruptor tiene un tamaño fijo y rellenar el espacio lo deforma. Por eso e
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `alternado` | `FUNCION(id, activo)` | `notify::active` |
+| `alternado` | `funcion(id, activo)` | `notify::active` |
 
 ---
 
@@ -2641,7 +2641,7 @@ Gtk.Expander
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `alternado` | `FUNCION(id, expandido)` | `notify::expanded` |
+| `alternado` | `funcion(id, expandido)` | `notify::expanded` |
 
 ---
 
@@ -2816,7 +2816,7 @@ Contiene un campo numérico interno por cada parte de la hora, con dos cifras y 
 
 | Evento | Callback | Backend |
 |---|---|---|
-| `valor_cambiado` | `FUNCION(id, valor[])` | piezas internas |
+| `valor_cambiado` | `funcion(id, valor[])` | piezas internas |
 
 Entrega la hora completa. Una asignación que cambia varias partes es un solo evento, y añadir o quitar los segundos también es un cambio.
 
@@ -2868,9 +2868,9 @@ Escribir muestra las opciones que contienen el texto, sin distinguir mayúsculas
 
 | Evento | Callback | Backend |
 |---|---|---|
-| `cambio` | `FUNCION(id, texto)` | campo interno |
-| `seleccion_cambiada` | `FUNCION(id, indice, valor)` | modelo interno |
-| `activar` | `FUNCION(id, texto)` | `GtkEntry::activate` o elegir una opción |
+| `cambio` | `funcion(id, texto)` | campo interno |
+| `seleccion_cambiada` | `funcion(id, indice, valor)` | modelo interno |
+| `activar` | `funcion(id, texto)` | `GtkEntry::activate` o elegir una opción |
 
 Ocurren en ese orden, sin importar cuál se conectó primero. Los dos primeros sólo avisan si el texto o el índice cambiaron; `valor` es `Nulo` con `indice = -1`. Una asignación nunca produce `activar`.
 
@@ -2911,7 +2911,7 @@ Con páginas siempre hay una elegida; `seleccion` es `-1` sólo cuando no hay ni
 
 | Evento | Callback | Backend |
 |---|---|---|
-| `seleccion_cambiada` | `FUNCION(id, indice)` | cambio de índice o de página |
+| `seleccion_cambiada` | `funcion(id, indice)` | cambio de índice o de página |
 
 También avisa si otra página ocupa el lugar de la elegida con el mismo índice.
 
@@ -2952,7 +2952,7 @@ Si el foco está dentro de la sección que se cierra, pasa a la cabecera de la q
 
 | Evento | Callback | Backend |
 |---|---|---|
-| `seleccion_cambiada` | `FUNCION(id, indice)` | modelo interno |
+| `seleccion_cambiada` | `funcion(id, indice)` | modelo interno |
 
 Cambiar de sección es un solo evento, y cerrar la abierta entrega `-1`.
 
@@ -3009,7 +3009,7 @@ No usa `Gtk.Dialog`, obsoleto desde GTK 4.10.
 
 | Evento | Callback | GTK |
 |---|---|---|
-| `cerrar` | `FUNCION(id)` | `GtkWindow::close-request` |
+| `cerrar` | `funcion(id)` | `GtkWindow::close-request` |
 
 Requiere respuesta inmediata: `VERDAD` lo deja abierto.
 
@@ -3051,7 +3051,7 @@ Asignar `opciones` sustituye las anteriores, aunque el menú esté abierto, y no
 
 | Evento | Callback | Backend |
 |---|---|---|
-| `opcion_activada` | `FUNCION(id, indice, texto)` | acción interna |
+| `opcion_activada` | `funcion(id, indice, texto)` | acción interna |
 
 Ocurre una vez por cada opción que elige el usuario, con el puntero o el teclado. `indice` distingue opciones con el mismo texto. Cerrar el menú sin elegir no lo produce.
 
@@ -3131,7 +3131,7 @@ Gtk.PopoverMenu
 
 | Evento | Callback | Backend |
 |---|---|---|
-| `opcion_activada` | `FUNCION(id, indice, texto)` | acción interna |
+| `opcion_activada` | `funcion(id, indice, texto)` | acción interna |
 
 `id` es el del menú contextual, no el de su destino.
 
@@ -3169,7 +3169,7 @@ Gtk.Box
 
 | Evento | Callback | Backend |
 |---|---|---|
-| `elemento_activado` | `FUNCION(id, indice, texto)` | botones internos |
+| `elemento_activado` | `funcion(id, indice, texto)` | botones internos |
 
 Ocurre al elegir cualquier elemento anterior al último, que es informativo. `indice` distingue elementos con el mismo texto. El componente no cambia `ruta` por su cuenta.
 
@@ -3247,7 +3247,7 @@ Se puede enfocar desde el principio. Las flechas avanzan un `paso`; `RePág` y `
 
 | Evento | Callback | Backend |
 |---|---|---|
-| `valor_cambiado` | `FUNCION(id, valor)` | `GtkAdjustment::value-changed` |
+| `valor_cambiado` | `funcion(id, valor)` | `GtkAdjustment::value-changed` |
 
 Ocurre sólo si cambió el valor, también cuando lo ajusta un cambio de límites.
 
@@ -3300,9 +3300,9 @@ Las flechas de arriba y abajo recorren las filas visibles. La derecha abre una r
 
 | Evento | Callback | Backend |
 |---|---|---|
-| `expansion_cambiada` | `FUNCION(id, expandidos)` | `GtkTreeListModel::items-changed` y modelo propio |
-| `seleccion_cambiada` | `FUNCION(id, clave)` | `GtkSingleSelection::selection-changed` y modelo propio |
-| `elemento_activado` | `FUNCION(id, clave, texto)` | `GtkListView::activate` |
+| `expansion_cambiada` | `funcion(id, expandidos)` | `GtkTreeListModel::items-changed` y modelo propio |
+| `seleccion_cambiada` | `funcion(id, clave)` | `GtkSingleSelection::selection-changed` y modelo propio |
+| `elemento_activado` | `funcion(id, clave, texto)` | `GtkListView::activate` |
 
 Los dos primeros ocurren sólo si cambió su valor, una vez por cambio y con el estado ya definitivo; si cambian ambos, primero `expansion_cambiada`. `clave` es `NULO` si se quitó la selección. `elemento_activado` sólo lo produce el usuario, en ramas y en elementos sin hijos.
 

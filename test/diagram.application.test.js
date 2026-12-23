@@ -1947,7 +1947,7 @@ test("el editor de funciones genera una intención estructural para la firma", (
     assert.deepEqual(
         draft.values,
         {
-            identifier: "FUNCION",
+            identifier: "Funcion",
             parameters: "parametro"
         }
     );
@@ -2109,7 +2109,7 @@ test("la creación de una función sin parámetros produce un retorno válido", 
 
     assert.equal(
         applyPlan("", plan),
-        "FUNCION()\n    retornar 0\n"
+        "Funcion()\n    retornar 0\n"
     );
 });
 

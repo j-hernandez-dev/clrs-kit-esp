@@ -40,7 +40,7 @@ Object.assign(functions, {
     },
     [G.CONNECT]: {
         kind: "event-connect", parameters: [id, arg("evento", D.string, "Nombre público de un evento catalogado."),
-            arg("FUNCION", D.functionReference, "Identificador de función CLRS resuelto; no una cadena.")],
+            arg("funcion", D.functionReference, "Identificador de función CLRS resuelto; no una cadena.")],
         returns: D.void, documentation: "Conecta una función CLRS a un evento. El callback recibe primero el identificador del componente.",
         effects: ["connect-event"], constraints: [{ kind: "event-callback", component: 0, event: 1, callback: 2 }],
         errors: [...componentErrors, "CLRS_GUI_EVENT_NOT_FOUND", "CLRS_GUI_INVALID_CALLBACK", "CLRS_GUI_CALLBACK_REQUIRES_SYNC"],

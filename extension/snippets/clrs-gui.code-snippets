@@ -324,9 +324,9 @@
     "Conectar": {
         "prefix": "guiConectar",
         "body": [
-            "Conectar(${1:componente}, ${2:evento}, ${3:FUNCION})"
+            "Conectar(${1:componente}, ${2:evento}, ${3:funcion})"
         ],
-        "description": "Conecta una función CLRS a un evento. El callback recibe primero el identificador del componente. No devuelve nada. Recibe componente: Cadena; evento: Cadena; FUNCION: identificador de función CLRS."
+        "description": "Conecta una función CLRS a un evento. El callback recibe primero el identificador del componente. No devuelve nada. Recibe componente: Cadena; evento: Cadena; funcion: identificador de función CLRS."
     },
     "Mostrar": {
         "prefix": "guiMostrar",

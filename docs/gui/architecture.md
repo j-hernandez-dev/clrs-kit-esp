@@ -456,7 +456,7 @@ La conexión de eventos utiliza:
 Conectar(
     componente,
     evento,
-    FUNCION
+    funcion
 )
 ```
 

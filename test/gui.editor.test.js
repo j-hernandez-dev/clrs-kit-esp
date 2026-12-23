@@ -40,7 +40,7 @@ test("GUI editor: hover incluye propiedades y eventos públicos sin inventar obj
     assert.match(hover.documentation, /respuesta inmediata/);
     assert.doesNotMatch(hover.documentation, /GObject|GtkEntry|VIDEO|GStreamer/);
     const hints = service.getInlayHints({ sourceCode: source });
-    assert.deepEqual(hints.filter(h => h.functionName === "Conectar").map(h => h.parameterName), ["componente", "evento", "FUNCION"]);
+    assert.deepEqual(hints.filter(h => h.functionName === "Conectar").map(h => h.parameterName), ["componente", "evento", "funcion"]);
 });
 
 test("GUI editor: tokens, navegación y referencias mantienen la identidad del callback", () => {

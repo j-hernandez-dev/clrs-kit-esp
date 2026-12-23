@@ -11,7 +11,7 @@ const FUNCTION_FIELDS = deepFreeze([
         name: "identifier",
         label: "Identificador",
         required: true,
-        placeholder: "FUNCION"
+        placeholder: "Funcion"
     },
     {
         name: "parameters",
@@ -32,7 +32,7 @@ export function createDiagramFunctionDraft() {
         title: "Nueva función",
         fields: FUNCTION_FIELDS,
         values: {
-            identifier: "FUNCION",
+            identifier: "Funcion",
             parameters: "parametro"
         }
     });
