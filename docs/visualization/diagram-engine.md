@@ -163,7 +163,9 @@ nombre y las figuras por lo que hay antes y después del cambio.
 - Mientras se calcula se sigue viendo el dibujo anterior y el lienzo lleva `aria-busy`. Pulsar una figura elige la misma en
   la revisión nueva; si ya no existe, no ocurre nada.
 - Todas las flechas comparten una punta, que toma el color de su línea. Sólo la que se señala, se enfoca o se selecciona
-  [recibe la suya](../../frontend/src/presentation/DiagramArrowheads.js), para poder crecer.
+  [recibe la suya](../../frontend/src/presentation/DiagramArrowheads.js), para poder crecer desde el vértice hacia atrás.
+- La línea [termina dentro de la punta](../../frontend/src/renderer/ArrowShape.js), a 7,5 px de la figura, y el vértice queda
+  en el contacto. Así puede engrosarse sin asomar por delante. La distribución y los puertos no lo saben.
 - Las figuras y flechas en reposo no llevan filtros: uno, aunque fuera neutro, obligaría a pintarlas por separado.
 - El texto del programa sólo llega a `textContent`. Nunca forma nombres, atributos, estilos ni selectores.
 
@@ -198,7 +200,8 @@ valida y congela.
 
 Se exige un contraste de 4,5 para texto y 3 para contornos, flechas y estados, contando la transparencia.
 `ensureContrast` ajusta lo mínimo y conserva el tono. Los colores de VS Code y los de los estados se comprueban contra el
-lienzo elegido.
+lienzo elegido. El recorrido de la ejecución tiene un verde propio, vivo sobre fondo oscuro e intenso sobre claro, con un
+contraste de 4: el verde del editor, que usa la cobertura, queda apagado en un lienzo claro.
 
 ## Estados
 
@@ -209,8 +212,8 @@ quién lo ocupa; los demás pasan a un anillo o a una insignia.
 |---|---|---|
 | 1. Fallo de ejecución | Rojo, 5 px, brillo | — |
 | 2. En espera o pausado | Atención, 5 px | — |
-| 3. Paso actual | Éxito, 5 px, brillo; late en vivo | — |
-| 4. Ejecutado | Éxito, 3 px | — |
+| 3. Paso actual | Ejecución, 5 px, brillo; late en vivo | — |
+| 4. Ejecutado | Ejecución, 3 px | — |
 | 5. Diagnóstico | Rojo, 5 px, brillo e insignia `!` | Anillo e insignia |
 | 6. Búsqueda activa | Atención, 5 px, brillo | Anillo continuo |
 | 7. Coincidencia | Atención, 3 px, segmentado | Anillo segmentado |
@@ -263,11 +266,21 @@ secuencia, de la que salen el contador, la figura activa, el recorrido y el cent
 pasos. [`useDiagramPlayback`](../../frontend/src/hooks/useDiagramPlayback.js) elige el paso y la cadencia, sin enviar nada
 al Host.
 
-| Velocidad | Entre pasos | Pulso y destello |
+| Velocidad | Entre pasos | Animación |
 |---|---:|---:|
-| `0.5×` | 900 ms | 650 ms |
-| `1×` | 500 ms | 450 ms |
-| `2×` | 250 ms | 250 ms |
+| `0.5×` | 900 ms | 800 ms |
+| `1×` | 500 ms | 480 ms |
+| `2×` | 250 ms | 240 ms |
+
+Al avanzar un paso, [el flujo pasa de una figura a la siguiente](../../frontend/src/execution/DiagramPlaybackAnimation.js):
+
+1. **Viaje, 60 % del tiempo.** Un cometa recorre las flechas del paso como un solo trayecto, sin detenerse en las uniones, y
+   las enciende a su paso. Una que ya se había recorrido sigue encendida.
+2. **Llegada, 40 %.** La luz rodea el contorno desde el punto de contacto, por los dos lados, tiñe la figura un instante y se
+   disipa en una onda. Un salto entre funciones no inventa una flecha: sólo tiene llegada.
+
+Hasta que llega el flujo, el presentador retiene el aspecto anterior de la figura y de las flechas (`hold`). Los datos, las
+clases y ARIA ya son los nuevos. El cometa y la luz son trazos superpuestos, sin filtros.
 
 Al terminar con error, los retornos finales de la traza son marcos deshechos y no cuentan. Cambiar de alcance conserva el
 paso, o el último visible hasta ese momento.
@@ -386,7 +399,7 @@ La fuente de los campos es [DiagramEditSchema](../../src/diagram/editing/Diagram
 | TRA-03 | Cada evaluación de condición es un paso. En `para` separar preparación inicial o actualización y decisión. Sólo recorrer aristas tomadas; atravesar fusiones sin contarlas. Desde un ámbito aislado, recuperar la vista completa si el paso local pertenece a otro flujo. |
 | TRA-04 | Respetar pila por contexto, llamadas repetidas, anidadas, recursivas y en expresiones. Retorno explícito sale de inmediato; cierre natural visita Fin de función; continuar en el llamador sin repetir su llamada. No completar Fin global artificialmente en error, cancelación o truncamiento. |
 | TRA-05 | Eventos incrementales y capturas completas equivalentes. El prefijo hasta el paso elegido determina visitados, aristas entrantes, activo, ejecución en vivo, espera y fallo. Rebobinar o cambiar de traza elimina sólo lo que ya no corresponde. |
-| TRA-06 | Cadencia 0,5× / 1× / 2×: 900 / 500 / 250 ms (inicial 1×). Pulso separado de 650 / 450 / 250 ms, últimos 100 ms para llegada; sólo avance consecutivo. Cancelar al regenerar, retroceder o cambiar de traza. Sin animación, mismo resultado. |
+| TRA-06 | Cadencia 0,5× / 1× / 2×: 900 / 500 / 250 ms (inicial 1×). Animación de 800 / 480 / 240 ms, el último 40 % para la llegada; sólo avance consecutivo. Cancelar al regenerar, retroceder o cambiar de traza. Sin animación, mismo resultado. |
 | TRA-07 | Mantener espera, callbacks GUI superpuestos, diálogos, reanudación, pausa y continuación DAP; sin figuras ficticias. Cerrar o regenerar la vista no detiene ni reanuda el depurador. |
 
 ### Diagnósticos, pruebas e inclusiones
@@ -425,7 +438,7 @@ npm run test:webview:navigation -- "C:/Program Files (x86)/Microsoft/Edge/Applic
 | `test:webview:chromium` | Medidas, contornos y anclajes con la geometría del navegador; zonas de clic; exportación |
 | `test:webview:editing` | Cada figura y flecha se selecciona, edita, inserta y elimina; el código es idéntico al del servicio |
 | `test:webview:navigation` | Encuadre, búsqueda, zoom y minimapa, sin redibujar |
-| `test:webview:playback` | Cada paso de trazas reales, cadencia, pulsos y ejecución en vivo |
+| `test:webview:playback` | Cada paso de trazas reales, cadencia, animación del flujo y ejecución en vivo |
 | `test:webview:integration` | Diagnósticos, cobertura, cursor, fragmentos y archivos incluidos |
 | `test:webview:export` | El archivo, pieza por pieza e imagen contra imagen, en seis temas |
 | `test:webview:incremental` | Cuántos elementos crea, retira o mueve cada operación, y que no se acumule memoria |

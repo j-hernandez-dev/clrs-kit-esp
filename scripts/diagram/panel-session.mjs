@@ -351,7 +351,7 @@ window.panel = {
             active: ids(".node.clrs-diagram-execution-active"), visited: ids(".node.clrs-diagram-execution-visited"),
             error: ids('.node[data-clrs-contour="execution-error"]'), waiting: ids('.node[data-clrs-contour="execution-waiting"]'),
             edges: all(".diagram-edge.clrs-diagram-execution-visited").length,
-            pulses: all(".clrs-diagram-playback-pulse").length,
+            pulses: all(".clrs-diagram-playback-comet").length,
             enabled: ["Primer paso", "Paso anterior", "Paso siguiente", "Último paso"].filter(label => !action(label).disabled),
             playing: Boolean(action("Pausar ejecución"))
         };
@@ -373,7 +373,7 @@ window.panel = {
         this.counterObserver = new MutationObserver(() => this.ticks.push([performance.now(), counter.textContent.trim()]));
         this.counterObserver.observe(counter, { childList: true, characterData: true, subtree: true });
     },
-    // Avanza un paso y mide sus pulsos y su destello hasta que terminan.
+    // Avanza un paso y mide el cometa y la llegada hasta que terminan.
     async measurePulse(label = "Paso siguiente") {
         const window = frames[0], started = performance.now();
         const pulses = new Set(), arrivals = new Set();
@@ -387,12 +387,16 @@ window.panel = {
             for (const { effect } of running) {
                 const { target } = effect, { endTime, progress } = effect.getComputedTiming();
                 planned = Math.max(planned, endTime);
-                if (target.matches(".clrs-diagram-playback-pulse")) { pulses.add(target); pulsed = Math.max(pulsed, endTime); }
+                const comet = target.closest(".clrs-diagram-playback-comet");
+                if (comet) {
+                    pulses.add(comet);
+                    if (target.matches(".clrs-diagram-playback-trace")) { pulsed = endTime; }
+                }
                 else if (progress !== null) { arrivals.add(target.closest(".node")?.dataset.clrsIdentityId ?? "sin identidad"); }
             }
             if (running.length) { ended = performance.now() - started; idle = 0; } else { idle++; }
         }
-        return { pulses: pulses.size, arrivals: [...arrivals], pulsed, planned, ended, left: this.svg.querySelectorAll(".clrs-diagram-playback-pulse").length };
+        return { pulses: pulses.size, arrivals: [...arrivals], pulsed, planned, ended, left: this.svg.querySelectorAll(".clrs-diagram-playback-comet").length };
     },
     choose(label, value) {
         const field = this.document.querySelector('[aria-label="' + label + '"]');

@@ -1,11 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-    createDiagramPlaybackAnimation,
-    DIAGRAM_PLAYBACK_ARRIVAL_MS,
-    getDiagramPlaybackDuration
-} from "../frontend/src/execution/DiagramPlaybackAnimation.js";
-import {
     getDiagramPlaybackNavigation,
     moveDiagramPlaybackIndex
 } from "../frontend/src/execution/DiagramPlaybackNavigation.js";
@@ -467,106 +462,15 @@ test("el foco editable usa la geometría de la figura sin un rectángulo nativo"
 
 test("el hover conserva el grosor y color de las flechas ejecutadas sin demorar el brillo", () => {
     const css = readFileSync(new URL("../frontend/src/style.css", import.meta.url), "utf8");
-    assert.match(css, /--clrs-edge-stroke-width:\s*6px/u);
+    assert.match(css, /--clrs-edge-stroke-width:\s*4px/u);
     assert.match(css, /stroke-width:\s*var\(--clrs-edge-stroke-width, 3px\)/u);
     assert.match(css, /filter 180ms linear;\s*transition-delay:\s*0s/u);
     assert.match(css, /stroke:\s*var\(--clrs-edge-stroke\)/u);
 });
 
-test("el pulso y el destello respetan la duración visual seleccionada", async () => {
-    const fixture = playbackFixture();
-    const controller = createDiagramPlaybackAnimation(fixture.svg.view);
-    const completion = controller.play(fixture.edges, "arrival", 650);
-    assert.equal(getDiagramPlaybackDuration(900), 650);
-    assert.equal(getDiagramPlaybackDuration(500), 450);
-    assert.equal(getDiagramPlaybackDuration(250), 250);
-    assert.deepEqual(fixture.animations.map(a => a.timing), [
-        { duration: 220, delay: 0, easing: "linear" },
-        { duration: 330, delay: 220, easing: "linear" },
-        // El destello se programa a la vez, justo al terminar los pulsos.
-        { duration: DIAGRAM_PLAYBACK_ARRIVAL_MS, delay: 550, easing: "ease-out" }
-    ]);
-    assert.deepEqual(fixture.pulses.map(p => [p.getAttribute("d"), p.getAttribute("transform")]),
-        fixture.paths.map(p => [p.getAttribute("d"), p.getAttribute("transform")]));
-    assert.ok(fixture.pulses.every(p => p.getAttribute("id") === null &&
-        p.getAttribute("marker-end") === null && p.getAttribute("data-clrs-transient") === "true"));
-    fixture.animations.forEach(a => a.finish());
-    await completion;
-    assert.ok(fixture.pulses.every(p => p.removed));
-    // Sin fotogramas de inicio y fin: respeta el brillo que tenga la figura.
-    assert.deepEqual(fixture.animations.at(-1).frames, [{ filter: "drop-shadow(0 0 10px #73c991)", offset: 0.3 }]);
-
-    for (const [speed, expected] of [[500, 450], [250, 250]]) {
-        const variant = playbackFixture();
-        const variantCompletion = createDiagramPlaybackAnimation(variant.svg.view)
-            .play(variant.edges, "arrival", getDiagramPlaybackDuration(speed));
-        assert.equal(
-            Math.max(...variant.animations.map(({ timing }) => timing.delay + timing.duration)),
-            expected
-        );
-        variant.animations.forEach(animation => animation.finish());
-        await variantCompletion;
-    }
-});
-
 test("la reproducción manual y automática consultan la misma velocidad visual", () => {
     const preview = readFileSync(new URL("../frontend/src/preview/DiagramPreview.jsx", import.meta.url), "utf8");
-    assert.match(preview, /play\(activePath, activeTargetId, getDiagramPlaybackDuration\(playback\.speed\)\)/u);
-});
-
-test("cancelar el recorrido elimina pulsos pendientes sin destello ni promesas rechazadas", async () => {
-    const fixture = playbackFixture();
-    const controller = createDiagramPlaybackAnimation(fixture.svg.view);
-    const completion = controller.play(fixture.edges, "arrival");
-    controller.cancel();
-    await completion;
-    assert.equal(fixture.animations.length, 3);
-    assert.ok(fixture.animations.every(a => a.cancelled));
-    assert.ok(fixture.pulses.every(p => p.removed));
-});
-
-test("un salto entre ámbitos destella el destino sin inventar una flecha", async () => {
-    const fixture = playbackFixture();
-    const controller = createDiagramPlaybackAnimation(
-        fixture.svg.view
-    );
-    const completion = controller.play(
-        [],
-        "arrival"
-    );
-
-    assert.equal(fixture.pulses.length, 0);
-    assert.equal(fixture.animations.length, 1);
-    assert.equal(
-        fixture.animations[0].timing.duration,
-        DIAGRAM_PLAYBACK_ARRIVAL_MS
-    );
-    fixture.animations[0].finish();
-    await completion;
-});
-
-test("un avance rápido cancela la animación del prefijo anterior", async () => {
-    const fixture = playbackFixture();
-    const controller = createDiagramPlaybackAnimation(
-        fixture.svg.view
-    );
-    const first = controller.play(
-        fixture.edges,
-        "arrival"
-    );
-    const second = controller.play(
-        [],
-        "arrival"
-    );
-
-    assert.equal(fixture.animations.length, 4);
-    assert.ok(
-        fixture.animations.slice(0, 3)
-            .every(animation => animation.cancelled)
-    );
-    assert.ok(fixture.pulses.every(pulse => pulse.removed));
-    fixture.animations[3].finish();
-    await Promise.all([first, second]);
+    assert.match(preview, /play\(activePath, activeTargetId, getDiagramPlaybackDuration\(playback\.speed\),/u);
 });
 
 test("contador y navegación comparten los límites de una sola secuencia", () => {
@@ -613,56 +517,6 @@ test("contador y navegación comparten los límites de una sola secuencia", () =
         -1
     );
 });
-
-test("movimiento reducido y conexiones sin geometría no crean animaciones", async () => {
-    const fixture = playbackFixture(true);
-    await createDiagramPlaybackAnimation(fixture.svg.view).play(fixture.edges, "arrival");
-    assert.equal(fixture.animations.length, 0);
-    const normal = playbackFixture();
-    await createDiagramPlaybackAnimation(normal.svg.view).play([{ identity: { modelId: "ausente" } }], "arrival");
-    assert.equal(normal.animations.length, 0);
-});
-
-function playbackFixture(reducedMotion = false) {
-    const animations = [], pulses = [];
-    const animate = (frames, timing) => {
-        let finish, reject;
-        const finished = new Promise((resolve, fail) => { finish = resolve; reject = fail; });
-        const animation = { frames, timing, finished, finish, cancelled: false,
-            cancel() { this.cancelled = true; reject(new Error("cancelado")); } };
-        animations.push(animation);
-        return animation;
-    };
-    const paths = [40, 60].map((length, index) => {
-        const path = new FakeNodeElement(`E${index}`, ["diagram-edge"]);
-        path.setAttribute("d", `M${index},0 L${index},${length}`);
-        path.setAttribute("transform", "translate(3 7)");
-        path.setAttribute("marker-end", "url(#punta)");
-        path.animate = animate;
-        path.getTotalLength = () => length;
-        path.cloneNode = () => {
-            const attrs = new Map(path.attributes);
-            return {
-                get attributes() { return [...attrs.keys()].map(name => ({ name })); },
-                getAttribute: name => attrs.get(name) ?? null,
-                setAttribute: (name, value) => attrs.set(name, value),
-                removeAttribute: name => attrs.delete(name),
-                style: {}, animate, removed: false,
-                remove() { this.removed = true; }
-            };
-        };
-        return path;
-    });
-    const target = new FakeNodeElement("arrival");
-    target.querySelectorAll = () => [{ animate }];
-    const svg = new FakeSvg([target], paths);
-    svg.edgeParent.appendChild = pulse => pulses.push(pulse);
-    svg.ownerDocument = { defaultView: {
-        matchMedia: () => ({ matches: reducedMotion }),
-        getComputedStyle: () => ({ filter: "none", getPropertyValue: () => "#73c991" })
-    } };
-    return { svg, paths, pulses, animations, edges: paths.map((_, i) => ({ identity: { modelId: `E${i}` } })) };
-}
 
 test("anima sutilmente los editores y respeta movimiento reducido", () => {
     const css = readFileSync(

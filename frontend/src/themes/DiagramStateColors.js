@@ -13,6 +13,11 @@ const STATES = Object.freeze({
     focus: ["--vscode-focusBorder", "#0078D4"]
 });
 
+// Por dónde pasó el programa es lo que más se mira: un verde intenso propio, no el
+// del editor, que sobre un lienzo claro queda apagado. Se elige el que destaque.
+const EXECUTION = Object.freeze(["#00E676", "#008A3E"]);
+const EXECUTION_CONTRAST = 4;
+
 /** Variables CSS para el lienzo. No forman parte del dibujo ni de su exportación.
  * Devuelve `previous` si ningún color cambió. */
 export function createDiagramStateColors(theme, { resolveColor = (name, fallback) => fallback, previous = null } = {}) {
@@ -20,6 +25,7 @@ export function createDiagramStateColors(theme, { resolveColor = (name, fallback
     const colors = Object.freeze({
         // Símbolo de las insignias, sobre el color de su estado.
         "--diagram-surface": theme.subgraph.fill,
+        "--diagram-state-execution": ensureContrast(EXECUTION[Number(theme.appearance === "light")], surfaces, EXECUTION_CONTRAST),
         ...Object.fromEntries(Object.entries(STATES).map(([state, [variable, fallback, alternative]]) => {
             const color = normalizeColor(resolveColor(variable, null)) ??
                 normalizeColor(alternative && resolveColor(alternative, null)) ?? fallback;

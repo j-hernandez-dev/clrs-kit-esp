@@ -609,7 +609,7 @@ export default function DiagramPreview({
     useEffect(() => {
         const { index, trace: { steps } } = playback;
         const previous = playbackStepRef.current;
-        playbackStepRef.current = { index, model: focusedModel };
+        playbackStepRef.current = { index, model: focusedModel, visited: playback.projection.visited };
         // Con otro alcance la posición cambia sin que se haya avanzado.
         if (playback.follow || previous?.model !== focusedModel || previous.index === index) { return; }
         // Dentro de un archivo incluido no se llega a ningún nodo: la llamada
@@ -621,7 +621,8 @@ export default function DiagramPreview({
         // Sin el estado en vivo: llegar al paso donde el programa espera
         // también recorre su conexión.
         const { activePath, activeTargetId } = projectDiagramExecutionEdges(focusedModel, steps, playback.nodes, index);
-        void playbackAnimationRef.current?.play(activePath, activeTargetId, getDiagramPlaybackDuration(playback.speed));
+        void playbackAnimationRef.current?.play(activePath, activeTargetId, getDiagramPlaybackDuration(playback.speed),
+            { known: previous.visited });
     }, [playback.index, renderRevision, playback.follow, focusedModel]);
 
     // La miniatura acompaña a la vista: al actualizar el dibujo sólo se pinta.

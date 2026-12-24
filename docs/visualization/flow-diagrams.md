@@ -101,7 +101,7 @@ Los menús, listas, campos y botones siguen el editor de configuración de VS Co
 
 **Centrar y ajustar el nodo activo** sincroniza primero las dimensiones de `svg-pan-zoom` con el tamaño vigente del Webview y después calcula el zoom y el desplazamiento del nodo. El enfoque permanece así correcto al redimensionar una ventana o un grupo de editores de VS Code y no depende de ejecutar previamente **Ajustar el flujo visible**. Ajustar y centrar usan el espacio que dejan libre las barras y el formulario abierto. Editar el diagrama o el código conserva el zoom y la posición.
 
-Los brillos de hover, error e indicación de ubicación (`Ir`) interpolan su filtro durante 180 ms, sin retraso inicial y con el mismo desvanecido al retirarse. En reposo no hay filtro alguno. Seleccionar una figura mantiene el brillo de su contorno junto a las hormigas marchantes; seleccionar una flecha conserva brillo y grosor mientras siga abierto el editor de inserción. Las flechas visitadas usan el mismo verde que las figuras ejecutadas y también crecen de 3 a 6 px durante hover. La ejecución activa mantiene prioridad sobre la selección de una figura, que pasa a un anillo exterior, sin modificar geometría, relleno ni texto. [`DiagramVisualState`](diagram-engine.md#estados) define la prioridad entre todos los estados.
+Los brillos de hover, error e indicación de ubicación (`Ir`) interpolan su filtro durante 180 ms, sin retraso inicial y con el mismo desvanecido al retirarse. En reposo no hay filtro alguno. Seleccionar una figura mantiene el brillo de su contorno junto a las hormigas marchantes; seleccionar una flecha conserva brillo y grosor mientras siga abierto el editor de inserción. Las flechas visitadas usan el mismo verde que las figuras ejecutadas y también crecen de 3 a 4 px durante hover. La ejecución activa mantiene prioridad sobre la selección de una figura, que pasa a un anillo exterior, sin modificar geometría, relleno ni texto. [`DiagramVisualState`](diagram-engine.md#estados) define la prioridad entre todos los estados.
 
 ### Inclusiones
 
@@ -145,7 +145,7 @@ del modelo que llegan a él. Una figura alcanzada siempre ocupa un paso antes de
 quedar visitada; no existe una segunda ruta que coloree terminales o conexiones
 fuera de esa secuencia. La misma lista gobierna el contador, `|←`, `←`, `→`,
 `→|`, la reproducción automática, el foco activo, las figuras visitadas, las
-flechas recorridas, el pulso y el destello de llegada.
+flechas recorridas y la animación del flujo.
 
 Las reglas de pasos son:
 
@@ -198,7 +198,7 @@ llamador pertenecen a la secuencia sin crear una flecha inexistente entre
 es activo, los pasos anteriores son visitados y las transiciones entrantes son
 recorridas. Rebobinar reconstruye ese plegado y no deja clases DOM acumuladas.
 
-Durante el avance consecutivo de reproducción, `DiagramPlaybackAnimation` recorre esas trayectorias y reserva los últimos 100 ms para el destello de llegada. La secuencia completa dura 650 ms en `0.5×`, 450 ms en `1×` y 250 ms en `2×`; tanto el avance manual como el automático consultan la velocidad seleccionada. Es una decoración visual no bloqueante: no modifica la cadencia de los pasos, la traza ni la ejecución en vivo. Sus trazos transitorios no se incorporan al modelo, al minimapa ni a la instantánea exportable; se eliminan al terminar y se cancelan al rebobinar, cambiar de traza o regenerar el SVG. Con movimiento reducido se omiten el pulso y las animaciones de selección.
+Durante el avance consecutivo de reproducción, `DiagramPlaybackAnimation` recorre esas trayectorias con un cometa que enciende cada flecha y, al llegar, [rodea de luz la figura](diagram-engine.md#reproducción). La secuencia completa dura 800 ms en `0.5×`, 480 ms en `1×` y 240 ms en `2×`; tanto el avance manual como el automático consultan la velocidad seleccionada. Es una decoración visual no bloqueante: no modifica la cadencia de los pasos, la traza ni la ejecución en vivo. Sus trazos transitorios no se incorporan al modelo, al minimapa ni a la instantánea exportable; se eliminan al terminar y se cancelan al rebobinar, cambiar de traza o regenerar el SVG. Con movimiento reducido se omiten esta animación y las de selección.
 
 El diagrama de una ejecución normal puede reproducir la traza después de finalizar. Los inicios, retornos y `Fin` reciben el mismo brillo exterior de ejecución o error que procesos, entradas, salidas y decisiones. Esta representación permanece separada del estado DAP: cerrar o regenerar el Webview no debe alterar una sesión de depuración.
 

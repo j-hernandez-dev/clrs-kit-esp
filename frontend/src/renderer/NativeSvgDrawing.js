@@ -2,6 +2,7 @@ import { portableFontFamily } from "./DiagramTypography.js";
 import { mountSvg, patchSvg, svg } from "./SvgTree.js";
 import { createSceneTracker } from "../scene/SceneTracker.js";
 import { CONNECTION_STYLES } from "../config/ConnectionStyles.js";
+import { ARROW_REACH, ARROW_TIP, shortenForTip } from "./ArrowShape.js";
 import { crossesArea, getExtent, overlaps, toExtent } from "./DrawingWindow.js";
 
 const MARGIN = 8;
@@ -115,10 +116,12 @@ function pathData(points, style) {
 // toma el color de la línea que la usa. Fuera del editor pocos programas lo
 // admiten, así que el archivo lleva el color escrito.
 function arrow(id, { portable, arrow }) {
-    const tip = svg("path", { d: "M0 0L10 4L0 8Z", stroke: "none", fill: portable ? arrow : "context-stroke" });
+    const tip = svg("path", { d: ARROW_TIP.path, stroke: "none", fill: portable ? arrow : "context-stroke" });
+    // La línea acaba dentro de la punta y el vértice queda en el contacto.
+    const { width, height } = ARROW_TIP;
     return svg("defs", {}, { content: [svg("marker", {
-        id, markerUnits: "userSpaceOnUse", markerWidth: 10, markerHeight: 8,
-        refX: 10, refY: 4, orient: "auto", viewBox: "0 0 10 8"
+        id, markerUnits: "userSpaceOnUse", markerWidth: width, markerHeight: height,
+        refX: width - ARROW_REACH, refY: height / 2, orient: "auto", viewBox: `0 0 ${width} ${height}`
     }, { content: [tip] })] });
 }
 
@@ -153,7 +156,7 @@ function describeScope({ scene, layout, measurements: { byId }, figures }, index
     const curved = scene.connectionStyle === CONNECTION_STYLES.CURVED;
     const paths = placed.edges.map(({ id, points, labelBox }, i) => ({
         id, points, curved, extent: getExtent(points),
-        item: svg("path", { d: pathData(points, scene.connectionStyle) }, { key: edges[i], common: styles.link }),
+        item: svg("path", { d: pathData(shortenForTip(points, curved && points.length > 2), scene.connectionStyle) }, { key: edges[i], common: styles.link }),
         label: labelBox && { extent: toExtent(labelBox), item: branchLabel(labelBox, byId[labelBox.id], edges[i], styles) }
     }));
     const drawn = placed.nodes.map((box, i) => {

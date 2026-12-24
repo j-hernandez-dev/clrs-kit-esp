@@ -82,7 +82,8 @@ function create(document, name, attributes) {
     return element;
 }
 
-function stateGroup(document, className) {
+/** Decoración que no forma parte del dibujo: ni se exporta ni recibe clics. */
+export function createTransientGroup(document, className) {
     return create(document, "g", {
         class: className, "data-clrs-transient": "true", "aria-hidden": "true", "pointer-events": "none"
     });
@@ -92,7 +93,7 @@ function stateGroup(document, className) {
 // cambian su geometría ni la de sus conexiones.
 function drawRings(outline, rings) {
     const document = outline.ownerDocument;
-    const group = stateGroup(document, STATE_GROUP_CLASS);
+    const group = createTransientGroup(document, STATE_GROUP_CLASS);
     for (const [i, name] of [...rings.entries()].reverse()) {
         const ring = outline.cloneNode(false);
         for (const { name: attribute } of [...ring.attributes]) {
@@ -117,7 +118,7 @@ function badgeAnchor(element, { x, y, width, height }) {
 }
 
 function drawBadges(element, document, badges, box) {
-    const group = stateGroup(document, STATE_GROUP_CLASS);
+    const group = createTransientGroup(document, STATE_GROUP_CLASS);
     const anchor = badgeAnchor(element, { ...box, x: 0, y: 0 });
     for (const [i, name] of badges.entries()) {
         const badge = create(document, "g", {
@@ -139,6 +140,16 @@ function createPresenter(view) {
     const nodes = new Map();
     const edges = new Map();
     const arrowheads = presentArrowheads(view);
+    // Piezas a las que el flujo aún no ha llegado: su estado ya es el nuevo, pero
+    // se ven como antes. Cada una, con la petición que la retiene.
+    const held = { nodes: new Map(), edges: new Map() };
+
+    // Sin el paso actual. Una figura por la que ya se pasó sigue recorrida.
+    function beforeArrival(state) {
+        const { execution } = state;
+        return execution?.phase === "active"
+            ? { ...state, execution: execution.visited ? { ...execution, phase: "visited", live: false } : null } : state;
+    }
 
     function applyNode(id, entry) {
         const { element } = entry;
@@ -146,7 +157,7 @@ function createPresenter(view) {
         applyFacts(element, entry.facts, facts);
         entry.facts = facts;
 
-        const next = composeNodeState(entry.state);
+        const next = composeNodeState(held.nodes.has(id) ? beforeArrival(entry.state) : entry.state);
         // De lejos una figura sólo muestra su contorno: anillos e insignias no se ven.
         const detailed = view.isDetailed(id);
         const key = JSON.stringify([next.contour, next.ants, next.live, next.rings, next.badges, detailed]);
@@ -178,17 +189,18 @@ function createPresenter(view) {
 
     function applyEdge(id, entry) {
         const { element, state } = entry;
+        const lit = state.visited && !held.edges.has(id);
         const facts = {
             classes: [state.visited && "clrs-diagram-execution-visited", state.selected && "clrs-diagram-entity-selected"].filter(Boolean),
-            attributes: state.selected ? { "aria-pressed": "true" } : {}
+            attributes: { ...(state.selected && { "aria-pressed": "true" }), ...(state.visited && !lit && { "data-clrs-unlit": "true" }) }
         };
         applyFacts(element, entry.facts, facts);
         entry.facts = facts;
-        arrowheads.set(element, "visited", state.visited);
+        arrowheads.set(element, "visited", lit);
         arrowheads.set(element, "selected", state.selected);
         // Varias flechas comparten el último tramo hacia una unión. Repetir la
         // recorrida por encima: si no, una vecina sin ejecutar taparía su punta.
-        const trail = state.visited && state.shared && !state.selected;
+        const trail = lit && state.shared && !state.selected;
         for (const extra of entry.extras) { extra.remove(); }
         entry.extras = [];
         if (!trail || !element.cloneNode || !element.parentNode?.appendChild) { return; }
@@ -266,7 +278,34 @@ function createPresenter(view) {
         for (const { extras } of byElement.values()) { for (const extra of extras) { extra.remove(); } }
     }
 
+    /**
+     * Retrasa el aspecto del paso actual hasta que la animación llegue a cada
+     * pieza. Una petición posterior sobre la misma pieza sustituye a la anterior.
+     */
+    function hold(nodeId, edgeIds) {
+        const request = {};
+        const change = (kind, id, on) => {
+            if (on) { held[kind].set(id, request); }
+            else if (held[kind].get(id) !== request) { return; }
+            else { held[kind].delete(id); }
+            const entry = (kind === "nodes" ? nodes : edges).get(id);
+            if (entry?.element) { (kind === "nodes" ? applyNode : applyEdge)(id, entry); }
+        };
+        change("nodes", nodeId, true);
+        for (const id of edgeIds) { change("edges", id, true); }
+        const releaseNode = () => change("nodes", nodeId, false);
+        const releaseEdge = id => change("edges", id, false);
+        return {
+            releaseNode, releaseEdge,
+            release() {
+                releaseNode();
+                edgeIds.forEach(releaseEdge);
+            }
+        };
+    }
+
     return {
+        hold,
         /** Identificadores vigentes tras actualizar el dibujo de esta vista. */
         rebind(nodeIds, edgeIds) {
             moveEntries(nodes, nodeIds, id => view.findNode(id), applyNode);

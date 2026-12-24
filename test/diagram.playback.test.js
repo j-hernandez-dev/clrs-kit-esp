@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createDiagramPlaybackAnimation, DIAGRAM_PLAYBACK_ARRIVAL, getDiagramPlaybackDuration } from "../frontend/src/execution/DiagramPlaybackAnimation.js";
+import { presentDiagramStates } from "../frontend/src/presentation/DiagramStatePresenter.js";
+import { createDiagramView } from "./support/DiagramViewDouble.js";
 
 import {
     createDiagramPlaybackTrace,
@@ -225,4 +228,155 @@ test("buscar por línea en un modelo inmutable equivale a recorrerlo", () => {
     }
     assert.equal(Object.isFrozen(diagram) && !Object.isFrozen(model), true);
     assert.ok(getDiagramNodes(diagram).length > 0);
+});
+
+// Doble del DOM con lo que usa la animación: árbol, geometría recta y Web Animations.
+function flowElement(name, attributes = {}, animations = []) {
+    const classes = new Set((attributes.class ?? "").split(" ").filter(Boolean));
+    const attrs = new Map(Object.entries(attributes));
+    const element = {
+        name, children: [], parentNode: null, style: { setProperty() {} },
+        classList: { contains: value => classes.has(value), add: (...values) => values.forEach(value => classes.add(value)),
+            remove: (...values) => values.forEach(value => classes.delete(value)) },
+        ownerDocument: { createElementNS: (_, tag) => flowElement(tag, {}, animations) },
+        get attributes() { return [...attrs].map(([key, value]) => ({ name: key, value })); },
+        get firstChild() { return element.children[0] ?? null; },
+        get nextSibling() { return element.parentNode.children[element.parentNode.children.indexOf(element) + 1] ?? null; },
+        getAttribute: key => attrs.get(key) ?? null, setAttribute: (key, value) => attrs.set(key, value),
+        removeAttribute: key => attrs.delete(key), cloneNode: () => flowElement(name, Object.fromEntries(attrs), animations),
+        appendChild: child => element.insertBefore(child, null),
+        insertBefore(child, reference) {
+            child.parentNode = element;
+            element.children.splice(reference ? element.children.indexOf(reference) : element.children.length, 0, child);
+            return child;
+        },
+        remove() { element.parentNode.children.splice(element.parentNode.children.indexOf(element), 1); },
+        querySelector: () => element.children.find(child => child.name === "rect") ?? null,
+        // Una flecha es una vertical; un contorno, un perímetro de 100 × 40.
+        ends: () => attrs.get("d").match(/-?[\d.]+/gu).map(Number),
+        getTotalLength() { return name === "rect" ? 280 : element.ends().at(-1) - element.ends()[1]; },
+        getPointAtLength(at) {
+            if (name !== "rect") { return { x: element.ends()[0], y: element.ends()[1] + at }; }
+            return at <= 100 ? { x: at, y: 0 } : at <= 140 ? { x: 100, y: at - 100 }
+                : at <= 240 ? { x: 240 - at, y: 40 } : { x: 0, y: 280 - at };
+        },
+        animate(frames, timing) {
+            const animation = { element, frames, timing, cancelled: false };
+            animation.finished = new Promise((resolve, reject) => {
+                animation.finish = resolve;
+                animation.cancel = () => { animation.cancelled = true; reject(new Error("cancelada")); };
+            });
+            animations.push(animation);
+            return animation;
+        }
+    };
+    return element;
+}
+
+/** Dos flechas seguidas, a través de una unión, hasta una figura en (0, 100). */
+function flowFixture({ reducedMotion = false, visitedBefore = false } = {}) {
+    const animations = [];
+    const connections = flowElement("g", {}, animations);
+    const edges = new Map([["E1", "M50 0L50 40"], ["E2", "M50 52L50 92.5"]].map(([id, d]) =>
+        [id, connections.appendChild(flowElement("path", { d, class: "diagram-edge" }, animations))]));
+    const target = flowElement("g", { class: "node node-process" }, animations);
+    target.appendChild(flowElement("rect", {}, animations));
+    target.appendChild(flowElement("text", { class: "label" }, animations));
+    const keeps = [];
+    const view = createDiagramView({ nodes: new Map([["N", target]]), edges, keep: (...call) => keeps.push(call),
+        getNodeBox: () => ({ x: 0, y: 100, width: 100, height: 40 }),
+        svgElement: { querySelectorAll: () => [], ownerDocument: { defaultView: { matchMedia: () => ({ matches: reducedMotion }) } } } });
+    const states = presentDiagramStates(view);
+    states.updateNodes({ execution: null }, new Map([["N", { execution: { phase: "active", visited: visitedBefore, live: false } }]]));
+    states.updateEdges({ visited: false, shared: false }, new Map([...edges.keys()].map(id => [id, { visited: true, shared: false }])));
+    const steps = [...edges.keys()].map(modelId => ({ identity: { modelId } }));
+    return {
+        animations, connections, edges, target, steps, keeps, player: createDiagramPlaybackAnimation(view),
+        of: name => animations.filter(({ element }) => element.getAttribute("class") === "clrs-diagram-playback-" + name),
+        lit: () => [...edges.values()].map(edge => edge.classList.contains("clrs-diagram-execution-visited") && !edge.getAttribute("data-clrs-unlit")),
+        contour: () => target.getAttribute("data-clrs-contour"),
+        clean: () => connections.children.length === 2 && target.children.length === 2
+    };
+}
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test("flujo: el cometa recorre las flechas, las enciende y después ilumina la figura", async () => {
+    const flow = flowFixture();
+    const completion = flow.player.play(flow.steps, "N", 800);
+    // Todo dura lo pactado: el viaje y, desde su final, la llegada.
+    const ends = flow.animations.map(({ timing }) => (timing.delay ?? 0) + timing.duration);
+    assert.equal(Math.max(...ends), 800);
+    const travel = 800 * (1 - DIAGRAM_PLAYBACK_ARRIVAL);
+    assert.equal(flow.of("trace")[0].timing.duration, travel);
+    for (const name of ["flash", "wrap", "spark"]) { assert.equal(flow.of(name)[0].timing.delay, travel, name); }
+    assert.ok(flow.of("wave")[0].timing.delay > travel);
+
+    // Un solo recorrido, sin saltos en la unión, hasta el contorno de la figura.
+    const [trace] = flow.of("trace");
+    assert.equal(trace.element.getAttribute("d"), "M50 0L50 40 L50 52L50 92.5 L50 100");
+    const layers = ["halo", "tail", "body", "core"].map(name => flow.of(name)[0]);
+    assert.ok(layers.every(({ element }) => element.parentNode === trace.element.parentNode));
+    assert.equal(trace.element.parentNode.getAttribute("data-clrs-transient"), "true");
+    // La luz rodea la figura desde el punto de contacto: el centro del lado superior.
+    const [wrap] = flow.of("wrap");
+    assert.ok(Math.abs(Number(wrap.frames[0].strokeDashoffset) + 50) < 3);
+    assert.equal(wrap.element.parentNode, flow.target.children[2], "Encima del contorno y debajo del texto");
+
+    // Hasta que llega, cada pieza se ve como antes, aunque ya conste como recorrida.
+    assert.ok([...flow.edges.values()].every(edge => edge.classList.contains("clrs-diagram-execution-visited")));
+    assert.ok(flow.target.classList.contains("clrs-diagram-execution-active"));
+    assert.deepEqual([flow.lit(), flow.contour()], [[false, false], null]);
+    const marks = flow.animations.filter(({ frames }) => frames.length === 0);
+    assert.ok(marks[0].timing.duration < marks[1].timing.duration && marks[1].timing.duration <= travel);
+    marks[0].finish();
+    await settle();
+    assert.deepEqual([flow.lit(), flow.contour()], [[true, false], null]);
+    marks[1].finish();
+    wrap.finish();
+    await settle();
+    assert.deepEqual([flow.lit(), flow.contour()], [[true, true], "execution-active"]);
+    flow.animations.forEach(animation => animation.finish());
+    await completion;
+    assert.ok(flow.clean());
+});
+
+test("flujo: una flecha y una figura ya recorridas siguen encendidas", () => {
+    const flow = flowFixture({ visitedBefore: true });
+    void flow.player.play(flow.steps, "N", 480, { known: [flow.steps[0]] });
+    assert.deepEqual([flow.lit(), flow.contour()], [[true, false], "execution-visited"]);
+});
+
+test("flujo: cancelar o avanzar deprisa deja el estado nuevo sin restos", async () => {
+    const flow = flowFixture();
+    const first = flow.player.play(flow.steps, "N");
+    const started = flow.animations.length;
+    // Un salto entre ámbitos no inventa una flecha, pero la figura se ilumina igual.
+    const second = flow.player.play([], "N");
+    assert.ok(flow.animations.slice(0, started).every(animation => animation.cancelled));
+    assert.equal(flow.connections.children.length, 2);
+    assert.equal(flow.animations.length - started, 4);
+    assert.equal(Math.max(...flow.animations.slice(started).map(({ timing }) => timing.delay + timing.duration)), 480 * DIAGRAM_PLAYBACK_ARRIVAL);
+    await first;
+    // Terminar el primero no suelta lo que retiene el segundo.
+    assert.deepEqual([flow.lit(), flow.contour()], [[true, true], null]);
+    flow.player.cancel();
+    assert.deepEqual([flow.clean(), flow.contour()], [true, "execution-active"]);
+    assert.deepEqual(flow.keeps.at(-1), ["playback", []]);
+    await second;
+});
+
+test("flujo: con movimiento reducido o sin geometría no hay animación ni espera", async () => {
+    const reduced = flowFixture({ reducedMotion: true });
+    await reduced.player.play(reduced.steps, "N");
+    const missing = flowFixture();
+    await missing.player.play([{ identity: { modelId: "ausente" } }], "N");
+    for (const flow of [reduced, missing]) {
+        assert.deepEqual([flow.animations.length, flow.lit(), flow.contour()], [0, [true, true], "execution-active"]);
+    }
+});
+
+test("flujo: cada velocidad termina antes del paso siguiente", () => {
+    assert.deepEqual([900, 500, 250].map(getDiagramPlaybackDuration), [800, 480, 240]);
+    assert.equal(getDiagramPlaybackDuration("otra"), 480);
 });

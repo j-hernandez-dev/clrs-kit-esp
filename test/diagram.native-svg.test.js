@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { drawNativeSvg } from "../frontend/src/renderer/NativeSvgDrawing.js";
+import { ARROW_REACH, ARROW_TIP, shortenForTip } from "../frontend/src/renderer/ArrowShape.js";
+import { CONNECTION_STYLES } from "../frontend/src/config/ConnectionStyles.js";
 import { createPortableTheme, exportNativeSvg } from "../frontend/src/renderer/NativeSvgExporter.js";
 import { flattenColor } from "../frontend/src/themes/Color.js";
 import { createDiagramScene, NODE_SHAPES } from "../frontend/src/scene/DiagramScene.js";
@@ -67,7 +69,8 @@ test("SVG nativo: las siete figuras, firmas, títulos y ramas respetan las seis 
                     assert.equal(attrs.fill, "none");
                     assert.equal(attrs["marker-end"], "url(#" + marker.attrs.id + ")");
                     assert.match(attrs.d, connectionStyle === "curved" ? / C/u : / L/u);
-                    assert.deepEqual(attrs.d.slice(1).split(/[ CL]+/u).map(Number), path.flatMap(p => [round(p.x), round(p.y)]));
+                    assert.deepEqual(attrs.d.slice(1).split(/[ CL]+/u).map(Number), shortenForTip(path, connectionStyle === "curved" && path.length > 2)
+                        .flatMap(p => [round(p.x), round(p.y)]));
                 }
             }
             assert.deepEqual(shapes, new Set(Object.values(NODE_SHAPES)));
@@ -179,6 +182,46 @@ test("SVG nativo: repintar equivale a dibujar con ese tema y no toca la geometr�
     }
 });
 
+test("la línea termina dentro de la punta y el vértice queda en el contacto", () => {
+    const at = (points, t) => {
+        const mix = list => list.length === 1 ? list[0] : mix(list.slice(1).map((p, i) =>
+            ({ x: list[i].x + (p.x - list[i].x) * t, y: list[i].y + (p.y - list[i].y) * t })));
+        return mix(points);
+    };
+    let checked = 0, bends = 0;
+    for (const id of ["catalog", "calculator", "nested-12"]) {
+        for (const connectionStyle of Object.values(CONNECTION_STYLES)) {
+            for (const direction of ["TB", "LR"]) {
+                const { layout } = prepareDrawing(sample(id), { direction, connectionStyle });
+                for (const { id: edge, points } of layout.groups.flatMap(group => group.edges)) {
+                    const curved = connectionStyle === CONNECTION_STYLES.CURVED && points.length > 2;
+                    const drawn = shortenForTip(points, curved);
+                    const bent = drawn.length > points.length;
+                    const contact = points.at(-1), end = drawn.at(-1), before = drawn.at(bent ? -4 : -2);
+                    const text = [id, connectionStyle, direction, edge].join(" ");
+                    assert.ok(!bent || (curved && drawn.length === points.length + 3), text);
+                    assert.ok(Math.abs(Math.hypot(contact.x - end.x, contact.y - end.y) - ARROW_REACH) < 0.02, text);
+                    // La punta gira con el final de la línea: su vértice da en el contacto.
+                    const size = Math.hypot(end.x - before.x, end.y - before.y);
+                    const tip = { x: end.x + (end.x - before.x) / size * ARROW_REACH, y: end.y + (end.y - before.y) / size * ARROW_REACH };
+                    assert.ok(size > 0.5 && Math.hypot(contact.x - tip.x, contact.y - tip.y) < 0.03, text);
+                    // Y la curva sigue siendo la misma.
+                    if (bent) {
+                        const original = Array.from({ length: 4001 }, (_, i) => at(points.slice(-4), i / 4000));
+                        for (const t of [0.25, 0.5, 0.75, 1]) {
+                            const p = at(drawn.slice(-7, -3), t);
+                            assert.ok(Math.min(...original.map(q => Math.hypot(p.x - q.x, p.y - q.y))) < 0.15, text);
+                        }
+                        bends++;
+                    }
+                    checked++;
+                }
+            }
+        }
+    }
+    assert.ok(checked > 300 && bends > 20, `${checked} flechas, ${bends} curvas`);
+});
+
 /** Exporta con el doble del DOM y devuelve el árbol en lugar del texto. */
 function exportTree(input, theme = input.theme) {
     let root;
@@ -199,7 +242,7 @@ test("exportación nativa: conserva la geometría de la vista sin piezas interac
             const attrs = Object.fromEntries(Object.entries(node.attrs).filter(([name]) => !own.has(name)));
             const line = node.textContent !== undefined && ["text", "tspan"].includes(node.name);
             if (line || ["rect", "polygon", "path", "circle"].includes(node.name)) {
-                if (node.attrs.d === "M0 0L10 4L0 8Z") { return; }
+                if (node.attrs.d === ARROW_TIP.path) { return; }
                 seen.push([line ? "renglón" : node.name, line ? { x: attrs.x, y: attrs.y } : attrs, node.textContent]);
             }
             node.children.forEach(visit);

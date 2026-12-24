@@ -18,6 +18,9 @@ export const ICONS = Object.freeze({
     "chevron-right": [
         ["path",{"d":"M6 3.5 10.5 8 6 12.5"}]
     ],
+    "chevrons-left": [
+        ["path",{"d":"M7.5 3.5 3 8l4.5 4.5M12.5 3.5 8 8l4.5 4.5"}]
+    ],
     "create-subprocess": [
         ["path",{"d":"M8 12.5H2.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1V8M4.5 3.5v9M11.5 3.5v4"}],
         ["path",{"d":"M12 9.5v5M9.5 12h5"}]

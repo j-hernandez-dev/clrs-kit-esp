@@ -2652,7 +2652,7 @@ El panel **Inclusiones**, a la izquierda, lista las bibliotecas y los archivos d
 
 Al abrir un archivo incluido aparece arriba la ruta recorrida, por ejemplo `programa.clrs › figuras.clrs`. Selecciona un nombre anterior para volver a él.
 
-El panel señala las bibliotecas y los archivos que no existen, y los archivos con errores. Puede ocultarse con el botón **Ocultar** y, si sólo hay bibliotecas, empieza oculto.
+El panel señala las bibliotecas y los archivos que no existen, y los archivos con errores. Puede ocultarse con el botón de flechas (**«**) y, si sólo hay bibliotecas, empieza oculto.
 
 ## **Diagramar sólo una parte del código**
 

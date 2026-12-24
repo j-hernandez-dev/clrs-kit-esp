@@ -485,7 +485,8 @@ test("el panel lista cada archivo con su ruta, su estado y sus botones", () => {
     assert.match(html, /title="\.\/lib\/util\.clrs"[^>]*>.*?<strong>util\.clrs<\/strong><\/span>/u, "Sin indicador si está bien.");
     assert.match(html, /title="No se encontró el archivo «\.\/falta\.clrs»\."[^>]*>No existe</u);
     assert.match(html, /aria-label="Quitar falta\.clrs"/u);
-    assert.match(html, /aria-expanded="true"[^>]*>Ocultar</u);
+    assert.match(html, /<button[^>]*title="Ocultar las inclusiones" aria-label="Ocultar las inclusiones" aria-expanded="true"[^>]*><svg/u);
+    assert.doesNotMatch(html, />Ocultar</u, "El botón es un icono.");
 });
 
 test("sin inclusiones el panel lo dice y conserva el botón para agregar", () => {

@@ -370,7 +370,7 @@ test("los estados se distinguen sobre el lienzo elegido, no sólo sobre el edito
             const colors = createDiagramStateColors(theme, { resolveColor });
             const { "--diagram-surface": surface, ...states } = colors;
             assert.equal(surface, theme.subgraph.fill);
-            assert.equal(Object.keys(states).length, 8);
+            assert.equal(Object.keys(states).length, 9);
             for (const [state, color] of Object.entries(states)) {
                 for (const surface of [theme.canvas.background, theme.subgraph.fill]) {
                     assert.ok(contrastRatio(color, surface) >= 3, `${name}/${id}: ${state} ${color}`);
@@ -384,6 +384,14 @@ test("los estados se distinguen sobre el lienzo elegido, no sólo sobre el edito
     const on = id => createDiagramStateColors(getTheme(id, { resolveColor }).theme, { resolveColor });
     assert.equal(on("vscode")["--diagram-state-success"], "#73C991");
     assert.notEqual(on("classic")["--diagram-state-success"], "#73C991");
+    // El recorrido no sigue al editor: es un verde vivo en cualquier lienzo.
+    for (const { id } of getAvailableThemes()) {
+        const { theme } = getTheme(id, { resolveColor });
+        const green = on(id)["--diagram-state-execution"];
+        const [red, high, blue] = green.slice(1).match(/../gu).map(pair => parseInt(pair, 16));
+        assert.ok((high - Math.max(red, blue)) / high > 0.45, `${id}: ${green} es apagado`);
+        for (const surface of [theme.canvas.background, theme.subgraph.fill]) { assert.ok(contrastRatio(green, surface) >= 4, `${id}: ${green}`); }
+    }
 });
 
 test("sin cambios de color se conserva la misma configuración", () => {

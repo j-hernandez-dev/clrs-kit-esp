@@ -201,8 +201,8 @@ async function exercise(panel, shard) {
         const total = expect(failed).length;
         for (const [, text] of await state("panel.ticks")) { assert.ok(Number(text.split("/")[1]) <= total, "Paso ficticio: " + text); }
     });
-    for (const [option, total] of [[900, 650], [500, 450], [250, 250]]) {
-        await check(`el pulso dura ${total} ms`, async () => {
+    for (const [option, total] of [[900, 800], [500, 480], [250, 240]]) {
+        await check(`el flujo dura ${total} ms`, async () => {
             await load(correct);
             await speed(option);
             const measured = [];
@@ -212,8 +212,8 @@ async function exercise(panel, shard) {
                 await goTo(index - 1, steps);
                 await delay(total + 80);
                 const { pulses, arrivals, pulsed, planned, ended, left } = await state("panel.measurePulse()");
-                assert.deepEqual({ pulses, arrivals, left }, { pulses: wanted, arrivals: [steps[index].target], left: 0 });
-                assert.deepEqual([Math.round(planned), Math.round(planned - pulsed)], [total, 100], "Duración y destello");
+                assert.deepEqual({ pulses, arrivals, left }, { pulses: 1, arrivals: [steps[index].target], left: 0 });
+                assert.deepEqual([Math.round(planned), Math.round(planned - pulsed)], [total, total * 0.4], "Duración y llegada");
                 assert.ok(Math.abs(ended - total) <= 120, `Se vio ${ended.toFixed(0)} ms`);
                 measured.push(wanted);
             }
@@ -226,7 +226,7 @@ async function exercise(panel, shard) {
         await speed(900);
         await goTo(3, steps);
         for (let i = 0; i < 4; i++) { await press("Paso siguiente"); }
-        assert.ok((await state("panel.playback()")).pulses <= steps[7].path, "Pulsos de pasos anteriores");
+        assert.ok((await state("panel.playback()")).pulses <= 1, "Cometas de pasos anteriores");
         await press("Paso anterior");
         assert.equal((await state("panel.playback()")).pulses, 0);
         assert.deepEqual(await view(), steps[6].view);

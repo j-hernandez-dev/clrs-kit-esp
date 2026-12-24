@@ -86,6 +86,9 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - The flow diagram lays out each function from its structure. Branches have their own lane and an even spacing, a loop returns around its body, and arrows no longer cross figures, labels or each other. The three connection styles are drawn differently, and **Curvo** is really curved.
 - The flow diagram stays visible while it is redrawn, and changing the theme only changes its colors. Text, outlines and arrows have enough contrast in the six themes, whichever editor theme you use. Figures at rest no longer have a soft shadow.
 - An exported SVG looks exactly like the diagram in the panel, is much smaller, and keeps its text inside the figures on a computer that does not have your font. Consecutive spaces of a text are kept.
+- Playing back an execution in the flow diagram has a new animation: a comet travels along the connection, lighting it up as it goes, and on arrival its light surrounds the next figure and fades out in a wave. The executed path uses a more intense green that stands out on light and dark themes.
+- The arrows of the flow diagram have a new head, and it no longer overlaps the line when you point at them.
+- The button that hides the **Inclusiones** panel is now an icon.
 - Fixed test coverage never appearing on the flow diagram. It had been missing since 2.0.5. It now also appears on the diagram of a selection.
 - Fixed the flow diagram confusing a `si`, `mientras` or `para` written right after a loop with that loop. Playback showed the wrong step, and the cursor, errors and coverage marked the wrong figure.
 - Fixed several problems when playing back an execution in the flow diagram. Playback now advances while the program is still running, a runtime error no longer removes the end of functions that had already finished, a breakpoint in a GUI program no longer repeats a step, and showing a single function keeps the step you were on.

@@ -11,6 +11,7 @@ import { useExitPresence } from "../hooks/useExitPresence.js";
 import Icon from "../icons/Icon.jsx";
 
 const TITLE = "Inclusiones";
+const HIDE_LABEL = "Ocultar las inclusiones";
 const ADD_LABEL = "Incluir una biblioteca o un archivo";
 
 /**
@@ -115,11 +116,13 @@ export default function DiagramIncludesPanel({
                 <button
                     ref={toggleRef}
                     type="button"
-                    className="diagram-node-editor-action"
+                    className="diagram-includes-icon-button"
+                    title={HIDE_LABEL}
+                    aria-label={HIDE_LABEL}
                     aria-expanded="true"
                     onClick={() => toggle(false)}
                 >
-                    Ocultar
+                    <Icon name="chevrons-left" />
                 </button>
             </footer>
         </aside>

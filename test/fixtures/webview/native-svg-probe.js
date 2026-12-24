@@ -1,4 +1,5 @@
 import { createNativeSvgRenderer } from "../../../frontend/src/renderer/NativeSvgRenderer.js";
+import { ARROW_REACH } from "../../../frontend/src/renderer/ArrowShape.js";
 import { createDiagramRenderSession } from "../../../frontend/src/renderer/DiagramRenderJob.js";
 import {
     bindDiagramInteractions, highlightDiagramCoverage, highlightDiagramExecution, highlightDiagramLocation, highlightDiagramSearch
@@ -37,8 +38,14 @@ function checkDrawing(view, scene, layout, figures) {
             const length = path.getTotalLength();
             if (!path.hasAttribute("marker-end") || !(length > 0)) { throw new Error("Flecha inválida: " + id); }
             for (const [position, expected] of [[0, points[0]], [length, points.at(-1)]]) {
-                const actual = path.getPointAtLength(position);
-                if (Math.hypot(actual.x - expected.x, actual.y - expected.y) > 0.05) {
+                let actual = path.getPointAtLength(position);
+                if (position) {
+                    // El vértice de la punta continúa el final de la línea.
+                    const before = path.getPointAtLength(length - 0.2);
+                    const step = Math.hypot(actual.x - before.x, actual.y - before.y) / ARROW_REACH;
+                    actual = { x: actual.x + (actual.x - before.x) / step, y: actual.y + (actual.y - before.y) / step };
+                }
+                if (Math.hypot(actual.x - expected.x, actual.y - expected.y) > (position ? 0.15 : 0.05)) {
                     throw new Error("Extremo SVG fuera del puerto: " + id);
                 }
             }

@@ -164,6 +164,7 @@ body {
  * los del editor sin ajustar.
  */
 .diagram-canvas {
+    --diagram-state-execution: #00e676;
     --diagram-state-success: var(--vscode-testing-iconPassed, #73c991);
     --diagram-state-partial: var(--vscode-testing-iconQueued, #cca700);
     --diagram-state-unset: var(--vscode-testing-iconUnset, #848484);
@@ -248,12 +249,12 @@ body {
 }
 
 .diagram-canvas svg .node[data-clrs-contour="execution-visited"] {
-    --clrs-contour: var(--diagram-state-success);
+    --clrs-contour: var(--diagram-state-execution);
     --clrs-contour-width: 3px;
 }
 
 .diagram-canvas svg .node[data-clrs-contour="execution-active"] {
-    --clrs-contour: var(--diagram-state-success);
+    --clrs-contour: var(--diagram-state-execution);
     --clrs-contour-width: 5px;
     --clrs-glow: 7px;
     --clrs-glow-color: var(--clrs-contour);
@@ -437,6 +438,8 @@ body {
     fill: none !important;
     stroke: transparent !important;
     stroke-width: 18px !important;
+    /* La línea acaba dentro de la punta: el remate la cubre también a ella. */
+    stroke-linecap: square;
     pointer-events: stroke;
     cursor: copy;
     opacity: 1 !important;
@@ -450,9 +453,9 @@ body {
     .diagram-edge.clrs-diagram-edge-editable:focus-visible,
 .diagram-canvas svg
     .diagram-edge.clrs-diagram-edge-editable.clrs-diagram-entity-selected {
-    --clrs-edge-stroke-width: 6px;
+    --clrs-edge-stroke-width: 4px;
     stroke: var(--clrs-edge-stroke) !important;
-    stroke-width: 6px !important;
+    stroke-width: 4px !important;
     opacity: 1 !important;
     filter: drop-shadow(0 0 5px var(--clrs-edge-stroke));
 }
@@ -466,13 +469,10 @@ body {
 .diagram-canvas svg
     marker.clrs-diagram-edge-marker
     :is(path, polygon) {
+    /* Crece desde el vértice, hacia la línea: no entra en la figura. */
     transform-box: fill-box;
-    transform-origin: center;
-    transition:
-        fill 180ms linear,
-        stroke 180ms linear,
-        transform 180ms linear,
-        filter 180ms linear;
+    transform-origin: right center;
+    transition: fill 180ms linear, transform 180ms linear;
 }
 
 .diagram-canvas svg
@@ -481,10 +481,10 @@ body {
         .clrs-diagram-edge-marker-selected
     )
     :is(path, polygon) {
+    /* Sin brillo propio: el de la flecha ya la incluye, y uno dentro de la punta
+       se recortaría en un rectángulo. */
     fill: var(--clrs-edge-stroke) !important;
-    stroke: var(--clrs-edge-stroke) !important;
-    transform: scale(1.28);
-    filter: drop-shadow(0 0 3px var(--clrs-edge-stroke));
+    transform: scale(1.35);
 }
 
 @media (pointer: coarse) {
@@ -494,19 +494,19 @@ body {
     }
 }
 
-.diagram-canvas svg .diagram-edge.clrs-diagram-execution-visited,
+/* Recorrida, pero el cometa todavía no ha pasado por ella: se ve como antes. */
+.diagram-canvas svg .diagram-edge.clrs-diagram-execution-visited:not([data-clrs-unlit]),
 .diagram-canvas svg marker.clrs-diagram-edge-marker.clrs-diagram-execution-visited {
-    --clrs-edge-stroke: var(--diagram-state-success);
+    --clrs-edge-stroke: var(--diagram-state-execution);
 }
 
-.diagram-canvas svg .diagram-edge.clrs-diagram-execution-visited {
+.diagram-canvas svg .diagram-edge.clrs-diagram-execution-visited:not([data-clrs-unlit]) {
     stroke: var(--clrs-edge-stroke) !important;
     stroke-width: var(--clrs-edge-stroke-width, 3px) !important;
 }
 
 .diagram-canvas svg marker.clrs-diagram-edge-marker.clrs-diagram-execution-visited :is(path, polygon) {
     fill: var(--clrs-edge-stroke) !important;
-    stroke: var(--clrs-edge-stroke) !important;
 }
 
 .diagram-canvas svg .diagram-edge.clrs-diagram-edge-editable.clrs-diagram-entity-selected {
@@ -517,20 +517,85 @@ body {
 /* Repite una flecha ejecutada sobre el tramo que comparte hacia una unión. */
 .diagram-canvas svg .clrs-diagram-execution-trail {
     fill: none !important;
-    stroke: var(--diagram-state-success) !important;
+    stroke: var(--diagram-state-execution) !important;
     stroke-width: 3px !important;
     pointer-events: none !important;
 }
 
-/* Decoración efímera sobre la trayectoria real; no participa en el modelo,
-   la selección, la captura exportable ni el minimapa. */
-.diagram-canvas svg .clrs-diagram-playback-pulse {
-    fill: none !important;
-    stroke: var(--diagram-state-success) !important;
-    stroke-width: 5px !important;
-    pointer-events: none !important;
+/*
+ * El flujo pasa de una figura a otra (DiagramPlaybackAnimation). El cometa son
+ * trazos superpuestos sobre la trayectoria real, sin filtros: `trace` enciende la
+ * flecha y los demás forman la estela. Al llegar, la luz rodea el contorno.
+ * Es decoración: no entra en el modelo, la selección, el archivo ni el minimapa.
+ */
+.diagram-canvas svg :is(.clrs-diagram-playback-comet, .clrs-diagram-playback-arrival) {
+    --clrs-flow: var(--diagram-state-execution);
+    --clrs-flow-light: color-mix(in srgb, var(--clrs-flow) 22%, white);
+}
+
+/* Sobre un lienzo claro, un núcleo casi blanco parecería un hueco. */
+.diagram-canvas.light-mode svg :is(.clrs-diagram-playback-comet, .clrs-diagram-playback-arrival) {
+    --clrs-flow-light: color-mix(in oklch, var(--clrs-flow) 45%, #4dffa6);
+}
+
+/* Si el programa se detiene al llegar, la luz toma el color de ese estado. */
+.diagram-canvas svg .node:is([data-clrs-contour="execution-error"], [data-clrs-contour="execution-waiting"])
+    .clrs-diagram-playback-arrival {
+    --clrs-flow: var(--clrs-contour);
+}
+
+.diagram-canvas svg :is(.clrs-diagram-playback-comet, .clrs-diagram-playback-arrival) > * {
+    fill: none;
+    stroke: var(--clrs-flow);
     stroke-linecap: round;
-    filter: drop-shadow(0 0 5px var(--diagram-state-success));
+    stroke-linejoin: round;
+}
+
+.diagram-canvas svg .clrs-diagram-playback-comet > .clrs-diagram-playback-trace {
+    stroke-width: 3px;
+    stroke-linecap: butt;
+}
+
+.diagram-canvas svg .clrs-diagram-playback-comet > .clrs-diagram-playback-halo {
+    stroke-width: 18px;
+    opacity: 0.26;
+}
+
+.diagram-canvas svg .clrs-diagram-playback-comet > .clrs-diagram-playback-tail {
+    stroke-width: 5px;
+    opacity: 0.6;
+}
+
+.diagram-canvas svg .clrs-diagram-playback-comet > .clrs-diagram-playback-body {
+    stroke-width: 8px;
+}
+
+.diagram-canvas svg .clrs-diagram-playback-comet > .clrs-diagram-playback-core {
+    stroke: var(--clrs-flow-light);
+    stroke-width: 4px;
+}
+
+/* En reposo no se ven: esperan su turno mientras el cometa viaja. */
+.diagram-canvas svg .clrs-diagram-playback-arrival > .clrs-diagram-playback-flash {
+    fill: var(--clrs-flow);
+    fill-opacity: 0;
+    stroke: none;
+}
+
+.diagram-canvas svg .clrs-diagram-playback-arrival > .clrs-diagram-playback-wrap {
+    stroke-width: 7px;
+    opacity: 0;
+}
+
+.diagram-canvas svg .clrs-diagram-playback-arrival > .clrs-diagram-playback-spark {
+    stroke: var(--clrs-flow-light);
+    stroke-width: 3px;
+    opacity: 0;
+}
+
+.diagram-canvas svg .clrs-diagram-playback-arrival > .clrs-diagram-playback-wave {
+    stroke-width: 5px;
+    stroke-opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
