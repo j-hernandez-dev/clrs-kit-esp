@@ -1,3 +1,4 @@
+import { createExampleInsertionIntent } from "./support/DiagramExamples.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -16,7 +17,6 @@ import {
 import { indexLines, inferIndentationUnit, statementSubtreeEndOffset } from "../src/diagram/editing/DiagramTextLayout.js";
 import {
     createDiagramInsertionDraft,
-    createDiagramInsertionIntent,
     selectDiagramInsertionFigure
 } from "../frontend/src/editor/DiagramInsertionEditorModel.js";
 import {
@@ -282,7 +282,7 @@ test("la sangría deducida para el diagrama ignora el interior de los comentario
         entity.identity.editable === true &&
         entity.identity.insertion?.containerId === "function_Principal/body" &&
         entity.identity.insertion.index === 1);
-    const result = edit(source, createDiagramInsertionIntent(
+    const result = edit(source, createExampleInsertionIntent(
         selectDiagramInsertionFigure(createDiagramInsertionDraft(edge), "write")));
 
     assert.match(result.split("\n")[5], /^ {4}escribir /u);

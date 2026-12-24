@@ -11,14 +11,18 @@ import {
     updateDiagramInsertionDraft,
     validateDiagramInsertionDraft
 } from "../editor/DiagramInsertionEditorModel.js";
+import { describeDiagramInsertion } from "../editor/DiagramInsertionPlacement.js";
 import { DIAGRAM_EDITABLE_FIGURES } from "../../../src/api/shared/visualization.js";
 import Icon from "../icons/Icon.jsx";
-import DiagramCallAssistance, { CALL_FUNCTIONS_LIST_ID } from "./DiagramCallAssistance.jsx";
+import DiagramCallAssistance, { CALL_SUGGESTIONS } from "./DiagramCallAssistance.jsx";
 import { rebaseInsertionDraft } from "../editor/DiagramEditContinuity.js";
+import { useFieldReview } from "../hooks/useFieldReview.js";
 import { useDialogRejectionFocus } from "../hooks/useDialogRejectionFocus.js";
+import DiagramFormFields, { INCOMPLETE_FORM } from "./DiagramFormFields.jsx";
 import DiagramOutdatedNotice from "./DiagramOutdatedNotice.jsx";
 
 export default function DiagramInsertionEditor({
+    diagram,
     edge,
     onCancel = null,
     onAccept = null,
@@ -40,6 +44,7 @@ export default function DiagramInsertionEditor({
         DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL;
     const firstFieldRef = useRef(null);
     const dialogRef = useRef(null);
+    const review = useFieldReview(dialogRef, draft.figure);
     const validation =
         validateDiagramInsertionDraft(draft);
     const insertionOperation =
@@ -106,19 +111,9 @@ export default function DiagramInsertionEditor({
                 onSubmit={handleSubmit}
             >
                 <div className="diagram-node-editor-fields">
-                    <div className="diagram-insertion-placement">
-                        <span>
-                            Punto de inserción
-                        </span>
-                        <strong>
-                            {draft.placement.branchLabel}
-                        </strong>
-                        <small>
-                            {draft.placement.positionLabel}
-                            {" · "}
-                            {draft.placement.relationLabel}
-                        </small>
-                    </div>
+                    <p className="diagram-insertion-placement">
+                        {describeDiagramInsertion(diagram, edge)}
+                    </p>
 
                     <div
                         className="diagram-insertion-figures"
@@ -174,121 +169,28 @@ export default function DiagramInsertionEditor({
                         Datos iniciales
                     </div>
 
-                    {draft.fields.map(
-                        (field, index) => (
-                            <label
-                                key={field.name}
-                                className="diagram-node-editor-field"
-                            >
-                                <span>
-                                    {field.label}
-                                    {field.required && (
-                                        <span
-                                            className="diagram-node-editor-required"
-                                            aria-hidden="true"
-                                        >
-                                            *
-                                        </span>
-                                    )}
-                                </span>
-
-                                {field.multiline ? (
-                                    <textarea
-                                        ref={
-                                            index === 0
-                                                ? firstFieldRef
-                                                : null
-                                        }
-                                        name={field.name}
-                                        value={
-                                            draft.values[
-                                                field.name
-                                            ]
-                                        }
-                                        placeholder={
-                                            field.placeholder
-                                        }
-                                        rows={2}
-                                        required={
-                                            field.required
-                                        }
-                                        spellCheck="false"
-                                        disabled={
-                                            operationPending
-                                        }
-                                        onChange={event =>
-                                            setDraft(current =>
-                                                updateDiagramInsertionDraft(
-                                                    current,
-                                                    field.name,
-                                                    event.target.value
-                                                )
-                                            )
-                                        }
-                                    />
-                                ) : (
-                                    <input
-                                        ref={
-                                            index === 0
-                                                ? firstFieldRef
-                                                : null
-                                        }
-                                        type="text"
-                                        name={field.name}
-                                        list={
-                                            isCall && field.name === "identifier"
-                                                ? CALL_FUNCTIONS_LIST_ID
-                                                : undefined
-                                        }
-                                        value={
-                                            draft.values[
-                                                field.name
-                                            ]
-                                        }
-                                        placeholder={
-                                            field.placeholder
-                                        }
-                                        required={
-                                            field.required
-                                        }
-                                        spellCheck="false"
-                                        autoComplete="off"
-                                        disabled={
-                                            operationPending
-                                        }
-                                        onChange={event =>
-                                            setDraft(current =>
-                                                updateDiagramInsertionDraft(
-                                                    current,
-                                                    field.name,
-                                                    event.target.value
-                                                )
-                                            )
-                                        }
-                                    />
-                                )}
-                            </label>
-                        )
-                    )}
+                    <DiagramFormFields
+                        fields={draft.fields}
+                        values={draft.values}
+                        missingFields={validation.missingFields}
+                        review={review}
+                        firstFieldRef={firstFieldRef}
+                        disabled={operationPending}
+                        rows={2}
+                        suggestions={isCall ? CALL_SUGGESTIONS : undefined}
+                        onChange={(name, value) => setDraft(current => updateDiagramInsertionDraft(current, name, value))}
+                    />
                 </div>
 
                 {isCall && (
                     <DiagramCallAssistance
                         functions={callableFunctions}
                         values={draft.values}
+                        isReviewed={review.isReviewed}
                     />
                 )}
 
                 {outdated && <DiagramOutdatedNotice />}
-
-                {!validation.valid && (
-                    <p
-                        className="diagram-node-editor-validation"
-                        role="status"
-                    >
-                        Completa los campos obligatorios.
-                    </p>
-                )}
 
                 {insertionOperation?.pending && (
                     <p
@@ -326,6 +228,7 @@ export default function DiagramInsertionEditor({
                             !onAccept ||
                             operationPending
                         }
+                        title={validation.valid ? undefined : INCOMPLETE_FORM}
                     >
                         Insertar
                     </button>

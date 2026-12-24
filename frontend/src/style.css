@@ -1147,8 +1147,7 @@ body {
 }
 
 .diagram-insertion-placement {
-    display: grid;
-    gap: 2px;
+    overflow-wrap: anywhere;
     padding: 6px 10px;
     border-left: 2px solid var(
         --vscode-textBlockQuote-border,
@@ -1158,18 +1157,6 @@ body {
         --vscode-textBlockQuote-background,
         transparent
     );
-}
-
-.diagram-insertion-placement span,
-.diagram-insertion-placement small {
-    color: var(--ui-muted);
-    font-size: 12px;
-}
-
-
-.diagram-insertion-placement strong {
-    font-size: 13px;
-    font-weight: 600;
 }
 
 .diagram-insertion-figures {
@@ -1414,6 +1401,16 @@ body {
 .diagram-node-editor-field input:focus,
 .diagram-node-editor-field textarea:focus {
     border-color: var(--ui-focus);
+}
+
+.diagram-node-editor-field [aria-invalid="true"] {
+    border-color: var(--vscode-inputValidation-errorBorder, #be1100);
+}
+
+.diagram-node-editor-field-error {
+    color: var(--vscode-errorForeground, #f87171);
+    font-size: 12px;
+    font-weight: 400;
 }
 
 .diagram-node-editor-validation {

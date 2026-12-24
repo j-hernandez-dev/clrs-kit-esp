@@ -1,0 +1,61 @@
+import { useId } from "react";
+
+/** Por qué no se puede aceptar todavía un formulario. */
+export const INCOMPLETE_FORM = "Completa los campos obligatorios";
+
+/**
+ * Los campos de los formularios del diagrama. Lo que falta se indica en su
+ * campo, y sólo después de dejarlo: ver `useFieldReview`.
+ *
+ * @param {{
+ *   fields: readonly { name: string, label: string, required: boolean, multiline?: boolean, placeholder: string }[],
+ *   values: Record<string, string>, missingFields: readonly string[], review: object, firstFieldRef: object,
+ *   onChange: (name: string, value: string) => void, disabled: boolean, readOnly?: boolean, rows?: number,
+ *   suggestions?: Record<string, string>
+ * }} props
+ *   `suggestions` relaciona un campo con el `id` de su lista de valores.
+ */
+export default function DiagramFormFields({
+    fields, values, missingFields, review, firstFieldRef, onChange, disabled, readOnly = false, rows = 3, suggestions = {}
+}) {
+    const formId = useId();
+
+    return fields.map(({ name, label, required, multiline, placeholder }, index) => {
+        const id = `${formId}-${name}`;
+        const isMissing = !readOnly && missingFields.includes(name) && review.isReviewed(name);
+        const Control = multiline ? "textarea" : "input";
+
+        return (
+            <div key={name} className="diagram-node-editor-field">
+                <label htmlFor={id}>
+                    {label}
+                    {required && <span className="diagram-node-editor-required" aria-hidden="true">*</span>}
+                </label>
+                <Control
+                    {...(multiline ? { rows } : { type: "text", list: suggestions[name], autoComplete: "off" })}
+                    ref={index === 0 ? firstFieldRef : null}
+                    id={id}
+                    name={name}
+                    value={values[name]}
+                    placeholder={placeholder}
+                    required={required}
+                    spellCheck="false"
+                    disabled={disabled}
+                    readOnly={readOnly}
+                    aria-invalid={isMissing || undefined}
+                    aria-describedby={isMissing ? `${id}-error` : undefined}
+                    onChange={event => {
+                        review.edit(name);
+                        onChange(name, event.target.value);
+                    }}
+                    onBlur={review.leave}
+                />
+                {isMissing && (
+                    <small id={`${id}-error`} className="diagram-node-editor-field-error" role="status">
+                        Completa este campo.
+                    </small>
+                )}
+            </div>
+        );
+    });
+}

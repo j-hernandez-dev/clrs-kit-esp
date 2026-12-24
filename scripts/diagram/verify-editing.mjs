@@ -14,6 +14,7 @@ import {
 import {
     createDiagramFunctionDraft, createDiagramFunctionIntent, updateDiagramFunctionDraft
 } from "../../frontend/src/editor/DiagramFunctionEditorModel.js";
+import { DIAGRAM_EXAMPLES } from "../../test/support/DiagramExamples.js";
 import { applyPlan } from "../../test/support/DiagramHostHarness.js";
 import { reportPanels, runPanels } from "./panel-session.mjs";
 
@@ -85,7 +86,7 @@ const removing = (name, target, via) => ({
     name: "eliminar " + name, target: target.identity.id, action: "Eliminar", via, focus: target.identity.id,
     intent: createDiagramNodeDeleteIntent(target)
 });
-function inserting(name, target, figure, values, { via, source } = {}) {
+function inserting(name, target, figure, values = DIAGRAM_EXAMPLES[figure], { via, source } = {}) {
     const draft = selectDiagramInsertionFigure(createDiagramInsertionDraft(target), figure);
     return {
         name: "insertar " + name, target: target.identity.id, values, action: "Insertar", via, source,
@@ -316,6 +317,41 @@ async function exercise(panel, shard) {
             return after;
         });
     }
+
+    if (shard === 1 && (!values.only || "avisos al salir del campo".includes(values.only))) { await attempt("avisos al salir del campo", async () => {
+        await panel.write(SOURCE);
+        await open(panel, { target: middle.identity.id });
+        const choose = async figure => driver.click(await state(`panel.middle([...panel.form.querySelectorAll("[role=option]")]
+            .find(item => item.querySelector("small").textContent.trim() === ${JSON.stringify(figure)}))`));
+        const notices = () => state(`panel.texts(".diagram-node-editor-field-error, .diagram-call-hint-warning")`);
+        const field = () => state("frames[0].document.activeElement.name ?? null");
+        const expect = async (expected, message) => {
+            await state("panel.settle()");
+            assert.deepEqual(await notices(), expected, message);
+        };
+
+        await choose("Llamada");
+        await until(async () => await field() === "identifier", "El primer campo no recibe el foco.");
+        assert.deepEqual((await state("panel.dialog()")).fields, { identifier: "", arguments: "" });
+        await expect([], "Al abrir no se avisa.");
+        await driver.insertText("Nad");
+        await expect([], "Mientras se escribe no se avisa.");
+        await driver.press("Tab");
+        await expect(["No hay una función «Nad» en este documento ni en lo que incluye."], "Al salir del campo sí.");
+        await driver.press("Tab", 8);
+        await driver.insertText("x");
+        await expect([], "Al volver a escribir el aviso se retira.");
+        // Elegir otra figura empieza de nuevo, sin avisos de la anterior.
+        await choose("Asignación");
+        await until(async () => await field() === "target", "El primer campo no recibe el foco.");
+        await expect([], "Otra figura no hereda avisos.");
+        await driver.press("Tab");
+        await expect(["Completa este campo."], "Falta el primero.");
+        // El aviso no mueve el botón que se está pulsando.
+        await driver.click(await state(`panel.middle(panel.button("Cancelar"))`));
+        await until(async () => await state("panel.dialog()") === null, "Cancelar no respondió a la primera pulsación.");
+        return "correcto";
+    }); }
 
     if (shard === 0 && !values.only) { await attempt("una edición dibuja una sola vez", async () => {
         await panel.write(SOURCE);

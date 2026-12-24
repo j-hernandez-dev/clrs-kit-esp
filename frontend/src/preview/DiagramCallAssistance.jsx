@@ -4,12 +4,15 @@ import {
     getCallSuggestions
 } from "../editor/DiagramCallCatalog.js";
 
-export const CALL_FUNCTIONS_LIST_ID = "diagram-call-functions";
+const CALL_FUNCTIONS_LIST_ID = "diagram-call-functions";
+/** El campo que propone esas funciones. */
+export const CALL_SUGGESTIONS = Object.freeze({ identifier: CALL_FUNCTIONS_LIST_ID });
 
-/** Propone las funciones que se pueden llamar y revisa la llamada escrita. */
+/** Propone las funciones que se pueden llamar y revisa la llamada, cada campo después de dejarlo. */
 export default function DiagramCallAssistance({
     functions = null,
-    values
+    values,
+    isReviewed
 }) {
     const suggestions = useMemo(
         () => getCallSuggestions(functions),
@@ -18,7 +21,8 @@ export default function DiagramCallAssistance({
     const hint = describeCall(
         functions,
         values.identifier,
-        values.arguments
+        values.arguments,
+        isReviewed
     );
 
     return (

@@ -59,9 +59,14 @@ export function getCallSuggestions(functions) {
 }
 
 /**
+ * @param {readonly object[]|null} functions
+ * @param {string} identifier
+ * @param {string} argumentsText
+ * @param {(field: "identifier"|"arguments") => boolean} [isReviewed]
+ *   Si ya se puede avisar de un campo: mientras se escribe, todavía no.
  * @returns {{ kind: "info"|"warning", message: string }|null}
  */
-export function describeCall(functions, identifier, argumentsText) {
+export function describeCall(functions, identifier, argumentsText, isReviewed = () => true) {
     const name = String(identifier ?? "").trim();
 
     if (functions == null || !/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
@@ -74,7 +79,7 @@ export function describeCall(functions, identifier, argumentsText) {
         const expected = known.parameters.length;
         const received = countArguments(argumentsText);
 
-        return expected === received
+        return expected === received || !isReviewed("arguments")
             ? hint("info", describeFunction(known))
             : hint(
                 "warning",
@@ -85,7 +90,7 @@ export function describeCall(functions, identifier, argumentsText) {
             );
     }
 
-    if (name === ENTRY_FUNCTION_NAME) {
+    if (name === ENTRY_FUNCTION_NAME || !isReviewed("identifier")) {
         return null;
     }
 

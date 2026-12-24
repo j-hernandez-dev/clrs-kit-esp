@@ -126,6 +126,8 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - The flow diagram, the complexity report and the requirements window share the same loading and error screens. The error screen says what happened and on which line. A program that already had an error when its flow diagram was opened used to appear as an empty program.
 - A view that cannot be loaded, or that fails, now says so instead of staying blank.
 - The menu to insert a figure in the flow diagram has new icons. Each one has the shape that the figure has in the diagram.
+- When you insert a figure in the flow diagram, a single sentence says where it will go, such as **Se insertará al inicio de Principal, antes de «x = 1»**.
+- The fields to insert a figure or create a function in the flow diagram start empty, with an example as a hint. Every form of the diagram warns about a field only after you leave it, not while you type.
 
 ## [2.2.0] - 2026-12-19
 

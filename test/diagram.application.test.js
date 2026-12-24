@@ -1,3 +1,5 @@
+import { getDiagramEditFields } from "../src/diagram/editing/DiagramEditSchema.js";
+import { createExampleFunctionIntent, createExampleInsertionIntent } from "./support/DiagramExamples.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
@@ -34,16 +36,16 @@ import {
 } from "../frontend/src/editor/DiagramNodeEditorModel.js";
 import {
     createDiagramInsertionDraft,
-    createDiagramInsertionIntent,
     getDiagramInsertionFigures,
-    getDiagramInsertionPlacement,
     selectDiagramInsertionFigure,
-    updateDiagramInsertionDraft
+    updateDiagramInsertionDraft,
+    validateDiagramInsertionDraft
 } from "../frontend/src/editor/DiagramInsertionEditorModel.js";
 import {
     createDiagramFunctionDraft,
     createDiagramFunctionIntent,
-    updateDiagramFunctionDraft
+    updateDiagramFunctionDraft,
+    validateDiagramFunctionDraft
 } from "../frontend/src/editor/DiagramFunctionEditorModel.js";
 import {
     getDiagramEntities
@@ -126,7 +128,7 @@ test("la flecha inicial de un documento vacío permite insertar la primera figur
             documentVersion: 1,
             expectedDocumentVersion: 1,
             intent:
-                createDiagramInsertionIntent(
+                createExampleInsertionIntent(
                     draft
                 )
         });
@@ -1101,28 +1103,10 @@ test("el editor estructural ofrece figuras y valores iniciales según el ámbito
         "assignment"
     );
     assert.deepEqual(
-        getDiagramInsertionPlacement(edge),
-        {
-            branch: "body",
-            branchLabel: "Secuencia del bloque",
-            position: "between",
-            positionLabel:
-                "Entre las instrucciones",
-            relation: "sequence",
-            relationLabel:
-                "Flujo secuencial",
-            index: 1
-        }
-    );
-    assert.deepEqual(
-        initial.placement,
-        getDiagramInsertionPlacement(edge)
-    );
-    assert.deepEqual(
         initial.values,
         {
-            target: "resultado",
-            expression: "valor"
+            target: "",
+            expression: ""
         }
     );
     assert.equal(
@@ -1135,7 +1119,7 @@ test("el editor estructural ofrece figuras y valores iniciales según el ámbito
         "1"
     );
     assert.equal(
-        createDiagramInsertionIntent(
+        createExampleInsertionIntent(
             updated
         ).operation,
         "insert-node"
@@ -1154,6 +1138,21 @@ test("el editor estructural ofrece figuras y valores iniciales según el ámbito
         ),
         false
     );
+});
+
+test("al insertar, todos los campos empiezan vacíos y muestran un ejemplo", () => {
+    const edge = editableEdge("F()\n    x = 1\n    y1 = 2", insertion => insertion.index === 1);
+
+    for (const { figure } of getDiagramInsertionFigures(edge)) {
+        const draft = selectDiagramInsertionFigure(createDiagramInsertionDraft(edge), figure);
+
+        assert.ok(draft.fields.every(({ name, placeholder }) => draft.values[name] === "" && placeholder !== ""), figure);
+        assert.deepEqual(
+            validateDiagramInsertionDraft(draft).missingFields,
+            getDiagramEditFields(figure).filter(({ required }) => required).map(({ name }) => name),
+            `${figure}: lo obligatorio es lo que exige el Host.`
+        );
+    }
 });
 
 test("DiagramSourceEditService inserta las nueve figuras en una conexión segura", () => {
@@ -1194,7 +1193,7 @@ test("DiagramSourceEditService inserta las nueve figuras en una conexión segura
             "for-downto",
             "para i = fin bajahasta inicio\n        escribir i"
         ],
-        ["function-call", "PROCESAR(dato)"]
+        ["function-call", "Procesar(dato)"]
     ];
 
     for (const [figure, expected] of cases) {
@@ -1214,7 +1213,7 @@ test("DiagramSourceEditService inserta las nueve figuras en una conexión segura
             documentVersion: 12,
             expectedDocumentVersion: 12,
             intent:
-                wireEditIntent(createDiagramInsertionIntent(
+                wireEditIntent(createExampleInsertionIntent(
                     draft
                 ), 12)
         });
@@ -1260,7 +1259,7 @@ test("la inserción estructural respeta ramas y rechaza destinos manipulados", (
             "assignment"
         );
     const intent =
-        createDiagramInsertionIntent(draft);
+        createExampleInsertionIntent(draft);
     const service =
         new DiagramSourceEditService();
     const plan = service.plan({
@@ -1345,7 +1344,7 @@ test("la inserción desde flechas conserva límites de sino y ciclos anidados", 
         },
         documentVersion: 13,
         expectedDocumentVersion: 13,
-        intent: createDiagramInsertionIntent(
+        intent: createExampleInsertionIntent(
             selectDiagramInsertionFigure(
                 createDiagramInsertionDraft(
                     elseEdge
@@ -1380,7 +1379,7 @@ test("la inserción desde flechas conserva límites de sino y ciclos anidados", 
         },
         documentVersion: 14,
         expectedDocumentVersion: 14,
-        intent: createDiagramInsertionIntent(
+        intent: createExampleInsertionIntent(
             selectDiagramInsertionFigure(
                 createDiagramInsertionDraft(
                     loopEdge
@@ -1393,11 +1392,6 @@ test("la inserción desde flechas conserva límites de sino y ciclos anidados", 
     assert.match(
         applyPlan(source, loopPlan),
         /    mientras dato < 3\n        escribir resultado\n        dato = dato \+ 1/u
-    );
-    assert.equal(
-        getDiagramInsertionPlacement(elseEdge)
-            .branchLabel,
-        "Rama No"
     );
 });
 
@@ -1430,7 +1424,7 @@ test("la flecha No sin rama crea sino e inserta la figura seleccionada", () => {
         },
         documentVersion: 15,
         expectedDocumentVersion: 15,
-        intent: createDiagramInsertionIntent(
+        intent: createExampleInsertionIntent(
             draft
         )
     });
@@ -1474,7 +1468,7 @@ test("la inserción global conserva el orden alrededor de la llamada Principal s
             documentVersion: 6,
             expectedDocumentVersion: 6,
             intent:
-                createDiagramInsertionIntent(
+                createExampleInsertionIntent(
                     draft
                 )
         });
@@ -1540,7 +1534,7 @@ test("la inserción global admite llamadas a funciones declaradas", () => {
             documentVersion: 7,
             expectedDocumentVersion: 7,
             intent:
-                createDiagramInsertionIntent(
+                createExampleInsertionIntent(
                     draft
                 )
         });
@@ -1617,7 +1611,7 @@ test("la inserción global vacía admite un subproceso antes de las funciones", 
             documentVersion: 8,
             expectedDocumentVersion: 8,
             intent:
-                createDiagramInsertionIntent(
+                createExampleInsertionIntent(
                     draft
                 )
         });
@@ -1947,10 +1941,11 @@ test("el editor de funciones genera una intención estructural para la firma", (
     assert.deepEqual(
         draft.values,
         {
-            identifier: "Funcion",
-            parameters: "parametro"
+            identifier: "",
+            parameters: ""
         }
     );
+    assert.equal(validateDiagramFunctionDraft(draft).valid, false, "El ejemplo no es un dato.");
     assert.deepEqual(
         wireEditIntent(createDiagramFunctionIntent(
             renamed
@@ -1964,7 +1959,7 @@ test("el editor de funciones genera una intención estructural para la firma", (
                 "function-declaration",
             values: {
                 identifier: "CALCULAR",
-                parameters: "parametro"
+                parameters: ""
             }
         }
     );
@@ -2075,9 +2070,7 @@ test("la creación de funciones rechaza duplicados y diagramas parciales", () =>
             documentVersion: 16,
             expectedDocumentVersion: 16,
             intent:
-                createDiagramFunctionIntent(
-                    createDiagramFunctionDraft()
-                )
+                createExampleFunctionIntent()
         }),
         error =>
             error.code ===
@@ -2088,8 +2081,8 @@ test("la creación de funciones rechaza duplicados y diagramas parciales", () =>
 test("la creación de una función sin parámetros produce un retorno válido", () => {
     const draft = updateDiagramFunctionDraft(
         createDiagramFunctionDraft(),
-        "parameters",
-        ""
+        "identifier",
+        "Funcion"
     );
     const plan = new DiagramSourceEditService()
         .plan({

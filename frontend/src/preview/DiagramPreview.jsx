@@ -818,6 +818,7 @@ export default function DiagramPreview({
                     <DiagramInsertionEditor
                         key={selectionSession}
                         outdated={outdated}
+                        diagram={focusedModel}
                         edge={selectedEditableEdge}
                         callableFunctions={
                             callableFunctions

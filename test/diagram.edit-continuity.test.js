@@ -1,3 +1,4 @@
+import { createExampleFunctionIntent, createExampleInsertionIntent } from "./support/DiagramExamples.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,9 +9,8 @@ import {
     createDiagramNodeDeleteIntent, createDiagramNodeEditIntent, createDiagramNodeEditorDraft, updateDiagramNodeEditorDraft
 } from "../frontend/src/editor/DiagramNodeEditorModel.js";
 import {
-    createDiagramInsertionDraft, createDiagramInsertionIntent, selectDiagramInsertionFigure, updateDiagramInsertionDraft
+    createDiagramInsertionDraft, selectDiagramInsertionFigure, updateDiagramInsertionDraft
 } from "../frontend/src/editor/DiagramInsertionEditorModel.js";
-import { createDiagramFunctionDraft, createDiagramFunctionIntent } from "../frontend/src/editor/DiagramFunctionEditorModel.js";
 import { getDiagramEdges, getDiagramNodes } from "../src/api/shared/visualization.js";
 import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
 import { applyPlan } from "./support/DiagramHostHarness.js";
@@ -125,9 +125,9 @@ test("foco: tras editar queda en la figura editada, la nueva o la que ocupa su l
     assert.equal(after(createDiagramNodeEditIntent(updateDiagramNodeEditorDraft(
         createDiagramNodeEditorDraft(declaration), "identifier", "Mostrar")), declaration.identity), "Mostrar(n)");
     assert.ok(after(createDiagramNodeDeleteIntent(declaration), declaration.identity), "Sin la función, otra figura");
-    assert.equal(after(createDiagramFunctionIntent(createDiagramFunctionDraft())), "Funcion(parametro)");
+    assert.equal(after(createExampleFunctionIntent()), "Funcion(parametro)");
     const edge = getDiagramEdges(model).find(item => item.source === byLabel(model, "x = 1").id);
-    assert.equal(after(createDiagramInsertionIntent(updateDiagramInsertionDraft(
+    assert.equal(after(createExampleInsertionIntent(updateDiagramInsertionDraft(
         selectDiagramInsertionFigure(createDiagramInsertionDraft(edge), "write"), "expressions", '"nueva"'))), 'Salida "nueva"');
     assert.equal(findEditFocus(model, null), null);
 });

@@ -1,3 +1,4 @@
+import { createExampleInsertionIntent } from "./support/DiagramExamples.js";
 import assert from "node:assert/strict";
 import {
     readFileSync
@@ -11,7 +12,6 @@ import {
 } from "../frontend/src/editor/DiagramFunctionEditorModel.js";
 import {
     createDiagramInsertionDraft,
-    createDiagramInsertionIntent,
     selectDiagramInsertionFigure
 } from "../frontend/src/editor/DiagramInsertionEditorModel.js";
 import {
@@ -286,7 +286,7 @@ test("recorre actualización, inserción, eliminación y creación de función",
 
     source = applyPlan(
         source,
-        plan(createDiagramInsertionIntent(insertionDraft))
+        plan(createExampleInsertionIntent(insertionDraft))
     );
     version += 1;
 

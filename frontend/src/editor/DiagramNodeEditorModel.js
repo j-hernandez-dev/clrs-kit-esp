@@ -23,10 +23,7 @@ const FIGURE_DEFINITIONS = deepFreeze({
             multiline: true,
             required: false,
             placeholder: "resultado"
-        }],
-        defaults: {
-            expression: "resultado"
-        }
+        }]
     },
     [DIAGRAM_EDITABLE_FIGURES.ASSIGNMENT]: {
         title: "Proceso · asignación",
@@ -44,11 +41,7 @@ const FIGURE_DEFINITIONS = deepFreeze({
                 required: true,
                 placeholder: "valor"
             }
-        ],
-        defaults: {
-            target: "resultado",
-            expression: "valor"
-        }
+        ]
     },
     [DIAGRAM_EDITABLE_FIGURES.READ]: {
         title: "Entrada · leer",
@@ -57,10 +50,7 @@ const FIGURE_DEFINITIONS = deepFreeze({
             label: "Variables",
             required: true,
             placeholder: "dato, opcion"
-        }],
-        defaults: {
-            variables: "dato"
-        }
+        }]
     },
     [DIAGRAM_EDITABLE_FIGURES.WRITE]: {
         title: "Salida · escribir",
@@ -70,10 +60,7 @@ const FIGURE_DEFINITIONS = deepFreeze({
             multiline: true,
             required: true,
             placeholder: "resultado"
-        }],
-        defaults: {
-            expressions: "resultado"
-        }
+        }]
     },
     [DIAGRAM_EDITABLE_FIGURES.IF]: {
         title: "Decisión · si",
@@ -83,10 +70,7 @@ const FIGURE_DEFINITIONS = deepFreeze({
             multiline: true,
             required: true,
             placeholder: "valor == esperado"
-        }],
-        defaults: {
-            condition: "valor == esperado"
-        }
+        }]
     },
     [DIAGRAM_EDITABLE_FIGURES.WHILE]: {
         title: "Decisión en bucle · mientras",
@@ -96,25 +80,15 @@ const FIGURE_DEFINITIONS = deepFreeze({
             multiline: true,
             required: true,
             placeholder: "indice < limite"
-        }],
-        defaults: {
-            condition: "indice < limite"
-        }
+        }]
     },
     [DIAGRAM_EDITABLE_FIGURES.FOR_TO]: {
         title: "Preparación ascendente · para",
-        fields: forFields("Hasta"),
-        defaults: forDefaults()
+        fields: forFields("Hasta", "0", "n - 1")
     },
     [DIAGRAM_EDITABLE_FIGURES.FOR_DOWNTO]: {
         title: "Preparación descendente · para",
-        fields: forFields("Bajahasta"),
-        defaults: {
-            variable: "i",
-            initialValue: "fin",
-            finalValue: "inicio",
-            step: ""
-        }
+        fields: forFields("Bajahasta", "n - 1", "0")
     },
     [DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL]: {
         title: "Subproceso · llamada",
@@ -123,20 +97,16 @@ const FIGURE_DEFINITIONS = deepFreeze({
                 name: "identifier",
                 label: "Identificador",
                 required: true,
-                placeholder: "PROCESAR"
+                placeholder: "Procesar"
             },
             {
                 name: "arguments",
                 label: "Argumentos",
                 multiline: true,
                 required: false,
-                placeholder: "dato, limite"
+                placeholder: "dato"
             }
-        ],
-        defaults: {
-            identifier: "PROCESAR",
-            arguments: "dato"
-        }
+        ]
     },
     [DIAGRAM_STRUCTURAL_FIGURES.FUNCTION_DECLARATION]: {
         title: "Subproceso · función",
@@ -153,11 +123,7 @@ const FIGURE_DEFINITIONS = deepFreeze({
                 required: false,
                 placeholder: "dato, limite"
             }
-        ],
-        defaults: {
-            identifier: ENTRY_FUNCTION_NAME,
-            parameters: ""
-        }
+        ]
     }
 });
 
@@ -173,9 +139,7 @@ export function createDiagramNodeEditorDraft(
 
     for (const field of fields) {
         values[field.name] = String(
-            identity.editor?.[field.name] ??
-            definition.defaults[field.name] ??
-            ""
+            identity.editor?.[field.name] ?? ""
         );
     }
 
@@ -509,7 +473,7 @@ function getFigureDefinition(figure) {
 
 // Como en CLRS (`by`), el paso es opcional y es una magnitud mayor que
 // cero: vacío significa avanzar de 1 en 1.
-function forFields(limitLabel) {
+function forFields(limitLabel, initialExample, limitExample) {
     return [
         {
             name: "variable",
@@ -521,13 +485,13 @@ function forFields(limitLabel) {
             name: "initialValue",
             label: "Inicialización",
             required: true,
-            placeholder: "0"
+            placeholder: initialExample
         },
         {
             name: "finalValue",
             label: limitLabel,
             required: true,
-            placeholder: "n - 1"
+            placeholder: limitExample
         },
         {
             name: "step",
@@ -536,15 +500,6 @@ function forFields(limitLabel) {
             placeholder: "1"
         }
     ];
-}
-
-function forDefaults() {
-    return {
-        variable: "i",
-        initialValue: "0",
-        finalValue: "n - 1",
-        step: ""
-    };
 }
 
 function deepFreeze(value) {

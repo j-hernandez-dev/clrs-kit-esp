@@ -9,7 +9,9 @@ import {
     updateDiagramFunctionDraft,
     validateDiagramFunctionDraft
 } from "../editor/DiagramFunctionEditorModel.js";
+import { useFieldReview } from "../hooks/useFieldReview.js";
 import { useDialogRejectionFocus } from "../hooks/useDialogRejectionFocus.js";
+import DiagramFormFields, { INCOMPLETE_FORM } from "./DiagramFormFields.jsx";
 import DiagramOutdatedNotice from "./DiagramOutdatedNotice.jsx";
 
 export default function DiagramFunctionEditor({
@@ -23,6 +25,7 @@ export default function DiagramFunctionEditor({
     );
     const firstFieldRef = useRef(null);
     const dialogRef = useRef(null);
+    const review = useFieldReview(dialogRef, draft.figure);
     useDialogRejectionFocus(dialogRef, operation);
     const validation =
         validateDiagramFunctionDraft(draft);
@@ -95,71 +98,18 @@ export default function DiagramFunctionEditor({
                 onSubmit={handleSubmit}
             >
                 <div className="diagram-node-editor-fields">
-                    {draft.fields.map(
-                        (field, index) => (
-                            <label
-                                key={field.name}
-                                className="diagram-node-editor-field"
-                            >
-                                <span>
-                                    {field.label}
-                                    {field.required && (
-                                        <span
-                                            className="diagram-node-editor-required"
-                                            aria-hidden="true"
-                                        >
-                                            *
-                                        </span>
-                                    )}
-                                </span>
-                                <input
-                                    ref={
-                                        index === 0
-                                            ? firstFieldRef
-                                            : null
-                                    }
-                                    type="text"
-                                    name={field.name}
-                                    value={
-                                        draft.values[
-                                            field.name
-                                        ]
-                                    }
-                                    placeholder={
-                                        field.placeholder
-                                    }
-                                    required={
-                                        field.required
-                                    }
-                                    spellCheck="false"
-                                    autoComplete="off"
-                                    disabled={pending}
-                                    onChange={event =>
-                                        setDraft(current =>
-                                            updateDiagramFunctionDraft(
-                                                current,
-                                                field.name,
-                                                event.target.value
-                                            )
-                                        )
-                                    }
-                                />
-                            </label>
-                        )
-                    )}
-
+                    <DiagramFormFields
+                        fields={draft.fields}
+                        values={draft.values}
+                        missingFields={validation.missingFields}
+                        review={review}
+                        firstFieldRef={firstFieldRef}
+                        disabled={pending}
+                        onChange={(name, value) => setDraft(current => updateDiagramFunctionDraft(current, name, value))}
+                    />
                 </div>
 
                 {outdated && <DiagramOutdatedNotice />}
-
-                {!validation.valid && (
-                    <p
-                        className="diagram-node-editor-validation"
-                        role="status"
-                    >
-                        Escribe un identificador para el subproceso.
-                    </p>
-                )}
 
                 {pending && (
                     <p
@@ -197,6 +147,7 @@ export default function DiagramFunctionEditor({
                             pending ||
                             !onAccept
                         }
+                        title={validation.valid ? undefined : INCOMPLETE_FORM}
                     >
                         Crear subproceso
                     </button>

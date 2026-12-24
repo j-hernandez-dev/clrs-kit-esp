@@ -606,6 +606,13 @@ test("el formulario avisa si la función no existe o recibe otra cantidad de arg
     assert.match(describe("Nada", "").message, /No hay una función «Nada»/u);
     assert.equal(describeCall(null, "Nada", ""), null, "Sin catálogo no se puede afirmar nada.");
     assert.equal(describe("", ""), null);
+
+    // Mientras se escribe no se avisa; la firma sí se muestra, para saber qué argumentos espera.
+    const writing = (name, values, ...reviewed) => describeCall(CATALOG, name, values, field => reviewed.includes(field));
+    assert.equal(writing("Dob", ""), null);
+    assert.equal(writing("Dob", "", "identifier").kind, "warning");
+    assert.deepEqual(writing("Doble", "", "identifier"), { kind: "info", message: "Doble(x) — lib/util.clrs" });
+    assert.equal(writing("Doble", "", "identifier", "arguments").kind, "warning");
 });
 
 test("los argumentos se cuentan sin confundir cadenas ni llamadas anidadas", () => {

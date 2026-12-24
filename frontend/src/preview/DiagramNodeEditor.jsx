@@ -6,7 +6,7 @@ import {
 } from "react";
 import { ENTRY_FUNCTION_NAME } from "../../../src/api/shared/standard-library.js";
 import { DIAGRAM_EDITABLE_FIGURES } from "../../../src/api/shared/visualization.js";
-import DiagramCallAssistance, { CALL_FUNCTIONS_LIST_ID } from "./DiagramCallAssistance.jsx";
+import DiagramCallAssistance, { CALL_SUGGESTIONS } from "./DiagramCallAssistance.jsx";
 import {
     createDiagramNodeDeleteIntent,
     createDiagramNodeDeletionPreview,
@@ -16,7 +16,9 @@ import {
     validateDiagramNodeEditorDraft
 } from "../editor/DiagramNodeEditorModel.js";
 import { rebaseNodeDraft } from "../editor/DiagramEditContinuity.js";
+import { useFieldReview } from "../hooks/useFieldReview.js";
 import { useDialogRejectionFocus } from "../hooks/useDialogRejectionFocus.js";
+import DiagramFormFields, { INCOMPLETE_FORM } from "./DiagramFormFields.jsx";
 import DiagramOutdatedNotice from "./DiagramOutdatedNotice.jsx";
 
 export default function DiagramNodeEditor({
@@ -51,6 +53,7 @@ export default function DiagramNodeEditor({
         DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL;
     const firstFieldRef = useRef(null);
     const dialogRef = useRef(null);
+    const review = useFieldReview(dialogRef, draft.figure);
     const baseDraftRef = useRef(initialDraft);
     const validation =
         validateDiagramNodeEditorDraft(draft);
@@ -278,122 +281,24 @@ export default function DiagramNodeEditor({
                     onSubmit={handleSubmit}
                 >
                 <div className="diagram-node-editor-fields">
-                    {draft.fields.map(
-                        (field, index) => (
-                            <label
-                                key={field.name}
-                                className="diagram-node-editor-field"
-                            >
-                                <span>
-                                    {field.label}
-                                    {field.required && (
-                                        <span
-                                            className="diagram-node-editor-required"
-                                            aria-hidden="true"
-                                        >
-                                            *
-                                        </span>
-                                    )}
-                                </span>
-
-                                {field.multiline ? (
-                                    <textarea
-                                        ref={
-                                            index === 0
-                                                ? firstFieldRef
-                                                : null
-                                        }
-                                        name={field.name}
-                                        value={
-                                            draft.values[
-                                                field.name
-                                            ]
-                                        }
-                                        placeholder={
-                                            field.placeholder
-                                        }
-                                        rows={3}
-                                        required={
-                                            field.required
-                                        }
-                                        spellCheck="false"
-                                        disabled={
-                                            operationPending
-                                        }
-                                        readOnly={
-                                            draft.readOnly
-                                        }
-                                        aria-readonly={
-                                            draft.readOnly
-                                        }
-                                        onChange={event =>
-                                            setDraft(
-                                                current =>
-                                                    updateDiagramNodeEditorDraft(
-                                                        current,
-                                                        field.name,
-                                                        event.target.value
-                                                    )
-                                            )
-                                        }
-                                    />
-                                ) : (
-                                    <input
-                                        ref={
-                                            index === 0
-                                                ? firstFieldRef
-                                                : null
-                                        }
-                                        type="text"
-                                        name={field.name}
-                                        list={
-                                            isCall && field.name === "identifier"
-                                                ? CALL_FUNCTIONS_LIST_ID
-                                                : undefined
-                                        }
-                                        value={
-                                            draft.values[
-                                                field.name
-                                            ]
-                                        }
-                                        placeholder={
-                                            field.placeholder
-                                        }
-                                        required={
-                                            field.required
-                                        }
-                                        spellCheck="false"
-                                        autoComplete="off"
-                                        disabled={
-                                            operationPending
-                                        }
-                                        readOnly={
-                                            draft.readOnly
-                                        }
-                                        aria-readonly={
-                                            draft.readOnly
-                                        }
-                                        onChange={event =>
-                                            setDraft(
-                                                current =>
-                                                    updateDiagramNodeEditorDraft(
-                                                        current,
-                                                        field.name,
-                                                        event.target.value
-                                                    )
-                                            )
-                                        }
-                                    />
-                                )}
-                            </label>
-                        )
-                    )}
+                    <DiagramFormFields
+                        fields={draft.fields}
+                        values={draft.values}
+                        missingFields={validation.missingFields}
+                        review={review}
+                        firstFieldRef={firstFieldRef}
+                        disabled={operationPending}
+                        readOnly={draft.readOnly}
+                        suggestions={isCall ? CALL_SUGGESTIONS : undefined}
+                        onChange={(name, value) => setDraft(current => updateDiagramNodeEditorDraft(current, name, value))}
+                    />
                 </div>
 
                 {isCall && !draft.readOnly && (
                     <DiagramCallAssistance
                         functions={callableFunctions}
                         values={draft.values}
+                        isReviewed={review.isReviewed}
                     />
                 )}
 
@@ -407,15 +312,6 @@ export default function DiagramNodeEditor({
                 )}
 
                 {outdated && <DiagramOutdatedNotice />}
-
-                {!validation.valid && (
-                    <p
-                        className="diagram-node-editor-validation"
-                        role="status"
-                    >
-                        Completa los campos obligatorios.
-                    </p>
-                )}
 
                 {updateOperation?.pending && (
                     <p
@@ -457,6 +353,8 @@ export default function DiagramNodeEditor({
                         title={
                             draft.readOnly
                                 ? `La llamada implícita a ${ENTRY_FUNCTION_NAME} es de solo lectura`
+                                : !validation.valid
+                                ? INCOMPLETE_FORM
                                 : onAccept
                                 ? "Aplicar cambios"
                                 : "La aplicación se habilitará al conectar la transformación del documento"

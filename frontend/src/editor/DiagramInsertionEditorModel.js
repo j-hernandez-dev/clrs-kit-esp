@@ -97,37 +97,16 @@ export function createDiagramInsertionDraft(
     const selected = choices.find(
         item => item.figure === figure
     ) ?? choices[0];
-    const definition =
-        getDiagramNodeFigureDefinition(
-            selected.figure
-        );
-
     return deepFreeze({
         schemaVersion: 1,
         identityId: identity.id,
         edgeId: identity.modelId,
         relation: identity.relation,
         insertion: identity.insertion,
-        placement:
-            createDiagramInsertionPlacement(
-                identity
-            ),
         choices,
         figure: selected.figure,
-        title: definition.title,
-        fields: definition.fields,
-        values: createDefaultValues(
-            definition
-        )
+        ...describeFields(selected.figure)
     });
-}
-
-export function getDiagramInsertionPlacement(
-    edge
-) {
-    return createDiagramInsertionPlacement(
-        requireEditableEdge(edge)
-    );
 }
 
 export function selectDiagramInsertionFigure(
@@ -144,17 +123,10 @@ export function selectDiagramInsertionFigure(
         );
     }
 
-    const definition =
-        getDiagramNodeFigureDefinition(figure);
-
     return deepFreeze({
         ...draft,
         figure,
-        title: definition.title,
-        fields: definition.fields,
-        values: createDefaultValues(
-            definition
-        )
+        ...describeFields(figure)
     });
 }
 
@@ -245,64 +217,19 @@ function requireEditableEdge(edge) {
     return identity;
 }
 
-function createDefaultValues(definition) {
-    return Object.fromEntries(
-        definition.fields.map(field => [
-            field.name,
-            String(
-                definition.defaults[
-                    field.name
-                ] ?? ""
-            )
-        ])
-    );
-}
+/** Los campos empiezan vacíos; lo que se espera en cada uno lo muestra su ejemplo. */
+function describeFields(figure) {
+    const { title, fields } = getDiagramNodeFigureDefinition(figure);
+    // Un retorno sin expresión sólo tiene sentido al editar uno: lo elimina.
+    const inserted = figure === DIAGRAM_EDITABLE_FIGURES.RETURN
+        ? fields.map(field => ({ ...field, required: true }))
+        : fields;
 
-function createDiagramInsertionPlacement(
-    identity
-) {
-    const insertion = identity.insertion;
-    const branchLabel =
-        insertion.branch === "body" &&
-        /\/body:(?:while|for)$/u.test(
-            insertion.containerId
-        )
-            ? "Cuerpo del ciclo"
-            : ({
-        body: "Secuencia del bloque",
-        then: "Rama Sí",
-        else: "Rama No"
-    })[insertion.branch] ??
-        `Rama ${insertion.branch}`;
-    const positionLabel = ({
-        start: "Antes de la primera instrucción",
-        end: "Después de la última instrucción",
-        between: "Entre las instrucciones"
-    })[insertion.position] ??
-        "Punto estructural validado";
-    const relationLabel = ({
-        sequence: "Flujo secuencial",
-        entry: "Entrada al bloque",
-        exit: "Salida del bloque",
-        branch: "Flujo condicional",
-        "branch-chain": "Alternativa condicional",
-        merge: "Unión de ramas",
-        "loop-entry": "Entrada al ciclo",
-        "loop-back": "Retorno del ciclo",
-        "loop-exit": "Salida del ciclo",
-        flow: "Flujo del programa"
-    })[identity.relation] ??
-        "Flujo del programa";
-
-    return deepFreeze({
-        branch: insertion.branch,
-        branchLabel,
-        position: insertion.position,
-        positionLabel,
-        relation: identity.relation,
-        relationLabel,
-        index: insertion.index
-    });
+    return {
+        title,
+        fields: inserted,
+        values: Object.fromEntries(inserted.map(({ name }) => [name, ""]))
+    };
 }
 
 function choice(

@@ -1,3 +1,4 @@
+import { createExampleInsertionIntent } from "./support/DiagramExamples.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
@@ -11,7 +12,7 @@ import { getDiagramEdges } from "../src/diagram/model/DiagramEditableIdentity.js
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
 import { DiagramModelStore } from "../frontend/src/state/DiagramModelStore.js";
 import { createDiagramNodeEditorDraft, updateDiagramNodeEditorDraft, createDiagramNodeEditIntent } from "../frontend/src/editor/DiagramNodeEditorModel.js";
-import { createDiagramInsertionDraft, createDiagramInsertionIntent } from "../frontend/src/editor/DiagramInsertionEditorModel.js";
+import { createDiagramInsertionDraft } from "../frontend/src/editor/DiagramInsertionEditorModel.js";
 
 function documentSession(sourceCode, { version = 4, origin = { startLine: 1, startColumn: 1 }, wholeDocument = true } = {}) {
     const document = { uri: "file:///programa.clrs", version, getText: () => sourceCode };
@@ -117,7 +118,7 @@ test("la revisión vacía admite insertar desde Inicio a Fin con una identidad r
     const store = new DiagramModelStore();
     const state = store.acceptProjection(decode(hostMessage(capture)));
     const edge = getDiagramEdges(state.model)[0];
-    const intent = createDiagramInsertionIntent(createDiagramInsertionDraft(edge));
+    const intent = createExampleInsertionIntent(createDiagramInsertionDraft(edge));
     const plan = new DiagramSourceEditService().planFromProjection(capture, { intent, expectedDocumentVersion: 4 });
     assert.equal(plan.edits[0].startOffset, 0);
     assert.equal(plan.edits[0].expectedText, "");

@@ -32,8 +32,8 @@ export function createDiagramFunctionDraft() {
         title: "Nueva función",
         fields: FUNCTION_FIELDS,
         values: {
-            identifier: "Funcion",
-            parameters: "parametro"
+            identifier: "",
+            parameters: ""
         }
     });
 }
