@@ -1,4 +1,24 @@
+import { NodeTypes } from "../../ast/core/NodeTypes.js";
+
 // Operaciones puras del grafo de flujo.
+
+/**
+ * Identificador del ámbito de cada función, en el orden del programa. Repetir un
+ * nombre es un error, pero el diagrama se sigue viendo mientras se corrige: cada
+ * declaración necesita el suyo. Un nombre CLRS no puede contener un guion.
+ */
+export function getFunctionScopes(statements) {
+    const scopes = new Map(), counts = new Map();
+    for (const statement of statements ?? []) {
+        if (statement.type !== NodeTypes.FUNCTION_DECLARATION) { continue; }
+        const name = statement.identifier?.name ?? "anonymous";
+        const count = (counts.get(name) ?? 0) + 1;
+        counts.set(name, count);
+        scopes.set(statement, `function_${name}${count > 1 ? `-${count}` : ""}`);
+    }
+    return scopes;
+}
+
 export function sortSubgraphEdges(subgraph) {
     if (!subgraph?.edges) {
         return;
@@ -30,7 +50,7 @@ export function isTerminal(nodeId, diagram) {
         return false;
     }
 
-    const node = diagram.nodes.find(
+    const node = diagram.nodes.findLast(
         item => item.id === nodeId
     );
 

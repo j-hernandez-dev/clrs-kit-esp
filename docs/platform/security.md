@@ -17,27 +17,22 @@ Los dos paneles deshabilitan los URI de comandos y no declaran port mapping.
 Sus recursos locales se limitan a `frontend/dist`. La CSP de denegación por
 defecto se declara antes de los recursos e impide frames, workers, objetos,
 formularios y media. Scripts, hojas de estilo y fuentes se cargan únicamente
-desde el origen de recursos de la vista. Se permiten los atributos de estilo
-que necesitan React, Mermaid y KaTeX, sin permitir scripts inline.
-
-El informe no admite conexiones ni imágenes de red. El diagrama
-permite conexiones al origen de recursos y las imágenes locales `data:` y
-`blob:`. La [guía oficial de webviews](https://code.visualstudio.com/api/extension-guides/webview#security)
+desde el origen de recursos de la vista. Ningún panel admite conexiones,
+imágenes de otro origen, `data:` o `blob:`, ni scripts inline. Sólo el informe
+admite atributos de estilo, que KaTeX necesita para sus fórmulas. La [guía oficial de webviews](https://code.visualstudio.com/api/extension-guides/webview#security)
 describe las medidas de defensa en profundidad del contenedor.
 
-[Mermaid usa nivel `strict`](https://mermaid.js.org/config/schema-docs/config-properties-securitylevel.html).
-Las etiquetas CLRS se entregan como texto, no como directivas o fórmulas
-Mermaid; el SVG se analiza en un template inerte y se filtra antes de entrar al
-DOM. El HTML permitido en etiquetas es únicamente estructural.
+El [diagrama](../visualization/diagram-engine.md#dibujo) crea sus elementos SVG
+uno a uno. El texto del programa sólo llega a `textContent`: nunca forma
+nombres, atributos, estilos ni selectores, y no se interpreta HTML.
 [KaTeX](https://katex.org/docs/options.html) usa `trust: false` fijo, con un
 máximo de 8 192 unidades de texto, 300 expansiones y `maxSize: 24`.
 
 El SVG guardado no hereda la CSP de VS Code. El Host lo analiza como XML
-estricto, limita el tamaño y sólo acepta geometría, texto, estilos de
-presentación y referencias locales de SVG. No admite HTML, enlaces,
-scripts, eventos, imágenes, DTD, instrucciones de procesamiento ni CSS que
-cargue recursos. La captura conserva la geometría previa al zoom y convierte
-las etiquetas HTML a texto SVG autónomo.
+estricto, limita el tamaño y sólo acepta los elementos y atributos que escribe
+el dibujo: geometría, texto, colores y puntas de flecha del propio archivo. No
+admite HTML, hojas ni atributos de estilo, enlaces, scripts, eventos, imágenes,
+DTD ni instrucciones de procesamiento.
 
 El PDF del informe se escribe con un generador propio, sin dependencias ni
 conexiones. [ReportPdf](../../extension/security/ReportPdf.js) comprueba en el

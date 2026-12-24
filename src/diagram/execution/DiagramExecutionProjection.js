@@ -19,6 +19,8 @@ const PASS_THROUGH_NODE_TYPES = new Set([
     "merge"
 ]);
 const IMMUTABLE_INDEXES = new WeakMap();
+// La traza en curso de cada modelo. Se olvida al terminar.
+const SEQUENCES = new WeakMap();
 
 /**
  * Clase de un paso que ocurre en un archivo incluido. No tiene nodo propio en
@@ -90,8 +92,43 @@ export function createDiagramPlaybackTrace(
         };
     }
 
+    // Casi siempre no se está ejecutando nada: no indexar el modelo de cada
+    // revisión para una secuencia vacía.
+    if (trace?.traceId == null && !trace?.steps?.length && trace?.status !== "correct") {
+        return { ...trace, steps: [], lastStepFailed: false, presentationState: null };
+    }
+
+    // Mientras el programa se ejecuta llegan pasos cada pocos milisegundos. La
+    // secuencia de un modelo inmutable continúa donde quedó.
+    const known = SEQUENCES.get(diagram);
+    SEQUENCES.delete(diagram);
+    const sequence = known?.continues(trace) ? known : createSequence(diagram, trace);
+    const result = sequence.advance(trace);
+    if (Object.isFrozen(diagram) && trace?.status === "running" && trace.traceId != null) {
+        SEQUENCES.set(diagram, sequence);
+        // Los pasos se siguen añadiendo a la original.
+        return { ...result, steps: [...result.steps] };
+    }
+
+    return result;
+}
+
+function getLargestFrameId(steps, from) {
+    let largest = 0;
+    for (let i = from; i < steps.length; i += 1) {
+        const id = steps[i]?.flow?.frameId;
+        if (Number.isSafeInteger(id) && id > largest) { largest = id; }
+    }
+    return largest;
+}
+
+/** Secuencia visual de una traza, que puede crecer con cada lote de pasos. */
+function createSequence(diagram, initialTrace) {
     const model = executionIndex(diagram);
-    const rawSteps = trace?.steps ?? [];
+    const { traceId } = initialTrace ?? {};
+    let rawSteps = initialTrace?.steps ?? [];
+    let consumed = 0;
+    let invented = false;
     const visualSteps = [];
     const lastByContextAndScope = new Map();
     const lastByScope = new Map();
@@ -99,21 +136,13 @@ export function createDiagramPlaybackTrace(
     // Último nodo global de cada contexto. Los archivos incluidos se ejecutan
     // antes que este: mientras no haya ninguno, llama el código de otro archivo.
     const globalNodeByContext = new Map();
-    let nextSyntheticFrameId =
-        rawSteps.reduce(
-            (maximum, step) => Math.max(
-                maximum,
-                Number.isSafeInteger(
-                    step?.flow?.frameId
-                )
-                    ? step.flow.frameId
-                    : 0
-            ),
-            0
-        ) + 1;
+    let nextSyntheticFrameId = getLargestFrameId(rawSteps, 0) + 1;
     let activeContextId = 0;
     let lastGlobalNodeId = null;
     let presentationState = null;
+    // Paso que precede a una pausa del depurador. Al continuar, la traza lo
+    // repite para recuperar su estado, no porque vuelva a ejecutarse.
+    let stepBeforePause = null;
 
     const setLastNode = (
         contextId,
@@ -452,9 +481,9 @@ export function createDiagramPlaybackTrace(
     };
 
     const hasExecution =
-        trace?.traceId != null ||
+        traceId != null ||
         rawSteps.length > 0 ||
-        trace?.status === "correct";
+        initialTrace?.status === "correct";
     const globalEntry = findScopeEntryNode(
         model.globalScope
     );
@@ -502,87 +531,236 @@ export function createDiagramPlaybackTrace(
             ? null
             : undefined;
 
-    for (const rawStep of rawSteps) {
-        const flowKind = rawStep?.flow?.kind;
-        const included = isIncludedFileStep(rawStep);
+    /** Pertenece a la misma traza y sólo le añade pasos al final. */
+    function continues(trace) {
+        const steps = trace?.steps ?? [];
+        return trace?.traceId === traceId && trace.status !== "error" && trace.status !== "cancelled" &&
+            steps.length >= consumed && steps[consumed - 1] === rawSteps[consumed - 1] &&
+            // Un marco sin identificador recibió uno que ahora está ocupado.
+            !(invented && getLargestFrameId(steps, consumed) > 0);
+    }
 
-        if (STATE_FLOW_KINDS.has(flowKind)) {
-            const stateNode = included
+    function advance(trace) {
+        rawSteps = trace?.steps ?? [];
+        if (!invented) { nextSyntheticFrameId = Math.max(nextSyntheticFrameId, getLargestFrameId(rawSteps, consumed) + 1); }
+        // Al fallar o interrumpirse, los marcos abiertos se deshacen uno tras otro
+        // sin llegar a su Fin. Esos retornos son siempre los últimos de la traza:
+        // los anteriores pertenecen a funciones que sí terminaron.
+        const unwindingFrom = ["error", "cancelled"].includes(trace?.status)
+            ? rawSteps.findLastIndex(step => step?.flow?.kind !== "return") + 1
+            : rawSteps.length;
+
+        for (; consumed < rawSteps.length; consumed += 1) {
+            const rawIndex = consumed, rawStep = rawSteps[consumed];
+            const flowKind = rawStep?.flow?.kind;
+            const included = isIncludedFileStep(rawStep);
+
+            if (flowKind === "paused") {
+                stepBeforePause = rawSteps[rawIndex - 1] ?? null;
+            } else if (stepBeforePause) {
+                const repeated = !STATE_FLOW_KINDS.has(flowKind) &&
+                    isSameRawStep(stepBeforePause, rawStep);
+                stepBeforePause = null;
+                if (repeated) {
+                    presentationState = null;
+                    continue;
+                }
+            }
+
+            if (STATE_FLOW_KINDS.has(flowKind)) {
+                const stateNode = included
+                    ? null
+                    : findDiagramExecutionNode(
+                        diagram,
+                        rawStep
+                    );
+                const contextId = resolveContextId(
+                    rawStep,
+                    activeContextId,
+                    framesByContext
+                );
+                const callingNodeId = included
+                    ? includedNodeId(resolveActiveFrame(
+                        framesByContext.get(contextId),
+                        rawStep.flow.frameId
+                    ))
+                    : undefined;
+                presentationState = {
+                    flow: { ...rawStep.flow },
+                    nodeId: callingNodeId ?? stateNode?.id ?? null,
+                    contextId,
+                    ...(callingNodeId === undefined
+                        ? {}
+                        : { included: true }),
+                    ...(rawStep.flow.frameId != null
+                        ? {
+                            frameId:
+                                rawStep.flow.frameId
+                        }
+                        : {}),
+                    originIndex:
+                        Number.isInteger(rawStep.index)
+                            ? rawStep.index
+                            : null
+                };
+                continue;
+            }
+
+            presentationState = null;
+
+            if (flowKind === "enter") {
+                const contextId = rawStep.flow.contextId;
+                const scope = model.functionScopes.get(
+                    rawStep.flow.functionName
+                );
+                const entry = findScopeEntryNode(scope);
+                const stack = getContextFrames(
+                    framesByContext,
+                    contextId
+                );
+                const parentFrame = resolveParentFrame(
+                    stack,
+                    rawStep.flow.parentFrameId
+                );
+                const callingNodeId = included
+                    ? findCallingNodeId(contextId, parentFrame)
+                    : undefined;
+                const frame = {
+                    ...(included
+                        ? { included, callingNodeId }
+                        : {}),
+                    id:
+                        rawStep.flow.frameId ??
+                        inventFrameId(),
+                    parentFrameId:
+                        rawStep.flow.parentFrameId ??
+                        parentFrame?.id ??
+                        null,
+                    scopeId: scope?.id ?? null,
+                    functionName:
+                        rawStep.flow.functionName
+                };
+
+                activeContextId = contextId;
+                stack.push(frame);
+                if (included) {
+                    if (callingNodeId !== undefined) {
+                        appendIncludedStep(
+                            rawStep,
+                            contextId,
+                            frame,
+                            callingNodeId
+                        );
+                    }
+                } else if (entry) {
+                    append({
+                        node: entry,
+                        rawStep,
+                        kind: "function-entry",
+                        contextId,
+                        frame,
+                        transitionKind: "inter-scope"
+                    });
+                }
+                continue;
+            }
+
+            // El marco sigue abierto y el paso que falló no describe un retorno.
+            if (rawIndex >= unwindingFrom) { continue; }
+
+            if (flowKind === "return") {
+                const contextId = rawStep.flow.contextId;
+                const scope = model.functionScopes.get(
+                    rawStep.flow.functionName
+                );
+                const stack = getContextFrames(
+                    framesByContext,
+                    contextId
+                );
+                const frame = resolveReturningFrame(
+                    stack,
+                    rawStep.flow.frameId,
+                    scope?.id
+                );
+                const previousId = scope
+                    ? getLastNode(
+                        contextId,
+                        scope,
+                        frame
+                    )
+                    : null;
+                const previous = model.byId.get(
+                    previousId
+                );
+                const terminal = findScopeEndNode(scope);
+
+                if (
+                    terminal &&
+                    previous &&
+                    previous.identity?.role !==
+                        DIAGRAM_NODE_ROLES
+                            .EXPLICIT_RETURN
+                ) {
+                    const path = structuralPath(
+                        previous.id,
+                        terminal.id,
+                        model
+                    );
+
+                    if (
+                        previous.id === terminal.id
+                    ) {
+                        annotateLastStep(rawStep, frame);
+                    } else if (path.length > 0) {
+                        appendPath(
+                            path,
+                            terminal,
+                            rawStep,
+                            contextId,
+                            frame
+                        );
+                    }
+                } else {
+                    annotateLastStep(rawStep, frame);
+                }
+
+                popFunctionFrame(
+                    stack,
+                    frame?.id
+                );
+                activeContextId = contextId;
+                continue;
+            }
+
+            const node = included
                 ? null
                 : findDiagramExecutionNode(
                     diagram,
                     rawStep
                 );
+            if (!node && !included) {
+                continue;
+            }
+            // Sin el nodo que la llama, la llamada automática coincide con la firma
+            // de su función. La entrada real llega después, como otro paso.
+            if (node?.identity?.role === DIAGRAM_NODE_ROLES.FUNCTION_START) {
+                continue;
+            }
+
             const contextId = resolveContextId(
                 rawStep,
                 activeContextId,
                 framesByContext
             );
-            const callingNodeId = included
-                ? includedNodeId(resolveActiveFrame(
-                    framesByContext.get(contextId),
-                    rawStep.flow.frameId
-                ))
-                : undefined;
-            presentationState = {
-                flow: { ...rawStep.flow },
-                nodeId: callingNodeId ?? stateNode?.id ?? null,
-                contextId,
-                ...(callingNodeId === undefined
-                    ? {}
-                    : { included: true }),
-                ...(rawStep.flow.frameId != null
-                    ? {
-                        frameId:
-                            rawStep.flow.frameId
-                    }
-                    : {}),
-                originIndex:
-                    Number.isInteger(rawStep.index)
-                        ? rawStep.index
-                        : null
-            };
-            continue;
-        }
-
-        presentationState = null;
-
-        if (flowKind === "enter") {
-            const contextId = rawStep.flow.contextId;
-            const scope = model.functionScopes.get(
-                rawStep.flow.functionName
-            );
-            const entry = findScopeEntryNode(scope);
-            const stack = getContextFrames(
-                framesByContext,
-                contextId
-            );
-            const parentFrame = resolveParentFrame(
-                stack,
-                rawStep.flow.parentFrameId
-            );
-            const callingNodeId = included
-                ? findCallingNodeId(contextId, parentFrame)
-                : undefined;
-            const frame = {
-                ...(included
-                    ? { included, callingNodeId }
-                    : {}),
-                id:
-                    rawStep.flow.frameId ??
-                    nextSyntheticFrameId++,
-                parentFrameId:
-                    rawStep.flow.parentFrameId ??
-                    parentFrame?.id ??
-                    null,
-                scopeId: scope?.id ?? null,
-                functionName:
-                    rawStep.flow.functionName
-            };
-
             activeContextId = contextId;
-            stack.push(frame);
+            const frame = resolveActiveFrame(
+                framesByContext.get(contextId),
+                rawStep?.flow?.frameId
+            );
+
             if (included) {
+                const callingNodeId = includedNodeId(frame);
+
                 if (callingNodeId !== undefined) {
                     appendIncludedStep(
                         rawStep,
@@ -591,176 +769,90 @@ export function createDiagramPlaybackTrace(
                         callingNodeId
                     );
                 }
-            } else if (entry) {
-                append({
-                    node: entry,
-                    rawStep,
-                    kind: "function-entry",
-                    contextId,
-                    frame,
-                    transitionKind: "inter-scope"
-                });
-            }
-            continue;
-        }
-
-        if (flowKind === "return") {
-            const contextId = rawStep.flow.contextId;
-            const scope = model.functionScopes.get(
-                rawStep.flow.functionName
-            );
-            const stack = getContextFrames(
-                framesByContext,
-                contextId
-            );
-            const frame = resolveReturningFrame(
-                stack,
-                rawStep.flow.frameId,
-                scope?.id
-            );
-            const previousId = scope
-                ? getLastNode(
-                    contextId,
-                    scope,
-                    frame
-                )
-                : null;
-            const previous = model.byId.get(
-                previousId
-            );
-            const terminal = findScopeEndNode(scope);
-
-            if (
-                terminal &&
-                previous &&
-                previous.identity?.role !==
-                    DIAGRAM_NODE_ROLES
-                        .EXPLICIT_RETURN &&
-                !["error", "cancelled"]
-                    .includes(trace?.status)
-            ) {
-                const path = structuralPath(
-                    previous.id,
-                    terminal.id,
-                    model
-                );
-
-                if (
-                    previous.id === terminal.id
-                ) {
-                    annotateLastStep(rawStep, frame);
-                } else if (path.length > 0) {
-                    appendPath(
-                        path,
-                        terminal,
-                        rawStep,
-                        contextId,
-                        frame
-                    );
-                }
-            } else {
-                annotateLastStep(rawStep, frame);
+                continue;
             }
 
-            popFunctionFrame(
-                stack,
-                frame?.id
-            );
-            activeContextId = contextId;
-            continue;
-        }
-
-        const node = included
-            ? null
-            : findDiagramExecutionNode(
-                diagram,
-                rawStep
-            );
-        if (!node && !included) {
-            continue;
-        }
-
-        const contextId = resolveContextId(
-            rawStep,
-            activeContextId,
-            framesByContext
-        );
-        activeContextId = contextId;
-        const frame = resolveActiveFrame(
-            framesByContext.get(contextId),
-            rawStep?.flow?.frameId
-        );
-
-        if (included) {
-            const callingNodeId = includedNodeId(frame);
-
-            if (callingNodeId !== undefined) {
-                appendIncludedStep(
-                    rawStep,
-                    contextId,
-                    frame,
-                    callingNodeId
-                );
-            }
-            continue;
-        }
-
-        const visualStep = appendObservedNode(
-            node,
-            rawStep,
-            contextId,
-            frame
-        );
-
-        if (!frame && visualStep) {
-            globalNodeByContext.set(
+            const visualStep = appendObservedNode(
+                node,
+                rawStep,
                 contextId,
-                visualStep.presentation.nodeId
+                frame
             );
-        }
-    }
 
-    if (
-        trace?.status === "correct" &&
-        trace?.truncated !== true
-    ) {
-        const globalEnd = findScopeEndNode(
-            model.globalScope
-        );
-        const previousId =
-            lastGlobalNodeId ??
-            globalEntry?.id ??
-            null;
+            if (!frame && visualStep) {
+                globalNodeByContext.set(
+                    contextId,
+                    visualStep.presentation.nodeId
+                );
+            }
+        }
 
         if (
-            globalEnd &&
-            previousId &&
-            previousId !== globalEnd.id
+            trace?.status === "correct" &&
+            trace?.truncated !== true
         ) {
-            const path = structuralPath(
-                previousId,
-                globalEnd.id,
-                model
+            const globalEnd = findScopeEndNode(
+                model.globalScope
             );
-            if (path.length > 0) {
-                appendPath(
-                    path,
-                    globalEnd,
-                    null,
-                    0
+            const previousId =
+                lastGlobalNodeId ??
+                globalEntry?.id ??
+                null;
+
+            if (
+                globalEnd &&
+                previousId &&
+                previousId !== globalEnd.id
+            ) {
+                const path = structuralPath(
+                    previousId,
+                    globalEnd.id,
+                    model
                 );
+                if (path.length > 0) {
+                    appendPath(
+                        path,
+                        globalEnd,
+                        null,
+                        0
+                    );
+                }
             }
         }
+
+        return conclude(trace);
     }
 
-    return {
-        ...trace,
-        steps: visualSteps,
-        presentationState:
-            trace?.status === "running"
-                ? presentationState
-                : null
-    };
+    function inventFrameId() {
+        invented = true;
+        return nextSyntheticFrameId++;
+    }
+
+    function conclude(trace) {
+        const lastFrameId = visualSteps.at(-1)?.presentation.frameId;
+
+        return {
+            ...trace,
+            steps: visualSteps,
+            // Con el diagrama filtrado, el último paso visible puede ser de una
+            // función que terminó bien antes de que otra fallara.
+            lastStepFailed:
+                trace?.status === "error" &&
+                visualSteps.length > 0 &&
+                (
+                    lastFrameId == null ||
+                    [...framesByContext.values()].some(stack =>
+                        stack.some(frame => frame.id === lastFrameId)
+                    )
+                ),
+            presentationState:
+                trace?.status === "running"
+                    ? presentationState
+                    : null
+        };
+    }
+
+    return { continues, advance };
 }
 
 /**
@@ -774,7 +866,7 @@ export function projectDiagramExecutionEdges(
     lastIndex,
     presentationState = null
 ) {
-    const topology = diagram == null ? null : executionIndex(diagram);
+    const topology = diagram == null || (!steps.length && !presentationState) ? null : executionIndex(diagram);
     const edgeById = topology?.edgeById ?? new Map();
     const visited = new Set();
     const visitedNodeIds = new Set();
@@ -864,6 +956,42 @@ export function projectDiagramExecutionEdges(
                 ? null
                 : activeNode?.id ?? null
     };
+}
+
+/**
+ * El mismo paso en otra vista de la misma traza, por ejemplo al aislar una
+ * función. Si esa vista no lo contiene, el último que muestra hasta ese momento;
+ * -1 si todavía no muestra ninguno.
+ */
+export function relocateDiagramPlaybackStep(previousSteps, nextSteps, index) {
+    const step = previousSteps[index];
+    if (!step) { return -1; }
+    const times = getRawTimes(nextSteps);
+    const time = getRawTimes(previousSteps)[index];
+    const same = nextSteps.findIndex((candidate, i) => times[i] === time &&
+        candidate.presentation?.nodeId === step.presentation?.nodeId &&
+        candidate.presentation?.kind === step.presentation?.kind);
+    return same >= 0 ? same : times.findLastIndex(value => value <= time);
+}
+
+// Los pasos que agrega el modelo no tienen evento propio: suceden justo antes
+// del que los hizo alcanzables, o al final de todo.
+function getRawTimes(steps) {
+    const times = [];
+    let next = Infinity;
+    for (let i = steps.length - 1; i >= 0; i--) {
+        const { kind, originIndex } = steps[i].presentation ?? {};
+        if (originIndex != null) { next = originIndex; }
+        times[i] = kind === "entry" ? -1 : originIndex ?? next - 0.5;
+    }
+    return times;
+}
+
+function isSameRawStep(first, second) {
+    return first?.flow?.kind === second?.flow?.kind &&
+        first?.flow?.frameId === second?.flow?.frameId &&
+        first?.flow?.contextId === second?.flow?.contextId &&
+        JSON.stringify(first?.location) === JSON.stringify(second?.location);
 }
 
 function isIncludedFileStep(step) {

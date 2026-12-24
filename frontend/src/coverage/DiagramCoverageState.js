@@ -1,7 +1,3 @@
-import {
-    localizeSourceLocation
-} from "../../../src/api/shared/visualization.js";
-
 const COVERAGE_KINDS = new Set([
     "statement",
     "branch",
@@ -10,13 +6,10 @@ const COVERAGE_KINDS = new Set([
 ]);
 
 /**
- * Reduce el mensaje del Host a datos seguros para la vista y transforma las
- * ubicaciones absolutas al origen del fragmento que representa el diagrama.
+ * Reduce el mensaje del Host a datos seguros para la vista. Las ubicaciones
+ * son del archivo, igual que las de las figuras, también en un fragmento.
  */
-export function createDiagramCoverageState(
-    source,
-    sourceOrigin = null
-) {
+export function createDiagramCoverageState(source) {
     if (
         source == null ||
         typeof source !== "object"
@@ -26,10 +19,7 @@ export function createDiagramCoverageState(
 
     const points = Array.isArray(source.points)
         ? source.points
-            .map(point => normalizePoint(
-                point,
-                sourceOrigin
-            ))
+            .map(normalizePoint)
             .filter(Boolean)
         : [];
 
@@ -55,7 +45,7 @@ export function createDiagramCoverageState(
     });
 }
 
-function normalizePoint(point, sourceOrigin) {
+function normalizePoint(point) {
     if (
         point == null ||
         typeof point !== "object" ||
@@ -64,12 +54,7 @@ function normalizePoint(point, sourceOrigin) {
         return null;
     }
 
-    const location = localizeSourceLocation(
-        point.location,
-        sourceOrigin
-    );
-
-    if (location == null) {
+    if (nonNegativeInteger(point.location?.startLine) == null) {
         return null;
     }
 
@@ -80,7 +65,7 @@ function normalizePoint(point, sourceOrigin) {
             typeof point.name === "string"
                 ? point.name
                 : null,
-        location: Object.freeze(location),
+        location: Object.freeze({ ...point.location }),
         hitCount:
             nonNegativeInteger(
                 point.hitCount

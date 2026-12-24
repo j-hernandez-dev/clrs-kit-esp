@@ -19,10 +19,10 @@ export const DIAGRAM_EDGE_RELATIONS =
     });
 
 /**
- * Roles semánticos que no dependen de la etiqueta visible ni de la forma
- * Mermaid. Viven dentro de la identidad no enumerable del nodo para que el
- * modelo de control pueda distinguir terminales y controles sintéticos sin
- * alterar su serialización histórica.
+ * Roles semánticos que no dependen de la etiqueta visible ni de la figura.
+ * Viven dentro de la identidad no enumerable del nodo para que el modelo de
+ * control pueda distinguir terminales y controles sintéticos sin alterar su
+ * serialización.
  */
 export const DIAGRAM_NODE_ROLES =
     Object.freeze({
@@ -36,9 +36,9 @@ export const DIAGRAM_NODE_ROLES =
     });
 
 /**
- * Agrega una identidad inmutable sin alterar la forma serializable histórica
- * del modelo Mermaid. La identidad vive en memoria y constituye el contrato
- * para las interacciones de edición posteriores.
+ * Agrega una identidad inmutable sin alterar la forma serializable del modelo.
+ * La identidad vive en memoria y constituye el contrato para las interacciones
+ * de edición posteriores.
  */
 export function attachDiagramIdentity(
     entity,

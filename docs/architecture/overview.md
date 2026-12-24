@@ -11,21 +11,15 @@ CLRS Kit Español contiene cuatro sistemas principales que comparten el modelo d
 | Herramientas visuales | Diagrama e informe de complejidad. | Host en `extension/`; presentación en `frontend/` |
 | Pruebas CLRS | Modelo declarativo, descubrimiento, ejecución determinista, resultados nativos y depuración de casos. | Dominio en `src/testing/`; Testing API en `extension/testing/` |
 
-```mermaid
-flowchart LR
-    DOC["Documento .clrs"] --> HOST["Extension Host"]
-    HOST --> FRONTEND["Frontend del lenguaje"]
-    FRONTEND --> AST["AST validado"]
-    AST --> SEM["Semántica"]
-    AST --> JS["Transpilación JavaScript"]
-    AST --> TESTS["Pruebas deterministas"]
-    AST --> COST["Análisis de complejidad"]
-    AST --> FLOW["Modelo de diagrama"]
-    SEM --> EDITOR["Proveedores nativos de VS Code"]
-    JS --> RUNTIME["Runtime Node.js instrumentado"]
-    COST --> REPORT["Webview de informe"]
-    FLOW --> DIAGRAM["Webview de diagrama"]
-    TESTS --> TESTVIEW["Testing API de VS Code"]
+```text
+Documento .clrs → Extension Host → Frontend del lenguaje → AST validado
+                                                               │
+   ┌───────────────────────────────────────────────────────────┘
+   ├─ Semántica ───────────────── Proveedores nativos de VS Code
+   ├─ Transpilación JavaScript ── Runtime Node.js instrumentado
+   ├─ Pruebas deterministas ───── Testing API de VS Code
+   ├─ Análisis de complejidad ─── Webview de informe
+   └─ Modelo de diagrama ──────── Webview de diagrama
 ```
 
 ### Principios estructurales
@@ -109,8 +103,8 @@ clrs-kit-esp-gpt/
 
 | Carpeta | Responsabilidad |
 |---|---|
-| `builders/`, `visitor/` | Construcción del modelo Mermaid desde el AST. |
-| `renderer/`, `themes/` | Render SVG, temas, estilizado y exportación. |
+| `scene/`, `layout/` | Escena del diagrama, medidas, figuras, puertos y distribución. |
+| `renderer/`, `themes/`, `presentation/` | Dibujo SVG, exportación, temas y estados visuales. |
 | `navigation/`, `interaction/`, `execution/` | Zoom, minimapa, selección y reproducción de trazas. |
 | `report/` | Informe de complejidad con KaTeX y grafo de llamadas. |
 | `extension/` | Bridge del diagrama con el Extension Host. |

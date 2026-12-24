@@ -125,3 +125,15 @@ export function createDiagramScene(model, {
         groups: Object.freeze(groups)
     });
 }
+
+/**
+ * Todo lo que puede cambiar el dibujo de un modelo. Dos revisiones con la misma
+ * descripción se ven igual aunque sus instrucciones estén en otras líneas.
+ */
+export function describeDiagramDrawing(model) {
+    const describe = ({ id, title, nodes, edges }) => [id, title,
+        nodes.map(({ id, type, label, synthetic, reference, identity }) =>
+            [id, type, label, synthetic === true, reference, { ...identity, source: undefined }]),
+        edges.map(({ source, target, label, identity }) => [source, target, label, identity])];
+    return model ? JSON.stringify([describe(model), model.subgraphs.map(describe)]) : "";
+}

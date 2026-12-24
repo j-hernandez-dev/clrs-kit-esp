@@ -55,8 +55,10 @@ export class DiagramContext {
         };
     }
 
+    /** Una llamada lleva a la primera declaración; las repetidas son un error. */
     registerFunction(name, value) {
-        this.functions.set(name, value);
+        const known = this.functions.get(name);
+        if (!known || known.subgraphId === value.subgraphId) { this.functions.set(name, value); }
     }
 
     getFunction(name) {
@@ -220,7 +222,9 @@ export class DiagramContext {
         label = null,
         options = {}
     ) {
-        const sourceNode = diagram.nodes.find(
+        // Casi siempre es de las últimas figuras: buscarla desde el principio
+        // haría cuadrático el modelo de una función larga.
+        const sourceNode = diagram.nodes.findLast(
             node => node.id === source
         );
         const relation =
@@ -540,12 +544,12 @@ export class DiagramContext {
                         (
                             Boolean(result.exit) &&
                             !TERMINAL_ROLES.has(
-                                diagram.nodes.find(
+                                diagram.nodes.findLast(
                                     node =>
                                         node.id === result.exit
                                 )?.identity?.role
                             ) &&
-                            diagram.nodes.find(
+                            diagram.nodes.findLast(
                                 node =>
                                     node.id === result.exit
                             )?.type !== "return"

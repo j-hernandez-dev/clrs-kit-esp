@@ -34,15 +34,19 @@ export class DiagramModelStore {
         this.listeners = new Set();
         this.lastValidModel =
             this.defaultDiagramFactory();
+        this.nextBindingId = null;
         this.state = this.createState({
             status:
                 DiagramModelStatus.IDLE,
+            bindingId: null,
             version: null,
             wholeDocument: true,
             semanticDiagnostics: [],
             sourceCode: "",
             sourceOrigin: null,
-            model: this.lastValidModel,
+            // Hasta que responda el Host no hay nada que enseñar: un programa
+            // vacío parecería el suyo.
+            model: null,
             ast: null,
             errors: []
         });
@@ -65,30 +69,34 @@ export class DiagramModelStore {
             previous.wholeDocument === wholeDocument && sameOrigin(previous.sourceOrigin, sourceOrigin)) {
             // Con el mismo texto, un archivo incluido puede cambiar los errores.
             if (!sameDiagnostics(previous, projection)) {
-                this.updateState({ ...previous, errors: projection.errors, semanticDiagnostics: projection.semanticDiagnostics });
+                this.updateState({ ...previous, errors: projection.errors, semanticDiagnostics: projection.semanticDiagnostics,
+                    drift: projection.drift ?? null });
             }
             return this.state;
         }
         this.lastValidModel = projection.model == null ? this.lastValidModel : restoreDiagramModel(projection.model);
         this.updateState({ fromHost: true, status: projection.status, version: documentVersion, wholeDocument, sourceOrigin,
-            model: this.lastValidModel, errors: projection.errors, semanticDiagnostics: projection.semanticDiagnostics });
+            bindingId: this.nextBindingId, drift: projection.drift ?? null, model: this.lastValidModel, errors: projection.errors, semanticDiagnostics: projection.semanticDiagnostics });
         return this.state;
     }
 
     /**
      * El panel pasa a otro documento. El dibujo actual queda hasta que llegue
-     * el nuevo, pero ya no sirve de respaldo si ese documento tiene errores.
+     * el nuevo, con su enlace: ni se vuelve a dibujar como si fuera del nuevo,
+     * ni sirve de respaldo si ese documento tiene errores.
      */
-    startDocument() {
+    startDocument(bindingId = null) {
+        this.nextBindingId = bindingId;
         this.lastValidModel = this.defaultDiagramFactory();
-        this.updateState({ ...this.state, fromHost: false, version: null, errors: [], semanticDiagnostics: [] });
+        this.updateState({ ...this.state, fromHost: false, status: DiagramModelStatus.LOADING, version: null, drift: null,
+            errors: [], semanticDiagnostics: [] });
         return this.state;
     }
 
     rejectProjection({ documentVersion, error }) {
         if (isOlderRevision(this.state.version, documentVersion)) { return this.state; }
         this.updateState({ fromHost: false, status: DiagramModelStatus.ERROR, version: documentVersion,
-            wholeDocument: false, sourceOrigin: null, model: this.lastValidModel, semanticDiagnostics: [],
+            bindingId: this.nextBindingId, wholeDocument: false, sourceOrigin: null, model: this.lastValidModel, semanticDiagnostics: [],
             errors: [{ code: "CLRS_DIAGRAM_SOURCE_UNAVAILABLE", message: error }] });
         return this.state;
     }

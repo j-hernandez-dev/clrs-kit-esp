@@ -380,6 +380,64 @@ test("un cambio en un archivo incluido actualiza el diagrama del documento", asy
 
 // Adaptador de VS Code ----------------------------------------------------------------------
 
+test("en un archivo grande se dibuja al dejar de escribir, no con cada tecla", async () => {
+    const services = createServices({});
+    const small = "a = 1\n", large = "a = 1\n".repeat(6000);
+    const session = createSession("C:/p/main.clrs", small);
+    const listeners = [];
+    const { scheduled, posted, controller, send, last } = createController(session, services, { host: {
+        onDocumentChange(document, listener) { listeners.push(listener); return { dispose() {} }; }
+    } });
+    const models = () => posted.filter(({ type }) => type === "diagram-model").map(({ documentVersion }) => documentVersion);
+    const type = text => {
+        session.edit(text);
+        listeners.at(-1)();
+    };
+    const waiting = () => scheduled.filter(({ disposed, done, delay }) => delay === 200 && !disposed && !done);
+    const settle = () => { for (const entry of waiting()) { entry.done = true; entry.callback(); } };
+    type("a = 2\n");
+    assert.equal(models().at(-1), session.version, "Un archivo corto se actualiza al momento");
+    const before = models().length;
+    for (let i = 0; i < 5; i++) { type(large + `b = ${i}\n`); }
+    assert.equal(models().length, before);
+    assert.equal(waiting().length, 1, "Cada tecla reinicia la espera");
+    settle();
+    assert.deepEqual(models().slice(before), [session.version]);
+    // Quien pide un archivo de la revisión actual no debe esperar.
+    type(large + "c = 1\n");
+    assert.notEqual(models().at(-1), session.version);
+    await send({ type: "request-export-svg", documentVersion: session.version });
+    assert.equal(models().at(-1), session.version);
+    assert.equal(last("export-svg").documentVersion, session.version);
+    assert.equal(waiting().length, 0);
+    // Al cerrar no queda nada por enviar.
+    type(large);
+    controller.dispose();
+    assert.equal(waiting().length, 0);
+});
+
+test("un programa que no se puede dibujar o exportar entero dice qué hacer", async () => {
+    const services = createServices({});
+    async function open(name, text) {
+        const host = createController(createSession(`C:/p/${name}.clrs`, text), services);
+        await host.send({ type: "webview-ready" });
+        return host;
+    }
+    // Demasiadas figuras para un solo mensaje, y demasiado texto.
+    const many = await open("muchas", "a = 1\n".repeat(20_000));
+    assert.match(many.last("source-unavailable").error, /demasiadas figuras.*`incluir`.*selecciona una parte/u);
+    assert.equal(many.last("diagram-model"), undefined);
+    const long = await open("largo", `a = "${"x".repeat(600 * 1024)}"`);
+    assert.match(long.last("source-unavailable").error, /demasiado grande para dibujarlo.*`incluir`/u);
+    const other = await open("corto", "a = 1");
+    for (const [reason, expected] of [["too-large", /demasiado grande.*«Flujo visible»/u], [undefined, /No hay un diagrama renderizado/u]]) {
+        await other.controller.exportSvg();
+        const { requestId, documentVersion } = other.last("export-svg");
+        await other.send({ type: "svg-error", requestId, documentVersion, ...(reason && { reason }) });
+        assert.match(other.failures.at(-1).message, expected);
+    }
+});
+
 test("el explorador empieza en el proyecto, filtra .clrs y el archivo se abre junto al código", async () => {
     const dialogs = [];
     const shown = [];

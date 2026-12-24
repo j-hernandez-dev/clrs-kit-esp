@@ -8,6 +8,7 @@ import { createDiagramLabelMeasurer } from "../frontend/src/scene/DiagramLabelMe
 import { createDiagramRenderSession } from "../frontend/src/renderer/DiagramRenderJob.js";
 import { observeDiagramAppearance } from "../frontend/src/renderer/DiagramTypography.js";
 import { diagramPerformanceCorpus } from "./fixtures/diagram-performance-corpus.v1.js";
+import { createDiagramView } from "./support/DiagramViewDouble.js";
 
 const font = { fontFamily: "monospace", fontWeight: "400", fontSize: 14, lineHeight: 21 };
 const mono = text => ({ width: text.length * 8, fontBoundingBoxAscent: 12, fontBoundingBoxDescent: 4 });
@@ -152,16 +153,6 @@ function panel() {
     return state;
 }
 
-function view() {
-    return {
-        svgElement: {}, findNode() {}, findEdge() {}, exportSvg() {}, dispose() {},
-        viewport: {
-            getSnapshot() {}, subscribe() {}, panToPoint() {}, setLeftInset() {},
-            fitAll() {}, centerNode() {}, focusNode() {}
-        }
-    };
-}
-
 test("la medición es opcional, espera las fuentes y no trabaja para una revisión cancelada", async () => {
     const state = panel();
     const pending = Promise.withResolvers();
@@ -172,11 +163,8 @@ test("la medición es opcional, espera las fuentes y no trabaja para una revisi�
             if (documentVersion === 1) {
                 cancelled = await Promise.all([resolveLayout(), resolvePorts(), measureFigures(), measureLabels()]);
             }
-            return view();
+            return createDiagramView();
         }
-    }, {
-        layout() { assert.fail("No se debe solicitar distribución si se cancela la medición."); },
-        dispose() {}
     });
     const options = { container: state.container, model: createDefaultDiagram() };
     const first = session.start({ ...options, documentVersion: 1 });
@@ -190,27 +178,29 @@ test("la medición es opcional, espera las fuentes y no trabaja para una revisi�
 
 test("se comparte sólo la medida vigente, no la de otra fuente, carga o documento", async () => {
     const state = panel();
-    const session = createDiagramRenderSession({
-        async render({ measureLabels, measureFigures, resolvePorts, scene }) {
-            const connections = resolvePorts();
-            assert.equal(resolvePorts(), connections);
-            const figures = measureFigures();
-            assert.equal(measureFigures(), figures);
-            const promise = measureLabels();
-            assert.equal(measureLabels(), promise);
-            const table = await promise;
-            const [start] = scene.groups[0].nodes;
-            assert.equal(table.byId[start.label.id].lines[0].text, "Inicio");
-            const terminal = (await figures).byId[start.id];
-            assert.equal(terminal.labelBox.width, table.byId[start.label.id].width);
-            assert.equal(terminal.shape, "terminal");
-            const ports = await connections;
-            const port = ports.byId[ports.byNodeId[start.id][0]];
-            assert.equal(port.end, "source");
-            assert.equal(port.y, terminal.height);
-            return view();
-        }
-    });
+    async function measure({ measureLabels, measureFigures, resolvePorts, scene }) {
+        const connections = resolvePorts();
+        assert.equal(resolvePorts(), connections);
+        const figures = measureFigures();
+        assert.equal(measureFigures(), figures);
+        const promise = measureLabels();
+        assert.equal(measureLabels(), promise);
+        const table = await promise;
+        const [start] = scene.groups[0].nodes;
+        assert.equal(table.byId[start.label.id].lines[0].text, "Inicio");
+        const terminal = (await figures).byId[start.id];
+        assert.equal(terminal.labelBox.width, table.byId[start.label.id].width);
+        assert.equal(terminal.shape, "terminal");
+        const ports = await connections;
+        const port = ports.byId[ports.byNodeId[start.id][0]];
+        assert.equal(port.end, "source");
+        assert.equal(port.y, terminal.height);
+        return () => {};
+    }
+    const session = createDiagramRenderSession({ async render(request) {
+        await measure(request);
+        return createDiagramView({ prepare: measure });
+    } });
     const start = panel => session.start({ model: createDefaultDiagram(), container: panel.container }).ready;
     await start(state);
     await start(state);
@@ -227,29 +217,31 @@ test("se comparte sólo la medida vigente, no la de otra fuente, carga o documen
     session.dispose();
 });
 
-test("los temas fijos responden a la fuente; el adaptativo también responde al color", () => {
-    for (const trackColors of [true, false]) {
-        const state = panel();
-        let revisions = 0;
-        const dispose = observeDiagramAppearance(state.container, trackColors, () => revisions++);
-        assert.equal(state.observers, 2);
+test("un cambio de color sólo repinta; uno de fuente también exige medir de nuevo", () => {
+    const state = panel();
+    const seen = { colors: 0, font: 0 };
+    const dispose = observeDiagramAppearance(state.container, {
+        onColors: () => { seen.colors++; }, onFont: () => { seen.font++; }
+    });
+    assert.equal(state.observers, 2);
+    state.notify();
+    assert.deepEqual(seen, { colors: 1, font: 0 });
+    for (const [key, value] of Object.entries({
+        fontFamily: "sans-serif", fontSize: "22px", fontWeight: "700", lineHeight: "33px"
+    })) {
+        state.style[key] = value;
         state.notify();
-        const initial = Number(trackColors);
-        assert.equal(revisions, initial);
-        for (const [key, value] of Object.entries({
-            fontFamily: "sans-serif", fontSize: "22px", fontWeight: "700", lineHeight: "33px"
-        })) {
-            state.style[key] = value;
-            state.notify();
-        }
-        state.fonts.dispatchEvent(new Event("loadingdone"));
-        state.fonts.dispatchEvent(new Event("loadingerror"));
-        assert.equal(revisions, initial + 6);
-        dispose();
-        state.fonts.dispatchEvent(new Event("loadingdone"));
-        assert.equal(revisions, initial + 6);
-        assert.equal(state.observers, 0);
     }
+    assert.deepEqual(seen, { colors: 5, font: 4 });
+    state.notify();
+    assert.deepEqual(seen, { colors: 6, font: 4 });
+    state.fonts.dispatchEvent(new Event("loadingdone"));
+    state.fonts.dispatchEvent(new Event("loadingerror"));
+    assert.deepEqual(seen, { colors: 6, font: 6 });
+    dispose();
+    state.fonts.dispatchEvent(new Event("loadingdone"));
+    assert.equal(seen.font, 6);
+    assert.equal(state.observers, 0);
 });
 
 test("las dimensiones inválidas no pasan a la geometría", () => {

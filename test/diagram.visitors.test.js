@@ -417,7 +417,7 @@ test("un retorno corta secuencias y retornos de ciclo aunque el AST conserve sen
     );
 });
 
-test("expone roles estructurales de inicios y finales sin serializarlos en Mermaid", () => {
+test("expone roles estructurales de inicios y finales sin serializarlos", () => {
     const diagram = new DiagramVisitor().build(
         parseSource([
             "AUX()",

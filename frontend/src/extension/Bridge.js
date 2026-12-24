@@ -1,7 +1,9 @@
 import {
     requirePort
 } from "../../../src/api/shared/application.js";
-import { createVisualizationMessage, decodeVisualizationMessage, WebviewDirection, WebviewMode } from "../../../src/api/shared/webview.js";
+import {
+    createVisualizationMessage, decodeVisualizationMessage, MAX_DIAGRAM_SVG_UNITS, WebviewDirection, WebviewMode
+} from "../../../src/api/shared/webview.js";
 import { isWebviewHostEvent } from "./WebviewHostEvents.js";
 
 /**
@@ -256,6 +258,9 @@ export class WebviewBridge {
     }
 
     finishSvgExport({ requestId, documentVersion }, svg) {
+        if (svg?.length > MAX_DIAGRAM_SVG_UNITS) {
+            return this.post({ type: "svg-error", requestId, documentVersion, reason: "too-large" });
+        }
         return this.post(svg == null ? { type: "svg-error", requestId, documentVersion }
             : { type: "svg", requestId, documentVersion, svg });
     }

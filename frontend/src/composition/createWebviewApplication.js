@@ -45,7 +45,7 @@ export function createWebviewApplication(
             defaultDiagramFactory
         });
     // El visor de producción inyecta el motor. El modelo también se usa sin DOM.
-    const rendering = options.renderer ? createDiagramRenderSession(options.renderer, options.layoutEngine) : null;
+    const rendering = options.renderer ? createDiagramRenderSession(options.renderer) : null;
     const bridge =
         options.bridge ??
         new WebviewBridge({

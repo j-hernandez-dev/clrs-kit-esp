@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 
 import {
     ALL_DIAGRAM_SCOPE,
@@ -15,9 +14,11 @@ import {
 } from "../frontend/src/navigation/DiagramViewport.js";
 import {
     calculateMinimapGeometry,
-    minimapPointToDiagram,
-    prepareMinimapSvgClone
+    createDiagramMinimap,
+    minimapPointToDiagram
 } from "../frontend/src/navigation/DiagramMinimap.js";
+import { presentDiagramStates } from "../frontend/src/presentation/DiagramStatePresenter.js";
+import { createDiagramView } from "./support/DiagramViewDouble.js";
 
 const diagram = {
     nodes: [
@@ -146,102 +147,207 @@ test("busca nodos sin distinguir mayúsculas ni diacríticos y recorre circularm
     );
 });
 
-test("el controlador centraliza ajuste, enfoque y limpieza del pan-zoom", () => {
-    const panZoom = new FakePanZoom();
-    const controller =
-        new DiagramViewportController(
-            panZoom,
-            {}
-        );
-    const snapshots = [];
-    const unsubscribe =
-        controller.subscribe(snapshot =>
-            snapshots.push(snapshot)
-        );
+const EMPTY_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
+const box = (x, y, width, height) => ({ x, y, width, height });
 
+function viewer({ realZoom = 2, insets = {}, svg = {}, boxes = [], ...rest } = {}) {
+    const panZoom = Object.assign(new FakePanZoom(), rest);
+    panZoom.realZoom = realZoom;
+    panZoom.zoomLevel = realZoom / panZoom.fitted;
+    const controller = new DiagramViewportController(panZoom, svg, () => boxes);
+    controller.setInsets(() => ({ ...EMPTY_INSETS, ...insets }));
+    // Dónde queda en pantalla un punto del diagrama.
+    const screen = (x, y) => ({ x: panZoom.panValue.x + x * panZoom.realZoom, y: panZoom.panValue.y + y * panZoom.realZoom });
+    return { panZoom, controller, screen };
+}
+const close = (actual, expected) => {
+    for (const key of Object.keys(expected)) { assert.ok(Math.abs(actual[key] - expected[key]) < 1e-6, JSON.stringify([actual, expected])); }
+};
+
+test("por largo que sea un programa siempre se puede ampliar hasta leerlo", () => {
+    // Mil figuras seguidas: 24 veces el ajuste completo no llegaría a la mitad del tamaño normal.
+    const { panZoom, controller } = viewer({ realZoom: 0.006, fitted: 0.006 });
+    controller.fitReadable(box(0, 0, 100, 40));
+    close(panZoom, { realZoom: 0.72 });
+    controller.focusNode(box(0, 0, 100, 40));
+    assert.ok(panZoom.realZoom > 2);
+    assert.ok(Math.abs(panZoom.maximum * panZoom.fitted - 4) < 1e-6, "El tope de la rueda es el 400 %");
+    // En un programa corto el tope sigue siendo relativo a su ajuste.
+    const small = viewer();
+    small.controller.fitAll();
+    assert.equal(small.panZoom.maximum, 24);
+});
+
+test("el controlador centraliza ajuste, enfoque y limpieza sin conocer el motor", () => {
+    const { panZoom, controller, screen } = viewer();
+    const snapshots = [];
+    const unsubscribe = controller.subscribe(snapshot => snapshots.push(snapshot));
     controller.fitAll();
-    const focused = controller.focusNode({
-        getBBox() {
-            return {
-                x: 100,
-                y: 50,
-                width: 100,
-                height: 50
-            };
-        }
-    });
-    controller.panToPoint({
-        x: 250,
-        y: 125
-    });
+    // El diagrama de 1000 × 800 se centra completo en 800 × 600.
+    assert.ok(panZoom.realZoom * 1000 <= 800 && panZoom.realZoom * 800 <= 600);
+    close(screen(500, 400), { x: 400, y: 300 });
+    assert.equal(controller.focusNode(box(100, 50, 100, 50)), true);
+    close(screen(150, 75), { x: 400, y: 300 });
+    controller.panToPoint({ x: 250, y: 125 });
+    close(screen(250, 125), { x: 400, y: 300 });
+    const { zoomLevel } = panZoom;
+    assert.equal(controller.centerNode(box(0, 0, 10, 10)), true);
+    assert.equal(panZoom.zoomLevel, zoomLevel, "Centrar no cambia el zoom");
+    assert.equal(controller.centerNode(null), false);
+    assert.ok(snapshots.length >= 5);
     unsubscribe();
     controller.dispose();
     controller.dispose();
-
-    assert.equal(focused, true);
-    assert.equal(panZoom.resizeCount, 2);
-    assert.equal(panZoom.fitCount, 1);
-    assert.equal(panZoom.centerCount, 1);
-    assert.ok(panZoom.zoomCalls.length > 0);
-    assert.deepEqual(
-        panZoom.panCalls.at(-1),
-        {
-            x:
-                400 -
-                250 * panZoom.realZoom,
-            y:
-                300 -
-                125 * panZoom.realZoom
-        }
-    );
     assert.equal(panZoom.destroyCount, 1);
-    assert.ok(snapshots.length >= 4);
 });
 
-test("el encuadre inicial conserva un tamaÃ±o legible en diagramas grandes", () => {
-    const panZoom = new FakePanZoom();
-    const controller =
-        new DiagramViewportController(
-            panZoom,
-            {}
-        );
-
-    panZoom.realZoom = 0.24;
-    panZoom.zoomLevel = 1;
-
-    controller.fitReadable(0.72);
-
-    assert.equal(panZoom.resizeCount, 1);
-    assert.equal(panZoom.fitCount, 1);
-    assert.equal(panZoom.centerCount, 1);
-    assert.deepEqual(
-        panZoom.zoomCalls,
-        [3]
-    );
-
-    controller.dispose();
+test("ajustar y centrar usan el espacio que no cubren las barras", () => {
+    const insets = { top: 60, right: 200, bottom: 40, left: 0 };
+    const { panZoom, controller, screen } = viewer({ insets });
+    controller.fitAll();
+    const [start, end] = [screen(0, 0), screen(1000, 800)];
+    assert.ok(start.x >= 0 && start.y >= 60 && end.x <= 600 && end.y <= 560);
+    controller.centerNode(box(300, 300, 100, 100));
+    close(screen(350, 350), { x: 300, y: 310 });
+    // Las barras se miden al mover la vista, no al montarla.
+    insets.right = 0;
+    controller.centerNode(box(300, 300, 100, 100));
+    close(screen(350, 350), { x: 400, y: 310 });
+    // Un panel no puede dejar sin espacio útil: se conserva la mitad.
+    insets.left = 5000;
+    controller.panToPoint({ x: 0, y: 0 });
+    assert.equal(controller.getArea().width, 400);
+    assert.ok(panZoom.realZoom > 0);
 });
 
-test("el encuadre inicial no amplÃ­a un diagrama que ya es legible", () => {
-    const panZoom = new FakePanZoom();
-    const controller =
-        new DiagramViewportController(
-            panZoom,
-            {}
-        );
+test("un recuadro flotante sólo reduce el ajuste si queda sobre una figura", () => {
+    const obstacle = { left: 580, right: 800, top: 460, bottom: 600 };
+    const fit = nodes => {
+        const { panZoom, controller, screen } = viewer({ insets: { obstacles: [obstacle] }, boxes: nodes });
+        controller.fitAll();
+        return { zoom: panZoom.realZoom, screen };
+    };
+    const clear = fit([box(0, 0, 100, 50)]);
+    const covered = fit([box(0, 0, 100, 50), box(900, 750, 100, 50)]);
+    assert.ok(covered.zoom < clear.zoom);
+    const { x, y } = covered.screen(900, 750), end = covered.screen(1000, 800);
+    assert.ok(end.x <= obstacle.left || end.y <= obstacle.top || x >= obstacle.right || y >= obstacle.bottom);
+});
 
-    panZoom.realZoom = 0.8;
+test("con varios recuadros flotantes el ajuste sigue centrado en lugar de arrinconarse", () => {
+    // Un aviso ancho abajo y el minimapa en la esquina, con un dibujo alto.
+    const obstacles = [{ left: 150, right: 550, top: 440, bottom: 590 }, { left: 590, right: 790, top: 420, bottom: 590 }];
+    const { panZoom, controller, screen } = viewer({ insets: { obstacles }, boxes: [box(0, 0, 100, 50), box(0, 1950, 100, 50), box(300, 1000, 100, 50)] });
+    panZoom.getSizes = function getSizes() {
+        return { width: 800, height: 600, realZoom: this.realZoom, viewBox: { x: 0, y: 0, width: 400, height: 2000 } };
+    };
+    controller.fitAll();
+    assert.ok(screen(0, 2000).y <= 440, "Queda encima del aviso");
+    assert.equal(Math.round(screen(200, 0).x), 400, "Centrado a lo ancho");
+});
 
-    controller.fitReadable(0.72);
+test("en un panel pequeño los recuadros flotantes no dejan el dibujo sin espacio", () => {
+    const zoomWith = obstacles => {
+        const { panZoom, controller } = viewer({ insets: { obstacles }, boxes: [box(0, 0, 1000, 800)] });
+        controller.fitAll();
+        return panZoom.realZoom;
+    };
+    const free = zoomWith([]);
+    // Cubre casi todo: ceder su franja dejaría un dibujo ilegible.
+    assert.equal(zoomWith([{ left: 5, right: 795, top: 100, bottom: 590 }]), free);
+    // Con muchos recuadros la búsqueda termina y conserva al menos la mitad.
+    const many = Array.from({ length: 4 }, (_, i) => ({ left: 100 * i, right: 100 * i + 380, top: 380 + 20 * i, bottom: 600 }));
+    assert.ok(zoomWith(many) >= free / 2 - 0.05);
+});
 
-    assert.equal(panZoom.fitCount, 1);
-    assert.equal(panZoom.centerCount, 1);
-    assert.deepEqual(
-        panZoom.zoomCalls,
-        []
-    );
+test("el encuadre inicial conserva un tamaño legible en diagramas grandes y no amplía los demás", () => {
+    const large = viewer({ realZoom: 0.24 });
+    large.panZoom.getSizes = function getSizes() {
+        return { width: 800, height: 600, realZoom: this.realZoom, viewBox: { x: 0, y: 0, width: 6000, height: 9000 } };
+    };
+    const visible = () => {
+        const { x, y } = large.panZoom.getPan();
+        return { left: -x / 0.72, top: -y / 0.72, right: (800 - x) / 0.72, bottom: (600 - y) / 0.72 };
+    };
+    large.controller.fitReadable();
+    close(large.panZoom, { realZoom: 0.72 });
+    assert.equal(large.controller.framing, "free", "No se ve completo: moverlo no debe reajustarlo");
+    // Se abre por el principio del programa, esté donde esté, sin enseñar lo de fuera.
+    for (const [start, seen] of [
+        [box(40, 20, 120, 40), { left: -12 / 0.72, top: -12 / 0.72 }],
+        [box(3000, 20, 120, 40), { left: 3060 - 400 / 0.72, top: -12 / 0.72 }],
+        [box(20, 5000, 120, 40), { left: -12 / 0.72, top: 5020 - 300 / 0.72 }],
+        [box(5900, 8950, 90, 40), { right: 6000 + 12 / 0.72, bottom: 9000 + 12 / 0.72 }]
+    ]) {
+        large.controller.fitReadable(start);
+        const now = visible();
+        for (const [side, value] of Object.entries(seen)) { assert.ok(Math.abs(now[side] - value) < 1e-6, side + " " + now[side] + " " + value); }
+    }
+    const small = viewer();
+    small.controller.fitReadable(box(0, 0, 10, 10));
+    assert.ok(small.panZoom.realZoom >= 0.5);
+    assert.equal(small.controller.framing, "fit");
+    const { realZoom } = small.panZoom;
+    small.controller.fitAll();
+    close(small.panZoom, { realZoom });
+});
 
-    controller.dispose();
+test("otro dibujo continúa el encuadre: misma escala y la figura en la misma posición", () => {
+    const before = viewer({ realZoom: 1.4 });
+    before.controller.panToPoint({ x: 420, y: 330 });
+    const position = before.screen(425, 325);
+    const frame = before.controller.captureFrame([["lejos", box(900, 700, 50, 50)], ["cerca", box(400, 300, 50, 50)]]);
+    assert.deepEqual(frame.anchors.map(({ key }) => key), ["cerca", "lejos"]);
+
+    // La figura próxima se movió de sitio en la distribución nueva.
+    const after = viewer({ realZoom: 0.5 });
+    assert.equal(after.controller.restoreFrame(frame, key => key === "cerca" ? box(700, 100, 50, 50) : null), true);
+    close(after.panZoom, { realZoom: 1.4 });
+    close(after.screen(725, 125), position);
+    // Sin la próxima se usa la siguiente que exista.
+    const other = viewer();
+    assert.equal(other.controller.restoreFrame(frame, key => key === "lejos" ? box(0, 0, 50, 50) : null), true);
+    close(other.screen(25, 25), before.screen(925, 725));
+    assert.equal(viewer().controller.restoreFrame(frame, () => null), false);
+
+    // Si se veía completo no hay posición que conservar: se vuelve a ajustar.
+    before.controller.fitAll();
+    assert.deepEqual(before.controller.captureFrame([]), { framing: "fit" });
+    assert.equal(after.controller.restoreFrame({ framing: "fit" }, () => box(0, 0, 1, 1)), false);
+    assert.equal(after.controller.restoreFrame(null, () => box(0, 0, 1, 1)), false);
+    before.controller.handleMove();
+    assert.equal(before.controller.captureFrame([]).framing, "free");
+});
+
+test("al redimensionar el panel sigue centrado el mismo punto, o el diagrama completo", () => {
+    let notify;
+    const container = { clientWidth: 800, clientHeight: 600 };
+    const svg = { parentElement: container, ownerDocument: { defaultView: { ResizeObserver: class {
+        constructor(callback) { notify = callback; }
+        observe(target) { assert.equal(target, container); }
+        disconnect() { this.constructor.closed = true; }
+    } } } };
+    const { panZoom, controller, screen } = viewer({ svg });
+    panZoom.resizeEffect = () => { panZoom.width = container.clientWidth; panZoom.height = container.clientHeight; };
+    controller.panToPoint({ x: 640, y: 200 });
+    const { realZoom } = panZoom;
+    const calls = panZoom.panCalls.length;
+    notify();
+    assert.equal(panZoom.panCalls.length, calls, "El primer aviso no trae un cambio");
+    Object.assign(container, { clientWidth: 500, clientHeight: 900 });
+    notify();
+    close(screen(640, 200), { x: 250, y: 450 });
+    close(panZoom, { realZoom });
+    controller.fitAll();
+    Object.assign(container, { clientWidth: 1000, clientHeight: 800 });
+    notify();
+    const end = screen(1000, 800);
+    assert.ok(end.x > 900 && end.x <= 1000 && end.y <= 800, "Se vuelve a ajustar");
+    // Un panel oculto mide cero: no debe perder el encuadre.
+    Object.assign(container, { clientWidth: 0, clientHeight: 0 });
+    const kept = panZoom.panCalls.length;
+    notify();
+    assert.equal(panZoom.panCalls.length, kept);
 });
 
 test("calcula el área visible y la navegación por minimapa", () => {
@@ -301,224 +407,130 @@ test("calcula el área visible y la navegación por minimapa", () => {
     );
 });
 
-test("el minimapa resuelve estilos heredados sin reemplazar las geometrías SVG", () => {
-    const shapes = [
-        { tag: "polygon", points: "0,0 80,0 60,40 -20,40", transform: "translate(-30,-20)" },
-        { tag: "polygon", points: "40,0 80,40 40,80 0,40" },
-        { tag: "polygon", points: "10,0 70,0 80,20 70,40 10,40 0,20" },
-        { tag: "polygon", points: "0,0 80,0 80,40 0,40 0,0 -8,0 88,0 88,40 -8,40 -8,0" },
-        { tag: "path", d: "M20,0 H60 A20,20 0 0 1 60,40 H20 A20,20 0 0 1 20,0 Z" },
-        { tag: "rect", width: "80", height: "40" },
-        { tag: "circle", r: "4" }
-    ];
-    const copies = shapes.map(shape => ({
-        ...shape,
-        style: {
-            values: new Map([
-                ["stroke", "var(--clrs-execution-stroke)"]
-            ]),
-            setProperty(name, value, priority) {
-                assert.equal(priority, "important");
-                this.values.set(name, value);
-            }
-        }
-    }));
-    const resolved = {
-        stroke: "rgb(115, 201, 145)",
-        "stroke-width": "5px",
-        "stroke-dasharray": "none",
-        fill: "rgb(24, 24, 24)",
-        rx: "8px",
-        ry: "8px"
-    };
-    const source = {
-        ownerDocument: { defaultView: {
-            getComputedStyle(element) {
-                assert.ok(shapes.includes(element));
-                return { getPropertyValue: name => resolved[name] ?? "" };
-            }
-        } },
-        querySelectorAll: () => shapes
-    };
-    const clone = {
-        querySelector: () => null,
-        querySelectorAll: selector => selector.startsWith("rect,") ? copies : [],
-        removeAttribute() {},
-        setAttribute() {}
-    };
-
-    prepareMinimapSvgClone(clone, null, source);
-
-    for (const [index, copy] of copies.entries()) {
-        const { style, ...geometry } = copy;
-        assert.deepEqual(geometry, shapes[index]);
-        for (const [property, value] of Object.entries(resolved)) {
-            assert.equal(style.values.get(property), value);
-        }
+function minimapFixture(t) {
+    const calls = [];
+    const record = name => (...args) => { calls.push([name, ...args]); };
+    class Path2D {
+        constructor(d) { this.parts = d ? [d] : []; }
     }
-});
-
-test("el minimapa conserva geometría y omite etiquetas inestables", () => {
-    const removed = [];
-    const removedAttributes = [];
-    const removedStyleProperties = [];
-    const attributes = new Map();
-    const viewport = {
-        style: {
-            removeProperty(name) {
-                removedStyleProperties.push(
-                    name
-                );
-            }
-        },
-        removeAttribute(name) {
-            removedAttributes.push(name);
-        }
-    };
-    const clone = {
-        querySelector(selector) {
-            assert.equal(
-                selector,
-                ".svg-pan-zoom_viewport"
-            );
-            return viewport;
-        },
-        querySelectorAll(selector) {
-            assert.match(selector, /foreignObject/u);
-            assert.match(selector, /\.node \.label/u);
-            assert.match(selector, /\.edgeLabel/u);
-            assert.match(
-                selector,
-                /\.clrs-diagram-edge-hit-target/u
-            );
-            return [
-                { remove: () => removed.push("label") },
-                { remove: () => removed.push("hit-target") }
-            ];
-        },
-        removeAttribute(name) {
-            removedAttributes.push(name);
-        },
-        setAttribute(name, value) {
-            attributes.set(name, value);
-        }
-    };
-
-    assert.equal(
-        prepareMinimapSvgClone(
-            clone,
-            {
-                x: -20,
-                y: 10,
-                width: 640,
-                height: 360
-            }
-        ),
-        clone
-    );
-    assert.deepEqual(
-        removed,
-        ["label", "hit-target"]
-    );
-    assert.deepEqual(
-        removedAttributes,
-        ["transform", "width", "height", "style"]
-    );
-    assert.deepEqual(
-        removedStyleProperties,
-        [
-            "transform",
-            "-webkit-transform",
-            "-ms-transform"
-        ]
-    );
-    assert.equal(
-        attributes.get("preserveAspectRatio"),
-        "xMidYMid meet"
-    );
-    assert.equal(
-        attributes.get("overflow"),
-        "hidden"
-    );
-    assert.equal(
-        attributes.get("viewBox"),
-        "-20 10 640 360"
-    );
-    assert.equal(
-        attributes.get("width"),
-        "640"
-    );
-    assert.equal(
-        attributes.get("height"),
-        "360"
-    );
-
-    const css = readFileSync(
-        new URL(
-            "../frontend/src/style.css",
-            import.meta.url
-        ),
-        "utf8"
-    );
-
-    assert.match(
-        css,
-        /\.diagram-minimap\s*\{[\s\S]*?opacity:\s*1;/u
-    );
-});
-
-test("centra un nodo Mermaid usando su posiciÃ³n transformada en pantalla", () => {
-    const panZoom = new FakePanZoom();
-
-    panZoom.panValue = {
-        x: -200,
-        y: -100
-    };
-
-    const controller =
-        new DiagramViewportController(
-            panZoom,
-            {
-                getBoundingClientRect() {
-                    return {
-                        left: 10,
-                        top: 20,
-                        width: 800,
-                        height: 600
-                    };
-                }
-            }
-        );
-    const centered = controller.centerNode({
-        getBBox() {
-            return {
-                x: -50,
-                y: -25,
-                width: 100,
-                height: 50
-            };
-        },
-        getBoundingClientRect() {
-            return {
-                left: 210,
-                top: 120,
-                width: 200,
-                height: 100
-            };
-        }
+    for (const name of ["roundRect", "lineTo", "closePath", "arc", "ellipse", "moveTo", "addPath"]) {
+        Path2D.prototype[name] = function add(...args) { this.parts.push([name, ...args]); };
+    }
+    const previous = globalThis.Path2D;
+    globalThis.Path2D = Path2D;
+    t.after(() => { globalThis.Path2D = previous; });
+    const context = Object.assign(Object.fromEntries(["setTransform", "save", "restore", "transform"].map(name => [name, record(name)])), {
+        fill(path) { calls.push(["fill", path, this.fillStyle]); }, stroke(path) { calls.push(["stroke", path, this.strokeStyle, this.lineWidth]); }
     });
+    const element = () => ({ style: {}, setAttribute() {}, getContext: () => context });
+    const window = { devicePixelRatio: 2 };
+    const frames = [];
+    window.requestAnimationFrame = callback => frames.push(callback);
+    window.cancelAnimationFrame = id => { if (id) { frames[id - 1] = () => {}; } };
+    const nextFrame = () => { for (const callback of frames.splice(0)) { callback(); } };
+    const listeners = new Map();
+    const container = {
+        ownerDocument: { defaultView: window, createElement: element }, clientWidth: 200, clientHeight: 100, clientLeft: 1, clientTop: 1,
+        children: [], setAttribute() {}, replaceChildren(...children) { this.children = children; },
+        getBoundingClientRect: () => ({ left: 10, top: 20 }),
+        addEventListener: (type, listener) => listeners.set(type, listener), removeEventListener: type => listeners.delete(type)
+    };
+    return { calls, container, listeners, nextFrame, frames };
+}
 
-    assert.equal(centered, true);
-    assert.equal(panZoom.resizeCount, 1);
-    assert.deepEqual(
-        panZoom.panCalls.at(-1),
-        {
-            x: -100,
-            y: 50
-        }
-    );
+test("la miniatura se pinta una vez, sigue la vista sin repintarse y sólo relee colores al actualizar", t => {
+    const { calls, container, listeners, nextFrame, frames } = minimapFixture(t);
+    let stroke = "rgb(1, 2, 3)";
+    const snapshot = { pan: { x: 0, y: 0 }, sizes: { width: 400, height: 200, realZoom: 1, viewBox: { x: 0, y: 0, width: 2000, height: 1000 } } };
+    let move;
+    const points = [];
+    const view = createDiagramView({
+        viewport: {
+            getSnapshot: () => snapshot, panToPoint: point => points.push(point),
+            subscribe(listener) { move = listener; listener(snapshot); return () => { move = null; }; }
+        },
+        getShapes: () => [{ kind: "edge", id: "E1", name: "path", attributes: { d: "M0 0L9 9" }, x: 0, y: 0 }],
+        readStyles: looks => looks.map(() => ({ fill: "none", fillOpacity: "1", stroke, strokeOpacity: "1", strokeWidth: "2px" }))
+    });
+    const minimap = createDiagramMinimap({ container, view });
+    const painted = () => calls.filter(([name]) => name === "stroke");
+    // Al montarla coinciden varios motivos para pintarla.
+    minimap.update();
+    minimap.refresh();
+    nextFrame();
+    assert.equal(painted().length, 1);
+    // A escala 0,1 una línea de 2 px mediría 0,2: se conserva visible.
+    assert.equal(painted()[0][3], 7.5);
+    const [canvas, indicator] = container.children;
+    assert.deepEqual([canvas.width, canvas.height], [400, 200], "Nítida en pantallas de densidad 2");
+    assert.equal(indicator.style.width, "40px");
+    move({ ...snapshot, pan: { x: -500, y: 0 } });
+    assert.equal(indicator.style.left, "50px");
+    assert.equal(painted().length, 1);
+    stroke = "rgb(9, 9, 9)";
+    minimap.refresh();
+    nextFrame();
+    assert.equal(painted()[1][2], "rgb(9, 9, 9)");
+    assert.equal(painted()[1][1], painted()[0][1], "La geometría se reutiliza");
+    minimap.refresh();
+    // El borde del recuadro no cuenta.
+    listeners.get("click")({ clientX: 111, clientY: 71 });
+    assert.deepEqual(points, [{ x: 1000, y: 500 }]);
+    minimap.dispose();
+    assert.equal(move, null);
+    assert.equal(listeners.size, 0);
+    assert.deepEqual(container.children, []);
+    const total = painted().length;
+    nextFrame();
+    assert.equal(painted().length, total, "Cerrada no pinta lo que tenía pendiente");
+    assert.equal(frames.length, 0);
+});
 
-    controller.dispose();
+test("la miniatura pinta por aspecto, también lo que no está montado", t => {
+    const { calls, container, nextFrame } = minimapFixture(t);
+    const snapshot = { pan: { x: 0, y: 0 }, sizes: { width: 400, height: 200, realZoom: 1, viewBox: { x: 0, y: 0, width: 200, height: 100 } } };
+    const rect = (id, x, y, width) => ({ kind: "node", id, type: "process", name: "rect", attributes: { width, height: 20, rx: 0 }, x, y });
+    let pieces = [
+        { kind: "frame", name: "rect", attributes: { x: 0, y: 0, width: 200, height: 100 }, x: 0, y: 0 },
+        rect("N1", 10, 10, 40), { kind: "edge", id: "E1", name: "path", attributes: { d: "M1 1L2 2" }, x: 0, y: 0 },
+        { kind: "edge", id: "E2", name: "path", attributes: { d: "M3 3L4 4" }, x: 0, y: 0 }, rect("N2", 10, 50, 60),
+        { kind: "node", id: "N3", type: "decision", name: "polygon", attributes: { points: "5,0 10,5 5,10 0,5" }, x: 100, y: 0 },
+        { kind: "node", id: "N4", type: "merge", name: "circle", attributes: { cx: 4, cy: 4, r: 4 }, x: 50, y: 60 },
+        { kind: "node", id: "N5", type: "call", name: "path", attributes: { d: "M8 0V9" }, x: 7, y: 6 }
+    ];
+    const view = createDiagramView({
+        hasNode: id => /^N[1-5]$/u.test(id), hasEdge: () => true,
+        viewport: { getSnapshot: () => snapshot, panToPoint() {}, subscribe(listener) { listener(snapshot); return () => {}; } },
+        getShapes: () => pieces,
+        readStyles: layers => layers.map(({ kind, type, look }) =>
+            ({ fill: kind === "edge" ? "none" : `${type ?? kind}`, fillOpacity: "1", stroke: look || kind, strokeOpacity: "1", strokeWidth: "2px" }))
+    });
+    const minimap = createDiagramMinimap({ container, view });
+    function paint(change) {
+        calls.length = 0;
+        minimap[change]();
+        nextFrame();
+        return calls.filter(([name]) => name === "stroke").map(([, path, stroke]) => [stroke, path.parts]);
+    }
+    const first = paint("update");
+    // Un trazo por aspecto, de atrás hacia delante, con cada pieza en su sitio.
+    assert.deepEqual(first.map(([stroke]) => stroke), ["frame", "edge", "node", "node", "node", "node"]);
+    assert.deepEqual(first[1][1], ["M1 1L2 2M3 3L4 4"]);
+    assert.deepEqual(first[2][1], [["roundRect", 10, 10, 40, 20, 0], ["roundRect", 10, 50, 60, 20, 0]]);
+    assert.deepEqual(first[3][1], [["moveTo", 105, 0], ["lineTo", 110, 5], ["lineTo", 105, 10], ["lineTo", 100, 5], ["closePath"]]);
+    assert.deepEqual(first[4][1][1].slice(0, 4), ["arc", 54, 64, 4]);
+    // Los estados se repiten encima, sin rehacer lo demás.
+    const states = presentDiagramStates(view);
+    states.updateNodes({ search: null }, new Map([["N2", { search: "match" }]]));
+    states.updateEdges({ visited: false }, new Map([["E2", { visited: true }]]));
+    const marked = paint("refresh");
+    assert.deepEqual(marked.map(([stroke]) => stroke), ["frame", "edge", "execution-visited", "node", "node", "node", "node", "search-match"]);
+    assert.deepEqual([marked[2][1], marked.at(-1)[1]], [["M3 3L4 4"], [["roundRect", 10, 50, 60, 20, 0]]]);
+    assert.equal(marked[3][1], first[2][1], "La geometría en reposo se reutiliza");
+    pieces = [rect("N1", 0, 0, 5)];
+    assert.deepEqual(paint("refresh").length, 8, "Sin otra geometría hasta que se pide");
+    assert.deepEqual(paint("update"), [["node", [["roundRect", 0, 0, 5, 20, 0]]]]);
+    minimap.dispose();
 });
 
 test("sincroniza el viewport redimensionado antes de ajustar el nodo activo", () => {
@@ -532,20 +544,8 @@ test("sincroniza el viewport redimensionado antes de ajustar el nodo activo", ()
     };
 
     const controller =
-        new DiagramViewportController(
-            panZoom,
-            {}
-        );
-    const focused = controller.focusNode({
-        getBBox() {
-            return {
-                x: 100,
-                y: 50,
-                width: 100,
-                height: 50
-            };
-        }
-    });
+        new DiagramViewportController(panZoom, {}, () => []);
+    const focused = controller.focusNode(box(100, 50, 100, 50));
 
     assert.equal(focused, true);
     assert.equal(panZoom.resizeCount, 1);
@@ -571,6 +571,7 @@ function node(id, label) {
 class FakePanZoom {
     constructor() {
         this.zoomLevel = 1;
+        this.fitted = 2; // píxeles por unidad con el dibujo completo ajustado
         this.realZoom = 2;
         this.width = 800;
         this.height = 600;
@@ -610,6 +611,10 @@ class FakePanZoom {
         this.resizeEffect?.();
     }
 
+    setMaxZoom(value) {
+        this.maximum = value;
+    }
+
     fit() {
         this.fitCount += 1;
     }
@@ -620,7 +625,7 @@ class FakePanZoom {
 
     zoom(value) {
         this.zoomLevel = value;
-        this.realZoom = value * 2;
+        this.realZoom = Math.min(value, this.maximum ?? 24) * this.fitted;
         this.zoomCalls.push(value);
     }
 

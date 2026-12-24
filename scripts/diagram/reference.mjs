@@ -4,8 +4,6 @@ import { LanguageDiagnosticsService } from "../../src/language/diagnostics/Langu
 import { DiagramDocumentProjection } from "../../src/diagram/document/DiagramDocumentProjection.js";
 import { createVisualizationMessage } from "../../src/api/shared/webview.js";
 import { getDiagramNodes, getDiagramEdges } from "../../src/api/shared/visualization.js";
-import { generateDiagram } from "../../frontend/src/builders/DiagramGenerator.js";
-import { getTheme } from "../../frontend/src/themes/ThemeManager.js";
 
 export const digest = value => createHash("sha256").update(value).digest("hex");
 
@@ -50,14 +48,13 @@ export function projectCase(item) {
         const { model } = capture;
         const nodes = getDiagramNodes(model);
         const edges = getDiagramEdges(model);
-        const diagram = generateDiagram({ ...model, direction: item.direction, theme: getTheme().theme });
         return {
             packet, model,
             input: {
                 id: item.id, sourceSha256: digest(item.source), sourceUnits: item.source.length,
                 modelSha256: digest(JSON.stringify(capture.presentation.model)),
                 nodes: nodes.length, edges: edges.length, groups: model.subgraphs?.length ?? 0,
-                packetBytes: Buffer.byteLength(packet), definitionUnits: diagram.length
+                packetBytes: Buffer.byteLength(packet)
             },
             times: { analysisMs: analyzed - start, projectionMs: projected - analyzed, encodeMs: encoded - projected }
         };

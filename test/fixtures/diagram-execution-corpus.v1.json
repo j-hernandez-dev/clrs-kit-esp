@@ -25,7 +25,7 @@
       "id": "minimap-svg-export",
       "evidence": [
         ["test/diagram.navigation.test.js", "calcula el área visible y la navegación por minimapa"],
-        ["test/svg.export.test.js", "la exportación vuelve a renderizar etiquetas SVG nativas"]
+        ["test/diagram.native-svg.test.js", "exportación nativa: conserva la geometría de la vista sin piezas interactivas"]
       ]
     },
     {

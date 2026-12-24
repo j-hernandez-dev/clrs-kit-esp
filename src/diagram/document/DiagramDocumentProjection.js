@@ -5,10 +5,13 @@ import { DiagramModelProjector } from "../model/DiagramModelProjector.js";
 import { createDiagramModelPacket, freezeDiagramModel } from "../model/DiagramModelPacket.js";
 import { shiftSourceLocation } from "../model/DiagramLocations.js";
 import { projectDiagramIncludes } from "./DiagramIncludesProjection.js";
+import { describeRevisionDrift } from "../model/DiagramRevisionDrift.js";
 
 /** Une un documento/scope del Host con su única proyección por revisión. */
 export class DiagramDocumentProjection {
     #captures = new WeakMap();
+    // Texto de la última revisión con modelo: la que la vista sigue mostrando.
+    #drawn = new WeakMap();
 
     constructor({ documentAnalysisService = null, modelProjector = new DiagramModelProjector(), parseFragment = tryParseSource,
         performanceMonitor = null } = {}) {
@@ -70,13 +73,17 @@ export class DiagramDocumentProjection {
             }
         }
         if (!current()) { throw documentAnalysisCancelled(); }
+        if (model != null) { this.#drawn.set(session, { sourceCode, sourceOrigin }); }
+        const drawn = this.#drawn.get(session);
+        const drift = model == null && drawn ? describeRevisionDrift(drawn, { sourceCode, sourceOrigin }) : null;
         const presentation = freezeDiagramModel({
             status: model == null ? "error" : empty ? "idle" : "ready",
             model: model == null ? null : createDiagramModelPacket(model),
             // Las ubicaciones que cruzan el canal ya son absolutas, igual que las de las figuras.
             errors: errors.map(error => toDiagramDiagnostic(error, shiftSourceLocation(error.location, sourceOrigin))),
             semanticDiagnostics: semanticDiagnostics.map(diagnostic =>
-                toDiagramDiagnostic(diagnostic, plainLocation(diagnostic.location)))
+                toDiagramDiagnostic(diagnostic, plainLocation(diagnostic.location))),
+            ...(drift && { drift })
         });
         const capture = Object.freeze({ rawDocument, documentVersion, sourceCode, sourceOrigin, wholeDocument,
             ast, syntaxErrors: Object.freeze([...syntaxErrors]), model, presentation, snapshot,

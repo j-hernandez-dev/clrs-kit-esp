@@ -1,3 +1,5 @@
+import { createPassCache } from "./PassCache.js";
+
 // Cajas de texto en píxeles CSS, antes del zoom y de la geometría de las figuras.
 export const LABEL_WRAP_WIDTH = 640;
 export const MINIMUM_LABEL_COLUMNS = 12;
@@ -72,8 +74,7 @@ export function createDiagramLabelMeasurer({ font, measureText, maxWidth = LABEL
     }
     const typography = Object.freeze({ ...font });
     const segmenter = new Intl.Segmenter("es", { granularity: "grapheme" });
-    const cache = new Map();
-    let characters = 0;
+    const cache = createPassCache({ maxEntries: MAX_ENTRIES, maxWeight: MAX_CHARACTERS });
     const minimum = Math.max(96, centeredWidth(measureText("0".repeat(MINIMUM_LABEL_COLUMNS))));
     const reference = measureText("Ágj");
     const ascent = reference.fontBoundingBoxAscent ?? reference.actualBoundingBoxAscent ?? typography.fontSize;
@@ -81,11 +82,7 @@ export function createDiagramLabelMeasurer({ font, measureText, maxWidth = LABEL
 
     function layout(text) {
         const cached = cache.get(text);
-        if (cached) {
-            cache.delete(text);
-            cache.set(text, cached);
-            return cached;
-        }
+        if (cached) { return cached; }
         let width = 0;
         let height = 0;
         const lines = [];
@@ -96,7 +93,7 @@ export function createDiagramLabelMeasurer({ font, measureText, maxWidth = LABEL
             const step = Math.max(typography.lineHeight, top + bottom);
             if (!Number.isFinite(step)) { throw new RangeError("Altura de texto inválida."); }
             const baseline = height + (step + top - bottom) / 2;
-            lines.push(Object.freeze({ text: part, width: ink, baseline }));
+            lines.push(Object.freeze({ text: part, width: ink, advance: result.width, baseline }));
             width = Math.max(width, ink);
             height += step;
         }
@@ -109,19 +106,12 @@ export function createDiagramLabelMeasurer({ font, measureText, maxWidth = LABEL
             }
         }
         const box = Object.freeze({ width, height, lines: Object.freeze(lines) });
-        if (text.length <= MAX_CHARACTERS) {
-            while (cache.size >= MAX_ENTRIES || characters + text.length > MAX_CHARACTERS) {
-                const oldest = cache.keys().next().value;
-                characters -= oldest.length;
-                cache.delete(oldest);
-            }
-            cache.set(text, box);
-            characters += text.length;
-        }
+        if (text.length <= MAX_CHARACTERS) { cache.set(text, box, text.length); }
         return box;
     }
 
     return function measureLabels(scene) {
+        cache.beginPass();
         const byId = {};
         function collect(label, type) {
             if (!label) { return; }

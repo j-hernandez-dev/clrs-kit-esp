@@ -1,6 +1,6 @@
 import { DIAGRAM_EDGE_RELATIONS as REL, DIAGRAM_NODE_ROLES as ROLE } from "../../../src/api/shared/visualization.js";
 import { DIRECTIONS } from "../config/Directions.js";
-import { CONNECTION_STYLES } from "../config/ConnectionStyles.js";
+import { createConnectionPath } from "./ConnectionPath.js";
 
 export const FLOW_MARGIN = 20;
 export const LANE_GAP = 40;
@@ -8,7 +8,12 @@ export const LAYER_GAP = 56;
 const HALF_GAP = LANE_GAP / 2;
 const TURN = 16;
 const TRACK_GAP = 8;
+const ARROW = 12;
 const LABEL_GAP = 8;
+// Desde un carril más lejano, la diagonal hasta una unión parece horizontal.
+const FLAT_REACH = 4 * (2 * TURN + ARROW);
+// Aire de la placa de un rótulo alrededor de su texto.
+export const LABEL_PADDING = Object.freeze({ width: 12, height: 4 });
 
 // El eje de avance es la profundidad; el otro eje separa las alternativas.
 // No rotar el texto ni las dimensiones de las figuras al cambiar de orientación.
@@ -22,16 +27,21 @@ function lane() {
     return { items: [], before: 0, after: 0, center: 0, end: FLOW_MARGIN };
 }
 
-// Los ID de contenedor se comparan como valores opacos. En particular,
+// Reúne la estructura del flujo, o devuelve null si no lo es. Los ID de
+// contenedor se comparan como valores opacos. En particular,
 // el rombo de un "sino si" pertenece al contenedor de la decisión inicial,
 // pero visualmente ocupa el carril No de la decisión anterior.
 function plan(group, drawing, ports) {
-    const first = group.nodes[0];
-    if (first?.type !== "start" || !first.identity?.containerId) { return null; }
+    const [first] = group.nodes;
+    // El diagrama vacío sólo nombra su contenedor en la flecha que admite figuras.
+    const body = first?.identity?.containerId ?? group.edges[0]?.identity.insertion?.containerId;
+    if (first?.type !== "start" || !body) { return null; }
     const root = lane();
     root.attached = true;
     const lanes = [root];
-    const blocks = new Map([[first.identity.containerId, root]]);
+    // Carriles sin flecha: el modelo no sigue la salida de un ciclo inalcanzable.
+    let silent = 0;
+    const blocks = new Map([[body, root]]);
     const chains = new Map();
     const forks = new Map();
     const branches = new Map();
@@ -73,12 +83,17 @@ function plan(group, drawing, ports) {
         else { return null; }
     }
     for (const [i, node] of group.nodes.entries()) {
-        // Sin retrocesos, cada figura no sintética tiene una sola entrada.
-        if (i && node.type !== "merge" && incoming.get(node.id) !== 1) { return null; }
-        const track = chains.get(node.id) ?? blocks.get(node.identity.containerId);
+        // Sin contar los retrocesos, sólo una unión tiene varias entradas. Una
+        // instrucción después de `retornar` no tiene ninguna y sigue en su carril.
+        if (i && node.type !== "merge" && incoming.get(node.id) > 1) { return null; }
+        const track = chains.get(node.id) ?? blocks.get(node.identity.containerId ?? body);
         if (!track?.attached) { return null; }
         const fork = forks.get(node.id);
         if (node.type === "decision") {
+            if (fork?.yes && !fork.no && node.identity.role === ROLE.LOOP_DECISION) {
+                fork.no = lane();
+                silent++;
+            }
             if (!fork?.yes || !fork.no) { return null; }
             if (fork.yes.attached || fork.no.attached) { return null; }
             if (node.identity.role === ROLE.LOOP_DECISION) {
@@ -92,7 +107,7 @@ function plan(group, drawing, ports) {
         }
         track.items.push({ box: drawing.nodes[i], fork });
     }
-    if (returns.size !== feedback.size || lanes.length !== branches.size + 1) { return null; }
+    if (returns.size !== feedback.size || lanes.length !== branches.size + silent + 1) { return null; }
     return { root, lanes, branches, incoming, returns, boxes };
 }
 
@@ -125,9 +140,8 @@ function measure(lanes, { breadth }) {
     }
 }
 
-// Conservar las capas calculadas por ELK como posiciones mínimas. Si una
-// rama termina en retorno, ELK no ve una dependencia entre ella y la unión:
-// la continuación debe dejar libre también la última capa de esa rama.
+// Cada carril avanza por su cuenta. La continuación de una decisión o de un ciclo
+// empieza después de la rama más larga, también si ésta termina en un retorno.
 function place({ root, incoming }, { cross, depth, breadth, length }) {
     let end = 0;
     root.center = FLOW_MARGIN + root.before;
@@ -155,7 +169,7 @@ function place({ root, incoming }, { cross, depth, breadth, length }) {
         const { box, fork } = item;
         box[cross] = track.center - box[breadth] / 2;
         const extra = Math.max(0, (incoming.get(box.id) ?? 0) - 2) * TRACK_GAP;
-        box[depth] = Math.max(box[depth], track.end + extra);
+        box[depth] = track.end + extra;
         const bottom = box[depth] + box[length];
         end = Math.max(end, bottom);
         track.end = bottom + LAYER_GAP;
@@ -171,9 +185,13 @@ function place({ root, incoming }, { cross, depth, breadth, length }) {
             fork.no.center = track.center + HALF_GAP + fork.no.before;
         }
         const labelStart = bottom + 2 * TURN;
-        const start = labelStart + Math.max(fork.yes.label?.[length] ?? 0, fork.no.label?.[length] ?? 0) + TURN;
+        const labelLength = Math.max(fork.yes.label?.[length] ?? 0, fork.no.label?.[length] ?? 0);
         for (const branch of [fork.no, fork.yes]) {
-            branch.end = start + (branch.items.length ? 0 : LAYER_GAP);
+            // Hasta aquí sólo hay rótulos por fuera del carril: queda libre
+            // para la curva, y el resto es recto hasta la flecha.
+            branch.clear = labelStart + labelLength;
+            // El rótulo ocupa una capa propia, con la misma separación a cada lado.
+            branch.end = bottom + labelLength + 2 * LAYER_GAP;
             if (branch.label) {
                 branch.label[cross] = branch.center + (branch.beforeLabel ? -LABEL_GAP - branch.label[breadth] : LABEL_GAP);
                 branch.label[depth] = labelStart;
@@ -187,6 +205,13 @@ function place({ root, incoming }, { cross, depth, breadth, length }) {
 // Las transiciones entre carriles se limitan a bandas libres debajo del
 // rombo y antes de la unión. En medio, incluso el No vacío tiene carril.
 function route(drawing, { branches, incoming, returns, boxes }, ports, style, { cross, depth, length }) {
+    // Uniones a las que llega algún carril lejano.
+    const flat = new Set();
+    for (const { id, source, target, sourcePort, targetPort } of drawing.edges) {
+        if (ports.byId[targetPort].role !== "join") { continue; }
+        const from = branches.get(id)?.center ?? boxes.get(source)[cross] + ports.byId[sourcePort][cross];
+        if (Math.abs(from - boxes.get(target)[cross]) > FLAT_REACH) { flat.add(target); }
+    }
     const order = new Map();
     for (const [node, count] of incoming) {
         if (count < 2) { continue; }
@@ -200,38 +225,13 @@ function route(drawing, { branches, incoming, returns, boxes }, ports, style, { 
         const from = ports.byId[edge.sourcePort], to = ports.byId[edge.targetPort];
         const start = { x: source.x + from.x, y: source.y + from.y };
         const finish = { x: target.x + to.x, y: target.y + to.y };
-        const points = [start];
+        const path = createConnectionPath(style, start, { cross, depth });
         const point = (x, y) => ({ [cross]: x, [depth]: y });
-
-        function line(x, y) {
-            const p = points.at(-1);
-            if (p[cross] === x && p[depth] === y) { return; }
-            if (style === CONNECTION_STYLES.CURVED) {
-                // Mantener tangentes laterales no nulas al entrar en la cabecera.
-                const dx = p[depth] === y ? (x - p[cross]) / 3 : 0;
-                const dy = (y - p[depth]) / 3;
-                points.push(point(p[cross] + dx, p[depth] + dy), point(x - dx, y - dy));
-            }
-            points.push(point(x, y));
-        }
-
-        function changeLane(x, near, far) {
-            const previous = points.at(-1)[cross];
-            if (Math.abs(x - previous) < 1e-7) { return; }
-            const middle = (near + far) / 2;
-            if (style === CONNECTION_STYLES.ORTHOGONAL) {
-                line(previous, middle);
-                line(x, middle);
-            } else {
-                line(previous, near);
-                line(x, far);
-            }
-        }
 
         const branch = branches.get(edge.id);
         if (branch) {
             const base = source[depth] + source[length];
-            changeLane(branch.center, base, base + 2 * TURN);
+            path.leave(branch.center, base, base + 2 * TURN, branch.clear);
         }
         const loop = returns.get(edge.id);
         if (loop) {
@@ -240,44 +240,55 @@ function route(drawing, { branches, incoming, returns, boxes }, ports, style, { 
             const outer = loop.channel;
             const bottom = branch ? loop.floor : start[depth];
             const top = finish[depth];
-            const radius = style === CONNECTION_STYLES.ORTHOGONAL ? 0 : TURN;
-            function bend(x, y, endX, endY) {
-                if (!radius) { return; }
-                if (style === CONNECTION_STYLES.CURVED) {
-                    points.push(point(x, y), point(x, y), point(endX, endY));
-                } else {
-                    line(endX, endY);
-                }
-            }
+            // Dos codos comparten cada tramo: repartirse su longitud y dejar
+            // recto el final, donde se orienta la punta de la flecha.
+            const rise = (bottom - top) / 2;
+            const width = branch ? (outer - branch.center) / 2 : outer - start[cross];
             if (branch) {
-                line(branch.center, bottom - radius);
-                bend(branch.center, bottom, branch.center + radius, bottom);
+                path.corner(branch.center, bottom, point(outer, bottom), Math.min(width, 2 * TURN));
             }
-            line(outer - radius, bottom);
-            bend(outer, bottom, outer, bottom - radius);
-            line(outer, top + radius);
-            bend(outer, top, outer - radius, top);
+            path.corner(outer, bottom, point(outer, top), Math.min(width, rise));
+            path.corner(outer, top, finish, Math.min(outer - finish[cross] - ARROW, rise));
         } else if (to.role === "join") {
             // En una unión múltiple los carriles exteriores doblan más
             // cerca del destino para no cortar las entradas interiores.
             const i = order.get(to.id) ?? 0;
-            const left = points.at(-1)[cross] < finish[cross];
-            const shift = (left ? i : incoming.get(target.id) - 1 - i) * TRACK_GAP;
-            const end = target[depth] - 8 - shift;
-            changeLane(finish[cross], end - 2 * TURN, end);
+            const left = (branch?.center ?? start[cross]) < finish[cross];
+            const rank = left ? i : incoming.get(target.id) - 1 - i;
+            const end = target[depth] - ARROW - rank * TRACK_GAP;
+            path.join(finish[cross], finish[depth], end - 2 * TURN, end, { rank, flat: flat.has(edge.target) });
         }
-        line(finish[cross], finish[depth]);
-        edge.points = points;
+        path.line(finish[cross], finish[depth]);
+        edge.points = path.points();
     }
 }
 
-/** Refinar la distribución local ya validada, nunca la escena ni el grafo de ELK. */
-export function alignForwardFlow({ scene, ports }, group, drawing) {
+/**
+ * Distribuye un ámbito a partir de su estructura: cada bloque ocupa un carril y
+ * cada rama se abre junto a su decisión. Recorre las figuras y las flechas un
+ * número fijo de veces. Rechaza un grafo que no sea el flujo de un programa CLRS.
+ */
+export function distributeFlow({ scene, figures, measurements, ports }, group) {
+    const drawing = {
+        width: 0, height: 0,
+        nodes: group.nodes.map(({ id }) => {
+            const { width, height } = figures.byId[id];
+            return { id, x: 0, y: 0, width, height };
+        }),
+        edges: group.edges.map(({ id, source, target, label }) => {
+            const text = label && measurements.byId[label.id];
+            return {
+                id, source, target, sourcePort: ports.byEdgeId[id].source, targetPort: ports.byEdgeId[id].target, points: [],
+                labelBox: text ? { x: 0, y: 0, width: text.width + LABEL_PADDING.width, height: text.height + LABEL_PADDING.height } : null
+            };
+        })
+    };
     const flow = plan(group, drawing, ports);
-    if (!flow) { return; }
+    if (!flow) { throw new Error("El diagrama no tiene la estructura de un flujo CLRS: " + group.id); }
     const axis = axes(scene.direction === DIRECTIONS.VERTICAL);
     measure(flow.lanes, axis);
     drawing[axis.length] = place(flow, axis);
     drawing[axis.breadth] = flow.root.before + flow.root.after + 2 * FLOW_MARGIN;
     route(drawing, flow, ports, scene.connectionStyle, axis);
+    return drawing;
 }

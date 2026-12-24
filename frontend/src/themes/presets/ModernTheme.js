@@ -1,153 +1,20 @@
-/**
- * Tema Moderno.
- *
- * Inspirado en diagramas utilizados
- * en presentaciones, documentación
- * técnica y material didáctico
- * contemporáneo.
- */
-export const MODERN_THEME = {
+import { defineDiagramTheme, forNodes } from "../DiagramTheme.js";
 
-    //--------------------------------------------------
-    // Información
-    //--------------------------------------------------
-
-    id: "modern",
-
-    name: "Modern",
-
-    //--------------------------------------------------
-    // Canvas
-    //--------------------------------------------------
-
-    canvas: {
-
-        background: "#FFFFFF"
-
-    },
-
-    //--------------------------------------------------
-    // Flechas
-    //--------------------------------------------------
-
-    arrow: {
-
-        color: "#2F80D8",
-
-        colorLabel: "#2F80D8"
-
-    },
-
-    //--------------------------------------------------
-    // Subgrafos
-    //--------------------------------------------------
-
-    subgraph: {
-
-        fill: "#FFFFFF",
-
-        stroke: "#2F80D8",
-
-        text: "#000000"
-
-    },
-
-    //--------------------------------------------------
-    // Nodos
-    //--------------------------------------------------
-
+/** Moderno: rellenos vivos para presentaciones y material didáctico. El texto
+ * es oscuro salvo en las terminales y la unión, los únicos rellenos oscuros. */
+export const MODERN_THEME = defineDiagramTheme({
+    id: "modern", name: "Modern",
+    canvas: { background: "#FFFFFF" },
+    arrow: { color: "#2F80D8" },
+    subgraph: { fill: "#FFFFFF", stroke: "#2F80D8", text: "#000000" },
     nodes: {
-
-        merge: {
-
-            fill: "#64748B",
-
-            stroke: "#1f2020",
-
-            text: "#FFFFFF"
-
-        },
-
-        process: {
-
-            fill: "#45A7F9",
-
-            stroke: "#2F80D8",
-
-            text: "#FFFFFF"
-
-        },
-
-        call: {
-
-            fill: "#90D2D0",
-
-            stroke: "#5FAFAD",
-
-            text: "#FFFFFF"
-
-        },
-
-        start: {
-
-            fill: "#5764AD",
-
-            stroke: "#3C478C",
-
-            text: "#FFFFFF"
-
-        },
-
-        return: {
-
-            fill: "#5764AD",
-
-            stroke: "#3C478C",
-
-            text: "#FFFFFF"
-
-        },
-
-        decision: {
-
-            fill: "#F6CB31",
-
-            stroke: "#D4A70C",
-
-            text: "#FFFFFF"
-
-        },
-
-        preparation: {
-
-            fill: "#C5BEE9",
-
-            stroke: "#958CC8",
-
-            text: "#FFFFFF"
-
-        },
-
-        read: {
-
-            fill: "#56B698",
-
-            stroke: "#388D73",
-
-            text: "#FFFFFF"
-
-        },
-
-        write: {
-
-            fill: "#D6D40D",
-
-            stroke: "#A7A406",
-
-            text: "#FFFFFF"
-
-        }
-
+        merge: { fill: "#64748B", stroke: "#1F2020", text: "#FFFFFF" },
+        process: { fill: "#45A7F9", stroke: "#2F80D8", text: "#1F2020" },
+        call: { fill: "#90D2D0", stroke: "#569E9C", text: "#1F2020" },
+        ...forNodes(["start", "return"], { fill: "#5764AD", stroke: "#3C478C", text: "#FFFFFF" }),
+        decision: { fill: "#F6CB31", stroke: "#B6900A", text: "#1F2020" },
+        preparation: { fill: "#C5BEE9", stroke: "#958CC8", text: "#1F2020" },
+        read: { fill: "#56B698", stroke: "#388D73", text: "#1F2020" },
+        write: { fill: "#D6D40D", stroke: "#9A9706", text: "#1F2020" }
     }
-
-};
+});

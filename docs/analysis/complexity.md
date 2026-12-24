@@ -43,23 +43,21 @@ El módulo `src/complex/` no es un único clasificador: construye y transforma e
 
 ### Flujo simplificado
 
-```mermaid
-flowchart TD
-    AST["AST semánticamente válido"] --> COST["Expresión de costo"]
-    AST --> CFG["CFG + SSA + contexto relacional"]
-    CFG --> LOOPS["Transiciones y terminación"]
-    LOOPS --> SUMS["Sumatorias simbólicas"]
-    AST --> CALLS["Grafo de llamadas y resúmenes"]
-    CALLS --> REC["Recurrencias y SCC"]
-    CFG --> WIT["Entradas testigo y hechos"]
-    WIT --> COST
-    COST --> CLASS["Clasificador asintótico"]
-    SUMS --> CLASS
-    REC --> CLASS
-    CLASS --> PROOF["Confianza, condiciones y proveniencia"]
-    PROOF --> BOUNDS["ScenarioBounds"]
-    BOUNDS --> REPORT["Informe React + KaTeX"]
-    BOUNDS --> INLINE["Costo en línea y hover"]
+```text
+AST semánticamente válido
+├─ CFG + SSA + contexto relacional
+│  ├─ Transiciones y terminación → Sumatorias simbólicas ─┐
+│  └─ Entradas testigo y hechos ─┐                        │
+├─ Expresión de costo ◄──────────┘ ───────────────────────┤
+└─ Grafo de llamadas y resúmenes → Recurrencias y SCC ────┤
+                                                          ▼
+                                             Clasificador asintótico
+                                                          ▼
+                                    Confianza, condiciones y proveniencia
+                                                          ▼
+                                                   ScenarioBounds
+                                                   ├─ Informe React + KaTeX
+                                                   └─ Costo en línea y hover
 ```
 
 ### Regla de solidez

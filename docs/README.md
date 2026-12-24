@@ -31,8 +31,8 @@ interna. El manual orientado a usuarios permanece en
 | Contexto de lenguaje para Copilot Chat y Copilot CLI | [editor/copilot.md](editor/copilot.md) |
 | Modelo de costos y análisis asintótico | [analysis/complexity.md](analysis/complexity.md) |
 | Diagramas de flujo y sincronización con el editor | [visualization/flow-diagrams.md](visualization/flow-diagrams.md) |
-| Migración del diagramador a ELK.js y SVG nativo: auditoría y equivalencia funcional | [visualization/diagram-renderer-equivalence.md](visualization/diagram-renderer-equivalence.md) |
-| Diagramador: corpus de rendimiento y medición de Mermaid y del motor nativo | [visualization/diagram-performance.md](visualization/diagram-performance.md) |
+| Motor del diagrama: distribución, dibujo SVG, límites y criterios de aceptación | [visualization/diagram-engine.md](visualization/diagram-engine.md) |
+| Rendimiento del diagrama y cómo medirlo | [visualization/diagram-performance.md](visualization/diagram-performance.md) |
 | Sesiones de depuración DAP | [tooling/debugger.md](tooling/debugger.md) |
 | Testing API, suites CLRS y resultados | [testing/framework.md](testing/framework.md) |
 | Integración técnica del inicio guiado y contextual | [extension/getting-started.md](extension/getting-started.md) |

@@ -9,16 +9,21 @@ import {
     updateDiagramFunctionDraft,
     validateDiagramFunctionDraft
 } from "../editor/DiagramFunctionEditorModel.js";
+import { useDialogRejectionFocus } from "../hooks/useDialogRejectionFocus.js";
+import DiagramOutdatedNotice from "./DiagramOutdatedNotice.jsx";
 
 export default function DiagramFunctionEditor({
     onCancel = null,
     onAccept = null,
-    operation = null
+    operation = null,
+    outdated = false
 }) {
     const [draft, setDraft] = useState(
         createDiagramFunctionDraft
     );
     const firstFieldRef = useRef(null);
+    const dialogRef = useRef(null);
+    useDialogRejectionFocus(dialogRef, operation);
     const validation =
         validateDiagramFunctionDraft(draft);
     const pending =
@@ -67,6 +72,7 @@ export default function DiagramFunctionEditor({
 
     return (
         <section
+            ref={dialogRef}
             className="diagram-node-editor diagram-function-editor"
             role="dialog"
             aria-modal="false"
@@ -144,6 +150,8 @@ export default function DiagramFunctionEditor({
 
                 </div>
 
+                {outdated && <DiagramOutdatedNotice />}
+
                 {!validation.valid && (
                     <p
                         className="diagram-node-editor-validation"
@@ -184,6 +192,7 @@ export default function DiagramFunctionEditor({
                         type="submit"
                         className="ui-button ui-button-primary"
                         disabled={
+                            outdated ||
                             !validation.valid ||
                             pending ||
                             !onAccept

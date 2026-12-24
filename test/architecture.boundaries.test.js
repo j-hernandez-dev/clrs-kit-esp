@@ -14,27 +14,6 @@ const packages = {
     frontendPackages: ["react", "katex"]
 };
 
-test("ELK sólo se carga bajo demanda desde el adaptador de distribución del frontend", async t => {
-    const adapter = "frontend/src/layout/ElkWorker.js";
-    const { violations } = await scenario(t, {
-        [adapter]: [
-            'void import("elkjs/lib/elk-api.js");',
-            'void import("elkjs/lib/elk-worker.min.js?raw");',
-            'void import("elkjs/lib/elk.bundled.js");',
-            'import "elkjs/lib/elk-api.js";',
-            'import "elkjs/lib/elk-worker.min.js?raw";',
-            'void import("elkjs/lib/elk-worker.min.js");',
-            'void import("elkjs");'
-        ].join("\n"),
-        "frontend/src/main.jsx": 'void import("elkjs/lib/elk-worker.min.js?raw");'
-    }, { ...packages, frontendPackages: ["elkjs"] });
-    assert.equal(violations.length, 6);
-    for (const line of [3, 4, 5, 6, 7]) {
-        expectViolation(violations, "browser-platform", adapter, line);
-    }
-    expectViolation(violations, "browser-platform", "frontend/src/main.jsx", 1);
-});
-
 test("acepta APIs nombradas, dependencias del área, paquetes aprobados y recursos locales", async t => {
     const { graph, violations } = await scenario(t, {
         "extension/extension.js": 'import "vscode"; import "../src/api/host/execution.js";',

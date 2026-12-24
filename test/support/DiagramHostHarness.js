@@ -83,10 +83,16 @@ export function createController(session, services, overrides = {}) {
     };
     const panel = {
         postMessage(message) {
-            // Los mismos controles que aplica el panel real.
-            decodeVisualizationMessage("diagram", "host_to_webview", JSON.parse(JSON.stringify(
-                createVisualizationMessage("diagram", "host_to_webview", message)
-            )));
+            // Los mismos controles que aplica el panel real. Un mensaje mal formado
+            // es un fallo de la prueba; uno que no cabe se rechaza, como en VS Code.
+            try {
+                decodeVisualizationMessage("diagram", "host_to_webview", JSON.parse(JSON.stringify(
+                    createVisualizationMessage("diagram", "host_to_webview", message)
+                )));
+            } catch (error) {
+                if (error.code === "WEBVIEW_SIZE") { return false; }
+                throw error;
+            }
             posted.push(message);
             return true;
         },

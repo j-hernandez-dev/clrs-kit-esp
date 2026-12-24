@@ -11,15 +11,11 @@ Las evidencias de las pruebas GUI están documentadas en
 
 La extensión integra los programas CLRS con la Testing API nativa de VS Code. El panel de pruebas es una proyección de fuentes declarativas; no contiene un segundo compilador, un runtime alternativo ni lógica de evaluación propia.
 
-```mermaid
-flowchart LR
-    FILE["*.clrs-tests.json"] --> DISCOVERY["CLRSTestDiscoveryService"]
-    EXTERNAL["Fuente externa registrada"] --> TREE
-    DISCOVERY --> TREE["Test Explorer"]
-    TREE -->|"Ejecutar"| EXECUTOR["CLRSTestExecutor"]
-    TREE -->|"Depurar"| DAP["DAP clrs"]
-    EXECUTOR --> RESULTS["Resultados y cobertura nativos"]
-    DAP --> RESULTS
+```text
+*.clrs-tests.json → CLRSTestDiscoveryService ─┐
+Fuente externa registrada ────────────────────┴→ Test Explorer
+                                                   ├─ Ejecutar → CLRSTestExecutor ─┐
+                                                   └─ Depurar  → DAP clrs ─────────┴→ Resultados y cobertura nativos
 ```
 
 ### Capas y responsabilidades

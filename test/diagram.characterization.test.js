@@ -2,12 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
-    generateDiagram
-} from "../frontend/src/builders/DiagramGenerator.js";
-import {
-    buildNode
-} from "../frontend/src/builders/NodeBuilder.js";
-import {
     build
 } from "../src/diagram/model/DiagramVisitor.js";
 import {
@@ -18,8 +12,6 @@ const simpleSource = [
     "dato = -1e2",
     "escribir dato"
 ].join("\n");
-
-const NBSP = "\u00a0";
 
 const complexSource = [
     "SUMA(a, b)",
@@ -36,68 +28,6 @@ const complexSource = [
     "        escribir j",
     "    SUMA(i, 2)"
 ].join("\n");
-
-test("caracteriza el Mermaid del flujo global", () => {
-    const diagram = build(
-        parseSource(simpleSource).ast
-    );
-
-    assert.equal(
-        generateDiagram(diagram),
-        [
-            "flowchart TB",
-            "",
-            `_N1([\"${NBSP.repeat(3)}Inicio${NBSP.repeat(3)}\"])`,
-            `_N2[\"dato = -100${NBSP}\"]`,
-            `_N3[/\"Salida dato${NBSP}\"/]`,
-            `_N4([\"${NBSP.repeat(4)}Fin${NBSP.repeat(5)}\"])`,
-            "_N1 _E1@--> _N2",
-            "_N2 _E2@--> _N3",
-            "_N3 _E3@--> _N4",
-            "",
-            "class _N1 node-start",
-            "class _N2 node-process",
-            "class _N3 node-write",
-            "class _N4 node-return"
-        ].join("\n")
-    );
-});
-
-test("normaliza el tamaño mínimo sin alterar los rombos", () => {
-    assert.equal(
-        buildNode({
-            id: "FIN",
-            type: "return",
-            label: "Fin"
-        }),
-        `_FIN([\"${NBSP.repeat(4)}Fin${NBSP.repeat(5)}\"])`
-    );
-    assert.equal(
-        buildNode({
-            id: "CONDICION",
-            type: "decision",
-            label: "x"
-        }),
-        '_CONDICION{"x"}'
-    );
-
-    assert.equal(
-        buildNode({
-            id: "INICIO_FUNCION",
-            type: "start",
-            label: "Principal(args)"
-        }),
-        '_INICIO_FUNCION(["Principal(args)"])'
-    );
-    assert.equal(
-        buildNode({
-            id: "RETORNO",
-            type: "return",
-            label: "Retornar resultado"
-        }),
-        '_RETORNO(["Retornar resultado"])'
-    );
-});
 
 test("caracteriza funciones, decisiones y ciclos", () => {
     const diagram = build(
@@ -488,7 +418,7 @@ test("proyecta literales de arreglo en etiquetas y editores sincronizados", () =
     );
 });
 
-test("conserva completa una cota compuesta y escapa comillas", () => {
+test("conserva completa una cota compuesta y las comillas de una salida", () => {
     const source = [
         "PROCESA(A)",
         "    n = Longitud(A)",
@@ -506,20 +436,14 @@ test("conserva completa una cota compuesta y escapa comillas", () => {
                 node.type ===
                 "preparation"
         );
-    const mermaid =
-        generateDiagram(diagram);
 
     assert.equal(
         preparation.label,
         "Para i = 0 hasta n - 1"
     );
-    assert.match(
-        mermaid,
-        /Para i = 0 hasta n - 1/
-    );
-    assert.match(
-        mermaid,
-        /Salida &quot;Elemento&quot;, A\[i\]/
+    assert.equal(
+        functionDiagram.nodes.find(node => node.type === "write").label,
+        'Salida "Elemento", A[i]'
     );
 });
 

@@ -1,9 +1,15 @@
 import svgPanZoom from "svg-pan-zoom";
-import { DiagramViewportController } from "../navigation/DiagramViewport.js";
+import { DiagramViewportController, MAXIMUM_ZOOM, MINIMUM_ZOOM } from "../navigation/DiagramViewport.js";
 
-// Ambos adaptadores comparten los mismos límites, gestos y notificaciones.
-export function initializePanZoom(svgElement) {
+// El encuadre inicial lo decide el panel. `bounds` son los límites del dibujo: la
+// biblioteca los lee del viewBox y después lo retira. `readBoxes` da las cajas de
+// las figuras sin medirlas en el documento.
+export function initializePanZoom(svgElement, { bounds, readBoxes }) {
     let viewport;
+    svgElement.setAttribute("viewBox", [bounds.x, bounds.y, bounds.width, bounds.height].join(" "));
+    // Si falta, la biblioteca lo escribe como atributo, que la política de
+    // contenidos del panel prohíbe.
+    svgElement.style.overflow = "hidden";
     const panZoom = svgPanZoom(svgElement, {
         zoomEnabled: true,
         panEnabled: true,
@@ -11,11 +17,11 @@ export function initializePanZoom(svgElement) {
         fit: true,
         center: true,
         mouseWheelZoomEnabled: true,
-        minZoom: 0.05,
-        maxZoom: 24,
-        onPan() { viewport?.notify(); },
-        onZoom() { viewport?.notify(); }
+        minZoom: MINIMUM_ZOOM,
+        maxZoom: MAXIMUM_ZOOM,
+        onPan() { viewport?.handleMove(); },
+        onZoom() { viewport?.handleMove(); }
     });
-    viewport = new DiagramViewportController(panZoom, svgElement);
+    viewport = new DiagramViewportController(panZoom, svgElement, readBoxes);
     return viewport;
 }

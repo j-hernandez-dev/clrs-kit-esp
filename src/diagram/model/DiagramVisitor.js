@@ -24,6 +24,7 @@ import {
     DIAGRAM_NODE_ROLES
 } from "./DiagramEditableIdentity.js";
 import {
+    getFunctionScopes,
     isTerminal,
     sortSubgraphEdges
 } from "./DiagramUtilities.js";
@@ -123,9 +124,11 @@ export class DiagramVisitor
         const statements =
             ast.statements ?? [];
 
-        this.registerFunctions(statements);
+        const functions = getFunctionScopes(statements);
+
+        this.registerFunctions(functions);
         this.buildFunctionSubgraphs(
-            statements,
+            functions,
             diagram
         );
         this.buildTopLevel(
@@ -136,51 +139,24 @@ export class DiagramVisitor
         return diagram;
     }
 
-    registerFunctions(statements) {
-        for (const statement of statements) {
-            if (
-                statement.type ===
-                    NodeTypes
-                        .FUNCTION_DECLARATION &&
-                statement.identifier
-            ) {
-                this.diagramContext
-                    .registerFunction(
-                        statement.identifier.name,
-                        {
-                            declaration:
-                                statement,
-                            subgraphId:
-                                `function_${statement.identifier.name}`,
-                            location:
-                                statement.location
-                        }
-                    );
+    registerFunctions(functions) {
+        for (const [declaration, subgraphId] of functions) {
+            if (declaration.identifier) {
+                this.diagramContext.registerFunction(declaration.identifier.name, {
+                    declaration,
+                    subgraphId,
+                    location: declaration.location
+                });
             }
         }
     }
 
-    buildFunctionSubgraphs(
-        statements,
-        diagram
-    ) {
-        for (const statement of statements) {
-            if (
-                statement.type ===
-                NodeTypes.FUNCTION_DECLARATION
-            ) {
-                const scopeId =
-                    `function_${statement.identifier?.name ??
-                        "anonymous"}`;
-
-                this.diagramContext.withScope(
-                    scopeId,
-                    () => this.visit(
-                        statement,
-                        diagram
-                    )
-                );
-            }
+    buildFunctionSubgraphs(functions, diagram) {
+        for (const [declaration, scopeId] of functions) {
+            this.diagramContext.withScope(
+                scopeId,
+                () => this.visit(declaration, diagram)
+            );
         }
     }
 

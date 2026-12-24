@@ -70,7 +70,8 @@ export class DiagramDeclarationVisitor
                     diagram,
                     {
                         id:
-                            `function_${identifier}`,
+                            this.diagramContext
+                                .getCurrentScope(),
                         title: `${identifier}`
                     }
                 );

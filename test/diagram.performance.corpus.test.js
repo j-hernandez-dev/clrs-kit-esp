@@ -2,21 +2,24 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { diagramPerformanceCorpus as corpus } from "./fixtures/diagram-performance-corpus.v1.js";
+import { diagramStressCorpus as stressCorpus } from "./fixtures/diagram-stress-corpus.v1.js";
 import { digest, projectCase, summarize } from "../scripts/diagram/reference.mjs";
 import { getDiagramNodes, getDiagramEdges, restoreDiagramModel } from "../src/api/shared/visualization.js";
-import { decodeVisualizationMessage } from "../src/api/shared/webview.js";
+import { decodeVisualizationMessage, MAX_DIAGRAM_SVG_UNITS } from "../src/api/shared/webview.js";
 
 const readBaseline = name => JSON.parse(readFileSync(
-    new URL(`../docs/visualization/baselines/${name}.v1.json`, import.meta.url), "utf8"));
-const baseline = readBaseline("mermaid");
-const native = readBaseline("native");
+    new URL(`../docs/visualization/baselines/${name}.json`, import.meta.url), "utf8"));
+const baseline = readBaseline("diagram.v1");
+const stress = readBaseline("diagram-stress.v1");
 
-test("rendimiento: las entradas v1 son únicas y corresponden a la medición publicada", () => {
-    assert.equal(baseline.schemaVersion, 1);
+test("rendimiento: las entradas son únicas y corresponden a la medición publicada", () => {
     assert.equal(corpus.length, 16);
-    assert.equal(new Set(corpus.map(item => item.id)).size, corpus.length);
-    assert.equal(digest(JSON.stringify(corpus)), baseline.corpusSha256);
-    assert.deepEqual(baseline.cases.map(item => item.id), corpus.map(item => item.id));
+    for (const [report, cases] of [[baseline, corpus], [stress, stressCorpus]]) {
+        assert.equal(report.schemaVersion, 2);
+        assert.equal(new Set(cases.map(item => item.id)).size, cases.length);
+        assert.equal(digest(JSON.stringify(cases)), report.corpusSha256);
+        assert.deepEqual(report.cases.map(item => item.id), cases.map(item => item.id));
+    }
 });
 
 test("rendimiento: CLRS → análisis → modelo → canal → restauración conserva el grafo de referencia", () => {
@@ -61,67 +64,26 @@ test("rendimiento: catálogo de las nueve figuras, operaciones editables y ambas
     ]));
 });
 
-test("rendimiento: aísla los dos límites de Mermaid sin exigir que un motor futuro falle", () => {
-    const byId = id => baseline.cases.find(item => item.id === id);
-    const edge = byId("linear-501");
-    const over = byId("linear-502");
-    assert.equal(edge.edges, 500);
-    assert.equal(over.edges, 501);
-    assert.ok(over.definitionUnits < 50_000);
-    assert.equal(edge.status, "ok");
-    assert.equal(over.status, "edge-limit");
-    const short = byId("text-below");
-    const long = byId("text-above");
-    assert.equal(short.nodes, long.nodes);
-    assert.equal(short.edges, long.edges);
-    assert.ok(long.edges < 500 && short.definitionUnits <= 50_000 && long.definitionUnits > 50_000);
-    assert.equal(short.status, "ok");
-    assert.equal(long.status, "text-limit");
-});
-
-test("rendimiento: la evidencia distingue casos exitosos, avisos y rechazos sin umbral de tiempo en CI", () => {
-    assert.ok(baseline.rounds >= 5 && baseline.warmups >= 1);
-    assert.deepEqual(baseline.statistics, ["p50", "p95"]);
-    const expectedLimits = { "linear-502": "edge-limit", "linear-1000": "text-limit", "text-above": "text-limit" };
-    for (const { id, status, metrics, domElements } of baseline.cases) {
-        assert.equal(status, expectedLimits[id] ?? "ok", id);
-        for (const key of ["analysisMs", "projectionMs", "encodeMs", "decodeMs", "definitionMs", "prepareMs", "engineMs"]) {
-            assert.ok(Object.hasOwn(metrics, key), key);
+// Sin umbrales de tiempo: dependen del equipo. Los recuentos no.
+test("rendimiento: todos los casos se dibujan completos, montando sólo lo que se ve", () => {
+    assert.ok(baseline.rounds >= 5 && baseline.warmups >= 1 && stress.rounds >= 3);
+    assert.ok(stress.cases.some(item => item.nodes > 10_000));
+    for (const { id, status, nodes, metrics, domElements } of [...baseline.cases, ...stress.cases]) {
+        assert.equal(status, "ok", id);
+        assert.ok(domElements > 0 && domElements <= (nodes > 400 ? 2500 : 16 * nodes), `${id}: ${domElements} elementos`);
+        assert.ok(metrics.svgUnits[1] <= MAX_DIAGRAM_SVG_UNITS, id + ": se puede exportar");
+        for (const key of ["analysisMs", "projectionMs", "encodeMs", "decodeMs", "sceneMs", "measureMs", "layoutMs", "mountMs", "bindMs",
+            "minimapMs", "frameMs", "renderMs", "searchMs", "centerMs", "interactionFrameMs", "exportMs", "svgUnits", "svgBytes",
+            "liveHeapDeltaBytes", "disposedHeapDeltaBytes"]) {
+            assert.ok(Object.hasOwn(metrics, key), id + ": " + key);
         }
-        // El aviso por texto excesivo sí se monta como SVG, a diferencia del rechazo por aristas.
-        assert.equal(Object.hasOwn(metrics, "mountMs"), status !== "edge-limit");
-        for (const key of ["bindMs", "minimapMs", "frameMs", "renderMs", "searchMs", "centerMs",
-            "interactionFrameMs", "exportMs", "svgUnits", "svgBytes", "liveHeapDeltaBytes", "disposedHeapDeltaBytes"]) {
-            assert.equal(Object.hasOwn(metrics, key), status === "ok", id + ": " + key);
-        }
-        assert.equal(Object.hasOwn(metrics, "stepMs"), status === "ok" && id.startsWith("linear-"));
-        assert.equal(domElements > 0, status === "ok");
+        assert.equal(Object.hasOwn(metrics, "stepMs"), id.startsWith("linear-"));
         for (const [name, pair] of Object.entries(metrics)) {
             assert.equal(pair.length, 2);
             assert.ok(pair.every(Number.isFinite) && pair[0] <= pair[1], name);
             if (!name.endsWith("DeltaBytes")) { assert.ok(pair[0] >= 0, name); }
         }
     }
-});
-
-test("rendimiento: el motor nativo dibuja las 16 entradas con las mismas medidas que la referencia", () => {
-    const keys = Object.keys(baseline.cases.find(item => item.id === "linear-501").metrics).sort();
-    assert.equal(native.engine, "native");
-    assert.equal(native.corpusSha256, baseline.corpusSha256);
-    assert.deepEqual([native.warmups, native.statistics], [baseline.warmups, baseline.statistics]);
-    assert.ok(native.rounds >= 5);
-    for (const [i, item] of native.cases.entries()) {
-        const reference = baseline.cases[i];
-        for (const key of ["id", "sourceSha256", "modelSha256", "nodes", "edges", "groups"]) {
-            assert.equal(item[key], reference[key], item.id + ": " + key);
-        }
-        assert.equal(item.status, "ok", item.id);
-        assert.deepEqual(Object.keys(item.metrics).sort(),
-            keys.filter(key => key !== "stepMs" || item.id.startsWith("linear-")), item.id);
-        // Presupuesto de recursos: es un recuento, no depende del reloj ni del equipo.
-        if (reference.domElements) { assert.ok(item.domElements <= reference.domElements, item.id); }
-    }
-    assert.equal(native.cases.length, corpus.length);
 });
 
 test("rendimiento: percentiles por rango más próximo, sin omitir muestras inválidas", () => {

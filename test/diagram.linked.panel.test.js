@@ -387,6 +387,7 @@ class ArithmeticPanZoom {
         Object.assign(this, { width, height, viewBox: { x: 0, y: 0, width: 1000, height: 200 }, zoomLevel: 1, base: 1, panValue: { x: 0, y: 0 } });
     }
     resize() {}
+    setMaxZoom() {}
     fit() { this.base = Math.min(this.width / 1000, this.height / 200); this.zoomLevel = 1; }
     zoom(value) { this.zoomLevel = value; }
     getZoom() { return this.zoomLevel; }
@@ -397,7 +398,7 @@ class ArithmeticPanZoom {
     }
     pan(value) { this.panValue = value; }
     getPan() { return this.panValue; }
-    /** Borde izquierdo y derecho del dibujo en pantalla. */
+    /** Borde izquierdo y derecho del dibujo en pantalla. Se deja un margen de 12 px. */
     get edges() {
         const { realZoom } = this.getSizes();
         return [this.panValue.x, this.panValue.x + 1000 * realZoom].map(Math.round);
@@ -406,34 +407,34 @@ class ArithmeticPanZoom {
 
 test("ajustar a la vista descuenta el panel y no esconde nodos debajo", () => {
     const panZoom = new ArithmeticPanZoom(1310, 800);
-    const viewport = new DiagramViewportController(panZoom, {});
+    const viewport = new DiagramViewportController(panZoom, {}, () => []);
 
     viewport.fitAll();
-    assert.deepEqual(panZoom.edges, [0, 1310]);
+    assert.deepEqual(panZoom.edges, [12, 1298]);
 
-    viewport.setLeftInset(310);
-    assert.deepEqual(panZoom.edges, [0, 1310], "Abrir el panel no mueve el diagrama.");
+    viewport.setInsets(() => ({ left: 310 }));
+    assert.deepEqual(panZoom.edges, [12, 1298], "Abrir el panel no mueve el diagrama.");
     viewport.fitAll();
-    assert.deepEqual(panZoom.edges, [310, 1310]);
+    assert.deepEqual(panZoom.edges, [322, 1298]);
     viewport.fitReadable();
-    assert.deepEqual(panZoom.edges, [310, 1310]);
+    assert.deepEqual(panZoom.edges, [322, 1298]);
 
     // Un nodo enfocado queda en el centro de la parte libre.
-    viewport.centerNode({ getBBox: () => ({ x: 100, y: 50, width: 100, height: 50 }) });
+    viewport.centerNode({ x: 100, y: 50, width: 100, height: 50 });
     assert.equal(panZoom.getPan().x + 150 * panZoom.getSizes().realZoom, 810);
 
-    viewport.setLeftInset(0);
+    viewport.setInsets(() => ({ left: 0 }));
     viewport.fitAll();
-    assert.deepEqual(panZoom.edges, [0, 1310]);
+    assert.deepEqual(panZoom.edges, [12, 1298]);
 });
 
 test("en un lienzo muy pequeño el panel nunca descuenta más de la mitad", () => {
     const panZoom = new ArithmeticPanZoom(400, 800);
-    const viewport = new DiagramViewportController(panZoom, {});
+    const viewport = new DiagramViewportController(panZoom, {}, () => []);
 
-    viewport.setLeftInset(310);
+    viewport.setInsets(() => ({ left: 310 }));
     viewport.fitAll();
-    assert.deepEqual(panZoom.edges, [200, 400]);
+    assert.deepEqual(panZoom.edges, [212, 388]);
 });
 
 // Componentes -------------------------------------------------------------------------------

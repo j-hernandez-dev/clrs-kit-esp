@@ -1,14 +1,16 @@
 import { INCLUDED_FILE_STEP, normalizeExecutionFlow } from "../../../src/api/shared/visualization.js";
 
-export function createEmptyExecutionTrace() {
-    return {
-        traceId: null,
-        status: "idle",
-        steps: [],
-        truncated: false,
-        maxSteps: 0
-    };
-}
+// Cada revisión del documento retira la traza. Que sea siempre la misma evita
+// que React vuelva a calcular una reproducción vacía.
+const EMPTY_TRACE = Object.freeze({
+    traceId: null,
+    status: "idle",
+    steps: Object.freeze([]),
+    truncated: false,
+    maxSteps: 0
+});
+
+export function createEmptyExecutionTrace() { return EMPTY_TRACE; }
 
 export function reduceExecutionTrace(
     state,

@@ -7,7 +7,6 @@ import {
     findDiagramExecutionNode,
     projectDiagramExecutionEdges
 } from "../src/diagram/execution/DiagramExecutionProjection.js";
-import { generateDiagram } from "../frontend/src/builders/DiagramGenerator.js";
 import {
     DIAGRAM_NODE_ROLES,
     getDiagramEdges
@@ -106,9 +105,7 @@ for (const fixture of corpus.cases) {
         assert.equal(isDiagramModelPacket(packet), true);
         const diagram = restoreDiagramModel(packet);
         assert.deepEqual(diagram, original);
-        assert.equal(generateDiagram(diagram), generateDiagram(original));
         const modelBefore = JSON.stringify(diagram);
-        const mermaidBefore = generateDiagram(diagram);
         const rawSteps = fixture.runtime.map(
             (row, index) => runtimeStep(row, index)
         );
@@ -159,11 +156,6 @@ for (const fixture of corpus.cases) {
             JSON.stringify(diagram),
             modelBefore,
             "la reproducción no modifica el modelo editable"
-        );
-        assert.equal(
-            generateDiagram(diagram),
-            mermaidBefore,
-            "la proyección no modifica la salida Mermaid/SVG"
         );
         assert.equal(
             getDiagramNodes(diagram).filter(node =>

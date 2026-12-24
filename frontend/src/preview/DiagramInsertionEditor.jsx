@@ -13,13 +13,17 @@ import {
 } from "../editor/DiagramInsertionEditorModel.js";
 import { DIAGRAM_EDITABLE_FIGURES } from "../../../src/api/shared/visualization.js";
 import DiagramCallAssistance, { CALL_FUNCTIONS_LIST_ID } from "./DiagramCallAssistance.jsx";
+import { rebaseInsertionDraft } from "../editor/DiagramEditContinuity.js";
+import { useDialogRejectionFocus } from "../hooks/useDialogRejectionFocus.js";
+import DiagramOutdatedNotice from "./DiagramOutdatedNotice.jsx";
 
 export default function DiagramInsertionEditor({
     edge,
     onCancel = null,
     onAccept = null,
     callableFunctions = null,
-    operation = null
+    operation = null,
+    outdated = false
 }) {
     const initialDraft = useMemo(
         () => createDiagramInsertionDraft(
@@ -34,6 +38,7 @@ export default function DiagramInsertionEditor({
         draft.figure ===
         DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL;
     const firstFieldRef = useRef(null);
+    const dialogRef = useRef(null);
     const validation =
         validateDiagramInsertionDraft(draft);
     const insertionOperation =
@@ -44,14 +49,15 @@ export default function DiagramInsertionEditor({
         operation?.pending === true;
 
     useEffect(() => {
-        setDraft(initialDraft);
+        setDraft(current => rebaseInsertionDraft(current, initialDraft));
     }, [initialDraft]);
+    useDialogRejectionFocus(dialogRef, insertionOperation);
 
     useEffect(() => {
         firstFieldRef.current?.focus?.({
             preventScroll: true
         });
-    }, [draft.figure, draft.identityId]);
+    }, [draft.figure]);
 
     const handleKeyDown = event => {
         if (event.key !== "Escape") {
@@ -65,7 +71,7 @@ export default function DiagramInsertionEditor({
     const handleSubmit = event => {
         event.preventDefault();
 
-        if (!validation.valid || !onAccept) {
+        if (outdated || !validation.valid || !onAccept) {
             return;
         }
 
@@ -76,6 +82,7 @@ export default function DiagramInsertionEditor({
 
     return (
         <section
+            ref={dialogRef}
             className="diagram-node-editor diagram-insertion-editor"
             role="dialog"
             aria-modal="false"
@@ -274,6 +281,8 @@ export default function DiagramInsertionEditor({
                     />
                 )}
 
+                {outdated && <DiagramOutdatedNotice />}
+
                 {!validation.valid && (
                     <p
                         className="diagram-node-editor-validation"
@@ -314,6 +323,7 @@ export default function DiagramInsertionEditor({
                         type="submit"
                         className="ui-button ui-button-primary"
                         disabled={
+                            outdated ||
                             !validation.valid ||
                             !onAccept ||
                             operationPending

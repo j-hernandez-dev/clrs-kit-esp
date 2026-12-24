@@ -8,11 +8,8 @@ import { createDiagramFigureGeometry } from "../../../frontend/src/scene/Diagram
 import { intersectFigureOutline } from "../../../frontend/src/scene/DiagramOutline.js";
 import { NODE_SHAPES } from "../../../frontend/src/scene/DiagramScene.js";
 import { DiagramService } from "../../../frontend/src/services/DiagramService.js";
-import { parseDiagramSvgPreview } from "../../../frontend/src/renderer/DiagramSvgPreview.js";
-import { createMermaidRenderer } from "../../../frontend/src/renderer/MermaidRenderer.js";
+import { createNativeSvgRenderer } from "../../../frontend/src/renderer/NativeSvgRenderer.js";
 import { createDiagramRenderSession } from "../../../frontend/src/renderer/DiagramRenderJob.js";
-import { createElkLayout } from "../../../frontend/src/layout/ElkLayout.js";
-import { loadElkWorker } from "../../../frontend/src/layout/ElkWorker.js";
 import { createVSCodeTheme } from "../../../frontend/src/themes/presets/VSCodeTheme.js";
 
 const literal = "A & B <img src=x> %%{init: {'securityLevel':'loose'}}%% #60; $$x$$";
@@ -79,8 +76,8 @@ function checkFigures(svg, sample, scene, measurements) {
     return shapes.size;
 }
 
-// Comparar la caja de lienzo con texto SVG nativo, sin usar la geometría
-// de Mermaid como oráculo y bajo la política real de contenidos del Webview.
+// Comparar la caja medida en un lienzo con el texto SVG del navegador, bajo la
+// política real de contenidos del Webview.
 async function checkTypography(container) {
     const typography = createDiagramTypography();
     const signal = new AbortController().signal;
@@ -150,108 +147,85 @@ async function run() {
     const theme = createVSCodeTheme();
     const container = document.querySelector("#diagram");
     const typography = await checkTypography(container);
-    const renderer = createMermaidRenderer();
-    // La subclase observa mensajes y terminación sin simular el cálculo.
-    const posted = Promise.withResolvers();
-    const workers = [];
-    class ObservedWorker extends globalThis.Worker {
-        constructor(url, options) {
-            super(url, options);
-            this.stats = { blob: url.startsWith("blob:"), layouts: 0, stops: 0 };
-            workers.push(this.stats);
-        }
-
-        postMessage(message) {
-            super.postMessage(message);
-            if (message.cmd === "layout") {
-                this.stats.layouts++;
-                posted.resolve();
-            }
-        }
-
-        terminate() {
-            this.stats.stops++;
-            super.terminate();
-        }
-    }
+    const renderer = createNativeSvgRenderer();
     let layout;
     let isolated;
+    async function checkLayout(request) {
+        const result = await request.resolveLayout();
+        if (request.signal.aborted) { return; }
+        if (result.groups.length !== request.scene.groups.length || result !== await request.resolveLayout()) {
+            throw new Error("Distribución incompleta o duplicada.");
+        }
+        for (const [i, frame] of result.groups.entries()) {
+            const group = request.scene.groups[i];
+            if (frame.id !== group.id || frame.kind !== group.kind || !frame.titleBox ||
+                frame.titleBox.id !== group.title.id || frame.titleBox.y + frame.titleBox.height > frame.contentBox.y + 1e-6) {
+                throw new Error("El título se solapa o no corresponde al ámbito " + group.id);
+            }
+        }
+        if (result.groups.length === 1) {
+            [isolated] = result.groups;
+            return;
+        }
+        layout = result;
+        // La función de la sonda tiene un retorno explícito y un No
+        // directo a la unión. Comprobar el resultado con medidas reales.
+        const scope = request.scene.groups.find(g => g.nodes.some(n => n.type === "merge"));
+        const local = layout.groups.find(g => g.id === scope.id);
+        const find = type => local.nodes[scope.nodes.findIndex(n => n.type === type)];
+        const decision = find("decision");
+        const join = find("merge");
+        const center = box => box.x + box.width / 2;
+        const bypass = local.edges.find(e => e.source === decision.id && e.target === join.id);
+        if (Math.abs(center(decision) - center(join)) > 1e-5 ||
+            !(bypass?.labelBox?.x > center(decision)) || join.y <= decision.y + decision.height) {
+            throw new Error("El No sin cuerpo perdió su carril o su unión.");
+        }
+        const ports = await request.resolvePorts();
+        const { byEdgeId, byNodeId } = ports;
+        // Al cerrar el cuerpo de para, el No de mientras es también
+        // el regreso exterior. No debe confluir con la vuelta interior.
+        const loops = request.scene.groups.find(g => g.nodes.some(n => n.type === "preparation"));
+        const drawn = layout.groups.find(g => g.id === loops.id);
+        const backs = drawn.edges.filter(edge => ports.byId[edge.targetPort].role === "back");
+        const outer = backs.find(edge => ports.byId[edge.sourcePort].role === "no");
+        const inner = backs.find(edge => ports.byId[edge.sourcePort].role === "back");
+        const right = edge => Math.max(...edge.points.map(p => p.x));
+        if (backs.length !== 2 || !outer?.labelBox || !inner || right(outer) <= right(inner) ||
+            outer.target !== loops.nodes.find(n => n.type === "preparation").id ||
+            inner.target !== outer.source) {
+            throw new Error("Regresos de ciclo incorrectos en el ámbito de Principal.");
+        }
+        for (const group of request.scene.groups) {
+            for (const { id, source, target } of group.edges) {
+                if (!byNodeId[source].includes(byEdgeId[id].source) || !byNodeId[target].includes(byEdgeId[id].target)) {
+                    throw new Error("Anclajes incorrectos para " + id);
+                }
+            }
+        }
+        const { byId } = await request.measureLabels();
+        if (!Object.values(byId).some(box => box.lines.map(line => line.text).join("").includes(literal))) {
+            throw new Error("La escena medida perdió el texto literal.");
+        }
+    }
     const session = createDiagramRenderSession({
         async render(request) {
-            // Sólo la sonda pide la distribución candidata antes de pintar la referencia.
-            const result = await request.resolveLayout();
-            if (request.signal.aborted) { return null; }
-            if (result.groups.length !== request.scene.groups.length || result !== await request.resolveLayout()) {
-                throw new Error("Distribución incompleta o duplicada.");
-            }
-            for (const [i, frame] of result.groups.entries()) {
-                const group = request.scene.groups[i];
-                if (frame.id !== group.id || frame.kind !== group.kind || !frame.titleBox ||
-                    frame.titleBox.id !== group.title.id || frame.titleBox.y + frame.titleBox.height > frame.contentBox.y + 1e-6) {
-                    throw new Error("El título se solapa o no corresponde al ámbito " + group.id);
-                }
-            }
-            if (result.groups.length === 1) {
-                [isolated] = result.groups;
-                return renderer.render(request);
-            }
-            layout = result;
-            // La función de la sonda tiene un retorno explícito y un No
-            // directo a la unión. Comprobar el resultado con medidas reales.
-            const scope = request.scene.groups.find(g => g.nodes.some(n => n.type === "merge"));
-            const local = layout.groups.find(g => g.id === scope.id);
-            const find = type => local.nodes[scope.nodes.findIndex(n => n.type === type)];
-            const decision = find("decision");
-            const join = find("merge");
-            const center = box => box.x + box.width / 2;
-            const bypass = local.edges.find(e => e.source === decision.id && e.target === join.id);
-            if (Math.abs(center(decision) - center(join)) > 1e-5 ||
-                !(bypass?.labelBox?.x > center(decision)) || join.y <= decision.y + decision.height) {
-                throw new Error("El No sin cuerpo perdió su carril o su unión.");
-            }
-            const ports = await request.resolvePorts();
-            const { byEdgeId, byNodeId } = ports;
-            // Al cerrar el cuerpo de para, el No de mientras es también
-            // el regreso exterior. No debe confluir con la vuelta interior.
-            const loops = request.scene.groups.find(g => g.nodes.some(n => n.type === "preparation"));
-            const drawn = layout.groups.find(g => g.id === loops.id);
-            const backs = drawn.edges.filter(edge => ports.byId[edge.targetPort].role === "back");
-            const outer = backs.find(edge => ports.byId[edge.sourcePort].role === "no");
-            const inner = backs.find(edge => ports.byId[edge.sourcePort].role === "back");
-            const right = edge => Math.max(...edge.points.map(p => p.x));
-            if (backs.length !== 2 || !outer?.labelBox || !inner || right(outer) <= right(inner) ||
-                outer.target !== loops.nodes.find(n => n.type === "preparation").id ||
-                inner.target !== outer.source) {
-                throw new Error("Regresos de ciclo incorrectos en el ámbito de Principal.");
-            }
-            for (const group of request.scene.groups) {
-                for (const { id, source, target } of group.edges) {
-                    if (!byNodeId[source].includes(byEdgeId[id].source) || !byNodeId[target].includes(byEdgeId[id].target)) {
-                        throw new Error("Anclajes incorrectos para " + id);
-                    }
-                }
-            }
-            const { byId } = await request.measureLabels();
-            if (!Object.values(byId).some(box => box.lines.map(line => line.text).join("").includes(literal))) {
-                throw new Error("La escena medida perdió el texto literal.");
-            }
-            return renderer.render(request);
+            await checkLayout(request);
+            const view = await renderer.render(request);
+            return view && { ...view, async prepare(next) {
+                await checkLayout(next);
+                return view.prepare(next);
+            } };
         }
-    }, createElkLayout({ load: () => loadElkWorker(ObservedWorker) }));
+    });
     const options = { container, model: model.value.diagram, themeConfig: { type: "custom", theme } };
-    if (workers.length) { throw new Error("Carga anticipada de ELK."); }
     const first = session.start({ ...options, direction: "LR", documentVersion: 2 });
-    await Promise.race([posted.promise, first.ready.then(() => { throw new Error("No se usó el worker."); })]);
     const render = session.start({ ...options, direction: "TB", documentVersion: 3 });
-    if (await first.ready !== null || workers[0].stops !== 1) {
-        throw new Error("El trabajo anterior no se interrumpió al cambiar la revisión.");
-    }
+    if (await first.ready !== null) { throw new Error("Se publicó una revisión sustituida."); }
     const rendered = await render.ready;
-    if (!rendered) { throw new Error("Mermaid no produjo la vista previa."); }
-    const svg = await session.exportSvg({ expectedDocumentVersion: 3 });
-    const labels = [...container.querySelectorAll(".nodeLabel")].map(label => label.textContent.trim());
-    const paths = container.querySelectorAll("path.flowchart-link[marker-end]").length;
-    const hasStyle = container.querySelector("svg style") != null;
+    if (!rendered) { throw new Error("No se dibujó el programa."); }
+    const labels = [...container.querySelectorAll(".node > text")].map(label => label.textContent);
+    const paths = container.querySelectorAll("path.diagram-edge[marker-end]").length;
     for (const scope of [model.value.diagram, ...model.value.diagram.subgraphs]) {
         if (scope.nodes.some(node => !rendered.findNode(node.id)) ||
             scope.edges.some(edge => !rendered.findEdge(edge.identity.modelId))) {
@@ -267,18 +241,12 @@ async function run() {
         model.value.diagram.subgraphs.some(g => g.id !== full.id && g.nodes.some(n => focusedView.findNode(n.id)))) {
         throw new Error("Aislar Principal alteró su marco o mezcló otros ámbitos.");
     }
-    const focusedSvg = await session.exportSvg({ expectedDocumentVersion: 4 });
     session.dispose();
     if (container.querySelector("svg")) { throw new Error("La sesión no liberó el diagrama."); }
 
-    const preview = parseDiagramSvgPreview(document, '<svg id="untrusted" onload="blocked()">' +
-        '<a href="https://example.invalid"><text>enlace</text></a>' +
-        '<style>.x{background:url(https://example.invalid)}</style>' +
-        '<g style="fill:#00f"><foreignObject><div><span>Texto</span><img src="x"></div></foreignObject></g>' +
-        '</svg>', "untrusted");
-    const elkEdges = layout.groups.reduce((sum, group) => sum + group.edges.length, 0);
+    const edges = layout.groups.reduce((sum, group) => sum + group.edges.length, 0);
     const native = await checkNativeSvg(container, model.value.diagram, selected);
-    return { native, typography, labels, literal, paths, elkEdges, workers, scopes: layout.groups.length, svg, focusedSvg, preview: preview?.outerHTML, hasStyle };
+    return { native, typography, labels, literal, paths, edges, scopes: layout.groups.length };
 }
 
 void run().then(value => { result.dataset.output = encodeURIComponent(JSON.stringify(value)); }, error => {

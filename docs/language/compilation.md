@@ -18,27 +18,16 @@ su implementación, está fijada en la
 
 [`CompilationService`](../../src/compiler/services/CompilationService.js) es la fachada principal. Extiende [`ProgramCompilationService`](../../src/compiler/services/ProgramCompilationService.js), que compila y ejecuta sin el análisis de costo y es la que usa la CLI:
 
-```mermaid
-sequenceDiagram
-    participant C as Consumidor
-    participant F as LanguageFrontend
-    participant S as SemanticAnalyzer
-    participant G as JavaScriptGenerator
-    participant E as FileSystemEmitter
-    participant R as NodeProgramRunner
-
-    C->>F: compileSource(source, path)
-    F-->>C: AST validado
-    C->>S: analyze(ast)
-    S-->>C: modelo semántico
-    C->>G: generate(ast, semanticModel, generationContext)
-    G-->>C: JS y capacidades, sin escritura
-    C->>E: writeArtifact(artifact)
-    opt ejecutar
-        C->>R: run(artifact)
-        R-->>C: salida o error localizado
-        C->>E: liberar archivos privados
-    end
+```text
+Consumidor                                             Componente              Respuesta
+──────────────────────────────────────────────────────────────────────────────────────────────────────
+compileSource(source, path)                          → LanguageFrontend      → AST validado
+analyze(ast)                                         → SemanticAnalyzer      → modelo semántico
+generate(ast, semanticModel, generationContext)      → JavaScriptGenerator   → JS y capacidades, sin escritura
+writeArtifact(artifact)                              → FileSystemEmitter
+Sólo al ejecutar:
+  run(artifact)                                      → NodeProgramRunner     → salida o error localizado
+  liberar archivos privados                          → FileSystemEmitter
 ```
 
 ### Componentes

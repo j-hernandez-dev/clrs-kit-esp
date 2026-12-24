@@ -13,15 +13,10 @@ y [catálogo GUI](../gui/api-catalog.md); sus reglas se mantienen allí.
 
 ### Flujo léxico y sintáctico
 
-```mermaid
-flowchart LR
-    SOURCE["Código fuente"] --> LEXER["Lexer Chevrotain"]
-    LEXER --> INDENT["INDENT / OUTDENT"]
-    INDENT --> PARSER["Parser"]
-    PARSER --> CST["CST"]
-    CST --> BUILDER["ASTBuilder"]
-    BUILDER --> VALIDATOR["ASTValidator"]
-    VALIDATOR --> AST["ProgramNode"]
+```text
+Código fuente → Lexer Chevrotain → INDENT / OUTDENT → Parser → CST
+                                                               │
+                      ProgramNode ◄─ ASTValidator ◄─ ASTBuilder ◄┘
 ```
 
 | Fase | Entrada principal | Resultado |

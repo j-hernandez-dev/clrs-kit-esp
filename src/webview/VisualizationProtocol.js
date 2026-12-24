@@ -141,6 +141,9 @@ const ready = p => keys(p, []);
 const revision = p => keys(p, ["documentVersion"]) && documentVersion(p.documentVersion);
 /** @type {PayloadCheck} */
 const exportTicket = p => keys(p, ["documentVersion", "requestId"]) && documentVersion(p.documentVersion) && requestId(p.requestId);
+/** Sin motivo no había un dibujo de esa revisión. @type {PayloadCheck} */
+const exportFailure = p => keys(p, ["documentVersion", "requestId"], ["reason"]) && documentVersion(p.documentVersion) &&
+    requestId(p.requestId) && (p.reason === undefined || p.reason === "too-large");
 /** @param {unknown} value */
 function coverage(value) {
     return value === null || (isWebviewRecord(value) && Array.isArray(value.points) &&
@@ -204,7 +207,7 @@ const diagramRequests = new Map([
     ["diagram-edit", p => keys(p, ["requestId", "expectedDocumentVersion", "intent"]) && requestId(p.requestId) &&
         index(p.expectedDocumentVersion) && editIntent(p.intent)],
     ["save-document", revision], ["execute-document", revision], ["stop-document", revision],
-    ["request-export-svg", revision], ["svg-error", exportTicket],
+    ["request-export-svg", revision], ["svg-error", exportFailure],
     ["svg", p => keys(p, ["requestId", "documentVersion", "svg"]) && documentVersion(p.documentVersion) &&
         requestId(p.requestId) && identifier(p.svg, MAX_DIAGRAM_SVG_UNITS)]
 ]);
@@ -233,11 +236,17 @@ const diagramResponses = new Map([
 ]);
 /** @param {unknown} value */
 function isDiagramProjection(value) {
-    return isWebviewRecord(value) && keys(value, ["status", "model", "errors", "semanticDiagnostics"]) &&
+    return isWebviewRecord(value) && keys(value, ["status", "model", "errors", "semanticDiagnostics"], ["drift"]) &&
+        (value.drift === undefined || (value.status === "error" && revisionDrift(value.drift))) &&
         (value.status === "error" ? value.model === null :
             (value.status === "ready" || value.status === "idle") && isDiagramModelPacket(value.model)) &&
         Array.isArray(value.errors) && value.errors.every(diagramDiagnostic) &&
         Array.isArray(value.semanticDiagnostics) && value.semanticDiagnostics.every(diagramDiagnostic);
+}
+/** Líneas que cambiaron desde la revisión que la vista sigue mostrando. @param {unknown} value */
+function revisionDrift(value) {
+    return isWebviewRecord(value) && keys(value, ["startLine", "removedLines", "addedLines"]) &&
+        position(value.startLine) && index(value.removedLines) && index(value.addedLines);
 }
 /** @param {unknown} value */
 function diagramDiagnostic(value) {

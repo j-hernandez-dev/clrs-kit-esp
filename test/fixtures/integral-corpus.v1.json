@@ -120,7 +120,7 @@
         "test/diagram.execution.corpus.test.js",
         "test/diagram.projection.contract.test.js",
         "test/webview.contracts.test.js",
-        "test/svg.export.test.js"
+        "test/diagram.native-svg.test.js"
       ]
     },
     {

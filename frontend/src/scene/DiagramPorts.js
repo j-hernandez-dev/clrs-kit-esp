@@ -55,6 +55,8 @@ export function createDiagramPorts(scene, figures) {
         const sides = new Map();
         const position = new Map();
         const joins = new Map();
+        // Uniones con una rama que llega por la izquierda: la del Sí inicial.
+        const centered = new Set();
         function reserve(node, edgeId, end, role, side) {
             const id = `port:${edgeId}:${end}`;
             const key = `${node.id}:${side}`;
@@ -78,8 +80,9 @@ export function createDiagramPorts(scene, figures) {
             if (to === "join") {
                 // Las ramas llegan en orden estructural. El No ausente parte del
                 // rombo (anterior al Sí en el modelo), pero ocupa el último carril.
-                const last = edge.identity.insertion?.branch === "else";
-                joins.set(edge.id, last ? nodes.size : position.get(source.id));
+                const branch = edge.identity.insertion?.branch;
+                joins.set(edge.id, branch === "else" ? nodes.size : position.get(source.id));
+                if (branch === "then") { centered.add(target.id); }
             }
             byEdgeId[edge.id] = Object.freeze({
                 source: reserve(source, edge.id, "source", from, from === "back" ? back : exit),
@@ -91,18 +94,21 @@ export function createDiagramPorts(scene, figures) {
             // La cadena de "sino si" puede emitirse antes que su rama afirmativa.
             // El No de ciclo continúa en el eje. El Sí sale hacia el lado
             // del regreso para que éste pueda rodear el cuerpo sin cortar el No.
-            const loop = ports.length === 2 && nodes.get(ports[0].nodeId).identity.role === ROLE.LOOP_DECISION &&
-                ports.some(port => port.role === "yes") && ports.some(port => port.role === "no");
+            const owner = nodes.get(ports[0].nodeId);
+            const loop = owner.identity.role === ROLE.LOOP_DECISION && ports.some(port => port.role === "yes");
             if (loop) {
                 ports.sort((a, b) => rank(b) - rank(a));
             } else if (ports.length > 1) {
                 const order = port => port.role === "join" ? joins.get(port.edgeId) : rank(port);
                 ports.sort((a, b) => order(a) - order(b));
             }
+            // Si la primera rama retorna, todas las demás llegan por la derecha.
+            const oneSided = owner.type === "merge" && ports.length > 1 && !centered.has(owner.id);
             for (const [i, port] of ports.entries()) {
                 // Centros de intervalos en (-1, 1): ni esquinas compartidas
                 // entre lados ni dos anclajes superpuestos en el mismo lado.
-                const offset = loop ? i / 2 : (2 * i + 1) / ports.length - 1;
+                const offset = loop ? (port.role === "yes" ? 0.5 : 0)
+                    : oneSided ? (i + 0.5) / ports.length : (2 * i + 1) / ports.length - 1;
                 const point = attachment(figures.byId[port.nodeId], port.side, offset);
                 byId[port.id] = Object.freeze({ ...port, ...point });
                 byNodeId[port.nodeId].push(port.id);

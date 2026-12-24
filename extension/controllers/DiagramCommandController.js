@@ -27,6 +27,11 @@ import { DiagramIncludeTrail } from "./DiagramIncludeTrail.js";
 const SVG_EXPORT_TIMEOUT_MS = 30_000;
 // Al escribir en un archivo incluido, el diagrama espera una pausa.
 const INCLUDE_REFRESH_DELAY_MS = 200;
+// Analizar un archivo de más de mil líneas tarda más que la pausa entre dos
+// teclas: en lugar de dibujar cada una, se espera a que se deje de escribir.
+const LARGE_SOURCE_UNITS = 32 * 1024;
+const LARGE_SOURCE_DELAY_MS = 200;
+const SPLIT_ADVICE = "Repártelo en varios archivos con `incluir`, o selecciona una parte del código y abre su diagrama.";
 // Pasan a otro archivo, así que sirven aunque se haya cerrado el del panel.
 const NAVIGATION_REQUESTS = new Set(["include-open", "trail-open"]);
 
@@ -129,6 +134,7 @@ export class DiagramCommandController {
         this.includeInFlight = false;
         this.includeRefresh = null;
         this.trailRefresh = null;
+        this.revisionRefresh = null;
         this.sourceResolver = options.sourceResolver ?? null;
         this.trail = new DiagramIncludeTrail(this.sourceResolver);
         this.pendingExecutionSteps = [];
@@ -272,20 +278,7 @@ export class DiagramCommandController {
         this.documentResources.push(
             this.host.onDocumentChange(
                 document,
-                () => {
-                    this.postDiagramModel(
-                        panel,
-                        document
-                    );
-                    this.postExecutionTrace(
-                        panel,
-                        document
-                    );
-                    this.postTestCoverage(
-                        panel,
-                        document
-                    );
-                }
+                () => this.scheduleRevision(panel, document)
             ),
             this.host.onSelectionChange(
                 document,
@@ -320,6 +313,32 @@ export class DiagramCommandController {
         this.bindDocument(panel, document);
         panel.setTitle?.(this.host.panelTitle?.(document) ?? document.fileName);
         this.postInitialState(panel, document);
+    }
+
+    /** Envía la revisión actual; en un archivo grande, cuando se deja de escribir. */
+    scheduleRevision(panel, document) {
+        const send = () => {
+            this.revisionRefresh = null;
+            this.postDiagramModel(panel, document);
+            this.postExecutionTrace(panel, document);
+            this.postTestCoverage(panel, document);
+        };
+
+        this.revisionRefresh?.dispose?.();
+        this.revisionRefresh = null;
+        if (document.getSource().length <= LARGE_SOURCE_UNITS) {
+            send();
+            return;
+        }
+        const pending = this.host.schedule(send, LARGE_SOURCE_DELAY_MS);
+        this.revisionRefresh = { dispose: () => pending?.dispose?.(), send };
+    }
+
+    /** Antes de pedir a la vista algo de la revisión actual, que la tenga. */
+    flushRevision() {
+        const pending = this.revisionRefresh;
+        pending?.dispose();
+        pending?.send();
     }
 
     /** Cambió un archivo incluido: el documento es el mismo, su análisis no. */
@@ -362,6 +381,7 @@ export class DiagramCommandController {
         if (this.savingSvg || (this.exportTicket && this.exportTicket.expiresAt > Date.now())) {
             return applicationSuccess({ requested: false });
         }
+        this.flushRevision();
         const ticket = {
             panel, document, documentVersion: document.version ?? null, requestId: randomUUID(),
             expiresAt: Date.now() + SVG_EXPORT_TIMEOUT_MS
@@ -706,7 +726,9 @@ export class DiagramCommandController {
             (document.version ?? null) === ticket.documentVersion;
         if (ticket.expiresAt <= Date.now() || !isCurrent()) { return applicationSuccess({ ignored: true }); }
         if (message.type === "svg-error") {
-            return this.presentFailure(ApplicationError.invalidRequest("No hay un diagrama renderizado para la revisión actual."), "Error al exportar");
+            return this.presentFailure(ApplicationError.invalidRequest(message.reason === "too-large"
+                ? "El diagrama es demasiado grande para un solo archivo. Elige una función en «Flujo visible» y expórtala por separado."
+                : "No hay un diagrama renderizado para la revisión actual."), "Error al exportar");
         }
         try {
             this.capabilities.require(WorkspaceCapability.WRITE_FILES);
@@ -853,7 +875,7 @@ export class DiagramCommandController {
         const source = document.getSource();
         if (source.length > MAX_DIAGRAM_SOURCE_UNITS) {
             return panel.postMessage({ type: "source-unavailable", documentVersion: version,
-                error: "La fuente supera el tamaño máximo admitido por el diagramador (512 KiB de unidades de texto)." });
+                error: "El archivo es demasiado grande para dibujarlo. " + SPLIT_ADVICE });
         }
         const active = () => this.panel === panel && this.document === document &&
             document.document?.isClosed !== true && (document.version ?? null) === version;
@@ -865,7 +887,7 @@ export class DiagramCommandController {
                 selection: document.getSelection() ?? null });
             if (posted === false) {
                 return panel.postMessage({ type: "source-unavailable", documentVersion: version,
-                    error: "El modelo del diagrama supera los límites de la vista." });
+                    error: "El programa tiene demasiadas figuras para dibujarlo entero. " + SPLIT_ADVICE });
             }
             panel.postMessage({ type: "diagram-includes", documentVersion: version, ...capture.includes });
             return posted;
@@ -1134,6 +1156,8 @@ export class DiagramCommandController {
         this.includeRefresh = null;
         this.trailRefresh?.dispose?.();
         this.trailRefresh = null;
+        this.revisionRefresh?.dispose();
+        this.revisionRefresh = null;
         this.exportTicket = null;
         this.editInFlight = null;
         if (this.executionFlushTimer != null) {
@@ -1287,6 +1311,10 @@ function documentMatchesTestCoverage(
     return true;
 }
 
+function toPlainLocation({ startLine, startColumn, endLine, endColumn }) {
+    return { startLine, startColumn, endLine: endLine ?? startLine, endColumn: endColumn ?? startColumn };
+}
+
 function createDiagramCoveragePayload(snapshot) {
     const coverage = snapshot.coverage;
 
@@ -1304,7 +1332,9 @@ function createDiagramCoveragePayload(snapshot) {
                     pointId: point.pointId,
                     kind: point.kind,
                     name: point.name,
-                    location: point.location,
+                    // Sin la ruta del archivo: el canal no la admite
+                    // y la vista no la necesita.
+                    location: toPlainLocation(point.location),
                     hitCount: point.hitCount,
                     outcomeCounts:
                         point.outcomeCounts

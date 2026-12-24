@@ -49,8 +49,11 @@ export function createVSCodeWebviewPanel(vscode, loadWebviewHtml, {
             try {
                 return panel.webview.postMessage(createVisualizationMessage(mode, WebviewDirection.RESPONSE, message));
             } catch (error) {
-                if (error instanceof WebviewProtocolError) { return false; }
-                throw error;
+                if (!(error instanceof WebviewProtocolError)) { throw error; }
+                // Sólo el tipo, nunca el contenido. Sin este aviso, una vista
+                // que deja de recibir datos no se distingue de una sin datos.
+                console.error(`La vista de CLRS no admite el mensaje «${String(message?.type).slice(0, 40)}».`);
+                return false;
             }
         },
         onMessage(listener) {

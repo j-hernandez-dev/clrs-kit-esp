@@ -1,5 +1,4 @@
 // Instrumentación exclusiva de la página de ensayo. No forma parte del Webview publicado.
-// Cada motor tiene su propia entrada (probe-*.mjs): una página nunca carga los dos.
 import "../../frontend/src/controls.css";
 import "../../frontend/src/style.css";
 import { getDiagramNodes, getDiagramEdges, createDefaultDiagram } from "../../src/api/shared/visualization.js";
@@ -7,6 +6,7 @@ import { decodeVisualizationMessage } from "../../src/api/shared/webview.js";
 import { DiagramModelStore } from "../../frontend/src/state/DiagramModelStore.js";
 import { getTheme } from "../../frontend/src/themes/ThemeManager.js";
 import { createDiagramRenderSession } from "../../frontend/src/renderer/DiagramRenderJob.js";
+import { createNativeSvgRenderer } from "../../frontend/src/renderer/NativeSvgRenderer.js";
 import { createDiagramMinimap } from "../../frontend/src/navigation/DiagramMinimap.js";
 import { searchDiagramNodes } from "../../frontend/src/navigation/DiagramNavigation.js";
 import {
@@ -18,6 +18,7 @@ const map = document.querySelector(".diagram-minimap");
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
 const now = () => performance.now();
 const themeConfig = getTheme();
+const renderer = createNativeSvgRenderer();
 let release;
 
 function requireSample(condition, description) {
@@ -42,7 +43,7 @@ function playback(view, diagram, nodes, edges) {
     return time;
 }
 
-async function run(engine, { packet, linear, direction, connectionStyle, expectedUnits }) {
+async function run({ packet, linear, direction, connectionStyle }) {
     requireSample(!release, "Muestra anterior sin liberar");
     const times = {};
     const start = now();
@@ -54,11 +55,20 @@ async function run(engine, { packet, linear, direction, connectionStyle, expecte
     const nodes = getDiagramNodes(model);
     const edges = getDiagramEdges(model);
 
-    let renderStart, bindings, minimap;
-    const { renderer, layoutEngine, phases } = engine.start({
-        times, now, expectedUnits, renderStart: () => renderStart
-    });
-    const session = createDiagramRenderSession(renderer, layoutEngine);
+    let renderStart, distributed, bindings, minimap;
+    // El trabajo comparte cada promesa: esperar aquí separa las fases sin
+    // repetirlas cuando el dibujo las solicita.
+    const session = createDiagramRenderSession({ async render(request) {
+        const projected = now();
+        times.sceneMs = projected - renderStart;
+        await request.resolvePorts();
+        const measured = now();
+        times.measureMs = measured - projected;
+        await request.resolveLayout();
+        distributed = now();
+        times.layoutMs = distributed - measured;
+        return renderer.render(request);
+    } });
     release = () => {
         minimap?.dispose();
         bindings?.dispose();
@@ -66,26 +76,19 @@ async function run(engine, { packet, linear, direction, connectionStyle, expecte
         release = null;
     };
     renderStart = now();
-    let view;
-    try {
-        view = await session.start({
-            model, container, themeConfig, direction, connectionStyle, documentVersion: 1
-        }).ready;
-    } catch (error) {
-        const status = engine.rejection(error);
-        if (status) { return { status, times }; }
-        throw error;
-    }
+    const view = await session.start({
+        model, container, themeConfig, direction, connectionStyle, documentVersion: 1
+    }).ready;
     const mounted = now();
-    requireSample(view && phases.engineEnd, "No se produjo SVG");
+    requireSample(view, "No se produjo SVG");
     const { svgElement, viewport } = view;
-    times.mountMs = mounted - phases.engineEnd;
-    const status = engine.warning(svgElement, nodes.length);
-    if (status) { return { status, times }; }
+    times.mountMs = mounted - distributed;
     const bindingStart = now();
     bindings = bindDiagramInteractions({ view, diagram: model, onEntitySelect() {} });
+    // Como el panel: el encuadre inicial decide qué se monta de un diagrama grande.
+    viewport.fitReadable(view.getNodeBox(nodes[0].id));
     const bound = now();
-    minimap = createDiagramMinimap({ container: map, svgElement, viewport });
+    minimap = createDiagramMinimap({ container: map, view });
     const ready = now();
     times.bindMs = bound - bindingStart;
     times.minimapMs = ready - bound;
@@ -96,18 +99,17 @@ async function run(engine, { packet, linear, direction, connectionStyle, expecte
     times.frameMs = now() - ready;
     times.renderMs = now() - renderStart;
     // Fuera de la medición: no confundir una salida parcial con un caso rápido.
-    requireSample(svgElement.querySelectorAll(".node").length === nodes.length &&
-        nodes.every(node => view.findNode(node.id)), "Faltan figuras o existen figuras extra");
-    requireSample(edges.every(edge => view.findEdge(edge.identity.modelId)), "Faltan conexiones");
-    await new Promise(resolve => setTimeout(resolve, 60)); // esperar fitReadable (50 ms)
-    await frame();
+    const drawn = svgElement.querySelectorAll(".node").length;
+    requireSample(drawn > 0 && (view.isWindowed() || drawn === nodes.length) &&
+        nodes.every(node => view.hasNode(node.id)), "Faltan figuras o existen figuras extra");
+    requireSample(edges.every(({ identity: { modelId } }) => view.hasEdge(modelId)), "Faltan conexiones");
 
     const searchStart = now();
     const matches = searchDiagramNodes(model, "a");
     highlightDiagramSearch({ view, matches, activeNodeId: matches[0]?.id });
     times.searchMs = now() - searchStart;
     const centerStart = now();
-    const centered = viewport.focusNode(view.findNode(nodes.at(-1).id));
+    const centered = viewport.focusNode(view.getNodeBox(nodes.at(-1).id));
     times.centerMs = now() - centerStart;
     requireSample(centered, "Sin enfoque en el último nodo");
     await frame();
@@ -131,16 +133,14 @@ async function run(engine, { packet, linear, direction, connectionStyle, expecte
     };
 }
 
-export function installDiagramProbe(engine) {
-    globalThis.diagramProbe = {
-        run: options => run(engine, options),
-        async dispose() {
-            release?.();
-            await frame();
-            await frame();
-        },
-        startupMs: now(),
-        size: [container.clientWidth, container.clientHeight],
-        font: getComputedStyle(container).getPropertyValue("--ui-code-font").trim()
-    };
-}
+globalThis.diagramProbe = {
+    run,
+    async dispose() {
+        release?.();
+        await frame();
+        await frame();
+    },
+    startupMs: now(),
+    size: [container.clientWidth, container.clientHeight],
+    font: getComputedStyle(container).getPropertyValue("--ui-code-font").trim()
+};

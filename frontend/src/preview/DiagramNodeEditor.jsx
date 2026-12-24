@@ -15,6 +15,9 @@ import {
     updateDiagramNodeEditorDraft,
     validateDiagramNodeEditorDraft
 } from "../editor/DiagramNodeEditorModel.js";
+import { rebaseNodeDraft } from "../editor/DiagramEditContinuity.js";
+import { useDialogRejectionFocus } from "../hooks/useDialogRejectionFocus.js";
+import DiagramOutdatedNotice from "./DiagramOutdatedNotice.jsx";
 
 export default function DiagramNodeEditor({
     node,
@@ -23,7 +26,8 @@ export default function DiagramNodeEditor({
     onAccept = null,
     callableFunctions = null,
     onDelete = null,
-    operation = null
+    operation = null,
+    outdated = false
 }) {
     const initialDraft = useMemo(
         () => createDiagramNodeEditorDraft(
@@ -46,6 +50,8 @@ export default function DiagramNodeEditor({
         draft.figure ===
         DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL;
     const firstFieldRef = useRef(null);
+    const dialogRef = useRef(null);
+    const baseDraftRef = useRef(initialDraft);
     const validation =
         validateDiagramNodeEditorDraft(draft);
     const updateOperation =
@@ -69,8 +75,13 @@ export default function DiagramNodeEditor({
             node?.location?.startLine != null
         );
 
+    // La figura es la misma mientras el formulario está abierto. Si cambia su
+    // posición en el código, se actualiza el destino y se conserva lo escrito.
     useEffect(() => {
-        setDraft(initialDraft);
+        const base = baseDraftRef.current;
+        baseDraftRef.current = initialDraft;
+        if (base === initialDraft) { return; }
+        setDraft(current => rebaseNodeDraft(current, base, initialDraft));
         setConfirmingDelete(false);
     }, [initialDraft]);
 
@@ -78,7 +89,8 @@ export default function DiagramNodeEditor({
         firstFieldRef.current?.focus?.({
             preventScroll: true
         });
-    }, [initialDraft.identityId]);
+    }, []);
+    useDialogRejectionFocus(dialogRef, updateOperation);
 
     const handleKeyDown = event => {
         if (event.key !== "Escape") {
@@ -100,6 +112,7 @@ export default function DiagramNodeEditor({
 
         if (
             draft.readOnly === true ||
+            outdated ||
             !validation.valid ||
             !onAccept
         ) {
@@ -117,14 +130,14 @@ export default function DiagramNodeEditor({
         onAccept(intent);
     };
     const handleDelete = () => {
-        if (!onDelete || operationPending) {
+        if (!onDelete || outdated || operationPending) {
             return;
         }
 
         setConfirmingDelete(true);
     };
     const handleConfirmDelete = () => {
-        if (!onDelete || operationPending) {
+        if (!onDelete || outdated || operationPending) {
             return;
         }
 
@@ -135,6 +148,7 @@ export default function DiagramNodeEditor({
 
     return (
         <section
+            ref={dialogRef}
             className="diagram-node-editor"
             role="dialog"
             aria-modal="false"
@@ -160,6 +174,7 @@ export default function DiagramNodeEditor({
                         onClick={() => onGoTo?.(node)}
                         disabled={
                             !canGoTo ||
+                            outdated ||
                             operationPending
                         }
                         title="Ir a la instrucción en el código fuente"
@@ -178,6 +193,7 @@ export default function DiagramNodeEditor({
                         }
                         disabled={
                             !onDelete ||
+                            outdated ||
                             operationPending
                         }
                         title={
@@ -390,6 +406,8 @@ export default function DiagramNodeEditor({
                     </p>
                 )}
 
+                {outdated && <DiagramOutdatedNotice />}
+
                 {!validation.valid && (
                     <p
                         className="diagram-node-editor-validation"
@@ -431,6 +449,7 @@ export default function DiagramNodeEditor({
                         className="ui-button ui-button-primary"
                         disabled={
                             draft.readOnly ||
+                            outdated ||
                             !validation.valid ||
                             !onAccept ||
                             operationPending

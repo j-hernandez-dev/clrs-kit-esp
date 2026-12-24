@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { guiDapHarness } from "./fixtures/gui/GuiDapHarness.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { build } from "../src/diagram/model/DiagramVisitor.js";
-import { generateDiagram } from "../frontend/src/builders/DiagramGenerator.js";
 import { findDiagramNodeAtLocation, getDiagramNodes } from "../src/diagram/model/DiagramLocations.js";
 import { highlightDiagramExecution } from "../frontend/src/interaction/DiagramDomInteraction.js";
 import { createEmptyExecutionTrace, describeExecutionStep, reduceExecutionTrace } from "../frontend/src/execution/ExecutionTraceState.js";
@@ -18,6 +17,7 @@ import {
     DIAGRAM_NODE_ROLES,
     getDiagramEdges
 } from "../src/diagram/model/DiagramEditableIdentity.js";
+import { createDiagramView } from "./support/DiagramViewDouble.js";
 
 const GUI = 'incluir "clrs.lib.gui"';
 const base = ['Principal()', '    VentanaAplicacion("v", "Traza")', '    CampoEntrada("e")',
@@ -105,22 +105,20 @@ function playbackFrameContract(trace) {
     }));
 }
 
-function svgFor(diagram) {
-    const elements = getDiagramNodes(diagram).map(node => {
+function viewOf(diagram) {
+    return createDiagramView({ nodes: new Map(getDiagramNodes(diagram).map(node => {
         const classes = new Set(["node"]);
-        return { id: node.id, getAttribute: key => key === "data-id" ? node.id : null,
-            classList: { add: (...values) => values.forEach(value => classes.add(value)),
-                remove: (...values) => values.forEach(value => classes.delete(value)), contains: value => classes.has(value) } };
-    });
-    const svgElement = { elements, querySelectorAll: selector => selector === ".node" ? elements : elements.filter(element =>
-        selector.split(",").some(name => element.classList.contains(name.trim().slice(1)))) };
-    return { svgElement, findNode: id => elements.find(element => element.id === id), findEdge: () => null };
+        return [node.id, { setAttribute() {}, removeAttribute() {}, classList: {
+            add: (...values) => values.forEach(value => classes.add(value)),
+            remove: (...values) => values.forEach(value => classes.delete(value)), contains: value => classes.has(value)
+        } }];
+    })) });
 }
 
 test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y reproducción sin figuras nuevas", { timeout: 15000 }, async t => {
     const source = [GUI, 'AUX(valor)', '    retornar valor', 'CAMBIO(id, texto)', '    copia = AUX(texto)',
         '    ruta = AbrirArchivo("f", "v")', '    escribir copia, ruta', ...base].join("\n");
-    const model = build(parseSource(source).ast), before = JSON.stringify(model), mermaid = generateDiagram(model);
+    const model = build(parseSource(source).ast), before = JSON.stringify(model);
     const f = await guiDapHarness(source, { debug: false }); t.after(() => f.dispose());
     await waitKind(f, "idle");
     assert.equal(last(f).location, null);
@@ -170,17 +168,15 @@ test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y re
     const mainEntry = trace.steps.find(step => step.flow?.kind === "enter" && step.flow.functionName === "Principal");
     assert.equal(findDiagramExecutionNode(model, mainEntry).type, "start", "La entrada sigue señalando la declaración");
     assert.equal(trace.debug, null);
-    const view = svgFor(model);
-    const { svgElement } = view;
+    const view = viewOf(model);
     for (let activeIndex = 0; activeIndex < playback.steps.length; activeIndex++) {
         highlightDiagramExecution({ view, diagram: model, steps: playback.steps,
             resolvedNodes: resolved, activeIndex, status: playback.status });
     }
-    assert.ok(svgElement.elements.find(element => element.id === mainCall.id).classList.contains("clrs-diagram-execution-visited"));
-    assert.ok(svgElement.elements.find(element => element.id === globalStart.id)
+    assert.ok(view.findNode(mainCall.id).classList.contains("clrs-diagram-execution-visited"));
+    assert.ok(view.findNode(globalStart.id)
         .classList.contains("clrs-diagram-execution-visited"));
     assert.equal(JSON.stringify(model), before);
-    assert.equal(generateDiagram(model), mermaid);
     assert.ok(getDiagramNodes(model).every(node => ["start", "return", "call", "process", "write"].includes(node.type)));
     const waitIndex = trace.steps.indexOf(
         trace.steps.find(s => s.flow?.kind === "wait")
@@ -193,8 +189,8 @@ test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y re
         steps: waiting.trace.steps, resolvedNodes: waiting.nodes,
         activeIndex: waiting.trace.steps.length - 1, status: "running",
         presentationState: waiting.trace.presentationState });
-    assert.ok(svgElement.elements.find(e => e.id === active.id).classList.contains("clrs-diagram-execution-waiting"));
-    assert.ok(!svgElement.elements.some(e => e.classList.contains("clrs-diagram-execution-live")));
+    assert.ok(view.findNode(active.id).classList.contains("clrs-diagram-execution-waiting"));
+    assert.ok(![...view.nodes.values()].some(e => e.classList.contains("clrs-diagram-execution-live")));
     const idleIndex = trace.steps.findIndex(s => s.flow?.kind === "idle");
     const idle = normalizePlayback(
         model,
@@ -204,8 +200,8 @@ test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y re
         steps: idle.trace.steps, resolvedNodes: idle.nodes,
         activeIndex: idle.trace.steps.length - 1,
         presentationState: idle.trace.presentationState }), null);
-    assert.ok(!svgElement.elements.some(e => e.classList.contains("clrs-diagram-execution-active")));
-    assert.ok(svgElement.elements.find(e => e.id === idle.nodes.at(-1).id)
+    assert.ok(![...view.nodes.values()].some(e => e.classList.contains("clrs-diagram-execution-active")));
+    assert.ok(view.findNode(idle.nodes.at(-1).id)
         .classList.contains("clrs-diagram-execution-visited"));
     assert.doesNotMatch(JSON.stringify(trace.steps), /Gtk|GObject|provider|parameters|locals/);
 });
@@ -279,16 +275,15 @@ test("diagramador: Inicio y Fin global pertenecen a la secuencia normalizada", (
     assert.ok(projection.visited.some(edge =>
         edge.source === entry.id
     ));
-    const view = svgFor(model);
-    const { svgElement } = view;
+    const view = viewOf(model);
     highlightDiagramExecution({ view, diagram: model,
         steps: complete.trace.steps, resolvedNodes: complete.nodes,
         activeIndex: complete.trace.steps.length - 1, status: "correct" });
-    assert.ok(svgElement.elements.find(element => element.id === entry.id)
+    assert.ok(view.findNode(entry.id)
         .classList.contains("clrs-diagram-execution-visited"));
-    assert.ok(svgElement.elements.find(element => element.id === terminal.id)
+    assert.ok(view.findNode(terminal.id)
         .classList.contains("clrs-diagram-execution-active"));
-    assert.equal(svgElement.elements.find(element => element.id === terminal.id)
+    assert.equal(view.findNode(terminal.id)
         .classList.contains("clrs-diagram-execution-visited"), false);
 });
 
@@ -788,8 +783,7 @@ test("diagramador: la terminal de cada función ocupa un paso y conserva estado 
         edge.source === nodes[4].id && edge.target === nodes[5].id
     ));
 
-    const view = svgFor(model);
-    const { svgElement } = view;
+    const view = viewOf(model);
     highlightDiagramExecution({
         view,
         diagram: model,
@@ -799,7 +793,7 @@ test("diagramador: la terminal de cada función ocupa un paso y conserva estado 
         status: "running"
     });
     for (const terminal of [nodes[0], nodes[2], nodes[4]]) {
-        assert.ok(svgElement.elements.find(element => element.id === terminal.id)
+        assert.ok(view.findNode(terminal.id)
             .classList.contains("clrs-diagram-execution-visited"));
     }
 });
@@ -2546,29 +2540,24 @@ test("GUI diagramador: transporte incremental, snapshots, límites y datos míni
     assert.equal(reduceExecutionTrace(state, { type: "execution-event", event: { type: "end", traceId: "vieja", status: "error" } }), state);
 });
 
-test("GUI diagramador: resaltado vence prioridades inline de Mermaid y restaura el tema al limpiar", () => {
+test("GUI diagramador: esperar, fallar y limpiar cambian el estado de la figura sin tocar su trazo", () => {
     const model = build(parseSource('Principal()\n    Ventana("v", "Ejemplo")').ast);
-    const view = svgFor(model);
-    const { svgElement } = view;
+    const view = viewOf(model);
     const location = { startLine: 2, startColumn: 5 };
     const node = findDiagramNodeAtLocation(model, location);
-    const element = svgElement.elements.find(candidate => candidate.id === node.id);
-    const properties = new Map([["stroke", ["#454545", "important"]], ["stroke-width", ["2px", "important"]]]);
-    const shape = { style: {
-        getPropertyPriority: key => properties.get(key)?.[1] ?? "",
-        getPropertyValue: key => properties.get(key)?.[0] ?? "",
-        setProperty: (key, value, priority = "") => properties.set(key, [value, priority])
-    } };
-    element.querySelectorAll = () => [shape];
+    const element = view.findNode(node.id);
+    const attributes = new Map();
+    element.setAttribute = (name, value) => attributes.set(name, value);
+    element.removeAttribute = name => attributes.delete(name);
     const steps = [{ location, flow: { kind: "wait", contextId: 1 } }];
     highlightDiagramExecution({ view, diagram: model, steps, activeIndex: 0, status: "running" });
-    assert.deepEqual(properties.get("stroke"), ["var(--clrs-execution-stroke)", "important"]);
-    assert.deepEqual(properties.get("stroke-width"), ["var(--clrs-execution-stroke-width)", "important"]);
+    assert.equal(attributes.get("data-clrs-contour"), "execution-waiting");
     assert.ok(element.classList.contains("clrs-diagram-execution-waiting"));
     highlightDiagramExecution({ view, diagram: model, steps, activeIndex: 0, status: "error" });
+    assert.equal(attributes.get("data-clrs-contour"), "execution-error");
     assert.ok(element.classList.contains("clrs-diagram-execution-error"));
     assert.ok(!element.classList.contains("clrs-diagram-execution-waiting"));
     highlightDiagramExecution({ view, diagram: model });
-    assert.deepEqual(properties.get("stroke"), ["#454545", "important"]);
-    assert.deepEqual(properties.get("stroke-width"), ["2px", "important"]);
+    assert.deepEqual([...attributes], []);
+    assert.ok(!element.classList.contains("clrs-diagram-execution-active"));
 });

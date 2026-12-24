@@ -218,20 +218,21 @@ test("el bridge distingue al Host aunque VS Code oculte window.parent", () => {
     assert.equal(isWebviewHostEvent({ ...event, source: null }, view), false);
 });
 
-test("el SVG autónomo admite geometría, estilos y marcadores locales, no contenido activo", () => {
+test("el SVG autónomo sólo admite lo que escribe el dibujo: geometría, texto, colores y puntas propias", () => {
     const safe = svg('<defs><marker id="arrow" markerWidth="8" markerHeight="8"><path d="M0,0 L8,4"/></marker></defs>' +
-        '<style>g>path.edge{stroke:rgb(20,30,40);fill:none;filter:drop-shadow(1px 2px 2px rgba(0,0,0,1))}</style>' +
-        '<path class="edge" d="M0,0 L8,4" marker-end="url(#arrow)"/>' +
-        '<text><tspan>&lt;img&gt; &amp;#60;</tspan></text>');
+        '<path class="edge" d="M0,0 L8,4" fill="none" stroke="#141E28" stroke-width="2" marker-end="url(#arrow)"/>' +
+        '<text xml:space="preserve"><tspan>&lt;img&gt; &amp;#60;</tspan></text>');
     assert.doesNotThrow(() => assertStandaloneDiagramSvg(safe));
     for (const invalid of [
         svg('<script>alert(1)</script>'), svg('<g onload="alert(1)"/>'), svg('<foreignObject><div/></foreignObject>'),
         svg('<image href="https://example.invalid/x"/>'), svg('<use href="#local"/>'),
-        svg('<path marker-end="url(https://example.invalid/p#id)"/>'), svg('<path style="fill:u\\72 l(#m)"/>'),
-        svg('<style>@import "https://example.invalid/css";</style>'), svg('<style>.x{fill:image-set("https://example.invalid/x" 1x)}</style>'),
-        svg('<style>.x{fill:url(&#x68;ttps://example.invalid/x)}</style>'),
+        svg('<path marker-end="url(https://example.invalid/p#id)"/>'), svg('<path marker-end="url(#a) url(https://example.invalid)"/>'),
+        svg('<path style="fill:red"/>'), svg("<style>.x{fill:red}</style>"), svg('<path fill="url(https://example.invalid/x)"/>'),
+        svg('<path fill="red;stroke:url(//example.invalid)"/>'), svg('<filter id="f"/>'), svg('<g data-x="1"/>'),
         svg('<g xml:base="https://example.invalid/"/>'), svg('<g xmlns="http://www.w3.org/1999/xhtml"/>'),
         `<!DOCTYPE z [<!ENTITY data SYSTEM "file:///secret">]>${svg("&data;")}`, `<?xml-stylesheet href="file:///x"?>${svg("")}`,
+        // Un visor XML no abre el archivo si contiene uno de estos caracteres.
+        svg("<text>a\u0007b</text>"), svg("<text>&#7;</text>"), svg("<text>\uFFFE</text>"), svg("<text>\uD83D</text>"), svg('<g class="&#x1f;"/>'),
         svg("") + svg(""), svg("<g></text>"), svg("").replace("0 0 10 10", "0 0 0 10")
     ]) { assert.throws(() => assertStandaloneDiagramSvg(invalid), /SVG autónomo/u); }
 });

@@ -16,13 +16,12 @@ import {
     createEmptyExecutionTrace,
     reduceExecutionTrace
 } from "./execution/ExecutionTraceState.js";
-import {
-    findDiagramEntityByIdentity
-} from "../../src/api/shared/visualization.js";
+import { followDiagramEntity } from "./editor/DiagramEditContinuity.js";
 import {
     createDiagramCoverageState
 } from "./coverage/DiagramCoverageState.js";
 import { useMediaQuery } from "./hooks/useMediaQuery.js";
+import { locateInDrawnRevision } from "../../src/api/shared/visualization.js";
 import DiagramIncludesPanel
     from "./includes/DiagramIncludesPanel.jsx";
 import DiagramTrail
@@ -48,6 +47,8 @@ const UNKNOWN_INCLUDES = Object.freeze({
     libraries: Object.freeze([])
 });
 const EMPTY_TRAIL = Object.freeze([]);
+/** `session` distingue cada selección del usuario, aunque repita figura. */
+const NO_SELECTED_ENTITY = Object.freeze({ id: null, model: null, session: 0 });
 
 export default function App({
     application
@@ -68,8 +69,14 @@ export default function App({
         useMediaQuery(NARROW_LAYOUT_QUERY);
     const narrowRef = useRef(narrow);
     narrowRef.current = narrow;
-    const [selectedEntityId, setSelectedEntityId] =
-        useState(null);
+    const [selectedEntity, setSelectedEntity] =
+        useState(NO_SELECTED_ENTITY);
+    const selectedEntityId = selectedEntity.id;
+    const setSelectedEntityId = useCallback((id, model = null) => {
+        setSelectedEntity(current => id === null && current.id === null
+            ? current
+            : { id, model, session: current.session + 1 });
+    }, []);
     const [editOperation, setEditOperationState] =
         useState(null);
     const editOperationRef = useRef(null);
@@ -83,27 +90,28 @@ export default function App({
         application.bridge;
     const store = application.store;
     const diagramState = useDiagramModel(store);
+
+    // Al cambiar el modelo, la identidad elegida puede ser ya otra figura. Se
+    // resuelve antes de pintar: un formulario no llega a mostrar el destino
+    // equivocado ni pierde lo escrito.
+    if (selectedEntityId !== null && selectedEntity.model !== diagramState.model) {
+        setSelectedEntity({
+            ...selectedEntity,
+            id: followDiagramEntity(selectedEntity.model, diagramState.model, selectedEntityId),
+            model: diagramState.model
+        });
+    }
     const renderedDocumentVersion = ["ready", "idle"].includes(diagramState.status) ? diagramState.version : undefined;
+    // Las figuras pueden ser de una revisión anterior: el error y el cursor se
+    // buscan donde estaba esa instrucción. El aviso conserva la línea actual.
+    const { errors, semanticDiagnostics, drift } = diagramState;
     const diagramDiagnostics = useMemo(
-        () => [
-            ...diagramState.errors,
-            ...diagramState.semanticDiagnostics
-        ],
-        [
-            diagramState.errors,
-            diagramState.semanticDiagnostics
-        ]
+        () => [...errors, ...semanticDiagnostics].map(diagnostic =>
+            ({ ...diagnostic, location: locateInDrawnRevision(diagnostic.location, drift) })),
+        [errors, semanticDiagnostics, drift]
     );
-    const diagramCoverage = useMemo(
-        () => createDiagramCoverageState(
-            testCoverage,
-            diagramState.sourceOrigin
-        ),
-        [
-            testCoverage,
-            diagramState.sourceOrigin
-        ]
-    );
+    const activeLocation = useMemo(() => locateInDrawnRevision(selection, drift), [selection, drift]);
+    const diagramCoverage = useMemo(() => createDiagramCoverageState(testCoverage), [testCoverage]);
 
     const acceptProjection = useCallback(message => {
         const previous = store.getState();
@@ -113,8 +121,8 @@ export default function App({
             setTestCoverage(null);
         }
     }, [store]);
-    const handleDocument = useCallback(() => {
-        store.startDocument();
+    const handleDocument = useCallback(({ bindingId }) => {
+        store.startDocument(bindingId);
         setSelection(null);
         setExecutionTrace(createEmptyExecutionTrace());
         setTestCoverage(null);
@@ -125,7 +133,7 @@ export default function App({
         setEditOperation(null);
         setSelectedEntityId(null);
         setFunctionEditorOpen(false);
-    }, [store, setEditOperation]);
+    }, [store, setEditOperation, setSelectedEntityId]);
     const handleNodeSelect = useCallback(
         node => {
             if (renderedDocumentVersion === undefined) { return; }
@@ -145,10 +153,11 @@ export default function App({
             setEditOperation(null);
             setFunctionEditorOpen(false);
             setSelectedEntityId(
-                entity?.identity?.id ?? null
+                entity?.identity?.id ?? null,
+                diagramState.model
             );
         },
-        [editOperation?.pending, setEditOperation]
+        [editOperation?.pending, setEditOperation, setSelectedEntityId, diagramState.model]
     );
     const handleFunctionEditorOpen =
         useCallback(() => {
@@ -159,7 +168,7 @@ export default function App({
             setEditOperation(null);
             setSelectedEntityId(null);
             setFunctionEditorOpen(true);
-        }, [editOperation?.pending, setEditOperation]);
+        }, [editOperation?.pending, setEditOperation, setSelectedEntityId]);
     const handleFunctionEditorClose =
         useCallback(() => {
             if (!editOperation?.pending) {
@@ -273,7 +282,7 @@ export default function App({
                     "No fue posible aplicar el cambio."
             });
         },
-        [setEditOperation]
+        [setEditOperation, setSelectedEntityId]
     );
 
     useEffect(() => {
@@ -282,21 +291,6 @@ export default function App({
                 setIncludesPanelOpen(current, false));
         }
     }, [narrow, editorOpen]);
-
-    useEffect(() => {
-        if (
-            selectedEntityId &&
-            !findDiagramEntityByIdentity(
-                diagramState.model,
-                selectedEntityId
-            )
-        ) {
-            setSelectedEntityId(null);
-        }
-    }, [
-        diagramState.model,
-        selectedEntityId
-    ]);
 
     useEffect(
         () =>
@@ -360,16 +354,17 @@ export default function App({
         >
             <DiagramPreview
                 rendering={application.rendering}
-                bindingId={bridge.bindingId}
+                bindingId={diagramState.bindingId}
                 model={diagramState.model}
                 renderedDocumentVersion={renderedDocumentVersion}
-                activeLocation={selection}
+                activeLocation={activeLocation}
                 onNodeSelect={
                     handleNodeSelect
                 }
                 selectedEntityId={
                     selectedEntityId
                 }
+                selectionSession={selectedEntity.session}
                 onEntitySelect={
                     handleEntitySelect
                 }

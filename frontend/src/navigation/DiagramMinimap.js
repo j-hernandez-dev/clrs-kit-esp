@@ -1,132 +1,180 @@
 import {
     getVisibleDiagramRect
 } from "./DiagramViewport.js";
+import { presentDiagramStates } from "../presentation/DiagramStatePresenter.js";
 
+// Una flecha de 2 px reducida diez veces desaparecería.
+const MINIMUM_LINE = 0.75;
+
+/**
+ * Miniatura del dibujo completo, también de lo que no está montado. `update`
+ * vuelve a leer la geometría; `refresh`, sólo los colores, por ejemplo al cambiar
+ * el tema o la cobertura. Mover la vista no la pinta: desplaza el recuadro.
+ * Varias peticiones seguidas se pintan una vez, en el fotograma siguiente.
+ */
 export function createDiagramMinimap({
     container,
-    svgElement,
-    viewport
+    view
 }) {
-    if (
-        !container ||
-        !svgElement ||
-        !viewport
-    ) {
-        return null;
-    }
+    if (!container || !view) { return null; }
+    const { viewport } = view;
 
-    const ownerDocument =
-        container.ownerDocument;
-    const image =
-        ownerDocument.createElement("img");
-    const viewportIndicator =
-        ownerDocument.createElement("div");
-    let currentSnapshot =
-        viewport.getSnapshot();
+    const document = container.ownerDocument;
+    const window = document.defaultView;
+    const canvas = document.createElement("canvas");
+    const viewportIndicator = document.createElement("div");
+    let currentSnapshot = viewport.getSnapshot();
+    let shapes = null;
+    let pending = null;
 
-    container.replaceChildren();
-    container.setAttribute(
-        "aria-label",
-        "Minimapa del diagrama"
-    );
-    container.setAttribute(
-        "title",
-        "Haz clic para desplazar el diagrama"
-    );
-
-    image.className = "diagram-minimap-image";
-    image.alt = "";
-    image.draggable = false;
-    image.src = createSvgDataUrl(
-        svgElement,
-        currentSnapshot.sizes.viewBox
-    );
-
-    viewportIndicator.className =
-        "diagram-minimap-viewport";
-    viewportIndicator.setAttribute(
-        "aria-hidden",
-        "true"
-    );
-
-    container.append(
-        image,
-        viewportIndicator
-    );
+    container.setAttribute("aria-label", "Minimapa del diagrama");
+    container.setAttribute("title", "Haz clic para desplazar el diagrama");
+    canvas.className = "diagram-minimap-image";
+    canvas.setAttribute("aria-hidden", "true");
+    viewportIndicator.className = "diagram-minimap-viewport";
+    viewportIndicator.setAttribute("aria-hidden", "true");
+    container.replaceChildren(canvas, viewportIndicator);
 
     const update = snapshot => {
         currentSnapshot = snapshot;
+        const { viewport: area } = calculateMinimapGeometry(snapshot, container.clientWidth, container.clientHeight);
+        Object.assign(viewportIndicator.style, {
+            left: `${area.x}px`, top: `${area.y}px`, width: `${area.width}px`, height: `${area.height}px`
+        });
+    };
 
-        const geometry =
-            calculateMinimapGeometry(
-                snapshot,
-                container.clientWidth,
-                container.clientHeight
-            );
+    function refresh() {
+        pending ??= window.requestAnimationFrame(() => {
+            pending = null;
+            paint();
+        });
+    }
 
-        Object.assign(
-            viewportIndicator.style,
-            {
-                left: `${geometry.viewport.x}px`,
-                top: `${geometry.viewport.y}px`,
-                width:
-                    `${geometry.viewport.width}px`,
-                height:
-                    `${geometry.viewport.height}px`
+    function paint() {
+        const { clientWidth: width, clientHeight: height } = container;
+        const context = canvas.getContext("2d");
+        if (!context || !width || !height) { return; }
+        const density = window?.devicePixelRatio || 1;
+        canvas.width = Math.round(width * density);
+        canvas.height = Math.round(height * density);
+        const { viewBox } = currentSnapshot.sizes;
+        const { scale, offsetX, offsetY } = calculateMinimapGeometry(currentSnapshot, width, height);
+        if (!(scale > 0)) { return; }
+        context.setTransform(density * scale, 0, 0, density * scale,
+            density * (offsetX - viewBox.x * scale), density * (offsetY - viewBox.y * scale));
+        paintGroups(context, MINIMUM_LINE / scale);
+    }
+
+    // Las piezas del mismo aspecto se pintan de una vez. Las que tienen un estado
+    // se repiten encima, como en el dibujo.
+    function paintGroups(context, minimumLine) {
+        shapes ??= groupShapes(view.getShapes());
+        const looks = presentDiagramStates(view).getLooks();
+        const marked = new Map();
+        for (const [key, group] of shapes) {
+            const byLook = new Map();
+            for (const piece of looks.size ? group.pieces : []) {
+                const look = looks.get(piece.id);
+                if (!look) { continue; }
+                if (!byLook.has(look)) { byLook.set(look, []); }
+                byLook.get(look).push(piece);
             }
-        );
-    };
-    const unsubscribe =
-        viewport.subscribe(update);
+            marked.set(key, byLook);
+        }
+        const layers = [...shapes].flatMap(([key, { kind, type, path }]) => [{ kind, type, look: "", path },
+            ...[...marked.get(key)].map(([look, pieces]) => ({ kind, type, look, path: tracePieces(pieces) }))]);
+        layers.sort((a, b) => LAYERS.indexOf(a.kind) - LAYERS.indexOf(b.kind) || Boolean(a.look) - Boolean(b.look));
+        for (const [i, style] of view.readStyles(layers).entries()) { paintShape(context, layers[i], style, minimumLine); }
+    }
+
     const handleClick = event => {
-        const bounds =
-            container.getBoundingClientRect();
-        const point =
-            minimapPointToDiagram(
-                currentSnapshot,
-                bounds.width,
-                bounds.height,
-                event.clientX - bounds.left,
-                event.clientY - bounds.top
-            );
-
-        viewport.panToPoint(point);
+        const bounds = container.getBoundingClientRect();
+        // El borde del recuadro no forma parte de la miniatura.
+        viewport.panToPoint(minimapPointToDiagram(currentSnapshot, container.clientWidth, container.clientHeight,
+            event.clientX - bounds.left - container.clientLeft, event.clientY - bounds.top - container.clientTop));
     };
+    const resizeObserver = window?.ResizeObserver && new window.ResizeObserver(() => {
+        refresh();
+        update(currentSnapshot);
+    });
 
-    container.addEventListener(
-        "click",
-        handleClick
-    );
-
-    const ResizeObserverClass =
-        ownerDocument.defaultView
-            ?.ResizeObserver;
-    const resizeObserver =
-        ResizeObserverClass
-            ? new ResizeObserverClass(
-                () => update(currentSnapshot)
-            )
-            : null;
-
+    container.addEventListener("click", handleClick);
+    const unsubscribe = viewport.subscribe(update);
+    refresh();
     resizeObserver?.observe(container);
-    image.addEventListener(
-        "load",
-        () => update(currentSnapshot),
-        { once: true }
-    );
-    update(currentSnapshot);
 
     return {
+        refresh,
+        update() {
+            shapes = null;
+            refresh();
+        },
         dispose() {
+            window.cancelAnimationFrame(pending);
             unsubscribe();
             resizeObserver?.disconnect();
-            container.removeEventListener(
-                "click",
-                handleClick
-            );
+            container.removeEventListener("click", handleClick);
             container.replaceChildren();
+            shapes = null;
         }
     };
+}
+
+// De atrás hacia delante.
+const LAYERS = ["frame", "edge", "node"];
+
+/** Las piezas que comparten aspecto en reposo, con su trazado conjunto. */
+function groupShapes(pieces) {
+    const groups = new Map();
+    for (const piece of pieces) {
+        const key = piece.kind + " " + (piece.type ?? "");
+        if (!groups.has(key)) { groups.set(key, { kind: piece.kind, type: piece.type, pieces: [] }); }
+        groups.get(key).pieces.push(piece);
+    }
+    for (const group of groups.values()) { group.path = tracePieces(group.pieces); }
+    return groups;
+}
+
+function tracePieces(pieces) {
+    const path = new globalThis.Path2D(pieces.filter(({ name, x, y }) => name === "path" && !x && !y).map(({ attributes }) => attributes.d).join(""));
+    for (const { name, attributes, x, y } of pieces) {
+        switch (name) {
+            case "rect":
+                path.roundRect(x + (attributes.x ?? 0), y + (attributes.y ?? 0), attributes.width, attributes.height,
+                    Math.min(attributes.rx ?? 0, attributes.height / 2));
+                break;
+            case "circle":
+                path.moveTo(x + attributes.cx + attributes.r, y + attributes.cy);
+                path.arc(x + attributes.cx, y + attributes.cy, attributes.r, 0, 2 * Math.PI);
+                break;
+            case "polygon":
+                for (const [i, point] of attributes.points.split(" ").entries()) {
+                    const [px, py] = point.split(",").map(Number);
+                    if (i) { path.lineTo(x + px, y + py); }
+                    else { path.moveTo(x + px, y + py); }
+                }
+                path.closePath();
+                break;
+            default: if (x || y) { path.addPath(new globalThis.Path2D(attributes.d), { e: x, f: y }); }
+        }
+    }
+    return path;
+}
+
+function paintShape(context, { path }, { fill, fillOpacity, stroke, strokeOpacity, strokeWidth }, minimumLine) {
+    context.save();
+    if (fill !== "none") {
+        context.globalAlpha = Number(fillOpacity);
+        context.fillStyle = fill;
+        context.fill(path);
+    }
+    if (stroke !== "none") {
+        context.globalAlpha = Number(strokeOpacity);
+        context.strokeStyle = stroke;
+        context.lineWidth = Math.max(Number.parseFloat(strokeWidth) || 0, minimumLine);
+        context.stroke(path);
+    }
+    context.restore();
 }
 
 export function calculateMinimapGeometry(
@@ -236,132 +284,6 @@ export function minimapPointToDiagram(
             viewBox.y + viewBox.height
         )
     };
-}
-
-function createSvgDataUrl(
-    svgElement,
-    viewBox
-) {
-    const clone =
-        svgElement.cloneNode(true);
-
-    prepareMinimapSvgClone(
-        clone,
-        viewBox,
-        svgElement
-    );
-
-    const Serializer =
-        svgElement.ownerDocument
-            ?.defaultView
-            ?.XMLSerializer ??
-        globalThis.XMLSerializer;
-    const source =
-        new Serializer()
-            .serializeToString(clone);
-
-    return (
-        "data:image/svg+xml;charset=utf-8," +
-        encodeURIComponent(source)
-    );
-}
-
-export function prepareMinimapSvgClone(
-    clone,
-    viewBox = null,
-    source = null
-) {
-    // La imagen SVG vive fuera del documento: no hereda sus variables CSS
-    // (por ejemplo, los bordes de ejecución). Conservamos la apariencia
-    // resuelta, sin reconstruir figuras ni tocar sus puntos/transformaciones.
-    const view = source?.ownerDocument?.defaultView;
-    if (view?.getComputedStyle) {
-        const selector = "rect, polygon, path, circle, ellipse, line, polyline";
-        const originals = source.querySelectorAll(selector);
-        const copies = clone.querySelectorAll(selector);
-        originals.forEach((element, index) => {
-            const style = view.getComputedStyle(element);
-            for (const property of [
-                "fill", "fill-opacity", "fill-rule",
-                "stroke", "stroke-width", "stroke-opacity",
-                "stroke-dasharray", "stroke-dashoffset",
-                "stroke-linecap", "stroke-linejoin", "stroke-miterlimit",
-                "opacity", "visibility", "display", "paint-order",
-                "vector-effect", "rx", "ry"
-            ]) {
-                copies[index].style.setProperty(
-                    property,
-                    style.getPropertyValue(property),
-                    "important"
-                );
-            }
-        });
-    }
-
-    const viewportGroup =
-        clone.querySelector(
-            ".svg-pan-zoom_viewport"
-        );
-
-    viewportGroup?.removeAttribute(
-        "transform"
-    );
-    [
-        "transform",
-        "-webkit-transform",
-        "-ms-transform"
-    ].forEach(property =>
-        viewportGroup?.style
-            ?.removeProperty?.(property)
-    );
-    clone.removeAttribute("width");
-    clone.removeAttribute("height");
-    clone.removeAttribute("style");
-
-    if (viewBox) {
-        const normalizedViewBox =
-            normalizeViewBox(viewBox);
-
-        clone.setAttribute(
-            "viewBox",
-            [
-                normalizedViewBox.x,
-                normalizedViewBox.y,
-                normalizedViewBox.width,
-                normalizedViewBox.height
-            ].join(" ")
-        );
-        clone.setAttribute(
-            "width",
-            String(normalizedViewBox.width)
-        );
-        clone.setAttribute(
-            "height",
-            String(normalizedViewBox.height)
-        );
-    }
-
-    clone.setAttribute(
-        "preserveAspectRatio",
-        "xMidYMid meet"
-    );
-    clone.setAttribute("overflow", "hidden");
-
-    clone.querySelectorAll(
-        [
-            "foreignObject",
-            "text",
-            ".node .label",
-            ".edgeLabel",
-            ".cluster-label",
-            ".labelBkg",
-            ".clrs-diagram-edge-hit-target",
-            ".clrs-diagram-edge-hitbox",
-            "[data-clrs-transient]"
-        ].join(",")
-    ).forEach(element => element.remove());
-
-    return clone;
 }
 
 function normalizeViewBox(viewBox) {

@@ -27,13 +27,17 @@ import * as Tokens from "../../lexer/tokens/Index.js";
 export function registerStatementRules(parser) {
 
   parser.RULE("statement", () => {
+    const startsFunction = parser.BACKTRACK(parser.functionDeclarationStart);
 
     parser.OR([
       /**
-       * Funciones
+       * Funciones. Probar la declaración cuesta una excepción cuando no lo es:
+       * sólo hace falta con `nombre(`, que también puede ser una llamada.
        */
       {
-        GATE: parser.BACKTRACK(parser.functionDeclarationStart),
+        GATE: () => parser.LA(1).tokenType === Tokens.Identifier &&
+          parser.LA(2).tokenType === Tokens.LParen &&
+          startsFunction.call(parser),
         ALT: () => parser.SUBRULE(parser.functionDeclaration)
       },
 

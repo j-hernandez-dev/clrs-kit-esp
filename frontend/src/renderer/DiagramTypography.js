@@ -65,23 +65,26 @@ export function createDiagramTypography() {
     return { measure, dispose() { current = null; } };
 }
 
-export function observeDiagramAppearance(container, trackColors, refresh) {
+/** VS Code cambia atributos del documento al cambiar de tema o de fuente. Un
+ * color sólo obliga a repintar; una fuente, a medir de nuevo. */
+export function observeDiagramAppearance(container, { onColors, onFont }) {
     const document = container.ownerDocument;
     const Observer = document.defaultView?.MutationObserver;
     let previous = readFont(container);
     const observer = Observer && new Observer(() => {
         const next = readFont(container);
-        if (trackColors || !sameFont(previous, next)) { refresh(); }
+        onColors();
+        if (!sameFont(previous, next)) { onFont(); }
         previous = next;
     });
     const options = { attributes: true, attributeFilter: ["class", "style"] };
     observer?.observe(document.documentElement, options);
     if (document.body) { observer?.observe(document.body, options); }
-    document.fonts?.addEventListener("loadingdone", refresh);
-    document.fonts?.addEventListener("loadingerror", refresh);
+    document.fonts?.addEventListener("loadingdone", onFont);
+    document.fonts?.addEventListener("loadingerror", onFont);
     return () => {
         observer?.disconnect();
-        document.fonts?.removeEventListener("loadingdone", refresh);
-        document.fonts?.removeEventListener("loadingerror", refresh);
+        document.fonts?.removeEventListener("loadingdone", onFont);
+        document.fonts?.removeEventListener("loadingerror", onFont);
     };
 }

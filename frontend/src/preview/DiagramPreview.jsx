@@ -1,4 +1,5 @@
 import {
+    useCallback,
     useEffect,
     useMemo,
     useRef,
@@ -16,6 +17,7 @@ import DiagramEditorPresence
     from "./DiagramEditorPresence.jsx";
 import DiagramCoverageLegend
     from "./DiagramCoverageLegend.jsx";
+import DiagramDrawingFailure from "./DiagramDrawingFailure.jsx";
 import {
     DIAGRAM_FUNCTION_IDENTITY
 } from "../editor/DiagramFunctionEditorModel.js";
@@ -23,10 +25,8 @@ import {
     DEFAULT_THEME_ID,
     getTheme
 } from "../themes/ThemeManager.js";
-import {
-    createDocumentColorResolver,
-    getColorAppearance
-} from "../themes/presets/VSCodeTheme.js";
+import { createDocumentColorResolver } from "../themes/presets/VSCodeTheme.js";
+import { createDiagramStateColors } from "../themes/DiagramStateColors.js";
 import {
     DEFAULT_DIRECTION
 } from "../config/Directions.js";
@@ -43,8 +43,7 @@ import {
     highlightDiagramSearch
 } from "../interaction/DiagramDomInteraction.js";
 import {
-    findDiagramNodeAtLocation,
-    getDiagramNodes
+    findDiagramNodeAtLocation
 } from "../../../src/api/shared/visualization.js";
 import {
     DIAGRAM_ENTITY_TYPES,
@@ -61,14 +60,16 @@ import {
     createDiagramMinimap
 } from "../navigation/DiagramMinimap.js";
 import {
-    createDiagramPlaybackTrace,
-    findDiagramExecutionNode,
     INCLUDED_FILE_STEP,
     projectDiagramExecutionEdges
 } from "../../../src/api/shared/visualization.js";
+import { describeDiagramDrawing } from "../scene/DiagramScene.js";
+import { followDiagramEntity } from "../editor/DiagramEditContinuity.js";
+import { useDiagramEditFocus } from "../hooks/useDiagramEditFocus.js";
+import { useDiagramFraming } from "../hooks/useDiagramFraming.js";
+import { useDiagramPlayback } from "../hooks/useDiagramPlayback.js";
 import { useHeightVariable } from "../hooks/useHeightVariable.js";
 import { createDiagramPlaybackAnimation, getDiagramPlaybackDuration } from "../execution/DiagramPlaybackAnimation.js";
-import { moveDiagramPlaybackIndex } from "../execution/DiagramPlaybackNavigation.js";
 import { observeDiagramAppearance } from "../renderer/DiagramTypography.js";
 
 export default function DiagramPreview({
@@ -79,6 +80,7 @@ export default function DiagramPreview({
     activeLocation = null,
     onNodeSelect = null,
     selectedEntityId = null,
+    selectionSession = 0,
     onEntitySelect = null,
     onNodeEditIntent = null,
     onNodeDeleteIntent = null,
@@ -103,13 +105,22 @@ export default function DiagramPreview({
     // La barra ocupa una o varias filas según el ancho: los paneles y la ruta
     // de archivos empiezan debajo de ella.
     const toolbarRef = useHeightVariable("--diagram-toolbar-bottom", { fromTop: true });
-    const canvasLeftInsetRef =
-        useRef(canvasLeftInset);
     const minimapContainerRef =
         useRef(null);
     const interactionRef = useRef(null);
+    // Los manejadores cambian al empezar y terminar una edición. No forman
+    // parte del dibujo: no deben iniciar otro.
+    const handlersRef = useRef({});
+    handlersRef.current = { onNodeSelect, onEntitySelect };
     const minimapBindingRef = useRef(null);
+    // Lo que se ve y el modelo al que corresponde. Mientras se calcula otro
+    // dibujo sigue siendo el anterior: ver getCurrentView.
     const viewRef = useRef(null);
+    const viewModelRef = useRef(null);
+    const viewDrawingRef = useRef(null);
+    const viewBindingRef = useRef(null);
+    const [mountedView, setMountedView] = useState(null);
+    const [drawingFailed, setDrawingFailed] = useState(false);
     const activeLocationRef =
         useRef(activeLocation);
     const selectedEntityIdRef =
@@ -124,17 +135,10 @@ export default function DiagramPreview({
     });
     const lastCenteredExecutionNodeRef =
         useRef(null);
-    const executionScopeStepRef = useRef(null);
+    const lastCenteredSearchRef = useRef(null);
     const playbackAnimationRef = useRef(null);
     const playbackStepRef = useRef(null);
-    const executionNodeCacheRef = useRef({
-        traceId: null,
-        diagram: null,
-        nodes: []
-    });
 
-    canvasLeftInsetRef.current =
-        canvasLeftInset;
     activeLocationRef.current =
         activeLocation;
     selectedEntityIdRef.current =
@@ -144,8 +148,11 @@ export default function DiagramPreview({
 
     const [themeName, setThemeName] =
         useState(DEFAULT_THEME_ID);
-    const [themeRevision, setThemeRevision] =
-        useState(0);
+    const [colorRevision, setColorRevision] = useState(0);
+    const [layoutRevision, setLayoutRevision] = useState(0);
+    const [paintRevision, setPaintRevision] = useState(0);
+    const themeConfigRef = useRef(null);
+    const stateColorsRef = useRef(null);
     const [direction, setDirection] =
         useState(DEFAULT_DIRECTION);
     const [
@@ -164,15 +171,6 @@ export default function DiagramPreview({
         useState(true);
     const [renderRevision, setRenderRevision] =
         useState(0);
-    const [executionIndex, setExecutionIndex] =
-        useState(-1);
-    const [isExecutionPlaying, setExecutionPlaying] =
-        useState(false);
-    const [followExecution, setFollowExecution] =
-        useState(true);
-    const [executionSpeed, setExecutionSpeed] =
-        useState(500);
-
     const scopes = useMemo(
         () => getDiagramScopes(model),
         [model]
@@ -181,6 +179,19 @@ export default function DiagramPreview({
         () => focusDiagram(model, scopeId),
         [model, scopeId]
     );
+    const drawing = useMemo(() => describeDiagramDrawing(focusedModel), [focusedModel]);
+    const modelRef = useRef(focusedModel);
+    modelRef.current = focusedModel;
+    const drawingRef = useRef(drawing);
+    drawingRef.current = drawing;
+    const bindingIdRef = useRef(bindingId);
+    bindingIdRef.current = bindingId;
+    /** La vista, sólo si muestra el modelo vigente. */
+    const getCurrentView = () => viewModelRef.current === modelRef.current ? viewRef.current : null;
+    const documentVersionRef = useRef(renderedDocumentVersion);
+    documentVersionRef.current = renderedDocumentVersion;
+    // Sin revisión vigente se ve la última válida, que ya no se puede editar.
+    const outdated = renderedDocumentVersion === undefined;
     const searchMatches = useMemo(
         () => searchDiagramNodes(
             focusedModel,
@@ -228,68 +239,31 @@ export default function DiagramPreview({
             selectedEntity?.identity?.id
             ? nodeEditOperation
             : null;
+    const { keepFocus, returnFocus, submitting, getEditedIdentity } = useDiagramEditFocus({
+        containerRef,
+        viewRef,
+        viewModelRef,
+        model: focusedModel,
+        selectedEntity,
+        editorOpen: selectedEditableNode !== null || selectedEditableEdge !== null || functionEditorOpen
+    });
+    const { readInsets, keepFrame, frameView } = useDiagramFraming({
+        containerRef,
+        viewRef,
+        viewModelRef,
+        model: focusedModel,
+        // Otro documento, alcance u orientación es otro dibujo que encuadrar.
+        subject: JSON.stringify([bindingId, scopeId, direction]),
+        leftInset: canvasLeftInset
+    });
     const functionOperation =
         nodeEditOperation?.identityId ===
             DIAGRAM_FUNCTION_IDENTITY
             ? nodeEditOperation
             : null;
-    const playbackTrace = useMemo(
-        () => createDiagramPlaybackTrace(
-            focusedModel,
-            executionTrace
-        ),
-        [focusedModel, executionTrace]
-    );
-    const boundedExecutionIndex = Math.min(
-        executionIndex,
-        playbackTrace.steps.length - 1
-    );
-    const resolvedExecutionNodes =
-        resolveExecutionNodes(
-            executionNodeCacheRef,
-            playbackTrace.traceId,
-            focusedModel,
-            playbackTrace.steps
-        );
-    const activeExecutionNode =
-        boundedExecutionIndex >= 0
-            ? resolvedExecutionNodes[
-                boundedExecutionIndex
-            ] ?? null
-            : null;
-    // Todos los focos, terminales y recorridos proceden del mismo prefijo de
-    // pasos visuales normalizados.
-    const activeExecutionProjection = useMemo(
-        () => projectDiagramExecutionEdges(
-            focusedModel,
-            playbackTrace.steps,
-            resolvedExecutionNodes,
-            boundedExecutionIndex,
-            playbackTrace.presentationState
-        ),
-        [
-            focusedModel,
-            playbackTrace.steps,
-            resolvedExecutionNodes,
-            boundedExecutionIndex,
-            playbackTrace.presentationState
-        ]
-    );
-    const activeExecutionFocusNode =
-        activeExecutionProjection.activeNode;
-
-    useEffect(() => {
-        const key = `${executionTrace.traceId}:${boundedExecutionIndex}`;
-        if (executionScopeStepRef.current === key) { return; }
-        executionScopeStepRef.current = key;
-        const location = playbackTrace.steps[boundedExecutionIndex]?.location;
-        // Un salto real puede salir del filtro de función. Mostrar el diagrama
-        // completo conserva sus nodos/aristas originales y hace visible el destino.
-        if (scopeId !== ALL_DIAGRAM_SCOPE && location &&
-            !findDiagramNodeAtLocation(focusedModel, location) && findDiagramNodeAtLocation(model, location)) {
-            setScopeId(ALL_DIAGRAM_SCOPE);
-        }
-    }, [boundedExecutionIndex, playbackTrace.traceId, playbackTrace.steps, focusedModel, model, scopeId]);
+    const showWholeDiagram = useCallback(() => setScopeId(ALL_DIAGRAM_SCOPE), []);
+    const playback = useDiagramPlayback({ executionTrace, model, focusedModel, onLeaveScope: showWholeDiagram });
+    const activeExecutionFocusNode = playback.projection.activeNode;
 
     searchStateRef.current = {
         matches: searchMatches,
@@ -302,14 +276,18 @@ export default function DiagramPreview({
             ?.ownerDocument ??
         globalThis.document ??
         null;
-    const theme = useMemo(() => ({ revision: themeRevision, config: getTheme(themeName, {
-        resolveColor: createDocumentColorResolver(ownerDocument)
-    }) }), [themeName, ownerDocument, themeRevision]);
-    const themeConfig = theme.config;
-    const canvasBackground =
-        themeConfig.theme
-            ?.canvas?.background ??
-        "#FFFFFF";
+    // colorRevision representa valores CSS que React no puede observar.
+    const { themeConfig, stateColors } = useMemo(() => {
+        const resolveColor = createDocumentColorResolver(ownerDocument);
+        const themeConfig = getTheme(themeName, { resolveColor, previous: themeConfigRef.current });
+        const stateColors = createDiagramStateColors(themeConfig.theme, {
+            resolveColor, previous: stateColorsRef.current
+        });
+        return { colorRevision, themeConfig, stateColors };
+    }, [themeName, ownerDocument, colorRevision]);
+    themeConfigRef.current = themeConfig;
+    stateColorsRef.current = stateColors;
+    const canvasBackground = themeConfig.theme.canvas.background;
 
     useEffect(() => {
         if (
@@ -328,81 +306,12 @@ export default function DiagramPreview({
     }, [searchQuery, scopeId]);
 
     useEffect(() => {
-        setExecutionIndex(-1);
-        setExecutionPlaying(false);
-        setFollowExecution(true);
-        lastCenteredExecutionNodeRef.current =
-            null;
-    }, [executionTrace.traceId]);
-
-    useEffect(() => {
-        if (followExecution) {
-            setExecutionIndex(
-                playbackTrace.steps.length - 1
-            );
-        }
-    }, [
-        playbackTrace.steps,
-        followExecution
-    ]);
-
-    useEffect(() => {
-        if (
-            !isExecutionPlaying ||
-            playbackTrace.steps.length === 0
-        ) {
-            return undefined;
-        }
-
-        if (
-            boundedExecutionIndex >=
-                playbackTrace.steps.length - 1
-        ) {
-            if (
-                executionTrace.status !==
-                "running"
-            ) {
-                setExecutionPlaying(false);
-            }
-
-            return undefined;
-        }
-
-        const timeoutId = setTimeout(
-            () => {
-                setExecutionIndex(current =>
-                    moveDiagramPlaybackIndex(
-                        playbackTrace.steps.length,
-                        current,
-                        "next"
-                    )
-                );
-            },
-            executionSpeed
-        );
-
-        return () => clearTimeout(timeoutId);
-    }, [
-        isExecutionPlaying,
-        boundedExecutionIndex,
-        playbackTrace.steps.length,
-        executionTrace.status,
-        executionSpeed
-    ]);
-
-    useEffect(() => {
         if (!containerRef.current) { return undefined; }
-        return observeDiagramAppearance(
-            containerRef.current,
-            themeName === DEFAULT_THEME_ID,
-            () => setThemeRevision(revision => revision + 1)
-        );
-    }, [themeName, ownerDocument]);
-
-    useEffect(() => {
-        viewRef.current?.viewport
-            ?.setLeftInset(canvasLeftInset);
-    }, [canvasLeftInset]);
+        return observeDiagramAppearance(containerRef.current, {
+            onColors: () => setColorRevision(revision => revision + 1),
+            onFont: () => setLayoutRevision(revision => revision + 1)
+        });
+    }, [ownerDocument]);
 
     useEffect(() => {
         const document =
@@ -421,67 +330,130 @@ export default function DiagramPreview({
         );
     }, [canvasBackground]);
 
+    const hasModel = Boolean(focusedModel);
     useEffect(() => {
-        if (
-            !focusedModel ||
-            !containerRef.current
-        ) {
-            return undefined;
+        const container = containerRef.current;
+        if (!hasModel || !container) {
+            rendering.clear();
+            container?.removeAttribute("aria-busy");
+            return;
         }
 
-        const render = rendering.start({
+        // Mientras se calcula se sigue viendo el dibujo anterior, y se puede
+        // señalar una figura que en el modelo nuevo tiene otra identidad.
+        const inCurrentModel = entity => {
+            const drawn = viewModelRef.current, current = modelRef.current;
+            if (viewBindingRef.current !== bindingIdRef.current) { return null; }
+            return drawn === current ? entity
+                : findDiagramEntityByIdentity(current, followDiagramEntity(drawn, current, entity.identity?.id));
+        };
+        const select = (entity, notify) => {
+            const target = entity && inCurrentModel(entity);
+            if (target || !entity) { notify?.(target); }
+        };
+
+        container.setAttribute("aria-busy", "true");
+        const model = modelRef.current;
+        const { ready } = rendering.start({
             bindingId,
-            container: containerRef.current,
-            model: focusedModel,
-            themeConfig,
+            container,
+            model,
+            themeConfig: themeConfigRef.current,
             connectionStyle,
             direction,
-            documentVersion: renderedDocumentVersion,
+            documentVersion: documentVersionRef.current,
             onRendered(view) {
+                // Mientras se dibujaba pudo llegar otra revisión que se ve igual.
+                const focusedModel = drawingRef.current === drawing ? modelRef.current : model;
                 viewRef.current = view;
-                view.viewport.setLeftInset(canvasLeftInsetRef.current);
-                interactionRef.current = bindDiagramInteractions({
-                    view,
-                    diagram: focusedModel,
-                    onNodeSelect,
-                    onEntitySelect
-                });
+                viewModelRef.current = focusedModel;
+                viewDrawingRef.current = drawing;
+                viewBindingRef.current = bindingId;
+                view.viewport.setInsets(readInsets);
+                // Antes de encuadrar: mover la vista monta y desmonta piezas del
+                // modelo nuevo.
+                if (interactionRef.current) { interactionRef.current.update(focusedModel); }
+                else {
+                    interactionRef.current = bindDiagramInteractions({
+                        view,
+                        diagram: focusedModel,
+                        onNodeSelect: node => select(node, handlersRef.current.onNodeSelect),
+                        onEntitySelect: entity => select(entity, handlersRef.current.onEntitySelect)
+                    });
+                }
+                frameView(view, getEditedIdentity());
                 highlightDiagramLocation({ view, diagram: focusedModel, location: activeLocationRef.current });
                 highlightDiagramSearch({ view, ...searchStateRef.current });
                 highlightDiagramEntitySelection({ view, diagram: focusedModel, identityId: selectedEntityIdRef.current });
                 highlightDiagramDiagnostics({ view, diagram: focusedModel, diagnostics: diagnosticsRef.current });
                 highlightDiagramCoverage({ view, diagram: focusedModel, coverage: testCoverageRef.current });
+                returnFocus(view, focusedModel);
+                container.removeAttribute("aria-busy");
+                setMountedView(view);
+                setDrawingFailed(false);
                 setRenderRevision(revision => revision + 1);
+            },
+            onRepainted() { setPaintRevision(revision => revision + 1); },
+            // Antes de cambiar el dibujo en su sitio (kept) o de retirarlo.
+            onRetiring(view, kept) {
+                keepFocus(viewModelRef.current);
+                keepFrame();
+                playbackAnimationRef.current?.cancel();
+                if (kept) { return; }
+                interactionRef.current?.dispose();
+                interactionRef.current = null;
+                viewRef.current = null;
+                viewModelRef.current = null;
+                viewDrawingRef.current = null;
+                setMountedView(null);
             }
         });
 
-        void render.ready.catch(error => console.error("No se pudo dibujar el diagrama.", error));
-
-        return () => {
-            playbackAnimationRef.current?.cancel();
-            interactionRef.current
-                ?.dispose?.();
-            interactionRef.current = null;
-            minimapBindingRef.current
-                ?.dispose?.();
-            minimapBindingRef.current = null;
-            render.dispose();
-            viewRef.current = null;
-        };
+        ready.catch(error => {
+            container.removeAttribute("aria-busy");
+            setDrawingFailed(true);
+            console.error("No se pudo dibujar el diagrama.", error);
+        });
     }, [
         rendering,
         bindingId,
-        themeConfig,
-        focusedModel,
-        onNodeSelect,
-        onEntitySelect,
+        hasModel,
+        drawing,
         connectionStyle,
         direction,
-        renderedDocumentVersion
+        layoutRevision,
+        keepFocus,
+        returnFocus,
+        readInsets,
+        keepFrame,
+        frameView,
+        getEditedIdentity
     ]);
 
+    useEffect(() => () => rendering.clear(), [rendering]);
+
+    // Otra revisión con el mismo dibujo, por ejemplo al escribir un comentario:
+    // las figuras pasan a sus líneas nuevas sin volver a dibujarse.
     useEffect(() => {
         const view = viewRef.current;
+        if (!view || viewModelRef.current === focusedModel || viewDrawingRef.current !== drawing) { return; }
+        viewModelRef.current = focusedModel;
+        interactionRef.current?.update(focusedModel);
+        returnFocus(view, focusedModel);
+    }, [focusedModel, drawing, returnFocus]);
+
+    useEffect(() => { rendering.setDocumentVersion(renderedDocumentVersion); }, [rendering, renderedDocumentVersion, renderRevision]);
+
+    // Un cambio de tema repinta el dibujo montado y conserva el encuadre. Si el
+    // motor no puede, o aún no terminó, se inicia un render con el tema nuevo.
+    useEffect(() => {
+        if (!rendering.applyTheme(themeConfig)) {
+            setLayoutRevision(revision => revision + 1);
+        }
+    }, [rendering, themeConfig]);
+
+    useEffect(() => {
+        const view = getCurrentView();
 
         if (!view) {
             return;
@@ -499,7 +471,7 @@ export default function DiagramPreview({
     ]);
 
     useEffect(() => {
-        const view = viewRef.current;
+        const view = getCurrentView();
 
         if (!view) {
             return;
@@ -517,7 +489,7 @@ export default function DiagramPreview({
     ]);
 
     useEffect(() => {
-        const view = viewRef.current;
+        const view = getCurrentView();
 
         if (!view) {
             return;
@@ -535,7 +507,7 @@ export default function DiagramPreview({
     ]);
 
     useEffect(() => {
-        const view = viewRef.current;
+        const view = getCurrentView();
 
         if (!view) {
             return;
@@ -553,7 +525,7 @@ export default function DiagramPreview({
     ]);
 
     useEffect(() => {
-        const view = viewRef.current;
+        const view = getCurrentView();
 
         if (!view) {
             return;
@@ -566,40 +538,43 @@ export default function DiagramPreview({
                 activeSearchNode?.id ?? null
         });
 
-        if (activeSearchNode) {
-            view.viewport.centerNode(view.findNode(activeSearchNode.id));
+        // Centrar al buscar o recorrer coincidencias, no cada vez que se
+        // redibuja: editar con una búsqueda activa no debe mover la vista.
+        const centered = JSON.stringify([searchQuery, searchIndex, scopeId, direction]);
+        if (activeSearchNode && lastCenteredSearchRef.current !== centered) {
+            view.viewport.centerNode(view.getNodeBox(activeSearchNode.id));
         }
+        lastCenteredSearchRef.current = activeSearchNode ? centered : null;
     }, [
         searchMatches,
         activeSearchNode,
-        renderRevision
+        renderRevision,
+        searchQuery,
+        searchIndex,
+        scopeId,
+        direction
     ]);
 
     useEffect(() => {
-        const view = viewRef.current;
+        const view = getCurrentView();
 
         if (!view) {
             return;
         }
 
-        const node =
-            highlightDiagramExecution({
-                view,
-                diagram: focusedModel,
-                steps: playbackTrace.steps,
-                resolvedNodes:
-                    resolvedExecutionNodes,
-                activeIndex:
-                    boundedExecutionIndex,
-                status:
-                    playbackTrace.status,
-                presentationState:
-                    playbackTrace
-                        .presentationState
-            });
-        const centerNode = activeExecutionFocusNode ?? node;
+        const centerNode = highlightDiagramExecution({
+            view,
+            diagram: focusedModel,
+            steps: playback.trace.steps,
+            resolvedNodes: playback.nodes,
+            activeIndex: playback.index,
+            status: playback.trace.status,
+            lastStepFailed: playback.trace.lastStepFailed,
+            presentationState: playback.trace.presentationState,
+            projection: playback.projection
+        });
         const centerKey = centerNode
-            ? `${renderRevision}:${centerNode.id}`
+            ? JSON.stringify([executionTrace.traceId, scopeId, direction, centerNode.id])
             : null;
 
         if (
@@ -608,92 +583,60 @@ export default function DiagramPreview({
                 lastCenteredExecutionNodeRef
                     .current
         ) {
-            view.viewport.centerNode(view.findNode(centerNode.id));
+            view.viewport.centerNode(view.getNodeBox(centerNode.id));
             lastCenteredExecutionNodeRef.current =
                 centerKey;
         }
     }, [
         focusedModel,
-        playbackTrace.steps,
-        playbackTrace.status,
-        playbackTrace.presentationState,
-        boundedExecutionIndex,
-        activeExecutionFocusNode,
-        renderRevision
+        playback.trace,
+        playback.nodes,
+        playback.index,
+        playback.projection,
+        renderRevision,
+        executionTrace.traceId,
+        scopeId,
+        direction
     ]);
 
     useEffect(() => {
-        const animation = createDiagramPlaybackAnimation(viewRef.current);
+        const animation = createDiagramPlaybackAnimation(getCurrentView());
         playbackAnimationRef.current = animation;
         playbackStepRef.current = null;
         return () => animation.cancel();
-    }, [renderRevision, executionTrace.traceId, followExecution]);
+    }, [renderRevision, executionTrace.traceId, playback.follow]);
 
     useEffect(() => {
+        const { index, trace: { steps } } = playback;
         const previous = playbackStepRef.current;
-        playbackStepRef.current = boundedExecutionIndex;
-        if (followExecution || previous == null || previous === boundedExecutionIndex) { return; }
+        playbackStepRef.current = { index, model: focusedModel };
+        // Con otro alcance la posición cambia sin que se haya avanzado.
+        if (playback.follow || previous?.model !== focusedModel || previous.index === index) { return; }
         // Dentro de un archivo incluido no se llega a ningún nodo: la llamada
         // sigue resaltada, sin un destello por cada paso.
-        if (boundedExecutionIndex !== previous + 1 ||
-            playbackTrace.steps[boundedExecutionIndex]?.presentation?.kind === INCLUDED_FILE_STEP) {
+        if (index !== previous.index + 1 || steps[index]?.presentation?.kind === INCLUDED_FILE_STEP) {
             playbackAnimationRef.current?.cancel();
             return;
         }
-        const { activePath, activeTargetId } = projectDiagramExecutionEdges(
-            focusedModel,
-            playbackTrace.steps,
-            resolvedExecutionNodes,
-            boundedExecutionIndex
-        );
-        void playbackAnimationRef.current?.play(
-            activePath,
-            activeTargetId ?? activeExecutionNode?.id,
-            getDiagramPlaybackDuration(executionSpeed)
-        );
-    }, [boundedExecutionIndex, renderRevision, playbackTrace.traceId, playbackTrace.status,
-        executionSpeed, followExecution, focusedModel]);
+        // Sin el estado en vivo: llegar al paso donde el programa espera
+        // también recorre su conexión.
+        const { activePath, activeTargetId } = projectDiagramExecutionEdges(focusedModel, steps, playback.nodes, index);
+        void playbackAnimationRef.current?.play(activePath, activeTargetId, getDiagramPlaybackDuration(playback.speed));
+    }, [playback.index, renderRevision, playback.follow, focusedModel]);
 
+    // La miniatura acompaña a la vista: al actualizar el dibujo sólo se pinta.
     useEffect(() => {
-        minimapBindingRef.current
-            ?.dispose?.();
-        minimapBindingRef.current = null;
-
-        if (
-            !showMinimap ||
-            !minimapContainerRef.current ||
-            !viewRef.current
-        ) {
-            return undefined;
-        }
-
-        const binding =
-            createDiagramMinimap({
-                container:
-                    minimapContainerRef.current,
-                svgElement: viewRef.current.svgElement,
-                viewport: viewRef.current.viewport
-            });
-
-        minimapBindingRef.current =
-            binding;
-
+        if (!showMinimap || !minimapContainerRef.current || !mountedView) { return undefined; }
+        const binding = createDiagramMinimap({ container: minimapContainerRef.current, view: mountedView });
+        minimapBindingRef.current = binding;
         return () => {
-            binding?.dispose?.();
-
-            if (
-                minimapBindingRef.current ===
-                    binding
-            ) {
-                minimapBindingRef.current =
-                    null;
-            }
+            binding?.dispose();
+            minimapBindingRef.current = null;
         };
-    }, [
-        showMinimap,
-        renderRevision,
-        testCoverage
-    ]);
+    }, [showMinimap, mountedView]);
+
+    useEffect(() => { minimapBindingRef.current?.update(); }, [renderRevision]);
+    useEffect(() => { minimapBindingRef.current?.refresh(); }, [paintRevision, stateColors, testCoverage]);
 
     const moveSearch = increment => {
         setSearchIndex(current =>
@@ -708,23 +651,11 @@ export default function DiagramPreview({
             activeSearchNode ??
             activeExecutionFocusNode ??
             activeEditorNode;
-        const element = node
-            ? viewRef.current?.findNode(node.id)
-            : null;
+        const view = getCurrentView();
 
-        viewRef.current?.viewport
-            ?.focusNode(element);
+        if (node && view) { view.viewport.focusNode(view.getNodeBox(node.id)); }
     };
-    const appearance =
-        themeConfig.theme
-            ?.appearance ??
-        getColorAppearance(
-            canvasBackground
-        );
-    const backgroundClass =
-        appearance === "dark"
-            ? "dark-mode"
-            : "light-mode";
+    const backgroundClass = themeConfig.theme.appearance === "dark" ? "dark-mode" : "light-mode";
 
     return (
         <div
@@ -808,77 +739,26 @@ export default function DiagramPreview({
                     className={
                         `diagram-canvas ${backgroundClass}`
                     }
+                    style={stateColors}
                 />
+                {drawingFailed && (
+                    <DiagramDrawingFailure onRetry={() => setLayoutRevision(revision => revision + 1)} />
+                )}
             </div>
 
             <ExecutionToolbar
-                trace={playbackTrace}
+                trace={playback.trace}
                 onRunCode={onRunCode}
                 onStopCode={onStopCode}
-                stepIndex={boundedExecutionIndex}
-                isPlaying={isExecutionPlaying}
-                speed={executionSpeed}
-                onSpeedChange={setExecutionSpeed}
-                onFirst={() => {
-                    setExecutionPlaying(false);
-                    setFollowExecution(false);
-                    setExecutionIndex(
-                        moveDiagramPlaybackIndex(
-                            playbackTrace.steps.length,
-                            boundedExecutionIndex,
-                            "first"
-                        )
-                    );
-                }}
-                onPrevious={() => {
-                    setExecutionPlaying(false);
-                    setFollowExecution(false);
-                    setExecutionIndex(current =>
-                        moveDiagramPlaybackIndex(
-                            playbackTrace.steps.length,
-                            current,
-                            "previous"
-                        )
-                    );
-                }}
-                onTogglePlay={() => {
-                    if (isExecutionPlaying) {
-                        setExecutionPlaying(false);
-                        return;
-                    }
-
-                    setFollowExecution(false);
-                    setExecutionIndex(current =>
-                        moveDiagramPlaybackIndex(
-                            playbackTrace.steps.length,
-                            current,
-                            "replay"
-                        )
-                    );
-                    setExecutionPlaying(true);
-                }}
-                onNext={() => {
-                    setExecutionPlaying(false);
-                    setFollowExecution(false);
-                    setExecutionIndex(current =>
-                        moveDiagramPlaybackIndex(
-                            playbackTrace.steps.length,
-                            current,
-                            "next"
-                        )
-                    );
-                }}
-                onLatest={() => {
-                    setExecutionPlaying(false);
-                    setFollowExecution(true);
-                    setExecutionIndex(
-                        moveDiagramPlaybackIndex(
-                            playbackTrace.steps.length,
-                            boundedExecutionIndex,
-                            "latest"
-                        )
-                    );
-                }}
+                stepIndex={playback.index}
+                isPlaying={playback.playing}
+                speed={playback.speed}
+                onSpeedChange={playback.setSpeed}
+                onFirst={playback.first}
+                onPrevious={playback.previous}
+                onTogglePlay={playback.toggle}
+                onNext={playback.next}
+                onLatest={playback.latest}
             />
 
             <DiagramCoverageLegend
@@ -895,10 +775,8 @@ export default function DiagramPreview({
             <DiagramEditorPresence>
                 {selectedEditableNode && (
                     <DiagramNodeEditor
-                        key={
-                            selectedEditableNode
-                                .identity?.id
-                        }
+                        key={selectionSession}
+                        outdated={outdated}
                         node={selectedEditableNode}
                         callableFunctions={
                             callableFunctions
@@ -911,13 +789,13 @@ export default function DiagramPreview({
                             selectedEditableNode
                                 .identity?.readOnly === true
                                 ? null
-                                : onNodeEditIntent
+                                : submitting(onNodeEditIntent)
                         }
                         onDelete={
                             selectedEditableNode
                                 .identity?.deletable === false
                                 ? null
-                                : onNodeDeleteIntent
+                                : submitting(onNodeDeleteIntent)
                         }
                         operation={
                             selectedEntityOperation
@@ -929,10 +807,8 @@ export default function DiagramPreview({
             <DiagramEditorPresence>
                 {selectedEditableEdge && (
                     <DiagramInsertionEditor
-                        key={
-                            selectedEditableEdge
-                                .identity?.id
-                        }
+                        key={selectionSession}
+                        outdated={outdated}
                         edge={selectedEditableEdge}
                         callableFunctions={
                             callableFunctions
@@ -940,7 +816,7 @@ export default function DiagramPreview({
                         onCancel={() =>
                             onEntitySelect?.(null)
                         }
-                        onAccept={onEdgeInsertIntent}
+                        onAccept={submitting(onEdgeInsertIntent)}
                         operation={
                             selectedEntityOperation
                         }
@@ -952,12 +828,11 @@ export default function DiagramPreview({
                 {functionEditorOpen && (
                     <DiagramFunctionEditor
                         key="create-function"
+                        outdated={outdated}
                         onCancel={
                             onFunctionEditorClose
                         }
-                        onAccept={
-                            onCreateFunctionIntent
-                        }
+                        onAccept={submitting(onCreateFunctionIntent)}
                         operation={functionOperation}
                     />
                 )}
@@ -976,40 +851,3 @@ const EMPTY_EXECUTION_TRACE = Object.freeze({
 });
 
 const EMPTY_DIAGNOSTICS = Object.freeze([]);
-
-function resolveExecutionNodes(
-    cacheRef,
-    traceId,
-    diagram,
-    steps
-) {
-    let cache = cacheRef.current;
-
-    if (
-        cache.traceId !== traceId ||
-        cache.diagram !== diagram ||
-        steps.length < cache.nodes.length
-    ) {
-        cache = {
-            traceId,
-            diagram,
-            nodes: []
-        };
-        cacheRef.current = cache;
-    }
-
-    for (
-        let index = cache.nodes.length;
-        index < steps.length;
-        index += 1
-    ) {
-        cache.nodes.push(
-            findDiagramExecutionNode(
-                diagram,
-                steps[index]
-            )
-        );
-    }
-
-    return cache.nodes;
-}

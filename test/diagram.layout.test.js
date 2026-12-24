@@ -3,11 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { focusDiagram } from "../frontend/src/navigation/DiagramNavigation.js";
 import { createDiagramScene } from "../frontend/src/scene/DiagramScene.js";
-import { createElkGraph } from "../frontend/src/layout/ElkGraph.js";
-import { createElkLayout } from "../frontend/src/layout/ElkLayout.js";
 import { createDiagramLayout } from "../frontend/src/layout/DiagramLayout.js";
 import { diagramPerformanceCorpus } from "./fixtures/diagram-performance-corpus.v1.js";
-import { createReference, prepare, project } from "./fixtures/diagram-layout.js";
+import { prepare, project } from "./fixtures/diagram-layout.js";
+import { createRandom, createRandomProgram } from "./fixtures/diagram-random-programs.js";
 
 const catalog = diagramPerformanceCorpus.find(c => c.id === "catalog").source;
 
@@ -68,23 +67,7 @@ function verify({ scene, figures, ports }, layout) {
     }
 }
 
-test("el grafo desechable sólo contiene identificadores, opciones y medidas", () => {
-    const model = project('Privada(n)\n    si n > 0\n        escribir "DATO_PRIVADO"\n    retornar n');
-    const input = prepare(createDiagramScene(model));
-    const [scope] = input.scene.groups;
-    const graph = createElkGraph(input, scope);
-    assert.doesNotMatch(JSON.stringify(graph), /Privada|DATO_PRIVADO|identity|location|editor|<svg|Sí/u);
-    assert.equal(graph.layoutOptions["elk.algorithm"], "layered");
-    assert.equal(graph.layoutOptions["elk.direction"], "DOWN");
-    assert.ok(graph.children.every(n => n.layoutOptions["elk.portConstraints"] === "FIXED_POS"));
-    assert.ok(graph.children.flatMap(n => n.ports).some(p => Number(p.layoutOptions["elk.port.borderOffset"]) < 0));
-    graph.children[0].width = -1;
-    assert.ok(input.figures.byId[graph.children[0].id].width > 0);
-});
-
-test("el No ausente conserva su inserción, aunque cambien los rótulos y el orden de las salidas", async t => {
-    const engine = createElkLayout({ load: async () => createReference });
-    t.after(() => engine.dispose());
+test("el No ausente conserva su inserción, aunque cambien los rótulos y el orden de las salidas", () => {
     const scene = structuredClone(createDiagramScene(project("si a\n    x = 1\nescribir x")));
     const [group] = scene.groups;
     const yes = group.edges.find(e => e.identity.relation === "branch" && e.identity.insertion.branch === "then");
@@ -95,7 +78,7 @@ test("el No ausente conserva su inserción, aunque cambien los rótulos y el ord
     group.edges.unshift(no);
     const snapshot = structuredClone(scene);
     const input = prepare(scene);
-    const layout = await engine.layout(input);
+    const layout = createDiagramLayout(input);
     verifyStructured(input, layout);
     assert.deepEqual(scene, snapshot);
     const route = layout.groups[0].edges.find(e => e.id === no.id);
@@ -106,15 +89,6 @@ test("el No ausente conserva su inserción, aunque cambien los rótulos y el ord
     assert.equal(route.labelBox.id, no.label.id);
     const other = layout.groups[0].edges.find(e => e.target === join.id && e.id !== route.id);
     assert.ok(other.points.at(-1).x < route.points.at(-1).x, "El No llega por la derecha");
-});
-
-test("las restricciones de capas se seleccionan por ámbito y no se imponen a un ciclo", () => {
-    const model = project(diagramPerformanceCorpus.find(c => c.id === "calculator").source);
-    const input = prepare(createDiagramScene(model));
-    const options = id => createElkGraph(input, input.scene.groups.find(g => g.id === id)).layoutOptions;
-    assert.equal(options("function_CALCULAR")["elk.layered.layering.strategy"], "LONGEST_PATH_SOURCE");
-    assert.equal(options("function_PRINCIPAL")["elk.layered.layering.strategy"], undefined);
-    assert.equal(options("function_PRINCIPAL")["elk.layered.cycleBreaking.strategy"], "MODEL_ORDER");
 });
 
 function verifyReturn({ points, id }, to, across, depth, breadth) {
@@ -192,9 +166,7 @@ function verifyStructured(input, layout) {
     }
 }
 
-test("flujo vacío, lineal y condicional: ejes, carriles y rutas libres en seis configuraciones", async t => {
-    const engine = createElkLayout({ load: async () => createReference });
-    t.after(() => engine.dispose());
+test("flujo vacío, lineal y condicional: ejes, carriles y rutas libres en seis configuraciones", () => {
     const sources = [
         "",
         'nombre = NULO\nleer nombre\nSaludar(nombre)\nescribir "Hola ", nombre',
@@ -211,7 +183,7 @@ test("flujo vacío, lineal y condicional: ejes, carriles y rutas libres en seis 
         for (const direction of ["TB", "LR"]) {
             for (const connectionStyle of ["straight", "curved", "orthogonal"]) {
                 const input = prepare(createDiagramScene(model, { direction, connectionStyle }));
-                const layout = await engine.layout(input);
+                const layout = createDiagramLayout(input);
                 verifyStructured(input, layout);
                 for (const [i, scope] of input.scene.groups.entries()) {
                     const boxes = layout.groups[i].nodes;
@@ -234,9 +206,7 @@ test("flujo vacío, lineal y condicional: ejes, carriles y rutas libres en seis 
     }
 });
 
-test("calculadora: las ocho salidas explícitas no inventan una unión ni una continuación", async t => {
-    const engine = createElkLayout({ load: async () => createReference });
-    t.after(() => engine.dispose());
+test("calculadora: las ocho salidas explícitas no inventan una unión ni una continuación", () => {
     const model = project(diagramPerformanceCorpus.find(c => c.id === "calculator").source);
     const focused = focusDiagram(model, "function_CALCULAR");
     for (const direction of ["TB", "LR"]) {
@@ -245,7 +215,7 @@ test("calculadora: las ocho salidas explícitas no inventan una unión ni una co
         const returns = group.nodes.filter(node => node.identity.role === "explicit-return");
         assert.equal(returns.length, 8);
         assert.ok(!group.nodes.some(node => node.type === "merge"));
-        const layout = await engine.layout(input);
+        const layout = createDiagramLayout(input);
         verifyStructured(input, layout);
         for (const node of returns) {
             assert.ok(!layout.groups[0].edges.some(edge => edge.source === node.id));
@@ -253,14 +223,12 @@ test("calculadora: las ocho salidas explícitas no inventan una unión ni una co
     }
 });
 
-test("anidados: el No interior rodea el cuerpo y el No exterior avanza al ciclo consecutivo", async t => {
-    const engine = createElkLayout({ load: async () => createReference });
-    t.after(() => engine.dispose());
+test("anidados: el No interior rodea el cuerpo y el No exterior avanza al ciclo consecutivo", () => {
     const model = project("para i = 1 hasta 10 paso 2\n    mientras n > 0\n        n = n - 1\nmientras t\n    t = FALSO");
     for (const direction of ["TB", "LR"]) {
         const scene = createDiagramScene(model, { direction, connectionStyle: "orthogonal" });
         const input = prepare(scene);
-        const [group] = (await engine.layout(input)).groups;
+        const [group] = createDiagramLayout(input).groups;
         const [start, prep, outer, inner, body, next] = group.nodes;
         const [depth, across, length, breadth] = direction === "TB"
             ? ["y", "x", "height", "width"] : ["x", "y", "width", "height"];
@@ -281,15 +249,13 @@ test("anidados: el No interior rodea el cuerpo y el No exterior avanza al ciclo 
     }
 });
 
-test("retorno temprano: sólo un cuerpo con continuación necesita conexión de regreso", async t => {
-    const engine = createElkLayout({ load: async () => createReference });
-    t.after(() => engine.dispose());
+test("retorno temprano: sólo un cuerpo con continuación necesita conexión de regreso", () => {
     const source = "Elegir(n)\n    mientras n > 0\n        si n == 1\n            retornar n\n" +
         "        sino\n            retornar 2\n    retornar 0";
     const input = prepare(createDiagramScene(project(source)));
     const before = structuredClone(input.scene);
     const [scope] = input.scene.groups;
-    const [group] = (await engine.layout(input)).groups;
+    const [group] = createDiagramLayout(input).groups;
     const head = scope.nodes.find(n => n.identity.role === "loop-decision");
     const terminals = scope.nodes.filter(n => n.identity.role === "explicit-return");
     assert.equal(terminals.length, 3);
@@ -319,15 +285,13 @@ const cycleSources = [
     diagramPerformanceCorpus.find(c => c.id === "calculator").source
 ];
 
-test("ciclos: entrada y No, cuerpo, regreso lateral y rótulos en las seis configuraciones", async t => {
-    const engine = createElkLayout({ load: async () => createReference });
-    t.after(() => engine.dispose());
+test("ciclos: entrada y No, cuerpo, regreso lateral y rótulos en las seis configuraciones", () => {
     for (const source of cycleSources) {
         const model = project(source);
         for (const direction of ["TB", "LR"]) {
             for (const connectionStyle of ["straight", "curved", "orthogonal"]) {
                 const input = prepare(createDiagramScene(model, { direction, connectionStyle }));
-                const layout = await engine.layout(input);
+                const layout = createDiagramLayout(input);
                 try {
                     verifyStructured(input, layout);
                 } catch (error) {
@@ -379,26 +343,18 @@ function assertSameGeometry(whole, isolated) {
     assert.equal(rounded(local), rounded(isolated));
 }
 
-test("ámbitos: la vista aislada sólo traslada su marco y no distribuye al invocado", async t => {
-    let calls = 0;
-    const engine = createElkLayout({ load: async () => () => {
-        const elk = createReference();
-        return { dispose() {}, layout(graph) { calls++; return elk.layout(graph); } };
-    } });
-    t.after(() => engine.dispose());
+test("ámbitos: la vista aislada sólo traslada su marco", () => {
     const model = project(procedures);
     for (const direction of ["TB", "LR"]) {
         for (const connectionStyle of ["curved", "straight", "orthogonal"]) {
             const options = { direction, connectionStyle };
             const input = prepare(createDiagramScene(model, options));
-            const all = await engine.layout(input);
+            const all = createDiagramLayout(input);
             verify(input, all);
             for (const frame of all.groups) {
-                const before = calls;
                 const visible = focusDiagram(model, frame.id);
                 const single = prepare(createDiagramScene(visible, options));
-                const isolated = await engine.layout(single);
-                assert.equal(calls, before + 1);
+                const isolated = createDiagramLayout(single);
                 assert.equal(isolated.groups.length, 1);
                 verify(single, isolated);
                 assertSameGeometry(frame, isolated.groups[0]);
@@ -407,13 +363,11 @@ test("ámbitos: la vista aislada sólo traslada su marco y no distribuye al invo
     }
 });
 
-test("ámbitos: firma, llamada global de sólo lectura, recursión y retornos no crean enlaces externos", async t => {
-    const engine = createElkLayout({ load: async () => createReference });
-    t.after(() => engine.dispose());
+test("ámbitos: firma, llamada global de sólo lectura, recursión y retornos no crean enlaces externos", () => {
     const scene = createDiagramScene(project(procedures));
     const snapshot = structuredClone(scene);
     const input = prepare(scene);
-    const result = await engine.layout(input);
+    const result = createDiagramLayout(input);
     verify(input, result);
     assert.deepEqual(scene, snapshot);
     const [show, repeat, double, principal, global] = scene.groups;
@@ -435,16 +389,14 @@ test("ámbitos: firma, llamada global de sólo lectura, recursión y retornos no
     }
 });
 
-test("ámbitos: 20 funciones, Principal y global se compactan en orden sin solapar marcos", async t => {
-    const engine = createElkLayout({ load: async () => createReference });
-    t.after(() => engine.dispose());
+test("ámbitos: 20 funciones, Principal y global se compactan en orden sin solapar marcos", () => {
     const model = project(diagramPerformanceCorpus.find(c => c.id === "functions-20").source);
     for (const direction of ["TB", "LR"]) {
         const input = prepare(createDiagramScene(model, { direction }));
-        const result = await engine.layout(input);
+        const result = createDiagramLayout(input);
         verify(input, result);
         assert.equal(result.groups.length, 22);
-        assert.deepEqual(result, await engine.layout(input));
+        assert.deepEqual(result, createDiagramLayout(input));
         assert.deepEqual(JSON.parse(JSON.stringify(result)), result);
         const [across, along, breadth, length] = direction === "TB"
             ? ["x", "y", "width", "height"] : ["y", "x", "height", "width"];
@@ -466,11 +418,9 @@ test("ámbitos: 20 funciones, Principal y global se compactan en orden sin solap
     }
 });
 
-test("ámbitos: título ancho y firma multilínea no recortan el cuerpo ni se confunden con Inicio", async t => {
-    const engine = createElkLayout({ load: async () => createReference });
-    t.after(() => engine.dispose());
+test("ámbitos: título ancho y firma multilínea no recortan el cuerpo ni se confunden con Inicio", () => {
     const plain = prepare(createDiagramScene(project("")));
-    const simple = await engine.layout(plain);
+    const simple = createDiagramLayout(plain);
     verify(plain, simple);
     const [main] = simple.groups;
     assert.equal(main.kind, "main");
@@ -482,7 +432,7 @@ test("ámbitos: título ancho y firma multilínea no recortan el cuerpo ni se co
     const [fn, global] = scene.groups;
     global.title.text = "Flujo global con un título largo ".repeat(5);
     const input = prepare(scene);
-    const result = await engine.layout(input);
+    const result = createDiagramLayout(input);
     verify(input, result);
     assert.ok(input.measurements.byId[fn.nodes[0].label.id].lines.length > 1);
     const frame = result.groups[1];
@@ -494,41 +444,73 @@ test("ámbitos: título ancho y firma multilínea no recortan el cuerpo ni se co
     assert.ok(frame.titleBox.y + frame.titleBox.height < frame.nodes[0].y);
 });
 
-test("ámbitos: medidas ausentes o inválidas y resultados de otra función no se publican", async () => {
+test("ámbitos: un título sin medir o con medidas inválidas no se publica", () => {
     const input = prepare(createDiagramScene(project("Doble(n)\n    retornar n + n")));
     const [fn] = input.scene.groups;
-    const elk = createReference();
-    const results = [];
-    for (const group of input.scene.groups) { results.push(await elk.layout(createElkGraph(input, group))); }
-    assert.throws(() => createDiagramLayout(input, [...results].reverse()), /identidades de figuras/);
     for (const title of [null, { width: NaN, height: 21 }, { width: 20, height: -1 }]) {
         const byId = { ...input.measurements.byId, [fn.title.id]: title };
         const malformed = { ...input, measurements: { ...input.measurements, byId } };
-        assert.throws(() => createDiagramLayout(malformed, results), /título de function_Doble/);
+        assert.throws(() => createDiagramLayout(malformed), /título de function_Doble/);
     }
 });
 
-test("ELK real conserva las figuras y conexiones de los 33 programas, incluidas las fronteras de Mermaid", async t => {
-    const engine = createElkLayout({ load: async () => createReference });
-    t.after(() => engine.dispose());
+test("todos los programas de los corpus se distribuyen con las figuras y conexiones de su modelo", () => {
     const execution = JSON.parse(readFileSync(new URL("./fixtures/diagram-execution-corpus.v1.json", import.meta.url), "utf8"));
-    const sources = [...diagramPerformanceCorpus.map(c => c.source), ...execution.cases.map(c => c.source.join("\n"))];
-    for (const source of sources) {
+    for (const source of [...diagramPerformanceCorpus.map(c => c.source), ...execution.cases.map(c => c.source.join("\n"))]) {
         const input = prepare(createDiagramScene(project(source)));
-        verify(input, await engine.layout(input));
+        verify(input, createDiagramLayout(input));
     }
 });
 
-test("dos orientaciones y tres estilos: distribución reproducible con títulos y rótulos", async t => {
-    const engine = createElkLayout({ load: async () => createReference });
-    t.after(() => engine.dispose());
+// La distribución no tiene respaldo: un modelo que no reconozca no se dibuja.
+test("cualquier texto que se pueda analizar da un flujo que se reconoce", () => {
+    const random = createRandom(7);
+    let models = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+        const lines = [...createRandomProgram(seed, 30).split("\n"), "", "Otra(n)", "    retornar n", "", "Principal()", "    Azar(1, 2)", "", "a = 1"];
+        const variants = [lines, lines.slice(1).map(line => line.replace(/^ {4}/u, "")), [...lines, ...lines]];
+        // Una selección, un programa a medio escribir y líneas borradas o repetidas.
+        for (let i = 0; i < 6; i++) {
+            const from = random(lines.length);
+            const chosen = lines.slice(from, from + 1 + random(12));
+            const indent = Math.min(...chosen.filter(Boolean).map(line => line.search(/\S/u)));
+            variants.push(chosen.map(line => line.slice(indent)), lines.slice(0, from + 1),
+                lines.toSpliced(from, random(3), ...lines.slice(from, from + random(4))));
+        }
+        for (const variant of variants) {
+            let model;
+            try { model = project(variant.join("\n")); } catch { continue; }
+            const input = prepare(createDiagramScene(model, { direction: seed % 2 ? "TB" : "LR" }));
+            const layout = createDiagramLayout(input);
+            assert.deepEqual(layout.groups.map(group => group.nodes.length), input.scene.groups.map(group => group.nodes.length));
+            models++;
+        }
+    }
+    assert.ok(models > 500, `${models} modelos`);
+});
+
+test("un grafo que no es el flujo de un programa se rechaza en lugar de dibujarse a medias", () => {
+    const damage = [
+        group => { group.nodes[0].type = "process"; },
+        group => { group.edges = group.edges.filter(edge => edge.label?.text !== "No"); },
+        group => { group.nodes.find(node => node.type === "write").identity.containerId = "otro/lugar"; },
+        group => { group.edges.at(-1).target = group.nodes[1].id; }
+    ];
+    for (const change of damage) {
+        const scene = structuredClone(createDiagramScene(project("leer x\nsi x\n    escribir 1\nescribir 2")));
+        change(scene.groups[0]);
+        assert.throws(() => createDiagramLayout(prepare(scene)), /no tiene la estructura de un flujo CLRS/u);
+    }
+});
+
+test("dos orientaciones y tres estilos: distribución reproducible con títulos y rótulos", () => {
     const model = project(catalog);
     for (const direction of ["TB", "LR"]) {
         for (const connectionStyle of ["curved", "straight", "orthogonal"]) {
             const input = prepare(createDiagramScene(model, { direction, connectionStyle }));
-            const layout = await engine.layout(input);
+            const layout = createDiagramLayout(input);
             verify(input, layout);
-            assert.deepEqual(await engine.layout(input), layout);
+            assert.deepEqual(createDiagramLayout(input), layout);
             assert.deepEqual(JSON.parse(JSON.stringify(layout)), layout);
             assert.doesNotMatch(JSON.stringify(layout), /\$H|layoutOptions|bendPoints|sections|nodeLabels/u);
             const [first, second] = layout.groups[0].nodes;
@@ -537,25 +519,7 @@ test("dos orientaciones y tres estilos: distribución reproducible con títulos 
     }
 });
 
-test("ELK distingue dos flechas paralelas y una función aislada no carga las demás", async t => {
-    const engine = createElkLayout({ load: async () => createReference });
-    t.after(() => engine.dispose());
-    const model = project("DOBLE(a)\n    retornar a + a\n\nPrincipal()\n    DOBLE(3)");
-    const focused = focusDiagram(model, "function_Principal");
-    const scene = structuredClone(createDiagramScene(focused));
-    assert.equal(scene.groups.length, 1);
-    const [group] = scene.groups;
-    const second = structuredClone(group.edges[0]);
-    second.id = second.identity.modelId = "E99";
-    second.identity.id = "edge:E99";
-    group.edges.push(second);
-    const input = prepare(scene);
-    verify(input, await engine.layout(input));
-});
-
-test("cuerpo vacío: el Sí vuelve a la cabecera sin perder la salida No", async t => {
-    const engine = createElkLayout({ load: async () => createReference });
-    t.after(() => engine.dispose());
+test("cuerpo vacío: el Sí vuelve a la cabecera sin perder la salida No", () => {
     // El proyector admite estos cuerpos aunque el editor exija una instrucción.
     for (const header of ["mientras x", "para i = 1 hasta 3"]) {
         const model = project(header + "\n    escribir 1");
@@ -570,7 +534,7 @@ test("cuerpo vacío: el Sí vuelve a la cabecera sin perder la salida No", async
                 loop.target = back.target;
                 Object.assign(loop.identity, { relation: "loop-back", targetNodeId: back.target });
                 const input = prepare(scene);
-                const layout = await engine.layout(input);
+                const layout = createDiagramLayout(input);
                 verifyStructured(input, layout);
                 const edge = layout.groups[0].edges.find(e => e.id === loop.id);
                 assert.notEqual(edge.sourcePort, edge.targetPort);
@@ -580,82 +544,5 @@ test("cuerpo vacío: el Sí vuelve a la cabecera sin perder la salida No", async
                 assert.ok(edge.points.length > 2);
             }
         }
-    }
-});
-
-test("la carga es diferida; un fallo de carga permite reintentar y cerrar no abre otra instancia", async () => {
-    let attempts = 0;
-    const engine = createElkLayout({
-        async load() {
-            attempts++;
-            if (attempts === 1) { throw new Error("Fallo de carga"); }
-            return () => ({ layout: async () => { throw new Error("Fallo de cálculo"); }, dispose() {} });
-        }
-    });
-    const input = prepare(createDiagramScene(project("")));
-    assert.equal(attempts, 0);
-    await assert.rejects(engine.layout(input), /carga/);
-    await assert.rejects(engine.layout(input), /cálculo/);
-    await assert.rejects(engine.layout(input), /cálculo/);
-    engine.dispose();
-    assert.equal(await engine.layout(input), null);
-    assert.equal(attempts, 3);
-});
-
-test("cancelar o cerrar entre ámbitos interrumpe la cadena sin publicar resultados parciales", async () => {
-    const input = prepare(createDiagramScene(project(catalog)));
-    for (const cancel of ["abort", "dispose"]) {
-        let calls = 0;
-        const controller = new AbortController();
-        const engine = createElkLayout({
-            async load() {
-                return () => ({ dispose() {}, async layout() {
-                    calls++;
-                    if (cancel === "abort") { controller.abort(); }
-                    else { engine.dispose(); }
-                    return {};
-                } });
-            }
-        });
-        assert.equal(await engine.layout(input, controller.signal), null);
-        assert.equal(calls, 1);
-        engine.dispose();
-    }
-});
-
-test("un motor no puede perder identidades, invertir extremos, mover puertos ni emitir números no finitos", async t => {
-    const input = prepare(createDiagramScene(project("si x\n    escribir 1")));
-    const results = [];
-    const engine = createElkLayout({
-        async load() {
-            const elk = createReference();
-            return () => ({ dispose() {}, async layout(graph) {
-                const result = await elk.layout(graph);
-                results.push(result);
-                return result;
-            } });
-        }
-    });
-    t.after(() => engine.dispose());
-    const expected = await engine.layout(input);
-    const [raw] = results;
-    raw.children.reverse();
-    raw.edges.reverse();
-    assert.deepEqual(createDiagramLayout(input, results), expected);
-    for (const mutate of [
-        graph => graph.children.pop(),
-        graph => { graph.children[0].id = graph.children[1].id; },
-        graph => { graph.children[0].width++; },
-        graph => { graph.children[0].x = Infinity; },
-        graph => { graph.edges[0].sources[0] = "other"; },
-        graph => { graph.edges[0].sections = []; },
-        graph => { graph.edges[0].sections[0].incomingShape = "another-port"; },
-        graph => { graph.edges[0].sections[0].startPoint.x++; },
-        graph => { graph.edges[0].sections[0].bendPoints = [{ x: NaN, y: 0 }]; },
-        graph => { graph.edges.find(edge => edge.labels?.length).labels = []; }
-    ]) {
-        const graph = structuredClone(raw);
-        mutate(graph);
-        assert.throws(() => createDiagramLayout(input, [graph]), /Distribución de diagrama inválida/);
     }
 });

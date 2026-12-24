@@ -12,7 +12,7 @@ export async function withChromium(executable, prepare, run, flags = []) {
     const temp = await realpath(os.tmpdir());
     const scratch = await mkdtemp(path.join(temp, "clrs-webview-render-"));
     const profile = path.join(scratch, "profile");
-    let child, port;
+    let child, port, session;
     async function getTargets(endpoint) {
         const response = await fetch(`http://127.0.0.1:${port}${endpoint}`, { signal: AbortSignal.timeout(2000) });
         return response.json();
@@ -35,12 +35,15 @@ export async function withChromium(executable, prepare, run, flags = []) {
         const target = await until(async () => (await getTargets("/json/list")).find(tab => tab.url === pageUrl),
             "Chromium no abrió la página de prueba.");
         const endpoint = `ws://127.0.0.1:${port}${new URL(target.webSocketDebuggerUrl).pathname}`;
-        return await run((method, params, timeout) => command(endpoint, method, params, timeout));
+        session = await connect(endpoint);
+        return await run(session.send);
     } finally {
+        session?.close();
         if (/^\d{1,5}$/u.test(port ?? "")) {
             try {
                 const browser = await getTargets("/json/version");
-                await command(`ws://127.0.0.1:${port}${new URL(browser.webSocketDebuggerUrl).pathname}`, "Browser.close");
+                const control = await connect(`ws://127.0.0.1:${port}${new URL(browser.webSocketDebuggerUrl).pathname}`);
+                await control.send("Browser.close");
             } catch { child?.kill(); }
         } else { child?.kill(); }
         // Se elimina únicamente el directorio creado por mkdtemp para este ensayo.
@@ -59,18 +62,41 @@ export async function until(read, failure) {
     throw new Error(failure);
 }
 
-function command(endpoint, method, params = {}, timeoutMs = 2000) {
-    return new Promise((resolve, reject) => {
-        const socket = new WebSocket(endpoint);
-        const timeout = setTimeout(() => { socket.close(); reject(new Error(`Chromium no respondió a ${method}.`)); }, timeoutMs);
-        socket.addEventListener("open", () => socket.send(JSON.stringify({ id: 1, method, params })), { once: true });
-        socket.addEventListener("message", event => {
-            const reply = JSON.parse(event.data);
-            if (reply.id !== 1) { return; }
-            clearTimeout(timeout);
-            socket.close();
-            if (reply.error) { reject(new Error(reply.error.message)); } else { resolve(reply.result); }
-        });
-        socket.addEventListener("error", () => { clearTimeout(timeout); reject(new Error("Chromium cerró la conexión de prueba.")); }, { once: true });
+// Una conexión por página. Abrir una por orden agota los puertos en un ensayo
+// largo, y Chromium descarta con ella el estado que se le haya pedido emular.
+async function connect(endpoint) {
+    const socket = new WebSocket(endpoint);
+    const pending = new Map();
+    let sequence = 0;
+    function fail() {
+        for (const { reject } of pending.values()) { reject(new Error("Chromium cerró la conexión de prueba.")); }
+        pending.clear();
+    }
+    await new Promise((resolve, reject) => {
+        socket.addEventListener("open", resolve, { once: true });
+        socket.addEventListener("error", () => reject(new Error("Chromium rechazó la conexión de prueba.")), { once: true });
     });
+    socket.addEventListener("close", fail);
+    socket.addEventListener("message", event => {
+        const reply = JSON.parse(event.data);
+        const request = pending.get(reply.id);
+        if (!request) { return; }
+        pending.delete(reply.id);
+        if (reply.error) { request.reject(new Error(reply.error.message)); } else { request.resolve(reply.result); }
+    });
+    return {
+        send(method, params = {}, timeoutMs = 2000) {
+            return new Promise((resolve, reject) => {
+                const id = ++sequence;
+                const timeout = setTimeout(() => {
+                    pending.delete(id);
+                    reject(new Error(`Chromium no respondió a ${method}.`));
+                }, timeoutMs);
+                const settle = callback => value => { clearTimeout(timeout); callback(value); };
+                pending.set(id, { resolve: settle(resolve), reject: settle(reject) });
+                socket.send(JSON.stringify({ id, method, params }));
+            });
+        },
+        close() { socket.close(); }
+    };
 }

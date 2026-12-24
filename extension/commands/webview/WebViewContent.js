@@ -127,9 +127,8 @@ export function createWebviewContentSecurityPolicy(
 
     const mode = options.mode ?? WebviewMode.DIAGRAM;
     if (!Object.values(WebviewMode).includes(mode)) { throw new TypeError("Modo de webview no admitido."); }
-    const diagram = mode === WebviewMode.DIAGRAM;
-    const imageSources = diagram ? `${source} data: blob:` : source;
-    const connectionSources = diagram ? source : "'none'";
+    // Las fórmulas del informe llevan su posición en atributos style.
+    const styleAttributes = mode === WebviewMode.DIAGRAM ? "'none'" : "'unsafe-inline'";
 
     return [
         "default-src 'none'",
@@ -137,18 +136,18 @@ export function createWebviewContentSecurityPolicy(
         "object-src 'none'",
         "frame-src 'none'",
         "child-src 'none'",
-        diagram ? "worker-src blob:" : "worker-src 'none'",
+        "worker-src 'none'",
         "media-src 'none'",
         "manifest-src 'none'",
         "form-action 'none'",
-        `img-src ${imageSources}`,
+        `img-src ${source}`,
         `font-src ${source}`,
         `style-src ${source}`,
         `style-src-elem ${source}`,
-        "style-src-attr 'unsafe-inline'",
+        `style-src-attr ${styleAttributes}`,
         `script-src ${source}`,
         "script-src-attr 'none'",
-        `connect-src ${connectionSources}`
+        "connect-src 'none'"
     ].join("; ");
 }
 

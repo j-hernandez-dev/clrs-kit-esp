@@ -9,4 +9,5 @@ export {
     WebviewMode,
     WebviewProtocolError
 } from "../../webview/VisualizationProtocol.js";
-export { SVG_NAMESPACE, isDiagramSvgElement, isDiagramSvgAttribute, isDiagramSvgStyle } from "../../webview/DiagramSvgPolicy.js";
+export { SVG_NAMESPACE, hasInvalidXmlCharacter, replaceInvalidXmlCharacters,
+    isDiagramSvgElement, isDiagramSvgAttribute } from "../../webview/DiagramSvgPolicy.js";

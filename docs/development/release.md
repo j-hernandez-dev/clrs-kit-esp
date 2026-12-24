@@ -69,7 +69,7 @@ sin cambios vuelve a producir código CLRS válido. El artefacto de la entrega e
 
 `DiagramExpressionVisitor` ya no traduce los booleanos a palabras meramente
 descriptivas. Asignaciones, decisiones, ciclos, retornos, arreglos y argumentos
-usan `VERDAD` o `FALSO` tanto en Mermaid/SVG como en `identity.editor`. La
+usan `VERDAD` o `FALSO` tanto en el SVG como en `identity.editor`. La
 regresión cubre la renderización, la reproducción normalizada y el recorrido
 completo de abrir y aceptar el editor sin modificar el literal.
 
@@ -238,7 +238,7 @@ explícitamente de una función, la reproducción continúa en el sucesor del
 llamador sin volver a presentar la llamada ni el encabezado de la función. El
 modelo conserva las relaciones `sequence`, `branch`, `loop-entry` y
 `loop-back`; sólo las conexiones de la ruta tomada se incorporan al paso de
-destino, y los saltos entre ámbitos no inventan flechas Mermaid.
+destino, y los saltos entre ámbitos no inventan flechas.
 
 El corpus versionado A–Q valida el orden exacto de figuras y conexiones para
 flujo lineal, decisiones, `mientras`, ambas variantes de `para`, retornos,

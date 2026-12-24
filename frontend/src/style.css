@@ -155,19 +155,28 @@ body {
     display: flex;
     justify-content: center;
     align-items: center;
-    opacity:1;
-    transition:
-        background-color .30s ease,
-        opacity 300ms ease,
-        color .30s ease;
+    transition: background-color .30s ease, color .30s ease;
+}
+
+/*
+ * Colores de los estados. El panel los sustituye por valores del tema del
+ * editor comprobados contra el lienzo elegido (DiagramStateColors); estos son
+ * los del editor sin ajustar.
+ */
+.diagram-canvas {
+    --diagram-state-success: var(--vscode-testing-iconPassed, #73c991);
+    --diagram-state-partial: var(--vscode-testing-iconQueued, #cca700);
+    --diagram-state-unset: var(--vscode-testing-iconUnset, #848484);
+    --diagram-state-unknown: var(--vscode-descriptionForeground, #9d9d9d);
+    --diagram-state-error: var(--vscode-testing-iconFailed, #f14c4c);
+    --diagram-state-attention: var(--vscode-editorWarning-foreground, #cca700);
+    --diagram-state-location: var(--vscode-editorInfo-foreground, var(--vscode-focusBorder, #60a5fa));
+    --diagram-state-focus: var(--vscode-focusBorder, #0078d4);
+    --diagram-surface: var(--vscode-editor-background, #1e1e1e);
 }
 
 .diagram-canvas:active {
     cursor: grabbing;
-}
-
-.diagram-canvas.rendering {
-    opacity: 0;
 }
 
 .diagram-canvas svg {
@@ -181,102 +190,13 @@ body {
 
 /*
  * Las etiquetas son código: llevan la fuente que el usuario eligió en el
- * editor, con su tamaño y grosor. La CSP no aplica la hoja que Mermaid
- * incrusta en el SVG, así que su tipografía se fija aquí. Estas reglas
- * alcanzan también al SVG provisional donde Mermaid mide cada etiqueta: si
- * midiera con otra fuente u otros márgenes, las figuras no se ajustarían.
+ * editor, con su tamaño y grosor. El lienzo la declara y DiagramTypography la
+ * lee de aquí para medir cada texto.
  */
-.diagram-canvas,
-svg[id^="diagram-"] {
+.diagram-canvas {
     font:
         var(--ui-code-font-weight) var(--ui-code-font-size)/1.5
         var(--ui-code-font);
-}
-
-svg[id^="diagram-"] foreignObject p {
-    margin: 0;
-}
-
-/*
- * Mermaid aplica dos unidades de padding a procesos y una al resto de las
- * figuras CLRS. Estas alturas mínimas compensan esa diferencia durante el
- * cálculo nativo del layout: todas las figuras de instrucción de una línea
- * miden lo mismo, crecen con su contenido y conservan anclajes correctos.
- * Los rombos usan el padding global reducido y los pequeños nodos de fusión
- * mantienen su geometría específica.
- */
-svg
-    :is(
-        .node-process,
-        .node-call,
-        .node-start,
-        .node-return,
-        .node-preparation,
-        .node-read,
-        .node-write
-    )
-    .nodeLabel {
-    box-sizing: border-box;
-    display: inline-flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-width: 96px;
-}
-
-svg .node-process
-    .nodeLabel {
-    min-height: 1.5em;
-}
-
-svg
-    :is(
-        .node-call,
-        .node-start,
-        .node-return,
-        .node-preparation,
-        .node-read,
-        .node-write
-    )
-    .nodeLabel {
-    min-height: calc(1.5em + 8px);
-}
-
-/*
- * Las terminales pueden tener una cabecera breve y una segunda línea más
- * larga (Inicio/firma o Retornar/expresión). El centrado del contenedor no
- * centra por sí solo cada línea del texto HTML generado por Mermaid.
- */
-svg
-    :is(
-        .node-start,
-        .node-return
-    )
-    :is(
-        .nodeLabel,
-        .nodeLabel p,
-        foreignObject > div
-    ) {
-    box-sizing: border-box;
-    width: 100%;
-    text-align: center !important;
-    text-align-last: center !important;
-}
-
-/*
- * Algunas versiones de Mermaid introducen un span intermedio por línea.
- * Centrar también esos descendientes evita que la expresión de un retorno
- * quede desplazada aunque el contenedor conserve su ancho de tabla.
- */
-svg
-    :is(
-        .node-start,
-        .node-return
-    )
-    .nodeLabel
-    * {
-    text-align: center !important;
-    text-align-last: center !important;
 }
 
 .diagram-canvas svg .node.clrs-diagram-node-interactive {
@@ -289,107 +209,208 @@ svg
     cursor: pointer;
 }
 
-.diagram-canvas svg .node.clrs-diagram-coverage-covered
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg .node.clrs-diagram-coverage-covered
-    > g > :is(rect, polygon, path, circle, ellipse) {
-    stroke: var(
-        --vscode-testing-iconPassed,
-        #73c991
-    ) !important;
-    stroke-width: 3px !important;
-}
-
-.diagram-canvas svg .node.clrs-diagram-coverage-partial
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg .node.clrs-diagram-coverage-partial
-    > g > :is(rect, polygon, path, circle, ellipse) {
-    stroke: var(
-        --vscode-testing-iconQueued,
-        #cca700
-    ) !important;
-    stroke-width: 3px !important;
-    stroke-dasharray: 7 4;
-}
-
-.diagram-canvas svg .node.clrs-diagram-coverage-uncovered
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg .node.clrs-diagram-coverage-uncovered
-    > g > :is(rect, polygon, path, circle, ellipse) {
-    stroke: var(
-        --vscode-testing-iconUnset,
-        #848484
-    ) !important;
-    stroke-width: 2px !important;
-    stroke-dasharray: 3 4;
-    opacity: 0.58;
-}
-
-.diagram-canvas svg .node.clrs-diagram-coverage-unknown
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg .node.clrs-diagram-coverage-unknown
-    > g > :is(rect, polygon, path, circle, ellipse) {
-    stroke: var(
-        --vscode-descriptionForeground,
-        #9ca3af
-    ) !important;
-    stroke-width: 2px !important;
-    stroke-dasharray: 2 5;
-    opacity: 0.74;
+/*
+ * Estados de una figura. DiagramVisualState decide cuál ocupa el contorno
+ * (data-clrs-contour) y cuáles pasan a un anillo o una insignia. Aquí sólo se
+ * define el aspecto de cada uno: no añadir reglas que compitan por el trazo.
+ */
+.diagram-canvas svg .node {
+    --clrs-glow: 0px;
+    --clrs-glow-color: transparent;
 }
 
 .diagram-canvas svg .node
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg .node
-    > g > :is(rect, polygon, path, circle, ellipse) {
-    /* Un filtro neutro del mismo tipo permite interpolar desde el primer
-       frame, incluso cuando Mermaid no declara ningún filtro de base. */
-    filter: drop-shadow(0 0 0 transparent);
+    > :is(rect, polygon, path, circle, ellipse) {
+    /* En reposo no lleva filtro, ni siquiera uno neutro: cada figura se pintaría
+       en su propia capa y mover un diagrama grande costaría diez veces más. La
+       transición parte igual de un filtro ausente. */
     transition: stroke-width 180ms linear, stroke 180ms linear, filter 180ms linear;
     transition-delay: 0s;
 }
 
-.diagram-canvas svg .node.clrs-diagram-node-interactive:focus-visible
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg .node.clrs-diagram-node-interactive:focus-visible
-    > g > :is(rect, polygon, path, circle, ellipse) {
-    stroke: var(
-        --vscode-focusBorder,
-        #60a5fa
-    ) !important;
-    stroke-width: 3px !important;
+.diagram-canvas svg .node:is(:hover, [data-clrs-ants], [data-clrs-contour="execution-active"], [data-clrs-contour="execution-error"],
+    [data-clrs-contour="diagnostic"], [data-clrs-contour="search-active"], [data-clrs-contour="location"])
+    > :is(rect, polygon, path, circle, ellipse) {
+    filter: drop-shadow(0 0 var(--clrs-glow) var(--clrs-glow-color));
 }
 
-.diagram-canvas svg .node:hover:not(.clrs-diagram-execution-active):not(.clrs-diagram-entity-selected)
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg .node:hover:not(.clrs-diagram-execution-active):not(.clrs-diagram-entity-selected)
-    > g:not(.label) > :is(rect, polygon, path, circle, ellipse) {
-    filter: drop-shadow(0 0 5px var(--clrs-execution-stroke, var(--clrs-node-outline-color)));
+.diagram-canvas svg .node:hover,
+.diagram-canvas svg .node[data-clrs-ants] {
+    --clrs-glow: 5px;
+    --clrs-glow-color: var(--clrs-contour, var(--clrs-node-outline-color));
 }
 
-.diagram-canvas svg
-    .node.clrs-diagram-entity-editable.clrs-diagram-entity-selected:not(.clrs-diagram-execution-active)
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg
-    .node.clrs-diagram-entity-editable.clrs-diagram-entity-selected:not(.clrs-diagram-execution-active)
-    > g:not(.label) > :is(rect, polygon, path, circle, ellipse) {
-    /* Las llamadas Mermaid recorren dos contornos en un único polígono.
-     * Un período de 8 px coincide con el desplazamiento de 8 px entre ellos
-     * y evita que los bordes superior/inferior coincidentes se vean dobles. */
+.diagram-canvas svg .node[data-clrs-contour]
+    > :is(rect, polygon, path, circle, ellipse) {
+    stroke: var(--clrs-contour) !important;
+    stroke-width: var(--clrs-contour-width) !important;
+    stroke-dasharray: var(--clrs-contour-dash, none);
+}
+
+.diagram-canvas svg .node[data-clrs-contour="execution-visited"] {
+    --clrs-contour: var(--diagram-state-success);
+    --clrs-contour-width: 3px;
+}
+
+.diagram-canvas svg .node[data-clrs-contour="execution-active"] {
+    --clrs-contour: var(--diagram-state-success);
+    --clrs-contour-width: 5px;
+    --clrs-glow: 7px;
+    --clrs-glow-color: var(--clrs-contour);
+}
+
+.diagram-canvas svg .node[data-clrs-contour="execution-waiting"] {
+    --clrs-contour: var(--diagram-state-attention);
+    --clrs-contour-width: 5px;
+}
+
+.diagram-canvas svg .node:is(
+    [data-clrs-contour="execution-error"],
+    [data-clrs-contour="diagnostic"]
+) {
+    --clrs-contour: var(--diagram-state-error);
+    --clrs-contour-width: 5px;
+    --clrs-glow: 7px;
+    --clrs-glow-color: var(--clrs-contour);
+}
+
+.diagram-canvas svg .node[data-clrs-contour="search-active"] {
+    --clrs-contour: var(--diagram-state-attention);
+    --clrs-contour-width: 5px;
+    --clrs-glow: 6px;
+    --clrs-glow-color: var(--clrs-contour);
+}
+
+.diagram-canvas svg .node[data-clrs-contour="search-match"] {
+    --clrs-contour: var(--diagram-state-attention);
+    --clrs-contour-width: 3px;
+    --clrs-contour-dash: 5 3;
+}
+
+.diagram-canvas svg .node[data-clrs-contour="location"] {
+    --clrs-contour: var(--diagram-state-location);
+    --clrs-contour-width: 4px;
+    --clrs-glow: 5px;
+    --clrs-glow-color: var(--clrs-contour);
+}
+
+.diagram-canvas svg .node[data-clrs-contour="focus"] {
+    --clrs-contour: var(--diagram-state-focus);
+    --clrs-contour-width: 3px;
+}
+
+.diagram-canvas svg .node[data-clrs-contour="coverage-partial"] {
+    --clrs-contour: var(--diagram-state-partial);
+    --clrs-contour-width: 3px;
+    --clrs-contour-dash: 7 4;
+}
+
+.diagram-canvas svg .node[data-clrs-contour="coverage-uncovered"] {
+    --clrs-contour: var(--diagram-state-unset);
+    --clrs-contour-width: 2px;
+    --clrs-contour-dash: 3 4;
+}
+
+.diagram-canvas svg .node[data-clrs-contour="coverage-unknown"] {
+    --clrs-contour: var(--diagram-state-unknown);
+    --clrs-contour-width: 2px;
+    --clrs-contour-dash: 2 5;
+}
+
+/* Se atenúa el relleno, no el contorno: su patrón debe seguir leyéndose. */
+.diagram-canvas svg .node[data-clrs-contour="coverage-uncovered"]:not([data-clrs-rings])
+    > :is(rect, polygon, path, circle, ellipse) {
+    fill-opacity: 0.58;
+}
+
+.diagram-canvas svg .node[data-clrs-contour="coverage-unknown"]:not([data-clrs-rings])
+    > :is(rect, polygon, path, circle, ellipse) {
+    fill-opacity: 0.74;
+}
+
+.diagram-canvas svg .node[data-clrs-live]
+    > :is(rect, polygon, path, circle, ellipse) {
+    animation:
+        execution-node-pulse 1.2s ease-in-out
+        infinite alternate;
+}
+
+.diagram-canvas svg .node[data-clrs-ants]
+    > :is(rect, polygon, path, circle, ellipse) {
     stroke-dasharray: 4 4 !important;
     animation: diagram-selection-ants 800ms linear infinite;
-    filter: drop-shadow(0 0 5px var(--clrs-execution-stroke, var(--clrs-node-outline-color)));
 }
 
-/* Mermaid superpone un trazo segmentado al contorno continuo de las
- * terminales. Durante la selección basta el contorno real inferior:
- * el trazo duplicado taparía sus huecos y reiniciaría las hormigas.
- */
-.diagram-canvas svg
-    .node:is(.node-start, .node-return).clrs-diagram-entity-selected:not(.clrs-diagram-execution-active)
-    > g.outer-path > path[fill="none"] {
-    stroke-opacity: 0;
-    animation: none;
+/* Cada anillo asoma 2,5 px más que el anterior alrededor del contorno: más
+ * ancho taparía la punta de la flecha que llega a la figura. */
+.diagram-canvas svg .clrs-diagram-ring {
+    fill: none !important;
+    stroke: var(--clrs-ring-color) !important;
+    stroke-width: calc(var(--clrs-contour-width, 2px) + var(--clrs-ring) * 5px) !important;
+}
+
+.diagram-canvas svg .clrs-diagram-ring[data-state="diagnostic"] {
+    --clrs-ring-color: var(--diagram-state-error);
+}
+
+.diagram-canvas svg .clrs-diagram-ring:is([data-state="search-active"], [data-state="search-match"]) {
+    --clrs-ring-color: var(--diagram-state-attention);
+}
+
+.diagram-canvas svg .clrs-diagram-ring[data-state="search-match"] {
+    stroke-dasharray: 5 3;
+}
+
+.diagram-canvas svg .clrs-diagram-ring[data-state="location"] {
+    --clrs-ring-color: var(--diagram-state-location);
+}
+
+.diagram-canvas svg .clrs-diagram-ring[data-state="focus"] {
+    --clrs-ring-color: var(--diagram-state-focus);
+}
+
+.diagram-canvas svg .clrs-diagram-ring[data-state="selected"] {
+    --clrs-ring-color: var(--clrs-node-outline-color);
+    stroke-dasharray: 4 4;
+    animation: diagram-selection-ants 800ms linear infinite;
+}
+
+.diagram-canvas svg .clrs-diagram-badge {
+    --clrs-badge-color: var(--diagram-state-error);
+}
+
+.diagram-canvas svg .clrs-diagram-badge[data-state="coverage-covered"] {
+    --clrs-badge-color: var(--diagram-state-success);
+}
+
+.diagram-canvas svg .clrs-diagram-badge[data-state="coverage-partial"] {
+    --clrs-badge-color: var(--diagram-state-partial);
+}
+
+.diagram-canvas svg .clrs-diagram-badge[data-state="coverage-uncovered"] {
+    --clrs-badge-color: var(--diagram-state-unset);
+}
+
+.diagram-canvas svg .clrs-diagram-badge[data-state="coverage-unknown"] {
+    --clrs-badge-color: var(--diagram-state-unknown);
+}
+
+.diagram-canvas svg .clrs-diagram-badge circle {
+    fill: var(--clrs-badge-color);
+    stroke: var(--diagram-surface);
+    stroke-width: 1.5px;
+}
+
+.diagram-canvas svg .clrs-diagram-badge path {
+    fill: none;
+    stroke: var(--diagram-surface);
+    stroke-width: 1.8px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.diagram-canvas svg .clrs-diagram-badge path + path {
+    fill: var(--diagram-surface);
 }
 
 @keyframes diagram-selection-ants {
@@ -397,21 +418,22 @@ svg
     to { stroke-dashoffset: -8; }
 }
 
-.diagram-canvas svg .flowchart-link:not(.clrs-diagram-edge-hitbox) {
+.diagram-canvas svg .diagram-edge:not(.clrs-diagram-edge-hitbox) {
+    /* Sin una sombra «neutra» en reposo: obligaría a pintar cada flecha por
+       separado. La transición parte igual de un filtro ausente. */
     --clrs-edge-stroke: var(--clrs-edge-theme-stroke, currentColor);
-    filter: drop-shadow(0 0 0 transparent);
     transition: stroke-width 180ms linear, stroke 180ms linear, filter 180ms linear;
     transition-delay: 0s;
 }
 
-.diagram-canvas svg .flowchart-link.clrs-diagram-edge-editable {
+.diagram-canvas svg .diagram-edge.clrs-diagram-edge-editable {
     cursor: copy;
     pointer-events: stroke;
     outline: none;
 }
 
 .diagram-canvas svg
-    .flowchart-link.clrs-diagram-edge-hitbox {
+    .diagram-edge.clrs-diagram-edge-hitbox {
     fill: none !important;
     stroke: transparent !important;
     stroke-width: 18px !important;
@@ -421,14 +443,13 @@ svg
 }
 
 .diagram-canvas svg
-    .flowchart-link.clrs-diagram-edge-hitbox:hover
-    + .flowchart-link.clrs-diagram-edge-editable,
+    .diagram-edge.clrs-diagram-edge-editable.clrs-diagram-edge-hover,
 .diagram-canvas svg
-    .flowchart-link:not(.clrs-diagram-edge-hitbox):hover,
+    .diagram-edge:not(.clrs-diagram-edge-hitbox):hover,
 .diagram-canvas svg
-    .flowchart-link.clrs-diagram-edge-editable:focus-visible,
+    .diagram-edge.clrs-diagram-edge-editable:focus-visible,
 .diagram-canvas svg
-    .flowchart-link.clrs-diagram-edge-editable.clrs-diagram-entity-selected {
+    .diagram-edge.clrs-diagram-edge-editable.clrs-diagram-entity-selected {
     --clrs-edge-stroke-width: 6px;
     stroke: var(--clrs-edge-stroke) !important;
     stroke-width: 6px !important;
@@ -445,7 +466,6 @@ svg
 .diagram-canvas svg
     marker.clrs-diagram-edge-marker
     :is(path, polygon) {
-    filter: drop-shadow(0 0 0 transparent);
     transform-box: fill-box;
     transform-origin: center;
     transition:
@@ -469,17 +489,17 @@ svg
 
 @media (pointer: coarse) {
     .diagram-canvas svg
-        .flowchart-link.clrs-diagram-edge-hitbox {
+        .diagram-edge.clrs-diagram-edge-hitbox {
         stroke-width: 24px !important;
     }
 }
 
-.diagram-canvas svg .flowchart-link.clrs-diagram-execution-visited,
+.diagram-canvas svg .diagram-edge.clrs-diagram-execution-visited,
 .diagram-canvas svg marker.clrs-diagram-edge-marker.clrs-diagram-execution-visited {
-    --clrs-edge-stroke: var(--vscode-testing-iconPassed, #73c991);
+    --clrs-edge-stroke: var(--diagram-state-success);
 }
 
-.diagram-canvas svg .flowchart-link.clrs-diagram-execution-visited {
+.diagram-canvas svg .diagram-edge.clrs-diagram-execution-visited {
     stroke: var(--clrs-edge-stroke) !important;
     stroke-width: var(--clrs-edge-stroke-width, 3px) !important;
 }
@@ -489,147 +509,52 @@ svg
     stroke: var(--clrs-edge-stroke) !important;
 }
 
-.diagram-canvas svg .flowchart-link.clrs-diagram-edge-editable.clrs-diagram-entity-selected {
+.diagram-canvas svg .diagram-edge.clrs-diagram-edge-editable.clrs-diagram-entity-selected {
     stroke-dasharray: 4 4 !important;
     animation: diagram-selection-ants 800ms linear infinite;
+}
+
+/* Repite una flecha ejecutada sobre el tramo que comparte hacia una unión. */
+.diagram-canvas svg .clrs-diagram-execution-trail {
+    fill: none !important;
+    stroke: var(--diagram-state-success) !important;
+    stroke-width: 3px !important;
+    pointer-events: none !important;
 }
 
 /* Decoración efímera sobre la trayectoria real; no participa en el modelo,
    la selección, la captura exportable ni el minimapa. */
 .diagram-canvas svg .clrs-diagram-playback-pulse {
     fill: none !important;
-    stroke: var(--vscode-testing-iconPassed, #73c991) !important;
+    stroke: var(--diagram-state-success) !important;
     stroke-width: 5px !important;
     pointer-events: none !important;
     stroke-linecap: round;
-    filter: drop-shadow(0 0 5px var(--vscode-testing-iconPassed, #73c991));
+    filter: drop-shadow(0 0 5px var(--diagram-state-success));
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .diagram-canvas,
     .diagram-canvas svg
         .clrs-diagram-entity-editable {
         transition: none !important;
     }
 
-    .diagram-canvas svg .node.clrs-diagram-entity-selected:not(.clrs-diagram-execution-active)
+    .diagram-canvas svg .node[data-clrs-ants]
         > :is(rect, polygon, path, circle, ellipse),
-    .diagram-canvas svg .node.clrs-diagram-entity-selected:not(.clrs-diagram-execution-active)
-        > g:not(.label) > :is(rect, polygon, path, circle, ellipse) {
+    .diagram-canvas svg .clrs-diagram-ring {
         animation: none;
     }
 
-    .diagram-canvas svg .flowchart-link.clrs-diagram-entity-selected {
+    .diagram-canvas svg .diagram-edge.clrs-diagram-entity-selected {
         animation: none;
     }
 
     .diagram-canvas svg .node > :is(rect, polygon, path, circle, ellipse),
-    .diagram-canvas svg .node > g:not(.label) > :is(rect, polygon, path, circle, ellipse),
-    .diagram-canvas svg .flowchart-link,
+    .diagram-canvas svg .diagram-edge,
     .diagram-canvas svg marker.clrs-diagram-edge-marker :is(path, polygon) {
         transition: none !important;
     }
-}
-
-.diagram-canvas svg .node.clrs-diagram-node-active
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg .node.clrs-diagram-node-active
-    > g > :is(rect, polygon, path, circle, ellipse) {
-    stroke: var(
-        --vscode-editorInfo-foreground,
-        var(--vscode-focusBorder, #60a5fa)
-    ) !important;
-    stroke-width: 4px !important;
-    filter: drop-shadow(0 0 5px var(--vscode-editorInfo-foreground, var(--vscode-focusBorder, #60a5fa)));
-}
-
-.diagram-canvas svg .node.clrs-diagram-search-match
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg .node.clrs-diagram-search-match
-    > g > :is(rect, polygon, path, circle, ellipse) {
-    stroke: var(
-        --vscode-editorWarning-foreground,
-        #f59e0b
-    ) !important;
-    stroke-width: 3px !important;
-    stroke-dasharray: 5 3;
-}
-
-.diagram-canvas svg .node.clrs-diagram-search-active
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg .node.clrs-diagram-search-active
-    > g > :is(rect, polygon, path, circle, ellipse) {
-    stroke: var(
-        --vscode-editorWarning-foreground,
-        #f59e0b
-    ) !important;
-    stroke-width: 5px !important;
-    stroke-dasharray: none;
-    filter: drop-shadow(0 0 6px var(--vscode-editorWarning-foreground, #f59e0b));
-}
-
-.diagram-canvas svg .clrs-diagram-execution-visited {
-    --clrs-execution-stroke: var(--vscode-testing-iconPassed, #73c991);
-    --clrs-execution-stroke-width: 3px;
-}
-
-.diagram-canvas svg .node.clrs-diagram-execution-active {
-    --clrs-execution-stroke: var(--vscode-testing-iconPassed, #73c991);
-    --clrs-execution-stroke-width: 5px;
-}
-
-.diagram-canvas svg .node.clrs-diagram-execution-error {
-    --clrs-execution-stroke: var(--vscode-testing-iconFailed, #f14c4c);
-}
-
-.diagram-canvas svg .node.clrs-diagram-execution-waiting {
-    --clrs-execution-stroke: var(--vscode-editorWarning-foreground, #cca700);
-}
-
-.diagram-canvas svg .node.clrs-diagram-execution-visited
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg .node.clrs-diagram-execution-visited
-    > g > :is(rect, polygon, path, circle, ellipse) {
-    stroke: var(--clrs-execution-stroke) !important;
-    stroke-width: var(--clrs-execution-stroke-width) !important;
-}
-
-.diagram-canvas svg .node.clrs-diagram-execution-active
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg .node.clrs-diagram-execution-active
-    > g > :is(rect, polygon, path, circle, ellipse) {
-    stroke: var(--clrs-execution-stroke) !important;
-    stroke-width: var(--clrs-execution-stroke-width) !important;
-    stroke-dasharray: none !important;
-    filter: drop-shadow(0 0 7px var(--clrs-execution-stroke));
-}
-
-.diagram-canvas svg .node.clrs-diagram-execution-live
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg .node.clrs-diagram-execution-live
-    > g > :is(rect, polygon, path, circle, ellipse) {
-    animation:
-        execution-node-pulse 1.2s ease-in-out
-        infinite alternate;
-}
-
-.diagram-canvas svg
-    .node:is(
-        .clrs-diagram-execution-error,
-        .clrs-diagram-diagnostic-error
-    )
-    > :is(rect, polygon, path, circle, ellipse),
-.diagram-canvas svg
-    .node:is(
-        .clrs-diagram-execution-error,
-        .clrs-diagram-diagnostic-error
-    )
-    > g > :is(rect, polygon, path, circle, ellipse) {
-    stroke: var(
-        --vscode-testing-iconFailed,
-        #f14c4c
-    ) !important;
-    stroke-width: 5px !important;
-    filter: drop-shadow(0 0 7px var(--vscode-testing-iconFailed, #f14c4c));
 }
 
 @keyframes execution-node-pulse {
@@ -987,14 +912,6 @@ svg
     text-align: center;
     font-size: 12px;
     color: var(--ui-muted);
-}
-
-.diagram-canvas svg .node.clrs-diagram-execution-waiting > :is(rect, polygon, circle, ellipse, path),
-.diagram-canvas svg .node.clrs-diagram-execution-waiting > g > :is(rect, polygon, circle, ellipse, path) {
-    stroke: var(--vscode-editorWarning-foreground, #cca700) !important;
-    stroke-dasharray: none !important;
-    filter: none;
-    animation: none;
 }
 
 .execution-actions {
@@ -2032,10 +1949,8 @@ svg
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .diagram-canvas svg .node.clrs-diagram-execution-live
+    .diagram-canvas svg .node[data-clrs-live]
         > :is(rect, polygon, path, circle, ellipse),
-    .diagram-canvas svg .node.clrs-diagram-execution-live
-        > g > :is(rect, polygon, path, circle, ellipse),
     .execution-status-running .execution-status-dot {
         animation: none;
     }
@@ -2102,6 +2017,28 @@ svg
     margin: 6px 0 0;
     white-space: pre-wrap;
     font: inherit;
+    font-size: 12px;
+}
+
+/* En el centro del lienzo, que en ese caso está vacío. */
+.diagram-drawing-failure {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(420px, calc(100% - 48px));
+    box-sizing: border-box;
+    padding: 16px 20px;
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--vscode-inputValidation-errorBorder, #be1100);
+    border-radius: var(--ui-radius-large);
+    color: var(--ui-foreground);
+    background: var(--ui-surface);
+    box-shadow: var(--ui-shadow);
+    text-align: center;
+}
+
+.diagram-drawing-failure p {
+    margin: 8px 0 14px;
     font-size: 12px;
 }
 

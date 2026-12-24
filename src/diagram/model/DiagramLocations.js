@@ -13,6 +13,30 @@ export function getDiagramNodes(diagram) {
     ];
 }
 
+const LINE_INDEXES = new WeakMap();
+
+// Una ejecución o una cobertura consultan las mismas líneas miles de veces. Las
+// revisiones recibidas del Host son inmutables: basta con recorrer sus figuras
+// una vez por línea. Un modelo que aún puede cambiar se recorre siempre.
+function getNodesAtLine(diagram, line) {
+    const find = nodes => nodes.filter(node =>
+        node.location?.startLine != null && lineContains(node.location, line));
+    if (!Object.isFrozen(diagram)) { return find(getDiagramNodes(diagram)); }
+    let index = LINE_INDEXES.get(diagram);
+    if (!index) {
+        index = { nodes: getDiagramNodes(diagram), lines: new Map() };
+        LINE_INDEXES.set(diagram, index);
+    }
+    let found = index.lines.get(line);
+    if (!found) {
+        found = find(index.nodes);
+        // Un documento no tiene más líneas con figuras que figuras; las vacías
+        // las pide el cursor y no se conservan.
+        if (found.length) { index.lines.set(line, found); }
+    }
+    return found;
+}
+
 export function findDiagramNodeAtLocation(
     diagram,
     location
@@ -25,16 +49,12 @@ export function findDiagramNodeAtLocation(
     }
 
     const candidates =
-        getDiagramNodes(diagram)
-            .filter(node =>
-                node.location?.startLine != null &&
-                lineContains(
-                    node.location,
-                    position.line
-                )
-            )
+        getNodesAtLine(diagram, position.line)
             .map(node => ({
                 node,
+                startsHere:
+                    node.location.startLine ===
+                    position.line,
                 exact:
                     containsPosition(
                         node.location,
@@ -226,6 +246,10 @@ function getColumnDistance(
 
 function compareCandidates(left, right) {
     return (
+        // Un bloque termina, según el parser, donde empieza la instrucción que
+        // lo sigue: en esa línea manda la que empieza, aunque sea más larga.
+        Number(right.startsHere) -
+            Number(left.startsHere) ||
         left.lineSpan - right.lineSpan ||
         Number(right.exact) -
             Number(left.exact) ||

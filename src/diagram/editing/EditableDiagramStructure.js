@@ -2,6 +2,7 @@ import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { DiagramEditingError } from "../../errors/DiagramEditingError.js";
 import { DIAGRAM_DELETE_IMPACTS, DIAGRAM_EDITABLE_FIGURES, DIAGRAM_NODE_EDIT_OPERATIONS, DIAGRAM_STRUCTURAL_FIGURES } from "./DiagramEditSchema.js";
 import { shiftSourceLocation as shiftLocation } from "../model/DiagramLocations.js";
+import { getFunctionScopes } from "../model/DiagramUtilities.js";
 import { validateValues } from "./DiagramEditIntent.js";
 import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
 
@@ -366,17 +367,7 @@ export function collectEditableStructure(
 
     let functionIndex = 0;
 
-    for (const statement of statements) {
-        if (
-            statement.type !==
-                NodeTypes.FUNCTION_DECLARATION
-        ) {
-            continue;
-        }
-
-        const scopeId =
-            `function_${statement.identifier?.name ?? "anonymous"}`;
-
+    for (const [statement, scopeId] of getFunctionScopes(statements)) {
         collectFunctionDeclaration(
             statement,
             functionIndex,

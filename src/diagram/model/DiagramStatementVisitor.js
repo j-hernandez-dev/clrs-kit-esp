@@ -143,7 +143,7 @@ export class DiagramStatementVisitor
                         statement.type
                 }
             );
-        const node = diagram.nodes.find(
+        const node = diagram.nodes.findLast(
             item => item.id === id
         );
 

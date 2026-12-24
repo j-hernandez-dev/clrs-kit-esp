@@ -9,6 +9,8 @@ import {
     isEditableDiagramEntity
 } from "../../../src/api/shared/visualization.js";
 import { findDiagramExecutionNode, projectDiagramExecutionEdges } from "../../../src/api/shared/visualization.js";
+import { presentDiagramStates } from "../presentation/DiagramStatePresenter.js";
+import { presentArrowheads } from "../presentation/DiagramArrowheads.js";
 
 const INTERACTIVE_CLASS =
     "clrs-diagram-node-interactive";
@@ -18,79 +20,23 @@ const EDGE_EDITABLE_CLASS =
     "clrs-diagram-edge-editable";
 const EDGE_HITBOX_CLASS =
     "clrs-diagram-edge-hitbox";
-const EDGE_MARKER_CLASS =
-    "clrs-diagram-edge-marker";
-const EDGE_MARKER_ACTIVE_CLASS =
-    "clrs-diagram-edge-marker-active";
-const EDGE_MARKER_SELECTED_CLASS =
-    "clrs-diagram-edge-marker-selected";
-const SELECTED_CLASS =
-    "clrs-diagram-entity-selected";
-const ACTIVE_CLASS =
-    "clrs-diagram-node-active";
-const SEARCH_MATCH_CLASS =
-    "clrs-diagram-search-match";
-const SEARCH_ACTIVE_CLASS =
-    "clrs-diagram-search-active";
-const EXECUTION_VISITED_CLASS =
-    "clrs-diagram-execution-visited";
-const EXECUTION_ACTIVE_CLASS =
-    "clrs-diagram-execution-active";
-const EXECUTION_LIVE_CLASS =
-    "clrs-diagram-execution-live";
-const EXECUTION_ERROR_CLASS =
-    "clrs-diagram-execution-error";
-const EXECUTION_WAITING_CLASS = "clrs-diagram-execution-waiting";
-const DIAGNOSTIC_ERROR_CLASS =
-    "clrs-diagram-diagnostic-error";
-const COVERAGE_COVERED_CLASS =
-    "clrs-diagram-coverage-covered";
-const COVERAGE_PARTIAL_CLASS =
-    "clrs-diagram-coverage-partial";
-const COVERAGE_UNCOVERED_CLASS =
-    "clrs-diagram-coverage-uncovered";
-const COVERAGE_UNKNOWN_CLASS =
-    "clrs-diagram-coverage-unknown";
-const COVERAGE_CLASSES = Object.freeze([
-    COVERAGE_COVERED_CLASS,
-    COVERAGE_PARTIAL_CLASS,
-    COVERAGE_UNCOVERED_CLASS,
-    COVERAGE_UNKNOWN_CLASS
-]);
+const EDGE_HOVER_CLASS =
+    "clrs-diagram-edge-hover";
 
-let edgeMarkerSequence = 0;
-const executionStrokeOverrides = new WeakMap();
-
-// El SVG puede imponer trazos con !important tanto en línea como bajo su ID.
-// Durante el resaltado se usa el estado CSS; al limpiar se restaura el tema exacto.
-function applyExecutionStroke(element, isEdge = false) {
-    if (!element || executionStrokeOverrides.has(element)) { return; }
-    const saved = [];
-    const shapes = isEdge ? [element] : element.querySelectorAll?.(
-        ":scope > :is(rect, polygon, path, circle, ellipse), :scope > g > :is(rect, polygon, path, circle, ellipse)"
-    ) ?? [];
-    for (const shape of shapes) {
-        for (const property of ["stroke", "stroke-width"]) {
-            if (!shape.style) { continue; }
-            const value = shape.style.getPropertyValue(property);
-            const priority = shape.style.getPropertyPriority(property);
-            saved.push({ shape, property, value, priority });
-            const stateValue = property === "stroke-width" && shape === element
-                ? "var(--clrs-edge-stroke-width, var(--clrs-execution-stroke-width))"
-                : `var(--clrs-execution-${property})`;
-            shape.style.setProperty(property, stateValue, "important");
-        }
-    }
-    executionStrokeOverrides.set(element, saved);
+function writeAttribute(element, name, value) {
+    if (element.getAttribute(name) !== value) { element.setAttribute(name, value); }
 }
 
-function restoreExecutionStroke(element) {
-    for (const { shape, property, value, priority } of executionStrokeOverrides.get(element) ?? []) {
-        shape.style.setProperty(property, value, priority);
-    }
-    executionStrokeOverrides.delete(element);
-}
-
+/**
+ * Teclado, puntero y accesibilidad del dibujo montado. Un solo juego de
+ * manejadores en el SVG atiende todas las figuras y flechas. Cada elemento se
+ * enlaza una vez: `update` le asigna lo que muestra en otra revisión, enlaza los
+ * nuevos y suelta los que ya no están.
+ *
+ * En un diagrama grande sólo hay una parte montada. Las piezas se enlazan al
+ * montarse, y la que tiene el foco mantiene montadas a la anterior y la
+ * siguiente: el tabulador recorre el diagrama entero, con la vista detrás.
+ */
 export function bindDiagramInteractions({
     view,
     diagram,
@@ -98,312 +44,258 @@ export function bindDiagramInteractions({
     onEntitySelect
 }) {
     const { svgElement } = view;
-    const bindings = [];
-    const nonEditableMarkers = [];
+    const states = presentDiagramStates(view);
+    const arrowheads = presentArrowheads(view);
+    // Por elemento, y por la zona de clic ampliada de una flecha.
+    const bindings = new Map();
+    let nodes = new Map(), edges = new Map();
+    // Orden del tabulador, el mismo que con todo montado.
+    let order = null;
+    let hitLayers = new Map();
+    let hovered = null;
+    let tabbing = false;
 
-    for (
-        const node
-        of getDiagramNodes(diagram)
-    ) {
-        const editable =
-            isEditableDiagramEntity(node);
-
-        // Los finales implícitos no tienen una instrucción propia en la
-        // fuente, pero sí materializan un `retornar` al editarlos. Por eso
-        // deben conservar interacción aunque todavía no posean `location`.
-        if (
-            node.location?.startLine == null &&
-            !editable
-        ) {
-            continue;
-        }
-
-        const element =
-            view.findNode(node.id);
-
-        if (!element) {
-            continue;
-        }
-
-        const activate = event => {
-            event?.preventDefault?.();
-            event?.stopPropagation?.();
-
-            if (editable && onEntitySelect) {
-                onEntitySelect(node);
-                return;
-            }
-
-            onNodeSelect?.(node);
-        };
-        const handleKeyDown = event => {
-            if (
-                event?.key === "Enter" ||
-                event?.key === " "
-            ) {
-                activate(event);
-                return;
-            }
-
-            if (
-                editable &&
-                event?.key === "Escape"
-            ) {
-                event?.preventDefault?.();
-                event?.stopPropagation?.();
-                onEntitySelect?.(null);
-            }
-        };
-        const stopPointerSelection = event => {
-            event?.stopPropagation?.();
-        };
-
-        element.classList.add(
-            INTERACTIVE_CLASS
-        );
-
-        if (editable) {
-            prepareEditableElement(
-                element,
-                node.identity
-            );
-        }
-
-        element.setAttribute(
-            "role",
-            "button"
-        );
-        element.setAttribute(
-            "tabindex",
-            "0"
-        );
-        element.setAttribute(
-            "aria-label",
-            editable
-                ? getEditableNodeLabel(node)
-                : getAccessibleLabel(node)
-        );
-        element.addEventListener(
-            "click",
-            activate
-        );
-        element.addEventListener(
-            "keydown",
-            handleKeyDown
-        );
-        element.addEventListener(
-            "mousedown",
-            stopPointerSelection
-        );
-
-        const title = appendTitle(
-            element,
-            editable
-                ? "Seleccionar figura para editar. " +
-                    getLocationLabel(
-                        node.location
-                    )
-                : getLocationLabel(
-                    node.location
-                )
-        );
-
-        bindings.push({
-            element,
-            activate,
-            handleKeyDown,
-            stopPointerSelection,
-            title
-        });
+    // De lejos una pieza no está enlazada, pero se sabe cuál es.
+    const createBinding = (element, id, entity, isEdge) => ({ element, id, entity, isEdge, title: null, hitTarget: null });
+    function identify(element) {
+        const piece = view.identify(element);
+        const entity = piece && (piece.kind === "nodes" ? nodes : edges).get(piece.id);
+        return entity ? createBinding(element, piece.id, entity, piece.kind === "edges") : null;
     }
 
-    for (const edge of getDiagramEdges(diagram)) {
-        if (!isEditableDiagramEntity(edge)) {
-            const element = view.findEdge(edge.identity?.modelId);
-            if (element) {
-                nonEditableMarkers.push(createEditableEdgeMarker({
-                    svgElement, element, identityId: edge.identity?.id
-                }));
-            }
-            continue;
+    function find(event) {
+        for (let element = event?.target; element && element !== svgElement; element = element.parentNode) {
+            const binding = bindings.get(element) ?? identify(element);
+            if (binding) { return binding; }
         }
-
-        const element = view.findEdge(edge.identity.modelId);
-
-        if (!element) {
-            continue;
-        }
-
-        const activate = event => {
-            event?.preventDefault?.();
-            event?.stopPropagation?.();
-            onEntitySelect?.(edge);
-        };
-        const handleKeyDown = event => {
-            if (
-                event?.key === "Enter" ||
-                event?.key === " "
-            ) {
-                activate(event);
-                return;
-            }
-
-            if (event?.key === "Escape") {
-                event?.preventDefault?.();
-                event?.stopPropagation?.();
-                onEntitySelect?.(null);
-            }
-        };
-        const stopPointerSelection = event => {
-            event?.stopPropagation?.();
-        };
-
-        prepareEditableElement(
-            element,
-            edge.identity
-        );
-        element.classList.add(
-            EDGE_EDITABLE_CLASS
-        );
-        element.setAttribute("role", "button");
-        element.setAttribute("tabindex", "0");
-        element.setAttribute(
-            "aria-label",
-            getEditableEdgeLabel(edge)
-        );
-        element.addEventListener(
-            "click",
-            activate
-        );
-        element.addEventListener(
-            "keydown",
-            handleKeyDown
-        );
-        element.addEventListener(
-            "mousedown",
-            stopPointerSelection
-        );
-        const hitTarget =
-            createEdgeHitTarget(element);
-        const markerBinding =
-            createEditableEdgeMarker({
-                svgElement,
-                element,
-                hitTarget,
-                identityId: edge.identity.id
-            });
-
-        hitTarget?.addEventListener(
-            "click",
-            activate
-        );
-        hitTarget?.addEventListener(
-            "mousedown",
-            stopPointerSelection
-        );
-
-        const title = appendTitle(
-            element,
-            "Seleccionar conexión para insertar una figura"
-        );
-
-        bindings.push({
-            element,
-            activate,
-            handleKeyDown,
-            stopPointerSelection,
-            hitTarget,
-            markerBinding,
-            title
-        });
+        return null;
     }
 
-    const clearSelection = event => {
-        if (
-            event?.target?.closest?.(
-                `.${EDITABLE_CLASS}`
-            )
-        ) {
+    const isInteractive = node => node.location?.startLine != null || isEditableDiagramEntity(node);
+    // Una flecha que no se edita sólo se resalta.
+    const isActive = binding => binding && (binding.isEdge ? isEditableDiagramEntity(binding.entity) : isInteractive(binding.entity));
+
+    function stop(event) {
+        event.preventDefault?.();
+        event.stopPropagation?.();
+    }
+
+    function activate({ entity, isEdge }, event) {
+        stop(event);
+        if (isEdge || (isEditableDiagramEntity(entity) && onEntitySelect)) { onEntitySelect?.(entity); }
+        else { onNodeSelect?.(entity); }
+    }
+
+    function hover(binding) {
+        const next = binding?.isEdge ? binding : null;
+        if (next?.element === hovered?.element) { return; }
+        for (const [edge, on] of [[hovered, false], [next, true]]) {
+            if (!edge) { continue; }
+            arrowheads.set(edge.element, "hover", on);
+            edge.element.classList.toggle(EDGE_HOVER_CLASS, on);
+        }
+        hovered = next;
+    }
+
+    /** Mantiene montadas la pieza del foco y las que recibirían el siguiente tabulador. */
+    function holdFocus(id) {
+        if (!view.isWindowed()) { return; }
+        const at = order.positions.get(id);
+        view.keep("focus", at === undefined ? [] : order.ids.slice(Math.max(0, at - 1), at + 2));
+    }
+
+    const listeners = {
+        click(event) {
+            const binding = find(event);
+            if (isActive(binding)) { activate(binding, event); }
+            else if (!event?.target?.closest?.(`.${EDITABLE_CLASS}`)) { onEntitySelect?.(null); }
+        },
+        keydown(event) {
+            tabbing = event.key === "Tab";
+            const binding = find(event);
+            if (!isActive(binding)) { return; }
+            if (event.key === "Enter" || event.key === " ") { activate(binding, event); }
+            else if (event.key === "Escape" && isEditableDiagramEntity(binding.entity)) {
+                stop(event);
+                onEntitySelect?.(null);
+            }
+        },
+        // El foco es un estado más: si el contorno ya está ocupado se dibuja
+        // por fuera. Pulsar con el puntero no lo muestra.
+        focusin(event) {
+            const binding = find(event);
+            if (!binding) { return; }
+            const { element, id, isEdge } = binding;
+            const visible = element.matches?.(":focus-visible");
+            if (isEdge) { arrowheads.set(element, "focus", true); }
+            else if (visible) { states.updateNodes({ focus: false }, new Map([[id, { focus: true }]])); }
+            holdFocus(id);
+            // La vista sigue al tabulador. Con el diagrama por partes la pieza
+            // del foco puede estar lejos aunque no se haya llegado con él.
+            if (tabbing || (visible && view.isWindowed())) {
+                view.viewport.showNode(isEdge ? view.getEdgeBox(id) : view.getNodeBox(id));
+            }
+        },
+        focusout(event) {
+            const binding = find(event);
+            if (binding?.isEdge) { arrowheads.set(binding.element, "focus", false); }
+            else if (binding) { states.updateNodes({ focus: false }, new Map()); }
+            if (!svgElement.contains?.(event.relatedTarget)) {
+                tabbing = false;
+                holdFocus(null);
+            }
+        },
+        pointerover(event) { hover(find(event)); },
+        pointerleave() { hover(null); }
+    };
+    // Antes de que lo reciba el visor: pulsar una figura no empieza a desplazar.
+    const keepPointer = event => {
+        tabbing = false;
+        if (isActive(find(event))) { event.stopPropagation?.(); }
+    };
+
+    function describe(binding, label, title) {
+        const { element, entity } = binding;
+        describeEditable(element, isEditableDiagramEntity(entity) ? entity.identity : null);
+        writeAttribute(element, "role", "button");
+        writeAttribute(element, "tabindex", "0");
+        writeAttribute(element, "aria-label", label);
+        binding.title ??= appendTitle(element);
+        if (binding.title && binding.title.textContent !== title) { binding.title.textContent = title; }
+    }
+
+    function release(binding) {
+        const { element, hitTarget, title } = binding;
+        if (hovered?.element === element) { hover(null); }
+        describeEditable(element, null);
+        for (const name of ["role", "tabindex", "aria-label"]) { element.removeAttribute(name); }
+        element.classList.remove(INTERACTIVE_CLASS, EDGE_EDITABLE_CLASS);
+        title?.remove?.();
+        hitTarget?.remove?.();
+        bindings.delete(hitTarget);
+        binding.title = binding.hitTarget = null;
+        if (binding.isEdge) { arrowheads.release(element); }
+    }
+
+    function unlink(element) {
+        const binding = bindings.get(element);
+        if (!binding) { return; }
+        release(binding);
+        bindings.delete(element);
+    }
+
+    function showNode(binding) {
+        binding.element.classList.add(INTERACTIVE_CLASS);
+        describe(binding, describeNodeAction(binding.entity), describeNodeTitle(binding.entity));
+    }
+
+    const describeEnd = id => {
+        const node = nodes.get(id);
+        return node?.type === "merge" ? "la unión" : `«${String(node?.label ?? "")}»`;
+    };
+
+    function showEdge(binding) {
+        const { element, entity } = binding;
+        if (!isEditableDiagramEntity(entity)) {
+            if (binding.title) { release(binding); }
             return;
         }
+        describe(binding, getEditableEdgeLabel(entity, describeEnd), "Seleccionar conexión para insertar una figura");
+        element.classList.add(EDGE_EDITABLE_CLASS);
+        if (!binding.hitTarget) {
+            binding.hitTarget = createEdgeHitTarget(element, hitLayers);
+            if (binding.hitTarget) { bindings.set(binding.hitTarget, binding); }
+        }
+        if (binding.hitTarget) {
+            writeAttribute(binding.hitTarget, "data-clrs-edge-hitbox-for", entity.identity.id);
+            const route = element.getAttribute("d");
+            if (route !== null) { writeAttribute(binding.hitTarget, "d", route); }
+        }
+    }
 
-        onEntitySelect?.(null);
-    };
+    /** Enlaza el elemento montado de una figura o flecha. Devuelve cuál es. */
+    function link(id, isEdge) {
+        const entity = (isEdge ? edges : nodes).get(id);
+        const element = isEdge ? view.findEdge(id) : view.findNode(id);
+        if (!element || !entity) { return null; }
+        // Los finales implícitos no tienen una instrucción propia en la fuente,
+        // pero sí materializan un `retornar` al editarlos. Por eso deben
+        // conservar interacción aunque todavía no posean `location`.
+        if (!view.isDetailed(id) || (!isEdge && !isInteractive(entity))) {
+            unlink(element);
+            return null;
+        }
+        let binding = bindings.get(element);
+        if (!binding) {
+            binding = createBinding(element, id, entity, isEdge);
+            bindings.set(element, binding);
+        }
+        Object.assign(binding, { id, entity });
+        if (isEdge) { showEdge(binding); }
+        else { showNode(binding); }
+        return element;
+    }
 
-    svgElement?.addEventListener?.(
-        "click",
-        clearSelection
-    );
+    // Con la vista en un hueco, o de lejos, no hay nada enlazado: el tabulador
+    // entra por el principio del programa.
+    function holdEntrance() {
+        if (!view.isWindowed()) { return; }
+        const some = [...bindings.values()].some(binding => binding.title && binding.id !== order.ids[0]);
+        view.keep("entrance", some ? [] : order.ids.slice(0, 1));
+    }
+
+    function update(diagram) {
+        nodes = new Map(getDiagramNodes(diagram).map(node => [node.id, node]));
+        edges = new Map(getDiagramEdges(diagram).map(edge => [edge.identity?.modelId, edge]));
+        states.rebind([...nodes.keys()], [...edges.keys()]);
+        if (view.isWindowed()) {
+            const ids = [diagram, ...diagram.subgraphs ?? []].flatMap(scope => [
+                ...scope.edges.filter(isEditableDiagramEntity).map(edge => edge.identity.modelId),
+                ...scope.nodes.filter(isInteractive).map(node => node.id)
+            ]);
+            order = { ids, positions: new Map(ids.map((id, i) => [id, i])) };
+        }
+        hitLayers = new Map();
+        const linked = new Set();
+        for (const id of nodes.keys()) { linked.add(link(id, false)); }
+        for (const id of edges.keys()) { linked.add(link(id, true)); }
+        for (const [element, binding] of [...bindings]) {
+            if (element === binding.element && !linked.has(element)) { unlink(element); }
+        }
+        // El foco puede haber quedado en otra pieza, o en ninguna.
+        const focused = svgElement?.ownerDocument?.activeElement;
+        holdFocus(bindings.get(focused)?.id ?? null);
+        holdEntrance();
+    }
+
+    const stopFollowing = view.onMounted(change => {
+        for (const { element } of change.removed) { unlink(element); }
+        hitLayers = new Map();
+        for (const id of change.nodes) { link(id, false); }
+        for (const id of change.edges) { link(id, true); }
+        holdEntrance();
+    });
+    update(diagram);
+    for (const [type, listener] of Object.entries(listeners)) { svgElement?.addEventListener?.(type, listener); }
+    svgElement?.addEventListener?.("mousedown", keepPointer, true);
 
     return {
+        update,
         dispose() {
-            for (const marker of nonEditableMarkers) { marker?.dispose(); }
-            for (const binding of bindings) {
-                binding.element
-                    .removeEventListener(
-                        "click",
-                        binding.activate
-                    );
-                binding.element
-                    .removeEventListener(
-                        "keydown",
-                        binding.handleKeyDown
-                    );
-                binding.element
-                    .removeEventListener(
-                        "mousedown",
-                        binding
-                            .stopPointerSelection
-                    );
-                binding.element
-                    .classList.remove(
-                        INTERACTIVE_CLASS,
-                        EDITABLE_CLASS,
-                        EDGE_EDITABLE_CLASS,
-                        SELECTED_CLASS,
-                        ACTIVE_CLASS,
-                        SEARCH_MATCH_CLASS,
-                        SEARCH_ACTIVE_CLASS,
-                        EXECUTION_VISITED_CLASS,
-                        EXECUTION_ACTIVE_CLASS,
-                        EXECUTION_LIVE_CLASS,
-                        EXECUTION_ERROR_CLASS,
-                        EXECUTION_WAITING_CLASS,
-                        DIAGNOSTIC_ERROR_CLASS,
-                        ...COVERAGE_CLASSES
-                    );
-                binding.hitTarget
-                    ?.removeEventListener(
-                        "click",
-                        binding.activate
-                    );
-                binding.hitTarget
-                    ?.removeEventListener(
-                        "mousedown",
-                        binding
-                            .stopPointerSelection
-                    );
-                binding.hitTarget?.remove?.();
-                binding.markerBinding
-                    ?.dispose?.();
-                binding.element.removeAttribute?.(
-                    "data-clrs-identity-id"
-                );
-                binding.element.removeAttribute?.(
-                    "data-clrs-entity-type"
-                );
-                binding.element.removeAttribute?.(
-                    "aria-pressed"
-                );
-                binding.title?.remove?.();
-            }
-
-            svgElement?.removeEventListener?.(
-                "click",
-                clearSelection
-            );
+            stopFollowing();
+            for (const [type, listener] of Object.entries(listeners)) { svgElement?.removeEventListener?.(type, listener); }
+            svgElement?.removeEventListener?.("mousedown", keepPointer, true);
+            states.reset();
+            for (const [element, binding] of [...bindings]) { if (element === binding.element) { release(binding); } }
+            bindings.clear();
+            arrowheads.dispose();
         }
     };
+}
+
+/** ¿Forma parte del dibujo, esté montada o no? */
+function isDrawn(view, node) {
+    return Boolean(node) && view.hasNode(node.id);
 }
 
 export function highlightDiagramEntitySelection({
@@ -411,72 +303,19 @@ export function highlightDiagramEntitySelection({
     diagram,
     identityId = null
 }) {
-    const { svgElement } = view;
-    for (
-        const element
-        of svgElement?.querySelectorAll?.(
-            `.${SELECTED_CLASS}`
-        ) ?? []
-    ) {
-        element.classList.remove(
-            SELECTED_CLASS
-        );
-        element.setAttribute?.(
-            "aria-pressed",
-            "false"
-        );
-    }
+    const states = presentDiagramStates(view);
+    const found = identityId ? findDiagramEntityByIdentity(diagram, identityId) : null;
+    const entity = isEditableDiagramEntity(found) ? found : null;
+    const isNode = entity?.identity.entityType === DIAGRAM_ENTITY_TYPES.NODE;
+    const only = id => new Map([[id, { selected: true }]]);
 
-    for (
-        const marker
-        of svgElement?.querySelectorAll?.(
-            `.${EDGE_MARKER_SELECTED_CLASS}`
-        ) ?? []
-    ) {
-        marker.classList.remove(
-            EDGE_MARKER_SELECTED_CLASS
-        );
-    }
+    states.updateNodes({ selected: false }, isNode ? only(entity.id) : new Map());
+    states.updateEdges({ selected: false },
+        entity && !isNode ? only(entity.identity.modelId) : new Map());
 
-    if (!identityId) {
-        return null;
-    }
-
-    const entity =
-        findDiagramEntityByIdentity(
-            diagram,
-            identityId
-        );
-
-    if (!isEditableDiagramEntity(entity)) {
-        return null;
-    }
-
-    const element =
-        entity.identity.entityType ===
-            DIAGRAM_ENTITY_TYPES.NODE
-            ? view.findNode(entity.id)
-            : view.findEdge(entity.identity.modelId);
-
-    element?.classList.add(SELECTED_CLASS);
-    element?.setAttribute(
-        "aria-pressed",
-        "true"
-    );
-
-    if (
-        entity.identity.entityType ===
-            DIAGRAM_ENTITY_TYPES.EDGE
-    ) {
-        findEditableEdgeMarker(
-            svgElement,
-            element
-        )?.classList.add(
-            EDGE_MARKER_SELECTED_CLASS
-        );
-    }
-
-    return element ? entity : null;
+    if (!entity) { return null; }
+    const { modelId } = entity.identity;
+    return (isNode ? view.hasNode(entity.id) : view.hasEdge(modelId)) ? entity : null;
 }
 
 export function highlightDiagramSearch({
@@ -484,41 +323,24 @@ export function highlightDiagramSearch({
     matches = [],
     activeNodeId = null
 }) {
-    const { svgElement } = view;
-    for (
-        const element
-        of svgElement
-            ?.querySelectorAll?.(
-                `.${SEARCH_MATCH_CLASS}, ` +
-                `.${SEARCH_ACTIVE_CLASS}`
-            ) ?? []
-    ) {
-        element.classList.remove(
-            SEARCH_MATCH_CLASS,
-            SEARCH_ACTIVE_CLASS
-        );
-    }
-
-    for (const node of matches) {
-        const element =
-            view.findNode(node.id);
-
-        element?.classList.add(
-            SEARCH_MATCH_CLASS
-        );
-
-        if (node.id === activeNodeId) {
-            element?.classList.add(
-                SEARCH_ACTIVE_CLASS
-            );
-        }
-    }
+    presentDiagramStates(view).updateNodes({ search: null }, new Map(matches.map(node =>
+        [node.id, { search: node.id === activeNodeId ? "active" : "match" }])));
 
     return activeNodeId == null
         ? null
         : matches.find(node =>
             node.id === activeNodeId
         ) ?? null;
+}
+
+const mergeNodes = new WeakMap();
+
+function isMergeNode(diagram, nodeId) {
+    if (!mergeNodes.has(diagram)) {
+        mergeNodes.set(diagram, new Set(getDiagramNodes(diagram)
+            .filter(node => node.type === "merge").map(node => node.id)));
+    }
+    return mergeNodes.get(diagram).has(nodeId);
 }
 
 export function highlightDiagramExecution({
@@ -528,92 +350,43 @@ export function highlightDiagramExecution({
     resolvedNodes = null,
     activeIndex = -1,
     status = "idle",
-    presentationState = null
+    lastStepFailed = status === "error",
+    presentationState = null,
+    projection = null
 }) {
-    const { svgElement } = view;
-    for (
-        const element
-        of svgElement
-            ?.querySelectorAll?.(
-                `.${EXECUTION_VISITED_CLASS}, ` +
-                `.${EXECUTION_ACTIVE_CLASS}, ` +
-                `.${EXECUTION_LIVE_CLASS}, ` +
-                `.${EXECUTION_ERROR_CLASS}, .${EXECUTION_WAITING_CLASS}`
-            ) ?? []
-    ) {
-        restoreExecutionStroke(element);
-        element.classList.remove(
-            EXECUTION_VISITED_CLASS,
-            EXECUTION_ACTIVE_CLASS,
-            EXECUTION_LIVE_CLASS,
-            EXECUTION_ERROR_CLASS,
-            EXECUTION_WAITING_CLASS
-        );
-    }
-
     const lastIndex = Math.min(
         activeIndex,
         steps.length - 1
     );
-    let activeElement = null;
-    const executionNodes = resolvedNodes ?? steps.map(step => findDiagramExecutionNode(diagram, step));
-    const executionProjection = projectDiagramExecutionEdges(
+    const executionProjection = projection ?? projectDiagramExecutionEdges(
         diagram,
         steps,
-        executionNodes,
+        resolvedNodes ?? steps.map(step => findDiagramExecutionNode(diagram, step)),
         lastIndex,
         presentationState
     );
     const activeNode = executionProjection.activeNode;
-
-    const showsLiveState =
-        lastIndex === steps.length - 1 &&
-        presentationState?.flow;
-
-    for (const nodeId of executionProjection.visitedNodeIds) {
-        const element = view.findNode(nodeId);
-        element?.classList.add(EXECUTION_VISITED_CLASS);
-        applyExecutionStroke(element);
-    }
-
-    for (const edge of executionProjection.visited) {
-        const element = view.findEdge(edge.identity?.modelId);
-        element?.classList.add(EXECUTION_VISITED_CLASS);
-        applyExecutionStroke(element, true);
-        findEditableEdgeMarker(svgElement, element)?.classList.add(EXECUTION_VISITED_CLASS);
-    }
-
-    activeElement = activeNode
-        ? view.findNode(activeNode.id)
-        : null;
-
-    activeElement?.classList.add(
-        EXECUTION_ACTIVE_CLASS
-    );
-    // El nodo activo ya no depende incidentalmente de ser también visitado
-    // para neutralizar los estilos inline !important del SVG.
-    applyExecutionStroke(activeElement);
-
-    const isError = status === "error" && lastIndex === steps.length - 1;
-    const activeFlow = showsLiveState
+    const isLast = lastIndex === steps.length - 1;
+    const activeFlow = isLast && presentationState?.flow
         ? presentationState.flow
         : steps[lastIndex]?.flow;
-    const isWaiting = !isError &&
-        ["wait", "paused"].includes(
-            activeFlow?.kind
-        );
-    if (isWaiting) { activeElement?.classList.add(EXECUTION_WAITING_CLASS); }
-    if (status === "running" && lastIndex === steps.length - 1 && !isWaiting) {
-        activeElement?.classList.add(
-            EXECUTION_LIVE_CLASS
-        );
-    }
+    const isError = lastStepFailed && isLast;
+    const isWaiting = !isError && ["wait", "paused"].includes(activeFlow?.kind);
 
-    if (isError) {
-        activeElement?.classList.add(
-            EXECUTION_ERROR_CLASS
-        );
+    const visited = new Set(executionProjection.visitedNodeIds);
+    const nodes = new Map([...visited].map(id =>
+        [id, { execution: { visited: true, phase: "visited", live: false } }]));
+    if (activeNode) {
+        nodes.set(activeNode.id, { execution: {
+            visited: visited.has(activeNode.id),
+            phase: isError ? "error" : isWaiting ? "waiting" : "active",
+            live: status === "running" && isLast && !isWaiting
+        } });
     }
+    const states = presentDiagramStates(view);
+    states.updateNodes({ execution: null }, nodes);
+    states.updateEdges({ visited: false, shared: false }, new Map(executionProjection.visited.map(edge =>
+        [edge.identity?.modelId, { visited: true, shared: isMergeNode(diagram, edge.target) }])));
 
     return activeNode;
 }
@@ -623,26 +396,7 @@ export function highlightDiagramDiagnostics({
     diagram,
     diagnostics = []
 }) {
-    const { svgElement } = view;
-    for (
-        const element
-        of svgElement
-            ?.querySelectorAll?.(
-                `.${DIAGNOSTIC_ERROR_CLASS}`
-            ) ?? []
-    ) {
-        element.classList.remove(
-            DIAGNOSTIC_ERROR_CLASS
-        );
-        element.removeAttribute?.(
-            "aria-invalid"
-        );
-        element.removeAttribute?.(
-            "data-clrs-diagnostic-count"
-        );
-    }
-
-    const nodes = new Map();
+    const counts = new Map();
 
     for (const diagnostic of diagnostics) {
         const node =
@@ -651,40 +405,15 @@ export function highlightDiagramDiagnostics({
                 diagnostic?.location
             );
 
-        if (!node) {
-            continue;
+        if (isDrawn(view, node)) {
+            counts.set(node.id, (counts.get(node.id) ?? 0) + 1);
         }
-
-        nodes.set(
-            node.id,
-            (nodes.get(node.id) ?? 0) + 1
-        );
     }
 
-    const highlighted = [];
+    presentDiagramStates(view).updateNodes({ diagnostic: 0 },
+        new Map([...counts].map(([id, count]) => [id, { diagnostic: count }])));
 
-    for (const [nodeId, count] of nodes) {
-        const element = view.findNode(nodeId);
-
-        if (!element) {
-            continue;
-        }
-
-        element.classList.add(
-            DIAGNOSTIC_ERROR_CLASS
-        );
-        element.setAttribute?.(
-            "aria-invalid",
-            "true"
-        );
-        element.setAttribute?.(
-            "data-clrs-diagnostic-count",
-            String(count)
-        );
-        highlighted.push(nodeId);
-    }
-
-    return Object.freeze(highlighted);
+    return Object.freeze([...counts.keys()]);
 }
 
 export function highlightDiagramCoverage({
@@ -692,43 +421,15 @@ export function highlightDiagramCoverage({
     diagram,
     coverage = null
 }) {
-    const { svgElement } = view;
-    for (
-        const element
-        of svgElement
-            ?.querySelectorAll?.(
-                COVERAGE_CLASSES
-                    .map(name => `.${name}`)
-                    .join(", ")
-            ) ?? []
-    ) {
-        element.classList.remove(
-            ...COVERAGE_CLASSES
-        );
-        element.removeAttribute?.(
-            "data-clrs-coverage"
-        );
-        element.removeAttribute?.(
-            "data-clrs-coverage-hits"
-        );
-        element.removeAttribute?.(
-            "aria-description"
-        );
-    }
-
-    if (!Array.isArray(coverage?.points)) {
-        return Object.freeze([]);
-    }
-
     const pointsByNode = new Map();
 
-    for (const point of coverage.points) {
+    for (const point of Array.isArray(coverage?.points) ? coverage.points : []) {
         const node = findDiagramNodeAtLocation(
             diagram,
             point?.location
         );
 
-        if (!node) {
+        if (!isDrawn(view, node)) {
             continue;
         }
 
@@ -738,15 +439,10 @@ export function highlightDiagramCoverage({
         pointsByNode.set(node.id, points);
     }
 
+    const layer = new Map();
     const result = [];
 
     for (const [nodeId, points] of pointsByNode) {
-        const element = view.findNode(nodeId);
-
-        if (!element) {
-            continue;
-        }
-
         const status = coverageStatus(
             coverage,
             points
@@ -757,27 +453,17 @@ export function highlightDiagramCoverage({
             0
         );
 
-        element.classList.add(
-            coverageClass(status)
-        );
-        element.setAttribute?.(
-            "data-clrs-coverage",
-            status
-        );
-        element.setAttribute?.(
-            "data-clrs-coverage-hits",
-            String(hits)
-        );
-        element.setAttribute?.(
-            "aria-description",
-            coverageDescription(status, hits)
-        );
+        layer.set(nodeId, { coverage: {
+            status, hits, description: coverageDescription(status, hits)
+        } });
         result.push(Object.freeze({
             nodeId,
             status,
             hitCount: hits
         }));
     }
+
+    presentDiagramStates(view).updateNodes({ coverage: null }, layer);
 
     return Object.freeze(result);
 }
@@ -815,15 +501,6 @@ function isCoverageCondition(point) {
         point.kind === "loop";
 }
 
-function coverageClass(status) {
-    return ({
-        covered: COVERAGE_COVERED_CLASS,
-        partial: COVERAGE_PARTIAL_CLASS,
-        uncovered: COVERAGE_UNCOVERED_CLASS,
-        unknown: COVERAGE_UNKNOWN_CLASS
-    })[status];
-}
-
 function coverageDescription(status, hits) {
     return ({
         covered:
@@ -842,64 +519,36 @@ export function highlightDiagramLocation({
     diagram,
     location
 }) {
-    const { svgElement } = view;
-    for (
-        const element
-        of svgElement
-            ?.querySelectorAll?.(
-                `.${ACTIVE_CLASS}`
-            ) ?? []
-    ) {
-        element.classList.remove(
-            ACTIVE_CLASS
-        );
-        element.removeAttribute?.(
-            "aria-current"
-        );
-    }
-
-    const node =
+    const found =
         findDiagramNodeAtLocation(
             diagram,
             location
         );
+    const node = isDrawn(view, found) ? found : null;
 
-    if (!node) {
-        return null;
+    presentDiagramStates(view).updateNodes({ location: false },
+        new Map(node ? [[node.id, { location: true }]] : []));
+
+    return node;
+}
+
+/** `identity` es la de una figura o flecha editable; null si no se edita. */
+function describeEditable(element, identity) {
+    if (!identity) {
+        element.classList.remove(EDITABLE_CLASS);
+        for (const name of ["data-clrs-identity-id", "data-clrs-entity-type", "aria-pressed"]) { element.removeAttribute(name); }
+        return;
     }
-
-    const element =
-        view.findNode(node.id);
-
-    element?.classList.add(ACTIVE_CLASS);
-    element?.setAttribute(
-        "aria-current",
-        "location"
-    );
-
-    return element ? node : null;
-}
-
-function prepareEditableElement(
-    element,
-    identity
-) {
     element.classList.add(EDITABLE_CLASS);
-    element.setAttribute(
-        "data-clrs-identity-id",
-        identity.id
-    );
-    element.setAttribute(
-        "data-clrs-entity-type",
-        identity.entityType
-    );
-    element.setAttribute(
-        "aria-pressed",
-        "false"
-    );
+    writeAttribute(element, "data-clrs-identity-id", identity.id);
+    writeAttribute(element, "data-clrs-entity-type", identity.entityType);
+    // La selección escribe después su propio valor.
+    if (element.getAttribute("aria-pressed") == null) { element.setAttribute("aria-pressed", "false"); }
 }
 
-function createEdgeHitTarget(element) {
+// Todas las zonas ampliadas quedan debajo de todos los trazos visibles. Junto a
+// una unión, la zona de una flecha no debe tapar la línea de su vecina.
+function createEdgeHitTarget(element, layers) {
     const parent = element?.parentNode;
 
     if (
@@ -911,18 +560,9 @@ function createEdgeHitTarget(element) {
         return null;
     }
 
-    const identityId =
-        element.getAttribute?.(
-            "data-clrs-identity-id"
-        ) ?? "";
     const hitTarget = element.cloneNode(false);
 
     for (const attribute of [
-        "id",
-        "data-id",
-        "style",
-        "marker-start",
-        "marker-mid",
         "marker-end",
         "role",
         "tabindex",
@@ -936,7 +576,7 @@ function createEdgeHitTarget(element) {
 
     hitTarget.classList?.remove(
         EDGE_EDITABLE_CLASS,
-        SELECTED_CLASS
+        "clrs-diagram-entity-selected"
     );
     hitTarget.classList?.add(
         EDITABLE_CLASS,
@@ -950,221 +590,14 @@ function createEdgeHitTarget(element) {
         "focusable",
         "false"
     );
-    hitTarget.setAttribute?.(
-        "data-clrs-edge-hitbox-for",
-        identityId
-    );
-    parent.insertBefore(hitTarget, element);
+    if (!layers.has(parent)) {
+        let first = parent.firstChild ?? element;
+        while (first?.classList?.contains(EDGE_HITBOX_CLASS)) { first = first.nextSibling; }
+        layers.set(parent, first);
+    }
+    parent.insertBefore(hitTarget, layers.get(parent));
 
     return hitTarget;
-}
-
-function createEditableEdgeMarker({
-    svgElement,
-    element,
-    hitTarget,
-    identityId
-}) {
-    const attributeReference =
-        element.getAttribute?.("marker-end");
-    const styleReference =
-        element.style?.markerEnd ?? "";
-    const markerId = readMarkerId(
-        styleReference || attributeReference
-    );
-    const sourceMarker = findMarkerById(
-        svgElement,
-        markerId
-    );
-    const markerParent =
-        sourceMarker?.parentNode;
-
-    if (
-        !sourceMarker ||
-        typeof sourceMarker.cloneNode !==
-            "function" ||
-        typeof markerParent?.appendChild !==
-            "function"
-    ) {
-        return null;
-    }
-
-    edgeMarkerSequence += 1;
-    const safeIdentity = String(
-        identityId ?? "edge"
-    ).replace(/[^a-zA-Z0-9_-]+/gu, "-");
-    const clonedMarker =
-        sourceMarker.cloneNode(true);
-    const clonedMarkerId =
-        `${markerId}-clrs-${safeIdentity}-` +
-        edgeMarkerSequence;
-    const clonedReference =
-        `url(#${clonedMarkerId})`;
-
-    clonedMarker.setAttribute(
-        "id",
-        clonedMarkerId
-    );
-    clonedMarker.setAttribute(
-        "overflow",
-        "visible"
-    );
-    clonedMarker.classList.add(
-        EDGE_MARKER_CLASS
-    );
-    const edgeColor = element.style?.getPropertyValue?.("--clrs-edge-theme-stroke");
-    if (edgeColor) { clonedMarker.style?.setProperty?.("--clrs-edge-theme-stroke", edgeColor); }
-    markerParent.appendChild(clonedMarker);
-
-    element.setAttribute(
-        "marker-end",
-        clonedReference
-    );
-    element.setAttribute(
-        "data-clrs-edge-marker-id",
-        clonedMarkerId
-    );
-
-    if (styleReference) {
-        element.style.markerEnd =
-            clonedReference;
-    }
-
-    let pointerActive = false;
-    let focusActive = false;
-    const syncState = () => {
-        clonedMarker.classList.toggle(
-            EDGE_MARKER_ACTIVE_CLASS,
-            pointerActive || focusActive
-        );
-    };
-    const handlePointerEnter = () => {
-        pointerActive = true;
-        syncState();
-    };
-    const handlePointerLeave = () => {
-        pointerActive = false;
-        syncState();
-    };
-    const handleFocus = () => {
-        focusActive = true;
-        syncState();
-    };
-    const handleBlur = () => {
-        focusActive = false;
-        syncState();
-    };
-    const pointerTargets = [
-        element,
-        hitTarget
-    ].filter(Boolean);
-
-    for (const target of pointerTargets) {
-        target.addEventListener?.(
-            "pointerenter",
-            handlePointerEnter
-        );
-        target.addEventListener?.(
-            "pointerleave",
-            handlePointerLeave
-        );
-    }
-
-    element.addEventListener?.(
-        "focus",
-        handleFocus
-    );
-    element.addEventListener?.(
-        "blur",
-        handleBlur
-    );
-
-    return {
-        marker: clonedMarker,
-        dispose() {
-            for (const target of pointerTargets) {
-                target.removeEventListener?.(
-                    "pointerenter",
-                    handlePointerEnter
-                );
-                target.removeEventListener?.(
-                    "pointerleave",
-                    handlePointerLeave
-                );
-            }
-
-            element.removeEventListener?.(
-                "focus",
-                handleFocus
-            );
-            element.removeEventListener?.(
-                "blur",
-                handleBlur
-            );
-
-            if (attributeReference == null) {
-                element.removeAttribute?.(
-                    "marker-end"
-                );
-            } else {
-                element.setAttribute?.(
-                    "marker-end",
-                    attributeReference
-                );
-            }
-
-            if (styleReference) {
-                element.style.markerEnd =
-                    styleReference;
-            }
-
-            element.removeAttribute?.(
-                "data-clrs-edge-marker-id"
-            );
-            clonedMarker.remove?.();
-        }
-    };
-}
-
-function readMarkerId(reference) {
-    return String(reference ?? "")
-        .match(
-            /url\(\s*["']?[^#"')]*#([^"')\s]+)["']?\s*\)/u
-        )?.[1] ?? null;
-}
-
-function findMarkerById(svgElement, markerId) {
-    if (!markerId) {
-        return null;
-    }
-
-    for (
-        const marker
-        of svgElement?.querySelectorAll?.(
-            "marker"
-        ) ?? []
-    ) {
-        if (
-            marker.getAttribute?.("id") ===
-            markerId
-        ) {
-            return marker;
-        }
-    }
-
-    return null;
-}
-
-function findEditableEdgeMarker(
-    svgElement,
-    element
-) {
-    return findMarkerById(
-        svgElement,
-        element?.getAttribute?.(
-            "data-clrs-edge-marker-id"
-        )
-    );
 }
 
 function getEditableNodeLabel(node) {
@@ -1176,17 +609,11 @@ function getEditableNodeLabel(node) {
     );
 }
 
-function getEditableEdgeLabel(edge) {
-    const branch =
-        edge.identity?.insertion?.branch;
-    const suffix = branch && branch !== "body"
-        ? `, rama ${branch}`
-        : "";
+// Sin ver el dibujo, sólo el origen y el destino distinguen una flecha de otra.
+function getEditableEdgeLabel(edge, describeEnd) {
+    const branch = edge.label ? `, rama ${edge.label}` : "";
 
-    return (
-        "Insertar una figura en esta conexión" +
-        suffix
-    );
+    return `Insertar una figura entre ${describeEnd(edge.source)} y ${describeEnd(edge.target)}${branch}`;
 }
 
 function getFigureLabel(figure) {
@@ -1202,6 +629,14 @@ function getFigureLabel(figure) {
             "preparación descendente",
         "function-call": "subproceso"
     })[figure] ?? "de diagrama";
+}
+
+function describeNodeAction(node) {
+    return isEditableDiagramEntity(node) ? getEditableNodeLabel(node) : getAccessibleLabel(node);
+}
+
+function describeNodeTitle(node) {
+    return (isEditableDiagramEntity(node) ? "Seleccionar figura para editar. " : "") + getLocationLabel(node.location);
 }
 
 function getAccessibleLabel(node) {
@@ -1222,7 +657,7 @@ function getLocationLabel(location) {
     );
 }
 
-function appendTitle(element, label) {
+function appendTitle(element, label = "") {
     const document = element.ownerDocument;
 
     if (

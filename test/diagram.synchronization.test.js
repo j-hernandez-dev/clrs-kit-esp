@@ -1,4 +1,3 @@
-import { indexMermaidElements } from "../frontend/src/renderer/MermaidElements.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -43,6 +42,7 @@ import {
     DiagramDocumentSession,
     VSCodeDiagramHost
 } from "../extension/adapters/VSCodeDiagramHost.js";
+import { createDiagramView } from "./support/DiagramViewDouble.js";
 
 const diagram = {
     nodes: [
@@ -389,18 +389,9 @@ test("traslada únicamente la primera columna de un fragmento seleccionado", () 
 
 test("enlaza clic y teclado y resalta el nodo activo del SVG", () => {
     const elements = [
-        new FakeNodeElement(
-            "flowchart-_N1-0",
-            "_N1"
-        ),
-        new FakeNodeElement(
-            "flowchart-_N2-0",
-            "_N2"
-        ),
-        new FakeNodeElement(
-            "flowchart-_N3-0",
-            "_N3"
-        )
+        new FakeNodeElement("N1"),
+        new FakeNodeElement("N2"),
+        new FakeNodeElement("N3")
     ];
     const svgElement =
         new FakeSvg(elements);
@@ -452,10 +443,7 @@ test("enlaza clic y teclado y resalta el nodo activo del SVG", () => {
 
     binding.dispose();
 
-    assert.equal(
-        elements[1].listenerCount,
-        0
-    );
+    assert.equal(svgElement.listenerCount, 0);
 });
 
 test("el foco editable usa la geometría de la figura sin un rectángulo nativo", () => {
@@ -473,7 +461,7 @@ test("el foco editable usa la geometría de la figura sin un rectángulo nativo"
     );
     assert.match(
         css,
-        /\.node\.clrs-diagram-entity-editable\.clrs-diagram-entity-selected[^{]*\{[^}]*animation:\s*diagram-selection-ants[^}]*filter:\s*drop-shadow/u
+        /\.node\[data-clrs-contour="focus"\]\s*\{[^}]*--clrs-contour:\s*var\(--diagram-state-focus\)/u
     );
 });
 
@@ -494,43 +482,36 @@ test("el pulso y el destello respetan la duración visual seleccionada", async (
     assert.equal(getDiagramPlaybackDuration(250), 250);
     assert.deepEqual(fixture.animations.map(a => a.timing), [
         { duration: 220, delay: 0, easing: "linear" },
-        { duration: 330, delay: 220, easing: "linear" }
+        { duration: 330, delay: 220, easing: "linear" },
+        // El destello se programa a la vez, justo al terminar los pulsos.
+        { duration: DIAGRAM_PLAYBACK_ARRIVAL_MS, delay: 550, easing: "ease-out" }
     ]);
     assert.deepEqual(fixture.pulses.map(p => [p.getAttribute("d"), p.getAttribute("transform")]),
         fixture.paths.map(p => [p.getAttribute("d"), p.getAttribute("transform")]));
     assert.ok(fixture.pulses.every(p => p.getAttribute("id") === null &&
         p.getAttribute("marker-end") === null && p.getAttribute("data-clrs-transient") === "true"));
-    fixture.animations.slice().forEach(a => a.finish());
-    await new Promise(resolve => setImmediate(resolve));
-    const arrival = fixture.animations.at(-1);
-    assert.equal(arrival.timing.duration, DIAGRAM_PLAYBACK_ARRIVAL_MS);
-    arrival.finish();
+    fixture.animations.forEach(a => a.finish());
     await completion;
     assert.ok(fixture.pulses.every(p => p.removed));
-    assert.match(arrival.frames[1].filter, /#73c991/u);
-    assert.equal(550 + arrival.timing.duration, 650);
+    // Sin fotogramas de inicio y fin: respeta el brillo que tenga la figura.
+    assert.deepEqual(fixture.animations.at(-1).frames, [{ filter: "drop-shadow(0 0 10px #73c991)", offset: 0.3 }]);
 
     for (const [speed, expected] of [[500, 450], [250, 250]]) {
         const variant = playbackFixture();
         const variantCompletion = createDiagramPlaybackAnimation(variant.svg.view)
             .play(variant.edges, "arrival", getDiagramPlaybackDuration(speed));
         assert.equal(
-            variant.animations.reduce((sum, animation) => sum + animation.timing.duration, 0),
-            expected - DIAGRAM_PLAYBACK_ARRIVAL_MS
+            Math.max(...variant.animations.map(({ timing }) => timing.delay + timing.duration)),
+            expected
         );
-        variant.animations.slice().forEach(animation => animation.finish());
-        await new Promise(resolve => setImmediate(resolve));
-        const variantArrival = variant.animations.at(-1);
-        assert.equal(variantArrival.timing.duration, DIAGRAM_PLAYBACK_ARRIVAL_MS);
-        variantArrival.finish();
+        variant.animations.forEach(animation => animation.finish());
         await variantCompletion;
     }
 });
 
 test("la reproducción manual y automática consultan la misma velocidad visual", () => {
     const preview = readFileSync(new URL("../frontend/src/preview/DiagramPreview.jsx", import.meta.url), "utf8");
-    assert.match(preview, /play\([\s\S]*?getDiagramPlaybackDuration\(executionSpeed\)/u);
-    assert.match(preview, /executionSpeed, followExecution/u);
+    assert.match(preview, /play\(activePath, activeTargetId, getDiagramPlaybackDuration\(playback\.speed\)\)/u);
 });
 
 test("cancelar el recorrido elimina pulsos pendientes sin destello ni promesas rechazadas", async () => {
@@ -539,7 +520,7 @@ test("cancelar el recorrido elimina pulsos pendientes sin destello ni promesas r
     const completion = controller.play(fixture.edges, "arrival");
     controller.cancel();
     await completion;
-    assert.equal(fixture.animations.length, 2);
+    assert.equal(fixture.animations.length, 3);
     assert.ok(fixture.animations.every(a => a.cancelled));
     assert.ok(fixture.pulses.every(p => p.removed));
 });
@@ -578,13 +559,13 @@ test("un avance rápido cancela la animación del prefijo anterior", async () =>
         "arrival"
     );
 
-    assert.equal(fixture.animations.length, 3);
+    assert.equal(fixture.animations.length, 4);
     assert.ok(
-        fixture.animations.slice(0, 2)
+        fixture.animations.slice(0, 3)
             .every(animation => animation.cancelled)
     );
     assert.ok(fixture.pulses.every(pulse => pulse.removed));
-    fixture.animations[2].finish();
+    fixture.animations[3].finish();
     await Promise.all([first, second]);
 });
 
@@ -653,7 +634,7 @@ function playbackFixture(reducedMotion = false) {
         return animation;
     };
     const paths = [40, 60].map((length, index) => {
-        const path = new FakeNodeElement(`E${index}`, null, ["flowchart-link"]);
+        const path = new FakeNodeElement(`E${index}`, ["diagram-edge"]);
         path.setAttribute("d", `M${index},0 L${index},${length}`);
         path.setAttribute("transform", "translate(3 7)");
         path.setAttribute("marker-end", "url(#punta)");
@@ -682,25 +663,6 @@ function playbackFixture(reducedMotion = false) {
     } };
     return { svg, paths, pulses, animations, edges: paths.map((_, i) => ({ identity: { modelId: `E${i}` } })) };
 }
-
-test("el resaltado alcanza la geometría anidada de las terminales Mermaid", () => {
-    const css = readFileSync(
-        new URL(
-            "../frontend/src/style.css",
-            import.meta.url
-        ),
-        "utf8"
-    );
-
-    assert.match(
-        css,
-        /\.node\.clrs-diagram-execution-active\s*>\s*g\s*>\s*:is\(rect, polygon, path, circle, ellipse\)/u
-    );
-    assert.match(
-        css,
-        /\.clrs-diagram-diagnostic-error[\s\S]*?>\s*g\s*>\s*:is\(rect, polygon, path, circle, ellipse\)/u
-    );
-});
 
 test("anima sutilmente los editores y respeta movimiento reducido", () => {
     const css = readFileSync(
@@ -791,15 +753,8 @@ test("selecciona figuras y flechas editables sin navegar al código", () => {
         }
     );
 
-    const nodeElement = new FakeNodeElement(
-        "flowchart-_N2-0",
-        "_N2"
-    );
-    const edgeElement = new FakeNodeElement(
-        "_E1",
-        null,
-        ["flowchart-link"]
-    );
+    const nodeElement = new FakeNodeElement("N2");
+    const edgeElement = new FakeNodeElement("E1", ["diagram-edge"]);
     edgeElement.setAttribute(
         "marker-end",
         "url(#diagram-pointEnd)"
@@ -808,10 +763,7 @@ test("selecciona figuras y flechas editables sin navegar al código", () => {
         [nodeElement],
         [edgeElement]
     );
-    const sourceMarker = new FakeNodeElement(
-        "diagram-pointEnd",
-        null,
-        ["marker"]
+    const sourceMarker = new FakeNodeElement("diagram-pointEnd", ["marker"]
     );
     const editableMarkers = [];
     const markerParent = {
@@ -921,21 +873,35 @@ test("selecciona figuras y flechas editables sin navegar al código", () => {
         hitTarget.attributes.get("aria-hidden"),
         "true"
     );
-    const editableMarker = editableMarkers[0];
+    // En reposo comparte la punta del dibujo con las demás flechas.
+    assert.equal(editableMarkers.length, 0);
+    assert.equal(hitTarget.dispatch("mousedown").stopped, true, "Pulsar una flecha no desplaza la vista");
+    hitTarget.dispatch("pointerover");
+    const [editableMarker] = editableMarkers;
 
-    assert.ok(editableMarker);
+    assert.equal(editableMarkers.length, 1);
     assert.match(
         edgeElement.getAttribute("marker-end"),
-        /-clrs-edge-E1-/u
+        /url\(#diagram-pointEnd-clrs-\d+\)/u
     );
-    hitTarget.dispatch("pointerenter");
     assert.equal(
         editableMarker.classList.contains(
             "clrs-diagram-edge-marker-active"
         ),
         true
     );
-    hitTarget.dispatch("pointerleave");
+    assert.equal(
+        edgeElement.classList.contains("clrs-diagram-edge-hover"),
+        true
+    );
+    // Pasar de la zona ampliada a su línea no la apaga; salir a otra parte, sí.
+    edgeElement.dispatch("pointerover");
+    assert.ok(edgeElement.classList.contains("clrs-diagram-edge-hover"));
+    nodeElement.dispatch("pointerover");
+    assert.equal(
+        edgeElement.classList.contains("clrs-diagram-edge-hover"),
+        false
+    );
     assert.equal(
         editableMarker.classList.contains(
             "clrs-diagram-edge-marker-active"
@@ -988,9 +954,6 @@ test("selecciona figuras y flechas editables sin navegar al código", () => {
 
     binding.dispose();
 
-    assert.equal(nodeElement.listenerCount, 0);
-    assert.equal(edgeElement.listenerCount, 0);
-    assert.equal(hitTarget.listenerCount, 0);
     assert.equal(hitTarget.removed, true);
     assert.equal(editableMarker.removed, true);
     assert.equal(
@@ -1040,10 +1003,7 @@ test("mantiene editable un Fin sintético sin ubicación y no lo hace eliminable
         }
     );
 
-    const element = new FakeNodeElement(
-        "flowchart-_N9-0",
-        "_N9"
-    );
+    const element = new FakeNodeElement("N9");
     const svgElement = new FakeSvg([element]);
     const selections = [];
     const binding = bindDiagramInteractions({
@@ -1115,10 +1075,10 @@ test("mantiene editable un Fin sintético sin ubicación y no lo hace eliminable
     );
 
     binding.dispose();
-    assert.equal(element.listenerCount, 0);
+    assert.equal(svgElement.listenerCount, 0);
 });
 
-test("presenta la creación como subproceso y centra las etiquetas terminales", () => {
+test("presenta la creación como subproceso", () => {
     const editor = readFileSync(
         new URL(
             "../frontend/src/preview/DiagramFunctionEditor.jsx",
@@ -1126,24 +1086,9 @@ test("presenta la creación como subproceso y centra las etiquetas terminales", 
         ),
         "utf8"
     );
-    const css = readFileSync(
-        new URL(
-            "../frontend/src/style.css",
-            import.meta.url
-        ),
-        "utf8"
-    );
 
     assert.match(editor, />\s*Crear subproceso\s*</u);
     assert.doesNotMatch(editor, />\s*Crear función\s*</u);
-    assert.match(
-        css,
-        /\.nodeLabel p,[\s\S]*?foreignObject > div[\s\S]*?text-align:\s*center\s*!important;/u
-    );
-    assert.match(
-        css,
-        /\.nodeLabel\s+\*[\s\S]*?text-align-last:\s*center\s*!important;/u
-    );
 });
 
 test("expone la ejecución directa junto al estado con un icono distinto de la reproducción", () => {
@@ -1306,18 +1251,9 @@ test("construye un borrador editable e intenciones tipadas desde la identidad AS
 
 test("resalta todas las coincidencias y distingue el resultado activo", () => {
     const elements = [
-        new FakeNodeElement(
-            "flowchart-_N1-0",
-            "_N1"
-        ),
-        new FakeNodeElement(
-            "flowchart-_N2-0",
-            "_N2"
-        ),
-        new FakeNodeElement(
-            "flowchart-_N3-0",
-            "_N3"
-        )
+        new FakeNodeElement("N1"),
+        new FakeNodeElement("N2"),
+        new FakeNodeElement("N3")
     ];
     const svgElement =
         new FakeSvg(elements);
@@ -1367,18 +1303,9 @@ test("resalta todas las coincidencias y distingue el resultado activo", () => {
 
 test("muestra nodos visitados y distingue el paso de ejecución activo", () => {
     const elements = [
-        new FakeNodeElement(
-            "flowchart-_N1-0",
-            "_N1"
-        ),
-        new FakeNodeElement(
-            "flowchart-_N2-0",
-            "_N2"
-        ),
-        new FakeNodeElement(
-            "flowchart-_N3-0",
-            "_N3"
-        )
+        new FakeNodeElement("N1"),
+        new FakeNodeElement("N2"),
+        new FakeNodeElement("N3")
     ];
     const svgElement =
         new FakeSvg(elements);
@@ -1547,18 +1474,9 @@ test("muestra nodos visitados y distingue el paso de ejecución activo", () => {
 
 test("resalta con error las figuras asociadas a diagnósticos localizables", () => {
     const elements = [
-        new FakeNodeElement(
-            "flowchart-_N1-0",
-            "_N1"
-        ),
-        new FakeNodeElement(
-            "flowchart-_N2-0",
-            "_N2"
-        ),
-        new FakeNodeElement(
-            "flowchart-_N3-0",
-            "_N3"
-        )
+        new FakeNodeElement("N1"),
+        new FakeNodeElement("N2"),
+        new FakeNodeElement("N3")
     ];
     const svgElement = new FakeSvg(elements);
 
@@ -1630,18 +1548,9 @@ test("resalta con error las figuras asociadas a diagnósticos localizables", () 
 
 test("proyecta cobertura completa, parcial y ausente sobre las figuras", () => {
     const elements = [
-        new FakeNodeElement(
-            "flowchart-_N1-0",
-            "_N1"
-        ),
-        new FakeNodeElement(
-            "flowchart-_N2-0",
-            "_N2"
-        ),
-        new FakeNodeElement(
-            "flowchart-_N3-0",
-            "_N3"
-        )
+        new FakeNodeElement("N1"),
+        new FakeNodeElement("N2"),
+        new FakeNodeElement("N3")
     ];
     const svgElement = new FakeSvg(elements);
     const highlighted =
@@ -2000,6 +1909,7 @@ class FakeSvg {
                 );
                 element.parentNode =
                     this.edgeParent;
+                element.svg = this;
                 element.remove = () => {
                     element.removed = true;
                     const index =
@@ -2022,7 +1932,11 @@ class FakeSvg {
         for (const element of edgeElements) {
             element.parentNode = this.edgeParent;
         }
-        this.view = indexMermaidElements(this);
+        for (const element of [...elements, ...edgeElements]) {
+            element.svg = this;
+        }
+        const index = list => new Map(list.map(element => [element.getAttribute("id"), element]));
+        this.view = createDiagramView({ svgElement: this, nodes: index(elements), edges: index(edgeElements) });
     }
 
     get listenerCount() {
@@ -2041,7 +1955,7 @@ class FakeSvg {
 
         if (
             selector ===
-            ".flowchart-link, .edgePath"
+            ".diagram-edge"
         ) {
             return this.edgeElements;
         }
@@ -2083,9 +1997,7 @@ class FakeSvg {
             ?.delete(listener);
     }
 
-    dispatch(type) {
-        const event = { target: this };
-
+    dispatch(type, event = { target: this }) {
         for (
             const listener
             of this.listeners.get(type) ?? []
@@ -2097,19 +2009,8 @@ class FakeSvg {
 
 class FakeNodeElement {
 
-    constructor(
-        id,
-        dataId,
-        classes = ["node"]
-    ) {
-        this.attributes = new Map(
-            [
-                ["id", id],
-                ["data-id", dataId]
-            ].filter(([, value]) =>
-                value != null
-            )
-        );
+    constructor(id, classes = ["node"]) {
+        this.attributes = new Map(id == null ? [] : [["id", id]]);
         this.classList =
             new FakeClassList(classes);
         this.listeners = new Map();
@@ -2144,10 +2045,7 @@ class FakeNodeElement {
     }
 
     cloneNode() {
-        const clone = new FakeNodeElement(
-            null,
-            null,
-            [...this.classList.values]
+        const clone = new FakeNodeElement(null, [...this.classList.values]
         );
 
         clone.attributes = new Map(
@@ -2171,19 +2069,17 @@ class FakeNodeElement {
             ?.delete(listener);
     }
 
+    // Sube hasta el SVG, que atiende a todos sus elementos.
     dispatch(type, options = {}) {
         const event = {
+            target: this,
             key: options.key,
             preventDefault() {},
-            stopPropagation() {}
+            stopPropagation() { event.stopped = true; }
         };
 
-        for (
-            const listener
-            of this.listeners.get(type) ?? []
-        ) {
-            listener(event);
-        }
+        this.svg?.dispatch(type, event);
+        return event;
     }
 }
 

@@ -689,14 +689,14 @@ No se cambia el inicio guiado, la API pública ni se agrega un visor GUI.
 con y sin DAP. El contexto de cada callback conserva su espera y su retorno;
 una ventana abierta sin instrucciones activas se representa con ubicación nula.
 La espera de un diálogo conserva la llamada original. No se inventan figuras,
-aristas ni subgrafos: el modelo sintáctico y su Mermaid permanecen idénticos.
+aristas ni subgrafos: el modelo sintáctico permanece idéntico.
 
 El servicio y el frontend conservan esos estados en instantáneas, lotes y
 reproducción. La barra indica espera, entrada, retorno, reanudación o pausa DAP.
 La reproducción recorre historia, no ejecuta código ni abre ventanas. Si un
 filtro oculta el destino de un nuevo paso, se muestra el diagrama completo.
 El contorno de espera es discontinuo y sin pulso; los contornos de ejecución
-superan las prioridades de estilo de Mermaid y restauran el tema al limpiar.
+tienen prioridad sobre el tema y lo restauran al limpiar.
 
 `npm run test:gui:editor` ejecuta once regresiones: cinco de editor y seis de
 trazas/diagramador. Cubren generación real y procesos Node sin DAP, callbacks
