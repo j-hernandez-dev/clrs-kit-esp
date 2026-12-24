@@ -167,9 +167,17 @@ export function checkModuleBoundaries(graph, { rootPackages, frontendPackages })
                     report("core-platform", "El código dependiente de Node.js pertenece a un área del host.");
                 }
             } else {
-                const dependency = packageName(ref.specifier);
+                // Sólo esta solicitud de texto local admite un sufijo de Vite.
+                const workerSource = ref.specifier === "elkjs/lib/elk-worker.min.js?raw";
+                const dependency = workerSource ? "elkjs" : packageName(ref.specifier);
+                // Impedir que la entrada de Node o una importación ansiosa
+                // de ELK acaben en el núcleo o en el arranque del Webview.
+                const invalidElkImport = dependency === "elkjs" && (
+                    file !== "frontend/src/layout/ElkWorker.js" || ref.kind !== "dynamic-import" ||
+                    !(workerSource || ref.specifier === "elkjs/lib/elk-api.js")
+                );
                 if (browser && (
-                    !browserPackages.has(dependency) || dependency === "node-gtk" || dependency === "vscode"
+                    !browserPackages.has(dependency) || invalidElkImport || dependency === "node-gtk" || dependency === "vscode"
                 )) {
                     report("browser-platform", "Paquete no autorizado para el navegador.", true);
                 } else if (dependency === "vscode" &&

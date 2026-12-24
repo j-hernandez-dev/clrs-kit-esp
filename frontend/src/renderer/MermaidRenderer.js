@@ -1,233 +1,80 @@
 import mermaid from "mermaid";
-import svgPanZoom from "svg-pan-zoom";
-import {
-    setExportSource
-} from "./SvgExporter.js";
-import {
-    DiagramViewportController
-} from "../navigation/DiagramViewport.js";
-import {
-    styleDiagramSvg
-} from "./DiagramSvgStyler.js";
-import {
-    initializeMermaid
-} from "./MermaidInitializer.js";
+import { initializePanZoom } from "./DiagramPanZoom.js";
+import { generateMermaidDefinition } from "../builders/DiagramGenerator.js";
+import { captureExportSource, exportSvg } from "./SvgExporter.js";
+import { styleDiagramSvg } from "./DiagramSvgStyler.js";
+import { initializeMermaid } from "./MermaidInitializer.js";
+import { indexMermaidElements } from "./MermaidElements.js";
 import { parseDiagramSvgPreview } from "./DiagramSvgPreview.js";
-import { startDiagramRender } from "./DiagramRenderJob.js";
 
-export function startMermaidDiagramRender(options) {
-    return startDiagramRender(options, renderMermaid);
+export function createMermaidRenderer({ generate = generateMermaidDefinition, api = mermaid } = {}) {
+    return Object.freeze({ render: request => renderMermaid(request, generate, api) });
 }
 
-/**
- * Renderiza un diagrama Mermaid.
- */
-export async function renderMermaid({
-
-    container,
-
-    diagram,
-
-    themeConfig,
-
-    connectionStyle,
-
-    direction,
-    documentVersion,
-    isCurrent = () => true
-
-}) {
-
-    if (!container || !diagram) {
-
-        return null;
-
-    }
-
-    container.replaceChildren();
-
+async function renderMermaid({ scene, container, themeConfig, signal }, generate, api) {
+    const { direction, connectionStyle } = scene;
+    const diagram = generate({ scene, theme: themeConfig.theme });
     const id = `diagram-${crypto.randomUUID()}`;
+    container.replaceChildren();
+    container.classList.add("rendering");
+    const clearLoading = () => container.classList.remove("rendering");
+    signal.addEventListener("abort", clearLoading, { once: true });
 
+    let svgElement;
+    let viewport;
     try {
+        await container.ownerDocument?.fonts?.ready;
+        if (signal.aborted) { return null; }
+        await waitForTransition(signal);
+        if (signal.aborted) { return null; }
 
-        await startRender(container);
-        if (!isCurrent()) { return null; }
-
-        // Mermaid conserva su configuraciÃ³n en un singleton. Inicializar
-        // aquÃ­, inmediatamente antes de renderizar, evita que un cambio de
-        // tema deje subgrafos y conectores con la configuraciÃ³n anterior.
-        initializeMermaid(
-            themeConfig,
-            {
-                connectionStyle,
-                direction
-            }
-        );
-
-        const svgElement =
-            await renderSvg({
-
-                container,
-
-                id,
-
-                diagram,
-                isCurrent
-
-            });
-
-        if (!isCurrent()) { return null; }
-        if (!svgElement) {
-            finishRender(container);
-            return null;
-        }
-
-        styleDiagramSvg(
-            svgElement,
-            themeConfig
-        );
-
-        setExportSource({
-            diagram,
-            themeConfig,
-            connectionStyle,
-            direction,
-            documentVersion,
-            svgElement,
-            presentation:
-                readDiagramPresentation(
-                    svgElement
-                )
+        // Mermaid es un singleton: configurar justo antes de cada render.
+        initializeMermaid(themeConfig, { connectionStyle, direction });
+        const { svg } = await api.render(id, diagram);
+        if (signal.aborted) { return null; }
+        svgElement = parseDiagramSvgPreview(container.ownerDocument, svg, id);
+        if (!svgElement) { throw new Error("SVG de diagrama no válido."); }
+        container.replaceChildren(svgElement);
+        styleDiagramSvg(svgElement, themeConfig);
+        const snapshot = captureExportSource({
+            diagram, themeConfig, connectionStyle, direction, svgElement,
+            presentation: readDiagramPresentation(svgElement)
         });
-
-        const viewport = initializePanZoom(svgElement);
-
-        if (isCurrent()) { finishRender(container); }
+        const elements = indexMermaidElements(svgElement);
+        viewport = initializePanZoom(svgElement);
+        const owner = container.ownerDocument.defaultView;
+        const frame = owner.requestAnimationFrame(clearLoading);
+        const fit = setTimeout(() => viewport.fitReadable(), 50);
 
         return {
-            svgElement,
-            viewport
-        };
-
-    }
-
-    catch (error) {
-
-        console.error(
-
-            "Error rendering Mermaid diagram:",
-
-            error
-
-        );
-
-        finishRender(container);
-
-        return null;
-
-    }
-
-}
-
-
-/**
- * Inicia la animación de render.
- */
-async function startRender(container) {
-
-    container.classList.add("rendering");
-
-    const fonts =
-        container.ownerDocument
-            ?.fonts;
-
-    if (fonts?.ready) {
-        await fonts.ready;
-    }
-
-    await new Promise(resolve =>
-
-        setTimeout(resolve, 300)
-
-    );
-
-}
-
-/**
- * Genera el SVG Mermaid.
- */
-async function renderSvg({
-    container,
-    id,
-    diagram,
-    isCurrent
-}) {
-
-    const { svg } = await mermaid.render(id, diagram);
-    if (!isCurrent()) { return null; }
-    const svgElement = parseDiagramSvgPreview(container.ownerDocument, svg, id);
-    if (svgElement) { container.replaceChildren(svgElement); }
-    return svgElement;
-}
-
-
-/**
- * Inicializa svg-pan-zoom.
- */
-function initializePanZoom(svgElement) {
-
-    let viewport = null;
-
-    const panZoom = svgPanZoom(
-
-        svgElement,
-
-        {
-
-            zoomEnabled: true,
-
-            panEnabled: true,
-
-            controlIconsEnabled: false,
-
-            fit: true,
-
-            center: true,
-
-            mouseWheelZoomEnabled: true,
-
-            minZoom: 0.05,
-
-            maxZoom: 24,
-
-            onPan() {
-                viewport?.notify();
-            },
-
-            onZoom() {
-                viewport?.notify();
+            ...elements,
+            viewport,
+            exportSvg: () => exportSvg(snapshot, { mermaidApi: api, initialize: initializeMermaid }),
+            dispose() {
+                owner.cancelAnimationFrame(frame);
+                clearTimeout(fit);
+                viewport.dispose();
+                svgElement.remove();
             }
+        };
+    } catch (error) {
+        if (!signal.aborted) { clearLoading(); }
+        viewport?.dispose();
+        svgElement?.remove();
+        throw error;
+    }
+}
 
+function waitForTransition(signal) {
+    return new Promise(resolve => {
+        function finish() {
+            clearTimeout(timer);
+            signal.removeEventListener("abort", finish);
+            resolve();
         }
-
-    );
-
-    viewport =
-        new DiagramViewportController(
-            panZoom,
-            svgElement
-        );
-
-    setTimeout(() => {
-
-        if (!viewport.disposed) {
-            viewport.fitReadable();
-        }
-
-    }, 50);
-
-    return viewport;
-
+        const timer = setTimeout(finish, 300);
+        signal.addEventListener("abort", finish, { once: true });
+    });
 }
 
 function readDiagramPresentation(
@@ -269,32 +116,3 @@ function readDiagramPresentation(
     };
 
 }
-
-
-/**
- * Finaliza la animación de render.
- */
-function finishRender(container) {
-
-    const requestFrame =
-        container.ownerDocument
-            ?.defaultView
-            ?.requestAnimationFrame
-            ?.bind(
-                container.ownerDocument
-                    .defaultView
-            ) ??
-        (callback =>
-            setTimeout(callback, 0));
-
-    requestFrame(() => {
-
-        container.classList.remove("rendering");
-
-    });
-
-}
-
-export {
-    exportSvg
-} from "./SvgExporter.js";

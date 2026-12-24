@@ -1,11 +1,7 @@
 /**
- * Direcciones de flujo soportadas
- * por el generador de diagramas.
- *
- * Los valores corresponden a la
- * sintaxis utilizada por Mermaid.
+ * Direcciones de lectura del diagrama, compartidas por el modelo y la escena.
  */
-export const DIRECTIONS = {
+export const DIRECTIONS = Object.freeze({
 
     /**
      * Flujo vertical
@@ -19,7 +15,7 @@ export const DIRECTIONS = {
      */
     HORIZONTAL: "LR"
 
-};
+});
 
 
 /**

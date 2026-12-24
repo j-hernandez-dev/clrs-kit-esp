@@ -1,7 +1,4 @@
 import {
-    exportSvg as exportRenderedDiagram
-} from "../renderer/SvgExporter.js";
-import {
     requirePort
 } from "../../../src/api/shared/application.js";
 import { createVisualizationMessage, decodeVisualizationMessage, WebviewDirection, WebviewMode } from "../../../src/api/shared/webview.js";
@@ -23,9 +20,7 @@ export class WebviewBridge {
                 ? globalThis
                     .acquireVsCodeApi
                 : options.acquireVsCodeApi;
-        this.exportSvg =
-            options.exportSvg ??
-            exportRenderedDiagram;
+        this.exportSvg = options.exportSvg;
         this.logger =
             options.logger ?? console;
         this.vscodeApi = null;
@@ -243,9 +238,12 @@ export class WebviewBridge {
     async exportDiagram(ticket) {
         if (this.exportRequests.has(ticket.requestId)) { return { handled: false, type: "export-svg" }; }
         this.exportRequests.add(ticket.requestId);
+        const bindingId = this.bindingId;
         try {
-            const svg = await this.exportSvg({ expectedDocumentVersion: ticket.documentVersion });
-            const accepted = this.receivedSource && ticket.documentVersion === this.documentVersion && this.finishSvgExport(ticket, svg);
+            if (!this.exportSvg) { throw new Error("No hay un exportador de diagramas disponible."); }
+            const svg = await this.exportSvg({ expectedDocumentVersion: ticket.documentVersion, bindingId });
+            const accepted = this.receivedSource && bindingId === this.bindingId &&
+                ticket.documentVersion === this.documentVersion && this.finishSvgExport(ticket, svg);
             if (!accepted) { this.finishSvgExport(ticket, null); }
             return { handled: accepted, type: "export-svg", ...(accepted ? { svg } : {}) };
         } catch (error) {

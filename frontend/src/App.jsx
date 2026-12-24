@@ -359,6 +359,8 @@ export default function App({
             }}
         >
             <DiagramPreview
+                rendering={application.rendering}
+                bindingId={bridge.bindingId}
                 model={diagramState.model}
                 renderedDocumentVersion={renderedDocumentVersion}
                 activeLocation={selection}

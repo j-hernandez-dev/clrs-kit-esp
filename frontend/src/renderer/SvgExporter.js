@@ -1,51 +1,16 @@
-import mermaid from "mermaid";
-
-import {
-    initializeMermaid
-} from "./MermaidInitializer.js";
-
-let exportSource = null;
+import { portableFontFamily } from "./DiagramTypography.js";
 
 /**
- * Conserva la fuente lógica del diagrama. La exportación vuelve a
- * renderizarla con etiquetas SVG nativas para no incluir HTML.
+ * Captura independiente por vista, antes del zoom y de las capas interactivas.
+ * Guardamos texto y propiedades de presentación, nunca referencias al DOM.
  */
-export function setExportSource(source) {
-
-    exportSource =
-        source?.diagram
-            ? {
-                diagram: source.diagram,
-                themeConfig:
-                    source.themeConfig ?? null,
-                connectionStyle:
-                    source.connectionStyle ??
-                    null,
-                direction:
-                    source.direction ?? null,
-                documentVersion: source.documentVersion,
-                // La instantánea se toma antes de que svg-pan-zoom añada su
-                // viewport. Así conserva exactamente el layout que Mermaid
-                // calculó para el editor, sin exportar el paneo, el zoom ni
-                // las capas interactivas del diagramador.
-                previewSvg:
-                    capturePreviewSvg(
-                        source.svgElement
-                    ),
-                presentation: {
-                    fontFamily:
-                        source.presentation
-                            ?.fontFamily ?? null,
-                    fontSize:
-                        source.presentation
-                            ?.fontSize ?? null,
-                    fontWeight:
-                        source.presentation
-                            ?.fontWeight ?? null
-                }
-            }
-            : null;
-
+export function captureExportSource({ diagram, themeConfig, connectionStyle, direction,
+    svgElement, presentation }) {
+    return {
+        diagram, themeConfig, connectionStyle, direction,
+        previewSvg: capturePreviewSvg(svgElement),
+        presentation: { ...presentation }
+    };
 }
 
 /**
@@ -204,20 +169,7 @@ function readWrappedLineStarts(text) {
 /**
  * Genera un SVG autónomo, apto para visores de imágenes.
  */
-export async function exportSvg(options = {}) {
-
-    if (!exportSource || (Object.hasOwn(options, "expectedDocumentVersion") &&
-        exportSource.documentVersion !== options.expectedDocumentVersion)) {
-        throw new Error(
-            "No rendered diagram is available for SVG export."
-        );
-    }
-
-    const mermaidApi =
-        options.mermaidApi ?? mermaid;
-    const initialize =
-        options.initialize ??
-        initializeMermaid;
+export async function exportSvg(exportSource, { mermaidApi, initialize } = {}) {
     const {
         diagram,
         themeConfig,
@@ -494,7 +446,7 @@ function createExportLabelStyles(
         themeConfig?.theme ??
         themeConfig ?? {};
     const fontFamily =
-        normalizeFontFamily(
+        portableFontFamily(
             presentation?.fontFamily
         );
     const edgeText = safeColor(
@@ -657,26 +609,6 @@ function normalizeFontWeight(value) {
         weight <= 900
         ? weight
         : 400;
-
-}
-
-function normalizeFontFamily(value) {
-
-    const family = String(value ?? "")
-        .replace(/[{};<>]/g, "")
-        .trim();
-    const portableFallback =
-        'Consolas,"Courier New",monospace';
-
-    // La fuente calculada dentro del Webview puede existir únicamente en
-    // Chromium o en la configuración del editor. Un visor SVG externo no
-    // necesariamente la conoce y algunos sustituyen una familia ausente por
-    // una tipografía decorativa ilegible. Conservamos la preferencia del
-    // editor, pero siempre serializamos alternativas monoespaciadas comunes
-    // y, finalmente, la familia genérica estándar.
-    return family
-        ? `${family},${portableFallback}`
-        : portableFallback;
 
 }
 

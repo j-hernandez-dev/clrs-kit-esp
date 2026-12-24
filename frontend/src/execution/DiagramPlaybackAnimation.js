@@ -1,5 +1,3 @@
-import { findEdgeElement, findNodeElement } from "../interaction/DiagramDomInteraction.js";
-
 export const DIAGRAM_PLAYBACK_DURATIONS = Object.freeze({
     900: 650,
     500: 450,
@@ -13,7 +11,8 @@ export function getDiagramPlaybackDuration(speed) {
 }
 
 /** Animaciones de presentación: nunca bloquean ni reprograman la traza. */
-export function createDiagramPlaybackAnimation(svgElement) {
+export function createDiagramPlaybackAnimation(view) {
+    const svgElement = view?.svgElement;
     const pending = new Set();
     const reducedMotion = () => svgElement?.ownerDocument?.defaultView
         ?.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -31,7 +30,7 @@ export function createDiagramPlaybackAnimation(svgElement) {
             // pertenecientes a un prefijo que ya no es el activo.
             for (const cancel of [...pending]) { cancel(); }
             if (reducedMotion()) { return; }
-            const paths = edges.map(edge => findEdgeElement(svgElement, edge.identity?.modelId));
+            const paths = edges.map(edge => view?.findEdge(edge.identity?.modelId));
             if (paths.some(path => !path?.animate || !path?.getTotalLength)) { return; }
             if (paths.length > 0) {
                 const lengths = paths.map(path => path.getTotalLength());
@@ -68,18 +67,18 @@ export function createDiagramPlaybackAnimation(svgElement) {
             }
 
             // Los saltos entre ámbitos pertenecen a la secuencia visual pero
-            // deliberadamente no inventan una flecha Mermaid. Aun sin aristas,
+            // deliberadamente no inventan una flecha entre ámbitos. Aun sin aristas,
             // el destino recibe el mismo destello inequívoco de llegada.
-            const target = findNodeElement(svgElement, targetId);
-            const view = svgElement.ownerDocument?.defaultView;
-            const color = view?.getComputedStyle?.(svgElement)
+            const target = view?.findNode(targetId);
+            const window = svgElement?.ownerDocument?.defaultView;
+            const color = window?.getComputedStyle?.(svgElement)
                 .getPropertyValue("--vscode-testing-iconPassed").trim() || "#73c991";
             const arrivals = [];
             for (const shape of target?.querySelectorAll?.(
                 ":scope > :is(rect, polygon, path, circle, ellipse), :scope > g:not(.label) > :is(rect, polygon, path, circle, ellipse)"
             ) ?? []) {
                 if (!shape.animate) { continue; }
-                const filter = view?.getComputedStyle?.(shape).filter || "none";
+                const filter = window?.getComputedStyle?.(shape).filter || "none";
                 arrivals.push(track(shape.animate([
                     { filter }, { filter: `drop-shadow(0 0 10px ${color})`, offset: 0.3 }, { filter }
                 ], { duration: DIAGRAM_PLAYBACK_ARRIVAL_MS, easing: "ease-out" })));

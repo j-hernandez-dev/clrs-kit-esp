@@ -1,5 +1,8 @@
 # Diagramas de flujo
 
+Para la migración de Mermaid a ELK.js y SVG nativo, consulta la
+[auditoría y matriz de equivalencia funcional](diagram-renderer-equivalence.md).
+
 Las llamadas GUI conservan las figuras derivadas de la sintaxis. La traza
 transporta espera, reanudación y contexto de callbacks; la reproducción señala
 los nodos existentes sin añadir figuras o flechas ajenas al programa.
@@ -8,7 +11,7 @@ y se verifica en el [corpus GUI](../gui/acceptance.md).
 
 ## Diagramas de flujo
 
-El Extension Host construye el modelo estructural. El Webview recibe el modelo de una revisión, lo serializa para Mermaid y monta el SVG. No recibe el texto fuente ni vuelve a ejecutar el parser.
+El Extension Host construye el modelo estructural. El Webview selecciona el alcance visible y lo proyecta en una escena gráfica independiente del motor. El adaptador de Mermaid, activo en la extensión, traduce esa escena a su notación y monta el SVG. El adaptador nativo dibuja la misma escena con la distribución de ELK.js y sólo se incluye en la compilación de comparación. El Webview no recibe el texto fuente ni vuelve a ejecutar el parser.
 
 `DiagramDocumentSession` enlaza cada panel con la URI, el `TextDocument` y, cuando corresponde, el alcance seleccionado que originó el diagrama. El enlace no depende de que el `TextEditor` original siga siendo la instancia visible: al mover el archivo o el Webview entre grupos o ventanas, la sesión adopta el editor visible del mismo documento. El panel conserva su contexto al ocultarse, responde a cada nueva señal `webview-ready` y se reutiliza al volver a ejecutar el comando sobre el mismo documento y alcance.
 
@@ -30,7 +33,13 @@ El Extension Host construye el modelo estructural. El Webview recibe el modelo d
 | Errores de edición | `DiagramEditingError` |
 | Corpus de regresión | `test/diagram.editing.corpus.test.js`, `test/fixtures/diagram-editing-corpus.v1.json` |
 | Estado | `DiagramModelStore` |
-| Renderizado | `DiagramRenderJob`, `MermaidRenderer`, `frontend/src/builders/` |
+| Escena gráfica | [Contrato de escena](diagram-renderer-equivalence.md#8-bloque-4--escena-gráfica-independiente-del-motor): grupos, figuras, flechas, etiquetas e identidades antes de medir o distribuir |
+| Medición de etiquetas | [Contrato tipográfico](diagram-renderer-equivalence.md#9-bloque-5--medición-tipográfica-y-dimensionamiento-de-etiquetas): dimensiones por ID, líneas y posición de la línea base, bajo demanda |
+| Geometría de figuras | [Contrato geométrico](diagram-renderer-equivalence.md#10-bloque-6--geometría-y-dimensionamiento-de-figuras): tamaño, contorno, caja de texto y separadores en coordenadas locales de cada nodo |
+| Puertos | [Anclajes de las conexiones](diagram-renderer-equivalence.md#11-bloque-7--puertos-y-puntos-de-conexión): origen y destino de cada flecha sobre los contornos de las figuras, en vertical y horizontal |
+| Distribución | [Adaptador ELK.js](diagram-renderer-equivalence.md#12-bloque-8--distribución-con-elkjs): coordenadas y rutas bajo demanda en un [Web Worker cancelable](diagram-renderer-equivalence.md#13-bloque-9--distribución-en-web-worker). [Secuencias y condicionales](diagram-renderer-equivalence.md#14-bloque-10--flujos-lineales-y-condicionales) con ejes y carriles por rama; [ciclos y conexiones de retorno](diagram-renderer-equivalence.md#15-bloque-11--ciclos-y-conexiones-de-retorno) con regreso lateral por nivel. La vista y la exportación aún usan Mermaid. |
+| Funciones y subprocesos | [Composición de ámbitos](diagram-renderer-equivalence.md#16-bloque-12--funciones-y-subprocesos): marcos independientes, títulos y firmas, agrupación en filas o columnas y geometría estable al aislar una función |
+| Renderizado | [Sesión y contrato de renderizado](diagram-renderer-equivalence.md#7-bloque-3--frontera-de-renderizado-implantada), adaptador `MermaidRenderer` e índice `MermaidElements`. [Renderizador SVG nativo](diagram-renderer-equivalence.md#17-bloque-13--renderizador-svg-nativo): `NativeSvgRenderer` y `NativeSvgDrawing`, sólo con el modo de compilación `diagram-native` |
 | Navegación | `DiagramViewport`, `DiagramNavigation`, `DiagramMinimap` |
 | Sincronización | `Bridge`, `DiagramLocations`, `DiagramDomInteraction` |
 | Trazas | Reductor de mensajes en `ExecutionTraceState`; secuencia visual pura en `src/diagram/execution/` |

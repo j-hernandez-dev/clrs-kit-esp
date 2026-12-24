@@ -44,9 +44,9 @@ A partir de la versión 3.0.0, el videojuego BROKER.95 ya no forma parte de CLRS
    * la fila con la clave `j-hernandez-dev.clrs-kit-esp`, que guarda la partida, la configuración y la conversación con CIPHER (`broker95.gameState`, `broker95.settings`, `broker95.conversation` y sus copias `.corrupt`);
    * las filas cuya clave comienza con `secret://{"extensionId":"j-hernandez-dev.clrs-kit-esp"` y contiene `broker95.llm.credentials`, que guardan cifradas las claves de API.
 
-## **Licencia (GPL versión 2.0)**
+## **Licencia (GPL versión 3.0)**
 
-Este proyecto es de código abierto y se distribuye bajo los términos de la licencia GPLv2. Puede ser modificado y distribuido libremente, siempre que se conserve el software resultante bajo la misma licencia. El código generado en JavaScript se distribuirá bajo su licencia correspondiente.
+CLRS Kit Español es de código abierto y se distribuye bajo la [Licencia Pública General de GNU, versión 3](LICENSE) (`GPL-3.0-only`). El código JavaScript generado se distribuye bajo la licencia que le corresponda.
 
 ## **Recomendado**
 

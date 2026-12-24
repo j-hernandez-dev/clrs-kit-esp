@@ -137,7 +137,7 @@ export function createWebviewContentSecurityPolicy(
         "object-src 'none'",
         "frame-src 'none'",
         "child-src 'none'",
-        "worker-src 'none'",
+        diagram ? "worker-src blob:" : "worker-src 'none'",
         "media-src 'none'",
         "manifest-src 'none'",
         "form-action 'none'",

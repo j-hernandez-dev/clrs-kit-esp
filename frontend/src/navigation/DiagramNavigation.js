@@ -53,6 +53,9 @@ export function focusDiagram(
     }
 
     if (scopeId === "__main__") {
+        // Al introducir la primera función desaparece el flujo simple.
+        // No proyectar un diagrama vacío mientras se actualiza el selector.
+        if (!diagram.nodes?.length) { return diagram; }
         const focused = {
             ...diagram,
             subgraphs: []

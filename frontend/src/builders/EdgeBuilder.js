@@ -61,13 +61,9 @@ export function buildEdge(edge) {
         edge.type ??
         EDGE_TYPES.NORMAL;
 
-    const identifiedConnector =
-
-        edge.identity?.modelId
-            ? `${normalizeId(
-                edge.identity.modelId
-            )}@${connector}`
-            : connector;
+    const identifiedConnector = edge.id
+        ? `${normalizeId(edge.id)}@${connector}`
+        : connector;
 
 
     //--------------------------------------------------
@@ -89,7 +85,7 @@ export function buildEdge(edge) {
 
     const label =
 
-        edge.label?.trim();
+        edge.label?.text.trim();
 
 
     //--------------------------------------------------

@@ -9,12 +9,14 @@ const webview = Object.freeze({
     cspSource: "vscode-webview://security-test"
 });
 
-test("los otros visores conservan imágenes locales generadas sin abrir red externa", () => {
+test("sólo el diagrama permite workers blob sin ampliar permisos de scripts ni de conexión", () => {
     const policy =
         createWebviewContentSecurityPolicy(
             webview
         );
 
+    assert.match(policy, /worker-src blob:;/u);
+    assert.match(policy, /script-src vscode-webview:\/\/security-test;/u);
     assert.match(
         policy,
         /img-src vscode-webview:\/\/security-test data: blob:/u
@@ -31,6 +33,7 @@ test("los otros visores conservan imágenes locales generadas sin abrir red exte
 
 test("el informe no admite conexión ni imágenes de URL de datos", () => {
     const policy = createWebviewContentSecurityPolicy(webview, { mode: "complexity-report" });
+    assert.match(policy, /worker-src 'none';/u);
     assert.match(policy, /connect-src 'none'/u);
     assert.doesNotMatch(policy, /(?:image|img)-src [^;]*(?:data:|blob:)/u);
     assert.throws(() => createWebviewContentSecurityPolicy(webview, { mode: "otro" }), /Modo de webview/u);

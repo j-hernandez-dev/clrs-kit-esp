@@ -2,7 +2,10 @@
 
 ## Licencia y contribución
 
-El proyecto se distribuye bajo **GPL-2.0-only**. Las modificaciones y redistribuciones deben conservar las obligaciones de esa licencia y la atribución correspondiente.
+CLRS Kit Español se distribuye bajo la [Licencia Pública General de GNU, versión 3](../../LICENSE)
+([`GPL-3.0-only`](https://spdx.org/licenses/GPL-3.0-only.html)). Al modificar o redistribuir el
+proyecto, respeta sus términos y conserva los avisos de autoría y licencia. Las dependencias
+de terceros mantienen sus propias licencias.
 
 Antes de proponer o publicar un cambio:
 

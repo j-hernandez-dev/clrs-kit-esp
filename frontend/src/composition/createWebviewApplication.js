@@ -1,3 +1,4 @@
+import { createDiagramRenderSession } from "../renderer/DiagramRenderJob.js";
 import {
     GenerateDiagramUseCase
 } from "../../../src/api/shared/visualization.js";
@@ -43,11 +44,14 @@ export function createWebviewApplication(
             generateDiagramUseCase,
             defaultDiagramFactory
         });
+    // El visor de producción inyecta el motor. El modelo también se usa sin DOM.
+    const rendering = options.renderer ? createDiagramRenderSession(options.renderer, options.layoutEngine) : null;
     const bridge =
         options.bridge ??
-        new WebviewBridge(
-            options.bridgeOptions
-        );
+        new WebviewBridge({
+            exportSvg: rendering?.exportSvg,
+            ...options.bridgeOptions
+        });
 
     requirePort(
         store,
@@ -82,12 +86,14 @@ export function createWebviewApplication(
         generateDiagramUseCase,
         store,
         bridge,
+        rendering,
         dispose() {
             if (disposed) {
                 return;
             }
 
             disposed = true;
+            rendering?.dispose();
             bridge.disconnect();
         }
     });

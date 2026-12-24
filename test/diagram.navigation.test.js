@@ -109,6 +109,14 @@ test("aísla un flujo sin modificar el modelo completo", () => {
     assert.equal(diagram.subgraphs.length, 2);
 });
 
+test("si desaparece el flujo elegido se vuelve al completo, también desde el principal simple", () => {
+    const grouped = { ...diagram, nodes: [], edges: [] };
+    assert.equal(focusDiagram(grouped, "__main__"), grouped);
+    const simple = { ...diagram, subgraphs: [] };
+    assert.equal(focusDiagram(simple, "function_ORDENA"), simple);
+    assert.equal(focusDiagram(simple, "top_level"), simple);
+});
+
 test("busca nodos sin distinguir mayúsculas ni diacríticos y recorre circularmente", () => {
     assert.deepEqual(
         searchDiagramNodes(

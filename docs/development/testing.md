@@ -31,7 +31,7 @@ El repositorio contiene pruebas `*.test.js`, fixtures CLRS y corpus JSON version
 | `npm run test:trust` | Política de capacidades, cambios de confianza y confirmación de escrituras. |
 | `npm run pretest:unit` | Núcleo del lenguaje, snapshots, aislamiento de procesos, lock portable y bootstrap GUI. |
 | `npm run test:unit` | Suite Node principal. |
-| `npm run test:webview:chromium -- "<ruta absoluta a Edge o Chromium>"` | Ensayo opt-in con perfil temporal: renderizado real del diagrama, texto no confiable y validación del SVG exportado. |
+| `npm run test:webview:chromium -- "<ruta absoluta a Edge o Chromium>"` | Ensayo optativo con perfil temporal: worker real de ELK bajo la CSP del diagrama, sustitución de revisión, ciclos anidados, cambio de diagrama completo a función aislada, cierre, renderizado, texto no confiable y validación del SVG exportado. Repite figuras, flechas, interacción y exportación con el motor SVG nativo en seis configuraciones. |
 | `npm run test:gui:export` | Exportación GUI portable de cinco archivos, lock, staging, respaldo y publicación transaccional. |
 | `npm run test:gui:packable` | Región canónica de carga GUI, recorrido Node normal intacto, loader obligatorio en la variante `pkg` y validaciones estructurales. |
 | `npm run test:gui:prepare-packable` | Generador CJS, nombres dinámicos, plataformas, regeneración y preservación del JavaScript fuente. |
@@ -54,7 +54,8 @@ El repositorio contiene pruebas `*.test.js`, fixtures CLRS y corpus JSON version
 | `npm run test:complexity:generalization` | Corpus de variantes reservado y pruebas diferenciales con programas aleatorios: lo que el analizador acierta en el catálogo debe sostenerse en código escrito de otra forma. |
 | `npm run report:complexity-variants` | Tablero de las variantes frente a sus originales; con `-- --write-baseline` regenera su línea base. |
 | `npm run report:complexity-differential` | Ejecuta programas aleatorios con ciclos y con recursión (`-- --count 1000 --seed 1 --family ciclos\|recursion\|todas`) y muestra cada contradicción con su programa. |
-| `npm run test:diagram:corpus` | Edición, contrato y reutilización de la proyección, y recorridos A–Q a través del modelo serializado. |
+| `npm run test:diagram:corpus` | Edición, proyección, recorridos A–Q, corpus de rendimiento, escena, tipografía, figuras, puertos y contrato de renderizado. Incluye distribución con ELK.js real en proceso, alineación y rutas de secuencias, condicionales y ciclos en seis configuraciones, composición de funciones y subprocesos, aislamiento de ámbitos, dibujo SVG nativo y pruebas del worker con transporte controlado: cancelación, errores, tiempo límite y liberación. Instalar antes con `npm --prefix frontend ci`; no abre el navegador. |
+| `npm run bench:diagram` | [Medición optativa del diagramador](../visualization/diagram-performance.md). Sólo Host por defecto; con `-- --browser <ruta-absoluta>` también mide el render en Chromium tras compilar el frontend. `--engine native` mide el motor SVG nativo y `--dist` indica su compilación. |
 | `npm run test:extension` | Extension Host real mediante `vscode-test`. |
 | `npm run test:extension:trust` | Extension Host con Workspace Trust habilitado y perfil restringido desechable. Requiere ejecutar `npm run build` si los bundles aún no existen. |
 | `npm run test:all` | Arquitectura, lint, suites Node, corpus, build y Extension Host. |

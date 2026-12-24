@@ -1,12 +1,48 @@
 import mermaid from "mermaid";
+import { LABEL_WRAP_WIDTH } from "../scene/DiagramLabelMetrics.js";
+import { FIGURE_PADDING } from "../scene/DiagramFigureGeometry.js";
 
 import {
     buildMermaidThemeVariables
 } from "../themes/MermaidThemeVariables.js";
 import {
     DEFAULT_CONNECTION_STYLE,
-    getMermaidCurve
+    CONNECTION_STYLES
 } from "../config/ConnectionStyles.js";
+
+const MERMAID_CURVES = Object.freeze({
+    [CONNECTION_STYLES.CURVED]: "basis",
+    [CONNECTION_STYLES.STRAIGHT]: "linear"
+});
+
+export function getMermaidCurve(
+    connectionStyle =
+        DEFAULT_CONNECTION_STYLE,
+    direction = "TB"
+) {
+    if (
+        connectionStyle ===
+        CONNECTION_STYLES.ORTHOGONAL
+    ) {
+        // d3-shape orienta el marcador según el último tramo. En un flujo
+        // vertical stepAfter garantiza una llegada vertical; en uno
+        // horizontal stepBefore garantiza una llegada horizontal.
+        return direction === "LR"
+            ? "stepBefore"
+            : "stepAfter";
+    }
+
+    const curve =
+        MERMAID_CURVES[connectionStyle];
+
+    if (!curve) {
+        throw new RangeError(
+            `Unknown diagram connection style: ${connectionStyle}`
+        );
+    }
+
+    return curve;
+}
 
 export const FLOWCHART_CONFIG = Object.freeze({
 
@@ -17,12 +53,12 @@ export const FLOWCHART_CONFIG = Object.freeze({
     // El valor predeterminado de Mermaid (200 px) fuerza el ajuste
     // antes de calcular la geometría y puede dejar etiquetas largas
     // fuera de símbolos inclinados.
-    wrappingWidth: 640,
+    wrappingWidth: LABEL_WRAP_WIDTH,
 
     // Mantiene compactas las figuras de una sola línea. Mermaid conserva
     // este valor dentro de su cálculo de geometría, por lo que también
     // recoloca correctamente etiquetas, rombos y puntos de conexión.
-    padding: 8
+    padding: FIGURE_PADDING
 
 });
 

@@ -7,7 +7,7 @@ import {
     createStandaloneSvg,
     exportSvg,
     normalizeSvgTextEntities,
-    setExportSource
+    captureExportSource
 } from "../frontend/src/renderer/SvgExporter.js";
 import {
     createVSCodeTheme
@@ -19,7 +19,7 @@ import {
 test("la exportación vuelve a renderizar etiquetas SVG nativas", async () => {
     const initializations = [];
 
-    setExportSource({
+    const source = captureExportSource({
         diagram:
             "flowchart TB\n_A[\"n - 1\"]",
         themeConfig: {
@@ -37,7 +37,7 @@ test("la exportación vuelve a renderizar etiquetas SVG nativas", async () => {
             CONNECTION_STYLES.STRAIGHT
     });
 
-    const svg = await exportSvg({
+    const svg = await exportSvg(source, {
         initialize(
             themeConfig,
             options
@@ -135,7 +135,7 @@ test("normaliza entidades XML sin alterar ampersands legítimos", () => {
 test("conserva la geometría del editor y convierte sus etiquetas a SVG", async () => {
     let renders = 0;
 
-    setExportSource({
+    const source = captureExportSource({
         diagram: "flowchart TB\n_A([\"Inicio\"])",
         themeConfig: {
             type: "custom",
@@ -170,7 +170,7 @@ test("conserva la geometría del editor y convierte sus etiquetas a SVG", async 
         }
     });
 
-    const svg = await exportSvg({
+    const svg = await exportSvg(source, {
         mermaidApi: {
             async render() {
                 renders += 1;

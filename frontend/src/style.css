@@ -186,6 +186,7 @@ body {
  * alcanzan también al SVG provisional donde Mermaid mide cada etiqueta: si
  * midiera con otra fuente u otros márgenes, las figuras no se ajustarían.
  */
+.diagram-canvas,
 svg[id^="diagram-"] {
     font:
         var(--ui-code-font-weight) var(--ui-code-font-size)/1.5

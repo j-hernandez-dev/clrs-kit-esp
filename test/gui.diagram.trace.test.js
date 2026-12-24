@@ -112,8 +112,9 @@ function svgFor(diagram) {
             classList: { add: (...values) => values.forEach(value => classes.add(value)),
                 remove: (...values) => values.forEach(value => classes.delete(value)), contains: value => classes.has(value) } };
     });
-    return { elements, querySelectorAll: selector => selector === ".node" ? elements : elements.filter(element =>
+    const svgElement = { elements, querySelectorAll: selector => selector === ".node" ? elements : elements.filter(element =>
         selector.split(",").some(name => element.classList.contains(name.trim().slice(1)))) };
+    return { svgElement, findNode: id => elements.find(element => element.id === id), findEdge: () => null };
 }
 
 test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y reproducción sin figuras nuevas", { timeout: 15000 }, async t => {
@@ -169,9 +170,10 @@ test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y re
     const mainEntry = trace.steps.find(step => step.flow?.kind === "enter" && step.flow.functionName === "Principal");
     assert.equal(findDiagramExecutionNode(model, mainEntry).type, "start", "La entrada sigue señalando la declaración");
     assert.equal(trace.debug, null);
-    const svgElement = svgFor(model);
+    const view = svgFor(model);
+    const { svgElement } = view;
     for (let activeIndex = 0; activeIndex < playback.steps.length; activeIndex++) {
-        highlightDiagramExecution({ svgElement, diagram: model, steps: playback.steps,
+        highlightDiagramExecution({ view, diagram: model, steps: playback.steps,
             resolvedNodes: resolved, activeIndex, status: playback.status });
     }
     assert.ok(svgElement.elements.find(element => element.id === mainCall.id).classList.contains("clrs-diagram-execution-visited"));
@@ -187,7 +189,7 @@ test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y re
         model,
         trace.steps.slice(0, waitIndex + 1)
     );
-    const active = highlightDiagramExecution({ svgElement, diagram: model,
+    const active = highlightDiagramExecution({ view, diagram: model,
         steps: waiting.trace.steps, resolvedNodes: waiting.nodes,
         activeIndex: waiting.trace.steps.length - 1, status: "running",
         presentationState: waiting.trace.presentationState });
@@ -198,7 +200,7 @@ test("GUI diagramador: ejecución sin DAP conserva espera, entrada, retorno y re
         model,
         trace.steps.slice(0, idleIndex + 1)
     );
-    assert.equal(highlightDiagramExecution({ svgElement, diagram: model,
+    assert.equal(highlightDiagramExecution({ view, diagram: model,
         steps: idle.trace.steps, resolvedNodes: idle.nodes,
         activeIndex: idle.trace.steps.length - 1,
         presentationState: idle.trace.presentationState }), null);
@@ -277,8 +279,9 @@ test("diagramador: Inicio y Fin global pertenecen a la secuencia normalizada", (
     assert.ok(projection.visited.some(edge =>
         edge.source === entry.id
     ));
-    const svgElement = svgFor(model);
-    highlightDiagramExecution({ svgElement, diagram: model,
+    const view = svgFor(model);
+    const { svgElement } = view;
+    highlightDiagramExecution({ view, diagram: model,
         steps: complete.trace.steps, resolvedNodes: complete.nodes,
         activeIndex: complete.trace.steps.length - 1, status: "correct" });
     assert.ok(svgElement.elements.find(element => element.id === entry.id)
@@ -785,9 +788,10 @@ test("diagramador: la terminal de cada función ocupa un paso y conserva estado 
         edge.source === nodes[4].id && edge.target === nodes[5].id
     ));
 
-    const svgElement = svgFor(model);
+    const view = svgFor(model);
+    const { svgElement } = view;
     highlightDiagramExecution({
-        svgElement,
+        view,
         diagram: model,
         steps: playbackTrace.steps,
         resolvedNodes: nodes,
@@ -2544,7 +2548,8 @@ test("GUI diagramador: transporte incremental, snapshots, límites y datos míni
 
 test("GUI diagramador: resaltado vence prioridades inline de Mermaid y restaura el tema al limpiar", () => {
     const model = build(parseSource('Principal()\n    Ventana("v", "Ejemplo")').ast);
-    const svgElement = svgFor(model);
+    const view = svgFor(model);
+    const { svgElement } = view;
     const location = { startLine: 2, startColumn: 5 };
     const node = findDiagramNodeAtLocation(model, location);
     const element = svgElement.elements.find(candidate => candidate.id === node.id);
@@ -2556,14 +2561,14 @@ test("GUI diagramador: resaltado vence prioridades inline de Mermaid y restaura 
     } };
     element.querySelectorAll = () => [shape];
     const steps = [{ location, flow: { kind: "wait", contextId: 1 } }];
-    highlightDiagramExecution({ svgElement, diagram: model, steps, activeIndex: 0, status: "running" });
+    highlightDiagramExecution({ view, diagram: model, steps, activeIndex: 0, status: "running" });
     assert.deepEqual(properties.get("stroke"), ["var(--clrs-execution-stroke)", "important"]);
     assert.deepEqual(properties.get("stroke-width"), ["var(--clrs-execution-stroke-width)", "important"]);
     assert.ok(element.classList.contains("clrs-diagram-execution-waiting"));
-    highlightDiagramExecution({ svgElement, diagram: model, steps, activeIndex: 0, status: "error" });
+    highlightDiagramExecution({ view, diagram: model, steps, activeIndex: 0, status: "error" });
     assert.ok(element.classList.contains("clrs-diagram-execution-error"));
     assert.ok(!element.classList.contains("clrs-diagram-execution-waiting"));
-    highlightDiagramExecution({ svgElement, diagram: model });
+    highlightDiagramExecution({ view, diagram: model });
     assert.deepEqual(properties.get("stroke"), ["#454545", "important"]);
     assert.deepEqual(properties.get("stroke-width"), ["2px", "important"]);
 });

@@ -27,7 +27,6 @@ import {
     createDocumentColorResolver,
     getColorAppearance
 } from "../themes/presets/VSCodeTheme.js";
-import { startMermaidDiagramRender } from "../renderer/MermaidRenderer.js";
 import {
     DEFAULT_DIRECTION
 } from "../config/Directions.js";
@@ -36,7 +35,6 @@ import {
 } from "../config/ConnectionStyles.js";
 import {
     bindDiagramInteractions,
-    findNodeElement,
     highlightDiagramDiagnostics,
     highlightDiagramCoverage,
     highlightDiagramEntitySelection,
@@ -71,8 +69,11 @@ import {
 import { useHeightVariable } from "../hooks/useHeightVariable.js";
 import { createDiagramPlaybackAnimation, getDiagramPlaybackDuration } from "../execution/DiagramPlaybackAnimation.js";
 import { moveDiagramPlaybackIndex } from "../execution/DiagramPlaybackNavigation.js";
+import { observeDiagramAppearance } from "../renderer/DiagramTypography.js";
 
 export default function DiagramPreview({
+    rendering,
+    bindingId,
     model,
     renderedDocumentVersion,
     activeLocation = null,
@@ -108,8 +109,7 @@ export default function DiagramPreview({
         useRef(null);
     const interactionRef = useRef(null);
     const minimapBindingRef = useRef(null);
-    const viewportRef = useRef(null);
-    const svgElementRef = useRef(null);
+    const viewRef = useRef(null);
     const activeLocationRef =
         useRef(activeLocation);
     const selectedEntityIdRef =
@@ -391,52 +391,16 @@ export default function DiagramPreview({
     ]);
 
     useEffect(() => {
-        if (
-            themeName !== DEFAULT_THEME_ID ||
-            !ownerDocument
-        ) {
-            return undefined;
-        }
-
-        const MutationObserverClass =
-            ownerDocument.defaultView
-                ?.MutationObserver;
-
-        if (!MutationObserverClass) {
-            return undefined;
-        }
-
-        const observer =
-            new MutationObserverClass(
-                () => setThemeRevision(
-                    revision => revision + 1
-                )
-            );
-        const observation = {
-            attributes: true,
-            attributeFilter: [
-                "class",
-                "style"
-            ]
-        };
-
-        observer.observe(
-            ownerDocument.documentElement,
-            observation
+        if (!containerRef.current) { return undefined; }
+        return observeDiagramAppearance(
+            containerRef.current,
+            themeName === DEFAULT_THEME_ID,
+            () => setThemeRevision(revision => revision + 1)
         );
-
-        if (ownerDocument.body) {
-            observer.observe(
-                ownerDocument.body,
-                observation
-            );
-        }
-
-        return () => observer.disconnect();
     }, [themeName, ownerDocument]);
 
     useEffect(() => {
-        viewportRef.current
+        viewRef.current?.viewport
             ?.setLeftInset(canvasLeftInset);
     }, [canvasLeftInset]);
 
@@ -465,31 +429,33 @@ export default function DiagramPreview({
             return undefined;
         }
 
-        const render = startMermaidDiagramRender({
+        const render = rendering.start({
+            bindingId,
             container: containerRef.current,
             model: focusedModel,
             themeConfig,
             connectionStyle,
             direction,
             documentVersion: renderedDocumentVersion,
-            onRendered({ svgElement, viewport }) {
-                svgElementRef.current = svgElement;
-                viewportRef.current = viewport;
-                viewport?.setLeftInset(canvasLeftInsetRef.current);
+            onRendered(view) {
+                viewRef.current = view;
+                view.viewport.setLeftInset(canvasLeftInsetRef.current);
                 interactionRef.current = bindDiagramInteractions({
-                    svgElement,
+                    view,
                     diagram: focusedModel,
                     onNodeSelect,
                     onEntitySelect
                 });
-                highlightDiagramLocation({ svgElement, diagram: focusedModel, location: activeLocationRef.current });
-                highlightDiagramSearch({ svgElement, ...searchStateRef.current });
-                highlightDiagramEntitySelection({ svgElement, diagram: focusedModel, identityId: selectedEntityIdRef.current });
-                highlightDiagramDiagnostics({ svgElement, diagram: focusedModel, diagnostics: diagnosticsRef.current });
-                highlightDiagramCoverage({ svgElement, diagram: focusedModel, coverage: testCoverageRef.current });
+                highlightDiagramLocation({ view, diagram: focusedModel, location: activeLocationRef.current });
+                highlightDiagramSearch({ view, ...searchStateRef.current });
+                highlightDiagramEntitySelection({ view, diagram: focusedModel, identityId: selectedEntityIdRef.current });
+                highlightDiagramDiagnostics({ view, diagram: focusedModel, diagnostics: diagnosticsRef.current });
+                highlightDiagramCoverage({ view, diagram: focusedModel, coverage: testCoverageRef.current });
                 setRenderRevision(revision => revision + 1);
             }
         });
+
+        void render.ready.catch(error => console.error("No se pudo dibujar el diagrama.", error));
 
         return () => {
             playbackAnimationRef.current?.cancel();
@@ -500,10 +466,11 @@ export default function DiagramPreview({
                 ?.dispose?.();
             minimapBindingRef.current = null;
             render.dispose();
-            viewportRef.current = null;
-            svgElementRef.current = null;
+            viewRef.current = null;
         };
     }, [
+        rendering,
+        bindingId,
         themeConfig,
         focusedModel,
         onNodeSelect,
@@ -514,15 +481,14 @@ export default function DiagramPreview({
     ]);
 
     useEffect(() => {
-        const svgElement =
-            svgElementRef.current;
+        const view = viewRef.current;
 
-        if (!svgElement) {
+        if (!view) {
             return;
         }
 
         highlightDiagramDiagnostics({
-            svgElement,
+            view,
             diagram: focusedModel,
             diagnostics
         });
@@ -533,15 +499,14 @@ export default function DiagramPreview({
     ]);
 
     useEffect(() => {
-        const svgElement =
-            svgElementRef.current;
+        const view = viewRef.current;
 
-        if (!svgElement) {
+        if (!view) {
             return;
         }
 
         highlightDiagramCoverage({
-            svgElement,
+            view,
             diagram: focusedModel,
             coverage: testCoverage
         });
@@ -552,15 +517,14 @@ export default function DiagramPreview({
     ]);
 
     useEffect(() => {
-        const svgElement =
-            svgElementRef.current;
+        const view = viewRef.current;
 
-        if (!svgElement) {
+        if (!view) {
             return;
         }
 
         highlightDiagramEntitySelection({
-            svgElement,
+            view,
             diagram: focusedModel,
             identityId: selectedEntityId
         });
@@ -571,15 +535,14 @@ export default function DiagramPreview({
     ]);
 
     useEffect(() => {
-        const svgElement =
-            svgElementRef.current;
+        const view = viewRef.current;
 
-        if (!svgElement) {
+        if (!view) {
             return;
         }
 
         highlightDiagramLocation({
-            svgElement,
+            view,
             diagram: focusedModel,
             location: activeLocation
         });
@@ -590,28 +553,21 @@ export default function DiagramPreview({
     ]);
 
     useEffect(() => {
-        const svgElement =
-            svgElementRef.current;
+        const view = viewRef.current;
 
-        if (!svgElement) {
+        if (!view) {
             return;
         }
 
         highlightDiagramSearch({
-            svgElement,
+            view,
             matches: searchMatches,
             activeNodeId:
                 activeSearchNode?.id ?? null
         });
 
         if (activeSearchNode) {
-            viewportRef.current
-                ?.centerNode(
-                    findNodeElement(
-                        svgElement,
-                        activeSearchNode.id
-                    )
-                );
+            view.viewport.centerNode(view.findNode(activeSearchNode.id));
         }
     }, [
         searchMatches,
@@ -620,16 +576,15 @@ export default function DiagramPreview({
     ]);
 
     useEffect(() => {
-        const svgElement =
-            svgElementRef.current;
+        const view = viewRef.current;
 
-        if (!svgElement) {
+        if (!view) {
             return;
         }
 
         const node =
             highlightDiagramExecution({
-                svgElement,
+                view,
                 diagram: focusedModel,
                 steps: playbackTrace.steps,
                 resolvedNodes:
@@ -653,13 +608,7 @@ export default function DiagramPreview({
                 lastCenteredExecutionNodeRef
                     .current
         ) {
-            viewportRef.current
-                ?.centerNode(
-                    findNodeElement(
-                        svgElement,
-                        centerNode.id
-                    )
-                );
+            view.viewport.centerNode(view.findNode(centerNode.id));
             lastCenteredExecutionNodeRef.current =
                 centerKey;
         }
@@ -674,7 +623,7 @@ export default function DiagramPreview({
     ]);
 
     useEffect(() => {
-        const animation = createDiagramPlaybackAnimation(svgElementRef.current);
+        const animation = createDiagramPlaybackAnimation(viewRef.current);
         playbackAnimationRef.current = animation;
         playbackStepRef.current = null;
         return () => animation.cancel();
@@ -713,8 +662,7 @@ export default function DiagramPreview({
         if (
             !showMinimap ||
             !minimapContainerRef.current ||
-            !svgElementRef.current ||
-            !viewportRef.current
+            !viewRef.current
         ) {
             return undefined;
         }
@@ -723,10 +671,8 @@ export default function DiagramPreview({
             createDiagramMinimap({
                 container:
                     minimapContainerRef.current,
-                svgElement:
-                    svgElementRef.current,
-                viewport:
-                    viewportRef.current
+                svgElement: viewRef.current.svgElement,
+                viewport: viewRef.current.viewport
             });
 
         minimapBindingRef.current =
@@ -763,13 +709,10 @@ export default function DiagramPreview({
             activeExecutionFocusNode ??
             activeEditorNode;
         const element = node
-            ? findNodeElement(
-                svgElementRef.current,
-                node.id
-            )
+            ? viewRef.current?.findNode(node.id)
             : null;
 
-        viewportRef.current
+        viewRef.current?.viewport
             ?.focusNode(element);
     };
     const appearance =
@@ -832,7 +775,7 @@ export default function DiagramPreview({
                         moveSearch(1)
                     }
                     onFitAll={() =>
-                        viewportRef.current
+                        viewRef.current?.viewport
                             ?.fitAll()
                     }
                     onFitSelection={fitSelection}

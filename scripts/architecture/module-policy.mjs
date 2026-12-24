@@ -41,5 +41,5 @@ export const apiEntries = {
 };
 
 export const approvedBrowserPackages = [
-    "chart.js", "chevrotain", "katex", "mermaid", "react", "react-dom", "svg-pan-zoom"
+    "chart.js", "chevrotain", "elkjs", "katex", "mermaid", "react", "react-dom", "svg-pan-zoom"
 ];

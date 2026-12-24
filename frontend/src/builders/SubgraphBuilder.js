@@ -11,7 +11,7 @@ import { escapeMermaidLabel } from "./MermaidLabel.js";
  *
  * @param {Object} subgraph
  * @param {string} subgraph.id
- * @param {string} subgraph.title
+ * @param {{text: string}} subgraph.title
  * @param {Object[]} subgraph.nodes
  * @param {Object[]} subgraph.edges
  *
@@ -33,7 +33,7 @@ export function buildSubgraph({
 
     const output = [
 
-        `subgraph ${id}["${escapeMermaidLabel(title)}"]`,
+        `subgraph ${id}["${escapeMermaidLabel(title.text)}"]`,
 
         `    direction ${direction}`
 
@@ -62,26 +62,5 @@ export function buildSubgraph({
 
 
     return output.join("\n");
-
-}
-
-
-
-/**
- * Agrega una indentación a un
- * bloque Mermaid.
- *
- * @param {string} block
- * @returns {string}
- */
-function indent(block) {
-
-    return block
-
-        .split("\n")
-
-        .map(line => `    ${line}`)
-
-        .join("\n");
 
 }

@@ -1,4 +1,6 @@
-import { NODE_CLASSES, NODE_SHAPES } from "./NodeTypes.js";
+import { NODE_CLASSES } from "./NodeTypes.js";
+import { NODE_SHAPES } from "../scene/DiagramScene.js";
+import { hasMinimumLabelWidth, MINIMUM_LABEL_COLUMNS } from "../scene/DiagramLabelMetrics.js";
 import { escapeMermaidLabel } from "./MermaidLabel.js";
 
 /**
@@ -42,19 +44,6 @@ const SHAPE_DELIMITERS = {
 
 };
 
-const MINIMUM_SIZED_NODE_TYPES = new Set([
-    "process",
-    "call",
-    "start",
-    "return",
-    "preparation",
-    "read",
-    "write"
-]);
-
-const MINIMUM_LABEL_COLUMNS = 12;
-
-
 /**
  * Convierte un id del modelo
  * en un id seguro para Mermaid.
@@ -94,8 +83,7 @@ export function buildNode(node) {
 
     }
 
-    const shape =
-        NODE_SHAPES[node.type];
+    const shape = node.shape ?? NODE_SHAPES[node.type];
 
     if (!shape) {
 
@@ -112,7 +100,7 @@ export function buildNode(node) {
         escapeMermaidLabel(
             normalizeLabelSize(
                 node,
-                node.label ?? ""
+                node.label?.text ?? node.label ?? ""
             )
         );
 
@@ -180,11 +168,7 @@ function normalizeLabelSize(
 
     const source = String(text);
 
-    if (
-        !MINIMUM_SIZED_NODE_TYPES.has(
-            node.type
-        )
-    ) {
+    if (!hasMinimumLabelWidth(node.type)) {
         return source;
     }
 

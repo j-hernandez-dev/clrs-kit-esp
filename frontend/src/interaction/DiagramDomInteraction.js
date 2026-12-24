@@ -61,12 +61,12 @@ const COVERAGE_CLASSES = Object.freeze([
 let edgeMarkerSequence = 0;
 const executionStrokeOverrides = new WeakMap();
 
-// Mermaid impone stroke con !important tanto inline como bajo el ID del SVG.
+// El SVG puede imponer trazos con !important tanto en línea como bajo su ID.
 // Durante el resaltado se usa el estado CSS; al limpiar se restaura el tema exacto.
-function applyExecutionStroke(element) {
+function applyExecutionStroke(element, isEdge = false) {
     if (!element || executionStrokeOverrides.has(element)) { return; }
     const saved = [];
-    const shapes = element.matches?.(".flowchart-link") ? [element] : element.querySelectorAll?.(
+    const shapes = isEdge ? [element] : element.querySelectorAll?.(
         ":scope > :is(rect, polygon, path, circle, ellipse), :scope > g > :is(rect, polygon, path, circle, ellipse)"
     ) ?? [];
     for (const shape of shapes) {
@@ -92,11 +92,12 @@ function restoreExecutionStroke(element) {
 }
 
 export function bindDiagramInteractions({
-    svgElement,
+    view,
     diagram,
     onNodeSelect,
     onEntitySelect
 }) {
+    const { svgElement } = view;
     const bindings = [];
     const nonEditableMarkers = [];
 
@@ -118,10 +119,7 @@ export function bindDiagramInteractions({
         }
 
         const element =
-            findNodeElement(
-                svgElement,
-                node.id
-            );
+            view.findNode(node.id);
 
         if (!element) {
             continue;
@@ -221,7 +219,7 @@ export function bindDiagramInteractions({
 
     for (const edge of getDiagramEdges(diagram)) {
         if (!isEditableDiagramEntity(edge)) {
-            const element = findEdgeElement(svgElement, edge.identity?.modelId);
+            const element = view.findEdge(edge.identity?.modelId);
             if (element) {
                 nonEditableMarkers.push(createEditableEdgeMarker({
                     svgElement, element, identityId: edge.identity?.id
@@ -230,10 +228,7 @@ export function bindDiagramInteractions({
             continue;
         }
 
-        const element = findEdgeElement(
-            svgElement,
-            edge.identity.modelId
-        );
+        const element = view.findEdge(edge.identity.modelId);
 
         if (!element) {
             continue;
@@ -412,10 +407,11 @@ export function bindDiagramInteractions({
 }
 
 export function highlightDiagramEntitySelection({
-    svgElement,
+    view,
     diagram,
     identityId = null
 }) {
+    const { svgElement } = view;
     for (
         const element
         of svgElement?.querySelectorAll?.(
@@ -459,14 +455,8 @@ export function highlightDiagramEntitySelection({
     const element =
         entity.identity.entityType ===
             DIAGRAM_ENTITY_TYPES.NODE
-            ? findNodeElement(
-                svgElement,
-                entity.id
-            )
-            : findEdgeElement(
-                svgElement,
-                entity.identity.modelId
-            );
+            ? view.findNode(entity.id)
+            : view.findEdge(entity.identity.modelId);
 
     element?.classList.add(SELECTED_CLASS);
     element?.setAttribute(
@@ -490,10 +480,11 @@ export function highlightDiagramEntitySelection({
 }
 
 export function highlightDiagramSearch({
-    svgElement,
+    view,
     matches = [],
     activeNodeId = null
 }) {
+    const { svgElement } = view;
     for (
         const element
         of svgElement
@@ -510,10 +501,7 @@ export function highlightDiagramSearch({
 
     for (const node of matches) {
         const element =
-            findNodeElement(
-                svgElement,
-                node.id
-            );
+            view.findNode(node.id);
 
         element?.classList.add(
             SEARCH_MATCH_CLASS
@@ -534,7 +522,7 @@ export function highlightDiagramSearch({
 }
 
 export function highlightDiagramExecution({
-    svgElement,
+    view,
     diagram,
     steps = [],
     resolvedNodes = null,
@@ -542,6 +530,7 @@ export function highlightDiagramExecution({
     status = "idle",
     presentationState = null
 }) {
+    const { svgElement } = view;
     for (
         const element
         of svgElement
@@ -582,33 +571,27 @@ export function highlightDiagramExecution({
         presentationState?.flow;
 
     for (const nodeId of executionProjection.visitedNodeIds) {
-        const element = findNodeElement(
-            svgElement,
-            nodeId
-        );
+        const element = view.findNode(nodeId);
         element?.classList.add(EXECUTION_VISITED_CLASS);
         applyExecutionStroke(element);
     }
 
     for (const edge of executionProjection.visited) {
-        const element = findEdgeElement(svgElement, edge.identity?.modelId);
+        const element = view.findEdge(edge.identity?.modelId);
         element?.classList.add(EXECUTION_VISITED_CLASS);
-        applyExecutionStroke(element);
+        applyExecutionStroke(element, true);
         findEditableEdgeMarker(svgElement, element)?.classList.add(EXECUTION_VISITED_CLASS);
     }
 
     activeElement = activeNode
-        ? findNodeElement(
-            svgElement,
-            activeNode.id
-        )
+        ? view.findNode(activeNode.id)
         : null;
 
     activeElement?.classList.add(
         EXECUTION_ACTIVE_CLASS
     );
     // El nodo activo ya no depende incidentalmente de ser también visitado
-    // para neutralizar los estilos inline !important emitidos por Mermaid.
+    // para neutralizar los estilos inline !important del SVG.
     applyExecutionStroke(activeElement);
 
     const isError = status === "error" && lastIndex === steps.length - 1;
@@ -636,10 +619,11 @@ export function highlightDiagramExecution({
 }
 
 export function highlightDiagramDiagnostics({
-    svgElement,
+    view,
     diagram,
     diagnostics = []
 }) {
+    const { svgElement } = view;
     for (
         const element
         of svgElement
@@ -680,10 +664,7 @@ export function highlightDiagramDiagnostics({
     const highlighted = [];
 
     for (const [nodeId, count] of nodes) {
-        const element = findNodeElement(
-            svgElement,
-            nodeId
-        );
+        const element = view.findNode(nodeId);
 
         if (!element) {
             continue;
@@ -707,10 +688,11 @@ export function highlightDiagramDiagnostics({
 }
 
 export function highlightDiagramCoverage({
-    svgElement,
+    view,
     diagram,
     coverage = null
 }) {
+    const { svgElement } = view;
     for (
         const element
         of svgElement
@@ -759,10 +741,7 @@ export function highlightDiagramCoverage({
     const result = [];
 
     for (const [nodeId, points] of pointsByNode) {
-        const element = findNodeElement(
-            svgElement,
-            nodeId
-        );
+        const element = view.findNode(nodeId);
 
         if (!element) {
             continue;
@@ -859,10 +838,11 @@ function coverageDescription(status, hits) {
 }
 
 export function highlightDiagramLocation({
-    svgElement,
+    view,
     diagram,
     location
 }) {
+    const { svgElement } = view;
     for (
         const element
         of svgElement
@@ -889,10 +869,7 @@ export function highlightDiagramLocation({
     }
 
     const element =
-        findNodeElement(
-            svgElement,
-            node.id
-        );
+        view.findNode(node.id);
 
     element?.classList.add(ACTIVE_CLASS);
     element?.setAttribute(
@@ -901,72 +878,6 @@ export function highlightDiagramLocation({
     );
 
     return element ? node : null;
-}
-
-export function findNodeElement(
-    svgElement,
-    nodeId
-) {
-    const expected = String(nodeId);
-    const normalized = `_${expected}`;
-
-    for (
-        const element
-        of svgElement
-            ?.querySelectorAll?.(".node") ?? []
-    ) {
-        const candidates = [
-            element.getAttribute?.("data-id"),
-            element.getAttribute?.("id")
-        ].filter(Boolean);
-
-        if (
-            candidates.some(candidate =>
-                candidate === expected ||
-                candidate === normalized ||
-                candidate.includes(
-                    `-${normalized}-`
-                )
-            )
-        ) {
-            return element;
-        }
-    }
-
-    return null;
-}
-
-export function findEdgeElement(
-    svgElement,
-    edgeId
-) {
-    const expected = String(edgeId);
-    const normalized = `_${expected}`;
-
-    for (
-        const element
-        of svgElement?.querySelectorAll?.(
-            ".flowchart-link, .edgePath"
-        ) ?? []
-    ) {
-        const candidates = [
-            element.getAttribute?.("data-id"),
-            element.getAttribute?.("id")
-        ].filter(Boolean);
-
-        if (
-            candidates.some(candidate =>
-                candidate === expected ||
-                candidate === normalized
-            )
-        ) {
-            return getEdgeInteractiveElement(
-                element
-            );
-        }
-    }
-
-    return null;
 }
 
 function prepareEditableElement(
@@ -986,20 +897,6 @@ function prepareEditableElement(
         "aria-pressed",
         "false"
     );
-}
-
-function getEdgeInteractiveElement(element) {
-    if (
-        element.classList?.contains?.(
-            "flowchart-link"
-        )
-    ) {
-        return element;
-    }
-
-    return element.querySelector?.(
-        ".flowchart-link, path"
-    ) ?? element;
 }
 
 function createEdgeHitTarget(element) {

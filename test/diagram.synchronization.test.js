@@ -1,3 +1,4 @@
+import { indexMermaidElements } from "../frontend/src/renderer/MermaidElements.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -15,7 +16,6 @@ import {
 
 import {
     bindDiagramInteractions,
-    findEdgeElement,
     highlightDiagramCoverage,
     highlightDiagramDiagnostics,
     highlightDiagramEntitySelection,
@@ -407,7 +407,7 @@ test("enlaza clic y teclado y resalta el nodo activo del SVG", () => {
     const selected = [];
     const binding =
         bindDiagramInteractions({
-            svgElement,
+            view: svgElement.view,
             diagram,
             onNodeSelect(nodeItem) {
                 selected.push(nodeItem.id);
@@ -426,7 +426,7 @@ test("enlaza clic y teclado y resalta el nodo activo del SVG", () => {
 
     const active =
         highlightDiagramLocation({
-            svgElement,
+            view: svgElement.view,
             diagram,
             location:
                 location(2, 5, 2, 5)
@@ -487,7 +487,7 @@ test("el hover conserva el grosor y color de las flechas ejecutadas sin demorar 
 
 test("el pulso y el destello respetan la duración visual seleccionada", async () => {
     const fixture = playbackFixture();
-    const controller = createDiagramPlaybackAnimation(fixture.svg);
+    const controller = createDiagramPlaybackAnimation(fixture.svg.view);
     const completion = controller.play(fixture.edges, "arrival", 650);
     assert.equal(getDiagramPlaybackDuration(900), 650);
     assert.equal(getDiagramPlaybackDuration(500), 450);
@@ -512,7 +512,7 @@ test("el pulso y el destello respetan la duración visual seleccionada", async (
 
     for (const [speed, expected] of [[500, 450], [250, 250]]) {
         const variant = playbackFixture();
-        const variantCompletion = createDiagramPlaybackAnimation(variant.svg)
+        const variantCompletion = createDiagramPlaybackAnimation(variant.svg.view)
             .play(variant.edges, "arrival", getDiagramPlaybackDuration(speed));
         assert.equal(
             variant.animations.reduce((sum, animation) => sum + animation.timing.duration, 0),
@@ -535,7 +535,7 @@ test("la reproducción manual y automática consultan la misma velocidad visual"
 
 test("cancelar el recorrido elimina pulsos pendientes sin destello ni promesas rechazadas", async () => {
     const fixture = playbackFixture();
-    const controller = createDiagramPlaybackAnimation(fixture.svg);
+    const controller = createDiagramPlaybackAnimation(fixture.svg.view);
     const completion = controller.play(fixture.edges, "arrival");
     controller.cancel();
     await completion;
@@ -547,7 +547,7 @@ test("cancelar el recorrido elimina pulsos pendientes sin destello ni promesas r
 test("un salto entre ámbitos destella el destino sin inventar una flecha", async () => {
     const fixture = playbackFixture();
     const controller = createDiagramPlaybackAnimation(
-        fixture.svg
+        fixture.svg.view
     );
     const completion = controller.play(
         [],
@@ -567,7 +567,7 @@ test("un salto entre ámbitos destella el destino sin inventar una flecha", asyn
 test("un avance rápido cancela la animación del prefijo anterior", async () => {
     const fixture = playbackFixture();
     const controller = createDiagramPlaybackAnimation(
-        fixture.svg
+        fixture.svg.view
     );
     const first = controller.play(
         fixture.edges,
@@ -635,10 +635,10 @@ test("contador y navegación comparten los límites de una sola secuencia", () =
 
 test("movimiento reducido y conexiones sin geometría no crean animaciones", async () => {
     const fixture = playbackFixture(true);
-    await createDiagramPlaybackAnimation(fixture.svg).play(fixture.edges, "arrival");
+    await createDiagramPlaybackAnimation(fixture.svg.view).play(fixture.edges, "arrival");
     assert.equal(fixture.animations.length, 0);
     const normal = playbackFixture();
-    await createDiagramPlaybackAnimation(normal.svg).play([{ identity: { modelId: "ausente" } }], "arrival");
+    await createDiagramPlaybackAnimation(normal.svg.view).play([{ identity: { modelId: "ausente" } }], "arrival");
     assert.equal(normal.animations.length, 0);
 });
 
@@ -861,7 +861,7 @@ test("selecciona figuras y flechas editables sin navegar al código", () => {
         subgraphs: []
     };
     const binding = bindDiagramInteractions({
-        svgElement,
+        view: svgElement.view,
         diagram: editableDiagram,
         onNodeSelect(item) {
             navigations.push(item.id);
@@ -904,7 +904,7 @@ test("selecciona figuras y flechas editables sin navegar al código", () => {
         "0"
     );
     assert.equal(
-        findEdgeElement(svgElement, "E1"),
+        svgElement.view.findEdge("E1"),
         edgeElement
     );
     const hitTarget =
@@ -950,7 +950,7 @@ test("selecciona figuras y flechas editables sin navegar al código", () => {
 
     assert.equal(
         highlightDiagramEntitySelection({
-            svgElement,
+            view: svgElement.view,
             diagram: editableDiagram,
             identityId: "edge:E1"
         }),
@@ -1047,7 +1047,7 @@ test("mantiene editable un Fin sintético sin ubicación y no lo hace eliminable
     const svgElement = new FakeSvg([element]);
     const selections = [];
     const binding = bindDiagramInteractions({
-        svgElement,
+        view: svgElement.view,
         diagram: {
             nodes: [],
             edges: [],
@@ -1324,7 +1324,7 @@ test("resalta todas las coincidencias y distingue el resultado activo", () => {
 
     const active =
         highlightDiagramSearch({
-            svgElement,
+            view: svgElement.view,
             matches: [
                 diagram.subgraphs[0].nodes[0],
                 diagram.subgraphs[0].nodes[2]
@@ -1347,7 +1347,7 @@ test("resalta todas las coincidencias y distingue el resultado activo", () => {
     );
 
     highlightDiagramSearch({
-        svgElement,
+        view: svgElement.view,
         matches: []
     });
 
@@ -1385,7 +1385,7 @@ test("muestra nodos visitados y distingue el paso de ejecución activo", () => {
 
     const active =
         highlightDiagramExecution({
-            svgElement,
+            view: svgElement.view,
             diagram,
             steps: [
                 {
@@ -1429,7 +1429,7 @@ test("muestra nodos visitados y distingue el paso de ejecución activo", () => {
     );
 
     highlightDiagramExecution({
-        svgElement,
+        view: svgElement.view,
         diagram,
         steps: [],
         activeIndex: -1
@@ -1444,7 +1444,7 @@ test("muestra nodos visitados y distingue el paso de ejecución activo", () => {
 
     const running =
         highlightDiagramExecution({
-            svgElement,
+            view: svgElement.view,
             diagram,
             steps: [{
                 location:
@@ -1469,7 +1469,7 @@ test("muestra nodos visitados y distingue el paso de ejecución activo", () => {
     );
 
     const waitingElsewhere = highlightDiagramExecution({
-        svgElement,
+        view: svgElement.view,
         diagram,
         steps: [{
             location: location(2, 5, 2, 5)
@@ -1497,7 +1497,7 @@ test("muestra nodos visitados y distingue el paso de ejecución activo", () => {
     );
 
     highlightDiagramExecution({
-        svgElement,
+        view: svgElement.view,
         diagram,
         steps: [
             { location: location(2, 5, 2, 5) },
@@ -1521,7 +1521,7 @@ test("muestra nodos visitados y distingue el paso de ejecución activo", () => {
     );
 
     highlightDiagramExecution({
-        svgElement,
+        view: svgElement.view,
         diagram,
         steps: [
             { location: location(2, 5, 2, 5) },
@@ -1564,7 +1564,7 @@ test("resalta con error las figuras asociadas a diagnósticos localizables", () 
 
     const highlighted =
         highlightDiagramDiagnostics({
-            svgElement,
+            view: svgElement.view,
             diagram,
             diagnostics: [
                 {
@@ -1609,7 +1609,7 @@ test("resalta con error las figuras asociadas a diagnósticos localizables", () 
     );
 
     highlightDiagramDiagnostics({
-        svgElement,
+        view: svgElement.view,
         diagram,
         diagnostics: []
     });
@@ -1646,7 +1646,7 @@ test("proyecta cobertura completa, parcial y ausente sobre las figuras", () => {
     const svgElement = new FakeSvg(elements);
     const highlighted =
         highlightDiagramCoverage({
-            svgElement,
+            view: svgElement.view,
             diagram,
             coverage: {
                 complete: true,
@@ -1693,7 +1693,7 @@ test("proyecta cobertura completa, parcial y ausente sobre las figuras", () => {
 
     const uncovered =
         highlightDiagramCoverage({
-            svgElement,
+            view: svgElement.view,
             diagram,
             coverage: {
                 complete: true,
@@ -1718,7 +1718,7 @@ test("proyecta cobertura completa, parcial y ausente sobre las figuras", () => {
     );
 
     const unknown = highlightDiagramCoverage({
-        svgElement,
+        view: svgElement.view,
         diagram,
         coverage: {
             complete: false,
@@ -1734,7 +1734,7 @@ test("proyecta cobertura completa, parcial y ausente sobre las figuras", () => {
     assert.equal(unknown[0].status, "unknown");
 
     highlightDiagramCoverage({
-        svgElement,
+        view: svgElement.view,
         diagram,
         coverage: null
     });
@@ -2022,6 +2022,7 @@ class FakeSvg {
         for (const element of edgeElements) {
             element.parentNode = this.edgeParent;
         }
+        this.view = indexMermaidElements(this);
     }
 
     get listenerCount() {

@@ -1,31 +1,5 @@
 /**
  * Relación entre tipos de nodo
- * internos y figuras Mermaid.
- */
-export const NODE_SHAPES = {
-    merge: "circle",
-
-    process: "rect",
-
-    call: "subroutine",
-
-    start: "terminal",
-
-    return: "terminal",
-
-    decision: "diamond",
-
-    preparation: "hexagon",
-
-    read: "parallelogram",
-
-    write: "parallelogram"
-
-};
-
-
-/**
- * Relación entre tipos de nodo
  * internos y clases Mermaid.
  */
 export const NODE_CLASSES = {

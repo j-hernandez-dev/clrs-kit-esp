@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { startDiagramRender } from "../frontend/src/renderer/DiagramRenderJob.js";
+import { createDiagramRenderSession } from "../frontend/src/renderer/DiagramRenderJob.js";
 import { createDefaultDiagram } from "../src/diagram/model/DefaultDiagram.js";
 
 import {
@@ -22,12 +22,12 @@ import {
 } from "../frontend/src/themes/MermaidThemeVariables.js";
 import {
     createFlowchartConfig,
+    getMermaidCurve,
     FLOWCHART_CONFIG
 } from "../frontend/src/renderer/MermaidInitializer.js";
 import {
     CONNECTION_STYLES,
-    DEFAULT_CONNECTION_STYLE,
-    getMermaidCurve
+    DEFAULT_CONNECTION_STYLE
 } from "../frontend/src/config/ConnectionStyles.js";
 
 test("el hover conserva el color temático de cada contorno sin cambiar su geometría", () => {
@@ -151,7 +151,7 @@ test("coloca el selector de conexiones después de la dirección y vuelve a rend
     assert.match(toolbar, /↴ Ortogonal/u);
     assert.match(
         preview,
-        /startMermaidDiagramRender\(\{[\s\S]*?connectionStyle[\s\S]*?\}\)/u
+        /rendering\.start\(\{[\s\S]*?connectionStyle[\s\S]*?\}\)/u
     );
     assert.match(
         preview,
@@ -162,19 +162,25 @@ test("coloca el selector de conexiones después de la dirección y vuelve a rend
 test("una tarea de render conserva dirección y estilo y libera resultados obsoletos", async () => {
     const pending = Promise.withResolvers();
     let options, released = 0;
-    const job = startDiagramRender({ model: createDefaultDiagram(), themeConfig: getTheme(), direction: "LR",
-        connectionStyle: CONNECTION_STYLES.ORTHOGONAL, documentVersion: 9,
-        onRendered() { assert.fail("Se intentó montar un resultado obsoleto."); } }, request => {
-        options = request;
-        return pending.promise;
+    const model = createDefaultDiagram();
+    const session = createDiagramRenderSession({
+        render(request) {
+            options = request;
+            return pending.promise;
+        }
     });
-    assert.match(options.diagram, /^flowchart LR\b/u);
-    assert.equal(options.connectionStyle, CONNECTION_STYLES.ORTHOGONAL);
+    const job = session.start({ model, themeConfig: getTheme(), direction: "LR",
+        connectionStyle: CONNECTION_STYLES.ORTHOGONAL, documentVersion: 9,
+        onRendered() { assert.fail("Se intentó montar un resultado obsoleto."); } });
+    assert.equal(Object.hasOwn(options, "model"), false);
+    assert.equal(options.scene.direction, "LR");
+    assert.equal(Object.hasOwn(options, "diagram"), false);
+    assert.equal(options.scene.connectionStyle, CONNECTION_STYLES.ORTHOGONAL);
     assert.equal(options.documentVersion, 9);
-    assert.equal(options.isCurrent(), true);
+    assert.equal(options.signal.aborted, false);
     job.dispose();
-    assert.equal(options.isCurrent(), false);
-    pending.resolve({ viewport: { dispose() { released += 1; } } });
+    assert.equal(options.signal.aborted, true);
+    pending.resolve({ dispose() { released += 1; } });
     assert.equal(await job.ready, null);
     job.dispose();
     assert.equal(released, 1);
