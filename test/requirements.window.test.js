@@ -8,7 +8,7 @@ import { RequirementsController } from "../extension/controllers/RequirementsCon
 import { createWorkspaceCapabilities } from "../extension/security/WorkspaceCapabilities.js";
 import { RequirementsBridge } from "../frontend/src/requirements/RequirementsBridge.js";
 import { describeContents, ERROR_REASONS } from "../frontend/src/requirements/SpecificationText.js";
-import { CODE_LINKS, groupLinks, titleOf } from "../src/api/shared/requirements.js";
+import { CODE_LINKS, groupLinks, NO_FILTERS, titleOf } from "../src/api/shared/requirements.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { RequirementProjectService } from "../src/requirements/RequirementProjectService.js";
 import { createRequirementSpecification } from "../src/requirements/RequirementSpecification.js";
@@ -355,13 +355,19 @@ test("el protocolo rechaza datos incompletos y destinos que no son números", as
     const response = payload => createVisualizationMessage(WebviewMode.REQUIREMENTS, WebviewDirection.RESPONSE, payload);
     const request = payload => createVisualizationMessage(WebviewMode.REQUIREMENTS, WebviewDirection.REQUEST, payload);
 
-    assert.doesNotThrow(() => response({ type: "requirements", revision: 1, specification }));
+    assert.doesNotThrow(() => response({ type: "requirements", project: 1, revision: 1, specification }));
     for (const change of [
         { requirements: [{ ...specification.requirements[0], target: "C:/x.clrs" }] },
         { requirements: [{ ...specification.requirements[0], sourceId: "/p/a.clrs" }] },
         { warnings: [{ message: "x" }] }, { title: null }, { extra: 1 }
     ]) {
-        assert.throws(() => response({ type: "requirements", revision: 1, specification: { ...specification, ...change } }));
+        assert.throws(() => response({ type: "requirements", project: 1, revision: 1, specification: { ...specification, ...change } }));
+    }
+
+    assert.throws(() => response({ type: "requirements", revision: 1, specification }));
+    assert.doesNotThrow(() => request({ type: "request-export-pdf", revision: 1, filters: NO_FILTERS }));
+    for (const filters of [undefined, {}, { ...NO_FILTERS, state: "Nuevo" }, { ...NO_FILTERS, file: [1] }, { ...NO_FILTERS, otro: [] }]) {
+        assert.throws(() => request({ type: "request-export-markdown", revision: 1, filters }));
     }
 
     assert.doesNotThrow(() => request({ type: "open-target", target: 0, revision: 1 }));
@@ -382,7 +388,7 @@ test("la vista pide abrir destinos de su última publicación y descarta las atr
     const publish = revision => {
         const event = new Event("message");
         Object.defineProperties(event, {
-            data: { value: createVisualizationMessage(WebviewMode.REQUIREMENTS, WebviewDirection.RESPONSE, { type: "requirements", revision, specification }) },
+            data: { value: createVisualizationMessage(WebviewMode.REQUIREMENTS, WebviewDirection.RESPONSE, { type: "requirements", project: 1, revision, specification }) },
             isTrusted: { value: true }
         });
         target.dispatchEvent(event);
@@ -416,14 +422,15 @@ test("la vista contesta la petición de PDF de lo que está mostrando", async ()
         });
         target.dispatchEvent(event);
     };
-    const request = { type: "export-pdf", requestId: "a", revision: 3, product: { name: "CLRS", version: "1" } };
+    const filters = { ...NO_FILTERS, priority: ["Alta"] };
+    const request = { type: "export-pdf", requestId: "a", revision: 3, product: { name: "CLRS", version: "1" }, filters };
 
     bridge.connect(message => received.push(message.type));
-    publish({ type: "requirements", revision: 3, specification });
-    bridge.requestPdf();
-    assert.deepEqual([sent.at(-1).type, sent.at(-1).payload], ["request-export-pdf", { revision: 3 }]);
-    bridge.requestMarkdown();
-    assert.deepEqual([sent.at(-1).type, sent.at(-1).payload], ["request-export-markdown", { revision: 3 }]);
+    publish({ type: "requirements", project: 1, revision: 3, specification });
+    bridge.requestPdf(filters);
+    assert.deepEqual([sent.at(-1).type, sent.at(-1).payload], ["request-export-pdf", { revision: 3, filters }]);
+    bridge.requestMarkdown(filters);
+    assert.deepEqual([sent.at(-1).type, sent.at(-1).payload], ["request-export-markdown", { revision: 3, filters }]);
     publish(request);
     publish({ ...request, revision: 2 });
     assert.deepEqual(received, ["requirements", "export-pdf"]);
@@ -442,9 +449,9 @@ test("el PDF se pide, se comprueba y se guarda en la carpeta del proyecto", asyn
     const { panels: [panel], posted, saved, notices, events, elapse } = window;
     const pdf = Buffer.from("%PDF-1.7\nx\n%%EOF\n").toString("base64");
 
-    await panel.send({ type: "request-export-pdf", revision: 9 });
+    await panel.send({ type: "request-export-pdf", revision: 9, filters: NO_FILTERS });
     assert.equal(posted.length, 1, "Una petición sobre otra publicación no hace nada.");
-    await panel.send({ type: "request-export-pdf", revision: 1 });
+    await panel.send({ type: "request-export-pdf", revision: 1, filters: NO_FILTERS });
     const request = posted.at(-1);
     assert.deepEqual([request.type, request.revision, request.product], ["export-pdf", 1, { name: "CLRS Kit", version: "9.9.9" }]);
 
@@ -463,9 +470,9 @@ test("el PDF se pide, se comprueba y se guarda en la carpeta del proyecto", asyn
 test("el Markdown lo escribe la extensión con lo que muestra la ventana", async () => {
     const window = await openReady(createWindow());
     const { host, panels: [panel], posted, saved, notices, failures } = window;
-    const request = () => panel.send({ type: "request-export-markdown", revision: 1 });
+    const request = () => panel.send({ type: "request-export-markdown", revision: 1, filters: NO_FILTERS });
 
-    await panel.send({ type: "request-export-markdown", revision: 7 });
+    await panel.send({ type: "request-export-markdown", revision: 7, filters: NO_FILTERS });
     assert.equal(saved.length, 0);
 
     // Mientras el diálogo está abierto no se abre otro.
@@ -490,19 +497,59 @@ test("el Markdown lo escribe la extensión con lo que muestra la ventana", async
     assert.equal((await request()).value.saved, true, "Un fallo no deja bloqueada la exportación.");
 });
 
+test("los filtros llegan a los dos archivos, que se distinguen por su nombre", async () => {
+    const { panels: [panel], posted, saved } = await openReady(createWindow());
+    const filters = { ...NO_FILTERS, type: ["No funcional"] };
+    const pdf = Buffer.from("%PDF-1.7\nx\n%%EOF\n").toString("base64");
+
+    await panel.send({ type: "request-export-markdown", revision: 1, filters });
+    assert.match(saved[0].markdown, /^# Orden\n\nSelección: 1 de 2 requisitos\. Filtros: tipo «No funcional»\.\n\n## RNF-001 · Memoria\n/u);
+    assert.doesNotMatch(saved[0].markdown, /## RF-001/u);
+    await panel.send({ type: "request-export-pdf", revision: 1, filters });
+    const request = posted.at(-1);
+    assert.deepEqual([request.type, request.filters], ["export-pdf", filters]);
+    await panel.send({ type: "pdf", requestId: request.requestId, revision: 1, pdf });
+
+    // Con filtros que no quitan nada, el archivo está completo.
+    await panel.send({ type: "request-export-markdown", revision: 1, filters: { ...NO_FILTERS, type: ["Funcional", "No funcional"] } });
+    assert.deepEqual(saved.map(({ isFiltered }) => isFiltered), [true, true, false]);
+    assert.doesNotMatch(saved[2].markdown, /Selección/u);
+
+    // Sin resultados no hay nada que exportar.
+    const none = { ...NO_FILTERS, text: "nada" };
+    await panel.send({ type: "request-export-markdown", revision: 1, filters: none });
+    await panel.send({ type: "request-export-pdf", revision: 1, filters: none });
+    assert.deepEqual([saved.length, posted.at(-1)], [3, request]);
+});
+
+test("cada proyecto tiene su número, y el mismo desde cualquiera de sus archivos", async () => {
+    const files = { ...FILES, "/q/otro.clrs": "/* @proyecto Orden */\n" };
+    const { controller, host, posted } = await openReady(createWindow({ projectService: createService(files) }));
+    const openFrom = async path => {
+        host.session = { document: createDocument(path, files), viewColumn: 1 };
+        await controller.open({});
+        return posted.at(-1).project;
+    };
+
+    assert.equal(posted[0].project, 1);
+    assert.equal(await openFrom("/p/lib/orden.clrs"), 1);
+    assert.equal(await openFrom("/q/otro.clrs"), 2, "Aunque tenga el mismo título.");
+    assert.equal(posted.length, 2);
+});
+
 test("sin requisitos, con un conflicto o sin confianza no se exporta", async () => {
     for (const files of [{ "/p/principal.clrs": "x = 1\n" }, { "/p/principal.clrs": "/* @proyecto A */\n/* @proyecto B */\n" }]) {
         const { panels: [panel], posted, saved } = await openReady(createWindow({ projectService: {
             load: () => createService(files).load({ sourceCode: null, documentName: "x", sourcePath: "/p/principal.clrs" })
         } }));
-        await panel.send({ type: "request-export-pdf", revision: 1 });
-        await panel.send({ type: "request-export-markdown", revision: 1 });
+        await panel.send({ type: "request-export-pdf", revision: 1, filters: NO_FILTERS });
+        await panel.send({ type: "request-export-markdown", revision: 1, filters: NO_FILTERS });
         assert.deepEqual([posted.length, saved.length], [1, 0]);
     }
 
     const { panels: [panel], posted, saved, failures } = await openReady(createWindow({ isTrusted: false }));
-    await panel.send({ type: "request-export-pdf", revision: 1 });
-    await panel.send({ type: "request-export-markdown", revision: 1 });
+    await panel.send({ type: "request-export-pdf", revision: 1, filters: NO_FILTERS });
+    await panel.send({ type: "request-export-markdown", revision: 1, filters: NO_FILTERS });
     assert.deepEqual([posted.length, saved.length], [1, 0]);
     assert.deepEqual(failures.map(({ errors }) => errors[0].code), Array(2).fill("CLRS_WORKSPACE_TRUST_REQUIRED"));
 });
@@ -512,16 +559,19 @@ test("el archivo propuesto lleva el título del proyecto, sin lo que un nombre n
     const proposed = [];
     vscode.Uri.joinPath = (base, ...parts) => [base.fsPath ?? base, ...parts].join("|");
     vscode.window.showSaveDialog = async ({ defaultUri }) => { proposed.push(defaultUri); };
-    const save = (title, root) => host.savePdf(Buffer.from(""), { session: { uri: uriOf("/p/lib/a.clrs") }, title, root });
+    const save = (title, root, isFiltered = false) =>
+        host.savePdf(Buffer.from(""), { session: { uri: uriOf("/p/lib/a.clrs") }, title, root, isFiltered });
 
     await save("Orden: ¿de menor a mayor?/2", "/p/");
     await save("orden.clrs", null);
     await save("...", "/p/");
     await save("x".repeat(200), "/p/");
+    await save("Orden", "/p/", true);
     await host.saveMarkdown("# á", { session: { uri: uriOf("/p/a.clrs") }, title: "Orden", root: "/p/" });
     assert.deepEqual(proposed, [
         "/p/|Orden ¿de menor a mayor 2-requisitos.pdf", "/p/lib/a.clrs|..|orden-requisitos.pdf",
-        "/p/|proyecto-requisitos.pdf", `/p/|${"x".repeat(80)}-requisitos.pdf`, "/p/|Orden-requisitos.md"
+        "/p/|proyecto-requisitos.pdf", `/p/|${"x".repeat(80)}-requisitos.pdf`,
+        "/p/|Orden-requisitos-filtrados.pdf", "/p/|Orden-requisitos.md"
     ]);
 });
 

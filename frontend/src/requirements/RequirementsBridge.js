@@ -51,13 +51,14 @@ export class RequirementsBridge {
         return this.#post({ type: "open-target", target, revision: this.#revision });
     }
 
-    requestPdf() {
-        return this.#post({ type: "request-export-pdf", revision: this.#revision });
+    /** Pide el PDF de la última publicación con esos filtros. */
+    requestPdf(filters) {
+        return this.#post({ type: "request-export-pdf", revision: this.#revision, filters });
     }
 
     /** El texto lo escribe y lo guarda la extensión. */
-    requestMarkdown() {
-        return this.#post({ type: "request-export-markdown", revision: this.#revision });
+    requestMarkdown(filters) {
+        return this.#post({ type: "request-export-markdown", revision: this.#revision, filters });
     }
 
     /** Contesta una solicitud `export-pdf`; sin archivo, informa el error. */

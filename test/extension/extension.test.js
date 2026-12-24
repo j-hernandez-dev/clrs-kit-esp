@@ -1302,11 +1302,12 @@ suite("CLRS Kit Extension Host", () => {
         assert.equal(editor.selection.active.line, 2);
 
         // La vista real genera el PDF; sólo se sustituye el diálogo de guardado.
+        const filters = { text: "", type: [], coverage: [], state: [], priority: [], file: [] };
         const { savePdf } = requirements.host;
         let exported = null;
         requirements.host.savePdf = async (pdf, { title }) => { exported = { pdf, title }; return false; };
         try {
-            const requested = await requirements.handleMessage({ type: "request-export-pdf", revision: 1 }, opened.value.panel);
+            const requested = await requirements.handleMessage({ type: "request-export-pdf", revision: 1, filters }, opened.value.panel);
             assert.equal(requested.value.requested, true);
             await waitUntil(() => exported, "La vista no devolvió el PDF de los requisitos.");
         } finally {
@@ -1317,7 +1318,7 @@ suite("CLRS Kit Extension Host", () => {
         const { saveMarkdown } = requirements.host;
         requirements.host.saveMarkdown = async markdown => { exported = { ...exported, markdown }; return false; };
         try {
-            await requirements.handleMessage({ type: "request-export-markdown", revision: 1 }, opened.value.panel);
+            await requirements.handleMessage({ type: "request-export-markdown", revision: 1, filters }, opened.value.panel);
         } finally {
             requirements.host.saveMarkdown = saveMarkdown;
         }

@@ -1,16 +1,21 @@
+import { describeSelection } from "./RequirementFilters.js";
 import { CODE_LINKS, groupLinks, titleOf } from "./SpecificationText.js";
 
 /**
  * La especificación en Markdown: el proyecto, los requisitos, sus secciones y
  * sus tablas, sin nada propio de la extensión. Está pensada para editarla,
- * convertirla o entregarla a otra herramienta.
+ * convertirla o entregarla a otra herramienta. Si está filtrada, lo indica bajo
+ * el título.
  *
- * @param {import("./RequirementSpecification.js").RequirementSpecification} specification
+ * @param {ReturnType<typeof import("./RequirementFilters.js").filterSpecification>} specification
  * @returns {string}
  */
-export function createSpecificationMarkdown({ title, requirements }) {
+export function createSpecificationMarkdown(specification) {
+    const { title, requirements } = specification;
+    const selection = describeSelection(specification);
     const blocks = [
         heading(1, title),
+        ...(selection == null ? [] : [escapeText(selection)]),
         ...requirements.flatMap(requirement => [
             heading(2, titleOf(requirement)),
             ...requirement.description.map(writeBlock),

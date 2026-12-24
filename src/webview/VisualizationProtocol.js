@@ -334,23 +334,30 @@ function requirementSpecification(value) {
             text(item.message) && (item.severity === "warning" || item.severity === "error")) &&
         list(value.requirements, requirement);
 }
+/** @param {unknown} value */
+function requirementFilters(value) {
+    return isWebviewRecord(value) && keys(value, ["text", "type", "coverage", "state", "priority", "file"]) && text(value.text) &&
+        [value.type, value.coverage, value.state, value.priority, value.file].every(chosen => list(chosen, text));
+}
+/** @type {PayloadCheck} */
+const filteredExport = p => keys(p, ["revision", "filters"]) && index(p.revision) && requirementFilters(p.filters);
 /** @type {Map<string, PayloadCheck>} */
 const requirementsRequests = new Map([
     ["ready", ready],
     ["open-target", p => keys(p, ["target", "revision"]) && index(p.target) && index(p.revision)],
-    ["request-export-pdf", p => keys(p, ["revision"]) && index(p.revision)],
-    ["request-export-markdown", p => keys(p, ["revision"]) && index(p.revision)],
+    ["request-export-pdf", filteredExport], ["request-export-markdown", filteredExport],
     ["pdf", p => keys(p, ["requestId", "revision", "pdf"]) && requestId(p.requestId) && index(p.revision) &&
         identifier(p.pdf, MAX_REPORT_PDF_UNITS)],
     ["pdf-error", p => keys(p, ["requestId", "revision"]) && requestId(p.requestId) && index(p.revision)]
 ]);
 /** @type {Map<string, PayloadCheck>} */
 const requirementsResponses = new Map([
-    ["requirements", p => keys(p, ["specification", "revision"]) && index(p.revision) && requirementSpecification(p.specification)],
+    ["requirements", p => keys(p, ["specification", "project", "revision"]) && index(p.project) && index(p.revision) &&
+        requirementSpecification(p.specification)],
     ["requirements-error", p => keys(p, ["reason", "revision"]) && index(p.revision) &&
         (p.reason === "closed" || p.reason === "unreadable")],
-    ["export-pdf", p => keys(p, ["requestId", "revision", "product"]) && requestId(p.requestId) && index(p.revision) &&
-        product(p.product)]
+    ["export-pdf", p => keys(p, ["requestId", "revision", "product", "filters"]) && requestId(p.requestId) &&
+        index(p.revision) && product(p.product) && requirementFilters(p.filters)]
 ]);
 
 /** @type {Record<VisualizationView, Record<VisualizationDirection, Map<string, PayloadCheck>>>} */

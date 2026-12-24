@@ -3063,6 +3063,7 @@ ProbarOrdenados()
 
 * A la izquierda están todos los requisitos con su archivo; primero los funcionales y después los no funcionales. Un botón oculta el panel.
 * A la derecha está el documento completo. **Ir** abre la línea donde se declaró cada requisito, y la tabla **Código relacionado**, las funciones enlazadas.
+* **Filtros**, debajo de la lista desplegable, muestra sólo los requisitos que te interesan. Puedes buscar un texto y elegir por tipo, cobertura (sin implementar o sin verificar), estado, prioridad y archivo. **Limpiar** los quita todos.
 * Se actualiza mientras escribes, sin guardar, y cuando creas, mueves o borras archivos del proyecto.
 
 ## **Exportar la especificación**
@@ -3071,5 +3072,7 @@ ProbarOrdenados()
 | ----- | ------- |
 | **PDF** | Documento con el formato del informe de complejidad: los datos del proyecto, un recuadro por requisito, sus secciones numeradas y sus tablas. |
 | **MD** | Markdown sencillo, sólo con títulos, descripciones y tablas, para editarlo, convertirlo o entregarlo a un agente. |
+
+Se exporta lo que ves: con filtros, el archivo contiene sólo esos requisitos, indica cuántos son del total y su nombre termina en `-requisitos-filtrados`.
 
 Las exportaciones indican la función y el archivo de cada enlace, sin la línea, que cambia al editar. En un espacio de trabajo restringido requieren confianza.

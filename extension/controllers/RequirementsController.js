@@ -4,7 +4,7 @@ import {
     applicationSuccess,
     requirePort
 } from "../../src/api/shared/application.js";
-import { createRequirementSpecification, createSpecificationMarkdown } from "../../src/api/host/requirements.js";
+import { createRequirementSpecification, createSpecificationMarkdown, filterSpecification } from "../../src/api/host/requirements.js";
 import { PdfExport } from "./PdfExport.js";
 
 const IGNORED = applicationSuccess({ ignored: true });
@@ -27,6 +27,8 @@ export class RequirementsController {
     #revision = 0;
     #locations = [];
     #published = null;
+    // Numera los proyectos que ha mostrado la ventana: los filtros son de uno.
+    #project = { identity: null, number: 0 };
     // Lo que se está mostrando, si se puede exportar.
     #exportable = null;
     #isSavingMarkdown = false;
@@ -88,7 +90,7 @@ export class RequirementsController {
         this.#cancelUpdate();
         const request = {};
         this.#request = request;
-        const { message, locations, root } = await this.#load();
+        const { message, locations, root, identity } = await this.#load();
 
         if (this.#request !== request) {
             return false;
@@ -97,6 +99,11 @@ export class RequirementsController {
         this.#request = null;
         // Con el mismo contenido, los destinos conservan su número.
         this.#locations = locations;
+
+        if (message.specification != null) {
+            message.project = this.#numberProject(identity);
+        }
+
         const content = JSON.stringify(message);
 
         if (content === this.#published) {
@@ -140,11 +147,11 @@ export class RequirementsController {
         }
 
         if (message.type === "request-export-pdf") {
-            return this.#exportPdf(panel);
+            return this.#exportPdf(panel, message.filters);
         }
 
         if (message.type === "request-export-markdown") {
-            return this.#exportMarkdown(panel);
+            return this.#exportMarkdown(panel, message.filters);
         }
 
         const location = this.#locations[message.target];
@@ -167,45 +174,49 @@ export class RequirementsController {
         panel?.dispose();
     }
 
-    async #exportPdf(panel) {
+    async #exportPdf(panel, filters) {
         const denied = this.pdfExport.checkPermission();
 
         if (denied) {
             return denied;
         }
 
-        if (this.#exportable == null) {
+        const selection = this.#select(filters);
+
+        if (selection == null) {
             return IGNORED;
         }
 
-        const target = this.#createTarget(panel);
+        const target = this.#createTarget(panel, selection);
 
         return this.pdfExport.request({
             panel,
             version: { revision: this.#revision },
-            content: { product: this.product },
+            content: { product: this.product, filters },
             isCurrent: target.isCurrent,
             save: pdf => this.host.savePdf(pdf, target)
         });
     }
 
     /** Es sólo texto: lo escribe la extensión con lo que ya publicó. */
-    async #exportMarkdown(panel) {
+    async #exportMarkdown(panel, filters) {
         const denied = this.pdfExport.checkPermission();
 
         if (denied) {
             return denied;
         }
 
-        if (this.#exportable == null || this.#isSavingMarkdown) {
+        const selection = this.#select(filters);
+
+        if (selection == null || this.#isSavingMarkdown) {
             return IGNORED;
         }
 
         this.#isSavingMarkdown = true;
 
         try {
-            const markdown = createSpecificationMarkdown(this.#exportable.specification);
-            const saved = await this.host.saveMarkdown(markdown, this.#createTarget(panel));
+            const markdown = createSpecificationMarkdown(selection);
+            const saved = await this.host.saveMarkdown(markdown, this.#createTarget(panel, selection));
 
             if (saved) {
                 this.presenter.info(EXPORTED);
@@ -220,10 +231,27 @@ export class RequirementsController {
     }
 
     /** Dónde proponer el archivo, y si la ventana que lo pidió sigue ahí. */
-    #createTarget(panel) {
-        const { specification, root } = this.#exportable;
+    #createTarget(panel, { title, filtering }) {
+        return {
+            session: this.#session, title, root: this.#exportable.root, isFiltered: filtering != null,
+            isCurrent: () => this.#panel === panel
+        };
+    }
 
-        return { session: this.#session, title: specification.title, root, isCurrent: () => this.#panel === panel };
+    /** Lo publicado con los filtros de la ventana; null si no queda nada que exportar. */
+    #select(filters) {
+        const selection = this.#exportable && filterSpecification(this.#exportable.specification, filters);
+
+        return selection?.requirements.length > 0 ? selection : null;
+    }
+
+    /** Sin `@proyecto`, el proyecto es el documento con lo que incluye. */
+    #numberProject(identity) {
+        if (identity !== this.#project.identity) {
+            this.#project = { identity, number: this.#project.number + 1 };
+        }
+
+        return this.#project.number;
     }
 
     async #load() {
@@ -245,7 +273,11 @@ export class RequirementsController {
             const project = await this.projectService.load(document);
             const { specification, locations } = createRequirementSpecification(project);
 
-            return { message: { type: "requirements", specification }, locations, root: project.root };
+            const identity = project.root ?? document.sourcePath ?? document.documentName;
+
+            return {
+                message: { type: "requirements", specification }, locations, root: project.root, identity
+            };
         } catch (error) {
             this.developerLogger.error("Error loading CLRS requirements:", error);
 

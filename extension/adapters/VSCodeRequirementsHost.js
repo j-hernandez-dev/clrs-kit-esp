@@ -15,7 +15,7 @@ import { createVSCodeWebviewPanel } from "./VSCodeWebviewPanel.js";
  * @typedef {{ uri: any, viewColumn: number, text: string|null }} RequirementSession
  *   `text` es lo último que se leyó de él.
  * @typedef {{
- *   session: RequirementSession, title: string, root: string|null, isCurrent: () => boolean
+ *   session: RequirementSession, title: string, root: string|null, isFiltered: boolean, isCurrent: () => boolean
  * }} ExportTarget
  */
 export class VSCodeRequirementsHost {
@@ -124,12 +124,12 @@ export class VSCodeRequirementsHost {
         return this.#save(Buffer.from(markdown, "utf8"), MARKDOWN_FILE, target);
     }
 
-    /** Propone la carpeta del proyecto y un nombre con su título. */
-    #save(contents, type, { session, title, root, isCurrent }) {
+    /** Propone la carpeta del proyecto y un nombre con su título, y con `-filtrados` si no están todos. */
+    #save(contents, type, { session, title, root, isFiltered, isCurrent }) {
         return saveExportFile({ vscodeApi: this.vscode, capabilities: this.capabilities }, contents, {
             documentUri: session.uri,
             directory: root == null ? null : this.vscode.Uri.file(root),
-            fileName: `${fileNameOf(title)}-requisitos.${type.extension}`,
+            fileName: `${fileNameOf(title)}-requisitos${isFiltered ? "-filtrados" : ""}.${type.extension}`,
             saveLabel: "Guardar especificación",
             type,
             isCurrent

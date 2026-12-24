@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 
+import { filterSpecification, NO_FILTERS } from "../../../src/api/shared/requirements.js";
 import SidebarToggle from "../controls/SidebarToggle.jsx";
+import RequirementFilters from "./RequirementFilters.jsx";
 import RequirementList from "./RequirementList.jsx";
 import { requirementsBridge } from "./RequirementsBridge.js";
 import RequirementSheet from "./RequirementSheet.jsx";
@@ -16,16 +19,21 @@ export default function RequirementsApp() {
     const [message, setMessage] = useState(null);
     const [pdfRequest, setPdfRequest] = useState(null);
     const [isSidebarOpen, setSidebarOpen] = useState(true);
+    // Los filtros duran lo que la ventana y son de un proyecto: otro empieza sin ellos.
+    const [filtered, setFiltered] = useState({ project: null, filters: NO_FILTERS });
     const specification = message?.specification ?? null;
     const requirements = specification?.requirements ?? [];
-    const { containerRef, currentKey, showSection } = useCurrentSection(requirements.map(({ key }) => key));
+    const filters = filtered.project === message?.project ? filtered.filters : NO_FILTERS;
+    const selection = specification && filterSpecification(specification, filters);
+    const shown = selection?.requirements ?? [];
+    const { containerRef, currentKey, showSection, showStart } = useCurrentSection(shown.map(({ key }) => key));
 
     useEffect(() => requirementsBridge.connect(received =>
         received.type === "export-pdf" ? setPdfRequest(received) : setMessage(received)), []);
 
     useEffect(() => {
         if (pdfRequest != null) {
-            void createPdf(specification, pdfRequest).then(pdf => {
+            void createPdf(filterSpecification(specification, pdfRequest.filters), pdfRequest).then(pdf => {
                 requirementsBridge.answerPdf(pdfRequest, pdf);
                 setPdfRequest(current => current === pdfRequest ? null : current);
             });
@@ -52,9 +60,26 @@ export default function RequirementsApp() {
         );
     }
 
+    const changeFilters = next => {
+        flushSync(() => setFiltered({ project: message.project, filters: next }));
+
+        // Si la ficha que se leía ya no está, se empieza por la primera.
+        if (!filterSpecification(specification, next).requirements.some(({ key }) => key === currentKey)) {
+            showStart();
+        }
+    };
+    /** Una dependencia puede estar oculta por los filtros: se quitan para mostrarla. */
+    const showRequirement = key => {
+        if (!shown.some(requirement => requirement.key === key)) {
+            flushSync(() => setFiltered({ project: message.project, filters: NO_FILTERS }));
+        }
+
+        showSection(key, { focus: true });
+    };
     const openTarget = target => requirementsBridge.openTarget(target);
     // La primera declaración de cada identificador, para enlazar las dependencias.
     const keys = new Map(requirements.map(({ id, key }) => [id, key]).reverse());
+    const exportTitle = selection.filtering == null ? "Exportar la especificación" : "Exportar los requisitos filtrados";
     const hasList = requirements.length > 0;
     const layout = !hasList ? "without-sidebar" : isSidebarOpen ? "" : "sidebar-closed";
 
@@ -70,7 +95,14 @@ export default function RequirementsApp() {
                         </div>
                     </div>
 
-                    <RequirementList requirements={requirements} currentKey={currentKey} onSelect={showSection} />
+                    <RequirementList requirements={shown} currentKey={currentKey} onSelect={showSection}>
+                        <RequirementFilters
+                            requirements={requirements}
+                            shownCount={shown.length}
+                            filters={filters}
+                            onChange={changeFilters}
+                        />
+                    </RequirementList>
                 </aside>
             )}
 
@@ -95,24 +127,25 @@ export default function RequirementsApp() {
                         <div>
                             <span className="eyebrow">Especificación de requisitos</span>
                             <h1>{specification.title}</h1>
-                            <p>{describeContents(specification)}</p>
+                            <p>{describeContents(selection)}</p>
                         </div>
                         {hasList && (
                             <div className="specification-actions">
                                 <button
                                     type="button"
                                     className="ui-button ui-button-secondary"
-                                    title="Exportar la especificación como Markdown"
-                                    onClick={() => requirementsBridge.requestMarkdown()}
+                                    title={`${exportTitle} como Markdown`}
+                                    disabled={shown.length === 0}
+                                    onClick={() => requirementsBridge.requestMarkdown(filters)}
                                 >
                                     MD
                                 </button>
                                 <button
                                     type="button"
                                     className="ui-button ui-button-secondary"
-                                    title="Exportar la especificación como PDF"
-                                    disabled={pdfRequest != null}
-                                    onClick={() => requirementsBridge.requestPdf()}
+                                    title={`${exportTitle} como PDF`}
+                                    disabled={pdfRequest != null || shown.length === 0}
+                                    onClick={() => requirementsBridge.requestPdf(filters)}
                                 >
                                     PDF
                                 </button>
@@ -122,12 +155,25 @@ export default function RequirementsApp() {
 
                     <SpecificationNotices specification={specification} onOpen={openTarget} />
 
-                    {requirements.map(requirement => (
+                    {hasList && shown.length === 0 && (
+                        <section className="specification-notice" role="status">
+                            <h2>Ningún requisito cumple los filtros</h2>
+                            <button
+                                type="button"
+                                className="ui-button ui-button-secondary"
+                                onClick={() => changeFilters(NO_FILTERS)}
+                            >
+                                Limpiar filtros
+                            </button>
+                        </section>
+                    )}
+
+                    {shown.map(requirement => (
                         <RequirementSheet
                             key={requirement.key}
                             requirement={requirement}
                             keys={keys}
-                            onShow={key => showSection(key, { focus: true })}
+                            onShow={showRequirement}
                             onOpen={openTarget}
                         />
                     ))}

@@ -125,7 +125,7 @@ export function parseRequirementId(text) {
  * @returns {string|null}
  */
 export function suggestLabel(name, candidates = REQUIREMENT_LABELS.keys()) {
-    const written = fold(name);
+    const written = foldText(name);
     // Una etiqueta corta se parece a demasiadas palabras.
     const limit = written.length >= 6 ? 2 : written.length >= 4 ? 1 : 0;
     let best = null;
@@ -147,7 +147,8 @@ function label(name, title, role, form, help, { repeatable = false, values = [] 
     return [name, Object.freeze({ title, role, form, help, repeatable, values: Object.freeze(values) })];
 }
 
-function fold(text) {
+/** Un texto para comparar: sin mayúsculas ni acentos. @param {string} text */
+export function foldText(text) {
     return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 

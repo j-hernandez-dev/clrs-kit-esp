@@ -110,6 +110,7 @@ errores. No resuelve nada entre comentarios: eso corresponde al
 | `RequirementIntelligenceService.js` | Autocompletado, ayuda y navegación. |
 | `RequirementSpecification.js` | El proyecto listo para presentarse. |
 | `SpecificationText.js` | Textos comunes de la ventana y las exportaciones; el navegador los toma de `src/api/shared/requirements.js`. |
+| `RequirementFilters.js` | Qué requisitos cumplen los filtros, qué valores se ofrecen y cómo se describe una selección. |
 | `SpecificationMarkdown.js` | Exportación a Markdown. |
 
 Un valor es una lista de bloques `{ kind: "paragraph", text }` o
@@ -268,6 +269,35 @@ sus números ya no valen.
 La ventana muestra también los avisos de todo el proyecto, incluidos los de
 archivos que no están abiertos.
 
+### Filtros
+
+Bajo la lista desplegable, **Filtros** está plegado y sin nada elegido al abrir
+la ventana. Con filtros, el encabezado dice cuántos criterios hay y cuántos
+requisitos quedan, y **Limpiar** los quita.
+
+| Criterio | Valores |
+|---|---|
+| Texto | Todas las palabras escritas, en cualquier orden, en el identificador, el nombre o la descripción. |
+| Tipo | «Funcional» y «No funcional». |
+| Cobertura | «Sin implementar» y «Sin verificar»: no hay código con `@implementa` o con `@verifica`. |
+| Estado, Prioridad | Los escritos en `@estado` y `@prioridad`, en cualquier tabla. |
+| Archivo | Los que declaran requisitos. |
+
+- Basta un valor de cada criterio, y se cumplen todos los criterios. No se
+  distinguen mayúsculas ni acentos.
+- Un criterio que no separa nada no se ofrece; la cobertura, siempre. El número
+  de cada valor cuenta todo el proyecto.
+- Un valor elegido que desaparece del código sigue en la lista, para quitarlo.
+- Al filtrar se conserva la ficha que se leía; si queda oculta, se vuelve al
+  principio. Ir a una dependencia oculta quita los filtros.
+- No se guardan. La vista los conserva mientras está abierta y los descarta si
+  cambia el número `project` de la publicación, que identifica al proyecto.
+- Los avisos son de todo el proyecto y no se filtran.
+
+`filterSpecification` es la única regla: la usan la ventana, el PDF y el
+Markdown. Los dos botones envían los filtros con su petición, y el Host los
+devuelve a la vista con la del PDF.
+
 ### Actualización
 
 El controlador recarga el proyecto 300 ms después del último cambio y sólo
@@ -297,10 +327,15 @@ cambian de requisito y `Entrar` lleva el foco a su ficha.
 
 ## Exportación a PDF
 
-El botón **PDF** exporta la especificación completa, con el formato del informe
+El botón **PDF** exporta los requisitos que muestra la ventana, con el formato del informe
 de complejidad. Usa la [base común](../webviews/frontend.md#exportación-del-informe-en-pdf)
 y el mismo recorrido: la vista genera el archivo, el Host lo comprueba y lo
 guarda. Se propone la carpeta raíz del proyecto y el nombre `<título>-requisitos.pdf`.
+
+Si los [filtros](#filtros) ocultan alguno, el archivo lo indica: el nombre termina
+en `-requisitos-filtrados`, y la portada lleva «4 de 12» y los filtros. Unos
+filtros que no ocultan nada producen el archivo completo, sin marcas. Sin
+resultados no se puede exportar.
 
 `frontend/src/requirements/pdf/SpecificationPdf.js` aporta el contenido:
 
@@ -332,7 +367,8 @@ PDF.
 | Filas | Tablas, con los elementos de una lista separados por `<br>`, porque una celda no admite listas |
 | Enlaces con el código | Sección «Código relacionado», sin la línea |
 
-No lleva índice, fecha, totales ni avisos. El texto se lee como se escribió: se
+No lleva índice, fecha, totales ni avisos; sólo una selección filtrada añade una
+línea bajo el título con lo que contiene. El texto se lee como se escribió: se
 escapan sólo los signos que Markdown interpretaría en ese lugar, como `*A` o
 `Pila<T>`, y se dejan los demás, como `n_max`, `a * b` o `[3, 1]`. El código
 entre acentos graves y los enlaces con una dirección reconocible se respetan.

@@ -215,6 +215,7 @@
         "test/requirements.window.test.js",
         "test/requirements.pdf.test.js",
         "test/requirements.markdown.test.js",
+        "test/requirements.filters.test.js",
         "test/requirements.acceptance.test.js"
       ]
     }

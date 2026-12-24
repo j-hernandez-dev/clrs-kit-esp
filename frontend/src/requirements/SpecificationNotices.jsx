@@ -1,6 +1,6 @@
 import Icon from "../icons/Icon.jsx";
 
-/** Lo que impide mostrar la especificación o conviene corregir en ella. */
+/** Lo que impide mostrar la especificación o conviene corregir en ella, sin filtrar. */
 export default function SpecificationNotices({ specification, onOpen }) {
     const { conflicts, warnings, requirements, isPartial, unreadable, isDeclared } = specification;
 

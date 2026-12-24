@@ -1,4 +1,4 @@
-import { CODE_LINKS, groupLinks, NO_ID, NO_NAME } from "../../../../src/api/shared/requirements.js";
+import { CODE_LINKS, describeSelection, groupLinks, NO_ID, NO_NAME } from "../../../../src/api/shared/requirements.js";
 import { PdfComposer } from "../../pdf/PdfComposer.js";
 import { backdrop, gap, indent } from "../../pdf/PdfLayout.js";
 import { BLUE, BODY, MUTED, NOTE, PANEL, style, VIOLET, WIDTH } from "../../pdf/PdfStyle.js";
@@ -10,10 +10,10 @@ const TITLE_PADDING = 12;
 
 /**
  * La especificación de requisitos en el formato PDF de la extensión. La base
- * común está en `frontend/src/pdf/`.
+ * común está en `frontend/src/pdf/`. Si está filtrada, la portada lo indica.
  *
  * @param {{
- *   specification: import("../../../../src/requirements/RequirementSpecification.js").RequirementSpecification,
+ *   specification: ReturnType<typeof import("../../../../src/requirements/RequirementFilters.js").filterSpecification>,
  *   product: { name: string, version: string }, icon: object,
  *   fonts: Map<string, import("../../pdf/TrueTypeFont.js").TrueTypeFont>,
  *   rasterize?: (character: string, style: object) => object|null, created?: Date
@@ -30,21 +30,21 @@ class SpecificationComposer extends PdfComposer {
         super({
             ...options,
             documentType: "Especificación de requisitos",
-            context: [specification.title, countAll(specification.requirements)]
+            context: [specification.title, countAll(specification)]
         });
         this.specification = specification;
     }
 
     create() {
-        const { title, requirements, fileCount } = this.specification;
+        const { title, requirements, fileCount, filtering } = this.specification;
 
         return this.save([
             ...this.cover({
                 eyebrow: "ESPECIFICACIÓN DE REQUISITOS",
                 title,
-                summary: "Requisitos declarados en los comentarios del proyecto.",
+                summary: describeSelection(this.specification) ?? "Requisitos declarados en los comentarios del proyecto.",
                 facts: [
-                    ["Requisitos", String(requirements.length)],
+                    ["Requisitos", filtering == null ? String(requirements.length) : `${requirements.length} de ${filtering.total}`],
                     ["Funcionales", String(countRequirements(requirements, "Funcional"))],
                     ["No funcionales", String(countRequirements(requirements, "No funcional"))],
                     ["Archivos", String(fileCount)],

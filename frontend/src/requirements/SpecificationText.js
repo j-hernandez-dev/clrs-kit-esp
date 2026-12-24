@@ -11,18 +11,21 @@ export function countRequirements(requirements, type) {
     return requirements.filter(requirement => requirement.type === type).length;
 }
 
-/** Por ejemplo: «3 requisitos». */
-export function countAll(requirements) {
-    return plural(requirements.length, "requisito", "requisitos");
+/** Por ejemplo: «3 requisitos», o «3 de 8 requisitos» con filtros. */
+export function countAll({ requirements, filtering }) {
+    return filtering == null
+        ? plural(requirements.length, "requisito", "requisitos")
+        : `${requirements.length} de ${plural(filtering.total, "requisito", "requisitos")}`;
 }
 
 /** Por ejemplo: «3 requisitos en 2 archivos: 2 funcionales y 1 no funcional». */
-export function describeContents({ requirements, fileCount }) {
+export function describeContents(specification) {
+    const { requirements, fileCount } = specification;
     const parts = [
         [countRequirements(requirements, "Funcional"), "funcional", "funcionales"],
         [countRequirements(requirements, "No funcional"), "no funcional", "no funcionales"]
     ].filter(([amount]) => amount > 0).map(([amount, one, many]) => plural(amount, one, many));
-    const total = `${countAll(requirements)} en ${plural(fileCount, "archivo", "archivos")}`;
+    const total = `${countAll(specification)} en ${plural(fileCount, "archivo", "archivos")}`;
 
     return parts.length === 0 ? total : `${total}: ${parts.join(" y ")}`;
 }

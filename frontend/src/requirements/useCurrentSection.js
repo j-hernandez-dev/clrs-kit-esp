@@ -88,7 +88,9 @@ export function useCurrentSection(keys) {
         }
     }, []);
 
-    return { containerRef, currentKey, showSection };
+    const showStart = useCallback(() => containerRef.current?.scrollTo({ top: 0 }), []);
+
+    return { containerRef, currentKey, showSection, showStart };
 }
 
 function findSections(container) {

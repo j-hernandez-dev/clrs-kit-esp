@@ -11,11 +11,13 @@ const KEY_MOVES = Object.freeze({
     End: (_, last) => last
 });
 
+const NOTHING = Object.freeze([{ value: "", label: "Sin resultados" }]);
+
 /**
- * Los requisitos con su archivo, en una lista desplegable y en un índice. En
- * una ventana estrecha queda sólo la primera.
+ * Los requisitos con su archivo, en una lista desplegable y en un índice, con
+ * los filtros (`children`) entre ambos. En una ventana estrecha no hay índice.
  */
-export default function RequirementList({ requirements, currentKey, onSelect }) {
+export default function RequirementList({ requirements, currentKey, onSelect, children }) {
     const listRef = useRef(null);
     const current = Math.max(0, requirements.findIndex(({ key }) => key === currentKey));
 
@@ -44,14 +46,17 @@ export default function RequirementList({ requirements, currentKey, onSelect }) 
             <label htmlFor="requirement-selector">Requisito</label>
             <Select
                 id="requirement-selector"
-                value={requirements[current].key}
-                title={titleOf(requirements[current])}
-                options={requirements.map(requirement => ({
+                value={requirements[current]?.key ?? ""}
+                title={requirements.length > 0 ? titleOf(requirements[current]) : undefined}
+                disabled={requirements.length === 0}
+                options={requirements.length > 0 ? requirements.map(requirement => ({
                     value: requirement.key,
                     label: `${titleOf(requirement)} — ${requirement.fileName}`
-                }))}
+                })) : NOTHING}
                 onChange={key => onSelect(key)}
             />
+
+            {children}
 
             <nav
                 className="report-list requirement-list"

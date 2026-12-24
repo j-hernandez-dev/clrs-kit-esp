@@ -13,6 +13,201 @@
     text-align: left;
 }
 
+/*
+ * Filtros: entre la lista desplegable y el índice. Abiertos se desplazan aparte
+ * y dejan ver siempre parte del índice.
+ */
+.requirement-filters {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: var(--ui-control-height);
+    max-height: 60%;
+    margin: 0 0 8px;
+}
+
+.filters-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+}
+
+.filters-toggle,
+.filters-clear {
+    min-height: 24px;
+    border: 0;
+    border-radius: var(--ui-radius-small);
+    background: transparent;
+    cursor: pointer;
+    font: 13px/18px var(--ui-font);
+}
+
+.filters-toggle {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 0 4px 0 0;
+    color: var(--ui-heading);
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.filters-toggle small {
+    overflow: hidden;
+    margin-left: 4px;
+    color: var(--ui-muted);
+    font-size: 12px;
+    font-weight: 400;
+    text-overflow: ellipsis;
+}
+
+.filters-clear {
+    flex: 0 0 auto;
+    padding: 0 6px;
+    color: var(--vscode-textLink-foreground, #4daafc);
+    font-size: 12px;
+}
+
+.filters-toggle:hover,
+.filters-clear:hover {
+    background: var(--ui-hover);
+    outline: 1px dashed var(--ui-contrast-outline);
+    outline-offset: -1px;
+}
+
+.filters-toggle:focus-visible,
+.filters-clear:focus-visible {
+    outline: 1px solid var(--ui-focus);
+    outline-offset: -1px;
+}
+
+.requirement-filters.open .filters-toggle .clrs-icon {
+    transform: rotate(90deg);
+}
+
+.filters-panel:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    margin-right: -8px;
+    padding: 4px 8px 6px 0;
+    overflow: hidden auto;
+    border-bottom: 1px solid var(--report-line);
+}
+
+.filters-search {
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+    height: var(--ui-control-height);
+    padding: 2px 6px;
+    border: 1px solid var(--ui-field-border);
+    border-radius: var(--ui-radius-small);
+    color: var(--ui-field-foreground);
+    background: var(--ui-field-background);
+    font: inherit;
+}
+
+.filters-search::placeholder {
+    color: var(--vscode-input-placeholderForeground, var(--ui-muted));
+}
+
+.filters-search:focus {
+    outline: 1px solid var(--ui-focus);
+    outline-offset: -1px;
+}
+
+.filters-panel fieldset {
+    flex: 0 0 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.filters-panel legend {
+    margin: 0 0 2px;
+    padding: 0;
+    color: var(--ui-muted);
+    font-size: 12px;
+}
+
+.report-sidebar .filters-option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 22px;
+    margin: 0;
+    padding: 0 4px 0 0;
+    border-radius: var(--ui-radius-small);
+    color: inherit;
+    cursor: pointer;
+    font-weight: 400;
+}
+
+.filters-option:hover {
+    background: var(--vscode-list-hoverBackground, transparent);
+}
+
+/* Dibujada aquí: la del navegador no sigue el tema de VS Code. */
+.filters-option input {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    margin: 0 0 0 1px;
+    border: 1px solid var(--vscode-settings-checkboxBorder, var(--vscode-checkbox-border, var(--ui-border)));
+    border-radius: 3px;
+    appearance: none;
+    color: var(--vscode-settings-checkboxForeground, var(--vscode-checkbox-foreground, var(--ui-foreground)));
+    background: var(--vscode-settings-checkboxBackground, var(--vscode-checkbox-background, transparent));
+    cursor: inherit;
+}
+
+.filters-option input:checked::after {
+    width: 4px;
+    height: 8px;
+    margin-top: -2px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    content: "";
+    transform: rotate(45deg);
+}
+
+.filters-option input:focus-visible {
+    outline: 1px solid var(--ui-focus);
+    outline-offset: 1px;
+}
+
+.filters-option span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.filters-option small {
+    flex: 0 0 auto;
+    color: var(--ui-muted);
+    font-size: 11px;
+}
+
+.requirements .ui-select:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.specification-notice .ui-button {
+    margin-top: 6px;
+}
+
 .report-document.specification {
     width: min(900px, calc(100% - 48px));
 }
@@ -236,6 +431,11 @@
 
 /* Aquí no hay barra: véase `document-view.css`. */
 @media (max-width: 560px) {
+    .requirement-filters {
+        max-height: 45vh;
+        margin: 0;
+    }
+
     .requirement {
         scroll-margin-top: 0;
     }
