@@ -300,7 +300,7 @@ test("diagramador: Inicio ocupa el primer paso presentado antes de la instrucci�
     assert.equal(runtimeTrace.steps.length, 1, "La traza del runtime no se modifica");
     assert.equal(playbackTrace.steps.length, 2);
     assert.equal(playbackTrace.steps[0].presentation.kind, "entry");
-    assert.equal(describeExecutionStep(playbackTrace.steps[0]), "Inicio del flujo");
+    assert.equal(describeExecutionStep(playbackTrace.steps[0]), "Iniciando el programa");
     assert.equal(nodes[0].label, "Inicio");
     assert.equal(nodes[1].label, "valor = 1");
 
@@ -769,8 +769,8 @@ test("diagramador: la terminal de cada función ocupa un paso y conserva estado 
         nodes.map(node => node?.label),
         ["Inicio", "Principal()", "Principal()", "AUX()", "AUX()", 'Salida "aux"']
     );
-    assert.equal(describeExecutionStep(playbackTrace.steps[2]), "Entrada a Principal");
-    assert.equal(describeExecutionStep(playbackTrace.steps[4]), "Entrada a AUX");
+    assert.equal(describeExecutionStep(playbackTrace.steps[2]), "Entrando a Principal");
+    assert.equal(describeExecutionStep(playbackTrace.steps[4]), "Entrando a AUX");
 
     const principalEntry = projectDiagramExecutionEdges(
         model, playbackTrace.steps, nodes, 2
@@ -1386,6 +1386,7 @@ test("diagramador: retornar dentro de si y para termina el frame sin continuacio
                 [2, 3, 9],
                 [3, 3, 9, "return"]
             ],
+            end: "N6",
             expected: [
                 ["N7", "Inicio", []],
                 ["N1", "DETENER()", []],
@@ -1407,12 +1408,12 @@ test("diagramador: retornar dentro de si y para termina el frame sin continuacio
                 [3, 3, 9],
                 [4, 3, 9, "return"]
             ],
+            end: "N5",
             expected: [
-                ["N7", "Inicio", []],
+                ["N6", "Inicio", []],
                 ["N1", "DETENER()", []],
-                ["N2", "Para i = 0 hasta 1", ["E4"]],
-                ["N3", "i <= 1", ["E1"]],
-                ["N4", "Retornar i", ["E2"]]
+                ["N2", "Para i = 0 hasta 1", ["E3"]],
+                ["N3", "Retornar i", ["E1"]]
             ]
         }
     ];
@@ -1463,7 +1464,7 @@ test("diagramador: retornar dentro de si y para termina el frame sin continuacio
         );
         assert.equal(
             playback.trace.steps.some(step =>
-                step.presentation.nodeId === "N6"
+                step.presentation.nodeId === fixture.end
             ),
             false
         );
@@ -1577,7 +1578,7 @@ test("diagramador: una rama y la salida de un ciclo alcanzan Fin sin marcar ruta
     assert.equal(loopProjection.activePath.at(-1)?.target, loopProjection.activeTargetId);
 });
 
-test("diagramador: para normaliza preparación, decisión y aristas por iteración", () => {
+test("diagramador: para es un paso por vuelta y conserva sus aristas", () => {
     const source = [
         "Principal()",
         "    para i = 0 hasta 1",
@@ -1624,13 +1625,10 @@ test("diagramador: para normaliza preparación, decisión y aristas por iteraci�
             "Principal()",
             "Principal()",
             "Para i = 0 hasta 1",
-            "i <= 1",
             "Salida i",
             "Para i = 0 hasta 1",
-            "i <= 1",
             "Salida i",
             "Para i = 0 hasta 1",
-            "i <= 1",
             'Salida "fin"',
             "Fin",
             "Fin"
@@ -1641,7 +1639,7 @@ test("diagramador: para normaliza preparación, decisión y aristas por iteraci�
             .filter(step =>
                 [
                     "for-preparation",
-                    "loop-decision"
+                    "for-update"
                 ].includes(
                     step.presentation.kind
                 )
@@ -1651,11 +1649,8 @@ test("diagramador: para normaliza preparación, decisión y aristas por iteraci�
             ),
         [
             "for-preparation",
-            "loop-decision",
-            "for-preparation",
-            "loop-decision",
-            "for-preparation",
-            "loop-decision"
+            "for-update",
+            "for-update"
         ]
     );
 
@@ -1684,13 +1679,10 @@ test("diagramador: para normaliza preparación, decisión y aristas por iteraci�
         traversedRelations,
         [
             "entry",
-            "sequence",
             "loop-entry",
             "loop-back",
-            "sequence",
             "loop-entry",
             "loop-back",
-            "sequence",
             "loop-exit",
             "exit"
         ]
@@ -1854,7 +1846,7 @@ test("diagramador: mientras con cero iteraciones sale directamente a Fin", () =>
     );
 });
 
-test("diagramador: para ascendente separa inicialización, actualizaciones y evaluaciones", () => {
+test("diagramador: para ascendente reúne cada actualización con su comprobación", () => {
     const model = build(parseSource([
         "para i = 0 hasta 1",
         "    escribir i",
@@ -1892,44 +1884,32 @@ test("diagramador: para ascendente separa inicialización, actualizaciones y eva
         [
             { nodeId: "N1", label: "Inicio", incoming: [] },
             { nodeId: "N2", label: "Para i = 0 hasta 1", incoming: [{
-                modelId: "E4", relation: "sequence", label: null,
+                modelId: "E3", relation: "sequence", label: null,
                 source: "N1", target: "N2"
             }] },
-            { nodeId: "N3", label: "i <= 1", incoming: [{
-                modelId: "E1", relation: "sequence", label: null,
+            { nodeId: "N3", label: "Salida i", incoming: [{
+                modelId: "E1", relation: "loop-entry", label: null,
                 source: "N2", target: "N3"
-            }] },
-            { nodeId: "N4", label: "Salida i", incoming: [{
-                modelId: "E2", relation: "loop-entry", label: "Sí",
-                source: "N3", target: "N4"
             }] },
             { nodeId: "N2", label: "Para i = 0 hasta 1", incoming: [{
-                modelId: "E3", relation: "loop-back", label: null,
-                source: "N4", target: "N2"
+                modelId: "E2", relation: "loop-back", label: null,
+                source: "N3", target: "N2"
             }] },
-            { nodeId: "N3", label: "i <= 1", incoming: [{
-                modelId: "E1", relation: "sequence", label: null,
+            { nodeId: "N3", label: "Salida i", incoming: [{
+                modelId: "E1", relation: "loop-entry", label: null,
                 source: "N2", target: "N3"
-            }] },
-            { nodeId: "N4", label: "Salida i", incoming: [{
-                modelId: "E2", relation: "loop-entry", label: "Sí",
-                source: "N3", target: "N4"
             }] },
             { nodeId: "N2", label: "Para i = 0 hasta 1", incoming: [{
-                modelId: "E3", relation: "loop-back", label: null,
-                source: "N4", target: "N2"
+                modelId: "E2", relation: "loop-back", label: null,
+                source: "N3", target: "N2"
             }] },
-            { nodeId: "N3", label: "i <= 1", incoming: [{
-                modelId: "E1", relation: "sequence", label: null,
-                source: "N2", target: "N3"
+            { nodeId: "N4", label: 'Salida "fin"', incoming: [{
+                modelId: "E4", relation: "loop-exit", label: null,
+                source: "N2", target: "N4"
             }] },
-            { nodeId: "N5", label: 'Salida "fin"', incoming: [{
-                modelId: "E5", relation: "loop-exit", label: "No",
-                source: "N3", target: "N5"
-            }] },
-            { nodeId: "N6", label: "Fin", incoming: [{
-                modelId: "E6", relation: "exit", label: null,
-                source: "N5", target: "N6"
+            { nodeId: "N5", label: "Fin", incoming: [{
+                modelId: "E5", relation: "exit", label: null,
+                source: "N4", target: "N5"
             }] }
         ]
     );
@@ -1937,12 +1917,12 @@ test("diagramador: para ascendente separa inicialización, actualizaciones y eva
         playback.trace.steps.map(step =>
             step.presentation.originIndex
         ),
-        [null, 0, 1, 2, 3, 4, 5, 6, 7, 8, null]
+        [null, 0, 2, 3, 5, 6, 8, null]
     );
     assert.deepEqual(
         playback.trace.steps
             .filter(step =>
-                ["for-preparation", "loop-decision"]
+                ["for-preparation", "for-update"]
                     .includes(step.presentation.kind)
             )
             .map(step => [
@@ -1951,11 +1931,8 @@ test("diagramador: para ascendente separa inicialización, actualizaciones y eva
             ]),
         [
             ["for-preparation", 0],
-            ["loop-decision", 1],
-            ["for-preparation", 3],
-            ["loop-decision", 4],
-            ["for-preparation", 6],
-            ["loop-decision", 7]
+            ["for-update", 3],
+            ["for-update", 6]
         ]
     );
 });
@@ -2003,14 +1980,11 @@ test("diagramador: para descendente conserva iteraciones separadas y termina por
         [
             ["N1", "Inicio"],
             ["N2", "Para i = 2 bajahasta 1"],
-            ["N3", "i >= 1"],
-            ["N4", "Salida i"],
+            ["N3", "Salida i"],
             ["N2", "Para i = 2 bajahasta 1"],
-            ["N3", "i >= 1"],
-            ["N4", "Salida i"],
+            ["N3", "Salida i"],
             ["N2", "Para i = 2 bajahasta 1"],
-            ["N3", "i >= 1"],
-            ["N5", "Fin"]
+            ["N4", "Fin"]
         ]
     );
     assert.deepEqual(
@@ -2022,22 +1996,19 @@ test("diagramador: para descendente conserva iteraciones separadas y termina por
             ])
         ),
         [
-            ["E4", "sequence", null],
-            ["E1", "sequence", null],
-            ["E2", "loop-entry", "Sí"],
-            ["E3", "loop-back", null],
-            ["E1", "sequence", null],
-            ["E2", "loop-entry", "Sí"],
-            ["E3", "loop-back", null],
-            ["E1", "sequence", null],
-            ["E5", "loop-exit", "No"]
+            ["E3", "sequence", null],
+            ["E1", "loop-entry", null],
+            ["E2", "loop-back", null],
+            ["E1", "loop-entry", null],
+            ["E2", "loop-back", null],
+            ["E4", "loop-exit", null]
         ]
     );
     assert.deepEqual(
         playback.trace.steps.map(step =>
             step.presentation.originIndex
         ),
-        [null, 0, 1, 2, 3, 4, 5, 6, 7, null]
+        [null, 0, 2, 3, 5, 6, null]
     );
 });
 
@@ -2072,16 +2043,12 @@ test("diagramador: para con cero iteraciones no visita cuerpo ni loop-back", () 
         [
             { nodeId: "N1", label: "Inicio", incoming: [] },
             { nodeId: "N2", label: "Para i = 1 hasta 0", incoming: [{
-                modelId: "E4", relation: "sequence", label: null,
+                modelId: "E3", relation: "sequence", label: null,
                 source: "N1", target: "N2"
             }] },
-            { nodeId: "N3", label: "i <= 0", incoming: [{
-                modelId: "E1", relation: "sequence", label: null,
-                source: "N2", target: "N3"
-            }] },
-            { nodeId: "N5", label: "Fin", incoming: [{
-                modelId: "E5", relation: "loop-exit", label: "No",
-                source: "N3", target: "N5"
+            { nodeId: "N4", label: "Fin", incoming: [{
+                modelId: "E4", relation: "loop-exit", label: null,
+                source: "N2", target: "N4"
             }] }
         ]
     );
@@ -2095,11 +2062,11 @@ test("diagramador: para con cero iteraciones no visita cuerpo ni loop-back", () 
         projection.visited.map(edge =>
             edge.identity.modelId
         ),
-        ["E4", "E1", "E5"]
+        ["E3", "E4"]
     );
     assert.equal(
         playback.trace.steps.some(step =>
-            step.presentation.nodeId === "N4"
+            step.presentation.nodeId === "N3"
         ),
         false
     );
@@ -2504,8 +2471,8 @@ test("GUI diagramador: pausa y reanudación DAP se conservan en el historial", {
 });
 
 test("GUI diagramador: transporte incremental, snapshots, límites y datos mínimos de flujo", () => {
-    assert.equal(describeExecutionStep({ flow: { kind: "enter", contextId: 1 } }), "Entrada a una función CLRS");
-    assert.equal(describeExecutionStep({ flow: { kind: "return", contextId: 1 } }), "Retorno de una función CLRS");
+    assert.equal(describeExecutionStep({ flow: { kind: "enter", contextId: 1 } }), "Entrando a una función CLRS");
+    assert.equal(describeExecutionStep({ flow: { kind: "return", contextId: 1 } }), "Saliendo de una función CLRS");
     const service = new ExecutionTraceService({ maxSteps: 3 });
     let state = createEmptyExecutionTrace(); const batches = [];
     service.subscribe(event => { batches.push(event); state = reduceExecutionTrace(state, { type: "execution-event", event }); });

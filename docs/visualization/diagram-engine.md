@@ -111,7 +111,7 @@ Cada flecha tiene un puerto en cada extremo, con su rol, su lado y su contacto e
 |---|---|---|
 | Entrada y avance | Norte → sur | Oeste → este |
 | Salidas de `si` | Sur: Sí a la izquierda, No a la derecha | Este: Sí arriba, No abajo |
-| Salidas de ciclo | Sur: No en el eje, Sí a la derecha | Este: No en el eje, Sí debajo |
+| Salidas de ciclo | Sur: la salida en el eje, el cuerpo a la derecha | Este: la salida en el eje, el cuerpo debajo |
 | Unión | Entradas sobre el arco superior | Entradas sobre el arco izquierdo |
 | Regreso de ciclo | Lado este | Lado sur |
 
@@ -125,7 +125,8 @@ respaldo: reconoce cualquier modelo que produce el diagramador, y rechaza un gra
 2. **Anchura.** Las figuras de una secuencia comparten eje. Cada lado reserva el ancho real de sus ramas y rótulos.
 3. **Avance.** Separación regular. Lo que sigue a una decisión empieza después de su rama más larga.
 4. **Ciclos.** El cuerpo queda a un lado y su regreso lo rodea por fuera, uno por nivel. Un cuerpo vacío vuelve sin
-   inventar una instrucción. Un `retornar` no regresa.
+   inventar una instrucción. Un `retornar` no regresa. `mientras` es un rombo con Sí y No. `para` es sólo su hexágono: el
+   texto ya dice inicio, límite y paso, así que comprobar y actualizar van implícitos y sus dos salidas no llevan rótulo.
 5. **Uniones.** Sólo se reúnen las ramas que llegan. Si todas retornan, no hay unión.
 
 El [trazo](../../frontend/src/layout/ConnectionPath.js) es una decisión aparte: cambiar de estilo conserva puertos, sentido
@@ -134,6 +135,7 @@ y rótulos.
 | Tramo | Curvo | Recto | Ortogonal |
 |---|---|---|---|
 | Del rombo a su carril | Curva que llega siguiendo el carril | Diagonal | Baja, cruza y baja |
+| De `para` a su cuerpo | Curva en S, perpendicular al hexágono | Sale recta y cruza en diagonal | Baja, cruza y baja |
 | Del carril a la unión | Curva con llegada inclinada | Diagonal, con un quiebre si viene de lejos | Codo a 12 px |
 | Regreso de ciclo | Esquinas de 28 px | Esquinas recortadas de 16 px | Ángulos rectos |
 
@@ -269,6 +271,7 @@ al Host.
 
 | Velocidad | Entre pasos | Animación |
 |---|---:|---:|
+| `0.1×` | 5000 ms | 4200 ms |
 | `0.5×` | 900 ms | 800 ms |
 | `1×` | 500 ms | 480 ms |
 | `2×` | 250 ms | 240 ms |
@@ -282,6 +285,18 @@ Al avanzar un paso, [el flujo pasa de una figura a la siguiente](../../frontend/
 
 Hasta que llega el flujo, el presentador retiene el aspecto anterior de la figura y de las flechas (`hold`). Los datos, las
 clases y ARIA ya son los nuevos. El cometa y la luz son trazos superpuestos, sin filtros.
+
+La barra dice qué hace el programa en cada paso. [`describeExecutionStep`](../../frontend/src/execution/ExecutionTraceState.js)
+usa siempre los términos del lenguaje, en gerundio y con el código de la figura, en una sola línea:
+
+| Paso | Mensaje |
+|---|---|
+| Proceso, entrada y salida | `Asignando total = 0`, `Leyendo dato`, `Escribiendo total` |
+| Decisión y `mientras` | `Evaluando si total > 5`, `Evaluando ciclo mientras n > 0` |
+| `para`, al empezar y en cada vuelta | `Preparando ciclo para i = 1 hasta 5`, `Actualizando ciclo para i = 1 hasta 5` |
+| Llamada, firma, retorno y Fin de función | `Llamando a Doble(2)`, `Entrando a Doble`, `Retornando n * 2 desde Doble`, `Saliendo de Principal` |
+| Inicio y Fin globales | `Iniciando el programa`, `Finalizando el programa` |
+| Archivo incluido, espera y pausa | `Ejecutando util.clrs`, `Esperando un cuadro de diálogo`, `Esperando al depurador` |
 
 Al terminar con error, los retornos finales de la traza son marcos deshechos y no cuentan. Cambiar de alcance conserva el
 paso, o el último visible hasta ese momento.
@@ -353,7 +368,7 @@ figura es una sentencia.
 |---|---|
 | GRA-01 | `start`: terminal de Inicio, firma de función y Fin según el modelo; `return`: terminal de retorno. Distinguir origen, cierre natural y salida explícita. Una firma muestra el nombre y sus parámetros. |
 | GRA-02 | `process` rectángulo de asignación, `call` subproceso con doble lateral, `read` y `write` paralelogramos diferenciados por Entrada y Salida. Conservar símbolos y textos del modelo. |
-| GRA-03 | `decision` rombo de condición, `preparation` hexágono de preparación de `para`, `merge` unión circular auxiliar. Contornos y puntas se tocan en el borde real, sin penetrar texto ni quedar separados. |
+| GRA-03 | `decision` rombo de condición, `preparation` hexágono de `para`, con su comprobación implícita, `merge` unión circular auxiliar. Contornos y puntas se tocan en el borde real, sin penetrar texto ni quedar separados. |
 | GRA-04 | Secuencia y ramas Sí/No de `si`, `sino si` y `sino`: distinguir rama ausente de retorno. Continuar por el sucesor correcto aunque esté en un bloque exterior. No crear fusiones huérfanas cuando todas las ramas retornan. |
 | GRA-05 | `mientras` y `para`: distinguir entrada, cuerpo, retroceso y salida; respetar ciclos anidados, cero iteraciones, `hasta`, `bajahasta` y `paso`. Una salida falsa lleva a la continuación o al cierre del ámbito; un retorno no vuelve al ciclo. |
 | GRA-06 | Mantener flujo principal, global y funciones según existan. Títulos, límites y contenidos no se solapan ni mezclan. No dibujar enlaces físicos entre llamador y función que no estén en el modelo. |
@@ -397,10 +412,10 @@ La fuente de los campos es [DiagramEditSchema](../../src/diagram/editing/Diagram
 |---|---|
 | TRA-01 | Distinguir ejecutar/detener el documento enlazado de reproducir/pausar su historial. Preservar estado, contador accesible, límites de pasos y acciones habilitadas. Volver al inicio, anterior, reproducir/pausar, siguiente, último/seguir en vivo; poder revisar una ejecución terminada. |
 | TRA-02 | Una única secuencia gobierna contador, activo, recorrido y centrado. Inicio global es el primer paso; llamada automática y firma de Principal son pasos distintos aunque coincida la ubicación. Cada invocación entra por su firma, nunca por otro Inicio global. |
-| TRA-03 | Cada evaluación de condición es un paso. En `para` separar preparación inicial o actualización y decisión. Sólo recorrer aristas tomadas; atravesar fusiones sin contarlas. Desde un ámbito aislado, recuperar la vista completa si el paso local pertenece a otro flujo. |
+| TRA-03 | Cada evaluación de condición es un paso. En `para`, cada visita es un solo paso: iniciar o actualizar y comprobar. Sólo recorrer aristas tomadas; atravesar fusiones sin contarlas. Desde un ámbito aislado, recuperar la vista completa si el paso local pertenece a otro flujo. |
 | TRA-04 | Respetar pila por contexto, llamadas repetidas, anidadas, recursivas y en expresiones. Retorno explícito sale de inmediato; cierre natural visita Fin de función; continuar en el llamador sin repetir su llamada. No completar Fin global artificialmente en error, cancelación o truncamiento. |
 | TRA-05 | Eventos incrementales y capturas completas equivalentes. El prefijo hasta el paso elegido determina visitados, aristas entrantes, activo, ejecución en vivo, espera y fallo. Rebobinar o cambiar de traza elimina sólo lo que ya no corresponde. |
-| TRA-06 | Cadencia 0,5× / 1× / 2×: 900 / 500 / 250 ms (inicial 1×). Animación de 800 / 480 / 240 ms, el último 40 % para la llegada; sólo avance consecutivo. Cancelar al regenerar, retroceder o cambiar de traza. Sin animación, mismo resultado. |
+| TRA-06 | Cadencia 0,1× / 0,5× / 1× / 2×: 5000 / 900 / 500 / 250 ms (inicial 1×). Animación de 4200 / 800 / 480 / 240 ms, el último 40 % para la llegada; sólo avance consecutivo. Cancelar al regenerar, retroceder o cambiar de traza. Sin animación, mismo resultado. |
 | TRA-07 | Mantener espera, callbacks GUI superpuestos, diálogos, reanudación, pausa y continuación DAP; sin figuras ficticias. Cerrar o regenerar la vista no detiene ni reanuda el depurador. |
 
 ### Diagnósticos, pruebas e inclusiones
@@ -443,7 +458,7 @@ npm run test:webview:navigation -- "C:/Program Files (x86)/Microsoft/Edge/Applic
 | `test:webview:integration` | Diagnósticos, cobertura, cursor, fragmentos y archivos incluidos |
 | `test:webview:export` | El archivo, pieza por pieza e imagen contra imagen, en seis temas |
 | `test:webview:incremental` | Cuántos elementos crea, retira o mueve cada operación, y que no se acumule memoria |
-| `test:webview:large` | Programas de hasta 10 627 figuras: contenido completo, escritura rápida, aperturas repetidas y fallos |
+| `test:webview:large` | Programas de hasta 10 304 figuras: contenido completo, escritura rápida, aperturas repetidas y fallos |
 
 Todas aceptan `--only <texto>` y `--verbose`. Para que las pruebas de distribución no dependan de los ejemplos, usan además
 [programas al azar](../../test/fixtures/diagram-random-programs.js).

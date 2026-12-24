@@ -2,6 +2,7 @@ import { NODE_SHAPES_SELECTOR, createTransientGroup, presentDiagramStates } from
 import { ARROW_REACH } from "../renderer/ArrowShape.js";
 
 export const DIAGRAM_PLAYBACK_DURATIONS = Object.freeze({
+    5000: 4200,
     900: 800,
     500: 480,
     250: 240

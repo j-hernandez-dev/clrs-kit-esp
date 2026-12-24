@@ -87,6 +87,9 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - The flow diagram stays visible while it is redrawn, and changing the theme only changes its colors. Text, outlines and arrows have enough contrast in the six themes, whichever editor theme you use. Figures at rest no longer have a soft shadow.
 - An exported SVG looks exactly like the diagram in the panel, is much smaller, and keeps its text inside the figures on a computer that does not have your font. Consecutive spaces of a text are kept.
 - Playing back an execution in the flow diagram has a new animation: a comet travels along the connection, lighting it up as it goes, and on arrival its light surrounds the next figure and fades out in a wave. The executed path uses a more intense green that stands out on light and dark themes.
+- A `para` loop is a single figure in the flow diagram. The decision that used to follow it is gone: the header already states the start, the limit and the step, so checking and updating the variable are implied, and each turn is one step of the playback.
+- While an execution is played back in the flow diagram, every step says what the program is doing, always in the same style: **Asignando total = 0**, **Evaluando si total > 5**, **Llamando a Doble(2)**. Several figures used to show nothing.
+- Playback in the flow diagram has a new **0.1×** speed to follow the program very slowly.
 - The arrows of the flow diagram have a new head, and it no longer overlaps the line when you point at them.
 - The button that hides the **Inclusiones** panel is now an icon.
 - Fixed test coverage never appearing on the flow diagram. It had been missing since 2.0.5. It now also appears on the diagram of a selection.

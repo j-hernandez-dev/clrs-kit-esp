@@ -2837,10 +2837,13 @@ Entre las acciones disponibles se encuentran:
 La reproducción admite diferentes velocidades:
 
 ```text
+0.1×
 0.5×
 1×
 2×
 ```
+
+Debajo de los controles, un mensaje indica qué hace el programa en cada paso, por ejemplo **Asignando total = 0**, **Evaluando si total > 5** o **Llamando a Doble(2)**.
 
 Cuando estás situado en el paso más reciente, los nuevos eventos pueden seguirse en vivo.
 

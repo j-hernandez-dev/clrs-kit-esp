@@ -231,7 +231,7 @@ test("los errores de expresión también pertenecen a la fase diagram", () => {
     );
 });
 
-test("modela para ascendente y descendente con preparación, decisión y salida explícitas", () => {
+test("modela para ascendente y descendente como una sola figura con dos salidas", () => {
     const source = [
         "Principal()",
         "    para i = 0 hasta 2",
@@ -252,23 +252,16 @@ test("modela para ascendente y descendente con preparación, decisión y salida 
     const preparations = flow.nodes.filter(
         node => node.type === "preparation"
     );
-    const decisions = flow.nodes.filter(
-        node =>
-            node.identity.role ===
-            DIAGRAM_NODE_ROLES.LOOP_DECISION
-    );
 
     assert.deepEqual(second, first);
+    // La comprobación y la actualización van implícitas en la preparación.
+    assert.equal(flow.nodes.some(node => node.type === "decision"), false);
     assert.deepEqual(
         preparations.map(node => node.label),
         [
             "Para i = 0 hasta 2",
             "Para j = 2 bajahasta 0"
         ]
-    );
-    assert.deepEqual(
-        decisions.map(node => node.label),
-        ["i <= 2", "j >= 0"]
     );
     assert.deepEqual(
         preparations.map(node =>
@@ -281,9 +274,6 @@ test("modela para ascendente y descendente con preparación, decisión y salida 
         node.identity.role ===
             DIAGRAM_NODE_ROLES.FOR_PREPARATION
     ));
-    assert.ok(decisions.every(node =>
-        node.identity.editable === false
-    ));
 
     const edges = flow.edges.map(edge => ({
         source: edge.source,
@@ -294,15 +284,13 @@ test("modela para ascendente y descendente con preparación, decisión y salida 
 
     assert.deepEqual(edges, [
         edgeModel("N1", "N2", null, "entry"),
-        edgeModel("N2", "N3", null, "sequence"),
-        edgeModel("N3", "N4", "Sí", "loop-entry"),
-        edgeModel("N3", "N5", "No", "loop-exit"),
-        edgeModel("N4", "N2", null, "loop-back"),
-        edgeModel("N5", "N6", null, "sequence"),
-        edgeModel("N6", "N7", null, "sequence"),
-        edgeModel("N7", "N8", "Sí", "loop-entry"),
-        edgeModel("N7", "N9", "No", "loop-exit"),
-        edgeModel("N8", "N6", null, "loop-back")
+        edgeModel("N2", "N3", null, "loop-entry"),
+        edgeModel("N2", "N4", null, "loop-exit"),
+        edgeModel("N3", "N2", null, "loop-back"),
+        edgeModel("N4", "N5", null, "sequence"),
+        edgeModel("N5", "N6", null, "loop-entry"),
+        edgeModel("N5", "N7", null, "loop-exit"),
+        edgeModel("N6", "N5", null, "loop-back")
     ]);
 
     const loopExits = flow.edges.filter(

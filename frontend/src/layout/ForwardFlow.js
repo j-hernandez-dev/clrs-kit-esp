@@ -1,4 +1,4 @@
-import { DIAGRAM_EDGE_RELATIONS as REL, DIAGRAM_NODE_ROLES as ROLE } from "../../../src/api/shared/visualization.js";
+import { DIAGRAM_EDGE_RELATIONS as REL, isDiagramLoopHead } from "../../../src/api/shared/visualization.js";
 import { DIRECTIONS } from "../config/Directions.js";
 import { createConnectionPath } from "./ConnectionPath.js";
 
@@ -46,14 +46,9 @@ function plan(group, drawing, ports) {
     const forks = new Map();
     const branches = new Map();
     const incoming = new Map();
-    const prepared = new Map();
     const feedback = new Map();
     const returns = new Map();
     const boxes = new Map(drawing.nodes.map(box => [box.id, box]));
-    const preparations = new Set();
-    for (const node of group.nodes) {
-        if (node.identity.role === ROLE.FOR_PREPARATION) { preparations.add(node.id); }
-    }
     for (const [i, edge] of group.edges.entries()) {
         const { relation, insertion } = edge.identity;
         const { source, target } = ports.byEdgeId[edge.id];
@@ -66,7 +61,6 @@ function plan(group, drawing, ports) {
         } else {
             incoming.set(edge.target, (incoming.get(edge.target) ?? 0) + 1);
         }
-        if (preparations.has(edge.source)) { prepared.set(edge.target, edge.source); }
         if (role !== "yes" && role !== "no") { continue; }
         const branch = lane();
         branch.label = drawing.edges[i].labelBox;
@@ -89,20 +83,21 @@ function plan(group, drawing, ports) {
         const track = chains.get(node.id) ?? blocks.get(node.identity.containerId ?? body);
         if (!track?.attached) { return null; }
         const fork = forks.get(node.id);
-        if (node.type === "decision") {
-            if (fork?.yes && !fork.no && node.identity.role === ROLE.LOOP_DECISION) {
+        const isLoop = isDiagramLoopHead(node);
+        if (isLoop || node.type === "decision") {
+            if (fork?.yes && !fork.no && isLoop) {
                 fork.no = lane();
                 silent++;
             }
             if (!fork?.yes || !fork.no) { return null; }
             if (fork.yes.attached || fork.no.attached) { return null; }
-            if (node.identity.role === ROLE.LOOP_DECISION) {
-                const head = prepared.get(node.id) ?? node.id;
-                const edgeId = feedback.get(head);
-                fork.loop = { head: boxes.get(head), feedback: edgeId, drop: branches.has(edgeId) };
+            if (isLoop) {
+                const edgeId = feedback.get(node.id);
+                fork.loop = { feedback: edgeId, drop: branches.has(edgeId) };
                 if (edgeId) { returns.set(edgeId, fork.loop); }
             }
             fork.yes.attached = fork.no.attached = true;
+            fork.yes.level = fork.no.level = node.type === "preparation";
             lanes.push(fork.yes, fork.no);
         }
         track.items.push({ box: drawing.nodes[i], fork });
@@ -124,10 +119,10 @@ function measure(lanes, { breadth }) {
             track.after = Math.max(track.after, box[breadth] / 2);
             if (fork?.loop) {
                 const { yes, no, loop } = fork;
-                // El canal rodea también el hexágono y todos los carriles
+                // El canal rodea también la cabecera y todos los carriles
                 // anidados. Los ciclos consecutivos reutilizan el espacio.
                 const body = LANE_GAP + yes.before + yes.after;
-                const outer = Math.max(box[breadth] / 2, loop.head[breadth] / 2, body);
+                const outer = Math.max(box[breadth] / 2, body);
                 loop.extent = outer + (loop.feedback ? LANE_GAP : 0);
                 track.before = Math.max(track.before, no.before);
                 track.after = Math.max(track.after, loop.extent);
@@ -189,9 +184,10 @@ function place({ root, incoming }, { cross, depth, breadth, length }) {
         for (const branch of [fork.no, fork.yes]) {
             // Hasta aquí sólo hay rótulos por fuera del carril: queda libre
             // para la curva, y el resto es recto hasta la flecha.
-            branch.clear = labelStart + labelLength;
-            // El rótulo ocupa una capa propia, con la misma separación a cada lado.
-            branch.end = bottom + labelLength + 2 * LAYER_GAP;
+            branch.clear = labelLength ? labelStart + labelLength : bottom + LAYER_GAP;
+            // El rótulo ocupa una capa propia, con la misma separación a cada
+            // lado. Las salidas de `para` no llevan: basta el sitio de la curva.
+            branch.end = bottom + (labelLength ? labelLength + 2 * LAYER_GAP : LAYER_GAP + 2 * TURN);
             if (branch.label) {
                 branch.label[cross] = branch.center + (branch.beforeLabel ? -LABEL_GAP - branch.label[breadth] : LABEL_GAP);
                 branch.label[depth] = labelStart;
@@ -231,7 +227,7 @@ function route(drawing, { branches, incoming, returns, boxes }, ports, style, { 
         const branch = branches.get(edge.id);
         if (branch) {
             const base = source[depth] + source[length];
-            path.leave(branch.center, base, base + 2 * TURN, branch.clear);
+            path.leave(branch.center, base, base + 2 * TURN, branch.clear, branch.level);
         }
         const loop = returns.get(edge.id);
         if (loop) {

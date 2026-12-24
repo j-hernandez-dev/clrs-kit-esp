@@ -4,7 +4,8 @@ import {
 } from "../model/DiagramLocations.js";
 import {
     DIAGRAM_NODE_ROLES,
-    getDiagramEdges
+    getDiagramEdges,
+    isDiagramLoopFeedback
 } from "../model/DiagramEditableIdentity.js";
 import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
 
@@ -133,6 +134,8 @@ function createSequence(diagram, initialTrace) {
     const lastByContextAndScope = new Map();
     const lastByScope = new Map();
     const framesByContext = new Map();
+    // Ciclo `para` de cada marco cuya comprobación aún no ha llegado.
+    const preparedLoops = new Map();
     // Último nodo global de cada contexto. Los archivos incluidos se ejecutan
     // antes que este: mientras no haya ninguno, llama el código de otro archivo.
     const globalNodeByContext = new Map();
@@ -208,7 +211,7 @@ function createSequence(diagram, initialTrace) {
             presentation: {
                 kind:
                     kind ??
-                    getPresentationKind(node),
+                    getPresentationKind(node, edges.at(-1)),
                 nodeId: node.id,
                 contextId,
                 ...(frame?.id != null
@@ -367,6 +370,18 @@ function createSequence(diagram, initialTrace) {
             scope,
             frame
         ) ?? findScopeEntryNode(scope)?.id ?? null;
+
+        // `para` anuncia su inicio o su actualización y, después, su
+        // comprobación. Todo sucede en la misma figura: es un solo paso.
+        if (node.identity?.role === DIAGRAM_NODE_ROLES.FOR_PREPARATION) {
+            const key = contextScopeKey(contextId, scope.id, frame?.id ?? null);
+            if (previousId === node.id && preparedLoops.get(key) === node.id) {
+                preparedLoops.delete(key);
+                return null;
+            }
+            preparedLoops.set(key, node.id);
+        }
+
         const path = previousId &&
             previousId !== node.id
             ? structuralPath(
@@ -375,59 +390,11 @@ function createSequence(diagram, initialTrace) {
                 model
             )
             : [];
-        const includesForPreparation =
-            path.some(edge =>
-                model.byId.get(edge.target)
-                    ?.identity?.role ===
-                DIAGRAM_NODE_ROLES
-                    .FOR_PREPARATION
-            );
-
         if (
             previousId &&
             previousId !== node.id &&
             path.length > 0
         ) {
-            if (
-                includesForPreparation &&
-                node.identity?.role ===
-                    DIAGRAM_NODE_ROLES
-                        .LOOP_DECISION
-            ) {
-                const preparationIndex =
-                    path.findIndex(edge =>
-                        model.byId.get(edge.target)
-                            ?.identity?.role ===
-                        DIAGRAM_NODE_ROLES
-                            .FOR_PREPARATION
-                    );
-                const preparation =
-                    model.byId.get(
-                        path[preparationIndex]
-                            .target
-                    );
-
-                // El incremento y la condición de `para`
-                // comparten coordenada fuente. Tras el cuerpo,
-                // el primer evento representa la actualización:
-                // termina en Preparación por `loop-back`.
-                // El evento siguiente representará por separado
-                // la evaluación y recorrerá Preparación ->
-                // Decisión por `sequence`.
-                appendPath(
-                    path.slice(
-                        0,
-                        preparationIndex + 1
-                    ),
-                    preparation,
-                    rawStep,
-                    contextId,
-                    frame
-                );
-
-                return visualSteps.at(-1) ?? null;
-            }
-
             appendPath(
                 path,
                 node,
@@ -439,16 +406,23 @@ function createSequence(diagram, initialTrace) {
             return visualSteps.at(-1) ?? null;
         }
 
+        // Un ciclo sin cuerpo regresa a sí mismo.
+        const around = previousId === node.id
+            ? (model.outgoing.get(node.id) ?? []).filter(edge => edge.target === node.id) : [];
+
         return append({
             node,
             rawStep,
             contextId,
             frame,
             transitionKind:
-                previousId &&
-                previousId !== node.id
-                    ? "gap"
-                    : "none"
+                around.length > 0
+                    ? "model-path"
+                    : previousId &&
+                        previousId !== node.id
+                        ? "gap"
+                        : "none",
+            edges: around
         });
     };
 
@@ -1095,7 +1069,7 @@ function findScopeEndNode(graph) {
     ) ?? null;
 }
 
-function getPresentationKind(node) {
+function getPresentationKind(node, arrival) {
     switch (node.identity?.role) {
         case DIAGRAM_NODE_ROLES.GLOBAL_START:
             return "entry";
@@ -1108,7 +1082,7 @@ function getPresentationKind(node) {
         case DIAGRAM_NODE_ROLES.EXPLICIT_RETURN:
             return "return";
         case DIAGRAM_NODE_ROLES.FOR_PREPARATION:
-            return "for-preparation";
+            return arrival && isDiagramLoopFeedback(arrival, node) ? "for-update" : "for-preparation";
         case DIAGRAM_NODE_ROLES.LOOP_DECISION:
             return "loop-decision";
         default:

@@ -137,16 +137,13 @@
       "runtime": [[1, 10], [1, 18], [2, 5], [1, 18], [1, 18], [2, 5], [1, 18], [1, 18], [3, 1]],
       "expected": [
         ["N1", "Inicio", "entry", null, []],
-        ["N2", "Para i = 0 hasta 1", "for-preparation", null, [["E4", "sequence", null]]],
-        ["N3", "i <= 1", "loop-decision", null, [["E1", "sequence", null]]],
-        ["N4", "Salida i", "runtime", null, [["E2", "loop-entry", "Sí"]]],
-        ["N2", "Para i = 0 hasta 1", "for-preparation", null, [["E3", "loop-back", null]]],
-        ["N3", "i <= 1", "loop-decision", null, [["E1", "sequence", null]]],
-        ["N4", "Salida i", "runtime", null, [["E2", "loop-entry", "Sí"]]],
-        ["N2", "Para i = 0 hasta 1", "for-preparation", null, [["E3", "loop-back", null]]],
-        ["N3", "i <= 1", "loop-decision", null, [["E1", "sequence", null]]],
-        ["N5", "Salida \"fin\"", "runtime", null, [["E5", "loop-exit", "No"]]],
-        ["N6", "Fin", "end", null, [["E6", "exit", null]]]
+        ["N2", "Para i = 0 hasta 1", "for-preparation", null, [["E3", "sequence", null]]],
+        ["N3", "Salida i", "runtime", null, [["E1", "loop-entry", null]]],
+        ["N2", "Para i = 0 hasta 1", "for-update", null, [["E2", "loop-back", null]]],
+        ["N3", "Salida i", "runtime", null, [["E1", "loop-entry", null]]],
+        ["N2", "Para i = 0 hasta 1", "for-update", null, [["E2", "loop-back", null]]],
+        ["N4", "Salida \"fin\"", "runtime", null, [["E4", "loop-exit", null]]],
+        ["N5", "Fin", "end", null, [["E5", "exit", null]]]
       ]
     },
     {
@@ -156,15 +153,12 @@
       "runtime": [[1, 10], [1, 20], [2, 5], [1, 20], [1, 20], [2, 5], [1, 20], [1, 20]],
       "expected": [
         ["N1", "Inicio", "entry", null, []],
-        ["N2", "Para i = 2 bajahasta 1", "for-preparation", null, [["E4", "sequence", null]]],
-        ["N3", "i >= 1", "loop-decision", null, [["E1", "sequence", null]]],
-        ["N4", "Salida i", "runtime", null, [["E2", "loop-entry", "Sí"]]],
-        ["N2", "Para i = 2 bajahasta 1", "for-preparation", null, [["E3", "loop-back", null]]],
-        ["N3", "i >= 1", "loop-decision", null, [["E1", "sequence", null]]],
-        ["N4", "Salida i", "runtime", null, [["E2", "loop-entry", "Sí"]]],
-        ["N2", "Para i = 2 bajahasta 1", "for-preparation", null, [["E3", "loop-back", null]]],
-        ["N3", "i >= 1", "loop-decision", null, [["E1", "sequence", null]]],
-        ["N5", "Fin", "end", null, [["E5", "loop-exit", "No"]]]
+        ["N2", "Para i = 2 bajahasta 1", "for-preparation", null, [["E3", "sequence", null]]],
+        ["N3", "Salida i", "runtime", null, [["E1", "loop-entry", null]]],
+        ["N2", "Para i = 2 bajahasta 1", "for-update", null, [["E2", "loop-back", null]]],
+        ["N3", "Salida i", "runtime", null, [["E1", "loop-entry", null]]],
+        ["N2", "Para i = 2 bajahasta 1", "for-update", null, [["E2", "loop-back", null]]],
+        ["N4", "Fin", "end", null, [["E4", "loop-exit", null]]]
       ]
     },
     {
@@ -227,9 +221,9 @@
       "absentLines": [4],
       "absentRelations": ["loop-back", "loop-exit"],
       "expected": [
-        ["N7", "Inicio", "entry", null, []], ["N1", "DETENER()", "function-entry", 1, []],
-        ["N2", "Para i = 0 hasta 1", "for-preparation", 1, [["E4", "entry", null]]],
-        ["N3", "i <= 1", "loop-decision", 1, [["E1", "sequence", null]]], ["N4", "Retornar i", "return", 1, [["E2", "loop-entry", "Sí"]]]
+        ["N6", "Inicio", "entry", null, []], ["N1", "DETENER()", "function-entry", 1, []],
+        ["N2", "Para i = 0 hasta 1", "for-preparation", 1, [["E3", "entry", null]]],
+        ["N3", "Retornar i", "return", 1, [["E1", "loop-entry", null]]]
       ]
     },
     {

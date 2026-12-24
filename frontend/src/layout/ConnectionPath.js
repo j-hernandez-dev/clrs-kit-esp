@@ -41,9 +41,10 @@ export function createConnectionPath(style, start, { cross, depth }) {
     return Object.freeze({
         line,
 
-        /** De un puerto del rombo a su carril. La curva sale hacia el lado y
-         * llega siguiendo el carril; near y far limitan el codo de los demás. */
-        leave(x, near, far, clear) {
+        /** De una bifurcación a su carril. Del rombo, la curva sale hacia el
+         * lado; de la base plana de `para` (`level`), perpendicular a ella. Llega
+         * siguiendo el carril. near y far limitan el codo de los demás. */
+        leave(x, near, far, clear, level = false) {
             const from = end();
             const dx = x - from[cross];
             if (Math.abs(dx) < 1e-7) { return; }
@@ -53,8 +54,15 @@ export function createConnectionPath(style, start, { cross, depth }) {
                 line(x, middle);
             } else if (curved) {
                 const dy = clear - from[depth];
+                if (level) {
+                    curve(point(from[cross], from[depth] + dy / 2), point(x, from[depth] + dy / 2), point(x, clear));
+                    return;
+                }
                 curve(point(from[cross] + dx * 0.55, from[depth] + dy * 0.2),
                     point(x, from[depth] + dy * 0.45), point(x, clear));
+            } else if (level) {
+                line(from[cross], near + (far - near) / 4);
+                line(x, clear);
             } else {
                 line(x, far);
             }

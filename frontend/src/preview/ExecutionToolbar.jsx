@@ -15,6 +15,7 @@ export default function ExecutionToolbar({
     onRunCode,
     onStopCode,
     stepIndex,
+    stepNode,
     isPlaying,
     speed,
     onSpeedChange,
@@ -48,7 +49,7 @@ export default function ExecutionToolbar({
         trace.presentationState
             ? trace.presentationState
             : trace.steps[stepIndex];
-    const stepDescription = describeExecutionStep(describedStep);
+    const stepDescription = describeExecutionStep(describedStep, stepNode);
     const executionAction =
         isRunning ? onStopCode : onRunCode;
     const executionLabel =
@@ -128,6 +129,7 @@ export default function ExecutionToolbar({
                         )
                     }
                 >
+                    <option value={5000}>0.1×</option>
                     <option value={900}>0.5×</option>
                     <option value={500}>1×</option>
                     <option value={250}>2×</option>
@@ -135,7 +137,7 @@ export default function ExecutionToolbar({
             </div>
 
             {stepDescription && (
-                <span className="execution-flow-description" role="status" title={describedStep.sourceName}>
+                <span className="execution-flow-description" role="status" title={describedStep.sourceName ?? stepDescription}>
                     {stepDescription}
                 </span>
             )}

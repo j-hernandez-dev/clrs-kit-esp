@@ -1,16 +1,6 @@
-import { DIAGRAM_EDGE_RELATIONS as REL, DIAGRAM_NODE_ROLES as ROLE } from "../../../src/api/shared/visualization.js";
+import { DIAGRAM_EDGE_RELATIONS as REL, isDiagramLoopFeedback, isDiagramLoopHead } from "../../../src/api/shared/visualization.js";
 import { DIRECTIONS } from "../config/Directions.js";
 import { intersectFigureOutline } from "./DiagramOutline.js";
-
-// La salida del último ciclo de un cuerpo también puede ser el retroceso
-// al ciclo exterior. Si hay una sentencia siguiente la inserción es "between".
-function isFeedback(identity, target) {
-    if (identity.relation === REL.LOOP_BACK) { return true; }
-    const { insertion } = identity;
-    return identity.relation === REL.LOOP_EXIT &&
-        insertion?.position === "end" && insertion.branch === "body" &&
-        (target.identity.role === ROLE.LOOP_DECISION || target.identity.role === ROLE.FOR_PREPARATION);
-}
 
 function departure(identity, source) {
     switch (identity.relation) {
@@ -19,8 +9,8 @@ function departure(identity, source) {
         case REL.LOOP_ENTRY: return "yes";
         case REL.BRANCH: return identity.insertion?.branch === "else" ? "no" : "yes";
         case REL.LOOP_BACK:
-            // Cuerpo vacío: el Sí vuelve a la propia decisión o preparación.
-            return source.identity.role === ROLE.LOOP_DECISION ? "yes" : "back";
+            // Cuerpo vacío: la entrada al ciclo vuelve a su propia cabecera.
+            return isDiagramLoopHead(source) ? "yes" : "back";
         default: return "flow";
     }
 }
@@ -76,7 +66,7 @@ export function createDiagramPorts(scene, figures) {
             const source = nodes.get(edge.source), target = nodes.get(edge.target);
             if (!source || !target) { throw new TypeError("Conexión fuera de su ámbito: " + edge.id); }
             const from = departure(edge.identity, source);
-            const to = isFeedback(edge.identity, target) ? "back" : target.type === "merge" ? "join" : "entry";
+            const to = isDiagramLoopFeedback(edge, target) ? "back" : target.type === "merge" ? "join" : "entry";
             if (to === "join") {
                 // Las ramas llegan en orden estructural. El No ausente parte del
                 // rombo (anterior al Sí en el modelo), pero ocupa el último carril.
@@ -92,10 +82,10 @@ export function createDiagramPorts(scene, figures) {
 
         for (const ports of sides.values()) {
             // La cadena de "sino si" puede emitirse antes que su rama afirmativa.
-            // El No de ciclo continúa en el eje. El Sí sale hacia el lado
-            // del regreso para que éste pueda rodear el cuerpo sin cortar el No.
+            // La salida del ciclo continúa en el eje. El cuerpo sale hacia el lado
+            // del regreso para que éste pueda rodear el cuerpo sin cortarla.
             const owner = nodes.get(ports[0].nodeId);
-            const loop = owner.identity.role === ROLE.LOOP_DECISION && ports.some(port => port.role === "yes");
+            const loop = isDiagramLoopHead(owner) && ports.some(port => port.role === "yes");
             if (loop) {
                 ports.sort((a, b) => rank(b) - rank(a));
             } else if (ports.length > 1) {

@@ -969,11 +969,14 @@ body {
     color: var(--ui-muted);
 }
 
+/* Una sola línea del ancho de los controles: si cambiara de alto con cada paso,
+   el espacio libre del diagrama cambiaría también. El texto completo va en title. */
 .execution-flow-description {
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    overflow-wrap: anywhere;
+    width: 0;
+    min-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     text-align: center;
     font-size: 12px;
     color: var(--ui-muted);

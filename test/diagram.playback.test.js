@@ -63,8 +63,8 @@ test("un fallo conserva el Fin de las funciones que ya habían terminado", () =>
     assert.deepEqual(failed.labels, running.labels);
     assert.equal(failed.labels.at(-1), "Salida A[9][1]");
     assert.equal(failed.lastStepFailed, true);
-    // El último paso falló: no es un «Retorno de Principal».
-    assert.equal(describeExecutionStep(failed.steps.at(-1)), "");
+    // El último paso falló: no es un «Saliendo de Principal».
+    assert.equal(describeExecutionStep(failed.steps.at(-1), findDiagramExecutionNode(model, failed.steps.at(-1))), "Escribiendo A[9][1]");
     // Interrumpir deshace los marcos igual, pero nada falló.
     const cancelled = play([...opening, ...unwinding], "cancelled");
     assert.deepEqual(cancelled.labels, running.labels);
@@ -97,8 +97,8 @@ test("pausar en el depurador no repite el paso donde se detuvo", () => {
         assert.deepEqual(steps.map(step => step.presentation.frameId), expected.steps.map(step => step.presentation.frameId));
     }
     // Una sentencia repetida por un ciclo sí es otro paso, también tras pausar.
-    const twice = [...events.slice(0, 3), ...pause(6), statement(6, 1)];
-    assert.equal(play(twice).steps.length, play(events.slice(0, 3)).steps.length + 1);
+    const twice = [...events.slice(0, 4), ...pause(7), statement(7, 1)];
+    assert.equal(play(twice).steps.length, play(events.slice(0, 4)).steps.length + 1);
     // Una espera recupera su estado al continuar.
     const waiting = [...events.slice(0, 4), { type: "gui-flow", location: at(7), flow: { kind: "wait", contextId: 1, frameId: 1, reason: "dialog" } }];
     assert.equal(play([...waiting, ...pause(7)]).presentationState.flow.kind, "wait");
@@ -107,7 +107,7 @@ test("pausar en el depurador no repite el paso donde se detuvo", () => {
 
 test("al aislar una función su entrada es un solo paso", () => {
     const { labels, steps } = play([...opening, ...finishing], "correct", scope("Principal"));
-    assert.deepEqual(labels.slice(0, 3), ["Principal()", "Para i = 1 hasta 2", "i <= 2"]);
+    assert.deepEqual(labels.slice(0, 3), ["Principal()", "Para i = 1 hasta 2", "Avisar(i)"]);
     assert.equal(steps[0].presentation.kind, "function-entry");
     assert.equal(labels.filter(label => label === "Principal()").length, 1);
 });
@@ -377,6 +377,69 @@ test("flujo: con movimiento reducido o sin geometría no hay animación ni esper
 });
 
 test("flujo: cada velocidad termina antes del paso siguiente", () => {
-    assert.deepEqual([900, 500, 250].map(getDiagramPlaybackDuration), [800, 480, 240]);
+    assert.deepEqual([5000, 900, 500, 250].map(getDiagramPlaybackDuration), [4200, 800, 480, 240]);
     assert.equal(getDiagramPlaybackDuration("otra"), 480);
+});
+
+test("mensajes: cada figura dice qué hace el programa, siempre en gerundio y con su código", () => {
+    const source = [
+        "Doble(n)", //                         1
+        "    retornar n * 2", //               2
+        "Principal()", //                      3
+        "    dato = 0", //                     4
+        "    leer dato", //                    5
+        "    si dato > 1", //                  6
+        "        escribir \"mayor\"", //        7
+        "    sino si dato > 0", //             8
+        "        Doble(dato)", //              9
+        "    para i = 1 hasta 1", //          10
+        "        dato = dato - 1", //         11
+        "    mientras dato > 9", //           12
+        "        dato = 0" //                 13
+    ].join("\n");
+    const diagram = build(parseSource(source).ast);
+    const at = (startLine, startColumn, flow) => ({ location: { startLine, startColumn }, ...(flow && { flow }) });
+    const enter = (functionName, frameId) => ({ kind: "enter", contextId: 1, functionName, frameId });
+    const leave = (functionName, frameId) => ({ kind: "return", contextId: 1, functionName, frameId });
+    const raw = [
+        at(3, 1), at(3, 1, enter("Principal", 1)), at(4, 5), at(5, 5), at(6, 8), at(8, 13), at(9, 9),
+        at(1, 1, enter("Doble", 2)), at(2, 5), at(2, 5, leave("Doble", 2)),
+        // Inicio y comprobación; al volver, actualización y comprobación.
+        at(10, 14), at(10, 22), at(11, 9), at(10, 22), at(10, 22), at(12, 14), at(3, 1, leave("Principal", 1))
+    ].map((step, index) => ({ index, ...step }));
+    const { steps } = createDiagramPlaybackTrace(diagram, { traceId: "t", status: "correct", steps: raw });
+    assert.deepEqual(steps.map(step => describeExecutionStep(step, findDiagramExecutionNode(diagram, step))), [
+        "Iniciando el programa", "Llamando a Principal()", "Entrando a Principal",
+        "Asignando dato = 0", "Leyendo dato", "Evaluando si dato > 1", "Evaluando si dato > 0", "Llamando a Doble(dato)",
+        "Entrando a Doble", "Retornando n * 2 desde Doble",
+        "Preparando ciclo para i = 1 hasta 1", "Asignando dato = dato - 1", "Actualizando ciclo para i = 1 hasta 1",
+        "Evaluando ciclo mientras dato > 9", "Saliendo de Principal", "Finalizando el programa"
+    ]);
+    for (const [flow, text] of [[{ kind: "wait", functionName: "AbrirArchivo" }, "Esperando un cuadro de diálogo: AbrirArchivo"],
+        [{ kind: "idle" }, "Esperando operaciones pendientes"], [{ kind: "resume" }, "Reanudando después de la espera"], [{ kind: "paused" }, "Esperando al depurador"]]) {
+        assert.equal(describeExecutionStep({ flow }), text);
+    }
+});
+
+test("para: una llamada en su límite no añade otra visita y un cuerpo vacío regresa a sí mismo", () => {
+    const at = (startLine, startColumn, flow) => ({ location: { startLine, startColumn }, ...(flow && { flow }) });
+    const enter = frameId => ({ kind: "enter", contextId: 1, functionName: "Tope", frameId });
+    const leave = frameId => ({ kind: "return", contextId: 1, functionName: "Tope", frameId });
+    const diagram = build(parseSource("Tope()\n    retornar 1\npara i = 1 hasta Tope()\n    escribir i").ast);
+    const call = frame => [at(1, 1, enter(frame)), at(2, 5), at(3, 18, leave(frame))];
+    const raw = [at(3, 10), at(3, 18), ...call(1), at(4, 5), at(3, 18), at(3, 18), ...call(2)].map((step, index) => ({ index, ...step }));
+    const { steps } = createDiagramPlaybackTrace(diagram, { traceId: "t", status: "correct", steps: raw });
+    assert.deepEqual(steps.map(step => findDiagramExecutionNode(diagram, step).label), [
+        "Inicio", "Para i = 1 hasta Tope()", "Tope()", "Retornar 1", "Salida i", "Para i = 1 hasta Tope()", "Tope()", "Retornar 1", "Fin"
+    ]);
+    // El proyector admite un cuerpo vacío aunque el lenguaje exija una instrucción.
+    const ast = structuredClone(parseSource("para i = 1 hasta 2\n    escribir i").ast);
+    ast.statements[0].body.statements = [];
+    const empty = build(ast);
+    const turns = createDiagramPlaybackTrace(empty, { traceId: "t", status: "correct",
+        steps: [at(1, 10), at(1, 18), at(1, 18), at(1, 18), at(1, 18), at(1, 18)].map((step, index) => ({ index, ...step })) }).steps;
+    const relation = new Map(empty.edges.map(edge => [edge.identity.modelId, edge.identity.relation]));
+    assert.deepEqual(turns.map(step => [step.presentation.kind, ...step.presentation.incomingTransition.edgeIds.map(id => relation.get(id))]), [
+        ["entry"], ["for-preparation", "sequence"], ["for-update", "loop-back"], ["for-update", "loop-back"], ["end", "loop-exit"]
+    ]);
 });

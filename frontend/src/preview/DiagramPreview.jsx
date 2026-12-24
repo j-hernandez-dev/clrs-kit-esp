@@ -752,6 +752,7 @@ export default function DiagramPreview({
                 onRunCode={onRunCode}
                 onStopCode={onStopCode}
                 stepIndex={playback.index}
+                stepNode={playback.nodes[playback.index]}
                 isPlaying={playback.playing}
                 speed={playback.speed}
                 onSpeedChange={playback.setSpeed}

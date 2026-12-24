@@ -343,6 +343,10 @@ export class DiagramControlFlowVisitor
         };
     }
 
+    /**
+     * Una sola figura: la preparación ya dice el inicio, el límite y el paso, así
+     * que la comprobación y la actualización van implícitas en ella.
+     */
     forStatement(statement, diagram) {
         const preparationId =
             this.diagramContext.createNode(
@@ -369,38 +373,6 @@ export class DiagramControlFlowVisitor
                     sourceType: statement.type
                 }
             );
-        const decisionId =
-            this.diagramContext.createNode(
-                diagram,
-                {
-                    type: "decision",
-                    label:
-                        this.expressionVisitor
-                            .visit(
-                                statement.condition
-                            ),
-                    location:
-                        statement.condition
-                            ?.location ??
-                        statement.location,
-                    role:
-                        DIAGRAM_NODE_ROLES
-                            .LOOP_DECISION,
-                    sourceType: statement.type
-                }
-            );
-
-        this.diagramContext.connect(
-            diagram,
-            preparationId,
-            decisionId,
-            null,
-            {
-                relation:
-                    DIAGRAM_EDGE_RELATIONS
-                        .SEQUENCE
-            }
-        );
         const body = this.buildBlock(
             diagram,
             statement.body?.statements,
@@ -414,9 +386,9 @@ export class DiagramControlFlowVisitor
         if (body.first) {
             this.diagramContext.connect(
                 diagram,
-                decisionId,
+                preparationId,
                 body.first,
-                "Sí",
+                null,
                 {
                     relation:
                         DIAGRAM_EDGE_RELATIONS
@@ -453,9 +425,9 @@ export class DiagramControlFlowVisitor
         } else {
             this.diagramContext.connect(
                 diagram,
-                decisionId,
                 preparationId,
-                "Sí",
+                preparationId,
+                null,
                 {
                     relation:
                         DIAGRAM_EDGE_RELATIONS
@@ -468,8 +440,8 @@ export class DiagramControlFlowVisitor
 
         return {
             entry: preparationId,
-            exit: decisionId,
-            exitLabel: "No",
+            exit: preparationId,
+            exitLabel: null,
             exitRelation:
                 DIAGRAM_EDGE_RELATIONS
                     .LOOP_EXIT

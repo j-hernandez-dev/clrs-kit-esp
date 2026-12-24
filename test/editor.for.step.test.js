@@ -298,13 +298,10 @@ test("el recorrido del diagrama con paso visita las figuras como sin paso", () =
     assert.deepEqual(trace.steps.map(step => findDiagramExecutionNode(model, step)?.label), [
         "Inicio",
         "Para i = 4 bajahasta 1 paso 3",
-        "i >= 1",
         "Salida i",
         "Para i = 4 bajahasta 1 paso 3",
-        "i >= 1",
         "Salida i",
         "Para i = 4 bajahasta 1 paso 3",
-        "i >= 1",
         "Fin"
     ]);
 });

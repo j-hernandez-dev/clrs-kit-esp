@@ -35,6 +35,20 @@ export const DIAGRAM_NODE_ROLES =
         LOOP_DECISION: "loop-decision"
     });
 
+/** Cabecera de un ciclo: de ella salen el cuerpo y la continuación, y a ella se regresa. */
+export function isDiagramLoopHead(node) {
+    const role = node?.identity?.role;
+    return role === DIAGRAM_NODE_ROLES.LOOP_DECISION || role === DIAGRAM_NODE_ROLES.FOR_PREPARATION;
+}
+
+/** Flecha que cierra una vuelta: la del cuerpo o la salida de su último ciclo. */
+export function isDiagramLoopFeedback(edge, target) {
+    const { relation, insertion } = edge.identity;
+    return relation === DIAGRAM_EDGE_RELATIONS.LOOP_BACK ||
+        (relation === DIAGRAM_EDGE_RELATIONS.LOOP_EXIT && insertion?.position === "end" &&
+            insertion.branch === "body" && isDiagramLoopHead(target));
+}
+
 /**
  * Agrega una identidad inmutable sin alterar la forma serializable del modelo.
  * La identidad vive en memoria y constituye el contrato para las interacciones

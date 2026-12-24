@@ -116,7 +116,7 @@ function play(model, trace) {
         playback,
         rows: playback.steps.map((step, index) => [
             projectDiagramExecutionEdges(model, playback.steps, nodes, index).activeNode?.label ?? null,
-            describeExecutionStep(step)
+            describeExecutionStep(step, nodes[index])
         ]),
         live: projectDiagramExecutionEdges(
             model, playback.steps, nodes, playback.steps.length - 1, playback.presentationState
@@ -160,22 +160,22 @@ test("la llamada sigue resaltada mientras se ejecuta la función incluida", { ti
     const inUtil = label => Array.from({ length: 4 }, () => [label, IN_UTIL]);
 
     assert.deepEqual(rows, [
-        ["Inicio", "Inicio del flujo"],
+        ["Inicio", "Iniciando el programa"],
         // Código global del archivo incluido: sólo el mensaje.
         [null, IN_UTIL],
-        ["Principal()", ""],
-        ["Principal()", "Entrada a Principal"],
-        ["dato = Doble(2)", ""],
+        ["Principal()", "Llamando a Principal()"],
+        ["Principal()", "Entrando a Principal"],
+        ["dato = Doble(2)", "Asignando dato = Doble(2)"],
         ...inUtil("dato = Doble(2)"),
-        ["Doble(dato) > 3", ""],
+        ["Doble(dato) > 3", "Evaluando si Doble(dato) > 3"],
         ...inUtil("Doble(dato) > 3"),
-        ["Salida Local(dato)", ""],
-        ["Local(a)", "Entrada a Local"],
-        ["Retornar Doble(a) + 1", "Retorno de Local"],
+        ["Salida Local(dato)", "Escribiendo Local(dato)"],
+        ["Local(a)", "Entrando a Local"],
+        ["Retornar Doble(a) + 1", "Retornando Doble(a) + 1 desde Local"],
         ...inUtil("Retornar Doble(a) + 1"),
-        ["Salida dato", ""],
-        ["Fin", "Fin de Principal"],
-        ["Fin", "Fin del flujo"]
+        ["Salida dato", "Escribiendo dato"],
+        ["Fin", "Saliendo de Principal"],
+        ["Fin", "Finalizando el programa"]
     ]);
     assert.deepEqual(playback.steps.map(step => step.index), playback.steps.map((_, index) => index));
     assert.equal(playback.steps[1].sourceName, "lib/util.clrs");
@@ -210,7 +210,7 @@ test("cada vuelta de un ciclo y cada nivel de recursión vuelven a su llamada", 
     assert.ok(last > 0);
     // La salida del ciclo conserva su recorrido: los pasos ajenos no lo cortan.
     assert.equal(playback.steps[last].presentation.incomingTransition.kind, "model-path");
-    assert.equal(rows.at(-1)[1], "Fin del flujo");
+    assert.equal(rows.at(-1)[1], "Finalizando el programa");
 });
 
 test("un programa de un solo archivo conserva su traza y su reproducción", () => {
@@ -260,9 +260,9 @@ test("el código global de un archivo incluido no resalta nada, ni cuando llama 
     ]));
 
     assert.deepEqual(rows, [
-        ["Inicio", "Inicio del flujo"],
+        ["Inicio", "Iniciando el programa"],
         [null, IN_UTIL], [null, IN_UTIL], [null, IN_UTIL], [null, IN_UTIL], [null, IN_UTIL],
-        ["dato = 1", ""],
+        ["dato = 1", "Asignando dato = 1"],
         ["dato = 1", IN_UTIL]
     ]);
 });
@@ -280,7 +280,7 @@ test("una espera o una pausa dentro de un archivo incluido señala la llamada", 
     ]));
 
     assert.equal(waiting.live.activeNode.label, "dato = Pedir()");
-    assert.equal(describeExecutionStep(waiting.playback.presentationState), "En espera de un cuadro de diálogo: AbrirArchivo");
+    assert.equal(describeExecutionStep(waiting.playback.presentationState), "Esperando un cuadro de diálogo: AbrirArchivo");
     assert.equal(play(model, receive([
         ...opening, flow("paused", at(5, 0), { frameId: 1 })
     ])).live.activeNode.label, "dato = Pedir()");
@@ -315,7 +315,7 @@ test("una espera o una pausa dentro de un archivo incluido señala la llamada", 
         flow("wait", at(10, 0), { reason: "dialog", functionName: "AbrirArchivo", frameId: 2, contextId: 2 })
     ]));
 
-    assert.equal(restored.rows.at(-1)[1], "Entrada a AlCerrar");
+    assert.equal(restored.rows.at(-1)[1], "Entrando a AlCerrar");
     assert.equal(restored.live.activeNode, null);
 });
 
@@ -338,11 +338,11 @@ test("una función de este archivo llamada desde el incluido se reproduce en su 
     ]));
 
     assert.deepEqual(rows.slice(1), [
-        ["Salida Recorrer(1)", ""],
+        ["Salida Recorrer(1)", "Escribiendo Recorrer(1)"],
         ["Salida Recorrer(1)", IN_UTIL],
-        ["AlVisitar(x)", "Entrada a AlVisitar"],
-        ["Salida x", ""],
-        ["Fin", "Fin de AlVisitar"],
+        ["AlVisitar(x)", "Entrando a AlVisitar"],
+        ["Salida x", "Escribiendo x"],
+        ["Fin", "Saliendo de AlVisitar"],
         ["Salida Recorrer(1)", IN_UTIL]
     ]);
 });
@@ -370,8 +370,8 @@ test("al filtrar una función sólo se cuentan los pasos ajenos que ella provoca
 
     assert.equal(play(model, trace).rows.filter(([, text]) => text === IN_UTIL).length, 3);
     assert.deepEqual(play(focusDiagram(model, scope), trace).rows, [
-        ["Local(a)", "Entrada a Local"],
-        ["Retornar Doble(a)", ""],
+        ["Local(a)", "Entrando a Local"],
+        ["Retornar Doble(a)", "Retornando Doble(a)"],
         ["Retornar Doble(a)", IN_UTIL]
     ]);
 });

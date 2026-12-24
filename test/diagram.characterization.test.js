@@ -532,16 +532,11 @@ function expectedComplexDiagram() {
                     },
                     {
                         id: "N11",
-                        type: "decision",
-                        label: "j >= 0"
-                    },
-                    {
-                        id: "N12",
                         type: "write",
                         label: "Salida j"
                     },
                     {
-                        id: "N13",
+                        id: "N12",
                         type: "call",
                         label: "SUMA(i, 2)",
                         reference: {
@@ -552,7 +547,7 @@ function expectedComplexDiagram() {
                         }
                     },
                     {
-                        id: "N14",
+                        id: "N13",
                         type: "return",
                         label: "Fin"
                     }
@@ -565,10 +560,9 @@ function expectedComplexDiagram() {
                     edge("N8", "N9"),
                     edge("N9", "N7"),
                     edge("N10", "N11"),
-                    edge("N11", "N12", "Sí"),
-                    edge("N11", "N13", "No"),
-                    edge("N12", "N10"),
-                    edge("N13", "N14")
+                    edge("N10", "N12"),
+                    edge("N11", "N10"),
+                    edge("N12", "N13")
                 ]
             },
             {
@@ -576,12 +570,12 @@ function expectedComplexDiagram() {
                 title: "Flujo global",
                 nodes: [
                     {
-                        id: "N15",
+                        id: "N14",
                         type: "start",
                         label: "Inicio"
                     },
                     {
-                        id: "N16",
+                        id: "N15",
                         type: "call",
                         label: "Principal()",
                         reference: {
@@ -592,14 +586,14 @@ function expectedComplexDiagram() {
                         }
                     },
                     {
-                        id: "N17",
+                        id: "N16",
                         type: "return",
                         label: "Fin"
                     }
                 ],
                 edges: [
-                    edge("N15", "N16"),
-                    edge("N16", "N17")
+                    edge("N14", "N15"),
+                    edge("N15", "N16")
                 ]
             }
         ]

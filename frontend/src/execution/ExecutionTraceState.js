@@ -111,42 +111,48 @@ function normalizeStep(step) {
     };
 }
 
-export function describeExecutionStep(step) {
-    if (step?.presentation?.kind === INCLUDED_FILE_STEP) {
-        return `Ejecutando ${step.sourceName?.split("/").at(-1) || "un archivo incluido"}`;
-    }
-    if (step?.presentation?.kind === "entry") {
-        return "Inicio del flujo";
-    }
-    if (step?.presentation?.kind === "function-entry") {
-        return "Entrada a " +
-            (step.presentation.functionName ??
-                "una función CLRS");
-    }
-    if (step?.presentation?.kind === "function-end") {
-        return "Fin de " +
-            (step.flow?.functionName ??
-                "la función CLRS");
-    }
-    if (step?.presentation?.kind === "end") {
-        return "Fin del flujo";
-    }
-    if (step?.presentation?.kind === "for-preparation") {
-        return "Preparación del ciclo para";
-    }
-    if (step?.presentation?.kind === "loop-decision") {
-        return "Evaluación de la condición del ciclo";
-    }
+const FUNCTION = "una función CLRS";
+// Qué hace el programa en cada figura. La etiqueta ya lleva el código; de ella se
+// quita el nombre de la figura, que aquí es el verbo.
+const ACTIONS = Object.freeze({
+    process: label => "Asignando " + label,
+    read: label => "Leyendo " + label.replace(/^Entrada /u, ""),
+    write: label => "Escribiendo " + label.replace(/^Salida /u, ""),
+    call: label => "Llamando a " + label,
+    decision: label => "Evaluando si " + label,
+    return: label => "Retornando " + label.replace(/^Retornar /u, "")
+});
+
+/**
+ * Lo que ocurre en un paso, con los términos del lenguaje y siempre en gerundio:
+ * «Evaluando si x > 1». `node` es su figura en el diagrama.
+ */
+export function describeExecutionStep(step, node = null) {
+    const { kind, functionName } = step?.presentation ?? {};
     const flow = step?.flow;
-    switch (flow?.kind) {
-        case "wait": return "En espera de un cuadro de diálogo" + (flow.functionName ? ": " + flow.functionName : "");
-        case "idle": return flow.reason === "windows" ? "En espera de eventos: la ventana permanece abierta" : "En espera de operaciones pendientes";
-        case "enter": return "Entrada a " + (flow.functionName ?? "una función CLRS");
-        case "return": return "Retorno de " + (flow.functionName ?? "una función CLRS");
-        case "resume": return "Reanudación después de " + (flow.functionName ?? "la espera");
-        case "paused": return "Ejecución pausada en el depurador";
-        default: return "";
+    const label = node?.label ?? "";
+    const loop = label.replace(/^Para /u, "");
+    switch (kind) {
+        case INCLUDED_FILE_STEP: return `Ejecutando ${step.sourceName?.split("/").at(-1) || "un archivo incluido"}`;
+        case "entry": return "Iniciando el programa";
+        case "end": return "Finalizando el programa";
+        case "function-entry": return "Entrando a " + (functionName ?? FUNCTION);
+        case "function-end": return "Saliendo de " + (flow?.functionName ?? FUNCTION);
+        case "for-preparation": return `Preparando ciclo para ${loop}`.trim();
+        case "for-update": return `Actualizando ciclo para ${loop}`.trim();
+        case "loop-decision": return `Evaluando ciclo mientras ${label}`.trim();
+        // El valor ya se calculó cuando se conoce la función de la que sale.
+        case "return": return ACTIONS.return(label).trim() + (flow?.kind === "return" && flow.functionName ? " desde " + flow.functionName : "");
     }
+    switch (flow?.kind) {
+        case "wait": return "Esperando un cuadro de diálogo" + (flow.functionName ? ": " + flow.functionName : "");
+        case "idle": return flow.reason === "windows" ? "Esperando eventos: la ventana permanece abierta" : "Esperando operaciones pendientes";
+        case "enter": return "Entrando a " + (flow.functionName ?? FUNCTION);
+        case "return": return "Saliendo de " + (flow.functionName ?? FUNCTION);
+        case "resume": return "Reanudando después de " + (flow.functionName ?? "la espera");
+        case "paused": return "Esperando al depurador";
+    }
+    return ACTIONS[node?.type]?.(label) ?? "";
 }
 
 function appendSteps(current, incoming) {

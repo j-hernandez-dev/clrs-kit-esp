@@ -101,7 +101,7 @@ test("regreso: el Sí del ciclo abre hacia el canal lateral y el No sigue recto 
         edges.reverse();
         for (const edge of edges) { edge.label = null; }
         const { source, target, figures } = prepare(scene);
-        for (const node of nodes.filter(n => n.identity.role === "loop-decision")) {
+        for (const node of nodes.filter(n => ["loop-decision", "for-preparation"].includes(n.identity.role))) {
             const outgoing = edges.filter(e => e.source === node.id);
             const yes = outgoing.find(e => e.identity.relation === "loop-entry");
             const no = outgoing.find(e => e.identity.relation === "loop-exit");

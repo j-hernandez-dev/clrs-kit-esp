@@ -159,11 +159,11 @@ Las reglas de pasos son:
 - La decisión de `mientras` es un paso en cada evaluación. Un resultado
   verdadero recorre `loop-entry`, el cuerpo y `loop-back`; un resultado falso
   sale a la continuación y no vuelve a visitar cuerpo ni decisión.
-- `para` separa Preparación y Decisión de bucle. La primera visita inicializa;
-  tras el cuerpo, cada nueva visita a Preparación actualiza la variable y
-  recorre `loop-back`, y cada Decisión evalúa si existe otra iteración. La
-  regla es idéntica para `hasta` y `bajahasta`, con o sin `paso`; la rama falsa alcanza la
-  continuación o el `Fin` real del ámbito.
+- `para` es una sola figura y cada visita, un solo paso. La primera inicializa y
+  comprueba; tras el cuerpo, cada regreso por `loop-back` actualiza la variable
+  y vuelve a comprobar. El runtime emite un evento para cada parte y la
+  secuencia los reúne. La regla es idéntica para `hasta` y `bajahasta`, con o
+  sin `paso`; al terminar alcanza la continuación o el `Fin` real del ámbito.
 - El terminal con la firma de una función es un paso de entrada en cada
   invocación. No es el mismo paso que la figura de llamada.
 - `Retornar expresión` es un paso terminal real: finaliza inmediatamente el
@@ -198,7 +198,7 @@ llamador pertenecen a la secuencia sin crear una flecha inexistente entre
 es activo, los pasos anteriores son visitados y las transiciones entrantes son
 recorridas. Rebobinar reconstruye ese plegado y no deja clases DOM acumuladas.
 
-Durante el avance consecutivo de reproducción, `DiagramPlaybackAnimation` recorre esas trayectorias con un cometa que enciende cada flecha y, al llegar, [rodea de luz la figura](diagram-engine.md#reproducción). La secuencia completa dura 800 ms en `0.5×`, 480 ms en `1×` y 240 ms en `2×`; tanto el avance manual como el automático consultan la velocidad seleccionada. Es una decoración visual no bloqueante: no modifica la cadencia de los pasos, la traza ni la ejecución en vivo. Sus trazos transitorios no se incorporan al modelo, al minimapa ni a la instantánea exportable; se eliminan al terminar y se cancelan al rebobinar, cambiar de traza o regenerar el SVG. Con movimiento reducido se omiten esta animación y las de selección.
+Durante el avance consecutivo de reproducción, `DiagramPlaybackAnimation` recorre esas trayectorias con un cometa que enciende cada flecha y, al llegar, [rodea de luz la figura](diagram-engine.md#reproducción). La secuencia completa dura 4200 ms en `0.1×`, 800 ms en `0.5×`, 480 ms en `1×` y 240 ms en `2×`; tanto el avance manual como el automático consultan la velocidad seleccionada. Es una decoración visual no bloqueante: no modifica la cadencia de los pasos, la traza ni la ejecución en vivo. Sus trazos transitorios no se incorporan al modelo, al minimapa ni a la instantánea exportable; se eliminan al terminar y se cancelan al rebobinar, cambiar de traza o regenerar el SVG. Con movimiento reducido se omiten esta animación y las de selección.
 
 El diagrama de una ejecución normal puede reproducir la traza después de finalizar. Los inicios, retornos y `Fin` reciben el mismo brillo exterior de ejecución o error que procesos, entradas, salidas y decisiones. Esta representación permanece separada del estado DAP: cerrar o regenerar el Webview no debe alterar una sesión de depuración.
 

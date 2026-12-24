@@ -89,7 +89,7 @@ function expect(events, diagram = model, { status } = {}) {
             path: activePath.length, target: activeNode && identify(activeNode), label: activeNode?.label,
             view: {
                 status: STATUS[playback.status], counter: `Paso ${index + 1}/${playback.steps.length}`,
-                description: describeExecutionStep(live ?? step),
+                description: describeExecutionStep(live ?? step, nodes[index]),
                 active: activeNode ? [identify(activeNode)] : [], visited: visitedNodeIds.map(id => identity.get(id)).sort(),
                 error: last && activeNode && playback.lastStepFailed ? [identify(activeNode)] : [],
                 waiting: activeNode && ["wait", "paused"].includes(live?.flow.kind) ? [identify(activeNode)] : [],
@@ -201,7 +201,7 @@ async function exercise(panel, shard) {
         const total = expect(failed).length;
         for (const [, text] of await state("panel.ticks")) { assert.ok(Number(text.split("/")[1]) <= total, "Paso ficticio: " + text); }
     });
-    for (const [option, total] of [[900, 800], [500, 480], [250, 240]]) {
+    for (const [option, total] of [[5000, 4200], [900, 800], [500, 480], [250, 240]]) {
         await check(`el flujo dura ${total} ms`, async () => {
             await load(correct);
             await speed(option);

@@ -229,14 +229,14 @@ test("anidados: el No interior rodea el cuerpo y el No exterior avanza al ciclo 
         const scene = createDiagramScene(model, { direction, connectionStyle: "orthogonal" });
         const input = prepare(scene);
         const [group] = createDiagramLayout(input).groups;
-        const [start, prep, outer, inner, body, next] = group.nodes;
+        const [start, prep, inner, body, next] = group.nodes;
         const [depth, across, length, breadth] = direction === "TB"
             ? ["y", "x", "height", "width"] : ["x", "y", "width", "height"];
         assert.equal(start[depth], 20, "Sin capas de retorno antes de Inicio");
         const link = (a, b) => group.edges.find(e => e.source === a.id && e.target === b.id);
         const innerBack = link(body, inner);
         const outerBack = link(inner, prep);
-        const exit = link(outer, next);
+        const exit = link(prep, next);
         const extent = edge => Math.max(...edge.points.map(p => p[across]));
         assert.ok(extent(outerBack) > extent(innerBack));
         assert.ok(extent(innerBack) > body[across] + body[breadth]);
@@ -519,7 +519,7 @@ test("dos orientaciones y tres estilos: distribución reproducible con títulos 
     }
 });
 
-test("cuerpo vacío: el Sí vuelve a la cabecera sin perder la salida No", () => {
+test("cuerpo vacío: la entrada vuelve a la cabecera sin perder la salida", () => {
     // El proyector admite estos cuerpos aunque el editor exija una instrucción.
     for (const header of ["mientras x", "para i = 1 hasta 3"]) {
         const model = project(header + "\n    escribir 1");
@@ -540,7 +540,7 @@ test("cuerpo vacío: el Sí vuelve a la cabecera sin perder la salida No", () =>
                 assert.notEqual(edge.sourcePort, edge.targetPort);
                 assert.equal(input.ports.byId[edge.sourcePort].role, "yes");
                 assert.equal(input.ports.byId[edge.targetPort].role, "back");
-                assert.equal(edge.source === edge.target, header.startsWith("mientras"));
+                assert.equal(edge.source, edge.target);
                 assert.ok(edge.points.length > 2);
             }
         }
