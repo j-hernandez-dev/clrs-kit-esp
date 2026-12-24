@@ -71,6 +71,7 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 10. [Análisis de complejidad](#analisis-complejidad)
 11. [Marco de pruebas funcionales](#marco-pruebas)
 12. [Generador de diagramas de flujo](#diagramas-flujo)
+13. [Especificación de requisitos](#especificacion-requisitos)
 
 ---
 
@@ -85,6 +86,7 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 | Mostrar/ocultar costo algorítmico | Muestra u oculta los costos algorítmicos del código activo. Están ocultos al abrir VS Code. |
 | Mostrar/ocultar indicaciones (Inlay Hints) | Muestra u oculta los nombres de los parámetros junto a los argumentos de cada llamada. Están visibles al abrir VS Code. |
 | Mostrar complejidad algorítmica | Abre informe de complejidad algorítmica del código activo. |
+| Mostrar especificación de requisitos | Abre los requisitos escritos en los comentarios del proyecto, con sus tablas y enlaces al código. |
 | Mostrar diagrama de flujo | Abre visualizador de diagrama de flujo del código activo. |
 | Depurar código CLRS | Inicia la sesión DAP del código activo. |
 | Generar código JavaScript | Genera un proyecto JavaScript ejecutable y compilable, con perfil CLI o GUI según el programa. |
@@ -108,6 +110,7 @@ Con un archivo `.clrs` abierto, la barra superior del editor muestra las accione
 | **Depurar** | Inicia la depuración del archivo. |
 | **Diagrama de flujo** | Abre el diagrama. |
 | **Complejidad algorítmica** | Abre el informe de complejidad. |
+| **Requisitos** | Abre la especificación de requisitos del proyecto. |
 | **Generar código JavaScript** | Genera el proyecto JavaScript. |
 
 Los demás comandos se usan desde la paleta. El inicio guiado también aparece en los tutoriales de VS Code.
@@ -153,6 +156,7 @@ Los demás comandos se usan desde la paleta. El inicio guiado también aparece e
 - Panel de inclusiones en el diagrama, para agregar y quitar bibliotecas y archivos, y abrir los archivos del programa.
 - Exportación de diagramas de flujo en formato SVG.
 - Exportación del informe de complejidad de cada función en formato PDF.
+- Especificación de requisitos escrita en los comentarios del código, con enlaces a las funciones, ventana en tiempo real y exportación a PDF y Markdown.
 - Depurador DAP integrado con pausa y continuación (Continue), entrar (Step Into), pasar por encima (Step Over), salir (Step Out) y cancelación (Stop) controlada sobre la ejecución real.
 - Puntos de interrupción (Breakpoints) básicos, condicionales, por conteo de impactos, disparados y punto de registro (Logpoints) con expresiones CLRS.
 - Estado de depuración con pila de llamadas, parámetros, variables locales, variables globales y valores expandibles.
@@ -202,7 +206,7 @@ total = 10 /* también dentro de una línea */ + 5
 - Las líneas interiores de un comentario no afectan la sangría de los bloques, sin importar su columna.
 - Después del `*/` que cierra un comentario de varias líneas no puede escribirse código en la misma línea; continúa en la línea siguiente.
 - Un `/*` sin cerrar o un `*/` sin apertura se informan como errores.
-- `Shift+Alt+A` alterna un comentario de bloque sobre la selección. Al pulsar `Enter` dentro de un comentario de bloque, la nueva línea continúa con ` * `.
+- `Shift+Alt+A` alterna un comentario de bloque sobre la selección. Al pulsar `Enter` en un comentario que empieza con `/**`, la nueva línea continúa con ` * `; en uno que empieza con `/*`, conserva la sangría.
 
 ## **Variables y tipos de datos**
 
@@ -2913,3 +2917,159 @@ El generador puede utilizarse principalmente para tres tareas:
 | **Documentar** | Exportar diagramas para reportes o proyectos       |
 
 El objetivo del generador no es sustituir la lectura del código, sino **hacer visible su estructura y su ejecución** de una forma más fácil de seguir.
+
+---
+
+<a id="especificacion-requisitos"></a>
+
+# **📋 Especificación de requisitos**
+
+Puedes escribir qué debe cumplir tu programa en los comentarios del propio código y consultarlo en una ventana de VS Code, con tablas y enlaces a las funciones que cumplen cada requisito. La especificación se exporta a PDF y a Markdown.
+
+Los comentarios son la única fuente: al cambiar uno, cambian la ventana y las exportaciones. No afectan al programa, que se ejecuta igual.
+
+## **Declarar un requisito**
+
+Un requisito es un comentario de bloque con tres etiquetas obligatorias:
+
+```clrs-es
+/*
+@id RF-001
+@requisito Ordenar una secuencia
+@descripcion
+    El programa debe ordenar los enteros del arreglo
+    de menor a mayor, conservando sus repeticiones.
+*/
+```
+
+El identificador es único y su comienzo indica el tipo. Siempre lleva tres dígitos:
+
+| Formato | Tipo |
+| ------- | ---- |
+| `RF-001` | Requisito funcional |
+| `RNF-001` | Requisito no funcional |
+
+Escribe cada requisito en su propio comentario. Puede estar en cualquier archivo del proyecto.
+
+## **Agregar tablas**
+
+Las demás etiquetas son filas de una tabla. Con `#` se empieza una tabla con el título que quieras, y con `&` se cambian sus dos encabezados:
+
+```clrs-es
+/*
+@id RF-001
+@requisito Ordenar una secuencia
+@descripcion Ordena los enteros del arreglo de menor a mayor.
+
+#Gestión
+    @version 1.0
+    @prioridad Alta
+
+#Pruebas de aceptación
+    &Criterio | Resultado esperado
+    @criterio Para [3, 1, 2] se obtiene [1, 2, 3].
+    @criterio Para [] se obtiene [].
+
+#Material de apoyo
+    @extra:Ejercicios
+        - Ordenar en orden inverso.
+        - Repetir con valores negativos.
+*/
+```
+
+| Símbolo | Uso |
+| ------- | --- |
+| `#Título` | Empieza una tabla. El título es libre. |
+| `&Uno \| Dos` | Encabezados de la tabla. Es opcional: sin ella son `Atributo` y `Valor`. |
+| `@etiqueta` | Una fila. |
+| `@extra:Nombre` | Una fila con un atributo propio; el valor va debajo. |
+| `- elemento` | Un elemento de una lista. |
+
+También puedes escribir filas sin ninguna sección: forman una sola tabla.
+
+### **La sangría**
+
+La sangría indica dónde empieza y termina cada parte, como en el código. Una sección abarca las líneas con más sangría que ella, y una etiqueta, las líneas de su valor. No hay símbolos de cierre.
+
+### **Etiquetas disponibles**
+
+Se escriben en minúsculas y sin acentos; la ficha muestra su nombre completo.
+
+| Etiqueta | Se muestra como | Contenido |
+| -------- | --------------- | --------- |
+| `@version` | Versión | Versión del requisito. |
+| `@estado` | Estado | Por ejemplo, Propuesto, En desarrollo o Verificado. |
+| `@responsable` | Responsable | Persona o equipo a cargo. |
+| `@prioridad` | Prioridad | Por ejemplo, Alta, Media o Baja. |
+| `@riesgo` | Riesgo | Por ejemplo, Alto, Medio o Bajo. |
+| `@dificultad` | Dificultad | Por ejemplo, Alta, Media o Baja. |
+| `@justificacion` | Justificación | Por qué hace falta. |
+| `@precondiciones` | Precondiciones | Lo que debe cumplirse antes. |
+| `@entradas` | Entradas | Los datos que recibe. |
+| `@salidas` | Salidas | Los resultados que produce. |
+| `@postcondiciones` | Postcondiciones | Lo que debe cumplirse al terminar. |
+| `@fuente` | Fuente | De dónde sale el requisito. |
+| `@dependencias` | Dependencias | Identificadores de otros requisitos. |
+| `@metodo` | Método de verificación | Por ejemplo, Prueba funcional o Inspección. |
+| `@criterio` | CA-01, CA-02… | Un criterio de aceptación. Se puede repetir y se numera solo. |
+
+Todas son opcionales y sólo `@criterio` y `@extra` se repiten. Una fila sin valor no se muestra.
+
+## **Definir el proyecto**
+
+`@proyecto` da un título a la especificación y convierte en raíz la carpeta de ese archivo:
+
+```clrs-es
+/* @proyecto Ordenamiento de secuencias */
+```
+
+Desde cualquier archivo se reúnen entonces los requisitos de todos los `.clrs` de esa carpeta y de sus subcarpetas, aunque el programa no los incluya. Así también cuentan las pruebas, que suelen estar aparte.
+
+* Escribe un solo `@proyecto` por carpeta, normalmente en el archivo de la función `Principal`. Con dos, el editor marca un error y la ventana no muestra los requisitos.
+* Una subcarpeta con su propio `@proyecto` es otro proyecto, y puede repetir los identificadores.
+* Sin `@proyecto` se usan el archivo abierto y los que incluye.
+
+## **Enlazar el código**
+
+Escribe `@implementa` antes de la función que cumple un requisito, y `@verifica` antes de la que lo comprueba. Se usa una etiqueta por cada identificador:
+
+```clrs-es
+/*
+Ordena A en su lugar.
+@implementa RF-001
+@implementa RNF-001
+*/
+OrdenarPorInsercion(A)
+    retornar A
+
+/* @verifica RF-001 */
+ProbarOrdenados()
+    escribir OrdenarPorInsercion([1, 2])
+```
+
+`@verifica` sólo registra la relación: no indica si la prueba se ejecutó ni si fue correcta.
+
+## **Ayuda del editor**
+
+* **Colores:** las etiquetas, los títulos, los símbolos y los identificadores se colorean con tu tema. Una etiqueta mal escrita se queda sin color.
+* **Sugerencias:** al escribir `@`, `#` o `&` dentro del comentario aparece lo que puedes agregar. También se sugieren valores habituales, el siguiente identificador libre y los requisitos del proyecto.
+* **Fragmentos:** `requisito`, `requisitocompleto`, `proyecto`, `implementa` y `verifica` escriben el comentario entero desde el código.
+* **Avisos:** el panel Problemas señala las etiquetas que no existen, la sangría incorrecta, los identificadores repetidos y los enlaces sin destino. No impiden ejecutar el programa.
+* **Navegación:** al pasar el cursor sobre un identificador se resume su requisito, y `Ctrl` + clic abre su declaración.
+
+## **Ventana de requisitos**
+
+Ábrela con el botón **Requisitos** de la barra superior del editor o con el comando **Mostrar especificación de requisitos**.
+
+* A la izquierda están todos los requisitos con su archivo; primero los funcionales y después los no funcionales. Un botón oculta el panel.
+* A la derecha está el documento completo. **Ir** abre la línea donde se declaró cada requisito, y la tabla **Código relacionado**, las funciones enlazadas.
+* Se actualiza mientras escribes, sin guardar, y cuando creas, mueves o borras archivos del proyecto.
+
+## **Exportar la especificación**
+
+| Botón | Archivo |
+| ----- | ------- |
+| **PDF** | Documento con el formato del informe de complejidad: los datos del proyecto, un recuadro por requisito, sus secciones numeradas y sus tablas. |
+| **MD** | Markdown sencillo, sólo con títulos, descripciones y tablas, para editarlo, convertirlo o entregarlo a un agente. |
+
+Las exportaciones indican la función y el archivo de cada enlace, sin la línea, que cambia al editar. En un espacio de trabajo restringido requieren confianza.

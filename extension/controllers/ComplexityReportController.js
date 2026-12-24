@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import {
     ApplicationError,
     applicationFailure,
@@ -7,10 +5,7 @@ import {
     requirePort
 } from "../../src/api/shared/application.js";
 import { highlightFunctionSource, isDocumentAnalysisCancelled } from "../../src/api/host/language.js";
-import { decodeReportPdf } from "../security/ReportPdf.js";
-import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
-
-const PDF_EXPORT_TIMEOUT_MS = 60_000;
+import { PdfExport } from "./PdfExport.js";
 
 export class ComplexityReportController {
 
@@ -32,11 +27,16 @@ export class ComplexityReportController {
             "notificationPresenter",
             ["present", "info"]
         );
-        this.capabilities = requirePort(
-            options.capabilities,
-            "workspaceCapabilities",
-            ["check", "require"]
-        );
+        this.pdfExport = new PdfExport({
+            capabilities: requirePort(
+                options.capabilities,
+                "workspaceCapabilities",
+                ["check", "require"]
+            ),
+            presenter: this.presenter,
+            failureMessage: "No se pudo generar el PDF del informe.",
+            successMessage: "Informe exportado correctamente."
+        });
         // Nombre y versión de la extensión, para el encabezado del PDF.
         this.product = options.product;
         this.documentAnalysisService =
@@ -70,8 +70,6 @@ export class ComplexityReportController {
         this.pendingAnalysis = null;
         this.selectedFunctionId = null;
         this.publishedReport = null;
-        this.exportTicket = null;
-        this.savingPdf = false;
         this.webviewOpenedAt = null;
     }
 
@@ -272,7 +270,7 @@ export class ComplexityReportController {
             });
         }
 
-        if (message?.type === "pdf" || message?.type === "pdf-error") { return this.finishPdfExport(message, panel, document); }
+        if (message?.type === "pdf" || message?.type === "pdf-error") { return this.pdfExport.finish(message, panel); }
 
         if (this.publishedReport == null || message?.documentVersion !== (document.version ?? null) ||
             message?.documentVersion !== this.publishedReport.documentVersion) {
@@ -308,65 +306,24 @@ export class ComplexityReportController {
      * tiene: el código de la función y los datos de la extensión.
      */
     async exportPdf(functionId, panel, document) {
-        const denied = this.capabilities.check(WorkspaceCapability.WRITE_FILES);
-        if (denied) { return this.presentFailure(denied); }
+        const denied = this.pdfExport.checkPermission();
+        if (denied) { return denied; }
 
         const report = this.publishedReport;
         const item = report.functions.get(functionId);
         if (!item) { return applicationSuccess({ ignored: true }); }
-        if (this.savingPdf || (this.exportTicket && this.exportTicket.expiresAt > Date.now())) {
-            return applicationSuccess({ requested: false });
-        }
 
-        const ticket = {
-            panel, document, item, documentVersion: report.documentVersion, requestId: randomUUID(),
-            expiresAt: Date.now() + PDF_EXPORT_TIMEOUT_MS
-        };
-        this.exportTicket = ticket;
-        let posted = false;
-        try {
-            posted = await panel.postMessage({
-                type: "export-pdf",
-                requestId: ticket.requestId,
-                documentVersion: ticket.documentVersion,
+        return this.pdfExport.request({
+            panel,
+            version: { documentVersion: report.documentVersion },
+            content: {
                 functionId,
                 source: functionSource(report.snapshot, item.location),
                 product: this.product
-            });
-        } catch (error) {
-            if (this.exportTicket === ticket) { this.exportTicket = null; }
-            return this.presentFailure(error);
-        }
-        if (posted === false && this.exportTicket === ticket) { this.exportTicket = null; }
-
-        return applicationSuccess({ requested: posted !== false });
-    }
-
-    async finishPdfExport(message, panel, document) {
-        const ticket = this.exportTicket;
-        if (!ticket || ticket.panel !== panel || ticket.document !== document || message.requestId !== ticket.requestId ||
-            message.documentVersion !== ticket.documentVersion) { return applicationSuccess({ ignored: true }); }
-        this.exportTicket = null;
-        // El PDF describe la revisión que se pidió: una edición posterior no lo invalida.
-        const isCurrent = () => this.panel === panel && this.document === document;
-        if (ticket.expiresAt <= Date.now() || !isCurrent()) { return applicationSuccess({ ignored: true }); }
-        if (message.type === "pdf-error") {
-            return this.presentFailure(ApplicationError.invalidRequest("No se pudo generar el PDF del informe."));
-        }
-
-        try {
-            this.capabilities.require(WorkspaceCapability.WRITE_FILES);
-            const pdf = decodeReportPdf(message.pdf);
-            this.savingPdf = true;
-            const saved = await this.host.savePdf(pdf, { document, functionName: ticket.item.name, isCurrent });
-            if (saved) { this.presenter.info("Informe exportado correctamente."); }
-
-            return applicationSuccess({ saved });
-        } catch (error) {
-            return this.presentFailure(error);
-        } finally {
-            this.savingPdf = false;
-        }
+            },
+            isCurrent: () => this.panel === panel && this.document === document,
+            save: (pdf, isCurrent) => this.host.savePdf(pdf, { document, functionName: item.name, isCurrent })
+        });
     }
 
     recordWebviewReady() {
@@ -406,7 +363,7 @@ export class ComplexityReportController {
 
     disposeResources() {
         this.publishedReport = null;
-        this.exportTicket = null;
+        this.pdfExport.cancel();
         this.cancelPendingAnalysis();
         this.pendingUpdate?.dispose?.();
         this.pendingUpdate = null;

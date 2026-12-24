@@ -27,6 +27,7 @@ interna. El manual orientado a usuarios permanece en
 | Uso de la exportación JavaScript y builds CLI/GUI | [gui/javascript-export.md](gui/javascript-export.md) |
 | Exportación GUI a ejecutable portable (contrato arquitectónico) | [gui/portable-executable-export.md](gui/portable-executable-export.md) |
 | Códigos, fases y presentación de diagnósticos | [language/diagnostics.md](language/diagnostics.md) |
+| Requisitos en comentarios: sintaxis, proyecto, ayuda del editor, ventana, exportaciones y avisos | [language/requirements.md](language/requirements.md) |
 | Proveedores de VS Code, formato y sesión documental | [editor/services.md](editor/services.md) |
 | Contexto de lenguaje para Copilot Chat y Copilot CLI | [editor/copilot.md](editor/copilot.md) |
 | Modelo de costos y análisis asintótico | [analysis/complexity.md](analysis/complexity.md) |

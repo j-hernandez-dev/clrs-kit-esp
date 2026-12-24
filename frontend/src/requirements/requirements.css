@@ -1,0 +1,242 @@
+/*
+ * Especificación de requisitos. Los colores y controles comunes están en
+ * `controls.css`, y la disposición, en `document-view.css`. El build no asegura
+ * el orden de esas hojas: lo que cambie una regla común debe ser más específico.
+ */
+
+.requirements .report-workspace:focus-visible {
+    outline: 1px solid var(--ui-focus);
+    outline-offset: -1px;
+}
+
+.requirement-list .report-item .report-item-file {
+    text-align: left;
+}
+
+.report-document.specification {
+    width: min(900px, calc(100% - 48px));
+}
+
+.specification-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+}
+
+.specification-header > div {
+    min-width: 0;
+}
+
+.specification-header .specification-actions {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+}
+
+.specification-actions .ui-button {
+    min-width: 48px;
+}
+
+.specification-header h1 {
+    margin: 2px 0 6px;
+    color: var(--ui-heading);
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.specification-header p {
+    margin: 0;
+    color: var(--ui-muted);
+}
+
+/* Avisos del proyecto. */
+.specification-notice {
+    margin: 16px 0 0;
+    padding: 10px 14px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-small);
+    color: var(--ui-surface-foreground);
+    background: var(--ui-surface);
+}
+
+.specification-notice.error {
+    border-color: var(--vscode-inputValidation-errorBorder, var(--ui-error));
+}
+
+.specification-notice h2 {
+    margin: 0 0 4px;
+    color: var(--ui-heading);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.specification-notice p {
+    margin: 4px 0 0;
+}
+
+.specification-notice ul {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.specification-notice li {
+    padding: 6px 0;
+    border-top: 1px solid var(--report-line);
+}
+
+.specification-notice li > span {
+    margin-right: 8px;
+}
+
+.specification-notice .report-link {
+    font: inherit;
+}
+
+.specification-notice summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.specification-notice summary:focus-visible {
+    outline: 1px solid var(--ui-focus);
+    outline-offset: 2px;
+}
+
+.specification-notice[open] summary .clrs-icon {
+    transform: rotate(90deg);
+}
+
+/* Fichas. */
+.requirement {
+    /* Al ir a una ficha, su título queda por debajo de la barra. */
+    scroll-margin-top: 40px;
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--report-line);
+    outline: none;
+}
+
+.requirement:focus-visible {
+    border-top-color: var(--ui-focus);
+}
+
+.requirement-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+}
+
+.requirement-header > div {
+    min-width: 0;
+}
+
+.requirement-header h2 {
+    margin: 2px 0;
+    color: var(--ui-heading);
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.requirement-header .ui-button {
+    flex: 0 0 auto;
+    min-width: 48px;
+}
+
+.requirement-id {
+    margin-right: 10px;
+    color: var(--ui-info);
+    font-family: var(--ui-code-font);
+    overflow-wrap: normal;
+    white-space: nowrap;
+}
+
+.requirement small {
+    color: var(--ui-muted);
+    font-size: 12px;
+}
+
+.requirement-description {
+    max-width: 75ch;
+    margin: 10px 0 0;
+    line-height: 1.55;
+}
+
+.requirement h3 {
+    margin: 20px 0 6px;
+    color: var(--ui-heading);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.requirement :is(p, ul) {
+    margin: 0;
+}
+
+.requirement :is(p, ul) + :is(p, ul) {
+    margin-top: 6px;
+}
+
+.requirement ul {
+    padding-left: 18px;
+}
+
+.requirement table {
+    width: 100%;
+    margin-top: 14px;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.requirement h3 + table {
+    margin-top: 0;
+}
+
+.requirement :is(th, td) {
+    padding: 6px 10px;
+    border: 1px solid var(--report-line);
+    line-height: 1.5;
+    text-align: left;
+    vertical-align: top;
+}
+
+/* Cabe «Postcondiciones» sin partirse. */
+.requirement th:first-child {
+    width: 150px;
+}
+
+.requirement thead th {
+    color: var(--ui-heading);
+    background: var(--vscode-keybindingTable-headerBackground, var(--ui-surface));
+    font-weight: 600;
+}
+
+.requirement tbody th {
+    font-weight: 400;
+}
+
+.requirement ul.requirement-links {
+    padding: 0;
+    list-style: none;
+}
+
+.requirement-links li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+}
+
+/* Aquí no hay barra: véase `document-view.css`. */
+@media (max-width: 560px) {
+    .requirement {
+        scroll-margin-top: 0;
+    }
+}

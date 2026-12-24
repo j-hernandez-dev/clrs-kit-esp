@@ -12,6 +12,11 @@ import { normalizeSourcePath } from "./SourcePaths.js";
  * mayúsculas del disco cuando el sistema no las distingue.
  * @property {(sourceId: string) => string} read
  * Devuelve el texto del archivo; lanza un error si no puede leerlo.
+ * @property {(directory: string) => Promise<{ files: string[], directories: string[] }>} [listDirectory]
+ * Contenido directo de una carpeta normalizada, que termina en «/» como las
+ * que devuelve. No sigue enlaces simbólicos, y una carpeta que no se puede
+ * leer está vacía. Es asíncrono porque sirve para recorrer un proyecto; el
+ * enlazador no lo usa.
  */
 
 /**
@@ -62,6 +67,25 @@ export class MemorySourceResolver {
         }
 
         return entry.text;
+    }
+
+    async listDirectory(directory) {
+        const files = [];
+        const directories = new Set();
+
+        for (const { id } of this.#files.values()) {
+            if (this.#key(id).startsWith(this.#key(directory))) {
+                const [name, ...rest] = id.slice(directory.length).split("/");
+
+                if (rest.length === 0) {
+                    files.push(directory + name);
+                } else {
+                    directories.add(`${directory}${name}/`);
+                }
+            }
+        }
+
+        return { files, directories: [...directories] };
     }
 
     #key(path) {

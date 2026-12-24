@@ -28,6 +28,7 @@ import {
     isLibraryModule,
     libraryModuleOf
 } from "../../standard-library/LibraryNames.js";
+import { findCommentRanges } from "../SourceComments.js";
 import { collectVisibleSymbols } from "./VisibleSymbols.js";
 
 export const LanguageCompletionKind =
@@ -87,6 +88,10 @@ export class LanguageIntelligenceService {
             isInsideIncludePath(
                 sourceCode,
                 position
+            ) ||
+            isInsideComment(
+                sourceCode,
+                offsetAt(sourceCode, position)
             )
         ) {
             return EMPTY_COMPLETIONS;
@@ -525,6 +530,13 @@ function isInsideIncludePath(sourceCode, position) {
     const line = sourceCode.split("\n")[position.line - 1] ?? "";
 
     return /^\s*incluir\s*"[^"]*$/u.test(line.slice(0, position.column - 1));
+}
+
+/** El texto de un comentario no es código, tampoco al pedir sugerencias. */
+function isInsideComment(sourceCode, offset) {
+    return findCommentRanges(sourceCode).some(({ kind, startOffset, endOffset, terminated }) =>
+        offset >= startOffset + 2 &&
+        offset <= (kind === "block" && terminated ? endOffset - 2 : endOffset));
 }
 
 /**

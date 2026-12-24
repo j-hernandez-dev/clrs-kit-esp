@@ -1,0 +1,66 @@
+{
+    "Requisito": {
+        "prefix": "requisito",
+        "body": [
+            "/*",
+            "@id ${1:RF-001}",
+            "@requisito ${2:Nombre del requisito}",
+            "@descripcion",
+            "\t${3:Qué debe cumplir el programa.}",
+            "*/"
+        ],
+        "description": "Declara un requisito en un comentario, con sus tres etiquetas obligatorias."
+    },
+
+    "Requisito Completo": {
+        "prefix": "requisitocompleto",
+        "body": [
+            "/*",
+            "@id ${1:RF-001}",
+            "@requisito ${2:Nombre del requisito}",
+            "@descripcion",
+            "\t${3:Qué debe cumplir el programa.}",
+            "",
+            "#${4:Gestión}",
+            "\t@version ${5:1.0}",
+            "\t@estado ${6|Propuesto,Aprobado,En desarrollo,Implementado,Verificado,Descartado|}",
+            "\t@prioridad ${7|Alta,Media,Baja|}",
+            "",
+            "#${8:Especificación}",
+            "\t@entradas",
+            "\t\t- ${9}",
+            "\t@salidas",
+            "\t\t- ${10}",
+            "",
+            "#${11:Verificación}",
+            "\t@metodo ${12|Prueba funcional,Prueba unitaria,Prueba de rendimiento,Inspección,Análisis,Demostración|}",
+            "\t@criterio ${13}",
+            "*/"
+        ],
+        "description": "Declara un requisito con tres secciones, cuyos títulos puedes cambiar. Las filas vacías se omiten."
+    },
+
+    "Proyecto de Requisitos": {
+        "prefix": "proyecto",
+        "body": [
+            "/* @proyecto ${1:Título del proyecto} */"
+        ],
+        "description": "Declara el proyecto. La carpeta de este archivo es la raíz donde se buscan los requisitos."
+    },
+
+    "Implementa Requisito": {
+        "prefix": "implementa",
+        "body": [
+            "/* @implementa ${1:RF-001} */"
+        ],
+        "description": "Enlaza el código que sigue con el requisito que cumple."
+    },
+
+    "Verifica Requisito": {
+        "prefix": "verifica",
+        "body": [
+            "/* @verifica ${1:RF-001} */"
+        ],
+        "description": "Enlaza el código que sigue con el requisito que comprueba."
+    }
+}

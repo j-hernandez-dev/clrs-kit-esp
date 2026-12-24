@@ -93,15 +93,28 @@ export function beside(left, right, distance) {
 /**
  * Coloca las filas en páginas.
  *
+ * Las filas de una tabla llevan todas el mismo `table`. Si la página termina
+ * entre dos de ellas, `table.close` la cierra ahí y la siguiente empieza por
+ * `table.header`.
+ *
  * @param {{ addPage(): object }} document
  * @param {{ left: number, top: number, bottom: number }} frame
  */
 export function paginate(document, rows, { left, top, bottom }) {
     let page = document.addPage();
     let y = top;
-    const next = () => {
+    let previous = null;
+    const next = row => {
+        const table = row.table != null && row.table === previous?.table ? row.table : null;
+
+        table?.close(page, left, y);
         page = document.addPage();
         y = top;
+
+        if (table != null) {
+            table.header.draw(page, left, y);
+            y += table.header.height;
+        }
     };
 
     for (let index = 0; index < rows.length;) {
@@ -112,14 +125,15 @@ export function paginate(document, rows, { left, top, bottom }) {
             height += rows[end].height;
         }
 
-        if (y > top && y + height > bottom) { next(); }
+        if (y > top && y + height > bottom) { next(rows[index]); }
         for (; index <= end; index += 1) {
             const row = rows[index];
             if (row.gap && y === top) { continue; }
             // Un grupo más alto que la página se reparte por filas.
-            if (y > top && y + row.height > bottom) { next(); }
+            if (y > top && y + row.height > bottom) { next(row); }
             row.draw(page, left, y);
             y += row.height;
+            previous = row;
         }
     }
 }

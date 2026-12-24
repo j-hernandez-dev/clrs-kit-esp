@@ -1,0 +1,28 @@
+incluir "clrs.lib.std"
+
+/*
+@id RNF-001
+@requisito Uso de memoria auxiliar
+@descripcion
+    El algoritmo de ordenamiento debe utilizar espacio auxiliar
+    O(1) respecto de la longitud del arreglo de entrada.
+
+#Riesgos
+    @riesgo Bajo
+    @justificacion
+        Una copia del arreglo duplicaría la memoria necesaria.
+*/
+
+/*
+Ordena A en su lugar, como INSERTION-SORT.
+@implementa RF-001
+@implementa RNF-001
+*/
+OrdenarPorInsercion(A)
+    para j = 1 hasta Longitud(A) - 1
+        clave = A[j]
+        i = j - 1
+        mientras i >= 0 y A[i] > clave
+            A[i + 1] = A[i]
+            i = i - 1
+        A[i + 1] = clave

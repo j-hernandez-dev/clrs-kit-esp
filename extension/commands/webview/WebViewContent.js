@@ -128,7 +128,7 @@ export function createWebviewContentSecurityPolicy(
     const mode = options.mode ?? WebviewMode.DIAGRAM;
     if (!Object.values(WebviewMode).includes(mode)) { throw new TypeError("Modo de webview no admitido."); }
     // Las fórmulas del informe llevan su posición en atributos style.
-    const styleAttributes = mode === WebviewMode.DIAGRAM ? "'none'" : "'unsafe-inline'";
+    const styleAttributes = mode === WebviewMode.REPORT ? "'unsafe-inline'" : "'none'";
 
     return [
         "default-src 'none'",

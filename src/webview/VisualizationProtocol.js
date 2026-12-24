@@ -3,7 +3,7 @@ import { DIAGRAM_DELETE_IMPACTS, DIAGRAM_EDIT_FIELD_SCHEMA } from "../diagram/ed
 import { isDiagramModelPacket } from "../diagram/model/DiagramModelPacket.js";
 import { fitsWebviewData, isWebviewRecord, isWebviewText } from "./WebviewData.js";
 
-export const WebviewMode = Object.freeze({ DIAGRAM: "diagram", REPORT: "complexity-report" });
+export const WebviewMode = Object.freeze({ DIAGRAM: "diagram", REPORT: "complexity-report", REQUIREMENTS: "requirements" });
 export const WebviewDirection = Object.freeze({ REQUEST: "webview_to_host", RESPONSE: "host_to_webview" });
 export const VISUALIZATION_PROTOCOL_VERSION = 1;
 export const MAX_DIAGRAM_SOURCE_UNITS = 512 * 1024;
@@ -11,7 +11,7 @@ export const MAX_DIAGRAM_SVG_UNITS = 8 * 1024 * 1024;
 // En base64.
 export const MAX_REPORT_PDF_UNITS = 16 * 1024 * 1024;
 
-/** @typedef {"diagram"|"complexity-report"} VisualizationView */
+/** @typedef {"diagram"|"complexity-report"|"requirements"} VisualizationView */
 /** @typedef {"webview_to_host"|"host_to_webview"} VisualizationDirection */
 /** @typedef {Record<string, unknown> & {type: string}} VisualizationMessage */
 /** @typedef {(payload: Record<string, unknown>) => boolean} PayloadCheck */
@@ -34,7 +34,7 @@ export function createVisualizationMessage(protocol, direction, { type, ...paylo
 
 /** @param {VisualizationView} protocol @param {VisualizationDirection} direction @param {unknown} envelope @returns {VisualizationMessage} */
 export function decodeVisualizationMessage(protocol, direction, envelope) {
-    if ((protocol !== WebviewMode.DIAGRAM && protocol !== WebviewMode.REPORT) ||
+    if (!Object.hasOwn(schemas, protocol) ||
         (direction !== WebviewDirection.REQUEST && direction !== WebviewDirection.RESPONSE) ||
         !isWebviewRecord(envelope) || !keys(envelope, ["protocol", "protocolVersion", "direction", "type", "payload"]) ||
         envelope.protocol !== protocol || envelope.protocolVersion !== VISUALIZATION_PROTOCOL_VERSION ||
@@ -42,15 +42,12 @@ export function decodeVisualizationMessage(protocol, direction, envelope) {
         throw new WebviewProtocolError("WEBVIEW_ENVELOPE");
     }
     const { type, payload } = envelope;
-    const schemas = protocol === WebviewMode.DIAGRAM
-        ? direction === WebviewDirection.REQUEST ? diagramRequests : diagramResponses
-        : direction === WebviewDirection.REQUEST ? reportRequests : reportResponses;
-    const schema = schemas.get(type);
+    const schema = schemas[protocol][direction].get(type);
     if (schema === undefined) { throw new WebviewProtocolError("WEBVIEW_PAYLOAD"); }
     const request = direction === WebviewDirection.REQUEST;
     const file = !request ? 0
         : protocol === WebviewMode.DIAGRAM && type === "svg" ? MAX_DIAGRAM_SVG_UNITS
-            : protocol === WebviewMode.REPORT && type === "pdf" ? MAX_REPORT_PDF_UNITS : 0;
+            : protocol !== WebviewMode.DIAGRAM && type === "pdf" ? MAX_REPORT_PDF_UNITS : 0;
     if (!fitsWebviewData(payload, request
         ? { units: file > 0 ? file + 1024 : 96 * 1024, items: 512, depth: 12 }
         : { units: 16 * 1024 * 1024, items: 1_000_000, depth: 64 })) {
@@ -264,6 +261,11 @@ function sourceExcerpt(value) {
         Array.isArray(value.lines) && value.lines.every(line => Array.isArray(line) && line.every(span =>
             isWebviewRecord(span) && keys(span, ["text", "kind"]) && typeof span.text === "string" && identifier(span.kind, 32))));
 }
+/** Nombre y versión de la extensión, para un PDF. @param {unknown} value */
+function product(value) {
+    return isWebviewRecord(value) && keys(value, ["name", "version"]) && identifier(value.name, 256) &&
+        identifier(value.version, 64);
+}
 /** @type {Map<string, PayloadCheck>} */
 const reportRequests = new Map([
     ["ready", ready],
@@ -276,8 +278,7 @@ const reportRequests = new Map([
 const reportResponses = new Map([
     ["export-pdf", p => keys(p, ["requestId", "documentVersion", "functionId", "source", "product"]) && requestId(p.requestId) &&
         documentVersion(p.documentVersion) && identifier(p.functionId, 1024) && sourceExcerpt(p.source) &&
-        isWebviewRecord(p.product) && keys(p.product, ["name", "version"]) && identifier(p.product.name, 256) &&
-        identifier(p.product.version, 64)],
+        product(p.product)],
     ["complexity-report", p => keys(p, ["report", "selectedFunctionId", "documentVersion"]) && documentVersion(p.documentVersion) &&
         nullableIdentifier(p.selectedFunctionId, 1024) && isWebviewRecord(p.report) && p.report.kind === "complexity-report" &&
         isWebviewRecord(p.report.document) && p.report.document.version === p.documentVersion && Array.isArray(p.report.functions) &&
@@ -286,3 +287,77 @@ const reportResponses = new Map([
         keys(p.error, ["code", "message", "location"]) && identifier(p.error.code, 128) && isWebviewText(p.error.message, 4096) &&
         nullableLocation(p.error.location)]
 ]);
+
+/** Texto del usuario o nombre de un archivo. @param {unknown} value */
+function text(value) { return isWebviewText(value, 256 * 1024); }
+/** @param {unknown} value */
+function nullableText(value) { return value === null || text(value); }
+/** @param {unknown} value @param {(item: unknown) => boolean} check */
+function list(value, check) { return Array.isArray(value) && value.every(check); }
+/** Párrafo o lista de un valor. @param {unknown} value */
+function valueBlock(value) {
+    return isWebviewRecord(value) && (value.kind === "paragraph"
+        ? keys(value, ["kind", "text"]) && text(value.text)
+        : value.kind === "list" && keys(value, ["kind", "items"]) && list(value.items, text));
+}
+// Un destino es su posición en la lista del Host, no una ruta.
+const PLACE = ["fileName", "line", "target"];
+/** @param {Record<string, unknown>} value */
+function place(value) { return text(value.fileName) && position(value.line) && index(value.target); }
+/** @param {unknown} value */
+function requirementTable(value) {
+    return isWebviewRecord(value) && keys(value, ["title", "columns", "rows"]) && nullableText(value.title) &&
+        list(value.columns, text) && Array.isArray(value.columns) && value.columns.length === 2 &&
+        list(value.rows, row => isWebviewRecord(row) && keys(row, ["label", "attribute", "value"]) &&
+            identifier(row.label, 64) && text(row.attribute) && list(row.value, valueBlock));
+}
+/** @param {unknown} value */
+function requirementLink(value) {
+    return isWebviewRecord(value) && keys(value, ["relation", "name", ...PLACE]) && place(value) && text(value.name) &&
+        (value.relation === "implementa" || value.relation === "verifica");
+}
+/** @param {unknown} value */
+function requirement(value) {
+    return isWebviewRecord(value) && keys(value, ["key", "id", "type", "name", ...PLACE, "description", "tables", "links"]) &&
+        place(value) && text(value.key) && nullableText(value.id) && nullableText(value.type) && nullableText(value.name) &&
+        list(value.description, valueBlock) && list(value.tables, requirementTable) && list(value.links, requirementLink);
+}
+/** @param {unknown} value */
+function requirementSpecification(value) {
+    return isWebviewRecord(value) && keys(value, [
+        "title", "isDeclared", "isPartial", "fileCount", "unreadable", "conflicts", "warnings", "requirements"
+    ]) && text(value.title) && typeof value.isDeclared === "boolean" && typeof value.isPartial === "boolean" &&
+        index(value.fileCount) && list(value.unreadable, text) &&
+        list(value.conflicts, item => isWebviewRecord(item) && keys(item, ["title", ...PLACE]) && place(item) &&
+            nullableText(item.title)) &&
+        list(value.warnings, item => isWebviewRecord(item) && keys(item, ["severity", "message", ...PLACE]) && place(item) &&
+            text(item.message) && (item.severity === "warning" || item.severity === "error")) &&
+        list(value.requirements, requirement);
+}
+/** @type {Map<string, PayloadCheck>} */
+const requirementsRequests = new Map([
+    ["ready", ready],
+    ["open-target", p => keys(p, ["target", "revision"]) && index(p.target) && index(p.revision)],
+    ["request-export-pdf", p => keys(p, ["revision"]) && index(p.revision)],
+    ["request-export-markdown", p => keys(p, ["revision"]) && index(p.revision)],
+    ["pdf", p => keys(p, ["requestId", "revision", "pdf"]) && requestId(p.requestId) && index(p.revision) &&
+        identifier(p.pdf, MAX_REPORT_PDF_UNITS)],
+    ["pdf-error", p => keys(p, ["requestId", "revision"]) && requestId(p.requestId) && index(p.revision)]
+]);
+/** @type {Map<string, PayloadCheck>} */
+const requirementsResponses = new Map([
+    ["requirements", p => keys(p, ["specification", "revision"]) && index(p.revision) && requirementSpecification(p.specification)],
+    ["requirements-error", p => keys(p, ["reason", "revision"]) && index(p.revision) &&
+        (p.reason === "closed" || p.reason === "unreadable")],
+    ["export-pdf", p => keys(p, ["requestId", "revision", "product"]) && requestId(p.requestId) && index(p.revision) &&
+        product(p.product)]
+]);
+
+/** @type {Record<VisualizationView, Record<VisualizationDirection, Map<string, PayloadCheck>>>} */
+const schemas = {
+    [WebviewMode.DIAGRAM]: { [WebviewDirection.REQUEST]: diagramRequests, [WebviewDirection.RESPONSE]: diagramResponses },
+    [WebviewMode.REPORT]: { [WebviewDirection.REQUEST]: reportRequests, [WebviewDirection.RESPONSE]: reportResponses },
+    [WebviewMode.REQUIREMENTS]: {
+        [WebviewDirection.REQUEST]: requirementsRequests, [WebviewDirection.RESPONSE]: requirementsResponses
+    }
+};

@@ -393,3 +393,14 @@ test("un comentario a la izquierda conserva el sino de su estructura", () => {
         "    escribir 4"
     ].join("\n"));
 });
+
+test("un comentario al comienzo de la línea no cambia la sangría de una función", () => {
+    const source = "/* nota */ Sumar(a, b)\n    retornar a\n/* fin */ Otra()\n    escribir 1\n";
+    const functions = analyzeTolerantSource(source).functions;
+
+    assert.equal(parseSource(source).ast.statements.length, 2);
+    assert.deepEqual(
+        functions.map(({ name, location }) => [name, location.startLine, location.startColumn, location.endLine]),
+        [["Sumar", 1, 12, 2], ["Otra", 3, 11, 4]]
+    );
+});

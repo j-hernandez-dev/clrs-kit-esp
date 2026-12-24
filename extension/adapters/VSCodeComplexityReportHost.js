@@ -1,7 +1,7 @@
 import path from "node:path";
 import { WebviewMode } from "../../src/api/shared/webview.js";
 import { sourcePathKey } from "../../src/api/host/language.js";
-import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
+import { PDF_FILE, saveExportFile } from "./ExportFile.js";
 import { createVSCodeWebviewPanel } from "./VSCodeWebviewPanel.js";
 
 export class VSCodeComplexityReportHost {
@@ -81,24 +81,14 @@ export class VSCodeComplexityReportHost {
         );
     }
 
-    /** Propone un nombre junto al programa y escribe donde el usuario decida. */
-    async savePdf(pdf, { document, functionName, isCurrent = () => true }) {
-        this.capabilities.require(WorkspaceCapability.WRITE_FILES);
-        const { Uri, window, workspace } = this.vscode;
-        const name = `${path.parse(document.fileName).name}-${functionName}-complejidad.pdf`;
-        const directory = document.document.uri.scheme === "file"
-            ? Uri.joinPath(document.document.uri, "..")
-            : workspace.workspaceFolders?.[0]?.uri;
-        const uri = await window.showSaveDialog({
+    savePdf(pdf, { document, functionName, isCurrent }) {
+        return saveExportFile({ vscodeApi: this.vscode, capabilities: this.capabilities }, pdf, {
+            documentUri: document.document.uri,
+            fileName: `${path.parse(document.fileName).name}-${functionName}-complejidad.pdf`,
             saveLabel: "Guardar informe",
-            filters: { PDF: ["pdf"] },
-            ...(directory == null ? {} : { defaultUri: Uri.joinPath(directory, name) })
+            type: PDF_FILE,
+            isCurrent
         });
-
-        if (!uri || !isCurrent()) { return false; }
-        this.capabilities.require(WorkspaceCapability.WRITE_FILES);
-        await workspace.fs.writeFile(uri, pdf);
-        return true;
     }
 }
 

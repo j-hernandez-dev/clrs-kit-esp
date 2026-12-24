@@ -1,6 +1,7 @@
 import { createHostEnvironment } from "./createHostEnvironment.js";
 import { createCompilationServices, createExecutionCapability } from "./createExecutionCapability.js";
 import { createLanguageCapability } from "./createLanguageCapability.js";
+import { createRequirementsCapability } from "./createRequirementsCapability.js";
 import { createTestingCapability } from "./createTestingCapability.js";
 import { createVisualizationCapability } from "./createVisualizationCapability.js";
 import { createOnboardingCapability } from "./createOnboardingCapability.js";
@@ -18,6 +19,10 @@ export function createExtensionApplication(options = {}) {
         const sourceResolver = options.sourceResolver ?? new VSCodeSourceResolver({ vscodeApi: host.vscode });
         const compilation = createCompilationServices({ ...options, sourceResolver });
         const language = createLanguageCapability(host, compilation, { ...options, sourceResolver });
+        const requirements = createRequirementsCapability(host, {
+            sourceResolver,
+            clrsDocumentResolver: language.clrsDocumentResolver
+        }, options);
         const execution = createExecutionCapability(host, {
             compilation,
             clrsDocumentResolver: language.clrsDocumentResolver,
@@ -55,17 +60,20 @@ export function createExtensionApplication(options = {}) {
             viewState: language.viewState,
             hosts: Object.freeze({
                 ...execution.hosts,
-                ...visualization.hosts
+                ...visualization.hosts,
+                ...requirements.hosts
             }),
             controllers: Object.freeze({
                 ...execution.controllers,
-                ...visualization.controllers
+                ...visualization.controllers,
+                ...requirements.controllers
             }),
-            providers: Object.freeze({ ...language.providers, ...execution.providers }),
+            providers: Object.freeze({ ...language.providers, ...requirements.providers, ...execution.providers }),
             registrations: Object.freeze({
                 ...execution.registrations,
                 ...visualization.registrations,
                 ...language.registrations,
+                ...requirements.registrations,
                 ...onboarding
             }),
             dispose() {

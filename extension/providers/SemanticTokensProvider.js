@@ -9,9 +9,19 @@ import {
     CLRS_SEMANTIC_TOKEN_MODIFIERS,
     CLRS_SEMANTIC_TOKEN_TYPES
 } from "../../src/api/host/language.js";
+import {
+    getRequirementTokens,
+    REQUIREMENT_TOKEN_TYPES
+} from "../../src/api/host/requirements.js";
+
+const TOKEN_TYPES = Object.freeze([
+    ...CLRS_SEMANTIC_TOKEN_TYPES,
+    ...REQUIREMENT_TOKEN_TYPES
+]);
 
 /**
- * Convierte los tokens neutrales al formato delta de VS Code.
+ * Convierte los tokens neutrales al formato delta de VS Code. Reúne los del
+ * código y los de los comentarios de requisitos, que nunca se solapan.
  */
 export class CLRSSemanticTokensProvider {
 
@@ -42,15 +52,13 @@ export class CLRSSemanticTokensProvider {
         this.legend =
             new this.vscode
                 .SemanticTokensLegend(
-                    [
-                        ...CLRS_SEMANTIC_TOKEN_TYPES
-                    ],
+                    [...TOKEN_TYPES],
                     [
                         ...CLRS_SEMANTIC_TOKEN_MODIFIERS
                     ]
                 );
         this.typeIndexes = new Map(
-            CLRS_SEMANTIC_TOKEN_TYPES
+            TOKEN_TYPES
                 .map(
                     (type, index) => [
                         type,
@@ -85,13 +93,15 @@ export class CLRSSemanticTokensProvider {
                     .analyzeDocument(
                         document
                     );
-            const tokens =
-                this.semanticTokenService
+            const sourceCode = document.getText();
+            const tokens = [
+                ...this.semanticTokenService
                     .getDocumentTokens({
-                        sourceCode:
-                            document.getText(),
+                        sourceCode,
                         snapshot
-                    });
+                    }),
+                ...getRequirementTokens(sourceCode)
+            ];
             const builder =
                 this.createBuilder();
 

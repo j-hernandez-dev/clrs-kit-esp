@@ -3,6 +3,7 @@ import {
     realpathSync,
     statSync
 } from "node:fs";
+import { readdir } from "node:fs/promises";
 
 /**
  * Resolutor de fuentes sobre el disco local, para el CLI y el Extension Host.
@@ -21,12 +22,14 @@ export class NodeSourceResolver {
         realpath = realpathSync.native,
         logicalPath = realpathSync,
         stat = statSync,
-        readFile = readFileSync
+        readFile = readFileSync,
+        readDirectory = readdir
     } = {}) {
         this.realpath = realpath;
         this.logicalPath = logicalPath;
         this.stat = stat;
         this.readFile = readFile;
+        this.readDirectory = readDirectory;
     }
 
     canonicalize(path) {
@@ -50,6 +53,28 @@ export class NodeSourceResolver {
 
     read(sourceId) {
         return this.readFile(sourceId, "utf8");
+    }
+
+    async listDirectory(directory) {
+        const files = [];
+        const directories = [];
+        let entries = [];
+
+        try {
+            entries = await this.readDirectory(directory, { withFileTypes: true });
+        } catch {
+            // Sin permiso o ya borrada: no aporta archivos.
+        }
+
+        for (const entry of entries) {
+            if (entry.isFile()) {
+                files.push(directory + entry.name);
+            } else if (entry.isDirectory()) {
+                directories.push(`${directory}${entry.name}/`);
+            }
+        }
+
+        return { files, directories };
     }
 }
 

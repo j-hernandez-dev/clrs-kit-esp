@@ -9,6 +9,9 @@ import {
     getStandardLibraryHelp
 } from "../../standard-library/StandardLibraryHelpCatalog.js";
 import {
+    maskBlockComments
+} from "../SourceComments.js";
+import {
     analyzeTolerantSource
 } from "./TolerantSourceAnalyzer.js";
 
@@ -196,12 +199,14 @@ function createTolerantTokens(sourceCode) {
             item => [item.name, item]
         )
     );
-    const lines = sourceCode.split("\n");
+    // El texto de un comentario puede nombrar funciones y variables.
+    const code = maskBlockComments(sourceCode);
+    const lines = code.split("\n");
     const tokens = [];
 
     for (
         const identifier
-        of scanIdentifiers(sourceCode)
+        of scanIdentifiers(code)
     ) {
         if (LANGUAGE_WORDS.has(identifier.name)) {
             continue;

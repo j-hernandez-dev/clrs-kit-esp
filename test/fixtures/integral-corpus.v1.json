@@ -203,6 +203,20 @@
         "test/extension.lifecycle.test.js",
         "test/lazy.loading.test.js"
       ]
+    },
+    {
+      "id": "requirements",
+      "name": "Requisitos en comentarios, desde el editor hasta sus exportaciones",
+      "tests": [
+        "test/requirements.reader.test.js",
+        "test/requirements.project.test.js",
+        "test/requirements.diagnostics.test.js",
+        "test/requirements.intelligence.test.js",
+        "test/requirements.window.test.js",
+        "test/requirements.pdf.test.js",
+        "test/requirements.markdown.test.js",
+        "test/requirements.acceptance.test.js"
+      ]
     }
   ]
 }

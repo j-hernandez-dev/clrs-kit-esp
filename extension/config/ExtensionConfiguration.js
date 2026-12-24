@@ -18,6 +18,11 @@ export const DEFAULT_EXTENSION_CONFIGURATION =
         complexityReportTitlePrefix:
             "Informe de complejidad",
         complexityReportUpdateDelay: 180,
+        requirementsViewType:
+            "clrsRequirements",
+        requirementsTitlePrefix:
+            "Requisitos",
+        requirementsUpdateDelay: 300,
         debugType: "clrs",
         debugName:
             "Depurar programa CLRS",
@@ -45,6 +50,8 @@ export function createExtensionConfiguration(
             "diagramTitlePrefix",
             "complexityReportViewType",
             "complexityReportTitlePrefix",
+            "requirementsViewType",
+            "requirementsTitlePrefix",
             "debugType",
             "debugName"
         ]
@@ -105,6 +112,18 @@ export function createExtensionConfiguration(
     ) {
         throw ApplicationError.configuration(
             "config.complexityReportUpdateDelay",
+            "a number greater than or equal to zero"
+        );
+    }
+
+    if (
+        !Number.isFinite(
+            config.requirementsUpdateDelay
+        ) ||
+        config.requirementsUpdateDelay < 0
+    ) {
+        throw ApplicationError.configuration(
+            "config.requirementsUpdateDelay",
             "a number greater than or equal to zero"
         );
     }

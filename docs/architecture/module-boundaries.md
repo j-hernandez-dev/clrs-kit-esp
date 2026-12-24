@@ -17,6 +17,7 @@ el código del repositorio; no son una API pública del paquete npm o del VSIX.
 | Testing | El navegador recibe la cobertura como datos. | `testing.js`: descubrimiento, ejecución, modelos de resultados y cobertura. |
 | Diagramas | `visualization.js`: proyecciones puras del modelo y la traza, ubicaciones y esquemas de edición. | `visualization.js`: captura documental y planificación de ediciones. |
 | Host ↔ Webviews | `webview.js`: contrato v1 de vistas documentales y política de contenido SVG compartida. | El adaptador por panel y el validador XML de archivos viven en la extensión. |
+| Requisitos | `requirements.js`: textos de la especificación. | `requirements.js`: proyectos, avisos, tokens, ayuda y Markdown. |
 | Copilot CLI | — | `copilot.js`: instalación opcional de instrucciones. |
 
 ## Dirección de las dependencias

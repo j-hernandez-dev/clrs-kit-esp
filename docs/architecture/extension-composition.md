@@ -11,6 +11,7 @@ sus identificadores y su orden visual.
 | Capacidad | Posee | Recibe de otras capacidades |
 |---|---|---|
 | [Lenguaje y editor](../../extension/composition/createLanguageCapability.js) | Análisis documental, documento activo, diagnósticos, proveedores y estado de presentación del costo. | Servicios base de compilación y análisis de costo. |
+| [Requisitos](../../extension/composition/createRequirementsCapability.js) | [Proyectos de requisitos](../language/requirements.md), sus avisos y la ayuda para escribirlos. | Resolutor de archivos fuente. |
 | [Ejecución](../../extension/composition/createExecutionCapability.js) | Servicios de compilación, comandos de código, terminales y trazas, configuración y adaptadores DAP. Registra el CodeLens de costo y los eventos que actualizan sus decoraciones. | Documento activo y presentación del costo del editor. |
 | [Testing](../../extension/composition/createTestingCapability.js) | Descubrimiento, observadores, controlador y perfiles, ejecutor y cobertura. La preparación GUI y el proceso de pruebas pasan por la política del Host. | Generador JavaScript, análisis documental y traza de depuración. |
 | [Visualización](../../extension/composition/createVisualizationCapability.js) | Comandos y sesiones del diagrama y del informe de complejidad. | Análisis y documento, cobertura de Testing y puertos de ejecución y traza. |

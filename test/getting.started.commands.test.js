@@ -199,7 +199,8 @@ test("agrupa las acciones del editor y conserva su orden visual", () => {
             ["navigation@2", "Depurar", "$(bug)"],
             ["navigation@3", "Diagrama de flujo", "$(type-hierarchy-sub)"],
             ["navigation@4", "Complejidad algorítmica", "$(graph-line)"],
-            ["navigation@5", "Generar código JavaScript", "$(file-code)"]
+            ["navigation@5", "Requisitos", "$(checklist)"],
+            ["navigation@6", "Generar código JavaScript", "$(file-code)"]
         ]
     );
     assert.ok(

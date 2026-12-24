@@ -55,6 +55,7 @@ clrs-kit-esp-gpt/
 │   ├── language/
 │   ├── lexer/
 │   ├── parser/
+│   ├── requirements/
 │   ├── runtime/
 │   ├── semantic/
 │   ├── testing/
@@ -80,6 +81,7 @@ clrs-kit-esp-gpt/
 | `language/` | Frontend compartido, enlace de los archivos de un programa, sesión documental, diagnósticos e inteligencia. |
 | `lexer/` | Tokens Chevrotain e inserción de indentación. |
 | `parser/` | Gramática Chevrotain dividida por construcciones. |
+| `requirements/` | [Requisitos escritos en comentarios](../language/requirements.md): lector, proyecto y enlaces con el código. |
 | `runtime/` | Captura y reproducción de trazas de ejecución. |
 | `semantic/` | Ámbitos, símbolos, bindings, referencias y navegación. |
 | `testing/` | Dominio inmutable, formato declarativo, descubrimiento y ejecución determinista de pruebas CLRS. |
@@ -140,6 +142,7 @@ El manifiesto también activa la extensión cuando un workspace contiene `*.clrs
 | `CLRS.toggleCost` | `CodeCommands` | Alterna decoraciones y CodeLens de costo, ocultos al iniciar. |
 | `CLRS.toggleInlayHints` | `LanguageIntelligence` | Alterna los Inlay Hints, visibles al iniciar. |
 | `CLRS.showComplexityReport` | `ComplexityReportCommands` | Abre el informe por función. |
+| `CLRS.showRequirements` | `RequirementCommands` | Abre la [especificación de requisitos](../language/requirements.md#ventana) del proyecto. |
 | `CLRS.toggleDiagram` | `DiagramCommands` | Abre o revela el diagrama sincronizado. |
 | `CLRS.debugCode` | `DebugCommands` | Inicia una configuración DAP `clrs`. |
 | `CLRS.formatDocument` | `LanguageFormatting` | Formatea el documento CLRS activo. |
@@ -152,7 +155,7 @@ El manifiesto también activa la extensión cuando un workspace contiene `*.clrs
 
 `CLRS.copyCostExpression` y `CLRS.generateCodeDiagram` son comandos internos registrados para CodeLens y compatibilidad; no aparecen como acciones principales en `editor/title`.
 
-`editor/title` muestra, en este orden, los submenús **Crear** y **Ejecutar** y los comandos **Depurar**, **Diagrama de flujo**, **Complejidad algorítmica** y **Generar código JavaScript**. Los nombres breves salen de `shortTitle`; la paleta conserva el título completo. El inicio guiado y contextual, el soporte para Copilot CLI, el costo en línea y los Inlay Hints sólo tienen comando. La exportación SVG no tiene comando: se solicita desde el diagramador.
+`editor/title` muestra, en este orden, los submenús **Crear** y **Ejecutar** y los comandos **Depurar**, **Diagrama de flujo**, **Complejidad algorítmica**, **Requisitos** y **Generar código JavaScript**. Los nombres breves salen de `shortTitle`; la paleta conserva el título completo. El inicio guiado y contextual, el soporte para Copilot CLI, el costo en línea y los Inlay Hints sólo tienen comando. La exportación SVG no tiene comando: se solicita desde el diagramador.
 
 Lo que muestran u ocultan `CLRS.toggleCost` y `CLRS.toggleInlayHints` vive en `ViewState` y dura la sesión de la ventana.
 

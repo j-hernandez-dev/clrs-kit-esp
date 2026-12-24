@@ -14,9 +14,13 @@ import { statusLabel } from "./ReportLabels.js";
 import {
     complexityReportBridge
 } from "./ComplexityReportBridge.js";
+import "../document-view.css";
 import "./report.css";
 import Select from "../controls/Select.jsx";
+import SidebarToggle from "../controls/SidebarToggle.jsx";
 import Icon from "../icons/Icon.jsx";
+
+const SIDEBAR_ID = "functions-sidebar";
 
 export default function ComplexityReportApp() {
     const [report, setReport] =
@@ -27,6 +31,8 @@ export default function ComplexityReportApp() {
         useState(null);
     const [pdfRequest, setPdfRequest] =
         useState(null);
+    const [isSidebarOpen, setSidebarOpen] =
+        useState(true);
     const selected = useMemo(
         () =>
             report?.functions.find(
@@ -161,8 +167,16 @@ export default function ComplexityReportApp() {
     }
 
     return (
-        <main className="complexity-report-app">
-            <aside className="function-sidebar">
+        <main
+            className={isSidebarOpen
+                ? "report-app"
+                : "report-app sidebar-closed"}
+        >
+            <aside
+                id={SIDEBAR_ID}
+                className="report-sidebar"
+                hidden={!isSidebarOpen}
+            >
                 <div className="report-brand">
                     <span className="brand-mark">
                         O
@@ -172,7 +186,7 @@ export default function ComplexityReportApp() {
                             Complejidad
                         </strong>
                         <small>
-                            Informe algorítmico
+                            Análisis algorítmico
                         </small>
                     </div>
                 </div>
@@ -193,7 +207,7 @@ export default function ComplexityReportApp() {
                     onChange={handleSelect}
                 />
 
-                <nav className="function-list">
+                <nav className="report-list">
                     {report.functions.map(item => (
                         <button
                             type="button"
@@ -203,8 +217,8 @@ export default function ComplexityReportApp() {
                                 : item.signature}
                             className={
                                 item.id === selected?.id
-                                    ? "selected"
-                                    : ""
+                                    ? "report-item selected"
+                                    : "report-item"
                             }
                             aria-current={
                                 item.id === selected?.id
@@ -215,17 +229,17 @@ export default function ComplexityReportApp() {
                                 handleSelect(item.id)
                             }
                         >
-                            <span className="function-name">
+                            <span className="report-item-name">
                                 {item.name}
                             </span>
-                            <span className="function-detail">
+                            <span className="report-item-detail">
                                 <i className={item.status}>
                                     {statusLabel(
                                         item.status
                                     )}
                                 </i>
                                 {item.file && (
-                                    <small className="function-file">
+                                    <small className="report-item-file">
                                         {item.file}
                                     </small>
                                 )}
@@ -245,16 +259,14 @@ export default function ComplexityReportApp() {
             </aside>
 
             <section className="report-workspace">
-                <header className="report-toolbar">
-                    <div>
-                        <span className="eyebrow">
-                            Estado general
-                        </span>
-                        <StatusBadge
-                            status={report.status}
-                        />
-                    </div>
-                </header>
+                <SidebarToggle
+                    sidebarId={SIDEBAR_ID}
+                    listName="la lista de funciones"
+                    isOpen={isSidebarOpen}
+                    onToggle={() =>
+                        setSidebarOpen(!isSidebarOpen)
+                    }
+                />
 
                 {selected && (
                     <article

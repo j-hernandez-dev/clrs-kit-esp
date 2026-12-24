@@ -1,29 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { inflateSync } from "node:zlib";
 
-import { decodeReportPdf } from "../extension/security/ReportPdf.js";
+import { decodeGeneratedPdf } from "../extension/security/GeneratedPdf.js";
 import { formulaRows } from "../frontend/src/report/pdf/FormulaRows.js";
-import { readPng } from "../frontend/src/report/pdf/PngImage.js";
-import { paginate, textRows } from "../frontend/src/report/pdf/PdfLayout.js";
+import { paginate, textRows } from "../frontend/src/pdf/PdfLayout.js";
 import { createReportPdf } from "../frontend/src/report/pdf/ReportPdf.js";
-import { StandardFont } from "../frontend/src/report/pdf/StandardFont.js";
 import { parseSvgPath } from "../frontend/src/report/pdf/SvgPath.js";
-import { breakLines, TextFont, TextShaper, widthOf } from "../frontend/src/report/pdf/TextShaper.js";
-import { TrueTypeFont } from "../frontend/src/report/pdf/TrueTypeFont.js";
+import { breakLines, TextFont, TextShaper, widthOf } from "../frontend/src/pdf/TextShaper.js";
 import { complexityReportBuilder } from "../src/api/host/analysis.js";
 import { highlightFunctionSource } from "../src/api/host/language.js";
 import {
     createVisualizationMessage, MAX_REPORT_PDF_UNITS, WebviewDirection, WebviewMode, WebviewProtocolError
 } from "../src/api/shared/webview.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
+import { FONTS, ICON, parsePdf, readTexts } from "./fixtures/pdf/PdfReader.js";
 
-const read = path => readFileSync(new URL(`../${path}`, import.meta.url));
-const FONTS = new Map(["Main-Regular", "Math-Italic", "AMS-Regular", "Size1-Regular"].map(name => [
-    name, new TrueTypeFont(new Uint8Array(read(`frontend/node_modules/katex/dist/fonts/KaTeX_${name}.ttf`)), `KaTeX_${name}`)
-]));
-const ICON = readPng(new Uint8Array(read("frontend/src/report/pdf/extension-icon.png")));
 const PAGE = { width: 595.28, margin: 48 };
 
 const LONG = "ORDENA_CON_UN_NOMBRE_TAN_LARGO_QUE_NO_CABE_EN_UNA_SOLA_LINEA_DEL_DOCUMENTO";
@@ -59,50 +50,6 @@ function exportFunction(name, options = {}) {
         product: { name: "CLRS Kit Español", version: "9.9.9" }, icon: ICON, fonts: FONTS,
         measureFormula: () => null, created: new Date(2026, 0, 2, 3, 4, 5), ...options
     });
-}
-
-/** Lee el PDF por su tabla de referencias, como haría un visor. */
-function parsePdf(bytes) {
-    const text = Buffer.from(bytes).toString("latin1");
-    const table = Number(text.match(/startxref\n(\d+)\n%%EOF\n$/u)[1]);
-    const [, count] = text.slice(table).match(/^xref\n0 (\d+)\n/u);
-    const offsets = [...text.slice(table).matchAll(/^(\d{10}) 00000 n $/gmu)].map(match => Number(match[1]));
-    assert.equal(offsets.length, Number(count) - 1);
-
-    const objects = offsets.map((offset, index) => {
-        const head = `${index + 1} 0 obj\n`;
-        assert.equal(text.slice(offset, offset + head.length), head);
-        const start = offset + head.length;
-        const length = text.slice(start).match(/^<<[^\n]*\/Length (\d+) >>\nstream\n/u);
-        if (!length) { return { dictionary: text.slice(start, text.indexOf("\nendobj", start)) }; }
-        const data = start + length[0].length;
-        const end = data + Number(length[1]);
-        assert.equal(text.slice(end, end + 18), "\nendstream\nendobj\n");
-        return { dictionary: length[0], stream: inflateSync(Buffer.from(bytes).subarray(data, end)) };
-    });
-    const object = reference => objects[Number.parseInt(reference, 10) - 1];
-    const pages = objects.filter(item => /\/Type \/Page /u.test(item.dictionary)).map(page =>
-        object(page.dictionary.match(/\/Contents (\d+)/u)[1]).stream.toString("latin1"));
-    const resources = objects.find(item => /\/XObject/u.test(item.dictionary) && item.stream == null).dictionary;
-    const fonts = new Map([...resources.matchAll(/\/(F\d+) (\d+) 0 R/gu)].map(([, name, reference]) =>
-        [name, object(reference).dictionary.match(/\/BaseFont \/([\w-]+)/u)[1]]));
-
-    return { text, objects, pages, fonts };
-}
-
-/** Textos de una página, con su posición y su ancho. */
-function readTexts(page, fonts) {
-    return [...page.matchAll(/BT \/(F\d+) ([\d.]+) Tf [\d. ]+ rg (0 1 -1 0|1 0 0 1) ([\d.]+) ([\d.]+) Tm <(\w+)> Tj ET/gu)]
-        .map(([, name, size, matrix, x, y, codes]) => {
-            const embedded = FONTS.get(fonts.get(name).replace("KaTeX_", ""));
-            const font = embedded ?? new StandardFont(fonts.get(name));
-            const glyphs = codes.match(embedded ? /.{4}/gu : /.{2}/gu).map(code => Number.parseInt(code, 16));
-            return {
-                text: embedded ? "¤".repeat(glyphs.length) : Buffer.from(glyphs).toString("latin1"),
-                vertical: matrix.startsWith("0"), x: Number(x), y: Number(y),
-                width: glyphs.reduce((total, glyph) => total + font.advance(glyph), 0) * Number(size) / 1000
-            };
-        });
 }
 
 test("el código de una función se separa de lo que la rodea y conserva sus clases", () => {
@@ -154,7 +101,7 @@ test("el PDF es un documento completo con encabezado, icono, datos y numeración
     assert.ok([...fonts.values()].includes("KaTeX_Main-Regular"));
     assert.ok(objects.some(item => /beginbfchar[\s\S]*<0398>/u.test(item.stream?.toString("latin1") ?? "")));
 
-    assert.deepEqual(decodeReportPdf(Buffer.from(bytes).toString("base64")), Buffer.from(bytes));
+    assert.deepEqual(decodeGeneratedPdf(Buffer.from(bytes).toString("base64")), Buffer.from(bytes));
     assert.deepEqual(await exportFunction("MERGE_SORT"), bytes, "El mismo informe produce el mismo archivo.");
 });
 

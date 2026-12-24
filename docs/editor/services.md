@@ -19,6 +19,7 @@ La extensión registra proveedores nativos de VS Code; actualmente no existe un 
 | Completion, hover y firmas | `LanguageIntelligenceService` | `LanguageIntelligenceProvider` |
 | Inlay Hints (`CLRS.toggleInlayHints` los muestra u oculta) | `LanguageIntelligenceService` | `LanguageIntelligenceProvider` |
 | Tokens semánticos | `SemanticTokenService` | `SemanticTokensProvider` |
+| [Requisitos](../language/requirements.md#editor): avisos, colores, sugerencias, ayuda y navegación | `RequirementProjectService`, `getRequirementTokens`, `RequirementIntelligenceService` | `CLRSRequirementDiagnosticsProvider`, `SemanticTokensProvider`, `CLRSRequirementIntelligenceProvider` |
 | Rename | `RenameService` | `RenameProvider` |
 | Formato documental | `CLRSFormatter` | `CLRSDocumentFormattingProvider` |
 | CodeLens de complejidad | análisis documental | `CodeLensProvider` |

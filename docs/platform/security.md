@@ -34,8 +34,8 @@ el dibujo: geometría, texto, colores y puntas de flecha del propio archivo. No
 admite HTML, hojas ni atributos de estilo, enlaces, scripts, eventos, imágenes,
 DTD ni instrucciones de procesamiento.
 
-El PDF del informe se escribe con un generador propio, sin dependencias ni
-conexiones. [ReportPdf](../../extension/security/ReportPdf.js) comprueba en el
+El PDF se escribe con un generador propio, sin dependencias ni
+conexiones. [GeneratedPdf](../../extension/security/GeneratedPdf.js) comprueba en el
 Host la codificación, el tamaño, el encabezado y el cierre del archivo, y
 rechaza los nombres de acciones, scripts, formularios y adjuntos.
 

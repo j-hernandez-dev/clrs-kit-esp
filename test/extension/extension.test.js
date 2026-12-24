@@ -19,6 +19,7 @@ const expectedCommands = [
     "CLRS.generateCode",
     "CLRS.toggleDiagram",
     "CLRS.showComplexityReport",
+    "CLRS.showRequirements",
     "CLRS.debugCode",
     "CLRS.openWalkthrough",
     "CLRS.createFirstProgram",
@@ -1279,6 +1280,118 @@ suite("CLRS Kit Extension Host", () => {
             .disposePanel();
     });
 
+    test("abre la especificación de requisitos y va a la declaración de uno", async () => {
+        application ??= await extension.activate();
+        const previousReady = webviewReadyCount(application, "requirements");
+        const document = await vscode.workspace.openTextDocument({
+            language: "clrs-es",
+            content: "/* @proyecto Orden */\n/*\n@id RF-001\n@requisito Ordenar\n@descripcion Ordena A.\n*/\n"
+        });
+        await vscode.window.showTextDocument(document);
+        const opened = await vscode.commands.executeCommand("CLRS.showRequirements");
+        assert.equal(opened.ok, true);
+        await waitForWebviewReady(application, "requirements", previousReady);
+
+        // «Ir» lleva a la línea de `@id`, como el clic en la ventana real.
+        const { requirements } = application.controllers;
+        await waitUntil(async () => (await requirements.handleMessage(
+            { type: "open-target", target: 0, revision: 1 }, opened.value.panel)).value.opened === true,
+        "La ventana no publicó los requisitos.");
+        const editor = vscode.window.activeTextEditor;
+        assert.equal(editor.document, document);
+        assert.equal(editor.selection.active.line, 2);
+
+        // La vista real genera el PDF; sólo se sustituye el diálogo de guardado.
+        const { savePdf } = requirements.host;
+        let exported = null;
+        requirements.host.savePdf = async (pdf, { title }) => { exported = { pdf, title }; return false; };
+        try {
+            const requested = await requirements.handleMessage({ type: "request-export-pdf", revision: 1 }, opened.value.panel);
+            assert.equal(requested.value.requested, true);
+            await waitUntil(() => exported, "La vista no devolvió el PDF de los requisitos.");
+        } finally {
+            requirements.host.savePdf = savePdf;
+        }
+        assert.equal(exported.title, "Orden");
+
+        const { saveMarkdown } = requirements.host;
+        requirements.host.saveMarkdown = async markdown => { exported = { ...exported, markdown }; return false; };
+        try {
+            await requirements.handleMessage({ type: "request-export-markdown", revision: 1 }, opened.value.panel);
+        } finally {
+            requirements.host.saveMarkdown = saveMarkdown;
+        }
+        assert.equal(exported.markdown, "# Orden\n\n## RF-001 · Ordenar\n\nOrdena A.\n");
+        assert.equal(exported.pdf.subarray(0, 8).toString("latin1"), "%PDF-1.7");
+
+        requirements.dispose();
+        await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+    });
+
+    test("la especificación sigue a sus archivos al escribir, crearlos, moverlos y borrarlos", async () => {
+        application ??= await extension.activate();
+        const directory = await mkdtemp(path.join(os.tmpdir(), "clrs-especificacion-"));
+        const file = name => vscode.Uri.file(path.join(directory, name));
+        const requirement = (id, name) => `/*\n@id ${id}\n@requisito ${name}\n@descripcion Texto.\n*/\n`;
+        const { requirements } = application.controllers;
+        const previousReady = webviewReadyCount(application, "requirements");
+        const load = requirements.projectService.load.bind(requirements.projectService);
+        let shown = null;
+
+        // Lo que se publica en la ventana real.
+        requirements.projectService.load = async document => (shown = await load(document));
+        const names = () => shown?.requirements.map(({ name }) => name).join();
+        const expect = expected => waitUntil(() => names() === expected, `Se esperaba «${expected}» y quedó «${names()}».`);
+
+        try {
+            await writeFile(file("principal.clrs").fsPath, "/* @proyecto P */\n" + requirement("RF-001", "Uno"));
+            const document = await vscode.workspace.openTextDocument(file("principal.clrs"));
+            const editor = await vscode.window.showTextDocument(document);
+            await vscode.commands.executeCommand("CLRS.showRequirements");
+            await waitForWebviewReady(application, "requirements", previousReady);
+            await expect("Uno");
+
+            await editor.edit(builder => builder.replace(new vscode.Range(3, "@requisito ".length, 3, 99), "Primero"));
+            await expect("Primero");
+            await document.save();
+
+            // Fuera del espacio de trabajo VS Code no vigila, pero sí informa de sus propias operaciones.
+            const create = new vscode.WorkspaceEdit();
+            create.createFile(file("lib/otro.clrs"), { contents: Buffer.from(requirement("RF-002", "Dos")) });
+            await vscode.workspace.applyEdit(create);
+            await vscode.workspace.openTextDocument(file("lib/otro.clrs"));
+            await expect("Primero,Dos");
+
+            const move = new vscode.WorkspaceEdit();
+            move.renameFile(file("principal.clrs"), file("inicio.clrs"));
+            await vscode.workspace.applyEdit(move);
+            await waitUntil(() => shown.files.some(({ name }) => name === "inicio.clrs") &&
+                !shown.files.some(({ name }) => name === "principal.clrs"), "No siguió al archivo movido.");
+
+            const remove = new vscode.WorkspaceEdit();
+            remove.deleteFile(file("lib"), { recursive: true });
+            await vscode.workspace.applyEdit(remove);
+            await expect("Primero");
+
+            // Uno sin guardar: al guardarlo, VS Code lo cierra y abre otro.
+            const untitled = await vscode.workspace.openTextDocument(file("suelta/nuevo.clrs").with({ scheme: "untitled" }));
+            await vscode.languages.setTextDocumentLanguage(untitled, "clrs-es");
+            const untitledEditor = await vscode.window.showTextDocument(untitled, vscode.ViewColumn.One);
+            await untitledEditor.edit(builder => builder.insert(new vscode.Position(0, 0), requirement("RF-005", "Nuevo")));
+            await vscode.commands.executeCommand("CLRS.showRequirements");
+            await expect("Nuevo");
+            assert.equal(shown.isDeclared, false);
+            assert.equal(await untitled.save(), true);
+            // Guardado pertenece al proyecto de la carpeta superior.
+            await expect("Primero,Nuevo");
+        } finally {
+            requirements.projectService.load = load;
+            requirements.dispose();
+            await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+            await rm(directory, { recursive: true, force: true });
+        }
+    });
+
     test("muestra y oculta los Inlay Hints con su comando", async () => {
         const document = await vscode.workspace.openTextDocument({
             language: "clrs-es",
@@ -2185,6 +2298,53 @@ suite("CLRS Kit Extension Host", () => {
             all.some(item => item.code === "CLRS_UNUSED_LIBRARY"));
         assert.equal(notice.severity, vscode.DiagnosticSeverity.Hint);
         assert.deepEqual(notice.tags, [vscode.DiagnosticTag.Unnecessary]);
+        await close();
+    });
+
+    test("los comentarios de requisitos tienen avisos, sugerencias, ayuda y navegación", async () => {
+        application ??= await extension.activate();
+        const close = () => vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+        const document = await vscode.workspace.openTextDocument({
+            language: "clrs-es",
+            content: "/*\n@id RF-001\n@requisito Ordenar\n@descripcion Ordena A.\n@priordad Alta\n*/\n" +
+                "/* @implementa RF-001 */\nOrdenar(A)\n    retornar A\n\n/* @verifica  */\nOrdenar([2, 1])\n"
+        });
+        const editor = await vscode.window.showTextDocument(document);
+        const label = await waitForDiagnostics(document.uri, items =>
+            items.some(item => item.code === "CLRS_REQUIREMENT_UNKNOWN_LABEL"));
+        assert.ok(label.every(item => item.severity === vscode.DiagnosticSeverity.Warning));
+
+        const id = new vscode.Position(6, "/* @implementa RF".length);
+        const run = (command, ...args) => vscode.commands.executeCommand(command, document.uri, ...args);
+
+        // Al escribir el espacio sólo responden los identificadores, sin código.
+        const { items } = await run("vscode.executeCompletionItemProvider",
+            new vscode.Position(10, "/* @verifica ".length), " ");
+        assert.deepEqual(items.map(item => item.label), ["RF-001"]);
+
+        const [hover] = await run("vscode.executeHoverProvider", id);
+        assert.match(hover.contents[0].value, /RF-001[^]*Ordenar[^]*Implementaciones: 1/u);
+        const [definition] = await run("vscode.executeDefinitionProvider", id);
+        assert.equal((definition.range ?? definition.targetRange).start.line, 1);
+        const references = await run("vscode.executeReferenceProvider", id);
+        assert.deepEqual(references.map(({ range }) => range.start.line).sort(), [1, 6]);
+
+        // Enter sigue las reglas del archivo de configuración del lenguaje.
+        const type = async (text, expected) => {
+            await editor.edit(builder => builder.replace(
+                new vscode.Range(0, 0, document.lineCount, 0), text));
+            const end = document.lineAt(document.lineCount - 1).range.end;
+            editor.selection = new vscode.Selection(end, end);
+            // El editor clasifica las líneas nuevas en segundo plano, y las
+            // reglas de Enter dependen de esa clasificación.
+            await new Promise(resolve => setTimeout(resolve, 300));
+            await vscode.commands.executeCommand("type", { text: "\n" });
+            assert.equal(document.getText().replaceAll("\r\n", "\n"), text + expected);
+        };
+        await type("/**", "\n * ");
+        await type("/**\n * #gestion", "\n *     ");
+        await type("/**\n *     @version 1.0", "\n *     ");
+        await type("/*\n#gestion", "\n    ");
         await close();
     });
 

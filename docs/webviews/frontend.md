@@ -2,16 +2,17 @@
 
 ## Frontend y Webviews
 
-`frontend/src/main.jsx` selecciona una de dos aplicaciones mediante la meta `clrs-webview-mode`:
+`frontend/src/main.jsx` selecciona una de tres aplicaciones mediante la meta `clrs-webview-mode`:
 
 | Modo | Componente raíz | Vista |
 |---|---|---|
 | `diagram` | `DiagramRoot` | Diagrama de flujo |
 | `complexity-report` | `ComplexityReportApp` | Informe de complejidad |
+| `requirements` | `RequirementsApp` | [Especificación de requisitos](../language/requirements.md#ventana) |
 
-Las aplicaciones se cargan de forma diferida. Vite produce un único `frontend/dist/index.html` y chunks separados para `DiagramRoot` y `ComplexityReportApp`. KaTeX y su CSS se importan mediante `useKaTeXHtml` cuando una fórmula necesita renderizado.
+Las aplicaciones se cargan de forma diferida. Vite produce un único `frontend/dist/index.html` y un chunk separado para cada una. KaTeX y su CSS se importan mediante `useKaTeXHtml` cuando una fórmula necesita renderizado.
 
-Las dos vistas comparten [`controls.css`](../../frontend/src/controls.css): las variables `--ui-*` (medidas, tipografía y colores tomados del tema activo de VS Code) y los controles `ui-select` y `ui-button`, con el estilo de su editor de configuración. Las listas se crean con [`Select`](../../frontend/src/controls/Select.jsx), que corta con puntos suspensivos la opción elegida cuando no cabe. Las variables `--ui-code-font`, `--ui-code-font-size` y `--ui-code-font-weight` contienen la fuente del código del usuario; las usan las figuras del diagrama y sus campos de edición. Una vista nueva debe partir de ahí y no fijar colores propios. Los iconos salen del [banco de iconos](../development/change-guides.md#añadir-o-usar-un-icono).
+Las vistas comparten [`controls.css`](../../frontend/src/controls.css): las variables `--ui-*` (medidas, tipografía y colores tomados del tema activo de VS Code) y los controles `ui-select` y `ui-button`, con el estilo de su editor de configuración. Las listas se crean con [`Select`](../../frontend/src/controls/Select.jsx), que corta con puntos suspensivos la opción elegida cuando no cabe. Las variables `--ui-code-font`, `--ui-code-font-size` y `--ui-code-font-weight` contienen la fuente del código del usuario; las usan las figuras del diagrama y sus campos de edición. Una vista nueva debe partir de ahí y no fijar colores propios. El informe y la especificación comparten además [`document-view.css`](../../frontend/src/document-view.css): lateral con lista, documento con scroll, enlaces y estados de carga y error. [`SidebarToggle`](../../frontend/src/controls/SidebarToggle.jsx) es la barra con el botón que oculta el lateral. El título, la lista desplegable y los elementos del lateral ocupan el mismo ancho; la barra de desplazamiento va en su margen. Los iconos salen del [banco de iconos](../development/change-guides.md#añadir-o-usar-un-icono).
 
 El [adaptador común](../../extension/adapters/VSCodeWebviewPanel.js) crea un canal aislado por panel. `loadWebviewHtml`:
 
@@ -22,7 +23,7 @@ El [adaptador común](../../extension/adapters/VSCodeWebviewPanel.js) crea un ca
 
 ## Protocolo y sesión
 
-Las dos vistas documentales usan el [contrato compartido v1](../../src/webview/VisualizationProtocol.js):
+Las vistas documentales usan el [contrato compartido v1](../../src/webview/VisualizationProtocol.js):
 `{ protocol, protocolVersion, direction, type, payload }`. El navegador y el
 Host validan la dirección, la versión, el tipo permitido y el esquema. El
 Host deriva el remitente de la suscripción al panel real, no de una URI ni de
@@ -33,6 +34,7 @@ frame; se verifica el padre cuando el contenedor no oculta `window.parent`.
 | Vista | Acciones Webview → Host | Alcance |
 |---|---|---|
 | Diagrama | Abrir canal, navegar, editar, agregar y quitar inclusiones, abrir archivos incluidos, volver a un archivo anterior, guardar, ejecutar, detener y solicitar/contestar exportación SVG | Panel, documento enlazado y revisión. La edición exige un plan válido contra el AST; detener sólo afecta a la ejecución del documento enlazado. |
+| Requisitos | Abrir canal, abrir un destino, solicitar el Markdown y solicitar/contestar la exportación PDF | Panel y última publicación. El destino es un índice: la vista no recibe ni envía rutas. |
 | Informe | Abrir canal, elegir función, navegar y solicitar/contestar la exportación PDF | Panel y revisión del informe publicado; sólo se puede elegir o exportar una función que aparezca en él. |
 
 Las vistas descartan actualizaciones documentales atrasadas. El Host verifica
@@ -73,23 +75,35 @@ El recorrido es parecido al del SVG, con un ticket de 60 s:
 1. La vista envía `request-export-pdf` con la función elegida.
 2. El Host comprueba la confianza del espacio de trabajo y responde `export-pdf` con lo que la vista no tiene: el código de la función, separado en clases léxicas por [`SourceHighlighting`](../../src/language/SourceHighlighting.js), y el nombre y la versión de la extensión.
 3. La vista genera el archivo y contesta `pdf`, en base64, o `pdf-error`.
-4. El Host valida el archivo con `decodeReportPdf`, abre el diálogo nativo y lo guarda.
+4. El Host valida el archivo con `decodeGeneratedPdf`, abre el diálogo nativo y lo guarda.
+
+[`PdfExport`](../../extension/controllers/PdfExport.js) lleva el ticket, el permiso y el resultado, y [`saveExportFile`](../../extension/adapters/ExportFile.js), el diálogo y la escritura, también para otros formatos. Sirven para cualquier vista: cada una indica qué versión exporta, qué datos envía y con qué nombre se guarda.
 
 El PDF describe la revisión que se pidió. Editar el programa después de recibir `export-pdf` no lo invalida; cerrar el panel sí.
 
-El código está en `frontend/src/report/pdf/` y se carga sólo al exportar. No usa bibliotecas externas:
+El generador se carga sólo al exportar y no usa bibliotecas externas. La base común, en `frontend/src/pdf/`, no sabe de informes:
 
 | Pieza | Responsabilidad |
 |---|---|
-| `ReportPdf` | Contenido y estilo del documento. Es puro: recibe el informe, las fuentes y el icono, y se prueba en Node. |
-| `PdfLayout` | Filas, sangrías, fondos, columnas y reparto en páginas. |
+| `PdfComposer` | Clase base de un documento: encabezado, pie, portada, apartados numerados, datos, listas y tablas. |
+| `PdfStyle` | Medidas de la página, colores y estilos de texto. |
+| `PdfLayout` | Filas, sangrías, fondos, columnas y reparto en páginas, con las tablas que continúan. |
 | `TextShaper` | Fuente de cada carácter, anchos y partición de líneas. |
-| `FormulaGeometry`, `FormulaRows` | Miden en el navegador la fórmula que dibuja KaTeX y la pasan al documento. Una fórmula ancha se reparte en líneas y, si no cabe, se reduce. |
-| `GrowthChartDrawing` | Gráfica de crecimiento vectorial, con el mismo perfil que la de la vista. |
 | `PdfDocument`, `PdfPage` | Escritura del archivo PDF 1.7 y sus operadores. |
 | `TrueTypeFont`, `StandardFont` | Métricas de las fuentes de KaTeX incrustadas y de las estándar del formato. |
 | `RasterCharacter` | Dibuja como imagen los caracteres que ninguna fuente tiene. |
-| `ReportPdfAssets` | Fuentes e icono incluidos en el chunk, porque la CSP del informe no admite conexiones. |
+| `PdfAssets` | Fuentes de símbolos e icono incluidos en el chunk, porque la CSP no admite conexiones. |
+
+El informe, en `frontend/src/report/pdf/`, aporta su contenido:
+
+| Pieza | Responsabilidad |
+|---|---|
+| `ReportPdf` | Apartados del informe. Es puro: recibe el informe, las fuentes y el icono, y se prueba en Node. |
+| `FormulaGeometry`, `FormulaRows` | Miden en el navegador la fórmula que dibuja KaTeX y la pasan al documento. Una fórmula ancha se reparte en líneas y, si no cabe, se reduce. |
+| `GrowthChartDrawing` | Gráfica de crecimiento vectorial, con el mismo perfil que la de la vista. |
+| `ReportPdfAssets` | KaTeX y las demás fuentes de las fórmulas. |
+
+La [especificación de requisitos](../language/requirements.md#exportación-a-pdf) es el otro documento, en `frontend/src/requirements/pdf/`. Un documento nuevo hereda de `PdfComposer`, devuelve sus filas a `save` y no cambia la base salvo que la pieza sirva a varios.
 
 `extension-icon.png` es una copia de `extension/images/icon.png`, reducida a 160 × 160 y con fondo blanco, sin transparencia. Si cambia el icono de la extensión, hay que volver a crearla.
 

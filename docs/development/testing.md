@@ -21,6 +21,8 @@ El repositorio contiene pruebas `*.test.js`, fixtures CLRS y corpus JSON version
 
 `test/fixtures/include-corpus.v1.json` describe programas de varios archivos, guardados en `test/fixtures/include/`: inclusión en diamante, ciclos, duplicados, rutas no admitidas y choques de nombres. `test/include.corpus.test.js` exige que la compilación, la ejecución y el editor den el mismo resultado en cada uno, y ejecuta los ejemplos de la sección «Inclusión de archivos» del README. Para agregar un caso basta con crear su carpeta y su entrada en el manifiesto.
 
+`test/fixtures/requirements/ordenamiento/` es un proyecto con [requisitos en comentarios](../language/requirements.md) repartidos en tres archivos. `test/requirements.acceptance.test.js` exige la misma especificación desde cualquiera de ellos, compara el Markdown con `especificacion.md`, comprueba que el PDF contenga lo mismo y que el programa se ejecute igual, y valida los ejemplos y la tabla de etiquetas del README.
+
 ### Comandos principales
 
 | Comando | Alcance |

@@ -1,6 +1,6 @@
 /*
- * Controles comunes a los Webviews: el diagramador y el informe de
- * complejidad. Siguen al editor de configuración de VS Code y siempre toman
+ * Controles comunes a los Webviews: el diagramador, el informe de complejidad
+ * y la especificación de requisitos. Siguen al editor de configuración de VS Code y siempre toman
  * el tema activo del editor. Los respaldos cubren las versiones de VS Code
  * que no publican alguna variable.
  */

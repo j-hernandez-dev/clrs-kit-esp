@@ -3,7 +3,7 @@ import {
     formatGrowthTime,
     growthChannels
 } from "../AsymptoticGrowthProfile.js";
-import { drawCells, TextFont, widthOf } from "./TextShaper.js";
+import { drawCells, TextFont, widthOf } from "../../pdf/TextShaper.js";
 
 const COLORS = Object.freeze({ low: [34, 139, 84], high: [209, 98, 22] });
 const AXIS_COLOR = [150, 156, 170];

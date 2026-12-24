@@ -1,0 +1,389 @@
+/*
+ * Disposición común de las vistas de documento, el informe de complejidad y la
+ * especificación de requisitos: un lateral con una lista y el documento, que se
+ * desplaza aparte. Ningún color es fijo: todos vienen del tema activo.
+ */
+html:is([data-webview-mode="complexity-report"], [data-webview-mode="requirements"]),
+html:is([data-webview-mode="complexity-report"], [data-webview-mode="requirements"]) body,
+html:is([data-webview-mode="complexity-report"], [data-webview-mode="requirements"]) #app {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    color: var(--ui-foreground);
+    background: var(--vscode-editor-background, #1f1f1f);
+    font: 13px/1.4 var(--ui-font);
+    scrollbar-color:
+        var(--vscode-scrollbarSlider-background, rgba(128, 128, 128, 0.4))
+        transparent;
+}
+
+html:is([data-webview-mode="complexity-report"], [data-webview-mode="requirements"]) * {
+    box-sizing: border-box;
+}
+
+.report-app {
+    --report-line: var(--vscode-panel-border, var(--ui-border));
+
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    /* La fila no crece con la lista del lateral: cada panel se desplaza solo. */
+    grid-template-rows: minmax(0, 1fr);
+    width: 100%;
+    height: 100%;
+    /*
+     * Los nombres y las firmas pueden ser más largos que su panel. Se
+     * parten ahí donde haga falta.
+     */
+    overflow-wrap: anywhere;
+}
+
+/* Lateral: como el índice del editor de configuración. */
+.report-sidebar {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 14px 8px 10px;
+    border-right: 1px solid var(
+        --vscode-sideBar-border,
+        var(--report-line)
+    );
+    color: var(--vscode-sideBar-foreground, var(--ui-foreground));
+    background: var(--vscode-sideBar-background, transparent);
+}
+
+.report-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 18px;
+}
+
+.report-brand > div {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.report-brand strong {
+    color: var(--ui-heading);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.report-brand small,
+.document-version small {
+    color: var(--ui-muted);
+    font-size: 12px;
+}
+
+.brand-mark {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-large);
+    color: var(--ui-info);
+    font-size: 18px;
+}
+
+/* El título, la lista desplegable y los elementos ocupan el mismo ancho. */
+.report-sidebar label {
+    margin: 0 0 5px;
+    color: var(--ui-heading);
+    font-weight: 600;
+}
+
+.report-sidebar select {
+    min-width: 0;
+    width: 100%;
+    margin: 0 0 10px;
+    flex: 0 0 auto;
+}
+
+/*
+ * La barra de desplazamiento va en el margen derecho del lateral y siempre
+ * tiene su sitio: así no estrecha los elementos.
+ */
+.report-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    margin-right: -8px;
+    overflow: hidden auto;
+    scrollbar-color: auto;
+    scrollbar-gutter: stable;
+}
+
+.report-list::-webkit-scrollbar {
+    width: 8px;
+}
+
+.report-list::-webkit-scrollbar-thumb {
+    background: var(--vscode-scrollbarSlider-background, rgba(128, 128, 128, 0.4));
+}
+
+.report-list::-webkit-scrollbar-thumb:hover {
+    background: var(--vscode-scrollbarSlider-hoverBackground, rgba(128, 128, 128, 0.7));
+}
+
+.report-item {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: var(--ui-radius-small);
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+    font: 13px/18px var(--ui-font);
+    text-align: left;
+}
+
+/* El nombre ocupa toda la línea; debajo van los detalles. */
+.report-list .report-item-name,
+.report-list .report-item-file {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.report-list .report-item-detail {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+.report-list .report-item-file {
+    flex: 1;
+    color: var(--ui-muted);
+    font-size: 11px;
+    text-align: right;
+}
+
+.report-item:hover {
+    color: var(--vscode-list-hoverForeground, inherit);
+    background: var(--vscode-list-hoverBackground, transparent);
+    outline: 1px dashed var(--ui-contrast-outline);
+    outline-offset: -1px;
+}
+
+.report-item.selected {
+    color: var(--vscode-list-activeSelectionForeground, inherit);
+    background: var(--vscode-list-activeSelectionBackground, transparent);
+    outline: 1px solid var(--ui-contrast-outline);
+    outline-offset: -1px;
+    font-weight: 600;
+}
+
+.report-item.selected .report-item-file {
+    color: inherit;
+    font-weight: 400;
+}
+
+.report-item:focus-visible {
+    outline: 1px solid var(--ui-focus);
+    outline-offset: -1px;
+}
+
+.report-list i {
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 400;
+}
+
+.document-version {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 10px;
+    padding: 10px 8px 0;
+    border-top: 1px solid var(--report-line);
+    overflow: hidden;
+}
+
+.document-version span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.report-workspace {
+    min-width: 0;
+    height: 100%;
+    overflow: auto;
+}
+
+.report-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--report-line);
+    background: var(--vscode-editor-background, #1f1f1f);
+}
+
+.sidebar-toggle {
+    display: grid;
+    place-items: center;
+    width: var(--ui-control-height);
+    height: var(--ui-control-height);
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-small);
+    color: var(--vscode-icon-foreground, inherit);
+    background: transparent;
+    cursor: pointer;
+}
+
+.sidebar-toggle:hover {
+    background: var(--ui-hover);
+    outline: 1px dashed var(--ui-contrast-outline);
+    outline-offset: -1px;
+}
+
+.sidebar-toggle:focus-visible {
+    outline: 1px solid var(--ui-focus);
+    outline-offset: -1px;
+}
+
+.report-document {
+    width: min(1180px, calc(100% - 48px));
+    margin: 0 auto;
+    padding: 24px 0 48px;
+}
+
+.eyebrow {
+    color: var(--ui-muted);
+    font-size: 12px;
+}
+
+/* Enlaces al código. */
+.report-link {
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    color: var(--vscode-textLink-foreground, #4daafc);
+    background: transparent;
+    cursor: pointer;
+    font: 13px/1.4 var(--ui-code-font);
+    text-align: left;
+}
+
+.report-link:hover {
+    color: var(--vscode-textLink-activeForeground, #4daafc);
+    text-decoration: underline;
+}
+
+.report-link:focus-visible {
+    outline: 1px solid var(--ui-focus);
+    outline-offset: 1px;
+}
+
+.report-state {
+    display: grid;
+    grid-template-columns: minmax(0, 60ch);
+    place-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 30px;
+    color: var(--ui-muted);
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+.report-state h1 {
+    color: var(--ui-heading);
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.report-spinner {
+    width: 24px;
+    height: 24px;
+    margin: 0 auto;
+    border: 2px solid var(--ui-border);
+    border-top-color: var(--vscode-progressBar-background, var(--ui-focus));
+    border-radius: 50%;
+    animation: report-spin .8s linear infinite;
+}
+
+.state-icon {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    margin: auto;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    color: var(--ui-error);
+    font-size: 20px;
+}
+
+@keyframes report-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (max-width: 900px) {
+    .report-app {
+        grid-template-columns: 210px minmax(0, 1fr);
+    }
+}
+
+/* El panel se oculta con su botón y el documento ocupa todo el ancho. */
+@media (min-width: 561px) {
+    .report-app.sidebar-closed {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .report-sidebar[hidden] {
+        display: none;
+    }
+}
+
+/*
+ * En un grupo de editores estrecho se elige sólo con la lista desplegable. El
+ * panel ya no quita ancho, así que no hay nada que ocultar.
+ */
+@media (max-width: 560px) {
+    .report-app {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .report-sidebar {
+        border-right: 0;
+        border-bottom: 1px solid var(
+            --vscode-sideBar-border,
+            var(--report-line)
+        );
+    }
+
+    .report-sidebar .report-brand,
+    .report-sidebar .report-list,
+    .report-sidebar .document-version,
+    .report-toolbar {
+        display: none;
+    }
+}
+
+/* Sin nada que elegir no hay panel. */
+.report-app.without-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+}

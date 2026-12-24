@@ -64,7 +64,7 @@ El frontend analiza un archivo a la vez. `src/language/linking/` reúne los arch
 | Pieza | Responsabilidad |
 |---|---|
 | `SourcePaths` | Rutas normalizadas: barras `/`, unidad en mayúscula y destino de cada ruta escrita. |
-| `SourceResolver` | Puerto con `canonicalize(ruta)` y `read(sourceId)`. `NodeSourceResolver` lee el disco, `VSCodeSourceResolver` prefiere el buffer abierto y `MemorySourceResolver` sirve a las pruebas. |
+| `SourceResolver` | Puerto con `canonicalize(ruta)` y `read(sourceId)`; `listDirectory(carpeta)` sólo lo usa el [proyecto de requisitos](requirements.md#proyecto). `NodeSourceResolver` lee el disco, `VSCodeSourceResolver` prefiere el buffer abierto y `MemorySourceResolver` sirve a las pruebas. |
 | `ProgramLinker` | `linkProgram` carga cada archivo una vez, con sus dependencias antes que él, y detecta duplicados, ciclos y archivos ausentes. |
 | `LinkedSemantics` | `analyzeLinkedSemantics` analiza el programa completo y lleva los errores de cada archivo incluido a la línea `incluir` del archivo analizado. |
 | `IncludeHeader` | Lee la cabecera aunque el resto del archivo tenga errores y calcula la ruta relativa de una inclusión nueva. |

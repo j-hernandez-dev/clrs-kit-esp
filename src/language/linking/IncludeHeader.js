@@ -53,12 +53,13 @@ export function scanIncludeHeader(sourceCode) {
  * de otros; el documento va primero. Solo lee las cabeceras, así que también
  * responde mientras se escribe y el documento tiene errores de sintaxis.
  *
- * `name` es la ruta respecto de la carpeta del documento, o null para él.
+ * `id` es la identidad del archivo, o null si el documento no está guardado;
+ * `name`, la ruta respecto de la carpeta del documento, o null para él.
  * Sin ruta o sin resolutor, los archivos incluidos no se pueden consultar.
  *
  * @param {string} sourceCode
  * @param {{ sourcePath?: string|null, resolver?: import("./SourceResolver.js").SourceResolver|null }} [options]
- * @returns {Array<{ name: string|null, sourceCode: string }>}
+ * @returns {Array<{ id: string|null, name: string|null, sourceCode: string }>}
  */
 export function scanVisibleSources(sourceCode, { sourcePath = null, resolver = null } = {}) {
     const rootId = resolver == null || sourcePath == null

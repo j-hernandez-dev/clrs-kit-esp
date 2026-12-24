@@ -25,6 +25,10 @@ export class VSCodeSourceResolver {
             : document.getText();
     }
 
+    listDirectory(directory) {
+        return this.diskResolver.listDirectory(directory);
+    }
+
     findOpenDocument(sourceId) {
         const key = sourcePathKey(sourceId);
 

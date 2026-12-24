@@ -11,26 +11,15 @@ import {
     traceNotes,
     traceResultLabel
 } from "../ReportLabels.js";
+import { PdfComposer } from "../../pdf/PdfComposer.js";
+import { backdrop, baseline, beside, gap, indent, keepEnds, stack, textRows } from "../../pdf/PdfLayout.js";
+import {
+    BLUE, BODY, BODY_BOLD, INK, LINE, MUTED, NOTE, PANEL, style, VIOLET, WARNING, WIDTH
+} from "../../pdf/PdfStyle.js";
+import { drawCells, TextFont, widthOf } from "../../pdf/TextShaper.js";
 import { formulaRows } from "./FormulaRows.js";
 import { growthChartRow } from "./GrowthChartDrawing.js";
-import { PdfDocument } from "./PdfDocument.js";
-import { backdrop, baseline, beside, gap, indent, keepEnds, paginate, stack, textRows } from "./PdfLayout.js";
-import { drawCells, TextFont, TextShaper, truncate, widthOf } from "./TextShaper.js";
 
-/** A4, en puntos. */
-const PAGE = Object.freeze({ width: 595.28, height: 841.89 });
-const MARGIN = 48;
-const FRAME = Object.freeze({ left: MARGIN, top: 86, bottom: PAGE.height - 56 });
-const WIDTH = PAGE.width - 2 * MARGIN;
-
-const INK = [28, 32, 45];
-const MUTED = [98, 104, 120];
-const LINE = [222, 226, 236];
-const PANEL = [246, 247, 251];
-// Los dos colores del icono de la extensión.
-const BLUE = [37, 84, 235];
-const VIOLET = [104, 40, 214];
-const WARNING = [176, 74, 10];
 const SCENARIO_COLORS = Object.freeze({ best: [22, 122, 74], worst: [190, 82, 14] });
 const CODE_COLORS = Object.freeze({
     plain: INK,
@@ -41,60 +30,38 @@ const CODE_COLORS = Object.freeze({
     comment: [70, 125, 60]
 });
 
-const style = (font, size, color = INK) => ({ font, size, color });
 const { REGULAR, BOLD, CODE, CODE_BOLD } = TextFont;
-const BODY = style(REGULAR, 9.5);
-const BODY_BOLD = style(BOLD, 9.5);
-const NOTE = style(REGULAR, 8.5, MUTED);
 const SOURCE = style(CODE, 8.5);
 
 /**
- * El informe de una función en el formato PDF de la extensión.
+ * El informe de una función en el formato PDF de la extensión. La base común
+ * está en `frontend/src/pdf/`.
  *
  * @param {{
  *   report: object, item: object, source: object|null, product: { name: string, version: string },
- *   icon: object, fonts: Map<string, import("./TrueTypeFont.js").TrueTypeFont>,
+ *   icon: object, fonts: Map<string, import("../../pdf/TrueTypeFont.js").TrueTypeFont>,
  *   measureFormula: (latex: string) => object[]|null,
  *   rasterize?: (character: string, style: object) => object|null, created?: Date
  * }} input
  * @returns {Promise<Uint8Array>}
  */
 export async function createReportPdf(input) {
-    const { report, item, product, created = new Date() } = input;
-    const document = new PdfDocument({
-        ...PAGE,
-        title: `Informe de complejidad: ${item.signature}`,
-        subject: `Archivo ${item.file ?? report.document.fileName}`,
-        creator: `${product.name} ${product.version}`,
-        created
-    });
-    const composer = new ReportComposer({ ...input, created });
-
-    paginate(document, composer.compose(), FRAME);
-    document.pages.forEach((page, index) => {
-        composer.drawHeader(page);
-        composer.drawFooter(page, index + 1, document.pages.length);
-    });
-
-    return document.save();
+    return new ReportComposer(input).create();
 }
 
-class ReportComposer {
-    #sections = 0;
+class ReportComposer extends PdfComposer {
 
-    constructor({ report, item, source, product, icon, fonts, measureFormula, rasterize, created }) {
-        Object.assign(this, { report, item, source, product, icon, fonts, measureFormula, created });
-        this.fileName = item.file ?? report.document.fileName;
-        this.shaper = new TextShaper({
-            symbols: ["Main-Regular", "AMS-Regular", "Math-Italic"].map(name => fonts.get(name)),
-            rasterize
-        });
+    constructor({ report, item, source, measureFormula, ...options }) {
+        const fileName = item.file ?? report.document.fileName;
+
+        super({ ...options, documentType: "Informe de complejidad algorítmica", context: [fileName, item.signature] });
+        Object.assign(this, { report, item, source, measureFormula, fileName });
     }
 
-    compose() {
+    create() {
         const { item } = this;
 
-        return [
+        return this.save([
             ...this.title(),
             ...this.heading("Notación asintótica"),
             this.scenarioCards(),
@@ -102,57 +69,29 @@ class ReportComposer {
             ...this.code(),
             ...this.scenario(item.best),
             ...this.scenario(item.worst),
-            ...this.context(),
+            ...this.assumptions(),
             ...this.callGraph()
-        ];
+        ], {
+            title: `Informe de complejidad: ${item.signature}`,
+            subject: `Archivo ${this.fileName}`
+        });
     }
 
     title() {
-        const { item, product } = this;
-        const entries = [
-            ["Archivo", this.fileName],
-            item.file ? ["Programa", this.report.document.fileName] : ["Función", item.name],
-            ["Líneas", this.lineRange("") || "No disponibles"],
-            ["Estado general", statusLabel(item.status)],
-            ["Fecha", new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" }).format(this.created)],
-            ["Extensión", `${product.name} ${product.version}`]
-        ];
+        const { item } = this;
 
-        return [
-            ...this.text("ANÁLISIS DE FUNCIÓN", style(BOLD, 7.5, BLUE), { keep: true }),
-            ...this.text(item.signature, style(BOLD, 20), { leading: 1.25, keep: true }),
-            ...this.text("Comparación separada del mejor y peor caso.", NOTE, { keep: true }),
-            gap(10, { keep: true }),
-            this.dataGrid(entries, 3)
-        ];
-    }
-
-    /** Datos del informe en un recuadro, por columnas. */
-    dataGrid(entries, columns) {
-        const column = WIDTH / columns;
-        const cells = entries.map(([label, value]) => stack([
-            ...this.text(label, style(REGULAR, 7.5, MUTED), { width: column - 20 }),
-            ...this.text(value, style(BOLD, 9), { width: column - 20 })
-        ]));
-        const heights = [];
-        cells.forEach((cell, index) => {
-            const line = Math.floor(index / columns);
-            heights[line] = Math.max(heights[line] ?? 0, cell.height);
+        return this.cover({
+            eyebrow: "ANÁLISIS DE FUNCIÓN",
+            title: item.signature,
+            summary: "Comparación separada del mejor y peor caso.",
+            facts: [
+                ["Archivo", this.fileName],
+                item.file ? ["Programa", this.report.document.fileName] : ["Función", item.name],
+                ["Líneas", this.lineRange("") || "No disponibles"],
+                ["Estado general", statusLabel(item.status)],
+                ...this.productFacts()
+            ]
         });
-        const padding = 9;
-
-        return {
-            height: heights.reduce((total, height) => total + height + padding, padding),
-            draw(page, x, y) {
-                page.rectangle({ x, y, width: WIDTH, height: this.height, radius: 5, fill: PANEL, stroke: LINE });
-                let top = y + padding;
-                heights.forEach((height, line) => {
-                    cells.slice(line * columns, (line + 1) * columns).forEach((cell, index) =>
-                        cell.draw(page, x + 10 + index * column, top));
-                    top += height + padding;
-                });
-            }
-        };
     }
 
     /** Un recuadro por escenario: orden, alcance del resultado y gráfica. */
@@ -406,7 +345,7 @@ class ReportComposer {
         ];
     }
 
-    context() {
+    assumptions() {
         const { assumptions, evidence } = this.item;
         if (assumptions.length + evidence.length === 0) { return []; }
 
@@ -438,132 +377,10 @@ class ReportComposer {
         ];
     }
 
-    drawHeader(page) {
-        const top = 28;
-        const text = MARGIN + 40;
-        const right = PAGE.width - MARGIN;
-        const available = 210;
-        const place = (value, valueStyle, y) => {
-            const cells = truncate(
-                this.shaper.shape(value, valueStyle), available, this.shaper.shape("…", valueStyle)
-            );
-            drawCells(page, cells, right - widthOf(cells), y);
-        };
-
-        page.image(this.icon, { x: MARGIN, y: top, width: 31, height: 31 });
-        drawCells(page, this.shaper.shape(this.product.name, style(BOLD, 12.5)), text, top + 13);
-        drawCells(page, this.shaper.shape("Informe de complejidad algorítmica", NOTE), text, top + 26);
-        place(this.fileName, style(BOLD, 8.5), top + 13);
-        place(this.item.signature, NOTE, top + 26);
-
-        // Del azul al violeta del icono, por tramos.
-        const segments = 32;
-        for (let index = 0; index < segments; index += 1) {
-            const ratio = index / (segments - 1);
-            page.rectangle({
-                x: MARGIN + WIDTH * index / segments,
-                y: top + 39,
-                width: WIDTH / segments + (index < segments - 1 ? 0.3 : 0),
-                height: 1.6,
-                fill: BLUE.map((channel, position) => channel + (VIOLET[position] - channel) * ratio)
-            });
-        }
-    }
-
-    drawFooter(page, number, count) {
-        const y = PAGE.height - 28;
-        const total = this.shaper.shape(`Página ${number} de ${count}`, style(REGULAR, 8, MUTED));
-
-        page.line(MARGIN, y - 13, PAGE.width - MARGIN, y - 13, { color: LINE, lineWidth: 0.75 });
-        drawCells(page, this.shaper.shape(
-            `Generado con ${this.product.name} ${this.product.version}`, style(REGULAR, 8, MUTED)
-        ), MARGIN, y);
-        drawCells(page, total, PAGE.width - MARGIN - widthOf(total), y);
-    }
-
-    /** Título de apartado, numerado. La nota va a la derecha. */
-    heading(title, note = "", color = BLUE) {
-        this.#sections += 1;
-        const label = this.labels(`${this.#sections}. ${title}`, style(BOLD, 13), note, style(REGULAR, 9, MUTED), WIDTH, 20);
-
-        return [
-            gap(18, { keep: true }),
-            {
-                height: 24,
-                keep: true,
-                draw(page, x, y) {
-                    label.draw(page, x, y);
-                    page.line(x, y + 22, x + WIDTH, y + 22, { color: LINE, lineWidth: 0.75 });
-                    page.rectangle({ x, y: y + 21.2, width: 30, height: 1.6, fill: color });
-                }
-            },
-            gap(8, { keep: true })
-        ];
-    }
-
-    subheading(title, note = "") {
-        return [
-            gap(9, { keep: true }),
-            { ...this.labels(title, style(BOLD, 10.5), note, NOTE, WIDTH, 16), keep: true },
-            gap(3, { keep: true })
-        ];
-    }
-
-    /** Dos textos de una línea: uno a la izquierda y otro a la derecha. */
-    labels(left, leftStyle, right, rightStyle, width, height = leftStyle.size * 1.5) {
-        const { shaper } = this;
-        const end = truncate(shaper.shape(right, rightStyle), width * 0.6, shaper.shape("…", rightStyle));
-        const start = truncate(shaper.shape(left, leftStyle), width - widthOf(end) - 10, shaper.shape("…", leftStyle));
-
-        return {
-            height,
-            draw(page, x, y) {
-                const line = y + baseline(leftStyle.size, height);
-                drawCells(page, start, x, line);
-                drawCells(page, end, x + width - widthOf(end), line);
-            }
-        };
-    }
-
-    facts(entries) {
-        const label = 130;
-
-        // Son pocos y cortos: no se separan entre páginas.
-        return entries.filter(Boolean).flatMap(([name, value], index, shown) => [
-            ...beside(
-                this.text(name, { ...BODY, color: MUTED }, { width: label - 10, keep: index < shown.length - 1 }),
-                this.text(value, BODY, { width: WIDTH - label, keep: index < shown.length - 1 }),
-                label
-            ),
-            gap(2, { keep: index < shown.length - 1 })
-        ]);
-    }
-
-    list(title, values) {
-        return values.length === 0 ? [] : [...this.subheading(title), ...this.bullets(values)];
-    }
-
-    bullets(values) {
-        const left = 12;
-
-        return values.flatMap(value => [
-            ...beside(
-                this.text("•", { ...BODY, color: BLUE }, { width: left }),
-                this.text(value, BODY, { width: WIDTH - left }),
-                left
-            ),
-            gap(2.5)
-        ]);
-    }
-
     /** Una fórmula que no se puede medir o no cabe se escribe como texto. */
     formula(latex, text, { size, width }) {
         return formulaRows(this.measureFormula(latex), { text, size, width, color: INK, fonts: this.fonts }) ??
             this.text(text, style(CODE, Math.min(size, 9)), { width });
-    }
-
-    text(value, textStyle, { width = WIDTH, ...options } = {}) {
-        return textRows(this.shaper, value, textStyle, width, options);
     }
 
     lineRange(prefix = "línea") {

@@ -19,6 +19,8 @@ import {
 import {
     CLRS_INSTALL_COPILOT_CLI_COMMAND
 } from "../extension/commands/CopilotCommands.js";
+import { readRequirementComments } from "../src/requirements/RequirementCommentReader.js";
+import { REQUIREMENT_LABELS } from "../src/requirements/RequirementLabels.js";
 
 const projectRoot = path.resolve(
     fileURLToPath(
@@ -76,6 +78,11 @@ test("publica instrucciones canónicas limitadas a archivos CLRS", async () => {
     ].map(match => match[1]);
 
     assert.ok(clrsExamples.length >= 8);
+    // Los requisitos de sus ejemplos se leen sin avisos y sus etiquetas existen.
+    assert.deepEqual(clrsExamples.flatMap(example => readRequirementComments(example).warnings), []);
+    for (const name of REQUIREMENT_LABELS.keys()) {
+        assert.ok(instructions.includes(`@${name}`), name);
+    }
 
     for (const example of clrsExamples) {
         assert.doesNotThrow(

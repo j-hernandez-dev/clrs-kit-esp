@@ -1,84 +1,13 @@
 /*
  * Informe de complejidad. Los colores y controles comunes están en
- * `controls.css`; aquí sólo hay disposición y piezas propias del informe.
- * Ningún color es fijo: todos vienen del tema activo de VS Code.
+ * `controls.css`, y la disposición, en `document-view.css`; aquí sólo hay
+ * piezas propias del informe.
  */
-html[data-webview-mode="complexity-report"],
-html[data-webview-mode="complexity-report"] body,
-html[data-webview-mode="complexity-report"] #app {
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    color: var(--ui-foreground);
-    background: var(--vscode-editor-background, #1f1f1f);
-    font: 13px/1.4 var(--ui-font);
-    scrollbar-color:
-        var(--vscode-scrollbarSlider-background, rgba(128, 128, 128, 0.4))
-        transparent;
-}
-
-html[data-webview-mode="complexity-report"] * {
-    box-sizing: border-box;
-}
-
-.complexity-report-app {
-    --report-line: var(--vscode-panel-border, var(--ui-border));
-
-    display: grid;
-    grid-template-columns: 250px minmax(0, 1fr);
-    /* La fila no crece con la lista de funciones: cada panel se desplaza solo. */
-    grid-template-rows: minmax(0, 1fr);
-    width: 100%;
-    height: 100%;
-    /*
-     * Los nombres, firmas y órdenes pueden ser más largos que su panel. Se
-     * parten ahí donde haga falta; las fórmulas se desplazan en su recuadro.
-     */
-    overflow-wrap: anywhere;
-}
-
-.complexity-report-app .katex {
+/* Las fórmulas no se parten: se desplazan en su recuadro. */
+.report-app .katex {
     overflow-wrap: normal;
 }
 
-/* Lateral: como el índice del editor de configuración. */
-.function-sidebar {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    padding: 14px 8px 10px;
-    border-right: 1px solid var(
-        --vscode-sideBar-border,
-        var(--report-line)
-    );
-    color: var(--vscode-sideBar-foreground, var(--ui-foreground));
-    background: var(--vscode-sideBar-background, transparent);
-}
-
-.report-brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 0 8px 18px;
-}
-
-.report-brand > div {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-}
-
-.report-brand strong {
-    color: var(--ui-heading);
-    font-size: 14px;
-    font-weight: 600;
-}
-
-.report-brand small,
-.document-version small,
 .report-section summary small,
 .scenario-meta {
     color: var(--ui-muted);
@@ -86,169 +15,22 @@ html[data-webview-mode="complexity-report"] * {
 }
 
 .brand-mark {
-    flex: 0 0 auto;
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border: 1px solid var(--ui-border);
-    border-radius: var(--ui-radius-large);
-    color: var(--ui-info);
     font-family: "KaTeX_Math", serif;
-    font-size: 18px;
     font-style: italic;
-}
-
-.function-sidebar label {
-    margin: 0 8px 5px;
-    color: var(--ui-heading);
-    font-weight: 600;
-}
-
-.function-sidebar select {
-    min-width: 0;
-    width: calc(100% - 16px);
-    margin: 0 8px 10px;
-    flex: 0 0 auto;
-}
-
-.function-list {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-    overflow: auto;
-}
-
-.function-list button {
-    display: flex;
-    flex: 0 0 auto;
-    flex-direction: column;
-    width: 100%;
-    min-width: 0;
-    padding: 4px 8px;
-    border: 0;
-    border-radius: var(--ui-radius-small);
-    color: inherit;
-    background: transparent;
-    cursor: pointer;
-    font: 13px/18px var(--ui-font);
-    text-align: left;
-}
-
-/* El nombre ocupa toda la línea; debajo van el estado y el archivo. */
-.function-list .function-name,
-.function-list .function-file {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.function-list .function-detail {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    min-width: 0;
-}
-
-/* Archivo incluido donde está la función. */
-.function-list .function-file {
-    flex: 1;
-    color: var(--ui-muted);
-    font-size: 11px;
-    text-align: right;
 }
 
 .function-header .function-file {
     margin: 0 0 4px;
 }
 
-.function-list button:hover {
-    color: var(--vscode-list-hoverForeground, inherit);
-    background: var(--vscode-list-hoverBackground, transparent);
-    outline: 1px dashed var(--ui-contrast-outline);
-    outline-offset: -1px;
-}
-
-.function-list button.selected {
-    color: var(--vscode-list-activeSelectionForeground, inherit);
-    background: var(--vscode-list-activeSelectionBackground, transparent);
-    outline: 1px solid var(--ui-contrast-outline);
-    outline-offset: -1px;
-    font-weight: 600;
-}
-
-.function-list button.selected .function-file {
-    color: inherit;
-    font-weight: 400;
-}
-
-.function-list button:focus-visible {
-    outline: 1px solid var(--ui-focus);
-    outline-offset: -1px;
-}
-
-.function-list i {
-    flex: 0 0 auto;
-    font-size: 11px;
-    font-style: normal;
-    font-weight: 400;
-}
-
 /* Sobre la selección manda su propio color: el del estado no contrasta. */
-.function-list button:not(.selected) i.known { color: var(--ui-success); }
-.function-list button:not(.selected) i.conditional { color: var(--ui-conditional); }
-.function-list button:not(.selected) i.partial { color: var(--ui-warning); }
-.function-list button:not(.selected) i.unknown { color: var(--ui-error); }
+.report-item:not(.selected) i.known { color: var(--ui-success); }
 
-.document-version {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-top: 10px;
-    padding: 10px 8px 0;
-    border-top: 1px solid var(--report-line);
-    overflow: hidden;
-}
+.report-item:not(.selected) i.conditional { color: var(--ui-conditional); }
 
-.document-version span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
+.report-item:not(.selected) i.partial { color: var(--ui-warning); }
 
-.report-workspace {
-    min-width: 0;
-    height: 100%;
-    overflow: auto;
-}
-
-.report-toolbar {
-    position: sticky;
-    top: 0;
-    z-index: 10;
-    display: flex;
-    align-items: center;
-    min-height: 40px;
-    padding: 6px 24px;
-    border-bottom: 1px solid var(--report-line);
-    background: var(--vscode-editor-background, #1f1f1f);
-}
-
-.report-toolbar > div {
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.report-document {
-    width: min(1180px, calc(100% - 48px));
-    margin: 0 auto;
-    padding: 24px 0 48px;
-}
+.report-item:not(.selected) i.unknown { color: var(--ui-error); }
 
 .function-header {
     display: flex;
@@ -290,11 +72,6 @@ html[data-webview-mode="complexity-report"] * {
 
 .function-buttons .ui-button {
     min-width: 48px;
-}
-
-.eyebrow {
-    color: var(--ui-muted);
-    font-size: 12px;
 }
 
 /* Insignias: el estado da el color; el fondo es ese mismo color, tenue. */
@@ -718,30 +495,8 @@ html[data-webview-mode="complexity-report"] * {
     font-size: 12px;
 }
 
-/* Enlaces al código. */
-.trace-function {
-    padding: 0;
-    border: 0;
-    border-radius: 2px;
-    color: var(--vscode-textLink-foreground, #4daafc);
-    background: transparent;
-    cursor: pointer;
-    font: 13px/1.4 var(--ui-code-font);
-    text-align: left;
-}
-
-.trace-function:hover {
-    color: var(--vscode-textLink-activeForeground, #4daafc);
-    text-decoration: underline;
-}
-
-.trace-function:focus-visible {
-    outline: 1px solid var(--ui-focus);
-    outline-offset: 1px;
-}
-
 /* Sobre una advertencia, el color de enlace del tema puede no contrastar. */
-.reason-list .trace-function {
+.reason-list .report-link {
     color: inherit;
     font: inherit;
     text-decoration: underline;
@@ -854,55 +609,7 @@ html[data-webview-mode="complexity-report"] * {
     color: var(--ui-muted);
 }
 
-.report-state {
-    display: grid;
-    grid-template-columns: minmax(0, 60ch);
-    place-content: center;
-    width: 100%;
-    height: 100%;
-    padding: 30px;
-    color: var(--ui-muted);
-    overflow-wrap: anywhere;
-    text-align: center;
-}
-
-.report-state h1 {
-    color: var(--ui-heading);
-    font-size: 18px;
-    font-weight: 600;
-}
-
-.report-spinner {
-    width: 24px;
-    height: 24px;
-    margin: 0 auto;
-    border: 2px solid var(--ui-border);
-    border-top-color: var(--vscode-progressBar-background, var(--ui-focus));
-    border-radius: 50%;
-    animation: report-spin .8s linear infinite;
-}
-
-.state-icon {
-    display: grid;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    margin: auto;
-    border: 1px solid currentColor;
-    border-radius: 50%;
-    color: var(--ui-error);
-    font-size: 20px;
-}
-
-@keyframes report-spin {
-    to { transform: rotate(360deg); }
-}
-
 @media (max-width: 900px) {
-    .complexity-report-app {
-        grid-template-columns: 210px minmax(0, 1fr);
-    }
-
     .scenario-grid {
         grid-template-columns: 1fr;
     }
@@ -922,27 +629,7 @@ html[data-webview-mode="complexity-report"] * {
     }
 }
 
-/* En un grupo de editores estrecho la función se elige sólo con la lista. */
 @media (max-width: 560px) {
-    .complexity-report-app {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr);
-    }
-
-    .function-sidebar {
-        border-right: 0;
-        border-bottom: 1px solid var(
-            --vscode-sideBar-border,
-            var(--report-line)
-        );
-    }
-
-    .function-sidebar .report-brand,
-    .function-sidebar .function-list,
-    .function-sidebar .document-version {
-        display: none;
-    }
-
     .proof-grid {
         grid-template-columns: minmax(0, 1fr);
     }

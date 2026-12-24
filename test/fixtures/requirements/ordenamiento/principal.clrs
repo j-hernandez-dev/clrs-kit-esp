@@ -1,0 +1,58 @@
+/* @proyecto Ordenamiento de secuencias */
+incluir "./lib/orden.clrs"
+
+/*
+@id RF-001
+@requisito Ordenar una secuencia
+@descripcion
+    El programa debe ordenar los enteros del arreglo de entrada
+    de menor a mayor, conservando todas sus repeticiones.
+
+#Gestión
+    @version 1.0
+    @estado Implementado
+    @responsable Equipo de algoritmos
+    @prioridad Alta
+
+#Especificación
+    @precondiciones
+        - El arreglo contiene únicamente enteros o está vacío.
+    @entradas
+        - Arreglo de enteros A.
+    @salidas
+        - El mismo arreglo, ordenado.
+    @postcondiciones
+        - Cada valor conserva su número de apariciones.
+        - Ningún elemento es mayor que el siguiente.
+
+#Trazabilidad
+    @fuente Enunciado del ejercicio de ordenamiento
+    @dependencias
+        - RNF-001 por el uso de memoria
+
+#Verificación
+    &Criterio | Resultado esperado
+    @metodo Prueba funcional
+    @criterio Para [3, 1, 3, 2] se obtiene [1, 2, 3, 3].
+    @criterio Para [4] se obtiene [4].
+    @criterio Para [] se obtiene [].
+
+#Material de apoyo
+    @extra:Ejercicios
+        - Ordenar una secuencia en orden inverso.
+        - Repetir la prueba con valores negativos.
+*/
+
+/*
+@id RF-002
+@requisito Mostrar el resultado
+@descripcion Al terminar, el programa escribe el arreglo ordenado.
+@prioridad Media
+@dependencias RF-001
+*/
+
+/* @implementa RF-002 */
+Principal()
+    datos = [3, 1, 3, 2]
+    OrdenarPorInsercion(datos)
+    escribir datos

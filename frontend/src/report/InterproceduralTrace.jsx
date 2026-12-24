@@ -51,7 +51,7 @@ function TraceStep({ step, onNavigate }) {
                             : `${caller} llama a`}
                     </span>
                     <button
-                        className="trace-function"
+                        className="report-link"
                         type="button"
                         onClick={() =>
                             onNavigate(step.location)

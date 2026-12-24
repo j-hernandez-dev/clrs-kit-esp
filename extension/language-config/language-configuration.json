@@ -53,31 +53,86 @@
   "onEnterRules": [
     {
       "beforeText": "^\\s*//(?:\\s?.*)?$",
+      "afterText": "^(?!\\s*$).+",
       "action": {
-        "indentAction": "none",
+        "indent": "none",
         "appendText": "// "
       }
     },
     {
-      "beforeText": "^\\s*/\\*\\*?(?!/)([^\\*]|\\*(?!/))*$",
+      "beforeText": "^\\s*/\\*\\*(?!/)([^\\*]|\\*(?!/))*$",
       "action": {
-        "indentAction": "none",
+        "indent": "none",
         "appendText": " * "
+      }
+    },
+    {
+      "beforeText": "^(\\t|[ ])*[ ]\\*[ ]{9,12}(#.*\\S|@(descripcion|justificacion|precondiciones|entradas|salidas|postcondiciones|dependencias|criterio|fuente)|@extra:.*\\S)\\s*$",
+      "previousLineText": "(?=^(\\s*(/\\*\\*?|\\*)).*)(?=(?!(\\s*\\*/)))",
+      "action": {
+        "indent": "none",
+        "appendText": "*             "
+      }
+    },
+    {
+      "beforeText": "^(\\t|[ ])*[ ]\\*[ ]{5,8}(#.*\\S|@(descripcion|justificacion|precondiciones|entradas|salidas|postcondiciones|dependencias|criterio|fuente)|@extra:.*\\S)\\s*$",
+      "previousLineText": "(?=^(\\s*(/\\*\\*?|\\*)).*)(?=(?!(\\s*\\*/)))",
+      "action": {
+        "indent": "none",
+        "appendText": "*         "
+      }
+    },
+    {
+      "beforeText": "^(\\t|[ ])*[ ]\\*[ ]{1,4}(#.*\\S|@(descripcion|justificacion|precondiciones|entradas|salidas|postcondiciones|dependencias|criterio|fuente)|@extra:.*\\S)\\s*$",
+      "previousLineText": "(?=^(\\s*(/\\*\\*?|\\*)).*)(?=(?!(\\s*\\*/)))",
+      "action": {
+        "indent": "none",
+        "appendText": "*     "
+      }
+    },
+    {
+      "beforeText": "^(\\t|[ ])*[ ]\\*[ ]{13,}([^\\*]|\\*(?!/))*$",
+      "previousLineText": "(?=^(\\s*(/\\*\\*?|\\*)).*)(?=(?!(\\s*\\*/)))",
+      "action": {
+        "indent": "none",
+        "appendText": "*             "
+      }
+    },
+    {
+      "beforeText": "^(\\t|[ ])*[ ]\\*[ ]{9,}([^\\*]|\\*(?!/))*$",
+      "previousLineText": "(?=^(\\s*(/\\*\\*?|\\*)).*)(?=(?!(\\s*\\*/)))",
+      "action": {
+        "indent": "none",
+        "appendText": "*         "
+      }
+    },
+    {
+      "beforeText": "^(\\t|[ ])*[ ]\\*[ ]{5,}([^\\*]|\\*(?!/))*$",
+      "previousLineText": "(?=^(\\s*(/\\*\\*?|\\*)).*)(?=(?!(\\s*\\*/)))",
+      "action": {
+        "indent": "none",
+        "appendText": "*     "
       }
     },
     {
       "beforeText": "^(\\t|[ ])*[ ]\\*([ ]([^\\*]|\\*(?!/))*)?$",
       "previousLineText": "(?=^(\\s*(/\\*\\*?|\\*)).*)(?=(?!(\\s*\\*/)))",
       "action": {
-        "indentAction": "none",
+        "indent": "none",
         "appendText": "* "
       }
     },
     {
       "beforeText": "^(\\t|[ ])*[ ]\\*/\\s*$",
       "action": {
-        "indentAction": "none",
+        "indent": "none",
         "removeText": 1
+      }
+    },
+    {
+      "beforeText": "^\\s*(#.*\\S|@(descripcion|justificacion|precondiciones|entradas|salidas|postcondiciones|dependencias|criterio|fuente)|@extra:.*\\S)\\s*$",
+      "action": {
+        "indent": "indent"
       }
     }
   ]

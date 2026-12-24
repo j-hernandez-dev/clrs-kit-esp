@@ -20,8 +20,13 @@ export function analyzeTolerantSource(
     // asignación; se reemplaza por espacios sin mover líneas ni columnas.
     const lines =
         maskBlockComments(sourceCode).split("\n");
+    // Como en el lexer, un comentario al comienzo de la línea no es sangría.
+    const indents =
+        String(sourceCode ?? "")
+            .split("\n")
+            .map(indentationWidth);
     const functions =
-        findFunctions(lines);
+        findFunctions(lines, indents);
     const globalVariables = [];
 
     for (
@@ -448,7 +453,7 @@ export function findFunctionCalls(
     );
 }
 
-function findFunctions(lines) {
+function findFunctions(lines, indents) {
     const functions = [];
 
     for (
@@ -469,8 +474,7 @@ function findFunctions(lines) {
             continue;
         }
 
-        const headerIndent =
-            indentationWidth(match[1]);
+        const headerIndent = indents[index];
         const bodyStart =
             findNextCodeLine(
                 lines,
@@ -479,9 +483,7 @@ function findFunctions(lines) {
 
         if (
             bodyStart == null ||
-            indentationWidth(
-                lines[bodyStart]
-            ) <= headerIndent
+            indents[bodyStart] <= headerIndent
         ) {
             continue;
         }
@@ -489,6 +491,7 @@ function findFunctions(lines) {
         const bounds =
             findFunctionEnd(
                 lines,
+                indents,
                 bodyStart,
                 headerIndent
             );
@@ -613,6 +616,7 @@ function findContainingFunction(
 
 function findFunctionEnd(
     lines,
+    indents,
     bodyStart,
     headerIndent
 ) {
@@ -634,9 +638,7 @@ function findFunctionEnd(
         }
 
         if (
-            indentationWidth(
-                lines[index]
-            ) <= headerIndent
+            indents[index] <= headerIndent
         ) {
             scopeEndIndex = index - 1;
             break;

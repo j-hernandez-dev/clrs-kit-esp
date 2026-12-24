@@ -51,7 +51,10 @@ test("codifica tipos y modificadores según la leyenda de VS Code", () => {
 
     assert.deepEqual(
         provider.legend.tokenTypes,
-        ["function", "variable", "parameter"]
+        [
+            "function", "variable", "parameter",
+            "keyword", "class", "operator", "property", "enumMember"
+        ]
     );
     assert.deepEqual(
         provider.legend.tokenModifiers,
@@ -69,6 +72,17 @@ test("codifica tipos y modificadores según la leyenda de VS Code", () => {
             [2, 4, 4, 1, 2],
             [2, 11, 4, 1, 0],
             [2, 18, 8, 0, 4]
+        ]
+    );
+    assert.deepEqual(
+        provider.provideDocumentSemanticTokens({
+            ...createDocument("dato = 1\n/* @implementa RF-001 */\n"),
+            uri: { toString: () => "file:///requisitos.clrs" }
+        }).entries,
+        [
+            [0, 0, 4, 1, 1],
+            [1, 3, 11, 3, 0],
+            [1, 15, 6, 7, 0]
         ]
     );
 

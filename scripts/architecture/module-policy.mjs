@@ -15,6 +15,7 @@ export const coreDependencies = {
     lexer: ["errors", "language"],
     parser: ["language", "lexer"],
     performance: [],
+    requirements: ["language"],
     runtime: [],
     semantic: ["ast", "call-graph", "errors", "language", "standard-library"],
     "standard-library": [],
@@ -30,6 +31,7 @@ export const apiEntries = {
     "src/api/shared/standard-library.js": ["standard-library"],
     "src/api/shared/diagnostics.js": ["errors"],
     "src/api/shared/icons.js": ["icons"],
+    "src/api/shared/requirements.js": ["requirements"],
     "src/api/shared/visualization.js": ["application", "diagram", "errors", "runtime"],
     "src/api/shared/webview.js": ["webview"],
     "src/api/host/language.js": ["language", "semantic"],
@@ -37,7 +39,8 @@ export const apiEntries = {
     "src/api/host/execution.js": ["application", "compiler", "infrastructure", "performance", "runtime"],
     "src/api/host/testing.js": ["runtime", "testing"],
     "src/api/host/visualization.js": ["diagram", "errors"],
-    "src/api/host/copilot.js": ["copilot"]
+    "src/api/host/copilot.js": ["copilot"],
+    "src/api/host/requirements.js": ["requirements"]
 };
 
 export const approvedBrowserPackages = [

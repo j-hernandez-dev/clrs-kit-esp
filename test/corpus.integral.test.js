@@ -33,7 +33,8 @@ const requiredCategories = [
     "multiplatform",
     "module-boundaries",
     "workspace-trust",
-    "activation-lifecycle"
+    "activation-lifecycle",
+    "requirements"
 ];
 
 test("el manifiesto del corpus integral cubre todas las áreas obligatorias", async () => {

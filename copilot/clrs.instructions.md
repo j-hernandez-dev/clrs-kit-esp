@@ -264,6 +264,44 @@ Principal()
   una variable global.
 - No inventes archivos: incluye sólo los que existan o los que se te pida crear.
 
+## Requisitos en comentarios
+
+Un programa puede documentar sus requisitos en comentarios de bloque. No
+cambian la ejecución:
+
+```clrs
+/* @proyecto Ordenamiento de secuencias */
+
+/*
+@id RF-001
+@requisito Ordenar una secuencia
+@descripcion
+    Ordena los enteros del arreglo de menor a mayor.
+
+#Verificación
+    &Criterio | Resultado esperado
+    @criterio Para [3, 1, 2] se obtiene [1, 2, 3].
+*/
+
+/* @implementa RF-001 */
+OrdenarPorInsercion(A)
+    retornar A
+```
+
+- `@id`, `@requisito` y `@descripcion` son obligatorias. El identificador es
+  `RF-` (funcional) o `RNF-` (no funcional) con tres dígitos, y es único.
+- Escribe un requisito por comentario. La sangría delimita cada parte.
+- `#` empieza una tabla con un título libre, y `&` nombra sus dos encabezados.
+- Las filas usan sólo estas etiquetas, en minúsculas y sin acentos: `@version`,
+  `@estado`, `@responsable`, `@prioridad`, `@riesgo`, `@dificultad`,
+  `@justificacion`, `@precondiciones`, `@entradas`, `@salidas`,
+  `@postcondiciones`, `@fuente`, `@dependencias`, `@metodo` y `@criterio`. Para
+  otra usa `@extra:Nombre`, con su valor debajo y más sangría.
+- Sólo `@criterio` y `@extra` se repiten; para varios valores usa una lista con
+  `-`. No numeres los criterios: el kit lo hace.
+- `@implementa` y `@verifica` van en un comentario aparte, antes de la función,
+  con una etiqueta por identificador.
+
 ## Biblioteca estándar
 
 Requiere `incluir "clrs.lib.std"`. Usa solamente nombres y cantidades de

@@ -238,7 +238,7 @@ export default function ScenarioSection({
                                     {reason.location?.startLine > 0 && (
                                         <button
                                             type="button"
-                                            className="trace-function"
+                                            className="report-link"
                                             onClick={() => onNavigate(reason.location)}
                                         >
                                             Ir a la línea {reason.location.startLine}

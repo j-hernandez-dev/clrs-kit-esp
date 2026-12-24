@@ -208,6 +208,7 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
             "CLRS.generateCode",
             "CLRS.toggleDiagram",
             "CLRS.showComplexityReport",
+            "CLRS.showRequirements",
             "CLRS.debugCode",
             "CLRS.formatDocument",
             "CLRS.explainCorrection",
