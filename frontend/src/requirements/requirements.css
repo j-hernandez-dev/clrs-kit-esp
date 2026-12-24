@@ -9,13 +9,9 @@
     outline-offset: -1px;
 }
 
-.requirement-list .report-item .report-item-file {
-    text-align: left;
-}
-
 /*
- * Filtros: entre la lista desplegable y el índice. Abiertos se desplazan aparte
- * y dejan ver siempre parte del índice.
+ * Filtros: entre el buscador y la lista. Abiertos se desplazan aparte y dejan
+ * ver siempre parte de la lista.
  */
 .requirement-filters {
     display: flex;
@@ -100,28 +96,6 @@
     border-bottom: 1px solid var(--report-line);
 }
 
-.filters-search {
-    flex: 0 0 auto;
-    width: 100%;
-    min-width: 0;
-    height: var(--ui-control-height);
-    padding: 2px 6px;
-    border: 1px solid var(--ui-field-border);
-    border-radius: var(--ui-radius-small);
-    color: var(--ui-field-foreground);
-    background: var(--ui-field-background);
-    font: inherit;
-}
-
-.filters-search::placeholder {
-    color: var(--vscode-input-placeholderForeground, var(--ui-muted));
-}
-
-.filters-search:focus {
-    outline: 1px solid var(--ui-focus);
-    outline-offset: -1px;
-}
-
 .filters-panel fieldset {
     flex: 0 0 auto;
     min-width: 0;
@@ -197,114 +171,6 @@
     flex: 0 0 auto;
     color: var(--ui-muted);
     font-size: 11px;
-}
-
-.requirements .ui-select:disabled {
-    cursor: default;
-    opacity: 0.6;
-}
-
-.specification-notice .ui-button {
-    margin-top: 6px;
-}
-
-.report-document.specification {
-    width: min(900px, calc(100% - 48px));
-}
-
-.specification-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 24px;
-}
-
-.specification-header > div {
-    min-width: 0;
-}
-
-.specification-header .specification-actions {
-    display: flex;
-    flex: 0 0 auto;
-    gap: 6px;
-}
-
-.specification-actions .ui-button {
-    min-width: 48px;
-}
-
-.specification-header h1 {
-    margin: 2px 0 6px;
-    color: var(--ui-heading);
-    font-size: 22px;
-    font-weight: 600;
-    line-height: 1.3;
-}
-
-.specification-header p {
-    margin: 0;
-    color: var(--ui-muted);
-}
-
-/* Avisos del proyecto. */
-.specification-notice {
-    margin: 16px 0 0;
-    padding: 10px 14px;
-    border: 1px solid var(--ui-border);
-    border-radius: var(--ui-radius-small);
-    color: var(--ui-surface-foreground);
-    background: var(--ui-surface);
-}
-
-.specification-notice.error {
-    border-color: var(--vscode-inputValidation-errorBorder, var(--ui-error));
-}
-
-.specification-notice h2 {
-    margin: 0 0 4px;
-    color: var(--ui-heading);
-    font-size: 13px;
-    font-weight: 600;
-}
-
-.specification-notice p {
-    margin: 4px 0 0;
-}
-
-.specification-notice ul {
-    margin: 8px 0 0;
-    padding: 0;
-    list-style: none;
-}
-
-.specification-notice li {
-    padding: 6px 0;
-    border-top: 1px solid var(--report-line);
-}
-
-.specification-notice li > span {
-    margin-right: 8px;
-}
-
-.specification-notice .report-link {
-    font: inherit;
-}
-
-.specification-notice summary {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-    list-style: none;
-}
-
-.specification-notice summary:focus-visible {
-    outline: 1px solid var(--ui-focus);
-    outline-offset: 2px;
-}
-
-.specification-notice[open] summary .clrs-icon {
-    transform: rotate(90deg);
 }
 
 /* Fichas. */
@@ -427,16 +293,4 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 10px;
-}
-
-/* Aquí no hay barra: véase `document-view.css`. */
-@media (max-width: 560px) {
-    .requirement-filters {
-        max-height: 45vh;
-        margin: 0;
-    }
-
-    .requirement {
-        scroll-margin-top: 0;
-    }
 }

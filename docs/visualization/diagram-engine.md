@@ -304,7 +304,8 @@ paso, o el último visible hasta ese momento.
 ## Diagnósticos y cobertura
 
 `findDiagramNodeAtLocation` relaciona cada línea con su figura: manda la instrucción que **empieza** en ella. Con un error
-de sintaxis se conserva el último dibujo válido, y
+de sintaxis se conserva el último dibujo válido o, si no hay ninguno, se muestra la
+[pantalla de error](../webviews/frontend.md#pantallas-de-carga-y-de-error), y
 [`DiagramRevisionDrift`](../../src/diagram/model/DiagramRevisionDrift.js) traduce el error y el cursor a sus figuras. Los
 formularios explican por qué no pueden aplicar cambios. La cobertura corresponde a la revisión que se probó.
 

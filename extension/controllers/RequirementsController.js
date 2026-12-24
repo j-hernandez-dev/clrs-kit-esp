@@ -90,7 +90,7 @@ export class RequirementsController {
         this.#cancelUpdate();
         const request = {};
         this.#request = request;
-        const { message, locations, root, identity } = await this.#load();
+        const { message, locations, root, identity, documentName } = await this.#load();
 
         if (this.#request !== request) {
             return false;
@@ -102,6 +102,8 @@ export class RequirementsController {
 
         if (message.specification != null) {
             message.project = this.#numberProject(identity);
+            // La ventana puede pasar a otro archivo del mismo proyecto.
+            panel.setTitle(this.host.titleOf(documentName));
         }
 
         const content = JSON.stringify(message);
@@ -115,10 +117,6 @@ export class RequirementsController {
         this.#published = content;
         this.#revision += 1;
         this.#exportable = specification?.requirements.length > 0 ? { specification, root } : null;
-
-        if (specification != null) {
-            panel.setTitle(this.host.titleOf(specification.title));
-        }
 
         return panel.postMessage({ ...message, revision: this.#revision });
     }
@@ -276,7 +274,7 @@ export class RequirementsController {
             const identity = project.root ?? document.sourcePath ?? document.documentName;
 
             return {
-                message: { type: "requirements", specification }, locations, root: project.root, identity
+                message: { type: "requirements", specification }, locations, root: project.root, identity, documentName: document.documentName
             };
         } catch (error) {
             this.developerLogger.error("Error loading CLRS requirements:", error);
@@ -307,7 +305,7 @@ export class RequirementsController {
 
     #createPanel(context) {
         this.#openedAt = this.performanceMonitor?.now() ?? 0;
-        const panel = this.host.createPanel(context);
+        const panel = this.host.createPanel(context, this.host.titleOf(this.host.describe(this.#session)?.documentName ?? ""));
 
         this.#panel = panel;
         this.#resources = [

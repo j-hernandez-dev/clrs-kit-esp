@@ -8,6 +8,7 @@ import {
 import {
     useDiagramModel
 } from "./hooks/useDiagramModel.js";
+import { ErrorState, LoadingState } from "./controls/ViewState.jsx";
 import DiagramDiagnostics
     from "./preview/DiagramDiagnostics.jsx";
 import DiagramPreview
@@ -337,6 +338,7 @@ export default function App({
         () => listCallableFunctions(includes),
         [includes]
     );
+    const isUnavailable = diagramState.model == null && diagramState.status === "error";
     const includesMode =
         getIncludesPanelMode(includes, includesPanel);
 
@@ -420,6 +422,10 @@ export default function App({
                     diagramDiagnostics
                 }
                 testCoverage={diagramCoverage}
+                loadingState={<LoadingState view="diagram" />}
+                errorState={isUnavailable
+                    ? <ErrorState view="diagram" messages={diagramState.errors} />
+                    : null}
             />
 
             <div className="diagram-files-dock">
@@ -450,18 +456,20 @@ export default function App({
                 )}
             </div>
 
-            <DiagramDiagnostics
-                status={
-                    diagramState.status
-                }
-                errors={
-                    diagramState.errors
-                }
-                semanticDiagnostics={
-                    diagramState
-                        .semanticDiagnostics
-                }
-            />
+            {!isUnavailable && (
+                <DiagramDiagnostics
+                    status={
+                        diagramState.status
+                    }
+                    errors={
+                        diagramState.errors
+                    }
+                    semanticDiagnostics={
+                        diagramState
+                            .semanticDiagnostics
+                    }
+                />
+            )}
         </main>
     );
 }

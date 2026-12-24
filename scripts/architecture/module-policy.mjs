@@ -15,10 +15,11 @@ export const coreDependencies = {
     lexer: ["errors", "language"],
     parser: ["language", "lexer"],
     performance: [],
-    requirements: ["language"],
+    requirements: ["language", "text"],
     runtime: [],
     semantic: ["ast", "call-graph", "errors", "language", "standard-library"],
     "standard-library": [],
+    text: [],
     testing: ["errors", "infrastructure", "runtime", "standard-library"],
     webview: ["diagram"]
 };
@@ -32,6 +33,7 @@ export const apiEntries = {
     "src/api/shared/diagnostics.js": ["errors"],
     "src/api/shared/icons.js": ["icons"],
     "src/api/shared/requirements.js": ["requirements"],
+    "src/api/shared/text.js": ["text"],
     "src/api/shared/visualization.js": ["application", "diagram", "errors", "runtime"],
     "src/api/shared/webview.js": ["webview"],
     "src/api/host/language.js": ["language", "semantic"],

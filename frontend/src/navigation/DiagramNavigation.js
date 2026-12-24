@@ -1,3 +1,4 @@
+import { foldText } from "../../../src/api/shared/text.js";
 import {
     getDiagramNodes
 } from "../../../src/api/shared/visualization.js";
@@ -92,7 +93,7 @@ export function searchDiagramNodes(
     query
 ) {
     const normalizedQuery =
-        normalizeSearchText(query);
+        foldText(String(query ?? "")).trim();
 
     if (normalizedQuery === "") {
         return [];
@@ -100,7 +101,7 @@ export function searchDiagramNodes(
 
     return getDiagramNodes(diagram)
         .filter(node =>
-            normalizeSearchText([
+            foldText([
                 node.id,
                 node.type,
                 node.label,
@@ -122,12 +123,4 @@ export function normalizeSearchIndex(
         (index % resultCount) +
         resultCount
     ) % resultCount;
-}
-
-function normalizeSearchText(value) {
-    return String(value ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLocaleLowerCase("es")
-        .trim();
 }

@@ -418,12 +418,12 @@ async function exercise(panel, shard) {
         // Sin contexto 2D no se pueden medir los textos.
         await state(`(() => { const { prototype } = frames[0].HTMLCanvasElement; panel.context = prototype.getContext; prototype.getContext = () => null; })()`);
         await state(`panel.document.documentElement.style.setProperty("--vscode-editor-font-size", "19px")`);
-        await until(() => state(`Boolean(panel.document.querySelector(".diagram-drawing-failure"))`), "Sin aviso del fallo.");
-        assert.equal(await state(`panel.document.querySelector(".diagram-drawing-failure").getAttribute("role")`), "alert");
+        await until(() => state(`Boolean(panel.document.querySelector(".diagram-canvas-container .view-error"))`), "Sin aviso del fallo.");
+        assert.equal(await state(`panel.document.querySelector(".diagram-canvas-container .view-error").getAttribute("role")`), "alert");
         assert.equal(await state("panel.svg"), null, "No queda un dibujo que ya no corresponde");
         await state("frames[0].HTMLCanvasElement.prototype.getContext = panel.context, 1");
-        await driver.click(await state("panel.center('.diagram-drawing-failure button')"));
-        await until(async () => await state(`!panel.document.querySelector(".diagram-drawing-failure") && !panel.busy && panel.figures().length > 0`), "No se recuperó.");
+        await driver.click(await state("panel.center('.diagram-canvas-container .view-error button')"));
+        await until(async () => await state(`!panel.document.querySelector(".diagram-canvas-container .view-error") && !panel.busy && panel.figures().length > 0`), "No se recuperó.");
         await state(`panel.document.documentElement.style.removeProperty("--vscode-editor-font-size")`);
         await panel.updated();
     });

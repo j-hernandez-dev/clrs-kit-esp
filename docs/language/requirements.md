@@ -249,16 +249,19 @@ etiquetas cuyo valor suele ir debajo. En ese archivo la acción se llama
 ## Ventana
 
 `CLRS.showRequirements` abre una sola ventana con el proyecto del documento
-activo. A la izquierda, los requisitos con su archivo, en una lista desplegable y
-en un índice, como las funciones del informe de complejidad. A la derecha, un
-documento con todas las fichas. El índice marca la que se está leyendo.
+activo. A la izquierda, un buscador y los requisitos con su archivo, como las
+funciones del informe de complejidad. A la derecha, un documento con todas las
+fichas. La lista marca la que se está leyendo.
+
+La pestaña se titula «Especificación de requisitos - `<archivo>`», con el archivo
+desde el que se busca el proyecto: el último en que se pidió la ventana.
 
 | Pieza | Responsabilidad |
 |---|---|
 | `RequirementSpecification.js` | Convierte el proyecto en textos y datos simples, y aparta las ubicaciones. |
 | [`RequirementsController`](../../extension/controllers/RequirementsController.js) | Una ventana, su documento y sus publicaciones. |
 | [`VSCodeRequirementsHost`](../../extension/adapters/VSCodeRequirementsHost.js) | Panel nativo y apertura de archivos en el editor. |
-| `frontend/src/requirements/` | Vista React: índice, fichas y avisos. `document-view.css` tiene la disposición que comparte con el informe de complejidad. |
+| `frontend/src/requirements/` | Vista React: filtros, fichas y avisos. El panel lateral y la disposición son los del informe de complejidad: `DocumentSidebar` y `document-view.css`. |
 
 La vista no conoce rutas: cada destino es un número, su posición en la lista de
 ubicaciones que conserva el controlador. **Ir** abre la línea de `@id`; los
@@ -269,15 +272,15 @@ sus números ya no valen.
 La ventana muestra también los avisos de todo el proyecto, incluidos los de
 archivos que no están abiertos.
 
-### Filtros
+### Búsqueda y filtros
 
-Bajo la lista desplegable, **Filtros** está plegado y sin nada elegido al abrir
-la ventana. Con filtros, el encabezado dice cuántos criterios hay y cuántos
-requisitos quedan, y **Limpiar** los quita.
+El buscador está siempre a la vista. Debajo, **Filtros** está plegado y sin nada
+elegido al abrir la ventana. Con filtros, el encabezado dice cuántos criterios
+hay y cuántos requisitos quedan, y **Limpiar** los quita sin borrar la búsqueda.
 
 | Criterio | Valores |
 |---|---|
-| Texto | Todas las palabras escritas, en cualquier orden, en el identificador, el nombre o la descripción. |
+| Búsqueda | Todas las palabras escritas, en cualquier orden, en el identificador, el nombre o la descripción. |
 | Tipo | «Funcional» y «No funcional». |
 | Cobertura | «Sin implementar» y «Sin verificar»: no hay código con `@implementa` o con `@verifica`. |
 | Estado, Prioridad | Los escritos en `@estado` y `@prioridad`, en cualquier tabla. |
@@ -289,7 +292,7 @@ requisitos quedan, y **Limpiar** los quita.
   de cada valor cuenta todo el proyecto.
 - Un valor elegido que desaparece del código sigue en la lista, para quitarlo.
 - Al filtrar se conserva la ficha que se leía; si queda oculta, se vuelve al
-  principio. Ir a una dependencia oculta quita los filtros.
+  principio. Ir a una dependencia oculta quita la búsqueda y los filtros.
 - No se guardan. La vista los conserva mientras está abierta y los descarta si
   cambia el número `project` de la publicación, que identifica al proyecto.
 - Los avisos son de todo el proyecto y no se filtran.
@@ -317,13 +320,15 @@ guardarlo por primera vez.
 | `closed` | El documento se cerró sin guardarse. |
 | `unreadable` | No se pudo leer su archivo ni queda su proyecto. |
 
+Los dos últimos usan la [pantalla de error común](../webviews/frontend.md#pantallas-de-carga-y-de-error).
+
 ### Ancho y teclado
 
-Un botón oculta y muestra el panel, como en el informe de complejidad. Con menos de 560 px el índice desaparece y
-queda la lista desplegable; ahí el botón no hace falta y no está.
+Un botón oculta y muestra el panel, como en el informe de complejidad. Con menos de 560 px el panel va encima del documento y ocupa como mucho la mitad del alto.
 
-El índice es una sola parada del tabulador. Dentro, las flechas, `Inicio` y `Fin`
-cambian de requisito y `Entrar` lleva el foco a su ficha.
+La lista es una sola parada del tabulador. Dentro, las flechas, `Inicio` y `Fin`
+cambian de requisito y `Entrar` lleva el foco a su ficha. En el buscador, `Flecha
+abajo` o `Entrar` pasan al resultado y `Escape` lo vacía.
 
 ## Exportación a PDF
 
@@ -332,7 +337,7 @@ de complejidad. Usa la [base común](../webviews/frontend.md#exportación-del-in
 y el mismo recorrido: la vista genera el archivo, el Host lo comprueba y lo
 guarda. Se propone la carpeta raíz del proyecto y el nombre `<título>-requisitos.pdf`.
 
-Si los [filtros](#filtros) ocultan alguno, el archivo lo indica: el nombre termina
+Si la [búsqueda o los filtros](#búsqueda-y-filtros) ocultan alguno, el archivo lo indica: el nombre termina
 en `-requisitos-filtrados`, y la portada lleva «4 de 12» y los filtros. Unos
 filtros que no ocultan nada producen el archivo completo, sin marcas. Sin
 resultados no se puede exportar.

@@ -2314,6 +2314,8 @@ No determinado
 
 El botón **Complejidad algorítmica** de la barra superior del editor abre una vista dedicada al análisis de las funciones del documento.
 
+A la izquierda están las funciones; **Buscar función** encuentra una por su nombre, sus parámetros o su archivo. A la derecha se muestra la que elijas. Si el programa todavía no tiene funciones, la vista explica cómo empezar.
+
 Cada función puede mostrar:
 
 1. **Función de costo**
@@ -3061,9 +3063,10 @@ ProbarOrdenados()
 
 Ábrela con el botón **Requisitos** de la barra superior del editor o con el comando **Mostrar especificación de requisitos**.
 
-* A la izquierda están todos los requisitos con su archivo; primero los funcionales y después los no funcionales. Un botón oculta el panel.
+* A la izquierda están el buscador y todos los requisitos con su archivo; primero los funcionales y después los no funcionales. Un botón oculta el panel.
 * A la derecha está el documento completo. **Ir** abre la línea donde se declaró cada requisito, y la tabla **Código relacionado**, las funciones enlazadas.
-* **Filtros**, debajo de la lista desplegable, muestra sólo los requisitos que te interesan. Puedes buscar un texto y elegir por tipo, cobertura (sin implementar o sin verificar), estado, prioridad y archivo. **Limpiar** los quita todos.
+* **Buscar requisito** encuentra las palabras que escribas en el identificador, el nombre o la descripción.
+* **Filtros**, debajo del buscador, muestra sólo los requisitos que te interesan: elige por tipo, cobertura (sin implementar o sin verificar), estado, prioridad y archivo. **Limpiar** los quita todos.
 * Se actualiza mientras escribes, sin guardar, y cuando creas, mueves o borras archivos del proyecto.
 
 ## **Exportar la especificación**
@@ -3073,6 +3076,6 @@ ProbarOrdenados()
 | **PDF** | Documento con el formato del informe de complejidad: los datos del proyecto, un recuadro por requisito, sus secciones numeradas y sus tablas. |
 | **MD** | Markdown sencillo, sólo con títulos, descripciones y tablas, para editarlo, convertirlo o entregarlo a un agente. |
 
-Se exporta lo que ves: con filtros, el archivo contiene sólo esos requisitos, indica cuántos son del total y su nombre termina en `-requisitos-filtrados`.
+Se exporta lo que ves: con una búsqueda o con filtros, el archivo contiene sólo esos requisitos, indica cuántos son del total y su nombre termina en `-requisitos-filtrados`.
 
 Las exportaciones indican la función y el archivo de cada enlace, sin la línea, que cambia al editar. En un espacio de trabajo restringido requieren confianza.

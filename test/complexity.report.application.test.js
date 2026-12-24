@@ -1,4 +1,6 @@
 import test from "node:test";
+import { createVisualizationMessage } from "../src/api/shared/webview.js";
+import { DEFAULT_EXTENSION_CONFIGURATION } from "../extension/config/ExtensionConfiguration.js";
 import assert from "node:assert/strict";
 
 import {
@@ -126,6 +128,26 @@ test("un error de costo de una revisión anterior no se publica con la versión 
     fixture.controller.dispose();
 });
 
+test("un error sólo nombra el archivo si es otro, y cumple el protocolo", () => {
+    const position = { startLine: 1, startColumn: 9 };
+
+    for (const [location, expected] of [
+        [{ ...position, sourceId: "C:/p/a.clrs" }, position],
+        [{ ...position, sourceId: "C:/p/lib.clrs" }, { ...position, sourceId: "C:/p/lib.clrs" }],
+        [undefined, null]
+    ]) {
+        const fixture = createFixture({
+            analyzeDocument: ({ version }) => costSnapshot(version, { ok: false, errors: [{ code: "E", message: "Falla.", location }] })
+        });
+        fixture.document.isForeign = sourceId => sourceId !== "C:/p/a.clrs";
+        fixture.controller.openReport({ extensionUri: {} });
+
+        const [message] = fixture.messages;
+        assert.deepEqual(message.error, { code: "E", message: "Falla.", location: expected });
+        assert.doesNotThrow(() => createVisualizationMessage("complexity-report", "host_to_webview", message));
+    }
+});
+
 test("revela el informe enlazado cuando el Webview deja al editor sin documento activo", () => {
     const fixture = createFixture();
 
@@ -178,7 +200,8 @@ test("el host revela el informe en su grupo actual", () => {
             }
         },
         window: {
-            createWebviewPanel() {
+            createWebviewPanel(viewType, title) {
+                rawPanel.title = title;
                 return rawPanel;
             }
         }
@@ -191,7 +214,7 @@ test("el host revela el informe en su grupo actual", () => {
                 complexityReportViewType:
                     "clrsComplexityReport",
                 complexityReportTitlePrefix:
-                    "Informe de complejidad"
+                    DEFAULT_EXTENSION_CONFIGURATION.complexityReportTitlePrefix
             }
         );
     const panel = host.createPanel(
@@ -201,6 +224,7 @@ test("el host revela el informe en su grupo actual", () => {
 
     panel.reveal();
 
+    assert.equal(rawPanel.title, "Análisis de complejidad - programa.clrs");
     assert.deepEqual(
         revealCalls,
         [[7, true]]

@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { createIconFiles, parseIcon } from "../scripts/build-icons.mjs";
+import { DIAGRAM_INSERTION_FIGURES } from "../frontend/src/editor/DiagramInsertionEditorModel.js";
 import { ICONS } from "../src/api/shared/icons.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -68,4 +69,11 @@ test("los Webviews sólo dibujan iconos del banco", () => {
 
     assert.ok(used.size > 0);
     for (const name of used) { assert.ok(Object.hasOwn(ICONS, name), `Falta «${name}» en el banco.`); }
+});
+
+test("cada figura del menú de inserción tiene su propio icono del banco", () => {
+    const icons = DIAGRAM_INSERTION_FIGURES.map(({ icon }) => icon);
+
+    assert.deepEqual(icons.filter(name => !Object.hasOwn(ICONS, name)), []);
+    assert.equal(new Set(icons).size, DIAGRAM_INSERTION_FIGURES.length, "Dos figuras no comparten icono.");
 });

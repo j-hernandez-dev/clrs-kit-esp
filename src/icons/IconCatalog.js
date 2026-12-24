@@ -21,6 +21,11 @@ export const ICONS = Object.freeze({
     "chevrons-left": [
         ["path",{"d":"M7.5 3.5 3 8l4.5 4.5M12.5 3.5 8 8l4.5 4.5"}]
     ],
+    "circle-alert": [
+        ["circle",{"cx":"8","cy":"8","r":"6.5"}],
+        ["path",{"d":"M8 4.5V9"}],
+        ["circle",{"cx":"8","cy":"11.25","r":"0.75","fill":"currentColor","stroke":"none"}]
+    ],
     "create-subprocess": [
         ["path",{"d":"M8 12.5H2.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1V8M4.5 3.5v9M11.5 3.5v4"}],
         ["path",{"d":"M12 9.5v5M9.5 12h5"}]
@@ -28,9 +33,56 @@ export const ICONS = Object.freeze({
     "export": [
         ["path",{"d":"M2.5 3.5v9M5.5 8h8M10 4.5 13.5 8 10 11.5"}]
     ],
+    "figure-assignment": [
+        ["rect",{"x":"1.5","y":"3.5","width":"13","height":"9"}],
+        ["path",{"d":"M5.5 7h5M5.5 9h5"}]
+    ],
+    "figure-call": [
+        ["rect",{"x":"1.5","y":"3.5","width":"13","height":"9"}],
+        ["path",{"d":"M4.5 3.5v9M11.5 3.5v9"}]
+    ],
+    "figure-decision": [
+        ["path",{"d":"M8 1.5 14.5 8 8 14.5 1.5 8 8 1.5Z"}],
+        ["path",{"d":"M6.75 6.75a1.25 1.25 0 1 1 1.9 1.07c-.4.24-.65.52-.65.93"}],
+        ["circle",{"cx":"8","cy":"10.5","r":"0.6","fill":"currentColor","stroke":"none"}]
+    ],
+    "figure-for-down": [
+        ["path",{"d":"M4 3.5h8L14.5 8 12 12.5H4L1.5 8 4 3.5Z"}],
+        ["path",{"d":"M8 5.5v5M6 8.5l2 2 2-2"}]
+    ],
+    "figure-for-up": [
+        ["path",{"d":"M4 3.5h8L14.5 8 12 12.5H4L1.5 8 4 3.5Z"}],
+        ["path",{"d":"M8 10.5v-5M6 7.5l2-2 2 2"}]
+    ],
+    "figure-read": [
+        ["path",{"d":"M4.5 3.5h10l-3 9h-10l3-9Z"}],
+        ["path",{"d":"M8 5.5v5M6 8.5l2 2 2-2"}]
+    ],
+    "figure-return": [
+        ["rect",{"x":"1.5","y":"4.5","width":"13","height":"7","rx":"3.5"}],
+        ["path",{"d":"M10.5 8h-5M7 6.5 5.5 8 7 9.5"}]
+    ],
+    "figure-while": [
+        ["path",{"d":"M8 1.5 14.5 8 8 14.5 1.5 8 8 1.5Z"}],
+        ["path",{"d":"M10.5 8.25a2.5 2.5 0 1 1-.75-1.79M10 4.75v2H8"}]
+    ],
+    "figure-write": [
+        ["path",{"d":"M4.5 3.5h10l-3 9h-10l3-9Z"}],
+        ["path",{"d":"M8 10.5v-5M6 7.5l2-2 2 2"}]
+    ],
     "fit-view": [
         ["path",{"d":"M2.5 5V3.5a1 1 0 0 1 1-1H5M11 2.5h1.5a1 1 0 0 1 1 1V5M13.5 11v1.5a1 1 0 0 1-1 1H11M5 13.5H3.5a1 1 0 0 1-1-1V11"}],
         ["rect",{"x":"5.5","y":"5.5","width":"5","height":"5","rx":"0.5"}]
+    ],
+    "flowchart": [
+        ["rect",{"x":"5.5","y":"1.5","width":"5","height":"3","rx":"1.5"}],
+        ["path",{"d":"M8 4.5V6M8 6l2.5 2L8 10 5.5 8 8 6ZM5.5 8h-2v3.5M10.5 8h2v3.5"}],
+        ["rect",{"x":"1.5","y":"11.5","width":"4","height":"3"}],
+        ["rect",{"x":"10.5","y":"11.5","width":"4","height":"3"}]
+    ],
+    "growth-chart": [
+        ["path",{"d":"M2.5 2.5v11h11"}],
+        ["path",{"d":"M4.5 11.5c4 0 6.5-3 7.5-8"}]
     ],
     "minimap-filled": [
         ["rect",{"x":"1.5","y":"2.5","width":"13","height":"11","rx":"1"}],
@@ -39,6 +91,10 @@ export const ICONS = Object.freeze({
     "minimap": [
         ["rect",{"x":"1.5","y":"2.5","width":"13","height":"11","rx":"1"}],
         ["rect",{"x":"8.5","y":"8.5","width":"4","height":"3","rx":"0.5"}]
+    ],
+    "requirements-list": [
+        ["rect",{"x":"2.5","y":"1.5","width":"11","height":"13","rx":"1"}],
+        ["path",{"d":"M4.75 5.25l.75.75 1.25-1.5M4.75 10.25l.75.75 1.25-1.5M8.5 5.5h3M8.5 10.5h3"}]
     ],
     "save": [
         ["path",{"d":"M3.5 2.5h7.09a1 1 0 0 1 .7.3l1.92 1.9a1 1 0 0 1 .29.71v7.09a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z"}],

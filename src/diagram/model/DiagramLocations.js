@@ -44,7 +44,8 @@ export function findDiagramNodeAtLocation(
     const position =
         normalizePosition(location);
 
-    if (position == null) {
+    // Sin un programa válido no hay diagrama, pero el cursor sí tiene posición.
+    if (diagram == null || position == null) {
         return null;
     }
 

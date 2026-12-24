@@ -12,6 +12,7 @@ import {
     validateDiagramInsertionDraft
 } from "../editor/DiagramInsertionEditorModel.js";
 import { DIAGRAM_EDITABLE_FIGURES } from "../../../src/api/shared/visualization.js";
+import Icon from "../icons/Icon.jsx";
 import DiagramCallAssistance, { CALL_FUNCTIONS_LIST_ID } from "./DiagramCallAssistance.jsx";
 import { rebaseInsertionDraft } from "../editor/DiagramEditContinuity.js";
 import { useDialogRejectionFocus } from "../hooks/useDialogRejectionFocus.js";
@@ -154,11 +155,8 @@ export default function DiagramInsertionEditor({
                                     )
                                 }
                             >
-                                <span
-                                    className="diagram-insertion-figure-symbol"
-                                    aria-hidden="true"
-                                >
-                                    {choice.symbol}
+                                <span className="diagram-insertion-figure-symbol">
+                                    <Icon name={choice.icon} size={20} />
                                 </span>
                                 <span>
                                     <strong>

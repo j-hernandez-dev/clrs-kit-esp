@@ -196,7 +196,7 @@ export class ComplexityReportController {
         };
         const postError = error => {
             this.publishedReport = null;
-            return panel.postMessage({ type: "report-error", documentVersion: requestedVersion, error: presentableError(error) });
+            return panel.postMessage({ type: "report-error", documentVersion: requestedVersion, error: presentableError(error, document) });
         };
         const fail = error => {
             try {
@@ -391,7 +391,7 @@ function functionSource(snapshot, location) {
     return highlightFunctionSource(sourceCode, location);
 }
 
-function presentableError(error) {
+function presentableError(error, document) {
     return {
         code:
             error?.code ??
@@ -400,7 +400,13 @@ function presentableError(error) {
             error?.publicMessage ??
             error?.message ??
             "No se pudo generar el informe de complejidad.",
-        location:
-            error?.location ?? null
+        location: error?.location == null ? null : withoutOwnFile(error.location, document)
     };
+}
+
+/** El archivo sólo se nombra si no es el del informe. */
+function withoutOwnFile(location, document) {
+    const { sourceId, ...position } = location;
+
+    return sourceId == null || document.isForeign?.(sourceId) === false ? position : location;
 }

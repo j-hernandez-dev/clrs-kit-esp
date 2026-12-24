@@ -6,7 +6,7 @@ export default function SpecificationNotices({ specification, onOpen }) {
 
     if (conflicts.length > 0) {
         return (
-            <section className="specification-notice error" role="alert">
+            <section className="document-notice error" role="alert">
                 <h2>Hay más de un proyecto en la misma carpeta</h2>
                 <p>No se sabe a cuál pertenece cada requisito. Deja un solo «@proyecto» en la carpeta.</p>
                 <ul>
@@ -21,17 +21,17 @@ export default function SpecificationNotices({ specification, onOpen }) {
     return (
         <>
             {isPartial && (
-                <p className="specification-notice">
+                <p className="document-notice">
                     La carpeta del proyecto tiene demasiadas subcarpetas: pueden faltar requisitos de las más profundas.
                 </p>
             )}
 
             {unreadable.length > 0 && (
-                <p className="specification-notice">No se pudieron leer estos archivos: {unreadable.join(", ")}.</p>
+                <p className="document-notice">No se pudieron leer estos archivos: {unreadable.join(", ")}.</p>
             )}
 
             {requirements.length === 0 && (
-                <section className="specification-notice">
+                <section className="document-notice">
                     <h2>No hay requisitos</h2>
                     <p>
                         Declara uno en un comentario de bloque con «@id», «@requisito» y «@descripcion». El fragmento
@@ -46,7 +46,7 @@ export default function SpecificationNotices({ specification, onOpen }) {
             )}
 
             {warnings.length > 0 && (
-                <details className="specification-notice warnings">
+                <details className="document-notice warnings">
                     <summary>
                         <Icon name="chevron-right" />
                         {warnings.length === 1 ? "1 aviso por revisar" : `${warnings.length} avisos por revisar`}

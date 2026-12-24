@@ -267,3 +267,116 @@
     cursor: default;
     opacity: 0.4;
 }
+
+/*
+ * Pantallas de carga y de error, iguales en todas las vistas: `ViewState.jsx`.
+ * Ocupan la vista entera o la pieza que las contiene.
+ */
+.view-state {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px;
+    overflow: auto;
+    color: var(--ui-foreground);
+    background: var(--vscode-editor-background, #1f1f1f);
+    font: 13px/1.5 var(--ui-font);
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+/* Centra sin cortar el principio cuando el contenido no cabe. */
+.view-state::before,
+.view-state::after {
+    flex: 1 0 0;
+    content: "";
+}
+
+.view-state > * {
+    flex: 0 0 auto;
+    max-width: min(60ch, 100%);
+}
+
+.view-state > .clrs-icon {
+    color: var(--ui-muted);
+}
+
+.view-error > .clrs-icon {
+    color: var(--ui-error);
+}
+
+.view-state h1 {
+    margin: 14px 0 0;
+    color: var(--ui-heading);
+    font: 600 16px/1.4 var(--ui-font);
+}
+
+.view-state p {
+    margin: 8px 0 0;
+    color: var(--ui-foreground);
+}
+
+.view-state p small,
+.view-state .view-state-hint {
+    color: var(--ui-muted);
+}
+
+.view-state p small {
+    display: block;
+    font-size: 12px;
+}
+
+.view-state .ui-button {
+    margin-top: 16px;
+}
+
+.view-loading {
+    animation: view-appear 150ms both;
+}
+
+.view-loading h1 {
+    font-weight: 400;
+    font-size: 13px;
+}
+
+/* El progreso indeterminado de VS Code. */
+.view-progress {
+    position: relative;
+    width: 160px;
+    height: 2px;
+    margin-top: 14px;
+    overflow: hidden;
+}
+
+.view-progress::before {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 30%;
+    background: var(--vscode-progressBar-background, var(--ui-focus));
+    content: "";
+    animation: view-progress 1.6s ease-in-out infinite;
+}
+
+@keyframes view-appear {
+    from { opacity: 0; }
+}
+
+@keyframes view-progress {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(334%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .view-progress::before {
+        width: 100%;
+        animation: view-pulse 2s ease-in-out infinite alternate;
+    }
+
+    @keyframes view-pulse {
+        from { opacity: 0.3; }
+    }
+}

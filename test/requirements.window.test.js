@@ -58,7 +58,7 @@ function createWindow({ path = "/p/principal.clrs", projectService = createServi
         session: path == null ? null : { document: createDocument(path), viewColumn: 1 },
         getActiveSession() { return this.session; },
         describe: ({ document }) => document == null ? null
-            : { sourceCode: document.getText(), documentName: "x.clrs", sourcePath: document.fileName },
+            : { sourceCode: document.getText(), documentName: document.fileName.split("/").at(-1), sourcePath: document.fileName },
         findSavedCopy: () => host.saved ?? null,
         onDidMove(getSession, listener) {
             events.move = change => listener(change(getSession()));
@@ -69,10 +69,10 @@ function createWindow({ path = "/p/principal.clrs", projectService = createServi
             timers.push(timer);
             return timer;
         },
-        titleOf: title => `Requisitos - ${title}`,
-        createPanel() {
+        titleOf: name => `Especificación de requisitos - ${name}`,
+        createPanel(context, title) {
             const panel = {
-                disposed: false, title: "", reveals: 0,
+                disposed: false, title, reveals: 0,
                 postMessage(message) {
                     // Lo que se envía debe cumplir el protocolo.
                     createVisualizationMessage(WebviewMode.REQUIREMENTS, WebviewDirection.RESPONSE, message);
@@ -150,9 +150,9 @@ test("abrir la ventana publica el proyecto cuando la vista está lista", async (
     const result = await controller.open({});
 
     assert.deepEqual([result.ok, result.value.reused, posted.length], [true, false, 0]);
+    assert.equal(panels[0].title, "Especificación de requisitos - principal.clrs", "Desde el principio, mientras carga.");
     await panels[0].send({ type: "ready" });
     assert.deepEqual([posted[0].type, posted[0].revision, posted[0].specification.requirements.length], ["requirements", 1, 2]);
-    assert.equal(panels[0].title, "Requisitos - Orden");
 
     // Volver a pedirla usa la misma ventana; sin cambios no se publica de nuevo.
     assert.equal((await controller.open({})).value.reused, true);
@@ -524,7 +524,7 @@ test("los filtros llegan a los dos archivos, que se distinguen por su nombre", a
 
 test("cada proyecto tiene su número, y el mismo desde cualquiera de sus archivos", async () => {
     const files = { ...FILES, "/q/otro.clrs": "/* @proyecto Orden */\n" };
-    const { controller, host, posted } = await openReady(createWindow({ projectService: createService(files) }));
+    const { controller, host, posted, panels } = await openReady(createWindow({ projectService: createService(files) }));
     const openFrom = async path => {
         host.session = { document: createDocument(path, files), viewColumn: 1 };
         await controller.open({});
@@ -533,6 +533,7 @@ test("cada proyecto tiene su número, y el mismo desde cualquiera de sus archivo
 
     assert.equal(posted[0].project, 1);
     assert.equal(await openFrom("/p/lib/orden.clrs"), 1);
+    assert.equal(panels[0].title, "Especificación de requisitos - orden.clrs", "Sigue al archivo aunque el contenido sea el mismo.");
     assert.equal(await openFrom("/q/otro.clrs"), 2, "Aunque tenga el mismo título.");
     assert.equal(posted.length, 2);
 });

@@ -8,7 +8,6 @@ import { NodeSourceResolver } from "../src/infrastructure/sources/NodeSourceReso
 import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocumentProjection.js";
 import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
 import { planIncludeAddition, planIncludeRemoval } from "../src/diagram/editing/DiagramIncludeEdits.js";
-import { createDefaultDiagram } from "../src/diagram/model/DefaultDiagram.js";
 import { createVisualizationMessage } from "../src/api/shared/webview.js";
 import { DiagramDocumentSession, VSCodeDiagramHost } from "../extension/adapters/VSCodeDiagramHost.js";
 import { WebviewBridge } from "../frontend/src/extension/Bridge.js";
@@ -543,7 +542,7 @@ test("la vista acepta un documento con una versión menor solo tras un enlace nu
 
 test("el almacén actualiza los errores sin rehacer el dibujo y no arrastra el del archivo anterior", () => {
     const services = createServices({ "C:/p/lib/util.clrs": LIB });
-    const store = new DiagramModelStore({ defaultDiagramFactory: createDefaultDiagram });
+    const store = new DiagramModelStore();
     const { model } = modelMessage(services, createSession("C:/p/main.clrs", MAIN));
     const withErrors = { ...model, projection: { ...model.projection, semanticDiagnostics: [{ code: "X", message: "x" }] } };
     const drawn = store.acceptProjection(model).model;

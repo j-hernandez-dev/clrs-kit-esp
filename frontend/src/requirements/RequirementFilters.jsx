@@ -7,7 +7,7 @@ const PANEL_ID = "requirement-filters";
 
 /**
  * Los filtros, plegados al abrir la ventana. Plegados también dicen cuántos hay
- * y cuántos requisitos quedan.
+ * y cuántos requisitos quedan. La búsqueda es aparte y «Limpiar» no la toca.
  */
 export default function RequirementFilters({ requirements, shownCount, filters, onChange }) {
     const [isOpen, setOpen] = useState(false);
@@ -32,7 +32,7 @@ export default function RequirementFilters({ requirements, shownCount, filters, 
                         type="button"
                         className="filters-clear"
                         title="Quitar todos los filtros"
-                        onClick={() => onChange(NO_FILTERS)}
+                        onClick={() => onChange({ ...NO_FILTERS, text: filters.text })}
                     >
                         Limpiar
                     </button>
@@ -40,16 +40,6 @@ export default function RequirementFilters({ requirements, shownCount, filters, 
             </div>
 
             <div id={PANEL_ID} className="filters-panel" hidden={!isOpen}>
-                <input
-                    type="search"
-                    className="filters-search"
-                    value={filters.text}
-                    placeholder="Buscar requisito…"
-                    aria-label="Buscar en el identificador, el nombre y la descripción"
-                    title="Busca en el identificador, el nombre y la descripción"
-                    onChange={event => onChange({ ...filters, text: event.target.value })}
-                />
-
                 {isOpen && listFilterGroups(requirements, filters).map(({ name, title, options }) => (
                     <fieldset key={name}>
                         <legend>{title}</legend>

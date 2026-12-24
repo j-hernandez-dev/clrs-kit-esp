@@ -1,4 +1,5 @@
-import { foldText, REQUIREMENT_LABELS } from "./RequirementLabels.js";
+import { foldText, matchesSearch } from "../text/TextSearch.js";
+import { REQUIREMENT_LABELS } from "./RequirementLabels.js";
 
 /**
  * Filtros de la especificación. Los aplican la ventana y las exportaciones, así
@@ -56,9 +57,9 @@ export const NO_FILTERS = Object.freeze({
     text: "", type: [], coverage: [], state: [], priority: [], file: []
 });
 
-/** Cuántos criterios están en uso. @param {RequirementFilters} filters */
+/** Cuántos criterios están en uso, sin contar la búsqueda. @param {RequirementFilters} filters */
 export function countFilters(filters) {
-    return describeCriteria(filters).length;
+    return CRITERIA.filter(({ name }) => filters[name].length > 0).length;
 }
 
 /** Marca o desmarca un valor. @param {RequirementFilters} filters @returns {RequirementFilters} */
@@ -116,12 +117,11 @@ export function listFilterGroups(requirements, filters) {
  * @returns {Specification & { filtering?: Filtering }}
  */
 export function filterSpecification(specification, filters) {
-    const words = foldText(filters.text).split(/\s+/u).filter(Boolean);
     const criteria = CRITERIA.filter(({ name }) => filters[name].length > 0);
     const requirements = specification.requirements.filter(requirement =>
         criteria.every(({ name, valuesOf }) => valuesOf(requirement)
             .some(value => filters[name].some(chosen => isSame(chosen, value)))) &&
-        hasWords(requirement, words));
+        matchesSearch(searchableText(requirement), filters.text));
 
     return requirements.length === specification.requirements.length ? specification : {
         ...specification,
@@ -160,15 +160,9 @@ function describeCriteria(filters) {
     ];
 }
 
-/** Busca todas las palabras, en cualquier orden, en el identificador, el nombre y la descripción. */
-function hasWords({ id, name, description }, words) {
-    if (words.length === 0) {
-        return true;
-    }
-
-    const text = foldText([id, name, ...textsOf(description)].filter(Boolean).join(" "));
-
-    return words.every(word => text.includes(word));
+/** Se busca en el identificador, el nombre y la descripción. @param {Requirement} requirement */
+function searchableText({ id, name, description }) {
+    return [id, name, ...textsOf(description)].filter(Boolean).join(" ");
 }
 
 /** Un criterio con los valores que se escribieron en una etiqueta. */

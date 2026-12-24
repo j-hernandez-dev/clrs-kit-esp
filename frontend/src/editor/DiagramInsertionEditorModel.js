@@ -16,55 +16,55 @@ export const DIAGRAM_INSERTION_FIGURES =
             DIAGRAM_EDITABLE_FIGURES.ASSIGNMENT,
             "Proceso",
             "Asignación",
-            "▭"
+            "figure-assignment"
         ),
         choice(
             DIAGRAM_EDITABLE_FIGURES.READ,
             "Entrada",
             "Leer datos",
-            "▱"
+            "figure-read"
         ),
         choice(
             DIAGRAM_EDITABLE_FIGURES.WRITE,
             "Salida",
             "Escribir datos",
-            "▱"
+            "figure-write"
         ),
         choice(
             DIAGRAM_EDITABLE_FIGURES.IF,
             "Decisión",
             "Condición si",
-            "◇"
+            "figure-decision"
         ),
         choice(
             DIAGRAM_EDITABLE_FIGURES.WHILE,
             "Bucle",
             "Mientras",
-            "↻"
+            "figure-while"
         ),
         choice(
             DIAGRAM_EDITABLE_FIGURES.FOR_TO,
             "Preparación",
             "Para ascendente",
-            "⇡"
+            "figure-for-up"
         ),
         choice(
             DIAGRAM_EDITABLE_FIGURES.FOR_DOWNTO,
             "Preparación",
             "Para descendente",
-            "⇣"
+            "figure-for-down"
         ),
         choice(
             DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL,
             "Subproceso",
             "Llamada",
-            "▣"
+            "figure-call"
         ),
         choice(
             DIAGRAM_EDITABLE_FIGURES.RETURN,
             "Terminal",
             "Retorno",
-            "◉"
+            "figure-return"
         )
     ]);
 
@@ -309,13 +309,13 @@ function choice(
     figure,
     category,
     label,
-    symbol
+    icon
 ) {
     return {
         figure,
         category,
         label,
-        symbol
+        icon
     };
 }
 

@@ -1,5 +1,4 @@
 import {
-    requireFunction,
     requirePort
 } from "../../../src/api/shared/application.js";
 import { restoreDiagramModel } from "../../../src/api/shared/visualization.js";
@@ -25,15 +24,10 @@ export class DiagramModelStore {
                 "generateDiagramUseCase",
                 ["execute"]
             );
-        this.defaultDiagramFactory =
-            requireFunction(
-                options
-                    .defaultDiagramFactory,
-                "defaultDiagramFactory"
-            );
         this.listeners = new Set();
-        this.lastValidModel =
-            this.defaultDiagramFactory();
+        // Sin él no hay nada que enseñar, ni al esperar al Host ni con un error:
+        // un programa vacío parecería el suyo.
+        this.lastValidModel = null;
         this.nextBindingId = null;
         this.state = this.createState({
             status:
@@ -44,8 +38,6 @@ export class DiagramModelStore {
             semanticDiagnostics: [],
             sourceCode: "",
             sourceOrigin: null,
-            // Hasta que responda el Host no hay nada que enseñar: un programa
-            // vacío parecería el suyo.
             model: null,
             ast: null,
             errors: []
@@ -87,7 +79,7 @@ export class DiagramModelStore {
      */
     startDocument(bindingId = null) {
         this.nextBindingId = bindingId;
-        this.lastValidModel = this.defaultDiagramFactory();
+        this.lastValidModel = null;
         this.updateState({ ...this.state, fromHost: false, status: DiagramModelStatus.LOADING, version: null, drift: null,
             errors: [], semanticDiagnostics: [] });
         return this.state;

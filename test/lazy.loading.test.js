@@ -21,11 +21,10 @@ test("las bibliotecas visuales permanecen fuera de la entrada común", async () 
         )
     ]);
 
-    assert.match(main, /const DiagramApp = lazy/u);
-    assert.match(
-        main,
-        /const ComplexityReportApp = lazy/u
-    );
+    for (const view of ["DiagramRoot", "ComplexityReportApp", "RequirementsApp"]) {
+        assert.match(main, new RegExp(`lazy\\(\\(\\) => import\\("[^"]*${view}\\.jsx"\\)\\)`, "u"));
+        assert.doesNotMatch(main, new RegExp(`import ${view}`, "u"));
+    }
     assert.doesNotMatch(main, /broker/iu);
     assert.doesNotMatch(
         formula,

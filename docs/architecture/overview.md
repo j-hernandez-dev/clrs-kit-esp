@@ -58,6 +58,7 @@ clrs-kit-esp-gpt/
 │   ├── requirements/
 │   ├── runtime/
 │   ├── semantic/
+│   ├── text/
 │   ├── testing/
 │   └── standard-library/
 ├── test/                   # Pruebas unitarias, corpus y Extension Host
@@ -81,6 +82,7 @@ clrs-kit-esp-gpt/
 | `language/` | Frontend compartido, enlace de los archivos de un programa, sesión documental, diagnósticos e inteligencia. |
 | `lexer/` | Tokens Chevrotain e inserción de indentación. |
 | `parser/` | Gramática Chevrotain dividida por construcciones. |
+| `text/` | Comparación y búsqueda de textos sin mayúsculas ni acentos. |
 | `requirements/` | [Requisitos escritos en comentarios](../language/requirements.md): lector, proyecto y enlaces con el código. |
 | `runtime/` | Captura y reproducción de trazas de ejecución. |
 | `semantic/` | Ámbitos, símbolos, bindings, referencias y navegación. |

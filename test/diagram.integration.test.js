@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { build } from "../src/diagram/model/DiagramVisitor.js";
-import { createDefaultDiagram } from "../src/diagram/model/DefaultDiagram.js";
 import { findDiagramNodeAtLocation, getDiagramNodes } from "../src/diagram/model/DiagramLocations.js";
 import { getDiagramEdges } from "../src/diagram/model/DiagramEditableIdentity.js";
 import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocumentProjection.js";
@@ -329,7 +328,7 @@ test("la revisión de un dibujo se actualiza sin otro trabajo y la exportación 
 });
 
 test("al pasar a otro archivo el dibujo conserva su enlace hasta que llega el nuevo", () => {
-    const store = new DiagramModelStore({ defaultDiagramFactory: createDefaultDiagram });
+    const store = new DiagramModelStore();
     const projection = new DiagramDocumentProjection(createServices({}));
     const accept = (text, documentVersion) => store.acceptProjection({
         projection: projection.read(createSession(`C:/p/${documentVersion}.clrs`, text)).presentation, sourceOrigin: null, documentVersion, wholeDocument: true
@@ -343,7 +342,10 @@ test("al pasar a otro archivo el dibujo conserva su enlace hasta que llega el nu
     assert.deepEqual([waiting.bindingId, waiting.model === first.model, waiting.status], [1, true, "loading"], "Ni se redibuja ni se puede editar");
     const second = accept("si (\n", 1);
     assert.equal(second.bindingId, 2);
-    assert.notEqual(second.model, first.model, "Un error no muestra el dibujo del archivo anterior");
+    assert.deepEqual([second.model, second.status], [null, "error"], "Un error no muestra el dibujo del archivo anterior ni uno vacío");
+    assert.equal(second.errors[0].location.startLine, 1, "Lo que se explica en su lugar");
+    // Con el cursor en una línea y sin diagrama no hay ninguna figura que señalar.
+    assert.equal(findDiagramNodeAtLocation(second.model, second.errors[0].location), null);
     store.startDocument(3);
     assert.equal(store.rejectProjection({ documentVersion: 1, error: "Demasiado grande" }).bindingId, 3);
 });

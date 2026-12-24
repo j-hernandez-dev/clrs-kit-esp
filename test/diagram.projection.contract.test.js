@@ -6,7 +6,6 @@ import { parseSource, tryParseSource } from "../src/language/LanguageFrontend.js
 import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocumentProjection.js";
 import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
 import { DiagramModelProjector } from "../src/diagram/model/DiagramModelProjector.js";
-import { createDefaultDiagram } from "../src/diagram/model/DefaultDiagram.js";
 import { getDiagramNodes } from "../src/diagram/model/DiagramLocations.js";
 import { getDiagramEdges } from "../src/diagram/model/DiagramEditableIdentity.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
@@ -50,7 +49,7 @@ test("una revisión completa reutiliza el AST documental y sólo analiza el text
     assert.equal(service.read(document), capture);
     assert.equal(capture.presentation.status, "ready");
 
-    const store = new DiagramModelStore({ defaultDiagramFactory: createDefaultDiagram });
+    const store = new DiagramModelStore();
     const packet = hostMessage(capture);
     assert.equal(Object.hasOwn(packet.payload, "source"), false);
     assert.equal(Object.hasOwn(packet.payload, "ast"), false);
@@ -100,7 +99,7 @@ test("el modelo conserva un AST utilizable con un error semántico y el visor re
     const first = service.read(doc);
     assert.equal(first.presentation.status, "ready");
     assert.ok(first.presentation.semanticDiagnostics.some(diagnostic => diagnostic.phase === "semantic"));
-    const store = new DiagramModelStore({ defaultDiagramFactory: createDefaultDiagram });
+    const store = new DiagramModelStore();
     const initial = store.acceptProjection(decode(hostMessage(first)));
     doc.document.version += 1;
     doc.document.getText = () => "si";
@@ -115,7 +114,7 @@ test("el modelo conserva un AST utilizable con un error semántico y el visor re
 test("la revisión vacía admite insertar desde Inicio a Fin con una identidad restaurada", () => {
     const capture = new DiagramDocumentProjection().read(documentSession(""));
     assert.equal(capture.presentation.status, "idle");
-    const store = new DiagramModelStore({ defaultDiagramFactory: createDefaultDiagram });
+    const store = new DiagramModelStore();
     const state = store.acceptProjection(decode(hostMessage(capture)));
     const edge = getDiagramEdges(state.model)[0];
     const intent = createDiagramInsertionIntent(createDiagramInsertionDraft(edge));

@@ -16,12 +16,12 @@ export const DEFAULT_EXTENSION_CONFIGURATION =
         complexityReportViewType:
             "clrsComplexityReport",
         complexityReportTitlePrefix:
-            "Informe de complejidad",
+            "Análisis de complejidad",
         complexityReportUpdateDelay: 180,
         requirementsViewType:
             "clrsRequirements",
         requirementsTitlePrefix:
-            "Requisitos",
+            "Especificación de requisitos",
         requirementsUpdateDelay: 300,
         debugType: "clrs",
         debugName:

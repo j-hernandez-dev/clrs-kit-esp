@@ -401,9 +401,14 @@ async function exercise(panel, shard) {
         await state("panel.countDrawings()");
         await driver.click(await state("panel.middle([...panel.document.querySelectorAll('.diagram-include-open')][1])"));
         await until(() => host.controller.document.fileName === "roto.clrs", "No se abrió.");
+        // Sin un dibujo propio, la pantalla de error ocupa su lugar hasta que se muestra otro archivo.
+        await until(() => state("Boolean(panel.document.querySelector('.view-error'))"), "Sin la pantalla de error.");
+        assert.match(await state("panel.text('.view-error')"), /^No se pudo abrir el diagrama de flujo.+Línea 1, columna/u);
+        assert.deepEqual([await notice(), await state("panel.document.querySelectorAll('.diagram-canvas .node').length")], [null, 0]);
+        host.controller.showDocument(session);
         await quiet(500);
-        assert.equal((await notice()).role, "alert");
-        assert.equal(await state("panel.labels().join(' | ')"), "Fin | Inicio");
+        assert.equal(await state("Boolean(panel.document.querySelector('.view-state'))"), false);
+        assert.match(await state("panel.labels().join(' | ')"), /Inicio/u);
         return statuses;
     }, { draws: 1 });
     await check("quitar, agregar y deshacer una inclusión", async () => {

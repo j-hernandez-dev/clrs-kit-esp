@@ -1,3 +1,5 @@
+import { foldText } from "../text/TextSearch.js";
+
 /**
  * Etiquetas de los comentarios de requisitos. Es la única lista: la usan el
  * lector, los avisos y la ayuda del editor. Se escriben en minúsculas y sin
@@ -145,11 +147,6 @@ export function suggestLabel(name, candidates = REQUIREMENT_LABELS.keys()) {
 
 function label(name, title, role, form, help, { repeatable = false, values = [] } = {}) {
     return [name, Object.freeze({ title, role, form, help, repeatable, values: Object.freeze(values) })];
-}
-
-/** Un texto para comparar: sin mayúsculas ni acentos. @param {string} text */
-export function foldText(text) {
-    return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
 function editDistance(left, right) {

@@ -6,9 +6,6 @@ import {
     requirePort
 } from "../../../src/api/shared/application.js";
 import {
-    createDefaultDiagram
-} from "../../../src/api/shared/visualization.js";
-import {
     createWebviewConfiguration
 } from "../config/WebviewConfiguration.js";
 import {
@@ -28,9 +25,6 @@ export function createWebviewApplication(
         createWebviewConfiguration(
             options.config
         );
-    const defaultDiagramFactory =
-        options.defaultDiagramFactory ??
-        createDefaultDiagram;
     // El parser local se inyecta sólo al usar el visor fuera del Extension Host.
     const diagramService = options.diagramService ?? null;
     const generateDiagramUseCase =
@@ -41,8 +35,7 @@ export function createWebviewApplication(
     const store =
         options.store ??
         new DiagramModelStore({
-            generateDiagramUseCase,
-            defaultDiagramFactory
+            generateDiagramUseCase
         });
     // El visor de producción inyecta el motor. El modelo también se usa sin DOM.
     const rendering = options.renderer ? createDiagramRenderSession(options.renderer) : null;

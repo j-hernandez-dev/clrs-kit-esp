@@ -81,14 +81,15 @@ export class VSCodeRequirementsHost {
         });
     }
 
-    createPanel(context) {
+    createPanel(context, title) {
         return createVSCodeWebviewPanel(this.vscode, this.loadWebviewHtml, {
-            context, viewType: this.viewType, title: this.titlePrefix, mode: WebviewMode.REQUIREMENTS
+            context, viewType: this.viewType, title, mode: WebviewMode.REQUIREMENTS
         });
     }
 
-    titleOf(projectTitle) {
-        return `${this.titlePrefix} - ${projectTitle}`;
+    /** El archivo desde el que se busca el proyecto, como en las demás vistas. */
+    titleOf(documentName) {
+        return `${this.titlePrefix} - ${documentName}`;
     }
 
     schedule(callback, milliseconds) {

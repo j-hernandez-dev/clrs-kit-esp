@@ -1,7 +1,7 @@
 // Instrumentación exclusiva de la página de ensayo. No forma parte del Webview publicado.
 import "../../frontend/src/controls.css";
 import "../../frontend/src/style.css";
-import { getDiagramNodes, getDiagramEdges, createDefaultDiagram } from "../../src/api/shared/visualization.js";
+import { getDiagramNodes, getDiagramEdges } from "../../src/api/shared/visualization.js";
 import { decodeVisualizationMessage } from "../../src/api/shared/webview.js";
 import { DiagramModelStore } from "../../frontend/src/state/DiagramModelStore.js";
 import { getTheme } from "../../frontend/src/themes/ThemeManager.js";
@@ -47,7 +47,7 @@ async function run({ packet, linear, direction, connectionStyle }) {
     requireSample(!release, "Muestra anterior sin liberar");
     const times = {};
     const start = now();
-    const store = new DiagramModelStore({ defaultDiagramFactory: createDefaultDiagram });
+    const store = new DiagramModelStore();
     const message = decodeVisualizationMessage("diagram", "host_to_webview", packet);
     const { model } = store.acceptProjection(message);
     const decoded = now();

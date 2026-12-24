@@ -16,8 +16,10 @@ import {
 } from "./ComplexityReportBridge.js";
 import "../document-view.css";
 import "./report.css";
-import Select from "../controls/Select.jsx";
+import { matchesSearch } from "../../../src/api/shared/text.js";
+import DocumentSidebar from "../controls/DocumentSidebar.jsx";
 import SidebarToggle from "../controls/SidebarToggle.jsx";
+import { ErrorState, LoadingState } from "../controls/ViewState.jsx";
 import Icon from "../icons/Icon.jsx";
 
 const SIDEBAR_ID = "functions-sidebar";
@@ -33,6 +35,7 @@ export default function ComplexityReportApp() {
         useState(null);
     const [isSidebarOpen, setSidebarOpen] =
         useState(true);
+    const [search, setSearch] = useState("");
     const selected = useMemo(
         () =>
             report?.functions.find(
@@ -141,29 +144,17 @@ export default function ComplexityReportApp() {
                 .navigate(location);
         }
     };
-    if (!report && !error) {
-        return (
-            <main className="report-state">
-                <span className="report-spinner" />
-                <p>
-                    Analizando la versión actual…
-                </p>
-            </main>
-        );
-    }
 
     if (error) {
-        return (
-            <main className="report-state error">
-                <span className="state-icon">
-                    !
-                </span>
-                <h1>
-                    El informe no está disponible
-                </h1>
-                <p>{error.message}</p>
-            </main>
-        );
+        return <ErrorState view="complexity-report" messages={[error]} />;
+    }
+
+    if (!report) {
+        return <LoadingState view="complexity-report" />;
+    }
+
+    if (report.functions.length === 0) {
+        return <NoFunctions fileName={report.document.fileName} />;
     }
 
     return (
@@ -172,91 +163,35 @@ export default function ComplexityReportApp() {
                 ? "report-app"
                 : "report-app sidebar-closed"}
         >
-            <aside
+            <DocumentSidebar
                 id={SIDEBAR_ID}
-                className="report-sidebar"
-                hidden={!isSidebarOpen}
-            >
-                <div className="report-brand">
-                    <span className="brand-mark">
-                        O
-                    </span>
-                    <div>
-                        <strong>
-                            Complejidad
-                        </strong>
+                isOpen={isSidebarOpen}
+                mark="O"
+                title="Análisis"
+                subtitle="Complejidad algorítmica"
+                listName="Funciones"
+                search={{
+                    value: search,
+                    placeholder: "Buscar función…",
+                    title: "Buscar en el nombre, los parámetros y el archivo",
+                    onChange: setSearch
+                }}
+                items={report.functions
+                    .filter(({ signature, file }) => matchesSearch(`${signature} ${file ?? ""}`, search))
+                    .map(describeFunction)}
+                currentKey={selected.id}
+                onSelect={handleSelect}
+                footer={(
+                    <div className="document-version">
+                        <span title={report.document.fileName}>
+                            {report.document.fileName}
+                        </span>
                         <small>
-                            Análisis algorítmico
+                            Versión {report.document.version ?? "—"}
                         </small>
                     </div>
-                </div>
-
-                <label htmlFor="function-selector">
-                    Función
-                </label>
-                <Select
-                    id="function-selector"
-                    value={selected?.id ?? ""}
-                    title={selected?.signature}
-                    options={report.functions.map(item => ({
-                        value: item.id,
-                        label: item.file
-                            ? `${item.signature} — ${item.file}`
-                            : item.signature
-                    }))}
-                    onChange={handleSelect}
-                />
-
-                <nav className="report-list">
-                    {report.functions.map(item => (
-                        <button
-                            type="button"
-                            key={item.id}
-                            title={item.file
-                                ? `${item.signature} — ${item.file}`
-                                : item.signature}
-                            className={
-                                item.id === selected?.id
-                                    ? "report-item selected"
-                                    : "report-item"
-                            }
-                            aria-current={
-                                item.id === selected?.id
-                                    ? "true"
-                                    : undefined
-                            }
-                            onClick={() =>
-                                handleSelect(item.id)
-                            }
-                        >
-                            <span className="report-item-name">
-                                {item.name}
-                            </span>
-                            <span className="report-item-detail">
-                                <i className={item.status}>
-                                    {statusLabel(
-                                        item.status
-                                    )}
-                                </i>
-                                {item.file && (
-                                    <small className="report-item-file">
-                                        {item.file}
-                                    </small>
-                                )}
-                            </span>
-                        </button>
-                    ))}
-                </nav>
-
-                <div className="document-version">
-                    <span title={report.document.fileName}>
-                        {report.document.fileName}
-                    </span>
-                    <small>
-                        Versión {report.document.version ?? "—"}
-                    </small>
-                </div>
-            </aside>
+                )}
+            />
 
             <section className="report-workspace">
                 <SidebarToggle
@@ -268,110 +203,150 @@ export default function ComplexityReportApp() {
                     }
                 />
 
-                {selected && (
-                    <article
-                        className="report-document"
-                    >
-                        <header className="function-header">
-                            <div>
-                                <span className="eyebrow">
-                                    Análisis de función
-                                </span>
-                                <h1>
-                                    {breakable(selected.signature)}
-                                </h1>
-                                {selected.file && (
-                                    <p className="function-file">
-                                        Declarada en {selected.file}
-                                    </p>
-                                )}
-                                <p>
-                                    Comparación separada del mejor y peor caso para la versión {report.document.version ?? "actual"} del documento.
+                <article
+                    className="report-document"
+                >
+                    <header className="function-header">
+                        <div>
+                            <span className="eyebrow">
+                                Análisis de función
+                            </span>
+                            <h1>
+                                {breakable(selected.signature)}
+                            </h1>
+                            {selected.file && (
+                                <p className="function-file">
+                                    Declarada en {selected.file}
                                 </p>
+                            )}
+                            <p>
+                                Comparación separada del mejor y peor caso para la versión {report.document.version ?? "actual"} del documento.
+                            </p>
+                        </div>
+                        <div className="function-actions">
+                            <StatusBadge
+                                status={
+                                    selected.status
+                                }
+                            />
+                            <div className="function-buttons">
+                                <button
+                                    type="button"
+                                    className="ui-button ui-button-secondary"
+                                    title="Exportar el informe de esta función como PDF"
+                                    disabled={pdfRequest != null}
+                                    onClick={() =>
+                                        complexityReportBridge
+                                            .requestPdf(selected.id)
+                                    }
+                                >
+                                    PDF
+                                </button>
+                                <button
+                                    type="button"
+                                    className="ui-button ui-button-primary"
+                                    title="Ir al código fuente"
+                                    onClick={() =>
+                                        handleNavigate(
+                                            selected.location
+                                        )
+                                    }
+                                >
+                                    Ir
+                                </button>
                             </div>
-                            <div className="function-actions">
-                                <StatusBadge
-                                    status={
-                                        selected.status
+                        </div>
+                    </header>
+
+                    <ReportFormulaRenderer.Provider value={renderFormula}>
+                        <div className="scenario-grid">
+                            <ScenarioSection
+                                scenario={selected.best}
+                                onNavigate={handleNavigate}
+                            />
+                            <ScenarioSection
+                                scenario={selected.worst}
+                                onNavigate={handleNavigate}
+                            />
+                        </div>
+                    </ReportFormulaRenderer.Provider>
+
+                    {(selected.assumptions.length > 0 ||
+                        selected.evidence.length > 0) && (
+                        <details className="report-section context-section">
+                            <summary>
+                                <Icon name="chevron-right" />
+                                <span>
+                                    Supuestos y evidencia
+                                </span>
+                                <small>
+                                    Contexto del análisis
+                                </small>
+                            </summary>
+                            <div className="context-columns">
+                                <ContextList
+                                    title="Supuestos"
+                                    values={
+                                        selected.assumptions
                                     }
                                 />
-                                <div className="function-buttons">
-                                    <button
-                                        type="button"
-                                        className="ui-button ui-button-secondary"
-                                        title="Exportar el informe de esta función como PDF"
-                                        disabled={pdfRequest != null}
-                                        onClick={() =>
-                                            complexityReportBridge
-                                                .requestPdf(selected.id)
-                                        }
-                                    >
-                                        PDF
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="ui-button ui-button-primary"
-                                        title="Ir al código fuente"
-                                        onClick={() =>
-                                            handleNavigate(
-                                                selected.location
-                                            )
-                                        }
-                                    >
-                                        Ir
-                                    </button>
-                                </div>
-                            </div>
-                        </header>
-
-                        <ReportFormulaRenderer.Provider value={renderFormula}>
-                            <div className="scenario-grid">
-                                <ScenarioSection
-                                    scenario={selected.best}
-                                    onNavigate={handleNavigate}
-                                />
-                                <ScenarioSection
-                                    scenario={selected.worst}
-                                    onNavigate={handleNavigate}
+                                <ContextList
+                                    title="Evidencia"
+                                    values={
+                                        selected.evidence
+                                    }
                                 />
                             </div>
-                        </ReportFormulaRenderer.Provider>
+                        </details>
+                    )}
 
-                        {(selected.assumptions.length > 0 ||
-                            selected.evidence.length > 0) && (
-                            <details className="report-section context-section">
-                                <summary>
-                                    <Icon name="chevron-right" />
-                                    <span>
-                                        Supuestos y evidencia
-                                    </span>
-                                    <small>
-                                        Contexto del análisis
-                                    </small>
-                                </summary>
-                                <div className="context-columns">
-                                    <ContextList
-                                        title="Supuestos"
-                                        values={
-                                            selected.assumptions
-                                        }
-                                    />
-                                    <ContextList
-                                        title="Evidencia"
-                                        values={
-                                            selected.evidence
-                                        }
-                                    />
-                                </div>
-                            </details>
-                        )}
+                    <CallGraph
+                        graph={selected.callGraph}
+                        onNavigate={handleNavigate}
+                    />
+                </article>
+            </section>
+        </main>
+    );
+}
 
-                        <CallGraph
-                            graph={selected.callGraph}
-                            onNavigate={handleNavigate}
-                        />
-                    </article>
-                )}
+/** Una función en la lista del panel lateral. */
+function describeFunction({ id, name, signature, status, file }) {
+    return {
+        key: id,
+        name,
+        title: file ? `${signature} — ${file}` : signature,
+        detail: (
+            <span className="report-item-detail">
+                <i className={status}>{statusLabel(status)}</i>
+                {file && <small className="report-item-file">{file}</small>}
+            </span>
+        )
+    };
+}
+
+/** Un programa correcto en el que todavía no hay nada que analizar. */
+function NoFunctions({ fileName }) {
+    return (
+        <main className="report-app without-sidebar">
+            <section className="report-workspace">
+                <article className="report-document narrow">
+                    <header className="document-header">
+                        <div>
+                            <span className="eyebrow">Análisis de complejidad</span>
+                            <h1>{fileName}</h1>
+                            <p>0 funciones</p>
+                        </div>
+                    </header>
+                    <section className="document-notice">
+                        <h2>No hay funciones para analizar</h2>
+                        <p>
+                            El análisis se hace por función. Declara una, por ejemplo «Principal()», y escribe sus
+                            instrucciones debajo, con sangría: aparecerá aquí al escribirla.
+                        </p>
+                        <p>También se analizan las funciones de los archivos que incluya el programa.</p>
+                    </section>
+                </article>
             </section>
         </main>
     );

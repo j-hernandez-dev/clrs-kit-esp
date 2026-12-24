@@ -1,12 +1,16 @@
-/** El programa es válido, pero su dibujo falló: no dejar un lienzo vacío sin explicación. */
+import { ErrorState } from "../controls/ViewState.jsx";
+
+const MESSAGES = Object.freeze([{
+    message: "El código es válido: falló el dibujo. Inténtalo de nuevo o elige una sola función en «Flujo visible»."
+}]);
+
+/** El programa es válido, pero su dibujo falló. Ocupa el lienzo y deja las barras a la vista. */
 export default function DiagramDrawingFailure({ onRetry }) {
     return (
-        <div className="diagram-drawing-failure" role="alert">
-            <strong>No se pudo dibujar el diagrama</strong>
-            <p>El código es válido: falló el dibujo. Inténtalo de nuevo o elige una sola función en «Flujo visible».</p>
+        <ErrorState view="diagram" title="No se pudo dibujar el diagrama" messages={MESSAGES}>
             <button type="button" className="ui-button ui-button-secondary" onClick={onRetry}>
                 Reintentar
             </button>
-        </div>
+        </ErrorState>
     );
 }

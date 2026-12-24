@@ -12,7 +12,22 @@
 
 Las aplicaciones se cargan de forma diferida. Vite produce un único `frontend/dist/index.html` y un chunk separado para cada una. KaTeX y su CSS se importan mediante `useKaTeXHtml` cuando una fórmula necesita renderizado.
 
-Las vistas comparten [`controls.css`](../../frontend/src/controls.css): las variables `--ui-*` (medidas, tipografía y colores tomados del tema activo de VS Code) y los controles `ui-select` y `ui-button`, con el estilo de su editor de configuración. Las listas se crean con [`Select`](../../frontend/src/controls/Select.jsx), que corta con puntos suspensivos la opción elegida cuando no cabe. Las variables `--ui-code-font`, `--ui-code-font-size` y `--ui-code-font-weight` contienen la fuente del código del usuario; las usan las figuras del diagrama y sus campos de edición. Una vista nueva debe partir de ahí y no fijar colores propios. El informe y la especificación comparten además [`document-view.css`](../../frontend/src/document-view.css): lateral con lista, documento con scroll, enlaces y estados de carga y error. [`SidebarToggle`](../../frontend/src/controls/SidebarToggle.jsx) es la barra con el botón que oculta el lateral. El título, la lista desplegable y los elementos del lateral ocupan el mismo ancho; la barra de desplazamiento va en su margen. Los iconos salen del [banco de iconos](../development/change-guides.md#añadir-o-usar-un-icono).
+Las vistas comparten [`controls.css`](../../frontend/src/controls.css): las variables `--ui-*` (medidas, tipografía y colores tomados del tema activo de VS Code) y los controles `ui-select` y `ui-button`, con el estilo de su editor de configuración. Las listas se crean con [`Select`](../../frontend/src/controls/Select.jsx), que corta con puntos suspensivos la opción elegida cuando no cabe. Las variables `--ui-code-font`, `--ui-code-font-size` y `--ui-code-font-weight` contienen la fuente del código del usuario; las usan las figuras del diagrama y sus campos de edición. Una vista nueva debe partir de ahí y no fijar colores propios. El informe y la especificación comparten además [`document-view.css`](../../frontend/src/document-view.css): lateral, documento con scroll, avisos y enlaces. [`DocumentSidebar`](../../frontend/src/controls/DocumentSidebar.jsx) es ese lateral, con el nombre de la vista, un buscador y la lista de lo que contiene; busca con `matchesSearch`, de `src/api/shared/text.js`, sin distinguir mayúsculas ni acentos. [`SidebarToggle`](../../frontend/src/controls/SidebarToggle.jsx) es la barra con el botón que oculta el lateral. El título, el buscador y los elementos del lateral ocupan el mismo ancho; la barra de desplazamiento va en su margen. Los iconos salen del [banco de iconos](../development/change-guides.md#añadir-o-usar-un-icono).
+
+### Pantallas de carga y de error
+
+Son iguales en las tres vistas y sólo cambian el icono de la carga y los textos. Están en [`ViewState.jsx`](../../frontend/src/controls/ViewState.jsx):
+
+| Pantalla | Cuándo aparece |
+|---|---|
+| `LoadingState` | Mientras se descarga la vista y hasta que tiene algo que mostrar; en el diagrama, hasta su primer dibujo. El progreso es como el del editor de VS Code. Una carga de menos de 200 ms no la enseña. |
+| `ErrorState` | No hay nada que mostrar: el programa tiene un error de sintaxis, el archivo no se puede leer o la vista falla. Explica el motivo y, si está en el código, la línea. |
+
+- El informe la muestra con cualquier error de sintaxis. El diagrama conserva el último dibujo válido con su aviso, y sólo la muestra si nunca hubo uno. La ruta de archivos y las inclusiones quedan a la vista, para volver o corregir una inclusión.
+- Si falla el dibujo de un programa correcto, ocupa sólo el lienzo y ofrece reintentar.
+- [`ViewBoundary`](../../frontend/src/controls/ViewBoundary.jsx) la muestra también si la vista no se descarga o tiene un fallo interno, en lugar de una pestaña en blanco.
+
+Un programa correcto sin funciones o sin requisitos no es un error: el documento lleva un aviso que dice cómo empezar.
 
 El [adaptador común](../../extension/adapters/VSCodeWebviewPanel.js) crea un canal aislado por panel. `loadWebviewHtml`:
 

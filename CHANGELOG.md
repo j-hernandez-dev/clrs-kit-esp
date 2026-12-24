@@ -78,7 +78,7 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - **Generar código JavaScript** produces a single JavaScript file for the whole program, with no absolute paths in it.
 - The complexity report exports each function as a PDF with the new **PDF** button. The document has a page header with the extension icon and name and the file name, the asymptotic notation and growth chart of each case, the highlighted source of the function, and every section of the report broken down. Its text can be selected and searched. In a restricted workspace, exporting requires trust.
 - The **Ir al código fuente** button of the complexity report is now **Ir**.
-- Fixed long names, titles, badges and formulas spilling out of their panels and controls in the complexity report. The function selector cuts a long signature with an ellipsis, and in a narrow editor group the report uses its whole width.
+- Fixed long names, titles, badges and formulas spilling out of their panels and controls in the complexity report. In a narrow editor group the report uses its whole width.
 - The figures and edit fields of the flow diagram use the font family, size and weight set for the code editor, and each figure is sized for that font. Figures used to be measured with a different font, which left them too wide or too narrow.
 - Fixed exported SVG diagrams drawing a long label on a single line that spilled out of its figure.
 - Fixed formulas in the complexity report that showed names of several words, such as `dato de longitud`, without spaces.
@@ -115,11 +115,17 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - Hovering a label explains it, and hovering an identifier summarizes its requirement. `Ctrl`+click on an identifier opens its declaration, and **Find All References** lists its dependencies and linked code.
 - Completion no longer offers functions and keywords inside comments.
 - Fixed the `Enter` rules of the editor, which VS Code was ignoring. Splitting a `//` comment continues it on the next line, and `Enter` keeps the inner indentation of a ` * ` line.
-- **Mostrar especificación de requisitos**, also a button in the editor, opens every requirement of the project in one window. The panel on the left has a drop-down and a list with each requirement and its file; the document on the right has its description, its tables and the functions that implement or verify it. **Ir** opens the line where the requirement is declared. The window follows your changes as you type, and files you create, move or delete, without losing your place. The panel can be hidden, and the arrow keys move through the list.
-- The list of functions of the complexity report can be hidden with a button, so the report uses the whole width. The button replaces the general status bar; each function keeps its own status. The drop-down has the same width as the list.
+- **Mostrar especificación de requisitos**, also a button in the editor, opens every requirement of the project in one window. The panel on the left has a search box and a list with each requirement and its file; the document on the right has its description, its tables and the functions that implement or verify it. **Ir** opens the line where the requirement is declared. The window follows your changes as you type, and files you create, move or delete, without losing your place. The panel can be hidden, and the arrow keys move through the list.
+- The list of functions of the complexity report can be hidden with a button, so the report uses the whole width. The button replaces the general status bar; each function keeps its own status.
 - The **PDF** button of the requirements window exports the whole specification with the look of the complexity report: the project with its totals, a box for each requirement, numbered sections and tables that repeat their headings on the next page.
-- **Filtros** in the requirements window narrows the requirements by text, type, missing implementation or verification, status, priority and file. It starts folded and with nothing selected. The PDF and Markdown files contain what the window shows; a filtered file states how many requirements it has and which filters were used, and its name ends in `-requisitos-filtrados`.
+- **Filtros** in the requirements window narrows the requirements by type, missing implementation or verification, status, priority and file. It starts folded and with nothing selected. The PDF and Markdown files contain what the window shows; a filtered file states how many requirements it has and which filters were used, and its name ends in `-requisitos-filtrados`.
 - The **MD** button of the requirements window saves the specification as plain Markdown: headings, descriptions and tables, ready to edit, convert or hand to an agent.
+- The complexity report has a search box, **Buscar función**, instead of the drop-down with every function. It finds words of the name, the parameters or the file, in any order and ignoring accents. The list can be used with the arrow keys.
+- The tab of the complexity report is now titled **Análisis de complejidad**, followed by the name of its file.
+- A program without functions shows a notice in the complexity report that explains how to start, instead of an empty page.
+- The flow diagram, the complexity report and the requirements window share the same loading and error screens. The error screen says what happened and on which line. A program that already had an error when its flow diagram was opened used to appear as an empty program.
+- A view that cannot be loaded, or that fails, now says so instead of staying blank.
+- The menu to insert a figure in the flow diagram has new icons. Each one has the shape that the figure has in the diagram.
 
 ## [2.2.0] - 2026-12-19
 

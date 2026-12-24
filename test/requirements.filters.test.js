@@ -116,7 +116,7 @@ test("un valor se marca y se desmarca sin cambiar los demás", () => {
     const two = toggleFilter(one, "priority", "Baja");
 
     assert.deepEqual([one.priority, two.priority, toggleFilter(two, "priority", "alta").priority], [["Alta"], ["Alta", "Baja"], ["Baja"]]);
-    assert.deepEqual([countFilters(two), countFilters({ ...two, text: "x", file: ["a"] })], [1, 3]);
+    assert.deepEqual([countFilters(two), countFilters({ ...two, text: "x", file: ["a"] })], [1, 2]);
     assert.deepEqual(NO_FILTERS.priority, []);
 });
 

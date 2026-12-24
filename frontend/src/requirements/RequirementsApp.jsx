@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 
-import { filterSpecification, NO_FILTERS } from "../../../src/api/shared/requirements.js";
+import { filterSpecification, NO_FILTERS, titleOf } from "../../../src/api/shared/requirements.js";
+import DocumentSidebar from "../controls/DocumentSidebar.jsx";
 import SidebarToggle from "../controls/SidebarToggle.jsx";
+import { ErrorState, LoadingState } from "../controls/ViewState.jsx";
 import RequirementFilters from "./RequirementFilters.jsx";
-import RequirementList from "./RequirementList.jsx";
 import { requirementsBridge } from "./RequirementsBridge.js";
 import RequirementSheet from "./RequirementSheet.jsx";
 import SpecificationNotices from "./SpecificationNotices.jsx";
@@ -42,22 +43,11 @@ export default function RequirementsApp() {
     }, [pdfRequest]);
 
     if (message == null) {
-        return (
-            <main className="report-state" role="status">
-                <span className="report-spinner" />
-                <p>Reuniendo los requisitos…</p>
-            </main>
-        );
+        return <LoadingState view="requirements" />;
     }
 
     if (specification == null) {
-        return (
-            <main className="report-state" role="alert">
-                <span className="state-icon">!</span>
-                <h1>La especificación no está disponible</h1>
-                <p>{ERROR_REASONS[message.reason]}</p>
-            </main>
-        );
+        return <ErrorState view="requirements" messages={[{ message: ERROR_REASONS[message.reason] }]} />;
     }
 
     const changeFilters = next => {
@@ -86,24 +76,35 @@ export default function RequirementsApp() {
     return (
         <main className={`report-app requirements ${layout}`}>
             {hasList && (
-                <aside id={SIDEBAR_ID} className="report-sidebar" hidden={!isSidebarOpen}>
-                    <div className="report-brand">
-                        <span className="brand-mark">R</span>
-                        <div>
-                            <strong>Especificación</strong>
-                            <small>Requisitos de software</small>
-                        </div>
-                    </div>
-
-                    <RequirementList requirements={shown} currentKey={currentKey} onSelect={showSection}>
-                        <RequirementFilters
-                            requirements={requirements}
-                            shownCount={shown.length}
-                            filters={filters}
-                            onChange={changeFilters}
-                        />
-                    </RequirementList>
-                </aside>
+                <DocumentSidebar
+                    id={SIDEBAR_ID}
+                    isOpen={isSidebarOpen}
+                    mark="R"
+                    title="Especificación"
+                    subtitle="Requisitos de software"
+                    listName="Requisitos"
+                    search={{
+                        value: filters.text,
+                        placeholder: "Buscar requisito…",
+                        title: "Buscar en el identificador, el nombre y la descripción",
+                        onChange: text => changeFilters({ ...filters, text })
+                    }}
+                    items={shown.map(requirement => ({
+                        key: requirement.key,
+                        name: titleOf(requirement),
+                        title: `${titleOf(requirement)} — ${requirement.fileName}`,
+                        detail: <span className="report-item-file">{requirement.fileName}</span>
+                    }))}
+                    currentKey={currentKey}
+                    onSelect={showSection}
+                >
+                    <RequirementFilters
+                        requirements={requirements}
+                        shownCount={shown.length}
+                        filters={filters}
+                        onChange={changeFilters}
+                    />
+                </DocumentSidebar>
             )}
 
             <section
@@ -122,15 +123,15 @@ export default function RequirementsApp() {
                     />
                 )}
 
-                <article className="report-document specification">
-                    <header className="specification-header">
+                <article className="report-document narrow">
+                    <header className="document-header">
                         <div>
                             <span className="eyebrow">Especificación de requisitos</span>
                             <h1>{specification.title}</h1>
                             <p>{describeContents(selection)}</p>
                         </div>
                         {hasList && (
-                            <div className="specification-actions">
+                            <div className="document-actions">
                                 <button
                                     type="button"
                                     className="ui-button ui-button-secondary"
@@ -156,14 +157,15 @@ export default function RequirementsApp() {
                     <SpecificationNotices specification={specification} onOpen={openTarget} />
 
                     {hasList && shown.length === 0 && (
-                        <section className="specification-notice" role="status">
-                            <h2>Ningún requisito cumple los filtros</h2>
+                        <section className="document-notice" role="status">
+                            <h2>Ningún requisito coincide</h2>
+                            <p>Nada cumple a la vez la búsqueda y los filtros.</p>
                             <button
                                 type="button"
                                 className="ui-button ui-button-secondary"
                                 onClick={() => changeFilters(NO_FILTERS)}
                             >
-                                Limpiar filtros
+                                Mostrar todos
                             </button>
                         </section>
                     )}

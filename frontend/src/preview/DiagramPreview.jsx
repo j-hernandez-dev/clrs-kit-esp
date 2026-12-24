@@ -99,7 +99,9 @@ export default function DiagramPreview({
     nodeEditOperation = null,
     executionTrace = EMPTY_EXECUTION_TRACE,
     diagnostics = EMPTY_DIAGNOSTICS,
-    testCoverage = null
+    testCoverage = null,
+    loadingState = null,
+    errorState = null
 }) {
     const containerRef = useRef(null);
     // La barra ocupa una o varias filas según el ancho: los paneles y la ruta
@@ -121,6 +123,8 @@ export default function DiagramPreview({
     const viewBindingRef = useRef(null);
     const [mountedView, setMountedView] = useState(null);
     const [drawingFailed, setDrawingFailed] = useState(false);
+    // Hasta el primer dibujo se muestra la carga; al cambiarlo por otro, no.
+    const [isDrawn, setDrawn] = useState(false);
     const activeLocationRef =
         useRef(activeLocation);
     const selectedEntityIdRef =
@@ -336,6 +340,8 @@ export default function DiagramPreview({
         if (!hasModel || !container) {
             rendering.clear();
             container?.removeAttribute("aria-busy");
+            setDrawn(false);
+            setDrawingFailed(false);
             return;
         }
 
@@ -390,6 +396,7 @@ export default function DiagramPreview({
                 returnFocus(view, focusedModel);
                 container.removeAttribute("aria-busy");
                 setMountedView(view);
+                setDrawn(true);
                 setDrawingFailed(false);
                 setRenderRevision(revision => revision + 1);
             },
@@ -839,6 +846,8 @@ export default function DiagramPreview({
                     />
                 )}
             </DiagramEditorPresence>
+
+            {errorState ?? (!isDrawn && !drawingFailed && loadingState)}
         </div>
     );
 
