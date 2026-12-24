@@ -226,6 +226,41 @@ async function exercise(panel) {
             await minimapMatches();
         }
     });
+    await check("cerrar el formulario de una flecha la devuelve a su tamaño", async () => {
+        const { driver } = panel;
+        const first = 'panel.svg.querySelector(".diagram-edge.clrs-diagram-edge-editable")';
+        const frame = 'document.querySelector("iframe").getBoundingClientRect()';
+        const look = () => state(`(() => { const edge = ${first}, css = item => panel.document.defaultView.getComputedStyle(item);
+            const tip = panel.svg.querySelector("marker" + edge.getAttribute("marker-end").slice(4, -1)).firstElementChild;
+            return [css(edge).strokeWidth, css(tip).transform === "none", panel.document.activeElement === edge]; })()`);
+        const settles = async (expected, text) => {
+            let seen;
+            await driver.until(async () => { seen = await look(); return String(seen) === String(expected); }, "", 2000).catch(() => {});
+            assert.deepEqual(seen, expected, text);
+        };
+        const open = () => state('Boolean(panel.document.querySelector(".diagram-editor-presence"))');
+        await state("panel.settle()");
+        for (const way of ["Cancelar", "Escape"]) {
+            await driver.click(await state(`(() => { const edge = ${first}, box = ${frame};
+                const { x, y } = edge.getPointAtLength(edge.getTotalLength() / 2).matrixTransform(edge.getScreenCTM()); return [x + box.x, y + box.y]; })()`));
+            await driver.until(open, "No se abrió el formulario.");
+            await settles(["4px", false, false], "Seleccionada");
+            if (way === "Escape") { await driver.press("Escape"); }
+            else {
+                await state("panel.settle()");
+                await driver.click(await state(`(() => { const box = ${frame}, button = [...panel.document.querySelectorAll(".diagram-editor-presence button")]
+                    .find(item => item.textContent.trim() === "Cancelar").getBoundingClientRect();
+                    return [box.x + button.x + button.width / 2, box.y + button.y + button.height / 2]; })()`));
+            }
+            await driver.until(async () => !await open(), "No se cerró el formulario.");
+            await driver.command("Input.dispatchMouseEvent", { type: "mouseMoved", x: 2, y: 2 });
+            // El foco vuelve a la flecha, pero sólo se señala a quien usa el teclado.
+            await settles(["2px", true, true], "Tras cerrar con " + way);
+        }
+        await driver.press("Tab");
+        await driver.press("Tab", 8);
+        await settles(["4px", false, true], "Con el tabulador");
+    });
     await check("ocultar y mostrar el minimapa", async () => {
         await click("Mostrar u ocultar minimapa");
         assert.equal(await state("panel.minimap()"), null);

@@ -20,6 +20,7 @@ const EDGE_EDITABLE_CLASS =
     "clrs-diagram-edge-editable";
 const EDGE_HITBOX_CLASS =
     "clrs-diagram-edge-hitbox";
+const EDGE_FOCUS_CLASS = "clrs-diagram-edge-focus";
 const EDGE_HOVER_CLASS =
     "clrs-diagram-edge-hover";
 
@@ -54,6 +55,9 @@ export function bindDiagramInteractions({
     let hitLayers = new Map();
     let hovered = null;
     let tabbing = false;
+    // Lo último que se usó aquí fue el puntero. Al cerrar un formulario abierto
+    // con él, el foco vuelve a la flecha sin dejarla resaltada.
+    let pointing = false;
 
     // De lejos una pieza no está enlazada, pero se sabe cuál es.
     const createBinding = (element, id, entity, isEdge) => ({ element, id, entity, isEdge, title: null, hitTarget: null });
@@ -86,6 +90,11 @@ export function bindDiagramInteractions({
         else { onNodeSelect?.(entity); }
     }
 
+    function showEdgeFocus(element, on) {
+        arrowheads.set(element, "focus", on);
+        element.classList.toggle(EDGE_FOCUS_CLASS, on);
+    }
+
     function hover(binding) {
         const next = binding?.isEdge ? binding : null;
         if (next?.element === hovered?.element) { return; }
@@ -112,6 +121,7 @@ export function bindDiagramInteractions({
         },
         keydown(event) {
             tabbing = event.key === "Tab";
+            pointing = false;
             const binding = find(event);
             if (!isActive(binding)) { return; }
             if (event.key === "Enter" || event.key === " ") { activate(binding, event); }
@@ -127,7 +137,7 @@ export function bindDiagramInteractions({
             if (!binding) { return; }
             const { element, id, isEdge } = binding;
             const visible = element.matches?.(":focus-visible");
-            if (isEdge) { arrowheads.set(element, "focus", true); }
+            if (isEdge) { showEdgeFocus(element, Boolean(visible) && !pointing); }
             else if (visible) { states.updateNodes({ focus: false }, new Map([[id, { focus: true }]])); }
             holdFocus(id);
             // La vista sigue al tabulador. Con el diagrama por partes la pieza
@@ -138,7 +148,7 @@ export function bindDiagramInteractions({
         },
         focusout(event) {
             const binding = find(event);
-            if (binding?.isEdge) { arrowheads.set(binding.element, "focus", false); }
+            if (binding?.isEdge) { showEdgeFocus(binding.element, false); }
             else if (binding) { states.updateNodes({ focus: false }, new Map()); }
             if (!svgElement.contains?.(event.relatedTarget)) {
                 tabbing = false;
@@ -151,6 +161,7 @@ export function bindDiagramInteractions({
     // Antes de que lo reciba el visor: pulsar una figura no empieza a desplazar.
     const keepPointer = event => {
         tabbing = false;
+        pointing = true;
         if (isActive(find(event))) { event.stopPropagation?.(); }
     };
 
@@ -169,7 +180,7 @@ export function bindDiagramInteractions({
         if (hovered?.element === element) { hover(null); }
         describeEditable(element, null);
         for (const name of ["role", "tabindex", "aria-label"]) { element.removeAttribute(name); }
-        element.classList.remove(INTERACTIVE_CLASS, EDGE_EDITABLE_CLASS);
+        element.classList.remove(INTERACTIVE_CLASS, EDGE_EDITABLE_CLASS, EDGE_FOCUS_CLASS);
         title?.remove?.();
         hitTarget?.remove?.();
         bindings.delete(hitTarget);

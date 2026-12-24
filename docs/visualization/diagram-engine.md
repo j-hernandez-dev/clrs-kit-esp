@@ -239,7 +239,8 @@ responde la línea pulsada.
 - **El formulario sigue a su figura.** Si el código cambia antes de aceptar,
   [`followDiagramEntity`](../../frontend/src/editor/DiagramEditContinuity.js) busca la misma figura en el modelo nuevo y
   conserva lo escrito. Si cambió o desapareció, el formulario se cierra: nunca actúa sobre otra.
-- **El foco vuelve** a la figura editada, a la nueva o a la que ocupa el lugar de la eliminada.
+- **El foco vuelve** a la figura editada, a la nueva o a la que ocupa el lugar de la eliminada. Una flecha sólo se resalta
+  por tener el foco si se llegó a ella con el teclado.
 - Con el tabulador se recorren, por ámbito, las flechas y después las figuras.
 
 ## Encuadre, zoom y minimapa

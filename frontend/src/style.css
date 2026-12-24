@@ -450,7 +450,7 @@ body {
 .diagram-canvas svg
     .diagram-edge:not(.clrs-diagram-edge-hitbox):hover,
 .diagram-canvas svg
-    .diagram-edge.clrs-diagram-edge-editable:focus-visible,
+    .diagram-edge.clrs-diagram-edge-focus,
 .diagram-canvas svg
     .diagram-edge.clrs-diagram-edge-editable.clrs-diagram-entity-selected {
     --clrs-edge-stroke-width: 4px;
