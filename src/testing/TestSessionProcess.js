@@ -5,6 +5,7 @@ import { captureProcessStream, spawnProcess, terminateProcess } from "../infrast
 import { createTestProcessEnvironment } from "../infrastructure/process/ProcessEnvironment.js";
 import { createTemporaryRunFiles } from "../infrastructure/process/TemporaryRunFiles.js";
 import { runTestSession } from "../runtime/testing/TestSession.js";
+import { createTestStepRecorder } from "../runtime/testing/TestStepRecorder.js";
 import { createTestingValues } from "../runtime/testing/TestingValues.js";
 
 /** Cómo terminó el proceso; los resultados de las pruebas llegan antes, uno por uno. */
@@ -47,10 +48,14 @@ function send(message) {
     }
 }
 
+const plan = JSON.parse(readFileSync(new URL("./plan.json", import.meta.url), "utf8"));
+const recorder = plan.steps == null ? null : (${createTestStepRecorder.toString()})();
+
 await (${runTestSession.toString()})({
-    loadProgram: loadTestProgram,
+    loadProgram: runTest => loadTestProgram(runTest, recorder?.record),
     values: (${createTestingValues.toString()})(),
-    plan: JSON.parse(readFileSync(new URL("./plan.json", import.meta.url), "utf8")),
+    plan,
+    recorder,
     send,
     now: () => performance.now()
 });
@@ -149,10 +154,13 @@ export class TestSessionProcess {
                 try {
                     const message = JSON.parse(line);
 
-                    // Cargar un programa gráfico incluye preparar GTK.
-                    wait(USER_STEPS.has(message.type) && !(gui && message.type === "load")
-                        ? this.limits.stepMs
-                        : this.limits.startMs);
+                    // Unos pasos a medias no dicen que la prueba avance: su plazo sigue corriendo.
+                    if (message.type !== "steps") {
+                        // Cargar un programa gráfico incluye preparar GTK.
+                        wait(USER_STEPS.has(message.type) && !(gui && message.type === "load")
+                            ? this.limits.stepMs
+                            : this.limits.startMs);
+                    }
                     onMessage(message);
                 } catch (error) {
                     failure ??= error;

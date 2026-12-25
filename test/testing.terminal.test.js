@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { TerminalUI } from "../src/application/presenters/TerminalUI.js";
 import { TestResultsPresenter } from "../src/application/presenters/TestResultsPresenter.js";
 import { CodeCommandController } from "../extension/controllers/CodeCommandController.js";
+import { readTestSteps } from "../src/testing/index.js";
 
 /**
  * ▶ y la terminal ejecutan las pruebas de un archivo `.prueba.clrs` y muestran
@@ -156,6 +157,28 @@ test("la CLI ejecuta las pruebas de un archivo y devuelve si pasaron", async t =
     assert.equal(invalid.exitCode, 1);
     assert.match(invalid.output, /✕ Error semántico\n[^]*Línea 3, columna 21/u);
     for (const { output } of [passing, failing, empty]) { assert.doesNotMatch(output, /no se ejecuta/u); }
+});
+
+test("con --trace-file la CLI entrega cada resultado con sus pasos, sin cambiar lo que muestra", async t => {
+    const directory = mkdtempSync(path.join(os.tmpdir(), "clrs-traza-"));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const read = name => readFileSync(path.join(directory, name), "utf8").trim().split("\n").map(line => JSON.parse(line));
+    const files = { "a.prueba.clrs": `${TST}ProbarUno()\n    x = 1\n    AfirmarIgual(1, x)\nProbarDos()\n    AfirmarIgual(1, 2)\n` };
+    const withoutTime = output => output.replace(/Tiempo: \d+/u, "Tiempo:");
+    const [plain, traced, invalid] = await Promise.all([
+        runCli(t, files),
+        runCli(t, files, { args: ["--trace-file", path.join(directory, "pruebas.jsonl")] }),
+        runCli(t, { "a.prueba.clrs": `${TST}ProbarUno()\n    AfirmarIgual(1, noExiste)\n` }, { args: ["--trace-file", path.join(directory, "error.jsonl")] })
+    ]);
+
+    assert.deepEqual([traced.exitCode, withoutTime(traced.output)], [plain.exitCode, withoutTime(plain.output)]);
+    const [one, two, ...rest] = read("pruebas.jsonl");
+    assert.deepEqual([one, two].map(({ type, result }) => [type, result.name, result.status, result.message]),
+        [["test", "ProbarUno", "passed", null], ["test", "ProbarDos", "failed", "Se esperaba  1\nSe obtuvo    2"]]);
+    assert.deepEqual(readTestSteps(one.result.steps).map(({ location }) => location.startLine), [2, 3, 4, 2]);
+    assert.deepEqual(rest, [{ type: "start" }, { type: "end", status: "error" }]);
+    assert.equal(invalid.exitCode, 1);
+    assert.deepEqual(read("error.jsonl"), [{ type: "start" }, { type: "end", status: "error" }]);
 });
 
 test("un archivo que el Bloc de notas guardó con su marca inicial se ejecuta igual", async t => {

@@ -81,6 +81,9 @@ export function findDiagramExecutionNode(
  *
  * Los pasos de archivos incluidos también cuentan: mientras duran, el nodo
  * activo es la llamada de este archivo.
+ *
+ * Con `trace.isTest` la secuencia es la de una prueba. La llama la biblioteca y no
+ * el flujo global, así que empieza y termina en su función.
  */
 export function createDiagramPlaybackTrace(
     diagram,
@@ -126,7 +129,7 @@ function getLargestFrameId(steps, from) {
 /** Secuencia visual de una traza, que puede crecer con cada lote de pasos. */
 function createSequence(diagram, initialTrace) {
     const model = executionIndex(diagram);
-    const { traceId } = initialTrace ?? {};
+    const { traceId, isTest = false } = initialTrace ?? {};
     let rawSteps = initialTrace?.steps ?? [];
     let consumed = 0;
     let invented = false;
@@ -462,7 +465,7 @@ function createSequence(diagram, initialTrace) {
         model.globalScope
     );
 
-    if (hasExecution && globalEntry) {
+    if (hasExecution && globalEntry && !isTest) {
         append({
             node: globalEntry,
             kind: "entry",
@@ -763,7 +766,8 @@ function createSequence(diagram, initialTrace) {
 
         if (
             trace?.status === "correct" &&
-            trace?.truncated !== true
+            trace?.truncated !== true &&
+            !isTest
         ) {
             const globalEnd = findScopeEndNode(
                 model.globalScope

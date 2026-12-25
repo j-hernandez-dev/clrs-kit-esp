@@ -1,6 +1,8 @@
+import Select from "../controls/Select.jsx";
 import { useHeightVariable } from "../hooks/useHeightVariable.js";
 import { describeExecutionStep } from "../execution/ExecutionTraceState.js";
 import { getDiagramPlaybackNavigation } from "../execution/DiagramPlaybackNavigation.js";
+import { createTestOptions, describeTestStatus, getSelectedTest } from "../execution/DiagramTests.js";
 
 const STATUS_LABELS = Object.freeze({
     idle: "Sin ejecución",
@@ -10,8 +12,14 @@ const STATUS_LABELS = Object.freeze({
     cancelled: "Interrumpido"
 });
 
+/**
+ * `tests` son las pruebas del archivo, o null si es un programa: entonces la
+ * barra es de la prueba elegida y tiene una lista para cambiar a otra.
+ */
 export default function ExecutionToolbar({
     trace,
+    tests = null,
+    onSelectTest,
     onRunCode,
     onStopCode,
     stepIndex,
@@ -37,11 +45,14 @@ export default function ExecutionToolbar({
         canGoBackward,
         canGoForward
     } = navigation;
-    const statusLabel =
-        STATUS_LABELS[trace.status] ??
-        trace.status;
+    const test = getSelectedTest(tests);
     const isRunning =
+        tests?.isRunning ??
         trace.status === "running";
+    const status = isRunning ? "running" : trace.status;
+    const statusLabel = isRunning || test == null || test.status === "idle"
+        ? STATUS_LABELS[status] ?? status
+        : describeTestStatus(test);
     const showsLatestStep =
         stepIndex === trace.steps.length - 1;
     const describedStep =
@@ -49,7 +60,8 @@ export default function ExecutionToolbar({
         trace.presentationState
             ? trace.presentationState
             : trace.steps[stepIndex];
-    const stepDescription = describeExecutionStep(describedStep, stepNode);
+    // Al final de una prueba que no pasó interesa el motivo, y no su última instrucción.
+    const stepDescription = (showsLatestStep && test?.message) || describeExecutionStep(describedStep, stepNode);
     const executionAction =
         isRunning ? onStopCode : onRunCode;
     const executionLabel =
@@ -62,7 +74,7 @@ export default function ExecutionToolbar({
             ref={toolbarRef}
             className={
                 "diagram-execution-toolbar " +
-                `execution-status-${trace.status}`
+                `execution-status-${status}`
             }
             aria-label="Controles de la ejecución"
         >
@@ -90,6 +102,17 @@ export default function ExecutionToolbar({
                 >
                     {isRunning ? "■" : "▷"}
                 </button>
+
+                {test != null && (
+                    <Select
+                        className="execution-test-select"
+                        value={test.id}
+                        options={createTestOptions(tests.tests)}
+                        aria-label="Prueba que se reproduce"
+                        title={`Prueba que se reproduce: ${test.label}`}
+                        onChange={onSelectTest}
+                    />
+                )}
 
                 <span
                     className="execution-counter"
@@ -137,7 +160,7 @@ export default function ExecutionToolbar({
             </div>
 
             {stepDescription && (
-                <span className="execution-flow-description" role="status" title={describedStep.sourceName ?? stepDescription}>
+                <span className="execution-flow-description" role="status" title={describedStep?.sourceName ?? stepDescription}>
                     {stepDescription}
                 </span>
             )}

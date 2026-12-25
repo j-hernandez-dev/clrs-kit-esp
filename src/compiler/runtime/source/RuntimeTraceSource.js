@@ -1,13 +1,20 @@
 // Emisión acotada de eventos y ubicaciones de código CLRS.
-export function buildTraceSource(programKey) {
+
+/**
+ * @param {string} programKey
+ * @param {{ isTestProgram?: boolean }} [options] ver `declareRuntimeState`
+ */
+export function buildTraceSource(programKey, { isTestProgram = false } = {}) {
     return `function writeRuntimeTrace_${programKey}(event) {
-    if (runtimeTracePath_${programKey} == null) {
+${isTestProgram ? "    $clrs$recordStep?.(event);\n" : ""}    if (runtimeTracePath_${programKey} == null) {
         return true;
     }
 
     try {
+        // Queda abierto: abrirlo en cada paso cuesta mucho más que escribirlo.
+        runtimeTraceFile_${programKey} ??= openSync(runtimeTracePath_${programKey}, "a");
         appendFileSync(
-            runtimeTracePath_${programKey},
+            runtimeTraceFile_${programKey},
             JSON.stringify(event) + "\\n",
             "utf8"
         );
@@ -25,7 +32,7 @@ function recordRuntimeExecutionFlow_${programKey}(
     frame = null
 ) {
     if (
-        runtimeTracePath_${programKey} == null
+        !runtimeIsTraced_${programKey}
     ) {
         return;
     }

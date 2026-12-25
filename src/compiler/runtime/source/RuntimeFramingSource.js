@@ -13,7 +13,7 @@ export function buildRuntimeDependencies(fileImports) {
 import { createInterface } from 'node:readline/promises'
 import { stdin as input, stdout as output } from 'node:process'
 ${names.length === 0 ? "" : `import { ${names.join(", ")} } from 'fs/promises';
-`}import { appendFileSync, readFileSync } from 'node:fs';
+`}import { appendFileSync, openSync, readFileSync } from 'node:fs';
 
 `;
 }
@@ -109,10 +109,12 @@ function developerRuntimeLocation_${programKey}(location) {
 
 /**
  * Una carga del programa para probarlo: ver `buildProgramRuntime`. Devuelve el
- * error que impidió cargarlo, o nada si llegó a ejecutar la prueba.
+ * error que impidió cargarlo, o nada si llegó a ejecutar la prueba. Con
+ * `$clrs$recordStep` entrega cada paso a quien lo carga, con los mismos eventos
+ * que la traza.
  */
 export function buildTestProgramStart() {
-    return `export async function loadTestProgram($clrs$runTest) {
+    return `export async function loadTestProgram($clrs$runTest, $clrs$recordStep = null) {
 `;
 }
 
@@ -168,6 +170,12 @@ await $clrs$runTest({
     testing: testing_${programKey},
     describeFailure: describeTestFailure_${programKey},
     readCoverage: readTestCoverage_${programKey},
+    startSteps() {
+        // Cargar el programa y dar los casos no son pasos de la prueba.
+        runtimeTraceCount_${programKey} = 0;
+        runtimeTraceTruncated_${programKey} = false;
+        $clrs$recordStep?.({ type: "start" });
+    },
     startDebugging() {
         // Volver a leer el canal configura la pausa inicial desde aquí.
         runtimeDebugEntryConfigured_${programKey} = false;

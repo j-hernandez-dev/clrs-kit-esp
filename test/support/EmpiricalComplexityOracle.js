@@ -211,6 +211,7 @@ function createSandbox(onWrite) {
         appendFile: unavailable("appendFile"),
         unlink: unavailable("unlink"),
         appendFileSync: unavailable("appendFileSync"),
+        openSync: unavailable("openSync"),
         readFileSync: unavailable("readFileSync")
     };
 }

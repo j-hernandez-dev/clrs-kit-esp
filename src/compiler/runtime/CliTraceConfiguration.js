@@ -1,6 +1,7 @@
 import {
     appendFileSync,
     existsSync,
+    openSync,
     readFileSync
 } from "node:fs";
 import { decodeExecutionTraceLine, encodeExecutionTraceLine } from "../../runtime/ExecutionTraceProtocol.js";
@@ -50,6 +51,33 @@ export function configureRuntimeTrace(
         traceFile,
         controlFile
     };
+}
+
+/**
+ * Envía a la traza los resultados de las pruebas de un archivo, con sus pasos.
+ * Es null si nadie la pidió.
+ */
+export function createTestTrace(traceFile) {
+    if (!traceFile) {
+        return null;
+    }
+
+    let file = null;
+    const write = event => {
+        try {
+            file ??= openSync(traceFile, "a");
+            appendFileSync(file, encodeExecutionTraceLine(event), "utf8");
+        } catch {
+            // La traza es auxiliar: las pruebas se ejecutan igual.
+        }
+    };
+
+    return Object.freeze({
+        result({ name, title, caseIndex, caseName, status, message, steps }) {
+            write({ type: "test", result: { name, title, caseIndex, caseName, status, message, steps } });
+        },
+        cancel() { write({ type: "end", status: "cancelled" }); }
+    });
 }
 
 export function completeRuntimeTrace(

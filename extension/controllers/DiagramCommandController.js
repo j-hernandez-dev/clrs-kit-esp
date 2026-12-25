@@ -23,6 +23,7 @@ import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 import { MAX_DIAGRAM_SOURCE_UNITS } from "../../src/api/shared/webview.js";
 import { assertStandaloneDiagramSvg } from "../security/StandaloneDiagramSvg.js";
 import { DiagramIncludeTrail } from "./DiagramIncludeTrail.js";
+import { DiagramTests } from "./DiagramTests.js";
 
 const SVG_EXPORT_TIMEOUT_MS = 30_000;
 // Al escribir en un archivo incluido, el diagrama espera una pausa.
@@ -32,6 +33,8 @@ const INCLUDE_REFRESH_DELAY_MS = 200;
 const LARGE_SOURCE_UNITS = 32 * 1024;
 const LARGE_SOURCE_DELAY_MS = 200;
 const SPLIT_ADVICE = "Repártelo en varios archivos con `incluir`, o selecciona una parte del código y abre su diagrama.";
+// Lo que llega seguido de una ejecución se envía junto.
+const EXECUTION_FLUSH_MS = 40;
 // Pasan a otro archivo, así que sirven aunque se haya cerrado el del panel.
 const NAVIGATION_REQUESTS = new Set(["include-open", "trail-open"]);
 
@@ -73,6 +76,14 @@ export class DiagramCommandController {
                 : requirePort(
                     options.testCoverageStore,
                     "testCoverageStore",
+                    ["getSnapshot", "subscribe"]
+                );
+        this.testResultStore =
+            options.testResultStore == null
+                ? null
+                : requirePort(
+                    options.testResultStore,
+                    "testResultStore",
                     ["getSnapshot", "subscribe"]
                 );
         this.projection = options.projection ?? new DiagramDocumentProjection({
@@ -137,6 +148,8 @@ export class DiagramCommandController {
         this.revisionRefresh = null;
         this.sourceResolver = options.sourceResolver ?? null;
         this.trail = new DiagramIncludeTrail(this.sourceResolver);
+        this.tests = new DiagramTests(this.testResultStore);
+        this.testsFlushTimer = null;
         this.pendingExecutionSteps = [];
         this.executionFlushTimer = null;
         this.webviewOpenedAt = null;
@@ -158,6 +171,11 @@ export class DiagramCommandController {
             this.testCoverageStore
                 ?.subscribe(() => {
                     this.forwardTestCoverage();
+                }) ?? null;
+        this.testResultsResource =
+            this.testResultStore
+                ?.subscribe(sourcePath => {
+                    if (this.tests.matches({ sourcePath })) { this.scheduleTests(); }
                 }) ?? null;
     }
 
@@ -275,6 +293,7 @@ export class DiagramCommandController {
     /** Enlaza el panel con un documento y sigue sus cambios. */
     bindDocument(panel, document) {
         this.document = document;
+        this.tests.start(document);
         this.documentResources.push(
             this.host.onDocumentChange(
                 document,
@@ -454,6 +473,10 @@ export class DiagramCommandController {
         if (message.type === "include-add") { return this.addInclude(document, panel); }
         if (message.type === "include-remove") { return this.removeInclude(document, message); }
         if (message.type === "include-open") { return this.openInclude(document, panel, message); }
+        if (message.type === "select-test") {
+            this.tests.choose(message.testId);
+            return applicationSuccess({ selected: this.postTests(panel, document) });
+        }
 
         if (message.type === "navigate") {
             try {
@@ -882,6 +905,7 @@ export class DiagramCommandController {
         try {
             const capture = this.projection.read(document, source);
             if (!active() || document.document !== capture.rawDocument) { return false; }
+            this.tests.update(capture);
             const posted = panel.postMessage({ type: "diagram-model", projection: capture.presentation,
                 sourceOrigin: capture.sourceOrigin, documentVersion: version, wholeDocument: capture.wholeDocument,
                 selection: document.getSelection() ?? null });
@@ -953,6 +977,7 @@ export class DiagramCommandController {
 
     postExecutionTrace(panel, document) {
         if (panel !== this.panel || document !== this.document) { return false; }
+        if (this.tests.isActive) { return this.postTests(panel, document, { isInitial: true }); }
         const trace =
             this.executionTraceService
                 .getSnapshot();
@@ -972,6 +997,29 @@ export class DiagramCommandController {
                     ? localizeTraceSteps(trace)
                     : null
         });
+    }
+
+    /** Las pruebas del archivo y los pasos de la elegida: sustituyen a la traza de un programa. */
+    postTests(panel, document, options) {
+        if (panel == null || panel !== this.panel || document !== this.document) { return false; }
+
+        const { trace, ...tests } = this.tests.describe(this.executionTraceService.getSnapshot(), options);
+
+        return panel.postMessage({
+            type: "diagram-tests",
+            documentVersion: document.version ?? null,
+            ...tests,
+            ...(trace === undefined ? {} : { trace: localizeTraceSteps(trace) })
+        });
+    }
+
+    scheduleTests() {
+        if (this.testsFlushTimer == null && this.tests.isActive) {
+            this.testsFlushTimer = setTimeout(() => {
+                this.testsFlushTimer = null;
+                this.postTests(this.panel, this.document);
+            }, EXECUTION_FLUSH_MS);
+        }
     }
 
     postTestCoverage(panel, document) {
@@ -1030,6 +1078,12 @@ export class DiagramCommandController {
             return;
         }
 
+        // De sus pruebas llegan resultados completos, y no pasos sueltos.
+        if (this.tests.isActive) {
+            this.scheduleTests();
+            return;
+        }
+
         if (event.type === "step") {
             this.pendingExecutionSteps.push(
                 event
@@ -1055,7 +1109,7 @@ export class DiagramCommandController {
             setTimeout(() => {
                 this.executionFlushTimer = null;
                 this.flushExecutionSteps();
-            }, 40);
+            }, EXECUTION_FLUSH_MS);
     }
 
     flushExecutionSteps() {
@@ -1121,6 +1175,8 @@ export class DiagramCommandController {
         this.traceResource = null;
         this.coverageResource?.dispose?.();
         this.coverageResource = null;
+        this.testResultsResource?.dispose?.();
+        this.testResultsResource = null;
         this.analysisResource?.dispose?.();
         this.analysisResource = null;
         this.disposePanel();
@@ -1166,6 +1222,8 @@ export class DiagramCommandController {
             );
             this.executionFlushTimer = null;
         }
+        clearTimeout(this.testsFlushTimer);
+        this.testsFlushTimer = null;
 
         this.pendingExecutionSteps = [];
 

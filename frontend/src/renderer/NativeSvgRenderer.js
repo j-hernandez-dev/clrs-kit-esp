@@ -75,10 +75,11 @@ async function render(request) {
         viewport = initializePanZoom(svgElement, { bounds: drawing.bounds, readBoxes: drawing.getNodeBoxes });
         followViewport(viewport, geometry.measurements.font.fontSize, drawing.setArea);
         const {
-            findNode, findEdge, hasNode, hasEdge, getNodeBox, getEdgeBox, getShapes, readStyles, identify, isDetailed, isWindowed, keep, onMounted
+            findNode, findEdge, hasNode, hasEdge, getNodeBox, getEdgeBox, getFlowBox, getShapes, readStyles, identify, isDetailed, isWindowed,
+            keep, onMounted
         } = drawing;
         return {
-            svgElement, viewport, findNode, findEdge, hasNode, hasEdge, getNodeBox, getEdgeBox,
+            svgElement, viewport, findNode, findEdge, hasNode, hasEdge, getNodeBox, getEdgeBox, getFlowBox,
             getShapes, readStyles, identify, isDetailed, isWindowed, keep, onMounted,
             exportSvg: () => exported ??= exportNativeSvg(document, { ...geometry, theme }),
             applyTheme,

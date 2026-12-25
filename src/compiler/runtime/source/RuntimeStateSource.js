@@ -1,8 +1,17 @@
 // Estado por proceso, marcos CLRS y serialización para inspección.
-export function declareRuntimeState(programKey) {
+
+/**
+ * @param {string} programKey
+ * @param {{ isTestProgram?: boolean }} [options]
+ * `isTestProgram`: quien carga el programa también puede recibir sus pasos; ver
+ * `buildTestProgramStart`.
+ */
+export function declareRuntimeState(programKey, { isTestProgram = false } = {}) {
     return `
 let runtimeLocation_${programKey} = null;
 const runtimeTracePath_${programKey} = process.env.CLRS_TRACE_FILE ?? null;
+let runtimeTraceFile_${programKey} = null;
+const runtimeIsTraced_${programKey} = runtimeTracePath_${programKey} != null${isTestProgram ? " || $clrs$recordStep != null" : ""};
 const runtimeControlPath_${programKey} = process.env.CLRS_CONTROL_FILE ?? null;
 const runtimeTraceLimit_${programKey} = 10000;
 let runtimeTraceCount_${programKey} = 0;
@@ -62,7 +71,7 @@ function enterRuntimeFrame_${programKey}(
     parameterNames,
     provider
 ) {
-    if (runtimeControlPath_${programKey} == null && runtimeTracePath_${programKey} == null) {
+    if (runtimeControlPath_${programKey} == null && !runtimeIsTraced_${programKey}) {
         return;
     }
 
@@ -84,7 +93,7 @@ function enterRuntimeFrame_${programKey}(
     frames.push(frame);
     if (runtimeGuiFlow_${programKey}) {
         runtimeGuiFlow_${programKey}.enter(frame);
-    } else if (runtimeTracePath_${programKey}) {
+    } else {
         recordRuntimeExecutionFlow_${programKey}(
             "enter",
             frame.location,
@@ -95,7 +104,7 @@ function enterRuntimeFrame_${programKey}(
 }
 
 function leaveRuntimeFrame_${programKey}() {
-    if (runtimeControlPath_${programKey} == null && runtimeTracePath_${programKey} == null) {
+    if (runtimeControlPath_${programKey} == null && !runtimeIsTraced_${programKey}) {
         return;
     }
 
@@ -104,7 +113,7 @@ function leaveRuntimeFrame_${programKey}() {
     const parent = frames.at(-1);
     if (runtimeGuiFlow_${programKey}) {
         runtimeGuiFlow_${programKey}.leave(frame, parent);
-    } else if (runtimeTracePath_${programKey} && frame) {
+    } else if (frame) {
         recordRuntimeExecutionFlow_${programKey}(
             "return",
             parent?.location ?? frame.location,
@@ -190,7 +199,7 @@ function readRuntimeGlobalBindings_${programKey}() {
 }
 
 function updateRuntimeFrameLocation_${programKey}(location) {
-    if (runtimeControlPath_${programKey} == null && !(runtimeGuiContext_${programKey} && runtimeTracePath_${programKey})) {
+    if (runtimeControlPath_${programKey} == null && !(runtimeGuiContext_${programKey} && runtimeIsTraced_${programKey})) {
         return;
     }
 

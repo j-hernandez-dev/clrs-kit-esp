@@ -148,7 +148,8 @@ VS Code y Testing API asignan rutas privadas a cada lanzamiento. La vista
 del diagrama sigue mostrando la sesión activa; esto no cambia el formato de
 eventos ni convierte al proceso hijo en una sandbox. Si se invoca el CLI
 directamente con `--trace-file`, el llamador debe elegir una ruta distinta
-por ejecución.
+por ejecución. Un programa escribe ahí un evento por paso; un archivo de
+pruebas, uno por cada resultado, con sus pasos.
 
 Detener un lanzamiento cancela su propio hijo. El recorrido interactivo
 envía una señal de terminación y escala si no cierra; las pruebas mantienen

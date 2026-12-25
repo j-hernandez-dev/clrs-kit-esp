@@ -126,6 +126,7 @@ export function createCliApplication(
                 path.basename,
             isTestFile,
             runTestsUseCase,
+            testTrace: options.testTrace ?? null,
             testPresenter: options.testPresenter ?? new TestResultsPresenter({
                 logger: options.logger,
                 standardOutput: options.standardOutput,

@@ -1,5 +1,6 @@
 import { foldText } from "../../../src/api/shared/text.js";
 import {
+    DIAGRAM_NODE_ROLES,
     getDiagramNodes
 } from "../../../src/api/shared/visualization.js";
 
@@ -40,6 +41,22 @@ export function getDiagramScopes(diagram) {
     }
 
     return scopes;
+}
+
+/** El flujo de una función, o null si el diagrama no la tiene. */
+function findFunctionScope(diagram, name) {
+    return diagram?.subgraphs?.find(({ title, id }) => title === name && id !== "top_level") ?? null;
+}
+
+/** Si aislar ese flujo deja fuera a una función. */
+export function hidesFunction(diagram, scopeId, name) {
+    return scopeId !== ALL_DIAGRAM_SCOPE && findFunctionScope(diagram, name)?.id !== scopeId;
+}
+
+/** La figura donde empieza una función, o null si no está en el diagrama. */
+export function findFunctionStart(diagram, name) {
+    return findFunctionScope(diagram, name)?.nodes
+        .find(node => node.identity?.role === DIAGRAM_NODE_ROLES.FUNCTION_START) ?? null;
 }
 
 export function focusDiagram(

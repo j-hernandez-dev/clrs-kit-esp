@@ -104,6 +104,17 @@ export class ExecutionTraceService {
             case "truncated":
                 return this.markTruncated(trace);
 
+            // Una prueba completa, con sus pasos. Quien muestra los resultados los guarda.
+            case "test":
+                this.emit({
+                    type: "test",
+                    traceId: trace.traceId,
+                    sourcePath: trace.sourcePath,
+                    documentVersion: trace.documentVersion,
+                    result: event.result
+                });
+                return true;
+
             case "stopped":
                 return this.stopExecution(
                     trace,

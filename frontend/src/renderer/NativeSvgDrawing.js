@@ -387,6 +387,11 @@ export function drawNativeSvg(document, { theme, ...initial }, { limit = Infinit
         },
         getEdgeBox: id => current.pieces.edges.has(id) ? toBox(current.pieces.edges.get(id).extent) : null,
         getNodeBoxes: () => [...current.pieces.nodes.values()].map(({ box }) => box),
+        /** El marco de la función, o del flujo, al que pertenece una figura. */
+        getFlowBox(id) {
+            const scope = current.scopes.find(({ figures }) => figures.some(figure => figure.id === id));
+            return scope ? toBox(scope.extent) : null;
+        },
         /** Figura o flecha a la que pertenece un elemento montado. */
         identify: element => owners.get(element) ?? null,
         /** ¿Está montada con su texto? De lejos sólo tiene su contorno. */

@@ -170,6 +170,14 @@ function event(value) {
     }
 }
 
+/** Una prueba de la lista, con su último resultado. @param {unknown} value */
+function diagramTest(value) {
+    return isWebviewRecord(value) && keys(value, ["id", "name", "label", "status", "message", "hasSteps"]) &&
+        identifier(value.id, 4096) && identifier(value.name, 4096) && isWebviewText(value.label, 4096) &&
+        typeof value.status === "string" && ["idle", "passed", "failed", "errored", "timed-out", "skipped"].includes(value.status) &&
+        (value.message === null || isWebviewText(value.message, 256 * 1024)) && typeof value.hasSteps === "boolean";
+}
+
 /** @type {PayloadCheck} */
 const includeReference = p => keys(p, ["documentVersion", "index", "path"]) && documentVersion(p.documentVersion) &&
     index(p.index) && isWebviewText(p.path, 4096);
@@ -204,6 +212,7 @@ const diagramRequests = new Map([
     ["diagram-edit", p => keys(p, ["requestId", "expectedDocumentVersion", "intent"]) && requestId(p.requestId) &&
         index(p.expectedDocumentVersion) && editIntent(p.intent)],
     ["save-document", revision], ["execute-document", revision], ["stop-document", revision],
+    ["select-test", p => keys(p, ["documentVersion", "testId"]) && documentVersion(p.documentVersion) && identifier(p.testId, 4096)],
     ["request-export-svg", revision], ["svg-error", exportFailure],
     ["svg", p => keys(p, ["requestId", "documentVersion", "svg"]) && documentVersion(p.documentVersion) &&
         requestId(p.requestId) && identifier(p.svg, MAX_DIAGRAM_SVG_UNITS)]
@@ -224,6 +233,11 @@ const diagramResponses = new Map([
     ["test-coverage", p => keys(p, ["coverage", "documentVersion"]) && coverage(p.coverage) && documentVersion(p.documentVersion)],
     ["execution-trace", p => keys(p, ["trace", "documentVersion"]) && (p.trace === null || trace(p.trace)) && documentVersion(p.documentVersion)],
     ["execution-event", p => keys(p, ["event", "documentVersion"]) && event(p.event) && documentVersion(p.documentVersion)],
+    // Sin `trace`, la vista ya tiene los pasos de la prueba elegida.
+    ["diagram-tests", p => keys(p, ["documentVersion", "isRunning", "selected", "tests"], ["trace"]) &&
+        documentVersion(p.documentVersion) && typeof p.isRunning === "boolean" && nullableIdentifier(p.selected, 4096) &&
+        Array.isArray(p.tests) && p.tests.every(diagramTest) &&
+        (p.trace === undefined || p.trace === null || trace(p.trace))],
     ["diagram-edit-result", p => requestId(p.requestId) && (p.ok === true
         ? keys(p, ["requestId", "ok", "operation"]) && typeof p.operation === "string" &&
             ["update-node", "delete-node", "insert-node", "create-function"].includes(p.operation)

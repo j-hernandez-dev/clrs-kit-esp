@@ -180,6 +180,22 @@
         white-space: normal;
     }
 
+    /* Símbolo, texto y dato en columnas: `Select.jsx`. */
+    .ui-select-row {
+        display: flex;
+        flex: 1;
+        gap: 8px;
+    }
+
+    .ui-select-text {
+        flex: 1;
+    }
+
+    .ui-select-detail {
+        opacity: 0.75;
+        white-space: nowrap;
+    }
+
     .ui-select option::checkmark {
         display: none;
     }

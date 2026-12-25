@@ -42,6 +42,11 @@ body {
         var(--diagram-stack-bottom) +
         var(--diagram-legend-height, -8px) + 8px
     );
+    /* Los paneles laterales terminan sobre la barra, aunque ocupe dos filas. */
+    --diagram-panels-bottom: max(
+        94px,
+        var(--diagram-execution-height, 0px) + 28px
+    );
     box-sizing: border-box;
     position: relative;
     width: 100%;
@@ -942,6 +947,28 @@ body {
     to { opacity: 1; }
 }
 
+/* La lista de pruebas: el nombre de un caso puede ser largo. */
+.execution-test-select {
+    max-width: min(240px, 100%);
+}
+
+.execution-test-select::picker(select) {
+    max-width: min(420px, calc(100vw - 16px));
+    max-height: 320px;
+}
+
+.test-passed .ui-select-mark {
+    color: var(--vscode-testing-iconPassed, #73c991);
+}
+
+:is(.test-failed, .test-errored, .test-timed-out) .ui-select-mark {
+    color: var(--vscode-testing-iconFailed, #f14c4c);
+}
+
+.test-skipped .ui-select-mark {
+    color: var(--vscode-testing-iconSkipped, #848484);
+}
+
 .execution-counter {
     min-width: 94px;
     white-space: nowrap;
@@ -1031,7 +1058,7 @@ body {
     display: flex;
     flex-direction: column;
     width: min(390px, calc(100% - 36px));
-    max-height: calc(100% - var(--diagram-panels-top) - 94px);
+    max-height: calc(100% - var(--diagram-panels-top) - var(--diagram-panels-bottom));
     overflow: hidden;
     border: 1px solid var(--ui-border);
     border-radius: var(--ui-radius-large);
@@ -1557,7 +1584,7 @@ body {
 .diagram-files-dock {
     position: absolute;
     top: var(--diagram-panels-top);
-    bottom: 94px;
+    bottom: var(--diagram-panels-bottom);
     left: 18px;
     z-index: 16;
     box-sizing: border-box;
@@ -1881,10 +1908,16 @@ body {
 }
 
 @media (max-width: 760px) {
+    .flow-app {
+        --diagram-panels-bottom: max(
+            92px,
+            var(--diagram-execution-height, 0px) + 20px
+        );
+    }
+
     /* Abajo y a todo lo ancho, como el editor de figuras: nunca coinciden. */
     .diagram-files-dock {
         right: 12px;
-        bottom: 92px;
         left: 12px;
         z-index: 21;
         width: auto;
@@ -1928,7 +1961,10 @@ body {
     .diagram-minimap {
         width: 170px;
         height: 110px;
-        bottom: 108px;
+        bottom: max(
+            108px,
+            var(--diagram-execution-height, 0px) + 20px
+        );
     }
 
     .diagram-coverage-legend {
@@ -1952,14 +1988,14 @@ body {
     .diagram-node-editor {
         top: auto;
         right: 12px;
-        bottom: 92px;
+        bottom: var(--diagram-panels-bottom);
         left: 12px;
         width: auto;
         max-height: min(58%, 430px);
     }
 
     .flow-app:has(.diagram-includes-pill) .diagram-node-editor {
-        bottom: 128px;
+        bottom: calc(var(--diagram-panels-bottom) + 36px);
     }
 
     .diagram-node-editor-header {

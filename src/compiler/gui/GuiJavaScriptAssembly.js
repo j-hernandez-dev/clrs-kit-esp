@@ -32,7 +32,7 @@ runtimeGuiContext_${programKey} = new $clrs$gui$AsyncLocalStorage();
 let $clrs$gui$scopeSequence = 1;
 const $clrs$gui$rootScope = { id: 1, frames: runtimeFrames_${programKey}, location: null };
 runtimeGuiFlow_${programKey} = (${createGuiExecutionFlow.toString()})(event => {
-    if (!runtimeTracePath_${programKey} || runtimeGuiCancellation_${programKey}) { return; }
+    if (!runtimeIsTraced_${programKey} || runtimeGuiCancellation_${programKey}) { return; }
     if (runtimeTraceCount_${programKey} < runtimeTraceLimit_${programKey}) {
         writeRuntimeTrace_${programKey}(event); runtimeTraceCount_${programKey}++;
     } else if (!runtimeTraceTruncated_${programKey}) {

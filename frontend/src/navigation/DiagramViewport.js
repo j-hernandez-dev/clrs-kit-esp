@@ -199,21 +199,49 @@ export class DiagramViewportController {
     showNode(box) {
         if (!box) { return false; }
         this.synchronize();
+        this.moveBy(this.getShift(box, this.getArea()));
+        return true;
+    }
+
+    /**
+     * Muestra una función entera moviendo lo justo, sin que la tape un recuadro
+     * flotante. Si no cabe a este tamaño, centra la figura indicada; sin ella, se
+     * ve su inicio.
+     */
+    showFlow(box, focus = null) {
+        if (!box) { return false; }
+        this.synchronize();
+        const { realZoom } = this.panZoom.getSizes();
+        const shifts = (this.insets.obstacles ?? [])
+            .reduce((areas, obstacle) => areas.flatMap(area => overlapsArea(obstacle, area) ? yieldStrip(area, obstacle) : [area]), [this.getArea()])
+            .filter(({ width, height }) => box.width * realZoom + 2 * FIT_PADDING <= width && box.height * realZoom + 2 * FIT_PADDING <= height)
+            .map(area => this.getShift(box, area))
+            .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+        if (shifts.length === 0) { return focus ? this.centerNode(focus) : this.showNode(box); }
+        this.moveBy(shifts[0]);
+        return true;
+    }
+
+    /** Cuánto falta para que un recuadro se vea entero en un área. Si no cabe, su inicio. */
+    getShift(box, area) {
         const { realZoom } = this.panZoom.getSizes();
         const pan = this.panZoom.getPan();
-        const area = this.getArea();
         const shift = (start, size, from, length) => {
             const near = start + FIT_PADDING, far = start + length - FIT_PADDING - size * realZoom;
-            // Si no cabe se ve su inicio.
             return Math.max(near, Math.min(far, from)) - from;
         };
-        const dx = shift(area.left, box.width, pan.x + box.x * realZoom, area.width);
-        const dy = shift(area.top, box.height, pan.y + box.y * realZoom, area.height);
-        if (!dx && !dy) { return true; }
-        this.panZoom.pan({ x: pan.x + dx, y: pan.y + dy });
+        return {
+            x: shift(area.left, box.width, pan.x + box.x * realZoom, area.width),
+            y: shift(area.top, box.height, pan.y + box.y * realZoom, area.height)
+        };
+    }
+
+    moveBy({ x, y }) {
+        if (!x && !y) { return; }
+        const pan = this.panZoom.getPan();
+        this.panZoom.pan({ x: pan.x + x, y: pan.y + y });
         this.framing = "free";
         this.notify();
-        return true;
     }
 
     /** Centra una figura sin cambiar el zoom. */
@@ -331,6 +359,11 @@ function coversFigure(obstacle, area, zoom, middle, boxes) {
     return boxes.some(box =>
         x + (box.x + box.width) * zoom > obstacle.left - OBSTACLE_GAP && x + box.x * zoom < obstacle.right + OBSTACLE_GAP &&
         y + (box.y + box.height) * zoom > obstacle.top - OBSTACLE_GAP && y + box.y * zoom < obstacle.bottom + OBSTACLE_GAP);
+}
+
+function overlapsArea(obstacle, area) {
+    return obstacle.left < area.left + area.width && obstacle.right > area.left &&
+        obstacle.top < area.top + area.height && obstacle.bottom > area.top;
 }
 
 /** El área a un lado del recuadro y el área encima o debajo de él. */

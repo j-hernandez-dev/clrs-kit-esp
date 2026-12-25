@@ -51,8 +51,10 @@ import {
 } from "../../../src/api/shared/visualization.js";
 import {
     ALL_DIAGRAM_SCOPE,
+    findFunctionStart,
     focusDiagram,
     getDiagramScopes,
+    hidesFunction,
     normalizeSearchIndex,
     searchDiagramNodes
 } from "../navigation/DiagramNavigation.js";
@@ -70,6 +72,7 @@ import { useDiagramFraming } from "../hooks/useDiagramFraming.js";
 import { useDiagramPlayback } from "../hooks/useDiagramPlayback.js";
 import { useHeightVariable } from "../hooks/useHeightVariable.js";
 import { createDiagramPlaybackAnimation, getDiagramPlaybackDuration } from "../execution/DiagramPlaybackAnimation.js";
+import { getSelectedTest } from "../execution/DiagramTests.js";
 import { observeDiagramAppearance } from "../renderer/DiagramTypography.js";
 
 export default function DiagramPreview({
@@ -98,6 +101,8 @@ export default function DiagramPreview({
     canvasLeftInset = 0,
     nodeEditOperation = null,
     executionTrace = EMPTY_EXECUTION_TRACE,
+    tests = null,
+    onSelectTest = null,
     diagnostics = EMPTY_DIAGNOSTICS,
     testCoverage = null,
     loadingState = null,
@@ -139,6 +144,7 @@ export default function DiagramPreview({
     });
     const lastCenteredExecutionNodeRef =
         useRef(null);
+    const openedTestRef = useRef(null);
     const lastCenteredSearchRef = useRef(null);
     const playbackAnimationRef = useRef(null);
     const playbackStepRef = useRef(null);
@@ -266,6 +272,22 @@ export default function DiagramPreview({
             ? nodeEditOperation
             : null;
     const showWholeDiagram = useCallback(() => setScopeId(ALL_DIAGRAM_SCOPE), []);
+    // Al abrir los pasos de una prueba con otra función aislada no se vería ninguno.
+    // Aislarla después sí se respeta.
+    const shownTest = executionTrace.steps.length > 0 ? getSelectedTest(tests) : null;
+    const hidesTestRef = useRef(false);
+    hidesTestRef.current = shownTest !== null && hidesFunction(model, scopeId, shownTest.name);
+    useEffect(() => {
+        if (hidesTestRef.current) { showWholeDiagram(); }
+    }, [executionTrace.traceId, showWholeDiagram]);
+    const [soughtTest, setSoughtTest] = useState(null);
+    const selectTest = id => {
+        const { name, hasSteps } = tests.tests.find(test => test.id === id);
+        onSelectTest?.(id);
+        if (hidesFunction(model, scopeId, name)) { showWholeDiagram(); }
+        // Si tiene pasos, la reproducción ya lleva la vista hasta el último.
+        setSoughtTest(hasSteps ? null : { name });
+    };
     const playback = useDiagramPlayback({ executionTrace, model, focusedModel, onLeaveScope: showWholeDiagram });
     const activeExecutionFocusNode = playback.projection.activeNode;
 
@@ -562,6 +584,17 @@ export default function DiagramPreview({
         direction
     ]);
 
+    // Una prueba sin ejecutar se muestra desde donde empieza.
+    useEffect(() => {
+        const view = getCurrentView();
+        const start = soughtTest && findFunctionStart(focusedModel, soughtTest.name);
+
+        if (view && start) {
+            view.viewport.showFlow(view.getFlowBox(start.id));
+            setSoughtTest(null);
+        }
+    }, [soughtTest, focusedModel, renderRevision]);
+
     useEffect(() => {
         const view = getCurrentView();
 
@@ -590,7 +623,15 @@ export default function DiagramPreview({
                 lastCenteredExecutionNodeRef
                     .current
         ) {
-            view.viewport.centerNode(view.getNodeBox(centerNode.id));
+            const box = view.getNodeBox(centerNode.id);
+            // Una prueba se abre por donde terminó, y lo útil es ver su función
+            // entera. Al recorrerla, cada paso se centra como en un programa.
+            if (executionTrace.isTest && openedTestRef.current !== executionTrace.traceId) {
+                openedTestRef.current = executionTrace.traceId;
+                view.viewport.showFlow(view.getFlowBox(centerNode.id), box);
+            } else {
+                view.viewport.centerNode(box);
+            }
             lastCenteredExecutionNodeRef.current =
                 centerKey;
         }
@@ -602,6 +643,7 @@ export default function DiagramPreview({
         playback.projection,
         renderRevision,
         executionTrace.traceId,
+        executionTrace.isTest,
         scopeId,
         direction
     ]);
@@ -756,6 +798,8 @@ export default function DiagramPreview({
 
             <ExecutionToolbar
                 trace={playback.trace}
+                tests={tests}
+                onSelectTest={selectTest}
                 onRunCode={onRunCode}
                 onStopCode={onStopCode}
                 stepIndex={playback.index}

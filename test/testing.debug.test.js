@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 
+import { readTestSteps } from "../src/testing/index.js";
 import { find, list, openPanel, ROOT, states } from "./support/TestPanelHarness.js";
 
 /**
@@ -97,7 +98,7 @@ test("sin puntos de interrupción se detiene al empezar cada prueba, no al carga
 
 test("se avanza paso a paso, y el último paso no se arrastra al caso siguiente", async () => {
     const step = name => session => session.request(name);
-    const { stops, run } = await debug({
+    const { stops, run, resultStore, vscode } = await debug({
         labels: ["Doble"], breakpoints: [at(FILE, 10)], commands: [step("next"), step("stepIn"), step("stepOut"), step("next"), step("next")]
     });
 
@@ -107,6 +108,10 @@ test("se avanza paso a paso, y el último paso no se arrastra al caso siguiente"
         `breakpoint ProbarDoble ${FILE}:10`, `step ProbarDoble ${FILE}:11`
     ]);
     assert.deepEqual(states(run), { dos: "passed", tres: "failed" });
+    // Las pausas no son pasos: en el diagrama se ven los mismos que al ejecutar.
+    const { results } = resultStore.getSnapshot(vscode.uris.get(FILE).fsPath);
+    assert.deepEqual(results.map(({ caseName, steps }) => [caseName, readTestSteps(steps).map(({ location }) => location.startLine)]),
+        [["dos", [9, 10, 11, 1, 2, 3, 11, 11]], ["tres", [9, 10, 11, 1, 2, 3, 11, 11]]]);
 });
 
 test("se puede depurar un solo caso, y pausar también el código que da los casos", async () => {

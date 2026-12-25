@@ -1,9 +1,9 @@
 # Biblioteca de pruebas `clrs.lib.tst` — diseño para 3.0.0
 
-> **Estado:** decisiones tomadas el 24 de diciembre de 2026 y los once bloques, hechos. Las
+> **Estado:** decisiones tomadas el 24 de diciembre de 2026 y los doce bloques, hechos. Las
 > pruebas de un archivo `.prueba.clrs` se escriben con ayuda del editor, se ejecutan con ▶, desde
-> la terminal o desde el panel de pruebas, se depuran y miden su cobertura. El marco
-> anterior ya no existe.
+> la terminal o desde el panel de pruebas, se depuran, miden su cobertura y se recorren paso a paso
+> en el diagrama. El marco anterior ya no existe.
 
 La meta es que una prueba sea **una función normal de CLRS**: se escribe con lo que
 el estudiante ya sabe, se ejecuta como cualquier programa y también desde el panel
@@ -240,6 +240,28 @@ carpeta de la terminal, igual que en un programa.
   - El diagrama la muestra mientras no cambie el archivo, con el mismo porcentaje que VS Code.
 - **Sin pruebas**, el panel queda como si la extensión no estuviera.
 
+### Diagrama de flujo
+
+Al abrir el diagrama de un archivo `.prueba.clrs`, la barra de reproducción tiene una lista con sus
+pruebas. En los demás archivos la barra no cambia, aunque una función se llame `Probar…`: ▶ no la
+ejecutaría como prueba.
+
+| Momento | Qué se ve |
+| --- | --- |
+| Antes de ejecutar | Cada prueba con «Sin ejecutar». Elegir una lleva la vista a su función |
+| Al ejecutar | Cada una cambia según termina, y sus casos aparecen por separado |
+| Al terminar | La primera que no pasa, en la figura donde ocurrió y con el motivo en una línea |
+| Al editar el archivo | De nuevo «Sin ejecutar»: esos pasos ya no son de lo que está escrito |
+
+- **Se reproduce una prueba**, no todas seguidas. Empieza y termina en su función: el flujo global no
+  interviene, porque la llama la biblioteca. Las respuestas a los eventos de un programa gráfico
+  aparecen donde ocurrieron, como en [cualquier programa](../gui/runtime-pipeline.md#402-trazas-y-reproducción-en-el-diagramador).
+- **Si todas pasan**, sigue la que se veía, o la primera de las que se ejecutaron. Así, al corregir un
+  fallo se ve cómo pasa esa misma prueba. La que elige una persona vale hasta la siguiente ejecución.
+- **Da igual dónde se ejecuten:** ▶, el panel o el depurador. Ejecutar una sola conserva los resultados
+  de las demás.
+- **Si la prueba no llega a empezar**, porque falla cargar el archivo o dar los casos, se ven esos pasos.
+
 ### Resultados
 
 | Estado | Cuándo |
@@ -328,6 +350,13 @@ incluyen los de pruebas. Los avisos aparecen cuando el programa no tiene errores
 - **La cobertura son contadores** en la memoria del proceso, dos por cada instrucción, función o
   condición, y llegan con el resultado de cada caso. No hay un aviso por cada paso, así que no
   tiene límite ni retrasa las pruebas. Sin pedirla, el programa no lleva contadores.
+- **Los pasos** se guardan en la memoria del proceso y llegan con el resultado de cada caso. Van
+  resumidos, porque un ciclo repite las mismas líneas: diez mil de los suyos ocupan unos 20 KB y
+  añaden cerca de 1.5 ms a la prueba. Desde la terminal, sin VS Code, no se guardan.
+  - Un caso conserva hasta 10 000 pasos, como un programa, y un archivo, 500 000. La mitad se reserva
+    para las pruebas que no pasan, que son las que se quieren revisar.
+  - De una prueba que hay que detener se conocen los que envió antes: al llegar al límite de pasos, o
+    pasado un segundo si está esperando algo.
 - **`Aleatorio` se repite:** cada caso recibe siempre la misma semilla.
 - **Límites:** un millón de caracteres escritos por caso y 5 minutos por archivo. Se conserva la
   confianza del espacio de trabajo.
@@ -348,6 +377,7 @@ incluyen los de pruebas. Los avisos aparecen cuando el programa no tiene errores
 | Decidir qué se ejecuta y reunir los resultados | `src/testing/TestExecutor.js` |
 | Abrir el proceso y detenerlo a tiempo | `src/testing/TestSessionProcess.js` |
 | Ejecutar los casos dentro del proceso | `src/runtime/testing/TestSession.js` |
+| Guardar los pasos de un caso y recuperarlos | `src/runtime/testing/TestStepRecorder.js` y `src/testing/TestSteps.js` |
 | Unir la CLI con el ejecutor | `src/application/usecases/RunTestsUseCase.js` |
 | Mostrar los resultados en la terminal y en la salida del panel | `src/application/presenters/TestResultsPresenter.js` |
 | El árbol del panel y sus archivos | `extension/testing/TestTree.js` y `TestWorkspace.js` |
@@ -356,6 +386,8 @@ incluyen los de pruebas. Los avisos aparecen cuando el programa no tiene errores
 | Poner los contadores de la cobertura | `src/compiler/runtime/TestCoverageInstrumentation.js` |
 | Decidir qué código se mide y reunirlo por archivo | `src/testing/TestCoverage.js` |
 | Llevar la cobertura a VS Code y al diagrama | `extension/testing/TestCoverageReporter.js` y `TestCoverageStore.js` |
+| Conservar el último resultado de cada prueba, con sus pasos | `extension/testing/TestResultStore.js` |
+| Decidir qué pruebas lista el diagrama y cuál se ve | `extension/controllers/DiagramTests.js` |
 | Su inclusión en el JavaScript | `src/compiler/runtime/source/TestingFunctionsSource.js` |
 
 Las funciones de `src/runtime/testing` son autocontenidas: su fuente se copia en el
@@ -424,6 +456,7 @@ pasarlo antes a `Principal`. Es el único caso que exige tocar el programa.
 | 9 | El cambio | Plantillas, comando, fragmentos, guía, Copilot y ejemplos |
 | 10 | Retirar el marco anterior | Sin rastros, con una prueba que impide que vuelvan |
 | 11 | Cierre | Recorrido completo en VS Code real y todas las comprobaciones |
+| 12 | Pasos en el diagrama | La lista de pruebas en la barra y la reproducción de cada una |
 
 Los más delicados son el 4 y el 8,
 porque cambian la ejecución y la instrumentación.

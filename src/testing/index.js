@@ -5,5 +5,6 @@ export { TestDiagnosticCode, TestDiagnosticsService } from "./TestDiagnosticsSer
 export { TestExecutor, TestStatus } from "./TestExecutor.js";
 export { TestSessionProcess } from "./TestSessionProcess.js";
 export { readTestProgram } from "./TestProgramReader.js";
+export { readTestSteps } from "./TestSteps.js";
 export { getTestTagCompletions, getTestTagHover, getTestTagTokens } from "./TestTagIntelligence.js";
 export { readTestTags } from "./TestTags.js";

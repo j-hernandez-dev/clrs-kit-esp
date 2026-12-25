@@ -220,6 +220,28 @@ test("se ejecuta lo que se ve en el editor, y los casos que ya no salen desapare
     assert.deepEqual(draw(find(tree, FILE, "Restar").children), ["único"]);
 });
 
+test("lo que se ejecuta en el panel también se puede ver paso a paso en el diagrama", async () => {
+    const { vscode, tree, runner, resultStore } = await open(PROJECT);
+    const uri = vscode.uris.get(FILE);
+    const stored = () => {
+        const { results, ...file } = resultStore.getSnapshot(uri.fsPath);
+        return { ...file, results: results.map(({ name, caseName, status, steps, run }) => [name, caseName, status, steps.steps.length > 0, run]) };
+    };
+
+    vscode.documents.push({ uri, version: 6, getText: () => PROGRAM });
+    await runner.run({});
+    assert.deepEqual(stored(), {
+        sourcePath: uri.fsPath, documentVersion: 6, run: 1, isRunning: false,
+        results: [
+            ["ProbarSuma", null, "passed", true, 1], ["ProbarRestar", "bien", "passed", true, 1], ["ProbarRestar", "mal", "failed", true, 1],
+            ["ProbarDeMas", null, "errored", true, 1], ["ProbarOmitida", null, "skipped", true, 1]
+        ]
+    });
+    // Repetir un caso sólo cambia el suyo, también al medir la cobertura.
+    await runner.run({ include: [find(tree, FILE, "Restar", "mal")] }, undefined, { measuresCoverage: true });
+    assert.deepEqual(stored().results.map(([, caseName, , , run]) => [caseName, run]), [[null, 1], ["bien", 1], [null, 1], [null, 1], ["mal", 2]]);
+});
+
 test("si el programa tiene errores, falla el archivo y dice dónde", async () => {
     const { vscode, tree, runner } = await open({ ...PROJECT, [FILE]: PROGRAM.replace("Sumar(1, 2)", "noExiste") });
     await runner.run({});

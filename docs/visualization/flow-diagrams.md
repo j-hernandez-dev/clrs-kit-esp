@@ -202,7 +202,7 @@ recorridas. Rebobinar reconstruye ese plegado y no deja clases DOM acumuladas.
 
 Durante el avance consecutivo de reproducción, `DiagramPlaybackAnimation` recorre esas trayectorias con un cometa que enciende cada flecha y, al llegar, [rodea de luz la figura](diagram-engine.md#reproducción). La secuencia completa dura 4200 ms en `0.1×`, 800 ms en `0.5×`, 480 ms en `1×` y 240 ms en `2×`; tanto el avance manual como el automático consultan la velocidad seleccionada. Es una decoración visual no bloqueante: no modifica la cadencia de los pasos, la traza ni la ejecución en vivo. Sus trazos transitorios no se incorporan al modelo, al minimapa ni a la instantánea exportable; se eliminan al terminar y se cancelan al rebobinar, cambiar de traza o regenerar el SVG. Con movimiento reducido se omiten esta animación y las de selección.
 
-El diagrama de una ejecución normal puede reproducir la traza después de finalizar. Los inicios, retornos y `Fin` reciben el mismo brillo exterior de ejecución o error que procesos, entradas, salidas y decisiones. Esta representación permanece separada del estado DAP: cerrar o regenerar el Webview no debe alterar una sesión de depuración.
+El diagrama de una ejecución normal puede reproducir la traza después de finalizar. Los inicios, retornos y `Fin` reciben el mismo brillo exterior de ejecución o error que procesos, entradas, salidas y decisiones. Esta representación permanece separada del estado DAP: cerrar o regenerar el Webview no debe alterar una sesión de depuración, y los pasos de un programa que se depura no llegan al diagrama. En un archivo de pruebas se reproduce [cada prueba por separado](diagram-engine.md#pruebas), también después de depurarla.
 
 ---
 

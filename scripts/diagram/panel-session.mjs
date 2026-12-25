@@ -14,6 +14,7 @@ import { createVisualizationMessage, decodeVisualizationMessage } from "../../sr
 import { ExecutionTraceService } from "../../src/runtime/ExecutionTraceService.js";
 import { applyPlan, createController, createServices, createSession } from "../../test/support/DiagramHostHarness.js";
 import { TestCoverageStore } from "../../extension/testing/TestCoverageStore.js";
+import { TestResultStore } from "../../extension/testing/TestResultStore.js";
 import { withChromium } from "../architecture/chromium.mjs";
 
 const frontend = fileURLToPath(new URL("../../frontend/", import.meta.url));
@@ -511,7 +512,7 @@ async function openPanel(command, url, source, { main = "programa.clrs", files =
     const driver = createPanelDriver(command);
     const services = createServices({ ...files, [main]: source });
     const panel = {
-        latencyMs: 0, trace: new ExecutionTraceService(), coverage: new TestCoverageStore(),
+        latencyMs: 0, trace: new ExecutionTraceService(), coverage: new TestCoverageStore(), testResults: new TestResultStore(),
         services, revealed: [], picks: [], saved: []
     };
     const listeners = { document: new Map(), selection: new Map() };
@@ -522,7 +523,8 @@ async function openPanel(command, url, source, { main = "programa.clrs", files =
     function openDocument(name, text, { selection = null, origin, ...options } = {}) {
         const session = createSession(name, text, options);
         // Una traza o una cobertura sólo pertenece a la revisión que se ejecutó.
-        const current = ({ sourcePath, documentVersion }) => sourcePath === session.filePath && documentVersion === session.version;
+        const current = ({ sourcePath, documentVersion }) => sourcePath === session.filePath &&
+            (documentVersion == null || documentVersion === session.version);
         session.matchesExecutionTrace = current;
         session.matchesTestCoverage = current;
         session.getSelection = () => selection;
@@ -533,8 +535,10 @@ async function openPanel(command, url, source, { main = "programa.clrs", files =
     const session = openDocument(main, source);
     const opened = new Map([[main, session]]);
     const change = document => listeners.document.get(document)?.();
+    // Como en la extensión: los resultados de ▶ llegan por la traza.
+    panel.testResults.follow(panel.trace);
     const host = createController(session, services, {
-        controller: { executionTraceService: panel.trace, testCoverageStore: panel.coverage },
+        controller: { executionTraceService: panel.trace, testCoverageStore: panel.coverage, testResultStore: panel.testResults },
         host: {
             schedule(callback, ms) { const timer = setTimeout(callback, ms); return { dispose: () => clearTimeout(timer) }; },
             onDocumentChange: listen("document"), onSelectionChange: listen("selection"),

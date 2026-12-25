@@ -42,6 +42,8 @@ export class CliController {
         this.isTestFile = options.isTestFile ?? (() => false);
         this.runTestsUseCase = options.runTestsUseCase ?? null;
         this.testPresenter = options.testPresenter ?? null;
+        // Quien muestra los pasos de cada prueba, si los pidió.
+        this.testTrace = options.testTrace ?? null;
         this.successExitCode = options.successExitCode ?? 0;
         this.failureExitCode = options.failureExitCode ?? 1;
         this.signal = options.signal ?? null;
@@ -138,8 +140,13 @@ export class CliController {
             sourcePath,
             workingDirectory: this.workingDirectory,
             signal: this.signal,
+            recordsSteps: this.testTrace != null,
             onStart: test => { begin(); this.testPresenter.start(test); },
-            onResult: outcome => { begin(); this.testPresenter.result(outcome); }
+            onResult: outcome => {
+                begin();
+                this.testPresenter.result(outcome);
+                this.testTrace?.result(outcome);
+            }
         });
 
         if (!result.ok) {
@@ -147,6 +154,7 @@ export class CliController {
         }
 
         begin();
+        if (result.value.isCancelled) { this.testTrace?.cancel(); }
 
         return { result, exitCode: this.testPresenter.end(result.value) ? this.successExitCode : this.failureExitCode };
     }

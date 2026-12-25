@@ -7,6 +7,7 @@ import { formatDeveloperError } from "../../src/api/shared/diagnostics.js";
 import { TestExecutor, TestSessionProcess } from "../../src/api/host/testing.js";
 import { TestCoverageReporter } from "../testing/TestCoverageReporter.js";
 import { TestCoverageStore } from "../testing/TestCoverageStore.js";
+import { TestResultStore } from "../testing/TestResultStore.js";
 import { TestRunController } from "../testing/TestRunController.js";
 import { TestTree } from "../testing/TestTree.js";
 import { TestWorkspace } from "../testing/TestWorkspace.js";
@@ -17,7 +18,7 @@ import {
     WorkspaceCapability
 } from "../security/WorkspaceCapabilities.js";
 
-export function createTestingCapability(host, { compilationService, testDebugger }, options) {
+export function createTestingCapability(host, { compilationService, testDebugger, executionTraceService }, options) {
     const { vscode, context, config, capabilities, developerLogger } = host;
     const lifecycle = host.createScope();
     const runtimePreparation = options.testRuntimePreparation ?? compilationService.runtimePreparation ??
@@ -35,8 +36,10 @@ export function createTestingCapability(host, { compilationService, testDebugger
         vscodeApi: vscode, workspace, debounceMs: config.diagnosticsDebounceMs, developerLogger
     });
     const coverageStore = new TestCoverageStore();
+    const resultStore = new TestResultStore();
     const runController = new TestRunController({
         coverageReporter: new TestCoverageReporter({ vscodeApi: vscode, coverageStore }),
+        resultStore,
         vscodeApi: vscode, tree, workspace, testDebugger, capabilities, developerLogger,
         runTestsUseCase: options.runTestsUseCase ?? new RunTestsUseCase({
             compilationService,
@@ -50,7 +53,7 @@ export function createTestingCapability(host, { compilationService, testDebugger
         })
     });
 
-    lifecycle.add(coverageStore, tree, runController);
+    lifecycle.add(coverageStore, resultStore, resultStore.follow(executionTraceService), tree, runController);
     runController.start();
 
     // Un fallo al buscar las pruebas no impide usar las demás herramientas.
@@ -58,9 +61,10 @@ export function createTestingCapability(host, { compilationService, testDebugger
 
     return {
         coverageStore,
+        resultStore,
         debugFile: filePath => runController.debugFile(filePath),
         publicView() {
-            return Object.freeze({ tree, runController, coverageStore, ready });
+            return Object.freeze({ tree, runController, coverageStore, resultStore, ready });
         }
     };
 }

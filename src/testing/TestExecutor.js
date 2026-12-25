@@ -16,6 +16,13 @@ export const TestStatus = Object.freeze({
 const TEST_FILE_LIMIT_MS = 300000;
 
 /**
+ * Los pasos que se guardan de un archivo completo. La mitad se reserva para las
+ * pruebas que no pasan, que son las que se quieren revisar.
+ */
+const STEP_LIMIT = 500000;
+const RESERVED_STEPS = STEP_LIMIT / 2;
+
+/**
  * Ejecuta las pruebas de un archivo y entrega los resultados según terminan.
  * Es el mismo para la terminal y para el editor, así que no conoce a ninguno.
  *
@@ -28,11 +35,12 @@ const TEST_FILE_LIMIT_MS = 300000;
  * @typedef {{
  *   name: string, title: string, caseIndex: number|null, caseName: string|null, status: string,
  *   message: string|null, location: TestLocation|null, output: string, durationMs: number,
- *   coverage: readonly number[]|null
+ *   coverage: readonly number[]|null, steps: import("./TestSteps.js").RecordedSteps|null
  * }} TestResult
  *   `caseIndex` y `caseName` son null si la prueba no tiene parámetros, o si no
  *   se pudo ejecutar ninguno de sus casos. `message` puede tener varias líneas.
- *   `coverage` es lo que midió; ver `collectTestCoverage`.
+ *   `coverage` es lo que midió; ver `collectTestCoverage`. `steps` son los pasos
+ *   que dio, si se pidieron; ver `readTestSteps`.
  */
 export class TestExecutor {
 
@@ -59,7 +67,7 @@ export class TestExecutor {
      *   workingDirectory?: string|null, signal?: AbortSignal|null,
      *   onStart?: (test: { name: string, title: string, caseIndex: number|null, caseName: string|null }) => void,
      *   onResult?: (result: TestResult) => void,
-     *   measuresCoverage?: boolean,
+     *   measuresCoverage?: boolean, recordsSteps?: boolean,
      *   debug?: {
      *     open: () => Promise<{ tracePath: string, controlPath: string }>, onOutput: (text: string) => void
      *   }|null
@@ -67,6 +75,7 @@ export class TestExecutor {
      * `program` ya está analizado y no tiene errores. `ast` reúne sus archivos y
      * `rootAST` es sólo el de las pruebas. Sin `selection` se ejecutan todas.
      * `measuresCoverage` mide qué código del programa ejecuta cada prueba.
+     * `recordsSteps` guarda los pasos de cada una, para verlos en el diagrama.
      * `debug` conecta un depurador: `open` se llama cuando el programa ya está
      * preparado, y cada caso usa un proceso, para que sus pausas no se mezclen.
      * @returns {Promise<{ isCancelled: boolean, results: readonly TestResult[], durationMs: number, coveragePoints: readonly any[] }>}
@@ -87,6 +96,7 @@ class TestRun {
     // Las pruebas que faltan. La primera avanza caso por caso.
     #pending;
     #coveragePoints = Object.freeze([]);
+    #stepCount = 0;
 
     constructor(request, services) {
         this.#request = request;
@@ -168,12 +178,19 @@ class TestRun {
             signal: this.#request.signal ?? null,
             debug,
             plan: { isSingle: processOptions.gui === true || debug != null, isDebugging: debug != null,
-                measuresCoverage: this.#request.measuresCoverage === true, limitMs, tests: entries.map(toPlannedTest) },
+                measuresCoverage: this.#request.measuresCoverage === true,
+                steps: this.#request.recordsSteps ? { available: STEP_LIMIT - this.#stepCount, reserved: RESERVED_STEPS } : null,
+                limitMs, tests: entries.map(toPlannedTest) },
             onMessage: message => {
                 // Lo que llega después de cancelar ya no interesa a nadie.
                 if (this.#request.signal?.aborted) { return; }
                 if (message.type === "output") {
                     this.#request.debug.onOutput(message.text);
+                    return;
+                }
+                if (message.type === "steps") {
+                    // Mientras se cierra el programa, su resultado ya llegó con todos.
+                    if (step != null) { step.steps = message.steps; }
                     return;
                 }
                 step = null;
@@ -193,6 +210,7 @@ class TestRun {
         if (loadFailure != null) {
             this.#failPending({
                 location: loadFailure.location,
+                steps: loadFailure.steps,
                 // Con varias líneas, empieza en la suya para no perder la alineación.
                 message: `No se pudo cargar el programa.${loadFailure.message.includes("\n") ? "\n" : " "}${loadFailure.message}`
             });
@@ -207,7 +225,7 @@ class TestRun {
     }
 
     /** El proceso se detuvo durante un paso: se sabe cuál era y no se repite. */
-    #interrupt({ type, entry, position, total, caseIndex = null, caseName = null }, waitedMs, errorOutput) {
+    #interrupt({ type, entry, position, total, caseIndex = null, caseName = null, steps = null }, waitedMs, errorOutput) {
         const isTimeout = waitedMs != null;
         const seconds = waitedMs / 1000;
         const reason = isTimeout
@@ -219,7 +237,8 @@ class TestRun {
         if (type === "load") {
             this.#failPending({
                 status: isTimeout ? TestStatus.TIMED_OUT : TestStatus.ERRORED,
-                message: `El código escrito fuera de las funciones, que se ejecuta al cargar el archivo, ${reason}`
+                message: `El código escrito fuera de las funciones, que se ejecuta al cargar el archivo, ${reason}`,
+                steps
             });
             return;
         }
@@ -231,7 +250,7 @@ class TestRun {
             message: isRunning
                 ? `La prueba ${reason}`
                 : `«${entry.test.casesFunction}», que da los casos, ${reason}`,
-            location: null, output: "", durationMs: waitedMs ?? 0,
+            location: null, output: "", durationMs: waitedMs ?? 0, steps,
             isWholeTest: !isRunning, position, total, caseIndex, caseName
         });
     }
@@ -253,13 +272,16 @@ class TestRun {
     }
 
     /** Ninguna de las que faltan se puede ejecutar, y por lo mismo. */
-    #failPending({ status = TestStatus.ERRORED, message, location = null }) {
+    #failPending({ status = TestStatus.ERRORED, message, location = null, steps = null }) {
         for (const { test } of this.#pending.splice(0)) {
-            this.#publish(test, { status, message, location });
+            this.#publish(test, { status, message, location, steps });
         }
     }
 
-    #publish(test, { status, message, location, output = "", durationMs = 0, caseIndex = null, caseName = null, coverage = null }) {
+    #publish(test, { status, message, location, output = "", durationMs = 0, caseIndex = null, caseName = null, coverage = null,
+        steps = null }) {
+        this.#stepCount += steps?.steps.length ?? 0;
+
         const result = Object.freeze({
             name: test.name,
             title: test.title,
@@ -270,7 +292,8 @@ class TestRun {
             location: this.#locate(location, status, test),
             output,
             durationMs: Math.max(0, durationMs),
-            coverage
+            coverage,
+            steps: steps == null ? null : Object.freeze({ ...steps, sourceNames: this.#program.sources?.names ?? null })
         });
 
         this.#results.push(result);

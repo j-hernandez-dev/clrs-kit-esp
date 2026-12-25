@@ -141,8 +141,8 @@ Los demás comandos se usan desde la paleta. El inicio guiado también aparece e
 - Vista de esquema (Outline), migas de pan (Breadcrumbs), navegación a definiciones (Code Navigation), búsqueda de referencias (Symbol Resolution) y renombrado seguro (Rename Symbol).
 - Información de cursor (Hover Information) y ayuda de parámetros (Inlay Hints).
 - [Biblioteca de pruebas](#biblioteca-pruebas) integrada al panel nativo **Pruebas**: ejecuta y depura una prueba o un solo caso, y explica cada diferencia.
-- Explicación visual de fallos con entrada, resultado esperado, resultado obtenido y primera diferencia encontrada.
-- Explicación pedagógica de fallos para comprender de forma sencilla la causa probable de una diferencia.
+- Explicación de cada fallo con el valor esperado, el obtenido y la primera diferencia, y una pista cuando la causa es habitual.
+- Recorrido paso a paso de cada prueba en el diagrama de flujo, hasta la figura donde falló.
 - Acciones rápidas para corregir errores inequívocos o consultar una orientación contextual.
 - Cobertura visual de cada prueba y del conjunto completo en el panel nativo y el diagrama de flujo.
 - Jerarquía nativa de llamadas con navegación entre funciones y sugerencias sobre funciones sin uso.
@@ -1991,6 +1991,16 @@ El panel **Pruebas** de VS Code, con el icono del matraz:
 * Mide la cobertura, con el botón que está junto a los de ejecutar y depurar: colorea las líneas de los archivos que incluyes según las haya ejecutado alguna prueba, y muestra el porcentaje de cada archivo. El [diagrama de flujo](#diagramas-flujo) de esos archivos marca lo mismo en cada figura. Si las funciones están en el mismo archivo que las pruebas, mide esas funciones.
 * Filtra por nombre, por resultado o por etiqueta: `@clrs:lenta` muestra las que tienen la etiqueta `lenta`.
 
+## **Ver una prueba paso a paso**
+
+Abre el [diagrama de flujo](#diagramas-flujo) de un archivo de pruebas. La barra inferior muestra una lista con las suyas:
+
+* **Antes de ejecutar**, elegir una lleva la vista a su función.
+* **Al ejecutar**, cada una se marca con su resultado y los casos aparecen por separado. Se abre la primera que no pasa, en la figura donde ocurrió y con el motivo debajo. Si todas pasan, sigue la que estabas viendo.
+* **Los controles de reproducción** recorren los pasos de la prueba elegida, desde que entra en su función.
+
+Funciona igual con **Ejecutar código CLRS**, desde el panel **Pruebas** y al terminar de depurar. Si editas el archivo, los resultados se borran, porque ya no corresponden a lo que está escrito.
+
 ## **Elegir casos útiles**
 
 Unas buenas pruebas suelen empezar con tres tipos de casos:
@@ -2878,6 +2888,8 @@ Debajo de los controles, un mensaje indica qué hace el programa en cada paso, p
 
 Cuando estás situado en el paso más reciente, los nuevos eventos pueden seguirse en vivo.
 
+En un archivo de pruebas, la barra tiene además una lista para [ver cada prueba por separado](#biblioteca-pruebas).
+
 Mientras se ejecuta una función de un archivo incluido, sus pasos también se cuentan. La llamada permanece resaltada y la barra indica el archivo, por ejemplo **Ejecutando figuras.clrs**.
 
 ### **La traza corresponde al código ejecutado**
@@ -2886,7 +2898,7 @@ La traza pertenece exactamente a la versión del archivo que fue ejecutada.
 
 Si modificas el código después de la ejecución, la traza anterior se descarta para evitar mostrar pasos que ya no corresponden con el nuevo programa.
 
-El diagrama y el depurador funcionan de manera independiente.
+El diagrama y el depurador funcionan de manera independiente: al depurar un programa, el diagrama no muestra sus pasos.
 
 ### **Límite de la traza**
 

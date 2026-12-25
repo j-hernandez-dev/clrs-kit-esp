@@ -41,10 +41,10 @@ export function buildProgramRuntime(context, { sources = null, standardFunctions
     return {
         dependencies: buildRuntimeDependencies(standardLibrary.imports) + testing.dependencies,
         library: (isTestProgram ? buildTestProgramStart() : "") +
-            declareRuntimeState(programKey) +
+            declareRuntimeState(programKey, { isTestProgram }) +
             (isTestProgram ? buildTestProgramState(programKey, coveragePointCount) : "") +
             buildRuntimeSeed(programKey) +
-            buildTraceSource(programKey) +
+            buildTraceSource(programKey, { isTestProgram }) +
             buildRuntimeControl(programKey) +
             buildRuntimeState(programKey) +
             buildRuntimeDebugger(programKey, { multiFile }) +

@@ -173,9 +173,14 @@ test("la sesión agrega pasos, limita la traza y conserva el estado final", () =
 test("el lector incremental procesa únicamente líneas JSONL completas", () => {
     const memory = {
         exists: false,
-        source: ""
+        bytes: Buffer.alloc(0)
     };
+    const write = (...parts) => {
+        memory.bytes = Buffer.concat([memory.bytes, ...parts.map(part => Buffer.from(part))]);
+    };
+    const accented = Buffer.from("í", "utf8");
     const events = [];
+    const positions = [];
     let intervalCallback = null;
     let cleared = false;
     const session =
@@ -188,8 +193,10 @@ test("el lector incremental procesa únicamente líneas JSONL completas", () => 
                 existsSync() {
                     return memory.exists;
                 },
-                readFileSync() {
-                    return memory.source;
+                readFrom(tracePath, position) {
+                    assert.equal(tracePath, "trace.jsonl");
+                    positions.push(position);
+                    return memory.bytes.subarray(position);
                 },
                 unlinkSync() {
                     memory.exists = false;
@@ -211,20 +218,19 @@ test("el lector incremental procesa únicamente líneas JSONL completas", () => 
 
     session.start();
     memory.exists = true;
-    memory.source =
-        '{"type":"location","location":';
+    write('{"type":"test","name":"vac', accented.subarray(0, 1));
     intervalCallback();
     assert.deepEqual(events, []);
 
-    memory.source +=
-        '{"startLine":1}}\n' +
-        '{"type":"end","status":"correct"}\n';
+    // La letra llega en dos partes, y sólo se lee lo que falta.
+    write(accented.subarray(1), 'o"}\n{"type":"end","status":"correct"}\n');
     intervalCallback();
 
-    assert.deepEqual(
-        events.map(event => event.type),
-        ["location", "end"]
-    );
+    assert.deepEqual(events, [
+        { type: "test", name: "vacío" },
+        { type: "end", status: "correct" }
+    ]);
+    assert.deepEqual(positions, [0, 27]);
     assert.equal(cleared, true);
     assert.equal(memory.exists, false);
 });

@@ -33,12 +33,14 @@ export function createExtensionApplication(options = {}) {
         }, options);
         const testing = createTestingCapability(host, {
             compilationService: compilation.compilationService,
-            testDebugger: execution.testDebugger
+            testDebugger: execution.testDebugger,
+            executionTraceService: execution.executionTraceService
         }, options);
         const visualization = createVisualizationCapability(host, {
             documentAnalysisService: language.documentAnalysisService,
             clrsDocumentResolver: language.clrsDocumentResolver,
             coverageStore: testing.coverageStore,
+            resultStore: testing.resultStore,
             executionTraceService: execution.executionTraceService,
             executeDocument: execution.executeDocument,
             stopDocument: execution.stopDocument

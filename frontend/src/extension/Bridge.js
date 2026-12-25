@@ -35,6 +35,7 @@ export class WebviewBridge {
         this.onTrail = null;
         this.onSelection = null;
         this.onExecutionTrace = null;
+        this.onTests = null;
         this.onTestCoverage = null;
         this.onDiagramEditResult = null;
         this.onSourceUnavailable = null;
@@ -66,6 +67,7 @@ export class WebviewBridge {
         this.onExecutionTrace =
             options.onExecutionTrace ??
             this.onExecutionTrace;
+        this.onTests = options.onTests ?? this.onTests;
         this.onTestCoverage =
             options.onTestCoverage ??
             this.onTestCoverage;
@@ -175,6 +177,14 @@ export class WebviewBridge {
                 this.onExecutionTrace?.(
                     message
                 );
+
+                return {
+                    handled: true,
+                    type: message.type
+                };
+
+            case "diagram-tests":
+                this.onTests?.(message);
 
                 return {
                     handled: true,
@@ -302,6 +312,11 @@ export class WebviewBridge {
 
     requestCodeStop() {
         return this.requestForSource("stop-document");
+    }
+
+    /** Pide ver otra prueba: sus pasos los guarda el Host. */
+    requestTestSelection(testId) {
+        return this.receivedSource && this.post({ type: "select-test", documentVersion: this.documentVersion, testId });
     }
 
     /** Volver no depende de la revisión del documento actual. */

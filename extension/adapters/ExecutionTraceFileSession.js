@@ -1,10 +1,15 @@
 import {
+    closeSync,
     existsSync,
-    readFileSync,
+    fstatSync,
+    openSync,
+    readSync,
     unlinkSync
 } from "node:fs";
+import { StringDecoder } from "node:string_decoder";
 import { decodeExecutionTraceLine } from "../../src/api/host/execution.js";
 
+/** Sigue la traza que escribe otro proceso. Cada vez lee sólo lo que se añadió. */
 export class ExecutionTraceFileSession {
 
     constructor(options) {
@@ -19,7 +24,7 @@ export class ExecutionTraceFileSession {
         this.fileSystem =
             options.fileSystem ?? {
                 existsSync,
-                readFileSync,
+                readFrom,
                 unlinkSync
             };
         this.setInterval =
@@ -33,6 +38,8 @@ export class ExecutionTraceFileSession {
             globalThis.setTimeout;
         this.offset = 0;
         this.buffer = "";
+        // Lo leído puede terminar a la mitad de una letra acentuada.
+        this.decoder = new StringDecoder("utf8");
         this.timer = null;
         this.disposed = false;
     }
@@ -57,21 +64,13 @@ export class ExecutionTraceFileSession {
         }
 
         try {
-            const source = String(
-                this.fileSystem.readFileSync(
-                    this.tracePath,
-                    "utf8"
-                )
+            const bytes = this.fileSystem.readFrom(
+                this.tracePath,
+                this.offset
             );
 
-            if (source.length < this.offset) {
-                this.offset = 0;
-                this.buffer = "";
-            }
-
-            this.buffer +=
-                source.slice(this.offset);
-            this.offset = source.length;
+            this.offset += bytes.length;
+            this.buffer += this.decoder.write(bytes);
             this.consumeLines();
         } catch (error) {
             this.logger.error?.(
@@ -167,5 +166,26 @@ export class ExecutionTraceFileSession {
                 error
             );
         }
+    }
+}
+
+/** @returns {Buffer} los bytes del archivo a partir de esa posición */
+function readFrom(filePath, position) {
+    const descriptor = openSync(filePath, "r");
+
+    try {
+        const bytes = Buffer.allocUnsafe(Math.max(0, fstatSync(descriptor).size - position));
+        let length = 0;
+
+        while (length < bytes.length) {
+            const count = readSync(descriptor, bytes, length, bytes.length - length, position + length);
+
+            if (count === 0) { break; }
+            length += count;
+        }
+
+        return bytes.subarray(0, length);
+    } finally {
+        closeSync(descriptor);
     }
 }

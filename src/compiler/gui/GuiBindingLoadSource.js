@@ -119,7 +119,7 @@ export function transformPackableGuiJavaScript(source, protocol) {
         "const { createInterface } = require(\"node:readline/promises\");",
         "const { stdin: input, stdout: output } = require(\"node:process\");",
         "const { readFile, stat, writeFile, appendFile, unlink } = require(\"node:fs/promises\");",
-        "const { appendFileSync, readFileSync } = require(\"node:fs\");",
+        "const { appendFileSync, openSync, readFileSync } = require(\"node:fs\");",
         "const { randomUUID: $clrs$gui$executionKey } = require(\"node:crypto\");",
         "const { AsyncLocalStorage: $clrs$gui$AsyncLocalStorage } = require(\"node:async_hooks\");",
         protocol.moduleImportsEndMarker

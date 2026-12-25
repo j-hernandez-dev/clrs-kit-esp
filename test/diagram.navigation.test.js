@@ -201,6 +201,42 @@ test("el controlador centraliza ajuste, enfoque y limpieza sin conocer el motor"
     assert.equal(panZoom.destroyCount, 1);
 });
 
+test("una función se muestra entera si cabe, y si no, por la figura que interesa", () => {
+    const { panZoom, controller, screen } = viewer({ realZoom: 1, insets: { top: 100, bottom: 100 } });
+    // Cabe en los 800 × 400 libres: se mueve lo justo.
+    assert.equal(controller.showFlow(box(0, 0, 300, 350), box(100, 300, 50, 20)), true);
+    close(screen(0, 0), { x: 12, y: 112 });
+    const { panValue } = panZoom;
+    controller.showFlow(box(0, 0, 300, 350), box(100, 300, 50, 20));
+    assert.equal(panZoom.panValue, panValue, "Ya se ve: no se mueve");
+    // No cabe: se centra la figura, o se ve el inicio si no hay ninguna.
+    controller.showFlow(box(0, 0, 300, 900), box(100, 800, 50, 20));
+    close(screen(125, 810), { x: 400, y: 300 });
+    controller.showFlow(box(0, 0, 300, 900));
+    close(screen(0, 0), { y: 112 });
+    assert.equal(controller.showFlow(null), false);
+});
+
+test("una función no queda debajo del minimapa si hay otro sitio", () => {
+    const minimap = { left: 600, right: 790, top: 400, bottom: 495 };
+    const insets = { top: 100, bottom: 100, obstacles: [minimap, { left: -50, right: -10, top: 0, bottom: 50 }] };
+    const { controller, screen } = viewer({ realZoom: 1, insets });
+
+    // Se veía entera, pero tapada: sube, que es lo que menos la mueve.
+    controller.panToPoint({ x: 0, y: 0 });
+    controller.showFlow(box(150, 0, 200, 160));
+    close(screen(350, 160), { x: 750, y: 388 });
+    // Alta y estrecha sólo cabe a un lado.
+    controller.showFlow(box(300, 0, 200, 350));
+    assert.ok(screen(500, 0).x <= minimap.left && screen(0, 350).y > minimap.top);
+    // Ancha y baja sólo cabe encima.
+    controller.showFlow(box(0, 0, 700, 200));
+    assert.ok(screen(0, 200).y <= minimap.top && screen(0, 0).y >= 100);
+    // Sin sitio libre, la figura que interesa se ve en el centro.
+    controller.showFlow(box(0, 0, 700, 350), box(600, 300, 50, 20));
+    close(screen(625, 310), { x: 400, y: 300 });
+});
+
 test("ajustar y centrar usan el espacio que no cubren las barras", () => {
     const insets = { top: 60, right: 200, bottom: 40, left: 0 };
     const { panZoom, controller, screen } = viewer({ insets });

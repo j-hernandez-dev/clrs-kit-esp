@@ -21,6 +21,7 @@
  *   - `cases`: va a pedir los datos.
  *   - `run`: va a ejecutar un caso; `total` es cuántos se ejecutarán.
  *   - `output`: lo que acaba de escribir la prueba. Sólo al depurar.
+ *   - `steps`: los pasos que lleva una prueba que quizá haya que detener.
  *   - `result`: cómo terminó. Con `isWholeTest`, no se pudo ejecutar ninguno de
  *     sus casos.
  *   - `load-failed`: el programa no se puede cargar, así que no hay pruebas.
@@ -30,17 +31,23 @@
  *   loadProgram: (runTest: (program: any) => Promise<void>) => Promise<any>,
  *   values: ReturnType<typeof import("./TestingValues.js").createTestingValues>,
  *   plan: { tests: readonly PlannedTest[], isSingle: boolean, limitMs: number, isDebugging?: boolean,
- *     measuresCoverage?: boolean },
+ *     measuresCoverage?: boolean, steps?: { available: number, reserved: number }|null },
  *   send: (message: object) => void,
- *   now: () => number
+ *   now: () => number,
+ *   recorder?: ReturnType<typeof import("./TestStepRecorder.js").createTestStepRecorder>|null
  * }} options
  *   Con `isSingle` se ejecuta un solo caso, para no compartir el proceso.
  *   Con `isDebugging`, el depurador puede detener la prueba en su primera línea.
  *   Pasado `limitMs` no empieza ninguno más, y termina como si no quedaran.
+ *   `recorder` guarda los pasos, si se pidieron. De todos los casos se entregan
+ *   `steps.available`, y los últimos `steps.reserved` son para los que no pasen.
  */
-export async function runTestSession({ loadProgram, values, plan, send, now }) {
+export async function runTestSession({ loadProgram, values, plan, send, now, recorder = null }) {
     const OUTPUT_LIMIT = 65536;
+    // Una prueba que tarda esto puede estar esperando algo que no llegará.
+    const PROGRESS_MS = 1000;
     const { describe, describeKind, itemAt } = values;
+    let { available, reserved } = plan.steps ?? { available: 0, reserved: 0 };
 
     const errored = message => ({ status: "errored", message, location: null });
 
@@ -89,6 +96,16 @@ export async function runTestSession({ loadProgram, values, plan, send, now }) {
             : { rows };
     }
 
+    /** Los pasos de lo que acaba de terminar, o null si no se piden o ya son demasiados. */
+    function takeSteps(isCorrect) {
+        if (recorder == null || recorder.length > (isCorrect ? available - reserved : available)) {
+            return null;
+        }
+        available -= recorder.length;
+
+        return recorder.read();
+    }
+
     /** Un caso completo. Devuelve cuántos tiene la prueba, o null si no hay que seguir con ella. */
     async function runCase(test, position) {
         const definition = plan.tests[test];
@@ -111,7 +128,8 @@ export async function runTestSession({ loadProgram, values, plan, send, now }) {
                 const { rows, failure } = await readRows(definition, program);
 
                 if (failure != null) {
-                    send({ type: "result", test, position, isWholeTest: true, caseIndex, caseName, durationMs: 0, output: "", ...failure });
+                    send({ type: "result", test, position, isWholeTest: true, caseIndex, caseName, durationMs: 0, output: "",
+                        ...failure, steps: takeSteps(false) });
                     return;
                 }
 
@@ -143,6 +161,7 @@ export async function runTestSession({ loadProgram, values, plan, send, now }) {
 
             send({ type: "run", ...identity });
             program.testing.startTest(plan.isDebugging ? text => send({ type: "output", text }) : null);
+            program.startSteps();
             if (plan.isDebugging) { program.startDebugging(); }
 
             const startedAt = now();
@@ -167,24 +186,41 @@ export async function runTestSession({ loadProgram, values, plan, send, now }) {
                 durationMs: now() - startedAt,
                 ...outcome,
                 coverage: plan.measuresCoverage ? program.readCoverage() : null,
+                steps: takeSteps(outcome.status === "passed" || outcome.status === "skipped"),
                 output: output.length > OUTPUT_LIMIT ? `${output.slice(0, OUTPUT_LIMIT)}…` : output
             });
         });
 
         // Lo que falle al cerrar el programa ya no es de la prueba.
         if (!wasLoaded) {
-            send({ type: "load-failed", ...loadFailure });
+            send({ type: "load-failed", ...loadFailure, steps: takeSteps(false) });
             return { isLoaded: false };
         }
 
         return { isLoaded: true, total };
     }
 
+    /** Si hay que detener el proceso, sólo se conocen los pasos que ya se enviaron. */
+    async function runCaseWithProgress(test, position) {
+        if (recorder == null) { return runCase(test, position); }
+
+        const sendProgress = () => send({ type: "steps", test, position, steps: recorder.read() });
+        const timer = setTimeout(sendProgress, PROGRESS_MS);
+
+        recorder.notifyWhenFull(sendProgress);
+
+        try {
+            return await runCase(test, position);
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
     const startedAt = now();
 
     for (let test = 0; test < plan.tests.length; test += 1) {
         for (let { position } = plan.tests[test], total = position + 1; position < total; position += 1) {
-            const outcome = await runCase(test, position);
+            const outcome = await runCaseWithProgress(test, position);
 
             if (!outcome.isLoaded) { return; }
             if (plan.isSingle || now() - startedAt > plan.limitMs) {

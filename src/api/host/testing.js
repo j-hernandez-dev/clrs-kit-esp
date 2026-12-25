@@ -7,6 +7,8 @@ export {
     getTestTagHover,
     getTestTagTokens,
     mergeTestCoverage,
+    readTestProgram,
+    readTestSteps,
     TestDiagnosticsService,
     TestExecutor,
     TestSessionProcess

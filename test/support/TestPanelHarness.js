@@ -12,6 +12,7 @@ import { CLRSDebugSources } from "../../extension/debug/CLRSDebugSources.js";
 import { createWorkspaceCapabilities } from "../../extension/security/WorkspaceCapabilities.js";
 import { TestCoverageReporter } from "../../extension/testing/TestCoverageReporter.js";
 import { TestCoverageStore } from "../../extension/testing/TestCoverageStore.js";
+import { TestResultStore } from "../../extension/testing/TestResultStore.js";
 import { TestDebugger } from "../../extension/testing/TestDebugger.js";
 import { TestRunController } from "../../extension/testing/TestRunController.js";
 import { TestTree } from "../../extension/testing/TestTree.js";
@@ -190,8 +191,9 @@ export async function openPanel(files, options) {
     const testDebugger = new TestDebugger({ vscodeApi: vscode.api, traceService, debugType: "clrs", developerLogger });
     vscode.api.debug = createDebug({ testDebugger, traceService, resolver: new MemorySourceResolver(sources), ...options?.debug });
     const coverageStore = new TestCoverageStore();
+    const resultStore = new TestResultStore();
     const runner = new TestRunController({
-        vscodeApi: vscode.api, tree, workspace, testDebugger, developerLogger,
+        vscodeApi: vscode.api, tree, workspace, testDebugger, resultStore, developerLogger,
         coverageReporter: new TestCoverageReporter({ vscodeApi: vscode.api, coverageStore }),
         capabilities: createWorkspaceCapabilities(vscode.api.workspace),
         runTestsUseCase: new RunTestsUseCase({
@@ -202,7 +204,7 @@ export async function openPanel(files, options) {
 
     await tree.start();
 
-    return { vscode, tree, runner, errors, testDebugger, coverageStore };
+    return { vscode, tree, runner, errors, testDebugger, coverageStore, resultStore };
 }
 
 export const list = collection => { const items = []; collection.forEach(item => items.push(item)); return items; };

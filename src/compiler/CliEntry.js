@@ -5,7 +5,8 @@ import { resolveCliExtensionRoot } from "../infrastructure/gui/resolveCliExtensi
 import { createProgramEnvironment } from "../infrastructure/process/ProcessEnvironment.js";
 import {
     completeRuntimeTrace,
-    configureRuntimeTrace
+    configureRuntimeTrace,
+    createTestTrace
 } from "./runtime/CliTraceConfiguration.js";
 
 const environment = createProgramEnvironment();
@@ -21,7 +22,7 @@ const cancel = () => controller.abort();
 const terminationSignals = process.platform === "win32" ? ["SIGINT", "SIGTERM"] : ["SIGINT", "SIGTERM", "SIGHUP"];
 for (const signal of terminationSignals) { process.on(signal, cancel); }
 const application = createCliApplication({ extensionRoot: resolveCliExtensionRoot(import.meta.url),
-    nodeCommand: process.execPath, signal: controller.signal, environment });
+    nodeCommand: process.execPath, signal: controller.signal, environment, testTrace: createTestTrace(traceFile) });
 let exitCode;
 try { ({ exitCode } = await application.execute(sourceArgs)); }
 finally {

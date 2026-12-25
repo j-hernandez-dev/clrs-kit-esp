@@ -5,6 +5,7 @@ import { formatDeveloperError } from "../../src/api/shared/diagnostics.js";
 import { TerminalUI, TestResultsPresenter } from "../../src/api/host/execution.js";
 import { createVSCodeLocation } from "../providers/StaticDiagnosticsProvider.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
+import { joinComparedValues } from "./TestMessages.js";
 import { TEST_CONTROLLER_LABEL } from "./TestTree.js";
 
 const RUN_PROFILE_LABEL = "Ejecutar";
@@ -22,13 +23,16 @@ export class TestRunController {
     #resources = [];
     #disposed = false;
 
-    constructor({ vscodeApi, tree, workspace, runTestsUseCase, testDebugger, coverageReporter, capabilities, developerLogger = console }) {
+    constructor({
+        vscodeApi, tree, workspace, runTestsUseCase, testDebugger, coverageReporter, resultStore, capabilities, developerLogger = console
+    }) {
         this.vscode = requireObject(vscodeApi, "vscodeApi");
         this.tree = tree;
         this.workspace = workspace;
         this.runTestsUseCase = requirePort(runTestsUseCase, "runTestsUseCase", ["execute"]);
         this.testDebugger = requirePort(testDebugger, "testDebugger", ["create"]);
         this.coverageReporter = requirePort(coverageReporter, "coverageReporter", ["add", "loadDetails"]);
+        this.resultStore = requirePort(resultStore, "resultStore", ["begin", "record", "end"]);
         this.capabilities = requirePort(capabilities, "workspaceCapabilities", ["check"]);
         this.developerLogger = developerLogger;
         this.profile = null;
@@ -135,18 +139,28 @@ export class TestRunController {
             }
 
             const report = new FileReport({ vscode: this.vscode, tree: this.tree, run, file });
-            const result = await this.runTestsUseCase.execute({
-                sourceCode,
+            const executed = {
                 sourcePath: file.uri.fsPath,
-                workingDirectory: this.workspace.getWorkingDirectory(file.uri),
-                signal,
+                documentVersion: versionOf(file.uri.fsPath),
                 selection: tests == null
                     ? null
-                    : [...tests].map(([name, cases]) => ({ name, cases: cases == null ? null : [...cases] })),
+                    : [...tests].map(([name, cases]) => ({ name, cases: cases == null ? null : [...cases] }))
+            };
+
+            this.resultStore.begin(executed);
+
+            const result = await this.runTestsUseCase.execute({
+                sourceCode,
+                sourcePath: executed.sourcePath,
+                workingDirectory: this.workspace.getWorkingDirectory(file.uri),
+                signal,
+                selection: executed.selection,
                 measuresCoverage,
+                recordsSteps: true,
                 onStart: test => report.start(test),
                 onResult: outcome => {
                     report.result(outcome);
+                    this.resultStore.record(executed, outcome);
                     debugging?.endCase();
                 },
                 debug: debugging == null ? null : { open: () => debugging.open(), onOutput: text => debugging.write(text) }
@@ -176,6 +190,7 @@ export class TestRunController {
                 error?.publicMessage ?? "No fue posible ejecutar las pruebas de este archivo.")]);
         } finally {
             debugging?.close(status);
+            this.resultStore.end({ sourcePath: file.uri.fsPath });
         }
     }
 
@@ -291,22 +306,13 @@ class FileReport {
     }
 
     #createMessage({ message, location }) {
-        const item = new this.vscode.TestMessage(joinValues(message));
+        // El editor sólo muestra la primera línea junto al código: que tenga los dos valores.
+        const item = new this.vscode.TestMessage(joinComparedValues(message));
 
         item.location = locate(this.vscode, this.file, location, location.sourcePath);
 
         return item;
     }
-}
-
-/** El editor sólo muestra la primera línea junto al código: que tenga los dos valores. */
-function joinValues(message) {
-    // Delante puede ir por qué se ejecutaba esa afirmación: cargar el programa o pedir los casos.
-    const prefix = cause => cause == null ? "" : `${cause.trimEnd()} `;
-
-    return message
-        .replace(/^(.+\n)?Se esperaba {2}(.*)\nSe obtuvo {4}(.*)/u, (_, cause, ...values) => `${prefix(cause)}Se esperaba ${values[0]} y se obtuvo ${values[1]}.`)
-        .replace(/^(.+\n)?Se buscaba {2}(.*)\nEn {10}(.*)/u, (_, cause, ...values) => `${prefix(cause)}Se buscaba ${values[0]} en ${values[1]}.`);
 }
 
 /** Una ubicación del lenguaje: en ese archivo o en uno que incluye. */

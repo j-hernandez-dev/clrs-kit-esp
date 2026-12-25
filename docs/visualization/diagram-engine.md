@@ -301,6 +301,20 @@ usa siempre los términos del lenguaje, en gerundio y con el código de la figur
 Al terminar con error, los retornos finales de la traza son marcos deshechos y no cuentan. Cambiar de alcance conserva el
 paso, o el último visible hasta ese momento.
 
+### Pruebas
+
+En un archivo `.prueba.clrs` la barra es de una prueba, y una lista permite [cambiar a otra](../testing/library-3.0.md#diagrama-de-flujo).
+[`DiagramTests`](../../extension/controllers/DiagramTests.js), en el Host, conserva los pasos de todas y elige cuál se ve; la
+vista sólo recibe los de esa, en `diagram-tests`, y pide otra con `select-test`. La secuencia se calcula igual que la de un
+programa, con dos diferencias:
+
+- `trace.isTest` omite el Inicio y el Fin del flujo global.
+- Al abrir una prueba se muestra su función entera, moviendo lo justo y sin que la tapen el minimapa ni las barras
+  (`showFlow`). Si no cabe, se centra la figura donde terminó. Recorrerla centra cada paso, como en un programa.
+
+La lista es el mismo [`Select`](../../frontend/src/controls/Select.jsx) de las demás barras, con un símbolo y un dato en cada
+opción.
+
 ## Diagnósticos y cobertura
 
 `findDiagramNodeAtLocation` relaciona cada línea con su figura: manda la instrucción que **empieza** en ella. Con un error
@@ -418,6 +432,7 @@ La fuente de los campos es [DiagramEditSchema](../../src/diagram/editing/Diagram
 | TRA-05 | Eventos incrementales y capturas completas equivalentes. El prefijo hasta el paso elegido determina visitados, aristas entrantes, activo, ejecución en vivo, espera y fallo. Rebobinar o cambiar de traza elimina sólo lo que ya no corresponde. |
 | TRA-06 | Cadencia 0,1× / 0,5× / 1× / 2×: 5000 / 900 / 500 / 250 ms (inicial 1×). Animación de 4200 / 800 / 480 / 240 ms, el último 40 % para la llegada; sólo avance consecutivo. Cancelar al regenerar, retroceder o cambiar de traza. Sin animación, mismo resultado. |
 | TRA-07 | Mantener espera, callbacks GUI superpuestos, diálogos, reanudación, pausa y continuación DAP; sin figuras ficticias. Cerrar o regenerar la vista no detiene ni reanuda el depurador. |
+| TRA-08 | La lista de pruebas sólo aparece en un `.prueba.clrs` con alguna, también antes de ejecutar. Abrir la primera que no pasa, con su motivo; respetar la elegida hasta la siguiente ejecución. Reproducir sólo sus pasos, sin Inicio ni Fin globales. Retirar los resultados al editar. Usable con teclado; con cientos de casos se desplaza por dentro. |
 
 ### Diagnósticos, pruebas e inclusiones
 
@@ -456,6 +471,7 @@ npm run test:webview:navigation -- "C:/Program Files (x86)/Microsoft/Edge/Applic
 | `test:webview:editing` | Cada figura y flecha se selecciona, edita, inserta y elimina; el código es idéntico al del servicio |
 | `test:webview:navigation` | Encuadre, búsqueda, zoom y minimapa, sin redibujar |
 | `test:webview:playback` | Cada paso de trazas reales, cadencia, animación del flujo y ejecución en vivo |
+| `test:webview:tests` | La lista de pruebas con resultados reales: elegir, reproducir, repetir, editar y paneles estrechos |
 | `test:webview:integration` | Diagnósticos, cobertura, cursor, fragmentos y archivos incluidos |
 | `test:webview:export` | El archivo, pieza por pieza e imagen contra imagen, en seis temas |
 | `test:webview:incremental` | Cuántos elementos crea, retira o mueve cada operación, y que no se acumule memoria |

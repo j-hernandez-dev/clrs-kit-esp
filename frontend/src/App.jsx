@@ -60,6 +60,8 @@ export default function App({
         useState(createEmptyExecutionTrace);
     const [testCoverage, setTestCoverage] =
         useState(null);
+    // Las del archivo que se ve, si es de pruebas.
+    const [tests, setTests] = useState(null);
     const [includes, setIncludes] =
         useState(UNKNOWN_INCLUDES);
     const [trail, setTrail] =
@@ -126,6 +128,7 @@ export default function App({
         store.startDocument(bindingId);
         setSelection(null);
         setExecutionTrace(createEmptyExecutionTrace());
+        setTests(null);
         setTestCoverage(null);
         // La lista anterior queda a la vista los instantes que tarda la nueva;
         // el puente no atiende sus botones mientras tanto.
@@ -304,6 +307,7 @@ export default function App({
                     store.rejectProjection(message);
                     setIncludes(UNKNOWN_INCLUDES);
                     setExecutionTrace(createEmptyExecutionTrace());
+                    setTests(null);
                     setTestCoverage(null);
                 },
                 onSelection: setSelection,
@@ -315,6 +319,12 @@ export default function App({
                                 message
                         )
                     );
+                },
+                onTests: ({ trace, ...message }) => {
+                    setTests(message);
+                    if (trace !== undefined) {
+                        setExecutionTrace(current => reduceExecutionTrace(current, { type: "execution-trace", trace }));
+                    }
                 },
                 onTestCoverage: message => {
                     setTestCoverage(
@@ -418,6 +428,8 @@ export default function App({
                 executionTrace={
                     executionTrace
                 }
+                tests={tests}
+                onSelectTest={id => bridge.requestTestSelection(id)}
                 diagnostics={
                     diagramDiagnostics
                 }

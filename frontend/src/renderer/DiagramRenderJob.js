@@ -15,9 +15,9 @@ function nextTask() {
 }
 
 // Todo lo que el panel usa de una vista. Una figura puede no estar montada.
-const VIEW = ["findNode", "findEdge", "hasNode", "hasEdge", "getNodeBox", "getEdgeBox", "getShapes", "readStyles", "identify",
+const VIEW = ["findNode", "findEdge", "hasNode", "hasEdge", "getNodeBox", "getEdgeBox", "getFlowBox", "getShapes", "readStyles", "identify",
     "isDetailed", "isWindowed", "keep", "onMounted", "prepare", "applyTheme", "exportSvg", "dispose"];
-const VIEWPORT = ["getSnapshot", "subscribe", "panToPoint", "setInsets", "fitAll", "fitReadable", "showNode", "centerNode", "focusNode",
+const VIEWPORT = ["getSnapshot", "subscribe", "panToPoint", "setInsets", "fitAll", "fitReadable", "showNode", "showFlow", "centerNode", "focusNode",
     "captureFrame", "restoreFrame"];
 
 function requireView(view) {

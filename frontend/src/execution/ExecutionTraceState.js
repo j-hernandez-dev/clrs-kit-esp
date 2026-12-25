@@ -92,7 +92,8 @@ function normalizeTrace(trace) {
         truncated:
             trace.truncated === true,
         maxSteps:
-            Number(trace.maxSteps) || 0
+            Number(trace.maxSteps) || 0,
+        ...(trace.isTest === true ? { isTest: true } : {})
     };
 }
 

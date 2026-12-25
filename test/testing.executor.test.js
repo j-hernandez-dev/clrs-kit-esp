@@ -7,8 +7,9 @@ import { GuiRuntimePreparation } from "../src/compiler/gui/GuiRuntimePreparation
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { runTestSession } from "../src/runtime/testing/TestSession.js";
+import { createTestStepRecorder } from "../src/runtime/testing/TestStepRecorder.js";
 import { createTestingValues } from "../src/runtime/testing/TestingValues.js";
-import { TestExecutor, TestSessionProcess } from "../src/testing/index.js";
+import { readTestSteps, TestExecutor, TestSessionProcess } from "../src/testing/index.js";
 
 /**
  * El ejecutor de las pruebas, con procesos reales: cada caso empieza de cero y
@@ -61,6 +62,10 @@ const label = ({ title, caseName }) => caseName == null ? title : `${title} · $
 const statuses = ({ results }) => results.map(result => `${label(result)}: ${result.status}`);
 const messages = ({ results }) => results.map(({ message }) => message);
 const place = ({ location }) => `${location.sourcePath}:${location.startLine}:${location.startColumn}`;
+/** Los pasos de un resultado: su línea, el archivo si es otro, y la función en la que entra o de la que sale. */
+const stepsOf = ({ steps }) => steps == null ? null : readTestSteps(steps).map(({ location, sourceName, flow }) =>
+    `${location?.startLine ?? "-"}${sourceName == null ? "" : `@${sourceName}`}` +
+    `${flow == null || flow.kind === "statement" ? "" : ` ${flow.kind} ${flow.functionName}`}`);
 
 // Resultados -------------------------------------------------------------------------------
 
@@ -280,12 +285,122 @@ test("un archivo tiene un tiempo máximo, y el consumidor puede fallar", async (
         plan: { isSingle: false, limitMs: 1000, tests: [{ name: "ProbarX", casesFunction: "CasosX", parameterCount: 1, cases: null, position: 0 }] },
         loadProgram: runTest => runTest({
             functions: { CasosX: () => [["a"], ["b"]], ProbarX: () => { time += 2000; } },
-            testing: { startTest() {}, getOutput: () => [] }, settle: async () => {}, describeFailure: error => { throw error; }
+            testing: { startTest() {}, getOutput: () => [] }, startSteps() {}, settle: async () => {}, describeFailure: error => { throw error; }
         })
     });
     assert.deepEqual(sent, ["load", "cases", "run", "result", "end"]);
     assert.equal(slow.results[1].message, "No se ejecutó: las pruebas de este archivo superaron 5 minutos.");
     await assert.rejects(run(TST + PASSING, { onResult() { throw new Error("consumidor"); } }), /consumidor/u);
+});
+
+// Pasos -------------------------------------------------------------------------------------
+
+test("los pasos de cada prueba llegan con su resultado, y sólo si se piden", async () => {
+    const source = [
+        `${TST}${STD}incluir "./cuenta.clrs"`, "base = 1",
+        "CasosDoble()", "    retornar [[\"dos\", 2, 4], [\"tres\", 3, 7]]",
+        "ProbarDoble(caso, n, esperado)", "    AfirmarIgual(esperado, Doble(n))",
+        "CasosMal()", "    LanzarError(\"sin datos\")",
+        "ProbarMal(a)", "    AfirmarIgual(1, a)",
+        "ProbarOmitida()", "    OmitirPrueba(\"después\")", "    base = 2"
+    ].join("\n");
+    const files = { "/p/cuenta.clrs": "Doble(n)\n    r = n * 2\n    retornar r\n" };
+    const [recorded, plain] = await Promise.all([run(source, { files, recordsSteps: true }), run(source, { files })]);
+
+    assert.deepEqual(statuses(recorded), ["Doble · dos: passed", "Doble · tres: failed", "Mal: errored", "Omitida: skipped"]);
+    const [two, three, broken, skipped] = recorded.results.map(stepsOf);
+
+    // Cargar el programa y dar los casos no son pasos de la prueba.
+    assert.deepEqual(two, [
+        "7 enter ProbarDoble", "8", "1@cuenta.clrs enter Doble", "2@cuenta.clrs", "3@cuenta.clrs", "7 return Doble", "7 return ProbarDoble"
+    ]);
+    assert.deepEqual(three, two);
+    // Pero si la prueba no llega a empezar, son lo que ocurrió.
+    assert.deepEqual(broken, ["4", "9 enter CasosMal", "10", "9 return CasosMal"]);
+    assert.deepEqual(skipped, ["13 enter ProbarOmitida", "14", "13 return ProbarOmitida"]);
+
+    assert.deepEqual(statuses(plain), statuses(recorded));
+    assert.deepEqual(plain.results.map(stepsOf), [null, null, null, null]);
+    assert.equal(plain.requests[0].plan.steps, null);
+});
+
+test("un error al cargar el programa deja los pasos hasta donde llegó", async () => {
+    const outcome = await run(`${TST}${STD}x = 1\nLanzarError("al cargar")\n${PASSING}`, { recordsSteps: true });
+
+    assert.deepEqual([statuses(outcome), outcome.results.map(stepsOf)], [["Ultima: errored"], [["3", "4"]]]);
+});
+
+test("una prueba que hay que detener conserva sus pasos, sin más tiempo que las otras", async () => {
+    const loop = `${TST}ProbarCiclo()\n    i = 0\n    mientras VERDAD\n        i = i + 1\n${PASSING}`;
+    // Nadie responde a la alerta: no da más pasos ni llega al límite de ellos.
+    const waiting = `${TST}${GUI}ProbarEspera()\n    Ventana("v", "Prueba")\n    DialogoAlerta("a", "¿Seguir?")\n    x = ElegirAlerta("a", "v")\n`;
+    const [endless, pending] = await Promise.all([
+        run(loop, { recordsSteps: true, session: { limits: LOOP_LIMITS } }),
+        run(waiting, { recordsSteps: true, runtimePreparation: GUI_RUNTIME, session: { limits: LOOP_LIMITS } })
+    ]);
+
+    assert.deepEqual(statuses(endless), ["Ciclo: timed-out", "Ultima: passed"]);
+    const [{ steps, durationMs }] = endless.results;
+    assert.deepEqual([steps.steps.length, steps.isTruncated, durationMs], [10000, true, 2500]);
+    assert.deepEqual(stepsOf(endless.results[0]).slice(0, 5), ["2 enter ProbarCiclo", "3", "4", "5", "4"]);
+    // Un ciclo repite las mismas líneas: se guardan resumidas.
+    assert.ok(JSON.stringify(steps).length < 30000);
+
+    assert.deepEqual(statuses(pending), ["Espera: timed-out"]);
+    assert.deepEqual(stepsOf(pending.results[0]), ["3 enter ProbarEspera", "4", "5", "6", "6 wait ElegirAlerta"]);
+});
+
+test("los pasos que llegan después del resultado no detienen las demás", async () => {
+    const recorded = { locations: [[2, 1, 2, 9]], flows: [], steps: [0], isTruncated: false };
+    const identity = test => ({ test, position: 0, total: 1, caseIndex: null, caseName: null });
+    // Un programa gráfico puede tardar en cerrarse.
+    const outcome = await run(`${TST}ProbarA()\n    AfirmarIgual(1, 1)\n${PASSING}`, {
+        recordsSteps: true,
+        sessionProcess: { async run({ onMessage }) {
+            for (const test of [0, 1]) {
+                onMessage({ type: "load", ...identity(test) });
+                onMessage({ type: "run", ...identity(test) });
+                onMessage({ type: "result", ...identity(test), isWholeTest: false, status: "passed", message: null, location: null, durationMs: 1, output: "", steps: recorded });
+                onMessage({ type: "steps", ...identity(test), steps: recorded });
+            }
+            onMessage({ type: "end" });
+            return { status: "completed", errorOutput: "" };
+        } }
+    });
+
+    assert.deepEqual([statuses(outcome), outcome.results.map(stepsOf)], [["A: passed", "Ultima: passed"], [["2"], ["2"]]]);
+});
+
+test("las pruebas que no pasan conservan sus pasos aunque las demás los agoten", async () => {
+    const recorder = createTestStepRecorder();
+    const sent = [];
+    const outcomes = ["passed", "passed", "passed", "failed", "skipped", "errored", "failed"];
+    const location = line => ({ startLine: line, startColumn: 1, endLine: line, endColumn: 2 });
+
+    await runTestSession({
+        recorder, values: createTestingValues(), now: () => 0,
+        send: message => { if (message.type === "result") { sent.push(message); } },
+        // De diez pasos, los últimos cinco son para las que no pasen.
+        plan: {
+            isSingle: false, limitMs: 1000, steps: { available: 10, reserved: 5 },
+            tests: outcomes.map((_, index) => ({ name: `Probar${index}`, casesFunction: null, parameterCount: 0, cases: null, position: 0 }))
+        },
+        loadProgram: runTest => runTest({
+            functions: Object.fromEntries(outcomes.map((status, index) => [`Probar${index}`, () => {
+                recorder.record({ type: "location", location: location(index) });
+                recorder.record({ type: "location", location: location(index) });
+                if (status !== "passed") { throw Object.assign(new Error(status), { status }); }
+            }])),
+            testing: { startTest() {}, getOutput: () => [] }, settle: async () => {},
+            startSteps: () => recorder.record({ type: "start" }),
+            describeFailure: ({ status }) => ({ status, message: status, location: null })
+        })
+    });
+
+    assert.deepEqual(sent.map(({ status, steps }) => [status, steps?.steps.length ?? null]), [
+        ["passed", 2], ["passed", 2], ["passed", null], ["failed", 2], ["skipped", null], ["errored", 2], ["failed", 2]
+    ]);
+    assert.deepEqual(sent[1].steps, { locations: [[1, 1, 1, 2]], flows: [], steps: [0, 0], isTruncated: false });
 });
 
 // Interfaz gráfica --------------------------------------------------------------------------
@@ -323,9 +438,12 @@ test("un programa gráfico usa un proceso por caso y termina aunque deje ventana
         "CasosTitulo()", "    retornar [[\"bien\", \"uno\"], [\"mal\", \"dos\"]]",
         "ProbarTitulo(caso, titulo)", "    Ventana(\"w\", titulo)", "    AfirmarIgual(\"uno\", Obtener(\"w\", \"titulo\"))"
     ].join("\n");
-    const outcome = await run(source, { runtimePreparation: GUI_RUNTIME, session: { limits: { stepMs: 30000 } } });
+    const outcome = await run(source, { runtimePreparation: GUI_RUNTIME, recordsSteps: true, session: { limits: { stepMs: 30000 } } });
 
     assert.deepEqual(statuses(outcome), ["Campo: passed", "Respuesta: failed", "Repetida: passed", "Titulo · bien: passed", "Titulo · mal: failed"]);
+    // La respuesta a un evento está donde ocurrió, entre los pasos de la prueba que lo provocó.
+    assert.deepEqual(stepsOf(outcome.results[0]).slice(-9),
+        ["16", "9 enter AlCambiar", "10", "12", "13", "13 return AlCambiar", "17", "18", "18 return ProbarCampo"]);
     assert.equal(place(outcome.results[1]), "/p/orden.prueba.clrs:11:9");
     assert.equal(outcome.requests.length, 5);
     assert.ok(outcome.requests.every(request => request.gui && request.nodeExecutable === process.execPath));
