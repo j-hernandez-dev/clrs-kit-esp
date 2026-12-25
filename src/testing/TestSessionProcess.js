@@ -4,6 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { captureProcessStream, spawnProcess, terminateProcess } from "../infrastructure/process/NodeProcessLifecycle.js";
 import { createTestProcessEnvironment } from "../infrastructure/process/ProcessEnvironment.js";
 import { createTemporaryRunFiles } from "../infrastructure/process/TemporaryRunFiles.js";
+import { buildProcessExit } from "../runtime/ProcessExitSource.js";
 import { runTestSession } from "../runtime/testing/TestSession.js";
 import { createTestStepRecorder } from "../runtime/testing/TestStepRecorder.js";
 import { createTestingValues } from "../runtime/testing/TestingValues.js";
@@ -59,8 +60,9 @@ await (${runTestSession.toString()})({
     send,
     now: () => performance.now()
 });
-process.exit(0);
-`;
+await exitProcess(0);
+
+${buildProcessExit("exitProcess")}`;
 
 /**
  * Abre un proceso con el programa y sus pruebas, y entrega sus avisos en

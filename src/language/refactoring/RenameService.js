@@ -2,33 +2,17 @@ import {
     LanguageRefactoringError
 } from "../../errors/LanguageRefactoringError.js";
 import {
+    scanTokens
+} from "../../lexer/Lexer.js";
+import {
+    Identifier
+} from "../../lexer/tokens/Index.js";
+import {
     getSemanticNavigationIndex
 } from "../../semantic/SemanticNavigationIndex.js";
 import {
     SemanticScopeType
 } from "../../semantic/SemanticScope.js";
-
-const IDENTIFIER_PATTERN =
-    /^[A-Za-z_][A-Za-z0-9_]*$/;
-const RESERVED_NAMES = new Set([
-    "si",
-    "sino",
-    "mientras",
-    "para",
-    "hasta",
-    "bajahasta",
-    "paso",
-    "incluir",
-    "retornar",
-    "leer",
-    "escribir",
-    "y",
-    "o",
-    "no",
-    "VERDAD",
-    "FALSO",
-    "NULO"
-]);
 
 /**
  * Valida y planifica un renombrado sin depender de la API del editor.
@@ -203,25 +187,16 @@ function validateNewName(
     newName,
     location
 ) {
-    if (
-        typeof newName !== "string" ||
-        !IDENTIFIER_PATTERN.test(
-            newName
-        )
-    ) {
+    const name = String(newName ?? "");
+
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
         throw LanguageRefactoringError
-            .invalidIdentifier(
-                String(newName ?? ""),
-                location
-            );
+            .invalidIdentifier(name, location);
     }
 
-    if (RESERVED_NAMES.has(newName)) {
+    if (scanTokens(name).tokens[0].tokenType !== Identifier) {
         throw LanguageRefactoringError
-            .reservedIdentifier(
-                newName,
-                location
-            );
+            .reservedIdentifier(name, location);
     }
 }
 
@@ -268,7 +243,18 @@ function validateCollisions(
     // Con ámbito de bloque, el nuevo nombre tampoco puede existir en un
     // bloque interno de la misma función: tras renombrar, su asignación
     // reasignaría la variable renombrada en lugar de declarar otra.
-    for (const scope of innerBlocks(context.symbol.scope)) {
+    const own = context.symbol.scope;
+    const blocks = innerBlocks(own);
+
+    // Otra función que usa el símbolo y asigna el nuevo nombre en cualquiera de
+    // sus bloques lo hace local en toda ella: dejaría de leer el de fuera.
+    for (const boundary of new Set([...scopes].map(scope => scope?.boundary))) {
+        if (boundary != null && boundary !== own?.boundary) {
+            blocks.push(...innerBlocks(boundary));
+        }
+    }
+
+    for (const scope of blocks) {
         const existing = scope.resolveOwn(newName);
 
         if (existing != null && existing !== context.symbol) {

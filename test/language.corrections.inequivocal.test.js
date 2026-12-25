@@ -135,6 +135,18 @@ test("no altera asignaciones válidas ni inicializadores para", () => {
     );
 });
 
+test("no propone cambiar una condición por un error de otra línea", () => {
+    assert.deepEqual(plan("x = (1\nsi x = 3\n    escribir x"), []);
+});
+
+test("corrige la condición aunque ocupe varias líneas o haya más errores después", () => {
+    const edits = sourceCode => plan(sourceCode).flatMap(item => item.edits)
+        .map(({ location }) => [location.startLine, location.startColumn]);
+
+    assert.deepEqual(edits("a = 1\nsi (a = 3 y\n    a = 0)\n    escribir a"), [[2, 7], [3, 7]]);
+    assert.deepEqual(edits("a = 1\nsi a = 3\n    escribir a\nescribir ("), [[2, 6]]);
+});
+
 test("rechaza condiciones incompletas aunque contengan el operador", () => {
     const sourceCode = [
         "Principal()",

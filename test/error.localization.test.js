@@ -190,10 +190,17 @@ test("el léxico explica los nombres, las cadenas y lo que no se ve", () => {
 });
 
 test("un anidamiento imposible se informa como error del programa", () => {
-    const [error] = tryParseSource(`x = ${"(".repeat(3000)}1${")".repeat(3000)}`).errors;
+    // La pila se agota en un punto u otro según el nivel, y no siempre de la misma manera.
+    for (let levels = 400; levels <= 3000; levels += 100) {
+        for (const [open, close] of ["()", "[]"]) {
+            const [error] = tryParseSource(`x = ${open.repeat(levels)}1${close.repeat(levels)}`).errors;
 
-    assert.equal(error.code, "CLRS_PARSER_ERROR");
-    assert.match(error.message, /demasiados niveles/u);
+            assert.equal(error.code, "CLRS_PARSER_ERROR", `${levels} ${open}`);
+            assert.match(error.message, /demasiados niveles/u);
+        }
+    }
+
+    assert.equal(tryParseSource("x = 1").ok, true, "El siguiente programa se analiza con normalidad");
 });
 
 test("ningún programa roto produce un mensaje largo, en inglés o con nombres internos", () => {

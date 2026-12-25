@@ -2,14 +2,26 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
-    parseSource
+    tokenize
+} from "../src/lexer/Lexer.js";
+import {
+    parseSource,
+    tryParseSource
 } from "../src/language/LanguageFrontend.js";
+import {
+    findCommentRanges
+} from "../src/language/SourceComments.js";
 import {
     CLRSFormatter
 } from "../src/language/formatting/CLRSFormatter.js";
 import {
     CLRSDocumentFormattingProvider
 } from "../extension/providers/FormattingProvider.js";
+import {
+    createProgram,
+    createRandom,
+    pick
+} from "./support/RandomPrograms.js";
 
 test("normaliza sangría y espacios sin alterar cadenas o comentarios", () => {
     const source = [
@@ -259,3 +271,54 @@ function createVSCodeApi() {
         }
     };
 }
+
+test("formatear cualquier programa conserva lo que dice, sus comentarios y es estable", () => {
+    const random = createRandom(31);
+    const comments = ["// nota", "/* una */", "/* dos\n   * tres\n   */", "/**\n * título\n *   sangrada\n */"];
+    const withoutLocations = ast => JSON.stringify(ast, (key, value) => key === "location" ? undefined : value);
+    const commentsOf = source => findCommentRanges(source)
+        .map(({ startOffset, endOffset }) => source.slice(startOffset, endOffset).replace(/\r?\n\s*/gu, "\n").trimEnd());
+    const sometimes = (probability, create, otherwise = "") => random() < probability ? create() : otherwise;
+
+    // Espacios de más, líneas en blanco, comentarios en cualquier parte y saltos dentro de paréntesis.
+    const disorder = text => {
+        let depth = 0;
+
+        return tokenize(text).map(({ image }, index) => {
+            const gap = index === 0 ? "" : depth > 0
+                ? sometimes(0.1, () => `\n${" ".repeat(random() * 12)}`, " ")
+                : sometimes(0.05, () => " /* aquí */ ", pick(random, [" ", "   "]));
+
+            depth += /^[([]$/u.test(image) ? 1 : /^[)\]]$/u.test(image) ? -1 : 0;
+            return gap + image;
+        }).join("") + sometimes(0.2, () => pick(random, ["   ", " // fin", "/* fin */"]));
+    };
+
+    for (let count = 0; count < 300; count += 1) {
+        const { header, lines } = createProgram(random);
+        const width = pick(random, [1, 2, 3, 8]);
+        const eol = pick(random, ["\n", "\r\n"]);
+        const source = [...header, ...lines.flatMap(({ depth, text }) => {
+            const indent = sometimes(0.2, () => "\t".repeat(depth), " ".repeat(depth * width));
+
+            return [
+                ...sometimes(0.1, () => [pick(random, ["", "   "])], []),
+                ...sometimes(0.15, () => [indent + pick(random, comments).replaceAll("\n", `\n${indent}`)], []),
+                indent + disorder(text)
+            ];
+        })].join("\n").replaceAll("\n", eol);
+        const parsed = tryParseSource(source);
+
+        // Mezclar tabulaciones y espacios puede dar otra sangría.
+        if (!parsed.ok) { continue; }
+
+        const options = { tabSize: pick(random, [2, 4]), insertSpaces: random() < 0.7 };
+        const formatted = new CLRSFormatter().format(source, { ast: parsed.value.ast, ...options });
+        const again = parseSource(formatted);
+
+        assert.equal(withoutLocations(again.ast), withoutLocations(parsed.value.ast), source);
+        assert.deepEqual(commentsOf(formatted), commentsOf(source), source);
+        assert.equal(new CLRSFormatter().format(formatted, { ast: again.ast, ...options }), formatted, source);
+        assert.equal(/(?<!\r)\n/u.test(formatted), eol === "\n" && formatted.includes("\n"), "Conserva los saltos de línea");
+    }
+});

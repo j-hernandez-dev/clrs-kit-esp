@@ -85,7 +85,7 @@ function buildSyntaxPhases(tokens, sourceId) {
     }
 
     try {
-        const { cst, errors } = parser.parse(tokens);
+        const { cst, errors } = parseTokens(tokens);
 
         if (errors.length > 0) {
             throw createParserError(errors);
@@ -109,11 +109,7 @@ function buildSyntaxPhases(tokens, sourceId) {
         }
 
         if (isStackOverflow(error)) {
-            throw new ParserError(
-                "El programa tiene demasiados niveles, uno dentro de otro, para poder analizarlo. Divídelo en variables o funciones.",
-                null,
-                { cause: error }
-            );
+            throw tooManyLevels(error);
         }
 
         throw new ASTBuildError(
@@ -215,9 +211,29 @@ export function normalizeFrontendError(error) {
     );
 }
 
+/**
+ * El parser reúne los errores del programa: sólo lanza uno si se agota la pila,
+ * y puede ser cualquier `RangeError`, porque su propio estado queda a medias.
+ */
+function parseTokens(tokens) {
+    try {
+        return parser.parse(tokens);
+    } catch (error) {
+        throw error instanceof RangeError ? tooManyLevels(error) : error;
+    }
+}
+
 /** Cientos de paréntesis o bloques anidados agotan la pila del análisis. */
 function isStackOverflow(error) {
     return error instanceof RangeError && /call stack/iu.test(error.message);
+}
+
+function tooManyLevels(cause) {
+    return new ParserError(
+        "El programa tiene demasiados niveles, uno dentro de otro, para poder analizarlo. Divídelo en variables o funciones.",
+        null,
+        { cause }
+    );
 }
 
 function createParserError(errors) {

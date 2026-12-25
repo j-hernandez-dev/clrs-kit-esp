@@ -1,4 +1,4 @@
-import { analyzeTolerantSource } from "../language/intelligence/TolerantSourceAnalyzer.js";
+import { SourceReading } from "../language/intelligence/SourceReading.js";
 import { scanIncludeHeader } from "../language/linking/IncludeHeader.js";
 import { maskComments } from "../language/SourceComments.js";
 import { SourceText } from "../language/CommentLines.js";
@@ -18,7 +18,7 @@ export function createTargetLocator(source) {
     const text = new SourceText(source);
     const code = maskComments(source);
     const headerEnd = scanIncludeHeader(source).at(-1)?.endOffset ?? 0;
-    const { findFunction } = analyzeTolerantSource(source);
+    const reading = new SourceReading(source);
 
     return commentEndOffset => {
         const nextCode = /\S[^\r\n]*/gu;
@@ -33,7 +33,7 @@ export function createTargetLocator(source) {
         const location = text.locate(match.index, match.index + line.length);
 
         return Object.freeze({
-            functionName: findFunction(location.startLine)?.name ?? null,
+            functionName: reading.functionAt(location.startLine)?.name ?? null,
             code: line,
             location
         });

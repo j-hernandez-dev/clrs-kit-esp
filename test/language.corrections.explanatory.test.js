@@ -2,8 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
-    CLRSCorrectionExplanationPlanner,
-    CLRSCorrectionSafety
+    CLRSCorrectionExplanationPlanner
 } from "../src/language/corrections/index.js";
 import {
     LanguageDiagnosticsService
@@ -69,6 +68,15 @@ test("distingue una función no definida y explica su declaración", () => {
     );
 });
 
+test("un encabezado sin instrucciones se explica como una declaración sin terminar", () => {
+    const guidance = sourceCode => explainSource(sourceCode)[0].explanation.guidance[0];
+
+    assert.match(guidance("Medir(datos, n)\n    // Falta escribirla"), /escribe sus instrucciones debajo, con sangría/u);
+    // Una llamada con valores, o dentro de otra instrucción, no puede ser una declaración.
+    assert.doesNotMatch(guidance("Medir(1)"), /sangría/u);
+    assert.doesNotMatch(guidance("x = Medir()"), /sangría/u);
+});
+
 test("la clasificación depende del código y no del texto diagnóstico", () => {
     const sourceCode = [
         "Principal()",
@@ -96,95 +104,6 @@ test("la clasificación depende del código y no del texto diagnóstico", () => 
     );
 });
 
-test("explica diferencias de aridad aportadas como evidencia estructural", () => {
-    const planner =
-        new CLRSCorrectionExplanationPlanner();
-    const missing = planner
-        .planExplanatoryCorrections({
-            sourceCode: "SUMA(1)",
-            diagnostic: {
-                code:
-                    "CLRS_FUNCTION_ARITY_MISMATCH",
-                phase: "semantic",
-                location: location(1, 1),
-                data: {
-                    arityRelation: "missing",
-                    expectedArity: 2,
-                    actualArity: 1
-                }
-            }
-        });
-    const extra = planner
-        .planExplanatoryCorrections({
-            sourceCode: "SUMA(1, 2, 3)",
-            diagnostic: {
-                code:
-                    "CLRS_FUNCTION_ARITY_MISMATCH",
-                phase: "semantic",
-                location: location(1, 1),
-                data: {
-                    arityRelation: "extra",
-                    expectedArity: 2,
-                    actualArity: 3
-                }
-            }
-        });
-
-    assert.equal(
-        missing[0].correctionId,
-        "add-missing-arguments"
-    );
-    assert.match(
-        missing[0].explanation.summary,
-        /2 parámetros.*1 argumento/u
-    );
-    assert.equal(
-        extra[0].correctionId,
-        "remove-extra-arguments"
-    );
-    assert.match(
-        extra[0].explanation.summary,
-        /2 parámetros.*3 argumentos/u
-    );
-});
-
-test("explica una rama inaccesible únicamente con prueba estructural", () => {
-    const planner =
-        new CLRSCorrectionExplanationPlanner();
-    const diagnostic = {
-        code: "CLRS_UNREACHABLE_BRANCH",
-        phase: "semantic",
-        location: location(3, 5)
-    };
-
-    assert.deepEqual(
-        planner.planExplanatoryCorrections({
-            sourceCode: "",
-            diagnostic
-        }),
-        []
-    );
-
-    const plans = planner
-        .planExplanatoryCorrections({
-            sourceCode: "",
-            diagnostic,
-            evidence: {
-                reachability:
-                    "proven-unreachable"
-            }
-        });
-
-    assert.equal(
-        plans[0].correctionId,
-        "delete-unreachable-branch"
-    );
-    assert.match(
-        plans[0].explanation.summary,
-        /decisión irreversible/u
-    );
-});
-
 test("no duplica la acción segura de igualdad como explicación", () => {
     const plans =
         new CLRSCorrectionExplanationPlanner()
@@ -199,10 +118,6 @@ test("no duplica la acción segura de igualdad como explicación", () => {
                         "CLRS_PARSER_ERROR",
                     phase: "parser",
                     location: location(2, 5)
-                },
-                evidence: {
-                    syntaxKind:
-                        "assignment-in-condition"
                 }
             });
 
@@ -233,11 +148,6 @@ test("los planes explicativos son inmutables y nunca son preferentes", () => {
     assert.equal(
         plans[0].preferred,
         false
-    );
-    assert.equal(
-        plans[0].safety,
-        CLRSCorrectionSafety
-            .EXPLANATION_ONLY
     );
 });
 

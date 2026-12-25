@@ -87,7 +87,7 @@ No agrega funciones ni cambia el comportamiento documentado.
 |---:|---|---|
 | 1 | Integración continua, pruebas lentas, contratos y mediciones | Hecho |
 | 2 | Lenguaje: léxico, sintaxis, semántica y mensajes | Hecho |
-| 3 | Editor: autocompletado, navegación, renombrar, formato e inclusiones | Pendiente |
+| 3 | Editor: autocompletado, navegación, renombrar, formato e inclusiones | Hecho |
 | 4 | Compilador y ejecución: JavaScript generado, biblioteca, terminal y procesos | Pendiente |
 | 5 | Biblioteca GUI: componentes, eventos y preparación de GTK | Pendiente |
 | 6 | Complejidad: que las cotas sean correctas, y sus pruebas | Pendiente |
@@ -136,3 +136,27 @@ No agrega funciones ni cambia el comportamiento documentado.
   repetido de instrucciones y seis pruebas repetidas o sin valor.
 - **Integración continua.** Su primera ejecución completa mostró que con Node 26 los arreglos se
   escribían como `Proxy([…])`, y tres pruebas que dependían de la carpeta temporal.
+
+### Bloque 3
+
+- **Una sola lectura del documento.** El editor tenía dos maneras de saber qué es cada nombre:
+  una exacta, que sólo servía si todo el documento era correcto, y otra con expresiones
+  regulares, que era la que actuaba al escribir. Ahora hay una, basada en el lexer
+  ([detalles](../editor/services.md#lectura-del-documento-mientras-se-escribe)). De ahí salían
+  las sugerencias de bloques cerrados, los parámetros de otra función y las ayudas dentro de
+  comentarios.
+- **Errores en otra línea.** El modelo semántico se construía y se descartaba si había un error:
+  se perdían el esquema, las definiciones y las referencias de todo el documento.
+- **Cursor al final de un nombre.** Ahí no funcionaban las definiciones, las referencias, la
+  jerarquía de llamadas ni el cambio de nombre.
+- **Cambio de nombre.** En 85 000 cambios al azar, 213 alteraban el programa. Ahora ninguno.
+- **Enlaces simbólicos.** Cada archivo conserva la ruta con la que está abierto en el editor.
+- **Rendimiento.** Después de cada cambio, las sugerencias, la firma, las indicaciones y los
+  colores tardan juntos 30 ms en vez de 1400 con 4500 líneas, y 3 en vez de 66 con 900. Con diez
+  archivos incluidos, cada cambio se analiza en 24 ms en vez de 115. Formatear 6000 líneas con
+  comentarios baja de 41 a 6.
+- **Limpieza.** Unas 4300 líneas menos: la segunda implementación, el código repetido de ocho
+  adaptadores de VS Code y cinco correcciones previstas para diagnósticos que nadie produce.
+- **Integración continua.** El bloque 2 pasó completo en macOS y en Windows con Node 22 y 24.
+  Mostró que en Linux un programa podía perder el final de su salida, y que agotar la pila
+  del parser daba a veces un error interno.

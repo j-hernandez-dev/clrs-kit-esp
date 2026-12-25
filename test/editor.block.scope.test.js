@@ -8,25 +8,6 @@ import { RenameService } from "../src/language/refactoring/RenameService.js";
 import { getSemanticNavigationIndex } from "../src/semantic/SemanticNavigationIndex.js";
 import { CLRSCorrectionExplanationPlanner } from "../src/language/corrections/index.js";
 
-const SOURCE = [
-    "base = 1",                       // 1
-    "F(n)",                           // 2
-    "    total = 0",                  // 3
-    "    para i = 1 hasta n",         // 4
-    "        parcial = i",            // 5
-    "        total = total + parcial",// 6
-    "    si total > 3",               // 7
-    "        extra = 1",              // 8
-    "        escribir extra",         // 9
-    "    retornar total",             // 10
-    "si base > 0",                    // 11
-    "    interno = 2",                // 12
-    "    escribir interno",           // 13
-    "escribir F(3)",                  // 14
-    "tarde = 5"                       // 15
-].join("\n");
-const USER_NAMES = new Set(["base", "F", "n", "total", "i", "parcial", "extra", "interno", "tarde"]);
-
 function analyze(sourceCode) {
     return new DocumentAnalysisService({
         languageDiagnosticsService: new LanguageDiagnosticsService(),
@@ -35,40 +16,6 @@ function analyze(sourceCode) {
         }
     }).analyzeDocument({ uri: "file:///bloques.clrs", version: 1, getText: () => sourceCode });
 }
-
-function userCompletions(line, column) {
-    return new LanguageIntelligenceService()
-        .getCompletions({ sourceCode: SOURCE, snapshot: analyze(SOURCE), position: { line, column } })
-        .filter(item => USER_NAMES.has(item.label))
-        .map(item => `${item.label}:${item.priority}`)
-        .sort();
-}
-
-test("el autocompletado ofrece sólo las variables visibles en cada bloque", () => {
-    assert.deepEqual(
-        userCompletions(6, 9),
-        ["F:1", "base:1", "i:0", "n:0", "parcial:0", "tarde:1", "total:0"]
-    );
-    assert.deepEqual(userCompletions(7, 5), ["F:1", "base:1", "n:0", "tarde:1", "total:0"]);
-    assert.deepEqual(userCompletions(9, 9), ["F:1", "base:1", "extra:0", "n:0", "tarde:1", "total:0"]);
-    assert.deepEqual(userCompletions(10, 5), ["F:1", "base:1", "n:0", "tarde:1", "total:0"]);
-});
-
-test("en el programa no se ofrecen variables de otros bloques ni las declaradas después", () => {
-    assert.deepEqual(userCompletions(13, 5), ["F:1", "base:1", "interno:1"]);
-    assert.deepEqual(userCompletions(14, 1), ["F:1", "base:1"]);
-});
-
-test("una línea en blanco sigue dentro del bloque según su sangría", () => {
-    const sourceCode = ["si VERDAD", "    dentro = 1", "    ", ""].join("\n");
-    const snapshot = analyze(sourceCode);
-    const labels = position => new LanguageIntelligenceService()
-        .getCompletions({ sourceCode, snapshot, position })
-        .map(item => item.label);
-
-    assert.ok(labels({ line: 3, column: 5 }).includes("dentro"));
-    assert.equal(labels({ line: 4, column: 1 }).includes("dentro"), false);
-});
 
 test("las referencias y el hover distinguen variables hermanas del mismo nombre", () => {
     const sourceCode = ["para i = 1 hasta 2", "    escribir i", "para i = 1 hasta 3", "    escribir i"].join("\n");

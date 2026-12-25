@@ -15,9 +15,24 @@ import {
     MemorySourceResolver
 } from "../src/language/linking/SourceResolver.js";
 import {
-    findCallContext,
-    findFunctionCalls
-} from "../src/language/intelligence/TolerantSourceAnalyzer.js";
+    SourceReading
+} from "../src/language/intelligence/SourceReading.js";
+import {
+    LANGUAGE_WORDS
+} from "../src/language/intelligence/LanguageWords.js";
+import {
+    FalseLiteral,
+    KEYWORDS,
+    NullLiteral,
+    TrueLiteral
+} from "../src/lexer/tokens/Index.js";
+
+/** La llamada que se escribe en una posición y su argumento. */
+function callAt(sourceCode, position) {
+    const call = new SourceReading(sourceCode).callAt(position);
+
+    return call && { name: call.callee.image, activeParameter: call.position };
+}
 
 const VALID_SOURCE = [
     "GLOBAL = 1",
@@ -193,11 +208,13 @@ test("mantiene completado y firmas locales mientras el código está incompleto"
                 item.label === "datos"
         )
     );
-    assert.ok(
+    // Todavía no tiene valor: leerla en su propia asignación sería un error.
+    assert.equal(
         completions.some(
             item =>
                 item.label === "resultado"
-        )
+        ),
+        false
     );
     assert.ok(
         completions.some(
@@ -215,7 +232,7 @@ test("calcula el parámetro activo en llamadas anidadas", () => {
         column: sourceCode.length + 1
     };
     const context =
-        findCallContext(
+        callAt(
             sourceCode,
             position
         );
@@ -235,7 +252,7 @@ test("calcula el parámetro activo en llamadas anidadas", () => {
     assert.equal(help.label, "Minimo(a, b)");
     assert.equal(help.activeParameter, 1);
     assert.equal(
-        findCallContext(
+        callAt(
             "escribir \"Maximo(1, \" // Minimo(2, ",
             {
                 line: 1,
@@ -249,8 +266,8 @@ test("calcula el parámetro activo en llamadas anidadas", () => {
 test("unas comillas sin cerrar no ocultan las llamadas de las líneas siguientes", () => {
     const source = "escribir \"hola\nF(1, ";
 
-    assert.equal(findCallContext(source, { line: 2, column: 6 })?.name, "F");
-    assert.deepEqual(findFunctionCalls("x = \"abc\nF(1, 2)").map(call => call.name), ["F"]);
+    assert.equal(callAt(source, { line: 2, column: 6 })?.name, "F");
+    assert.deepEqual(new SourceReading("x = \"abc\nF(1, 2)").calls.map(call => call.callee.image), ["F"]);
 });
 
 test("proyecta nombres de parámetros en llamadas locales y estándar", () => {
@@ -318,7 +335,7 @@ test("filtra Inlay Hints por rango e ignora declaraciones, comentarios y cadenas
         "    )"
     ].join("\n");
     const calls =
-        findFunctionCalls(sourceCode);
+        new SourceReading(sourceCode).calls;
     const hints =
         new LanguageIntelligenceService()
             .getInlayHints({
@@ -336,10 +353,8 @@ test("filtra Inlay Hints por rango e ignora declaraciones, comentarios y cadenas
             });
 
     assert.deepEqual(
-        calls.map(call => call.name),
+        calls.map(call => call.callee.image),
         [
-            "SUMA",
-            "Principal",
             "SUMA",
             "SUMA"
         ]
@@ -535,8 +550,8 @@ test("los nombres de los archivos incluidos se ofrecen igual con errores que sin
     assert.deepEqual(names(valid).map(item => item.label), ["Base", "LIMITE", "Maximo", "Total", "x"]);
 
     // Un nombre a medias y una llamada sin cerrar.
-    for (const line of ["x = Tot|", "x = (Tot|", "x = Total([1], |"]) {
-        const broken = request(header + line);
+    for (const line of ["z = Tot|", "z = (Tot|", "z = Total([1], |"]) {
+        const broken = request(`${header}x = 1\n${line}`);
 
         assert.equal(broken.snapshot.ok, false, line);
         assert.deepEqual(names(broken), names(valid), line);
@@ -556,7 +571,91 @@ test("los nombres de los archivos incluidos se ofrecen igual con errores que sin
     assert.match(service.getHover(request(`${header}escribir LIM|ITE + y`)).documentation, /lib\/util\.clrs, línea 2/u);
 
     // Sin archivo, o si no existe, las demás sugerencias siguen disponibles.
-    for (const input of [request(`${header}x = Tot|`, null), request("incluir \"./nada.clrs\"\nx = Tot|")]) {
+    for (const input of [request(`${header}x = 1\nz = Tot|`, null), request("incluir \"./nada.clrs\"\nx = 1\nz = Tot|")]) {
         assert.deepEqual(names(input).map(item => item.label), ["x"]);
     }
+});
+
+/** Una petición con el cursor en «|», en un documento que incluye `./lib.clrs`. */
+function requestAt(marked, library = "") {
+    const sourceResolver = new MemorySourceResolver({ "/p/lib.clrs": library });
+    const before = marked.slice(0, Math.max(marked.indexOf("|"), 0)).split("\n");
+    const sourceCode = marked.replace("|", "");
+
+    return {
+        service: new LanguageIntelligenceService({ sourceResolver }),
+        request: {
+            sourceCode,
+            position: { line: before.length, column: before.at(-1).length + 1 },
+            snapshot: new DocumentAnalysisService({
+                languageDiagnosticsService: new LanguageDiagnosticsService({ sourceResolver }),
+                analyzeCost: () => null
+            }).analyzeDocument({ uri: "main", version: 1, getText: () => sourceCode, sourcePath: "/p/main.clrs" })
+        }
+    };
+}
+
+test("las indicaciones y las firmas son de la función que se llama de verdad", () => {
+    const hints = (source, library) => {
+        const { service, request } = requestAt(source, library);
+
+        return service.getInlayHints(request).map(({ label }) => label).join(" ");
+    };
+    const signature = marked => {
+        const { service, request } = requestAt(marked);
+
+        return service.getSignatureHelp(request)?.label ?? null;
+    };
+    const nested = "F(a)\n    H(b, c)\n        retornar b\n    retornar H(1, 2)\nH(z)\n    retornar z\nescribir H(5)";
+
+    // Dos funciones con el mismo nombre, una dentro de otra.
+    assert.equal(hints(nested), "b: c: z:");
+    assert.equal(signature(nested.replace("H(1, 2)", "H(1, |2)")), "H(b, c)");
+    assert.equal(signature(nested.replace("H(5)", "H(|5)")), "H(z)");
+    // Una función incluida, también si tiene el nombre de una de la biblioteca.
+    assert.equal(hints("incluir \"./lib.clrs\"\nescribir Doble(2)", "Doble(numero)\n    retornar numero * 2"), "numero:");
+    assert.equal(hints("incluir \"clrs.lib.std\"\nincluir \"./lib.clrs\"\nescribir Maximo(1, 2)",
+        "Maximo(uno, otro)\n    retornar uno"), "uno: otro:");
+    // Un parámetro que se llama como una función de la biblioteca no es esa función.
+    assert.equal(signature("F(Longitud)\n    retornar Longitud(|1)"), null);
+});
+
+test("no se sugiere código dentro de una cadena, ni se explica lo que dice", () => {
+    const suggestions = marked => {
+        const { service, request } = requestAt(marked);
+
+        return service.getCompletions(request).length;
+    };
+    const hover = marked => {
+        const { service, request } = requestAt(marked);
+
+        return service.getHover(request);
+    };
+
+    assert.equal(suggestions("total = 1\nescribir \"el |\""), 0);
+    assert.equal(suggestions("total = 1\nescribir \"el |"), 0);
+    assert.ok(suggestions("total = 1\nescribir \"el\", |") > 0);
+
+    for (const marked of ["total = 1\nescribir \"el to|tal\"", "total = 1 // el to|tal", "/* Longi|tud */ total = 1", "// si pa|ra"]) {
+        assert.equal(hover(marked), null, marked);
+    }
+});
+
+test("al completar una llamada que ya tiene paréntesis sólo cambia el nombre", () => {
+    const completion = marked => {
+        const { service, request } = requestAt(`Sumar(a, b)\n    retornar a + b\n${marked}`);
+
+        return service.getCompletions(request).find(({ label }) => label === "Sumar");
+    };
+
+    assert.equal(completion("escribir Su|(1, 2)").insertAsReference, true);
+    assert.equal(completion("escribir Su|").insertAsReference, undefined);
+    assert.equal(completion("escribir Su| + (1)").insertAsReference, undefined);
+});
+
+test("se explican todas las palabras del lenguaje", () => {
+    const words = [...KEYWORDS, TrueLiteral, FalseLiteral, NullLiteral]
+        .map(({ PATTERN }) => PATTERN.source?.replaceAll("\\b", "") ?? PATTERN);
+
+    assert.deepEqual([...LANGUAGE_WORDS.keys()].sort(), words.sort());
 });

@@ -10,7 +10,7 @@ import { getSemanticCallGraph } from "../src/semantic/SemanticCallGraph.js";
 import { SemanticTokenService } from "../src/language/intelligence/SemanticTokenService.js";
 import { LanguageIntelligenceService } from "../src/language/intelligence/LanguageIntelligenceService.js";
 import { RenameService } from "../src/language/refactoring/RenameService.js";
-import { createVSCodeLocation } from "../extension/providers/StaticDiagnosticsProvider.js";
+import { createVSCodeLocation } from "../extension/adapters/VSCodeLocations.js";
 import { CLRSSymbolNavigationProvider } from "../extension/providers/SymbolNavigationProvider.js";
 import { CLRSCallHierarchyProvider } from "../extension/providers/CallHierarchyProvider.js";
 import { CLRSRenameProvider } from "../extension/providers/RenameProvider.js";
@@ -272,7 +272,12 @@ function vscodeDocument(path, text) {
         isClosed: false,
         getText: () => text,
         get lineCount() { return text.split("\n").length; },
-        lineAt: line => ({ text: text.split("\n")[line] ?? "" })
+        lineAt: line => ({ text: text.split("\n")[line] ?? "" }),
+        positionAt(offset) {
+            const before = text.slice(0, offset).split("\n");
+
+            return { line: before.length - 1, character: before.at(-1).length };
+        }
     };
 }
 
@@ -355,20 +360,20 @@ test("el proveedor de renombrado muestra el aviso en la barra de estado", () => 
 
 test("la ruta de incluir enlaza el archivo incluido, sin las comillas", () => {
     const vscode = createFakeVSCode();
-    const document = vscodeDocument("C:\\p\\main.clrs", "incluir \"./lib.clrs\"\nincluir \"./falta.clrs\"\nescribir 1");
-    const service = new DocumentAnalysisService({
-        languageDiagnosticsService: new LanguageDiagnosticsService({
-            sourceResolver: new MemorySourceResolver({ "C:/p/lib.clrs": LIB })
-        }),
-        analyzeCost: () => null
+    const provider = new CLRSIncludePathProvider({
+        vscodeApi: vscode, sourceResolver: new MemorySourceResolver({ "C:/p/lib.clrs": LIB }), languageId: "clrs-es"
     });
-    const links = new CLRSIncludePathProvider({ vscodeApi: vscode, documentAnalysisService: service, languageId: "clrs-es" })
-        .provideDocumentLinks(document);
 
-    assert.equal(links.length, 1);
-    assert.equal(links[0].target.fsPath, "C:/p/lib.clrs");
-    assert.deepEqual([links[0].range.start, links[0].range.end], [{ line: 0, character: 9 }, { line: 0, character: 19 }]);
-    assert.equal(links[0].tooltip, "Abrir lib.clrs");
+    // También con un error de sintaxis más abajo.
+    for (const rest of ["escribir 1", "escribir ("]) {
+        const links = provider.provideDocumentLinks(vscodeDocument("C:\\p\\main.clrs",
+            `incluir "./lib.clrs"\nincluir "./falta.clrs"\nincluir "clrs.lib.std"\n${rest}`));
+
+        assert.equal(links.length, 1);
+        assert.equal(links[0].target.fsPath, "C:/p/lib.clrs");
+        assert.deepEqual([links[0].range.start, links[0].range.end], [{ line: 0, character: 9 }, { line: 0, character: 19 }]);
+        assert.equal(links[0].tooltip, "Abrir lib.clrs");
+    }
 });
 
 test("el autocompletado de rutas ofrece carpetas y archivos .clrs", async () => {
@@ -392,6 +397,20 @@ test("el autocompletado de rutas ofrece carpetas y archivos .clrs", async () => 
     assert.deepEqual(await complete("incluir \"./"), [["lib.clrs", 16, 11], ["comun/", 18, 11]]);
     assert.deepEqual(await complete("incluir \"./li"), [["lib.clrs", 16, 11]]);
     assert.deepEqual(await complete("incluir \"./comun/"), [["mat.clrs", 16, 17]]);
+
+    // Con el cursor en una ruta ya escrita, la sugerencia sustituye esa parte.
+    const replaced = async marked => {
+        const character = marked.indexOf("|");
+        const text = marked.replace("|", "");
+        const items = await provider.provideCompletionItems(
+            vscodeDocument(path.join(folder, "main.clrs"), text), { line: 0, character });
+
+        return items.map(({ label, range }) => text.slice(0, range.start.character) + label + text.slice(range.end.character));
+    };
+
+    assert.deepEqual(await replaced("incluir \"./li|bro.clrs\""), ["incluir \"./lib.clrs\""]);
+    assert.deepEqual(await replaced("incluir \"./c|osas/mat.clrs\""), ["incluir \"./comun/mat.clrs\""]);
+    assert.deepEqual(await replaced("incluir \"clrs.lib.g|tk\""), ["incluir \"clrs.lib.gui\""]);
     assert.deepEqual(await complete("escribir \"./"), []);
     assert.deepEqual(await complete("incluir \"./nada/"), []);
 });

@@ -7,6 +7,10 @@ import {
 import {
     SemanticSymbolKind
 } from "./SemanticSymbol.js";
+import {
+    findAtCursor,
+    normalizeLocation
+} from "./SourceLocations.js";
 
 export const SemanticCallVertexKind =
     Object.freeze({
@@ -180,43 +184,18 @@ export class SemanticCallGraph {
     }
 
     findCallAt(position) {
-        return selectSmallestRange(
-            this.edges.filter(edge => this.isLocal(edge.location)),
-            position,
-            edge => edge.location
-        );
+        return findAtCursor(this.edges.filter(edge => this.isLocal(edge.location)), position);
     }
 
     findVertexAt(position) {
-        const functions =
-            this.vertices.filter(
-                vertex =>
-                    vertex.kind ===
-                    SemanticCallVertexKind
-                        .FUNCTION &&
-                    this.isLocal(vertex.selectionLocation)
-            );
-        const selected = selectSmallestRange(
-            functions,
-            position,
-            vertex =>
-                vertex.selectionLocation
-        );
+        const selectionOf = vertex => vertex.selectionLocation;
+        const functions = this.vertices.filter(vertex =>
+            vertex.kind === SemanticCallVertexKind.FUNCTION &&
+            this.isLocal(vertex.selectionLocation));
+        const program = this.getVertex(PROGRAM_VERTEX_ID);
 
-        if (selected != null) {
-            return selected;
-        }
-
-        const program = this.getVertex(
-            PROGRAM_VERTEX_ID
-        );
-
-        return containsPosition(
-            program?.selectionLocation,
-            position
-        )
-            ? program
-            : null;
+        return findAtCursor(functions, position, selectionOf) ??
+            findAtCursor(program == null ? [] : [program], position, selectionOf);
     }
 }
 
@@ -397,70 +376,6 @@ function functionVertexId(name) {
     return `function:${encodeURIComponent(name)}`;
 }
 
-function selectSmallestRange(
-    values,
-    position,
-    getLocation
-) {
-    if (!isValidPosition(position)) {
-        return null;
-    }
-
-    let selected = null;
-
-    for (const value of values) {
-        const location = getLocation(value);
-
-        if (
-            !containsPosition(
-                location,
-                position
-            )
-        ) {
-            continue;
-        }
-
-        if (
-            selected == null ||
-            locationSize(location) <
-                locationSize(
-                    getLocation(selected)
-                )
-        ) {
-            selected = value;
-        }
-    }
-
-    return selected;
-}
-
-function normalizeLocation(location) {
-    if (
-        !Number.isFinite(
-            location?.startLine
-        ) ||
-        !Number.isFinite(
-            location?.startColumn
-        ) ||
-        !Number.isFinite(
-            location?.endLine
-        ) ||
-        !Number.isFinite(
-            location?.endColumn
-        )
-    ) {
-        return null;
-    }
-
-    return Object.freeze({
-        startLine: location.startLine,
-        startColumn: location.startColumn,
-        endLine: location.endLine,
-        endColumn: location.endColumn,
-        ...sourceOf(location)
-    });
-}
-
 function createStartLocation(location) {
     const normalized =
         normalizeLocation(location);
@@ -470,73 +385,8 @@ function createStartLocation(location) {
     }
 
     return Object.freeze({
-        startLine: normalized.startLine,
-        startColumn: normalized.startColumn,
+        ...normalized,
         endLine: normalized.startLine,
-        endColumn: normalized.startColumn,
-        ...sourceOf(normalized)
+        endColumn: normalized.startColumn
     });
-}
-
-/** Conserva el archivo de origen cuando la ubicación lo indica. */
-function sourceOf(location) {
-    return location?.sourceId == null
-        ? {}
-        : { sourceId: location.sourceId };
-}
-
-function isValidPosition(position) {
-    return (
-        Number.isFinite(position?.line) &&
-        Number.isFinite(position?.column)
-    );
-}
-
-function containsPosition(
-    location,
-    position
-) {
-    if (
-        location == null ||
-        !isValidPosition(position)
-    ) {
-        return false;
-    }
-
-    if (
-        position.line < location.startLine ||
-        position.line > location.endLine
-    ) {
-        return false;
-    }
-
-    if (
-        position.line === location.startLine &&
-        position.column < location.startColumn
-    ) {
-        return false;
-    }
-
-    if (
-        position.line === location.endLine &&
-        position.column > location.endColumn
-    ) {
-        return false;
-    }
-
-    return true;
-}
-
-function locationSize(location) {
-    return (
-        (
-            location.endLine -
-            location.startLine
-        ) *
-        1_000_000 +
-        (
-            location.endColumn -
-            location.startColumn
-        )
-    );
 }

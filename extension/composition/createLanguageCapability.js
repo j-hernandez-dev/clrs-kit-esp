@@ -280,10 +280,16 @@ export function createLanguageCapability(host, { compilationService, analyzeCost
     lifecycle.add(
         languageIntelligenceProvider
     );
+    // Los nombres de los parámetros pueden venir de un archivo incluido que cambió.
+    if (typeof documentAnalysisService.onDidInvalidate === "function") {
+        lifecycle.add(documentAnalysisService.onDidInvalidate(
+            () => languageIntelligenceProvider.refreshInlayHints()
+        ));
+    }
 
     const semanticTokenService =
         options.semanticTokenService ??
-        new SemanticTokenService();
+        new SemanticTokenService({ sourceResolver });
 
     requirePort(
         semanticTokenService,
@@ -450,7 +456,7 @@ export function createLanguageCapability(host, { compilationService, analyzeCost
         options.includePathProvider ??
         new CLRSIncludePathProvider({
             vscodeApi: vscode,
-            documentAnalysisService,
+            sourceResolver,
             languageId: config.languageId,
             developerLogger: options.developerLogger ?? console
         });

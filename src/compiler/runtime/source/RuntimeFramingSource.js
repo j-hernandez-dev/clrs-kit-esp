@@ -1,4 +1,6 @@
 // Imports y cierre de un programa JavaScript autónomo.
+import { buildProcessExit } from "../../../runtime/ProcessExitSource.js";
+
 const FILE_IMPORTS = Object.freeze(["readFile", "stat", "writeFile", "appendFile", "unlink"]);
 
 /**
@@ -29,19 +31,20 @@ export function buildRuntimeEnd(programKey, { sourceNames = null, testing = fals
 
     return `
 finishRuntimeTrace_${programKey}("correct");
-process.exit(0);
+await exitProgram_${programKey}(0);
 } catch (error) {
 ${testing ? `// Omitir la prueba termina el programa sin un error.
 if (error?.clrsTest?.status === "skipped") {
     finishRuntimeTrace_${programKey}("correct");
     console.error("○ " + error.clrsTest.heading + (error.message === "" ? "" : ": " + error.message));
-    process.exit(0);
+    await exitProgram_${programKey}(0);
 }
 ` : ""}finishRuntimeTrace_${programKey}(error?.clrsInputCancelled === true ? "cancelled" : "error");
 printError_${programKey}(error);
-process.exit(70);
+await exitProgram_${programKey}(70);
 }
 
+${buildProcessExit(`exitProgram_${programKey}`)}
 function printError_${programKey}(error) {
     if (error?.clrsInputCancelled === true) {
         console.error("■ Ejecución cancelada durante la entrada.");

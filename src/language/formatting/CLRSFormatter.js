@@ -1,6 +1,12 @@
 import {
+    indentationWidth
+} from "../../lexer/Indentation.js";
+import {
     tokenize
 } from "../../lexer/Lexer.js";
+import {
+    SourceText
+} from "../CommentLines.js";
 import {
     findCommentRanges
 } from "../SourceComments.js";
@@ -89,6 +95,11 @@ export class CLRSFormatter {
             tokenize(source)
         );
         const depths = collectLineDepths(ast);
+        const neighbors =
+            findKnownNeighbors(
+                depths,
+                lines
+            );
         const indentationSamples =
             collectIndentationSamples(
                 lines,
@@ -140,7 +151,7 @@ export class CLRSFormatter {
                             depths,
                             indentationSamples,
                             tabSize,
-                            lines,
+                            neighbors,
                             continuationDepths
                         }),
                     indentationUnit
@@ -581,6 +592,7 @@ function markLine(depths, line, depth) {
     }
 }
 
+/** La profundidad más frecuente de las líneas con cada ancho de sangría. */
 function collectIndentationSamples(
     lines,
     depths,
@@ -606,7 +618,12 @@ function collectIndentationSamples(
         samples.set(width, candidates);
     }
 
-    return samples;
+    return new Map(
+        [...samples].map(
+            ([width, candidates]) =>
+                [width, mostFrequent(candidates)]
+        )
+    );
 }
 
 function resolveLineDepth({
@@ -615,7 +632,7 @@ function resolveLineDepth({
     depths,
     indentationSamples,
     tabSize,
-    lines,
+    neighbors,
     continuationDepths
 }) {
     const known = depths.get(lineNumber);
@@ -629,12 +646,8 @@ function resolveLineDepth({
             lineNumber
         )
     ) {
-        const owner = findNearestDepth(
-            depths,
-            lineNumber,
-            -1,
-            lines
-        );
+        const owner =
+            neighbors.before[lineNumber];
 
         if (owner) {
             return owner.depth +
@@ -650,22 +663,14 @@ function resolveLineDepth({
     );
     const exact = indentationSamples.get(width);
 
-    if (exact?.length > 0) {
-        return mostFrequent(exact);
+    if (exact != null) {
+        return exact;
     }
 
-    const previous = findNearestDepth(
-        depths,
-        lineNumber,
-        -1,
-        lines
-    );
-    const next = findNearestDepth(
-        depths,
-        lineNumber,
-        1,
-        lines
-    );
+    const previous =
+        neighbors.before[lineNumber];
+    const next =
+        neighbors.after[lineNumber];
 
     if (previous && next) {
         const previousWidth =
@@ -707,47 +712,28 @@ function resolveLineDepth({
     return next?.depth ?? 0;
 }
 
-function findNearestDepth(
-    depths,
-    lineNumber,
-    direction,
-    lines
-) {
-    const entries = [...depths.entries()]
-        .filter(([candidate]) =>
-            direction < 0
-                ? candidate < lineNumber
-                : candidate > lineNumber
-        )
-        .sort((left, right) =>
-            Math.abs(left[0] - lineNumber) -
-            Math.abs(right[0] - lineNumber)
-        );
-    const entry = entries[0];
+/**
+ * La línea de profundidad conocida más cercana a cada una, antes y después: un
+ * comentario toma la suya de las instrucciones que lo rodean.
+ */
+function findKnownNeighbors(depths, lines) {
+    const before = [];
+    const after = [];
+    const describe = line => depths.has(line)
+        ? { line: lines[line - 1] ?? "", depth: depths.get(line) }
+        : null;
 
-    if (!entry) {
-        return null;
+    for (let line = 1, known = null; line <= lines.length; line += 1) {
+        before[line] = known;
+        known = describe(line) ?? known;
     }
 
-    return {
-        lineNumber: entry[0],
-        line: lines[entry[0] - 1] ?? "",
-        depth: entry[1]
-    };
-}
-
-function indentationWidth(line, tabSize) {
-    const indentation =
-        /^[ \t]*/u.exec(line)?.[0] ?? "";
-    let width = 0;
-
-    for (const character of indentation) {
-        width += character === "\t"
-            ? tabSize - (width % tabSize)
-            : 1;
+    for (let line = lines.length, known = null; line >= 1; line -= 1) {
+        after[line] = known;
+        known = describe(line) ?? known;
     }
 
-    return width;
+    return { before, after };
 }
 
 function mostFrequent(values) {
@@ -773,71 +759,27 @@ function mostFrequent(values) {
  * registran como continuaciones de esa apertura.
  */
 function groupCommentsByLine(source, ranges) {
-    const lineStarts = [0];
-
-    for (let index = 0; index < source.length; index += 1) {
-        if (source[index] === "\n") {
-            lineStarts.push(index + 1);
-        }
-    }
-
-    const lineOf = offset => {
-        let low = 0;
-        let high = lineStarts.length - 1;
-
-        while (low < high) {
-            const middle = Math.ceil((low + high) / 2);
-
-            if (lineStarts[middle] <= offset) {
-                low = middle;
-            } else {
-                high = middle - 1;
-            }
-        }
-
-        return low + 1;
-    };
-    const lineContentEnd = lineNumber => {
-        const next = lineStarts[lineNumber] ?? source.length + 1;
-        let end = next - 1;
-
-        while (
-            end > lineStarts[lineNumber - 1] &&
-            (source[end - 1] === "\r" || source[end - 1] === "\n")
-        ) {
-            end -= 1;
-        }
-
-        return Math.min(end, source.length);
-    };
+    const text = new SourceText(source);
     const byLine = new Map();
     const openings = new Map();
     const continuations = new Map();
 
-    for (const comment of ranges) {
-        const startLine = lineOf(comment.startOffset);
-        const endLine = lineOf(Math.max(comment.endOffset - 1, comment.startOffset));
-        const multiline = endLine > startLine;
-        const text = source.slice(
-            comment.startOffset,
-            multiline
-                ? lineContentEnd(startLine)
-                : comment.endOffset
-        );
+    for (const { startOffset, endOffset } of ranges) {
+        const { startLine, endLine } = text.locate(startOffset, endOffset);
         const lineComments = byLine.get(startLine) ?? [];
 
         lineComments.push({
-            startOffset: comment.startOffset,
-            text
+            startOffset,
+            text: /^[^\r\n]*/u.exec(source.slice(startOffset, endOffset))[0]
         });
         byLine.set(startLine, lineComments);
 
-        if (multiline) {
-            openings.set(startLine, comment.startOffset);
+        if (endLine > startLine) {
+            openings.set(startLine, startOffset);
+        }
 
-            for (let line = startLine + 1; line <= endLine; line += 1) {
-                continuations.set(line, comment.startOffset);
-            }
+        for (let line = startLine + 1; line <= endLine; line += 1) {
+            continuations.set(line, startOffset);
         }
     }
 

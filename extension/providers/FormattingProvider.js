@@ -1,115 +1,37 @@
-import {
-    requireObject,
-    requirePort
-} from "../../src/api/shared/application.js";
-import {
-    formatDeveloperError
-} from "../../src/api/shared/diagnostics.js";
+import { requirePort } from "../../src/api/shared/application.js";
+import { DocumentProvider } from "./DocumentProvider.js";
 
-/**
- * Adapta el formateador neutral de CLRS a DocumentFormattingEditProvider.
- */
-export class CLRSDocumentFormattingProvider {
+/** Adapta el formateador de CLRS a DocumentFormattingEditProvider. */
+export class CLRSDocumentFormattingProvider extends DocumentProvider {
 
     constructor(options = {}) {
-        this.vscode = requireObject(
-            options.vscodeApi,
-            "vscodeApi"
-        );
-        this.documentAnalysisService =
-            requirePort(
-                options.documentAnalysisService,
-                "documentAnalysisService",
-                ["analyzeDocument"]
-            );
-        this.formatter = requirePort(
-            options.formatter,
-            "formatter",
-            ["format"]
-        );
-        this.languageId = options.languageId;
-        this.developerLogger =
-            options.developerLogger ??
-            console;
-        this.disposed = false;
+        super(options);
+        this.formatter = requirePort(options.formatter, "formatter", ["format"]);
     }
 
-    provideDocumentFormattingEdits(
-        document,
-        formattingOptions,
-        cancellationToken
-    ) {
-        if (
-            !this.isSupported(document) ||
-            cancellationToken
-                ?.isCancellationRequested
-        ) {
+    provideDocumentFormattingEdits(document, formattingOptions, cancellationToken) {
+        if (cancellationToken?.isCancellationRequested) {
             return [];
         }
 
-        try {
-            const snapshot =
-                this.documentAnalysisService
-                    .analyzeDocument(document);
-
+        return this.respond(document, [], ({ ast }) => {
             // Sin un AST completo no existe suficiente información para
             // reconstruir de forma segura los bloques por indentación.
-            if (snapshot.ast == null) {
+            if (ast == null) {
                 return [];
             }
 
             const sourceCode = document.getText();
-            const formatted =
-                this.formatter.format(
-                    sourceCode,
-                    {
-                        ast: snapshot.ast,
-                        tabSize:
-                            formattingOptions
-                                ?.tabSize,
-                        insertSpaces:
-                            formattingOptions
-                                ?.insertSpaces
-                    }
-                );
+            const formatted = this.formatter.format(sourceCode, {
+                ast,
+                tabSize: formattingOptions?.tabSize,
+                insertSpaces: formattingOptions?.insertSpaces
+            });
 
-            if (formatted === sourceCode) {
-                return [];
-            }
-
-            const range =
-                new this.vscode.Range(
-                    document.positionAt(0),
-                    document.positionAt(
-                        sourceCode.length
-                    )
-                );
-
-            return [
-                this.vscode.TextEdit.replace(
-                    range,
-                    formatted
-                )
-            ];
-        } catch (error) {
-            this.developerLogger.error(
-                formatDeveloperError(error)
-            );
-
-            return [];
-        }
-    }
-
-    isSupported(document) {
-        return (
-            !this.disposed &&
-            document != null &&
-            document.languageId ===
-                this.languageId
-        );
-    }
-
-    dispose() {
-        this.disposed = true;
+            return formatted === sourceCode ? [] : [this.vscode.TextEdit.replace(
+                new this.vscode.Range(document.positionAt(0), document.positionAt(sourceCode.length)),
+                formatted
+            )];
+        });
     }
 }

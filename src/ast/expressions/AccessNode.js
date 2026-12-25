@@ -80,17 +80,4 @@ export class AccessNode extends ASTNode {
         this.indexes = indexes;
 
     }
-
-
-    /**
-     * Agrega un índice al acceso.
-     *
-     * @param {any} index
-     * Expresión utilizada como índice.
-     */
-    addIndex(index) {
-
-        this.indexes.push(index);
-
-    }
 }

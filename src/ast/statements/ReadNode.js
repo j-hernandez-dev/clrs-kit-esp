@@ -61,17 +61,4 @@ export class ReadNode extends ASTNode {
     }
 
 
-    /**
-     * Agrega un identificador
-     * a la instrucción de lectura.
-     *
-     * @param {any} identifier
-     */
-    addIdentifier(identifier) {
-
-        this.identifiers.push(identifier);
-
-    }
-
-
 }

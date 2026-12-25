@@ -1,17 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import {
     DocumentAnalysisService,
     getDocumentSourcePath
 } from "../src/language/analysis/DocumentAnalysisService.js";
 import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
+import { tryParseSource } from "../src/language/LanguageFrontend.js";
+import { ParsedSources } from "../src/language/linking/ParsedSources.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
-import { sourcePathKey } from "../src/language/linking/SourcePaths.js";
+import { normalizeSourcePath, sourcePathKey } from "../src/language/linking/SourcePaths.js";
 import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocumentProjection.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
 import { VSCodeSourceResolver } from "../extension/adapters/VSCodeSourceResolver.js";
 import { IncludeDependencyMonitor } from "../extension/adapters/IncludeDependencyMonitor.js";
+import { CLRSDebugSources } from "../extension/debug/CLRSDebugSources.js";
 import {
     CLRSStaticDiagnosticsProvider,
     createVSCodeDiagnostic
@@ -78,7 +84,7 @@ test("los errores de un archivo incluido llegan con su ubicación real como rela
         .analyze("incluir \"./lib.clrs\"\nescribir Doble(2)", { sourcePath: "/p/main.clrs" });
 
     assert.equal(analysis.ok, false);
-    assert.equal(analysis.semanticModel, null);
+    assert.ok(analysis.semanticModel != null, "El editor puede navegar aunque haya errores");
     assert.deepEqual(analysis.diagnostics.map(item => [item.code, item.phase, item.location.startLine]), [
         ["CLRS_INCLUDE_FAILED", "link", 1]
     ]);
@@ -392,6 +398,76 @@ test("el resolutor del editor lee el buffer abierto y, si no, el disco", () => {
 
     open.isClosed = true;
     assert.equal(resolver.read("C:/p/lib.clrs"), "disco:C:/p/lib.clrs");
+});
+
+test("en un proyecto abierto por un enlace, cada archivo conserva la ruta del editor", t => {
+    const folder = realpathSync.native(mkdtempSync(join(tmpdir(), "clrs-enlace-")));
+    const [project, link] = ["proyecto", "enlace"].map(name => join(folder, name));
+
+    t.after(() => {
+        rmSync(link, { recursive: false, force: true });
+        rmSync(folder, { recursive: true, force: true });
+    });
+    mkdirSync(project);
+    // En Windows, una unión no necesita permisos de administrador.
+    symlinkSync(project, link, "junction");
+    writeFileSync(join(project, "lib.clrs"), "Doble(x)\n    retornar x * 2");
+    writeFileSync(join(folder, "comun.clrs"), "base = 1");
+
+    const text = "incluir \"./lib.clrs\"\nincluir \"../comun.clrs\"\nx = Doble(base)\nescribir x";
+    const main = vscodeDocument(join(link, "main.clrs"), text);
+    const library = vscodeDocument(join(link, "lib.clrs"), "Doble(x)\n    // sin guardar\n    retornar x * 3");
+    const pathOf = path => normalizeSourcePath(path);
+
+    writeFileSync(join(project, "main.clrs"), text);
+
+    // Con la carpeta abierta y con un archivo suelto.
+    for (const folders of [[{ uri: { scheme: "file", fsPath: link } }], []]) {
+        const fake = createFakeVSCode([main, library]);
+
+        fake.api.workspace.workspaceFolders = folders;
+
+        const resolver = new VSCodeSourceResolver({ vscodeApi: fake.api });
+        const linked = new LanguageDiagnosticsService({ sourceResolver: resolver })
+            .analyze(text, { sourcePath: main.uri.fsPath }).linked;
+
+        assert.deepEqual(linked.errors, []);
+        assert.equal(linked.rootId, pathOf(join(link, "main.clrs")));
+        // «../» sube desde la carpeta real, como hace el sistema.
+        assert.deepEqual(linked.dependencies, [pathOf(join(link, "lib.clrs")), pathOf(join(folder, "comun.clrs"))]);
+        assert.match(linked.unit(pathOf(join(link, "lib.clrs"))).sourceCode, /sin guardar/u, "Lee lo que hay en el editor");
+        // La CLI ejecuta lo guardado; las rutas son las mismas.
+        assert.equal(resolver.saved.canonicalize(pathOf(join(link, "lib.clrs"))), pathOf(join(link, "lib.clrs")));
+        assert.doesNotMatch(resolver.saved.read(pathOf(join(link, "lib.clrs"))), /sin guardar/u);
+        assert.equal(resolver.canonicalize(pathOf(join(link, "nada.clrs"))), null);
+
+        // El depurador reconoce el breakpoint y abre el archivo por esa misma ruta.
+        const sources = new CLRSDebugSources(main.uri.fsPath, { resolver: resolver.saved });
+        const { sourceIndex } = sources.lookup(library.uri.fsPath);
+
+        assert.equal(pathOf(sources.pathOf(sourceIndex)), pathOf(library.uri.fsPath));
+        assert.deepEqual(sources.lookup(main.uri.fsPath), { sourceIndex: null });
+    }
+});
+
+test("un archivo incluido sólo se vuelve a analizar cuando cambia", () => {
+    const { files, resolver } = createFiles({ "/p/lib.clrs": LIB });
+    const parsed = [];
+    const service = new LanguageDiagnosticsService({ sourceResolver: resolver });
+
+    service.parsedSources = new ParsedSources((sourceCode, options) => {
+        parsed.push(options.sourceId);
+        return tryParseSource(sourceCode, options);
+    });
+
+    const analyze = line => service.analyze(`incluir "./lib.clrs"\nescribir Doble(${line})`, { sourcePath: "/p/main.clrs" });
+
+    assert.deepEqual([analyze(1).ok, analyze(2).ok, analyze("zz").ok, analyze(3).ok], [true, true, false, true]);
+    assert.deepEqual(parsed, ["/p/lib.clrs"]);
+
+    files["/p/lib.clrs"] = "Triple(x)\n    retornar x * 3";
+    assert.equal(analyze(1).ok, false);
+    assert.deepEqual(parsed, ["/p/lib.clrs", "/p/lib.clrs"]);
 });
 
 test("el monitor vigila cada archivo incluido, también fuera del workspace", () => {

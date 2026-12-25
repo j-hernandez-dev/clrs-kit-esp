@@ -1,5 +1,5 @@
 import { findCommentRanges, maskComments } from "../SourceComments.js";
-import { scanIncludeHeader } from "./IncludeHeader.js";
+import { scanIncludeHeader, skipSpaceAndComments } from "./IncludeHeader.js";
 
 /**
  * Ediciones de texto de la cabecera de inclusiones, que comparten el editor y
@@ -18,12 +18,22 @@ import { scanIncludeHeader } from "./IncludeHeader.js";
  * @returns {TextEdit}
  */
 export function includeAdditionEdit(sourceCode, path) {
-    const last = scanIncludeHeader(sourceCode).at(-1);
-    const statement = `incluir "${path}"`;
+    return createIncludeAddition(sourceCode)(path);
+}
 
-    return last == null
-        ? createHeader(sourceCode, statement)
-        : appendToHeader(sourceCode, last, statement);
+/**
+ * Lo mismo para probar varias rutas: el lugar se busca una vez.
+ *
+ * @param {string} sourceCode
+ * @returns {(path: string) => TextEdit}
+ */
+export function createIncludeAddition(sourceCode) {
+    const last = scanIncludeHeader(sourceCode).at(-1);
+    const { startOffset, endOffset = startOffset, before = "", after = "" } = last == null
+        ? placeHeader(sourceCode)
+        : placeAfter(sourceCode, last);
+
+    return path => ({ startOffset, endOffset, newText: `${before}incluir "${path}"${after}` });
 }
 
 /**
@@ -59,63 +69,58 @@ export function includeRemovalEdit(sourceCode, include, onlyInclude) {
     return deletion(lineStart, endOffset);
 }
 
-function appendToHeader(sourceCode, last, statement) {
+/** Después de la última inclusión. */
+function placeAfter(sourceCode, last) {
     const eol = lineBreak(sourceCode);
     const lineEnd = contentEnd(sourceCode, last.endOffset);
-    const code = maskComments(sourceCode).slice(last.endOffset, lineEnd);
-    const insideComment = findCommentRanges(sourceCode).some(comment =>
-        comment.kind === "block" &&
-        comment.startOffset < lineEnd &&
-        comment.endOffset > lineEnd);
+    const line = sourceCode.slice(last.endOffset, lineEnd);
+    const continuesComment = findCommentRanges(line).at(-1)?.terminated === false;
 
-    if (code.trim() === "" && !insideComment) {
+    if (maskComments(line).trim() === "" && !continuesComment) {
         // Tras el comentario que acompañe a la última inclusión.
-        return insertion(lineEnd, eol + statement);
+        return { startOffset: lineEnd, before: eol };
     }
 
     // Sigue otra instrucción o un comentario de varias líneas: la nueva
     // inclusión va justo después de la última y el resto baja de línea.
-    const rest = last.endOffset + leadingSpaces(sourceCode.slice(last.endOffset, lineEnd));
-
     return {
         startOffset: last.endOffset,
-        endOffset: rest,
-        newText: eol + statement + eol
+        endOffset: last.endOffset + leadingSpaces(line),
+        before: eol,
+        after: eol
     };
 }
 
-function createHeader(sourceCode, statement) {
+/** Una cabecera nueva, al inicio del programa. */
+function placeHeader(sourceCode) {
     const eol = lineBreak(sourceCode);
-    const firstCode = maskComments(sourceCode).search(/\S/u);
-    const presentation = findCommentRanges(sourceCode)
-        .filter(comment => firstCode < 0 || comment.endOffset <= firstCode);
+    const firstCode = skipSpaceAndComments(sourceCode);
+    const presentation = findCommentRanges(sourceCode.slice(0, firstCode));
 
     if (presentation.length > 0) {
-        if (firstCode < 0) {
+        if (firstCode === sourceCode.length) {
             // Solo hay comentarios: la cabecera va al final.
-            const separator = /\r?\n$/u.test(sourceCode) ? eol : eol + eol;
-
-            return insertion(sourceCode.length, separator + statement + eol);
+            return {
+                startOffset: sourceCode.length,
+                before: /\r?\n$/u.test(sourceCode) ? eol : eol + eol,
+                after: eol
+            };
         }
 
         // Un comentario separado del código por una línea en blanco presenta
         // el archivo y se queda arriba. Uno pegado al código le pertenece.
         for (const comment of presentation) {
-            const gap = /^[ \t]*\r?\n[ \t]*\r?\n/u.exec(sourceCode.slice(comment.endOffset));
+            const gap = /^[ \t]*\r?\n[ \t]*\r?\n/u.exec(sourceCode.slice(comment.endOffset, firstCode));
 
             if (gap != null) {
-                return insertion(comment.endOffset + gap[0].length, statement + eol + eol);
+                return { startOffset: comment.endOffset + gap[0].length, after: eol + eol };
             }
         }
     }
 
     const separated = sourceCode === "" || /^[ \t]*\r?\n/u.test(sourceCode);
 
-    return insertion(0, statement + eol + (separated ? "" : eol));
-}
-
-function insertion(offset, newText) {
-    return { startOffset: offset, endOffset: offset, newText };
+    return { startOffset: 0, after: eol + (separated ? "" : eol) };
 }
 
 function deletion(startOffset, endOffset) {

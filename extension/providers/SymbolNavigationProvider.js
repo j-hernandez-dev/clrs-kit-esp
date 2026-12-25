@@ -1,242 +1,60 @@
-import {
-    requireObject,
-    requirePort
-} from "../../src/api/shared/application.js";
-import {
-    formatDeveloperError
-} from "../../src/api/shared/diagnostics.js";
-import {
-    getSemanticNavigationIndex,
-    SemanticSymbolKind
-} from "../../src/api/host/language.js";
-import {
-    createVSCodeLocation,
-    createVSCodeRange
-} from "./StaticDiagnosticsProvider.js";
+import { getSemanticNavigationIndex, SemanticSymbolKind } from "../../src/api/host/language.js";
+import { createVSCodeLocation, createVSCodeRange, toLanguagePosition } from "../adapters/VSCodeLocations.js";
+import { DocumentProvider } from "./DocumentProvider.js";
 
 /**
- * Adapta el índice semántico neutral a símbolos y navegación de VS Code.
+ * Adapta el índice semántico a los símbolos y la navegación de VS Code. Responde
+ * también si el programa tiene errores semánticos; con uno de sintaxis no hay
+ * símbolos que ubicar.
  */
-export class CLRSSymbolNavigationProvider {
-
-    constructor(options = {}) {
-        this.vscode =
-            requireObject(
-                options.vscodeApi,
-                "vscodeApi"
-            );
-        this.documentAnalysisService =
-            requirePort(
-                options
-                    .documentAnalysisService,
-                "documentAnalysisService",
-                ["analyzeDocument"]
-            );
-        this.languageId =
-            options.languageId;
-        this.developerLogger =
-            options.developerLogger ??
-            console;
-        this.disposed = false;
-    }
+export class CLRSSymbolNavigationProvider extends DocumentProvider {
 
     provideDocumentSymbols(document) {
-        if (!this.isSupported(document)) {
-            return [];
-        }
-
-        return this.tryProvide(
-            [],
-            index =>
-                index.localDocumentSymbols.map(
-                    symbol =>
-                        this.createDocumentSymbol(
-                            document,
-                            symbol
-                        )
-                ),
-            document
-        );
+        return this.#navigate(document, [], index =>
+            index.localDocumentSymbols.map(symbol => this.createDocumentSymbol(document, symbol)));
     }
 
-    provideDefinition(
-        document,
-        position
-    ) {
-        if (!this.isSupported(document)) {
-            return null;
-        }
+    provideDefinition(document, position) {
+        return this.#navigate(document, null, index => {
+            const definition = index.getDefinitionAt(toLanguagePosition(position));
 
-        return this.tryProvide(
-            null,
-            index => {
-                const definition =
-                    index.getDefinitionAt(
-                        toLanguagePosition(
-                            position
-                        )
-                    );
-
-                return definition == null
-                    ? null
-                    : this.createLocation(
-                        document,
-                        definition.location
-                    );
-            },
-            document
-        );
+            return definition == null ? null : createVSCodeLocation(this.vscode, document, definition.location);
+        });
     }
 
-    provideReferences(
-        document,
-        position,
-        context = {}
-    ) {
-        if (!this.isSupported(document)) {
-            return [];
-        }
-
-        return this.tryProvide(
-            [],
-            index =>
-                index.getReferencesAt(
-                    toLanguagePosition(
-                        position
-                    ),
-                    {
-                        includeDefinition:
-                            context
-                                .includeDeclaration ===
-                            true
-                    }
-                ).map(
-                    occurrence =>
-                        this.createLocation(
-                            document,
-                            occurrence.location
-                        )
-                ),
-            document
-        );
+    provideReferences(document, position, context = {}) {
+        return this.#navigate(document, [], index => index
+            .getReferencesAt(toLanguagePosition(position), { includeDefinition: context.includeDeclaration === true })
+            .map(({ location }) => createVSCodeLocation(this.vscode, document, location)));
     }
 
-    createDocumentSymbol(
-        document,
-        symbol
-    ) {
-        const item =
-            new this.vscode.DocumentSymbol(
-                symbol.name,
-                symbol.detail,
-                getVSCodeSymbolKind(
-                    this.vscode,
-                    symbol.kind
-                ),
-                createVSCodeRange(
-                    this.vscode,
-                    document,
-                    symbol.location
-                ),
-                createVSCodeRange(
-                    this.vscode,
-                    document,
-                    symbol.selectionLocation
-                )
-            );
+    createDocumentSymbol(document, symbol) {
+        const item = new this.vscode.DocumentSymbol(
+            symbol.name,
+            symbol.detail,
+            getVSCodeSymbolKind(this.vscode, symbol.kind),
+            createVSCodeRange(this.vscode, document, symbol.location),
+            createVSCodeRange(this.vscode, document, symbol.selectionLocation)
+        );
 
-        item.children =
-            symbol.children.map(
-                child =>
-                    this.createDocumentSymbol(
-                        document,
-                        child
-                    )
-            );
+        item.children = symbol.children.map(child => this.createDocumentSymbol(document, child));
 
         return item;
     }
 
-    /** En el documento o en el archivo incluido donde está la ubicación. */
-    createLocation(document, location) {
-        return createVSCodeLocation(
-            this.vscode,
-            document,
-            location
-        );
-    }
-
-    tryProvide(
-        fallback,
-        provide,
-        document
-    ) {
-        try {
-            const snapshot =
-                this
-                    .documentAnalysisService
-                    .analyzeDocument(
-                        document
-                    );
-
-            if (
-                !snapshot.ok ||
-                snapshot.semanticModel ==
-                    null
-            ) {
-                return fallback;
-            }
-
-            return provide(
-                getSemanticNavigationIndex(
-                    snapshot
-                )
-            );
-        } catch (error) {
-            this.developerLogger.error(
-                formatDeveloperError(
-                    error
-                )
-            );
-
-            return fallback;
-        }
-    }
-
-    isSupported(document) {
-        return (
-            !this.disposed &&
-            document != null &&
-            document.languageId ===
-                this.languageId
-        );
-    }
-
-    dispose() {
-        this.disposed = true;
+    #navigate(document, fallback, provide) {
+        return this.respond(document, fallback, snapshot =>
+            snapshot.semanticModel == null ? fallback : provide(getSemanticNavigationIndex(snapshot)));
     }
 }
 
-function toLanguagePosition(position) {
-    return {
-        line: (position?.line ?? -1) + 1,
-        column:
-            (position?.character ?? -1) +
-            1
-    };
-}
-
-function getVSCodeSymbolKind(
-    vscode,
-    kind
-) {
+function getVSCodeSymbolKind({ SymbolKind }, kind) {
     switch (kind) {
         case SemanticSymbolKind.FUNCTION:
-            return vscode.SymbolKind.Function;
+            return SymbolKind.Function;
         case SemanticSymbolKind.PARAMETER:
-            return vscode.SymbolKind
-                .TypeParameter;
+            return SymbolKind.TypeParameter;
         default:
-            return vscode.SymbolKind.Variable;
+            return SymbolKind.Variable;
     }
 }

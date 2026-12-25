@@ -155,6 +155,16 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - The location of a statement now covers exactly its text. It used to end at the last operator or comma, and a `si`, a loop or a function reached into the following statement.
 - `escribir` shows arrays correctly with Node.js 26, which printed them as `Proxy([ 1, 2 ])`.
 - The README explains that assigning an array to another variable does not copy it, and shows the order of operations.
+- Completion offers only the names you can use at the cursor while you type too. With any error in the file, it used to offer variables of blocks that had already ended and functions declared inside others, and it left out the parameters of an inner function. The body of a function you start writing already knows its parameters.
+- Go to definition, references, the outline and the call hierarchy keep working when the file has errors in other lines, except syntax errors. They also work with the cursor right after a name, as does renaming.
+- Renaming rejects a name that another function assigns in one of its blocks: that function would stop reading the renamed variable.
+- Parameter hints and signature help belong to the function that is really called, also when it comes from an included file or two functions share a name. Signature help no longer closes inside an argument such as `F(1, 2 y (3`.
+- Hover no longer explains words inside comments and strings, and completion no longer suggests code inside a string. Completing the name of a call that already has parentheses changes only the name.
+- The quick fix that replaces `=` with `==` is offered only for the condition with that error, also when it spans several lines. The advice for an undefined function says that a declaration needs its statements below, because a comment is not enough.
+- Accepting a suggestion inside an `incluir` path replaces the part already written after the cursor, and the link to the file works even if the rest of the file has errors.
+- In a project opened through a symbolic link, a `subst` drive or a Windows short name, definitions, unsaved changes and breakpoints of included files belong to the files you have open. They used to open a second copy.
+- The editor is faster in large files. With 4,500 lines, completion, signature help, parameter hints and colors take 30 ms together instead of 1.4 seconds after each change. With ten included files, each change is analyzed in 24 ms instead of 115.
+- On Linux and macOS, a program no longer loses its last lines of output when whoever reads them is slower.
 - The VSIX now contains only the files listed in `package.json`, so a stray file in the project folder can no longer end up in the package. It also drops `.gitignore` and an unused image, and shrinks from 3.7 to 3.15 MB.
 
 ## [2.2.0] - 2026-12-19

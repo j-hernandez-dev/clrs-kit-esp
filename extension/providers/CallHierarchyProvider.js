@@ -1,328 +1,104 @@
-import {
-    requireObject,
-    requirePort
-} from "../../src/api/shared/application.js";
-import {
-    formatDeveloperError
-} from "../../src/api/shared/diagnostics.js";
-import {
-    getSemanticCallGraph,
-    SemanticCallVertexKind
-} from "../../src/api/host/language.js";
-import {
-    resolveVSCodeLocation
-} from "./StaticDiagnosticsProvider.js";
+import { getSemanticCallGraph, SemanticCallVertexKind } from "../../src/api/host/language.js";
+import { resolveVSCodeLocation, toLanguagePosition } from "../adapters/VSCodeLocations.js";
+import { DocumentProvider } from "./DocumentProvider.js";
 
-/**
- * Adapta el grafo semántico compartido a la jerarquía nativa de llamadas.
- */
-export class CLRSCallHierarchyProvider {
+/** Adapta el grafo semántico compartido a la jerarquía nativa de llamadas. */
+export class CLRSCallHierarchyProvider extends DocumentProvider {
+    /** La consulta y la función de cada elemento que se entregó a VS Code. */
+    #origins = new WeakMap();
+    #lastSession = null;
 
-    constructor(options = {}) {
-        this.vscode =
-            requireObject(
-                options.vscodeApi,
-                "vscodeApi"
-            );
-        this.documentAnalysisService =
-            requirePort(
-                options.documentAnalysisService,
-                "documentAnalysisService",
-                ["analyzeDocument"]
-            );
-        this.languageId = options.languageId;
-        this.developerLogger =
-            options.developerLogger ?? console;
-        this.sessions = new Map();
-        this.vertexByItem = new WeakMap();
-        this.sessionByItem = new WeakMap();
-        this.disposed = false;
-    }
-
-    prepareCallHierarchy(
-        document,
-        position,
-        token = null
-    ) {
-        if (
-            !this.isSupported(document) ||
-            isCancelled(token)
-        ) {
-            return null;
-        }
-
-        try {
-            const snapshot =
-                this.documentAnalysisService
-                    .analyzeDocument(document);
-
-            if (
-                !snapshot.ok ||
-                snapshot.semanticModel == null
-            ) {
+    prepareCallHierarchy(document, position, token = null) {
+        return token?.isCancellationRequested ? null : this.respond(document, null, snapshot => {
+            if (snapshot.semanticModel == null) {
                 return null;
             }
 
-            const graph =
-                getSemanticCallGraph(snapshot);
-            const languagePosition =
-                toLanguagePosition(position);
-            const call =
-                graph.findCallAt(
-                    languagePosition
-                );
-            const vertex =
-                call == null
-                    ? graph.findVertexAt(
-                        languagePosition
-                    )
-                    : graph.getVertex(
-                        call.callee
-                    );
+            const graph = getSemanticCallGraph(snapshot);
+            const cursor = toLanguagePosition(position);
+            const call = graph.findCallAt(cursor);
+            const vertex = call == null ? graph.findVertexAt(cursor) : graph.getVertex(call.callee);
 
             if (vertex == null) {
                 return null;
             }
 
-            const session = Object.freeze({
-                document,
-                graph
-            });
+            this.#lastSession = Object.freeze({ document, graph });
 
-            this.sessions.set(
-                document.uri.toString(),
-                session
-            );
-
-            return this.createItem(
-                session,
-                vertex
-            );
-        } catch (error) {
-            this.report(error);
-            return null;
-        }
+            return this.#createItem(this.#lastSession, vertex);
+        });
     }
 
-    provideCallHierarchyIncomingCalls(
-        item,
-        token = null
-    ) {
-        return this.provideCalls(
-            item,
-            token,
-            (session, vertex) =>
-                groupCalls(
-                    session.graph.incoming(
-                        vertex
-                    ),
-                    edge => edge.caller
-                ).map(group =>
-                    new this.vscode
-                        .CallHierarchyIncomingCall(
-                            this.createItem(
-                                session,
-                                session.graph
-                                    .getVertex(
-                                        group.vertexId
-                                    )
-                            ),
-                            this.createRanges(
-                                session.document,
-                                group.edges
-                            )
-                        )
-                )
-        );
+    provideCallHierarchyIncomingCalls(item, token = null) {
+        return this.#provideCalls(item, token, ({ graph }, vertex) => graph.incoming(vertex), "caller",
+            this.vscode.CallHierarchyIncomingCall);
     }
 
-    provideCallHierarchyOutgoingCalls(
-        item,
-        token = null
-    ) {
-        return this.provideCalls(
-            item,
-            token,
-            (session, vertex) =>
-                groupCalls(
-                    session.graph.outgoing(
-                        vertex
-                    ),
-                    edge => edge.callee
-                ).map(group =>
-                    new this.vscode
-                        .CallHierarchyOutgoingCall(
-                            this.createItem(
-                                session,
-                                session.graph
-                                    .getVertex(
-                                        group.vertexId
-                                    )
-                            ),
-                            this.createRanges(
-                                session.document,
-                                group.edges
-                            )
-                        )
-                )
-        );
+    provideCallHierarchyOutgoingCalls(item, token = null) {
+        return this.#provideCalls(item, token, ({ graph }, vertex) => graph.outgoing(vertex), "callee",
+            this.vscode.CallHierarchyOutgoingCall);
     }
 
-    provideCalls(
-        item,
-        token,
-        operation
-    ) {
-        if (
-            this.disposed ||
-            item == null ||
-            isCancelled(token)
-        ) {
+    dispose() {
+        super.dispose();
+        this.#lastSession = null;
+    }
+
+    /** Una entrada por función, con todas sus llamadas. */
+    #provideCalls(item, token, edgesOf, end, Call) {
+        if (this.disposed || item == null || token?.isCancellationRequested) {
             return [];
         }
 
         try {
-            // Un elemento de un archivo incluido pertenece a la sesión del
-            // documento desde el que se abrió la jerarquía.
-            const session =
-                this.sessionByItem.get(item) ??
-                this.sessions.get(
-                    item.uri?.toString()
-                );
-            const vertex =
-                this.resolveVertex(
-                    session,
-                    item
-                );
+            const { session, vertex } = this.#originOf(item) ?? {};
 
-            return vertex == null
-                ? []
-                : operation(
-                    session,
-                    vertex
-                );
+            return vertex == null ? [] : [...Map.groupBy(edgesOf(session, vertex), edge => edge[end])].map(([id, edges]) =>
+                new Call(
+                    this.#createItem(session, session.graph.getVertex(id)),
+                    // Las llamadas están en el archivo de quien llama.
+                    edges.map(({ location }) => resolveVSCodeLocation(this.vscode, session.document, location).range)
+                ));
         } catch (error) {
             this.report(error);
             return [];
         }
     }
 
-    resolveVertex(session, item) {
-        if (session == null) {
-            return null;
+    /**
+     * Un elemento de un archivo incluido pertenece a la consulta del documento
+     * desde el que se abrió la jerarquía. Una copia se busca por su nombre.
+     */
+    #originOf(item) {
+        const known = this.#origins.get(item);
+        const session = this.#lastSession;
+
+        if (known != null || session?.document.uri.toString() !== item.uri?.toString()) {
+            return known ?? null;
         }
 
-        return (
-            this.vertexByItem.get(item) ??
-            session.graph.getVertex(
-                item.name
-            ) ??
-            session.graph.vertices.find(
-                vertex =>
-                    vertex.displayName ===
-                    item.name
-            ) ??
-            null
-        );
+        return {
+            session,
+            vertex: session.graph.getVertex(item.name) ??
+                session.graph.vertices.find(({ displayName }) => displayName === item.name) ?? null
+        };
     }
 
     /** El elemento apunta al archivo donde está la función, incluido o no. */
-    createItem(session, vertex) {
-        const location = resolveVSCodeLocation(
-            this.vscode,
-            session.document,
-            vertex.location
+    #createItem(session, vertex) {
+        const { CallHierarchyItem, SymbolKind } = this.vscode;
+        const { uri, range } = resolveVSCodeLocation(this.vscode, session.document, vertex.location);
+        const item = new CallHierarchyItem(
+            vertex.kind === SemanticCallVertexKind.FUNCTION ? SymbolKind.Function : SymbolKind.Module,
+            vertex.displayName,
+            vertex.detail,
+            uri,
+            range,
+            resolveVSCodeLocation(this.vscode, session.document, vertex.selectionLocation).range
         );
-        const item =
-            new this.vscode.CallHierarchyItem(
-                vertex.kind ===
-                    SemanticCallVertexKind
-                        .FUNCTION
-                    ? this.vscode.SymbolKind
-                        .Function
-                    : this.vscode.SymbolKind
-                        .Module,
-                vertex.displayName,
-                vertex.detail,
-                location.uri,
-                location.range,
-                resolveVSCodeLocation(
-                    this.vscode,
-                    session.document,
-                    vertex.selectionLocation
-                ).range
-            );
 
-        this.vertexByItem.set(item, vertex);
-        this.sessionByItem.set(item, session);
+        this.#origins.set(item, { session, vertex });
 
         return item;
     }
-
-    /** Las llamadas están en el archivo de quien llama. */
-    createRanges(document, edges) {
-        return edges.map(edge =>
-            resolveVSCodeLocation(
-                this.vscode,
-                document,
-                edge.location
-            ).range
-        );
-    }
-
-    isSupported(document) {
-        return (
-            !this.disposed &&
-            document != null &&
-            document.languageId ===
-                this.languageId
-        );
-    }
-
-    report(error) {
-        this.developerLogger.error(
-            formatDeveloperError(error)
-        );
-    }
-
-    dispose() {
-        this.disposed = true;
-        this.sessions.clear();
-        this.vertexByItem = new WeakMap();
-        this.sessionByItem = new WeakMap();
-    }
-}
-
-function groupCalls(edges, getVertexId) {
-    const groups = new Map();
-
-    for (const edge of edges) {
-        const vertexId = getVertexId(edge);
-        const group = groups.get(vertexId);
-
-        if (group == null) {
-            groups.set(vertexId, {
-                vertexId,
-                edges: [edge]
-            });
-        } else {
-            group.edges.push(edge);
-        }
-    }
-
-    return [...groups.values()];
-}
-
-function toLanguagePosition(position) {
-    return {
-        line: (position?.line ?? -1) + 1,
-        column:
-            (position?.character ?? -1) +
-            1
-    };
-}
-
-function isCancelled(token) {
-    return token?.isCancellationRequested ===
-        true;
 }

@@ -5,7 +5,7 @@ import { IncludeError } from "../../errors/IncludeError.js";
 import { SemanticError } from "../../errors/SemanticError.js";
 import { includeProblem } from "../../semantic/IncludeValidation.js";
 import { tryParseSource } from "../LanguageFrontend.js";
-import { readSourceId } from "../SourceIdentity.js";
+import { assignASTSource, readSourceId } from "../SourceIdentity.js";
 import {
     normalizeSourcePath,
     relativeSourcePath,
@@ -36,9 +36,12 @@ import {
  * @param {{
  *   sourceId: string,
  *   sourceCode?: string|null,
+ *   frontend?: ReturnType<import("../LanguageFrontend.js").parseSource>|null,
  *   resolver: import("./SourceResolver.js").SourceResolver,
  *   parse?: typeof tryParseSource
  * }} request
+ * `frontend` es el análisis de `sourceCode`, si ya se hizo: el enlace marca sus
+ * ubicaciones con el archivo.
  * @returns {LinkedProgram}
  */
 export function linkProgram(request = {}) {
@@ -199,6 +202,7 @@ class ProgramLinker {
     constructor({
         sourceId,
         sourceCode = null,
+        frontend = null,
         resolver,
         parse = tryParseSource
     }) {
@@ -231,6 +235,7 @@ class ProgramLinker {
         this.parse = parse;
         this.rootId = resolver.canonicalize(normalized) ?? normalized;
         this.rootCode = sourceCode;
+        this.rootFrontend = frontend;
         this.units = new Map();
         this.order = [];
         this.stack = [];
@@ -278,7 +283,9 @@ class ProgramLinker {
     }
 
     load(id, sourceCode, entry = null) {
-        const parsed = this.parse(sourceCode, { sourceId: id });
+        const parsed = id === this.rootId && this.rootFrontend != null
+            ? { ok: true, value: { ...this.rootFrontend, ast: assignASTSource(this.rootFrontend.ast, id) }, errors: [] }
+            : this.parse(sourceCode, { sourceId: id });
         const unit = {
             id,
             entry,

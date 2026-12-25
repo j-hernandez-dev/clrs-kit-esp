@@ -1,113 +1,31 @@
-import {
-    requireObject,
-    requirePort
-} from "../../src/api/shared/application.js";
-import {
-    formatDeveloperError,
-    LanguageError
-} from "../../src/api/shared/diagnostics.js";
-import {
-    createVSCodeRange
-} from "./StaticDiagnosticsProvider.js";
+import { requirePort } from "../../src/api/shared/application.js";
+import { LanguageError } from "../../src/api/shared/diagnostics.js";
+import { createVSCodeRange, toLanguagePosition } from "../adapters/VSCodeLocations.js";
+import { DocumentProvider } from "./DocumentProvider.js";
 
-/**
- * Adapta los planes neutrales de renombrado a WorkspaceEdit.
- */
-export class CLRSRenameProvider {
+/** Adapta los planes de cambio de nombre a las ediciones de VS Code. */
+export class CLRSRenameProvider extends DocumentProvider {
 
     constructor(options = {}) {
-        this.vscode =
-            requireObject(
-                options.vscodeApi,
-                "vscodeApi"
-            );
-        this.documentAnalysisService =
-            requirePort(
-                options
-                    .documentAnalysisService,
-                "documentAnalysisService",
-                ["analyzeDocument"]
-            );
-        this.renameService =
-            requirePort(
-                options.renameService,
-                "renameService",
-                [
-                    "prepareRename",
-                    "planRename"
-                ]
-            );
-        this.languageId =
-            options.languageId;
-        this.developerLogger =
-            options.developerLogger ??
-            console;
-        this.disposed = false;
+        super(options);
+        this.renameService = requirePort(options.renameService, "renameService", ["prepareRename", "planRename"]);
     }
 
     prepareRename(document, position) {
-        if (!this.isSupported(document)) {
-            return null;
-        }
+        return this.#plan(document, position, request => {
+            const { name, location } = this.renameService.prepareRename(request);
 
-        try {
-            const prepared =
-                this.renameService
-                    .prepareRename(
-                        this.createRequest(
-                            document,
-                            position
-                        )
-                    );
-
-            return {
-                range:
-                    createVSCodeRange(
-                        this.vscode,
-                        document,
-                        prepared.location
-                    ),
-                placeholder:
-                    prepared.name
-            };
-        } catch (error) {
-            return this.handleError(error);
-        }
+            return { range: createVSCodeRange(this.vscode, document, location), placeholder: name };
+        });
     }
 
-    provideRenameEdits(
-        document,
-        position,
-        newName
-    ) {
-        if (!this.isSupported(document)) {
-            return null;
-        }
+    provideRenameEdits(document, position, newName) {
+        return this.#plan(document, position, request => {
+            const plan = this.renameService.planRename({ ...request, newName });
+            const workspaceEdit = new this.vscode.WorkspaceEdit();
 
-        try {
-            const plan =
-                this.renameService
-                    .planRename({
-                        ...this.createRequest(
-                            document,
-                            position
-                        ),
-                        newName
-                    });
-            const workspaceEdit =
-                new this.vscode
-                    .WorkspaceEdit();
-
-            for (const edit of plan.edits) {
-                workspaceEdit.replace(
-                    document.uri,
-                    createVSCodeRange(
-                        this.vscode,
-                        document,
-                        edit.location
-                    ),
-                    edit.newText
-                );
+            for (const { location, newText } of plan.edits) {
+                workspaceEdit.replace(document.uri, createVSCodeRange(this.vscode, document, location), newText);
             }
 
             // Aviso breve, sin interrumpir: los archivos que incluyen a este
@@ -117,64 +35,27 @@ export class CLRSRenameProvider {
             }
 
             return workspaceEdit;
+        });
+    }
+
+    /** VS Code muestra el mensaje del error; uno interno sólo dice que no se pudo. */
+    #plan(document, position, plan) {
+        if (!this.isSupported(document)) {
+            return null;
+        }
+
+        try {
+            return plan({
+                snapshot: this.documentAnalysisService.analyzeDocument(document),
+                position: toLanguagePosition(position)
+            });
         } catch (error) {
-            return this.handleError(error);
+            if (error instanceof LanguageError && error.audience !== "developer") {
+                throw new Error(error.publicMessage, { cause: error });
+            }
+
+            this.report(error);
+            throw new Error("No fue posible completar el renombrado debido a un error interno.", { cause: error });
         }
     }
-
-    createRequest(document, position) {
-        return {
-            snapshot:
-                this
-                    .documentAnalysisService
-                    .analyzeDocument(
-                        document
-                    ),
-            position:
-                toLanguagePosition(
-                    position
-                )
-        };
-    }
-
-    handleError(error) {
-        if (
-            error instanceof LanguageError &&
-            error.audience !== "developer"
-        ) {
-            throw new Error(
-                error.publicMessage
-            );
-        }
-
-        this.developerLogger.error(
-            formatDeveloperError(error)
-        );
-
-        throw new Error(
-            "No fue posible completar el renombrado debido a un error interno."
-        );
-    }
-
-    isSupported(document) {
-        return (
-            !this.disposed &&
-            document != null &&
-            document.languageId ===
-                this.languageId
-        );
-    }
-
-    dispose() {
-        this.disposed = true;
-    }
-}
-
-function toLanguagePosition(position) {
-    return {
-        line: (position?.line ?? -1) + 1,
-        column:
-            (position?.character ?? -1) +
-            1
-    };
 }

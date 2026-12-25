@@ -1,7 +1,7 @@
 import { requireObject, requirePort } from "../../src/api/shared/application.js";
 import { formatDeveloperError } from "../../src/api/shared/diagnostics.js";
 import { describeRequirementDocument } from "../adapters/RequirementDocuments.js";
-import { createVSCodeLocation, createVSCodeOffsetRange, createVSCodeRange } from "./StaticDiagnosticsProvider.js";
+import { createVSCodeLocation, createVSCodeOffsetRange, createVSCodeRange } from "../adapters/VSCodeLocations.js";
 
 /** El símbolo de las etiquetas, el espacio y los dos puntos que preceden a un valor y el guion de `RF-`. */
 export const REQUIREMENT_TRIGGER_CHARACTERS = Object.freeze(["#", " ", ":", "-"]);

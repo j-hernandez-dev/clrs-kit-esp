@@ -4,6 +4,7 @@ import { SemanticError } from "../../errors/SemanticError.js";
 import { firstFileInclude, includesFiles } from "../../ast/core/IncludeNode.js";
 import { includeProblem } from "../../semantic/IncludeValidation.js";
 import { LanguageAnalysis } from "../analysis/LanguageAnalysis.js";
+import { ParsedSources } from "../linking/ParsedSources.js";
 import { linkProgram } from "../linking/ProgramLinker.js";
 import { analyzeLinkedSemantics } from "../linking/LinkedSemantics.js";
 import { createLanguageDiagnostics } from "./LanguageDiagnostic.js";
@@ -18,12 +19,16 @@ const NO_DEPENDENCIES = Object.freeze([]);
  * Un documento que incluye archivos se analiza como programa enlazado:
  * hace falta su ruta y un resolutor de fuentes (`sourceResolver`) que lea los
  * archivos incluidos. El resultado indica de qué archivos depende.
+ *
+ * `semanticModel` existe también con errores semánticos, para que el editor pueda
+ * navegar: sólo falta si el documento no se pudo leer. `ok` dice si es correcto.
  */
 export class LanguageDiagnosticsService {
 
     constructor(options = {}) {
         this.languageAnalysis = options.languageAnalysis ?? new LanguageAnalysis(options);
         this.sourceResolver = options.sourceResolver ?? null;
+        this.parsedSources = new ParsedSources();
     }
 
     /**
@@ -42,14 +47,14 @@ export class LanguageDiagnosticsService {
                 return this.analyzeLinked(sourceCode, frontend, { signal, sourcePath });
             }
 
-            const semanticModel = this.languageAnalysis.analyzeAST(frontend.ast);
+            const { model, errors } = this.languageAnalysis.collectAST(frontend.ast);
             signal?.throwIfAborted();
 
             return Object.freeze({
-                ok: true,
-                diagnostics: Object.freeze([]),
+                ok: errors.length === 0,
+                diagnostics: Object.freeze(errors.flatMap(error => createLanguageDiagnostics(error))),
                 frontend,
-                semanticModel,
+                semanticModel: model,
                 linked: null,
                 dependencies: NO_DEPENDENCIES
             });
@@ -81,7 +86,9 @@ export class LanguageDiagnosticsService {
         const linked = linkProgram({
             sourceId: sourcePath,
             sourceCode,
-            resolver: this.sourceResolver
+            frontend,
+            resolver: this.sourceResolver,
+            parse: this.parsedSources.parse
         });
         signal?.throwIfAborted();
 
@@ -96,7 +103,7 @@ export class LanguageDiagnosticsService {
                 semantics.errors.flatMap(error => createLanguageDiagnostics(error))
             ),
             frontend: linked.root?.frontend ?? frontend,
-            semanticModel: semantics.ok ? semantics.semanticModel : null,
+            semanticModel: semantics.semanticModel,
             linked,
             dependencies: Object.freeze(linked.dependencies)
         });

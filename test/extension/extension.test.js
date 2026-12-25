@@ -950,6 +950,32 @@ suite("CLRS Kit Extension Host", () => {
             );
     });
 
+    test("ayuda igual mientras el programa tiene errores, con el cursor al final de un nombre", async () => {
+        const { uri } = await vscode.workspace.openTextDocument({
+            language: "clrs-es",
+            content: [
+                "Medir(dato)", "    parcial = dato", "    retornar parcial",
+                "si 1 > 0", "    interno = 2",
+                "total = Medir(1)", "escribir total, zz"
+            ].join("\n")
+        });
+        const execute = (command, ...values) => vscode.commands.executeCommand(`vscode.${command}`, uri, ...values);
+        const endOfTotal = new vscode.Position(6, "escribir total".length);
+        const symbols = await execute("executeDocumentSymbolProvider");
+        const [definition] = await execute("executeDefinitionProvider", endOfTotal);
+        const references = await execute("executeReferenceProvider", endOfTotal);
+        const { items } = await execute("executeCompletionItemProvider", new vscode.Position(6, "escribir total, zz".length));
+        const labels = items.map(({ label }) => label.label ?? label);
+
+        assert.deepEqual(symbols.map(({ name }) => name), ["Medir", "interno", "total"]);
+        assert.equal(definition.range.start.line, 5);
+        assert.deepEqual(references.map(({ range }) => range.start.line), [5, 6]);
+        assert.deepEqual(["Medir", "total", "interno", "parcial", "dato"].map(name => labels.includes(name)), [true, true, false, false, false]);
+
+        // El cambio de nombre sí espera a que no haya errores.
+        await assert.rejects(execute("executeDocumentRenameProvider", endOfTotal, "suma"), /errores/u);
+    });
+
     test("publica tokens semánticos para los bindings CLRS", async () => {
         await vscode.workspace
             .openTextDocument(sourceUri);

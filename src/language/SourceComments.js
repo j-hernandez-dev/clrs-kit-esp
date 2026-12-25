@@ -63,20 +63,9 @@ export function findCommentRanges(sourceCode) {
 }
 
 /**
- * Sustituye el contenido de los comentarios de bloque por espacios y conserva
- * los saltos de línea, de modo que las posiciones y los números de línea no
- * cambian. Los comentarios de línea se conservan.
- *
- * @param {string} sourceCode
- * @returns {string}
- */
-export function maskBlockComments(sourceCode) {
-    return maskComments(sourceCode, ["block"]);
-}
-
-/**
- * Como `maskBlockComments`, para los tipos indicados. Con ambos tipos, una
- * línea que queda en blanco sólo contenía comentarios.
+ * Sustituye los comentarios por espacios y conserva los saltos de línea: las
+ * posiciones y los números de línea no cambian. Sin `kinds`, una línea que queda
+ * en blanco sólo contenía comentarios.
  *
  * @param {string} sourceCode
  * @param {readonly ("line" | "block")[]} [kinds]

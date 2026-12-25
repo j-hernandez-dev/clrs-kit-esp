@@ -121,7 +121,7 @@ await $clrs$gui$session.dispose();
         'const message = (typeof error?.code === "string" && error.code.startsWith("CLRS_GUI_") && !String(error.message).includes("[" + error.code + "]") ? "[" + error.code + "] " : "") + runtimeErrorMessage_')
         .replace('} catch (error) {', `} catch (error) {
 if (error === runtimeGuiCancellation_${programKey}) {
-    finishRuntimeTrace_${programKey}("cancelled"); process.exit(0);
+    finishRuntimeTrace_${programKey}("cancelled"); await exitProgram_${programKey}(0);
 }`);
     return GUI_BINDING_LOAD_PROTOCOL.moduleImportsStartMarker + dependencies
         + '\nimport { randomUUID as $clrs$gui$executionKey } from "node:crypto";\n'

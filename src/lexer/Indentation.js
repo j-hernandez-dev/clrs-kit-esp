@@ -51,11 +51,6 @@ export function addIndentationTokens(
         normalizeTabWidth(
             options.tabWidth
         );
-    const emptyFunctionHeaders =
-        findEmptyFunctionHeaderLines(
-            sourceLines,
-            tabWidth
-        );
     const multilineCommentEnds =
         findMultilineCommentEnds(
             options.blockComments
@@ -102,8 +97,10 @@ export function addIndentationTokens(
 
         if (
             token.tokenType === RParen &&
-            emptyFunctionHeaders.has(
-                token.endLine
+            isEmptyFunctionHeader(
+                sourceLines,
+                token.endLine,
+                tabWidth
             )
         ) {
             result.push(
@@ -189,58 +186,34 @@ function createCodeAfterCommentError(
     );
 }
 
-function findEmptyFunctionHeaderLines(
-    sourceLines,
-    tabWidth
-) {
-    const result = new Set();
+/**
+ * Si una línea declara una función sin instrucciones: la que marca el diagrama
+ * con un comentario debajo de su encabezado.
+ *
+ * @param {readonly string[]} lines
+ * @param {number} lineNumber desde 1
+ */
+export function isEmptyFunctionHeader(lines, lineNumber, tabWidth = DEFAULT_TAB_WIDTH) {
+    const header = lines[lineNumber - 1] ?? "";
+    const marker = lines[lineNumber] ?? "";
 
-    for (
-        let index = 0;
-        index < sourceLines.length - 1;
-        index += 1
-    ) {
-        const header = sourceLines[index];
-        const marker = sourceLines[index + 1];
-
-        if (
-            !looksLikeFunctionHeader(header) ||
-            marker.trim() !==
-                EMPTY_FUNCTION_BODY_COMMENT ||
-            indentationWidthOfLine(
-                marker,
-                tabWidth
-            ) <= indentationWidthOfLine(
-                header,
-                tabWidth
-            )
-        ) {
-            continue;
-        }
-
-        result.add(index + 1);
-    }
-
-    return result;
+    return marker.trim() === EMPTY_FUNCTION_BODY_COMMENT &&
+        /^\s*[\p{L}_][\p{L}\p{N}_]*\s*\([^()]*\)\s*$/u.test(header) &&
+        indentationWidth(marker, tabWidth) > indentationWidth(header, tabWidth);
 }
 
-function looksLikeFunctionHeader(line) {
-    return /^\s*[\p{L}_][\p{L}\p{N}_]*\s*\([^()]*\)\s*$/u
-        .test(line);
-}
-
-function indentationWidthOfLine(
-    line,
-    tabWidth
-) {
-    const indentation =
-        /^[ \t]*/u.exec(line)?.[0] ?? "";
+/** Columnas de sangría de una línea; una tabulación avanza hasta el siguiente tabulador. */
+export function indentationWidth(line, tabWidth = DEFAULT_TAB_WIDTH) {
     let width = 0;
 
-    for (const character of indentation) {
-        width += character === "\t"
-            ? tabWidth - (width % tabWidth)
-            : 1;
+    for (const character of line) {
+        if (character === "\t") {
+            width += tabWidth - (width % tabWidth);
+        } else if (character === " ") {
+            width += 1;
+        } else {
+            break;
+        }
     }
 
     return width;
@@ -332,23 +305,7 @@ function getIndentationWidth(
         );
     }
 
-    const indentation =
-        /^[ \t]*/u.exec(
-            sourceLine
-        )?.[0] ?? "";
-    let width = 0;
-
-    for (const character of indentation) {
-        if (character === "\t") {
-            width +=
-                tabWidth -
-                (width % tabWidth);
-        } else {
-            width += 1;
-        }
-    }
-
-    return width;
+    return indentationWidth(sourceLine, tabWidth);
 }
 
 function updateGroupingDepth(

@@ -193,6 +193,38 @@ test("dos ejecuciones reales del mismo archivo separan helpers, temporales, traz
     assert.deepEqual(traceB.at(-1), { type: "end", status: "correct" });
 });
 
+test("un programa entrega toda su salida aunque quien la lee vaya más lento", () => {
+    // Como en Linux y macOS: cada escritura queda en espera y termina después.
+    const slowReader = `
+        import { writeSync } from "node:fs";
+        import { Writable } from "node:stream";
+        for (const [name, descriptor] of [["stdout", 1], ["stderr", 2]]) {
+            const value = new Writable({
+                decodeStrings: false,
+                write(text, encoding, done) { setTimeout(() => { writeSync(descriptor, text); done(); }, 1); }
+            });
+            Object.defineProperty(process, name, { value });
+        }`;
+    const execute = source => {
+        const service = new CompilationService();
+        const { ast, semanticModel } = service.prepareSource(source, "programa.clrs");
+        const preload = `data:text/javascript,${encodeURIComponent(slowReader)}`;
+
+        return spawnSync(process.execPath, ["--import", preload, "--input-type=module"], {
+            input: service.generator.generate(ast, { semanticModel }).generatedCode,
+            encoding: "utf8", timeout: 30_000, windowsHide: true
+        });
+    };
+    const correct = execute("para i = 1 hasta 40\n    escribir i");
+    const failed = execute("para i = 1 hasta 40\n    escribir i\nA = NULO\nescribir A[0][1]");
+
+    assert.equal(correct.status, 0, correct.stderr);
+    assert.deepEqual(correct.stdout.trim().split(/\r?\n/u), Array.from({ length: 40 }, (_, index) => String(index + 1)));
+    assert.equal(failed.status, 70);
+    assert.match(failed.stdout, /\b40\s*$/u);
+    assert.match(failed.stderr, /Error de ejecución[\s\S]*Línea 4/u);
+});
+
 test("la cancelación de descendientes exige que el proceso esté identificado y aislado", () => {
     const calls = [];
     const child = { pid: 4321, exitCode: null, kill: signal => calls.push(["directo", signal]) };

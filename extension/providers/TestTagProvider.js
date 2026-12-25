@@ -1,7 +1,7 @@
 import { requireObject } from "../../src/api/shared/application.js";
 import { formatDeveloperError } from "../../src/api/shared/diagnostics.js";
 import { getTestTagCompletions, getTestTagHover } from "../../src/api/host/testing.js";
-import { createVSCodeOffsetRange, createVSCodeRange } from "./StaticDiagnosticsProvider.js";
+import { createVSCodeOffsetRange, createVSCodeRange } from "../adapters/VSCodeLocations.js";
 
 /** El símbolo de `@etiquetas`, y lo que precede a una etiqueta. */
 export const TEST_TAG_TRIGGER_CHARACTERS = Object.freeze(["@", " ", ","]);

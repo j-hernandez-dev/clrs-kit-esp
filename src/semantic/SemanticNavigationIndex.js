@@ -4,6 +4,13 @@ import {
 import {
     SemanticSymbolKind
 } from "./SemanticSymbol.js";
+import {
+    findAtCursor,
+    normalizeLocation
+} from "./SourceLocations.js";
+import {
+    programOrder
+} from "../language/SourceOrder.js";
 
 export const SemanticOccurrenceKind =
     Object.freeze({
@@ -72,39 +79,7 @@ export class SemanticNavigationIndex {
     }
 
     findOccurrence(position) {
-        if (!isValidPosition(position)) {
-            return null;
-        }
-
-        let selected = null;
-
-        for (
-            const occurrence
-            of this.localOccurrences
-        ) {
-            if (
-                !containsPosition(
-                    occurrence.location,
-                    position
-                )
-            ) {
-                continue;
-            }
-
-            if (
-                selected == null ||
-                locationSize(
-                    occurrence.location
-                ) <
-                locationSize(
-                    selected.location
-                )
-            ) {
-                selected = occurrence;
-            }
-        }
-
-        return selected;
+        return findAtCursor(this.localOccurrences, position);
     }
 
     findSymbol(position) {
@@ -206,26 +181,12 @@ export function getSemanticNavigationIndex(
     return index;
 }
 
-/** Orden de los archivos de un programa enlazado: el de ejecución. */
-let compareSources = () => 0;
-
 function buildIndex(semanticModel) {
-    const linkage = semanticModel?.linkage ?? null;
-
-    compareSources = linkage == null
-        ? () => 0
-        : (left, right) =>
-            linkage.orderOf(left?.sourceId ?? linkage.rootId) -
-            linkage.orderOf(right?.sourceId ?? linkage.rootId);
-
-    try {
-        return buildIndexInOrder(semanticModel);
-    } finally {
-        compareSources = () => 0;
-    }
-}
-
-function buildIndexInOrder(semanticModel) {
+    // En un programa enlazado, los archivos van en su orden de ejecución.
+    const inOrder =
+        programOrder(semanticModel?.linkage);
+    const compareOccurrences = (left, right) =>
+        inOrder(left.location, right.location);
     const symbols =
         collectSymbols(semanticModel);
     const occurrences = [];
@@ -237,7 +198,8 @@ function buildIndexInOrder(semanticModel) {
     for (const symbol of symbols) {
         const declarations =
             sortDeclarations(
-                symbol.declarations
+                symbol.declarations,
+                inOrder
             );
         const primary =
             selectPrimaryDeclaration(
@@ -359,7 +321,8 @@ function buildIndexInOrder(semanticModel) {
         documentSymbols:
             buildDocumentSymbols(
                 semanticModel,
-                definitionBySymbol
+                definitionBySymbol,
+                inOrder
             )
     };
 }
@@ -388,7 +351,7 @@ function collectSymbols(semanticModel) {
     return symbols;
 }
 
-function sortDeclarations(declarations) {
+function sortDeclarations(declarations, inOrder) {
     return [...(declarations ?? [])]
         .filter(
             declaration =>
@@ -400,7 +363,7 @@ function sortDeclarations(declarations) {
         )
         .sort(
             (left, right) =>
-                compareLocations(
+                inOrder(
                     left.node.location,
                     right.node.location
                 )
@@ -459,7 +422,8 @@ function createOccurrence({
 
 function buildDocumentSymbols(
     semanticModel,
-    definitionBySymbol
+    definitionBySymbol,
+    inOrder
 ) {
     if (semanticModel?.globalScope == null) {
         return [];
@@ -468,14 +432,16 @@ function buildDocumentSymbols(
     return buildScopeSymbols(
         semanticModel.globalScope,
         semanticModel,
-        definitionBySymbol
+        definitionBySymbol,
+        inOrder
     );
 }
 
 function buildScopeSymbols(
     scope,
     semanticModel,
-    definitionBySymbol
+    definitionBySymbol,
+    inOrder
 ) {
     const result = [];
 
@@ -515,7 +481,8 @@ function buildScopeSymbols(
                 : buildScopeSymbols(
                     functionScope,
                     semanticModel,
-                    definitionBySymbol
+                    definitionBySymbol,
+                    inOrder
                 );
 
         result.push(
@@ -542,7 +509,7 @@ function buildScopeSymbols(
 
     return result.sort(
         (left, right) =>
-            compareLocations(
+            inOrder(
                 left.selectionLocation,
                 right.selectionLocation
             )
@@ -583,15 +550,11 @@ function createFunctionLocation(
     }
 
     return Object.freeze({
-        startLine:
-            definitionLocation.startLine,
-        startColumn:
-            definitionLocation.startColumn,
+        ...definitionLocation,
         endLine:
             endLocation.endLine,
         endColumn:
-            endLocation.endColumn,
-        ...sourceOf(definitionLocation)
+            endLocation.endColumn
     });
 }
 
@@ -673,125 +636,5 @@ function getEffectiveSymbolKind(symbol) {
     return (
         symbol?.kind ??
         SemanticSymbolKind.GLOBAL
-    );
-}
-
-function normalizeLocation(location) {
-    if (
-        !Number.isFinite(
-            location?.startLine
-        ) ||
-        !Number.isFinite(
-            location?.startColumn
-        ) ||
-        !Number.isFinite(
-            location?.endLine
-        ) ||
-        !Number.isFinite(
-            location?.endColumn
-        )
-    ) {
-        return null;
-    }
-
-    return Object.freeze({
-        startLine:
-            location.startLine,
-        startColumn:
-            location.startColumn,
-        endLine:
-            location.endLine,
-        endColumn:
-            location.endColumn,
-        ...sourceOf(location)
-    });
-}
-
-/** Conserva el archivo de origen cuando la ubicación lo indica. */
-function sourceOf(location) {
-    return location?.sourceId == null
-        ? {}
-        : { sourceId: location.sourceId };
-}
-
-function isValidPosition(position) {
-    return (
-        Number.isFinite(position?.line) &&
-        Number.isFinite(position?.column)
-    );
-}
-
-function containsPosition(
-    location,
-    position
-) {
-    if (
-        position.line <
-            location.startLine ||
-        position.line >
-            location.endLine
-    ) {
-        return false;
-    }
-
-    if (
-        position.line ===
-            location.startLine &&
-        position.column <
-            location.startColumn
-    ) {
-        return false;
-    }
-
-    if (
-        position.line ===
-            location.endLine &&
-        position.column >
-            location.endColumn
-    ) {
-        return false;
-    }
-
-    return true;
-}
-
-function locationSize(location) {
-    return (
-        (
-            location.endLine -
-            location.startLine
-        ) *
-        1_000_000 +
-        (
-            location.endColumn -
-            location.startColumn
-        )
-    );
-}
-
-function compareOccurrences(
-    left,
-    right
-) {
-    return compareLocations(
-        left.location,
-        right.location
-    );
-}
-
-function compareLocations(
-    left,
-    right
-) {
-    return (
-        compareSources(left, right) ||
-        left.startLine -
-            right.startLine ||
-        left.startColumn -
-            right.startColumn ||
-        left.endLine -
-            right.endLine ||
-        left.endColumn -
-            right.endColumn
     );
 }

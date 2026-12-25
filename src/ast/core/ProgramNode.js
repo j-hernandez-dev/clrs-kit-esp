@@ -61,18 +61,6 @@ export class ProgramNode extends ASTNode {
 
     }
 
-    /**
-     * Agrega un nodo al programa.
-     *
-     * @param {any} statement
-     * Nodo AST perteneciente al programa.
-     */
-    addStatement(statement) {
-
-        this.statements.push(statement);
-
-    }
-
 
 
 }

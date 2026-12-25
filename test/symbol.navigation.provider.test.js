@@ -120,6 +120,30 @@ test("adapta esquema, definición y referencias a VS Code", () => {
     );
 });
 
+test("navega aunque el programa tenga errores y con el cursor al final del nombre", () => {
+    const fake = createFakeVSCode();
+    const provider = new CLRSSymbolNavigationProvider({
+        vscodeApi: fake, documentAnalysisService: createAnalysisService(), languageId: "clrs-es"
+    });
+    const document = createDocument([
+        "Medir(dato)",
+        "    retornar dato",
+        "total = Medir(1)",
+        "escribir total, zz"
+    ].join("\n"));
+    const linesOf = locations => locations.map(({ range }) => range.start.line);
+
+    assert.deepEqual(provider.provideDocumentSymbols(document).map(({ name }) => name), ["Medir", "total"]);
+
+    // Al principio, en medio y justo después de «total».
+    for (const character of [9, 11, 14]) {
+        assert.equal(provider.provideDefinition(document, { line: 3, character }).range.start.line, 2, String(character));
+        assert.deepEqual(linesOf(provider.provideReferences(document, { line: 3, character }, { includeDeclaration: true })), [2, 3]);
+    }
+
+    assert.equal(provider.provideDefinition(document, { line: 3, character: 15 }), null);
+});
+
 test("no publica navegación parcial para documentos inválidos", () => {
     const errors = [];
     const provider =

@@ -3,7 +3,7 @@ import path from "node:path";
 import { requireObject } from "../../src/api/shared/application.js";
 import { formatDeveloperError } from "../../src/api/shared/diagnostics.js";
 import { discoverTests } from "../../src/api/host/testing.js";
-import { createVSCodeRange } from "../providers/StaticDiagnosticsProvider.js";
+import { createVSCodeRange } from "../adapters/VSCodeLocations.js";
 
 /** Aparece en el filtro del panel: `@clrs:lenta` son las pruebas con la etiqueta «lenta». */
 const TEST_CONTROLLER_ID = "clrs";

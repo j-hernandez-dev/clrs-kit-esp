@@ -34,15 +34,26 @@ export class NodeSourceResolver {
     }
 
     canonicalize(path) {
+        const real = this.#locate(path);
+
+        return real?.isFile ? real.path : null;
+    }
+
+    /** La ruta real de una carpeta, con «/» final, o null si no existe. */
+    canonicalizeDirectory(path) {
+        const real = this.#locate(path);
+
+        return real?.isFile === false ? real.path.replace(/\/?$/u, "/") : null;
+    }
+
+    #locate(path) {
         try {
             const native = this.realpath(path);
             const real = isNetworkPath(native) && !isNetworkPath(path)
                 ? this.logicalPath(path)
                 : native;
 
-            return this.stat(real).isFile()
-                ? toSourcePath(real)
-                : null;
+            return { path: toSourcePath(real), isFile: this.stat(real).isFile() };
         } catch (error) {
             if (isMissing(error)) {
                 return null;

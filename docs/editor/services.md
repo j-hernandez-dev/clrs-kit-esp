@@ -44,7 +44,8 @@ texto. Contiene:
 - código fuente;
 - resultado del frontend;
 - AST;
-- modelo semántico;
+- modelo semántico, también con errores semánticos: sólo falta si el documento no se
+  pudo leer, y `ok` dice si es correcto;
 - diagnósticos;
 - análisis de costo perezoso.
 
@@ -87,21 +88,35 @@ Cada función pertenece a una biblioteca (`libraryModuleOf`): `clrs.lib.std`, `c
 
 Si un archivo declara una función con el nombre de una función de una biblioteca que ve, sus llamadas y las de los archivos que lo incluyen usan la función del usuario; los demás archivos siguen usando la de la biblioteca. `SemanticCallDiagnosticsService` publica la advertencia `CLRS_LIBRARY_FUNCTION_SHADOWED` sobre la declaración o, si la función llega de un archivo incluido, sobre la línea `incluir` que lo trae. Sus datos son `data.kind = "library-shadowing"`, el nombre y la biblioteca. Para el análisis de costo, `src/complex/LibraryShadowing.js` trabaja sobre una copia del AST en la que los identificadores que nombran la función del usuario llevan una marca invisible, de modo que el modelo de costo de la biblioteca no se aplique a la función propia. El modelo semántico decide a cuál se refiere cada identificador, así que en un programa de varios archivos cada uno usa el costo de la versión que ve; `analyzeCostAST(ast, semanticModel)` lo recibe, y el costo de la GUI usa además el programa enlazado. Sin modelo semántico decide el nombre: si el programa declara la función, todas sus llamadas son a ella. `ShadowedNameMark.js` retira la marca antes de presentar el informe, el CodeLens y el costo en línea.
 
-### Ámbito de bloque en el editor
+### Lectura del documento mientras se escribe
 
-El autocompletado usa `collectVisibleSymbols` (`src/language/intelligence/VisibleSymbols.js`): dentro de la función donde está el cursor ofrece los parámetros, sus funciones y las variables ya declaradas cuyo bloque sigue abierto, y fuera de ella todo lo declarado en los ámbitos que la contienen, que la función lee como un cierre. La sangría decide hasta dónde llega un bloque, también en líneas en blanco que el usuario todavía escribe. El esquema presenta las variables de los bloques junto a su función.
+`SourceReading` (`src/language/intelligence/SourceReading.js`) lee el documento por sus símbolos: qué nombres declara, desde dónde se ven y qué llamadas contiene. Responde igual con errores que sin ellos, y de ella salen el autocompletado, el hover, las firmas, las indicaciones, los colores semánticos y la orientación de los errores. Usa el lexer del lenguaje, así que una palabra dentro de un comentario o de una cadena nunca es un nombre.
 
-Referencias, definiciones, hover, tokens y rename trabajan por símbolo, así que dos variables hermanas con el mismo nombre son independientes. `RenameService` rechaza como colisión un nombre nuevo que ya exista en un bloque interno de la misma función y emite una sola edición por ubicación, porque el inicializador y el incremento sintético de un `para` comparten el mismo token. Los diagnósticos de ámbito ofrecen orientaciones explicativas sin ediciones (`assign-before-first-read` y `declare-before-block`), cuya variante proviene de `data`.
+- `visibleAt(posición)` da los nombres que se pueden usar: dentro de la función donde está el cursor, sus parámetros, sus funciones y las variables ya declaradas cuyo bloque sigue abierto; fuera de ella, lo declarado en los ámbitos que la contienen, salvo lo que la función también asigna, que en ella es local. La sangría decide hasta dónde llega un bloque, también en una línea en blanco.
+- `find(símbolo)` da la declaración a la que se refiere un nombre, y `callAt(posición)`, la llamada que se está escribiendo.
+- Un paréntesis sin cerrar termina en su línea: no oculta el resto del documento.
+
+`DocumentReader` agrega los nombres y las bibliotecas de los archivos incluidos, y lee cada revisión una sola vez. `test/source.reading.test.js` compara la lectura con el análisis semántico en programas al azar: los nombres apuntan a la misma declaración, y uno se ofrece justo donde el lenguaje permite leerlo.
+
+El esquema, las definiciones, las referencias, la jerarquía de llamadas y el cambio de nombre usan el modelo semántico (`SemanticNavigationIndex`). Todos menos el cambio de nombre responden también con errores semánticos. El cursor puede estar justo después del nombre, que es donde queda al escribirlo. El esquema presenta las variables de los bloques junto a su función.
+
+`RenameService` rechaza un nombre que ya se vea donde se usa el símbolo, que exista en un bloque interno de la misma función o que asigne otra función que lo usa: en todos esos casos cambiaría a qué se refiere algún nombre. Emite una sola edición por ubicación, porque el inicializador y el incremento sintético de un `para` comparten el mismo token.
+
+### Correcciones y orientaciones
+
+`CLRSCorrectionPlanner` propone ediciones sólo si no hay que adivinar la intención: `=` por `==` en la condición del error, el paso negativo de un `para` y la biblioteca que falta. `CLRSCorrectionExplanationPlanner` explica sin editar los errores que dependen de una decisión: un nombre sin definir, una lectura antes de asignar y una variable usada fuera de su bloque.
 
 ### Ciclo `para` con paso
 
 `paso` y `bajahasta` figuran en las palabras del lenguaje (autocompletado y hover), en las palabras reservadas de rename, en la gramática TextMate y en el formateador, que trata `paso` como contexto de prefijo para conservar un signo unario. Hay un fragmento por cada forma (`para`, `bajahasta`, `parapaso`, `bajahastapaso`). En los fragmentos GUI, el argumento de `CampoNumerico` y `Deslizador` se llama `incremento`, para no insertar la palabra reservada.
 
-`CLRSCorrectionPlanner.planPositiveStep` propone dos correcciones seguras para `CLRS_FOR_STEP_NOT_POSITIVE` con un paso literal negativo: `use-descending-step` cambia `hasta … paso -k` por `bajahasta … paso k` y `use-positive-step` quita el signo con `bajahasta`. Se basan en los datos del diagnóstico, conservan los comentarios de la línea y sólo se ofrecen si la línea corregida es válida. Con `paso 0` o un paso que no es número no hay corrección automática.
+Para `CLRS_FOR_STEP_NOT_POSITIVE` con un paso literal negativo hay dos correcciones: `use-descending-step` cambia `hasta … paso -k` por `bajahasta … paso k` y `use-positive-step` quita el signo con `bajahasta`. Se basan en los datos del diagnóstico, conservan los comentarios de la línea y sólo se ofrecen si el encabezado corregido es válido. Con `paso 0` o un paso que no es número no hay corrección automática.
 
 ### Programas de varios archivos
 
 Un documento con [`incluir`](../language/frontend.md#inclusión-de-archivos) se analiza como programa enlazado. `VSCodeSourceResolver` lee cada archivo incluido del buffer abierto, aunque tenga cambios sin guardar, y los demás del disco. El snapshot conserva el enlace en `linked` y la lista de archivos de los que depende en `dependencies`, que incluye los que todavía no existen.
+
+La identidad de cada archivo es la ruta con la que lo muestra el editor. Si el proyecto se abrió por un enlace simbólico, una unidad de `subst` o un nombre corto de Windows, `VSCodeSourceResolver` traduce la ruta real a la de la carpeta abierta: así las definiciones, los cambios sin guardar y los breakpoints son los del mismo documento. `ParsedSources` conserva el análisis de cada archivo incluido mientras su texto no cambie.
 
 `IncludeDependencyMonitor` vigila esas dependencias en los buffers abiertos y en el disco, también fuera del workspace. Cuando una cambia, `DocumentAnalysisService.invalidateSource(ruta)` descarta los snapshots que la usaban, y sus diagnósticos, costos y diagramas se actualizan sin editar el documento.
 
@@ -110,10 +125,10 @@ Un documento con [`incluir`](../language/frontend.md#inclusión-de-archivos) se 
 | Diagnósticos | Los problemas de un archivo incluido aparecen en su línea `incluir`, con la ubicación real relacionada. |
 | Esquema, tokens semánticos y costo en línea | Sólo el archivo abierto. |
 | Definición, referencias y jerarquía de llamadas | Todo el programa; cada resultado abre su archivo. |
-| Autocompletado, hover y firmas | Ofrecen los nombres visibles e indican de qué archivo provienen. Mientras el documento tiene errores, los obtienen del texto de los archivos incluidos (`scanVisibleSources`). |
+| Autocompletado, hover, firmas e indicaciones | Ofrecen los nombres visibles e indican de qué archivo provienen. Con un error de sintaxis, siguen las cabeceras (`scanVisibleSources`). |
 | Rename | Sólo símbolos declarados en el archivo abierto, y sólo edita ese archivo. Un símbolo ajeno se rechaza con `CLRS_RENAME_FOREIGN_SYMBOL`. Si el símbolo es global, un aviso recuerda actualizar los archivos que lo usan. |
 | Funciones sin uso | Sólo se revisan si el archivo abierto tiene `Principal` o una llamada global a una función propia o incluida. Sin eso se supone que otros archivos lo incluyen y no hay avisos. |
-| Rutas | `CLRSIncludePathProvider` enlaza cada ruta con su archivo y sugiere carpetas y archivos `.clrs` mientras se escribe. |
+| Rutas | `CLRSIncludePathProvider` enlaza cada ruta con su archivo y sugiere carpetas y archivos `.clrs` mientras se escribe. Lee sólo la cabecera, así que funciona aunque el resto tenga errores. |
 
 ### Bibliotecas
 
@@ -130,7 +145,7 @@ Las funciones de `clrs.lib.std`, `clrs.lib.gui` y `clrs.lib.tst` se pueden usar 
 | Funciones como argumento | El último argumento de `Conectar` y el primero de `AfirmarError` sólo ofrecen funciones del programa, y las escriben sin paréntesis. |
 | Biblioteca sin uso | `CLRS_UNUSED_LIBRARY` atenúa la línea `incluir` si el archivo no usa ninguna función de esa biblioteca. No se revisan los archivos que sólo declaran funciones y variables, porque otros pueden usar la biblioteca a través de ellos. |
 
-`includeAdditionEdit` (`src/language/linking/IncludeHeaderEdits.js`) decide dónde va la línea para la corrección, el autocompletado y el diagramador. Mientras el documento tiene errores de sintaxis, `scanVisibleLibraries` obtiene las bibliotecas visibles de las cabeceras, sin analizar el resto.
+`includeAdditionEdit` (`src/language/linking/IncludeHeaderEdits.js`) decide dónde va la línea para la corrección, el autocompletado y el diagramador. Mientras el documento tiene errores de sintaxis, `includedLibraries` obtiene las bibliotecas visibles de las cabeceras, sin analizar el resto.
 
 ### Integración declarativa
 

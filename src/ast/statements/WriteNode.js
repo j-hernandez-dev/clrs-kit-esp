@@ -54,46 +54,4 @@ export class WriteNode extends ASTNode {
 
     }
 
-
-
-    /**
-     * =========================
-     * ADD EXPRESSION
-     * =========================
-     *
-     * Agrega una expresión
-     * adicional a la salida.
-     *
-     * @param {any} expression
-     */
-    addExpression(expression) {
-
-        this.expressions.push(expression);
-
-    }
-
-
-
-    /**
-     * =========================
-     * CHILDREN
-     * =========================
-     *
-     * Devuelve los nodos hijos
-     * contenidos dentro del nodo.
-     *
-     * Útil para:
-     *
-     * - recorridos AST
-     * - análisis semántico
-     * - optimizaciones
-     *
-     * @returns {any[]}
-     */
-    getChildren() {
-
-        return this.expressions;
-
-    }
-
 }

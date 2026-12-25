@@ -1,184 +1,55 @@
-import {
-    requireObject,
-    requirePort
-} from "../../src/api/shared/application.js";
-import {
-    formatDeveloperError
-} from "../../src/api/shared/diagnostics.js";
-import {
-    createVSCodeOffsetRange,
-    createVSCodeRange
-} from "./StaticDiagnosticsProvider.js";
+import { requirePort } from "../../src/api/shared/application.js";
+import { createVSCodeOffsetRange, createVSCodeRange } from "../adapters/VSCodeLocations.js";
+import { DocumentProvider } from "./DocumentProvider.js";
 
-export const CLRS_EXPLAIN_CORRECTION_COMMAND =
-    "CLRS.explainCorrection";
+export const CLRS_EXPLAIN_CORRECTION_COMMAND = "CLRS.explainCorrection";
 
-/**
- * Proyecta planes neutrales como acciones rápidas nativas de VS Code.
- */
-export class CLRSCodeActionProvider {
+/** Proyecta planes neutrales como acciones rápidas nativas de VS Code. */
+export class CLRSCodeActionProvider extends DocumentProvider {
 
     constructor(options = {}) {
-        this.vscode = requireObject(
-            options.vscodeApi,
-            "vscodeApi"
-        );
-        this.documentAnalysisService =
-            requirePort(
-                options.documentAnalysisService,
-                "documentAnalysisService",
-                ["analyzeDocument"]
-            );
+        super(options);
         this.correctionPlanner = requirePort(
-            options.correctionPlanner,
-            "correctionPlanner",
-            ["planInequivocalCorrections"]
-        );
+            options.correctionPlanner, "correctionPlanner", ["planInequivocalCorrections"]);
         this.explanationPlanner = requirePort(
-            options.explanationPlanner,
-            "correctionExplanationPlanner",
-            ["planExplanatoryCorrections"]
-        );
-        this.languageId = options.languageId;
-        this.developerLogger =
-            options.developerLogger ??
-            console;
-        this.disposed = false;
+            options.explanationPlanner, "correctionExplanationPlanner", ["planExplanatoryCorrections"]);
     }
 
-    provideCodeActions(
-        document,
-        range,
-        context,
-        cancellationToken
-    ) {
-        if (
-            !this.isSupported(document) ||
-            cancellationToken
-                ?.isCancellationRequested
-        ) {
-            return [];
-        }
+    provideCodeActions(document, range, context, cancellationToken) {
+        return cancellationToken?.isCancellationRequested ? [] : this.respond(document, [], ({ diagnostics }) => {
+            const request = { sourceCode: document.getText(), diagnostics };
+            const isRelevant = plan => range == null ||
+                [plan.targetLocation, plan.diagnosticLocation].some(location => intersects(location, range));
 
-        try {
-            const snapshot =
-                this.documentAnalysisService
-                    .analyzeDocument(document);
-            const sourceCode =
-                document.getText();
-            const request = {
-                sourceCode,
-                diagnostics:
-                    snapshot.diagnostics
-            };
-            const editPlans =
-                this.correctionPlanner
-                    .planInequivocalCorrections(
-                        request
-                    );
-            const explanationPlans =
-                this.explanationPlanner
-                    .planExplanatoryCorrections(
-                        request
-                    );
-            const actions = [
+            return [
                 ...withoutRepeatedEdits(
-                    editPlans
-                        .filter(plan =>
-                            isPlanRelevant(
-                                plan,
-                                range
-                            )
-                        )
-                )
-                    .map(plan =>
-                        this.createEditAction(
-                            document,
-                            plan,
-                            context
-                        )
-                    ),
-                ...explanationPlans
-                    .filter(plan =>
-                        isPlanRelevant(
-                            plan,
-                            range
-                        )
-                    )
-                    .map(plan =>
-                        this
-                            .createExplanationAction(
-                                plan,
-                                context
-                            )
-                    )
+                    this.correctionPlanner.planInequivocalCorrections(request).filter(isRelevant)
+                ).map(plan => this.createEditAction(document, plan, context)),
+                ...this.explanationPlanner.planExplanatoryCorrections(request).filter(isRelevant)
+                    .map(plan => this.createExplanationAction(plan, context))
             ];
-
-            return actions;
-        } catch (error) {
-            this.developerLogger.error(
-                formatDeveloperError(error)
-            );
-
-            return [];
-        }
+        });
     }
 
-    createEditAction(
-        document,
-        plan,
-        context
-    ) {
-        const action =
-            new this.vscode.CodeAction(
-                plan.title,
-                this.vscode
-                    .CodeActionKind.QuickFix
-            );
-        const edit =
-            new this.vscode.WorkspaceEdit();
+    createEditAction(document, plan, context) {
+        const action = this.#createAction(plan, context);
 
-        for (const item of plan.edits) {
-            edit.replace(
-                document.uri,
-                createEditRange(
-                    this.vscode,
-                    document,
-                    item
-                ),
-                item.newText
-            );
+        action.edit = new this.vscode.WorkspaceEdit();
+        action.isPreferred = plan.preferred === true;
+
+        for (const edit of plan.edits) {
+            action.edit.replace(document.uri, createEditRange(this.vscode, document, edit), edit.newText);
         }
-
-        action.edit = edit;
-        action.isPreferred =
-            plan.preferred === true;
-        action.diagnostics =
-            matchingDiagnostics(
-                context?.diagnostics,
-                plan.diagnosticCode
-            );
 
         return action;
     }
 
     createExplanationAction(plan, context) {
-        const action =
-            new this.vscode.CodeAction(
-                plan.title,
-                this.vscode
-                    .CodeActionKind.QuickFix
-            );
+        const action = this.#createAction(plan, context);
 
         action.isPreferred = false;
-        action.diagnostics =
-            matchingDiagnostics(
-                context?.diagnostics,
-                plan.diagnosticCode
-            );
         action.command = {
-            command:
-                CLRS_EXPLAIN_CORRECTION_COMMAND,
+            command: CLRS_EXPLAIN_CORRECTION_COMMAND,
             title: plan.title,
             arguments: [plan.explanation]
         };
@@ -187,63 +58,38 @@ export class CLRSCodeActionProvider {
     }
 
     async presentExplanation(explanation) {
-        if (
-            this.disposed ||
-            !isExplanation(explanation)
-        ) {
+        if (this.disposed || !isExplanation(explanation)) {
             return false;
         }
 
-        const detail = [
-            explanation.summary,
-            "",
-            "Qué puedes revisar:",
-            ...explanation.guidance.map(
-                (item, index) =>
-                    `${index + 1}. ${item}`
-            )
-        ].join("\n");
-
-        await this.vscode.window
-            .showInformationMessage(
-                explanation.title,
-                {
-                    modal: true,
-                    detail
-                }
-            );
+        await this.vscode.window.showInformationMessage(explanation.title, {
+            modal: true,
+            detail: [
+                explanation.summary,
+                "",
+                "Qué puedes revisar:",
+                ...explanation.guidance.map((item, index) => `${index + 1}. ${item}`)
+            ].join("\n")
+        });
 
         return true;
     }
 
-    isSupported(document) {
-        return (
-            !this.disposed &&
-            document != null &&
-            document.languageId ===
-                this.languageId
-        );
-    }
+    #createAction({ title, diagnosticCode }, context) {
+        const action = new this.vscode.CodeAction(title, this.vscode.CodeActionKind.QuickFix);
 
-    dispose() {
-        this.disposed = true;
+        action.diagnostics = (Array.isArray(context?.diagnostics) ? context.diagnostics : [])
+            .filter(({ code }) => (code?.value ?? code) === diagnosticCode);
+
+        return action;
     }
 }
 
 /** Una edición abarca una ubicación o un rango de desplazamientos. */
-function createEditRange(vscode, document, edit) {
-    return edit.location == null
-        ? createVSCodeOffsetRange(
-            vscode,
-            document,
-            edit.startOffset,
-            edit.endOffset
-        )
-        : createVSCodeRange(
-            vscode,
-            document,
-            edit.location
-        );
+function createEditRange(vscode, document, { location, startOffset, endOffset }) {
+    return location == null
+        ? createVSCodeOffsetRange(vscode, document, startOffset, endOffset)
+        : createVSCodeRange(vscode, document, location);
 }
 
 /**
@@ -251,119 +97,30 @@ function createEditRange(vscode, document, edit) {
  * funciones de una biblioteca sin incluir: se ofrece una vez.
  */
 function withoutRepeatedEdits(plans) {
-    const unique = new Map();
-
-    for (const plan of plans) {
-        const key = JSON.stringify(plan.edits);
-
-        if (!unique.has(key)) {
-            unique.set(key, plan);
-        }
-    }
-
-    return [...unique.values()];
+    return [...Map.groupBy(plans, ({ edits }) => JSON.stringify(edits)).values()].map(([first]) => first);
 }
 
-function isPlanRelevant(plan, range) {
-    if (range == null) {
-        return true;
-    }
-
-    return [
-        plan.targetLocation,
-        plan.diagnosticLocation
-    ].some(location =>
-        locationIntersectsRange(
-            location,
-            range
-        )
-    );
-}
-
-function locationIntersectsRange(
-    location,
-    range
-) {
-    if (
-        location == null ||
-        range?.start == null ||
-        range?.end == null
-    ) {
+function intersects(location, { start, end } = {}) {
+    if (location == null || start == null || end == null) {
         return false;
     }
 
-    const start = {
-        line: location.startLine - 1,
-        character:
-            location.startColumn - 1
-    };
-    const end = {
-        line:
-            (location.endLine ??
-                location.startLine) - 1,
-        character:
-            location.endColumn ??
-            location.startColumn
+    const first = { line: location.startLine - 1, character: location.startColumn - 1 };
+    const last = {
+        line: (location.endLine ?? location.startLine) - 1,
+        character: location.endColumn ?? location.startColumn
     };
 
-    return (
-        comparePositions(
-            end,
-            range.start
-        ) >= 0 &&
-        comparePositions(
-            start,
-            range.end
-        ) <= 0
-    );
+    return comparePositions(last, start) >= 0 && comparePositions(first, end) <= 0;
 }
 
 function comparePositions(left, right) {
-    return left.line - right.line ||
-        left.character -
-            right.character;
-}
-
-function matchingDiagnostics(
-    diagnostics,
-    code
-) {
-    if (!Array.isArray(diagnostics)) {
-        return [];
-    }
-
-    return diagnostics.filter(
-        diagnostic =>
-            diagnosticCodeValue(
-                diagnostic.code
-            ) === code
-    );
-}
-
-function diagnosticCodeValue(code) {
-    if (
-        code != null &&
-        typeof code === "object"
-    ) {
-        return String(code.value ?? "");
-    }
-
-    return typeof code === "string"
-        ? code
-        : "";
+    return left.line - right.line || left.character - right.character;
 }
 
 function isExplanation(value) {
-    return (
-        value != null &&
-        typeof value.title === "string" &&
-        value.title.length > 0 &&
+    return typeof value?.title === "string" && value.title.length > 0 &&
         typeof value.summary === "string" &&
         Array.isArray(value.guidance) &&
-        value.guidance.every(
-            item =>
-                typeof item === "string" &&
-                item.length > 0
-        )
-    );
+        value.guidance.every(item => typeof item === "string" && item.length > 0);
 }

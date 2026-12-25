@@ -12,7 +12,7 @@ import {
     SemanticCallDiagnosticCode, SemanticCallDiagnosticsService
 } from "../src/language/diagnostics/SemanticCallDiagnosticsService.js";
 import { LanguageIntelligenceService } from "../src/language/intelligence/LanguageIntelligenceService.js";
-import { scanVisibleLibraries } from "../src/language/linking/IncludeHeader.js";
+import { includedLibraries, scanVisibleSources } from "../src/language/linking/IncludeHeader.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { RenameService } from "../src/language/refactoring/RenameService.js";
 
@@ -237,18 +237,20 @@ test("una función disponible se completa sin tocar la cabecera", () => {
 });
 
 test("las cabeceras dan las mismas bibliotecas que el programa enlazado", () => {
+    const librariesOf = (source, options) => [...includedLibraries(scanVisibleSources(source, options))];
+
     for (const source of ["", STD, STD + GUI, "incluir \"./util.clrs\"", "incluir \"./ventana.clrs\"", "incluir \"./nada.clrs\""]) {
         const { linked, semanticModel } = analyze(source);
 
         assert.deepEqual(
-            [...scanVisibleLibraries(source, { sourcePath: MAIN, resolver })].sort(),
+            librariesOf(source, { sourcePath: MAIN, resolver }).sort(),
             [...(linked?.librariesFrom(linked.rootId) ?? semanticModel.librariesFrom())].sort(),
             source
         );
     }
     // Un ciclo de inclusiones no detiene la lectura.
-    assert.deepEqual([...scanVisibleLibraries("incluir \"./a.clrs\"", { sourcePath: MAIN, resolver })], ["clrs.lib.std"]);
-    assert.deepEqual([...scanVisibleLibraries(`incluir "./ventana.clrs"\n${STD}`)], ["clrs.lib.std"]);
+    assert.deepEqual(librariesOf("incluir \"./a.clrs\"", { sourcePath: MAIN, resolver }), ["clrs.lib.std"]);
+    assert.deepEqual(librariesOf(`incluir "./ventana.clrs"\n${STD}`), ["clrs.lib.std"]);
 });
 
 test("en la ruta de incluir se ofrecen las bibliotecas que faltan", async () => {

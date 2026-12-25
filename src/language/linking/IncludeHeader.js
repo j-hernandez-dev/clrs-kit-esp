@@ -1,4 +1,3 @@
-import { maskComments } from "../SourceComments.js";
 import {
     normalizeSourcePath,
     relativeSourcePath,
@@ -10,8 +9,11 @@ import {
 import { includePathProblem, isLibraryPath } from "../../ast/core/IncludeNode.js";
 import { isLibraryModule } from "../../standard-library/LibraryNames.js";
 
-// La misma forma que reconocen el lexer y el parser para una inclusión.
-const INCLUDE_STATEMENT = /incluir[^\S\r\n]*"((?:[^"\\\r\n]|\\[^\r\n])*)"/uy;
+// La misma forma que reconocen el lexer y el parser para una inclusión: entre la
+// palabra y la ruta caben espacios y comentarios que no salten de línea.
+const INCLUDE_STATEMENT =
+    /incluir(?:[^\S\r\n]|\/\*(?:[^*\r\n]|\*(?!\/))*\*\/)*"((?:[^"\\\r\n]|\\[^\r\n])*)"/uy;
+const SPACE_AND_COMMENTS = /(?:\s+|\/\/[^\r\n]*|\/\*[^]*?\*\/)*/uy;
 
 /**
  * Lee la cabecera de inclusiones directamente del texto. Sirve cuando el
@@ -23,15 +25,13 @@ const INCLUDE_STATEMENT = /incluir[^\S\r\n]*"((?:[^"\\\r\n]|\\[^\r\n])*)"/uy;
  * @returns {ReadonlyArray<{ path: string, startOffset: number, endOffset: number }>}
  */
 export function scanIncludeHeader(sourceCode) {
-    // Los comentarios pasan a ser espacios, sin mover las posiciones.
-    const source = maskComments(sourceCode);
     const includes = [];
-    let offset = skipSpace(source, 0);
+    let offset = skipSpaceAndComments(sourceCode);
 
     for (;;) {
         INCLUDE_STATEMENT.lastIndex = offset;
 
-        const match = INCLUDE_STATEMENT.exec(source);
+        const match = INCLUDE_STATEMENT.exec(sourceCode);
 
         if (match == null) {
             return Object.freeze(includes);
@@ -44,7 +44,7 @@ export function scanIncludeHeader(sourceCode) {
             startOffset: offset,
             endOffset
         }));
-        offset = skipSpace(source, endOffset);
+        offset = skipSpaceAndComments(sourceCode, endOffset);
     }
 }
 
@@ -102,20 +102,17 @@ export function scanVisibleSources(sourceCode, { sourcePath = null, resolver = n
 }
 
 /**
- * Bibliotecas cuyas funciones ve un documento: las que incluye y las que
- * incluyen sus archivos (ver `scanVisibleSources`).
+ * Las bibliotecas que incluyen unos archivos. Con los de `scanVisibleSources`, son
+ * aquellas cuyas funciones ve el documento.
  *
- * @param {string} sourceCode
- * @param {Parameters<typeof scanVisibleSources>[1]} [options]
+ * @param {Iterable<{ sourceCode: string }>} sources
  * @returns {Set<string>}
  */
-export function scanVisibleLibraries(sourceCode, options) {
-    return new Set(
-        scanVisibleSources(sourceCode, options)
-            .flatMap(source => scanIncludeHeader(source.sourceCode))
-            .map(include => include.path)
-            .filter(isLibraryModule)
-    );
+export function includedLibraries(sources) {
+    return new Set([...sources]
+        .flatMap(({ sourceCode }) => scanIncludeHeader(sourceCode))
+        .map(({ path }) => path)
+        .filter(isLibraryModule));
 }
 
 /**
@@ -229,12 +226,9 @@ function isFilePath(path) {
     return !isLibraryPath(path) && includePathProblem(path) == null;
 }
 
-function skipSpace(source, offset) {
-    let index = offset;
+/** Dónde empieza el código que sigue a un desplazamiento. Un comentario sin cerrar cuenta como código. */
+export function skipSpaceAndComments(source, offset = 0) {
+    SPACE_AND_COMMENTS.lastIndex = offset;
 
-    while (index < source.length && /\s/u.test(source[index])) {
-        index += 1;
-    }
-
-    return index;
+    return offset + SPACE_AND_COMMENTS.exec(source)[0].length;
 }

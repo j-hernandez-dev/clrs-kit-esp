@@ -1,7 +1,7 @@
 import path from "node:path";
 
 import { WebviewMode } from "../../src/api/shared/webview.js";
-import { createVSCodeRange } from "../providers/StaticDiagnosticsProvider.js";
+import { createVSCodeRange } from "./VSCodeLocations.js";
 import { MARKDOWN_FILE, PDF_FILE, saveExportFile } from "./ExportFile.js";
 import { describeRequirementDocument } from "./RequirementDocuments.js";
 import { createVSCodeWebviewPanel } from "./VSCodeWebviewPanel.js";

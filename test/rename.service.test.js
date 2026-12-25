@@ -10,6 +10,14 @@ import {
 import {
     RenameService
 } from "../src/language/refactoring/RenameService.js";
+import {
+    getSemanticNavigationIndex
+} from "../src/semantic/SemanticNavigationIndex.js";
+import {
+    createRandom,
+    createValidPrograms,
+    programText
+} from "./support/RandomPrograms.js";
 
 const SOURCE = [
     "GLOBAL = 1",
@@ -249,6 +257,86 @@ test("renombra todas las referencias dentro de arreglos literales anidados", () 
             [5, 36, "origen"]
         ]
     );
+});
+
+test("también con el cursor justo al final del nombre, donde queda al escribirlo", () => {
+    const snapshot = analyze(SOURCE);
+    const service = new RenameService();
+
+    for (const column of [5, 7, 10]) {
+        assert.equal(service.prepareRename({ snapshot, position: { line: 3, column } }).name, "total", String(column));
+    }
+
+    assertRenameError(
+        () => service.prepareRename({ snapshot, position: { line: 3, column: 11 } }),
+        "CLRS_RENAME_SYMBOL_REQUIRED"
+    );
+});
+
+test("rechaza el nombre que otra función asigna en uno de sus bloques", () => {
+    // Con «c», G dejaría de leer la variable de fuera: sería local en toda ella.
+    const snapshot = analyze([
+        "n = 7", "G(i)", "    si i > 1", "        c = 2", "        escribir c", "    retornar n"
+    ].join("\n"));
+    const rename = newName => new RenameService()
+        .planRename({ snapshot, position: { line: 1, column: 1 }, newName });
+
+    assertRenameError(() => rename("c"), "CLRS_RENAME_COLLISION");
+    assert.equal(rename("limite").edits.length, 2);
+});
+
+test("cambiar un nombre nunca cambia a qué se refiere cada uno", () => {
+    // Cada aparición con el símbolo al que apunta, numerado por orden.
+    const bindings = snapshot => {
+        const symbols = new Map();
+
+        return getSemanticNavigationIndex(snapshot).occurrences.map(({ symbol, kind, location }) => {
+            symbols.set(symbol, symbols.get(symbol) ?? symbols.size);
+            return `${location.startLine} ${symbols.get(symbol)} ${kind}`;
+        }).join("\n");
+    };
+    const rename = (sourceCode, edits) => {
+        const lines = sourceCode.split("\n");
+
+        for (const { location, newText } of edits.toSorted((left, right) => right.location.startColumn - left.location.startColumn)) {
+            const line = lines[location.startLine - 1];
+
+            lines[location.startLine - 1] = line.slice(0, location.startColumn - 1) + newText + line.slice(location.endColumn);
+        }
+
+        return lines.join("\n");
+    };
+    let renamed = 0;
+
+    for (const program of createValidPrograms(createRandom(42), 60, source => analyze(source).ok)) {
+        const sourceCode = programText(program);
+        const snapshot = analyze(sourceCode);
+        const index = getSemanticNavigationIndex(snapshot);
+        const names = [...new Set(index.occurrences.map(({ name }) => name)), "nuevo"];
+
+        for (const symbol of new Set(index.occurrences.map(occurrence => occurrence.symbol))) {
+            const definition = index.getDefinition(symbol)?.location;
+
+            for (const newName of definition == null ? [] : names) {
+                let plan;
+
+                try {
+                    plan = new RenameService().planRename({
+                        snapshot, position: { line: definition.startLine, column: definition.startColumn }, newName
+                    });
+                } catch {
+                    continue;
+                }
+
+                const result = rename(sourceCode, plan.edits);
+
+                assert.equal(bindings(analyze(result)), bindings(snapshot), `${symbol.name} → ${newName}\n${sourceCode}\n${result}`);
+                renamed += 1;
+            }
+        }
+    }
+
+    assert.ok(renamed > 500, String(renamed));
 });
 
 function analyze(sourceCode) {

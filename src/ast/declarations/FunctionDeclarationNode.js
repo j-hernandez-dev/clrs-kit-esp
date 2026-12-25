@@ -71,14 +71,4 @@ export class FunctionDeclarationNode extends ASTNode {
 
     }
 
-
-    /**
-     * @param {any} parameter
-     */
-    addParameter(parameter) {
-
-        this.parameters.push(parameter);
-
-    }
-
 }

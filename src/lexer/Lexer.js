@@ -3,6 +3,7 @@
 import { Lexer } from "chevrotain";
 import { TOKEN_VOCABULARY } from "./TokenVocabulary.js";
 import {
+  NewLine,
   StrayBlockCommentEnd,
   UnterminatedBlockComment,
   UnterminatedString
@@ -71,6 +72,22 @@ export function tokenizeWithComments(sourceCode) {
     blockComments: Object.freeze([
       ...(lexingResult.groups.comments ?? [])
     ])
+  };
+}
+
+/**
+ * Los símbolos de un texto que puede tener errores: los que no se reconocen se
+ * omiten. Los comentarios de bloque van aparte, también uno sin cerrar.
+ *
+ * @param {string} sourceCode
+ */
+export function scanTokens(sourceCode) {
+  const { tokens, groups } = clrsLexer.tokenize(sourceCode);
+  const isComment = ({ tokenType }) => tokenType === UnterminatedBlockComment;
+
+  return {
+    tokens: tokens.filter(token => token.tokenType !== NewLine && !isComment(token)),
+    comments: [...(groups.comments ?? []), ...tokens.filter(isComment)]
   };
 }
 

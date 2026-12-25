@@ -122,36 +122,4 @@ export class IfNode extends ASTNode {
     }
 
 
-    /**
-     * Agrega una rama else-if.
-     *
-     * @param {any} condition
-     * Condición alternativa.
-     *
-     * @param {any} block
-     * Bloque asociado.
-     */
-    addElseIf(condition, block) {
-
-        this.elseIfBranches.push({
-            condition,
-            block
-        });
-
-    }
-
-
-    /**
-     * Define el bloque else.
-     *
-     * @param {any} block
-     * Bloque alternativo final.
-     */
-    setElse(block) {
-
-        this.elseBlock = block;
-
-    }
-
-
 }

@@ -8,8 +8,9 @@ import { normalizeSourcePath } from "./SourcePaths.js";
  * @property {(path: string) => string|null} canonicalize
  * Recibe una ruta normalizada (ver `SourcePaths.js`) y devuelve la identidad
  * del archivo, también normalizada, o null si no existe como archivo. Dos
- * rutas del mismo archivo deben dar la misma identidad: la ruta real, con las
- * mayúsculas del disco cuando el sistema no las distingue.
+ * rutas del mismo archivo deben dar la misma identidad: la ruta real, o la que
+ * usa el editor si abrió el proyecto por un enlace, con las mayúsculas del disco
+ * cuando el sistema no las distingue.
  * @property {(sourceId: string) => string} read
  * Devuelve el texto del archivo; lanza un error si no puede leerlo.
  * @property {(directory: string) => Promise<{ files: string[], directories: string[] }>} [listDirectory]

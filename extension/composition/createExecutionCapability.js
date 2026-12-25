@@ -172,7 +172,7 @@ export function createExecutionCapability(host, { compilation, sourceResolver, c
             createDebugSources:
                 (program, { isTestRun }) => new CLRSDebugSources(
                     program,
-                    isTestRun ? { resolver: sourceResolver } : {}
+                    { resolver: isTestRun ? sourceResolver : sourceResolver?.saved }
                 ),
             launchProgram:
                 (configuration, debugOwner) => {

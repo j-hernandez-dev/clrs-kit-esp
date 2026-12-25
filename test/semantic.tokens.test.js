@@ -208,6 +208,21 @@ test("mantiene tokens tolerantes durante una llamada incompleta", () => {
     );
 });
 
+test("un error en otra línea no cambia los colores", () => {
+    const source = "F(a)\n    H(b)\n        a = b\n        retornar a\n    retornar H(a)\nescribir F(1)";
+    const describe = sourceCode => createTokens(sourceCode)
+        .map(({ name, type, modifiers, location }) => [name, type, ...modifiers, location.startLine, location.startColumn]);
+
+    for (const line of ["escribir zz", "escribir (", "escribir \"hola"]) {
+        assert.deepEqual(describe(`${source}\n${line}`), describe(source), line);
+    }
+
+    // «b» es del H interno y «a», una variable propia de él.
+    assert.deepEqual(describe(source).slice(3, 6), [
+        ["b", "parameter", "declaration", 2, 7], ["a", "variable", "declaration", 3, 9], ["b", "parameter", 3, 13]
+    ]);
+});
+
 test("una función local con nombre estándar no se marca como biblioteca", () => {
     const sourceCode = [
         "Longitud(x)",

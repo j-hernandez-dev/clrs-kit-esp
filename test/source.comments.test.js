@@ -5,15 +5,13 @@ import assert from "node:assert/strict";
 import {
     findBlockCommentContinuationLines,
     findCommentRanges,
-    maskBlockComments
+    maskComments
 } from "../src/language/SourceComments.js";
 import { CLRSFormatter } from "../src/language/formatting/CLRSFormatter.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import {
-    analyzeTolerantSource,
-    findCallContext,
-    findFunctionCalls
-} from "../src/language/intelligence/TolerantSourceAnalyzer.js";
+    SourceReading
+} from "../src/language/intelligence/SourceReading.js";
 import { indexLines, inferIndentationUnit, statementSubtreeEndOffset } from "../src/diagram/editing/DiagramTextLayout.js";
 import {
     createDiagramInsertionDraft,
@@ -78,11 +76,11 @@ test("localiza comentarios de línea y de bloque con las reglas del lexer", () =
 
 test("enmascara sólo los comentarios de bloque sin mover posiciones", () => {
     const source = "x = 1 /* a\r\n * b */ // c\nF(/* G( */ 2)";
-    const masked = maskBlockComments(source);
+    const masked = maskComments(source, ["block"]);
 
     assert.equal(masked.length, source.length);
     assert.equal(masked, "x = 1     \r\n        // c\nF(         2)");
-    assert.equal(maskBlockComments("sin comentarios"), "sin comentarios");
+    assert.equal(maskComments("sin comentarios", ["block"]), "sin comentarios");
 });
 
 test("identifica las líneas que continúan un comentario de bloque", () => {
@@ -187,50 +185,42 @@ test("los comentarios de línea conservan su formato anterior", () => {
     ].join("\n"));
 });
 
-// --- Analizador tolerante ---------------------------------------------------
+// --- Lectura del documento --------------------------------------------------
 
-test("el análisis tolerante ignora firmas, asignaciones y llamadas comentadas", () => {
+test("la lectura del documento ignora firmas, asignaciones y llamadas comentadas", () => {
     const source = [
         "/*",
         "OCULTA(a, b)",
         "    oculta = 1",
         "*/",
         "VISIBLE(x)",
-        "    y = x /* z = 2 */",
-        "    retornar y",
+        "    copia = x /* z = 2 */",
+        "    retornar copia",
         "Principal()",
         "    /* VISIBLE(9) */ total = VISIBLE(1)"
     ].join("\n");
-    const analysis = analyzeTolerantSource(source);
+    const reading = new SourceReading(source);
 
-    assert.deepEqual(analysis.functions.map(item => item.name), ["VISIBLE", "Principal"]);
-    assert.deepEqual(analysis.functions[0].variables.map(item => item.name), ["y"]);
-    // Las firmas también se registran como llamadas; ninguna sale del comentario.
-    assert.deepEqual(findFunctionCalls(source).map(call => [call.name, call.nameLocation.line]), [
-        ["VISIBLE", 5],
-        ["Principal", 8],
-        ["VISIBLE", 9]
+    assert.deepEqual(reading.globals.map(item => item.name), ["VISIBLE", "Principal"]);
+    assert.deepEqual(reading.visibleAt({ line: 7, column: 14 }).map(({ name }) => name.name), ["x", "copia", "VISIBLE", "Principal"]);
+    assert.deepEqual(reading.calls.map(({ callee }) => [callee.image, callee.startLine, callee.startColumn]), [
+        ["VISIBLE", 9, 30]
     ]);
-    assert.equal(findFunctionCalls(source).at(-1).nameLocation.column, 30);
 });
 
 test("la ayuda de firmas ignora paréntesis y comas dentro de comentarios de bloque", () => {
-    const open = "valor = Maximo(1, /* Minimo(2, */ ";
-    assert.deepEqual(findCallContext(open, { line: 1, column: open.length + 1 }), {
-        name: "Maximo",
-        activeParameter: 1
-    });
+    const callAtEnd = source => {
+        const { callee, position } = new SourceReading(source).callAt({ line: 1, column: source.length + 1 });
+
+        return [callee.image, position];
+    };
+
+    assert.deepEqual(callAtEnd("valor = Maximo(1, /* Minimo(2, */ "), ["Maximo", 1]);
 
     // Igual que con `//`: dentro del comentario sigue activa la llamada que
     // lo rodea, no la que aparece en su texto.
-    const inside = "valor = Maximo(1, /* Minimo(2, ";
-    assert.deepEqual(findCallContext(inside, { line: 1, column: inside.length + 1 }), {
-        name: "Maximo",
-        activeParameter: 1
-    });
-    const line = "valor = Maximo(1, // Minimo(2, ";
-    assert.deepEqual(findCallContext(line, { line: 1, column: line.length + 1 }),
-        findCallContext(inside, { line: 1, column: inside.length + 1 }));
+    assert.deepEqual(callAtEnd("valor = Maximo(1, /* Minimo(2, "), ["Maximo", 1]);
+    assert.deepEqual(callAtEnd("valor = Maximo(1, // Minimo(2, "), ["Maximo", 1]);
 });
 
 // --- Edición desde el diagrama -----------------------------------------------
@@ -396,11 +386,12 @@ test("un comentario a la izquierda conserva el sino de su estructura", () => {
 
 test("un comentario al comienzo de la línea no cambia la sangría de una función", () => {
     const source = "/* nota */ Sumar(a, b)\n    retornar a\n/* fin */ Otra()\n    escribir 1\n";
-    const functions = analyzeTolerantSource(source).functions;
+    const reading = new SourceReading(source);
 
     assert.equal(parseSource(source).ast.statements.length, 2);
     assert.deepEqual(
-        functions.map(({ name, location }) => [name, location.startLine, location.startColumn, location.endLine]),
-        [["Sumar", 1, 12, 2], ["Otra", 3, 11, 4]]
+        reading.globals.map(({ name, token }) => [name, token.startLine, token.startColumn]),
+        [["Sumar", 1, 12], ["Otra", 3, 11]]
     );
+    assert.deepEqual([1, 2, 3, 4].map(line => reading.functionAt(line).name), ["Sumar", "Sumar", "Otra", "Otra"]);
 });

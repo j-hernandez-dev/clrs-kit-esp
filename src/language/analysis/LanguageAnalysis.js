@@ -17,4 +17,9 @@ export class LanguageAnalysis {
     analyzeAST(ast) {
         return this.semanticAnalyzer.analyze(ast);
     }
+
+    /** Como `analyzeAST`, pero devuelve los errores del programa junto con su modelo. */
+    collectAST(ast) {
+        return this.semanticAnalyzer.collect(ast);
+    }
 }

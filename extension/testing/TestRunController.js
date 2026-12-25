@@ -3,7 +3,7 @@ import path from "node:path";
 import { requireObject, requirePort } from "../../src/api/shared/application.js";
 import { formatDeveloperError } from "../../src/api/shared/diagnostics.js";
 import { TerminalUI, TestResultsPresenter } from "../../src/api/host/execution.js";
-import { createVSCodeLocation } from "../providers/StaticDiagnosticsProvider.js";
+import { createVSCodeLocation } from "../adapters/VSCodeLocations.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 import { joinComparedValues } from "./TestMessages.js";
 import { TEST_CONTROLLER_LABEL } from "./TestTree.js";

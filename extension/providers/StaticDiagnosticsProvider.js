@@ -5,7 +5,8 @@ import {
 import {
     formatDeveloperError
 } from "../../src/api/shared/diagnostics.js";
-import { isDocumentAnalysisCancelled, sourcePathKey } from "../../src/api/host/language.js";
+import { isDocumentAnalysisCancelled } from "../../src/api/host/language.js";
+import { createForeignRange, createVSCodeRange } from "../adapters/VSCodeLocations.js";
 
 const DIAGNOSTIC_SOURCE = "CLRS";
 
@@ -358,152 +359,10 @@ export function createVSCodeDiagnostic(
 function createRelatedInformation(vscode, related) {
     return (related ?? [])
         .filter(item => typeof item.location?.sourceId === "string")
-        .map(item => {
-            const location = item.location;
-            const startLine = Math.max((location.startLine ?? 1) - 1, 0);
-
-            return new vscode.DiagnosticRelatedInformation(
-                new vscode.Location(
-                    vscode.Uri.file(location.sourceId),
-                    new vscode.Range(
-                        startLine,
-                        Math.max((location.startColumn ?? 1) - 1, 0),
-                        Math.max((location.endLine ?? location.startLine ?? 1) - 1, startLine),
-                        Math.max(location.endColumn ?? location.startColumn ?? 1, 0)
-                    )
-                ),
-                item.message
-            );
-        });
-}
-
-/**
- * Ubicación de VS Code para una ubicación del lenguaje: en el documento
- * actual o, si pertenece a un archivo incluido, en ese archivo.
- */
-export function createVSCodeLocation(
-    vscode,
-    document,
-    location
-) {
-    const { uri, range } = resolveVSCodeLocation(vscode, document, location);
-
-    return new vscode.Location(uri, range);
-}
-
-/** La URI y el rango de una ubicación, sin crear un `vscode.Location`. */
-export function resolveVSCodeLocation(
-    vscode,
-    document,
-    location
-) {
-    const sourceId = location?.sourceId;
-    const own = document?.uri?.scheme === "file"
-        ? sourcePathKey(document.uri.fsPath)
-        : null;
-
-    if (sourceId == null || sourcePathKey(sourceId) === own) {
-        return {
-            uri: document.uri,
-            range: createVSCodeRange(vscode, document, location)
-        };
-    }
-
-    const startLine = Math.max((location.startLine ?? 1) - 1, 0);
-
-    return {
-        uri: vscode.Uri.file(sourceId),
-        range: new vscode.Range(
-            startLine,
-            Math.max((location.startColumn ?? 1) - 1, 0),
-            Math.max((location.endLine ?? location.startLine ?? 1) - 1, startLine),
-            Math.max(location.endColumn ?? location.startColumn ?? 1, 0)
-        )
-    };
-}
-
-/** Rango entre dos desplazamientos del texto; puede estar vacío. */
-export function createVSCodeOffsetRange(
-    vscode,
-    document,
-    startOffset,
-    endOffset
-) {
-    const start = document.positionAt(startOffset);
-    const end = document.positionAt(endOffset);
-
-    return new vscode.Range(
-        start.line,
-        start.character,
-        end.line,
-        end.character
-    );
-}
-
-export function createVSCodeRange(
-    vscode,
-    document,
-    location
-) {
-    const lastLine =
-        Math.max(
-            (document.lineCount ?? 1) - 1,
-            0
-        );
-    const startLine =
-        clamp(
-            (location?.startLine ?? 1) - 1,
-            0,
-            lastLine
-        );
-    const endLine =
-        clamp(
-            (location?.endLine ??
-                location?.startLine ??
-                1) - 1,
-            startLine,
-            lastLine
-        );
-    let startColumn =
-        clamp(
-            (location?.startColumn ?? 1) - 1,
-            0,
-            lineLength(document, startLine)
-        );
-    let endColumn =
-        clamp(
-            location?.endColumn ??
-                location?.startColumn ??
-                1,
-            endLine === startLine
-                ? startColumn
-                : 0,
-            lineLength(document, endLine)
-        );
-
-    if (
-        startLine === endLine &&
-        startColumn === endColumn
-    ) {
-        const length =
-            lineLength(
-                document,
-                startLine
-            );
-
-        if (endColumn < length) {
-            endColumn += 1;
-        } else if (startColumn > 0) {
-            startColumn -= 1;
-        }
-    }
-
-    return new vscode.Range(
-        startLine,
-        startColumn,
-        endLine,
-        endColumn
-    );
+        .map(({ location, message }) => new vscode.DiagnosticRelatedInformation(
+            new vscode.Location(vscode.Uri.file(location.sourceId), createForeignRange(vscode, location)),
+            message
+        ));
 }
 
 function getVSCodeSeverity(
@@ -528,24 +387,4 @@ function getVSCodeSeverity(
                 .DiagnosticSeverity
                 .Error;
     }
-}
-
-function lineLength(document, line) {
-    return document.lineAt(line)
-        .text.length;
-}
-
-function clamp(value, minimum, maximum) {
-    const finiteValue =
-        Number.isFinite(value)
-            ? value
-            : minimum;
-
-    return Math.min(
-        Math.max(
-            finiteValue,
-            minimum
-        ),
-        maximum
-    );
 }

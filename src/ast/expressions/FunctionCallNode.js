@@ -75,17 +75,4 @@ export class FunctionCallNode extends ASTNode {
     }
 
 
-    /**
-     * Agrega un argumento
-     * a la llamada.
-     *
-     * @param {any} argument
-     */
-    addArgument(argument) {
-
-        this.arguments.push(argument);
-
-    }
-
-
 }

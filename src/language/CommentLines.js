@@ -39,6 +39,13 @@ export class SourceText {
         });
     }
 
+    /** Desplazamiento de una línea y una columna; fuera del texto, el del extremo más cercano. */
+    offsetAt({ line, column }) {
+        const index = Math.min(Math.max(line, 1), this.#starts.length) - 1;
+
+        return Math.min(this.#starts[index] + Math.max(column, 1) - 1, this.#starts[index + 1] ?? this.source.length, this.source.length);
+    }
+
     /** Desplazamiento en que empieza la línea de `offset`. */
     lineStart(offset) {
         return this.#starts[this.#lineAt(offset)];
