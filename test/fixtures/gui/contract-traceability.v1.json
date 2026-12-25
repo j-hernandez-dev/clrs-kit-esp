@@ -5,7 +5,7 @@
   "sources": [
     { "name": "docs/gui/architecture.md", "sha256": "66a156a23ebd52efaf5355be1df9a11dccc4e07d8c47b921dc0f545bbde4ea17" },
     { "name": "docs/gui/runtime-pipeline.md", "sha256": "fbc7005a05323c33fbe79571843faf48812c0558ffbae2cd294ac7e30e43a75b" },
-    { "name": "docs/gui/javascript-export.md", "sha256": "c45097f101934ebbf2df6ee6324eae501b45b15114013dd537e48fceec44631a" },
+    { "name": "docs/gui/javascript-export.md", "sha256": "d5187f4234bc3fd4d4731438a1710c164affd84642286f1edb18478e40363396" },
     { "name": "docs/gui/api-catalog.md", "sha256": "b9c45ae5d27cd2f1856aa577d476781cd3e6441b8f87e72b2cee0e8f5063a042" }
   ],
   "requirements": [
@@ -144,7 +144,7 @@
       "status": "runtime-tested", "blocks": [13, 14],
       "implementation": "scripts/gui/validate-corpus.mjs",
       "testFile": "test/gui.corpus.test.js",
-      "test": "GUI corpus: todas las áreas y evidencias forman parte del cierre de publicación",
+      "test": "GUI corpus: cada área tiene pruebas que existen",
       "evidence": "test/fixtures/gui/acceptance.win32-x64.node24.json",
       "evidenceCheck": "native-file-dialog",
       "scope": "Corpus transversal, gate de release y matriz CI Windows/Linux/macOS Node 22/24/26. GTK real verificado en Windows x64 Node 24.16.0 GTK 4.22.4; otras combinaciones nativas y ejecución remota de CI no certificadas. Publicación: VSIX preparado localmente, no subida al Marketplace. Detalle: docs/gui/acceptance.md."

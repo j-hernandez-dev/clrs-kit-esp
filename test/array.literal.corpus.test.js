@@ -75,31 +75,6 @@ test("el corpus integral de arreglos cubre todas las capas públicas", async () 
     }
 });
 
-test("cada evidencia de arreglos forma parte del cierre de publicación", async () => {
-    const [corpus, manifest] = await Promise.all([
-        json("test/fixtures/array-literals-corpus.v1.json"),
-        json("package.json")
-    ]);
-    const releaseScripts = [
-        "test:corpus:integrity",
-        "pretest:unit",
-        "test:unit",
-        "test:complexity"
-    ].map(name => manifest.scripts[name]).join(" ");
-
-    for (const area of corpus.areas) {
-        for (const evidence of area.evidence) {
-            assert.equal(
-                releaseScripts.includes(
-                    evidence.file.split("/").at(-1)
-                ),
-                true,
-                `${evidence.file} debe ejecutarse durante el release.`
-            );
-        }
-    }
-});
-
 async function json(relativePath) {
     return JSON.parse(
         await readFile(

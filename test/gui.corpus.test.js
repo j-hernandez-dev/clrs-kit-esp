@@ -13,32 +13,19 @@ import { compileScenario, corpus, expectedOutput, runMinimumMatrix, scenarioName
 const binding = new URL("./fixtures/gui/binding-testing-stub.mjs", import.meta.url).href;
 const forbidden = /GuiMediaAdapter|Gtk\.Video|GStreamer|gui\.video|GSTREAMER_|\bGst\b/u;
 
-test("GUI corpus: todas las áreas y evidencias forman parte del cierre de publicación", async () => {
+test("GUI corpus: cada área tiene pruebas que existen", async () => {
     assert.equal(corpus.schemaVersion, 1);
     assert.equal(Object.keys(GUI_COMPONENTS).length, corpus.components);
     assert.equal(Object.keys(GUI_FUNCTION_DEFINITIONS).length, corpus.functions);
     assert.deepEqual(Object.keys(corpus.areas), ["contract-semantics", "private-environment", "runtime-controls",
         "events-dialogs", "debugging", "editor-diagram", "costs", "testing", "standalone-export", "cross-platform"]);
-    const { scripts } = JSON.parse(await source("package.json"));
-    const visited = new Set(), commands = [];
-    function visit(name) {
-        if (visited.has(name)) { return; }
-        visited.add(name);
-        assert.equal(typeof scripts[name], "string", name);
-        if (scripts[`pre${name}`]) { visit(`pre${name}`); }
-        commands.push(scripts[name]);
-        for (const match of scripts[name].matchAll(/npm run ([\w:-]+)/gu)) { visit(match[1]); }
-    }
-    visit("release:check");
-    const executed = new Set(commands.join(" ").match(/test\/[\w.-]+\.test\.js/gu));
     for (const files of Object.values(corpus.areas)) {
         assert.ok(files.length);
         for (const file of files) {
-            assert.ok(executed.has(file), `Evidencia fuera del release: ${file}`);
+            assert.match(file, /^test\/[\w.-]+\.test\.js$/u);
             assert.match(await source(file), /\btest\(/u);
         }
     }
-    assert.doesNotMatch(commands.join(" "), /scripts\/gui\/validate-|internal\/gui-media/u);
 });
 
 for (const scenario of corpus.scenarios) {
@@ -54,20 +41,20 @@ for (const scenario of corpus.scenarios) {
             // Sólo se sustituye GTK. Semántica, runtime generado y proceso Node son reales.
             await writeFile(path.join(dependency, "index.js"), `export { default } from ${JSON.stringify(binding)};`);
         }
-        for (const separator of ["\n", "\r\n"]) {
-            for (const moduleUrl of [binding, "node-gtk"]) {
-                const result = compileScenario(input.replace(/\r?\n/gu, separator), moduleUrl);
-                assert.equal(result.gui, scenario.gui);
-                assert.doesNotMatch(result.generatedCode, forbidden);
-                if (!scenario.gui) { assert.doesNotMatch(result.generatedCode, /node-gtk|checkGuiEnvironment|createGuiBaseRuntime/u); }
-                const entry = path.join(root, "programa.mjs");
-                const { args, env } = await scenarioProcess(scenario, { ...result, entry, binding });
-                const child = spawnSync(process.execPath, args, { cwd: tmpdir(), encoding: "utf8", timeout: 60_000, windowsHide: true, env });
-                assert.equal(child.error, undefined);
-                assert.equal(child.status, 0, child.stderr);
-                assert.equal(child.stdout.replace(/\r\n/gu, "\n"), expectedOutput(scenario));
-                assert.doesNotMatch(child.stderr, /UnhandledPromise|Gtk.*CRITICAL/u);
-            }
+        for (const moduleUrl of [binding, "node-gtk"]) {
+            const result = compileScenario(input.replace(/\r?\n/gu, "\n"), moduleUrl);
+            assert.ok(compileScenario(input.replace(/\r?\n/gu, "\r\n"), moduleUrl).generatedCode === result.generatedCode,
+                "El salto de línea del archivo cambia el programa generado.");
+            assert.equal(result.gui, scenario.gui);
+            assert.doesNotMatch(result.generatedCode, forbidden);
+            if (!scenario.gui) { assert.doesNotMatch(result.generatedCode, /node-gtk|checkGuiEnvironment|createGuiBaseRuntime/u); }
+            const entry = path.join(root, "programa.mjs");
+            const { args, env } = await scenarioProcess(scenario, { ...result, entry, binding });
+            const child = spawnSync(process.execPath, args, { cwd: tmpdir(), encoding: "utf8", timeout: 60_000, windowsHide: true, env });
+            assert.equal(child.error, undefined);
+            assert.equal(child.status, 0, child.stderr);
+            assert.equal(child.stdout.replace(/\r\n/gu, "\n"), expectedOutput(scenario));
+            assert.doesNotMatch(child.stderr, /UnhandledPromise|Gtk.*CRITICAL/u);
         }
     });
 }

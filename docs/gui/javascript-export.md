@@ -370,8 +370,7 @@ extracción a su directorio administrado.
 Las comprobaciones CLI deterministas son:
 
 ```powershell
-npm run test:cli:export-architecture
-npm run test:cli:export-corpus
+node --test "test/cli.*.test.js" test/javascript.export.presentation.test.js
 ```
 
 Los ensayos CLI opt-in con npm o `pkg` reales son:
@@ -389,12 +388,9 @@ tienen evidencia equivalente conservada.
 Las comprobaciones deterministas, sin red ni GTK, son:
 
 ```powershell
-npm run test:gui:export
-npm run test:gui:packable
-npm run test:gui:prepare-packable
-npm run test:gui:bootstrap
-npm run test:gui:portable-manifest
-npm run test:gui:portable-corpus
+node --test test/gui.export.test.js test/gui.packable.runtime.test.js
+node --test test/prepare.packable.generator.test.js test/bootstrap.generator.test.js
+node --test test/portable.manifest.lock.test.js test/portable.export.corpus.test.js
 ```
 
 Los ensayos opt-in que sí usan npm o GTK reales son:

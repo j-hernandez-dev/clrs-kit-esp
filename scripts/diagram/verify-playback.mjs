@@ -109,7 +109,7 @@ async function exercise(panel, shard) {
     const press = label => state(`panel.press(${JSON.stringify(label)})`);
     const choose = (label, value) => state(`panel.choose(${JSON.stringify(label)}, ${JSON.stringify(value)})`);
     const speed = value => choose("Velocidad de reproducción", String(value));
-    const view = async () => { const { pulses: _pulses, playing: _playing, ...rest } = await state("panel.playback()"); return rest; };
+    const view = async () => { const { pulses, playing, ...rest } = await state("panel.playback()"); return rest; };
     const start = () => { current = trace.start({ sourcePath: "programa.clrs", documentVersion: session.version }).traceId; };
     const feed = events => { for (const event of events) { trace.accept(current, event); } };
     // El Host agrupa los pasos cada 40 ms.
@@ -189,8 +189,8 @@ async function exercise(panel, shard) {
         await goTo(at, live);
         feed(failed.slice(-1));
         await until(async () => (await view()).status === "Error", "No se informó el fallo.");
-        const { status: _status, counter, enabled: _enabled, ...rest } = await view();
-        const { status: _s, counter: before, enabled: _e, ...expected } = live[at].view;
+        const { status, counter, enabled, ...rest } = await view();
+        const { status: _status, counter: before, enabled: _enabled, ...expected } = live[at].view;
         assert.deepEqual({ counter: counter.split("/")[0], ...rest }, { counter: before.split("/")[0], ...expected });
         // El error deshace los marcos abiertos: ningún Fin debe asomar.
         start();

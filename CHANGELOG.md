@@ -145,6 +145,7 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - The menu to insert a figure in the flow diagram has new icons. Each one has the shape that the figure has in the diagram.
 - When you insert a figure in the flow diagram, a single sentence says where it will go, such as **Se insertará al inicio de Principal, antes de «x = 1»**.
 - The fields to insert a figure or create a function in the flow diagram start empty, with an example as a hint. Every form of the diagram warns about a field only after you leave it, not while you type.
+- The VSIX now contains only the files listed in `package.json`, so a stray file in the project folder can no longer end up in the package. It also drops `.gitignore` and an unused image, and shrinks from 3.7 to 3.15 MB.
 
 ## [2.2.0] - 2026-12-19
 

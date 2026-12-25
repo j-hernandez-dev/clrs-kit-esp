@@ -159,7 +159,7 @@ test("instala, reconoce y actualiza sólo el archivo personal de CLRS", async t 
 test("propaga un fallo de escritura sin modificar otras instrucciones", async () => {
     const expectedContent = [
         "---",
-        `applyTo: \"${COPILOT_CLRS_APPLY_TO}\"`,
+        `applyTo: "${COPILOT_CLRS_APPLY_TO}"`,
         "---",
         "Reglas CLRS",
         ""

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -10,32 +10,52 @@ const sections = {
     contracts: async () => (await import("./public-contracts.mjs")).collectPublicContracts(root),
     metrics: async () => (await import("./measure-baseline.mjs")).measureBaseline(root)
 };
-
-const check = command === "contracts" && ["--check", "--check-release"].includes(flag) &&
+const withSnapshot = command === "contracts" && ["--check-release", "--write"].includes(flag) &&
     snapshotFile && other.length === 0;
-if (!Object.hasOwn(sections, command) || (flag !== undefined && !check)) {
+
+if (!Object.hasOwn(sections, command) || (flag !== undefined && !withSnapshot)) {
     console.error("Uso: node scripts/architecture/collect-baseline.mjs graph|contracts|metrics");
-    console.error("     node scripts/architecture/collect-baseline.mjs contracts --check <snapshot.json>");
     console.error("     node scripts/architecture/collect-baseline.mjs contracts --check-release <snapshot.json>");
+    console.error("     node scripts/architecture/collect-baseline.mjs contracts --write <snapshot.json>");
     process.exitCode = 1;
 } else {
-    const report = await sections[command]();
-    if (check) {
-        const snapshot = JSON.parse(await readFile(path.resolve(snapshotFile), "utf8"));
-        if (flag === "--check-release") {
-            const version = report.extension.version;
-            await verifyReleaseVersion(version);
-            // Se excluye únicamente la versión de la extensión, no las del
-            // protocolo, los snapshots ni el lenguaje.
-            snapshot.extension.version = version;
-        }
-        assert.deepEqual(JSON.parse(JSON.stringify(report)), snapshot);
-        console.log(flag === "--check-release"
-            ? "Los contratos públicos coinciden con la línea base salvo la versión sincronizada de la extensión."
-            : "Los contratos seleccionados coinciden con la línea base.");
+    const report = JSON.parse(JSON.stringify(await sections[command]()));
+
+    if (flag === "--check-release") {
+        await checkRelease(report);
+    } else if (flag === "--write") {
+        await writeFile(path.resolve(snapshotFile), JSON.stringify(withoutVersion(report), null, 2) + "\n");
+        console.log(`Contratos guardados en ${snapshotFile}.`);
     } else {
         console.log(JSON.stringify(report, null, 2));
     }
+}
+
+async function checkRelease(report) {
+    await verifyReleaseVersion(report.extension.version);
+
+    try {
+        assert.deepEqual(withoutVersion(report), JSON.parse(await readFile(path.resolve(snapshotFile), "utf8")));
+    } catch (error) {
+        if (!(error instanceof assert.AssertionError)) {
+            throw error;
+        }
+
+        console.error(error.message);
+        console.error("\nUn contrato público cambió: + es lo actual y - lo registrado. Si es a propósito, anótalo en");
+        console.error("CHANGELOG.md y ejecuta `npm run write:release-contracts`.");
+        process.exitCode = 1;
+        return;
+    }
+
+    console.log("Los contratos públicos coinciden con los registrados y las versiones están sincronizadas.");
+}
+
+/** La versión de la extensión cambia en cada publicación; su sincronía se comprueba aparte. */
+function withoutVersion(report) {
+    const { version, ...extension } = report.extension;
+
+    return { ...report, extension };
 }
 
 async function verifyReleaseVersion(version) {

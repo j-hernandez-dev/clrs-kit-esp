@@ -52,7 +52,7 @@ function printError_${programKey}(error) {
     const locationMessage = runtimeLocationMessage_${programKey}(location);
 
     console.error(
-        \`✕ ${testing ? '\${error?.clrsTest?.heading ?? "Error de ejecución"}' : "Error de ejecución"}\\n\\n\` +
+        \`✕ ${testing ? '${error?.clrsTest?.heading ?? "Error de ejecución"}' : "Error de ejecución"}\\n\\n\` +
         \`  \${message}\` +
         locationMessage
     );

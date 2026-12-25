@@ -1,4 +1,3 @@
-/* global document, getComputedStyle, NodeFilter */
 import { parseSvgPath } from "./SvgPath.js";
 
 /** Tamaño al que se miden las fórmulas: grande, para que no pese el redondeo. */

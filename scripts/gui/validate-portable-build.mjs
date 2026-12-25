@@ -4,17 +4,17 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { CompilationService } from "../../src/compiler/services/CompilationService.js";
 import { JavaScriptProjectExporter } from "../../src/compiler/export/JavaScriptProjectExporter.js";
 import { NpmPackageLockAdapter } from "../../src/compiler/export/NpmPackageLockAdapter.js";
 import { GuiProcessAdapter } from "../../src/infrastructure/gui/GuiProcessAdapter.js";
 import { findNpmCli } from "../../src/infrastructure/gui/NodeRuntimeInspector.js";
 import { expectedOutput, scenarioNamed, scenarioSource } from "../../test/fixtures/gui/ScenarioRunner.js";
+import { evidenceFile } from "../evidence.mjs";
 import { copyLocalBinding, LOCAL_BINDING_LIMIT, OFFLINE_INSTALL, readLocalBinding } from "./local-binding.mjs";
 
-const { positional: [evidence], folder: localBinding } = readLocalBinding();
-const repository = fileURLToPath(new URL("../../", import.meta.url));
+const { positional: [evidencePath], folder: localBinding } = readLocalBinding();
+const evidence = evidenceFile(evidencePath);
 const origin = await fs.mkdtemp(path.join(os.tmpdir(), "clrs portable build origen ñ-"));
 const portable = await fs.mkdtemp(path.join(os.tmpdir(), "clrs portable ejecutable ñ-"));
 const processes = new GuiProcessAdapter();
@@ -151,13 +151,6 @@ try {
     await fs.rm(origin, { recursive: true, force: true });
     await fs.rm(portable, { recursive: true, force: true });
     report.cleaned = true;
-    if (evidence) {
-        const evidencePath = path.resolve(evidence);
-        const relative = path.relative(repository, evidencePath);
-        if (relative === "" || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
-            throw new Error("La evidencia debe guardarse dentro del repositorio.");
-        }
-        await fs.writeFile(evidencePath, JSON.stringify(report, null, 2) + "\n");
-    }
+    await evidence.save(report);
     process.stdout.write(JSON.stringify(report, null, 2) + "\n");
 }

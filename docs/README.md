@@ -18,7 +18,8 @@ interna. El manual orientado a usuarios permanece en
 | Ámbito | Documento |
 |---|---|
 | Arquitectura, repositorio, activación y composición | [architecture/overview.md](architecture/overview.md) |
-| Línea base 2.0.4 para la refactorización | [architecture/baseline-2.0.4.md](architecture/baseline-2.0.4.md) |
+| Contratos públicos, mediciones y revisión por módulos de la 3.0.0 | [architecture/baseline-3.0.0.md](architecture/baseline-3.0.0.md) |
+| Línea base histórica de la 2.0.4 | [architecture/baseline-2.0.4.md](architecture/baseline-2.0.4.md) |
 | APIs internas y límites entre módulos | [architecture/module-boundaries.md](architecture/module-boundaries.md) |
 | Composición y ciclo de vida de las capacidades | [architecture/extension-composition.md](architecture/extension-composition.md) |
 | Lexer, parser, AST, semántica y sintaxis | [language/frontend.md](language/frontend.md) |

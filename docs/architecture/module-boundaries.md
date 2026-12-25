@@ -1,7 +1,8 @@
 # Límites entre módulos
 
-Este bloque incorpora puntos de entrada internos y comprobaciones automáticas
-sobre la [línea base 2.0.4](baseline-2.0.4.md). Los puntos de entrada organizan
+El código se divide en módulos con puntos de entrada internos y comprobaciones
+automáticas. Los [contratos públicos](baseline-3.0.0.md#contratos-públicos) se
+registran aparte. Los puntos de entrada organizan
 el código del repositorio; no son una API pública del paquete npm o del VSIX.
 
 ## Entradas por capacidad
@@ -107,9 +108,10 @@ npm run check:architecture
 npm run typecheck:contracts
 ```
 
-`check:architecture` inspecciona el grafo del repositorio, ejecuta el corpus de
-cruces válidos e inválidos y comprueba los tipos. Forma parte de `test:all`,
-que CI y `release:check` ejecutan mediante `test:corpus`. Un fallo de un import
+`check:architecture` inspecciona el grafo del repositorio y comprueba los tipos;
+`test/architecture.boundaries.test.js` ejecuta el corpus de cruces válidos e
+inválidos. Ambos forman parte de `release:check` y de la integración continua. Un
+fallo de un import
 indica la ruta, la línea y la regla, y en los cruces transitivos del navegador
 incluye la cadena de dependencias.
 

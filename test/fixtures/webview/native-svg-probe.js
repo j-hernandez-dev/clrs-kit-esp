@@ -133,6 +133,8 @@ export async function checkNativeSvg(container, model, selected) {
     });
     const options = { container, model, themeConfig: getTheme(), documentVersion: 5 };
     const ticket = { expectedDocumentVersion: 5 };
+    let report;
+
     try {
         const stale = session.start(options);
         const current = session.start(options);
@@ -211,9 +213,11 @@ export async function checkNativeSvg(container, model, selected) {
         if (!long.svgElement.querySelector("text tspan + tspan")) {
             throw new Error("No se distribuyó el texto largo en varios renglones.");
         }
-        return { svg, focusedSvg, repainted, paths, runs, hits };
+        report = { svg, focusedSvg, repainted, paths, runs, hits };
     } finally {
         session.dispose();
-        if (container.querySelector("svg")) { throw new Error("La vista nativa no se liberó."); }
     }
+
+    if (container.querySelector("svg")) { throw new Error("La vista nativa no se liberó."); }
+    return report;
 }

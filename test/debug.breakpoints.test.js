@@ -92,7 +92,7 @@ test("aplica a las cadenas las mismas secuencias de escape que CLRS", () => {
         new BreakpointExpressionCompiler();
     const escaped = compiler.compileBreakpoint({
         condition:
-            'texto == "línea\\ncolumna\\t\\\"fin\\\""'
+            'texto == "línea\\ncolumna\\t\\"fin\\""'
     });
     const preserved = compiler.compileBreakpoint({
         condition:

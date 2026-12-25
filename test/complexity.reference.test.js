@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { before } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -29,9 +29,11 @@ const UPDATE_HINT =
     "Si el cambio es intencional, ejecuta " +
     "`npm run report:complexity-reference -- --write-baseline` y revisa el diff de la línea base.";
 
-// La evaluación se hace al cargar el módulo, fuera del contexto asíncrono de
-// node:test: ejecuta miles de awaits del runtime y así tarda la mitad.
-const results = await evaluateReferenceCatalog(complexityReferenceCatalog);
+let results;
+
+before(async () => {
+    results = await evaluateReferenceCatalog(complexityReferenceCatalog);
+});
 
 test("el catálogo de referencia está bien formado", () => {
     const identifiers = new Set();

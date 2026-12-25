@@ -167,7 +167,7 @@ esbuild reconstruye los dos bundles de `extension-dist/` y Vite actualiza `front
 npm run package:list
 ```
 
-La frontera está definida en `.vscodeignore`. Se excluyen pruebas, workflows, fuentes JavaScript de `src/` y `extension/`, fuentes del frontend, scripts, dependencias de desarrollo, lockfiles, fixtures CLRS y artefactos VSIX previos. Se incluyen los dos bundles de `extension-dist/`, el build dividido de `frontend/dist/` y los recursos declarativos necesarios de `extension/`.
+Sólo se publica lo que enumera `files` en `package.json`, además del propio manifiesto y del README: los dos bundles de `extension-dist/`, el build de `frontend/dist/`, los iconos, las instrucciones para Copilot y los recursos declarativos de `extension/`. Un archivo nuevo queda fuera mientras no se agregue ahí; antes `.vscodeignore` enumeraba lo que se excluía y cualquier archivo suelto en la raíz entraba en el paquete. `test/platform.regression.test.js` comprueba que la lista contenga todo lo que usa el manifiesto y nada más, y `npm run release:verify-vsix` revisa el paquete ya instalado.
 
 ### Validación de release
 
@@ -175,11 +175,12 @@ La frontera está definida en `.vscodeignore`. Se excluyen pruebas, workflows, f
 npm run release:check
 ```
 
-Este comando comprueba primero los contratos y la versión sincronizada
-(`npm run check:release-contracts`), y después ejecuta `npm run test:corpus`,
-incluidos los builds y las comprobaciones del Extension Host. La matriz de
-CI usa la misma entrada. En la variante Node.js 24 de cada sistema también
-empaqueta, instala y prueba el VSIX y conserva el artefacto de ese job.
+Este comando comprueba primero los [contratos públicos](../architecture/baseline-3.0.0.md)
+y las versiones (`npm run check:release-contracts`), y después ejecuta
+`npm run test:all`: arquitectura, estilo, pruebas unitarias, builds y pruebas
+dentro de VS Code. La [integración continua](testing.md#integración-continua)
+hace lo mismo en cada sistema y, con Node.js 24, también empaqueta, instala y
+prueba el VSIX y conserva el resultado.
 
 ### Generar el VSIX
 

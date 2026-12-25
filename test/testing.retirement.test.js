@@ -51,8 +51,6 @@ test("el manifiesto no reconoce los archivos anteriores ni ejecuta sus pruebas",
     assert.doesNotMatch(JSON.stringify(manifest), FORMAT);
     assert.doesNotMatch(JSON.stringify(manifest), CODE);
     assert.ok(manifest.activationEvents.includes("workspaceContains:**/*.prueba.clrs"));
-    assert.deepEqual(Object.values(manifest.scripts).flatMap(script => script.match(/test\/[\w.-]+\.test\.js/gu) ?? [])
-        .filter(path => !existsSync(at(path))), []);
 });
 
 test("las pruebas y sus archivos de apoyo tampoco dependen de él", () => {

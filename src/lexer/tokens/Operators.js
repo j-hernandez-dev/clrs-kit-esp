@@ -50,7 +50,7 @@ export const Power = createToken({
 
 export const Mod = createToken({
   name: "Mod",
-  pattern: /\%/,
+  pattern: /%/,
   label: "%"
 });
 

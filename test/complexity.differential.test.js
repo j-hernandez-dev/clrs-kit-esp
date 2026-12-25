@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { before } from "node:test";
 import assert from "node:assert/strict";
 
 import {
@@ -15,13 +15,15 @@ const RECURSIVE_SEEDS = Array.from({ length: 40 }, (_, index) => index + 1);
 const results = [];
 const recursive = [];
 
-for (const seed of SEEDS) {
-    results.push(await checkRandomProgram(generateRandomProgram(seed)));
-}
+before(async () => {
+    for (const seed of SEEDS) {
+        results.push(await checkRandomProgram(generateRandomProgram(seed)));
+    }
 
-for (const seed of RECURSIVE_SEEDS) {
-    recursive.push(await checkRandomProgram(generateRandomRecursiveProgram(seed)));
-}
+    for (const seed of RECURSIVE_SEEDS) {
+        recursive.push(await checkRandomProgram(generateRandomRecursiveProgram(seed)));
+    }
+});
 
 test("el generador produce programas distintos y analizables", () => {
     const sources = new Set(results.map(result => result.program.source));

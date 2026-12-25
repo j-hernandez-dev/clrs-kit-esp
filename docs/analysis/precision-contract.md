@@ -301,7 +301,7 @@ igual número de instrucciones. Por ejemplo, asignar el retorno a una
 variable temporal añade una operación por salida, no un recorrido nuevo.
 
 ```sh
-npm run test:complexity:metamorphic
+node --test test/complexity.metamorphic.test.js
 npm run report:complexity-metamorphic
 npm run report:complexity-metamorphic -- --case insertion-sort --rule return-temporary
 npm run report:complexity-metamorphic -- --count 10 --seed 1 --json

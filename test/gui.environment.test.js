@@ -168,7 +168,7 @@ test("GUI runtime: Imagen y Parar funcionan sin adaptador multimedia", async () 
     const original = native.binding.default.require;
     native.binding.default.require = (name, version) => { assert.notEqual(name, "Gst"); return original(name, version); };
     for (const key of ["Video", "MediaFile", "MediaStream"]) {
-        Object.defineProperty(native.Gtk, key, { get() { assert.fail("Acceso multimedia"); } });
+        Object.defineProperty(native.Gtk, key, { get: () => assert.fail("Acceso multimedia") });
     }
     const runtime = getGuiRuntimeFactorySource(); assert.doesNotMatch(runtime, forbidden);
     const session = await Function("return (" + runtime + ")")()(native.binding, {});

@@ -458,7 +458,7 @@ La fuente de los campos es [DiagramEditSchema](../../src/diagram/editing/Diagram
 
 ## Cómo comprobarlo
 
-`npm run test:diagram:corpus` cubre las reglas sin navegador. Las suites optativas usan el panel compilado, el controlador
+`node --test "test/diagram.*.test.js"` cubre las reglas sin navegador. Las suites optativas usan el panel compilado, el controlador
 real y eventos del navegador; reciben la ruta de Edge o Chromium:
 
 ```powershell

@@ -1,0 +1,117 @@
+# Línea base de la 3.0.0
+
+Punto de partida de la revisión por módulos previa a la 3.0.0: qué contratos no
+deben cambiar, cuánto tarda hoy cada parte y qué se revisa en cada bloque. La
+[línea base de la 2.0.4](baseline-2.0.4.md) se conserva como historia.
+
+## Contratos públicos
+
+[`3.0.0.contracts.json`](baselines/3.0.0.contracts.json) registra lo que ven los
+usuarios y otros programas:
+
+| Superficie | Qué se registra |
+|---|---|
+| Extensión | Identificador, comandos, menús, activación, snippets, lenguaje, depurador e inicio guiado. |
+| Lenguaje | Palabras reservadas, literales, operadores, globales admitidos y un diagnóstico de cada fase. |
+| Bibliotecas | Funciones de `clrs.lib.std`, `clrs.lib.gui` y `clrs.lib.tst`, y la versión de `node-gtk`. |
+| Pruebas | Sufijo de los archivos, prefijos de las funciones, resultados, avisos y límites de tiempo. |
+| Requisitos | Etiquetas y dónde se usa cada una. |
+| Diagrama | Operaciones de edición y campos de cada figura. |
+| Exportación | Perfiles, archivos y manifiesto de un proyecto CLI y otro GUI. |
+
+`npm run check:release-contracts` compara el código con ese archivo y verifica que
+la versión sea la misma en el manifiesto, el lockfile, el README y el CHANGELOG.
+Si un contrato cambia a propósito, el cambio se anota en el CHANGELOG y se registra
+con `npm run write:release-contracts`, en el mismo commit.
+
+Frente a la 2.0.4 cambian los nombres de las funciones de la biblioteca, que ahora
+se incluyen por archivo; hay 82 funciones gráficas en lugar de 61, una biblioteca
+de pruebas, el paso de los ciclos y los requisitos en comentarios; y desaparecen
+BROKER.95 y los archivos `.clrs-tests.json`. El [CHANGELOG](../../CHANGELOG.md)
+describe cada uno. No cambian el lenguaje de VS Code, sus gramáticas, el depurador,
+los estados de una traza ni los proyectos JavaScript exportados.
+
+## Mediciones
+
+`node scripts/architecture/collect-baseline.mjs metrics` mide cada módulo con un
+mismo programa de 100 algoritmos clásicos (923 líneas), sin red, navegador ni GTK. Necesita
+los builds ya hechos y tarda medio minuto. Los valores dependen del equipo: sirven
+para comparar un antes y un después, no como límite.
+
+Windows x64, Intel Core Ultra 7 155H, Node 24.16.0
+([datos completos](baselines/3.0.0.evidence.json)):
+
+| Módulo | Qué se mide | p50 (ms) | p95 (ms) |
+|---|---|---:|---:|
+| Lenguaje | Leer el programa | 32,1 | 38,9 |
+| Lenguaje | Análisis semántico | 6,3 | 27,8 |
+| Lenguaje | Diagnósticos completos | 32,0 | 44,9 |
+| Editor | Autocompletar | 4,1 | 6,9 |
+| Editor | Ayuda al señalar | 1,6 | 14,7 |
+| Editor | Colores semánticos | 2,1 | 13,5 |
+| Editor | Cambiar un nombre | 1,4 | 9,6 |
+| Editor | Formato | 2,0 | 7,8 |
+| Compilador | Generar JavaScript | 8,4 | 17,3 |
+| Ejecución | Programa mínimo, de principio a fin | 238,0 | 246,5 |
+| GUI | Programa con todos los componentes, sin GTK | 210,6 | 216,4 |
+| Complejidad | Costos de 20 funciones | 591,5 | 618,2 |
+| Informe | Construir el de 20 funciones | 5,4 | 5,6 |
+| Informe | Cabeceras de costo del editor | 9,7 | 19,1 |
+| Diagramador | Construir el modelo | 6,4 | 16,6 |
+| Diagramador | Preparar el envío a la vista | 5,8 | 9,5 |
+| Pruebas | Archivo con 100 pruebas | 289,9 | 296,8 |
+| Requisitos | Reunir un proyecto de tres archivos | 1,2 | 1,9 |
+| Requisitos | Escribir el Markdown | 0,2 | 0,5 |
+
+El cálculo de costos es la única parte lenta, unos 30 ms por función, y ocupa además
+el 40 % de la CPU de las pruebas unitarias.
+
+| Publicado | 2.0.4 | Hoy |
+|---|---:|---:|
+| VSIX | 10,16 MB | 3,15 MB |
+| Extension Host | 4,21 MB | 2,96 MB |
+| CLI | 1,30 MB | 0,98 MB |
+| Vistas | 11,54 MB | 2,48 MB |
+
+Instalada en un perfil limpio, la extensión se activa en 17 ms. Un programa gráfico
+mínimo se convierte en 473 kB de JavaScript, porque incluye la biblioteca entera.
+
+## Revisión por módulos
+
+Cada bloque usa el módulo de verdad y lo compara con su documentación, reproduce
+cada error con una prueba antes de corregirlo, actualiza o retira sus pruebas,
+ordena la arquitectura sólo donde estorba y mejora el rendimiento sólo si se nota.
+No agrega funciones ni cambia el comportamiento documentado.
+
+| Bloque | Alcance | Estado |
+|---:|---|---|
+| 1 | Integración continua, pruebas lentas, contratos y mediciones | Hecho |
+| 2 | Lenguaje: léxico, sintaxis, semántica y mensajes | Pendiente |
+| 3 | Editor: autocompletado, navegación, renombrar, formato e inclusiones | Pendiente |
+| 4 | Compilador y ejecución: JavaScript generado, biblioteca, terminal y procesos | Pendiente |
+| 5 | Biblioteca GUI: componentes, eventos y preparación de GTK | Pendiente |
+| 6 | Complejidad: que las cotas sean correctas, y sus pruebas | Pendiente |
+| 7 | Complejidad: velocidad y división de sus archivos más grandes | Pendiente |
+| 8 | Informe, PDF y piezas que comparten las vistas | Pendiente |
+| 9 | Diagramador: edición y su controlador | Pendiente |
+| 10 | Depurador y pruebas: sesiones, trazas y panel | Pendiente |
+| 11 | Requisitos y exportación de proyectos | Pendiente |
+| 12 | Extensión: arranque, comandos, permisos, residuos y documentación | Pendiente |
+
+### Bloque 1
+
+- La integración continua fallaba en su primer paso desde el 20 de diciembre: los
+  contratos registrados eran los de la 2.0.4. Como ese paso detenía los demás, ninguna
+  prueba se ejecutó en Linux ni macOS desde entonces. Ahora cada comprobación es
+  independiente.
+- Seis pruebas usaban rutas de Windows y habrían fallado en los otros sistemas.
+- `test:unit` ejecuta todos los archivos de `test/`; antes sus 240 nombres se escribían
+  a mano en varios comandos. Se retiraron 27 comandos y unas 60 comprobaciones que sólo
+  comparaban el texto de esas listas.
+- `node:test` vigila cada `await` de una prueba, y contar los pasos de un programa CLRS
+  dentro de ella lo hacía casi cinco veces más lento. Ahora se cuentan en un hilo aparte: la
+  prueba más lenta baja de 24,8 a 4,7 s.
+- El estilo sólo daba avisos y no miraba `.mjs`, `.cjs` ni `.jsx`. Ahora un error detiene
+  la comprobación en todos los archivos, incluido un componente de React sin importar.
+- El VSIX publicaba cualquier archivo suelto de la raíz. Ahora sólo lo que enumera
+  `files`, y ocupa 0,55 MB menos.

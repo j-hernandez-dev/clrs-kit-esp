@@ -179,32 +179,6 @@ test("exportación CLI/GUI: la clasificación explícita está localizada fuera 
         "No implementation gap remains in the 2.0.3 CLI executable-export contract; native evidence remains platform-specific");
 });
 
-test("exportación CLI/GUI: la auditoría forma parte del corpus de publicación", async () => {
-    const manifest = await json("package.json");
-    const integral = await json("test/fixtures/integral-corpus.v1.json");
-    assert.equal(manifest.scripts["test:cli:export-architecture"],
-        "node --test test/cli.export.architecture.test.js test/cli.export.profile.test.js test/cli.manifest.test.js test/cli.export.transaction.test.js test/cli.lock.validation.test.js test/javascript.export.presentation.test.js test/cli.export.corpus.test.js test/cli.export.install.test.js test/cli.export.build.test.js test/cli.export.documentation.test.js");
-    assert.match(manifest.scripts["test:corpus:integrity"], /test\/cli\.export\.architecture\.test\.js/u);
-    assert.match(manifest.scripts["test:corpus:integrity"], /test\/cli\.export\.profile\.test\.js/u);
-    assert.match(manifest.scripts["test:corpus:integrity"], /test\/cli\.manifest\.test\.js/u);
-    assert.match(manifest.scripts["test:corpus:integrity"], /test\/cli\.export\.transaction\.test\.js/u);
-    assert.match(manifest.scripts["test:corpus:integrity"], /test\/cli\.lock\.validation\.test\.js/u);
-    assert.match(manifest.scripts["test:corpus:integrity"], /test\/javascript\.export\.presentation\.test\.js/u);
-    assert.match(manifest.scripts["test:corpus:integrity"], /test\/cli\.export\.corpus\.test\.js/u);
-    assert.match(manifest.scripts["test:corpus:integrity"], /test\/cli\.export\.install\.test\.js/u);
-    assert.match(manifest.scripts["test:corpus:integrity"], /test\/cli\.export\.build\.test\.js/u);
-    assert.match(manifest.scripts["test:corpus:integrity"], /test\/cli\.export\.documentation\.test\.js/u);
-    const category = integral.categories.find(item => item.id === "cli-export-architecture");
-    assert.deepEqual(category?.tests,
-        ["test/cli.export.architecture.test.js", "test/cli.export.profile.test.js", "test/cli.manifest.test.js",
-            "test/cli.export.transaction.test.js", "test/cli.lock.validation.test.js",
-            "test/javascript.export.presentation.test.js", "test/cli.export.corpus.test.js",
-            "test/cli.export.install.test.js", "test/cli.export.build.test.js",
-            "test/cli.export.documentation.test.js"]);
-    assert.equal(manifest.scripts["test:cli:lock:native"], "node scripts/cli/validate-lock.mjs");
-    assert.doesNotMatch(manifest.scripts["test:corpus:integrity"], /validate-lock\.mjs|lock:native/u);
-});
-
 async function json(relativePath) {
     return JSON.parse(await source(relativePath));
 }

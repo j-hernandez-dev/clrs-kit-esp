@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { access, readFile, writeFile } from "node:fs/promises";
+import { access, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -49,9 +49,15 @@ try {
     const assets = [...html.matchAll(/(?:src|href)="(?:\.\/|\/)?(assets\/[^"]+)"/gu)].map(entry => entry[1]);
     assert.ok(assets.some(file => file.endsWith(".js")), "Falta el JavaScript que carga el Webview.");
     for (const file of assets) { await access(path.join(frontend, file)); }
-    for (const excluded of [".runtime", ".github", "docs", "src", "test", "scripts", "node_modules", "frontend/src", "package-lock.json", "dist"]) {
-        assert.ok(!existsSync(path.join(installed, excluded)), `El VSIX no debe contener ${excluded}.`);
-    }
+    // Todo lo que se instala, no sólo lo que se sabe que falta o sobra.
+    const contents = async folder => (await readdir(path.join(installed, folder))).sort();
+    assert.deepEqual((await contents(".")).filter(name => name !== ".vsixmanifest"), [
+        "LICENSE.txt", "changelog.md", "copilot", "extension", "extension-dist", "frontend", "package.json", "readme.md", "resources"
+    ]);
+    assert.deepEqual(await contents("extension"), ["getting-started", "images", "language-config", "snippets", "syntaxes"]);
+    assert.deepEqual(await contents("extension-dist"), ["clrs-cli.js", "extension.js"]);
+    assert.deepEqual(await contents("frontend"), ["dist"]);
+    assert.deepEqual(await contents("resources/icons"), ["dark", "light"]);
 
     const program = path.join(profile.root, "programa.clrs");
     await writeFile(program, 'Principal()\n    escribir "CLRS_VSIX_SMOKE_OK"\n');

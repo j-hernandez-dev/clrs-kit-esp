@@ -78,22 +78,6 @@ test("exportación CLI/GUI: README y Salida ofrecen una experiencia concisa y co
     assert.equal(readme.match(/Estado actual \(versión ([\d.]+)\)/u)?.[1], manifest.version);
 });
 
-test("exportación CLI/GUI: la prueba documental pertenece al corpus determinista", async () => {
-    const [manifest, integral] = await Promise.all([
-        json("package.json"),
-        json("test/fixtures/integral-corpus.v1.json")
-    ]);
-    const category = integral.categories.find(item => item.id === "cli-export-architecture");
-
-    assert.equal(manifest.scripts["test:cli:export-docs"],
-        "node --test test/cli.export.documentation.test.js");
-    assert.match(manifest.scripts["test:cli:export-architecture"],
-        /test\/cli\.export\.documentation\.test\.js/u);
-    assert.match(manifest.scripts["test:corpus:integrity"],
-        /test\/cli\.export\.documentation\.test\.js/u);
-    assert.ok(category?.tests.includes("test/cli.export.documentation.test.js"));
-});
-
 async function json(relativePath) {
     return JSON.parse(await source(relativePath));
 }

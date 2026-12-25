@@ -105,23 +105,6 @@ test("el corpus de edición visual es versionado, completo y trazable", () => {
     );
     assert.equal(corpus.cases.length >= 20, true);
 
-    const packageJson = JSON.parse(
-        readFileSync(
-            new URL("../package.json", import.meta.url),
-            "utf8"
-        )
-    );
-    const unitScript =
-        packageJson.scripts["test:unit"];
-
-    assert.equal(
-        unitScript.includes(
-            "test/diagram.editing.corpus.test.js"
-        ),
-        true,
-        "El corpus debe formar parte de la suite unitaria de release."
-    );
-
     for (const item of corpus.cases) {
         assert.equal(
             corpus.requiredAreas.includes(
@@ -158,15 +141,6 @@ test("el corpus de edición visual es versionado, completo y trazable", () => {
                 ),
                 true,
                 `${item.id}:${evidence.testNeedle}`
-            );
-            assert.equal(
-                unitScript.includes(
-                    evidence.file
-                        .split("/")
-                        .at(-1)
-                ),
-                true,
-                `${item.id}:${evidence.file}`
             );
         }
     }

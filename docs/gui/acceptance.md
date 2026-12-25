@@ -48,15 +48,14 @@ su propio proceso, con el doble y con GTK real.
 ## 3. Cómo repetirlo
 
 ```powershell
-npm run test:gui:corpus
+node --test "test/gui.*.test.js"
 npm run release:check
 ```
 
-El primero ejecuta los programas y la matriz con un doble de GTK. El segundo
-añade los demás corpus, lint, build y Extension Host. Ninguno necesita GTK.
-`test/gui.corpus.test.js` comprueba además que `release:check` ejecute cada prueba
-que el [corpus](../../test/fixtures/gui/acceptance-corpus.v1.json) presenta como
-evidencia.
+El primero ejecuta las pruebas de la biblioteca, con los programas y la matriz,
+sobre un doble de GTK. El segundo añade el resto del proyecto. Ninguno necesita GTK.
+`test/gui.corpus.test.js` comprueba además que exista cada prueba que el
+[corpus](../../test/fixtures/gui/acceptance-corpus.v1.json) presenta como evidencia.
 
 Los ensayos con GTK real se piden de forma expresa:
 
@@ -82,8 +81,8 @@ informe lo declara, porque entonces no se comprueba su descarga:
 node scripts/gui/validate-corpus.mjs informe.json --node-gtk .runtime/packages
 ```
 
-En GitHub Actions, `integral-corpus.yml` ejecuta `release:check` en Windows, Linux y
-macOS con Node 22, 24 y 26. Sus entradas manuales `gui_native` (Windows) y
+En GitHub Actions, `integral-corpus.yml` ejecuta lo mismo que `release:check` en
+Windows y Linux con Node 22, 24 y 26, y en macOS con Node 24. Sus entradas manuales `gui_native` (Windows) y
 `portable_build_native` (Windows, Linux y macOS) usan GTK real.
 
 ## 4. Ventanas reales

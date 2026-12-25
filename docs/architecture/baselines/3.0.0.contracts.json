@@ -1,0 +1,924 @@
+{
+  "schemaVersion": 2,
+  "extension": {
+    "id": "j-hernandez-dev.clrs-kit-esp",
+    "engine": "^1.125.0",
+    "main": "./extension-dist/extension.js",
+    "activationEvents": [
+      "onLanguage:clrs-es",
+      "onCommand:CLRS.runCode",
+      "onCommand:CLRS.stopCode",
+      "onCommand:CLRS.copyCostExpression",
+      "onCommand:CLRS.toggleCost",
+      "onCommand:CLRS.toggleInlayHints",
+      "onCommand:CLRS.showComplexityReport",
+      "onCommand:CLRS.showRequirements",
+      "onCommand:CLRS.generateCodeDiagram",
+      "onCommand:CLRS.generateCode",
+      "onCommand:CLRS.toggleDiagram",
+      "onCommand:CLRS.debugCode",
+      "onCommand:CLRS.formatDocument",
+      "onCommand:CLRS.openWalkthrough",
+      "onCommand:CLRS.createFirstProgram",
+      "onCommand:CLRS.createTestFile",
+      "onCommand:CLRS.createExampleProject",
+      "onCommand:CLRS.createGuiProject",
+      "onCommand:CLRS.openContextualStart",
+      "onCommand:CLRS.installCopilotCliSupport",
+      "workspaceContains:**/*.prueba.clrs",
+      "onDebug:clrs"
+    ],
+    "languages": [
+      {
+        "id": "clrs-es",
+        "aliases": [
+          "CLRS Español",
+          "clrs-es"
+        ],
+        "extensions": [
+          ".clrs"
+        ],
+        "configuration": "./extension/language-config/language-configuration.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "CLRS.runCode",
+        "title": "Ejecutar código CLRS"
+      },
+      {
+        "command": "CLRS.stopCode",
+        "title": "Detener ejecución de código CLRS"
+      },
+      {
+        "command": "CLRS.toggleCost",
+        "title": "Mostrar/ocultar costo algorítmico"
+      },
+      {
+        "command": "CLRS.toggleInlayHints",
+        "title": "Mostrar/ocultar indicaciones (Inlay Hints)"
+      },
+      {
+        "command": "CLRS.showComplexityReport",
+        "title": "Mostrar complejidad algorítmica"
+      },
+      {
+        "command": "CLRS.showRequirements",
+        "title": "Mostrar especificación de requisitos"
+      },
+      {
+        "command": "CLRS.toggleDiagram",
+        "title": "Mostrar diagrama de flujo"
+      },
+      {
+        "command": "CLRS.generateCode",
+        "title": "Generar código JavaScript"
+      },
+      {
+        "command": "CLRS.debugCode",
+        "title": "Depurar código CLRS"
+      },
+      {
+        "command": "CLRS.formatDocument",
+        "title": "Formatear documento CLRS"
+      },
+      {
+        "command": "CLRS.openWalkthrough",
+        "title": "Abrir inicio guiado CLRS"
+      },
+      {
+        "command": "CLRS.createFirstProgram",
+        "title": "Crear programa CLRS"
+      },
+      {
+        "command": "CLRS.createTestFile",
+        "title": "Crear archivo de pruebas CLRS"
+      },
+      {
+        "command": "CLRS.createExampleProject",
+        "title": "Crear proyecto CLRS de CLI"
+      },
+      {
+        "command": "CLRS.createGuiProject",
+        "title": "Crear proyecto CLRS de GUI"
+      },
+      {
+        "command": "CLRS.openContextualStart",
+        "title": "Abrir inicio contextual de CLRS"
+      },
+      {
+        "command": "CLRS.installCopilotCliSupport",
+        "title": "Instalar soporte para Copilot CLI"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "CLRS.formatDocument",
+          "group": "1_modification@100",
+          "when": "editorLangId == clrs-es"
+        }
+      ],
+      "editor/title": [
+        {
+          "submenu": "clrs.editor.create",
+          "group": "navigation@0",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "submenu": "clrs.editor.execute",
+          "group": "navigation@1",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "command": "CLRS.debugCode",
+          "group": "navigation@2",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "command": "CLRS.toggleDiagram",
+          "group": "navigation@3",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "command": "CLRS.showComplexityReport",
+          "group": "navigation@4",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "command": "CLRS.showRequirements",
+          "group": "navigation@5",
+          "when": "resourceLangId == clrs-es"
+        },
+        {
+          "command": "CLRS.generateCode",
+          "group": "navigation@6",
+          "when": "resourceLangId == clrs-es"
+        }
+      ],
+      "clrs.editor.create": [
+        {
+          "command": "CLRS.createExampleProject",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.createGuiProject",
+          "group": "navigation@2"
+        },
+        {
+          "command": "CLRS.createFirstProgram",
+          "group": "navigation@3"
+        },
+        {
+          "command": "CLRS.createTestFile",
+          "group": "navigation@4"
+        }
+      ],
+      "clrs.editor.execute": [
+        {
+          "command": "CLRS.runCode",
+          "group": "navigation@1"
+        },
+        {
+          "command": "CLRS.stopCode",
+          "group": "navigation@2"
+        }
+      ]
+    },
+    "grammars": [
+      {
+        "language": "clrs-es",
+        "scopeName": "source.clrs-es",
+        "path": "./extension/syntaxes/clrs.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-core.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-math.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-file.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-string.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-array.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-type.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-error.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-gui.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-requirements.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-testing.code-snippets"
+      }
+    ],
+    "configurationDefaults": {
+      "[clrs-es]": {
+        "editor.detectIndentation": false,
+        "editor.defaultFormatter": "j-hernandez-dev.clrs-kit-esp",
+        "editor.insertSpaces": true,
+        "editor.tabSize": 4,
+        "editor.semanticHighlighting.enabled": true,
+        "editor.inlayHints.enabled": "on"
+      }
+    },
+    "walkthroughs": [
+      {
+        "id": "clrsGettingStarted",
+        "steps": [
+          {
+            "id": "createProgram",
+            "completionEvents": [
+              "onCommand:CLRS.createFirstProgram",
+              "onCommand:CLRS.openContextualStart"
+            ]
+          },
+          {
+            "id": "runProgram",
+            "completionEvents": [
+              "onCommand:CLRS.runCode"
+            ]
+          },
+          {
+            "id": "openDiagram",
+            "completionEvents": [
+              "onCommand:CLRS.toggleDiagram"
+            ]
+          },
+          {
+            "id": "debugProgram",
+            "completionEvents": [
+              "onCommand:CLRS.debugCode"
+            ]
+          },
+          {
+            "id": "createTests",
+            "completionEvents": [
+              "onCommand:CLRS.createTestFile"
+            ]
+          }
+        ]
+      }
+    ],
+    "chatInstructions": [
+      {
+        "path": "./copilot/clrs.instructions.md",
+        "when": "editorLangId == clrs-es"
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "clrs-es"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "clrs",
+        "languages": [
+          "clrs-es"
+        ],
+        "initialConfigurations": [
+          {
+            "type": "clrs",
+            "request": "launch",
+            "name": "Depurar programa CLRS",
+            "program": "${file}",
+            "stopOnEntry": true
+          }
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Archivo CLRS que se iniciará en la sesión de depuración.",
+                "default": "${file}"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Detiene la ejecución en el primer punto ejecutable.",
+                "default": true
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "language": {
+    "vocabulary": {
+      "keywords": [
+        "si",
+        "sino",
+        "mientras",
+        "para",
+        "hasta",
+        "bajahasta",
+        "paso",
+        "incluir",
+        "retornar",
+        "escribir",
+        "leer",
+        "y",
+        "o",
+        "no"
+      ],
+      "literals": [
+        "numeroCientifico",
+        "numero",
+        "cadena",
+        "VERDAD",
+        "FALSO",
+        "NULO",
+        "identificador"
+      ],
+      "operators": [
+        "+",
+        "-",
+        "*",
+        "/",
+        "^",
+        "%",
+        "<=",
+        ">=",
+        "!=",
+        "==",
+        "<",
+        ">",
+        "=",
+        "(",
+        ")",
+        "[",
+        "]",
+        ",",
+        ":",
+        ";",
+        "."
+      ]
+    },
+    "sampleDiagnostics": {
+      "lexical": {
+        "source": "escribir @",
+        "diagnostics": [
+          {
+            "code": "CLRS_LEXICAL_ERROR",
+            "message": "Carácter no reconocido: «@».",
+            "phase": "lexer",
+            "severity": "error",
+            "location": {
+              "startLine": 1,
+              "startColumn": 10,
+              "endLine": 1,
+              "endColumn": 10
+            }
+          }
+        ]
+      },
+      "syntactic": {
+        "source": "escribir )",
+        "diagnostics": [
+          {
+            "code": "CLRS_PARSER_ERROR",
+            "message": "Después de «escribir» se esperaba una expresión, pero se encontró «)».",
+            "phase": "parser",
+            "severity": "error",
+            "location": {
+              "startLine": 1,
+              "startColumn": 10,
+              "endLine": 1,
+              "endColumn": 10
+            }
+          }
+        ]
+      },
+      "semantic": {
+        "source": "escribir variableAusente",
+        "diagnostics": [
+          {
+            "code": "CLRS_UNDEFINED_IDENTIFIER",
+            "message": "El identificador «variableAusente» no está definido.",
+            "phase": "semantic",
+            "severity": "error",
+            "location": {
+              "startLine": 1,
+              "startColumn": 10,
+              "endLine": 1,
+              "endColumn": 24
+            }
+          }
+        ]
+      }
+    },
+    "libraries": {
+      "clrs.lib.std": [
+        "ACadena",
+        "AGrados",
+        "ALogico",
+        "AMayusculas",
+        "AMinusculas",
+        "ANumero",
+        "ARadianes",
+        "Absoluto",
+        "Agregar",
+        "Aleatorio",
+        "Arcocoseno",
+        "Arcoseno",
+        "CaracterEn",
+        "Contiene",
+        "Copiar",
+        "Coseno",
+        "CrearArchivo",
+        "Dividir",
+        "E",
+        "Eliminar",
+        "EliminarArchivo",
+        "EmpiezaCon",
+        "EsCadena",
+        "EsCadenaNumerica",
+        "EsLogico",
+        "EsNumero",
+        "EsVacia",
+        "EscribirArchivo",
+        "ExisteArchivo",
+        "Exponencial",
+        "IndiceDe",
+        "Insertar",
+        "Invertir",
+        "LanzarError",
+        "LeerArchivo",
+        "Logaritmo10",
+        "Logaritmo2",
+        "LogaritmoN",
+        "Longitud",
+        "Maximo",
+        "Mediana",
+        "Minimo",
+        "Ordenar",
+        "PI",
+        "PesoArchivo",
+        "Piso",
+        "Promedio",
+        "RaizCuadrada",
+        "RaizCubica",
+        "Recortar",
+        "Redondear",
+        "Reemplazar",
+        "Seno",
+        "Subcadena",
+        "Suma",
+        "Tangente",
+        "TerminaCon",
+        "Unir",
+        "Varianza"
+      ],
+      "clrs.lib.gui": [
+        "AbrirArchivo",
+        "AbrirArchivos",
+        "Acordeon",
+        "AgregarSeccion",
+        "Anexar",
+        "AnexarFila",
+        "AreaTexto",
+        "AyudaEmergente",
+        "BarraDesplazamiento",
+        "BarraHerramientas",
+        "BarraMenu",
+        "BarraProgreso",
+        "Boton",
+        "BotonAlternable",
+        "BotonRadio",
+        "Caja",
+        "CampoContrasena",
+        "CampoEntrada",
+        "CampoNumerico",
+        "Casilla",
+        "Cerrar",
+        "Colocar",
+        "Conectar",
+        "ContenedorDesplazable",
+        "Contener",
+        "Cuadricula",
+        "CuadroCombinado",
+        "CuadroLista",
+        "Deslizador",
+        "DesmarcarDia",
+        "Dialogo",
+        "DialogoAlerta",
+        "DialogoArchivo",
+        "ElegirAlerta",
+        "ElegirCarpeta",
+        "ElegirCarpetas",
+        "Encabezado",
+        "Enfocar",
+        "Enlace",
+        "Establecer",
+        "EstablecerModoTema",
+        "EstablecerTema",
+        "Etiqueta",
+        "Expandible",
+        "Grupo",
+        "GuardarArchivo",
+        "Imagen",
+        "IndicadorCarga",
+        "Iniciar",
+        "Insignia",
+        "Interruptor",
+        "LimpiarFilas",
+        "LimpiarImagen",
+        "LimpiarMarcas",
+        "ListaDesplegable",
+        "ListaJerarquica",
+        "MarcarDia",
+        "Maximizar",
+        "Menu",
+        "MenuContextual",
+        "MigasPan",
+        "Minimizar",
+        "Mostrar",
+        "MostrarAlerta",
+        "Obtener",
+        "ObtenerModoTema",
+        "ObtenerTema",
+        "Ocultar",
+        "PantallaCompleta",
+        "Parar",
+        "Pestanas",
+        "Preponer",
+        "PulsarProgreso",
+        "Quitar",
+        "QuitarFila",
+        "Restaurar",
+        "SelectorFecha",
+        "SelectorHora",
+        "Separador",
+        "Tabla",
+        "Ventana",
+        "VentanaAplicacion"
+      ],
+      "clrs.lib.tst": [
+        "AfirmarAproximado",
+        "AfirmarContiene",
+        "AfirmarDistinto",
+        "AfirmarError",
+        "AfirmarFalso",
+        "AfirmarIgual",
+        "AfirmarVerdadero",
+        "FallarPrueba",
+        "ObtenerSalida",
+        "OmitirPrueba",
+        "PrepararEntrada"
+      ]
+    },
+    "recognizedJavaScriptGlobals": [
+      "AggregateError",
+      "Array",
+      "ArrayBuffer",
+      "Atomics",
+      "BigInt",
+      "BigInt64Array",
+      "BigUint64Array",
+      "Boolean",
+      "Buffer",
+      "DataView",
+      "Date",
+      "Error",
+      "EvalError",
+      "FinalizationRegistry",
+      "Float32Array",
+      "Float64Array",
+      "Function",
+      "Infinity",
+      "Int16Array",
+      "Int32Array",
+      "Int8Array",
+      "Intl",
+      "JSON",
+      "Map",
+      "Math",
+      "NaN",
+      "Number",
+      "Object",
+      "Promise",
+      "Proxy",
+      "RangeError",
+      "ReferenceError",
+      "Reflect",
+      "RegExp",
+      "Set",
+      "SharedArrayBuffer",
+      "String",
+      "Symbol",
+      "SyntaxError",
+      "TypeError",
+      "URIError",
+      "URL",
+      "URLSearchParams",
+      "Uint16Array",
+      "Uint32Array",
+      "Uint8Array",
+      "Uint8ClampedArray",
+      "WeakMap",
+      "WeakRef",
+      "WeakSet",
+      "clearInterval",
+      "clearTimeout",
+      "console",
+      "decodeURI",
+      "decodeURIComponent",
+      "encodeURI",
+      "encodeURIComponent",
+      "globalThis",
+      "isFinite",
+      "isNaN",
+      "parseFloat",
+      "parseInt",
+      "process",
+      "queueMicrotask",
+      "setInterval",
+      "setTimeout",
+      "structuredClone",
+      "undefined"
+    ],
+    "guiContractVersion": 1,
+    "guiDependency": {
+      "package": "node-gtk",
+      "version": "4.1.1",
+      "minimumGtkVersion": "4.10",
+      "supportedNodeMajors": [
+        22,
+        24,
+        26
+      ]
+    }
+  },
+  "runtime": {
+    "cliExitCodes": {
+      "successExitCode": 0,
+      "failureExitCode": 1
+    },
+    "traceStatuses": [
+      "running",
+      "correct",
+      "error",
+      "cancelled"
+    ]
+  },
+  "diagramEditing": {
+    "operations": [
+      "update-node",
+      "delete-node",
+      "insert-node",
+      "create-function"
+    ],
+    "fieldsByFigure": {
+      "return": [
+        {
+          "name": "expression",
+          "required": true
+        }
+      ],
+      "assignment": [
+        {
+          "name": "target",
+          "required": true
+        },
+        {
+          "name": "expression",
+          "required": true
+        }
+      ],
+      "read": [
+        {
+          "name": "variables",
+          "required": true
+        }
+      ],
+      "write": [
+        {
+          "name": "expressions",
+          "required": true
+        }
+      ],
+      "if": [
+        {
+          "name": "condition",
+          "required": true
+        }
+      ],
+      "while": [
+        {
+          "name": "condition",
+          "required": true
+        }
+      ],
+      "for-to": [
+        {
+          "name": "variable",
+          "required": true
+        },
+        {
+          "name": "initialValue",
+          "required": true
+        },
+        {
+          "name": "finalValue",
+          "required": true
+        },
+        {
+          "name": "step",
+          "required": false
+        }
+      ],
+      "for-downto": [
+        {
+          "name": "variable",
+          "required": true
+        },
+        {
+          "name": "initialValue",
+          "required": true
+        },
+        {
+          "name": "finalValue",
+          "required": true
+        },
+        {
+          "name": "step",
+          "required": false
+        }
+      ],
+      "function-call": [
+        {
+          "name": "identifier",
+          "required": true
+        },
+        {
+          "name": "arguments",
+          "required": false
+        }
+      ],
+      "function-declaration": [
+        {
+          "name": "identifier",
+          "required": true
+        },
+        {
+          "name": "parameters",
+          "required": false
+        }
+      ]
+    }
+  },
+  "testing": {
+    "suffix": ".prueba.clrs",
+    "testPrefix": "Probar",
+    "casesPrefix": "Casos",
+    "resultStatuses": [
+      "passed",
+      "failed",
+      "errored",
+      "timed-out",
+      "skipped"
+    ],
+    "diagnostics": [
+      "CLRS_TEST_WITHOUT_ASSERTIONS",
+      "CLRS_TEST_WITHOUT_CASES",
+      "CLRS_TEST_UNUSED_CASES",
+      "CLRS_TEST_EMPTY_FILE",
+      "CLRS_TEST_NESTED",
+      "CLRS_TEST_OUTSIDE_FILE",
+      "CLRS_TEST_TAGS"
+    ],
+    "limits": {
+      "stepMs": 5000,
+      "startMs": 30000,
+      "maximumErrorCharacters": 16384
+    }
+  },
+  "requirements": {
+    "labels": {
+      "id": "header",
+      "requisito": "header",
+      "descripcion": "header",
+      "titulo": "table",
+      "cabecera": "table",
+      "version": "row",
+      "estado": "row",
+      "responsable": "row",
+      "prioridad": "row",
+      "riesgo": "row",
+      "dificultad": "row",
+      "justificacion": "row",
+      "precondiciones": "row",
+      "entradas": "row",
+      "salidas": "row",
+      "postcondiciones": "row",
+      "fuente": "row",
+      "dependencias": "row",
+      "metodo": "row",
+      "criterio": "row",
+      "extra": "row",
+      "proyecto": "project",
+      "implementa": "link",
+      "verifica": "link"
+    }
+  },
+  "javascriptExport": {
+    "profiles": [
+      "cli",
+      "gui"
+    ],
+    "parentDirectory": "app",
+    "exampleCli": {
+      "directoryName": "programa-de-ejemplo",
+      "files": [
+        "programa-de-ejemplo.js",
+        "package.json",
+        "package-lock.json"
+      ],
+      "manifest": {
+        "name": "programa-de-ejemplo",
+        "version": "1.0.0",
+        "private": true,
+        "type": "module",
+        "bin": "./programa-de-ejemplo.js",
+        "scripts": {
+          "start": "node ./programa-de-ejemplo.js",
+          "build:win": "pkg . --targets host --output ./dist/programa-de-ejemplo.exe",
+          "build:unix": "pkg . --targets host --output ./dist/programa-de-ejemplo"
+        },
+        "engines": {
+          "node": ">=22 <23 || >=24 <25 || >=26 <27"
+        },
+        "devDependencies": {
+          "@yao-pkg/pkg": "^6.22.0"
+        }
+      }
+    },
+    "exampleGui": {
+      "directoryName": "programa-de-ejemplo",
+      "files": [
+        "programa-de-ejemplo.js",
+        "prepare-packable.cjs",
+        "bootstrap.cjs",
+        "package.json",
+        "package-lock.json"
+      ],
+      "manifest": {
+        "name": "programa-de-ejemplo",
+        "version": "1.0.0",
+        "private": true,
+        "type": "module",
+        "bin": "./bootstrap.cjs",
+        "scripts": {
+          "start": "node ./programa-de-ejemplo.js",
+          "build:win": "node ./prepare-packable.cjs && pkg . --targets host --output ./dist/programa-de-ejemplo/programa-de-ejemplo.exe",
+          "build:unix": "node ./prepare-packable.cjs && pkg . --targets host --output ./dist/programa-de-ejemplo/programa-de-ejemplo"
+        },
+        "engines": {
+          "node": ">=22 <23 || >=24 <25 || >=26 <27"
+        },
+        "dependencies": {
+          "node-gtk": "4.1.1"
+        },
+        "allowScripts": {
+          "node-gtk@4.1.1": true
+        },
+        "devDependencies": {
+          "@yao-pkg/pkg": "^6.22.0"
+        },
+        "pkg": {
+          "assets": [
+            "node_modules/node-gtk/lib/binding/**/*",
+            "programa-de-ejemplo.packable.js"
+          ]
+        }
+      }
+    }
+  }
+}

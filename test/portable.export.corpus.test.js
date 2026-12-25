@@ -18,21 +18,13 @@ const consoleSource = await read(corpus.sources.console);
 const guiSource = await read(corpus.sources.gui);
 const strongIntegrity = `sha512-${Buffer.alloc(64, 4).toString("base64")}`;
 
-test("corpus portable: el contrato versionado cubre sus fronteras y forma parte del release", async () => {
+test("corpus portable: el contrato versionado cubre sus fronteras", async () => {
     assert.equal(corpus.schemaVersion, 1);
     assert.deepEqual(corpus.areas, ["identity", "console-boundary", "gui-transaction", "normal-start",
         "packable-preparation", "failure-atomicity", "native-boundary"]);
     assert.equal(new Set(corpus.identityCases.map(item => item.name)).size, corpus.identityCases.length);
     assert.deepEqual(corpus.nativeChecks, ["npm ci with node-gtk install script", "host pkg build",
         "native GTK startup", "first-run runtime extraction", "second-run runtime reuse"]);
-    const manifest = await readJson("package.json");
-    assert.equal(manifest.scripts["test:gui:portable-corpus"], "node --test test/portable.export.corpus.test.js");
-    assert.match(manifest.scripts["test:corpus:integrity"], /test\/portable\.export\.corpus\.test\.js/u);
-    assert.equal(manifest.scripts["test:gui:portable-lock:native"], "node scripts/gui/validate-portable-lock.mjs");
-    assert.equal(manifest.scripts["test:gui:portable-install:native"], "node scripts/gui/validate-export.mjs");
-    assert.equal(manifest.scripts["test:gui:portable-build:native"], "node scripts/gui/validate-portable-build.mjs");
-    assert.equal(manifest.scripts["test:gui:export:native"], "node scripts/gui/validate-export.mjs");
-    assert.doesNotMatch(manifest.scripts["test:gui:portable-corpus"], /npm ci|validate-|pkg /u);
     const nativeInstallation = await read("scripts/gui/validate-export.mjs");
     assert.match(nativeInstallation, /\[npm, "ci", "--no-audit", "--no-fund"\]/u);
     assert.match(nativeInstallation, /\[npm, "start"\]/u);
@@ -52,7 +44,6 @@ test("corpus portable: el contrato versionado cubre sus fronteras y forma parte 
     }
     assert.match(nativeBuild, /process\.platform === "win32" \? "build:win" : "build:unix"/u);
     assert.match(nativeBuild, /process\.platform === "win32" \? "\.exe" : ""/u);
-    assert.doesNotMatch(manifest.scripts["test:corpus:integrity"], /portable-build|validate-portable-build/u);
     const workflow = await read(".github/workflows/integral-corpus.yml");
     assert.match(workflow, /portable_build_native:/u);
     assert.match(workflow, /portable-build-native:/u);

@@ -340,7 +340,7 @@ La auditoría se cerró el 15 de septiembre de 2026 sobre la versión `2.0.1`, s
 modificar código productivo. Se ejecutaron:
 
 ```text
-npm run test:gui:export
+node --test test/gui.export.test.js
 → 17 aprobadas, 0 fallidas
 
 node --test test/compilation.service.test.js test/gui.dependencies.test.js
@@ -706,10 +706,8 @@ la semántica, el generador y la escritura real de artefactos.
 - conservación de la publicación previa y limpieza de staging/lock ante fallo
   de cada fábrica, generación o validación del lock y cancelación.
 
-El comando `npm run test:gui:portable-corpus` ejecuta únicamente este corpus. El
-archivo también integra una categoría propia en
-`test/fixtures/integral-corpus.v1.json` y se ejecuta desde
-`test:corpus:integrity`, por lo que forma parte de `release:check`.
+`node --test test/portable.export.corpus.test.js` ejecuta únicamente este corpus,
+que también forma parte de `test:unit` y, por tanto, de `release:check`.
 
 Esta suite no simula que certifica capacidades nativas. `npm ci` con el script
 de instalación real, la construcción `pkg` en host, el arranque GTK del
@@ -764,9 +762,6 @@ El comando explícito es:
 ```powershell
 npm run test:gui:portable-install:native
 ```
-
-`test:gui:export:native` se conserva como nombre compatible y apunta al mismo
-script; no existe una segunda implementación.
 
 La ejecución registrada el 15 de septiembre de 2026 pasó en Windows x64 con
 Node 24.16.0, ABI 137, el npm 11.13.0 localizado por el adaptador productivo,

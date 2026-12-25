@@ -1,0 +1,140 @@
+{
+  "environment": {
+    "node": "v24.16.0",
+    "platform": "win32",
+    "arch": "x64",
+    "osRelease": "10.0.26300",
+    "cpu": "Intel(R) Core(TM) Ultra 7 155H"
+  },
+  "methodology": {
+    "functions": 100,
+    "lines": 923,
+    "costFunctions": 20,
+    "rounds": {
+      "fast": 15,
+      "slow": 5
+    },
+    "statistics": [
+      "p50",
+      "p95"
+    ]
+  },
+  "milliseconds": {
+    "lenguaje: leer": [
+      32.09,
+      38.87
+    ],
+    "lenguaje: analizar": [
+      6.29,
+      27.78
+    ],
+    "lenguaje: diagnósticos completos": [
+      31.98,
+      44.87
+    ],
+    "compilador: generar JavaScript": [
+      8.41,
+      17.25
+    ],
+    "editor: autocompletar": [
+      4.07,
+      6.89
+    ],
+    "editor: ayuda al señalar": [
+      1.61,
+      14.7
+    ],
+    "editor: colores semánticos": [
+      2.11,
+      13.5
+    ],
+    "editor: cambiar un nombre": [
+      1.38,
+      9.61
+    ],
+    "editor: formato": [
+      1.95,
+      7.8
+    ],
+    "complejidad: calcular costos": [
+      591.48,
+      618.15
+    ],
+    "informe: construir": [
+      5.4,
+      5.59
+    ],
+    "informe: cabeceras del editor": [
+      9.66,
+      19.05
+    ],
+    "diagramador: construir el modelo": [
+      6.42,
+      16.55
+    ],
+    "diagramador: preparar el envío a la vista": [
+      5.75,
+      9.48
+    ],
+    "requisitos: reunir tres archivos": [
+      1.21,
+      1.94
+    ],
+    "requisitos: escribir Markdown": [
+      0.22,
+      0.52
+    ],
+    "ejecución: programa mínimo": [
+      238.02,
+      246.47
+    ],
+    "pruebas: archivo con 100 pruebas": [
+      289.91,
+      296.76
+    ],
+    "GUI: todos los componentes, sin GTK": [
+      210.57,
+      216.44
+    ]
+  },
+  "artifacts": {
+    "bundles": [
+      {
+        "file": "extension.js",
+        "bytes": 2959080,
+        "gzipBytes": 665449
+      },
+      {
+        "file": "clrs-cli.js",
+        "bytes": 975610,
+        "gzipBytes": 224999
+      },
+      {
+        "file": "ComplexityReportApp.js",
+        "bytes": 185184,
+        "gzipBytes": 63472
+      },
+      {
+        "file": "DiagramRoot.js",
+        "bytes": 280977,
+        "gzipBytes": 91058
+      },
+      {
+        "file": "RequirementsApp.js",
+        "bytes": 11800,
+        "gzipBytes": 4239
+      },
+      {
+        "file": "index.js",
+        "bytes": 185442,
+        "gzipBytes": 58189
+      }
+    ],
+    "views": {
+      "files": 88,
+      "bytes": 2480425
+    },
+    "guiProgramBytes": 472824,
+    "packagedFiles": 172
+  }
+}

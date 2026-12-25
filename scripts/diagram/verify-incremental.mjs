@@ -53,7 +53,7 @@ async function exercise(panel, shard) {
         await state("panel.watchWork()");
         await action();
         await panel.updated();
-        const { longest: _longest, ...seen } = await state("panel.worked()");
+        const { longest, ...seen } = await state("panel.worked()");
         return { ...seen, draws: await state("panel.drawings") };
     }
     async function edit(source) { return work(() => panel.type(source)); }

@@ -22,62 +22,103 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+
+# Un envío nuevo a la misma rama deja sin sentido la comprobación anterior.
+concurrency:
+  group: ${{ github.workflow }} · ${{ github.event_name }} · ${{ github.ref }}
+  cancel-in-progress: true
+
+# Cada comprobación es un paso aparte y se ejecuta aunque falle otra: un aviso
+# de contratos o de estilo no debe ocultar qué pasa con las pruebas.
 jobs:
+  static:
+    name: Contratos, arquitectura y estilo
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Instalar dependencias
+        id: install
+        run: npm ci
+
+      - name: Contratos públicos
+        run: npm run check:release-contracts
+
+      - name: Arquitectura y tipos
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run check:architecture
+
+      - name: Estilo
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+
   corpus:
     name: ${{ matrix.os }} · Node.js ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24, 26]
         os:
           - windows-latest
           - ubuntu-latest
-          - macos-latest
+        node: [22, 24, 26]
+        include:
+          # GitHub tiene pocos equipos macOS y cancela los trabajos que no
+          # alcanza a atender. Las otras versiones de Node ya se prueban arriba.
+          - os: macos-latest
+            node: 24
+    env:
+      # VS Code necesita una pantalla; en Linux se simula.
+      DISPLAY_SERVER: ${{ matrix.os == 'ubuntu-latest' && 'xvfb-run -a' || '' }}
 
     steps:
-      - name: Obtener el repositorio
-        uses: actions/checkout@v4
-
-      - name: Preparar Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: |
             package-lock.json
             frontend/package-lock.json
+      - name: Instalar dependencias
+        id: install
+        run: npm ci && npm --prefix frontend ci
 
-      - name: Instalar dependencias raíz
-        run: npm ci
+      - name: Pruebas unitarias
+        run: npm run test:unit
 
-      - name: Instalar dependencias del frontend
-        run: npm --prefix frontend ci
+      - name: Compilar la extensión y sus vistas
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
 
-      - name: Ejecutar corpus integral en Linux
-        if: runner.os == 'Linux'
-        run: xvfb-run -a npm run release:check
+      - name: Pruebas dentro de VS Code
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ${{ env.DISPLAY_SERVER }} npm run test:extension
 
-      - name: Ejecutar corpus integral
-        if: runner.os != 'Linux'
-        run: npm run release:check
+      - name: Pruebas en un espacio de trabajo restringido
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ${{ env.DISPLAY_SERVER }} npm run test:extension:trust
 
-      # La compilación y el corpus ya pasaron en este mismo job.
-      - name: Empaquetar VSIX
+      # Sólo si todo lo anterior pasó.
+      - name: Crear el VSIX
         if: matrix.node == 24
         run: node scripts/package-vsix.mjs
 
-      - name: Instalar y probar el VSIX en un perfil limpio (Linux)
-        if: matrix.node == 24 && runner.os == 'Linux'
-        run: xvfb-run -a npm run release:verify-vsix
-
       - name: Instalar y probar el VSIX en un perfil limpio
-        if: matrix.node == 24 && runner.os != 'Linux'
-        run: npm run release:verify-vsix
-
-      - name: Conservar VSIX validado como artefacto de CI
         if: matrix.node == 24
-        uses: actions/upload-artifact@v4
+        run: ${{ env.DISPLAY_SERVER }} npm run release:verify-vsix
+
+      - name: Conservar el VSIX comprobado
+        if: matrix.node == 24
+        uses: actions/upload-artifact@v7
         with:
           name: vsix-${{ matrix.os }}-node24
           path: dist/*.vsix
@@ -89,8 +130,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -105,7 +146,7 @@ jobs:
         run: node scripts/gui/validate-schema-repair.mjs
       - name: Conservar evidencias nativas
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gui-native-windows-node24
           path: test/fixtures/gui/*.json
@@ -123,8 +164,8 @@ jobs:
           - ubuntu-latest
           - macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -133,7 +174,7 @@ jobs:
         run: npm run test:cli:install:native -- test/fixtures/cli/install-ci.json
       - name: Conservar evidencia de instalación CLI
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cli-install-${{ matrix.os }}-node24
           path: test/fixtures/cli/install-ci.json
@@ -151,8 +192,8 @@ jobs:
           - ubuntu-latest
           - macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -177,7 +218,7 @@ jobs:
         run: xvfb-run -a npm run test:gui:portable-build:native -- test/fixtures/gui/portable-build-ci.json
       - name: Conservar evidencia del host
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: portable-build-${{ matrix.os }}-node24
           path: test/fixtures/gui/portable-build-ci.json
@@ -195,8 +236,8 @@ jobs:
           - ubuntu-latest
           - macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -205,7 +246,7 @@ jobs:
         run: npm run test:cli:build:native -- test/fixtures/cli/build-ci.json
       - name: Conservar evidencia del ejecutable CLI
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cli-build-${{ matrix.os }}-node24
           path: test/fixtures/cli/build-ci.json

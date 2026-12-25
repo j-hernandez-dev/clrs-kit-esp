@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { before } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -27,8 +27,11 @@ const UPDATE_HINT =
     "Si el cambio es intencional, ejecuta " +
     "`node scripts/complexity/report-variants-catalog.mjs --write-baseline` y revisa el diff.";
 
-// Igual que el catálogo de referencia: evaluar al cargar el módulo.
-const results = await evaluateReferenceCatalog(complexityVariantsCatalog);
+let results;
+
+before(async () => {
+    results = await evaluateReferenceCatalog(complexityVariantsCatalog);
+});
 
 test("cada variante reescribe un algoritmo del catálogo con el mismo orden", () => {
     const identifiers = new Set();

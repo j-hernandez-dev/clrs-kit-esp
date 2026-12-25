@@ -48,7 +48,7 @@ los archivos accesibles, la red, los procesos y los recursos.
 
 [StandardSymbols.js](../../src/semantic/StandardSymbols.js) sigue siendo el
 inventario canónico de globales JavaScript y Node admitidos por el analizador.
-La captura de contratos 2.0.4 fija el inventario completo y el corpus real del
+La [captura de contratos](../architecture/baselines/3.0.0.contracts.json) fija el inventario completo y el corpus real del
 CLI comprueba el uso de `Number`, `process`, `Buffer` y `globalThis`.
 Se conservan estos nombres y el resto del inventario en esta fase. Quitar
 nombres como `process` o `Function` de una lista podría romper programas
@@ -57,7 +57,7 @@ compatibles sin crear un límite de permisos confiable.
 ## Reproducción
 
 ```sh
-npm run test:trust
+node --test test/workspace.capabilities.test.js
 npm run build
 npm run test:extension:trust
 ```

@@ -9,11 +9,6 @@ import {
 } from "node:url";
 
 import {
-    listFiles,
-    PackageManager
-} from "@vscode/vsce";
-
-import {
     parseSource
 } from "../src/language/LanguageFrontend.js";
 import {
@@ -144,19 +139,6 @@ test("registra Copilot Chat para el languageId real y el mismo recurso canónico
                         CLRS_INSTALL_COPILOT_CLI_COMMAND
             ),
         false
-    );
-});
-
-test("incluye la especificación canónica en la frontera real del paquete", async () => {
-    const packagedFiles = await listFiles({
-        cwd: projectRoot,
-        packageManager: PackageManager.None
-    });
-
-    assert.ok(
-        packagedFiles.includes(
-            canonicalRelativePath
-        )
     );
 });
 

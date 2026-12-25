@@ -395,8 +395,8 @@ explica sólo el requisito genérico de Node y nunca supone que existe GUI.
 
 Las pruebas comparan las líneas exactas de CLI y GUI, comprueban que la salida
 CLI no contenga términos gráficos y ejercitan la escritura del adaptador real
-del canal. Esta evidencia forma parte del corpus de publicación y del comando
-`npm run test:cli:export-architecture`.
+del canal. Se ejecutan con
+`node --test "test/cli.*.test.js" test/javascript.export.presentation.test.js`.
 
 ## Implementación del Bloque 7
 
@@ -440,7 +440,7 @@ CLI o una GUI no llama al router de exportación, no declara `exportProfile` y
 no crea `app/`, `package.json`, lock, `node_modules` ni `dist`. La GUI temporal
 conserva por separado su preparación privada y su comando Node especializado.
 
-`npm run test:cli:export-corpus` es deliberadamente determinista. Utiliza un
+`test/cli.export.corpus.test.js` es deliberadamente determinista. Utiliza un
 adaptador de lock controlado, directorios temporales y dobles de ejecución; no
 accede a la red, no ejecuta `npm ci` y no construye binarios con `pkg`. Las
 pruebas de instalación y build reales permanecen separadas para los bloques
@@ -608,7 +608,7 @@ ensayos nativos y la documentación final.
 
 El flujo de publicación ejecuta el corpus integral y las suites generales,
 reconstruye los bundles del Extension Host, CLI y frontend, inspecciona la
-frontera definida por `.vscodeignore` y genera:
+frontera de publicación y genera:
 
 ```text
 dist/clrs-kit-esp-2.0.3.vsix

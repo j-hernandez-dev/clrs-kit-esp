@@ -30,11 +30,6 @@ test("corpus CLI: el contrato versionado cubre estructura, aislamiento y fronter
     for (const scenario of corpus.cases) {
         await fs.access(path.join(projectRoot, ...scenario.source.split("/")));
     }
-
-    const manifest = await readJson("package.json");
-    assert.equal(manifest.scripts["test:cli:export-corpus"], "node --test test/cli.export.corpus.test.js");
-    assert.match(manifest.scripts["test:corpus:integrity"], /test\/cli\.export\.corpus\.test\.js/u);
-    assert.doesNotMatch(manifest.scripts["test:cli:export-corpus"], /npm ci|pkg |validate-|native/iu);
 });
 
 for (const scenario of corpus.cases) {

@@ -1,9 +1,8 @@
 // Ensayo opt-in: instalación npm y ejecución normal de un proyecto CLI trasladado.
 import assert from "node:assert/strict";
-import { cp, lstat, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { CompilationService } from "../../src/compiler/services/CompilationService.js";
 import { CliJavaScriptProjectExporter } from "../../src/compiler/export/CliJavaScriptProjectExporter.js";
@@ -11,7 +10,9 @@ import { validCliJavaScriptProjectLock } from "../../src/compiler/export/CliJava
 import { NpmPackageLockAdapter } from "../../src/compiler/export/NpmPackageLockAdapter.js";
 import { GuiProcessAdapter } from "../../src/infrastructure/gui/GuiProcessAdapter.js";
 import { findNpmCli } from "../../src/infrastructure/gui/NodeRuntimeInspector.js";
+import { evidenceFile } from "../evidence.mjs";
 
+const evidence = evidenceFile(process.argv[2]);
 const origin = await mkdtemp(path.join(os.tmpdir(), "clrs-cli-export-origin-ñ-"));
 const destinationRoot = await mkdtemp(path.join(os.tmpdir(), "clrs-cli-export-relocated-ñ-"));
 const destination = path.join(destinationRoot, "proyecto-cli");
@@ -110,14 +111,7 @@ try {
     await rm(origin, { recursive: true, force: true });
     await rm(destinationRoot, { recursive: true, force: true });
     report.cleaned = true;
-    if (process.argv[2]) {
-        const evidencePath = path.resolve(process.argv[2]);
-        const repository = fileURLToPath(new URL("../../", import.meta.url));
-        if (!evidencePath.startsWith(repository)) {
-            throw new Error("La evidencia debe guardarse dentro del repositorio.");
-        }
-        await writeFile(evidencePath, JSON.stringify(report, null, 2) + "\n");
-    }
+    await evidence.save(report);
     process.stdout.write(JSON.stringify(report, null, 2) + "\n");
 }
 

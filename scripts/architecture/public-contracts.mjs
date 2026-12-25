@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -14,15 +13,14 @@ import {
     DIAGRAM_NODE_EDIT_OPERATIONS
 } from "../../src/diagram/editing/DiagramEditSchema.js";
 import { LanguageDiagnosticsService } from "../../src/language/diagnostics/LanguageDiagnosticsService.js";
+import { KEYWORDS, LITERALS, OPERATORS, PUNCTUATION } from "../../src/lexer/tokens/Index.js";
+import { REQUIREMENT_LABELS } from "../../src/requirements/RequirementLabels.js";
 import { ExecutionTraceStatus } from "../../src/runtime/ExecutionTraceService.js";
-import {
-    CLRS_GUI_STANDARD_SYMBOLS,
-    CLRS_STANDARD_SYMBOLS,
-    JAVASCRIPT_GLOBAL_SYMBOLS
-} from "../../src/semantic/StandardSymbols.js";
+import { JAVASCRIPT_GLOBAL_SYMBOLS } from "../../src/semantic/StandardSymbols.js";
+import { LIBRARY_MODULE_NAMES, libraryModuleOf } from "../../src/standard-library/LibraryNames.js";
+import { CLRS_STANDARD_LIBRARY_CONTRACT_NAMES } from "../../src/standard-library/StandardLibraryContracts.js";
 import { GUI_CONTRACT, NODE_GTK_RUNTIME_DEPENDENCY } from "../../src/standard-library/gui/GuiContract.js";
 import { CASES_PREFIX, TEST_FILE_SUFFIX, TEST_PREFIX } from "../../src/standard-library/testing/TestConventions.js";
-import { TESTING_FUNCTION_DEFINITIONS } from "../../src/standard-library/testing/TestingFunctionCatalog.js";
 import { TestDiagnosticCode, TestStatus } from "../../src/testing/index.js";
 import { TEST_SESSION_LIMITS } from "../../src/testing/TestSessionProcess.js";
 
@@ -36,7 +34,7 @@ export async function collectPublicContracts(root) {
     const gui = createPortableJavaScriptProjectDescriptor(path.join(root, "Programa de ejemplo.clrs"));
 
     return {
-        schemaVersion: 1,
+        schemaVersion: 2,
         extension: {
             id: `${manifest.publisher}.${manifest.name}`,
             version: manifest.version,
@@ -59,9 +57,16 @@ export async function collectPublicContracts(root) {
                 ({ type, languages, initialConfigurations, configurationAttributes }))
         },
         language: {
+            vocabulary: {
+                keywords: KEYWORDS.map(token => token.LABEL),
+                literals: LITERALS.map(token => token.LABEL),
+                operators: [...OPERATORS, ...PUNCTUATION].map(token => token.LABEL)
+            },
             sampleDiagnostics: collectSampleDiagnostics(),
-            standardFunctions: [...CLRS_STANDARD_SYMBOLS].sort(),
-            guiFunctions: [...CLRS_GUI_STANDARD_SYMBOLS].sort(),
+            libraries: Object.fromEntries(LIBRARY_MODULE_NAMES.map(library => [
+                library,
+                CLRS_STANDARD_LIBRARY_CONTRACT_NAMES.filter(name => libraryModuleOf(name) === library).sort()
+            ])),
             recognizedJavaScriptGlobals: [...JAVASCRIPT_GLOBAL_SYMBOLS].sort(),
             guiContractVersion: GUI_CONTRACT.schemaVersion,
             guiDependency: {
@@ -83,10 +88,12 @@ export async function collectPublicContracts(root) {
             suffix: TEST_FILE_SUFFIX,
             testPrefix: TEST_PREFIX,
             casesPrefix: CASES_PREFIX,
-            functions: Object.keys(TESTING_FUNCTION_DEFINITIONS).sort(),
             resultStatuses: Object.values(TestStatus),
             diagnostics: Object.values(TestDiagnosticCode),
             limits: TEST_SESSION_LIMITS
+        },
+        requirements: {
+            labels: Object.fromEntries([...REQUIREMENT_LABELS].map(([name, { role }]) => [name, role]))
         },
         javascriptExport: {
             profiles: Object.values(JavaScriptExportProfiles),
@@ -119,14 +126,6 @@ function exportExample(descriptor, helperFiles) {
         files: [descriptor.entryFile, ...helperFiles, "package.json", "package-lock.json"],
         manifest: descriptor.manifest
     };
-}
-
-function jsonDigest(value) {
-    const canonical = JSON.stringify(value, (_, item) =>
-        item && typeof item === "object" && !Array.isArray(item)
-            ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]))
-            : item);
-    return createHash("sha256").update(canonical).digest("hex");
 }
 
 async function readJson(root, relative) {

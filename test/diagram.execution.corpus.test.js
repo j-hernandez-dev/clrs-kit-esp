@@ -40,28 +40,6 @@ test("el corpus visual A-Q es versionado, completo y parte del cierre de release
         17
     );
 
-    const manifest = json("../package.json");
-    const unitScript = manifest.scripts["test:unit"];
-    const diagramScript =
-        manifest.scripts["test:diagram:corpus"];
-
-    assert.match(
-        unitScript,
-        /test\/diagram\.execution\.corpus\.test\.js/u
-    );
-    assert.match(
-        diagramScript,
-        /test\/diagram\.editing\.corpus\.test\.js/u
-    );
-    assert.match(
-        diagramScript,
-        /test\/diagram\.execution\.corpus\.test\.js/u
-    );
-    assert.match(
-        manifest.scripts["test:all"],
-        /npm run test:unit/u
-    );
-
     for (const area of corpus.compatibilityEvidence) {
         assert.ok(
             area.evidence.length > 0,
@@ -82,13 +60,6 @@ test("el corpus visual A-Q es versionado, completo y parte del cierre de release
                 source.includes(testNeedle),
                 true,
                 `${area.id}:${testNeedle}`
-            );
-            assert.equal(
-                unitScript.includes(
-                    relativePath.split("/").at(-1)
-                ),
-                true,
-                `${area.id}:${relativePath}`
             );
         }
     }

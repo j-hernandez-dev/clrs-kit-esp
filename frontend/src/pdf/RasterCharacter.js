@@ -1,4 +1,3 @@
-/* global document */
 const SIZE = 64;
 const ASCENT = 1.1;
 const DESCENT = 0.4;

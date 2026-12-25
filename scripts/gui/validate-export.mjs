@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mkdtemp, cp, lstat, rm, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
-import { fileURLToPath } from "node:url";
 import { CompilationService } from "../../src/compiler/services/CompilationService.js";
 import { JavaScriptProjectExporter } from "../../src/compiler/export/JavaScriptProjectExporter.js";
 import { NpmPackageLockAdapter } from "../../src/compiler/export/NpmPackageLockAdapter.js";
@@ -11,11 +10,13 @@ import { GuiProcessAdapter } from "../../src/infrastructure/gui/GuiProcessAdapte
 import { findNpmCli } from "../../src/infrastructure/gui/NodeRuntimeInspector.js";
 import { getGuiRuntimeFactorySource } from "../../src/runtime/gui/GuiRuntimeSource.js";
 import { expectedOutput, scenarioNamed, scenarioSource } from "../../test/fixtures/gui/ScenarioRunner.js";
+import { evidenceFile } from "../evidence.mjs";
 import { copyLocalBinding, LOCAL_BINDING_LIMIT, OFFLINE_INSTALL, readLocalBinding } from "./local-binding.mjs";
 import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { JavaScriptGenerator } from "../../src/compiler/JavaScriptGenerator.js";
 
-const { positional: [evidence], folder: localBinding } = readLocalBinding();
+const { positional: [evidencePath], folder: localBinding } = readLocalBinding();
+const evidence = evidenceFile(evidencePath);
 const origin = await mkdtemp(path.join(os.tmpdir(), "clrs-export-origen ñ-"));
 const destination = await mkdtemp(path.join(os.tmpdir(), "clrs-export-autonomo ñ-"));
 const processes = new GuiProcessAdapter();
@@ -145,11 +146,6 @@ try {
     await rm(origin, { recursive: true, force: true });
     await rm(destination, { recursive: true, force: true });
     report.cleaned = true;
-    if (evidence) {
-        const evidencePath = path.resolve(evidence);
-        const repository = fileURLToPath(new URL("../../", import.meta.url));
-        if (!evidencePath.startsWith(repository)) { throw new Error("La evidencia debe guardarse dentro del repositorio."); }
-        await writeFile(evidencePath, JSON.stringify(report, null, 2) + "\n");
-    }
+    await evidence.save(report);
     console.log(JSON.stringify(report, null, 2));
 }

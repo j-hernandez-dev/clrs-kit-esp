@@ -306,11 +306,16 @@ test("el diagrama cuenta los pasos de otros archivos sin ubicarlos", () => {
 
 // Host --------------------------------------------------------------------------------
 
-function memorySources(program = "C:/p/main.clrs") {
-    return new CLRSDebugSources(program, {
+// La raíz del disco de este sistema: `C:/p` en Windows y `/p` en los demás.
+const FOLDER = path.resolve("/p").replaceAll("\\", "/");
+const PROGRAM = `${FOLDER}/main.clrs`;
+const INCLUDED = `${FOLDER}/lib/util.clrs`;
+
+function memorySources() {
+    return new CLRSDebugSources(PROGRAM, {
         resolver: new MemorySourceResolver({
-            "C:/p/main.clrs": "incluir \"./lib/util.clrs\"\nescribir Doble(1)",
-            "C:/p/lib/util.clrs": LIB
+            [PROGRAM]: "incluir \"./lib/util.clrs\"\nescribir Doble(1)",
+            [INCLUDED]: LIB
         }, { caseInsensitive: true })
     });
 }
@@ -318,13 +323,17 @@ function memorySources(program = "C:/p/main.clrs") {
 test("el host conoce los archivos del programa y su índice en el runtime", () => {
     const sources = memorySources();
 
-    assert.deepEqual(sources.lookup("C:/p/main.clrs"), { sourceIndex: null });
-    assert.deepEqual(sources.lookup("c:\\P\\Lib\\UTIL.clrs"), { sourceIndex: 0 });
-    assert.equal(sources.lookup("C:/p/otro.clrs"), null);
+    assert.deepEqual(sources.lookup(PROGRAM), { sourceIndex: null });
+    assert.deepEqual(sources.lookup(INCLUDED), { sourceIndex: 0 });
+    // Sólo Windows acepta otra escritura de la misma ruta.
+    if (process.platform === "win32") {
+        assert.deepEqual(sources.lookup("c:\\P\\Lib\\UTIL.clrs"), { sourceIndex: 0 });
+    }
+    assert.equal(sources.lookup(`${FOLDER}/otro.clrs`), null);
     assert.equal(sources.lookup(""), null);
-    assert.equal(sources.pathOf(0), path.normalize("C:/p/lib/util.clrs"));
-    assert.equal(sources.pathOf(null), "C:/p/main.clrs");
-    assert.equal(sources.pathOf(9), "C:/p/main.clrs");
+    assert.equal(sources.pathOf(0), path.normalize(INCLUDED));
+    assert.equal(sources.pathOf(null), PROGRAM);
+    assert.equal(sources.pathOf(9), PROGRAM);
 });
 
 test("si el programa no se puede leer, se depura como un solo archivo", () => {
@@ -335,9 +344,9 @@ test("si el programa no se puede leer, se depura como un solo archivo", () => {
 });
 
 test("el host usa la misma tabla que el JavaScript generado", () => {
-    const resolver = new MemorySourceResolver({ "C:/p/main.clrs": MAIN, "C:/p/lib/util.clrs": LIB });
-    const runtime = linkProgram({ sourceId: "C:/p/main.clrs", resolver }).runtimeSources;
-    const sources = new CLRSDebugSources("C:/p/main.clrs", { resolver });
+    const resolver = new MemorySourceResolver({ [PROGRAM]: MAIN, [INCLUDED]: LIB });
+    const runtime = linkProgram({ sourceId: PROGRAM, resolver }).runtimeSources;
+    const sources = new CLRSDebugSources(PROGRAM, { resolver });
 
     runtime.ids.forEach((id, index) => {
         if (id !== runtime.rootId) {
@@ -360,7 +369,7 @@ function createAdapter({ sources = memorySources(), control = { setBreakpoints()
         logger: { error() {} }
     });
 
-    adapter.handleMessage({ seq: 1, type: "request", command: "launch", arguments: { program: "C:/p/main.clrs" } });
+    adapter.handleMessage({ seq: 1, type: "request", command: "launch", arguments: { program: PROGRAM } });
 
     return { adapter, messages };
 }
@@ -375,15 +384,15 @@ test("los breakpoints de un archivo incluido llegan al runtime con su archivo", 
 
     adapter.handleMessage({
         seq: 2, type: "request", command: "setBreakpoints",
-        arguments: { source: { path: "C:/p/main.clrs" }, breakpoints: [{ line: 2 }] }
+        arguments: { source: { path: PROGRAM }, breakpoints: [{ line: 2 }] }
     });
     adapter.handleMessage({
         seq: 3, type: "request", command: "setBreakpoints",
-        arguments: { source: { path: "C:/p/lib/util.clrs" }, breakpoints: [{ line: 2 }, { line: 3, condition: "x > 1" }] }
+        arguments: { source: { path: INCLUDED }, breakpoints: [{ line: 2 }, { line: 3, condition: "x > 1" }] }
     });
     adapter.handleMessage({
         seq: 4, type: "request", command: "setBreakpoints",
-        arguments: { source: { path: "C:/p/ajeno.clrs" }, breakpoints: [{ line: 1 }] }
+        arguments: { source: { path: `${FOLDER}/ajeno.clrs` }, breakpoints: [{ line: 1 }] }
     });
 
     assert.deepEqual(response(messages, "setBreakpoints").body.breakpoints.map(item => [item.verified, item.message]), [
@@ -397,7 +406,7 @@ test("los breakpoints de un archivo incluido llegan al runtime con su archivo", 
     // Reemplazar los de un archivo no toca los del otro.
     adapter.handleMessage({
         seq: 5, type: "request", command: "setBreakpoints",
-        arguments: { source: { path: "C:/p/lib/util.clrs" }, breakpoints: [] }
+        arguments: { source: { path: INCLUDED }, breakpoints: [] }
     });
     assert.deepEqual(adapter.breakpoints.map(item => item.line), [2]);
 });
@@ -407,12 +416,12 @@ test("la pila muestra el archivo de cada marco", () => {
         frames: [{ name: "Doble", location: { startLine: 2, startColumn: 5, endLine: 2, endColumn: 20, sourceIndex: 0 }, parameters: [], locals: [] }],
         globalLocation: { startLine: 3, startColumn: 1, endLine: 3, endColumn: 24 },
         globals: []
-    }, "C:/p/main.clrs", null, memorySources());
+    }, PROGRAM, null, memorySources());
     const frames = store.getStackFrames();
 
     assert.deepEqual(frames.map(frame => [frame.name, frame.source.path, frame.source.name, frame.line]), [
-        ["Doble", path.normalize("C:/p/lib/util.clrs"), "util.clrs", 2],
-        ["Programa CLRS", "C:/p/main.clrs", "main.clrs", 3]
+        ["Doble", path.normalize(INCLUDED), "util.clrs", 2],
+        ["Programa CLRS", PROGRAM, "main.clrs", 3]
     ]);
 });
 
@@ -423,6 +432,6 @@ test("la salida de un logpoint nombra el archivo donde ocurrió", () => {
 
     const output = messages.filter(message => message.event === "output").at(-1);
 
-    assert.equal(output.body.source.path, path.normalize("C:/p/lib/util.clrs"));
+    assert.equal(output.body.source.path, path.normalize(INCLUDED));
     assert.equal(output.body.line, 2);
 });

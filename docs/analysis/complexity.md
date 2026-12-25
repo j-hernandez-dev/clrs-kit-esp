@@ -452,7 +452,7 @@ El catálogo de referencia mide cuántos algoritmos analiza correctamente el mó
 | [`AsymptoticOrderOracle.js`](../../test/support/AsymptoticOrderOracle.js) | Contrasta órdenes sin importar el álgebra del motor, muestrear tamaños ni consultar instantáneas. Distingue equivalencia, inclusión propia, incomparabilidad y falta de prueba. |
 | [`complexity-reference-baseline.json`](../../test/fixtures/complexity-reference-baseline.json) | Resultado registrado del analizador para cada entrada y el tablero resumido. |
 
-`npm run test:complexity:reference` (incluido en `test:unit`) comprueba que:
+Las pruebas [`complexity.reference`](../../test/complexity.reference.test.js), [`complexity.empirical`](../../test/complexity.empirical.test.js) y [`asymptotic.oracle`](../../test/asymptotic.oracle.test.js) comprueban que:
 
 1. el orden esperado de cada entrada explica los pasos medidos; así se valida el propio catálogo;
 2. ninguna conclusión contradice el orden esperado ni la ejecución. No se admiten excepciones mediante `knownUnsound`; los contraejemplos del motor son controles negativos separados;
@@ -468,7 +468,7 @@ La [comparación empírica](../../test/support/EmpiricalGrowth.js) exige al meno
 
 ### Generalización: variantes, transferencia y programas aleatorios
 
-`npm run test:complexity:generalization` ejecuta las tres suites, también incluidas en `test:unit`. Los resultados no se suman al catálogo histórico. `npm run report:complexity-validation` reúne los contrastes en un informe de sólo lectura. Con `-- --full` usa 1500 semillas diferenciales y 50 metamórficas por generador; con `--json` entrega el desglose por familia y los identificadores necesarios para reproducir los hallazgos. Véase el [contrato del bloque 23](precision-contract.md#corpus-integral-generalización-y-validación-masiva--bloque-23).
+Tres pruebas comprueban que lo que el analizador acierta en el catálogo se sostiene en código escrito de otra forma: [`complexity.variants`](../../test/complexity.variants.test.js), [`complexity.validation`](../../test/complexity.validation.test.js) y [`complexity.differential`](../../test/complexity.differential.test.js). Los resultados no se suman al catálogo histórico. `npm run report:complexity-validation` reúne los contrastes en un informe de sólo lectura. Con `-- --full` usa 1500 semillas diferenciales y 50 metamórficas por generador; con `--json` entrega el desglose por familia y los identificadores necesarios para reproducir los hallazgos. Véase el [contrato del bloque 23](precision-contract.md#corpus-integral-generalización-y-validación-masiva--bloque-23).
 
 **Transferencia a programas nuevos** ([catálogo](../../test/fixtures/complexity-transfer-catalog.js)). Incluye 24 algoritmos con sus propios argumentos de conteo y órdenes esperados. Se comprueba el coste sobre grafos, tablas, salidas dependientes de datos, llamadas, operaciones aritméticas y árboles recursivos. La [línea base](../../test/fixtures/complexity-transfer-baseline.json) registra 21/24 programas con ambos Θ y 44/48 escenarios ajustados. Las cuatro cotas parciales corresponden a la búsqueda de un par que suma cero, el primer pico interior y la suma de cantidades de divisores.
 

@@ -7,10 +7,8 @@ import { fileURLToPath } from "node:url";
 const projectRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 test("build CLI nativo: el smoke test cubre el binario host y su interfaz de proceso", async () => {
-    const [script, manifest] = await Promise.all([
-        source("scripts/cli/validate-portable-build.mjs"), json("package.json")
-    ]);
-    assert.equal(manifest.scripts["test:cli:build:native"], "node scripts/cli/validate-portable-build.mjs");
+    const script = await source("scripts/cli/validate-portable-build.mjs");
+
     assert.match(script, /process\.platform === "win32" \? "build:win" : "build:unix"/u);
     assert.match(script, /process\.platform === "win32" \? "\.exe" : ""/u);
     assert.match(script, /path\.join\(artifact\.projectDirectory, "dist", `\$\{name\}\$\{extension\}`\)/u);
@@ -25,8 +23,6 @@ test("build CLI nativo: el smoke test cubre el binario host y su interfaz de pro
         "runtime-created-no-bootstrap-packable-or-gtk-files"]) {
         assert.match(script, new RegExp(evidence, "u"));
     }
-    assert.doesNotMatch(manifest.scripts["test:corpus:integrity"],
-        /scripts\/cli\/validate-portable-build\.mjs/u);
 });
 
 test("build CLI nativo: la matriz host es opt-in y no realiza cross-compilation", async () => {

@@ -501,7 +501,6 @@ test("GUI: códigos estables en español y pruebas incluidas sin instalar GTK", 
         assert.equal(error.message.includes("node_modules"), false);
     }
     const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-    assert.ok(packageJson.scripts["test:unit"].includes("test/gui.contract.test.js"));
     assert.equal(packageJson.dependencies?.["node-gtk"], undefined);
     assert.equal(packageJson.devDependencies?.["node-gtk"], undefined);
 });

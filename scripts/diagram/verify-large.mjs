@@ -27,7 +27,6 @@ const interactive = node => node.location?.startLine != null || isEditableDiagra
 const TAB_ORDER = scopes.flatMap(scope => [
     ...scope.edges.filter(isEditableDiagramEntity), ...scope.nodes.filter(interactive)
 ].map(entity => entity.identity.editable ? entity.identity.id : entity.label));
-const byLine = line => nodes.find(node => node.location?.startLine === line && node.identity.editable && !node.synthetic);
 
 async function exercise(panel, shard) {
     const { driver, state, until, session, trace, coverage, host } = panel;

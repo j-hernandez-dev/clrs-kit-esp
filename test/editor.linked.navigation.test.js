@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
 
 import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
 import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
@@ -371,14 +372,15 @@ test("la ruta de incluir enlaza el archivo incluido, sin las comillas", () => {
 });
 
 test("el autocompletado de rutas ofrece carpetas y archivos .clrs", async () => {
+    // La carpeta «p» en la raíz del disco de este sistema.
+    const folder = path.resolve("/p");
     const vscode = createFakeVSCode({
-        "C:/p": [["lib.clrs", 1], ["main.clrs", 1], ["notas.txt", 1], ["comun", 2], ["Lista.CLRS", 1]],
-        "C:/p/comun": [["mat.clrs", 1]],
-        "C:": [["raiz.clrs", 1]]
+        [folder.replaceAll("\\", "/")]: [["lib.clrs", 1], ["main.clrs", 1], ["notas.txt", 1], ["comun", 2], ["Lista.CLRS", 1]],
+        [path.join(folder, "comun").replaceAll("\\", "/")]: [["mat.clrs", 1]]
     });
     const provider = new CLRSIncludePathProvider({ vscodeApi: vscode, documentAnalysisService: editorService(), languageId: "clrs-es" });
     const complete = async text => {
-        const document = vscodeDocument("C:\\p\\main.clrs", text);
+        const document = vscodeDocument(path.join(folder, "main.clrs"), text);
 
         return (await provider.provideCompletionItems(document, { line: 0, character: text.length }))
             .map(item => [item.label, item.kind, item.range.start.character]);

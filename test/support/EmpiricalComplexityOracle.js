@@ -9,6 +9,7 @@
  * Vive en `test/` a propósito: el núcleo de complejidad no puede depender del
  * compilador ni del runtime (`scripts/architecture/module-policy.mjs`).
  */
+import { isMainThread, Worker } from "node:worker_threads";
 import { NodeTypes } from "../../src/ast/core/NodeTypes.js";
 import { DEFAULT_GENERATION_CONTEXT } from "../../src/compiler/GenerationContext.js";
 import { JavaScriptGenerator } from "../../src/compiler/JavaScriptGenerator.js";
@@ -28,6 +29,8 @@ export const DEFAULT_STEP_BUDGET = 3_000_000;
 
 const STEP_HOOK = "__clrsOracleStep";
 const AsyncFunction = (async () => {}).constructor;
+
+let compiledPrograms = 0;
 
 class DepthBudgetExceeded extends Error {}
 
@@ -97,6 +100,7 @@ export async function compileMeasuredFunction(source, functionName, { maxDepth }
 
     return Object.freeze({
         functionName,
+        program: Object.freeze({ id: ++compiledPrograms, source: text, functionName, maxDepth }),
         async invoke(args, { budget = DEFAULT_STEP_BUDGET, onWrite } = {}) {
             if (!Number.isSafeInteger(budget) || budget <= 0) {
                 throw new RangeError("El presupuesto de pasos debe ser un entero positivo.");
@@ -157,14 +161,68 @@ export async function compileMeasuredFunction(source, functionName, { maxDepth }
 /**
  * Ejecuta la función para cada tamaño con entradas recién generadas.
  *
- * @param {{ invoke: Function }} compiled
+ * `node:test` sigue cada promesa de una prueba para saber a cuál pertenece, y
+ * el programa compilado espera una en casi cada paso: contarlos ahí multiplica
+ * por varias veces su tiempo. Por eso se cuentan en un hilo aparte.
+ *
+ * @param {{ invoke: Function, program: object }} compiled
  * @param {{ sizes: number[], input: (size: number) => unknown[], budget?: number }} options
  */
 export async function measureSteps(compiled, { sizes, input, budget }) {
+    const runs = sizes.map(size => ({ size, args: input(size) }));
+
+    return isMainThread
+        ? measurementThread.measure({ program: compiled.program, runs, budget })
+        : countSteps(compiled, runs, budget);
+}
+
+/** Un solo hilo por proceso; no lo mantiene vivo cuando ya no hay nada que medir. */
+const measurementThread = {
+    worker: null,
+    requests: 0,
+    pending: new Map(),
+
+    measure(request) {
+        const worker = this.worker ??= this.start();
+        const id = ++this.requests;
+
+        return new Promise((resolve, reject) => {
+            this.pending.set(id, { resolve, reject });
+            worker.ref();
+            worker.postMessage({ id, ...request });
+        });
+    },
+
+    start() {
+        const worker = new Worker(new URL("./MeasurementThread.js", import.meta.url), { execArgv: [] });
+
+        worker.on("message", ({ id, measurements, error }) => {
+            const { resolve, reject } = this.pending.get(id);
+
+            this.pending.delete(id);
+            if (this.pending.size === 0) {
+                worker.unref();
+            }
+            if (measurements) {
+                resolve(measurements);
+            } else {
+                reject(error);
+            }
+        });
+        worker.on("error", error => {
+            this.pending.forEach(({ reject }) => reject(error));
+            this.pending.clear();
+            this.worker = null;
+        });
+        return worker;
+    }
+};
+
+export async function countSteps(compiled, runs, budget) {
     const measurements = [];
 
-    for (const size of sizes) {
-        const result = await compiled.invoke(input(size), { budget });
+    for (const { size, args } of runs) {
+        const result = await compiled.invoke(args, { budget });
 
         measurements.push(Object.freeze({
             size,

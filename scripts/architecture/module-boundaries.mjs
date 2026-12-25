@@ -163,7 +163,7 @@ export function checkModuleBoundaries(graph, { rootPackages, frontendPackages })
                 }
                 if (browser) {
                     report("browser-platform", "El navegador no puede importar módulos nativos de Node.js.", true);
-                } else if (fromCore && !allowsNode(file, owner, ref.specifier)) {
+                } else if (fromCore && !allowsNode(file, owner)) {
                     report("core-platform", "El código dependiente de Node.js pertenece a un área del host.");
                 }
             } else {
@@ -197,7 +197,7 @@ function areaOf(file) {
     return inside(file, "src") ? file.split("/")[1] : null;
 }
 
-function allowsNode(file, owner, specifier) {
+function allowsNode(file, owner) {
     return ["compiler", "copilot", "infrastructure", "performance", "testing"].includes(owner) ||
         inside(file, "src/application/adapters") || inside(file, "src/application/composition") ||
         inside(file, GUI_RUNTIME);

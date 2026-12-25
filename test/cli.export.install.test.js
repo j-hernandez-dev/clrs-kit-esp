@@ -7,10 +7,8 @@ import { fileURLToPath } from "node:url";
 const projectRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 test("instalación CLI nativa: el ensayo opt-in traslada, instala y ejecuta el entry normal", async () => {
-    const [script, manifest] = await Promise.all([
-        source("scripts/cli/validate-export.mjs"), json("package.json")
-    ]);
-    assert.equal(manifest.scripts["test:cli:install:native"], "node scripts/cli/validate-export.mjs");
+    const script = await source("scripts/cli/validate-export.mjs");
+
     assert.match(script, /new CliJavaScriptProjectExporter\(\{ lockGenerator \}\)/u);
     assert.match(script, /await cp\(artifact\.projectDirectory, destination, \{ recursive: true \}\)/u);
     assert.match(script, /await rm\(origin, \{ recursive: true, force: true \}\)/u);
@@ -25,7 +23,6 @@ test("instalación CLI nativa: el ensayo opt-in traslada, instala y ejecuta el e
         "direct-node-entry-independent-of-cwd"]) {
         assert.match(script, new RegExp(evidence, "u"));
     }
-    assert.doesNotMatch(manifest.scripts["test:corpus:integrity"], /scripts\/cli\/validate-export\.mjs/u);
 });
 
 test("instalación CLI nativa: el workflow la mantiene opt-in y separada del build", async () => {

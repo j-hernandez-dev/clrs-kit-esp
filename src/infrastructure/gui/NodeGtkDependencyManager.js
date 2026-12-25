@@ -110,8 +110,8 @@ export class NodeGtkDependencyManager {
             checkGuiCancellation(signal);
             this.transition("READY");
             return ready;
-        } catch (error) {
-            if (signal.aborted) { error = new GuiDependencyError("CLRS_GUI_DEP_CANCELLED"); }
+        } catch (cause) {
+            const error = signal.aborted ? new GuiDependencyError("CLRS_GUI_DEP_CANCELLED") : cause;
             const states = { CLRS_GUI_DEP_NODE_UNSUPPORTED: "INCOMPATIBLE_NODE", CLRS_GUI_DEP_GTK_NOT_FOUND: "MISSING_NATIVE_GTK",
                 CLRS_GUI_DEP_GTK_TOO_OLD: "INCOMPATIBLE_GTK", CLRS_GUI_DEP_CANCELLED: "CANCELLED" };
             this.transition(states[error.code] ?? "FAILED");

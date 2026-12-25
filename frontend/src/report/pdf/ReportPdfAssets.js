@@ -1,4 +1,3 @@
-/* global document */
 import { loadKaTeX } from "../../math/useKaTeXHtml.js";
 import { loadOnce } from "../../pdf/LoadOnce.js";
 import { loadFonts, loadPdfAssets } from "../../pdf/PdfAssets.js";

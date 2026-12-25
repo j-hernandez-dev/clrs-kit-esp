@@ -1,4 +1,3 @@
-/* global document */
 import "../../../frontend/src/controls.css";
 import { checkNativeSvg } from "./native-svg-probe.js";
 import "../../../frontend/src/style.css";

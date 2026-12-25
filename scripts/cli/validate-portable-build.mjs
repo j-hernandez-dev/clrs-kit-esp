@@ -5,15 +5,15 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { CompilationService } from "../../src/compiler/services/CompilationService.js";
 import { CliJavaScriptProjectExporter } from "../../src/compiler/export/CliJavaScriptProjectExporter.js";
 import { NpmPackageLockAdapter } from "../../src/compiler/export/NpmPackageLockAdapter.js";
 import { GuiProcessAdapter } from "../../src/infrastructure/gui/GuiProcessAdapter.js";
 import { findNpmCli } from "../../src/infrastructure/gui/NodeRuntimeInspector.js";
+import { evidenceFile } from "../evidence.mjs";
 
-const repository = fileURLToPath(new URL("../../", import.meta.url));
+const evidence = evidenceFile(process.argv[2]);
 const origin = await fs.mkdtemp(path.join(os.tmpdir(), "clrs cli build origin ñ-"));
 const isolated = await fs.mkdtemp(path.join(os.tmpdir(), "clrs cli executable ñ-"));
 const processes = new GuiProcessAdapter();
@@ -116,15 +116,7 @@ try {
     await fs.rm(origin, { recursive: true, force: true });
     await fs.rm(isolated, { recursive: true, force: true });
     report.cleaned = true;
-    if (process.argv[2]) {
-        const evidencePath = path.resolve(process.argv[2]);
-        const relative = path.relative(repository, evidencePath);
-        if (relative === "" || relative === ".." || relative.startsWith(`..${path.sep}`)
-            || path.isAbsolute(relative)) {
-            throw new Error("La evidencia debe guardarse dentro del repositorio.");
-        }
-        await fs.writeFile(evidencePath, JSON.stringify(report, null, 2) + "\n");
-    }
+    await evidence.save(report);
     process.stdout.write(JSON.stringify(report, null, 2) + "\n");
 }
 

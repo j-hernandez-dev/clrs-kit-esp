@@ -62,10 +62,9 @@ clrs-kit-esp-gpt/
 │   ├── testing/
 │   └── standard-library/
 ├── test/                   # Pruebas unitarias, corpus y Extension Host
-├── scripts/                # Empaquetado reproducible
-├── package.json            # Manifiesto de la extensión y scripts raíz
+├── scripts/                # Empaquetado, ensayos opcionales, informes y mediciones
+├── package.json            # Manifiesto de la extensión, comandos y archivos del VSIX
 ├── .vscode-test.mjs        # Configuración de pruebas reales en VS Code
-├── .vscodeignore           # Frontera de publicación del VSIX
 ├── README.md               # Manual para usuarios
 └── docs/                   # Documentación técnica modular
 ```
