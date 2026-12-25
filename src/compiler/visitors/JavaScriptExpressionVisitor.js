@@ -11,8 +11,37 @@ import {
 
 const OPERATOR_MAP = Object.freeze({
     "==": "===",
+    "!=": "!==",
     "^": "**"
 });
+
+/** Expresiones que JavaScript lee como una sola pieza junto a cualquier operador. */
+const SINGLE_PIECES = new Set([
+    NodeTypes.IDENTIFIER,
+    NodeTypes.ACCESS,
+    NodeTypes.GROUP_EXPRESSION,
+    NodeTypes.ARRAY_EXPRESSION,
+    NodeTypes.NUMBER_LITERAL,
+    NodeTypes.SCIENTIFIC_LITERAL,
+    NodeTypes.STRING_LITERAL,
+    NodeTypes.BOOLEAN_LITERAL,
+    NodeTypes.NULL_LITERAL
+]);
+
+/**
+ * Una posición de un arreglo sin valor, o una función que no retorna nada, da
+ * `undefined` en JavaScript. En CLRS no hay otro valor vacío que `NULO`.
+ */
+function comparesWithNull({ operator, left, right }) {
+    return (operator === "==" || operator === "!=") &&
+        (isNullLiteral(left) || isNullLiteral(right));
+}
+
+function isNullLiteral(node) {
+    return node.type === NodeTypes.GROUP_EXPRESSION
+        ? isNullLiteral(node.expression)
+        : node.type === NodeTypes.NULL_LITERAL;
+}
 
 function escapeStringLiteral(value) {
     const source = String(value);
@@ -145,10 +174,26 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
                 ? "!"
                 : expression.operator;
 
-        return (
-            operator +
-            this.visit(expression.operand)
+        // Una llamada se emite con `await`, que admite un signo delante.
+        return operator + (
+            expression.operand.type === NodeTypes.FUNCTION_CALL
+                ? this.visit(expression.operand)
+                : this.emitPiece(expression.operand)
         );
+    }
+
+    /**
+     * Pone entre paréntesis lo que JavaScript leería de otra forma. En CLRS,
+     * `no a == b` niega la comparación, `-a ^ 2` cambia el signo de la potencia
+     * y `- -a` son dos signos; en JavaScript, `!a === b` niega `a`, `-a ** 2` y
+     * `await f() ** 2` no son válidos, y `--a` le resta 1 a la variable.
+     */
+    emitPiece(expression) {
+        const emitted = this.visit(expression);
+
+        return SINGLE_PIECES.has(expression.type)
+            ? emitted
+            : `(${emitted})`;
     }
 
     emitGroup(expression) {
@@ -161,10 +206,16 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
 
     emitBinary(expression) {
         const operator =
-            this.getOperator(expression.operator);
+            comparesWithNull(expression)
+                ? expression.operator
+                : this.getOperator(expression.operator);
+        const left =
+            expression.operator === "^"
+                ? this.emitPiece(expression.left)
+                : this.visit(expression.left);
 
         return (
-            this.visit(expression.left) +
+            left +
             " " +
             operator +
             " " +

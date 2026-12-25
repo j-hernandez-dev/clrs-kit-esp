@@ -37,11 +37,14 @@ export function walkGuiAst(value, visit, owner = null, parent = null) {
  */
 export function detectGuiUsage(ast, semanticModel) {
     const calls = [];
-    walkGuiAst(ast, node => {
-        const definition = resolvedGuiDefinition(node, semanticModel);
-        if (definition) { calls.push(Object.freeze({ node, definition })); }
-    });
     const requiresGui = semanticModel.librariesFrom().has(LibraryModule.GUI);
+    // Sin la biblioteca, ningún nombre del programa puede ser una de sus funciones.
+    if (requiresGui) {
+        walkGuiAst(ast, node => {
+            const definition = resolvedGuiDefinition(node, semanticModel);
+            if (definition) { calls.push(Object.freeze({ node, definition })); }
+        });
+    }
     return Object.freeze({ requiresGui,
         capabilities: Object.freeze(requiresGui ? [GUI_CONTRACT.capability] : []),
         // Dónde se incluye la biblioteca en el archivo analizado.

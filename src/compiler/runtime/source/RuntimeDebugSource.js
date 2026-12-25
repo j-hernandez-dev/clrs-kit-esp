@@ -323,6 +323,9 @@ function evaluateRuntimeDebugExpression_${programKey}(
                     expression.right,
                     bindings
                 );
+            const withNull =
+                isRuntimeNullLiteral_${programKey}(expression.left) ||
+                isRuntimeNullLiteral_${programKey}(expression.right);
 
             switch (expression.operator) {
                 case "+": return left + right;
@@ -331,8 +334,9 @@ function evaluateRuntimeDebugExpression_${programKey}(
                 case "/": return left / right;
                 case "%": return left % right;
                 case "^": return left ** right;
-                case "==": return left === right;
-                case "!=": return left != right;
+                // Como en el programa, comparar con NULO incluye lo que no tiene valor.
+                case "==": return withNull ? left == right : left === right;
+                case "!=": return withNull ? left != right : left !== right;
                 case "<": return left < right;
                 case "<=": return left <= right;
                 case ">": return left > right;
@@ -361,6 +365,12 @@ function evaluateRuntimeDebugExpression_${programKey}(
                 "La expresión contiene una construcción no admitida."
             );
     }
+}
+
+function isRuntimeNullLiteral_${programKey}(expression) {
+    return expression.type === "GroupExpression"
+        ? isRuntimeNullLiteral_${programKey}(expression.expression)
+        : expression.type === "NullLiteral";
 }
 
 function callRuntimeDebugFunction_${programKey}(name, args) {

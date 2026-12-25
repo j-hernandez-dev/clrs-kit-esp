@@ -145,6 +145,16 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - The menu to insert a figure in the flow diagram has new icons. Each one has the shape that the figure has in the diagram.
 - When you insert a figure in the flow diagram, a single sentence says where it will go, such as **Se insertará al inicio de Principal, antes de «x = 1»**.
 - The fields to insert a figure or create a function in the flow diagram start empty, with an example as a hint. Every form of the diagram warns about a field only after you leave it, not while you type.
+- **Breaking change (3.0.0):** each statement takes its own line. Two statements on one line (`a = 1 b = 2`) and an expression that continues on the next line (`x = 5` followed by `- 3`) are now errors. An expression may still span several lines inside parentheses or brackets.
+- **Breaking change (3.0.0):** a string ends on the line where it starts. Use `\n` for a line break. An unclosed string is now reported where it opens, instead of at a quote of a later line.
+- Fixed `no` before a comparison: `no a == b` and `no a > 10` negated only `a`, so `si` and `mientras` could take the wrong branch.
+- Fixed two consecutive signs: `- -x` subtracted 1 from the variable `x`. `-x ^ 2` and a call raised to a power, such as `F(x) ^ 2`, stopped the program with an internal error. An exponent may now have a sign: `2 ^ -1`.
+- Fixed `!=`, which ignored types while `==` did not: `"1" == 1` and `"1" != 1` were both false. They are now always opposites, also in breakpoint conditions. An array position without a value equals `NULO`.
+- Names that start with `VERDAD` or `FALSO`, such as `VERDADERO`, are now valid.
+- Clearer errors for common mistakes: a reserved word used as a name (`y = 2`), `=` instead of `==`, chained comparisons (`0 < x < 10`), accented letters in names, symbols from other languages (`&&`, `≤`) and invisible characters. Errors appear in the order of the file, and an incomplete line is marked on that line instead of the next one.
+- The location of a statement now covers exactly its text. It used to end at the last operator or comma, and a `si`, a loop or a function reached into the following statement.
+- `escribir` shows arrays correctly with Node.js 26, which printed them as `Proxy([ 1, 2 ])`.
+- The README explains that assigning an array to another variable does not copy it, and shows the order of operations.
 - The VSIX now contains only the files listed in `package.json`, so a stray file in the project folder can no longer end up in the package. It also drops `.gitignore` and an unused image, and shrinks from 3.7 to 3.15 MB.
 
 ## [2.2.0] - 2026-12-19

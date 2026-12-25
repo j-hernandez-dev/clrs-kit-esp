@@ -246,6 +246,13 @@ test("calcula el parámetro activo en llamadas anidadas", () => {
     );
 });
 
+test("unas comillas sin cerrar no ocultan las llamadas de las líneas siguientes", () => {
+    const source = "escribir \"hola\nF(1, ";
+
+    assert.equal(findCallContext(source, { line: 2, column: 6 })?.name, "F");
+    assert.deepEqual(findFunctionCalls("x = \"abc\nF(1, 2)").map(call => call.name), ["F"]);
+});
+
 test("proyecta nombres de parámetros en llamadas locales y estándar", () => {
     const sourceCode = [
         "SUMA(varA, varB)",

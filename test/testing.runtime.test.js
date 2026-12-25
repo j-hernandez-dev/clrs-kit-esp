@@ -359,12 +359,13 @@ test("omitir termina el programa sin error, y fallar lo dice en el encabezado", 
 
 test("comparar o mostrar un arreglo de CLRS no lo modifica", async () => {
     const { stdout, stderr } = await run(
-        `${TST}A[2] = 5\nB[2] = 5\nAfirmarIgual(A, B)\nAfirmarContiene(5, A)\nescribir A\nf = AfirmarIgual\nf([1], A)`);
+        `${TST}A[2] = 5\nB[2] = 5\nAfirmarIgual(A, B)\nAfirmarContiene(5, A)\nescribir A\nM[1][0] = 7\nescribir M\nf = AfirmarIgual\nf([1], A)`);
 
-    assert.equal(stdout, "[ <2 empty items>, 5 ]");
+    // Node 26 escribiría «Proxy([…])».
+    assert.equal(stdout, "[ <2 empty items>, 5 ]\n[ <1 empty item>, [ 7 ] ]");
     assert.match(stderr, /Se obtuvo {4}\[indefinido, indefinido, 5\]/u);
     // Desde una variable no se conoce la llamada: vale la última línea.
-    assert.match(stderr, /Línea 8, columna 1$/u);
+    assert.match(stderr, /Línea 10, columna 1$/u);
 });
 
 test("en un programa gráfico, una respuesta inmediata puede afirmar", async () => {

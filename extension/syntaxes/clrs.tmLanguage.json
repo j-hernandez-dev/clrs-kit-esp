@@ -79,7 +79,7 @@
               "name": "punctuation.definition.string.begin.clrs"
             }
           },
-          "end": "\"",
+          "end": "\"|$",
           "endCaptures": {
             "0": {
               "name": "punctuation.definition.string.end.clrs"

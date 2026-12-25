@@ -32,8 +32,14 @@ import {
     formatTerminalError
 } from "../src/errors/ErrorFormatter.js";
 import {
+    LanguageDiagnosticsService
+} from "../src/language/diagnostics/LanguageDiagnosticsService.js";
+import {
     tryParseSource
 } from "../src/language/LanguageFrontend.js";
+import {
+    complexityReferenceCatalog
+} from "./fixtures/complexity-reference-catalog.js";
 
 const projectRoot = path.resolve(
     fileURLToPath(
@@ -43,14 +49,20 @@ const projectRoot = path.resolve(
 
 /** Mensaje y posición («línea:columna») del error de sintaxis. */
 function syntaxError(...lines) {
+    return firstError("CLRS_PARSER_ERROR", lines);
+}
+
+function lexicalError(...lines) {
+    return firstError("CLRS_LEXICAL_ERROR", lines);
+}
+
+function firstError(code, lines) {
     const [error] = tryParseSource(lines.join("\n")).errors;
+    const [{ message, location }] = error.diagnostics;
 
-    assert.equal(error.code, "CLRS_PARSER_ERROR");
+    assert.equal(error.code, code);
 
-    return [
-        error.message,
-        `${error.location.startLine}:${error.location.startColumn}`
-    ];
+    return [message, `${location.startLine}:${location.startColumn}`];
 }
 
 test("un paréntesis o corchete sin cerrar se nombra y señala su apertura", () => {
@@ -84,7 +96,7 @@ test("lo que se esperaba se resume y se señala el símbolo que falla", () => {
         "Después de «x» se esperaba «(», «[» o «=», pero se encontró «5».", "1:3"
     ]);
     assert.deepEqual(syntaxError("x ="), [
-        "Después de «=» se esperaba una expresión, pero se encontró el final del archivo.", "1:3"
+        "Después de «=» se esperaba una expresión, pero se encontró el final de la línea.", "1:3"
     ]);
     assert.deepEqual(syntaxError("leer 5"), [
         "Se esperaba un identificador, pero se encontró «5».", "1:6"
@@ -102,9 +114,86 @@ test("la sangría se explica sin nombres internos del compilador", () => {
     ]);
     assert.deepEqual(syntaxError("F()", "    x = 1", "        z = 2"), [deeper, "3:9"]);
     assert.deepEqual(syntaxError("F(x, 1)", "    retornar x"), [deeper, "2:5"]);
-    assert.deepEqual(syntaxError("si x = 3", "    escribir 1"), [
-        "Se encontró contenido adicional no esperado: «=».", "1:6"
+});
+
+test("cada instrucción va en su línea, y una expresión sólo sigue en otra entre paréntesis", () => {
+    const continues = symbol => `Una línea no puede empezar con «${symbol}». ` +
+        "Si continúa la expresión anterior, enciérrala toda entre paréntesis.";
+    const second = symbol => `Cada instrucción va en su propia línea, y «${symbol}» empieza otra.`;
+
+    assert.deepEqual(syntaxError("a = 1 b = 2"), [second("b"), "1:7"]);
+    assert.deepEqual(syntaxError("escribir 1 escribir 2"), [second("escribir"), "1:12"]);
+    assert.deepEqual(syntaxError("si x > 1 escribir x"), [second("escribir"), "1:10"]);
+    assert.deepEqual(syntaxError("x = 5", "- 3"), [continues("-"), "2:1"]);
+    assert.deepEqual(syntaxError("escribir 1", ", 2"), [continues(","), "2:1"]);
+    // Se señala lo último que se escribió, no la línea siguiente.
+    assert.deepEqual(syntaxError("F()", "    retornar", "F()"), [
+        "Después de «retornar» se esperaba una expresión, pero se encontró el final de la línea.", "2:5"
     ]);
+    assert.deepEqual(syntaxError("mientras", "    escribir 1"), [
+        "Después de «mientras» se esperaba una expresión, pero se encontró el final de la línea.", "1:1"
+    ]);
+
+    for (const lines of [
+        ["x = (1 +", "  2)"], ["x = [1,", "2,", "      3]"], ["F(a,", " b)", "    retornar a", "x = F(1,", "2)"],
+        ["x = 1 // nota", "", "/* otra */", "x = 2"]
+    ]) {
+        assert.equal(tryParseSource(lines.join("\n")).ok, true, lines.join("\n"));
+    }
+});
+
+test("una palabra reservada usada como nombre se dice con claridad", () => {
+    const reserved = name => `«${name}» es una palabra reservada de CLRS y no puede usarse como nombre.`;
+
+    assert.deepEqual(syntaxError("x = 1", "y = 2"), [reserved("y"), "2:1"]);
+    assert.deepEqual(syntaxError("Punto(x, y)", "    retornar x"), [reserved("y"), "1:10"]);
+    assert.deepEqual(syntaxError("para o = 1 hasta 3", "    escribir 1"), [reserved("o"), "1:6"]);
+    assert.deepEqual(syntaxError("escribir y"), [reserved("y"), "1:10"]);
+    assert.deepEqual(syntaxError("leer = 1"), [reserved("leer"), "1:1"]);
+    assert.deepEqual(syntaxError("si = 1"), [reserved("si"), "1:1"]);
+    assert.deepEqual(syntaxError("paso[0] = 1"), [reserved("paso"), "1:1"]);
+    assert.deepEqual(syntaxError("VERDAD = 1"), [reserved("VERDAD"), "1:1"]);
+});
+
+test("los errores que vienen de otro lenguaje o de las matemáticas dicen cómo se escribe en CLRS", () => {
+    const compare = "«=» asigna un valor a una variable. Para comparar se usa «==».";
+    const chained = "Las comparaciones no se encadenan. Únelas con «y», por ejemplo: a < b y b < c.";
+
+    assert.deepEqual(syntaxError("si x = 3", "    escribir 1"), [compare, "1:6"]);
+    assert.deepEqual(syntaxError("mientras (x = 3)", "    escribir 1"), [compare, "1:13"]);
+    assert.deepEqual(syntaxError("a = b = 3"), ["Se encontró contenido adicional no esperado: «=».", "1:7"]);
+    assert.deepEqual(syntaxError("si 0 < x < 9", "    escribir 1"), [chained, "1:10"]);
+    assert.deepEqual(syntaxError("x = (1 == 2 == 3)"), [chained, "1:13"]);
+    assert.deepEqual(syntaxError("x = 1 + no VERDAD"), [
+        "«no» se aplica a toda la comparación. Para usarlo dentro de otra operación, enciérralo entre paréntesis.", "1:9"
+    ]);
+    assert.equal(tryParseSource("x = [1 < 2, 3 < 4]").ok, true);
+});
+
+test("el léxico explica los nombres, las cadenas y lo que no se ve", () => {
+    const names = " Los nombres sólo llevan letras sin acento ni «ñ», números y «_».";
+    const quotes = " Las cadenas van entre comillas dobles: \"texto\".";
+    const unclosed = "Falta cerrar la cadena con comillas dobles en la misma línea.";
+
+    assert.deepEqual(lexicalError("año = 1"), ["Carácter no reconocido: «ñ»." + names, "1:2"]);
+    assert.deepEqual(lexicalError("x = 'a'")[0], "Carácter no reconocido: «'»." + quotes);
+    assert.deepEqual(lexicalError("x = 1 ≤ 2"), ["Carácter no reconocido: «≤». En CLRS se escribe «<=».", "1:7"]);
+    assert.deepEqual(lexicalError("x = a && b"), ["Secuencia no reconocida: «&&». En CLRS se escribe «y».", "1:7"]);
+    assert.deepEqual(lexicalError("x = 1\u00a0+ 2"), [
+        "Hay un carácter invisible que CLRS no reconoce (U+00A0). Bórralo o cámbialo por un espacio normal.", "1:6"
+    ]);
+    // La cadena termina en su línea: el error no se corre a las comillas de otra.
+    assert.deepEqual(lexicalError("x = \"hola", "z = \"a\""), [unclosed, "1:5"]);
+    assert.deepEqual(lexicalError("x = \"C:\\dir\\\""), [
+        unclosed + " «\\\"» pone unas comillas dentro del texto; no cierra la cadena.", "1:5"
+    ]);
+});
+
+test("un anidamiento imposible se informa como error del programa", () => {
+    const [error] = tryParseSource(`x = ${"(".repeat(3000)}1${")".repeat(3000)}`).errors;
+
+    assert.equal(error.code, "CLRS_PARSER_ERROR");
+    assert.match(error.message, /demasiados niveles/u);
 });
 
 test("ningún programa roto produce un mensaje largo, en inglés o con nombres internos", () => {
@@ -130,6 +219,52 @@ test("ningún programa roto produce un mensaje largo, en inglés o con nombres i
         }
     }
 });
+
+test("los programas dañados al azar dan errores ordenados, en español y dentro del texto", () => {
+    const service = new LanguageDiagnosticsService();
+    const random = createRandom(7);
+    const pick = items => items[Math.floor(random() * items.length)];
+    const pieces = [..."()[],=+-*/%^<>!\"\\ \n:.1ay_ñ", "    ", "si ", "sino", "para ", "retornar ", "NULO", "//", "/*", "*/", "incluir ", "\n    ", " y "];
+    let wrong = 0;
+
+    for (let round = 0; round < 900; round += 1) {
+        let source = pick(complexityReferenceCatalog).source;
+
+        for (let change = 0; change <= random() * 3; change += 1) {
+            const start = Math.floor(random() * source.length);
+            const end = random() < 0.5 ? start : start + Math.floor(random() * 12);
+
+            source = source.slice(0, start) + (random() < 0.7 ? pick(pieces) : "") + source.slice(end);
+        }
+
+        const lines = source.split("\n");
+        const { diagnostics } = service.analyze(source);
+        const places = diagnostics.map(({ location }) => location.startLine * 1000 + location.startColumn);
+
+        wrong += diagnostics.length > 0 ? 1 : 0;
+        assert.deepEqual(places, [...places].sort((left, right) => left - right), source);
+
+        for (const { message, location } of diagnostics) {
+            const { startLine, startColumn, endLine, endColumn } = location;
+
+            assert.ok(startLine >= 1 && startLine <= endLine && endLine <= lines.length, source);
+            assert.ok(startColumn >= 1 && endColumn <= lines[endLine - 1].length, source);
+            assert.ok(startLine < endLine || startColumn <= endColumn, source);
+            assert.doesNotMatch(message.replace(/«[^»]*»/gu, ""), /undefined|\bnull\b|EOL|DENT|Expecting|expected/u);
+        }
+    }
+
+    assert.ok(wrong > 600, String(wrong));
+});
+
+function createRandom(seed) {
+    let state = seed;
+
+    return () => {
+        state = Math.imul(state ^ (state >>> 15), 2246822519) + 0x6D2B79F5 | 0;
+        return ((state ^ (state >>> 14)) >>> 0) / 4294967296;
+    };
+}
 
 test("una cadena larga se recorta en el mensaje", () => {
     const [message] = syntaxError(`x = 1 "${"a".repeat(500)}"`);

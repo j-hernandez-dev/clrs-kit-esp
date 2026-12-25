@@ -91,10 +91,9 @@ export function createCoverageFilter({ rootAST, sources = null }) {
         !tests.some(node => startsInside(location, node.location));
 }
 
-/** Una función termina donde empieza la siguiente, que ya no es suya. */
 function startsInside({ startLine: line, startColumn: column }, { startLine, startColumn, endLine, endColumn }) {
     return (line > startLine || (line === startLine && column >= startColumn)) &&
-        (line < endLine || (line === endLine && column < endColumn));
+        (line < endLine || (line === endLine && column <= endColumn));
 }
 
 /**

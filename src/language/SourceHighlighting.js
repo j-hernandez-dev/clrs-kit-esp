@@ -32,7 +32,7 @@ export function highlightFunctionSource(sourceCode, location) {
         token.image.trim() !== "" &&
         token.startLine >= startLine &&
         (token.startLine < endLine ||
-            (token.startLine === endLine && token.startColumn < endColumn))
+            (token.startLine === endLine && token.startColumn <= endColumn))
     );
 
     if (tokens.length === 0) {

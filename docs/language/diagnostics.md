@@ -15,7 +15,7 @@ La jerarquía de `src/errors/` separa fase, código, ubicación, audiencia y men
 | `DiagramGenerationError` | Modelo o render del diagrama. |
 | `ApplicationError` | Configuración, puertos y orquestación. |
 
-Los proveedores `SpanishLexerErrorMessageProvider` y `SpanishParserErrorMessageProvider` traducen errores causados por código del usuario. Los fallos internos se registran con información técnica sin exponer detalles sensibles en la UI.
+Los proveedores `SpanishLexerErrorMessageProvider` y `SpanishParserErrorMessageProvider` traducen errores causados por código del usuario. Además de decir qué se esperaba, reconocen las equivocaciones más comunes: una palabra reservada usada como nombre, `=` en lugar de `==`, comparaciones encadenadas, dos instrucciones en una línea, cadenas sin cerrar, letras con acento en un nombre, símbolos de otros lenguajes y caracteres invisibles. Se señala siempre algo escrito: si falta el final de una línea, lo último que hay en ella. Los fallos internos se registran con información técnica sin exponer detalles sensibles en la UI.
 
 ### Errores de inclusión
 

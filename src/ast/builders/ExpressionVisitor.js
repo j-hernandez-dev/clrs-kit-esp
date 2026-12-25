@@ -458,18 +458,18 @@ export class ExpressionVisitor {
 
 
 
-        const power =
+        const exponent =
             CSTAdapter.first(
                 ctx,
-                "power"
+                "unary"
             );
 
 
-        if (!power) {
+        if (!exponent) {
             return node;
         }
 
-        const right = this.visitPower(power);
+        const right = this.visitUnary(exponent);
 
         const location =
             LocationHelper.fromMerge(

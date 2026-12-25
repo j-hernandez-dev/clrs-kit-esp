@@ -53,19 +53,7 @@ export class ProgramNode extends ASTNode {
         this.includes = includes;
 
         /**
-         * Contenido principal
-         * del programa.
-         *
-         * Puede contener:
-         *
-         * - VariableDeclarationNode
-         * - ConstantDeclarationNode
-         * - FunctionDeclarationNode
-         * - ProcedureDeclarationNode
-         * - AssignmentNode
-         * - IfNode
-         * - WhileNode
-         * - etc.
+         * Instrucciones y funciones, en el orden del archivo.
          *
          * @type {any[]}
          */

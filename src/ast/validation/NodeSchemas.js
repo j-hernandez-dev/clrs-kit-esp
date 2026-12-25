@@ -35,8 +35,7 @@ export const EXECUTABLE_NODE_TYPES = Object.freeze([
     NodeTypes.READ_STATEMENT,
     NodeTypes.WRITE_STATEMENT,
     NodeTypes.FUNCTION_CALL,
-    NodeTypes.FUNCTION_DECLARATION,
-    NodeTypes.ARRAY_DECLARATION
+    NodeTypes.FUNCTION_DECLARATION
 ]);
 
 export const VALIDATED_NODE_TYPES = Object.freeze([
@@ -45,8 +44,7 @@ export const VALIDATED_NODE_TYPES = Object.freeze([
     NodeTypes.INCLUDE,
     ...EXPRESSION_NODE_TYPES,
     ...EXECUTABLE_NODE_TYPES,
-    NodeTypes.PARAMETER,
-    NodeTypes.DECLARATION_ITEM
+    NodeTypes.PARAMETER
 ]);
 
 const expressionTypes = new Set(EXPRESSION_NODE_TYPES);

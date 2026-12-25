@@ -2616,8 +2616,14 @@ async function debugTests(runController, items, location, count) {
     return frames;
 }
 
+let multiFilePrograms = 0;
+
+/**
+ * Cada programa tiene su carpeta. VS Code avisa tarde de que un archivo se
+ * borró y retira sus breakpoints: con la misma ruta perdería los del siguiente.
+ */
 async function createMultiFileProgram() {
-    const root = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, "varios-archivos");
+    const root = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, `varios-archivos-${++multiFilePrograms}`);
     const mainUri = vscode.Uri.joinPath(root, "main.clrs");
     const utilUri = vscode.Uri.joinPath(root, "lib", "util.clrs");
     const write = (uri, lines) => vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(`${lines.join("\n")}\n`));

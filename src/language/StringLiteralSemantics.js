@@ -1,3 +1,15 @@
+/**
+ * Una cadena termina en su línea; un salto de línea se escribe `\n`. La forma
+ * evita alternativas dentro de la repetición: con ellas, una cadena de varios
+ * megabytes agota la pila del motor.
+ */
+export const STRING_LITERAL_PATTERN =
+    /"[^"\\\r\n]*(?:\\[^\r\n][^"\\\r\n]*)*"/;
+
+/** Unas comillas sin cierre abarcan el resto de la línea. */
+export const UNTERMINATED_STRING_PATTERN =
+    /"[^\r\n]*/;
+
 export const LANGUAGE_ESCAPE_CHARACTERS =
     new Set([
         "n",

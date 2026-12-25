@@ -573,15 +573,7 @@ function createFunctionLocation(
         return null;
     }
 
-    const statements =
-        functionNode.body?.statements ??
-        [];
-    const lastStatement =
-        statements[statements.length - 1];
     const endLocation =
-        normalizeLocation(
-            lastStatement?.location
-        ) ??
         normalizeLocation(
             functionNode.location
         );

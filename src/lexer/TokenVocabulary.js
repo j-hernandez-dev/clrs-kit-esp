@@ -6,6 +6,7 @@ import {
 
   // Literals
   LITERALS,
+  UnterminatedString,
 
   // Operators
   OPERATORS,
@@ -49,6 +50,7 @@ export const TOKEN_VOCABULARY = [
    * antes de Identifier.
    */
   ...LITERALS,
+  UnterminatedString,
 
   /**
    * Operadores

@@ -16,6 +16,9 @@ import {
     isLibraryPath
 } from "../../ast/core/IncludeNode.js";
 import {
+    programOrder
+} from "../../language/SourceOrder.js";
+import {
     includeProblem
 } from "../IncludeValidation.js";
 import {
@@ -79,10 +82,6 @@ export class SemanticBinder extends ASTVisitor {
                 this.visitWrite,
             [NodeTypes.FUNCTION_DECLARATION]:
                 this.visitFunctionDeclaration,
-            [NodeTypes.ARRAY_DECLARATION]:
-                this.visitArrayDeclaration,
-            [NodeTypes.DECLARATION_ITEM]:
-                this.visitArrayDeclaration,
             [NodeTypes.FUNCTION_CALL]:
                 this.visitFunctionCall,
             [NodeTypes.ACCESS]:
@@ -118,17 +117,10 @@ export class SemanticBinder extends ASTVisitor {
         this.visit(ast);
         // Las lecturas diferidas se resuelven fuera de orden; el modelo
         // conserva las referencias en el orden del código fuente.
-        this.context.references.sort(
-            (left, right) =>
-                this.compareUnits(
-                    left.node?.location,
-                    right.node?.location
-                ) ||
-                compareLocations(
-                    left.node?.location,
-                    right.node?.location
-                )
-        );
+        const inOrder = programOrder(this.linkage);
+
+        this.context.references.sort((left, right) =>
+            inOrder(left.node?.location, right.node?.location));
 
         return this.context;
     }
@@ -140,18 +132,6 @@ export class SemanticBinder extends ASTVisitor {
     }
 
     // Archivos ---------------------------------------------------------------
-
-    /** Los archivos se ordenan como se ejecutan. */
-    compareUnits(left, right) {
-        if (this.linkage == null) {
-            return 0;
-        }
-
-        return (
-            this.linkage.orderOf(left?.sourceId) -
-            this.linkage.orderOf(right?.sourceId)
-        );
-    }
 
     withUnit(node, operation) {
         const previous = this.unit;
@@ -818,15 +798,6 @@ export class SemanticBinder extends ASTVisitor {
         this.mark(node);
     }
 
-    visitArrayDeclaration(node) {
-        this.mark(node);
-        this.visitMany(node.dimensions ?? []);
-
-        const symbol = this.declareTarget(node.identifier);
-
-        this.context.bind(node, symbol);
-    }
-
     visitFunctionCall(node) {
         this.mark(node);
         this.visit(node.identifier);
@@ -871,11 +842,4 @@ export class SemanticBinder extends ASTVisitor {
 
 function unitOf(node) {
     return node?.location?.sourceId ?? null;
-}
-
-function compareLocations(left, right) {
-    return (
-        (left?.startLine ?? 0) - (right?.startLine ?? 0) ||
-        (left?.startColumn ?? 0) - (right?.startColumn ?? 0)
-    );
 }

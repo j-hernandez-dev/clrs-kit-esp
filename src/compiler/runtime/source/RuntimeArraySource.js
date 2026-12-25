@@ -14,6 +14,10 @@ export function buildRuntimeArrays(programKey) {
 
             const arr = new Array();
 
+            // Desde Node 26, console.log escribe «Proxy([…])» si el arreglo no
+            // indica qué mostrar.
+            Object.defineProperty(arr, Symbol.for("nodejs.util.inspect.custom"), { value: () => arr });
+
             return new Proxy(arr, {
 
                 get(target, prop) {

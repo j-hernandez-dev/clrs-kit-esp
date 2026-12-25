@@ -1,6 +1,7 @@
 import {
     tokenLabel
 } from "chevrotain";
+import { KEYWORDS, FalseLiteral, NullLiteral, TrueLiteral } from "../../lexer/tokens/Index.js";
 
 /**
  * Mensajes de reconocimiento destinados al usuario final.
@@ -11,23 +12,16 @@ import {
  *
  * @param {{
  *   getTokens: () => readonly any[],
- *   isSpeculative: () => boolean,
  *   onError: (focus: { token: any, previousToken: any }) => void
  * }} context
- * `isSpeculative` indica que el parser solo está probando una alternativa: ese
- * error se descarta y no vale la pena describirlo. `onError` recibe el símbolo
- * que el mensaje describe, que es donde debe señalarse el error.
+ * `onError` recibe el símbolo que el mensaje describe, que es donde debe
+ * señalarse el error.
  */
 export function createSpanishParserErrorMessageProvider({
     getTokens,
-    isSpeculative,
     onError
 }) {
     const report = failure => {
-        if (isSpeculative()) {
-            return "";
-        }
-
         const { message, token, previousToken } =
             describeFailure(failure, getTokens());
 
@@ -45,8 +39,8 @@ export function createSpanishParserErrorMessageProvider({
                 ruleName
             }),
 
-        buildNotAllInputParsedMessage: ({ firstRedundant }) =>
-            unexpectedContentMessage(firstRedundant),
+        buildNotAllInputParsedMessage: ({ firstRedundant, ruleName }) =>
+            report({ expected: [], token: firstRedundant, previousToken: null, ruleName }),
 
         buildNoViableAltMessage: ({ expectedPathsPerAlt, actual, previous }) =>
             report(findFailure(expectedPathsPerAlt.flat(), actual, previous)),
@@ -56,15 +50,41 @@ export function createSpanishParserErrorMessageProvider({
     });
 }
 
-/** Un símbolo donde la gramática ya no admite nada más. */
-export function unexpectedContentMessage(token) {
+const RESERVED_WORDS = new Set([...KEYWORDS, TrueLiteral, FalseLiteral, NullLiteral]);
+
+/** Un símbolo donde la gramática ya no admite nada más; `next` es el que le sigue. */
+export function unexpectedContentMessage(token, next = null, previous = null) {
     if (isInclude(token)) {
         return misplacedIncludeMessage(token);
     }
 
-    return nameOf(token) === "Indent"
-        ? "La línea tiene más sangría de la esperada: la anterior no abre un bloque."
+    if (nameOf(token) === "Indent") {
+        return "La línea tiene más sangría de la esperada: la anterior no abre un bloque.";
+    }
+
+    if (RESERVED_WORDS.has(token.tokenType) && ["Assignment", "LBracket"].includes(nameOf(next))) {
+        return reservedWordMessage(token);
+    }
+
+    if (!isOnSameLine(previous, token)) {
+        return CONTINUES_EXPRESSION.has(nameOf(token))
+            ? `Una línea no puede empezar con ${formatActualToken(token)}. ` +
+                "Si continúa la expresión anterior, enciérrala toda entre paréntesis."
+            : `Se encontró contenido adicional no esperado: ${formatActualToken(token)}.`;
+    }
+
+    return startsStatement(token, next)
+        ? `Cada instrucción va en su propia línea, y ${formatActualToken(token)} empieza otra.`
         : `Se encontró contenido adicional no esperado: ${formatActualToken(token)}.`;
+}
+
+function reservedWordMessage(token) {
+    return `${formatActualToken(token)} es una palabra reservada de CLRS y no puede usarse como nombre.`;
+}
+
+function startsStatement(token, next) {
+    return ["If", "While", "For", "Scan", "Print", "Return"].includes(nameOf(token)) ||
+        (nameOf(token) === "Identifier" && ["Assignment", "LParen", "LBracket"].includes(nameOf(next)));
 }
 
 /**
@@ -96,17 +116,39 @@ function findFailure(paths, actual, previous) {
 }
 
 function describeFailure({ expected, token, previousToken, ruleName = null }, tokens) {
-    const describe = message => ({ message, token, previousToken });
+    const position = tokens.indexOf(token);
+    const next = position === -1 ? null : tokens[position + 1] ?? null;
+    // El final de una línea no ocupa lugar en el texto: se señala lo último escrito.
+    const describe = (message, target = token) => ({
+        message,
+        token: isWritten(target) ? target : null,
+        previousToken: lastWritten(tokens, position) ?? previousToken
+    });
 
     if (isInclude(token)) {
         return describe(misplacedIncludeMessage(token));
     }
 
-    if (ruleName === "includeStatement") {
+    if (ruleName === "includeStatement" && nameOf(token) !== "Assignment") {
         return describe(
             "Después de «incluir» se esperaba la ruta del archivo " +
             `entre comillas dobles, pero se encontró ${formatActualToken(token)}.`
         );
+    }
+
+    const names = new Set(expected.map(type => type.name));
+
+    if (COMPARISONS.has(nameOf(token)) && !names.has("NumberLiteral") && followsComparison(tokens, position)) {
+        return describe("Las comparaciones no se encadenan. Únelas con «y», por ejemplo: a < b y b < c.");
+    }
+
+    // `leer = 1`: el nombre es la palabra anterior.
+    if (nameOf(token) === "Assignment" && RESERVED_WORDS.has(previousToken?.tokenType)) {
+        return describe(reservedWordMessage(previousToken), previousToken);
+    }
+
+    if (nameOf(token) === "Assignment" && USES_VALUE.has(nameOf(firstOfLine(tokens, position)))) {
+        return describe("«=» asigna un valor a una variable. Para comparar se usa «==».");
     }
 
     const opening = findUnclosedOpening(expected, token, tokens);
@@ -121,14 +163,19 @@ function describeFailure({ expected, token, previousToken, ruleName = null }, to
         };
     }
 
-    const names = new Set(expected.map(type => type.name));
+    // El programa, el bloque o la línea terminaba aquí: sobra lo que sigue.
+    if (names.size === 0 || names.has("Dedent") || names.has("EndOfLine")) {
+        return nameOf(token) === "Indent"
+            ? { message: unexpectedContentMessage(token), token, previousToken }
+            : describe(unexpectedContentMessage(token, next, tokens[position - 1] ?? null));
+    }
 
-    // El bloque o la línea terminaba aquí: sobra lo que sigue.
-    if (
-        names.has("Dedent") ||
-        (names.has("Indent") && isOnSameLine(previousToken, token))
-    ) {
-        return describe(unexpectedContentMessage(token));
+    if (nameOf(token) === "Not" && names.has("NumberLiteral")) {
+        return describe("«no» se aplica a toda la comparación. Para usarlo dentro de otra operación, enciérralo entre paréntesis.");
+    }
+
+    if (RESERVED_WORDS.has(token.tokenType) && names.has("Identifier")) {
+        return describe(reservedWordMessage(token));
     }
 
     const summary = summarizeExpected(expected, names, previousToken);
@@ -196,9 +243,13 @@ const EXPRESSION_STARTS = new Set([
     "Not", "Minus", "Plus", "ScientificLiteral", "NumberLiteral", "StringLiteral",
     "TrueLiteral", "FalseLiteral", "NullLiteral", "LBracket", "Identifier", "LParen"
 ]);
+/** Instrucciones que calculan un valor: ahí `=` se escribió por `==`. */
+const USES_VALUE = new Set(["If", "Else", "While", "Print", "Return"]);
+const COMPARISONS = new Set([
+    "Equal", "NotEqual", "LessThan", "GreaterThan", "LessOrEqual", "GreaterOrEqual"
+]);
 const BINARY_OPERATORS = new Set([
-    "Power", "Multiply", "Divide", "Mod", "Plus", "Minus", "Equal", "NotEqual",
-    "LessThan", "GreaterThan", "LessOrEqual", "GreaterOrEqual", "And", "Or"
+    "Power", "Multiply", "Divide", "Mod", "Plus", "Minus", ...COMPARISONS, "And", "Or"
 ]);
 
 /** Agrupa lo que se esperaba: «una expresión», «un operador o «)»»… */
@@ -225,6 +276,41 @@ function summarizeExpected(expected, names, previousToken) {
     ]);
 }
 
+/** ¿Hay ya una comparación en la misma expresión, antes de esta posición? */
+function followsComparison(tokens, position) {
+    for (let index = position - 1, depth = 0; index >= 0 && depth >= 0; index -= 1) {
+        const name = nameOf(tokens[index]);
+
+        if (["RParen", "RBracket"].includes(name)) {
+            depth += 1;
+        } else if (["LParen", "LBracket"].includes(name)) {
+            depth -= 1;
+        } else if (depth === 0 && COMPARISONS.has(name)) {
+            return true;
+        } else if (depth === 0 && (["And", "Or", "Comma", "Assignment", "EndOfLine"].includes(name))) {
+            return false;
+        }
+    }
+
+    return false;
+}
+
+/** El símbolo con el que empieza la instrucción de una posición. */
+function firstOfLine(tokens, position) {
+    let index = position;
+
+    while (index > 0 && !["EndOfLine", "Indent", "Dedent"].includes(nameOf(tokens[index - 1]))) {
+        index -= 1;
+    }
+
+    return tokens[index] ?? null;
+}
+
+/** El último símbolo del texto antes de una posición. */
+function lastWritten(tokens, position) {
+    return tokens.slice(0, position === -1 ? tokens.length : position).findLast(isWritten) ?? null;
+}
+
 function joinAlternatives(items) {
     return items.length === 1
         ? items[0]
@@ -246,6 +332,9 @@ function misplacedIncludeMessage(token) {
         : "«incluir» solo puede ir en la cabecera del archivo; no puede usarse dentro de una función, un bloque ni una expresión.";
 }
 
+/** Operadores y separadores que no pueden empezar una línea. */
+const CONTINUES_EXPRESSION = new Set([...BINARY_OPERATORS, "Comma"]);
+
 const DESCRIBED_TOKENS = Object.freeze({
     EOF: "el fin del archivo",
     Indent: "un bloque con sangría",
@@ -261,7 +350,7 @@ const MAX_IMAGE_LENGTH = 40;
 
 function formatActualToken(token) {
     // La sangría solo cambia al empezar otra línea.
-    if (["Indent", "Dedent"].includes(nameOf(token))) {
+    if (["EndOfLine", "Indent", "Dedent"].includes(nameOf(token))) {
         return "el final de la línea";
     }
 
@@ -280,7 +369,7 @@ function nameOf(token) {
 
 /** Es un símbolo del programa, no uno agregado por el compilador. */
 function isWritten(token) {
-    return Boolean(token?.image) && !["EOF", "Indent", "Dedent"].includes(nameOf(token));
+    return Boolean(token?.image) && !["EOF", "EndOfLine", "Indent", "Dedent"].includes(nameOf(token));
 }
 
 function isOnSameLine(previous, token) {

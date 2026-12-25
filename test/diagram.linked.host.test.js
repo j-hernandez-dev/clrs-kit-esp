@@ -36,7 +36,7 @@ test("la cabecera se lee del texto igual que la entiende el parser", () => {
         "",
         MAIN,
         "// nota con incluir \"./no.clrs\"\nincluir \"./a.clrs\" // util\n/* x */ incluir \"mal.txt\"\nescribir 1",
-        "incluir \"./a.clrs\" incluir \"./b//c.clrs\"\nescribir \"incluir\"",
+        "incluir \"./a.clrs\"\nincluir \"./b//c.clrs\"\nescribir \"incluir\"",
         "incluirX = 1",
         "Principal()\n    escribir \"incluir\""
     ]) {
@@ -51,6 +51,8 @@ test("la cabecera se lee del texto igual que la entiende el parser", () => {
 test("la cabecera se lee aunque el resto del archivo tenga errores", () => {
     assert.deepEqual(paths("incluir \"./a.clrs\"\nincluir \"./b.clrs\"\nsi x >\n    $"), ["./a.clrs", "./b.clrs"]);
     assert.deepEqual(paths("incluir \"./a.clrs\"\nincluir mal\nincluir \"./b.clrs\""), ["./a.clrs"]);
+    // Dos en una línea son un error, pero se muestran para poder corregirlo.
+    assert.deepEqual(paths("incluir \"./a.clrs\" incluir \"./b.clrs\""), ["./a.clrs", "./b.clrs"]);
 });
 
 test("una inclusión nueva va al final de la lista y conserva los comentarios", () => {

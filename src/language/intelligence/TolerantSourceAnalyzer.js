@@ -207,7 +207,11 @@ export function findCallContext(
         }
 
         if (quote != null) {
-            if (escaped) {
+            // Unas comillas sin cerrar no pasan de su línea.
+            if (character === "\n") {
+                quote = null;
+                escaped = false;
+            } else if (escaped) {
                 escaped = false;
             } else if (character === "\\") {
                 escaped = true;
@@ -327,7 +331,11 @@ export function findFunctionCalls(
         }
 
         if (quote != null) {
-            if (escaped) {
+            // Unas comillas sin cerrar no pasan de su línea.
+            if (character === "\n") {
+                quote = null;
+                escaped = false;
+            } else if (escaped) {
                 escaped = false;
             } else if (character === "\\") {
                 escaped = true;

@@ -204,7 +204,7 @@ test("incluir no puede usarse como nombre de variable", () => {
     const error = parseFailure("incluir = 3");
 
     assert.ok(error instanceof ParserError);
-    assert.match(error.message, /se esperaba la ruta del archivo entre comillas dobles/u);
+    assert.equal(error.message, "«incluir» es una palabra reservada de CLRS y no puede usarse como nombre.");
 });
 
 test("después de incluir se exige una cadena con la ruta", () => {
@@ -218,7 +218,7 @@ test("después de incluir se exige una cadena con la ruta", () => {
     );
     assert.equal(
         parseFailure("incluir").message,
-        "Después de «incluir» se esperaba la ruta del archivo entre comillas dobles, pero se encontró el final del archivo."
+        "Después de «incluir» se esperaba la ruta del archivo entre comillas dobles, pero se encontró el final de la línea."
     );
 });
 

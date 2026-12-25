@@ -135,7 +135,7 @@ test("el programa enlazado se genera en un solo JavaScript con la tabla de archi
     assert.match(output.generatedCode, /\["lib\/util\.clrs","main\.clrs"\]/u);
     const all = markers(output.userCode);
 
-    assert.equal(all[0], "setRuntimeLocation_clrs(2, 5, 2, 16, true, 0)");
+    assert.equal(all[0], "setRuntimeLocation_clrs(2, 5, 2, 18, true, 0)");
     assert.ok(all.filter(marker => marker.endsWith(", true, 0)")).length >= 3);
     assert.ok(all.includes("setRuntimeLocation_clrs(3, 5, 3, 22)"));
     assert.ok(all.includes("setRuntimeLocation_clrs(4, 5, 4, 25)"));
@@ -221,13 +221,13 @@ test("una ruta relativa del archivo se resuelve desde la carpeta de trabajo", ()
     const directory = mkdtempSync(join(tmpdir(), "clrs-b5-"));
 
     try {
-        writeFileSync(join(directory, "lib.clrs"), "Doble(x)\n    retornar x * 2");
+        const source = "incluir \"./lib.clrs\"\nescribir Doble(1)";
+        const sourcePath = join(directory, "main.clrs");
 
-        const relativePath = relative(process.cwd(), join(directory, "main.clrs"));
-        const prepared = new CompilationService().prepareSource(
-            "incluir \"./lib.clrs\"\nescribir Doble(1)",
-            relativePath
-        );
+        writeFileSync(join(directory, "lib.clrs"), "Doble(x)\n    retornar x * 2");
+        writeFileSync(sourcePath, source);
+
+        const prepared = new CompilationService().prepareSource(source, relative(process.cwd(), sourcePath));
 
         assert.deepEqual(prepared.sources.names, ["lib.clrs", "main.clrs"]);
     } finally {

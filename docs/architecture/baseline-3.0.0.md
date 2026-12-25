@@ -86,7 +86,7 @@ No agrega funciones ni cambia el comportamiento documentado.
 | Bloque | Alcance | Estado |
 |---:|---|---|
 | 1 | Integración continua, pruebas lentas, contratos y mediciones | Hecho |
-| 2 | Lenguaje: léxico, sintaxis, semántica y mensajes | Pendiente |
+| 2 | Lenguaje: léxico, sintaxis, semántica y mensajes | Hecho |
 | 3 | Editor: autocompletado, navegación, renombrar, formato e inclusiones | Pendiente |
 | 4 | Compilador y ejecución: JavaScript generado, biblioteca, terminal y procesos | Pendiente |
 | 5 | Biblioteca GUI: componentes, eventos y preparación de GTK | Pendiente |
@@ -115,3 +115,24 @@ No agrega funciones ni cambia el comportamiento documentado.
   la comprobación en todos los archivos, incluido un componente de React sin importar.
 - El VSIX publicaba cualquier archivo suelto de la raíz. Ahora sólo lo que enumera
   `files`, y ocupa 0,55 MB menos.
+
+### Bloque 2
+
+- **Resultados incorrectos.** `no a > b` negaba sólo `a`; `- -x` le restaba 1 a la variable;
+  `-x ^ 2` y `F(x) ^ 2` no se podían ejecutar; y `!=` no era lo contrario de `==`. El
+  [orden de las operaciones](../language/frontend.md#precedencia-de-los-operadores) se
+  comprueba ahora con cientos de expresiones al azar, también en el depurador.
+- **Reglas acordadas.** Una instrucción por línea, cadenas de una línea y exponentes con
+  signo. El README ya no dice que asignar un arreglo lo copia.
+- **Mensajes.** Reconocen las equivocaciones más comunes, señalan la línea incompleta y no la
+  siguiente, y salen en el orden del archivo.
+- **Ubicaciones.** Cada nodo abarca exactamente su texto. Antes terminaba en el último operador
+  o llegaba hasta la instrucción siguiente.
+- **Rendimiento.** Los diagnósticos del programa de referencia bajan de 32,0 a 14,4 ms, y el
+  análisis semántico, de 6,3 a 1,6 ms. El parser calcula las ubicaciones mientras lee, no usa
+  excepciones para distinguir una función de una llamada, y sólo se buscan elementos gráficos
+  si el programa incluye esa biblioteca.
+- **Limpieza.** Se retiraron tres tipos de nodo que la gramática no produce, el despacho
+  repetido de instrucciones y seis pruebas repetidas o sin valor.
+- **Integración continua.** Su primera ejecución completa mostró que con Node 26 los arreglos se
+  escribían como `Proxy([…])`, y tres pruebas que dependían de la carpeta temporal.

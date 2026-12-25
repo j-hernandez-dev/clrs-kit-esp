@@ -342,6 +342,16 @@ test("varios errores semánticos se agregan como diagnósticos", () => {
     );
 });
 
+test("los errores semánticos se informan en el orden del archivo", () => {
+    const ast = parseSource([
+        "F(n)", "    escribir a", "    G()", "        escribir b", "    escribir c",
+        "escribir d", "H()", "    escribir e"
+    ].join("\n")).ast;
+    const { errors } = new SemanticAnalyzer().collect(ast);
+
+    assert.deepEqual(errors.map(error => error.diagnostics[0].identifier), ["a", "b", "c", "d", "e"]);
+});
+
 test("el formateador conserva todos los diagnósticos de un error agregado", () => {
     const ast = parseSource(
         "escribir uno, dos"

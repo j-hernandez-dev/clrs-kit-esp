@@ -49,9 +49,6 @@ export const NodeTypes = Object.freeze({
      * DECLARATIONS
      * =========================
      */
-    VARIABLE_DECLARATION: "VariableDeclaration",
-    ARRAY_DECLARATION: "ArrayDeclaration",
-    DECLARATION_ITEM: "DeclarationItem",
     FUNCTION_DECLARATION: "FunctionDeclaration",
     PARAMETER: "Parameter",
 

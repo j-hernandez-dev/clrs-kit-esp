@@ -232,7 +232,7 @@ test("el host revela el informe en su grupo actual", () => {
 });
 
 const PDF = Buffer.from("%PDF-1.7\n1 0 obj\n<< >>\nendobj\n%%EOF\n", "latin1");
-const FUNCTIONS = [{ id: "TF", name: "F", location: { startLine: 2, startColumn: 1, endLine: 4, endColumn: 1 } }];
+const FUNCTIONS = [{ id: "TF", name: "F", location: { startLine: 2, startColumn: 1, endLine: 3, endColumn: 14 } }];
 
 function analyzeSource(document) {
     return {

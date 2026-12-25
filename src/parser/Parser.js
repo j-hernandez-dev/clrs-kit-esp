@@ -2,6 +2,7 @@
 
 import { CstParser, EOF } from "chevrotain";
 
+import { withLineEnds } from "../lexer/LineEnds.js";
 import { TOKEN_VOCABULARY } from "../lexer/TokenVocabulary.js";
 import {
   createSpanishParserErrorMessageProvider,
@@ -62,7 +63,7 @@ import { registerElseRules } from "./control/if/ElseClause.js";
 import { registerWhileRules } from "./control/WhileRules.js";
 import { registerForRules } from "./control/ForRules.js";
 
-export class GaddisParser extends CstParser {
+export class ClrsParser extends CstParser {
   /**
    * Ejecuta la regla raíz y devuelve una copia de los errores producidos.
    *
@@ -70,7 +71,7 @@ export class GaddisParser extends CstParser {
    * @returns {{cst: any, errors: any[]}}
    */
   parse(tokens) {
-    this.input = tokens;
+    this.input = withLineEnds(tokens);
     this.errorFocus = null;
 
     try {
@@ -112,7 +113,7 @@ export class GaddisParser extends CstParser {
     ) {
       this.errors.push({
         message:
-          unexpectedContentMessage(firstRedundant),
+          unexpectedContentMessage(firstRedundant, this.LA(2), this.LA(0)),
         token: firstRedundant,
         previousToken: null,
         context: {
@@ -125,10 +126,10 @@ export class GaddisParser extends CstParser {
   constructor() {
 
     super(TOKEN_VOCABULARY, {
+      nodeLocationTracking: "full",
       errorMessageProvider:
         createSpanishParserErrorMessageProvider({
           getTokens: () => this.input,
-          isSpeculative: () => this.isBackTracking(),
           onError: focus => { this.errorFocus = focus; }
         })
     });
@@ -214,4 +215,4 @@ export class GaddisParser extends CstParser {
 
 }
 
-export const parser = new GaddisParser();
+export const parser = new ClrsParser();

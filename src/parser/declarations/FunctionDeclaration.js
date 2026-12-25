@@ -1,62 +1,44 @@
-// functionDeclaration.js
-
 import * as Tokens from "../../lexer/tokens/Index.js";
+import { consumeBody } from "../core/BlockRules.js";
 
 /**
- * ==================================
- * FUNCIÓN
- * ==================================
+ * funcion ::= identificador "(" [ parametros ] ")" cuerpo
  *
- * funcion ::=
- *     "Funcion"
- *      tipo
- *      identificador
- *      "(" [ parametros ] ")"
- *      bloque
- *      "Fin" "Funcion"
- *     ;
- */
-
-/**
  * @param {any} parser
  */
 export function registerFunctionDeclarationRules(parser) {
-    /**
-     * Reconocimiento acotado para resolver la ambigüedad entre
-     * `nombre(parametros)` como declaración y como llamada. No inspecciona
-     * el bloque: una vez encontrado el INDENT, la declaración debe conservar
-     * y comunicar cualquier error real de su cuerpo.
-     */
-    parser.RULE("functionDeclarationStart", () => {
-        parser.CONSUME(Tokens.Identifier);
 
-        parser.CONSUME(Tokens.LParen);
-
-        parser.OPTION(() => {
-            parser.SUBRULE(parser.parameterList);
-        });
-
-        parser.CONSUME(Tokens.RParen);
-
-        parser.CONSUME(Tokens.Indent);
+  parser.RULE("functionDeclaration", () => {
+    parser.CONSUME(Tokens.Identifier);
+    parser.CONSUME(Tokens.LParen);
+    parser.OPTION(() => {
+      parser.SUBRULE(parser.parameterList);
     });
+    parser.CONSUME(Tokens.RParen);
+    consumeBody(parser);
+  });
 
-    parser.RULE("functionDeclaration", () => {
-        
-        parser.CONSUME(Tokens.Identifier);
+}
 
-        parser.CONSUME(Tokens.LParen);
+const PARAMETER_TOKENS = new Set([Tokens.Identifier, Tokens.Comma, Tokens.LBracket, Tokens.RBracket]);
 
-        parser.OPTION(() => {
-            parser.SUBRULE(parser.parameterList);
-        });
+/**
+ * Distingue `nombre(parametros)` como declaración o como llamada: la primera
+ * abre un bloque. No mira el cuerpo, que debe comunicar sus propios errores.
+ *
+ * @param {any} parser
+ */
+export function startsFunctionDeclaration(parser) {
+  if (parser.LA(1).tokenType !== Tokens.Identifier || parser.LA(2).tokenType !== Tokens.LParen) {
+    return false;
+  }
 
-        parser.CONSUME(Tokens.RParen);
+  let index = 3;
 
-        parser.CONSUME(Tokens.Indent);
+  while (PARAMETER_TOKENS.has(parser.LA(index).tokenType)) {
+    index += 1;
+  }
 
-        parser.SUBRULE(parser.block);
-
-        parser.CONSUME(Tokens.Dedent);
-    });
+  return [Tokens.RParen, Tokens.EndOfLine, Tokens.Indent]
+    .every((type, offset) => parser.LA(index + offset).tokenType === type);
 }

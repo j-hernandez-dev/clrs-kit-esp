@@ -1,6 +1,7 @@
 import { IncludeError } from "../../errors/IncludeError.js";
 import { SemanticError } from "../../errors/SemanticError.js";
 import { SemanticAnalyzer } from "../../semantic/SemanticAnalyzer.js";
+import { compareLocations } from "../SourceOrder.js";
 
 /**
  * Análisis semántico de un programa enlazado, visto desde su archivo.
@@ -106,8 +107,5 @@ function createResult(semanticModel, errors) {
 }
 
 function byLocation(left, right) {
-    return (
-        (left.location?.startLine ?? 0) - (right.location?.startLine ?? 0) ||
-        (left.location?.startColumn ?? 0) - (right.location?.startColumn ?? 0)
-    );
+    return compareLocations(left.location, right.location);
 }

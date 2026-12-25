@@ -152,21 +152,6 @@ test("las ubicaciones no pueden terminar antes de comenzar", () => {
     );
 });
 
-test("la fábrica construye declaraciones de arreglo con el contrato correcto", () => {
-    const declaration = ASTFactory.arrayDeclaration(
-        identifier("datos"),
-        [numberLiteral(10)],
-        "Numero",
-        location
-    );
-    const ast = program([declaration]);
-
-    assert.equal(declaration.type, NodeTypes.ARRAY_DECLARATION);
-    assert.equal(declaration.dataType, "Numero");
-    assert.deepEqual(declaration.location, location);
-    assert.equal(validateAST(ast), ast);
-});
-
 test("la fábrica construye literales de arreglo vacíos, heterogéneos y anidados", () => {
     const empty = ASTFactory.arrayExpression([], location);
     const nested = ASTFactory.arrayExpression([

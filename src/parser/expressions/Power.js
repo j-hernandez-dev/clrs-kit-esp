@@ -1,22 +1,11 @@
-// power.js
-
 import * as Tokens from "../../lexer/tokens/Index.js";
 
 /**
- * potencia ::=
- *     acceso
- *     [
- *         "^"
- *         potencia
- *     ] ;
+ * potencia ::= acceso [ "^" unario ]
  *
- * Asociatividad derecha:
- * 2 ^ 3 ^ 2
- * =
- * 2 ^ (3 ^ 2)
- */
-
-/**
+ * Asocia por la derecha, 2 ^ 3 ^ 2 = 2 ^ (3 ^ 2), y el exponente puede llevar
+ * signo: 2 ^ -1. Un signo delante de la base se aplica después: -2 ^ 2 = -4.
+ *
  * @param {any} parser
  */
 export function registerPowerRules(parser) {
@@ -29,7 +18,7 @@ export function registerPowerRules(parser) {
 
       parser.CONSUME(Tokens.Power);
 
-      parser.SUBRULE(parser.power);
+      parser.SUBRULE(parser.unary);
 
     });
 

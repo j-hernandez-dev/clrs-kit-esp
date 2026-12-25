@@ -327,7 +327,7 @@ test("el host conoce los archivos del programa y su índice en el runtime", () =
     assert.deepEqual(sources.lookup(INCLUDED), { sourceIndex: 0 });
     // Sólo Windows acepta otra escritura de la misma ruta.
     if (process.platform === "win32") {
-        assert.deepEqual(sources.lookup("c:\\P\\Lib\\UTIL.clrs"), { sourceIndex: 0 });
+        assert.deepEqual(sources.lookup(INCLUDED.toUpperCase().replaceAll("/", "\\")), { sourceIndex: 0 });
     }
     assert.equal(sources.lookup(`${FOLDER}/otro.clrs`), null);
     assert.equal(sources.lookup(""), null);

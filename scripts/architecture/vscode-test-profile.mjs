@@ -12,7 +12,9 @@ const NATIVE_FIXTURES = [
 
 /** Ambos escenarios de confianza arrancan sin datos heredados de otra sesión. */
 export function createVSCodeTestProfile(settings = {}) {
-    const parent = realpathSync(os.tmpdir());
+    // La ruta real, sin enlaces ni nombres cortos de Windows (`RUNNER~1`), que
+    // VS Code y el enlazador escribirían de otra forma.
+    const parent = realpathSync.native(os.tmpdir());
     const prefix = "clrs-vscode-test-";
     const root = mkdtempSync(path.join(parent, prefix));
     const userData = path.join(root, "profile");

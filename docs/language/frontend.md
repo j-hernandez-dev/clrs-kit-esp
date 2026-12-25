@@ -14,19 +14,22 @@ y [catálogo GUI](../gui/api-catalog.md); sus reglas se mantienen allí.
 ### Flujo léxico y sintáctico
 
 ```text
-Código fuente → Lexer Chevrotain → INDENT / OUTDENT → Parser → CST
-                                                               │
-                      ProgramNode ◄─ ASTValidator ◄─ ASTBuilder ◄┘
+Código fuente → Lexer Chevrotain → Indent / Dedent → EndOfLine → Parser → CST
+                                                                          │
+                                 ProgramNode ◄─ ASTValidator ◄─ ASTBuilder ◄┘
 ```
 
 | Fase | Entrada principal | Resultado |
 |---|---|---|
 | Tokenización | `src/lexer/Lexer.js` | Tokens Chevrotain. |
 | Indentación | `src/lexer/Indentation.js` | Tokens estructurales de bloque. |
+| Finales de línea | `src/lexer/LineEnds.js` | Un `EndOfLine` tras cada instrucción o encabezado. Lo agrega el parser a su propia copia: los demás consumidores reciben sólo los tokens del texto y de la sangría. |
 | Parseo | `src/parser/Parser.js` | CST o errores sintácticos localizados; el parser no guarda los tokens de una revisión ya analizada. |
 | Construcción | `src/ast/builders/ASTBuilder.js` | Árbol de nodos tipados. |
 | Validación | `src/ast/validation/ASTValidator.js` | AST estructuralmente válido. |
 | API compartida | `src/api/shared/language.js` → `src/language/LanguageFrontend.js` | `{ sourceCode, tokens, cst, ast }` o errores del frontend. |
+
+Una instrucción termina con su línea y sólo continúa en la siguiente dentro de `()` o `[]`, igual que la sangría. Una cadena también termina en su línea; `STRING_LITERAL_PATTERN` (`src/language/StringLiteralSemantics.js`) es la única definición de su forma. Un token como `UnterminatedString` o `UnterminatedBlockComment` nunca llega al parser: existe para describir el error y señalar dónde empezó.
 
 La gramática se distribuye por dominio dentro de `src/parser/`: cabecera de inclusiones, declaraciones, expresiones, control, entrada/salida, llamadas y sentencias. Los tokens siguen la misma separación en `src/lexer/tokens/`.
 
@@ -44,6 +47,12 @@ si resultado == 30         // comparación de igualdad
 ```
 
 Los literales de arreglo utilizan corchetes y separan sus elementos mediante comas. Admiten `[]`, expresiones heterogéneas y anidamiento arbitrario; no admiten elementos ausentes ni una coma final. `matriz[fila][columna]` continúa siendo un acceso sobre un identificador, mientras `[[1, 2], [3, 4]]` es un valor literal: formas como `[1, 2] [3]` o `[[1], [2]][0]` son inválidas y deben expresar sus dimensiones interiores con comas. `<-` es sintaxis histórica y no debe reintroducirse. Un cambio de operador requiere revisar lexer, parser, TextMate, snippets, ejemplos curriculares, pruebas y consumidores visuales.
+
+### Precedencia de los operadores
+
+De mayor a menor: `^` (asocia por la derecha y admite un exponente con signo), los signos `-` y `+`, `*` `/` `%`, `+` `-`, las comparaciones (no se encadenan), `no`, `y`, `o`. El AST la refleja con su forma, y quien escribe código a partir de él debe conservarla: `JavaScriptExpressionVisitor` pone entre paréntesis lo que JavaScript leería de otra manera, como `no a == b`, `- -a`, `-a ^ 2` y `F(a) ^ 2`.
+
+`==` y `!=` son opuestos y estrictos. Frente al literal `NULO` incluyen `undefined`, que es lo que da una posición sin valor o una función sin retorno. `test/expression.semantics.test.js` compara cientos de expresiones al azar con un evaluador independiente, en el programa y en las condiciones del depurador.
 
 ### Ciclo `para`
 
@@ -97,13 +106,13 @@ Los nodos concretos viven en:
 - `src/ast/expressions/`;
 - `src/ast/statements/`.
 
-`ASTVisitor` ofrece el recorrido base. Los analizadores y generadores deben extender esa abstracción o delegar en visitantes específicos, evitando volver a interpretar el CST. `ArrayExpressionNode` conserva una lista ordenada de expresiones en `elements`; cada elemento puede ser otro `ArrayExpression`, una llamada, un acceso, un literal o cualquier otra expresión válida. Las ubicaciones abarcan desde el primer `[` hasta el `]` correspondiente y se conservan mediante `LocationHelper` para diagnósticos, navegación, runtime y depuración.
+`ASTVisitor` ofrece el recorrido base. Los analizadores y generadores deben extender esa abstracción o delegar en visitantes específicos, evitando volver a interpretar el CST. `ArrayExpressionNode` conserva una lista ordenada de expresiones en `elements`; cada elemento puede ser otro `ArrayExpression`, una llamada, un acceso, un literal o cualquier otra expresión válida. La ubicación de un nodo abarca exactamente su texto, del primer al último símbolo escrito (`LocationHelper`): un `si`, un ciclo o una función terminan con la última instrucción de su cuerpo, sin las líneas vacías ni los comentarios que siguen.
 
 `ASTBuilder` sólo recibe el CST completo; no consulta ni modifica el estado del parser.
 
 ### Semántica
 
-El análisis semántico recorre el programa una sola vez:
+El análisis semántico recorre el programa una sola vez. Los cuerpos de las funciones se resuelven al final, pero los errores se entregan en el orden del archivo:
 
 | Componente | Función |
 |---|---|

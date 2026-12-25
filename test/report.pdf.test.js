@@ -13,6 +13,7 @@ import {
     createVisualizationMessage, MAX_REPORT_PDF_UNITS, WebviewDirection, WebviewMode, WebviewProtocolError
 } from "../src/api/shared/webview.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
+import { parseSource } from "../src/language/LanguageFrontend.js";
 import { FONTS, ICON, parsePdf, readTexts } from "./fixtures/pdf/PdfReader.js";
 
 const PAGE = { width: 595.28, margin: 48 };
@@ -66,6 +67,10 @@ test("el código de una función se separa de lo que la rodea y conserva sus cla
     assert.equal(result.lines[2].find(span => span.text === "Piso").kind, "function");
     // Los saltos de línea de Windows no llegan al texto.
     assert.deepEqual(highlightFunctionSource(SOURCE.replaceAll("\n", "\r\n"), location), result);
+    // Una última línea con un solo símbolo también es de la función.
+    const array = "Datos()\n    retornar [\n        1\n    ]\nG()\n    retornar 1";
+    const [datos] = parseSource(array).ast.statements;
+    assert.deepEqual(highlightFunctionSource(array, datos.location).lines.at(-1).map(span => span.text), ["    ]"]);
     assert.equal(highlightFunctionSource(SOURCE, null), null);
     assert.equal(highlightFunctionSource(null, location), null);
 });

@@ -14,7 +14,7 @@ test("caracteriza expresiones, precedencia y operadores JavaScript", () => {
 
     assert.equal(
         transpiler.getExpression(expression),
-        "!(a === 2) || -3 ** 2 > 0"
+        "!(a === 2) || -(3 ** 2) > 0"
     );
 });
 
@@ -74,7 +74,7 @@ test("caracteriza funciones, llamada automática y salida", () => {
         "async function Principal() {\n" +
         `\tenterRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}("Principal", {"startLine":1,"startColumn":1,"endLine":2,"endColumn":22}, [], () => ({}));\n` +
         "\ttry {\n" +
-        `\t\tsetRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(2, 5, 2, 20);\n` +
+        `\t\tsetRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(2, 5, 2, 22);\n` +
         "\t\tconsole.log(\"hola\", 1);\n" +
         "\t} finally {\n" +
         `\t\tleaveRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}();\n` +
@@ -115,7 +115,7 @@ test("caracteriza condicionales, ciclos y retornos", () => {
         transpiler.statementType(statements[1]),
         `while ((setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(6, 14, 6, 18), a > 0)) {\n` +
         `\tenterRuntimeBlock_${DEFAULT_GENERATION_CONTEXT.programKey}(["a"], () => ({"a": (() => { try { return a; } catch { return runtimeUnboundBinding_${DEFAULT_GENERATION_CONTEXT.programKey}; } })()}));\n` +
-        `\tsetRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(7, 9, 7, 15);\n` +
+        `\tsetRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(7, 9, 7, 17);\n` +
         "\tvar a;\n" +
         "\ta = a - 1;\n" +
         `\tleaveRuntimeBlock_${DEFAULT_GENERATION_CONTEXT.programKey}();\n` +

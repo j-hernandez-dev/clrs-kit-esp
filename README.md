@@ -187,6 +187,17 @@ CLRS Kit Español busca hacer accesible, ejecutable y observable el razonamiento
 
 # **🧮 Características del lenguaje**
 
+## **Instrucciones**
+
+Cada instrucción ocupa su propia línea y no lleva punto y coma. Una expresión larga puede seguir en las líneas siguientes si está entre paréntesis o corchetes:
+
+```clrs-es
+total = (10 + 20 +
+    30 + 40)
+```
+
+Los bloques de código se delimitan mediante **sangría**: las instrucciones de un `si`, un ciclo o una función van con más sangría que su encabezado, y todas con la misma.
+
 ## **Comentarios**
 
 CLRS admite comentarios de una sola línea mediante `//` y comentarios de bloque entre `/*` y `*/`, que pueden ocupar una o varias líneas.
@@ -221,6 +232,8 @@ activo = VERDAD
 ```
 
 Las variables no pueden declararse sin un valor inicial.
+
+Los nombres de variables y funciones empiezan con una letra o `_` y pueden seguir con letras, dígitos y `_`. Las letras van sin acento ni `ñ`, y se distinguen mayúsculas de minúsculas: `total` y `Total` son nombres distintos. Las palabras del lenguaje no pueden usarse como nombres: `si`, `sino`, `mientras`, `para`, `hasta`, `bajahasta`, `paso`, `retornar`, `leer`, `escribir`, `incluir`, `y`, `o`, `no`, `VERDAD`, `FALSO` y `NULO`.
 
 CLRS admite cuatro tipos básicos de valores:
 
@@ -341,6 +354,8 @@ Las cadenas admiten las siguientes secuencias de escape:
 | `\b`      | Retroceso        |
 | `\"`      | Comillas dobles  |
 
+Una cadena termina en la misma línea donde empieza. Para escribir un salto de línea dentro del texto se usa `\n`.
+
 Por ejemplo:
 
 ```clrs-es
@@ -384,14 +399,17 @@ matriz[0][1] = 20
 matriz[1][0] = 30
 ```
 
-Es posible asignar arreglos completos entre variables. La asignación copia el contenido correspondiente.
+Al asignar un arreglo a otra variable **no se copia**: las dos variables usan el mismo arreglo, como en el libro *Introducción a los algoritmos*. Lo mismo ocurre al pasarlo a una función.
 
 ```clrs-es
-A[0] = 10
-A[1] = 20
-
+A = [10, 20]
 B = A
+B[0] = 99
+
+escribir A[0]
 ```
+
+El resultado es `99`. Para obtener un arreglo independiente se usa la función `Copiar` de la [biblioteca estándar](#biblioteca-estandar): `B = Copiar(A)`.
 
 ## **Estructuras selectivas**
 
@@ -421,8 +439,6 @@ sino
     escribir "No aprobado"
 ```
 
-Los bloques de código se delimitan mediante **indentación**, por lo que debe mantenerse una estructura consistente.
-
 ## **Operadores**
 
 CLRS incluye operadores similares a los utilizados en otros lenguajes de programación.
@@ -439,6 +455,10 @@ CLRS incluye operadores similares a los utilizados en otros lenguajes de program
 ==  !=  <  >  <=  >=
 ```
 
+`==` y `!=` son siempre opuestos y distinguen el tipo: `"1" == 1` es falso y `"1" != 1`, verdadero. Una posición de un arreglo a la que no se le ha dado valor es igual a `NULO`.
+
+Las comparaciones no se encadenan: en lugar de `0 < x < 10` se escribe `0 < x y x < 10`.
+
 ### **Lógicos**
 
 ```clrs-es
@@ -451,6 +471,23 @@ Por ejemplo:
 si edad >= 18 y activo
     escribir "Acceso permitido"
 ```
+
+### **Orden de las operaciones**
+
+De la que se calcula primero a la que se calcula al final:
+
+| Operadores | Ejemplo | Equivale a |
+| ---------- | ------- | ---------- |
+| `^` | `2 ^ 3 ^ 2` | `2 ^ (3 ^ 2)` |
+| `-` y `+` como signo | `-2 ^ 2` | `-(2 ^ 2)` |
+| `*`, `/` y `%` | `8 / 4 * 2` | `(8 / 4) * 2` |
+| `+` y `-` | `8 - 4 + 2` | `(8 - 4) + 2` |
+| `==`, `!=`, `<`, `>`, `<=` y `>=` | `a + 1 > b` | `(a + 1) > b` |
+| `no` | `no a > b` | `no (a > b)` |
+| `y` | `no a y b` | `(no a) y b` |
+| `o` | `a o b y c` | `a o (b y c)` |
+
+El exponente puede llevar signo: `2 ^ -1` es `0.5`.
 
 ## **Estructura iterativa ascendente**
 
@@ -801,17 +838,17 @@ Principal()
 Los errores causados por el código CLRS se muestran en español y conservan la ubicación obtenida del código fuente.
 
 ```text
-CLRS Runtime
-────────────────────────
+● CLRS Runtime
+────────────────────────────────────────────────────────────
 ▶ programa.clrs
 
 ✕ Error de sintaxis
 
-  Se esperaba «)», pero se encontró «escribir».
-  Línea 2, columna 5
+  «y» es una palabra reservada de CLRS y no puede usarse como nombre.
+  Línea 2, columna 1
 
-────────────────────────
-Estado: No ejecutado
+────────────────────────────────────────────────────────────
+✕ Estado: No ejecutado
 ```
 
 ---

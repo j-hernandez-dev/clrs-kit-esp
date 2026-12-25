@@ -280,24 +280,7 @@ function visitNode(node, path, diagnostics, ancestors) {
 
         case NodeTypes.PARAMETER:
             visitIdentifier(node.identifier, `${path}.identifier`, diagnostics, ancestors);
-            visitDimensions(node.dimensions, `${path}.dimensions`, diagnostics, ancestors, true);
-            break;
-
-        case NodeTypes.ARRAY_DECLARATION:
-            visitIdentifier(node.identifier, `${path}.identifier`, diagnostics, ancestors);
-            visitDimensions(
-                node.dimensions,
-                `${path}.dimensions`,
-                diagnostics,
-                ancestors,
-                false,
-                true
-            );
-            break;
-
-        case NodeTypes.DECLARATION_ITEM:
-            visitIdentifier(node.identifier, `${path}.identifier`, diagnostics, ancestors);
-            visitDimensions(node.dimensions, `${path}.dimensions`, diagnostics, ancestors, false);
+            visitDimensions(node.dimensions, `${path}.dimensions`, diagnostics, ancestors);
             break;
     }
 
@@ -511,30 +494,21 @@ function visitAssignableArray(values, path, diagnostics, ancestors) {
     });
 }
 
+/** Las dimensiones de un parámetro: `datos[][]` tiene dos, sin tamaño. */
 function visitDimensions(
     values,
     path,
     diagnostics,
-    ancestors,
-    allowNull,
-    requireNonEmpty = false
+    ancestors
 ) {
-    if (!requireArray(
-        values,
-        path,
-        diagnostics,
-        null,
-        requireNonEmpty
-    )) {
+    if (!requireArray(values, path, diagnostics, null)) {
         return;
     }
 
     values.forEach((value, index) => {
-        if (allowNull && value === null) {
-            return;
+        if (value !== null) {
+            visitExpression(value, `${path}[${index}]`, diagnostics, ancestors);
         }
-
-        visitExpression(value, `${path}[${index}]`, diagnostics, ancestors);
     });
 }
 

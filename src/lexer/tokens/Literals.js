@@ -1,6 +1,10 @@
 // literals.js
 
 import { createToken } from "chevrotain";
+import {
+  STRING_LITERAL_PATTERN,
+  UNTERMINATED_STRING_PATTERN
+} from "../../language/StringLiteralSemantics.js";
 
 /**
  * =========================
@@ -16,7 +20,7 @@ export const Identifier = createToken({
 
 /**
  * =========================
- * NÚMEROS ENTEROS
+ * NÚMEROS ENTEROS Y DECIMALES
  * =========================
  */
 export const NumberLiteral = createToken({
@@ -43,8 +47,15 @@ export const ScientificLiteral = createToken({
  */
 export const StringLiteral = createToken({
   name: "StringLiteral",
-  pattern: /"([^"\\]|\\.)*"/,
+  pattern: STRING_LITERAL_PATTERN,
   label: "cadena"
+});
+
+/** Comillas sin cierre en su línea; `tokenize` las informa como error. */
+export const UnterminatedString = createToken({
+  name: "UnterminatedString",
+  pattern: UNTERMINATED_STRING_PATTERN,
+  label: "cadenaSinCerrar"
 });
 
 /**
@@ -55,14 +66,14 @@ export const StringLiteral = createToken({
 export const TrueLiteral =
 createToken({
   name: "TrueLiteral",
-  pattern: /VERDAD/,
+  pattern: /\bVERDAD\b/,
   label: "VERDAD"
 });
 
 export const FalseLiteral =
 createToken({
   name: "FalseLiteral",
-  pattern: /FALSO/,
+  pattern: /\bFALSO\b/,
   label: "FALSO"
 });
 

@@ -11,7 +11,7 @@ import { includePathProblem, isLibraryPath } from "../../ast/core/IncludeNode.js
 import { isLibraryModule } from "../../standard-library/LibraryNames.js";
 
 // La misma forma que reconocen el lexer y el parser para una inclusión.
-const INCLUDE_STATEMENT = /incluir\s*"((?:[^"\\]|\\.)*)"/uy;
+const INCLUDE_STATEMENT = /incluir[^\S\r\n]*"((?:[^"\\\r\n]|\\[^\r\n])*)"/uy;
 
 /**
  * Lee la cabecera de inclusiones directamente del texto. Sirve cuando el

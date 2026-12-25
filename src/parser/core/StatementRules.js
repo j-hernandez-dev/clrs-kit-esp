@@ -1,94 +1,43 @@
-// statementRules.js
 import * as Tokens from "../../lexer/tokens/Index.js";
+import { startsFunctionDeclaration } from "../declarations/FunctionDeclaration.js";
 
 /**
- * ==================================
- * INSTRUCCION
- * ==================================
- *
  * instruccion ::=
- *     | constante_declaracion
- *     | variable_declaracion
- *     | asignacion
- *     | entrada
- *     | salida
- *     | if_stmt
- *     | while_stmt
- *     | for_stmt
- *     | switch_stmt
- *     | funcion
- *     | procedimiento
- *     | llamada_procedimiento ;
- */
-
-/**
+ *       funcion | seleccion | mientras | para
+ *     | ( entrada | salida | retorno | llamada | asignacion ) FIN_DE_LINEA
+ *
+ * Cada instrucción empieza en su propia línea. Las que tienen cuerpo terminan
+ * con él; las demás, con su línea.
+ *
  * @param {any} parser
  */
 export function registerStatementRules(parser) {
 
   parser.RULE("statement", () => {
-    const startsFunction = parser.BACKTRACK(parser.functionDeclarationStart);
-
     parser.OR([
-      /**
-       * Funciones. Probar la declaración cuesta una excepción cuando no lo es:
-       * sólo hace falta con `nombre(`, que también puede ser una llamada.
-       */
       {
-        GATE: () => parser.LA(1).tokenType === Tokens.Identifier &&
-          parser.LA(2).tokenType === Tokens.LParen &&
-          startsFunction.call(parser),
+        GATE: () => startsFunctionDeclaration(parser),
         ALT: () => parser.SUBRULE(parser.functionDeclaration)
       },
-
-      /**
-       * Control de flujo
-       */
+      { ALT: () => parser.SUBRULE(parser.ifStatement) },
+      { ALT: () => parser.SUBRULE(parser.whileStatement) },
+      { ALT: () => parser.SUBRULE(parser.forStatement) },
       {
-        ALT: () => parser.SUBRULE(parser.ifStatement)
-      },
-      {
-        ALT: () => parser.SUBRULE(parser.whileStatement)
-      },
-      {
-        ALT: () => parser.SUBRULE(parser.forStatement)
-      },
-      /**
-       * Entrada / salida
-       */
-      {
-        ALT: () => parser.SUBRULE(parser.readStatement)
-      },
-      {
-        ALT: () => parser.SUBRULE(parser.writeStatement)
-      },
-
-      /**
-       * Retornar
-       */
-      {
-        ALT: () => parser.SUBRULE(parser.returnStatement)
-      },
-
-      /**
-       * Llamadas
-       */
-      {
-        GATE: () => parser.LA(2).tokenType === Tokens.LParen,
-        ALT: () => parser.SUBRULE(parser.functionCall)
-      },
-
-      /**
-       * Asignación
-       *
-       * Se deja al final porque comienza
-       * con Identifier y suele ser la regla
-       * más genérica.
-       */
-      {
-        ALT: () => parser.SUBRULE(parser.assignmentStatement)
+        ALT: () => {
+          parser.OR2([
+            { ALT: () => parser.SUBRULE(parser.readStatement) },
+            { ALT: () => parser.SUBRULE(parser.writeStatement) },
+            { ALT: () => parser.SUBRULE(parser.returnStatement) },
+            {
+              GATE: () => parser.LA(2).tokenType === Tokens.LParen,
+              ALT: () => parser.SUBRULE(parser.functionCall)
+            },
+            // Al final: también empieza con un identificador.
+            { ALT: () => parser.SUBRULE(parser.assignmentStatement) }
+          ]);
+          parser.CONSUME(Tokens.EndOfLine);
+        }
       }
-
     ]);
 
   });

@@ -1,3 +1,5 @@
+import { STRING_LITERAL_PATTERN, UNTERMINATED_STRING_PATTERN } from "./StringLiteralSemantics.js";
+
 /**
  * Localiza comentarios en el texto fuente sin depender de que el documento
  * sea válido. Sigue las mismas reglas que el lexer en cada posición:
@@ -5,13 +7,15 @@
  *  - `//` comenta hasta el final de la línea;
  *  - `/*` comenta hasta el primer `*\/`, sin anidamiento; si no hay cierre,
  *    hasta el final del documento;
- *  - dentro de una cadena no hay comentarios;
+ *  - dentro de una cadena no hay comentarios; termina en su línea, aunque le
+ *    falten las comillas de cierre;
  *  - un `*\/` suelto no abre nada y su `/` no inicia un comentario.
  *
  * Las posiciones son desplazamientos en el texto; `endOffset` es exclusivo.
  */
 
-const STRING_LITERAL = /"(?:[^"\\]|\\.)*"/y;
+const STRING_LITERAL = new RegExp(
+    `${STRING_LITERAL_PATTERN.source}|${UNTERMINATED_STRING_PATTERN.source}`, "y");
 
 /**
  * @param {string} sourceCode
@@ -48,8 +52,7 @@ export function findCommentRanges(sourceCode) {
 
         if (character === "\"") {
             STRING_LITERAL.lastIndex = index;
-            const match = STRING_LITERAL.exec(source);
-            index += match ? match[0].length : 1;
+            index += STRING_LITERAL.exec(source)[0].length;
             continue;
         }
 

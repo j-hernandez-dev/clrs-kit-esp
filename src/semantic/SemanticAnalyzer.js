@@ -5,6 +5,9 @@ import {
     SemanticError
 } from "../errors/SemanticError.js";
 import {
+    programOrder
+} from "../language/SourceOrder.js";
+import {
     DEFAULT_GLOBAL_SYMBOLS
 } from "./StandardSymbols.js";
 import {
@@ -74,9 +77,13 @@ export class SemanticAnalyzer {
 
         context.gui = analyzeGuiSemantics(ast, context);
 
+        const inOrder = programOrder(context.linkage);
+
         return {
             model: new SemanticModel(context),
-            errors: [...context.errors]
+            // Los cuerpos de las funciones se analizan al final, pero sus
+            // errores se leen en el orden del archivo.
+            errors: [...context.errors].sort((left, right) => inOrder(left.location, right.location))
         };
     }
 }

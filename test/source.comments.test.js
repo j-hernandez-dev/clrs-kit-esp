@@ -72,8 +72,8 @@ test("localiza comentarios de línea y de bloque con las reglas del lexer", () =
     assert.deepEqual(ranges("/*/ x */"), [["block", "/*/ x */", true]]);
     // Un cierre suelto consume su barra: «*//» no abre un comentario de línea.
     assert.deepEqual(ranges("a *// b"), []);
-    // Una comilla sin cerrar no oculta lo que sigue, como en el lexer.
-    assert.deepEqual(ranges('" x /* y */'), [["block", "/* y */", true]]);
+    // Una cadena sin cerrar abarca su línea y no pasa de ella, como en el lexer.
+    assert.deepEqual(ranges('" x /* y */ // z\n/* w */'), [["block", "/* w */", true]]);
 });
 
 test("enmascara sólo los comentarios de bloque sin mover posiciones", () => {

@@ -25,7 +25,6 @@ import { WriteNode } from "../statements/WriteNode.js";
 
 import { FunctionDeclarationNode } from "../declarations/FunctionDeclarationNode.js";
 import { ParameterNode } from "../declarations/ParameterNode.js";
-import { ArrayDeclarationNode } from "../declarations/ArrayDeclarationNode.js";
 
 
 export class ASTFactory {
@@ -228,27 +227,6 @@ export class ASTFactory {
     // =========================
     // DECLARATIONS
     // =========================
-
-    /**
-     * @param {any} identifier
-     * @param {any} dimensions
-     * @param {any} dataType
-     * @param {any} location
-     */
-    static arrayDeclaration(
-        identifier,
-        dimensions,
-        dataType = null,
-        location = null
-    ) {
-
-        return new ArrayDeclarationNode(
-            identifier,
-            dimensions,
-            dataType,
-            location
-        );
-    }
 
     /**
      * @param {any} identifier

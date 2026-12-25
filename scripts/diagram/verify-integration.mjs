@@ -202,16 +202,12 @@ async function exercise(panel, shard) {
         return [seen, lines];
     });
     await check("un error en una línea nueva no marca otra figura", async () => {
-        // El analizador lo encuentra en la instrucción siguiente: se marca esa.
-        await type(insertBefore(12, "    otro = "));
-        const following = await notice();
-        assert.match(following.lines[1], /Línea 13/u);
-        assert.deepEqual(Object.keys(await facts()), [FIGURE_AT[12]]);
-        // Aquí está en la línea nueva, que todavía no tiene figura.
-        await type(insertBefore(12, "    otro = )"));
-        const own = await notice();
-        assert.match(own.lines[1], /Línea 12/u);
-        assert.deepEqual(await facts(), {}, "La línea nueva no tiene figura");
+        // A medio escribir o con un símbolo de más, el error está en esa línea.
+        for (const line of ["    otro = ", "    otro = )"]) {
+            await type(insertBefore(12, line));
+            assert.match((await notice()).lines[1], /Línea 12/u);
+            assert.deepEqual(await facts(), {}, "La línea nueva no tiene figura");
+        }
         for (const [number, label] of Object.entries(FIGURE_AT)) {
             const shifted = Number(number) + (Number(number) >= 12 ? 1 : 0);
             panel.select({ startLine: shifted, startColumn: 9, endLine: shifted, endColumn: 9 });
@@ -219,7 +215,7 @@ async function exercise(panel, shard) {
         }
         panel.select({ startLine: 12, startColumn: 5, endLine: 12, endColumn: 5 });
         await shows(facts, {}, "Cursor en la línea nueva");
-        return [following, own];
+        return (await notice())?.lines ?? null;
     });
     await check("con código inválido no se puede editar y se explica", async () => {
         await type(insertBefore(12, "    otro = "));

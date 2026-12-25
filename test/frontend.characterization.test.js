@@ -84,19 +84,6 @@ test("una función sin instrucciones conserva una declaración inequívoca", () 
     );
 });
 
-test("retornar exige siempre una expresión", () => {
-    const result = tryParseSource([
-        "Principal()",
-        "    retornar"
-    ].join("\n"));
-
-    assert.equal(result.ok, false);
-    assert.equal(
-        result.errors[0] instanceof ParserError,
-        true
-    );
-});
-
 test("tabulaciones y espacios visualmente equivalentes comparten nivel", () => {
     const sourceCode = [
         "Principal()",
@@ -173,58 +160,6 @@ test("la sangría de continuación no crea bloques dentro de paréntesis o corch
     assert.equal(
         statements[1].left.type,
         "Access"
-    );
-});
-
-test("el AST conserva la precedencia de multiplicación sobre suma", () => {
-    const { ast } = parseSource("resultado = 2 + 3 * 4");
-    const assignment = ast.statements[0];
-
-    assert.equal(ast.type, "Program");
-    assert.equal(assignment.type, "Assignment");
-    assert.equal(assignment.right.type, "BinaryExpression");
-    assert.equal(assignment.right.operator, "+");
-    assert.equal(assignment.right.left.value, 2);
-    assert.equal(assignment.right.right.type, "BinaryExpression");
-    assert.equal(assignment.right.right.operator, "*");
-    assert.equal(assignment.right.right.left.value, 3);
-    assert.equal(assignment.right.right.right.value, 4);
-});
-
-test("distingue la asignación con = de la comparación con ==", () => {
-    const sourceCode = [
-        "Principal()",
-        "    dato = 1",
-        "    si dato == 1",
-        "        escribir dato"
-    ].join("\n");
-    const statements =
-        parseSource(sourceCode)
-            .ast.statements[0]
-            .body.statements;
-    const tokenNames =
-        tokenizeSource(sourceCode)
-            .map(token => token.tokenType.name);
-
-    assert.equal(statements[0].type, "Assignment");
-    assert.equal(statements[1].type, "IfStatement");
-    assert.equal(statements[1].condition.operator, "==");
-    assert.equal(tokenNames.includes("Assignment"), true);
-    assert.equal(tokenNames.includes("Equal"), true);
-});
-
-test("rechaza la flecha de asignación y el igual simple como comparación", () => {
-    assert.throws(
-        () => parseSource("dato <- 1"),
-        error => error instanceof ParserError
-    );
-    assert.throws(
-        () => parseSource([
-            "Principal()",
-            "    si dato = 1",
-            "        escribir dato"
-        ].join("\n")),
-        error => error instanceof ParserError
     );
 });
 

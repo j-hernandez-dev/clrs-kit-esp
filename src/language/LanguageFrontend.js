@@ -84,13 +84,13 @@ function buildSyntaxPhases(tokens, sourceId) {
         );
     }
 
-    const { cst, errors } = parser.parse(tokens);
-
-    if (errors.length > 0) {
-        throw createParserError(errors);
-    }
-
     try {
+        const { cst, errors } = parser.parse(tokens);
+
+        if (errors.length > 0) {
+            throw createParserError(errors);
+        }
+
         const builder = new ASTBuilder();
         const ast = assignASTSource(
             builder.build(cst),
@@ -106,6 +106,14 @@ function buildSyntaxPhases(tokens, sourceId) {
     } catch (error) {
         if (error instanceof FrontendError) {
             throw error;
+        }
+
+        if (isStackOverflow(error)) {
+            throw new ParserError(
+                "El programa tiene demasiados niveles, uno dentro de otro, para poder analizarlo. Divídelo en variables o funciones.",
+                null,
+                { cause: error }
+            );
         }
 
         throw new ASTBuildError(
@@ -205,6 +213,11 @@ export function normalizeFrontendError(error) {
         null,
         { cause: error }
     );
+}
+
+/** Cientos de paréntesis o bloques anidados agotan la pila del análisis. */
+function isStackOverflow(error) {
+    return error instanceof RangeError && /call stack/iu.test(error.message);
 }
 
 function createParserError(errors) {

@@ -301,8 +301,6 @@ export class ReferenceMemory {
             this.assign(state, node.left, this.value(state, node.right, summaries), summaries);
         } else if (node?.type === T.READ_STATEMENT) {
             for (const target of node.identifiers ?? []) this.assign(state, target, NONE, summaries);
-        } else if (node?.type === T.ARRAY_DECLARATION) {
-            this.assign(state, node.identifier, new Set([this.allocate(node)]), summaries);
         }
         return state;
     }

@@ -37,6 +37,13 @@ export const Dedent = createToken({
   label: "desindentación"
 });
 
+/** Cierra una instrucción o el encabezado de un bloque; ver `withLineEnds`. */
+export const EndOfLine = createToken({
+  name: "EndOfLine",
+  pattern: Lexer.NA,
+  label: "final de línea"
+});
+
 /**
  * =========================
  * EXPORT LIST
@@ -46,5 +53,6 @@ export const WHITESPACE = [
   WhiteSpace,
   NewLine,
   Indent,
-  Dedent
+  Dedent,
+  EndOfLine
 ];

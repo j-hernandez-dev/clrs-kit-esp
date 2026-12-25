@@ -18,6 +18,7 @@ export function analyzeGuiSemantics(ast, context) {
     const callbacks = new WeakMap();
     const synchronousFunctions = new Set();
     const synchronousStandardFunctions = new Set();
+    if (!usage.requiresGui) { return { usage, callbacks, synchronousFunctions, synchronousStandardFunctions }; }
     walkGuiAst(ast, (node, _owner, parent) => {
         if (node.type !== N.IDENTIFIER || !resolvedGuiIdentifierDefinition(node, model)) { return; }
         if (parent?.type === N.FUNCTION_CALL && parent.identifier === node) { return; }
@@ -25,7 +26,6 @@ export function analyzeGuiSemantics(ast, context) {
         context.report(new SemanticError("Las funciones GUI deben invocarse directamente; no pueden almacenarse ni pasarse como valores.", node,
             { code: "CLRS_GUI_FUNCTION_REFERENCE_NOT_ALLOWED" }));
     });
-    if (!usage.requiresGui) { return { usage, callbacks, synchronousFunctions, synchronousStandardFunctions }; }
     const functions = collectFunctions(ast, model);
     const callbackCalls = [];
     const report = (code, message, node) => context.report(new SemanticError(message, node, { code }));

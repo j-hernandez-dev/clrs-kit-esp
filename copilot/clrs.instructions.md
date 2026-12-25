@@ -16,7 +16,9 @@ la asistencia de IA y procede de la implementación y las pruebas de CLRS Kit.
 
 ## Reglas fundamentales
 
-- Una instrucción se escribe sin punto y coma.
+- Cada instrucción ocupa su propia línea, sin punto y coma. Nunca escribas dos
+  en la misma línea. Una expresión larga sólo sigue en otra línea entre
+  paréntesis o corchetes.
 - Los bloques se delimitan mediante sangría, normalmente cuatro espacios. No
   se escriben palabras de cierre.
 - Una línea puede contener un comentario iniciado por `//`.
@@ -50,7 +52,8 @@ la asistencia de IA y procede de la implementación y las pruebas de CLRS Kit.
 CLRS admite números enteros y decimales (`12`, `3.5`), notación científica
 (`1e3`, `2.5E-2`), cadenas entre comillas dobles, lógicos (`VERDAD`, `FALSO`),
 `NULO` y arreglos (`[]`, `[1, 2]`, `[[1, 2], [3, 4]]`). En cadenas están
-definidos los escapes `\n`, `\t`, `\"`, `\r` y `\b`.
+definidos los escapes `\n`, `\t`, `\"`, `\r` y `\b`. Una cadena termina en la
+línea donde empieza: para un salto de línea usa `\n`.
 
 No uses `NULL`, `null`, `nil`, `NIL`, `verdadero` ni `falso` como sustitutos.
 
@@ -115,6 +118,12 @@ dos instrucciones.
 `=` asigna; `==` compara igualdad. No uses `&&`, `||`, `!`, `<>`, `:=` ni
 `<-` en código CLRS.
 
+De mayor a menor precedencia: `^`, los signos `-` y `+`, `*` `/` `%`, `+` `-`,
+las comparaciones, `no`, `y`, `o`. Así, `no a == b` niega la comparación y
+`-a ^ 2` cambia el signo de la potencia. `^` asocia por la derecha y su
+exponente puede llevar signo (`2 ^ -1`). Las comparaciones no se encadenan:
+escribe `0 < x y x < 10`. `==` y `!=` distinguen el tipo.
+
 ## Condicionales
 
 ```clrs
@@ -168,6 +177,9 @@ datos[1] = 25
 matriz = [[1, 2], [3, 4]]
 escribir matriz[1][0]
 ```
+
+Asignar un arreglo a otra variable o pasarlo a una función no lo copia: es el
+mismo arreglo. Para uno independiente usa `Copiar(arreglo)`, de `clrs.lib.std`.
 
 Los índices públicos de arreglos y de la GUI comienzan en cero. En parámetros
 de función, `datos[]` declara una dimensión y `matriz[][]` dos dimensiones.

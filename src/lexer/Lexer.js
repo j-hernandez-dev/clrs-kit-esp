@@ -4,21 +4,17 @@ import { Lexer } from "chevrotain";
 import { TOKEN_VOCABULARY } from "./TokenVocabulary.js";
 import {
   StrayBlockCommentEnd,
-  UnterminatedBlockComment
+  UnterminatedBlockComment,
+  UnterminatedString
 } from "./tokens/Index.js";
 import { LexicalError } from "../errors/FrontendErrors.js";
+import { compareLocations } from "../language/SourceOrder.js";
 import {
-  spanishBlockCommentErrorMessages,
-  spanishLexerErrorMessageProvider
+  spanishLexerErrorMessageProvider,
+  spanishUnterminatedMessages
 } from "../language/diagnostics/SpanishLexerErrorMessageProvider.js";
 
-/**
- * ==================================
- * GADDIS LEXER
- * ==================================
- */
-
-export const GaddisLexer = new Lexer(
+const clrsLexer = new Lexer(
   TOKEN_VOCABULARY,
   {
     errorMessageProvider:
@@ -27,12 +23,8 @@ export const GaddisLexer = new Lexer(
 );
 
 /**
- * ==================================
- * TOKENIZE
- * ==================================
+ * Convierte código fuente CLRS en una secuencia de tokens.
  *
- * Convierte código fuente Gaddis
- * en una secuencia de tokens.
  * @param {string} sourceCode
  */
 export function tokenize(sourceCode) {
@@ -47,7 +39,7 @@ export function tokenize(sourceCode) {
  * @returns {{tokens: import("chevrotain").IToken[], blockComments: readonly import("chevrotain").IToken[]}}
  */
 export function tokenizeWithComments(sourceCode) {
-  const lexingResult = GaddisLexer.tokenize(sourceCode);
+  const lexingResult = clrsLexer.tokenize(sourceCode);
   const diagnostics = [
     ...lexingResult.errors.map(error => ({
       message: error.message,
@@ -62,9 +54,9 @@ export function tokenizeWithComments(sourceCode) {
       }
     })),
     ...lexingResult.tokens
-      .filter(isBlockCommentError)
-      .map(blockCommentDiagnostic)
-  ].sort(compareDiagnostics);
+      .map(unterminatedDiagnostic)
+      .filter(Boolean)
+  ].sort((left, right) => compareLocations(left.location, right.location));
 
   if (diagnostics.length > 0) {
     throw new LexicalError(
@@ -82,32 +74,23 @@ export function tokenizeWithComments(sourceCode) {
   };
 }
 
-function isBlockCommentError(token) {
-  return (
-    token.tokenType === UnterminatedBlockComment ||
-    token.tokenType === StrayBlockCommentEnd
-  );
-}
+/** Tokens que existen sólo para explicar un comentario o una cadena sin pareja. */
+function unterminatedDiagnostic(token) {
+  const { startLine, startColumn } = token;
+  const at = (message, length) => ({
+    message,
+    location: { startLine, startColumn, endLine: startLine, endColumn: startColumn + length - 1 }
+  });
 
-// Se señala el delimitador, no todo el texto que consumió el token.
-function blockCommentDiagnostic(token) {
-  return {
-    message:
-      token.tokenType === UnterminatedBlockComment
-        ? spanishBlockCommentErrorMessages.unterminated
-        : spanishBlockCommentErrorMessages.strayEnd,
-    location: {
-      startLine: token.startLine,
-      startColumn: token.startColumn,
-      endLine: token.startLine,
-      endColumn: token.startColumn + 1
-    }
-  };
-}
-
-function compareDiagnostics(left, right) {
-  return (
-    (left.location.startLine ?? 0) - (right.location.startLine ?? 0) ||
-    (left.location.startColumn ?? 0) - (right.location.startColumn ?? 0)
-  );
+  switch (token.tokenType) {
+    // De un comentario se señala el delimitador, no todo lo que abarca.
+    case UnterminatedBlockComment:
+      return at(spanishUnterminatedMessages.comment, 2);
+    case StrayBlockCommentEnd:
+      return at(spanishUnterminatedMessages.commentEnd, 2);
+    case UnterminatedString:
+      return at(spanishUnterminatedMessages.string(token.image), token.image.length);
+    default:
+      return null;
+  }
 }

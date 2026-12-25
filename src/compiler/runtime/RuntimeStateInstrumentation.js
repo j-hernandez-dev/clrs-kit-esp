@@ -171,18 +171,12 @@ export class RuntimeStateInstrumentation {
             this.identifierResolver.semanticModel;
 
         for (const statement of statements ?? []) {
-            if (
-                statement?.type !== NodeTypes.ASSIGNMENT &&
-                statement?.type !== NodeTypes.ARRAY_DECLARATION &&
-                statement?.type !== NodeTypes.DECLARATION_ITEM
-            ) {
+            if (statement?.type !== NodeTypes.ASSIGNMENT) {
                 continue;
             }
 
             const identifier =
-                statement.type === NodeTypes.ASSIGNMENT
-                    ? assignedIdentifier(statement.left)
-                    : statement.identifier;
+                assignedIdentifier(statement.left);
 
             if (
                 typeof identifier?.name !== "string" ||

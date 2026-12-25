@@ -184,23 +184,6 @@
  */
 
 /**
- * @typedef {ASTNodeBase & {
- *   type: "ArrayDeclaration",
- *   identifier: IdentifierNode,
- *   dimensions: ASTExpression[],
- *   dataType: unknown
- * }} ArrayDeclarationNode
- */
-
-/**
- * @typedef {ASTNodeBase & {
- *   type: "DeclarationItem",
- *   identifier: IdentifierNode,
- *   dimensions: ASTExpression[]
- * }} DeclarationItemNode
- */
-
-/**
  * @typedef {
  *   AssignmentNode |
  *   IfNode |
@@ -210,8 +193,7 @@
  *   ReadNode |
  *   WriteNode |
  *   FunctionCallNode |
- *   FunctionDeclarationNode |
- *   ArrayDeclarationNode
+ *   FunctionDeclarationNode
  * } ASTStatement
  */
 
@@ -237,8 +219,7 @@
  *   BlockNode |
  *   ASTExpression |
  *   ASTStatement |
- *   ParameterNode |
- *   DeclarationItemNode
+ *   ParameterNode
  * } ASTNode
  */
 
