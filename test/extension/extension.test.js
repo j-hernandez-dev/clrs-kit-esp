@@ -23,7 +23,7 @@ const expectedCommands = [
     "CLRS.debugCode",
     "CLRS.openWalkthrough",
     "CLRS.createFirstProgram",
-    "CLRS.createFirstTestSuite",
+    "CLRS.createTestFile",
     "CLRS.createExampleProject",
     "CLRS.createGuiProject",
     "CLRS.openContextualStart"
@@ -193,106 +193,20 @@ suite("CLRS Kit Extension Host", () => {
             .executeCommand(
                 "workbench.action.closeActiveEditor"
             );
-
-        const suite =
-            await vscode.commands
-                .executeCommand(
-                    "CLRS.createFirstTestSuite"
-                );
-        const suiteData = JSON.parse(
-            suite.getText()
-        );
-
-        assert.equal(suite.languageId, "json");
-        assert.equal(
-            suiteData.program,
-            "programa.clrs"
-        );
-        assert.deepEqual(
-            suiteData.cases[0]
-                .expectedOutput,
-            ["¡Hola mundo!"]
-        );
-        assert.equal(
-            suiteData.cases[0].comparison,
-            "exact"
-        );
-
-        await vscode.commands
-            .executeCommand(
-                "workbench.action.closeActiveEditor"
-            );
     });
 
-    test("descubre suites declarativas en el Explorador de pruebas", async () => {
-        const snapshot =
-            await application.testing.ready;
+    test("lista las pruebas del espacio de trabajo al activarse", async () => {
+        await application.testing.ready;
 
-        assert.equal(snapshot.issues.length, 0);
-        assert.equal(snapshot.runnableSuites.length, 1);
-        assert.equal(
-            snapshot.runnableSuites[0].id,
-            "suite:programa-extension"
-        );
-        assert.equal(
-            snapshot.runnableSuites[0].cases.length,
-            2
-        );
-
+        const { tree, runController } = application.testing;
         const roots = [];
 
-        application.testing.controller
-            .controller.items.forEach(item => {
-                roots.push(item);
-            });
-
-        assert.equal(roots.length, 1);
-        assert.equal(
-            roots[0].label,
-            "Pruebas del programa CLRS"
+        tree.controller.items.forEach(item => roots.push([item.label, item.children.size]));
+        assert.deepEqual(roots, [["programa.prueba.clrs", 1]]);
+        assert.deepEqual(
+            [runController.profile, runController.debugProfile, runController.coverageProfile].map(({ label, kind }) => [label, kind]),
+            [["Ejecutar", vscode.TestRunProfileKind.Run], ["Depurar", vscode.TestRunProfileKind.Debug], ["Cobertura", vscode.TestRunProfileKind.Coverage]]
         );
-        assert.equal(roots[0].children.size, 2);
-        assert.equal(
-            application.testing.runProfile.label,
-            "Ejecutar"
-        );
-        assert.equal(
-            application.testing.runProfile.kind,
-            vscode.TestRunProfileKind.Run
-        );
-        assert.equal(
-            application.testing.debugProfile.label,
-            "Depurar"
-        );
-        assert.equal(
-            application.testing.debugProfile.kind,
-            vscode.TestRunProfileKind.Debug
-        );
-    });
-
-    test("publica cobertura de un caso real mediante la Testing API", async () => {
-        const document = await vscode.workspace.openTextDocument(sourceUri);
-        const testing = application.testing;
-        await testing.ready;
-        const profile = testing.runController.coverageProfile;
-        const leaves = [];
-        testing.controller.controller.items.forEach(suite => suite.children.forEach(item => leaves.push(item)));
-        const selected = leaves.find(item => testing.controller.getMetadata(item)?.caseId === "case:entrada-base");
-        assert.ok(selected);
-        assert.equal(profile.kind, vscode.TestRunProfileKind.Coverage);
-
-        const cancellation = new vscode.CancellationTokenSource();
-        try {
-            await profile.runHandler(new vscode.TestRunRequest([selected], [], profile), cancellation.token);
-        } finally {
-            cancellation.dispose();
-        }
-
-        const snapshot = testing.coverageStore.getSnapshot(sourceUri.fsPath);
-        assert.equal(snapshot.documentVersion, document.version);
-        assert.equal(snapshot.coverage.complete, true);
-        assert.equal(snapshot.coverage.testCount, 1);
-        assert.ok(snapshot.coverage.points.some(point => point.location.startLine === 3 && point.hitCount === 1));
     });
 
     test("abre un documento CLRS y genera JavaScript", async () => {
@@ -2149,46 +2063,6 @@ suite("CLRS Kit Extension Host", () => {
         }
     });
 
-    test("el perfil Depurar de Testing recibe el resultado de su proceso DAP", async () => {
-        const testing = application.testing;
-        const leaves = [];
-        testing.controller.controller.items.forEach(suite => suite.children.forEach(item => leaves.push(item)));
-        const selected = leaves.find(item => testing.controller.getMetadata(item)?.caseId === "case:entrada-base");
-        assert.ok(selected);
-
-        const observer = observeDebugSession(candidate =>
-            candidate.type === "clrs" && candidate.configuration.__clrsTest?.caseId === "case:entrada-base");
-        const traces = application.debugExecutionTraceService;
-        let traceId;
-        let resolveResult;
-        const completed = new Promise(resolve => { resolveResult = resolve; });
-        const subscription = traces.subscribe(event => {
-            if (event.type === "start" && event.binding?.testRunId?.startsWith("clrs-test-debug-")) {
-                traceId = event.trace.traceId;
-            } else if (event.type === "test-result" && event.traceId === traceId) {
-                resolveResult(event);
-            }
-        });
-        const cancellation = new vscode.CancellationTokenSource();
-        const profile = testing.debugProfile;
-        const run = profile.runHandler(new vscode.TestRunRequest([selected], [], profile), cancellation.token);
-        try {
-            const session = await withTimeout(observer.started, 7000, "La prueba no inició su DAP.");
-            await waitForStackLine(session, 2);
-            await session.customRequest("continue", { threadId: 1 });
-            const result = await withTimeout(completed, 10_000, "No llegó el resultado de la prueba depurada.");
-            assert.equal(result.status, "correct");
-            assert.equal(result.stdout, "1\n");
-            assert.equal((await withTimeout(observer.ended, 10_000, "No terminó el DAP de la prueba.")).id, session.id);
-            await withTimeout(run, 3000, "No cerró el TestRun de depuración.");
-        } finally {
-            cancellation.cancel();
-            cancellation.dispose();
-            subscription.dispose();
-            observer.dispose();
-        }
-    });
-
     test("un programa con incluir se analiza, se navega y se actualiza con su archivo incluido", async () => {
         const program = await createMultiFileProgram();
         try {
@@ -2332,15 +2206,22 @@ suite("CLRS Kit Extension Host", () => {
 
         // Enter sigue las reglas del archivo de configuración del lenguaje.
         const type = async (text, expected) => {
-            await editor.edit(builder => builder.replace(
-                new vscode.Range(0, 0, document.lineCount, 0), text));
-            const end = document.lineAt(document.lineCount - 1).range.end;
-            editor.selection = new vscode.Selection(end, end);
-            // El editor clasifica las líneas nuevas en segundo plano, y las
-            // reglas de Enter dependen de esa clasificación.
-            await new Promise(resolve => setTimeout(resolve, 300));
-            await vscode.commands.executeCommand("type", { text: "\n" });
-            assert.equal(document.getText().replaceAll("\r\n", "\n"), text + expected);
+            const read = () => document.getText().replaceAll("\r\n", "\n");
+
+            // El editor clasifica las líneas nuevas en segundo plano, y las reglas
+            // de Enter dependen de esa clasificación. Con el equipo ocupado tarda más.
+            // Y VS Code ignora lo tecleado si el foco sigue en otra parte de la ventana.
+            for (const wait of [300, 1000, 3000]) {
+                await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup");
+                await editor.edit(builder => builder.replace(
+                    new vscode.Range(0, 0, document.lineCount, 0), text));
+                const end = document.lineAt(document.lineCount - 1).range.end;
+                editor.selection = new vscode.Selection(end, end);
+                await new Promise(resolve => setTimeout(resolve, wait));
+                await vscode.commands.executeCommand("type", { text: "\n" });
+                if (read() === text + expected) { return; }
+            }
+            assert.equal(read(), text + expected);
         };
         await type("/**", "\n * ");
         await type("/**\n * #titulo gestion", "\n *     ");
@@ -2369,6 +2250,142 @@ suite("CLRS Kit Extension Host", () => {
         } finally {
             await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
             await vscode.workspace.fs.delete(uri);
+        }
+    });
+
+    test("crea las pruebas junto al programa, listas para ejecutarse", async () => {
+        application ??= await extension.activate();
+        const { tree, runController } = application.testing;
+        const program = await createMultiFileProgram();
+        const uri = vscode.Uri.joinPath(program.utilUri, "..", "util.prueba.clrs");
+
+        try {
+            await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(program.utilUri));
+            assert.equal((await vscode.commands.executeCommand("CLRS.createTestFile")).status, "created");
+
+            const { document } = vscode.window.activeTextEditor;
+            assert.deepEqual([document.uri.toString(), document.languageId, document.isDirty], [uri.toString(), "clrs-es", false]);
+            assert.match(document.getText(), /incluir "\.\/util\.clrs"/u);
+            await waitUntil(() => tree.getFile(uri)?.tests.size === 1, "El archivo creado no apareció en el panel.");
+            assert.deepEqual(vscode.languages.getDiagnostics(uri), []);
+            await runController.run(new vscode.TestRunRequest([tree.getFile(uri).item]));
+
+            // La segunda vez lo abre sin tocarlo, también desde el propio archivo de pruebas.
+            await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(program.utilUri));
+            assert.equal((await vscode.commands.executeCommand("CLRS.createTestFile")).status, "exists");
+            assert.equal(vscode.window.activeTextEditor.document.uri.toString(), uri.toString());
+
+            // El fragmento toma el nombre del programa del nombre del archivo.
+            const editor = vscode.window.activeTextEditor;
+            const snippets = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(
+                vscode.Uri.joinPath(extension.extensionUri, "extension/snippets/clrs-testing.code-snippets"))));
+            await editor.edit(edit => edit.delete(new vscode.Range(0, 0, document.lineCount, 0)));
+            await editor.insertSnippet(new vscode.SnippetString(snippets["Archivo de Pruebas"].body.join("\n")));
+            assert.match(document.getText().replaceAll("\r\n", "\n"),
+                /^incluir "clrs\.lib\.tst"\nincluir "\.\/util\.clrs"\n\nProbarNombre\(\)\n    AfirmarIgual\(esperado, obtenido\)$/u);
+            await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+        } finally {
+            await program.dispose();
+        }
+    });
+
+    test("el panel lista las pruebas de un archivo y las ejecuta", async () => {
+        application ??= await extension.activate();
+        const { tree, runController } = application.testing;
+        const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, `panel-${Date.now()}.prueba.clrs`);
+
+        await vscode.workspace.fs.writeFile(uri, Buffer.from(
+            "incluir \"clrs.lib.tst\"\n/* @etiquetas lenta */\nProbarDoble(caso, n)\n    AfirmarIgual(4, n * 2)\n" +
+            "CasosDoble()\n    retornar [[\"bien\", 2], [\"mal\", 3]]\n"));
+        try {
+            await waitUntil(() => tree.getFile(uri)?.tests.size === 1, "El archivo no apareció en el panel.");
+            const test = tree.getFile(uri).tests.get("ProbarDoble");
+            assert.deepEqual([test.label, test.range.start.line, test.tags.map(tag => tag.id)], ["Doble", 2, ["lenta"]]);
+
+            await runController.run(new vscode.TestRunRequest([test]));
+            const cases = [];
+            test.children.forEach(item => cases.push(item.label));
+            assert.deepEqual(cases, ["bien", "mal"]);
+
+            // Depurar se detiene en la prueba, en cada uno de sus casos.
+            const frames = await debugTests(runController, [test], new vscode.Location(uri, new vscode.Position(3, 0)), 2);
+            for (const frame of frames) {
+                assert.deepEqual([frame.name, frame.line], ["ProbarDoble", 4]);
+                assert.equal(frame.source.path.toLowerCase(), uri.fsPath.toLowerCase());
+            }
+        } finally {
+            await vscode.workspace.fs.delete(uri);
+        }
+        await waitUntil(() => tree.getFile(uri) == null, "El archivo borrado sigue en el panel.");
+    });
+
+    test("depurar una prueba usa lo que se ve en el editor y no guarda nada", async () => {
+        application ??= await extension.activate();
+        const { tree, runController } = application.testing;
+        const program = await createMultiFileProgram();
+        const uri = vscode.Uri.joinPath(program.mainUri, "..", "sin-guardar.prueba.clrs");
+
+        try {
+            await vscode.workspace.fs.writeFile(uri, Buffer.from("incluir \"clrs.lib.tst\"\nProbarDuplicar()\n    AfirmarIgual(4, 4)\n"));
+            await waitUntil(() => tree.getFile(uri)?.tests.size === 1, "El archivo no apareció en el panel.");
+
+            // En el disco todavía no incluye el archivo del punto de interrupción.
+            const document = await vscode.workspace.openTextDocument(uri);
+            const editor = await vscode.window.showTextDocument(document);
+            await editor.edit(edit => {
+                edit.replace(new vscode.Range(2, 0, 3, 0), "    AfirmarIgual(4, Duplicar(2))\n");
+                edit.insert(new vscode.Position(1, 0), "incluir \"./lib/util.clrs\"\n");
+            });
+            // Con un documento sin título delante, VS Code pediría dónde guardarlo y no empezaría.
+            const untitled = await vscode.workspace.openTextDocument({ language: "clrs-es", content: "x = 1\n" });
+            await vscode.window.showTextDocument(untitled);
+
+            const [frame] = await debugTests(runController, [tree.getFile(uri).item],
+                new vscode.Location(program.utilUri, new vscode.Position(1, 0)), 1);
+
+            assert.deepEqual([frame.name, frame.line], ["Duplicar", 2]);
+            assert.equal(frame.source.path.toLowerCase(), program.utilUri.fsPath.toLowerCase());
+            assert.deepEqual([document.isDirty, untitled.isDirty], [true, true]);
+
+            await vscode.window.showTextDocument(untitled);
+            await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+        } finally {
+            await program.dispose();
+        }
+    });
+
+    test("la cobertura de un archivo de pruebas es del programa que incluye, y llega a su diagrama", async () => {
+        application ??= await extension.activate();
+        const { tree, runController, coverageStore } = application.testing;
+        const program = await createMultiFileProgram();
+        const uri = vscode.Uri.joinPath(program.mainUri, "..", "util.prueba.clrs");
+        const diagram = application.controllers.diagram;
+
+        try {
+            await vscode.workspace.fs.writeFile(uri, Buffer.from(
+                "incluir \"clrs.lib.tst\"\nincluir \"./lib/util.clrs\"\nProbarDuplicar()\n    AfirmarIgual(4, Duplicar(2))\n"));
+            await waitUntil(() => tree.getFile(uri)?.tests.size === 1, "El archivo no apareció en el panel.");
+
+            const util = await vscode.workspace.openTextDocument(program.utilUri);
+            await vscode.window.showTextDocument(util);
+            const previousReady = webviewReadyCount(application, "diagram");
+            assert.equal((await vscode.commands.executeCommand("CLRS.toggleDiagram")).ok, true);
+            await waitForWebviewReady(application, "diagram", previousReady);
+
+            await runController.coverageProfile.runHandler(
+                new vscode.TestRunRequest([tree.getFile(uri).item], [], runController.coverageProfile),
+                new vscode.CancellationTokenSource().token);
+
+            const snapshot = coverageStore.getSnapshot(program.utilUri.fsPath);
+            const { coverage, documentVersion } = snapshot;
+            assert.equal(documentVersion, util.version);
+            assert.deepEqual(coverage.points.map(({ kind, hitCount }) => [kind, hitCount]).toSorted(), [["function", 1], ["statement", 1]]);
+            assert.equal(coverageStore.getSnapshot(uri.fsPath), null);
+            assert.equal(diagram.document.matchesTestCoverage(snapshot), true, "El diagrama abierto no reconoce la cobertura.");
+            assert.equal(await diagram.forwardTestCoverage(), true, "La vista no recibió la cobertura.");
+        } finally {
+            diagram.disposePanel();
+            await program.dispose();
         }
     });
 
@@ -2551,6 +2568,54 @@ suite("CLRS Kit Extension Host", () => {
 });
 
 /** Un programa de dos archivos en la copia temporal del workspace. */
+/**
+ * Depura desde el panel con un punto de interrupción y continúa en cada parada.
+ * Devuelve el primer nivel de la pila de cada una.
+ */
+async function debugTests(runController, items, location, count) {
+    const breakpoint = new vscode.SourceBreakpoint(location);
+    const frames = [];
+    const messages = [];
+    let session = null;
+    let stopCount = 0;
+    const tracker = vscode.debug.registerDebugAdapterTrackerFactory("clrs", {
+        createDebugAdapterTracker: started => ({
+            onWillReceiveMessage: message => {
+                messages.push(`> ${message.command} ${JSON.stringify(message.arguments?.breakpoints ?? "")}`);
+            },
+            onDidSendMessage: message => {
+                messages.push(`< ${message.event ?? message.command} ${message.body?.output ?? message.message ?? ""}`);
+                if (message.event === "stopped") {
+                    session = started;
+                    stopCount += 1;
+                }
+            }
+        })
+    });
+
+    vscode.debug.addBreakpoints([breakpoint]);
+    try {
+        let isFinished = false;
+        const running = runController.run(new vscode.TestRunRequest(items), undefined, { isDebugging: true })
+            .finally(() => { isFinished = true; });
+
+        for (let expected = 1; expected <= count; expected += 1) {
+            await waitUntil(() => stopCount >= expected || isFinished, `La depuración no avanza:\n${messages.join("\n")}`);
+            assert.equal(stopCount, expected, `No se detuvo en la parada ${expected}:\n${messages.join("\n")}`);
+            frames.push(await waitForStackLine(session, location.range.start.line + 1));
+            await session.customRequest("continue", { threadId: 1 });
+        }
+        await withTimeout(running, 10_000, "La depuración de la prueba no terminó.");
+        session = null;
+    } finally {
+        vscode.debug.removeBreakpoints([breakpoint]);
+        tracker.dispose();
+        if (session != null) { await vscode.debug.stopDebugging(session); }
+    }
+
+    return frames;
+}
+
 async function createMultiFileProgram() {
     const root = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, "varios-archivos");
     const mainUri = vscode.Uri.joinPath(root, "main.clrs");
@@ -2641,7 +2706,7 @@ async function launchCLRSSession(
         candidate =>
             candidate.type === "clrs" &&
             candidate.configuration
-                .__clrsTestRunId === runId
+                .__launchId === runId
     );
     const launched =
         await vscode.debug
@@ -2655,7 +2720,7 @@ async function launchCLRSSession(
                     program: uri.fsPath,
                     __clrsDocumentVersion:
                         documentVersion,
-                    __clrsTestRunId: runId,
+                    __launchId: runId,
                     stopOnEntry
                 }
             );

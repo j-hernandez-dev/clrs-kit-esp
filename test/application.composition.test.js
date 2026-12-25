@@ -59,7 +59,7 @@ test("la raíz de VS Code protege los puertos hasta recibir confianza y no lee d
         },
         developerLogger: silentLogger(),
         testRuntimePreparation: { async prepare() { return "gui-ready"; } },
-        clrsTestProcessRunner: { async run() { return "program-ran"; } }
+        testSessionProcess: { async run() { return "program-ran"; } }
     });
     t.after(() => application.dispose());
 
@@ -70,8 +70,9 @@ test("la raíz de VS Code protege los puertos hasta recibir confianza y no lee d
     assert.equal(secretsRead, 0);
 
     const denial = { code: "CLRS_WORKSPACE_TRUST_REQUIRED" };
-    await assert.rejects(application.testing.executor.runtimePreparation.prepare({}), denial);
-    await assert.rejects(application.testing.processRunner.run({}), denial);
+    const { testExecutor } = application.testing.runController.runTestsUseCase;
+    await assert.rejects(testExecutor.runtimePreparation.prepare({}), denial);
+    await assert.rejects(testExecutor.sessionProcess.run({}), denial);
 
     const descriptor = application.providers.debugAdapterFactory.createDebugAdapterDescriptor();
     const messages = [];
@@ -89,8 +90,8 @@ test("la raíz de VS Code protege los puertos hasta recibir confianza y no lee d
     // La confianza se consulta de nuevo antes de cada acción; no hace falta esperar el evento de concesión.
     workspace.isTrusted = true;
     await application.testing.ready;
-    assert.equal(await application.testing.executor.runtimePreparation.prepare({}), "gui-ready");
-    assert.equal(await application.testing.processRunner.run({}), "program-ran");
+    assert.equal(await testExecutor.runtimePreparation.prepare({}), "gui-ready");
+    assert.equal(await testExecutor.sessionProcess.run({}), "program-ran");
     // Los datos guardados por BROKER.95 en la 2.x se conservan intactos: la 3.0.0 no los lee ni los escribe.
     assert.deepEqual(accesses, []);
     assert.equal(globalState.values.size, 0);
@@ -221,7 +222,7 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
             "CLRS.explainCorrection",
             "CLRS.openWalkthrough",
             "CLRS.createFirstProgram",
-            "CLRS.createFirstTestSuite",
+            "CLRS.createTestFile",
             "CLRS.createExampleProject",
             "CLRS.createGuiProject",
             "CLRS.openContextualStart",
@@ -427,48 +428,22 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
         application.debugExecutionTraceService
     );
     await application.testing.ready;
-    assert.equal(
-        application.testing.discovery,
-        application.testing.controller.discovery
-    );
-    assert.equal(
-        application.testing.workspace,
-        application.testing.controller.workspace
-    );
+    // Sin pruebas en el espacio de trabajo no se ocupa el panel.
     assert.equal(fake.testControllers.length, 0);
+    const { tree, runController, coverageStore } = application.testing;
+    assert.equal(tree.controller, null);
+    assert.deepEqual([runController.profile, runController.debugProfile, runController.coverageProfile], [null, null, null]);
+    assert.equal(runController.tree, tree);
     assert.equal(
-        application.testing.controller
-            .isActive,
-        false
-    );
-    assert.equal(
-        application.testing.executor
-            .documentAnalysisService,
-        application.documentAnalysisService
-    );
-    assert.equal(
-        application.testing.executor
-            .javaScriptGenerator,
+        runController.runTestsUseCase.testExecutor.generator,
         application.compilationService.generator
     );
     assert.equal(
-        application.testing.runController
-            .resultPresenter,
-        application.testing.resultPresenter
-    );
-    assert.equal(
-        application.testing.runProfile,
-        null
-    );
-    assert.equal(
-        application.testing.debugProfile,
-        null
-    );
-    assert.equal(
-        application.testing.debugController
-            .executionTraceService,
+        runController.testDebugger.traceService,
         application.debugExecutionTraceService
     );
+    // El diagrama muestra lo que miden las pruebas.
+    assert.equal(application.controllers.diagram.testCoverageStore, coverageStore);
     assert.equal(
         application
             .registrations
@@ -536,11 +511,11 @@ test("el costo que muestra el editor usa la versión de biblioteca que ve cada a
     });
     t.after(() => application.dispose());
 
-    const cost = application.documentAnalysisService.analyze({
-        key: "main",
+    const cost = application.documentAnalysisService.analyzeDocument({
+        uri: "main",
         version: 1,
         sourcePath: "/p/main.clrs",
-        sourceCode: "incluir \"./util.clrs\"\nLongitud(A[])\n    retornar 5"
+        getText: () => "incluir \"./util.clrs\"\nLongitud(A[])\n    retornar 5"
     }).getCostAnalysisResult();
 
     assert.equal(cost.ok, true);
@@ -796,13 +771,6 @@ function createFakeVSCode() {
 
         constructor(message) {
             this.message = message;
-        }
-
-        static diff(message, expected, actual) {
-            const value = new TestMessage(message);
-            value.expectedOutput = expected;
-            value.actualOutput = actual;
-            return value;
         }
     }
 

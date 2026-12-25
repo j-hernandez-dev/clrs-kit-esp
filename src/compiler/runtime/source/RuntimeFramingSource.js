@@ -117,6 +117,44 @@ export function buildTestProgramStart() {
 }
 
 /**
+ * Al depurar, la pausa inicial es de la prueba: el código de fuera de las
+ * funciones y el que da los casos no la consumen. Ver `startDebugging`.
+ *
+ * La cobertura son dos contadores por punto: en una condición, las veces que
+ * se cumplió y las que no. Empiezan de cero en cada carga.
+ */
+export function buildTestProgramState(programKey, coveragePointCount) {
+    return `runtimeDebugEntryConfigured_${programKey} = true;
+const testCoverage_${programKey} = new Float64Array(${coveragePointCount * 2});
+
+function countTestCoverage_${programKey}(index) {
+    testCoverage_${programKey}[index * 2] += 1;
+}
+
+function countTestCondition_${programKey}(index, value) {
+    testCoverage_${programKey}[index * 2 + (value ? 0 : 1)] += 1;
+
+    return value;
+}
+
+/** Sólo los puntos alcanzados, como ternas: el punto y sus dos contadores. */
+function readTestCoverage_${programKey}() {
+    const counts = [];
+
+    for (let index = 0; index < testCoverage_${programKey}.length; index += 2) {
+        const first = testCoverage_${programKey}[index];
+        const second = testCoverage_${programKey}[index + 1];
+
+        if (first > 0 || second > 0) { counts.push(index / 2, first, second); }
+    }
+
+    return counts;
+}
+
+`;
+}
+
+/**
  * @param {string} programKey
  * @param {ReadonlyMap<string, string>} functions nombre público y emitido
  * @param {{ isGui?: boolean }} [options]
@@ -129,6 +167,13 @@ await $clrs$runTest({
     functions: { ${entries.join(", ")} },
     testing: testing_${programKey},
     describeFailure: describeTestFailure_${programKey},
+    readCoverage: readTestCoverage_${programKey},
+    startDebugging() {
+        // Volver a leer el canal configura la pausa inicial desde aquí.
+        runtimeDebugEntryConfigured_${programKey} = false;
+        runtimeControlSequence_${programKey} = 0;
+        readRuntimeControl_${programKey}();
+    },
     settle: async () => { ${isGui ? "await $clrs$gui$session.settle();" : ""} }
 });
 `;
@@ -186,7 +231,9 @@ function runtimeErrorMessages(programKey) {
             return "El programa intentó utilizar un identificador que no está disponible.";
         }
         case "RangeError":
-            return "El programa utilizó un valor fuera del rango permitido.";
+            return /call stack/u.test(String(error.message))
+                ? "Una función se llamó a sí misma demasiadas veces. Revisa si la recursión tiene un caso que la termine."
+                : "El programa utilizó un valor fuera del rango permitido.";
         case "SyntaxError":
             return "El programa contiene una operación que no pudo interpretarse.";
         case "URIError":

@@ -197,10 +197,10 @@ test("el editor muestra el diagnóstico del paso sobre la expresión y conserva 
         analyzeCost() {
             return null;
         }
-    }).analyze({
-        key: "file:///paso.clrs",
+    }).analyzeDocument({
+        uri: "file:///paso.clrs",
         version: 1,
-        sourceCode: [
+        getText: () => [
             "F(n)",
             "    para i = n bajahasta 0 paso -3",
             "        escribir(i)",

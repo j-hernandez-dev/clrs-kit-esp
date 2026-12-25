@@ -70,9 +70,8 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 9. [Análisis algorítmico](#analisis-algoritmico)
 10. [Análisis de costo](#analisis-costo)
 11. [Análisis de complejidad](#analisis-complejidad)
-12. [Marco de pruebas funcionales](#marco-pruebas)
-13. [Generador de diagramas de flujo](#diagramas-flujo)
-14. [Especificación de requisitos](#especificacion-requisitos)
+12. [Generador de diagramas de flujo](#diagramas-flujo)
+13. [Especificación de requisitos](#especificacion-requisitos)
 
 ---
 
@@ -95,9 +94,9 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 | Abrir inicio guiado CLRS | Abre el recorrido nativo por las herramientas principales. |
 | Abrir inicio contextual de CLRS | Sugiere las siguientes acciones según los archivos y el editor actual. |
 | Crear programa CLRS | Abre una plantilla inicial sin guardarla automáticamente. |
-| Crear suite de pruebas CLRS | Abre una definición inicial de pruebas sin guardarla automáticamente. |
-| Crear proyecto CLRS de CLI | Genera un programa de CLI y una suite de pruebas. |
-| Crear proyecto CLRS de GUI | Genera un programa de GUI y una suite de pruebas. |
+| Crear archivo de pruebas CLRS | Crea un archivo `.prueba.clrs` junto al programa, o lo abre si ya existe. |
+| Crear proyecto CLRS de CLI | Genera un programa de CLI y sus pruebas. |
+| Crear proyecto CLRS de GUI | Genera un programa de GUI y sus pruebas. |
 | Instalar soporte para Copilot CLI | Instala las instrucciones personales de CLRS para Copilot CLI, limitadas a archivos `.clrs`. |
 
 ## **Botones del editor**
@@ -106,7 +105,7 @@ Con un archivo `.clrs` abierto, la barra superior del editor muestra las accione
 
 | Botón | Acciones |
 |-------|----------|
-| **Crear** | Proyecto CLRS de CLI, proyecto CLRS de GUI, programa CLRS y suite de pruebas CLRS. |
+| **Crear** | Proyecto CLRS de CLI, proyecto CLRS de GUI, programa CLRS y archivo de pruebas CLRS. |
 | **Ejecutar** | Ejecutar o detener el código. |
 | **Depurar** | Inicia la depuración del archivo. |
 | **Diagrama de flujo** | Abre el diagrama. |
@@ -132,7 +131,7 @@ Los demás comandos se usan desde la paleta. El inicio guiado también aparece e
 - Reporte de errores de sintaxis, semántica y ejecución.
 - Biblioteca estándar para manejo de operaciones matemáticas, cadenas, arreglos y archivos.
 - Biblioteca de interfaces gráficas con 44 componentes, propiedades, eventos y configuración de tema.
-- Corpus de pruebas de la suite completa.
+- Corpus de pruebas de todo el lenguaje.
 ## **Herramientas de edición integradas a VS Code**
 - Configuración del lenguaje con indentación automática y plegado de código.
 - Fragmentos (Snippets) predefinidos para la sintaxis.
@@ -141,7 +140,7 @@ Los demás comandos se usan desde la paleta. El inicio guiado también aparece e
 - Autocompletado inteligente (IntelliSense) para variables visibles, parámetros, funciones, biblioteca estándar y palabras reservadas del lenguaje.
 - Vista de esquema (Outline), migas de pan (Breadcrumbs), navegación a definiciones (Code Navigation), búsqueda de referencias (Symbol Resolution) y renombrado seguro (Rename Symbol).
 - Información de cursor (Hover Information) y ayuda de parámetros (Inlay Hints).
-- Explorador de pruebas nativo para descubrir, ejecutar y depurar casos CLRS, con resultados y diferencias de salida.
+- [Biblioteca de pruebas](#biblioteca-pruebas) integrada al panel nativo **Pruebas**: ejecuta y depura una prueba o un solo caso, y explica cada diferencia.
 - Explicación visual de fallos con entrada, resultado esperado, resultado obtenido y primera diferencia encontrada.
 - Explicación pedagógica de fallos para comprender de forma sencilla la causa probable de una diferencia.
 - Acciones rápidas para corregir errores inequívocos o consultar una orientación contextual.
@@ -1897,10 +1896,9 @@ Una afirmación que se cumple no muestra nada. Si no se cumple, el programa se d
 
 ## **Escribir y ejecutar pruebas**
 
-1. Crea un archivo cuyo nombre termine en `.prueba.clrs`, por ejemplo `orden.prueba.clrs`, junto al programa o en otra carpeta.
-2. Incluye la biblioteca y el archivo que quieres probar.
-3. Escribe cada prueba como una función cuyo nombre empiece con `Probar`.
-4. Pulsa **Ejecutar código CLRS**. En ese archivo se ejecutan las pruebas, no `Principal`.
+1. Con el programa abierto, usa **Crear → Crear archivo de pruebas CLRS**. Para `orden.clrs` crea `orden.prueba.clrs` en la misma carpeta, que ya incluye la biblioteca y el programa. También puedes crearlo a mano, en cualquier carpeta: basta con que su nombre termine en `.prueba.clrs`.
+2. Escribe cada prueba como una función cuyo nombre empiece con `Probar`.
+3. Pulsa **Ejecutar código CLRS**. En ese archivo se ejecutan las pruebas, no `Principal`.
 
 ```clrs-es
 incluir "clrs.lib.tst"
@@ -1938,10 +1936,96 @@ Una prueba con parámetros recibe sus datos de la función con el mismo nombre q
 ✕ 1 falló y 2 pasaron
 ```
 
+Ten en cuenta que:
+
 * Cada caso empieza de cero, con las variables del programa recién creadas.
 * Un caso que no termina en 5 segundos se detiene, y se continúa con el siguiente.
 * El código de salida es distinto de cero si alguna prueba no pasa, para usarlo en una integración continua.
-* Para agrupar pruebas, escribe un comentario como `/* @etiquetas lenta, examen */` justo antes de la función. Las etiquetas son palabras libres.
+
+Tres fragmentos ahorran escribir la estructura: `prueba`, `pruebacasos` para una prueba con sus casos, y `archivopruebas` para el inicio del archivo.
+
+## **Probar un programa que lee y escribe**
+
+También se puede probar un programa completo, sin separarlo en funciones. Por ejemplo, `suma.clrs`:
+
+```clrs-es
+Principal()
+    a = 0
+    b = 0
+
+    leer a
+    leer b
+
+    escribir a + b
+```
+
+`PrepararEntrada` da los datos que recibirá cada `leer`, y `ObtenerSalida` devuelve las líneas que escribió el programa:
+
+```clrs-es
+incluir "clrs.lib.tst"
+incluir "./suma.clrs"
+
+ProbarSuma(caso, entrada, esperado)
+    PrepararEntrada(entrada)
+    Principal()
+    AfirmarIgual([esperado], ObtenerSalida())
+
+CasosSuma()
+    retornar [
+        ["positivos", ["5", "8"], "13"],
+        ["ceros", ["0", "0"], "0"],
+        ["signos distintos", ["-3", "7"], "4"]
+    ]
+```
+
+El código escrito fuera de las funciones se ejecuta al incluir el programa, antes de preparar la entrada. Si ahí usas `leer`, muévelo a `Principal`.
+
+## **Panel de pruebas**
+
+El panel **Pruebas** de VS Code, con el icono del matraz:
+
+* Lista cada archivo con sus pruebas. Los casos aparecen debajo de su prueba la primera vez que se ejecuta.
+* Ejecuta todo, un archivo, una prueba o un solo caso. El botón junto al número de línea ejecuta esa prueba desde el editor.
+* Señala cada fallo en su línea, con la misma explicación que la terminal.
+* Depura una prueba o un caso, desde el panel o con clic derecho en el botón de la línea. Se detiene en tus puntos de interrupción, también en los archivos que incluye; sin ninguno, al empezar la prueba. Lo que escribe aparece en la consola de depuración, y mientras depuras no hay límite de tiempo. **Depurar código CLRS** en un archivo de pruebas depura todas.
+* Mide la cobertura, con el botón que está junto a los de ejecutar y depurar: colorea las líneas de los archivos que incluyes según las haya ejecutado alguna prueba, y muestra el porcentaje de cada archivo. El [diagrama de flujo](#diagramas-flujo) de esos archivos marca lo mismo en cada figura. Si las funciones están en el mismo archivo que las pruebas, mide esas funciones.
+* Filtra por nombre, por resultado o por etiqueta: `@clrs:lenta` muestra las que tienen la etiqueta `lenta`.
+
+## **Elegir casos útiles**
+
+Unas buenas pruebas suelen empezar con tres tipos de casos:
+
+1. **Caso normal:** una entrada representativa del uso esperado.
+2. **Caso límite:** cero, un arreglo vacío, un único elemento o el límite de una condición.
+3. **Camino alternativo:** una entrada que obligue a tomar otra rama de una decisión o a no entrar en un ciclo.
+
+Por ejemplo, para la condición `si edad >= 18` conviene comprobar un valor mayor, uno menor y el límite exacto, `18`. Las pruebas deben basarse en lo que el programa promete hacer, no en cómo lo hace por dentro.
+
+La cobertura ayuda a descubrir lo que ninguna prueba ejecuta, pero una cobertura alta no demuestra por sí sola que el programa sea correcto.
+
+## **Etiquetas**
+
+Para agrupar pruebas, escribe un comentario con `@etiquetas` justo antes de la función:
+
+```clrs-es
+incluir "clrs.lib.tst"
+incluir "./orden.clrs"
+
+/* @etiquetas unitaria, examen */
+ProbarConUnElemento()
+    AfirmarIgual([7], OrdenarPorInsercion([7]))
+```
+
+Las etiquetas son palabras libres: usa las que te sirvan, como el tipo de prueba, el tema o la entrega. El editor sugiere las que ya aparecen en el archivo.
+
+## **Si una prueba no aparece**
+
+Comprueba que:
+
+- el nombre del archivo termine exactamente en `.prueba.clrs`;
+- el nombre de la función empiece con `Probar`, con mayúscula inicial y otra palabra después, como `ProbarSuma`;
+- la función no tenga sangría: si la tiene, queda dentro de la anterior, y el editor lo avisa;
+- el archivo no tenga errores de sintaxis: el panel los muestra junto a su nombre.
 
 ## **Afirmaciones**
 
@@ -1970,6 +2054,38 @@ Una prueba con parámetros recibe sus datos de la función con el mismo nombre q
 | `ObtenerSalida()` | Las líneas escritas con `escribir` hasta ese momento. | Arreglo |
 
 El análisis de costo no mide estas funciones, porque no son parte del algoritmo.
+
+## **Pasar de `.clrs-tests.json` a `.prueba.clrs`**
+
+Hasta la versión 2.2.0, los casos se escribían como datos en archivos `.clrs-tests.json`. Desde la 3.0.0 ya no se usan. Un caso como este:
+
+```json
+{ "name": "Suma dos positivos", "input": ["5", "8"], "expectedOutput": ["13"] }
+```
+
+se escribe así:
+
+```clrs-es
+incluir "clrs.lib.tst"
+incluir "./suma.clrs"
+
+ProbarSumaDosPositivos()
+    PrepararEntrada(["5", "8"])
+    Principal()
+    AfirmarIgual(["13"], ObtenerSalida())
+```
+
+| Antes | Ahora |
+| ---- | ---- |
+| `input` | `PrepararEntrada` |
+| `expectedOutput` | `AfirmarIgual(…, ObtenerSalida())` |
+| Varios casos del mismo programa | Una prueba con su función `Casos…` |
+| `contains` | `AfirmarContiene` |
+| `number-tolerance` | `AfirmarAproximado`, con el valor que retorna la función |
+| `json`, `array-ordered` | `AfirmarIgual`, que compara arreglos completos |
+| `timeoutMs` | 5 segundos por caso, sin configuración |
+
+Los demás comparadores no tienen un equivalente directo: compara el valor que retorna la función en vez del texto que escribe. Si el programa no tiene `Principal`, mueve ahí su código.
 
 ---
 
@@ -2507,210 +2623,6 @@ El análisis es deliberadamente conservador.
 Una complejidad sólo se presenta cuando existe evidencia suficiente para justificarla. Algunos algoritmos, ciclos o recurrencias pueden permanecer como **No determinado** si su comportamiento no puede demostrarse automáticamente.
 
 El análisis automático no sustituye el razonamiento manual. Su objetivo es proporcionar una referencia visual y ayudar a comprender cómo el código se relaciona con su función de costo y su crecimiento asintótico.
-
----
-
-<a id="marco-pruebas"></a>
-
-# **🧪 Marco de pruebas funcionales**
-
-El marco de pruebas funcionales permite comprobar de forma repetible que un programa CLRS se comporta como esperas. Las suites aparecen en el panel **Pruebas** de VS Code y utilizan el mismo analizador, runtime y depurador que la ejecución normal del lenguaje.
-
-Una prueba CLRS sigue una idea sencilla:
-
-Para estas líneas de entrada, el programa debe producir estas líneas de salida.
-
-Las pruebas de proyectos propios se escriben como datos declarativos en archivos `*.clrs-tests.json`. No necesitas programar funciones de prueba ni utilizar una biblioteca adicional: describes los casos y CLRS Kit se encarga de descubrirlos, ejecutarlos, compararlos y presentar sus resultados.
-
-## **Relación entre el programa y la prueba**
-
-Considera el programa `suma.clrs`:
-
-```clrs-es
-Principal()
-    a = 0
-    b = 0
-
-    leer a
-    leer b
-
-    escribir a + b
-```
-
-Un caso con esta definición:
-
-```json
-{
-  "input": ["5", "8"],
-  "expectedOutput": ["13"]
-}
-```
-
-entrega `5` al primer `leer`, `8` al segundo y espera una línea `13` producida mediante `escribir`.
-
-- Cada elemento de `input` representa una línea de entrada, en el mismo orden en que el programa la consume.
-- Cada elemento de `expectedOutput` representa una línea completa de salida, en el mismo orden en que debería mostrarse.
-- `input: []` significa que el caso no proporciona entrada.
-- `expectedOutput: []` significa que el programa no debería producir salida.
-
-## **Crear una suite desde cero**
-
-1. Guarda el programa que quieres probar, por ejemplo `suma.clrs`.
-2. Crea junto a él un archivo cuyo nombre termine en `.clrs-tests.json`, por ejemplo `suma.clrs-tests.json`.
-3. Declara la identidad de la suite, el programa relativo y su arreglo de casos.
-4. Agrega primero un caso normal cuyo resultado puedas calcular con claridad.
-5. Añade casos límite y casos que recorran decisiones diferentes.
-6. Selecciona un comparador distinto de `exact` únicamente cuando el comportamiento esperado lo requiera.
-7. Guarda el archivo. VS Code lo validará y CLRS Kit lo descubrirá automáticamente en el panel **Pruebas**.
-8. Ejecuta un caso, la suite completa o todas las pruebas del proyecto.
-
-También puedes partir de **Paleta de comandos → `Crear suite de pruebas CLRS`** o generar un proyecto completo mediante **`Crear proyecto CLRS`**.
-
-## **Estructura completa de una suite**
-
-```json
-{
-  "version": 1,
-  "id": "suite:suma",
-  "name": "Pruebas de suma",
-  "program": "./suma.clrs",
-  "cases": [
-    {
-      "id": "case:positivos",
-      "name": "Suma dos números positivos",
-      "input": ["5", "8"],
-      "expectedOutput": ["13"],
-      "comparison": "number",
-      "timeoutMs": 5000
-    },
-    {
-      "id": "case:ceros",
-      "name": "Conserva el cero",
-      "input": ["0", "0"],
-      "expectedOutput": ["0"],
-      "comparison": "number"
-    },
-    {
-      "id": "case:signos-distintos",
-      "name": "Combina valores positivos y negativos",
-      "input": ["-3", "7"],
-      "expectedOutput": ["4"],
-      "comparison": "number"
-    }
-  ]
-}
-```
-
-Una suite apunta a un programa y puede contener tantos casos independientes como necesites.
-
-### **Campos de la suite**
-
-| Campo | Obligatorio | Descripción |
-|---|:---:|---|
-| `$schema` | No | Referencia opcional a un JSON Schema. Normalmente no es necesaria porque VS Code valida automáticamente los archivos `*.clrs-tests.json`. |
-| `version` | Sí | Versión del formato declarativo. El valor vigente es `1`. |
-| `id` | Sí | Identificador técnico y estable de la suite, por ejemplo `suite:suma`. Debe comenzar con un carácter alfanumérico y puede utilizar letras, números, `.`, `_`, `:`, `/` o `-`. |
-| `name` | Sí | Nombre legible que aparecerá como raíz de la suite en el panel **Pruebas**. |
-| `program` | Sí | Ruta relativa desde la suite hasta el archivo `.clrs` que será ejecutado. |
-| `cases` | Sí | Arreglo de casos pertenecientes a la suite. Puede estar vacío mientras preparas la definición. |
-
-Los campos adicionales no reconocidos se rechazan para evitar errores silenciosos en una definición.
-
-### **Campos de cada caso**
-
-| Campo | Obligatorio | Valor predeterminado | Descripción |
-|---|:---:|---|---|
-| `id` | Sí | - | Identificador único dentro de la suite, por ejemplo `case:positivos`. Conviene conservarlo estable aunque después cambies el nombre visible. |
-| `name` | Sí | - | Descripción breve del comportamiento que comprueba el caso. |
-| `input` | Sí | - | Arreglo de líneas entregadas a las instrucciones `leer`. Cada elemento debe ser una cadena sin saltos de línea internos. |
-| `expectedOutput` | Sí | - | Arreglo de líneas que el programa debería producir mediante `escribir`. |
-| `comparison` | No | `exact` | Estrategia utilizada para comparar la salida obtenida con la esperada. |
-| `timeoutMs` | No | `5000` | Tiempo máximo del caso en milisegundos. Admite valores entre `1` y `60000`. |
-
-## **Elegir casos útiles**
-
-Una suite pequeña suele comenzar con tres tipos de casos:
-
-1. **Caso normal:** una entrada representativa del uso esperado.
-2. **Caso límite:** cero, colección vacía, un único elemento, valor mínimo o límite de una condición.
-3. **Camino alternativo:** una entrada que obligue a tomar otra rama de una decisión o a no entrar en un ciclo.
-
-Por ejemplo, para una condición `si edad >= 18`, una suite útil debería comprobar al menos un valor mayor, uno menor y el límite exacto `18`. Las pruebas deben basarse en lo que el programa promete hacer, no en los pasos internos concretos de una implementación actual.
-
-## **Comparadores disponibles**
-
-Si omites `comparison`, se utiliza `exact`. Los demás comparadores permiten expresar con precisión qué diferencias son relevantes para el ejercicio.
-
-| Comparador | Qué comprueba | Forma de `expectedOutput` |
-|---|---|---|
-| `exact` | Texto idéntico, incluidos espacios y saltos de línea. | `["Hola"]` |
-| `trimmed` | Texto igual después de ignorar espacios exteriores. | `["Hola"]` |
-| `normalized-whitespace` | Texto igual después de normalizar bloques de espacios, tabulaciones y saltos. | `["uno dos"]` |
-| `lines` | Las mismas líneas en el mismo orden; considera equivalentes los saltos LF y CRLF. | `["primera", "segunda"]` |
-| `unordered-lines` | Las mismas líneas en cualquier orden, conservando las repeticiones. | `["rojo", "verde"]` |
-| `number` | Un único número finito, sin texto adicional. | `["13"]` |
-| `number-tolerance` | Un número dentro de una tolerancia absoluta. | `["3.14 ± 0.01"]` o `["3.14 +/- 0.01"]` |
-| `json` | Igualdad estructural de un valor JSON; el orden de las propiedades de un objeto no importa. | `["{\"a\":1,\"b\":2}"]` |
-| `array-ordered` | Igualdad estructural de un arreglo JSON respetando posiciones y duplicados. | `["[1,2,3]"]` |
-| `array-unordered` | Igualdad estructural de un arreglo JSON sin exigir orden, pero conservando duplicados. | `["[1,2,3]"]` |
-| `boolean` | Un valor lógico equivalente a `true`, `false`, `VERDAD` o `FALSO`. | `["VERDAD"]` |
-| `contains` | La salida contiene el fragmento esperado. | `["resultado: 13"]` |
-| `regex-safe` | La salida satisface una expresión regular lineal y acotada. | `["^item-\\d+$"]` |
-
-`regex-safe` está deliberadamente limitado: no admite grupos, alternancias, referencias internas ni más de un cuantificador. Para resultados estructurados conviene preferir `json`, `array-ordered` o `array-unordered` en lugar de comparar manualmente su representación textual.
-
-Ejemplo de tolerancia numérica:
-
-```json
-{
-  "id": "case:aproximacion",
-  "name": "Acepta una aproximación de pi",
-  "input": [],
-  "expectedOutput": ["3.1416 ± 0.001"],
-  "comparison": "number-tolerance"
-}
-```
-
-## **Descubrimiento, ejecución y depuración**
-
-Después de guardar una suite válida:
-
-1. abre el panel **Pruebas** desde la barra de actividad de VS Code;
-2. localiza la suite y expande sus casos;
-3. utiliza **Ejecutar** sobre un caso para aislarlo o sobre la suite para comprobarlos todos;
-4. utiliza **Depurar** sobre un caso para iniciar el DAP con su entrada declarada;
-5. corrige el programa y vuelve a ejecutar sin modificar manualmente la entrada cada vez.
-
-La depuración conserva puntos de interrupción, ejecución paso a paso, pila de llamadas y variables. Cada caso se ejecuta de forma independiente con su propia entrada, timeout y evidencia.
-
-## **Resultados, divergencias y cobertura**
-
-Cuando una prueba falla, su resultado puede mostrar:
-
-- entrada utilizada;
-- salida esperada;
-- salida obtenida;
-- primera diferencia encontrada;
-- explicación pedagógica determinista;
-- ubicación relacionada en el código;
-- duración y estado de ejecución.
-
-La cobertura registra qué instrucciones, declaraciones y resultados de decisión fueron recorridos. VS Code puede mostrar la cobertura de un caso o la acumulada por varias pruebas, y el diagrama de flujo proyecta la misma evidencia como nodos ejecutados, parciales o no recorridos.
-
-Si el programa [incluye otros archivos](#inclusion-archivos), la prueba ejecuta el programa completo, pero la cobertura sólo mide el archivo que indica la suite.
-
-Una cobertura alta no demuestra por sí sola que el programa sea correcto: indica qué partes fueron ejecutadas y ayuda a descubrir caminos que todavía no poseen un caso representativo.
-
-## **Si una suite no aparece**
-
-Comprueba que:
-
-- el nombre termine exactamente en `.clrs-tests.json`;
-- `program` sea una ruta relativa hacia un archivo `.clrs` existente;
-- todos los campos obligatorios estén presentes;
-- los identificadores de suite y caso no estén repetidos;
-- `input` y `expectedOutput` sean arreglos de cadenas;
-- el formato de `expectedOutput` sea válido para el comparador seleccionado.
 
 ---
 

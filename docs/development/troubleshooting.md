@@ -12,7 +12,7 @@
 | Un error de runtime señala JavaScript | Revisar instrumentación de ubicación y generación del artefacto. |
 | Un análisis termina en `O(?)` | Consultar razón, condiciones, proveniencia y corpus antes de ampliar el clasificador. |
 | La prueba DAP no inicia | Verificar VS Code estable, `VSCODE_EXECUTABLE_PATH` y configuración `clrs`. |
-| Una suite no aparece en el Test Explorer | Verificar el sufijo `.clrs-tests.json`, el JSON Schema, la ruta relativa `program` y el error mostrado en la raíz de la suite. |
+| Una prueba no aparece en el panel Pruebas | Verificar el sufijo `.prueba.clrs`, el prefijo `Probar` y el error que el panel muestra junto al archivo. |
 
 ---
 

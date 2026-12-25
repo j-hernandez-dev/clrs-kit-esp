@@ -37,7 +37,7 @@ function shadowings(source, files = {}) {
     const snapshot = new DocumentAnalysisService({
         languageDiagnosticsService: new LanguageDiagnosticsService({ sourceResolver: new MemorySourceResolver(files) }),
         analyzeCost() { return null; }
-    }).analyze({ key: MAIN, version: 1, sourceCode: source, sourcePath: MAIN });
+    }).analyzeDocument({ uri: MAIN, version: 1, getText: () => source, sourcePath: MAIN });
 
     assert.deepEqual(snapshot.diagnostics, []);
     return new SemanticCallDiagnosticsService().diagnose(snapshot).filter(item => item.code === SHADOWED);

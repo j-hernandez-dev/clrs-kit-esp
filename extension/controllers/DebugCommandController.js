@@ -2,8 +2,10 @@ import {
     ApplicationError,
     applicationFailure,
     applicationSuccess,
+    requireFunction,
     requirePort
 } from "../../src/api/shared/application.js";
+import { isTestFile } from "../../src/api/shared/standard-library.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 
 export class DebugCommandController {
@@ -19,6 +21,7 @@ export class DebugCommandController {
                 "startDebugging"
             ]
         );
+        this.debugTests = requireFunction(options.debugTests, "debugTests");
         this.presenter = requirePort(
             options.presenter,
             "notificationPresenter",
@@ -53,6 +56,11 @@ export class DebugCommandController {
 
         const launchDenied = this.capabilities.check(WorkspaceCapability.DEBUG_PROGRAM);
         if (launchDenied) { return this.presentFailure(launchDenied); }
+
+        if (isTestFile(document.filePath)) {
+            await this.debugTests(document.filePath);
+            return applicationSuccess({ started: true });
+        }
 
         const configuration = {
             type: this.debugType,

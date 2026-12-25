@@ -16,15 +16,6 @@ import { buildProgramRuntime } from "../src/compiler/runtime/ProgramRuntimeSourc
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { linkProgram } from "../src/language/linking/ProgramLinker.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
-import {
-    CLRSNodeTestProcessRunner,
-    CLRSTestExecutor,
-    CLRSTestResultStatus,
-    createCLRSTestSuite
-} from "../src/testing/index.js";
-import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
-import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
-import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
 
 /**
  * Bloque 8 de `incluir`: el depurador detiene, avanza y muestra la pila en
@@ -434,52 +425,4 @@ test("la salida de un logpoint nombra el archivo donde ocurrió", () => {
 
     assert.equal(output.body.source.path, path.normalize("C:/p/lib/util.clrs"));
     assert.equal(output.body.line, 2);
-});
-
-// Pruebas CLRS ---------------------------------------------------------------------------
-
-test("una prueba CLRS de un programa con cabecera ejecuta el programa enlazado", { timeout: TEST_TIMEOUT_MS }, async () => {
-    const fixture = createFixture([
-        "incluir \"./lib/util.clrs\"",
-        "Principal()",
-        "    escribir Doble(21)"
-    ].join("\n"));
-
-    try {
-        const executor = new CLRSTestExecutor({
-            documentAnalysisService: new DocumentAnalysisService({
-                languageDiagnosticsService: new LanguageDiagnosticsService({
-                    sourceResolver: new MemorySourceResolver({
-                        [fixture.sourcePath]: readFileSync(fixture.sourcePath, "utf8"),
-                        [fixture.libPath]: LIB
-                    })
-                }),
-                analyzeCost: () => null
-            }),
-            javaScriptGenerator: new JavaScriptGenerator(),
-            processRunner: new CLRSNodeTestProcessRunner()
-        });
-        const suite = createCLRSTestSuite({
-            id: "suite:incluir",
-            name: "Suite con inclusión",
-            programPath: fixture.sourcePath,
-            cases: [{
-                id: "case:doble",
-                name: "Doble de 21",
-                input: { stdin: "" },
-                expectation: { stdout: "42\n" },
-                timeoutMs: 30000
-            }]
-        });
-        const result = await executor.execute({
-            suite,
-            sourceCode: readFileSync(fixture.sourcePath, "utf8"),
-            sourceVersion: 1,
-            seed: 1
-        });
-
-        assert.equal(result.results[0].status, CLRSTestResultStatus.PASSED, JSON.stringify(result.results[0]));
-    } finally {
-        rmSync(fixture.directory, { recursive: true, force: true });
-    }
 });

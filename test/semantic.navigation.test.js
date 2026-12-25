@@ -273,10 +273,10 @@ function analyzeSource(sourceCode = SOURCE) {
                     compilationService
                         .analyzeCostAST(ast)
         });
-    const snapshot = service.analyze({
-        key: "file:///navegacion.clrs",
+    const snapshot = service.analyzeDocument({
+        uri: "file:///navegacion.clrs",
         version: 1,
-        sourceCode
+        getText: () => sourceCode
     });
 
     return {

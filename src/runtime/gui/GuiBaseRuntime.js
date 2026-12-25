@@ -33,6 +33,8 @@ export async function createGuiBaseRuntime(binding, options, contract) {
     let dialogs;
     let windows;
     const pending = new Set();
+    // De lo pendiente, lo que responde a un evento. Un diálogo abierto espera a una persona.
+    const responses = new Set();
     const settings = () => Gtk.Settings.getDefault() ?? fail("CLRS_GUI_NATIVE_OPERATION_FAILED");
     const rememberTheme = () => {
         themeBaseline ??= { name: settings().gtkThemeName, dark: settings().gtkApplicationPreferDarkTheme };
@@ -66,9 +68,12 @@ export async function createGuiBaseRuntime(binding, options, contract) {
     const dispatch = (reference, record, args, immediate) => {
         if (disposed || failure || !record.live) { return immediate; }
         if (immediate) { return options.invokeCallback(reference, record.id, args, true); }
-        track(Promise.resolve().then(() => {
+        const response = Promise.resolve().then(() => {
             if (!disposed && record.live && !failure) { return options.invokeCallback(reference, record.id, args, false); }
-        }), true);
+        });
+        const answered = () => { responses.delete(response); };
+        responses.add(response);
+        track(response, true).then(answered, answered);
         return false;
     };
     const connect = (object, signal, callback, after = false) => {
@@ -143,6 +148,7 @@ export async function createGuiBaseRuntime(binding, options, contract) {
         checkIdle();
         app = null;
         pending.clear();
+        responses.clear();
         if (cleanupError && !failure) { throw cleanupError; }
     };
     try {
@@ -458,7 +464,7 @@ export async function createGuiBaseRuntime(binding, options, contract) {
         },
         // Espera a las respuestas de los eventos que ya ocurrieron, aunque haya ventanas abiertas.
         async settle() {
-            while (pending.size > 0) { await Promise.allSettled([...pending]); }
+            while (responses.size > 0) { await Promise.allSettled([...responses]); }
             if (failure) { throw failure; }
         },
         dispose

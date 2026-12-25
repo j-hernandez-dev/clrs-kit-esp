@@ -67,13 +67,13 @@ function measureSource(id, sourceCode) {
         languageDiagnosticsService: new LanguageDiagnosticsService(),
         analyzeCost: ast => new CostAnalysisVisitor().costAnalysis(ast)
     });
-    const request = { key: id, version: 0, sourceCode };
+    const document = { uri: id, version: 0, getText: () => sourceCode };
     try {
-        const first = measureVersion(service, request);
+        const first = measureVersion(service, document);
         for (let index = 0; index < WARMUP; index += 1) {
-            measureVersion(service, request);
+            measureVersion(service, document);
         }
-        const samples = Array.from({ length: SAMPLES }, () => measureVersion(service, request));
+        const samples = Array.from({ length: SAMPLES }, () => measureVersion(service, document));
         return {
             id,
             sourceSha256: createHash("sha256").update(sourceCode).digest("hex"),
@@ -89,30 +89,30 @@ function measureSource(id, sourceCode) {
     }
 }
 
-function measureVersion(service, request) {
-    request.version += 1;
+function measureVersion(service, document) {
+    document.version += 1;
     let start = performance.now();
-    const snapshot = service.analyze(request);
+    const snapshot = service.analyzeDocument(document);
     const analysisMs = performance.now() - start;
     if (!snapshot.ok || snapshot.hasCostAnalysis) {
-        throw new Error(`Snapshot inválido o costo no diferido en ${request.key}.`);
+        throw new Error(`Snapshot inválido o costo no diferido en ${document.uri}.`);
     }
 
     start = performance.now();
     let hit;
     for (let index = 0; index < CACHE_BATCH; index += 1) {
-        hit = service.analyze(request);
+        hit = service.analyzeDocument(document);
     }
     const cacheHitUs = (performance.now() - start) * 1000 / CACHE_BATCH;
     if (hit !== snapshot) {
-        throw new Error(`La muestra de caché no reutilizó el snapshot de ${request.key}.`);
+        throw new Error(`La muestra de caché no reutilizó el snapshot de ${document.uri}.`);
     }
 
     start = performance.now();
     const cost = snapshot.getCostAnalysisResult();
     const costMs = performance.now() - start;
     if (!cost.ok) {
-        throw new Error(`Falló el análisis de costo de ${request.key}.`);
+        throw new Error(`Falló el análisis de costo de ${document.uri}.`);
     }
     return { analysisMs, cacheHitUs, costMs };
 }

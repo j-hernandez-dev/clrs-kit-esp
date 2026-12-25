@@ -1,4 +1,3 @@
-import { writeFileSync } from "node:fs";
 import { createTerminalEnvironment } from "../../src/api/host/execution.js";
 
 import { VSCodeExecutionSessions } from "./VSCodeExecutionSessions.js";
@@ -28,7 +27,6 @@ export class VSCodeCodeHost {
             dependencies.documentResolver ??
             null;
         this.sessions = new VSCodeExecutionSessions(dependencies);
-        this.writeTemporaryFile = dependencies.writeFileSync ?? writeFileSync;
         this.terminalCloseSubscription = this.vscode.window.onDidCloseTerminal?.(
             terminal => this.sessions.terminalClosed(terminal)
         );
@@ -123,31 +121,15 @@ export class VSCodeCodeHost {
 
     runDebugCli(interpreterPath, sourcePath, options) {
         this.capabilities.require(WorkspaceCapability.DEBUG_PROGRAM);
-        const test = normalizeDebugTest(options.test);
-        const execution = this.sessions.start(sourcePath, {
-            ...options,
-            testRunId: test == null ? null : options.testRunId
-        });
+        const execution = this.sessions.start(sourcePath, options);
 
         try {
-            const env = createTerminalEnvironment();
-            if (test != null) {
-                const inputPath = execution.files.file("input.txt");
-                this.writeTemporaryFile(inputPath, test.stdin, { encoding: "utf8", mode: 0o600, flag: "wx" });
-                Object.assign(env, {
-                    CLRS_TEST_MODE: "1",
-                    CLRS_TEST_DEBUG: "1",
-                    CLRS_TEST_SEED: String(test.seed),
-                    CLRS_TEST_INPUT_FILE: inputPath
-                });
-            }
-
             const terminal = this.vscode.window.createTerminal({
                 name: this.terminalName,
                 shellPath: "node",
                 shellArgs: [interpreterPath, sourcePath, ...execution.argumentList],
                 isTransient: true,
-                env
+                env: createTerminalEnvironment()
             });
             this.sessions.attachTerminal(execution, terminal);
             terminal.show();
@@ -211,25 +193,4 @@ export class VSCodeCodeHost {
         this.outputChannel?.dispose?.();
         this.outputChannel = null;
     }
-}
-
-function normalizeDebugTest(value) {
-    if (value == null) {
-        return null;
-    }
-
-    if (
-        typeof value.stdin !== "string" ||
-        !Number.isSafeInteger(value.seed) ||
-        value.seed < 0
-    ) {
-        throw new TypeError(
-            "The CLRS debug test configuration is invalid."
-        );
-    }
-
-    return {
-        stdin: value.stdin,
-        seed: value.seed
-    };
 }

@@ -25,13 +25,15 @@ export function createExtensionApplication(options = {}) {
         }, options);
         const execution = createExecutionCapability(host, {
             compilation,
+            sourceResolver,
             clrsDocumentResolver: language.clrsDocumentResolver,
-            costPresentation: language.costPresentation
+            costPresentation: language.costPresentation,
+            // El panel se crea después, porque usa el depurador.
+            debugTests: filePath => testing.debugFile(filePath)
         }, options);
         const testing = createTestingCapability(host, {
             compilationService: compilation.compilationService,
-            documentAnalysisService: language.documentAnalysisService,
-            debugExecutionTraceService: execution.debugExecutionTraceService
+            testDebugger: execution.testDebugger
         }, options);
         const visualization = createVisualizationCapability(host, {
             documentAnalysisService: language.documentAnalysisService,

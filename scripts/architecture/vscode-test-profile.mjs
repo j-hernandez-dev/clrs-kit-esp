@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const FIXTURE_ROOT = fileURLToPath(new URL("../../test/fixtures/extension-workspace/", import.meta.url));
-const BASE_FIXTURES = ["programa.clrs", "programa.clrs-tests.json"];
+const BASE_FIXTURES = ["programa.clrs", "programa.prueba.clrs"];
 const NATIVE_FIXTURES = [
     ...BASE_FIXTURES, ".vscode/settings.json", "breakpoints-avanzados.clrs",
     "depuracion-avanzada.clrs", "jerarquia.clrs"

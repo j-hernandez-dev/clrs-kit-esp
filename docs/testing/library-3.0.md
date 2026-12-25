@@ -1,13 +1,14 @@
 # Biblioteca de pruebas `clrs.lib.tst` — diseño para 3.0.0
 
-> **Estado:** decisiones tomadas el 24 de diciembre de 2026. Hechos los bloques 1 a 5: las
-> pruebas de un archivo `.prueba.clrs` se escriben con ayuda del editor y se ejecutan con ▶ o desde
-> la terminal. Falta el panel de VS Code.
+> **Estado:** decisiones tomadas el 24 de diciembre de 2026 y los once bloques, hechos. Las
+> pruebas de un archivo `.prueba.clrs` se escriben con ayuda del editor, se ejecutan con ▶, desde
+> la terminal o desde el panel de pruebas, se depuran y miden su cobertura. El marco
+> anterior ya no existe.
 
 La meta es que una prueba sea **una función normal de CLRS**: se escribe con lo que
 el estudiante ya sabe, se ejecuta como cualquier programa y también desde el panel
-de pruebas de VS Code. Sustituye al marco actual de archivos `.clrs-tests.json`,
-que se retira al final.
+de pruebas de VS Code. Sustituye al marco de archivos `.clrs-tests.json`, que
+existió hasta la versión 2.2.0.
 
 ```clrs-es
 incluir "clrs.lib.tst"
@@ -206,7 +207,38 @@ carpeta de la terminal, igual que en un programa.
 | Ejecutar | Todo, un archivo, una prueba o un caso; también desde el margen del editor |
 | Depurar | Una prueba, con pausas y variables |
 | Cobertura | De los archivos que se prueban, también en el diagrama |
-| Filtrar | Por nombre, estado o etiqueta, con el filtro propio de VS Code |
+| Filtrar | Por nombre, estado o etiqueta, con el filtro propio de VS Code: `@clrs:lenta` |
+
+- **La lista se lee sin ejecutar nada** y sigue lo que se escribe. Un error de sintaxis pasajero no
+  la vacía.
+- **Cada archivo se llama por su ruta** dentro de la carpeta abierta, como `pruebas/orden.prueba.clrs`.
+  La lista también sigue a las carpetas que se mueven, se renombran o se eliminan. Un archivo de
+  pruebas de otro lugar aparece mientras está abierto.
+- **Los casos aparecen al ejecutar su prueba**, porque los calcula una función. Se conservan hasta
+  la siguiente vez que se ejecute completa.
+- **Se ejecuta lo que se ve en el editor**, aunque no esté guardado, con el mismo ejecutor y la
+  misma salida que la terminal.
+- **Si el programa tiene errores**, falla el archivo, con cada error en su línea.
+- **Depurar** usa una sola sesión para lo elegido, aunque sean varios casos, con un proceso para
+  cada uno. No tiene límite de tiempo.
+  - Se detiene en los puntos de interrupción, también en los archivos incluidos y en la función que
+    da los casos. Si ninguno es de estos archivos, se detiene en la primera línea de cada prueba.
+  - Lo que escribe la prueba aparece en la consola de depuración, y el resultado, en el panel.
+  - No guarda ningún archivo. VS Code lo haría antes de empezar y, con un documento sin título
+    delante, pediría dónde guardarlo.
+  - F5 y **Depurar código CLRS** en un archivo de pruebas depuran todas las suyas.
+- **Cobertura** mide qué código ejecutan las pruebas elegidas, por archivo:
+  - Cuentan los archivos que incluye el archivo de pruebas, también los que incluyen ellos. El de
+    las pruebas no cuenta. Si no incluye ninguno, se miden sus funciones, salvo las `Probar…` y las
+    `Casos…`.
+  - Lo que ninguna prueba ejecuta aparece con cero, también `Principal`.
+  - Si varios archivos de pruebas incluyen el mismo programa, se suma lo de todos. VS Code también
+    muestra lo de una sola prueba.
+  - Una prueba que falla sí mide. Una que se detiene a la fuerza no, y la cobertura queda como
+    parcial: en el diagrama, lo que nadie ejecutó sale como desconocido y no como sin cubrir.
+  - Al cancelar no se muestra nada: a medias no dice qué falta por probar.
+  - El diagrama la muestra mientras no cambie el archivo, con el mismo porcentaje que VS Code.
+- **Sin pruebas**, el panel queda como si la extensión no estuviera.
 
 ### Resultados
 
@@ -258,7 +290,10 @@ otro archivo que mantener; a cambio, el editor sugiere las que ya usa el archivo
 
 - Autocompletado, documentación al pasar el cursor y corrección rápida que añade el
   `incluir`, como en las otras bibliotecas.
-- Fragmentos `prueba`, `pruebacasos` y `archivopruebas`.
+- Fragmentos `prueba`, `pruebacasos` y `archivopruebas`, que toma el nombre del programa del nombre
+  del archivo.
+- **Crear archivo de pruebas CLRS** escribe `orden.prueba.clrs` junto a `orden.clrs`, con una prueba
+  de ejemplo que pasa, y lo abre. Si ya existe, sólo lo abre.
 - Avisos en Problemas, que no impiden ejecutar:
 
 | Aviso | Ejemplo |
@@ -266,6 +301,7 @@ otro archivo que mantener; a cambio, el editor sugiere las que ya usa el archivo
 | Prueba sin afirmaciones | `ProbarAlgo` no comprueba nada, ni por sí misma ni a través de otras funciones |
 | Faltan los datos | `ProbarOrdenar(caso, a)` sin `CasosOrdenar` |
 | Datos sin prueba | `CasosOrdenar` sin `ProbarOrdenar`, o que esta no tenga parámetros |
+| Prueba dentro de otra | `ProbarAlgo` con sangría de más: queda dentro de la función anterior y no se ejecutará |
 | Archivo sin pruebas | Un `.prueba.clrs` sin ninguna función `Probar…` |
 | Prueba fuera de su archivo | Una función `Probar…` o `Principal` usa `Afirmar…` en un archivo que no termina en `.prueba.clrs` |
 | Etiquetas | `@etiqueta` en singular, vacías, con espacios, en un comentario `//` o sin una prueba después |
@@ -277,7 +313,7 @@ incluyen los de pruebas. Los avisos aparecen cuando el programa no tiene errores
 
 - **Un proceso por archivo.** El programa se genera como una función, `loadTestProgram`, que se
   llama en cada caso y da variables nuevas. Mil casos sencillos tardan unos 0.2 segundos; con un
-  proceso para cada uno, como hace el marco actual, sería cerca de un minuto.
+  proceso para cada uno, como hacía el marco anterior, sería cerca de un minuto.
 - **Un ciclo infinito** sólo pierde su caso: el proceso se detiene y otro nuevo continúa con el
   siguiente. El límite de 5 segundos es para cada paso: cargar el archivo, pedir los datos o
   ejecutar un caso. Abrir el proceso tiene su propio límite, más largo.
@@ -289,6 +325,9 @@ incluyen los de pruebas. Los avisos aparecen cuando el programa no tiene errores
   de GTK. Cada operación espera a los eventos que provocó, así que la línea siguiente ya ve sus
   efectos y el fallo de una respuesta es de su prueba. La prueba termina con su función, aunque
   deje ventanas abiertas.
+- **La cobertura son contadores** en la memoria del proceso, dos por cada instrucción, función o
+  condición, y llegan con el resultado de cada caso. No hay un aviso por cada paso, así que no
+  tiene límite ni retrasa las pruebas. Sin pedirla, el programa no lleva contadores.
 - **`Aleatorio` se repite:** cada caso recibe siempre la misma semilla.
 - **Límites:** un millón de caracteres escritos por caso y 5 minutos por archivo. Se conserva la
   confianza del espacio de trabajo.
@@ -302,18 +341,22 @@ incluyen los de pruebas. Los avisos aparecen cuando el programa no tiene errores
 | Comparar y mostrar valores | `src/runtime/testing/TestingValues.js` |
 | Las once funciones | `src/runtime/testing/TestingRuntime.js` |
 | Qué nombre tienen los archivos, las pruebas y los casos | `src/standard-library/testing/TestConventions.js` |
-| Leer las pruebas y las etiquetas de un archivo | `src/testing/program/TestProgramReader.js` y `TestTags.js` |
-| Avisos en Problemas | `src/testing/program/TestDiagnosticsService.js` |
-| Colores y sugerencias de `@etiquetas` | `src/testing/program/TestTagIntelligence.js` |
+| Leer las pruebas y las etiquetas de un archivo | `src/testing/TestProgramReader.js` y `TestTags.js` |
+| Avisos en Problemas | `src/testing/TestDiagnosticsService.js` |
+| Colores y sugerencias de `@etiquetas` | `src/testing/TestTagIntelligence.js` |
 | Generar el programa para probarlo | `JavaScriptGenerator.generateTestProgram` |
-| Decidir qué se ejecuta y reunir los resultados | `src/testing/program/TestExecutor.js` |
-| Abrir el proceso y detenerlo a tiempo | `src/testing/program/TestSessionProcess.js` |
+| Decidir qué se ejecuta y reunir los resultados | `src/testing/TestExecutor.js` |
+| Abrir el proceso y detenerlo a tiempo | `src/testing/TestSessionProcess.js` |
 | Ejecutar los casos dentro del proceso | `src/runtime/testing/TestSession.js` |
 | Unir la CLI con el ejecutor | `src/application/usecases/RunTestsUseCase.js` |
-| Mostrar los resultados en la terminal | `src/application/presenters/TestResultsPresenter.js` |
+| Mostrar los resultados en la terminal y en la salida del panel | `src/application/presenters/TestResultsPresenter.js` |
+| El árbol del panel y sus archivos | `extension/testing/TestTree.js` y `TestWorkspace.js` |
+| Ejecutar y depurar desde el panel | `extension/testing/TestRunController.js` |
+| Unir una ejecución con el depurador | `extension/testing/TestDebugger.js` |
+| Poner los contadores de la cobertura | `src/compiler/runtime/TestCoverageInstrumentation.js` |
+| Decidir qué código se mide y reunirlo por archivo | `src/testing/TestCoverage.js` |
+| Llevar la cobertura a VS Code y al diagrama | `extension/testing/TestCoverageReporter.js` y `TestCoverageStore.js` |
 | Su inclusión en el JavaScript | `src/compiler/runtime/source/TestingFunctionsSource.js` |
-
-`src/testing/program` es lo nuevo; las demás carpetas de `src/testing` son del marco anterior.
 
 Las funciones de `src/runtime/testing` son autocontenidas: su fuente se copia en el
 JavaScript del programa, y sólo si usa la biblioteca. Los demás programas generan el mismo
@@ -328,26 +371,26 @@ señalaría la última línea ejecutada, que está dentro de `Doble`.
 Las funciones no declaran costo. El análisis de complejidad deja sin determinar las que las
 llaman y dice por qué; las funciones que se prueban conservan su resultado.
 
-## 10. Qué pasa con el marco actual
+## 10. Qué pasó con el marco anterior
 
-Como con Mermaid: se construye el nuevo, se cambia y al final se borra el anterior.
+Como con Mermaid: se construyó el nuevo, se cambió y al final se borró el anterior.
 
 | Parte | Destino |
 | --- | --- |
-| Archivos `.clrs-tests.json`, su lector, su descubrimiento y su esquema | Se eliminan |
-| Comparadores de texto, explicación de diferencias y divergencias | Se eliminan: compara la biblioteca |
-| Fuentes externas de casos | Se eliminan: nadie las usa |
-| Comando **Crear suite de pruebas CLRS** | Pasa a crear un archivo `.prueba.clrs` |
-| Plantillas de proyecto, primeros pasos y README | Se reescriben |
-| Panel, depuración, cobertura y presentación de resultados | Se adaptan |
-| Proceso aislado, semilla y límites | Se adaptan |
+| Archivos `.clrs-tests.json`, su lector, su descubrimiento y su esquema | Eliminados |
+| Comparadores de texto, explicación de diferencias y divergencias | Eliminados: compara la biblioteca |
+| Fuentes externas de casos | Eliminadas: nadie las usaba |
+| Comando **Crear suite de pruebas CLRS** | Ahora es **Crear archivo de pruebas CLRS**, `CLRS.createTestFile` |
+| Plantillas de proyecto, primeros pasos, README y Copilot | Usan la biblioteca |
+| Panel, depuración, cobertura y presentación de resultados | Nuevos |
+| Marcas de cobertura en todos los programas | Eliminadas: sólo se mide al probar |
+| Entrada, semilla y resultado de una prueba depurada, por variables de entorno | Eliminados |
 
-La cobertura necesita un cambio de fondo: hoy sólo mide el archivo principal y excluye
-los incluidos. Con las pruebas en su propio archivo, mediría `orden.prueba.clrs` y no
-`orden.clrs`, que es lo que interesa.
+`test/testing.retirement.test.js` impide que vuelvan. El proceso aislado conserva sus límites y
+su entorno reducido.
 
-Los `.clrs-tests.json` existentes dejan de funcionar en 3.0.0. El `CHANGELOG` y el
-README mostrarían cómo pasar un caso:
+Los `.clrs-tests.json` existentes dejan de funcionar en 3.0.0. El README muestra cómo pasar
+un caso:
 
 ```json
 { "name": "Suma dos positivos", "input": ["5", "8"], "expectedOutput": ["13"] }
@@ -382,7 +425,7 @@ pasarlo antes a `Principal`. Es el único caso que exige tocar el programa.
 | 10 | Retirar el marco anterior | Sin rastros, con una prueba que impide que vuelvan |
 | 11 | Cierre | Recorrido completo en VS Code real y todas las comprobaciones |
 
-El marco actual sigue funcionando hasta el bloque 9. Los más delicados son el 4 y el 8,
+Los más delicados son el 4 y el 8,
 porque cambian la ejecución y la instrumentación.
 
 ## 12. Fuera del alcance

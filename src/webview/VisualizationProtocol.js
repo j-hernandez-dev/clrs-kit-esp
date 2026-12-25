@@ -165,7 +165,7 @@ function event(value) {
         case "steps": return identifier(value.traceId, 256) && Array.isArray(value.steps) && value.steps.every(step);
         case "step": return identifier(value.traceId, 256) && step(value.step);
         case "end": case "truncated": case "cancelling": case "continued": case "stopped": case "output":
-        case "coverage": case "coverage-truncated": case "test-result": return identifier(value.traceId, 256);
+            return identifier(value.traceId, 256);
         default: return false;
     }
 }

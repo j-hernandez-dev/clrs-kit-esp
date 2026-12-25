@@ -1,10 +1,12 @@
+import { isTestFile } from "../../src/api/shared/standard-library.js";
+
 export const CLRS_CONTEXTUAL_START_STATE =
     Object.freeze({
         EMPTY: "empty",
         PROGRAM_AVAILABLE:
             "program-available",
         PROGRAM_ACTIVE: "program-active",
-        SUITE_ACTIVE: "suite-active",
+        TESTS_ACTIVE: "tests-active",
         TESTED_PROJECT: "tested-project"
     });
 
@@ -13,8 +15,8 @@ const COMMANDS = Object.freeze({
         "CLRS.createExampleProject",
     CREATE_PROGRAM:
         "CLRS.createFirstProgram",
-    CREATE_SUITE:
-        "CLRS.createFirstTestSuite",
+    CREATE_TESTS:
+        "CLRS.createTestFile",
     OPEN_WALKTHROUGH:
         "CLRS.openWalkthrough",
     RUN: "CLRS.runCode",
@@ -31,22 +33,22 @@ export function resolveCLRSContextualStart(
     const programUris = normalizeUris(
         options.programUris
     );
-    const testSuiteUris = normalizeUris(
-        options.testSuiteUris
+    const testUris = normalizeUris(
+        options.testUris
     );
     const languageId =
         options.languageId ?? "clrs-es";
-    const activeProgram =
+    const activeTests = isTestFile(
+        activeDocument?.uri?.path
+    );
+    const activeProgram = !activeTests &&
         activeDocument?.languageId ===
             languageId;
-    const activeSuite = isTestSuite(
-        activeDocument?.uri
-    );
     const programUri = activeProgram
         ? activeDocument.uri
         : programUris[0] ?? null;
-    const hasTests = testSuiteUris.length > 0 ||
-        activeSuite;
+    const hasTests = testUris.length > 0 ||
+        activeTests;
 
     if (activeProgram) {
         return context(
@@ -73,28 +75,38 @@ export function resolveCLRSContextualStart(
                 hasTests
                     ? command(
                         "$(beaker) Abrir pruebas",
-                        "Ejecuta o depura los casos descubiertos.",
+                        "Ejecuta o depura las pruebas del proyecto.",
                         COMMANDS.TESTING
                     )
                     : command(
-                        "$(new-file) Crear suite de pruebas CLRS",
-                        "Prepara un caso declarativo para el programa.",
-                        COMMANDS.CREATE_SUITE
+                        "$(new-file) Crear archivo de pruebas CLRS",
+                        "Crea las pruebas junto al programa.",
+                        COMMANDS.CREATE_TESTS
                     )
             ]
         );
     }
 
-    if (activeSuite) {
+    if (activeTests) {
         return context(
             CLRS_CONTEXTUAL_START_STATE
-                .SUITE_ACTIVE,
-            "Continúa con la suite de pruebas",
-            "Abre el panel de Pruebas o regresa al programa relacionado.",
+                .TESTS_ACTIVE,
+            "Continúa con las pruebas",
+            "Ejecuta el archivo activo o regresa al programa.",
             compact([
                 command(
+                    "$(play) Ejecutar las pruebas",
+                    "Muestra los resultados en la terminal integrada.",
+                    COMMANDS.RUN
+                ),
+                command(
+                    "$(debug-alt) Depurar las pruebas",
+                    "Se detiene en tus puntos de interrupción.",
+                    COMMANDS.DEBUG
+                ),
+                command(
                     "$(beaker) Abrir pruebas",
-                    "Ejecuta o depura la suite desde VS Code.",
+                    "Ejecuta, depura o mide la cobertura de una sola prueba.",
                     COMMANDS.TESTING
                 ),
                 programUri == null
@@ -118,7 +130,7 @@ export function resolveCLRSContextualStart(
             CLRS_CONTEXTUAL_START_STATE
                 .TESTED_PROJECT,
             "Continúa con el proyecto CLRS",
-            "El proyecto ya contiene un programa y pruebas declarativas.",
+            "El proyecto ya contiene un programa y sus pruebas.",
             [
                 openDocument(
                     "$(file-code) Abrir programa CLRS",
@@ -127,7 +139,7 @@ export function resolveCLRSContextualStart(
                 ),
                 command(
                     "$(beaker) Abrir pruebas",
-                    "Ejecuta o depura los casos descubiertos.",
+                    "Ejecuta o depura las pruebas del proyecto.",
                     COMMANDS.TESTING
                 ),
                 command(
@@ -152,9 +164,9 @@ export function resolveCLRSContextualStart(
                     programUri
                 ),
                 command(
-                    "$(new-file) Crear suite de pruebas CLRS",
-                    "Prepara un caso declarativo para el programa.",
-                    COMMANDS.CREATE_SUITE
+                    "$(new-file) Crear archivo de pruebas CLRS",
+                    "Crea las pruebas junto al programa.",
+                    COMMANDS.CREATE_TESTS
                 ),
                 command(
                     "$(rocket) Abrir inicio guiado",
@@ -172,7 +184,7 @@ export function resolveCLRSContextualStart(
         [
             command(
                 "$(folder-library) Crear proyecto CLRS de CLI",
-                "Incluye un programa de consola y su suite de pruebas.",
+                "Incluye un programa de consola y sus pruebas.",
                 COMMANDS.CREATE_PROJECT
             ),
             command(
@@ -229,13 +241,6 @@ function normalizeUris(value) {
     return Array.isArray(value)
         ? value.filter(Boolean)
         : [];
-}
-
-function isTestSuite(uri) {
-    const path = uri?.path ?? "";
-
-    return path.toLocaleLowerCase()
-        .endsWith(".clrs-tests.json");
 }
 
 function compact(values) {

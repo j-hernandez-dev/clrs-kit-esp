@@ -10,8 +10,9 @@ import { createDiagramPlaybackTrace, findDiagramExecutionNode } from "../src/dia
 import { restoreDiagramModel } from "../src/diagram/model/DiagramModelPacket.js";
 import { createVisualizationMessage } from "../src/api/shared/webview.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
-import { CLRSTestCoverageStore } from "../extension/testing/CLRSTestCoverageStore.js";
-import { createDiagramCoverageState } from "../frontend/src/coverage/DiagramCoverageState.js";
+import { TestCoverageStore } from "../extension/testing/TestCoverageStore.js";
+import { createTestCoverage } from "../src/testing/index.js";
+import { createDiagramCoverageState, getCoveragePercentage } from "../frontend/src/coverage/DiagramCoverageState.js";
 import { bindDiagramInteractions, highlightDiagramCoverage } from "../frontend/src/interaction/DiagramDomInteraction.js";
 import { createDiagramRenderSession } from "../frontend/src/renderer/DiagramRenderJob.js";
 import { createDiagramNodeEditIntent, createDiagramNodeEditorDraft } from "../frontend/src/editor/DiagramNodeEditorModel.js";
@@ -96,20 +97,14 @@ test("dos funciones con el mismo nombre se dibujan, y se edita la elegida", asyn
 
 // Cobertura --------------------------------------------------------------------------------
 
-const point = (line, hitCount, sourcePath = "C:/p/main.clrs") => ({
+const point = (line, hitCount) => ({
     pointId: `statement:${line}:1:${line}:9`, kind: "statement", name: null, hitCount, outcomeCounts: null,
-    location: { sourcePath, startLine: line, startColumn: 1, endLine: line, endColumn: 9 }
+    location: { startLine: line, startColumn: 1, endLine: line, endColumn: 9 }
 });
-const coverageOf = points => ({
-    coverageVersion: 1, complete: true, truncated: false, eventCount: 2, testCount: 1, evidenceTestCount: 1, points,
-    summary: {
-        totalPoints: points.length, coveredPoints: points.filter(({ hitCount }) => hitCount > 0).length,
-        totalBranchOutcomes: 0, coveredBranchOutcomes: 0, totalLoopOutcomes: 0, coveredLoopOutcomes: 0
-    }
-});
+const coverageOf = points => createTestCoverage({ points });
 
 test("la cobertura que publica una prueba llega a la vista, sin la ruta del archivo", async () => {
-    const store = new CLRSTestCoverageStore();
+    const store = new TestCoverageStore();
     const session = createSession("C:/p/main.clrs", "a = 1\nb = 2\n");
     session.matchesTestCoverage = ({ documentVersion }) => documentVersion === session.version;
     const context = createController(session, createServices({}), { controller: { testCoverageStore: store } });
@@ -121,6 +116,17 @@ test("la cobertura que publica una prueba llega a la vista, sin la ruta del arch
         [{ startLine: 1, startColumn: 1, endLine: 1, endColumn: 9 }, 2], [{ startLine: 2, startColumn: 1, endLine: 2, endColumn: 9 }, 0]
     ]);
     assert.doesNotMatch(JSON.stringify(coverage), /main\.clrs/u);
+});
+
+test("el porcentaje es el de VS Code: también cuentan los dos resultados de cada condición", () => {
+    const percentageOf = summary => getCoveragePercentage(createDiagramCoverageState({ points: [], summary }));
+
+    // Un ciclo y una decisión de cinco puntos, con uno de sus cuatro resultados sin probar.
+    assert.equal(percentageOf({
+        totalPoints: 5, coveredPoints: 4, totalBranchOutcomes: 2, coveredBranchOutcomes: 1, totalLoopOutcomes: 2, coveredLoopOutcomes: 2
+    }), 78);
+    assert.equal(percentageOf({ totalPoints: 3, coveredPoints: 3 }), 100);
+    assert.equal(percentageOf(null), 0);
 });
 
 /** Vista mínima: un elemento por figura. */

@@ -488,10 +488,10 @@ function analyze(sourceCode) {
         analyzeCost() {
             return null;
         }
-    }).analyze({
-        key: "file:///intelligence.clrs",
+    }).analyzeDocument({
+        uri: "file:///intelligence.clrs",
         version: 1,
-        sourceCode
+        getText: () => sourceCode
     });
 }
 
@@ -515,7 +515,7 @@ test("los nombres de los archivos incluidos se ofrecen igual con errores que sin
             snapshot: new DocumentAnalysisService({
                 languageDiagnosticsService: new LanguageDiagnosticsService({ sourceResolver }),
                 analyzeCost() { return null; }
-            }).analyze({ key: "main", version: 1, sourceCode, sourcePath })
+            }).analyzeDocument({ uri: "main", version: 1, getText: () => sourceCode, sourcePath })
         };
     };
     const names = input => service.getCompletions(input)

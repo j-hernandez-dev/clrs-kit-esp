@@ -21,26 +21,17 @@ import {
     JAVASCRIPT_GLOBAL_SYMBOLS
 } from "../../src/semantic/StandardSymbols.js";
 import { GUI_CONTRACT, NODE_GTK_RUNTIME_DEPENDENCY } from "../../src/standard-library/gui/GuiContract.js";
-import {
-    CLRS_TEST_DOCUMENT_SUFFIX,
-    CLRS_TEST_DOCUMENT_VERSION
-} from "../../src/testing/declarative/CLRSTestDocumentDecoder.js";
-import {
-    CLRS_TEST_LIMITS,
-    CLRSTestComparison,
-    CLRSTestFailureKind,
-    CLRSTestResultStatus
-} from "../../src/testing/domain/CLRSTestTypes.js";
+import { CASES_PREFIX, TEST_FILE_SUFFIX, TEST_PREFIX } from "../../src/standard-library/testing/TestConventions.js";
+import { TESTING_FUNCTION_DEFINITIONS } from "../../src/standard-library/testing/TestingFunctionCatalog.js";
+import { TestDiagnosticCode, TestStatus } from "../../src/testing/index.js";
+import { TEST_SESSION_LIMITS } from "../../src/testing/TestSessionProcess.js";
 
 export async function collectPublicContracts(root) {
     const manifest = await readJson(root, "package.json");
     const {
         languages, commands, menus, grammars, snippets, configurationDefaults,
-        jsonValidation, debuggers, breakpoints, walkthroughs, chatInstructions
+        debuggers, breakpoints, walkthroughs, chatInstructions
     } = manifest.contributes;
-    const testSchemaPath = jsonValidation.find(item =>
-        item.fileMatch === `*${CLRS_TEST_DOCUMENT_SUFFIX}`).url;
-    const testSchema = await readJson(root, testSchemaPath);
     const cli = createCliJavaScriptProjectDescriptor(path.join(root, "Programa de ejemplo.clrs"));
     const gui = createPortableJavaScriptProjectDescriptor(path.join(root, "Programa de ejemplo.clrs"));
 
@@ -89,14 +80,13 @@ export async function collectPublicContracts(root) {
             fieldsByFigure: DIAGRAM_EDIT_FIELD_SCHEMA
         },
         testing: {
-            suffix: CLRS_TEST_DOCUMENT_SUFFIX,
-            version: CLRS_TEST_DOCUMENT_VERSION,
-            schemaPath: testSchemaPath,
-            schemaSha256: jsonDigest(testSchema),
-            comparisons: Object.values(CLRSTestComparison),
-            resultStatuses: Object.values(CLRSTestResultStatus),
-            failureKinds: Object.values(CLRSTestFailureKind),
-            limits: CLRS_TEST_LIMITS
+            suffix: TEST_FILE_SUFFIX,
+            testPrefix: TEST_PREFIX,
+            casesPrefix: CASES_PREFIX,
+            functions: Object.keys(TESTING_FUNCTION_DEFINITIONS).sort(),
+            resultStatuses: Object.values(TestStatus),
+            diagnostics: Object.values(TestDiagnosticCode),
+            limits: TEST_SESSION_LIMITS
         },
         javascriptExport: {
             profiles: Object.values(JavaScriptExportProfiles),

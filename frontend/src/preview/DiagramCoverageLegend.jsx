@@ -1,3 +1,4 @@
+import { getCoveragePercentage } from "../coverage/DiagramCoverageState.js";
 import { useHeightVariable } from "../hooks/useHeightVariable.js";
 
 export default function DiagramCoverageLegend({
@@ -10,14 +11,7 @@ export default function DiagramCoverageLegend({
 
 function CoverageLegend({ coverage }) {
     const legendRef = useHeightVariable("--diagram-legend-height");
-    const total = coverage.summary.totalPoints;
-    const covered =
-        coverage.summary.coveredPoints;
-    const percentage = total === 0
-        ? 0
-        : Math.round(covered * 100 / total);
-    const incomplete =
-        !coverage.complete || coverage.truncated;
+    const incomplete = !coverage.complete;
 
     return (
         <aside
@@ -26,7 +20,7 @@ function CoverageLegend({ coverage }) {
             aria-label="Cobertura de pruebas del diagrama"
         >
             <span className="coverage-summary">
-                Cobertura {percentage}%
+                Cobertura {getCoveragePercentage(coverage)}%
             </span>
             <span className="coverage-key covered">
                 <b aria-hidden="true">✓</b>

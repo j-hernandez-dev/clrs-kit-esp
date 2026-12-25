@@ -1,4 +1,4 @@
-// Entrada interactiva y reproducibilidad de las pruebas.
+// Entrada interactiva, o por tubería si nadie va a responder, y reproducibilidad de las pruebas.
 export function buildRuntimeSeed(programKey) {
     return `function configureDeterministicRandom_${programKey}() {
     if (process.env.CLRS_TEST_MODE !== "1") {
@@ -48,32 +48,21 @@ let automatedInputIndex_${programKey} = 0;
 
 function readAutomatedInputLines_${programKey}() {
     if (automatedInputLines_${programKey} == null) {
-        const inputFile =
-            process.env.CLRS_TEST_INPUT_FILE;
-
         automatedInputLines_${programKey} =
-            typeof inputFile === "string" &&
-            inputFile.length > 0
-                ? Promise.resolve(
-                    readFileSync(
-                        inputFile,
-                        "utf8"
-                    ).split(/\\r\\n|\\r|\\n/u)
-                )
-                : new Promise((resolve, reject) => {
-                    let received = "";
+            new Promise((resolve, reject) => {
+                let received = "";
 
-                    input.setEncoding("utf8");
-                    input.on("data", chunk => {
-                        received += chunk;
-                    });
-                    input.once("end", () => {
-                        resolve(
-                            received.split(/\\r\\n|\\r|\\n/u)
-                        );
-                    });
-                    input.once("error", reject);
+                input.setEncoding("utf8");
+                input.on("data", chunk => {
+                    received += chunk;
                 });
+                input.once("end", () => {
+                    resolve(
+                        received.split(/\\r\\n|\\r|\\n/u)
+                    );
+                });
+                input.once("error", reject);
+            });
     }
 
     return automatedInputLines_${programKey};

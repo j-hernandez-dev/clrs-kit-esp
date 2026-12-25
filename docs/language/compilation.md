@@ -43,7 +43,7 @@ Sólo al ejecutar:
 | `RuntimeLocationInstrumentation.js` | Mapea errores JavaScript a ubicaciones CLRS. |
 | `RuntimeStateInstrumentation.js` | Captura estado para trazas y DAP. |
 | `RuntimeSourceTable.js` | Índice de cada archivo incluido; lo comparten las instrumentaciones de ubicación, estado y cobertura. |
-| `ProgramRuntimeSource.js` | Ensambla código autónomo: arreglos, entrada, estado, cobertura, traza, depuración y las funciones de la biblioteca estándar que usa el programa, con las que ellas llaman (`StandardFunctionsSource.js`). El uso proviene de `SemanticModel.usedFunctions`. Sin esa lista, el runtime lleva la biblioteca completa, como la fachada histórica `StandartLibrary.js`. |
+| `ProgramRuntimeSource.js` | Ensambla código autónomo: arreglos, entrada, estado, traza, depuración y las funciones de la biblioteca estándar que usa el programa, con las que ellas llaman (`StandardFunctionsSource.js`). El uso proviene de `SemanticModel.usedFunctions`. Sin esa lista, el runtime lleva la biblioteca completa, como la fachada histórica `StandartLibrary.js`. |
 
 Las exportaciones permanentes solicitadas por **Generar código JavaScript** se
 ubican bajo `app/<nombre-del-programa>/`. El nombre de carpeta y el archivo de
@@ -92,7 +92,7 @@ El resultado es un solo JavaScript, también en **Generar código JavaScript**. 
 
 Las ubicaciones de los archivos incluidos llevan `sourceIndex`, su posición en la tabla; las del archivo principal no lo llevan. La tabla sólo contiene nombres relativos al archivo principal, nunca rutas absolutas, porque el JavaScript puede distribuirse. El código generado para un programa de un solo archivo no cambia.
 
-Un error de ejecución en un archivo incluido se presenta como «Archivo lib/util.clrs, línea 3, columna 29». La cobertura sólo instrumenta el archivo principal.
+Un error de ejecución en un archivo incluido se presenta como «Archivo lib/util.clrs, línea 3, columna 29». El programa generado no mide su cobertura; sólo lo hace al [ejecutar sus pruebas](../testing/library-3.0.md#panel-de-pruebas-de-vs-code), en los archivos que se prueban.
 
 ### Presentación de terminal y tiempo de ejecución
 
@@ -137,11 +137,11 @@ cuando el proceso comenzó; los errores previos o de arranque no tienen tiempo.
 Los lanzadores Node no invocan un shell para el programa generado. Cada
 lanzamiento recibe una copia de su entorno. El CLI y los probes retiran
 `NODE_OPTIONS`, `NODE_PATH` y `ELECTRON_RUN_AS_NODE`; el modo interactivo
-conserva el resto del entorno de usuario. Las pruebas conservan su lista
-reducida de variables, la semilla y la entrada controlada. Sólo las pruebas
-GUI conservan además las variables necesarias de la sesión gráfica.
-Una prueba depurada añade sus archivos explícitos de control y entrada;
-no vuelve al entorno general de la consola.
+conserva el resto del entorno de usuario. Las [pruebas](../testing/library-3.0.md)
+reciben una lista reducida de variables y siempre la misma semilla, y no leen
+de la consola. Sólo las pruebas GUI conservan además las variables necesarias
+de la sesión gráfica. Una prueba depurada añade los archivos de su traza y de
+su control; no vuelve al entorno general de la consola.
 
 El CLI pasa la traza y el control al hijo sin modificar `process.env`.
 VS Code y Testing API asignan rutas privadas a cada lanzamiento. La vista

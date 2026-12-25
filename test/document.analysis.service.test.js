@@ -160,31 +160,19 @@ test("limita documentos por uso reciente y conserva una sola versión por clave"
             }
         });
 
-    const first = service.analyze({
-        key: "file:///uno.clrs",
-        version: 1,
-        sourceCode: "uno = 1"
-    });
-    service.analyze({
-        key: "file:///dos.clrs",
-        version: 1,
-        sourceCode: "dos = 2"
-    });
+    const open = (name, sourceCode) => {
+        const document = createDocument(sourceCode);
 
-    assert.equal(
-        service.analyze({
-            key: "file:///uno.clrs",
-            version: 1,
-            sourceCode: "uno = 1"
-        }),
-        first
-    );
+        document.uri.value = `file:///${name}.clrs`;
+        return document;
+    };
+    const one = open("uno", "uno = 1");
+    const first = service.analyzeDocument(one);
+    service.analyzeDocument(open("dos", "dos = 2"));
 
-    service.analyze({
-        key: "file:///tres.clrs",
-        version: 1,
-        sourceCode: "tres = 3"
-    });
+    assert.equal(service.analyzeDocument(one), first);
+
+    service.analyzeDocument(open("tres", "tres = 3"));
 
     assert.equal(service.size, 2);
     assert.equal(
@@ -196,11 +184,10 @@ test("limita documentos por uso reciente y conserva una sola versión por clave"
         first
     );
 
-    const updated = service.analyze({
-        key: "file:///uno.clrs",
-        version: 2,
-        sourceCode: "uno = 10"
-    });
+    one.sourceCode = "uno = 10";
+    one.version = 2;
+
+    const updated = service.analyzeDocument(one);
 
     assert.notEqual(updated, first);
     assert.equal(service.size, 2);
@@ -231,11 +218,7 @@ test("un snapshot inválido conserva diagnósticos y no calcula costo", () => {
                 return {};
             }
         });
-    const snapshot = service.analyze({
-        key: "file:///invalido.clrs",
-        version: 1,
-        sourceCode: "si"
-    });
+    const snapshot = service.analyzeDocument(createDocument("si"));
     const cost =
         snapshot.getCostAnalysisResult();
 
@@ -251,29 +234,6 @@ test("un snapshot inválido conserva diagnósticos y no calcula costo", () => {
         [diagnostic]
     );
     assert.equal(costCount, 0);
-});
-
-test("las capturas de pruebas no cambian la revisión abierta, incluso tras una expulsión LRU", () => {
-    const service = createRevisionService({ maximumSnapshots: 1 });
-    const document = createDocument("dato = 4");
-    document.version = 4;
-    const key = document.uri.toString();
-    const current = service.analyzeDocument(document);
-    assert.equal(service.analyze({ key, version: 4, sourceCode: "dato = 4" }), current);
-
-    for (const version of [null, 2, 4, 99]) {
-        const captured = service.analyze({ key, version, sourceCode: "dato = 0" });
-        assert.equal(captured.sourceCode, "dato = 0");
-        assert.equal(captured.version, version);
-        assert.equal(service.peek(key), current);
-    }
-
-    service.analyze({ key: "file:///otro.clrs", sourceCode: "otro = 1" });
-    const old = service.analyze({ key, version: 3, sourceCode: "dato = 3" });
-    assert.equal(old.sourceCode, "dato = 3");
-    assert.equal(service.peek(key), null);
-    assert.equal(service.analyzeDocument(document).sourceCode, "dato = 4");
-    service.dispose();
 });
 
 test("una edición cancela una revisión en cola antes de que entre al frontend", async () => {

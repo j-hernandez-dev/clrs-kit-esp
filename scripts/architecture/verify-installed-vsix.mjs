@@ -41,7 +41,6 @@ try {
         ...manifest.contributes.grammars.map(entry => entry.path),
         ...manifest.contributes.snippets.map(entry => entry.path),
         ...manifest.contributes.languages.map(entry => entry.configuration).filter(Boolean),
-        ...manifest.contributes.jsonValidation.map(entry => entry.url).filter(url => url.startsWith("./")),
         ...manifest.contributes.chatInstructions.map(entry => entry.path)
     ];
     for (const file of resources) { await access(path.join(installed, file)); }
@@ -56,10 +55,17 @@ try {
 
     const program = path.join(profile.root, "programa.clrs");
     await writeFile(program, 'Principal()\n    escribir "CLRS_VSIX_SMOKE_OK"\n');
-    const cliResult = await run(process.execPath, [path.join(installed, "extension-dist", "clrs-cli.js"), program], {
+    const runCli = file => run(process.execPath, [path.join(installed, "extension-dist", "clrs-cli.js"), file], {
         cwd: profile.root, windowsHide: true, timeout: 30_000, env: { ...process.env, NO_COLOR: "1" }
     });
-    assert.match(cliResult.stdout, /^CLRS_VSIX_SMOKE_OK\r?$/mu);
+    assert.match((await runCli(program)).stdout, /^CLRS_VSIX_SMOKE_OK\r?$/mu);
+
+    const tests = path.join(profile.root, "programa.prueba.clrs");
+    await writeFile(tests, [
+        'incluir "clrs.lib.tst"', 'incluir "./programa.clrs"', "", "ProbarPrincipal()", "    Principal()",
+        '    AfirmarIgual(["CLRS_VSIX_SMOKE_OK"], ObtenerSalida())', ""
+    ].join("\n"));
+    assert.match((await runCli(tests)).stdout, /✓ Principal\r?\n[^]*✓ 1 pasó/u);
 
     const probe = path.join(root, "test", "extension-installed");
     const marker = path.join(profile.root, "checked.json");

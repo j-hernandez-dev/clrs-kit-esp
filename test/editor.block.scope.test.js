@@ -33,7 +33,7 @@ function analyze(sourceCode) {
         analyzeCost() {
             return null;
         }
-    }).analyze({ key: "file:///bloques.clrs", version: 1, sourceCode });
+    }).analyzeDocument({ uri: "file:///bloques.clrs", version: 1, getText: () => sourceCode });
 }
 
 function userCompletions(line, column) {

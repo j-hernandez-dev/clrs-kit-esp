@@ -5,9 +5,9 @@ import {
 import {
     CLRS_CLI_PROGRAM_SOURCE,
     CLRS_CLI_PROJECT,
-    CLRS_CLI_TEST_SUITE_SOURCE,
     CLRS_GUI_PROJECT
 } from "../getting-started/CLRSExampleProject.js";
+import { createTestFile } from "./CreateTestFile.js";
 import {
     createWorkspaceCapabilities,
     WorkspaceCapability
@@ -24,8 +24,8 @@ export const CLRS_GETTING_STARTED_COMMANDS =
             "CLRS.openWalkthrough",
         CREATE_PROGRAM:
             "CLRS.createFirstProgram",
-        CREATE_TEST_SUITE:
-            "CLRS.createFirstTestSuite",
+        CREATE_TEST_FILE:
+            "CLRS.createTestFile",
         CREATE_CLI_PROJECT:
             "CLRS.createExampleProject",
         CREATE_GUI_PROJECT:
@@ -35,12 +35,9 @@ export const CLRS_GETTING_STARTED_COMMANDS =
 export const CLRS_FIRST_PROGRAM_SOURCE =
     CLRS_CLI_PROGRAM_SOURCE;
 
-export const CLRS_FIRST_TEST_SUITE_SOURCE =
-    CLRS_CLI_TEST_SUITE_SOURCE;
-
 /**
- * Registra las acciones utilizadas por el Walkthrough nativo. Los documentos
- * permanecen sin guardar para que el usuario elija su ubicación.
+ * Registra las acciones utilizadas por el Walkthrough nativo. El primer
+ * programa permanece sin guardar para que el usuario elija su ubicación.
  */
 export function registerGettingStartedCommands(
     options = {}
@@ -89,12 +86,11 @@ export function registerGettingStartedCommands(
     lifecycle.add(
         vscode.commands.registerCommand(
             CLRS_GETTING_STARTED_COMMANDS
-                .CREATE_TEST_SUITE,
-            () => openStarterDocument({
+                .CREATE_TEST_FILE,
+            () => createTestFile({
                 vscode,
-                language: "json",
-                content:
-                    CLRS_FIRST_TEST_SUITE_SOURCE
+                languageId,
+                capabilities
             })
         )
     );
@@ -200,7 +196,7 @@ async function createProject({
     const openProgramLabel = "Abrir programa";
     const action = await vscode.window
         .showInformationMessage(
-            `${project.name} creado con su programa y suite de pruebas.`,
+            `${project.name} creado con su programa y sus pruebas.`,
             openProgramLabel,
             openProjectLabel
         );

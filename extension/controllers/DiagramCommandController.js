@@ -1311,35 +1311,6 @@ function documentMatchesTestCoverage(
     return true;
 }
 
-function toPlainLocation({ startLine, startColumn, endLine, endColumn }) {
-    return { startLine, startColumn, endLine: endLine ?? startLine, endColumn: endColumn ?? startColumn };
-}
-
-function createDiagramCoveragePayload(snapshot) {
-    const coverage = snapshot.coverage;
-
-    return Object.freeze({
-        revision: snapshot.revision,
-        complete: coverage.complete,
-        truncated: coverage.truncated,
-        testCount: coverage.testCount,
-        evidenceTestCount:
-            coverage.evidenceTestCount,
-        summary: coverage.summary,
-        points: Object.freeze(
-            coverage.points.map(point =>
-                Object.freeze({
-                    pointId: point.pointId,
-                    kind: point.kind,
-                    name: point.name,
-                    // Sin la ruta del archivo: el canal no la admite
-                    // y la vista no la necesita.
-                    location: toPlainLocation(point.location),
-                    hitCount: point.hitCount,
-                    outcomeCounts:
-                        point.outcomeCounts
-                })
-            )
-        )
-    });
+function createDiagramCoveragePayload({ revision, coverage }) {
+    return Object.freeze({ revision, ...coverage });
 }

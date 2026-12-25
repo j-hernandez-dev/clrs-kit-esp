@@ -21,9 +21,7 @@ import {
 import {
     RuntimeLocationInstrumentation
 } from "../src/compiler/runtime/RuntimeLocationInstrumentation.js";
-import {
-    RuntimeCoverageInstrumentation
-} from "../src/compiler/runtime/RuntimeCoverageInstrumentation.js";
+import { TestCoverageInstrumentation } from "../src/compiler/runtime/TestCoverageInstrumentation.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 
 const location = Object.freeze({
@@ -122,11 +120,9 @@ test("emitProgram produce solo código de usuario", () => {
     assert.equal(
         transpiler.emitProgram(ast),
         "async function $clrs$0$f$5072696e636970616c() {\n" +
-        `\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"function:1:1:2:19:Principal","kind":"function","location":{"startLine":1,"startColumn":1,"endLine":2,"endColumn":19},"name":"Principal"});\n` +
         `\tenterRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}("Principal", {"startLine":1,"startColumn":1,"endLine":2,"endColumn":19}, [], () => ({}));\n` +
         "\ttry {\n" +
         `\t\tsetRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(2, 5, 2, 19);\n` +
-        `\t\trecordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"statement:2:5:2:19","kind":"statement","location":{"startLine":2,"startColumn":5,"endLine":2,"endColumn":19}});\n` +
         "\t\tconsole.log(\"hola\");\n" +
         "\t} finally {\n" +
         `\t\tleaveRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}();\n` +
@@ -137,28 +133,19 @@ test("emitProgram produce solo código de usuario", () => {
     );
 });
 
-test("la instrumentación de cobertura conserva puntos estables y condiciones", () => {
-    const runtimeCoverage =
-        new RuntimeCoverageInstrumentation({
-            markerName: "cover",
-            conditionMarkerName: "condition"
-        });
+test("la cobertura cuenta con un número por punto, y sin nada que medir no emite nada", () => {
+    const coverage = new TestCoverageInstrumentation({ programKey: "p", measures: value => value != null });
 
-    assert.equal(
-        runtimeCoverage.markStatement(location),
-        "cover({\"pointId\":\"statement:1:1:1:1\",\"kind\":\"statement\",\"location\":{\"startLine\":1,\"startColumn\":1,\"endLine\":1,\"endColumn\":1}});\n"
-    );
-    assert.equal(
-        runtimeCoverage.wrapBranch(
-            "operacion()",
-            location
-        ),
-        "condition({\"pointId\":\"branch:1:1:1:1\",\"kind\":\"branch\",\"location\":{\"startLine\":1,\"startColumn\":1,\"endLine\":1,\"endColumn\":1}}, operacion())"
-    );
-    assert.equal(
-        runtimeCoverage.markStatement(null),
-        ""
-    );
+    assert.equal(coverage.markStatement(location), "countTestCoverage_p(0);\n");
+    assert.equal(coverage.wrapBranch("operacion()", location), "countTestCondition_p(1, operacion())");
+    // El mismo punto conserva su contador.
+    assert.equal(coverage.markStatement(location), "countTestCoverage_p(0);\n");
+    assert.equal(coverage.markStatement(null), "");
+    assert.deepEqual(coverage.points.map(({ pointId, sourceIndex }) => [pointId, sourceIndex]),
+        [["statement:1:1:1:1", null], ["branch:1:1:1:1", null]]);
+
+    const none = new TestCoverageInstrumentation({ programKey: "p" });
+    assert.deepEqual([none.markStatement(location), none.wrapLoop("a", location), none.points], ["", "a", []]);
 });
 
 test("la instrumentación conserva ubicaciones CLRS en statements y expresiones", () => {
@@ -210,7 +197,7 @@ test("assembleProgram conserva exactamente runtime, usuario y cierre", () => {
     );
 });
 
-test("el generador publica el mismo catálogo que instrumenta", () => {
+test("el generador publica los puntos que instrumenta, y sólo al probar", () => {
     const { ast } = parseSource([
         "Principal()",
         "    dato = 0",
@@ -219,32 +206,27 @@ test("el generador publica el mismo catálogo que instrumenta", () => {
         "    mientras dato < 2",
         "        dato = dato + 1"
     ].join("\n"));
-    const generation = createTranspiler()
-        .generate(ast);
-    const kinds = generation.coveragePoints
+    const measured = createTranspiler()
+        .generateTestProgram(ast, { functions: [], measures: () => true });
+    const kinds = measured.coveragePoints
         .map(point => point.kind);
 
+    // En el orden en que se emiten: el cuerpo va antes que su condición.
     assert.deepEqual(kinds, [
         "function",
         "statement",
+        "statement",
         "branch",
         "statement",
-        "loop",
-        "statement"
+        "loop"
     ]);
 
-    for (const point of generation.coveragePoints) {
-        assert.match(
-            generation.userCode,
-            new RegExp(
-                point.pointId.replace(
-                    /[.*+?^${}()|[\]\\]/gu,
-                    "\\$&"
-                ),
-                "u"
-            )
-        );
-    }
+    // Cada punto tiene su contador; fuera de las pruebas no hay ninguno.
+    assert.deepEqual(
+        [...measured.generatedCode.matchAll(/countTestCo\w+_clrs\((\d+)/gu)].map(([, index]) => Number(index)).toSorted(),
+        [0, 1, 2, 3, 4, 5]
+    );
+    assert.doesNotMatch(createTranspiler().generate(ast).generatedCode, /coverage/iu);
 });
 
 test("el emisor de literales conserva las secuencias de escape específicas", () => {

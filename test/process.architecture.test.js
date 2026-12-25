@@ -17,7 +17,7 @@ import { createProgramEnvironment, createTerminalEnvironment, createTestProcessE
     from "../src/infrastructure/process/ProcessEnvironment.js";
 import { terminateProcess } from "../src/infrastructure/process/NodeProcessLifecycle.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
-import { CLRSNodeTestProcessRunner } from "../src/testing/execution/CLRSNodeTestProcessRunner.js";
+import { TestSessionProcess } from "../src/testing/index.js";
 
 test("los helpers de generación pertenecen al artefacto, incluso al reutilizar el generador", () => {
     const generator = new JavaScriptGenerator();
@@ -27,7 +27,7 @@ test("los helpers de generación pertenecen al artefacto, incluso al reutilizar 
         const generationContext = createGenerationContext(programKey);
         const result = generator.generate(ast, { generationContext });
         assert.ok(Object.isFrozen(generationContext));
-        for (const helper of ["cre_array", "inputData", "registerRuntimeGlobals", "recordRuntimeCoverage", "setRuntimeLocation"]) {
+        for (const helper of ["cre_array", "inputData", "registerRuntimeGlobals", "setRuntimeLocation"]) {
             assert.ok(result.userCode.includes(`${helper}_${programKey}(`), helper);
             assert.ok(result.generatedCode.includes(`function ${helper}_${programKey}(`), helper);
         }
@@ -113,15 +113,12 @@ test("fallar al escribir o cancelar durante la preparación no deja temporales n
         { code: "CLRS_RUNTIME_CANCELLED" });
     assert.deepEqual(await readdir(root), []);
 
-    const runner = new CLRSNodeTestProcessRunner({
+    const session = new TestSessionProcess({
         createRunFiles,
-        spawn() { assert.fail("No se debe iniciar un caso con archivos incompletos."); },
-        async writeFile(file, text, encoding) {
-            await writeFile(file, text, encoding);
-            throw new Error("fallo preparando caso");
-        }
+        spawn() { assert.fail("No se deben iniciar las pruebas con archivos incompletos."); }
     });
-    await assert.rejects(runner.run({ programCode: "void 0;", stdin: "", timeoutMs: 1000 }), /fallo preparando caso/u);
+    await assert.rejects(session.run({ programCode: "void 0;", plan: { get tests() { throw new Error("fallo preparando el plan"); } } }),
+        /fallo preparando el plan/u);
     assert.deepEqual(await readdir(root), []);
 });
 
@@ -132,6 +129,7 @@ test("dos ejecuciones reales del mismo archivo separan helpers, temporales, traz
     const paths = ["traza-a.jsonl", "traza-b.jsonl"].map(name => path.join(root, name));
     const ready = paths.map(() => Promise.withResolvers());
     const children = [];
+    const outputs = ["", ""];
     const processes = new NodeProgramRunner({
         command: process.execPath,
         logger: { log() {}, error() {} },
@@ -144,6 +142,7 @@ test("dos ejecuciones reales del mismo archivo separan helpers, temporales, traz
             assert.equal(options.shell, false);
             const child = spawn(command, args, { ...options, stdio: ["pipe", "pipe", "pipe"] });
             children.push(child);
+            child.stdout.on("data", text => { outputs[index] += text; });
             child.once("error", ready[index].reject);
             child.stdout.once("data", () => ready[index].resolve({ child, artifactPath: args[0] }));
             child.once("close", code => ready[index].reject(new Error(`El hijo terminó antes del saludo (${code}).`)));
@@ -155,7 +154,7 @@ test("dos ejecuciones reales del mismo archivo separan helpers, temporales, traz
     const abort = new AbortController();
     const programPath = path.join(root, "misma fuente.clrs");
     const environment = index => ({
-        CLRS_TEST_MODE: "1", CLRS_TEST_DEBUG: "1", CLRS_TEST_SEED: String(index), CLRS_TRACE_FILE: paths[index]
+        CLRS_TEST_MODE: "1", CLRS_TEST_SEED: String(index), CLRS_TRACE_FILE: paths[index]
     });
     const source = marker => `escribir "listo ${marker}"\nnombre = NULO\nleer nombre\nescribir "${marker}", nombre`;
     const stopped = assert.rejects(
@@ -187,14 +186,11 @@ test("dos ejecuciones reales del mismo archivo separan helpers, temporales, traz
 
     const [traceA, traceB] = await Promise.all(paths.map(async file =>
         (await readFile(file, "utf8")).trim().split("\n").map(line => JSON.parse(line))));
-    const resultA = traceA.at(-1), resultB = traceB.at(-1);
-    assert.equal(resultA.type, "test-result");
-    assert.equal(resultA.status, "cancelled");
-    assert.doesNotMatch(resultA.stdout, /listo B|respuesta/u);
-    assert.equal(resultB.type, "test-result");
-    assert.equal(resultB.status, "correct");
-    assert.match(resultB.stdout, /^listo B\r?\nB respuesta\r?\n$/u);
-    assert.ok(traceB.some(event => event.type === "end" && event.status === "correct"));
+    assert.doesNotMatch(outputs[0], /listo B|respuesta/u);
+    assert.match(outputs[1], /^listo B\r?\nB respuesta\r?\n$/u);
+    // La cancelada no llegó a su final; la otra sí.
+    assert.ok(traceA.every(event => event.type !== "end"));
+    assert.deepEqual(traceB.at(-1), { type: "end", status: "correct" });
 });
 
 test("la cancelación de descendientes exige que el proceso esté identificado y aislado", () => {

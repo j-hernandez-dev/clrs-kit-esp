@@ -5,6 +5,7 @@ import {
 import {
     ApplicationError
 } from "../../errors/ApplicationError.js";
+import { removeByteOrderMark } from "../../infrastructure/sources/ByteOrderMark.js";
 
 export class NodeSourceFileReader {
 
@@ -15,9 +16,11 @@ export class NodeSourceFileReader {
 
     async read(sourcePath) {
         try {
-            return await this.readFile(
-                sourcePath,
-                "utf8"
+            return removeByteOrderMark(
+                await this.readFile(
+                    sourcePath,
+                    "utf8"
+                )
             );
         } catch (error) {
             if (error?.code === "ENOENT") {

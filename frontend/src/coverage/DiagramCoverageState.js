@@ -29,7 +29,6 @@ export function createDiagramCoverageState(source) {
                 source.revision
             ) ?? 0,
         complete: source.complete === true,
-        truncated: source.truncated === true,
         testCount:
             nonNegativeInteger(
                 source.testCount
@@ -43,6 +42,17 @@ export function createDiagramCoverageState(source) {
         ),
         points: Object.freeze(points)
     });
+}
+
+/**
+ * El porcentaje que muestra VS Code para el mismo archivo: además de cada
+ * instrucción y función, cuentan los dos resultados de cada condición.
+ */
+export function getCoveragePercentage({ summary }) {
+    const total = summary.totalPoints + summary.totalBranchOutcomes + summary.totalLoopOutcomes;
+    const covered = summary.coveredPoints + summary.coveredBranchOutcomes + summary.coveredLoopOutcomes;
+
+    return total === 0 ? 0 : Math.round(covered * 100 / total);
 }
 
 function normalizePoint(point) {

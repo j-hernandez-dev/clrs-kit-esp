@@ -11,8 +11,7 @@ import {
 const environment = createProgramEnvironment();
 const {
     sourceArgs,
-    traceFile,
-    controlFile
+    traceFile
 } = configureRuntimeTrace(
     process.argv.slice(2),
     environment
@@ -22,7 +21,7 @@ const cancel = () => controller.abort();
 const terminationSignals = process.platform === "win32" ? ["SIGINT", "SIGTERM"] : ["SIGINT", "SIGTERM", "SIGHUP"];
 for (const signal of terminationSignals) { process.on(signal, cancel); }
 const application = createCliApplication({ extensionRoot: resolveCliExtensionRoot(import.meta.url),
-    nodeCommand: process.execPath, signal: controller.signal, environment, isDebugging: controlFile != null });
+    nodeCommand: process.execPath, signal: controller.signal, environment });
 let exitCode;
 try { ({ exitCode } = await application.execute(sourceArgs)); }
 finally {
@@ -34,9 +33,7 @@ completeRuntimeTrace(
     traceFile,
     exitCode === 0
         ? "correct"
-        : "error",
-    undefined,
-    environment
+        : "error"
 );
 
 process.exitCode = exitCode;

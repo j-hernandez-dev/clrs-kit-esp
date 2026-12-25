@@ -1,25 +1,14 @@
-// Descubrimiento, ejecución y resultados de pruebas CLRS.
+// Las pruebas escritas en CLRS con `clrs.lib.tst`.
 export {
+    collectTestCoverage,
+    discoverTests,
+    findCoveredFiles,
     getTestTagCompletions,
     getTestTagHover,
     getTestTagTokens,
-    TestDiagnosticsService
-} from "../../testing/program/index.js";
-export { ExecutionCoverageKind } from "../../runtime/ExecutionCoverageEvent.js";
-export {
-    accumulateCLRSTestCoverage,
-    CLRS_TEST_COMPARISON_LABELS,
-    CLRS_TEST_DOCUMENT_SUFFIX,
-    CLRS_TEST_LIMITS,
-    CLRSNodeTestProcessRunner,
-    CLRSTestDiscoveryService,
-    CLRSTestExecutor,
-    CLRSTestFailureKind,
-    CLRSTestResultStatus,
-    createCLRSTestCoverage,
-    createCLRSTestResult,
-    createCLRSTestResultFromDebug,
-    createCLRSTestSuite,
-    createCompletedCLRSTestResult,
-    deriveCLRSTestCaseSeed
+    mergeTestCoverage,
+    TestDiagnosticsService,
+    TestExecutor,
+    TestSessionProcess
 } from "../../testing/index.js";
+export { CoverageKind } from "../../runtime/CoveragePoint.js";

@@ -21,8 +21,4 @@ export class RuntimeSourceTable {
             ? null
             : this.indexById.get(sourceId) ?? null;
     }
-
-    isIncluded(location) {
-        return this.indexOf(location) != null;
-    }
 }

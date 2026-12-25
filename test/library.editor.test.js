@@ -111,7 +111,7 @@ const analysisService = () => new DocumentAnalysisService({
 });
 
 const analyze = (sourceCode, sourcePath = MAIN) =>
-    analysisService().analyze({ key: MAIN, version: 1, sourceCode, sourcePath });
+    analysisService().analyzeDocument({ uri: MAIN, version: 1, getText: () => sourceCode, sourcePath });
 
 function codeActions(document, range) {
     return new CLRSCodeActionProvider({

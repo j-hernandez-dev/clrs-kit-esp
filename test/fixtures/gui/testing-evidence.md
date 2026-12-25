@@ -1,6 +1,6 @@
 # Bloque 11 — Pruebas funcionales y evidencias de BROKER.95
 
-> Registro histórico de la serie 2.x. A partir de la versión 3.0.0, BROKER.95 ya no forma parte de CLRS Kit Español; lo que este documento describe del juego ya no aplica.
+> Registro histórico de la serie 2.x. A partir de la versión 3.0.0, BROKER.95 ya no forma parte de CLRS Kit Español, y las pruebas se escriben con la [biblioteca `clrs.lib.tst`](../../../docs/testing/library-3.0.md); lo que este documento describe del juego y del ejecutor anterior ya no aplica.
 
 ## Integración
 

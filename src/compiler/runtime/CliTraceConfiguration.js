@@ -59,8 +59,7 @@ export function completeRuntimeTrace(
         appendFileSync,
         existsSync,
         readFileSync
-    },
-    environment = process.env
+    }
 ) {
     if (!traceFile) {
         return false;
@@ -68,7 +67,6 @@ export function completeRuntimeTrace(
 
     let hasStart = false;
     let hasEnd = false;
-    let hasTestResult = false;
 
     try {
         if (fileSystem.existsSync(traceFile)) {
@@ -88,21 +86,13 @@ export function completeRuntimeTrace(
 
                 hasStart ||= event.type === "start";
                 hasEnd ||= event.type === "end";
-                hasTestResult ||=
-                    event.type === "test-result";
             }
         }
     } catch {
         return false;
     }
 
-    const isDebugTest =
-        environment.CLRS_TEST_DEBUG === "1";
-
-    if (
-        hasEnd &&
-        (!isDebugTest || hasTestResult)
-    ) {
+    if (hasEnd) {
         return false;
     }
 
@@ -112,33 +102,12 @@ export function completeRuntimeTrace(
         events.push({ type: "start" });
     }
 
-    if (!hasEnd) {
-        events.push({
-            type: "end",
-            status: status === "correct"
-                ? "correct"
-                : "error",
-            ...(isDebugTest
-                ? { awaitProcess: true }
-                : {})
-        });
-    }
-
-    if (isDebugTest && !hasTestResult) {
-        const correct = status === "correct";
-
-        events.push({
-            type: "test-result",
-            status: correct
-                ? "correct"
-                : "error",
-            stdout: "",
-            stderr: "",
-            exitCode: correct ? 0 : 1,
-            signal: null,
-            outputTruncated: false
-        });
-    }
+    events.push({
+        type: "end",
+        status: status === "correct"
+            ? "correct"
+            : "error"
+    });
 
     try {
         fileSystem.appendFileSync(

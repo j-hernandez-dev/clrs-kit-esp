@@ -16,11 +16,6 @@ import {
     ExecutionTraceService
 } from "../src/runtime/ExecutionTraceService.js";
 import {
-    createExecutionCoveragePoint,
-    ExecutionCoverageKind,
-    normalizeExecutionCoverageEvent
-} from "../src/runtime/ExecutionCoverageEvent.js";
-import {
     completeRuntimeTrace,
     configureRuntimeTrace
 } from "../src/compiler/runtime/CliTraceConfiguration.js";
@@ -175,152 +170,6 @@ test("la sesión agrega pasos, limita la traza y conserva el estado final", () =
     service.dispose();
 });
 
-test("la traza valida y limita eventos de cobertura por separado", () => {
-    const service = new ExecutionTraceService({
-        maxSteps: 1,
-        maxCoverageEvents: 2
-    });
-    const emitted = [];
-
-    service.subscribe(event => {
-        emitted.push(event);
-    });
-    const trace = service.start({
-        sourcePath: "programa.clrs",
-        documentVersion: 3
-    });
-    const statement = createExecutionCoveragePoint(
-        ExecutionCoverageKind.STATEMENT,
-        location(2)
-    );
-    const branch = {
-        ...createExecutionCoveragePoint(
-            ExecutionCoverageKind.BRANCH,
-            location(3)
-        ),
-        outcome: false
-    };
-
-    assert.equal(
-        service.accept(trace.traceId, {
-            type: "coverage",
-            ...statement
-        }),
-        true
-    );
-    assert.equal(
-        service.accept(trace.traceId, {
-            type: "coverage",
-            ...branch
-        }),
-        true
-    );
-    assert.equal(
-        service.accept(trace.traceId, {
-            type: "coverage",
-            ...statement
-        }),
-        true
-    );
-
-    const snapshot = service.getSnapshot();
-
-    assert.equal(snapshot.coverageEvents.length, 2);
-    assert.equal(
-        snapshot.coverageEvents[0].kind,
-        "statement"
-    );
-    assert.equal(
-        snapshot.coverageEvents[1].outcome,
-        false
-    );
-    assert.equal(snapshot.coverageTruncated, true);
-    assert.equal(snapshot.maxCoverageEvents, 2);
-    assert.equal(
-        emitted.filter(event =>
-            event.type === "coverage"
-        ).length,
-        2
-    );
-    assert.equal(
-        emitted.filter(event =>
-            event.type ===
-                "coverage-truncated"
-        ).length,
-        1
-    );
-
-    service.dispose();
-});
-
-test("la evidencia de cobertura rechaza identidades y resultados inválidos", () => {
-    const point = createExecutionCoveragePoint(
-        ExecutionCoverageKind.BRANCH,
-        location(4)
-    );
-
-    assert.equal(
-        normalizeExecutionCoverageEvent({
-            ...point
-        }),
-        null
-    );
-    assert.equal(
-        normalizeExecutionCoverageEvent({
-            ...point,
-            pointId: "branch:otra-ubicacion",
-            outcome: true
-        }),
-        null
-    );
-    assert.equal(
-        normalizeExecutionCoverageEvent({
-            ...point,
-            outcome: true
-        }).outcome,
-        true
-    );
-});
-
-test("la traza entrega el resultado de prueba después del fin del runtime", () => {
-    const service = new ExecutionTraceService();
-    const events = [];
-
-    service.subscribe(event => events.push(event));
-    const trace = service.start({
-        sourcePath: "programa.clrs",
-        debug: true
-    });
-
-    service.accept(trace.traceId, {
-        type: "end",
-        status: "correct"
-    });
-    const accepted = service.accept(trace.traceId, {
-        type: "test-result",
-        status: "correct",
-        stdout: "3\n",
-        stderr: "",
-        exitCode: 0,
-        signal: null,
-        outputTruncated: false
-    });
-
-    assert.equal(accepted, true);
-    assert.deepEqual(events.at(-1), {
-        type: "test-result",
-        traceId: trace.traceId,
-        sourcePath: "programa.clrs",
-        documentVersion: null,
-        status: "correct",
-        stdout: "3\n",
-        stderr: "",
-        exitCode: 0,
-        signal: null,
-        outputTruncated: false
-    });
-});
-
 test("el lector incremental procesa únicamente líneas JSONL completas", () => {
     const memory = {
         exists: false,
@@ -375,62 +224,6 @@ test("el lector incremental procesa únicamente líneas JSONL completas", () => 
     assert.deepEqual(
         events.map(event => event.type),
         ["location", "end"]
-    );
-    assert.equal(cleared, true);
-    assert.equal(memory.exists, false);
-});
-
-test("el lector conserva la traza de una prueba hasta recibir su resultado", () => {
-    const memory = {
-        exists: false,
-        source: ""
-    };
-    const events = [];
-    let intervalCallback = null;
-    let cleared = false;
-    const session = new ExecutionTraceFileSession({
-        tracePath: "trace-test.jsonl",
-        onEvent: event => events.push(event),
-        logger: silentLogger(),
-        fileSystem: {
-            existsSync() {
-                return memory.exists;
-            },
-            readFileSync() {
-                return memory.source;
-            },
-            unlinkSync() {
-                memory.exists = false;
-            }
-        },
-        setInterval(callback) {
-            intervalCallback = callback;
-            return 9;
-        },
-        clearInterval() {
-            cleared = true;
-        },
-        setTimeout(callback) {
-            callback();
-        }
-    });
-
-    session.start();
-    memory.exists = true;
-    memory.source =
-        '{"type":"end","status":"correct","awaitProcess":true}\n';
-    intervalCallback();
-
-    assert.equal(cleared, false);
-    assert.equal(memory.exists, true);
-
-    memory.source +=
-        '{"type":"test-result","status":"correct","stdout":"","stderr":"","exitCode":0}\n';
-    intervalCallback();
-
-    assert.deepEqual(
-        events.map(event => event.type),
-        ["end", "test-result"]
     );
     assert.equal(cleared, true);
     assert.equal(memory.exists, false);
@@ -507,48 +300,6 @@ test("el CLI cierra la traza aunque la compilación falle antes del runtime", ()
     );
 });
 
-test("el CLI completa una prueba depurada aunque falle antes del runtime", () => {
-    let source = "";
-    const completed = completeRuntimeTrace(
-        "trace.jsonl",
-        "error",
-        {
-            existsSync() {
-                return source !== "";
-            },
-            readFileSync() {
-                return source;
-            },
-            appendFileSync(fileName, addition) {
-                assert.equal(fileName, "trace.jsonl");
-                source += addition;
-            }
-        },
-        { CLRS_TEST_DEBUG: "1" }
-    );
-    const events = source.trim().split("\n")
-        .map(line => JSON.parse(line));
-
-    assert.equal(completed, true);
-    assert.deepEqual(events, [
-        { type: "start" },
-        {
-            type: "end",
-            status: "error",
-            awaitProcess: true
-        },
-        {
-            type: "test-result",
-            status: "error",
-            stdout: "",
-            stderr: "",
-            exitCode: 1,
-            signal: null,
-            outputTruncated: false
-        }
-    ]);
-});
-
 test("el runtime emite una traza real sin alterar su salida", () => {
     const temporaryDirectory =
         mkdtempSync(
@@ -604,13 +355,6 @@ test("el runtime emite una traza real sin alterar su salida", () => {
                 event.location.startLine === 2
             )
         );
-        assert.ok(
-            events.some(event =>
-                event.type === "coverage" &&
-                event.kind === "statement" &&
-                event.location.startLine === 2
-            )
-        );
         assert.deepEqual(
             events.at(-1),
             {
@@ -629,20 +373,20 @@ test("el runtime emite una traza real sin alterar su salida", () => {
     }
 });
 
-test("el runtime instrumenta funciones, ramas y ciclos sin cambiar el resultado", () => {
+test("el runtime anuncia la entrada y la salida de cada función sin cambiar el resultado", () => {
     const temporaryDirectory = mkdtempSync(
         path.join(
             os.tmpdir(),
-            "clrs-coverage-test-"
+            "clrs-flow-test-"
         )
     );
     const sourcePath = path.join(
         temporaryDirectory,
-        "cobertura.clrs"
+        "funciones.clrs"
     );
     const tracePath = path.join(
         temporaryDirectory,
-        "coverage.jsonl"
+        "trace.jsonl"
     );
 
     try {
@@ -683,14 +427,6 @@ test("el runtime instrumenta funciones, ramas y ciclos sin cambiar el resultado"
             "utf8"
         ).trim().split("\n")
             .map(line => JSON.parse(line));
-        const coverage = events.filter(
-            event => event.type === "coverage"
-        );
-        const loopOutcomes = coverage
-            .filter(event =>
-                event.kind === "loop"
-            )
-            .map(event => event.outcome);
         const functionFlow = events
             .filter(event =>
                 event.type ===
@@ -709,18 +445,6 @@ test("el runtime instrumenta funciones, ramas y ciclos sin cambiar el resultado"
 
         assert.equal(execution.status, 0);
         assert.match(execution.stdout, /0\s+2/u);
-        assert.ok(coverage.some(event =>
-            event.kind === "function" &&
-            event.name === "Principal"
-        ));
-        assert.ok(coverage.some(event =>
-            event.kind === "branch" &&
-            event.outcome === true
-        ));
-        assert.deepEqual(
-            loopOutcomes,
-            [true, true, false]
-        );
         assert.deepEqual(
             functionFlow,
             [
@@ -750,76 +474,6 @@ test("el runtime instrumenta funciones, ramas y ciclos sin cambiar el resultado"
                 }
             ]
         );
-        assert.ok(coverage.every(event =>
-            typeof event.pointId === "string" &&
-            event.location?.startLine >= 1
-        ));
-    } finally {
-        rmSync(temporaryDirectory, {
-            recursive: true,
-            force: true
-        });
-    }
-});
-
-test("una ejecución depurada consume la entrada declarada y publica su resultado", () => {
-    const temporaryDirectory = mkdtempSync(
-        path.join(os.tmpdir(), "clrs-debug-test-")
-    );
-    const sourcePath = path.join(
-        temporaryDirectory,
-        "programa.clrs"
-    );
-    const inputPath = path.join(
-        temporaryDirectory,
-        "entrada.txt"
-    );
-    const tracePath = path.join(
-        temporaryDirectory,
-        "trace.jsonl"
-    );
-
-    try {
-        writeFileSync(
-            sourcePath,
-            "dato = 0\nleer dato\nescribir dato\n",
-            "utf8"
-        );
-        writeFileSync(inputPath, "42\n", "utf8");
-
-        const execution = spawnSync(
-            process.execPath,
-            [
-                path.resolve("src/compiler/CliEntry.js"),
-                sourcePath,
-                "--trace-file",
-                tracePath
-            ],
-            {
-                encoding: "utf8",
-                timeout: CHILD_TIMEOUT_MS,
-                env: {
-                    ...process.env,
-                    CLRS_TEST_MODE: "1",
-                    CLRS_TEST_DEBUG: "1",
-                    CLRS_TEST_SEED: "37",
-                    CLRS_TEST_INPUT_FILE: inputPath
-                }
-            }
-        );
-        const events = readFileSync(tracePath, "utf8")
-            .trim().split("\n")
-            .map(line => JSON.parse(line));
-        const result = events.find(event =>
-            event.type === "test-result"
-        );
-
-        assert.equal(execution.status, 0);
-        assert.match(execution.stdout, /42/u);
-        assert.equal(result.status, "correct");
-        assert.equal(result.stdout, "42\n");
-        assert.equal(result.stderr, "");
-        assert.equal(result.exitCode, 0);
     } finally {
         rmSync(temporaryDirectory, {
             recursive: true,
@@ -1125,96 +779,6 @@ test("el depurador inicia el intérprete como proceso raíz de la terminal", () 
     service.dispose();
 });
 
-test("el host entrega entrada y semilla de prueba al proceso depurado", () => {
-    const created = [];
-    const writes = [];
-    const removals = [];
-    let traceOptions = null;
-    const service = new ExecutionTraceService();
-    const host = new VSCodeCodeHost(
-        {
-            workspace: { isTrusted: true },
-            window: {
-                terminals: [],
-                createTerminal(options) {
-                    const terminal = {
-                        name: options.name,
-                        options,
-                        show() {}
-                    };
-                    created.push(terminal);
-                    return terminal;
-                }
-            }
-        },
-        {
-            terminalName: "CLRS",
-            outputChannelName: "CLRS"
-        },
-        {
-            executionTraceService: service,
-            logger: silentLogger(),
-            createRunFiles() {
-                return fakeTerminalRunFiles(directory => removals.push(directory));
-            },
-            setTimeout: callback => callback(),
-            writeFileSync(...args) {
-                writes.push(args);
-            },
-            traceSessionFactory(options) {
-                traceOptions = options;
-                return {
-                    start() {},
-                    dispose() {}
-                };
-            },
-            controlSessionFactory() {
-                return {
-                    start() {
-                        return this;
-                    },
-                    terminate() {},
-                    dispose() {}
-                };
-            }
-        }
-    );
-
-    host.runCli(
-        "C:/extension/CliEntry.js",
-        "C:/workspace/programa.clrs",
-        {
-            debug: true,
-            test: {
-                stdin: "8\n13\n",
-                seed: 91
-            }
-        }
-    );
-
-    const environment = created[0].options.env;
-
-    assert.equal(environment.CLRS_TEST_MODE, "1");
-    assert.equal(environment.CLRS_TEST_DEBUG, "1");
-    assert.equal(environment.CLRS_TEST_SEED, "91");
-    assert.match(
-        environment.CLRS_TEST_INPUT_FILE,
-        /[\\/]input\.txt$/u
-    );
-    assert.equal(path.dirname(environment.CLRS_TEST_INPUT_FILE), path.dirname(traceOptions.tracePath));
-    assert.deepEqual(writes[0], [
-        environment.CLRS_TEST_INPUT_FILE,
-        "8\n13\n",
-        { encoding: "utf8", mode: 0o600, flag: "wx" }
-    ]);
-
-    traceOptions.onFinish();
-
-    assert.deepEqual(removals, [path.dirname(environment.CLRS_TEST_INPUT_FILE)]);
-    host.dispose();
-    service.dispose();
-});
-
 test("cerrar una terminal consume su último evento y una terminal reemplazada no cancela la actual", () => {
     let closed;
     const records = [];
@@ -1313,7 +877,7 @@ test("la terminal DAP y los archivos de cada sesión se liberan sólo por su ide
 
     a.controlSession.terminate();
     assert.deepEqual(removed, [path.dirname(readers[0].tracePath)]);
-    assert.equal(readers[0].onEvent({ type: "test-result", status: "correct", stdout: "", stderr: "" }), false);
+    assert.equal(readers[0].onEvent({ type: "end", status: "correct" }), false);
     onClose(terminals[0]);
     assert.equal(service.getSnapshot(a.trace.traceId), null);
     assert.equal(service.getSnapshot(b.trace.traceId).status, "running");

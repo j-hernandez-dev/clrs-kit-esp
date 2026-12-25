@@ -9,7 +9,6 @@ import { createController, createServices, createSession } from "./support/Diagr
 import { localizeExecutionEvent, localizeTraceSteps } from "../extension/controllers/DiagramCommandController.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
 import { ProgramCompilationService } from "../src/compiler/services/ProgramCompilationService.js";
-import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
 import { buildProgramRuntime } from "../src/compiler/runtime/ProgramRuntimeSource.js";
 import { build } from "../src/diagram/model/DiagramVisitor.js";
 import {
@@ -25,21 +24,11 @@ import {
     reduceExecutionTrace
 } from "../frontend/src/execution/ExecutionTraceState.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
-import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
-import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
-import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { ExecutionTraceService } from "../src/runtime/ExecutionTraceService.js";
-import {
-    CLRSNodeTestProcessRunner,
-    CLRSTestExecutor,
-    CLRSTestResultStatus,
-    createCLRSTestSuite
-} from "../src/testing/index.js";
 
 /**
  * Bloque 12 de `incluir`: la reproducción cuenta los pasos de los archivos
- * incluidos sin perder de vista la llamada, y la cobertura mide sólo el
- * archivo que se prueba.
+ * incluidos sin perder de vista la llamada.
  */
 
 const PROCESS_TIMEOUT_MS = 60000;
@@ -432,93 +421,5 @@ test("un paso ajeno sin nombre sigue siendo ajeno, y el protocolo rechaza un nom
             documentVersion: 1,
             event: { type: "step", traceId: "t", step: { index: 0, location: null, sourceName } }
         }));
-    }
-});
-
-// Cobertura -------------------------------------------------------------------------------
-
-const COVERED_MAIN = lines(
-    "incluir \"./util.clrs\"",
-    "dato = 1",
-    "Local(a)",
-    "    retornar a",
-    "escribir Triple(dato)"
-);
-// Las líneas 2 a 4 ocupan las mismas posiciones que las de main.clrs.
-const COVERED_UTIL = lines(
-    "",
-    "base = 3",
-    "Ajena(a)",
-    "    retornar a",
-    "Triple(a)",
-    "    si a > 0",
-    "        retornar a * base",
-    "    retornar 0"
-);
-
-test("el catálogo y los puntos emitidos son sólo del archivo principal", () => {
-    const analysis = new LanguageDiagnosticsService({
-        sourceResolver: new MemorySourceResolver({ "C:/p/main.clrs": COVERED_MAIN, "C:/p/util.clrs": COVERED_UTIL })
-    }).analyze(COVERED_MAIN, { sourcePath: "C:/p/main.clrs" });
-    const generation = new JavaScriptGenerator().generate(analysis.linked.ast, {
-        sources: analysis.linked.runtimeSources,
-        semanticModel: analysis.semanticModel
-    });
-    const catalog = generation.coveragePoints.map(point => point.pointId).sort();
-    const emitted = [...generation.userCode.matchAll(/"pointId":"([^"]+)"/gu)].map(match => match[1]).sort();
-
-    assert.equal(catalog.length, 4);
-    assert.deepEqual(emitted, catalog);
-    assert.deepEqual(generation.coveragePoints.filter(point => point.name).map(point => point.name), ["Local"]);
-});
-
-test("la cobertura de una prueba no suma lo que ejecutan los archivos incluidos", { timeout: 120000 }, async () => {
-    const directory = mkdtempSync(path.join(os.tmpdir(), "clrs-coverage-linked-"));
-
-    try {
-        const programPath = path.join(directory, "main.clrs");
-        const utilPath = path.join(directory, "util.clrs");
-        writeFileSync(programPath, COVERED_MAIN, "utf8");
-        writeFileSync(utilPath, COVERED_UTIL, "utf8");
-
-        const execution = await new CLRSTestExecutor({
-            documentAnalysisService: new DocumentAnalysisService({
-                languageDiagnosticsService: new LanguageDiagnosticsService({
-                    sourceResolver: new MemorySourceResolver({ [programPath]: COVERED_MAIN, [utilPath]: COVERED_UTIL })
-                }),
-                analyzeCost: () => null
-            }),
-            javaScriptGenerator: new JavaScriptGenerator(),
-            processRunner: new CLRSNodeTestProcessRunner()
-        }).execute({
-            suite: createCLRSTestSuite({
-                id: "suite:cobertura",
-                name: "Cobertura con inclusión",
-                programPath,
-                cases: [{
-                    id: "case:triple",
-                    name: "Triple de 1",
-                    input: { stdin: "" },
-                    expectation: { stdout: "3\n" },
-                    timeoutMs: PROCESS_TIMEOUT_MS
-                }]
-            }),
-            sourceCode: COVERED_MAIN,
-            sourceVersion: 1,
-            seed: 1
-        });
-
-        assert.equal(execution.results[0].status, CLRSTestResultStatus.PASSED, JSON.stringify(execution.results[0]));
-
-        const hits = Object.fromEntries(execution.coverage.points.map(point => [
-            `${point.kind}:${point.location.startLine}`, point.hitCount
-        ]));
-
-        // `dato = 1` se ejecuta una vez, aunque `base = 3` esté en la misma
-        // línea de util.clrs; y Local no se llama, aunque Ajena la imite.
-        assert.deepEqual(hits, { "statement:2": 1, "function:3": 0, "statement:4": 0, "statement:5": 1 });
-        assert.equal(execution.coverage.complete, true);
-    } finally {
-        rmSync(directory, { recursive: true, force: true });
     }
 });

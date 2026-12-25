@@ -48,7 +48,6 @@ test("JavaScriptGenerator genera código sin conocer archivos", () => {
         result.userCode,
         `registerRuntimeGlobals_${DEFAULT_GENERATION_CONTEXT.programKey}(() => ({"dato": (() => { try { return $clrs$0$v$6461746f; } catch { return runtimeUnboundBinding_${DEFAULT_GENERATION_CONTEXT.programKey}; } })()}));\n` +
         `setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(1, 1, 1, 8);\n` +
-        `recordRuntimeCoverage_${DEFAULT_GENERATION_CONTEXT.programKey}({"pointId":"statement:1:1:1:8","kind":"statement","location":{"startLine":1,"startColumn":1,"endLine":1,"endColumn":8}});\n` +
         "let $clrs$0$v$6461746f;\n" +
         "$clrs$0$v$6461746f = 1;\n"
     );
@@ -387,76 +386,6 @@ test("NodeProgramRunner limpia el temporal al recibir la señal de detención", 
     assert.match(
         output.at(-1),
         /⌛︎Tiempo: 912 ms/u
-    );
-});
-
-test("NodeProgramRunner captura la evidencia de una prueba depurada", async () => {
-    const childProcess = new EventEmitter();
-    childProcess.stdout = new EventEmitter();
-    childProcess.stderr = new EventEmitter();
-    const appended = [];
-    const relayed = [];
-    const runner = new NodeProgramRunner({
-        environment: {
-            CLRS_TEST_DEBUG: "1",
-            CLRS_TRACE_FILE: "trace.jsonl",
-            CLRS_CONTROL_FILE: "control.json",
-            CLRS_TEST_INPUT_FILE: "input.txt",
-            PERSONAL: "no heredada por la prueba"
-        },
-        spawn(command, args, options) {
-            assert.equal(command, "node");
-            assert.deepEqual(args, ["temporal.js"]);
-            assert.equal(options.env.CLRS_CONTROL_FILE, "control.json");
-            assert.equal(options.env.CLRS_TEST_INPUT_FILE, "input.txt");
-            assert.equal(options.env.PERSONAL, undefined);
-            assert.deepEqual(options.stdio, [
-                "inherit",
-                "pipe",
-                "pipe"
-            ]);
-
-            queueMicrotask(() => {
-                childProcess.stdout.emit("data", "5\n");
-                childProcess.emit("close", 0, null);
-            });
-            return childProcess;
-        },
-        readFileSync() {
-            return '{"type":"end","status":"correct"}\n';
-        },
-        appendFileSync(...args) {
-            appended.push(args);
-        },
-        standardOutput: {
-            write(value) {
-                relayed.push(value);
-            }
-        },
-        fileEmitter: {
-            async remove() {}
-        },
-        logger: { log() {} }
-    });
-
-    await runner.run({
-        programPath: "temporal.js"
-    });
-
-    assert.deepEqual(relayed, ["5\n"]);
-    assert.equal(appended.length, 1);
-    assert.equal(appended[0][0], "trace.jsonl");
-    assert.deepEqual(
-        JSON.parse(appended[0][1]),
-        {
-            type: "test-result",
-            status: "correct",
-            stdout: "5\n",
-            stderr: "",
-            exitCode: 0,
-            signal: null,
-            outputTruncated: false
-        }
     );
 });
 

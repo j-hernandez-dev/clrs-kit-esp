@@ -7,7 +7,8 @@ import { reportPanels, runPanels } from "./panel-session.mjs";
 import { diagramStressCorpus } from "../../test/fixtures/diagram-stress-corpus.v1.js";
 import { DiagramService } from "../../frontend/src/services/DiagramService.js";
 import { getDiagramNodes, isEditableDiagramEntity } from "../../src/api/shared/visualization.js";
-import { createExecutionCoveragePoint } from "../../src/runtime/ExecutionCoverageEvent.js";
+import { createCoveragePoint } from "../../src/runtime/CoveragePoint.js";
+import { createTestCoverage } from "../../src/testing/index.js";
 
 const { positionals: [browser], values } = parseArgs({ allowPositionals: true, options: {
     only: { type: "string", multiple: true }, verbose: { type: "boolean" }
@@ -203,9 +204,8 @@ async function exercise(panel, shard) {
         await goTo(early);
         await search("");
         assert.equal(await isMounted(target.identity.id), false);
-        const { pointId, kind } = createExecutionCoveragePoint("statement", location);
-        coverage.publish({ sourcePath: session.filePath, documentVersion: session.version, coverage: {
-            complete: true, truncated: false, eventCount: 3, points: [{ pointId, kind, location: { ...location, sourcePath: session.filePath }, hitCount: 3 }] } });
+        const point = { ...createCoveragePoint("statement", location), name: null, hitCount: 3, outcomeCounts: null };
+        coverage.publish({ sourcePath: session.filePath, documentVersion: session.version, coverage: createTestCoverage({ points: [point] }) });
         panel.select(location);
         await panel.pump();
         await wait(200);

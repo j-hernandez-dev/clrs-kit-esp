@@ -31,10 +31,8 @@ const LOCATION = Object.freeze({
 
 test("tiempo de ejecución correcta excluye preparación y conserva intacta la salida", async () => {
     const childProcess = new EventEmitter();
-    childProcess.stdout = new EventEmitter();
     childProcess.stderr = new EventEmitter();
     const runtimeOutput = [];
-    const studentOutput = [];
     let clockValue = 0n;
     let clockReads = 0;
     const runner = new NodeProgramRunner({
@@ -43,10 +41,11 @@ test("tiempo de ejecución correcta excluye preparación y conserva intacta la s
             return clockValue;
         },
         environment: {
-            CLRS_TEST_DEBUG: "1",
             CLRS_TRACE_FILE: "trace.jsonl"
         },
-        spawn() {
+        spawn(command, args, options) {
+            // Lo que escribe el programa va directo a la terminal.
+            assert.equal(options.stdio[1], "inherit");
             queueMicrotask(() => {
                 assert.equal(
                     clockReads,
@@ -55,10 +54,6 @@ test("tiempo de ejecución correcta excluye preparación y conserva intacta la s
                 childProcess.emit("spawn");
                 clockValue +=
                     180_400_000n;
-                childProcess.stdout.emit(
-                    "data",
-                    "Hola\n10\n20\n"
-                );
                 childProcess.emit(
                     "close",
                     0,
@@ -70,7 +65,6 @@ test("tiempo de ejecución correcta excluye preparación y conserva intacta la s
         readFileSync() {
             return "";
         },
-        appendFileSync() {},
         fileEmitter: {
             async remove() {}
         },
@@ -82,8 +76,8 @@ test("tiempo de ejecución correcta excluye preparación y conserva intacta la s
         },
         standardOutput: {
             isTTY: false,
-            write(message) {
-                studentOutput.push(message);
+            write() {
+                assert.fail("La presentación no escribe por el programa.");
             }
         },
         standardError: {
@@ -97,10 +91,6 @@ test("tiempo de ejecución correcta excluye preparación y conserva intacta la s
         programPath: "temporal.js"
     });
 
-    assert.deepEqual(
-        studentOutput,
-        ["Hola\n10\n20\n"]
-    );
     assert.equal(clockReads, 2);
     assert.equal(
         runtimeOutput[0],
@@ -121,10 +111,6 @@ test("tiempo de ejecución correcta excluye preparación y conserva intacta la s
             "⌛︎Tiempo: 180 ms",
             ""
         ].join("\n")
-    );
-    assert.doesNotMatch(
-        studentOutput.join(""),
-        /●|▶|✓|✕|■|\u001b\[/u
     );
 });
 

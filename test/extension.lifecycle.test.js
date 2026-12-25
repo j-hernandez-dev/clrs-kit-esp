@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { DisposableStore } from "../extension/application/DisposableStore.js";
-import { CLRSTestDiscoveryController } from "../extension/testing/CLRSTestDiscoveryController.js";
-import { CLRSTestWorkspaceEventKind, VSCodeCLRSTestWorkspace } from "../extension/testing/VSCodeCLRSTestWorkspace.js";
+import { TestTree } from "../extension/testing/TestTree.js";
+import { TestWorkspace } from "../extension/testing/TestWorkspace.js";
 
 test("los ámbitos liberan recursos en orden inverso, incluso si uno falla", () => {
     const disposed = [];
@@ -28,64 +28,44 @@ test("los ámbitos liberan recursos en orden inverso, incluso si uno falla", () 
     assert.equal(execution.resources.length, 0);
 });
 
-test("crear los observadores de pruebas es reversible si falla el segundo", () => {
+test("crear los observadores de pruebas es reversible si falla uno", () => {
     const failure = new Error("segundo observador no disponible");
-    let created = 0;
-    let disposed = 0;
-    const workspace = new VSCodeCLRSTestWorkspace({
+    const disposed = [];
+    const resource = name => ({ dispose() { disposed.push(name); } });
+    const workspace = new TestWorkspace({
         workspace: {
-            async findFiles() { return []; },
-            fs: { async readFile() {}, async stat() {} },
-            createFileSystemWatcher() {
-                created += 1;
-                if (created === 2) { throw failure; }
-                return { dispose() { disposed += 1; } };
-            }
+            createFileSystemWatcher: () => ({
+                ...resource("observador"), onDidCreate: () => resource("crear"), onDidChange: () => resource("cambiar"),
+                onDidDelete() { throw failure; }
+            })
         }
     });
 
-    assert.throws(() => workspace.subscribe(() => {}), error => error === failure);
-    assert.equal(created, 2);
-    assert.equal(disposed, 1);
+    assert.throws(() => workspace.subscribe({ onChange() {}, onDelete() {}, onReset() {} }), error => error === failure);
+    assert.deepEqual(disposed, ["cambiar", "crear", "observador"]);
 });
 
-
-test("un descubrimiento externo pendiente no repuebla el explorador después de desactivar", async () => {
-    const load = Promise.withResolvers();
-    let notify;
-    let notifyWorkspace;
+test("una lectura pendiente no repuebla el panel de pruebas después de desactivar", async () => {
+    const reading = Promise.withResolvers();
+    const uri = { toString: () => "file:///p/tardia.prueba.clrs" };
     let removals = 0;
-    const controller = new CLRSTestDiscoveryController({
-        vscodeApi: { tests: { createTestController() { assert.fail("No debe abrir un explorador."); } } },
-        discovery: {
-            async discover() {}, async refresh() {}, async remove() {},
-            getSnapshot: () => ({ entries: [] }),
-            subscribe() {}
-        },
+    let listener;
+    const tree = new TestTree({
+        vscodeApi: { tests: { createTestController() { assert.fail("No debe abrir un panel."); } } },
         workspace: {
-            subscribe(listener) { notifyWorkspace = listener; },
-            toUri() {},
-            describePath() {}
-        }
+            subscribe(value) { listener = value; return { dispose() { removals += 1; } }; },
+            listFiles: async () => [uri],
+            read: () => reading.promise
+        },
+        debounceMs: 0, developerLogger: { error: message => assert.fail(message) }
     });
-    await controller.start();
-    const ready = controller.attachExternalSource({
-        id: "external",
-        start: () => load.promise,
-        getSnapshot: () => ({ roots: [] }),
-        subscribe(listener) {
-            notify = listener;
-            return { dispose() { removals += 1; } };
-        }
-    });
-    const lateSnapshot = { roots: [{ label: "resultado tardío" }] };
-    controller.dispose();
-    notify(lateSnapshot);
-    notifyWorkspace({ kind: CLRSTestWorkspaceEventKind.DEFINITION_CHANGED, definitionPath: "late.clrs-tests.json" });
-    load.resolve(lateSnapshot);
+    const ready = tree.start();
+
+    await new Promise(resolve => setImmediate(resolve));
+    tree.dispose();
+    listener.onChange(uri);
+    reading.resolve("incluir \"clrs.lib.tst\"\nProbarX()\n    AfirmarIgual(1, 1)\n");
     await ready;
-    assert.equal(removals, 1);
-    assert.equal(controller.externalSnapshots.size, 0);
-    assert.equal(controller.changeTimers.size, 0);
-    assert.equal(controller.isActive, false);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.deepEqual([removals, tree.controller, tree.getFile(uri)], [1, null, null]);
 });

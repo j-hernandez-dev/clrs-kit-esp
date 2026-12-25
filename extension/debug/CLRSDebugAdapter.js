@@ -194,10 +194,16 @@ export class CLRSDebugAdapter {
         }
     }
 
+    /** La sesión la abrió el panel de pruebas de `clrs.lib.tst`. */
+    get isTestRun() {
+        return this.launchConfiguration?.__clrsTests != null;
+    }
+
     /** Archivos del programa iniciado, calculados una vez por lanzamiento. */
     getDebugSources() {
         this.debugSources ??= this.createDebugSources(
-            this.launchConfiguration?.program
+            this.launchConfiguration?.program,
+            { isTestRun: this.isTestRun }
         );
 
         return this.debugSources;
@@ -496,9 +502,13 @@ export class CLRSDebugAdapter {
     terminateExecution(request) {
         const waitingForEnd = this.execution.terminate();
         this.sendResponse(request);
-        this.sendOutput(
-            "Deteniendo la ejecución CLRS.\n"
-        );
+
+        // VS Code también se desconecta cuando el programa ya terminó solo.
+        if (!this.terminated) {
+            this.sendOutput(
+                "Deteniendo la ejecución CLRS.\n"
+            );
+        }
 
         if (!waitingForEnd) {
             this.sendTerminated();
@@ -523,12 +533,17 @@ export class CLRSDebugAdapter {
         try {
             this.execution.start({
                 ...this.launchConfiguration,
+                // Una prueba se detiene al empezar sólo si no pararía en ninguna otra parte.
+                // Los puntos de interrupción de otros programas no cuentan.
+                ...(this.isTestRun ? { stopOnEntry: this.breakpoints.length === 0 } : {}),
                 __clrsBreakpoints: this.breakpoints.map(cloneBreakpoint)
             });
 
             this.sendResponse(request);
             this.sendOutput(
-                "Depurador CLRS iniciado. La entrada y salida permanecen en la terminal integrada.\n"
+                this.isTestRun
+                    ? "Depurando las pruebas. Aquí aparece lo que escriben.\n"
+                    : "Depurador CLRS iniciado. La entrada y salida permanecen en la terminal integrada.\n"
             );
         } catch (error) {
             const restricted = error?.code === WORKSPACE_TRUST_REQUIRED;
@@ -568,7 +583,8 @@ export class CLRSDebugAdapter {
                     reason: event.reason,
                     description:
                         stopDescription(
-                            event.reason
+                            event.reason,
+                            this.isTestRun
                         ),
                     threadId: 1,
                     allThreadsStopped: true,
@@ -634,7 +650,9 @@ export class CLRSDebugAdapter {
 
         if (status === "correct") {
             this.sendOutput(
-                "La ejecución CLRS terminó correctamente.\n"
+                this.isTestRun
+                    ? "Las pruebas pasaron.\n"
+                    : "La ejecución CLRS terminó correctamente.\n"
             );
         } else if (status === "cancelled") {
             this.sendOutput(
@@ -644,7 +662,9 @@ export class CLRSDebugAdapter {
             );
         } else {
             this.sendOutput(
-                "La ejecución CLRS terminó con errores. Consulta la terminal para ver el diagnóstico.\n",
+                this.isTestRun
+                    ? "Alguna prueba no pasó. El panel de pruebas dice por qué.\n"
+                    : "La ejecución CLRS terminó con errores. Consulta la terminal para ver el diagnóstico.\n",
                 "stderr"
             );
         }
@@ -746,10 +766,12 @@ export class CLRSDebugAdapter {
     }
 }
 
-function stopDescription(reason) {
+function stopDescription(reason, isTestRun) {
     switch (reason) {
         case "entry":
-            return "Detenido al entrar al programa.";
+            return isTestRun
+                ? "Detenido al empezar la prueba."
+                : "Detenido al entrar al programa.";
         case "breakpoint":
             return "Detenido en un punto de interrupción.";
         case "step":

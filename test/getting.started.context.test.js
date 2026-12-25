@@ -10,10 +10,10 @@ import {
     resolveCLRSContextualStart
 } from "../extension/getting-started/CLRSContextualStart.js";
 
-test("clasifica espacios vacíos, programas, suites y proyectos probados", () => {
+test("clasifica espacios vacíos, programas, pruebas y proyectos probados", () => {
     const programUri = uri("/curso/programa.clrs");
-    const suiteUri = uri(
-        "/curso/programa.clrs-tests.json"
+    const testUri = uri(
+        "/curso/programa.prueba.clrs"
     );
     const empty = resolveCLRSContextualStart();
     const available = resolveCLRSContextualStart({
@@ -21,7 +21,7 @@ test("clasifica espacios vacíos, programas, suites y proyectos probados", () =>
     });
     const tested = resolveCLRSContextualStart({
         programUris: [programUri],
-        testSuiteUris: [suiteUri]
+        testUris: [testUri]
     });
     const activeProgram =
         resolveCLRSContextualStart({
@@ -29,13 +29,14 @@ test("clasifica espacios vacíos, programas, suites y proyectos probados", () =>
                 languageId: "clrs-es",
                 uri: programUri
             },
-            testSuiteUris: [suiteUri]
+            testUris: [testUri]
         });
-    const activeSuite =
+    const activeTests =
         resolveCLRSContextualStart({
             activeDocument: {
-                languageId: "json",
-                uri: suiteUri
+                // Un archivo de pruebas también es un programa CLRS.
+                languageId: "clrs-es",
+                uri: testUri
             },
             programUris: [programUri]
         });
@@ -79,13 +80,23 @@ test("clasifica espacios vacíos, programas, suites y proyectos probados", () =>
         )
     );
     assert.equal(
-        activeSuite.state,
+        activeTests.state,
         CLRS_CONTEXTUAL_START_STATE
-            .SUITE_ACTIVE
+            .TESTS_ACTIVE
+    );
+    assert.deepEqual(
+        activeTests.actions.map(
+            action => action.commandId ?? action.documentUri
+        ),
+        ["CLRS.runCode", "CLRS.debugCode", "workbench.view.testing.focus", programUri, "CLRS.openWalkthrough"]
+    );
+    assert.equal(
+        available.actions[1].commandId,
+        "CLRS.createTestFile"
     );
     assert.equal(
         Object.isFrozen(
-            activeSuite.actions
+            activeTests.actions
         ),
         true
     );
@@ -97,9 +108,9 @@ test("ejecuta la acción elegida para el contexto activo", async () => {
             languageId: "clrs-es",
             uri: uri("/curso/programa.clrs")
         },
-        testSuiteUris: [
+        testUris: [
             uri(
-                "/curso/programa.clrs-tests.json"
+                "/curso/programa.prueba.clrs"
             )
         ],
         select(actions) {
@@ -214,10 +225,13 @@ function createFixture(options = {}) {
             }
         },
         workspace: {
-            async findFiles(pattern) {
+            async findFiles(pattern, excluded) {
+                // Un archivo de pruebas no es el programa del proyecto.
+                assert.equal(excluded.includes("*.prueba.clrs"), pattern === "**/*.clrs");
+
                 return pattern === "**/*.clrs"
                     ? options.programUris ?? []
-                    : options.testSuiteUris ?? [];
+                    : options.testUris ?? [];
             },
             async openTextDocument(documentUri) {
                 return {

@@ -1,13 +1,8 @@
-import {
-    cloneExecutionCoverageEvent,
-    normalizeExecutionCoverageEvent
-} from "./ExecutionCoverageEvent.js";
 import { normalizeExecutionFlow } from "./ExecutionFlowEvent.js";
 
 import {
     ExecutionTraceStatus,
     normalizeBreakpointIds,
-    normalizeExecutionTestResult,
     normalizeLocation,
     normalizeOutputCategory,
     normalizeSourceNames,
@@ -24,10 +19,6 @@ export class ExecutionTraceService {
             positiveInteger(
                 options.maxSteps
             ) ?? 10000;
-        this.maxCoverageEvents =
-            positiveInteger(
-                options.maxCoverageEvents
-            ) ?? this.maxSteps;
         this.traceIdPrefix =
             nonEmptyString(
                 options.traceIdPrefix
@@ -55,10 +46,6 @@ export class ExecutionTraceService {
             steps: [],
             truncated: false,
             maxSteps: this.maxSteps,
-            coverageEvents: [],
-            coverageTruncated: false,
-            maxCoverageEvents:
-                this.maxCoverageEvents,
             cancellationRequested: false,
             debug:
                 request.debug === true
@@ -89,13 +76,6 @@ export class ExecutionTraceService {
             return false;
         }
 
-        if (event?.type === "test-result") {
-            return this.addTestResult(
-                trace,
-                event
-            );
-        }
-
         if (
             trace.status !==
                 ExecutionTraceStatus.RUNNING
@@ -120,17 +100,6 @@ export class ExecutionTraceService {
                 const flow = normalizeExecutionFlow(event.flow);
                 return flow != null && this.addLocation(trace, event.location, flow);
             }
-
-            case "coverage":
-                return this.addCoverageEvent(
-                    trace,
-                    event
-                );
-
-            case "coverage-truncated":
-                return this.markCoverageTruncated(
-                    trace
-                );
 
             case "truncated":
                 return this.markTruncated(trace);
@@ -287,69 +256,6 @@ export class ExecutionTraceService {
             documentVersion:
                 trace.documentVersion,
             step: cloneStep(step)
-        });
-
-        return true;
-    }
-
-    addCoverageEvent(trace, source) {
-        if (trace.cancellationRequested) {
-            return true;
-        }
-
-        const coverageEvent =
-            normalizeExecutionCoverageEvent(
-                source
-            );
-
-        if (coverageEvent == null) {
-            return false;
-        }
-
-        if (
-            trace.coverageEvents.length >=
-                this.maxCoverageEvents
-        ) {
-            return this.markCoverageTruncated(
-                trace
-            );
-        }
-
-        const recorded = Object.freeze({
-            index: trace.coverageEvents.length,
-            ...coverageEvent
-        });
-
-        trace.coverageEvents.push(recorded);
-        this.emit({
-            type: "coverage",
-            traceId: trace.traceId,
-            sourcePath: trace.sourcePath,
-            documentVersion:
-                trace.documentVersion,
-            coverageEvent:
-                cloneExecutionCoverageEvent(
-                    recorded
-                )
-        });
-
-        return true;
-    }
-
-    markCoverageTruncated(trace) {
-        if (trace.coverageTruncated) {
-            return true;
-        }
-
-        trace.coverageTruncated = true;
-        this.emit({
-            type: "coverage-truncated",
-            traceId: trace.traceId,
-            sourcePath: trace.sourcePath,
-            documentVersion:
-                trace.documentVersion,
-            maxCoverageEvents:
-                trace.maxCoverageEvents
         });
 
         return true;
@@ -529,24 +435,7 @@ export class ExecutionTraceService {
             documentVersion:
                 trace.documentVersion,
             status: trace.status,
-            truncated: trace.truncated,
-            coverageTruncated:
-                trace.coverageTruncated
-        });
-
-        return true;
-    }
-
-    addTestResult(trace, event) {
-        const result = normalizeExecutionTestResult(event);
-        if (result == null) { return false; }
-
-        this.emit({
-            type: "test-result",
-            traceId: trace.traceId,
-            sourcePath: trace.sourcePath,
-            documentVersion: trace.documentVersion,
-            ...result
+            truncated: trace.truncated
         });
 
         return true;
@@ -567,10 +456,6 @@ function cloneTrace(trace) {
     const snapshot = {
         ...trace,
         steps: trace.steps.map(cloneStep),
-        coverageEvents:
-            trace.coverageEvents.map(
-                cloneExecutionCoverageEvent
-            ),
         debug: cloneDebugState(
             trace.debug
         )

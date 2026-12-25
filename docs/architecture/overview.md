@@ -9,7 +9,7 @@ CLRS Kit Español contiene cuatro sistemas principales que comparten el modelo d
 | Lenguaje CLRS | Lexer, parser, AST, semántica, transpilación y runtime. | `src/` |
 | Integración VS Code | Comandos, proveedores del editor, terminal, diagnósticos y DAP. | `extension/` |
 | Herramientas visuales | Diagrama e informe de complejidad. | Host en `extension/`; presentación en `frontend/` |
-| Pruebas CLRS | Modelo declarativo, descubrimiento, ejecución determinista, resultados nativos y depuración de casos. | Dominio en `src/testing/`; Testing API en `extension/testing/` |
+| Pruebas CLRS | [Biblioteca `clrs.lib.tst`](../testing/library-3.0.md): ejecución aislada de cada caso, panel nativo, depuración y cobertura. | Núcleo en `src/testing/` y `src/runtime/testing/`; Testing API en `extension/testing/` |
 
 ```text
 Documento .clrs → Extension Host → Frontend del lenguaje → AST validado
@@ -86,7 +86,7 @@ clrs-kit-esp-gpt/
 | `requirements/` | [Requisitos escritos en comentarios](../language/requirements.md): lector, proyecto y enlaces con el código. |
 | `runtime/` | Captura y reproducción de trazas de ejecución. |
 | `semantic/` | Ámbitos, símbolos, bindings, referencias y navegación. |
-| `testing/` | Dominio inmutable, formato declarativo, descubrimiento y ejecución determinista de pruebas CLRS. |
+| `testing/` | Lectura de las pruebas de un archivo, sus avisos y etiquetas, ejecución en su propio proceso y cobertura. |
 | `standard-library/` | Catálogo canónico, ayuda, costo, efectos simbólicos y nombres públicos (`LibraryNames.js`). |
 
 ### `extension/`
@@ -100,7 +100,7 @@ clrs-kit-esp-gpt/
 | `debug/` | Adaptador DAP y compilación de breakpoints. |
 | `getting-started/` | Definiciones inmutables del proyecto inicial y resolución del inicio contextual. |
 | `providers/` | CodeLens, decoraciones, símbolos, inteligencia, tokens y rename. |
-| `testing/` | Adaptación a la Testing API, perfiles Ejecutar/Depurar, resultados y fuentes externas de casos. |
+| `testing/` | Panel de pruebas: árbol, perfiles Ejecutar, Depurar y Cobertura, y lo que muestra el diagrama. |
 | `syntaxes/`, `snippets/`, `language-config/` | Integración declarativa del lenguaje. |
 
 ### `frontend/src/`
@@ -132,7 +132,7 @@ procedimiento de extensión están en [Composición y ciclo de vida](extension-c
 
 Las implementaciones de dominio no deben importar `vscode`. Si una capacidad requiere el editor, un archivo, una terminal o un Webview, se expone mediante un adaptador en `extension/adapters/`.
 
-El manifiesto también activa la extensión cuando un workspace contiene `*.clrs-tests.json`. De este modo el Explorador de pruebas puede descubrir suites sin requerir que el usuario abra primero el programa asociado.
+El manifiesto también activa la extensión cuando un workspace contiene `*.prueba.clrs`. De este modo el panel Pruebas las muestra sin que el usuario abra antes un archivo.
 
 ### Comandos de la extensión
 
@@ -150,9 +150,9 @@ El manifiesto también activa la extensión cuando un workspace contiene `*.clrs
 | `CLRS.formatDocument` | `LanguageFormatting` | Formatea el documento CLRS activo. |
 | `CLRS.openWalkthrough` | `GettingStartedCommands` | Abre el walkthrough nativo de la extensión. |
 | `CLRS.createFirstProgram` | `GettingStartedCommands` | Expone **Crear programa CLRS** y abre una plantilla sin guardar. |
-| `CLRS.createFirstTestSuite` | `GettingStartedCommands` | Expone **Crear suite de pruebas CLRS** y abre una definición sin guardar. |
-| `CLRS.createExampleProject` | `GettingStartedCommands` | Expone **Crear proyecto CLRS de CLI** y materializa `programa.clrs` con su suite exacta en una carpeta vacía. |
-| `CLRS.createGuiProject` | `GettingStartedCommands` | Expone **Crear proyecto CLRS de GUI** y materializa el ejemplo gráfico con su suite en una carpeta vacía. |
+| `CLRS.createTestFile` | `GettingStartedCommands` | Expone **Crear archivo de pruebas CLRS** y escribe `nombre.prueba.clrs` junto al programa. |
+| `CLRS.createExampleProject` | `GettingStartedCommands` | Expone **Crear proyecto CLRS de CLI** y materializa `programa.clrs` con sus pruebas en una carpeta vacía. |
+| `CLRS.createGuiProject` | `GettingStartedCommands` | Expone **Crear proyecto CLRS de GUI** y materializa el ejemplo gráfico con sus pruebas en una carpeta vacía. |
 | `CLRS.openContextualStart` | `ContextualStartCommands` | Descubre el contexto local y presenta acciones nativas relevantes. |
 
 `CLRS.copyCostExpression` y `CLRS.generateCodeDiagram` son comandos internos registrados para CodeLens y compatibilidad; no aparecen como acciones principales en `editor/title`.

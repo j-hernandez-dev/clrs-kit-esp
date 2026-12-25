@@ -117,6 +117,9 @@ test("el mensaje muestra los valores como se escriben en CLRS y explica la difer
             "Se esperaba  0.3", "Se obtuvo    0.30000000000000004",
             "Sólo cambian los últimos decimales, que las operaciones no conservan exactos: usa AfirmarAproximado."
         ]],
+        // Un infinito no es un decimal que se perdió.
+        [0, Infinity, ["Se esperaba  0", "Se obtuvo    Infinity"]],
+        [0, NaN, ["Se esperaba  0", "Se obtuvo    NaN"]],
         [1, undefined, [
             "Se esperaba  1", "Se obtuvo    indefinido",
             "Un valor es indefinido si se lee una posición que no existe o si la función no retorna nada."

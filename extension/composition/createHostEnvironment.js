@@ -8,7 +8,7 @@ import { createWorkspaceCapabilities } from "../security/WorkspaceCapabilities.j
 const HOST_PORTS = {
     commands: ["registerCommand", "executeCommand"],
     debug: [
-        "startDebugging", "stopDebugging", "onDidStartDebugSession", "onDidTerminateDebugSession",
+        "startDebugging", "onDidTerminateDebugSession",
         "registerDebugConfigurationProvider", "registerDebugAdapterDescriptorFactory"
     ],
     languages: [

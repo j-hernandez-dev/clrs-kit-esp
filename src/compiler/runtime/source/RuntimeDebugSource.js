@@ -648,7 +648,7 @@ function waitForRuntimeDebug_${programKey}(
     location,
     details = {}
 ) {
-    writeRuntimeTrace_${programKey}({
+    const stopped = {
         type: "stopped",
         reason,
         location,
@@ -659,7 +659,8 @@ function waitForRuntimeDebug_${programKey}(
         ...(details.text
             ? { text: details.text }
             : {})
-    });
+    };
+    let isAnnounced = writeRuntimeTrace_${programKey}(stopped);
 
     while (true) {
         Atomics.wait(
@@ -668,6 +669,12 @@ function waitForRuntimeDebug_${programKey}(
             0,
             25
         );
+
+        // Otro proceso puede tener el archivo ocupado un momento. Sin este
+        // aviso, el editor no sabría que el programa está detenido.
+        if (!isAnnounced) {
+            isAnnounced = writeRuntimeTrace_${programKey}(stopped);
+        }
 
         const command =
             readRuntimeControl_${programKey}();

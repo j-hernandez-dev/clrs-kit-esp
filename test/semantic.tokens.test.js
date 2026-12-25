@@ -291,10 +291,10 @@ function analyze(sourceCode) {
         analyzeCost() {
             return null;
         }
-    }).analyze({
-        key: "file:///tokens.clrs",
+    }).analyzeDocument({
+        uri: "file:///tokens.clrs",
         version: 1,
-        sourceCode
+        getText: () => sourceCode
     });
 }
 

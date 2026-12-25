@@ -2,6 +2,7 @@ import { NodeTypes } from "../ast/core/NodeTypes.js";
 import { TranspilerError } from "../errors/TranspilerError.js";
 import { normalizeGenerationContext } from "./GenerationContext.js";
 import { buildProgramRuntime } from "./runtime/ProgramRuntimeSource.js";
+import { TestCoverageInstrumentation } from "./runtime/TestCoverageInstrumentation.js";
 import { buildTestProgramCall } from "./runtime/source/RuntimeFramingSource.js";
 import {
     JavaScriptExpressionVisitor
@@ -15,9 +16,6 @@ import {
 import {
     JavaScriptIdentifierResolver
 } from "./JavaScriptIdentifierResolver.js";
-import {
-    collectRuntimeCoveragePoints
-} from "./runtime/RuntimeCoverageCatalog.js";
 import { LibraryModule } from "../standard-library/LibraryNames.js";
 import { assembleGuiJavaScript } from "./gui/GuiJavaScriptAssembly.js";
 
@@ -64,6 +62,9 @@ export class JavaScriptGenerator {
                 semanticModel
             );
         const restoreContext = this.statementVisitor.setGenerationContext?.(generationContext);
+        const restoreCoverage = options.coverage == null
+            ? null
+            : this.statementVisitor.setCoverage(options.coverage);
         const restoreSources = this.statementVisitor.setSources?.(options.sources ?? null);
         const previousResolver =
             this.statementVisitor
@@ -91,6 +92,7 @@ export class JavaScriptGenerator {
                     previousResolver
                 );
             restoreSources?.();
+            restoreCoverage?.();
             restoreContext?.();
         }
     }
@@ -114,7 +116,8 @@ export class JavaScriptGenerator {
             sources: options.sources,
             standardFunctions: semanticModel.usedFunctions(LibraryModule.STANDARD),
             testingFunctions: semanticModel.usedFunctions(LibraryModule.TESTING),
-            isTestProgram: options.isTestProgram === true
+            isTestProgram: options.isTestProgram === true,
+            coveragePointCount: options.coverage?.points.length ?? 0
         });
         if (semanticModel.gui?.usage.requiresGui) {
             return assembleGuiJavaScript({ dependencies, library, userCode: emittedCode,
@@ -145,9 +148,7 @@ export class JavaScriptGenerator {
             userCode,
             generatedCode:
                 this.assembleProgram(ast, userCode, { ...options, semanticModel, generationContext }),
-            requiredCapabilities: semanticModel.gui?.usage.capabilities ?? Object.freeze([]),
-            coveragePoints:
-                collectRuntimeCoveragePoints(ast, { sources: options.sources })
+            requiredCapabilities: semanticModel.gui?.usage.capabilities ?? Object.freeze([])
         };
     }
 
@@ -156,14 +157,19 @@ export class JavaScriptGenerator {
      * ver `buildProgramRuntime`. No llama a la función principal.
      *
      * @param {import("../ast/core/ASTTypes.js").ProgramNode} ast
-     * @param {{ functions: Iterable<string>, semanticModel?: any, sources?: any, runtimeContext?: any }} options
-     * `functions`: las que quien lo carga necesita llamar.
-     * @returns {string}
+     * @param {{ functions: Iterable<string>, semanticModel?: any, sources?: any, runtimeContext?: any,
+     *   measures?: ((location: any) => boolean)|null }} options
+     * `functions`: las que quien lo carga necesita llamar. `measures`: el código
+     * cuya cobertura se mide; ver `TestCoverageInstrumentation`.
+     * @returns {{ generatedCode: string, coveragePoints: ReadonlyArray<any> }}
      */
-    generateTestProgram(ast, { functions, ...options }) {
+    generateTestProgram(ast, { functions, measures = null, ...options }) {
         const generationContext = normalizeGenerationContext(options.generationContext ?? this.generationContext);
         const semanticModel = options.semanticModel ?? this.semanticAnalyzer.analyze(ast);
-        const settings = { ...options, semanticModel, generationContext, isTestProgram: true };
+        const coverage = new TestCoverageInstrumentation({
+            programKey: generationContext.programKey, sources: options.sources, measures
+        });
+        const settings = { ...options, semanticModel, generationContext, coverage, isTestProgram: true };
         const userCode = this.emitProgram(ast, settings);
         const names = new Set(functions);
         const resolver = this.identifierResolverFactory(semanticModel);
@@ -171,9 +177,14 @@ export class JavaScriptGenerator {
             .filter(node => node.type === NodeTypes.FUNCTION_DECLARATION && names.has(node.identifier.name))
             .map(node => [node.identifier.name, resolver.resolve(node.identifier)]));
 
-        return this.assembleProgram(ast, userCode + buildTestProgramCall(generationContext.programKey, emitted, {
+        const call = buildTestProgramCall(generationContext.programKey, emitted, {
             isGui: semanticModel.gui?.usage.requiresGui === true
-        }), settings);
+        });
+
+        return {
+            generatedCode: this.assembleProgram(ast, userCode + call, settings),
+            coveragePoints: coverage.points
+        };
     }
 
     assertProgram(ast) {

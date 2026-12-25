@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 
-import { resolveCLRSContextualStart } from "../extension/getting-started/CLRSContextualStart.js";
+import { CLRS_CONTEXTUAL_START_STATE, resolveCLRSContextualStart } from "../extension/getting-started/CLRSContextualStart.js";
 
 // CLRS Kit 3.0.0 no ofrece BROKER.95: el videojuego será una extensión aparte.
 const BROKER_REFERENCE = /broker/iu;
@@ -32,21 +32,22 @@ test("el inicio guiado no tiene pasos ni recursos de BROKER.95", async () => {
 
 test("el inicio contextual no ofrece BROKER.95 en ningún estado", () => {
     const programUri = uri("/curso/programa.clrs");
-    const suiteUri = uri("/curso/programa.clrs-tests.json");
+    const testUri = uri("/curso/programa.prueba.clrs");
     const contexts = [
         resolveCLRSContextualStart(),
         resolveCLRSContextualStart({ programUris: [programUri] }),
-        resolveCLRSContextualStart({ programUris: [programUri], testSuiteUris: [suiteUri] }),
+        resolveCLRSContextualStart({ programUris: [programUri], testUris: [testUri] }),
         resolveCLRSContextualStart({ activeDocument: { languageId: "clrs-es", uri: programUri } }),
         resolveCLRSContextualStart({
             activeDocument: { languageId: "clrs-es", uri: programUri },
-            testSuiteUris: [suiteUri]
+            testUris: [testUri]
         }),
         resolveCLRSContextualStart({
-            activeDocument: { languageId: "json", uri: suiteUri },
+            activeDocument: { languageId: "clrs-es", uri: testUri },
             programUris: [programUri]
         })
     ];
+    assert.deepEqual(new Set(contexts.map(({ state }) => state)), new Set(Object.values(CLRS_CONTEXTUAL_START_STATE)));
     for (const context of contexts) {
         assert.ok(context.actions.length > 0, context.state);
         for (const action of context.actions) {

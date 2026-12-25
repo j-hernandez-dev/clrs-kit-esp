@@ -4,6 +4,7 @@ import {
     statSync
 } from "node:fs";
 import { readdir } from "node:fs/promises";
+import { removeByteOrderMark } from "./ByteOrderMark.js";
 
 /**
  * Resolutor de fuentes sobre el disco local, para el CLI y el Extension Host.
@@ -52,7 +53,7 @@ export class NodeSourceResolver {
     }
 
     read(sourceId) {
-        return this.readFile(sourceId, "utf8");
+        return removeByteOrderMark(this.readFile(sourceId, "utf8"));
     }
 
     async listDirectory(directory) {

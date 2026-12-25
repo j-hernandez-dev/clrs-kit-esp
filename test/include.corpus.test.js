@@ -174,7 +174,7 @@ test("los programas del corpus están formateados y tienen análisis de costo", 
         const snapshot = new DocumentAnalysisService({
             languageDiagnosticsService: new LanguageDiagnosticsService({ sourceResolver: new NodeSourceResolver() }),
             analyzeCost: ast => new CompilationService().analyzeCostAST(ast)
-        }).analyze({ key: entry.id, version: 1, sourceCode, sourcePath });
+        }).analyzeDocument({ uri: entry.id, version: 1, getText: () => sourceCode, sourcePath });
 
         assert.equal(snapshot.diagnostics.length, 0, entry.id);
         assert.ok(snapshot.getDocumentCostAnalysisResult() != null, entry.id);

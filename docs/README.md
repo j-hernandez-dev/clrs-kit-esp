@@ -35,7 +35,7 @@ interna. El manual orientado a usuarios permanece en
 | Motor del diagrama: distribución, dibujo SVG, límites y criterios de aceptación | [visualization/diagram-engine.md](visualization/diagram-engine.md) |
 | Rendimiento del diagrama y cómo medirlo | [visualization/diagram-performance.md](visualization/diagram-performance.md) |
 | Sesiones de depuración DAP | [tooling/debugger.md](tooling/debugger.md) |
-| Testing API, suites CLRS y resultados | [testing/framework.md](testing/framework.md) |
+| Biblioteca de pruebas `clrs.lib.tst`: diseño, ejecución, panel, depuración y cobertura | [testing/library-3.0.md](testing/library-3.0.md) |
 | Integración técnica del inicio guiado y contextual | [extension/getting-started.md](extension/getting-started.md) |
 | Frontend React, Webviews y bridge | [webviews/frontend.md](webviews/frontend.md) |
 | Persistencia de datos | [platform/persistence.md](platform/persistence.md) |

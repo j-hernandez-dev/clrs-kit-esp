@@ -40,10 +40,7 @@ export class VSCodeExecutionSessions {
 
         try {
             // Los identificadores son del Host, no datos del archivo JSONL ni parte del snapshot.
-            const binding = debug ? Object.freeze({
-                owner: options.debugOwner ?? null,
-                testRunId: options.testRunId ?? null
-            }) : null;
+            const binding = debug ? Object.freeze({ owner: options.debugOwner ?? null }) : null;
             const trace = this.traceService?.start({
                 sourcePath, documentVersion: options.documentVersion, debug
             }, binding);

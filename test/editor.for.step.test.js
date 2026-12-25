@@ -32,7 +32,7 @@ function analyze(sourceCode) {
         analyzeCost() {
             return null;
         }
-    }).analyze({ key: "file:///paso.clrs", version: 1, sourceCode });
+    }).analyzeDocument({ uri: "file:///paso.clrs", version: 1, getText: () => sourceCode });
 }
 
 function json(path) {

@@ -8,7 +8,7 @@ import { CompilationService } from "../src/compiler/services/CompilationService.
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { runTestSession } from "../src/runtime/testing/TestSession.js";
 import { createTestingValues } from "../src/runtime/testing/TestingValues.js";
-import { TestExecutor, TestSessionProcess } from "../src/testing/program/index.js";
+import { TestExecutor, TestSessionProcess } from "../src/testing/index.js";
 
 /**
  * El ejecutor de las pruebas, con procesos reales: cada caso empieza de cero y
@@ -22,6 +22,13 @@ const GUI = "incluir \"clrs.lib.gui\"\n";
 const PASSING = "ProbarUltima()\n    AfirmarIgual(1, 1)\n";
 // Con la suite en paralelo, un paso normal puede tardar mucho más que solo.
 const LOOP_LIMITS = Object.freeze({ stepMs: 2500 });
+/** GTK es un doble; lo demás, real. */
+const GUI_RUNTIME = new GuiRuntimePreparation({ dependencyManager: { async ensure() {
+    return {
+        entryUrl: new URL("./fixtures/gui/binding-testing-stub.mjs", import.meta.url).href,
+        nodeExecutable: process.execPath, version: "4.1.1", gtkVersion: "4.10"
+    };
+} } });
 
 function createProgram(source, files = {}) {
     const service = new CompilationService({ sourceResolver: new MemorySourceResolver(files) });
@@ -199,6 +206,24 @@ test("una prueba que agota la memoria o escribe sin parar no detiene las demás"
     assert.equal(outcome.requests.length, 2);
 });
 
+test("una recursión que no termina sólo pierde su caso, y el mensaje la explica", async () => {
+    const outcome = await run(`${TST}SinFin(n)\n    retornar SinFin(n + 1)\nProbarSinFin()\n    SinFin(1)\n${PASSING}`);
+
+    assert.deepEqual(statuses(outcome), ["Sin fin: errored", "Ultima: passed"]);
+    assert.match(outcome.results[0].message, /se llamó a sí misma demasiadas veces.*recursión/u);
+    assert.equal(outcome.requests.length, 1);
+});
+
+test("una afirmación que falla al cargar o al dar los casos conserva sus líneas", async () => {
+    const [loading, giving] = await Promise.all([
+        run(`${TST}AfirmarIgual(1, 2)\n${PASSING}`),
+        run(`${TST}ProbarX(a)\n    AfirmarIgual(1, a)\nCasosX()\n    AfirmarIgual(1, 2)\n    retornar [[1]]\n`)
+    ]);
+
+    assert.deepEqual(messages(loading), ["No se pudo cargar el programa.\nSe esperaba  1\nSe obtuvo    2"]);
+    assert.deepEqual(messages(giving), ["«CasosX» no pudo dar los casos.\nSe esperaba  1\nSe obtuvo    2"]);
+});
+
 test("un error al cargar el programa vale para todas sus pruebas", async () => {
     const failed = await run(`${TST}${STD}LanzarError("faltan datos")\nProbarX()\n    AfirmarIgual(1, 1)\n${PASSING}`);
 
@@ -214,7 +239,7 @@ test("un error al cargar el programa vale para todas sus pruebas", async () => {
 test("si el proceso no se puede abrir, cada prueba lo dice una vez", async () => {
     const outcome = await run(`${TST}ProbarX()\n    AfirmarIgual(1, 1)\n${PASSING}`, { session: { command: "clrs-no-existe" } });
 
-    assert.deepEqual(messages(outcome), Array(2).fill("No fue posible iniciar el proceso de las pruebas."));
+    assert.deepEqual(messages(outcome), Array(2).fill("No fue posible iniciar el proceso de las pruebas. Comprueba que Node.js esté instalado."));
     assert.equal(outcome.requests.length, 1);
 });
 
@@ -242,7 +267,7 @@ test("un archivo tiene un tiempo máximo, y el consumidor puede fallar", async (
         sessionProcess: { async run({ onMessage }) {
             onMessage({ type: "run", test: 0, position: 0, total: 1, caseIndex: null, caseName: null });
             time += 400000;
-            return { status: "timed-out", errorOutput: "" };
+            return { status: "timed-out", errorOutput: "", limitMs: 5000 };
         } }
     });
 
@@ -265,13 +290,27 @@ test("un archivo tiene un tiempo máximo, y el consumidor puede fallar", async (
 
 // Interfaz gráfica --------------------------------------------------------------------------
 
+test("una alerta que no espera respuesta tampoco detiene la prueba", async () => {
+    const outcome = await run([
+        `${TST}${GUI}Avisar()`, "    Ventana(\"v\", \"Prueba\")", "    Mostrar(\"v\")", "    DialogoAlerta(\"a\", \"Guardado\")", "    MostrarAlerta(\"a\", \"v\")",
+        "    CampoEntrada(\"e\")", "    Conectar(\"e\", \"cambio\", AlCambiar)", "    Establecer(\"e\", \"texto\", \"hola\")",
+        "AlCambiar(id, texto)", "    escribir texto",
+        // La alerta sigue abierta, y las respuestas a los eventos sí se esperan.
+        "ProbarAviso()", "    Avisar()", "    AfirmarIgual([\"hola\"], ObtenerSalida())"
+    ].join("\n"), { runtimePreparation: GUI_RUNTIME, session: { limits: { stepMs: 30000 } } });
+
+    assert.deepEqual([statuses(outcome), messages(outcome)], [["Aviso: passed"], [null]]);
+});
+
+test("cargar un programa gráfico tiene más tiempo, y el mensaje dice cuánto fue", async () => {
+    const outcome = await run(`${TST}${GUI}mientras VERDAD\n    x = 1\nProbarNada()\n    AfirmarIgual(1, 1)\nNunca()\n    Ventana("v", "x")\n`,
+        { runtimePreparation: GUI_RUNTIME, session: { limits: { stepMs: 500, startMs: 3000 } } });
+
+    assert.deepEqual(statuses(outcome), ["Nada: timed-out"]);
+    assert.match(outcome.results[0].message, /se ejecuta al cargar el archivo, superó 3 segundos y se detuvo/u);
+});
+
 test("un programa gráfico usa un proceso por caso y termina aunque deje ventanas abiertas", async () => {
-    const runtimePreparation = new GuiRuntimePreparation({ dependencyManager: { async ensure() {
-        return {
-            entryUrl: new URL("./fixtures/gui/binding-testing-stub.mjs", import.meta.url).href,
-            nodeExecutable: process.execPath, version: "4.1.1", gtkVersion: "4.10"
-        };
-    } } });
     const source = [
         `${TST}${GUI}Abrir()`, "    Ventana(\"v\", \"Prueba\")", "    CampoEntrada(\"e\")", "    Conectar(\"e\", \"cambio\", AlCambiar)", "    Mostrar(\"v\")",
         "    Etiqueta(\"t\", \"\")",
@@ -284,7 +323,7 @@ test("un programa gráfico usa un proceso por caso y termina aunque deje ventana
         "CasosTitulo()", "    retornar [[\"bien\", \"uno\"], [\"mal\", \"dos\"]]",
         "ProbarTitulo(caso, titulo)", "    Ventana(\"w\", titulo)", "    AfirmarIgual(\"uno\", Obtener(\"w\", \"titulo\"))"
     ].join("\n");
-    const outcome = await run(source, { runtimePreparation, session: { limits: { stepMs: 30000 } } });
+    const outcome = await run(source, { runtimePreparation: GUI_RUNTIME, session: { limits: { stepMs: 30000 } } });
 
     assert.deepEqual(statuses(outcome), ["Campo: passed", "Respuesta: failed", "Repetida: passed", "Titulo · bien: passed", "Titulo · mal: failed"]);
     assert.equal(place(outcome.results[1]), "/p/orden.prueba.clrs:11:9");

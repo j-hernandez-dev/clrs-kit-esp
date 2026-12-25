@@ -39,7 +39,7 @@ function costOf(source, files = {}) {
     const snapshot = new DocumentAnalysisService({
         languageDiagnosticsService: new LanguageDiagnosticsService({ sourceResolver }),
         analyzeCost: (ast, { semanticModel }) => compilation.analyzeCostAST(ast, semanticModel)
-    }).analyze({ key: MAIN, version: 1, sourceCode: source, sourcePath: MAIN });
+    }).analyzeDocument({ uri: MAIN, version: 1, getText: () => source, sourcePath: MAIN });
 
     assert.deepEqual(snapshot.diagnostics, []);
 

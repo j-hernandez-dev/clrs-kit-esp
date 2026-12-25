@@ -13,10 +13,12 @@ import { registerDebugCommands } from "../commands/DebugCommands.js";
 import { CodeCommandController } from "../controllers/CodeCommandController.js";
 import { DebugCommandController } from "../controllers/DebugCommandController.js";
 import { CLRSDebugAdapterFactory } from "../debug/CLRSDebugAdapterFactory.js";
+import { CLRSDebugSources } from "../debug/CLRSDebugSources.js";
 import { CLRSDebugConfigurationProvider } from "../debug/CLRSDebugConfigurationProvider.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
+import { TestDebugger } from "../testing/TestDebugger.js";
 
-export function createExecutionCapability(host, { compilation, clrsDocumentResolver, costPresentation }, options) {
+export function createExecutionCapability(host, { compilation, sourceResolver, clrsDocumentResolver, costPresentation, debugTests }, options) {
     const { vscode, context, config, capabilities, presenter } = host;
     const lifecycle = host.createScope();
     const { generateJavaScriptUseCase } = compilation;
@@ -126,10 +128,17 @@ export function createExecutionCapability(host, { compilation, clrsDocumentResol
             config.languageId,
             clrsDocumentResolver
         );
+    const testDebugger = new TestDebugger({
+        vscodeApi: vscode, traceService: debugExecutionTraceService, debugType: config.debugType, developerLogger: host.developerLogger
+    });
+
+    lifecycle.add(testDebugger);
+
     const debugController =
         options.debugController ??
         new DebugCommandController({
             host: debugHost,
+            debugTests,
             capabilities,
             presenter,
             debugType:
@@ -142,6 +151,7 @@ export function createExecutionCapability(host, { compilation, clrsDocumentResol
             .debugConfigurationProvider ??
         new CLRSDebugConfigurationProvider({
             host: debugHost,
+            debugTests,
             capabilities,
             presenter,
             debugType:
@@ -158,9 +168,18 @@ export function createExecutionCapability(host, { compilation, clrsDocumentResol
             logger:
                 options.developerLogger ??
                 console,
+            // Un programa se guarda y se lee del disco. Las pruebas ejecutan lo que se ve en el editor.
+            createDebugSources:
+                (program, { isTestRun }) => new CLRSDebugSources(
+                    program,
+                    isTestRun ? { resolver: sourceResolver } : {}
+                ),
             launchProgram:
                 (configuration, debugOwner) => {
                     capabilities.require(WorkspaceCapability.DEBUG_PROGRAM);
+                    if (configuration.__clrsTests != null) {
+                        return testDebugger.launch(configuration, debugOwner);
+                    }
                     return debugCodeHost.runCli(
                         path.join(
                             context.extensionPath,
@@ -179,11 +198,7 @@ export function createExecutionCapability(host, { compilation, clrsDocumentResol
                             documentVersion:
                                 configuration
                                     .__clrsDocumentVersion,
-                            debugOwner,
-                            testRunId: configuration.__clrsTestRunId,
-                            test:
-                                configuration
-                                    .__clrsTest
+                            debugOwner
                         }
                     );
                 }
@@ -223,6 +238,7 @@ export function createExecutionCapability(host, { compilation, clrsDocumentResol
     return {
         executionTraceService,
         debugExecutionTraceService,
+        testDebugger,
         executeDocument: (document, isCurrent) => codeController.runDocument(context.extensionPath, document, { isCurrent }),
         stopDocument: document => typeof document.filePath === "string" && document.filePath
             ? codeController.stopProgram(document.filePath) : applicationSuccess({ stopped: false }),

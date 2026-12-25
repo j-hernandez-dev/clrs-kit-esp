@@ -8,7 +8,7 @@ comprueba la instalación privada y los componentes con GTK real.
 
 ## Pruebas del repositorio
 
-El repositorio contiene pruebas `*.test.js`, fixtures CLRS y corpus JSON versionados. Estas pruebas del código fuente no deben confundirse con las suites `*.clrs-tests.json` que los usuarios ejecutan desde el Test Explorer.
+El repositorio contiene pruebas `*.test.js`, fixtures CLRS y corpus JSON versionados. Estas pruebas del código fuente no deben confundirse con los archivos `.prueba.clrs` que los usuarios ejecutan desde el panel Pruebas.
 
 | Capa de validación | Cobertura principal |
 |---|---|

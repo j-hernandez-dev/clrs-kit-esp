@@ -7,7 +7,7 @@ import { linkProgram, sourcePathKey } from "../../src/api/host/language.js";
  *
  * VS Code envía los breakpoints antes de que el programa corra, así que la
  * tabla se calcula al iniciar, enlazando el programa desde el disco igual que
- * lo hace la CLI. Las ubicaciones de un archivo incluido llevan su
+ * lo hace la CLI, o con `resolver` si no se ejecuta lo que está guardado. Las ubicaciones de un archivo incluido llevan su
  * `sourceIndex`; las del programa principal no lo indican.
  */
 export class CLRSDebugSources {

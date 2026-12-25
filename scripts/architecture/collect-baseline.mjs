@@ -26,7 +26,7 @@ if (!Object.hasOwn(sections, command) || (flag !== undefined && !check)) {
             const version = report.extension.version;
             await verifyReleaseVersion(version);
             // Se excluye únicamente la versión de la extensión, no las del
-            // protocolo, los snapshots, el lenguaje ni el formato de suites.
+            // protocolo, los snapshots ni el lenguaje.
             snapshot.extension.version = version;
         }
         assert.deepEqual(JSON.parse(JSON.stringify(report)), snapshot);

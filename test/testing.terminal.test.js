@@ -158,21 +158,23 @@ test("la CLI ejecuta las pruebas de un archivo y devuelve si pasaron", async t =
     for (const { output } of [passing, failing, empty]) { assert.doesNotMatch(output, /no se ejecuta/u); }
 });
 
-test("con otro nombre, o al depurar, el archivo se ejecuta como un programa", async t => {
-    const source = `${TST}ProbarX()\n    FallarPrueba("no")\nPrincipal()\n    escribir "programa"\n`;
-    const control = path.join(os.tmpdir(), `clrs-control-${process.pid}.json`);
-    writeFileSync(control, JSON.stringify({ sequence: 1, command: "configure", breakpoints: [], stopOnEntry: false }));
-    t.after(() => rmSync(control, { force: true }));
+test("un archivo que el Bloc de notas guardó con su marca inicial se ejecuta igual", async t => {
+    const { exitCode, output } = await runCli(t, {
+        "a.prueba.clrs": `\uFEFF${TST}incluir "./doble.clrs"\r\n\r\nProbarDoble()\r\n\tAfirmarIgual(4, Doble(2))\r\n`,
+        "doble.clrs": "\uFEFFDoble(n)\r\n\tretornar n * 2\r\n"
+    });
 
-    const outcomes = await Promise.all([
-        runCli(t, { "a.clrs": source }),
-        runCli(t, { "a.prueba.clrs": source }, { args: ["--control-file", control] })
-    ]);
+    assert.equal(exitCode, 0, output);
+    assert.match(output, /✓ Doble\n/u);
+});
 
-    for (const { exitCode, output } of outcomes) {
-        assert.equal(exitCode, 0, output);
-        assert.match(output, /● CLRS Runtime\n[^]*\nprograma\n[^]*Estado: Correcto/u);
-    }
+test("con otro nombre, el archivo se ejecuta como un programa", async t => {
+    const { exitCode, output } = await runCli(t, {
+        "a.clrs": `${TST}ProbarX()\n    FallarPrueba("no")\nPrincipal()\n    escribir "programa"\n`
+    });
+
+    assert.equal(exitCode, 0, output);
+    assert.match(output, /● CLRS Runtime\n[^]*\nprograma\n[^]*Estado: Correcto/u);
 });
 
 test("▶ dice que ejecuta pruebas", async () => {

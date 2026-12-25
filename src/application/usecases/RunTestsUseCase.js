@@ -10,10 +10,7 @@ export class RunTestsUseCase {
     }
 
     /**
-     * @param {{
-     *   sourceCode: string, sourcePath: string, workingDirectory?: string|null, signal?: AbortSignal|null,
-     *   onStart?: (test: object) => void, onResult?: (result: object) => void
-     * }} request
+     * @param {{ sourceCode: string, sourcePath: string } & Omit<Parameters<import("../../testing/TestExecutor.js").TestExecutor["execute"]>[0], "program">} request
      * @returns {Promise<any>} un fallo si el programa tiene errores; si no, el
      * valor son los resultados, hayan pasado las pruebas o no.
      */

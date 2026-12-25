@@ -129,7 +129,7 @@ El formulario de llamadas propone primero las funciones propias, después las de
 
 Durante la reproducción, los pasos de otros archivos cuentan como `INCLUDED_FILE_STEP`: conservan resaltada la llamada desde la que se entró y la barra muestra «Ejecutando util.clrs». El código global de un archivo incluido no tiene una llamada que resaltar y sólo muestra el mensaje. El evento `start` de la traza lleva los nombres relativos de los archivos, y cada paso recibe el suyo en `sourceName`.
 
-La cobertura que se proyecta sobre el diagrama corresponde sólo al archivo que se prueba.
+Al medir la cobertura desde el panel **Pruebas**, el diagrama muestra la del archivo que dibuja, también si es uno incluido.
 
 ### Contrato de recorrido visual
 

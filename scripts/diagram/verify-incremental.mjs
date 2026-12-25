@@ -3,7 +3,8 @@
 // de sitio. No se comparan tiempos: dependen del equipo.
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
-import { createExecutionCoveragePoint } from "../../src/runtime/ExecutionCoverageEvent.js";
+import { createCoveragePoint } from "../../src/runtime/CoveragePoint.js";
+import { createTestCoverage } from "../../src/testing/index.js";
 import { reportPanels, runPanels } from "./panel-session.mjs";
 import { diagramPerformanceCorpus } from "../../test/fixtures/diagram-performance-corpus.v1.js";
 
@@ -118,12 +119,10 @@ async function exercise(panel, shard) {
     });
     await check("cobertura, diagnósticos, búsqueda y cursor", async () => {
         const location = { startLine: 11, startColumn: 5, endLine: 11, endColumn: 14 };
-        const { pointId, kind } = createExecutionCoveragePoint("statement", location);
+        const point = { ...createCoveragePoint("statement", location), name: null, hitCount: 3, outcomeCounts: null };
         const facts = async () => Object.values(await state("panel.facts()"))[0] ?? {};
         await visual(async () => {
-            coverage.publish({ sourcePath: session.filePath, documentVersion: session.version, coverage: {
-                complete: true, truncated: false, eventCount: 3,
-                points: [{ pointId, kind, location: { ...location, sourcePath: session.filePath }, hitCount: 3 }] } });
+            coverage.publish({ sourcePath: session.filePath, documentVersion: session.version, coverage: createTestCoverage({ points: [point] }) });
             await until(async () => (await facts()).coverage === "covered", "No se mostró la cobertura.");
         });
         await visual(async () => {

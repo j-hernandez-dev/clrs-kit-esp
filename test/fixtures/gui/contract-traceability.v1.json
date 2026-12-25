@@ -122,7 +122,7 @@
       "id": "GUI-17", "source": "docs/gui/architecture.md", "sections": ["17", "29"],
       "requirement": "Marco de pruebas funcionales mediante contratos existentes; los costos se cubren en GUI-24.",
       "status": "compiler-tested", "blocks": [11],
-      "implementation": "src/testing/execution/CLRSTestRuntimePreparation.js",
+      "implementation": "src/testing/TestRuntimePreparation.js",
       "testFile": "test/gui.testing.test.js",
       "test": "GUI pruebas: runtime productivo, callbacks, cobertura y aislamiento por caso",
       "scope": "Generación y procesos Node reales con binding GTK doble. Aprovisionamiento compartido, timeout/cancelación y evidencia conservadora; no certifica apariencia ni interacción humana. Detalle: test/fixtures/gui/testing-evidence.md."

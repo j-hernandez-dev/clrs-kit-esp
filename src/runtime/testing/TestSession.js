@@ -20,6 +20,7 @@
  *   - `load`: va a cargar el programa.
  *   - `cases`: va a pedir los datos.
  *   - `run`: va a ejecutar un caso; `total` es cuántos se ejecutarán.
+ *   - `output`: lo que acaba de escribir la prueba. Sólo al depurar.
  *   - `result`: cómo terminó. Con `isWholeTest`, no se pudo ejecutar ninguno de
  *     sus casos.
  *   - `load-failed`: el programa no se puede cargar, así que no hay pruebas.
@@ -28,11 +29,13 @@
  * @param {{
  *   loadProgram: (runTest: (program: any) => Promise<void>) => Promise<any>,
  *   values: ReturnType<typeof import("./TestingValues.js").createTestingValues>,
- *   plan: { tests: readonly PlannedTest[], isSingle: boolean, limitMs: number },
+ *   plan: { tests: readonly PlannedTest[], isSingle: boolean, limitMs: number, isDebugging?: boolean,
+ *     measuresCoverage?: boolean },
  *   send: (message: object) => void,
  *   now: () => number
  * }} options
  *   Con `isSingle` se ejecuta un solo caso, para no compartir el proceso.
+ *   Con `isDebugging`, el depurador puede detener la prueba en su primera línea.
  *   Pasado `limitMs` no empieza ninguno más, y termina como si no quedaran.
  */
 export async function runTestSession({ loadProgram, values, plan, send, now }) {
@@ -73,7 +76,7 @@ export async function runTestSession({ loadProgram, values, plan, send, now }) {
         } catch (error) {
             const failure = describeFailure(error);
 
-            return { failure: { ...failure, status: "errored", message: `«${casesFunction}» no pudo dar los casos. ${failure.message}` } };
+            return { failure: { ...failure, status: "errored", message: `«${casesFunction}» no pudo dar los casos.${failure.message.includes("\n") ? "\n" : " "}${failure.message}` } };
         }
 
         if (!Array.isArray(rows)) {
@@ -139,7 +142,8 @@ export async function runTestSession({ loadProgram, values, plan, send, now }) {
             const identity = { test, position, total, caseIndex, caseName };
 
             send({ type: "run", ...identity });
-            program.testing.startTest();
+            program.testing.startTest(plan.isDebugging ? text => send({ type: "output", text }) : null);
+            if (plan.isDebugging) { program.startDebugging(); }
 
             const startedAt = now();
             let outcome = problem;
@@ -162,6 +166,7 @@ export async function runTestSession({ loadProgram, values, plan, send, now }) {
                 isWholeTest: false,
                 durationMs: now() - startedAt,
                 ...outcome,
+                coverage: plan.measuresCoverage ? program.readCoverage() : null,
                 output: output.length > OUTPUT_LIMIT ? `${output.slice(0, OUTPUT_LIMIT)}…` : output
             });
         });

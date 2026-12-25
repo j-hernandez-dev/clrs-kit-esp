@@ -13,7 +13,7 @@ import { createWebviewContentSecurityPolicy } from "../../extension/commands/web
 import { createVisualizationMessage, decodeVisualizationMessage } from "../../src/api/shared/webview.js";
 import { ExecutionTraceService } from "../../src/runtime/ExecutionTraceService.js";
 import { applyPlan, createController, createServices, createSession } from "../../test/support/DiagramHostHarness.js";
-import { CLRSTestCoverageStore } from "../../extension/testing/CLRSTestCoverageStore.js";
+import { TestCoverageStore } from "../../extension/testing/TestCoverageStore.js";
 import { withChromium } from "../architecture/chromium.mjs";
 
 const frontend = fileURLToPath(new URL("../../frontend/", import.meta.url));
@@ -511,7 +511,7 @@ async function openPanel(command, url, source, { main = "programa.clrs", files =
     const driver = createPanelDriver(command);
     const services = createServices({ ...files, [main]: source });
     const panel = {
-        latencyMs: 0, trace: new ExecutionTraceService(), coverage: new CLRSTestCoverageStore({ path: path.posix }),
+        latencyMs: 0, trace: new ExecutionTraceService(), coverage: new TestCoverageStore(),
         services, revealed: [], picks: [], saved: []
     };
     const listeners = { document: new Map(), selection: new Map() };

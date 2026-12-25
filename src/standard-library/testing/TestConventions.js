@@ -6,8 +6,9 @@
 /** Cómo termina el nombre de un archivo de pruebas. */
 export const TEST_FILE_SUFFIX = ".prueba.clrs";
 
-const TEST_PREFIX = "Probar";
-const CASES_PREFIX = "Casos";
+/** Cómo empieza el nombre de una prueba, y el de la función que le da sus casos. */
+export const TEST_PREFIX = "Probar";
+export const CASES_PREFIX = "Casos";
 // Después del prefijo empieza otra palabra: «Probarla» no es una prueba.
 const TEST_NAME = new RegExp(`^${TEST_PREFIX}(?=[A-Z0-9])`, "u");
 const CASES_NAME = new RegExp(`^${CASES_PREFIX}(?=[A-Z0-9])`, "u");

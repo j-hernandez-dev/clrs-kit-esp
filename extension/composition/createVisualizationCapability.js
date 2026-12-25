@@ -7,7 +7,7 @@ import { loadWebviewHtml } from "../commands/webview/WebViewContent.js";
 import { DiagramCommandController } from "../controllers/DiagramCommandController.js";
 import { ComplexityReportController } from "../controllers/ComplexityReportController.js";
 
-export function createVisualizationCapability(host, { documentAnalysisService, clrsDocumentResolver, coverageStore: clrsTestCoverageStore,
+export function createVisualizationCapability(host, { documentAnalysisService, clrsDocumentResolver, coverageStore,
         executionTraceService, executeDocument, stopDocument }, options) {
     const { vscode, context, config, capabilities, presenter, performanceMonitor } = host;
     const lifecycle = host.createScope();
@@ -42,7 +42,7 @@ export function createVisualizationCapability(host, { documentAnalysisService, c
             presenter,
             executionTraceService,
             testCoverageStore:
-                clrsTestCoverageStore,
+                coverageStore,
             documentAnalysisService,
             // El mismo resolutor del análisis: rutas de `incluir`.
             sourceResolver: options.sourceResolver,

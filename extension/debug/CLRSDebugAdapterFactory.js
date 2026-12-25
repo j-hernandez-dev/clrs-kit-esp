@@ -10,6 +10,8 @@ export class CLRSDebugAdapterFactory {
             options.executionTraceService;
         this.launchProgram =
             options.launchProgram;
+        this.createDebugSources =
+            options.createDebugSources;
         this.logger =
             options.logger ?? console;
         this.adapters = new Set();
@@ -25,6 +27,8 @@ export class CLRSDebugAdapterFactory {
                     this.executionTraceService,
                 launchProgram:
                     this.launchProgram,
+                createDebugSources:
+                    this.createDebugSources,
                 logger: this.logger,
                 onDispose: disposed => {
                     this.adapters.delete(

@@ -13,8 +13,7 @@ export { DocumentAnalysisSnapshot } from "./DocumentAnalysisSnapshot.js";
 const DEFAULT_MAXIMUM_SNAPSHOTS = 16;
 
 /**
- * Una revisión activa por URI y una caché LRU de snapshots. Las capturas
- * independientes se pueden analizar sin desplazar una revisión abierta.
+ * Una revisión activa por URI y una caché LRU de snapshots.
  *
  * Un documento que incluye otros archivos depende de ellos: cuando quien
  * aloja el servicio avisa que uno cambió (`invalidateSource`), se descartan
@@ -24,7 +23,6 @@ export class DocumentAnalysisService {
 
     #snapshots = new Map();
     #documents = new Map();
-    #invalidation = 0;
     #dependencies = new Map();
     #invalidationListeners = new Set();
     #dependencyListeners = new Set();
@@ -43,25 +41,6 @@ export class DocumentAnalysisService {
         if (!Number.isInteger(this.maximumSnapshots) || this.maximumSnapshots <= 0) {
             throw ApplicationError.configuration("maximumSnapshots", "a positive integer");
         }
-    }
-
-    /** Analiza una captura exacta; su versión no convierte la captura en documento activo. */
-    analyze(request = {}) {
-        this.#ensureActive();
-        const source = normalizeRequest(request);
-        const cached = this.#match(source);
-        if (cached) { return cached; }
-
-        const marker = this.#invalidation;
-        const snapshot = this.#createSynchronousSnapshot(source);
-        if (!this.disposed && marker === this.#invalidation && !this.#documents.has(source.key)) {
-            const current = this.#snapshots.get(source.key);
-            if (!Number.isSafeInteger(current?.version) ||
-                (Number.isSafeInteger(source.version) && source.version > current.version)) {
-                this.#store(snapshot);
-            }
-        }
-        return snapshot;
     }
 
     /** Registra cambios de documento antes de esperar un debounce o iniciar trabajo. */
@@ -148,7 +127,6 @@ export class DocumentAnalysisService {
         // Sus dependencias se conservan hasta que el documento se vuelva a
         // analizar: un cambio posterior también debe avisar.
         for (const key of keys) {
-            this.#invalidation += 1;
             this.#snapshots.delete(key);
             this.#cancel(this.#documents.get(key));
             this.#documents.delete(key);
@@ -197,7 +175,6 @@ export class DocumentAnalysisService {
 
     invalidate(key) {
         const identity = String(key);
-        this.#invalidation += 1;
         const entry = this.#documents.get(identity);
         this.#documents.delete(identity);
         const removed = this.#snapshots.delete(identity);
@@ -215,7 +192,6 @@ export class DocumentAnalysisService {
 
     clear() {
         const entries = [...this.#documents.values()];
-        this.#invalidation += 1;
         this.#documents.clear();
         this.#snapshots.clear();
         for (const entry of entries) { this.#cancel(entry); }
@@ -370,17 +346,23 @@ export class DocumentAnalysisService {
     }
 }
 
-export function createDocumentRequest(document) {
+function createDocumentRequest(document) {
     if (typeof document?.getText !== "function") {
         throw ApplicationError.configuration("document", "getText()");
     }
 
-    return normalizeRequest({
+    const sourceCode = document.getText();
+
+    if (typeof sourceCode !== "string") {
+        throw ApplicationError.invalidRequest("El análisis documental requiere código fuente.");
+    }
+
+    return {
         key: getDocumentKey(document),
-        version: document.version,
-        sourceCode: document.getText(),
-        sourcePath: getDocumentSourcePath(document)
-    });
+        version: document.version ?? null,
+        sourceCode,
+        sourcePath: getDocumentSourcePath(document) || null
+    };
 }
 
 /**
@@ -424,18 +406,6 @@ function sameKeys(left, right) {
 export function getDocumentKey(document) {
     const uri = document?.uri;
     return requireKey(typeof uri === "string" ? uri : uri?.toString?.());
-}
-
-function normalizeRequest({ key, version, sourceCode, sourcePath = null }) {
-    if (typeof sourceCode !== "string") {
-        throw ApplicationError.invalidRequest("El análisis documental requiere código fuente.");
-    }
-    return {
-        key: requireKey(key),
-        version: version ?? null,
-        sourceCode,
-        sourcePath: typeof sourcePath === "string" && sourcePath !== "" ? sourcePath : null
-    };
 }
 
 function requireKey(value) {

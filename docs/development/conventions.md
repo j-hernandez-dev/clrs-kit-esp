@@ -22,8 +22,8 @@
 - No transformar silenciosamente snapshots antiguos: la política actual es esquema vigente o cuarentena.
 - No presentar una cota asintótica como `Θ` sin una demostración suficiente.
 - No acoplar el diagrama al ciclo de vida DAP.
-- No crear ejecutores separados para suites declarativas y fuentes externas de casos; ambas pasan por `CLRSTestExecutor`.
-- No almacenar entrada, expectativa ni autoridad contractual en los `TestItem`; las fuentes se resuelven nuevamente en el Host al ejecutar.
+- La terminal, el panel de pruebas y la depuración ejecutan las pruebas con el mismo `RunTestsUseCase`.
+- No guardar texto ni resultados en los `TestItem`: el archivo se lee de nuevo al ejecutar.
 - No reintroducir `<-`; asignación es `=` e igualdad es `==`.
 
 

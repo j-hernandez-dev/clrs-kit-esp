@@ -27,7 +27,7 @@ import {
 } from "../usecases/RunProgramUseCase.js";
 import { RunTestsUseCase } from "../usecases/RunTestsUseCase.js";
 import { TestResultsPresenter } from "../presenters/TestResultsPresenter.js";
-import { TestExecutor, TestSessionProcess } from "../../testing/program/index.js";
+import { TestExecutor, TestSessionProcess } from "../../testing/index.js";
 import { isTestFile } from "../../standard-library/testing/TestConventions.js";
 
 /**
@@ -124,8 +124,7 @@ export function createCliApplication(
             getDisplayName:
                 options.getDisplayName ??
                 path.basename,
-            // Depurar sigue ejecutando el archivo como un programa.
-            isTestFile: sourcePath => options.isDebugging !== true && isTestFile(sourcePath),
+            isTestFile,
             runTestsUseCase,
             testPresenter: options.testPresenter ?? new TestResultsPresenter({
                 logger: options.logger,

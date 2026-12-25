@@ -130,30 +130,3 @@ export function decodeExecutionTraceLine(line) {
 export function encodeExecutionTraceLine(event) {
     return JSON.stringify(event) + "\n";
 }
-
-/** El programa puede cerrar antes de que su corredor publique el resultado. */
-export function isFinalExecutionTraceEvent(event) {
-    return event.type === "test-result" ||
-        (event.type === "end" && event.awaitProcess !== true);
-}
-
-export function normalizeExecutionTestResult(event) {
-    if (
-        typeof event.stdout !== "string" ||
-        typeof event.stderr !== "string" ||
-        !["correct", "error", "cancelled"].includes(event.status) ||
-        (event.exitCode != null && !Number.isInteger(event.exitCode)) ||
-        (event.signal != null && typeof event.signal !== "string")
-    ) {
-        return null;
-    }
-
-    return {
-        status: event.status,
-        stdout: event.stdout,
-        stderr: event.stderr,
-        exitCode: event.exitCode ?? null,
-        signal: event.signal ?? null,
-        outputTruncated: event.outputTruncated === true
-    };
-}

@@ -1,5 +1,6 @@
 import path from "node:path";
-import { requirePort } from "../../src/api/shared/application.js";
+import { requireFunction, requirePort } from "../../src/api/shared/application.js";
+import { isTestFile } from "../../src/api/shared/standard-library.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 
 export class CLRSDebugConfigurationProvider {
@@ -7,6 +8,7 @@ export class CLRSDebugConfigurationProvider {
     constructor(options) {
         this.capabilities = requirePort(options.capabilities, "workspaceCapabilities", ["check"]);
         this.host = options.host;
+        this.debugTests = requireFunction(options.debugTests, "debugTests");
         this.presenter = options.presenter;
         this.debugType = options.debugType;
         this.debugName = options.debugName;
@@ -73,6 +75,12 @@ export class CLRSDebugConfigurationProvider {
             this.presenter.error(
                 "Selecciona un archivo CLRS válido antes de iniciar la depuración."
             );
+            return undefined;
+        }
+
+        // F5 en un archivo de pruebas las depura: como programa no haría nada.
+        if (isTestFile(program) && configuration.__clrsTests == null) {
+            void this.debugTests(program);
             return undefined;
         }
 

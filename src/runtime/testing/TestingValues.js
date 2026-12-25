@@ -177,7 +177,7 @@ export function createTestingValues() {
         if (typeof expected === "number") {
             const size = Math.max(1, Math.abs(expected), Math.abs(actual));
 
-            return Math.abs(expected - actual) <= size * 1e-9
+            return Number.isFinite(size) && Math.abs(expected - actual) <= size * 1e-9
                 ? "Sólo cambian los últimos decimales, que las operaciones no conservan exactos: usa AfirmarAproximado."
                 : null;
         }

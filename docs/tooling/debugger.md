@@ -42,10 +42,10 @@ control. Al cerrar una terminal se consume su traza pendiente y se retiran
 sus archivos sin afectar a las otras sesiones. La ejecución interactiva
 normal mantiene una sola terminal activa y se reemplaza al volver a ejecutar.
 
-El archivo lateral no lleva la identidad de VS Code ni del TestRun: el Host
-asocia esa información al registrar la traza. El cierre del programa puede
-preceder al evento `test-result`; en ese caso el lector se mantiene abierto
-hasta recibir el resultado o hasta que cierre la terminal.
+El archivo lateral no lleva la identidad de VS Code: el Host la asocia al
+registrar la traza. Al depurar un archivo `.prueba.clrs` no hay terminal: la
+sesión recibe los canales del proceso que ejecuta las pruebas. Consulta
+[Panel de pruebas](../testing/library-3.0.md#panel-de-pruebas-de-vs-code).
 
 El lanzamiento DAP no escribe un comando sobre un shell recién creado. La terminal de depuración inicia directamente `node`, `CliEntry.js` y el documento CLRS con sus argumentos privados de traza/control; así conserva entrada y salida interactivas, pero elimina la carrera entre la creación del terminal, la aparición del prompt y el primer evento `stopped`.
 

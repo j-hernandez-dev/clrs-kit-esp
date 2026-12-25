@@ -11,7 +11,7 @@ import {
 } from "../src/standard-library/testing/TestConventions.js";
 import {
     getTestTagCompletions, getTestTagHover, getTestTagTokens, readTestProgram, TestDiagnosticsService
-} from "../src/testing/program/index.js";
+} from "../src/testing/index.js";
 import { CLRSTestTagProvider, TEST_TAG_TRIGGER_CHARACTERS } from "../extension/providers/TestTagProvider.js";
 
 /**
@@ -133,6 +133,17 @@ test("los datos de una prueba parametrizada y la prueba se necesitan", () => {
         ["«CasosX» no puede tener parámetros: se llama sola, antes de la prueba."]);
     // Los casos pueden estar en un archivo incluido.
     assert.deepEqual(codes(`${TST}incluir "./datos.clrs"\nProbarX(caso)\n${check}`, { files: { "/p/datos.clrs": cases } }), []);
+});
+
+test("una prueba con sangría de más queda dentro de otra, y se avisa que no se ejecutará", () => {
+    const nested = `${TST}ProbarA()\n    AfirmarIgual(1, 1)\n\n    ProbarB()\n        AfirmarIgual(1, 2)\n\n    Ayudar()\n        x = 1\n`;
+
+    assert.deepEqual(read(nested).tests.map(({ name }) => name), ["ProbarA"]);
+    assert.deepEqual(codes(nested), ["NESTED 5:5"]);
+    assert.deepEqual(messages(nested), ["«ProbarB» no se ejecutará, porque está dentro de «ProbarA». Quítale la sangría."]);
+    // Con su sangría correcta, ya es una prueba más.
+    assert.deepEqual(codes(`${TST}ProbarA()\n    AfirmarIgual(1, 1)\n\nProbarB()\n    AfirmarIgual(1, 2)\n`), []);
+    assert.deepEqual(codes(`${TST}ProbarA(n)\n    AfirmarIgual(1, n)\n\n    CasosA()\n        retornar [[1]]\n`), ["WITHOUT_CASES 2:1", "NESTED 5:5"]);
 });
 
 test("un archivo de pruebas sin pruebas, o una prueba en otro archivo, se informa", () => {

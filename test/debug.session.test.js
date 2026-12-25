@@ -704,9 +704,13 @@ test("el proveedor crea y completa configuraciones CLRS sin launch.json", () => 
         filePath: "/workspace/programa.clrs",
         version: 3
     };
+    const testedPaths = [];
     const provider =
         new CLRSDebugConfigurationProvider({
             capabilities: trustedTestCapabilities,
+            async debugTests(filePath) {
+                testedPaths.push(filePath);
+            },
             host: {
                 getActiveDocument() {
                     return activeDocument;
@@ -775,11 +779,18 @@ test("el proveedor crea y completa configuraciones CLRS sin launch.json", () => 
         publicErrors[0],
         /archivo CLRS válido/
     );
+
+    // F5 en un archivo de pruebas las depura desde el panel, que ya trae su sesión.
+    const tests = "/workspace/a.prueba.clrs";
+    assert.equal(provider.resolveDebugConfiguration(undefined, { program: tests }), undefined);
+    assert.equal(provider.resolveDebugConfiguration(undefined, { program: tests, __clrsTests: "id" }).program, tests);
+    assert.deepEqual(testedPaths, [tests]);
 });
 
 test("el comando guarda el documento y solicita una sesión CLRS", async () => {
     let saved = false;
     let launchRequest = null;
+    let testedPath = null;
     const document = {
         filePath: "/workspace/a.clrs",
         version: 9,
@@ -812,6 +823,9 @@ test("el comando guarda el documento y solicita una sesión CLRS", async () => {
                     return true;
                 }
             },
+            async debugTests(filePath) {
+                testedPath = filePath;
+            },
             presenter: {
                 present() {},
                 info() {}
@@ -820,6 +834,12 @@ test("el comando guarda el documento y solicita una sesión CLRS", async () => {
             debugName:
                 "Depurar programa CLRS"
         });
+
+    // Un archivo de pruebas depura sus pruebas en vez del programa.
+    document.filePath = "/workspace/a.prueba.clrs";
+    assert.equal((await controller.startDebugging()).ok, true);
+    assert.deepEqual([testedPath, launchRequest], ["/workspace/a.prueba.clrs", null]);
+    document.filePath = "/workspace/a.clrs";
 
     const result =
         await controller.startDebugging();

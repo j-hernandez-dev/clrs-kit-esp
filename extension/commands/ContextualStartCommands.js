@@ -2,6 +2,7 @@ import {
     requireObject,
     requirePort
 } from "../../src/api/shared/application.js";
+import { TEST_FILE_SUFFIX } from "../../src/api/shared/standard-library.js";
 import {
     resolveCLRSContextualStart
 } from "../getting-started/CLRSContextualStart.js";
@@ -9,8 +10,9 @@ import {
 export const CLRS_CONTEXTUAL_START_COMMAND =
     "CLRS.openContextualStart";
 
-const SEARCH_EXCLUDE =
+const IGNORED_FOLDERS =
     "**/{node_modules,.git,.clrs}/**";
+const TEST_FILES = `**/*${TEST_FILE_SUFFIX}`;
 
 export function registerContextualStartCommands(
     options = {}
@@ -47,16 +49,16 @@ async function openContextualStart({
     vscode,
     languageId
 }) {
-    const [programUris, testSuiteUris] =
+    const [programUris, testUris] =
         await Promise.all([
             vscode.workspace.findFiles(
                 "**/*.clrs",
-                SEARCH_EXCLUDE,
+                `{${IGNORED_FOLDERS},${TEST_FILES}}`,
                 1
             ),
             vscode.workspace.findFiles(
-                "**/*.clrs-tests.json",
-                SEARCH_EXCLUDE,
+                TEST_FILES,
+                IGNORED_FOLDERS,
                 1
             )
         ]);
@@ -67,7 +69,7 @@ async function openContextualStart({
                     .activeTextEditor
                     ?.document ?? null,
             programUris,
-            testSuiteUris,
+            testUris,
             languageId
         });
     const selected =

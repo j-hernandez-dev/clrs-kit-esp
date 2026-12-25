@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fileURLToPath } from "node:url";
 
 import {
     CLRS_GETTING_STARTED_COMMANDS,
@@ -8,115 +7,10 @@ import {
 } from "../extension/commands/GettingStartedCommands.js";
 import {
     CLRS_CLI_PROGRAM_SOURCE,
-    CLRS_CLI_PROJECT,
-    CLRS_CLI_TEST_SUITE_SOURCE,
+    CLRS_CLI_TEST_SOURCE,
     CLRS_GUI_PROGRAM_SOURCE,
-    CLRS_GUI_PROJECT,
-    CLRS_GUI_TEST_SUITE_SOURCE
+    CLRS_GUI_TEST_SOURCE
 } from "../extension/getting-started/CLRSExampleProject.js";
-import {
-    CLRSNodeTestProcessRunner,
-    CLRSTestExecutor,
-    CLRSTestRunStatus,
-    parseCLRSTestDocument
-} from "../src/testing/index.js";
-import {
-    DocumentAnalysisService
-} from "../src/language/analysis/DocumentAnalysisService.js";
-import {
-    LanguageDiagnosticsService
-} from "../src/language/diagnostics/LanguageDiagnosticsService.js";
-import {
-    JavaScriptGenerator
-} from "../src/compiler/JavaScriptGenerator.js";
-
-const definitionPath = fileURLToPath(new URL("./ejemplo/programa.clrs-tests.json", import.meta.url));
-
-test("el proyecto CLI es mínimo y aprueba su comparación exacta", async () => {
-    const suite = parseCLRSTestDocument(
-        CLRS_CLI_TEST_SUITE_SOURCE,
-        definitionPath
-    );
-    const executor = new CLRSTestExecutor({
-        documentAnalysisService:
-            new DocumentAnalysisService({
-                languageDiagnosticsService:
-                    new LanguageDiagnosticsService(),
-                analyzeCost() {
-                    return null;
-                }
-            }),
-        javaScriptGenerator:
-            new JavaScriptGenerator(),
-        processRunner:
-            new CLRSNodeTestProcessRunner()
-    });
-    const result = await executor.execute({
-        suite,
-        sourceCode: CLRS_CLI_PROGRAM_SOURCE,
-        sourceVersion: 1,
-        seed: 61
-    });
-
-    assert.equal(
-        result.status,
-        CLRSTestRunStatus.COMPLETED
-    );
-    assert.deepEqual(result.summary, {
-        total: 1,
-        passed: 1,
-        failed: 0,
-        errored: 0,
-        skipped: 0,
-        cancelled: 0
-    });
-    assert.equal(
-        suite.cases[0].expectation.comparison,
-        "exact"
-    );
-    assert.deepEqual(
-        CLRS_CLI_PROJECT.files.map(
-            item => item.relativePath
-        ),
-        [
-            "programa.clrs",
-            "programa.clrs-tests.json"
-        ]
-    );
-});
-
-test("el proyecto GUI conserva el programa solicitado y una suite válida", () => {
-    const analysis =
-        new LanguageDiagnosticsService()
-            .analyze(CLRS_GUI_PROGRAM_SOURCE);
-    const suite = parseCLRSTestDocument(
-        CLRS_GUI_TEST_SUITE_SOURCE,
-        definitionPath
-    );
-
-    assert.equal(analysis.ok, true);
-    assert.equal(
-        analysis.semanticModel.gui.usage.requiresGui,
-        true
-    );
-    assert.equal(
-        suite.cases[0].expectation.comparison,
-        "exact"
-    );
-    assert.deepEqual(
-        CLRS_GUI_PROJECT.files.map(
-            item => item.relativePath
-        ),
-        [
-            "programa.clrs",
-            "programa.clrs-tests.json"
-        ]
-    );
-    assert.match(
-        CLRS_GUI_PROGRAM_SOURCE,
-        /Conectar\(saludarBoton, "clic", Saludar\)/
-    );
-});
 
 test("crea los proyectos CLI y GUI con programa.clrs y sin README", async () => {
     const scenarios = [
@@ -125,14 +19,14 @@ test("crea los proyectos CLI y GUI con programa.clrs y sin README", async () => 
                 CLRS_GETTING_STARTED_COMMANDS
                     .CREATE_CLI_PROJECT,
             program: CLRS_CLI_PROGRAM_SOURCE,
-            suite: CLRS_CLI_TEST_SUITE_SOURCE
+            tests: CLRS_CLI_TEST_SOURCE
         },
         {
             command:
                 CLRS_GETTING_STARTED_COMMANDS
                     .CREATE_GUI_PROJECT,
             program: CLRS_GUI_PROGRAM_SOURCE,
-            suite: CLRS_GUI_TEST_SUITE_SOURCE
+            tests: CLRS_GUI_TEST_SOURCE
         }
     ];
 
@@ -160,8 +54,8 @@ test("crea los proyectos CLI y GUI con programa.clrs y sin README", async () => 
                     scenario.program
                 ],
                 [
-                    "/proyecto/programa.clrs-tests.json",
-                    scenario.suite
+                    "/proyecto/programa.prueba.clrs",
+                    scenario.tests
                 ]
             ]
         );

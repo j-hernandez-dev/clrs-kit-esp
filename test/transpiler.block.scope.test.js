@@ -13,7 +13,7 @@ function generate(lines) {
 function readable(lines) {
     return generate(lines).userCode
         .split("\n")
-        .filter(line => !/^\s*(setRuntimeLocation|recordRuntimeCoverage|registerRuntimeGlobals|enterRuntimeFrame|enterRuntimeBlock|leaveRuntimeBlock)/u.test(line))
+        .filter(line => !/^\s*(setRuntimeLocation|registerRuntimeGlobals|enterRuntimeFrame|enterRuntimeBlock|leaveRuntimeBlock)/u.test(line))
         .map(line => line
             .replace(/\$clrs\$[0-9a-z]+\$[a-z]\$([0-9a-f]+)/gu, (_, hex) =>
                 hex.match(/../gu).map(code => String.fromCodePoint(parseInt(code, 16))).join(""))

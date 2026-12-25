@@ -474,6 +474,38 @@ arreglos; `==` no. Usa `AfirmarAproximado` con decimales. `AfirmarError` recibe
 la función sin paréntesis y sus argumentos en un arreglo, como
 `AfirmarError(Retirar, [100, 500])`, y devuelve el mensaje.
 
+Las pruebas van en un archivo `nombre.prueba.clrs` que incluye la biblioteca y
+el programa que prueba:
+
+- Cada prueba es una función `Probar…` sin parámetros.
+- Si tiene parámetros, una función `Casos…` con el mismo nombre retorna un
+  arreglo con una fila por caso. Cada fila tiene un valor por parámetro, y el
+  primero es el nombre del caso.
+- No escribas `Principal` ni llames a las pruebas: se ejecutan solas, cada una
+  desde cero.
+- Para probar un programa con `leer` y `escribir`: `PrepararEntrada`, después
+  `Principal()` y al final compara `ObtenerSalida()`, que es un arreglo de
+  líneas.
+- Las etiquetas son opcionales y libres, en un comentario justo antes de la
+  función: `/* @etiquetas unitaria, examen */`.
+
+```clrs
+incluir "clrs.lib.tst"
+incluir "./orden.clrs"
+
+ProbarConRepetidos()
+    AfirmarIgual([1, 3, 3], OrdenarPorInsercion([3, 1, 3]))
+
+ProbarOrdenar(caso, entrada, esperado)
+    AfirmarIgual(esperado, OrdenarPorInsercion(entrada))
+
+CasosOrdenar()
+    retornar [
+        ["vacío", [], []],
+        ["invertido", [3, 2, 1], [1, 2, 3]]
+    ]
+```
+
 ## Corrección de errores
 
 Cuando se solicite corregir un archivo CLRS:

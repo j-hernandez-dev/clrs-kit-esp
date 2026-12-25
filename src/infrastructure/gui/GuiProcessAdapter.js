@@ -47,8 +47,8 @@ export class GuiProcessAdapter {
             } catch (error) { finish(error); return; }
             child.stdout?.setEncoding?.("utf8");
             child.stderr?.setEncoding?.("utf8");
-            child.stdout?.on("data", chunk => { stdout = appendProcessOutput(stdout, chunk, 65_536, undefined, true); });
-            child.stderr?.on("data", chunk => { stderr = appendProcessOutput(stderr, chunk, 65_536, undefined, true); });
+            child.stdout?.on("data", chunk => { stdout = appendProcessOutput(stdout, chunk, 65_536, { tail: true }); });
+            child.stderr?.on("data", chunk => { stderr = appendProcessOutput(stderr, chunk, 65_536, { tail: true }); });
             child.once("error", error => finish(error));
             child.once("close", code => finish(null, code));
             signal?.addEventListener("abort", abort, { once: true });

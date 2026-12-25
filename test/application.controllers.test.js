@@ -1087,7 +1087,6 @@ test("DiagramCommandController publica y descarta cobertura según la versión e
         documentVersion: 3,
         coverage: {
             complete: true,
-            truncated: false,
             testCount: 1,
             evidenceTestCount: 1,
             summary: {
@@ -1099,7 +1098,6 @@ test("DiagramCommandController publica y descarta cobertura según la versión e
                 kind: "statement",
                 name: null,
                 location: {
-                    sourcePath: "programa.clrs",
                     startLine: 2,
                     startColumn: 5,
                     endLine: 2,

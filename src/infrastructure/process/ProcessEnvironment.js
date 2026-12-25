@@ -1,7 +1,6 @@
 const NODE_PRELOAD_ENV = Object.freeze(["NODE_OPTIONS", "NODE_PATH", "ELECTRON_RUN_AS_NODE"]);
 const SESSION_ENV = Object.freeze([
-    "CLRS_TRACE_FILE", "CLRS_CONTROL_FILE", "CLRS_TEST_MODE", "CLRS_TEST_DEBUG",
-    "CLRS_TEST_SEED", "CLRS_TEST_INPUT_FILE"
+    "CLRS_TRACE_FILE", "CLRS_CONTROL_FILE", "CLRS_TEST_MODE", "CLRS_TEST_SEED"
 ]);
 const TEST_ENV = Object.freeze([
     "SYSTEMROOT", "COMSPEC", "PATHEXT", "PATH", "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE"
@@ -32,7 +31,7 @@ export function createTerminalEnvironment(source = process.env, overrides = {}, 
 }
 
 /** Las pruebas usan una lista de entorno más estrecha; nunca heredan otra traza. */
-export function createTestProcessEnvironment(source, { seed, tracePath, gui = false, platform = process.platform }) {
+export function createTestProcessEnvironment(source, { seed, tracePath, controlPath = null, gui = false, platform = process.platform }) {
     const allowed = gui ? [...TEST_ENV, ...TEST_GUI_ENV] : TEST_ENV;
     const environment = {};
     for (const [key, value] of Object.entries(source ?? {})) {
@@ -48,20 +47,7 @@ export function createTestProcessEnvironment(source, { seed, tracePath, gui = fa
         LC_ALL: "C",
         CLRS_TEST_MODE: "1",
         CLRS_TEST_SEED: String(seed),
-        CLRS_TRACE_FILE: tracePath
+        CLRS_TRACE_FILE: tracePath,
+        ...(controlPath == null ? {} : { CLRS_CONTROL_FILE: controlPath })
     };
-}
-
-/** La prueba depurada tiene el mismo filtro, con sus canales explícitos de DAP. */
-export function createDebugTestProcessEnvironment(source, gui) {
-    const environment = createTestProcessEnvironment(source, {
-        gui,
-        seed: source.CLRS_TEST_SEED ?? "0",
-        tracePath: source.CLRS_TRACE_FILE
-    });
-    for (const key of ["CLRS_CONTROL_FILE", "CLRS_TEST_INPUT_FILE", "CLRS_DEBUG"]) {
-        if (typeof source[key] === "string") { environment[key] = source[key]; }
-    }
-    environment.CLRS_TEST_DEBUG = "1";
-    return environment;
 }

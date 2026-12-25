@@ -38,17 +38,20 @@
       "id": "testing",
       "name": "Pruebas",
       "tests": [
-        "test/clrs.testing.discovery.test.js",
-        "test/clrs.testing.execution.test.js",
-        "test/clrs.testing.results.test.js"
+        "test/library.testing.test.js",
+        "test/testing.program.test.js",
+        "test/testing.executor.test.js",
+        "test/testing.terminal.test.js",
+        "test/testing.panel.test.js",
+        "test/testing.start.test.js",
+        "test/testing.retirement.test.js"
       ]
     },
     {
       "id": "comparison",
       "name": "Comparación",
       "tests": [
-        "test/clrs.testing.comparison.test.js",
-        "test/clrs.testing.explanation.test.js"
+        "test/testing.runtime.test.js"
       ]
     },
     {
@@ -56,14 +59,14 @@
       "name": "Depuración",
       "tests": [
         "test/debug.session.test.js",
-        "test/clrs.testing.debug-run.test.js"
+        "test/testing.debug.test.js"
       ]
     },
     {
       "id": "coverage",
       "name": "Cobertura",
       "tests": [
-        "test/clrs.testing.native-run.test.js",
+        "test/testing.coverage.test.js",
         "test/complexity.coverage.test.js",
         "test/asymptotic.oracle.test.js",
         "test/complexity.precision.test.js",

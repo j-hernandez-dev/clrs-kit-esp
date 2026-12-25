@@ -485,8 +485,7 @@ function coverageStatus(coverage, points) {
     );
 
     if (!anyHit) {
-        return coverage.complete &&
-            !coverage.truncated
+        return coverage.complete
             ? "uncovered"
             : "unknown";
     }

@@ -4,26 +4,15 @@ export const CLRS_CLI_PROGRAM_SOURCE = [
     ""
 ].join("\n");
 
-export const CLRS_CLI_TEST_SUITE_SOURCE =
-    `${JSON.stringify(
-        {
-            version: 1,
-            id: "suite:programa-cli",
-            name: "Pruebas del programa CLI",
-            program: "programa.clrs",
-            cases: [{
-                id: "case:hola-mundo",
-                name: "Escribe el saludo inicial",
-                input: [],
-                expectedOutput: [
-                    "¡Hola mundo!"
-                ],
-                comparison: "exact"
-            }]
-        },
-        null,
-        2
-    )}\n`;
+export const CLRS_CLI_TEST_SOURCE = [
+    "incluir \"clrs.lib.tst\"",
+    "incluir \"./programa.clrs\"",
+    "",
+    "ProbarSaludo()",
+    "    Principal()",
+    "    AfirmarIgual([\"¡Hola mundo!\"], ObtenerSalida())",
+    ""
+].join("\n");
 
 export const CLRS_GUI_PROGRAM_SOURCE = [
     "incluir \"clrs.lib.gui\"",
@@ -55,47 +44,63 @@ export const CLRS_GUI_PROGRAM_SOURCE = [
     ""
 ].join("\n");
 
-export const CLRS_GUI_TEST_SUITE_SOURCE =
-    `${JSON.stringify(
-        {
-            version: 1,
-            id: "suite:programa-gui",
-            name: "Pruebas del programa GUI",
-            program: "programa.clrs",
-            cases: [{
-                id: "case:inicio-gui",
-                name: "Inicia sin salida de consola",
-                input: [],
-                expectedOutput: [],
-                comparison: "exact",
-                timeoutMs: 30000
-            }]
-        },
-        null,
-        2
-    )}\n`;
+export const CLRS_GUI_TEST_SOURCE = [
+    "incluir \"clrs.lib.tst\"",
+    "incluir \"clrs.lib.gui\"",
+    "incluir \"./programa.clrs\"",
+    "",
+    "ProbarSaludar()",
+    "    Principal()",
+    "    Saludar()",
+    "    AfirmarIgual(\"¡Hola mundo desde GUI!\", Obtener(saludoEtiqueta, \"texto\"))",
+    "    AfirmarIgual([\"¡Hola mundo desde CLI!\"], ObtenerSalida())",
+    ""
+].join("\n");
+
+/** Las pruebas de un programa que está en la misma carpeta. Pasan tal como están. */
+export function createTestSource(programName) {
+    return [
+        "incluir \"clrs.lib.tst\"",
+        `incluir "./${programName}"`,
+        "",
+        "/* Cambia este ejemplo: primero lo que esperas y después la llamada a tu función. */",
+        "ProbarEjemplo()",
+        "    AfirmarIgual(4, 2 + 2)",
+        ""
+    ].join("\n");
+}
+
+/** Sin ningún programa que incluir, la función que se prueba está en el mismo archivo. */
+export const CLRS_STANDALONE_TEST_SOURCE = [
+    "incluir \"clrs.lib.tst\"",
+    "",
+    "/* Guarda este archivo con un nombre que termine en .prueba.clrs para ejecutar sus pruebas. */",
+    "Doble(n)",
+    "    retornar n * 2",
+    "",
+    "ProbarDoble()",
+    "    AfirmarIgual(6, Doble(3))",
+    ""
+].join("\n");
 
 export const CLRS_CLI_PROJECT = project(
     "Proyecto CLRS de CLI",
     CLRS_CLI_PROGRAM_SOURCE,
-    CLRS_CLI_TEST_SUITE_SOURCE
+    CLRS_CLI_TEST_SOURCE
 );
 
 export const CLRS_GUI_PROJECT = project(
     "Proyecto CLRS de GUI",
     CLRS_GUI_PROGRAM_SOURCE,
-    CLRS_GUI_TEST_SUITE_SOURCE
+    CLRS_GUI_TEST_SOURCE
 );
 
-function project(name, programSource, testSuiteSource) {
+function project(name, programSource, testSource) {
     return Object.freeze({
         name,
         files: Object.freeze([
             file("programa.clrs", programSource),
-            file(
-                "programa.clrs-tests.json",
-                testSuiteSource
-            )
+            file("programa.prueba.clrs", testSource)
         ])
     });
 }

@@ -40,21 +40,20 @@ exports.run = async function () {
     }), undefined, "La configuración desde launch.json/F5 se rechaza.");
 
     await application.testing.ready;
-    const testProfile = application.testing.runProfile;
-    const coverageProfile = application.testing.runController.coverageProfile;
-    const debugProfile = application.testing.debugProfile;
-    assert.ok(testProfile && coverageProfile && debugProfile, "Se descubren pruebas declarativas.");
+    const { runController, tree } = application.testing;
+    const profiles = [runController.profile, runController.coverageProfile, runController.debugProfile];
+    assert.ok(profiles.every(Boolean), "Las pruebas se listan sin confianza.");
+    assert.equal(tree.controller.items.size, 1);
     const token = new vscode.CancellationTokenSource();
-    const executor = application.testing.executor;
-    const execute = executor.execute;
+    const { runTestsUseCase } = runController;
     let invocations = 0;
-    executor.execute = () => { invocations += 1; throw new Error("Ejecutor alcanzado sin confianza"); };
+    runController.runTestsUseCase = { execute() { invocations += 1; throw new Error("Ejecutor alcanzado sin confianza"); } };
     try {
-        for (const profile of [testProfile, coverageProfile, debugProfile]) {
+        for (const profile of profiles) {
             await profile.runHandler(new vscode.TestRunRequest(), token.token);
         }
     } finally {
-        executor.execute = execute;
+        runController.runTestsUseCase = runTestsUseCase;
         token.dispose();
     }
     assert.equal(invocations, 0, "Los perfiles restringidos no alcanzan al ejecutor de pruebas.");
@@ -87,7 +86,7 @@ exports.run = async function () {
     assert.equal(vscode.window.terminals.length, terminals);
     assert.equal(vscode.debug.activeDebugSession, undefined);
     const files = await vscode.workspace.fs.readDirectory(workspace.uri);
-    assert.deepEqual(files.map(([name]) => name).sort(), ["programa.clrs", "programa.clrs-tests.json"]);
+    assert.deepEqual(files.map(([name]) => name).sort(), ["programa.clrs", "programa.prueba.clrs"]);
     await writeFile(process.env.CLRS_TRUST_TEST_MARKER, JSON.stringify({ trusted: false, completed: true }));
 };
 

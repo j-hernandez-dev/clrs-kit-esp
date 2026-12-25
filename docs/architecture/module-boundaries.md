@@ -15,7 +15,7 @@ el código del repositorio; no son una API pública del paquete npm o del VSIX.
 | Biblioteca estándar | `standard-library.js`: catálogo declarativo de CLI y GUI. | Las implementaciones pertenecen a ejecución; no se reexportan a través del catálogo. |
 | Complejidad | El navegador recibe el informe por el bridge y lo presenta. | `analysis.js`: análisis de costo y construcción del informe. |
 | Ejecución | `visualization.js`: normalización del evento de ejecución para la vista. | `execution.js`: compilación, exportación, traza, runtime GUI y medición. |
-| Testing | El navegador recibe la cobertura como datos. | `testing.js`: descubrimiento, ejecución, modelos de resultados y cobertura. |
+| Testing | El navegador recibe la cobertura como datos. | `testing.js`: lectura de las pruebas de un archivo, avisos, etiquetas, ejecución y cobertura. |
 | Diagramas | `visualization.js`: proyecciones puras del modelo y la traza, ubicaciones y esquemas de edición. | `visualization.js`: captura documental y planificación de ediciones. |
 | Host ↔ Webviews | `webview.js`: contrato v1 de vistas documentales y política de contenido SVG compartida. | El adaptador por panel y el validador XML de archivos viven en la extensión. |
 | Requisitos | `requirements.js`: textos de la especificación. | `requirements.js`: proyectos, avisos, tokens, ayuda y Markdown. |

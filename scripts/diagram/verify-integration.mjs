@@ -2,15 +2,12 @@
 // incluidos en el panel compilado. Lo que marca cada figura debe
 // corresponder al código, y sólo un cambio visible debe volver a dibujar.
 import assert from "node:assert/strict";
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { parseArgs } from "node:util";
-import { DocumentAnalysisService } from "../../src/language/analysis/DocumentAnalysisService.js";
-import { LanguageDiagnosticsService } from "../../src/language/diagnostics/LanguageDiagnosticsService.js";
-import { NodeSourceResolver } from "../../src/infrastructure/sources/NodeSourceResolver.js";
-import { JavaScriptGenerator } from "../../src/compiler/JavaScriptGenerator.js";
-import { CLRSNodeTestProcessRunner, CLRSTestExecutor, createCLRSTestSuite } from "../../src/testing/index.js";
+import { RunTestsUseCase } from "../../src/application/usecases/RunTestsUseCase.js";
+import { CompilationService } from "../../src/compiler/services/CompilationService.js";
+import { MemorySourceResolver } from "../../src/language/linking/SourceResolver.js";
+import { collectTestCoverage, TestExecutor, TestSessionProcess } from "../../src/testing/index.js";
+import { getCoveragePercentage } from "../../frontend/src/coverage/DiagramCoverageState.js";
 import { reportPanels, runPanels } from "./panel-session.mjs";
 
 const { positionals: [browser], values } = parseArgs({ allowPositionals: true, options: {
@@ -48,32 +45,19 @@ const line = number => ({ startLine: number, startColumn: LINES[number - 1].sear
 const replaceLine = (number, ...text) => LINES.toSpliced(number - 1, 1, ...text).join("\n");
 const insertBefore = (number, ...text) => LINES.toSpliced(number - 1, 0, ...text).join("\n");
 
-/** Cobertura de una prueba real del programa. */
+/** La cobertura del programa al ejecutar una prueba real. */
 async function measureCoverage() {
-    const temp = await realpath(os.tmpdir());
-    const folder = await mkdtemp(path.join(temp, "clrs-coverage-"));
-    try {
-        const programPath = path.join(folder, "main.clrs");
-        await writeFile(programPath, SOURCE.replace("./lib/util.clrs", "./util.clrs"));
-        await writeFile(path.join(folder, "util.clrs"), FILES["C:/p/lib/util.clrs"]);
-        await writeFile(path.join(folder, "base.clrs"), FILES["C:/p/lib/base.clrs"]);
-        const sourceCode = SOURCE.replace("./lib/util.clrs", "./util.clrs");
-        const { results: [result], coverage } = await new CLRSTestExecutor({
-            documentAnalysisService: new DocumentAnalysisService({
-                languageDiagnosticsService: new LanguageDiagnosticsService({ sourceResolver: new NodeSourceResolver() }), analyzeCost: () => null
-            }),
-            javaScriptGenerator: new JavaScriptGenerator(), processRunner: new CLRSNodeTestProcessRunner()
-        }).execute({
-            suite: createCLRSTestSuite({ id: "suite:panel", name: "Panel", programPath, cases: [{
-                id: "case:panel", name: "Total", input: { stdin: "" }, expectation: { stdout: "9\n" }, timeoutMs: 30_000
-            }] }),
-            sourceCode, sourceVersion: 1, seed: 1
-        });
-        assert.equal(result.status, "passed", JSON.stringify(result).slice(0, 400));
-        return coverage;
-    } finally {
-        if (path.dirname(folder) === temp) { await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 }); }
-    }
+    const compilationService = new CompilationService({ sourceResolver: new MemorySourceResolver({ ...FILES, [MAIN]: SOURCE }) });
+    const { value: { results, coveragePoints } } = await new RunTestsUseCase({
+        compilationService,
+        testExecutor: new TestExecutor({ generator: compilationService.generator, sessionProcess: new TestSessionProcess() })
+    }).execute({
+        sourceCode: "incluir \"clrs.lib.tst\"\nincluir \"./main.clrs\"\nProbarTotal()\n    Principal()\n    AfirmarIgual([\"9\"], ObtenerSalida())\n",
+        sourcePath: "C:/p/main.prueba.clrs", workingDirectory: null, measuresCoverage: true
+    });
+
+    assert.equal(results[0].status, "passed", results[0].message);
+    return collectTestCoverage(coveragePoints, results.map(({ coverage }) => coverage)).get(MAIN);
 }
 const COVERAGE = await measureCoverage();
 const COVERED = {
@@ -309,8 +293,7 @@ async function exercise(panel, shard) {
         assert.deepEqual({ ...seen }, { ...COVERED, ...loops });
         assert.ok(Object.keys(loops).length <= 2 && Object.values(loops).every(status => status === "covered"), JSON.stringify(loops));
         const legend = await state("panel.texts('.diagram-coverage-legend > *')");
-        const { totalPoints, coveredPoints } = COVERAGE.summary;
-        assert.deepEqual(legend, [`Cobertura ${Math.round(coveredPoints * 100 / totalPoints)}%`, "✓ Cubierto", "◐ Parcial", "○ No ejecutado"]
+        assert.deepEqual(legend, [`Cobertura ${getCoveragePercentage(COVERAGE)}%`, "✓ Cubierto", "◐ Parcial", "○ No ejecutado"]
             .map(text => text.replace(/^([✓◐○]) /u, "$1")));
         await choose("Flujo visible", "function_Medir");
         await quiet();

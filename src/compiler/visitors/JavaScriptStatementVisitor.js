@@ -9,9 +9,7 @@ import {
 import {
     RuntimeLocationInstrumentation
 } from "../runtime/RuntimeLocationInstrumentation.js";
-import {
-    RuntimeCoverageInstrumentation
-} from "../runtime/RuntimeCoverageInstrumentation.js";
+import { TestCoverageInstrumentation } from "../runtime/TestCoverageInstrumentation.js";
 import {
     RuntimeStateInstrumentation
 } from "../runtime/RuntimeStateInstrumentation.js";
@@ -52,15 +50,13 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         this.runtimeLocations =
             options.runtimeLocations ??
             new RuntimeLocationInstrumentation({ programKey });
-        this.runtimeCoverage =
-            options.runtimeCoverage ??
-            new RuntimeCoverageInstrumentation({ programKey });
+        // Sin nada que medir, no emite nada.
+        this.testCoverage = new TestCoverageInstrumentation({ programKey });
         this.runtimeState =
             options.runtimeState ??
             new RuntimeStateInstrumentation({ programKey });
         this.instrumentation = {
             locations: options.runtimeLocations,
-            coverage: options.runtimeCoverage,
             state: options.runtimeState
         };
         this.identifierResolver =
@@ -101,9 +97,22 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         );
     }
 
+    /**
+     * Mide la cobertura de unas pruebas; ver `TestCoverageInstrumentation`.
+     *
+     * @returns {() => void} restaura la anterior
+     */
+    setCoverage(coverage) {
+        const previous = this.testCoverage;
+
+        this.testCoverage = coverage;
+
+        return () => { this.testCoverage = previous; };
+    }
+
     /** Tabla de archivos de un programa enlazado para la instrumentación. */
     setSources(sources) {
-        const restore = [this.runtimeLocations, this.runtimeCoverage, this.runtimeState]
+        const restore = [this.runtimeLocations, this.runtimeState]
             .map(instrumentation => instrumentation.setSources?.(sources ?? null));
 
         return () => restore.forEach(callback => callback?.());
@@ -116,12 +125,10 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         const previous = {
             generationContext: this.generationContext,
             runtimeLocations: this.runtimeLocations,
-            runtimeCoverage: this.runtimeCoverage,
             runtimeState: this.runtimeState
         };
         this.generationContext = generationContext;
         this.runtimeLocations = this.instrumentation.locations ?? new RuntimeLocationInstrumentation({ programKey });
-        this.runtimeCoverage = this.instrumentation.coverage ?? new RuntimeCoverageInstrumentation({ programKey });
         this.runtimeState = this.instrumentation.state ?? new RuntimeStateInstrumentation({
             programKey,
             identifierResolver: this.identifierResolver
@@ -244,7 +251,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         instruction += ") {\n";
         instruction +=
             this.indentInstruction(
-                this.runtimeCoverage
+                this.testCoverage
                     .markFunction(statement)
             );
         instruction +=
@@ -357,7 +364,7 @@ if (${expression}.trim() !== "" && !Number.isNaN(Number(${expression}))) {
 
         const trackedCondition =
             this.runtimeLocations.wrap(
-                this.runtimeCoverage
+                this.testCoverage
                     .wrapBranch(
                         condition,
                         statement.condition
@@ -382,7 +389,7 @@ if (${expression}.trim() !== "" && !Number.isNaN(Number(${expression}))) {
                     );
                 const trackedBranchCondition =
                     this.runtimeLocations.wrap(
-                        this.runtimeCoverage
+                        this.testCoverage
                             .wrapBranch(
                                 branchCondition,
                                 branch.condition
@@ -455,7 +462,7 @@ if (${expression}.trim() !== "" && !Number.isNaN(Number(${expression}))) {
 
         const trackedCondition =
             this.runtimeLocations.wrap(
-                this.runtimeCoverage
+                this.testCoverage
                     .wrapLoop(
                         condition,
                         statement.condition
@@ -501,7 +508,7 @@ if (${expression}.trim() !== "" && !Number.isNaN(Number(${expression}))) {
         }[String(this.ownsLoopVariable(statement))];
         const loopCondition =
             this.runtimeLocations.wrap(
-                this.runtimeCoverage
+                this.testCoverage
                     .wrapLoop(
                         `${variable} ${conditionOperator} ${end}`,
                         statement.condition
@@ -604,7 +611,7 @@ if (${expression}.trim() !== "" && !Number.isNaN(Number(${expression}))) {
     markStatement(location) {
         return (
             this.runtimeLocations.mark(location) +
-            this.runtimeCoverage
+            this.testCoverage
                 .markStatement(location)
         );
     }

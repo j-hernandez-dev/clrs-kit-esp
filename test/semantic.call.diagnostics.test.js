@@ -140,10 +140,10 @@ function analyzeSource(sourceCode) {
                         .analyzeCostAST(ast)
         });
 
-    return service.analyze({
-        key:
+    return service.analyzeDocument({
+        uri:
             "file:///diagnosticos-grafo.clrs",
         version: 1,
-        sourceCode
+        getText: () => sourceCode
     });
 }

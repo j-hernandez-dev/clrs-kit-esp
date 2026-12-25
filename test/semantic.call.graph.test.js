@@ -267,9 +267,9 @@ function analyzeSource(sourceCode = SOURCE) {
                         .analyzeCostAST(ast)
         });
 
-    return service.analyze({
-        key: "file:///grafo.clrs",
+    return service.analyzeDocument({
+        uri: "file:///grafo.clrs",
         version: 1,
-        sourceCode
+        getText: () => sourceCode
     });
 }

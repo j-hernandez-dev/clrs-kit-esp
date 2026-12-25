@@ -13,7 +13,7 @@ sus identificadores y su orden visual.
 | [Lenguaje y editor](../../extension/composition/createLanguageCapability.js) | Análisis documental, documento activo, diagnósticos, proveedores y estado de presentación del costo. | Servicios base de compilación y análisis de costo. |
 | [Requisitos](../../extension/composition/createRequirementsCapability.js) | [Proyectos de requisitos](../language/requirements.md), sus avisos y la ayuda para escribirlos. | Resolutor de archivos fuente. |
 | [Ejecución](../../extension/composition/createExecutionCapability.js) | Servicios de compilación, comandos de código, terminales y trazas, configuración y adaptadores DAP. Registra el CodeLens de costo y los eventos que actualizan sus decoraciones. | Documento activo y presentación del costo del editor. |
-| [Testing](../../extension/composition/createTestingCapability.js) | Descubrimiento, observadores, controlador y perfiles, ejecutor y cobertura. La preparación GUI y el proceso de pruebas pasan por la política del Host. | Generador JavaScript, análisis documental y traza de depuración. |
+| [Testing](../../extension/composition/createTestingCapability.js) | El árbol de los archivos `.prueba.clrs`, los perfiles Ejecutar, Depurar y Cobertura, y la última cobertura de cada archivo. La preparación GUI y el proceso de pruebas pasan por la política del Host. | Servicio de compilación y depurador de pruebas. |
 | [Visualización](../../extension/composition/createVisualizationCapability.js) | Comandos y sesiones del diagrama y del informe de complejidad. | Análisis y documento, cobertura de Testing y puertos de ejecución y traza. |
 | [Inicio y Copilot](../../extension/composition/createOnboardingCapability.js) | Registros del inicio guiado y contextual, plantillas, proyectos e instalación de instrucciones de Copilot CLI. | Configuración y política de confianza del Host. |
 
@@ -39,8 +39,8 @@ composición de una prueba unitaria.
    `context.subscriptions`. La UI del editor y sus comandos quedan disponibles;
    abrir un panel es lo que dispara la carga de su HTML. React mantiene las
    entradas del diagrama y del informe como cargas diferidas.
-3. La Testing API crea su controlador al encontrar pruebas declarativas o
-   casos de una fuente externa registrada. Nada de esto inicia un programa CLRS
+3. La Testing API crea su controlador al encontrar la primera prueba.
+   Nada de esto inicia un programa CLRS
    por el hecho de activar.
 4. La desactivación libera los ámbitos en orden inverso. Primero se retiran
    los registros y recursos que consumen otros módulos. Después se retiran

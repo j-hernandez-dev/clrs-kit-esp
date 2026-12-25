@@ -1,0 +1,6 @@
+incluir "clrs.lib.tst"
+incluir "./programa.clrs"
+
+ProbarPrograma()
+    Principal()
+    AfirmarIgual(["1"], ObtenerSalida())

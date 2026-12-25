@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import {
     existsSync,
+    mkdirSync,
     mkdtempSync,
     readFileSync,
     rmSync,
@@ -1416,3 +1418,34 @@ function silentLogger() {
         error() {}
     };
 }
+
+test("una pausa se anuncia aunque el archivo de la traza esté ocupado al principio", { timeout: 60000 }, async t => {
+    const directory = mkdtempSync(path.join(os.tmpdir(), "clrs-pausa-"));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+
+    const program = path.join(directory, "programa.mjs");
+    const control = path.join(directory, "control.json");
+    // La carpeta no existe todavía: escribir en ella falla, como con el archivo bloqueado.
+    const traces = path.join(directory, "traza");
+    const trace = path.join(traces, "trace.jsonl");
+    const write = (sequence, command) => writeFileSync(control, JSON.stringify({ sequence, command, breakpoints: [], stopOnEntry: true }));
+    const service = new CompilationService();
+    const { ast } = service.prepareSource("x = 1\nescribir x\n", "/p/a.clrs");
+
+    writeFileSync(program, service.createArtifact(ast, "/p/a.clrs").generatedCode);
+    write(1, "configure");
+
+    const child = spawn(process.execPath, [program], {
+        env: { ...process.env, CLRS_TRACE_FILE: trace, CLRS_CONTROL_FILE: control }, stdio: "ignore", windowsHide: true
+    });
+    const closed = new Promise(resolve => child.once("close", resolve));
+    t.after(() => child.kill());
+
+    await new Promise(resolve => setTimeout(resolve, 600));
+    mkdirSync(traces);
+    while (!existsSync(trace) || !readFileSync(trace, "utf8").includes("\"stopped\"")) {
+        await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    write(2, "continue");
+    assert.equal(await closed, 0);
+});

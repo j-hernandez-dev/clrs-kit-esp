@@ -32,6 +32,7 @@ export function createTestingRuntime({
     const output = [];
     let prepared = isTestProgram ? { next: 0, lines: [] } : null;
     let written = 0;
+    let echo = null;
 
     function createError(message, location, clrsTest = null) {
         const error = new Error(message);
@@ -246,10 +247,14 @@ export function createTestingRuntime({
         setInput,
         getOutput: () => [...output],
         readInput,
-        /** Lo que escribió el código de fuera de las funciones no es de la prueba. */
-        startTest() {
+        /**
+         * Lo que escribió el código de fuera de las funciones no es de la prueba.
+         * `onOutput` recibe lo que escriba a partir de aquí.
+         */
+        startTest(onOutput = null) {
             output.length = 0;
             written = 0;
+            echo = onOutput;
         },
         /** Guarda lo que muestra un `escribir`, por líneas. */
         recordOutput(text) {
@@ -259,6 +264,7 @@ export function createTestingRuntime({
                     null, { status: "errored" });
             }
             for (const line of text.split(/\r?\n/u)) { output.push(line); }
+            echo?.(text);
         }
     };
 }

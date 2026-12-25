@@ -1,11 +1,8 @@
 import { spawn } from "node:child_process";
-import { createDebugTestProcessEnvironment, createProgramEnvironment } from "../../infrastructure/process/ProcessEnvironment.js";
+import { createProgramEnvironment } from "../../infrastructure/process/ProcessEnvironment.js";
 import { captureProcessStream, spawnProcess, terminateProcess } from "../../infrastructure/process/NodeProcessLifecycle.js";
-import {
-    appendFileSync,
-    readFileSync
-} from "node:fs";
-import { decodeExecutionTraceLine, encodeExecutionTraceLine } from "../../runtime/ExecutionTraceProtocol.js";
+import { readFileSync } from "node:fs";
+import { decodeExecutionTraceLine } from "../../runtime/ExecutionTraceProtocol.js";
 
 import {
     RuntimeExecutionError
@@ -47,9 +44,6 @@ export class NodeProgramRunner {
         this.readFileSync =
             options.readFileSync ??
             readFileSync;
-        this.appendFileSync =
-            options.appendFileSync ??
-            appendFileSync;
         this.standardOutput =
             options.standardOutput ??
             process.stdout;
@@ -105,8 +99,6 @@ export class NodeProgramRunner {
 
         return new Promise((resolve, reject) => {
             let childProcess;
-            const captureTestResult =
-                this.shouldCaptureTestResult(environment);
 
             try {
                 childProcess = spawnProcess(
@@ -114,11 +106,9 @@ export class NodeProgramRunner {
                     request.command ?? this.command,
                     [programPath],
                     {
-                        env: captureTestResult ? createDebugTestProcessEnvironment(environment, request.gui) : environment,
+                        env: environment,
                         ...(request.gui ? { windowsHide: true } : {}),
-                        stdio: captureTestResult
-                            ? ["inherit", "pipe", "pipe"]
-                            : this.stdio
+                        stdio: this.stdio
                     }
                 );
             } catch (error) {
@@ -133,10 +123,9 @@ export class NodeProgramRunner {
                 return;
             }
 
-            const stdout = captureProcessStream(childProcess.stdout, {
-                maximum: 65_536,
-                onChunk: output => this.standardOutput.write?.(output)
-            });
+            // Normalmente el programa escribe directo en la terminal. Con otra `stdio`, pasa por aquí.
+            childProcess.stdout?.setEncoding?.("utf8");
+            childProcess.stdout?.on?.("data", output => this.standardOutput.write?.(output));
             const stderr = captureProcessStream(childProcess.stderr, { maximum: 65_536 });
 
             let settled = false;
@@ -226,8 +215,6 @@ export class NodeProgramRunner {
                             cleanupPath,
                             exitCode,
                             signal,
-                            standardOutput: stdout.text,
-                            outputTruncated: stdout.truncated || stderr.truncated,
                             standardError: stderr.text,
                             elapsedTime,
                             cancellationRequested,
@@ -324,17 +311,6 @@ export class NodeProgramRunner {
             extractRuntimeLocation(
                 standardError
             );
-
-        this.writeTestResult(environment, {
-            status: traceStatus ??
-                status.toLocaleLowerCase("en-US"),
-            stdout: result.standardOutput,
-            stderr: standardError,
-            exitCode,
-            signal,
-            outputTruncated:
-                result.outputTruncated === true
-        });
 
         try {
             await this.cleanup(cleanupPath);
@@ -584,30 +560,6 @@ export class NodeProgramRunner {
         return null;
     }
 
-    shouldCaptureTestResult(environment = this.environment) {
-        return environment.CLRS_TEST_DEBUG === "1" &&
-            typeof environment.CLRS_TRACE_FILE === "string";
-    }
-
-    writeTestResult(environment, result) {
-        if (!this.shouldCaptureTestResult(environment)) {
-            return false;
-        }
-
-        try {
-            this.appendFileSync(
-                environment.CLRS_TRACE_FILE,
-                encodeExecutionTraceLine({
-                    type: "test-result",
-                    ...result
-                }),
-                "utf8"
-            );
-            return true;
-        } catch {
-            return false;
-        }
-    }
 }
 
 function extractRuntimeLocation(output) {

@@ -44,7 +44,7 @@ export class TestResultsPresenter {
         this.#activity.unref?.();
     }
 
-    /** @param {import("../../testing/program/TestExecutor.js").TestResult} result */
+    /** @param {import("../../testing/TestExecutor.js").TestResult} result */
     result(result) {
         this.#clearActivity();
 

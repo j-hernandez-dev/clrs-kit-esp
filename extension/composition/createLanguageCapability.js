@@ -84,7 +84,6 @@ export function createLanguageCapability(host, { compilationService, analyzeCost
         documentAnalysisService,
         "documentAnalysisService",
         [
-            "analyze",
             "analyzeDocument",
             "invalidateDocument",
             "dispose"

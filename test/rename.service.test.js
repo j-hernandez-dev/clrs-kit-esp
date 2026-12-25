@@ -258,10 +258,10 @@ function analyze(sourceCode) {
         analyzeCost() {
             return null;
         }
-    }).analyze({
-        key: "file:///rename.clrs",
+    }).analyzeDocument({
+        uri: "file:///rename.clrs",
         version: 1,
-        sourceCode
+        getText: () => sourceCode
     });
 }
 

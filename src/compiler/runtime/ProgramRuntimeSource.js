@@ -2,7 +2,7 @@ import { normalizeGenerationContext } from "../GenerationContext.js";
 import { buildRuntimeArrays } from "./source/RuntimeArraySource.js";
 import { buildRuntimeControl, buildRuntimeDebugger } from "./source/RuntimeDebugSource.js";
 import {
-    buildRuntimeDependencies, buildRuntimeEnd, buildTestProgramEnd, buildTestProgramStart
+    buildRuntimeDependencies, buildRuntimeEnd, buildTestProgramEnd, buildTestProgramStart, buildTestProgramState
 } from "./source/RuntimeFramingSource.js";
 import { buildRuntimeInput, buildRuntimeSeed } from "./source/RuntimeInputSource.js";
 import { buildRuntimeLoops } from "./source/RuntimeLoopSource.js";
@@ -19,7 +19,8 @@ import { buildTestingFunctions } from "./source/TestingFunctionsSource.js";
  *   sources?: { names: ReadonlyArray<string> }|null,
  *   standardFunctions?: Iterable<string>|null,
  *   testingFunctions?: Iterable<string>,
- *   isTestProgram?: boolean
+ *   isTestProgram?: boolean,
+ *   coveragePointCount?: number
  * }} [options]
  * `sources`: tabla de archivos de un programa enlazado.
  * `standardFunctions`: funciones de la biblioteca estándar que usa el
@@ -28,8 +29,9 @@ import { buildTestingFunctions } from "./source/TestingFunctionsSource.js";
  * `isTestProgram`: en lugar de un programa que se ejecuta y termina, un módulo
  * que exporta `loadTestProgram`. Cada llamada carga el programa de nuevo, con
  * sus variables recién creadas, y le entrega sus funciones a quien la hizo.
+ * `coveragePointCount`: cuántos contadores de cobertura necesita ese módulo.
  */
-export function buildProgramRuntime(context, { sources = null, standardFunctions = null, testingFunctions = [], isTestProgram = false } = {}) {
+export function buildProgramRuntime(context, { sources = null, standardFunctions = null, testingFunctions = [], isTestProgram = false, coveragePointCount = 0 } = {}) {
     const { programKey } = normalizeGenerationContext(context);
     const sourceNames = sources?.names ?? null;
     const multiFile = Array.isArray(sourceNames) && sourceNames.length > 1;
@@ -40,6 +42,7 @@ export function buildProgramRuntime(context, { sources = null, standardFunctions
         dependencies: buildRuntimeDependencies(standardLibrary.imports) + testing.dependencies,
         library: (isTestProgram ? buildTestProgramStart() : "") +
             declareRuntimeState(programKey) +
+            (isTestProgram ? buildTestProgramState(programKey, coveragePointCount) : "") +
             buildRuntimeSeed(programKey) +
             buildTraceSource(programKey) +
             buildRuntimeControl(programKey) +

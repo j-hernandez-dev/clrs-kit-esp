@@ -35,29 +35,17 @@ export function terminateProcess(child, {
     stopChild();
 }
 
-/** Captura acotada. En modo interactivo el flujo de terminal no se trunca. */
-export function appendProcessOutput(current, chunk, maximum, onLimit = () => {}, tail = false) {
+/** Agrega un fragmento sin pasar del máximo. Conserva el principio o, con `tail`, el final. */
+export function appendProcessOutput(current, chunk, maximum, { tail = false } = {}) {
     const output = current + String(chunk);
     if (output.length <= maximum) { return output; }
-    onLimit();
     return tail ? output.slice(-maximum) : output.slice(0, maximum);
 }
 
-/** La evidencia tiene un tope; el consumidor interactivo puede mostrar todos los fragmentos. */
-export function captureProcessStream(stream, { maximum, onLimit, onChunk }) {
+/** Lo que escribe un proceso, hasta un máximo. */
+export function captureProcessStream(stream, { maximum }) {
     let text = "";
-    let truncated = false;
     stream?.setEncoding?.("utf8");
-    stream?.on?.("data", chunk => {
-        const value = String(chunk);
-        text = appendProcessOutput(text, value, maximum, () => {
-            truncated = true;
-            onLimit?.();
-        });
-        onChunk?.(value);
-    });
-    return Object.freeze({
-        get text() { return text; },
-        get truncated() { return truncated; }
-    });
+    stream?.on?.("data", chunk => { text = appendProcessOutput(text, chunk, maximum); });
+    return Object.freeze({ get text() { return text; } });
 }

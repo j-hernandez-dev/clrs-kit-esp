@@ -5,7 +5,6 @@ import fs from "node:fs";
 import {
     CLRS_EXTENSION_ID,
     CLRS_FIRST_PROGRAM_SOURCE,
-    CLRS_FIRST_TEST_SUITE_SOURCE,
     CLRS_GETTING_STARTED_COMMANDS,
     CLRS_WALKTHROUGH_ID,
     registerGettingStartedCommands
@@ -17,7 +16,7 @@ import {
     createViewState
 } from "../extension/providers/ViewState.js";
 
-test("registra el inicio guiado y abre documentos iniciales sin guardarlos", async () => {
+test("registra el inicio guiado y abre el primer programa sin guardarlo", async () => {
     const fixture = createFixture();
     const registration =
         registerGettingStartedCommands({
@@ -62,10 +61,6 @@ test("registra el inicio guiado y abre documentos iniciales sin guardarlos", asy
         CLRS_GETTING_STARTED_COMMANDS
             .CREATE_PROGRAM
     )();
-    const suite = await fixture.handlers.get(
-        CLRS_GETTING_STARTED_COMMANDS
-            .CREATE_TEST_SUITE
-    )();
 
     assert.equal(
         program.languageId,
@@ -75,14 +70,7 @@ test("registra el inicio guiado y abre documentos iniciales sin guardarlos", asy
         program.getText(),
         CLRS_FIRST_PROGRAM_SOURCE
     );
-    assert.equal(suite.languageId, "json");
-    assert.deepEqual(
-        JSON.parse(suite.getText()),
-        JSON.parse(
-            CLRS_FIRST_TEST_SUITE_SOURCE
-        )
-    );
-    assert.equal(fixture.shown.length, 2);
+    assert.equal(fixture.shown.length, 1);
     assert.ok(
         fixture.shown.every(
             item =>
@@ -222,7 +210,7 @@ test("agrupa las acciones del editor y conserva su orden visual", () => {
             "Crear proyecto CLRS de CLI",
             "Crear proyecto CLRS de GUI",
             "Crear programa CLRS",
-            "Crear suite de pruebas CLRS"
+            "Crear archivo de pruebas CLRS"
         ]
     );
     assert.deepEqual(
