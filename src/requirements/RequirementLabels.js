@@ -81,7 +81,10 @@ export const REQUIREMENT_LABELS = new Map([
     label("dependencias", "Dependencias", ROW, LIST,
         "Identificadores de los requisitos que necesita. Cada uno puede llevar una nota."),
     label("metodo", "Método de verificación", ROW, LINE, "Cómo se comprueba que se cumple.", {
-        values: ["Prueba funcional", "Prueba unitaria", "Prueba de rendimiento", "Inspección", "Análisis", "Demostración"]
+        values: [
+            "Prueba unitaria", "Prueba de integración", "Prueba de componente", "Prueba de regresión", "Prueba de humo",
+            "Prueba funcional", "Prueba de rendimiento", "Inspección", "Análisis", "Demostración"
+        ]
     }),
     label("criterio", "Criterio", ROW, LINE,
         "Criterio de aceptación. Se puede repetir: se numeran `CA-01`, `CA-02`… en el orden de la ficha.", { repeatable: true }),

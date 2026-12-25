@@ -33,7 +33,7 @@
             "\t\t- ${10}",
             "",
             "#titulo ${11:Verificación}",
-            "\t#metodo ${12|Prueba funcional,Prueba unitaria,Prueba de rendimiento,Inspección,Análisis,Demostración|}",
+            "\t#metodo ${12|Prueba unitaria,Prueba de integración,Prueba de componente,Prueba de regresión,Prueba de humo,Prueba funcional,Prueba de rendimiento,Inspección,Análisis,Demostración|}",
             "\t#criterio ${13}",
             "*/"
         ],
