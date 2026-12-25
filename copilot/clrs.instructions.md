@@ -225,15 +225,15 @@ Principal()
     escribir Longitud([4, 8, 15])
 ```
 
-- Sólo existen dos: `clrs.lib.std` (funciones estándar) y `clrs.lib.gui`
-  (interfaz gráfica). No inventes otras, como `clrs.lib.matematicas` o
+- Sólo existen tres: `clrs.lib.std` (funciones estándar), `clrs.lib.gui`
+  (interfaz gráfica) y `clrs.lib.tst` (pruebas). No inventes otras, como `clrs.lib.matematicas` o
   `clrs.lib.estandar`, ni las escribas con `./` o `.clrs`.
 - Todas las funciones de biblioteca la necesitan, también `Longitud`. Sin ella,
   la llamada es un error: corrígelo agregando la línea a la cabecera, sin
   cambiar la llamada.
 - Incluye sólo las que el programa usa. `clrs.lib.gui` convierte el programa
   en gráfico aunque no llame a sus funciones, y no incluye `clrs.lib.std`: un
-  programa que usa ambas escribe las dos líneas.
+  programa que usa varias escribe una línea por cada una.
 - No repitas una biblioteca en la misma cabecera.
 
 ### Archivos
@@ -456,6 +456,23 @@ Principal()
 ```
 
 `VIDEO` no forma parte de la API pública de CLRS.
+
+## Biblioteca de pruebas
+
+Requiere `incluir "clrs.lib.tst"`. Existen exactamente estas 11 funciones:
+
+- Afirmaciones: `AfirmarIgual(esperado, obtenido)`,
+  `AfirmarDistinto(noEsperado, obtenido)`, `AfirmarVerdadero(condicion)`,
+  `AfirmarFalso(condicion)`,
+  `AfirmarAproximado(esperado, obtenido, tolerancia)`,
+  `AfirmarContiene(elemento, coleccion)`, `AfirmarError(funcion, argumentos)`.
+- Control: `FallarPrueba(mensaje)`, `OmitirPrueba(motivo)`.
+- Entrada y salida: `PrepararEntrada(lineas)`, `ObtenerSalida()`.
+
+Lo esperado siempre va primero. `AfirmarIgual` compara el contenido de los
+arreglos; `==` no. Usa `AfirmarAproximado` con decimales. `AfirmarError` recibe
+la función sin paréntesis y sus argumentos en un arreglo, como
+`AfirmarError(Retirar, [100, 500])`, y devuelve el mensaje.
 
 ## Corrección de errores
 

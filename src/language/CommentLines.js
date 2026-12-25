@@ -76,9 +76,10 @@ export class SourceText {
 /**
  * @param {SourceText} text
  * @param {{ startOffset: number, endOffset: number }} comment un comentario de bloque cerrado
+ * @param {(line: CommentLine) => boolean} [isMark] si una línea empieza un apartado; ver `openingIndent`
  * @returns {CommentLine[]}
  */
-export function readCommentLines(text, { startOffset, endOffset }) {
+export function readCommentLines(text, { startOffset, endOffset }, isMark = () => false) {
     const start = startOffset + 2;
     const content = blankDecoration(text.source.slice(start, endOffset - 2));
     const lines = [];
@@ -96,7 +97,7 @@ export function readCommentLines(text, { startOffset, endOffset }) {
     const [first, ...rest] = lines;
 
     if (first.text !== "") {
-        first.indent = openingIndent(first, rest, text.widthBefore(startOffset));
+        first.indent = openingIndent(first, rest, text.widthBefore(startOffset), isMark);
     }
 
     return lines;
@@ -112,13 +113,13 @@ export function commentLine(text, part, start) {
 
 /**
  * Lo que se escribe junto a `/*` está a la altura del comentario. Si es una
- * etiqueta y debajo sigue otra marca, las dos están al mismo nivel, se hayan
+ * marca y debajo sigue otra, las dos están al mismo nivel, se hayan
  * alineado o no: `/* #id RF-001`.
  */
-function openingIndent(first, rest, commentIndent) {
+function openingIndent(first, rest, commentIndent, isMark) {
     const next = rest.find(line => line.text !== "");
 
-    return first.text.startsWith("#") && next?.text.startsWith("#")
+    return next != null && isMark(first) && isMark(next)
         ? next.indent
         : commentIndent;
 }

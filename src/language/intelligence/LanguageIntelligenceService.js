@@ -25,6 +25,7 @@ import { includeAdditionEdit } from "../linking/IncludeHeaderEdits.js";
 import {
     GuiFunctionName as G,
     LIBRARY_MODULE_NAMES,
+    TestingFunctionName as T,
     isLibraryModule,
     libraryModuleOf
 } from "../../standard-library/LibraryNames.js";
@@ -38,6 +39,12 @@ export const LanguageCompletionKind =
         PARAMETER: "parameter",
         KEYWORD: "keyword"
     });
+
+/** Qué argumento de una función de biblioteca es otra función, que se nombra sin paréntesis. */
+const FUNCTION_PARAMETERS = new Map([
+    [G.CONNECT, 2],
+    [T.ASSERT_ERROR, 0]
+]);
 
 const LANGUAGE_WORDS = Object.freeze([
     keyword("si", "Inicia una estructura condicional."),
@@ -165,8 +172,9 @@ export class LanguageIntelligenceService {
         }
 
         const call = findCallContext(sourceCode, position);
-        const callbackPosition = call?.name === G.CONNECT && call.activeParameter === 2 &&
-            !tolerant.functions.some(fn => fn.name === G.CONNECT);
+        const callbackPosition = call != null &&
+            FUNCTION_PARAMETERS.get(call.name) === call.activeParameter &&
+            !tolerant.functions.some(fn => fn.name === call.name);
         return Object.freeze(
             [...completions.values()].filter(item => !callbackPosition ||
                 (item.kind === LanguageCompletionKind.FUNCTION && item.priority < 2)).map(item => callbackPosition
@@ -1257,16 +1265,18 @@ function formatStandardHelp(help) {
             "\n\nCosto directo (modelo GUI): **" + help.cost.formula + "**. " + help.cost.detail +
             " No incluye espera humana, renderizado nativo ni el cuerpo de callbacks.";
     }
-    return (
+    const description =
         help.documentation +
         "\n\nDevuelve: **" +
         formatReturnType(
             help.returnType
         ) +
-        "**. Costo declarado: **" +
-        formatCost(help.cost) +
-        "**."
-    );
+        "**.";
+
+    // Las funciones de prueba no declaran costo: no son parte del algoritmo.
+    return help.cost == null
+        ? description
+        : `${description} Costo declarado: **${formatCost(help.cost)}**.`;
 }
 
 function formatReturnType(returnType) {

@@ -287,7 +287,7 @@ export class SemanticError extends LanguageError {
             extension:
                 "La ruta de «incluir» debe terminar en «.clrs».",
             library:
-                `No existe la biblioteca «${path}». Las disponibles son ${LIBRARY_MODULE_NAMES.map(name => `«${name}»`).join(" y ")}; para incluir un archivo, escribe su ruta desde «./».`
+                `No existe la biblioteca «${path}». Las disponibles son ${listNames(LIBRARY_MODULE_NAMES)}; para incluir un archivo, escribe su ruta desde «./».`
         };
         const error = new SemanticError(
             messages[reason] ??
@@ -461,4 +461,11 @@ export class SemanticError extends LanguageError {
             }
         );
     }
+}
+
+/** «a», «b» y «c». */
+function listNames(names) {
+    const quoted = names.map(name => `«${name}»`);
+
+    return `${quoted.slice(0, -1).join(", ")} y ${quoted.at(-1)}`;
 }

@@ -1,8 +1,9 @@
 import { findCommentRanges } from "../language/SourceComments.js";
-import { commentLine, readCommentLines, SourceText } from "./CommentLines.js";
+import { commentLine, readCommentLines, SourceText } from "../language/CommentLines.js";
 import {
     capitalize,
     DEFAULT_COLUMNS,
+    isRequirementMark,
     parseRequirementId,
     REQUIRED_LABELS,
     REQUIREMENT_LABELS,
@@ -102,7 +103,7 @@ class CommentReader {
             return;
         }
 
-        const blocks = this.#splitBlocks(readCommentLines(this.text, comment));
+        const blocks = this.#splitBlocks(readCommentLines(this.text, comment, isRequirementMark));
         const labels = labelsOf(blocks);
         const has = names => labels.some(({ name }) => names.includes(name));
 
@@ -693,7 +694,7 @@ function contentLines(block) {
  * Separa un valor en párrafos y listas. Las líneas seguidas forman un mismo
  * párrafo; un elemento continúa en las líneas con más sangría que su guion.
  *
- * @returns {{ kind: "paragraph"|"list", items: import("./CommentLines.js").CommentLine[][] }[]}
+ * @returns {{ kind: "paragraph"|"list", items: import("../language/CommentLines.js").CommentLine[][] }[]}
  */
 function readValue(lines) {
     const blocks = [];

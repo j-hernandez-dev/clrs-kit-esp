@@ -2291,7 +2291,7 @@ suite("CLRS Kit Extension Host", () => {
         const { items } = await vscode.commands.executeCommand(
             "vscode.executeCompletionItemProvider", path.uri, new vscode.Position(0, "incluir \"".length));
         assert.deepEqual(items.map(item => item.label).filter(label => String(label).startsWith("clrs.lib.")).sort(),
-            ["clrs.lib.gui", "clrs.lib.std"]);
+            ["clrs.lib.gui", "clrs.lib.std", "clrs.lib.tst"]);
         await close();
 
         const unused = await open("incluir \"clrs.lib.gui\"\nescribir 1");
@@ -2347,6 +2347,29 @@ suite("CLRS Kit Extension Host", () => {
         await type("/**\n *     #version 1.0", "\n *     ");
         await type("/*\n#titulo gestion", "\n    ");
         await close();
+    });
+
+    test("un archivo de pruebas recibe avisos y sugerencias de sus etiquetas", async () => {
+        const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, `etiquetas-${Date.now()}.prueba.clrs`);
+
+        await vscode.workspace.fs.writeFile(uri, Buffer.from(
+            "incluir \"clrs.lib.tst\"\n/* @etiquetas humo,  */\nProbarNada()\n    x = 1\n/* @etiquetas lenta, humo */\nProbarOtra()\n    AfirmarIgual(1, 1)\n"));
+        try {
+            const document = await vscode.workspace.openTextDocument(uri);
+
+            await vscode.window.showTextDocument(document);
+            const [warning] = await waitForDiagnostics(uri, all => all.some(item => item.code === "CLRS_TEST_WITHOUT_ASSERTIONS"));
+            assert.equal(warning.severity, vscode.DiagnosticSeverity.Warning);
+            assert.equal(warning.range.start.line, 2);
+
+            const { items } = await vscode.commands.executeCommand(
+                "vscode.executeCompletionItemProvider", uri, new vscode.Position(1, "/* @etiquetas humo, ".length));
+            assert.deepEqual(items.map(item => item.label).filter(label => ["humo", "lenta"].includes(label)),
+                ["lenta"]);
+        } finally {
+            await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+            await vscode.workspace.fs.delete(uri);
+        }
     });
 
     test("el diagrama agrega y quita una biblioteca en un documento sin guardar", async () => {

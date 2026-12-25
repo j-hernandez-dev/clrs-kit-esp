@@ -5,6 +5,7 @@ import {
 import {
     LanguageDiagnosticSeverity
 } from "./LanguageDiagnosticsService.js";
+import { isCasesFunction, isTestFile, isTestFunction } from "../../standard-library/testing/TestConventions.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import {
     ENTRY_FUNCTION_NAME,
@@ -48,7 +49,8 @@ export class SemanticCallDiagnosticsService {
                 snapshot
             ),
             ...createUnusedDiagnostics(
-                graph
+                graph,
+                isTestFile(snapshot.sourcePath)
             ),
             ...createShadowingDiagnostics(
                 graph,
@@ -116,9 +118,10 @@ function isProgramStatement(statement) {
  * Un archivo sin `Principal` ni llamadas a funciones del usuario en su nivel
  * superior es una biblioteca: sus funciones las usan otros archivos, así que
  * no se marcan como inalcanzables. En un programa enlazado solo se revisan
- * las funciones del archivo analizado.
+ * las funciones del archivo analizado. En un archivo de pruebas, las pruebas
+ * y las funciones que les dan datos se ejecutan sin que nadie las llame.
  */
-function createUnusedDiagnostics(graph) {
+function createUnusedDiagnostics(graph, isTests) {
     const program = graph.getVertex("program");
     const rootSource = program?.location?.sourceId ?? null;
     const inRoot = location =>
@@ -131,7 +134,13 @@ function createUnusedDiagnostics(graph) {
     }
 
     const reachable =
-        collectReachableVertices(graph);
+        collectReachableVertices(
+            graph,
+            isTests
+                ? graph.vertices.filter(({ name }) =>
+                    isTestFunction(name) || isCasesFunction(name))
+                : EMPTY_LIST
+        );
 
     return graph.vertices
         .filter(
@@ -226,10 +235,11 @@ function hasEntryPoint(graph, program, inRoot) {
     );
 }
 
-function collectReachableVertices(graph) {
+function collectReachableVertices(graph, entries) {
     const roots = [
         graph.getVertex("program"),
-        graph.getVertex(ENTRY_FUNCTION_NAME)
+        graph.getVertex(ENTRY_FUNCTION_NAME),
+        ...entries
     ].filter(Boolean);
     const reachable = new Set();
     const pending = [...roots];

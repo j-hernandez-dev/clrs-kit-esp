@@ -456,6 +456,11 @@ export async function createGuiBaseRuntime(binding, options, contract) {
             checkIdle();
             return idlePromise;
         },
+        // Espera a las respuestas de los eventos que ya ocurrieron, aunque haya ventanas abiertas.
+        async settle() {
+            while (pending.size > 0) { await Promise.allSettled([...pending]); }
+            if (failure) { throw failure; }
+        },
         dispose
     });
 }

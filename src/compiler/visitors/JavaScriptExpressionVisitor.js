@@ -1,4 +1,5 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { LibraryModule } from "../../standard-library/LibraryNames.js";
 import { ASTVisitor } from "../../ast/visitors/ASTVisitor.js";
 import { TranspilerError } from "../../errors/TranspilerError.js";
 import {
@@ -97,6 +98,9 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
 
         this.awaitCalls = true;
         this.gui = null;
+        this.locations = null;
+        // Al probar un programa gráfico: ver `assembleGuiJavaScript`.
+        this.settlesGuiCalls = false;
 
         this.identifierResolver =
             normalizeJavaScriptIdentifierResolver(
@@ -189,15 +193,38 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
                 : emitted;
         }).join(", ");
 
-        return (
-            (this.awaitCalls ? "await " : "") +
-            this.identifierResolver.resolve(
-                expression.identifier
-            ) +
-            "(" +
-            args +
-            ")"
+        const target = this.identifierResolver.resolve(
+            expression.identifier
         );
+
+        // Las funciones de `clrs.lib.tst` reciben la ubicación de su llamada.
+        const call = this.locations != null && this.callsLibrary(expression, LibraryModule.TESTING)
+            ? `${target}.call(${[this.locations.literal(expression.location), args].filter(Boolean).join(", ")})`
+            : `${target}(${args})`;
+
+        if (!this.awaitCalls) {
+            return call;
+        }
+
+        return this.settlesGuiCalls && this.callsLibrary(expression, LibraryModule.GUI)
+            ? `await $clrs$gui$settled(${call})`
+            : `await ${call}`;
+    }
+
+    /** ¿Llama a una función de esa biblioteca, y no a una propia con su nombre? */
+    callsLibrary(expression, library) {
+        const symbol = this.identifierResolver.semanticModel?.getSymbol(expression.identifier);
+
+        return symbol?.library === library && symbol.declarations.length === 0;
+    }
+
+    /** @returns {() => void} restaura la instrumentación anterior */
+    setLocations(locations) {
+        const previous = this.locations;
+
+        this.locations = locations;
+
+        return () => { this.locations = previous; };
     }
 
     emitLiteral(literal) {

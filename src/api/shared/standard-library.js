@@ -21,6 +21,7 @@ export {
     getStandardLibraryHelp
 } from "../../standard-library/index.js";
 export { GUI_FUNCTION_DEFINITIONS } from "../../standard-library/gui/GuiFunctionCatalog.js";
+export { isTestFile } from "../../standard-library/testing/TestConventions.js";
 export { LIBRARY_MODULE_HELP, LIBRARY_MODULE_LABEL } from "../../standard-library/StandardLibraryHelpCatalog.js";
 export {
     ENTRY_FUNCTION_NAME,

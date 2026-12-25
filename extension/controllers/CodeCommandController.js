@@ -4,6 +4,7 @@ import {
     applicationSuccess,
     requirePort
 } from "../../src/api/shared/application.js";
+import { isTestFile } from "../../src/api/shared/standard-library.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 
 export class CodeCommandController {
@@ -102,7 +103,9 @@ export class CodeCommandController {
             return this.presentFailure(error);
         }
         this.presenter.info(
-            "Ejecutando código.",
+            isTestFile(document.filePath)
+                ? "Ejecutando pruebas."
+                : "Ejecutando código.",
             3000
         );
 

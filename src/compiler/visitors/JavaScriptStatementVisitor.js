@@ -45,6 +45,8 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
 
         this.expressionVisitor =
             expressionVisitor;
+        // Al probar un archivo, su función principal sólo se ejecuta si se la llama.
+        this.callsEntryFunction = true;
         this.generationContext = normalizeGenerationContext(options.generationContext);
         const { programKey } = this.generationContext;
         this.runtimeLocations =
@@ -272,7 +274,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         instruction += "\t}\n";
         instruction += "}\n";
 
-        if (publicIdentifier === ENTRY_FUNCTION_NAME) {
+        if (publicIdentifier === ENTRY_FUNCTION_NAME && this.callsEntryFunction) {
             instruction +=
                 this.runtimeLocations.mark(
                     statement.location,

@@ -17,6 +17,8 @@ import {
     CLRSTestRunController,
     VSCodeCLRSTestWorkspace
 } from "../testing/index.js";
+import { registerTestTags } from "../commands/TestTags.js";
+import { CLRSTestTagProvider } from "../providers/TestTagProvider.js";
 import {
     guardWorkspacePort,
     WorkspaceCapability
@@ -29,6 +31,11 @@ export function createTestingCapability(host, { compilationService, documentAnal
         new GuiRuntimePreparation({ dependencyManager: new NodeGtkDependencyManager({ extensionRoot: context.extensionPath }) });
     const testRuntimePreparation = guardWorkspacePort(
         capabilities, WorkspaceCapability.PREPARE_GUI, runtimePreparation, ["prepare"]);
+
+    const testTagProvider = new CLRSTestTagProvider({
+        vscodeApi: vscode, languageId: config.languageId, developerLogger
+    });
+    registerTestTags({ vscodeApi: vscode, provider: testTagProvider, lifecycle, languageId: config.languageId });
 
     const clrsTestWorkspace =
         options.clrsTestWorkspace ??

@@ -8,7 +8,7 @@ import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { createGuiCallbackReference, invokeGuiCallback } from "../src/compiler/gui/GuiCallbackBridge.js";
 import { buildProgramRuntime } from "../src/compiler/runtime/ProgramRuntimeSource.js";
-import { standartLibrary } from "../src/compiler/StandartLibrary.js";
+import { TestingFunctionName } from "../src/standard-library/LibraryNames.js";
 import { SYNCHRONOUS_STANDARD_FUNCTIONS } from "../src/standard-library/StandardLibraryInvocation.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
 import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
@@ -210,8 +210,10 @@ test("GUI bridge: no invoca callbacks async para retornos inmediatos ni conviert
 });
 
 test("GUI bridge: capacidades síncronas estándar no incluyen implementaciones que usan await", () => {
+    const { library } = buildProgramRuntime(undefined, { testingFunctions: Object.values(TestingFunctionName) });
+
     for (const name of SYNCHRONOUS_STANDARD_FUNCTIONS) {
-        const match = standartLibrary.match(new RegExp(`(?:async )?function ${name}\\([^]*?(?=\\n(?:async )?function |$)`, "u"));
+        const match = library.match(new RegExp(`(?:async )?function ${name}\\([^]*?(?=\\n(?:(?:async )?function |// )|$)`, "u"));
         assert.ok(match, name);
         assert.doesNotMatch(match[0], /\bawait\b/u, name);
     }

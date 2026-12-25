@@ -10,6 +10,7 @@ import {
     CLRSCorrectionExplanationPlanner,
     CLRSCorrectionPlanner
 } from "../../src/api/host/language.js";
+import { TestDiagnosticsService } from "../../src/api/host/testing.js";
 import { VSCodeClrsDocumentResolver } from "../adapters/VSCodeClrsDocumentResolver.js";
 import { VSCodeSourceResolver } from "../adapters/VSCodeSourceResolver.js";
 import { IncludeDependencyMonitor } from "../adapters/IncludeDependencyMonitor.js";
@@ -50,6 +51,10 @@ export function createLanguageCapability(host, { compilationService, analyzeCost
         options
             .callGraphDiagnosticsService ??
         new SemanticCallDiagnosticsService();
+
+    const testDiagnosticsService =
+        options.testDiagnosticsService ??
+        new TestDiagnosticsService();
 
     requirePort(
         callGraphDiagnosticsService,
@@ -146,8 +151,8 @@ export function createLanguageCapability(host, { compilationService, analyzeCost
             vscodeApi: vscode,
             diagnosticsService,
             documentAnalysisService,
-            derivedDiagnosticsService:
-                callGraphDiagnosticsService,
+            derivedDiagnosticsServices:
+                [callGraphDiagnosticsService, testDiagnosticsService],
             languageId:
                 config.languageId,
             debounceMs:
@@ -521,7 +526,7 @@ export function createLanguageCapability(host, { compilationService, analyzeCost
         viewState,
         costPresentation: { viewState, codeLensProvider, costDecorator },
         services: {
-            diagnosticsService, callGraphDiagnosticsService, documentAnalysisService,
+            diagnosticsService, callGraphDiagnosticsService, testDiagnosticsService, documentAnalysisService,
             languageIntelligenceService, semanticTokenService, renameService, formatter,
             correctionPlanner, correctionExplanationPlanner
         },

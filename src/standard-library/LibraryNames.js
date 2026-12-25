@@ -173,10 +173,30 @@ export const GuiFunctionName = Object.freeze({
     GET_THEME_MODE: "ObtenerModoTema"
 });
 
+export const TestingFunctionName = Object.freeze({
+    // Afirmaciones
+    ASSERT_EQUAL: "AfirmarIgual",
+    ASSERT_NOT_EQUAL: "AfirmarDistinto",
+    ASSERT_TRUE: "AfirmarVerdadero",
+    ASSERT_FALSE: "AfirmarFalso",
+    ASSERT_CLOSE: "AfirmarAproximado",
+    ASSERT_CONTAINS: "AfirmarContiene",
+    ASSERT_ERROR: "AfirmarError",
+
+    // Control de la prueba
+    FAIL_TEST: "FallarPrueba",
+    SKIP_TEST: "OmitirPrueba",
+
+    // Entrada y salida
+    SET_INPUT: "PrepararEntrada",
+    GET_OUTPUT: "ObtenerSalida"
+});
+
 /** Bibliotecas que un programa puede incluir: `incluir "clrs.lib.std"`. */
 export const LibraryModule = Object.freeze({
     STANDARD: "clrs.lib.std",
-    GUI: "clrs.lib.gui"
+    GUI: "clrs.lib.gui",
+    TESTING: "clrs.lib.tst"
 });
 
 export const LIBRARY_MODULE_NAMES = Object.freeze(Object.values(LibraryModule));
@@ -187,7 +207,8 @@ export function isLibraryModule(name) {
 
 const MODULE_BY_FUNCTION = new Map([
     ...Object.values(StandardFunctionName).map(name => [name, LibraryModule.STANDARD]),
-    ...Object.values(GuiFunctionName).map(name => [name, LibraryModule.GUI])
+    ...Object.values(GuiFunctionName).map(name => [name, LibraryModule.GUI]),
+    ...Object.values(TestingFunctionName).map(name => [name, LibraryModule.TESTING])
 ]);
 
 /** Biblioteca a la que pertenece una función, o null si no es de ninguna. */

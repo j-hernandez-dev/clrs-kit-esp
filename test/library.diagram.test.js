@@ -22,7 +22,8 @@ import { createController, createServices, createSession } from "./support/Diagr
 const MAIN = "C:/p/main.clrs";
 const STD = "incluir \"clrs.lib.std\"\n";
 const GUI = "incluir \"clrs.lib.gui\"\n";
-const [STANDARD, GRAPHICS] = LIBRARY_MODULE_NAMES;
+const TST = "incluir \"clrs.lib.tst\"\n";
+const [STANDARD, GRAPHICS, TESTING] = LIBRARY_MODULE_NAMES;
 
 const project = (text, files = {}, options = {}) =>
     new DiagramDocumentProjection(createServices(files)).read(createSession(MAIN, text, options)).includes;
@@ -105,17 +106,18 @@ test("se puede agregar una biblioteca, también en un documento sin guardar", as
 
 test("solo se ofrecen las bibliotecas que faltan; con todas, se pide el archivo", async () => {
     let picks = 0;
-    const context = await createPicker(STD, [{ library: GRAPHICS }], {
+    const context = await createPicker(STD, [{ library: GRAPHICS }, { library: TESTING }], {
         files: { "C:/p/util.clrs": "" },
         async pickIncludeFile() { picks += 1; return "C:\\p\\util.clrs"; }
     });
 
     await context.add();
-    assert.deepEqual(context.offered, [[GRAPHICS]]);
     await context.add();
-    assert.equal(context.offered.length, 1);
+    assert.deepEqual(context.offered, [[GRAPHICS, TESTING], [TESTING]]);
+    await context.add();
+    assert.equal(context.offered.length, 2);
     assert.equal(picks, 1);
-    assert.equal(context.session.getSource(), `${STD}${GUI}incluir "./util.clrs"\n`);
+    assert.equal(context.session.getSource(), `${STD}${GUI}${TST}incluir "./util.clrs"\n`);
 });
 
 test("cancelar no cambia nada y un archivo sigue necesitando un documento guardado", async () => {
@@ -179,6 +181,7 @@ test("el selector de VS Code explica cada biblioteca y ofrece elegir un archivo"
     assert.deepEqual(items.filter(item => item.kind !== -1).map(item => [item.label, item.detail]), [
         [STANDARD, LIBRARY_MODULE_HELP[STANDARD]],
         [GRAPHICS, LIBRARY_MODULE_HELP[GRAPHICS]],
+        [TESTING, LIBRARY_MODULE_HELP[TESTING]],
         ["Elegir un archivo…", undefined]
     ]);
 });

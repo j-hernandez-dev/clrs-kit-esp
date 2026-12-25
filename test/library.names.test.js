@@ -8,6 +8,7 @@ import {
     ENTRY_FUNCTION_NAME,
     GuiFunctionName,
     StandardFunctionName,
+    TestingFunctionName,
     isLengthSymbol,
     lengthSymbol,
     lengthSymbolTarget
@@ -15,6 +16,7 @@ import {
 import { CLRS_STANDARD_LIBRARY } from "../src/standard-library/StandardLibraryCatalog.js";
 import { CLRS_STANDARD_LIBRARY_HELP } from "../src/standard-library/StandardLibraryHelpCatalog.js";
 import { GUI_FUNCTION_DEFINITIONS } from "../src/standard-library/gui/GuiFunctionCatalog.js";
+import { TESTING_FUNCTION_DEFINITIONS } from "../src/standard-library/testing/TestingFunctionCatalog.js";
 import { buildStandardFunctions } from "../src/compiler/runtime/source/StandardFunctionsSource.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -23,13 +25,14 @@ const sorted = values => [...values].sort();
 test("los catálogos usan exactamente los nombres del módulo central", () => {
     assert.deepEqual(sorted(Object.keys(CLRS_STANDARD_LIBRARY)), sorted(Object.values(StandardFunctionName)));
     assert.deepEqual(sorted(Object.keys(GUI_FUNCTION_DEFINITIONS)), sorted(Object.values(GuiFunctionName)));
+    assert.deepEqual(sorted(Object.keys(TESTING_FUNCTION_DEFINITIONS)), sorted(Object.values(TestingFunctionName)));
     const { source } = buildStandardFunctions();
     for (const name of Object.values(StandardFunctionName)) {
         assert.ok(CLRS_STANDARD_LIBRARY_HELP[name], `Falta la ayuda de ${name}.`);
         assert.match(source, new RegExp(`(?:async )?function ${name}\\(`, "u"), `Falta el runtime de ${name}.`);
     }
 
-    const all = [...Object.values(StandardFunctionName), ...Object.values(GuiFunctionName), ENTRY_FUNCTION_NAME];
+    const all = [...Object.values(StandardFunctionName), ...Object.values(GuiFunctionName), ...Object.values(TestingFunctionName), ENTRY_FUNCTION_NAME];
     assert.equal(new Set(all).size, all.length, "Un nombre público no puede repetirse.");
     for (const name of all) {
         assert.match(name, /^[A-Za-z_][A-Za-z0-9_]*$/u, `${name} debe ser un identificador CLRS.`);
@@ -77,7 +80,7 @@ function sourceFiles(directory) {
 }
 
 test("el código del producto no escribe nombres públicos de la biblioteca entre comillas", () => {
-    const names = [...Object.values(StandardFunctionName), ...Object.values(GuiFunctionName), ENTRY_FUNCTION_NAME];
+    const names = [...Object.values(StandardFunctionName), ...Object.values(GuiFunctionName), ...Object.values(TestingFunctionName), ENTRY_FUNCTION_NAME];
     const literal = new RegExp(`(["'\`])(${names.join("|")})\\1`, "u");
     const offenders = [];
 

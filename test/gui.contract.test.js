@@ -17,6 +17,7 @@ import {
     requireGuiProperty, assertGuiPropertyDomain, requireGuiEvent, requireGuiAction,
     isGuiValueInDomain
 } from "../src/standard-library/gui/GuiContractValidation.js";
+import { TESTING_FUNCTION_DEFINITIONS } from "../src/standard-library/testing/TestingFunctionCatalog.js";
 
 // Expectativas independientes extraídas de docs/gui/api-catalog.md, no del catálogo JS.
 const factories = {
@@ -142,7 +143,7 @@ const fails = (code, fn) => assert.throws(fn, error => error instanceof GuiContr
 test("GUI: catálogo común conserva la proyección ejecutable y declara los contratos GUI", () => {
     assert.equal(Object.keys(GUI_COMPONENTS).length, 44);
     assert.equal(Object.keys(GUI_FUNCTION_DEFINITIONS).length, 82);
-    assert.equal(CLRS_STANDARD_LIBRARY_CONTRACT_NAMES.length, CLRS_STANDARD_LIBRARY_NAMES.length + 82);
+    assert.equal(CLRS_STANDARD_LIBRARY_CONTRACT_NAMES.length, CLRS_STANDARD_LIBRARY_NAMES.length + 82 + Object.keys(TESTING_FUNCTION_DEFINITIONS).length);
     assert.deepEqual(Object.keys(CLRS_STANDARD_LIBRARY_CONTRACT_HELP), CLRS_STANDARD_LIBRARY_CONTRACT_NAMES);
     for (const name of CLRS_STANDARD_LIBRARY_NAMES) {
         assert.equal(CLRS_STANDARD_LIBRARY_CONTRACTS[name], CLRS_STANDARD_LIBRARY[name]);

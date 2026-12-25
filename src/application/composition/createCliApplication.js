@@ -25,6 +25,10 @@ import {
 import {
     RunProgramUseCase
 } from "../usecases/RunProgramUseCase.js";
+import { RunTestsUseCase } from "../usecases/RunTestsUseCase.js";
+import { TestResultsPresenter } from "../presenters/TestResultsPresenter.js";
+import { TestExecutor, TestSessionProcess } from "../../testing/program/index.js";
+import { isTestFile } from "../../standard-library/testing/TestConventions.js";
 
 /**
  * Raíz de composición del ejecutable de consola.
@@ -95,6 +99,19 @@ export function createCliApplication(
         new RunProgramUseCase({
             compilationService
         });
+    const runTestsUseCase =
+        options.runTestsUseCase ??
+        new RunTestsUseCase({
+            compilationService,
+            testExecutor: new TestExecutor({
+                generator: compilationService.generator,
+                runtimePreparation: compilationService.runtimePreparation,
+                sessionProcess: new TestSessionProcess({
+                    command: options.nodeCommand,
+                    environment: options.environment
+                })
+            })
+        });
     const controller =
         options.controller ??
         new CliController({
@@ -106,7 +123,20 @@ export function createCliApplication(
                 path.resolve,
             getDisplayName:
                 options.getDisplayName ??
-                path.basename
+                path.basename,
+            // Depurar sigue ejecutando el archivo como un programa.
+            isTestFile: sourcePath => options.isDebugging !== true && isTestFile(sourcePath),
+            runTestsUseCase,
+            testPresenter: options.testPresenter ?? new TestResultsPresenter({
+                logger: options.logger,
+                standardOutput: options.standardOutput,
+                environment: options.environment
+            }),
+            successExitCode: config.successExitCode,
+            failureExitCode: config.failureExitCode,
+            signal: options.signal,
+            // Las rutas relativas parten de donde las busca un programa normal.
+            workingDirectory: options.workingDirectory ?? process.cwd()
         });
 
     return Object.freeze({

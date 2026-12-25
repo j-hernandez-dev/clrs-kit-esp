@@ -82,7 +82,7 @@ Los archivos se enlazan por su AST, no por su texto. Cada ubicación conserva su
 
 ### Inclusión de bibliotecas
 
-`incluir "clrs.lib.std"` e `incluir "clrs.lib.gui"` usan la misma instrucción y el mismo `IncludeNode`. `isLibraryPath` reconoce un nombre sin carpetas ni extensión `.clrs`; `isLibraryModule` (`src/standard-library/LibraryNames.js`) decide si ese nombre existe. `ast` no importa la biblioteca estándar, así que las dos comprobaciones se reúnen en `includeProblem` (`src/semantic/IncludeValidation.js`).
+`incluir "clrs.lib.std"`, `incluir "clrs.lib.gui"` e `incluir "clrs.lib.tst"` usan la misma instrucción y el mismo `IncludeNode`. `isLibraryPath` reconoce un nombre sin carpetas ni extensión `.clrs`; `isLibraryModule` (`src/standard-library/LibraryNames.js`) decide si ese nombre existe. `ast` no importa la biblioteca estándar, así que las dos comprobaciones se reúnen en `includeProblem` (`src/semantic/IncludeValidation.js`).
 
 - **Sin archivos:** una biblioteca no se lee del disco ni es una unidad de `LinkedProgram`. Un programa que sólo incluye bibliotecas no se enlaza y funciona sin guardar.
 - **Visibilidad:** cada función integrada pertenece a una biblioteca (`libraryModuleOf`). Sus símbolos viven en `environmentScope`, el ámbito exterior al global, y un archivo los ve si la biblioteca está en `librariesFrom(sourceId)`: las de su cabecera y las de los archivos que incluye, de forma transitiva. Usar una función que el archivo no ve es `CLRS_LIBRARY_NOT_INCLUDED`.

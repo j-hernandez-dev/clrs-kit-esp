@@ -250,7 +250,7 @@ test("combina diagnósticos derivados sin alterar el snapshot", async () => {
                 },
                 invalidateDocument() {}
             },
-            derivedDiagnosticsService: {
+            derivedDiagnosticsServices: [{
                 diagnose(value) {
                     receivedSnapshot = value;
 
@@ -268,7 +268,7 @@ test("combina diagnósticos derivados sin alterar el snapshot", async () => {
                         }
                     }];
                 }
-            },
+            }],
             languageId: "clrs-es"
         });
 

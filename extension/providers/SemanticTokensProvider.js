@@ -13,6 +13,7 @@ import {
     getRequirementTokens,
     REQUIREMENT_TOKEN_TYPES
 } from "../../src/api/host/requirements.js";
+import { getTestTagTokens } from "../../src/api/host/testing.js";
 
 const TOKEN_TYPES = Object.freeze([
     ...CLRS_SEMANTIC_TOKEN_TYPES,
@@ -21,7 +22,8 @@ const TOKEN_TYPES = Object.freeze([
 
 /**
  * Convierte los tokens neutrales al formato delta de VS Code. Reúne los del
- * código y los de los comentarios de requisitos, que nunca se solapan.
+ * código, los de los comentarios de requisitos y los de las etiquetas de las
+ * pruebas, que nunca se solapan y comparten sus tipos.
  */
 export class CLRSSemanticTokensProvider {
 
@@ -100,7 +102,8 @@ export class CLRSSemanticTokensProvider {
                         sourceCode,
                         snapshot
                     }),
-                ...getRequirementTokens(sourceCode)
+                ...getRequirementTokens(sourceCode),
+                ...getTestTagTokens(sourceCode)
             ];
             const builder =
                 this.createBuilder();

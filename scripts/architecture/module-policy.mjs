@@ -1,7 +1,7 @@
 // Las flechas existentes del núcleo. Agregar una significa modificar un
 // límite de arquitectura, incluso si aún no introduce un ciclo entre archivos.
 export const coreDependencies = {
-    application: ["compiler", "errors", "infrastructure"],
+    application: ["compiler", "errors", "infrastructure", "standard-library", "testing"],
     ast: ["errors"],
     "call-graph": [],
     compiler: ["application", "ast", "complex", "errors", "infrastructure", "language", "lexer", "runtime", "semantic", "standard-library"],
@@ -20,7 +20,7 @@ export const coreDependencies = {
     semantic: ["ast", "call-graph", "errors", "language", "standard-library"],
     "standard-library": [],
     text: [],
-    testing: ["errors", "infrastructure", "runtime", "standard-library"],
+    testing: ["ast", "errors", "infrastructure", "language", "runtime", "standard-library", "text"],
     webview: ["diagram"]
 };
 

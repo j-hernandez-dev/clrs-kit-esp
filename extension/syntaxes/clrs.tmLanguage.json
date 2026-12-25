@@ -175,6 +175,10 @@
         {
           "name": "support.function.clrs",
           "match": "\\b(Agregar|Eliminar|Insertar|IndiceDe|Contiene|Ordenar|Invertir|Copiar|Unir|LanzarError|LeerArchivo|ExisteArchivo|PesoArchivo|CrearArchivo|EscribirArchivo|EliminarArchivo|Absoluto|Minimo|Maximo|Redondear|Piso|RaizCuadrada|RaizCubica|Exponencial|LogaritmoN|Logaritmo10|Logaritmo2|Seno|Coseno|Tangente|Arcoseno|Arcocoseno|ARadianes|AGrados|PI|E|Aleatorio|Promedio|Suma|Mediana|Varianza|Longitud|CaracterEn|Subcadena|AMayusculas|AMinusculas|Recortar|Reemplazar|Dividir|EsCadenaNumerica|EsVacia|EmpiezaCon|TerminaCon|EsNumero|EsCadena|EsLogico|ACadena|ANumero|ALogico)\\b(?=\\s*\\()"
+        },
+        {
+          "name": "support.function.clrs",
+          "match": "\\b(AfirmarIgual|AfirmarDistinto|AfirmarVerdadero|AfirmarFalso|AfirmarAproximado|AfirmarContiene|AfirmarError|FallarPrueba|OmitirPrueba|PrepararEntrada|ObtenerSalida)\\b(?=\\s*\\()"
         }
       ]
     },

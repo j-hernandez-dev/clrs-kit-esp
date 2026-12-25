@@ -4,7 +4,7 @@ import { StandardLibraryCost as Model, getStandardLibraryDefinition } from "../s
 import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.js";
 import { scaledLibraryCost } from "./LibrarySubstitution.js";
 import { unwrapGroup } from "./ir/SemanticExpression.js";
-import { StandardFunctionName as S } from "../standard-library/LibraryNames.js";
+import { LibraryModule, StandardFunctionName as S, libraryModuleOf } from "../standard-library/LibraryNames.js";
 
 const C = Cost.symbol("c");
 // Marcador algebraico, no es una llamada ni una conversión numérica de CLRS.
@@ -128,6 +128,9 @@ function sliceCost(call, size, facts) {
 export function libraryCallContract(call, facts) {
     const name = call.identifier.name;
     const model = getStandardLibraryDefinition(name)?.cost;
+    if (libraryModuleOf(name) === LibraryModule.TESTING) {
+        return exact(Cost.unknown(`Biblioteca de pruebas: el trabajo de ${name} no se mide, porque no es parte del algoritmo.`));
+    }
     if (model == null) return null;
     if (model === Model.CONSTANT) return exact(C);
     if (name === S.READ_FILE) {

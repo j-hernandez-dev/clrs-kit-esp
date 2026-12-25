@@ -18,6 +18,7 @@ export const TERMINAL_SYMBOLS =
         error: "✕",
         warning: "!",
         cancellation: "■",
+        skipped: "○",
         time: "⌛︎"
     });
 
@@ -140,6 +141,13 @@ export class TerminalUI {
         return this.paint(
             `${TERMINAL_SYMBOLS.cancellation} ${message}`,
             "yellow"
+        );
+    }
+
+    skipped(message) {
+        return this.paint(
+            `${TERMINAL_SYMBOLS.skipped} ${message}`,
+            "dim"
         );
     }
 

@@ -6,7 +6,7 @@ import { createGuiExecutionFlow } from "./GuiExecutionFlow.js";
 import { GUI_BINDING_LOAD_PROTOCOL, createGuiBindingLoadSource } from "./GuiBindingLoadSource.js";
 
 /** Contexto interno preparado por infraestructura; no resuelve/instala paquetes aquí. */
-export function assembleGuiJavaScript({ dependencies, library, userCode, endProgram, gui, runtimeContext, generationContext }) {
+export function assembleGuiJavaScript({ dependencies, library, userCode, endProgram, gui, runtimeContext, generationContext, isTestProgram = false }) {
     const { programKey } = generationContext;
     const context = runtimeContext?.gui;
     if (!context || typeof context.factorySource !== "string" || !context.factorySource.trim()) {
@@ -100,11 +100,18 @@ function $clrs$gui$invoke(name, args) {
     } catch (error) { return locate(error); }
 }
 ${gui.usage.functionNames.map(name => `function ${name}(...args) { return $clrs$gui$invoke(${JSON.stringify(name)}, args); }`).join("\n")}
+${isTestProgram ? `// Al probar, cada operación espera a los eventos que provocó: lo que sigue ya
+// ve sus efectos. Una respuesta no espera, porque se esperaría a sí misma.
+async function $clrs$gui$settled(result) {
+    const value = await result;
+    if (runtimeGuiContext_${programKey}.getStore() === $clrs$gui$rootScope) { await $clrs$gui$session.settle(); }
+    return value;
+}` : ""}
 try {
 await runtimeGuiContext_${programKey}.run($clrs$gui$rootScope, async () => {
 ${userCode}
 if (runtimeControlPath_${programKey}) { $clrs$gui$pollDebug(); }
-await $clrs$gui$session.waitForIdle();
+${isTestProgram ? "// Una prueba termina con su función, aunque deje ventanas abiertas." : "await $clrs$gui$session.waitForIdle();"}
 });
 } finally {
 await $clrs$gui$session.dispose();

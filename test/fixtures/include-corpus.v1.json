@@ -251,7 +251,7 @@
         {
           "code": "CLRS_INCLUDE_INVALID_PATH",
           "line": 2,
-          "message": "No existe la biblioteca «clrs.lib.estandar». Las disponibles son «clrs.lib.std» y «clrs.lib.gui»; para incluir un archivo, escribe su ruta desde «./»."
+          "message": "No existe la biblioteca «clrs.lib.estandar». Las disponibles son «clrs.lib.std», «clrs.lib.gui» y «clrs.lib.tst»; para incluir un archivo, escribe su ruta desde «./»."
         },
         {
           "code": "CLRS_INCLUDE_DUPLICATE",

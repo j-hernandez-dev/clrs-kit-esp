@@ -104,6 +104,28 @@ export class ProgramCompilationService {
         };
     }
 
+    /**
+     * El programa de un archivo de pruebas, como lo espera `TestExecutor`.
+     *
+     * @returns {{ ast: any, rootAST: any, semanticModel: any, sources: any, sourceCode: string, sourcePath: string }}
+     */
+    prepareTestProgram(sourceCode, sourcePath) {
+        const { ast, semanticModel, sources, linked } = this.prepareSource(sourceCode, sourcePath);
+
+        return {
+            ast,
+            rootAST: linked?.root.frontend.ast ?? ast,
+            semanticModel: semanticModel ?? this.analyzeSemantics(ast),
+            sources,
+            sourceCode,
+            sourcePath
+        };
+    }
+
+    async tryPrepareTestProgram(sourceCode, sourcePath) {
+        return this.tryOperation(() => this.prepareTestProgram(sourceCode, sourcePath));
+    }
+
     /** Las rutas de `incluir` parten de la carpeta del archivo: hace falta su ruta. */
     resolveLinkedPath(sourcePath) {
         if (typeof sourcePath !== "string" || sourcePath.trim() === "") {

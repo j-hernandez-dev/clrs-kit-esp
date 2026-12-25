@@ -62,6 +62,19 @@ export class RuntimeLocationInstrumentation {
             : `(${call}, ${expression})`;
     }
 
+    /**
+     * La ubicación como valor, para una función que necesita saber desde dónde
+     * se la llama.
+     */
+    literal(location) {
+        const normalized = normalizeLocation(location);
+        const sourceIndex = this.sources.indexOf(location);
+
+        return JSON.stringify(normalized == null || sourceIndex == null
+            ? normalized
+            : { ...normalized, sourceIndex });
+    }
+
     call(location, options = {}) {
         const normalized =
             normalizeLocation(location);

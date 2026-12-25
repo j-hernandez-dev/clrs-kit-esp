@@ -112,6 +112,9 @@ test("la raíz CLI comparte dependencias y aplica su configuración", async () =
             return applicationSuccess({
                 executed: true
             });
+        },
+        async tryPrepareTestProgram(sourceCode, sourcePath) {
+            return applicationSuccess({ sourceCode, sourcePath, rootAST: { statements: [] }, ast: { statements: [] } });
         }
     };
     const application =
@@ -158,6 +161,10 @@ test("la raíz CLI comparte dependencias y aplica su configuración", async () =
         ),
         true
     );
+
+    // Un archivo de pruebas usa los mismos códigos: sin ninguna prueba, el de fallo.
+    assert.equal((await application.execute(["programa.prueba.clrs"])).exitCode, 9);
+    assert.equal(requests.length, 1);
 });
 
 test("la raíz de VS Code registra, comparte y libera toda la aplicación", async () => {
@@ -300,13 +307,12 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
         application
             .documentAnalysisService
     );
-    assert.equal(
+    assert.deepEqual(
         application
             .providers
             .staticDiagnostics
-            .derivedDiagnosticsService,
-        application
-            .callGraphDiagnosticsService
+            .derivedDiagnosticsServices,
+        [application.callGraphDiagnosticsService, application.testDiagnosticsService]
     );
     assert.equal(
         application

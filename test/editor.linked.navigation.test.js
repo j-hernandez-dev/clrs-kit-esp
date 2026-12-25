@@ -385,7 +385,7 @@ test("el autocompletado de rutas ofrece carpetas y archivos .clrs", async () => 
     };
 
     assert.deepEqual(await complete("incluir \""), [
-        ["./", 18, 9], ["../", 18, 9], ["clrs.lib.std", 8, 9], ["clrs.lib.gui", 8, 9]
+        ["./", 18, 9], ["../", 18, 9], ["clrs.lib.std", 8, 9], ["clrs.lib.gui", 8, 9], ["clrs.lib.tst", 8, 9]
     ]);
     assert.deepEqual(await complete("incluir \"./"), [["lib.clrs", 16, 11], ["comun/", 18, 11]]);
     assert.deepEqual(await complete("incluir \"./li"), [["lib.clrs", 16, 11]]);

@@ -58,7 +58,7 @@ test("GUI base: dos clases de ventana, IDs únicos y registro privado por sesió
     assert.ok(apps[0].windows[0] instanceof Gtk.Window);
     assert.ok(apps[0].windows[1] instanceof Gtk.ApplicationWindow);
     assert.throws(() => call("Caja", "v", "vertical", 0), { code: "CLRS_GUI_DUPLICATE_ID" });
-    assert.deepEqual(Object.keys(session).sort(), ["dispose", "invoke", "waitForIdle"]);
+    assert.deepEqual(Object.keys(session).sort(), ["dispose", "invoke", "settle", "waitForIdle"]);
     const other = await setup(t);
     assert.throws(() => other.call("Mostrar", "v"), { code: "CLRS_GUI_COMPONENT_NOT_FOUND" });
     other.call("Ventana", "v", "Otro proceso");

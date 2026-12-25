@@ -1,8 +1,8 @@
 import { findCommentRanges } from "../language/SourceComments.js";
-import { readCommentLines, SourceText } from "./CommentLines.js";
-import { REQUIREMENT_LABELS, RequirementLabelRole } from "./RequirementLabels.js";
+import { readCommentLines, SourceText } from "../language/CommentLines.js";
+import { isRequirementMark, REQUIREMENT_LABELS, RequirementLabelRole } from "./RequirementLabels.js";
 
-/** @typedef {import("./CommentLines.js").CommentLine} CommentLine */
+/** @typedef {import("../language/CommentLines.js").CommentLine} CommentLine */
 
 const LABEL = /^#([a-z]+)/u;
 // Una marca, aunque su etiqueta no exista.
@@ -48,7 +48,7 @@ export function findRequirementContext(source, offset) {
     // Mientras no se cierra, el comentario abarca el código que sigue: sólo
     // cuenta hasta la línea del cursor.
     const end = comment.terminated ? comment.endOffset - 2 : lineEnd;
-    const lines = readCommentLines(text, { startOffset: comment.startOffset, endOffset: end + 2 });
+    const lines = readCommentLines(text, { startOffset: comment.startOffset, endOffset: end + 2 }, isRequirementMark);
     const current = lines.find(line => line.offset + line.text.length >= lineStart && line.offset <= lineEnd);
     const isBlank = current.text === "";
     const startOffset = isBlank ? offset : current.offset;

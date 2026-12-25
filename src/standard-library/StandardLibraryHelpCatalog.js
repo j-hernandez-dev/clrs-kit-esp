@@ -3,12 +3,14 @@ import {
     getStandardLibraryDefinition
 } from "./StandardLibraryCatalog.js";
 import { GUI_EDITOR_HELP } from "./gui/GuiEditorCatalog.js";
+import { TESTING_EDITOR_HELP } from "./testing/TestingFunctionCatalog.js";
 import { LibraryModule, StandardFunctionName as S } from "./LibraryNames.js";
 
 /** Nombre corriente de cada biblioteca que se puede incluir. */
 export const LIBRARY_MODULE_LABEL = Object.freeze({
     [LibraryModule.STANDARD]: "Biblioteca estándar",
-    [LibraryModule.GUI]: "Biblioteca de interfaz gráfica"
+    [LibraryModule.GUI]: "Biblioteca de interfaz gráfica",
+    [LibraryModule.TESTING]: "Biblioteca de pruebas"
 });
 
 /** Qué contiene cada una. */
@@ -18,7 +20,10 @@ export const LIBRARY_MODULE_HELP = Object.freeze({
         "funciones de matemáticas, estadística, cadenas, arreglos, tipos y archivos.",
     [LibraryModule.GUI]:
         `${LIBRARY_MODULE_LABEL[LibraryModule.GUI]}: ventanas, controles, eventos, diálogos y temas. ` +
-        "Al ejecutar un programa que la incluye se prepara GTK, aunque no use sus funciones."
+        "Al ejecutar un programa que la incluye se prepara GTK, aunque no use sus funciones.",
+    [LibraryModule.TESTING]:
+        `${LIBRARY_MODULE_LABEL[LibraryModule.TESTING]}: afirmaciones sobre resultados y errores, ` +
+        "y entrada y salida preparadas para probar un programa completo."
 });
 
 const RAW_HELP = Object.freeze({
@@ -301,7 +306,7 @@ export const CLRS_STANDARD_LIBRARY_HELP =
                         })
                     ];
                 })
-        ), ...GUI_EDITOR_HELP }
+        ), ...GUI_EDITOR_HELP, ...TESTING_EDITOR_HELP }
     );
 
 export function getStandardLibraryHelp(

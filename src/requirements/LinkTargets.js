@@ -1,7 +1,7 @@
 import { analyzeTolerantSource } from "../language/intelligence/TolerantSourceAnalyzer.js";
 import { scanIncludeHeader } from "../language/linking/IncludeHeader.js";
 import { maskComments } from "../language/SourceComments.js";
-import { SourceText } from "./CommentLines.js";
+import { SourceText } from "../language/CommentLines.js";
 
 /**
  * Localiza el código al que se refiere un comentario de `#implementa` o

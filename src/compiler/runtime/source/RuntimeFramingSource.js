@@ -20,17 +20,24 @@ ${names.length === 0 ? "" : `import { ${names.join(", ")} } from 'fs/promises';
 
 /**
  * @param {string} programKey
- * @param {{ sourceNames?: ReadonlyArray<string>|null }} [options]
+ * @param {{ sourceNames?: ReadonlyArray<string>|null, testing?: boolean }} [options]
  * Nombres relativos de los archivos de un programa enlazado, por índice.
+ * `testing`: el programa usa la biblioteca de pruebas.
  */
-export function buildRuntimeEnd(programKey, { sourceNames = null } = {}) {
+export function buildRuntimeEnd(programKey, { sourceNames = null, testing = false } = {}) {
     const multiFile = Array.isArray(sourceNames) && sourceNames.length > 1;
 
     return `
 finishRuntimeTrace_${programKey}("correct");
 process.exit(0);
 } catch (error) {
-finishRuntimeTrace_${programKey}(error?.clrsInputCancelled === true ? "cancelled" : "error");
+${testing ? `// Omitir la prueba termina el programa sin un error.
+if (error?.clrsTest?.status === "skipped") {
+    finishRuntimeTrace_${programKey}("correct");
+    console.error("○ " + error.clrsTest.heading + (error.message === "" ? "" : ": " + error.message));
+    process.exit(0);
+}
+` : ""}finishRuntimeTrace_${programKey}(error?.clrsInputCancelled === true ? "cancelled" : "error");
 printError_${programKey}(error);
 process.exit(70);
 }
@@ -40,12 +47,12 @@ function printError_${programKey}(error) {
         console.error("■ Ejecución cancelada durante la entrada.");
         return;
     }
-    const message = runtimeErrorMessage_${programKey}(error);
+    const message = runtimeErrorMessage_${programKey}(error)${testing ? '.replaceAll("\\n", "\\n  ")' : ""};
     const location = error?.location ?? runtimeLocation_${programKey};
     const locationMessage = runtimeLocationMessage_${programKey}(location);
 
     console.error(
-        \`✕ Error de ejecución\\n\\n\` +
+        \`✕ ${testing ? '\${error?.clrsTest?.heading ?? "Error de ejecución"}' : "Error de ejecución"}\\n\\n\` +
         \`  \${message}\` +
         locationMessage
     );
@@ -62,7 +69,95 @@ function printError_${programKey}(error) {
     }
 }
 
-function runtimeErrorMessage_${programKey}(error) {
+${runtimeErrorMessages(programKey)}
+
+${multiFile ? `// Una declaración de función: el error puede ocurrir antes de esta línea.
+function runtimeSourceName_${programKey}(index) {
+    return ${JSON.stringify(sourceNames)}[index] ?? null;
+}
+
+` : ""}function runtimeLocationMessage_${programKey}(location) {
+    if (location?.startLine == null) {
+        return "";
+    }
+
+    const column = location.startColumn == null
+        ? ""
+        : \`, columna \${location.startColumn}\`;
+${multiFile ? `    const source = runtimeSourceName_${programKey}(location.sourceIndex);
+
+    if (source != null) {
+        return \`\\n  Archivo \${source}, línea \${location.startLine}\${column}\`;
+    }
+` : ""}
+    return \`\\n  Línea \${location.startLine}\${column}\`;
+}
+
+function developerRuntimeLocation_${programKey}(location) {
+    if (location?.startLine == null) {
+        return "";
+    }
+
+    const column = location.startColumn == null
+        ? ""
+        : \`, column \${location.startColumn}\`;
+
+    return \`CLRS location: line \${location.startLine}\${column}\\n\`;
+}
+`;
+}
+
+/**
+ * Una carga del programa para probarlo: ver `buildProgramRuntime`. Devuelve el
+ * error que impidió cargarlo, o nada si llegó a ejecutar la prueba.
+ */
+export function buildTestProgramStart() {
+    return `export async function loadTestProgram($clrs$runTest) {
+`;
+}
+
+/**
+ * @param {string} programKey
+ * @param {ReadonlyMap<string, string>} functions nombre público y emitido
+ * @param {{ isGui?: boolean }} [options]
+ */
+export function buildTestProgramCall(programKey, functions, { isGui = false } = {}) {
+    const entries = [...functions].map(([name, emitted]) => `${JSON.stringify(name)}: ${emitted}`);
+
+    return `
+await $clrs$runTest({
+    functions: { ${entries.join(", ")} },
+    testing: testing_${programKey},
+    describeFailure: describeTestFailure_${programKey},
+    settle: async () => { ${isGui ? "await $clrs$gui$session.settle();" : ""} }
+});
+`;
+}
+
+export function buildTestProgramEnd(programKey) {
+    return `
+} catch (error) {
+    return describeTestFailure_${programKey}(error);
+}
+
+function describeTestFailure_${programKey}(error) {
+    const message = runtimeErrorMessage_${programKey}(error);
+
+    return {
+        status: error?.clrsTest?.status ?? "errored",
+        message,
+        location: error?.location ?? runtimeLocation_${programKey}
+    };
+}
+
+${runtimeErrorMessages(programKey)}
+}
+`;
+}
+
+/** El mensaje en español de un error de ejecución. */
+function runtimeErrorMessages(programKey) {
+    return `function runtimeErrorMessage_${programKey}(error) {
     switch (error?.code) {
         case "ENOENT":
             return "El archivo solicitado no existe.";
@@ -99,40 +194,5 @@ function runtimeErrorMessage_${programKey}(error) {
         default:
             return "El programa terminó inesperadamente.";
     }
-}
-
-${multiFile ? `// Una declaración de función: el error puede ocurrir antes de esta línea.
-function runtimeSourceName_${programKey}(index) {
-    return ${JSON.stringify(sourceNames)}[index] ?? null;
-}
-
-` : ""}function runtimeLocationMessage_${programKey}(location) {
-    if (location?.startLine == null) {
-        return "";
-    }
-
-    const column = location.startColumn == null
-        ? ""
-        : \`, columna \${location.startColumn}\`;
-${multiFile ? `    const source = runtimeSourceName_${programKey}(location.sourceIndex);
-
-    if (source != null) {
-        return \`\\n  Archivo \${source}, línea \${location.startLine}\${column}\`;
-    }
-` : ""}
-    return \`\\n  Línea \${location.startLine}\${column}\`;
-}
-
-function developerRuntimeLocation_${programKey}(location) {
-    if (location?.startLine == null) {
-        return "";
-    }
-
-    const column = location.startColumn == null
-        ? ""
-        : \`, column \${location.startColumn}\`;
-
-    return \`CLRS location: line \${location.startLine}\${column}\\n\`;
-}
-`;
+}`;
 }

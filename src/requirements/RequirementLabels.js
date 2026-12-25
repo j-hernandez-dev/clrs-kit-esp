@@ -83,7 +83,8 @@ export const REQUIREMENT_LABELS = new Map([
     label("metodo", "Método de verificación", ROW, LINE, "Cómo se comprueba que se cumple.", {
         values: [
             "Prueba unitaria", "Prueba de integración", "Prueba de componente", "Prueba de regresión", "Prueba de humo",
-            "Prueba funcional", "Prueba de rendimiento", "Inspección", "Análisis", "Demostración"
+            "Prueba de sistema", "Prueba de extremo a extremo (E2E)", "Prueba de aceptación (UAT)", "Prueba de contrato",
+            "Prueba de cordura", "Prueba exploratoria", "Prueba funcional", "Prueba no funcional"
         ]
     }),
     label("criterio", "Criterio", ROW, LINE,
@@ -182,4 +183,9 @@ function editDistance(left, right) {
     }
 
     return previous[right.length];
+}
+
+/** Una línea que empieza un apartado de un requisito. */
+export function isRequirementMark(line) {
+    return line.text.startsWith("#");
 }

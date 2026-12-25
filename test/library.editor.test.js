@@ -261,11 +261,11 @@ test("en la ruta de incluir se ofrecen las bibliotecas que faltan", async () => 
         return (await provider.provideCompletionItems(document, document.cursor))
             .map(item => [item.label, item.range.start.character]);
     };
-    const all = [["clrs.lib.std", 9], ["clrs.lib.gui", 9]];
+    const all = [["clrs.lib.std", 9], ["clrs.lib.gui", 9], ["clrs.lib.tst", 9]];
 
     assert.deepEqual(await complete("incluir \"|"), [["./", 9], ["../", 9], ...all]);
     assert.deepEqual(await complete("incluir \"cl|\""), all);
-    assert.deepEqual(await complete(`${STD}incluir "clrs.lib.|"`), [["clrs.lib.gui", 9]]);
+    assert.deepEqual(await complete(`${STD}incluir "clrs.lib.|"`), [["clrs.lib.gui", 9], ["clrs.lib.tst", 9]]);
     // Un documento sin guardar solo puede incluir bibliotecas.
     assert.deepEqual(await complete("incluir \"|", { saved: false }), all);
     assert.deepEqual(await complete("incluir \"./|", { saved: false }), []);

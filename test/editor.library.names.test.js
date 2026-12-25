@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { CLRS_STANDARD_LIBRARY_HELP } from "../src/standard-library/StandardLibraryHelpCatalog.js";
 import { CLRS_STANDARD_LIBRARY } from "../src/standard-library/StandardLibraryCatalog.js";
-import { ENTRY_FUNCTION_NAME, GuiFunctionName, StandardFunctionName } from "../src/standard-library/LibraryNames.js";
+import { ENTRY_FUNCTION_NAME, GuiFunctionName, StandardFunctionName, TestingFunctionName } from "../src/standard-library/LibraryNames.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { CLRS_CLI_PROGRAM_SOURCE, CLRS_GUI_PROGRAM_SOURCE } from "../extension/getting-started/CLRSExampleProject.js";
 
@@ -39,10 +39,11 @@ test("los fragmentos generales usan Principal y nombres de función en PascalCas
 test("la gramática reconoce exactamente la biblioteca y realza la función principal", () => {
     const grammar = json("extension/syntaxes/clrs.tmLanguage.json");
     const listed = pattern => pattern.match.match(/\\b\(([^)]*)\)/u)[1].split("|").sort();
-    const [gui, standard] = grammar.repository.stdlib.patterns;
+    const [gui, standard, testing] = grammar.repository.stdlib.patterns;
 
     assert.deepEqual(listed(standard), Object.values(StandardFunctionName).sort());
     assert.deepEqual(listed(gui), Object.values(GuiFunctionName).sort());
+    assert.deepEqual(listed(testing), Object.values(TestingFunctionName).sort());
     assert.equal(grammar.repository.functions.patterns[0].begin, `\\b(${ENTRY_FUNCTION_NAME})(\\s*)(\\()`);
     assert.ok(new RegExp(standard.match, "u").test("Longitud(A)"));
     assert.equal(new RegExp(standard.match, "u").test("LONG(A)"), false);

@@ -1,0 +1,187 @@
+import { spawn } from "node:child_process";
+import { writeFile } from "node:fs/promises";
+
+import { captureProcessStream, spawnProcess, terminateProcess } from "../../infrastructure/process/NodeProcessLifecycle.js";
+import { createTestProcessEnvironment } from "../../infrastructure/process/ProcessEnvironment.js";
+import { createTemporaryRunFiles } from "../../infrastructure/process/TemporaryRunFiles.js";
+import { runTestSession } from "../../runtime/testing/TestSession.js";
+import { createTestingValues } from "../../runtime/testing/TestingValues.js";
+
+/** Cómo terminó el proceso; los resultados de las pruebas llegan antes, uno por uno. */
+export const TestSessionStatus = Object.freeze({
+    COMPLETED: "completed",
+    TIMED_OUT: "timed-out",
+    CANCELLED: "cancelled",
+    START_FAILED: "start-failed"
+});
+
+export const TEST_SESSION_LIMITS = Object.freeze({
+    // Lo que puede tardar cada paso: cargar el programa, pedir los casos o ejecutar uno.
+    stepMs: 5000,
+    // Abrir Node o GTK con el equipo ocupado tarda más, y no es culpa del programa.
+    startMs: 30000,
+    maximumErrorCharacters: 16384
+});
+
+const SEED = 0;
+const MESSAGE_DESCRIPTOR = 3;
+// Sus avisos anuncian código del usuario: sólo esos pasos tienen el límite corto.
+const USER_STEPS = new Set(["load", "cases", "run"]);
+
+const RUNNER_SOURCE = `import { readFileSync, writeSync } from "node:fs";
+import { loadTestProgram } from "./program.mjs";
+
+const pause = new Int32Array(new SharedArrayBuffer(4));
+
+// Escribe antes de continuar: después puede venir un ciclo que no termina.
+function send(message) {
+    const bytes = Buffer.from(JSON.stringify(message) + "\\n");
+
+    for (let offset = 0; offset < bytes.length;) {
+        try {
+            offset += writeSync(${MESSAGE_DESCRIPTOR}, bytes, offset);
+        } catch (error) {
+            if (error.code !== "EAGAIN") { throw error; }
+            Atomics.wait(pause, 0, 0, 5);
+        }
+    }
+}
+
+await (${runTestSession.toString()})({
+    loadProgram: loadTestProgram,
+    values: (${createTestingValues.toString()})(),
+    plan: JSON.parse(readFileSync(new URL("./plan.json", import.meta.url), "utf8")),
+    send,
+    now: () => performance.now()
+});
+process.exit(0);
+`;
+
+/**
+ * Abre un proceso con el programa y sus pruebas, y entrega sus avisos en
+ * cuanto llegan. Lo detiene si un paso no termina a tiempo.
+ *
+ * Usa un entorno reducido y una carpeta temporal propia, sin intérprete de
+ * comandos. No es un aislamiento de seguridad para código que no es de confianza.
+ */
+export class TestSessionProcess {
+
+    constructor(options = {}) {
+        this.spawn = options.spawn ?? spawn;
+        this.command = options.command ?? "node";
+        this.environment = options.environment ?? process.env;
+        this.createRunFiles = options.createRunFiles ?? (() => createTemporaryRunFiles({ prefix: "clrs-tests-" }));
+        this.limits = Object.freeze({ ...TEST_SESSION_LIMITS, ...options.limits });
+    }
+
+    /**
+     * @param {{
+     *   programCode: string, plan: object, onMessage: (message: any) => void,
+     *   workingDirectory?: string|null, signal?: AbortSignal|null, gui?: boolean, nodeExecutable?: string
+     * }} request
+     * `workingDirectory`: de dónde parten las rutas relativas que lee el programa.
+     * @returns {Promise<{ status: string, errorOutput: string }>}
+     */
+    async run(request) {
+        if (request.signal?.aborted) {
+            return { status: TestSessionStatus.CANCELLED, errorOutput: "" };
+        }
+
+        const files = await this.createRunFiles();
+
+        try {
+            await Promise.all([
+                writeFile(files.file("program.mjs"), request.programCode, "utf8"),
+                writeFile(files.file("plan.json"), JSON.stringify(request.plan), "utf8"),
+                writeFile(files.file("runner.mjs"), RUNNER_SOURCE, "utf8")
+            ]);
+
+            return await this.#execute(request, files);
+        } finally {
+            await files.dispose();
+        }
+    }
+
+    #execute({ workingDirectory, signal = null, gui = false, nodeExecutable, onMessage }, files) {
+        return new Promise((resolve, reject) => {
+            let child;
+
+            try {
+                child = spawnProcess(this.spawn, nodeExecutable ?? this.command, [files.file("runner.mjs")], {
+                    cwd: workingDirectory ?? files.directory,
+                    env: createTestProcessEnvironment(this.environment, { seed: SEED, gui }),
+                    stdio: ["ignore", "ignore", "pipe", "pipe"],
+                    windowsHide: true,
+                    // Para poder detener también lo que abra GTK.
+                    detached: gui && process.platform !== "win32"
+                });
+            } catch (error) {
+                resolve({ status: TestSessionStatus.START_FAILED, errorOutput: String(error?.message ?? error) });
+                return;
+            }
+
+            let status = TestSessionStatus.COMPLETED;
+            let failure = null;
+            let timer = null;
+            const stop = reason => {
+                if (status === TestSessionStatus.COMPLETED) {
+                    status = reason;
+                    terminateProcess(child, {
+                        signal: "SIGKILL", grouped: gui, treeOnWindows: gui, environment: this.environment
+                    });
+                }
+            };
+            const wait = milliseconds => {
+                clearTimeout(timer);
+                timer = setTimeout(() => stop(TestSessionStatus.TIMED_OUT), milliseconds);
+            };
+            const cancel = () => stop(TestSessionStatus.CANCELLED);
+            const errors = captureProcessStream(child.stderr, { maximum: this.limits.maximumErrorCharacters });
+
+            readLines(child.stdio?.[MESSAGE_DESCRIPTOR], line => {
+                try {
+                    const message = JSON.parse(line);
+
+                    // Cargar un programa gráfico incluye preparar GTK.
+                    wait(USER_STEPS.has(message.type) && !(gui && message.type === "load")
+                        ? this.limits.stepMs
+                        : this.limits.startMs);
+                    onMessage(message);
+                } catch (error) {
+                    failure ??= error;
+                    stop(TestSessionStatus.CANCELLED);
+                }
+            });
+            child.once("error", error => {
+                clearTimeout(timer);
+                signal?.removeEventListener("abort", cancel);
+                resolve({ status: TestSessionStatus.START_FAILED, errorOutput: String(error?.message ?? error) });
+            });
+            // Espera también a que se lean todos los avisos.
+            child.once("close", () => {
+                clearTimeout(timer);
+                signal?.removeEventListener("abort", cancel);
+                if (failure == null) {
+                    resolve({ status, errorOutput: errors.text });
+                } else {
+                    reject(failure);
+                }
+            });
+            signal?.addEventListener("abort", cancel, { once: true });
+            wait(this.limits.startMs);
+            if (signal?.aborted) { cancel(); }
+        });
+    }
+}
+
+function readLines(stream, onLine) {
+    let pending = "";
+
+    stream?.setEncoding("utf8");
+    stream?.on("data", chunk => {
+        const lines = (pending + chunk).split("\n");
+
+        pending = lines.pop();
+        lines.forEach(onLine);
+    });
+}

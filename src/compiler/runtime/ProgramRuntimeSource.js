@@ -1,12 +1,15 @@
 import { normalizeGenerationContext } from "../GenerationContext.js";
 import { buildRuntimeArrays } from "./source/RuntimeArraySource.js";
 import { buildRuntimeControl, buildRuntimeDebugger } from "./source/RuntimeDebugSource.js";
-import { buildRuntimeDependencies, buildRuntimeEnd } from "./source/RuntimeFramingSource.js";
+import {
+    buildRuntimeDependencies, buildRuntimeEnd, buildTestProgramEnd, buildTestProgramStart
+} from "./source/RuntimeFramingSource.js";
 import { buildRuntimeInput, buildRuntimeSeed } from "./source/RuntimeInputSource.js";
 import { buildRuntimeLoops } from "./source/RuntimeLoopSource.js";
 import { buildRuntimeState, declareRuntimeState } from "./source/RuntimeStateSource.js";
 import { buildLocationTracking, buildTraceSource } from "./source/RuntimeTraceSource.js";
 import { buildStandardFunctions } from "./source/StandardFunctionsSource.js";
+import { buildTestingFunctions } from "./source/TestingFunctionsSource.js";
 
 /**
  * Ensambla el runtime que se incluye en el entry JS; no carga ni ejecuta ese código.
@@ -14,21 +17,29 @@ import { buildStandardFunctions } from "./source/StandardFunctionsSource.js";
  * @param {any} context
  * @param {{
  *   sources?: { names: ReadonlyArray<string> }|null,
- *   standardFunctions?: Iterable<string>|null
+ *   standardFunctions?: Iterable<string>|null,
+ *   testingFunctions?: Iterable<string>,
+ *   isTestProgram?: boolean
  * }} [options]
  * `sources`: tabla de archivos de un programa enlazado.
  * `standardFunctions`: funciones de la biblioteca estándar que usa el
  * programa; null las incluye todas.
+ * `testingFunctions`: las de la biblioteca de pruebas; sin ellas no se emite nada.
+ * `isTestProgram`: en lugar de un programa que se ejecuta y termina, un módulo
+ * que exporta `loadTestProgram`. Cada llamada carga el programa de nuevo, con
+ * sus variables recién creadas, y le entrega sus funciones a quien la hizo.
  */
-export function buildProgramRuntime(context, { sources = null, standardFunctions = null } = {}) {
+export function buildProgramRuntime(context, { sources = null, standardFunctions = null, testingFunctions = [], isTestProgram = false } = {}) {
     const { programKey } = normalizeGenerationContext(context);
     const sourceNames = sources?.names ?? null;
     const multiFile = Array.isArray(sourceNames) && sourceNames.length > 1;
     const standardLibrary = buildStandardFunctions(standardFunctions);
+    const testing = buildTestingFunctions(programKey, testingFunctions, { isTestProgram });
 
     return {
-        dependencies: buildRuntimeDependencies(standardLibrary.imports),
-        library: declareRuntimeState(programKey) +
+        dependencies: buildRuntimeDependencies(standardLibrary.imports) + testing.dependencies,
+        library: (isTestProgram ? buildTestProgramStart() : "") +
+            declareRuntimeState(programKey) +
             buildRuntimeSeed(programKey) +
             buildTraceSource(programKey) +
             buildRuntimeControl(programKey) +
@@ -37,8 +48,9 @@ export function buildProgramRuntime(context, { sources = null, standardFunctions
             buildLocationTracking(programKey, { sourceNames: multiFile ? sourceNames : null }) +
             buildRuntimeArrays(programKey) +
             buildRuntimeLoops(programKey) +
-            buildRuntimeInput(programKey) +
-            standardLibrary.source,
-        endProgram: buildRuntimeEnd(programKey, { sourceNames: multiFile ? sourceNames : null })
+            buildRuntimeInput(programKey, { testing: testing.isUsed }) +
+            standardLibrary.source +
+            testing.source,
+        endProgram: isTestProgram ? buildTestProgramEnd(programKey) : buildRuntimeEnd(programKey, { sourceNames: multiFile ? sourceNames : null, testing: testing.isUsed })
     };
 }

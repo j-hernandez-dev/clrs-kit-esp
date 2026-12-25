@@ -38,16 +38,14 @@ export class CLRSStaticDiagnosticsProvider {
                         "invalidateDocument"
                     ]
                 );
-        this.derivedDiagnosticsService =
-            options.derivedDiagnosticsService ==
-                null
-                ? null
-                : requirePort(
-                    options
-                        .derivedDiagnosticsService,
+        // Los que se deducen de un programa sin errores.
+        this.derivedDiagnosticsServices =
+            (options.derivedDiagnosticsServices ?? [])
+                .map(service => requirePort(
+                    service,
                     "derivedDiagnosticsService",
                     ["diagnose"]
-                );
+                ));
         this.languageId =
             options.languageId;
         this.debounceMs =
@@ -239,17 +237,10 @@ export class CLRSStaticDiagnosticsProvider {
     }
 
     deriveDiagnostics(snapshot) {
-        if (
-            snapshot.ok !== true ||
-            this.derivedDiagnosticsService ==
-                null
-        ) {
-            return [];
-        }
-
-        return this
-            .derivedDiagnosticsService
-            .diagnose(snapshot);
+        return snapshot.ok === true
+            ? this.derivedDiagnosticsServices
+                .flatMap(service => service.diagnose(snapshot))
+            : [];
     }
 
     isSupported(document) {

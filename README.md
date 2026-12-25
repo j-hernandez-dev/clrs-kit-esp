@@ -66,12 +66,13 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 5. [Características del lenguaje](#caracteristicas-lenguaje)
 6. [Biblioteca estándar](#biblioteca-estandar)
 7. [Biblioteca de interfaces gráficas](#biblioteca-gui)
-8. [Análisis algorítmico](#analisis-algoritmico)
-9. [Análisis de costo](#analisis-costo)
-10. [Análisis de complejidad](#analisis-complejidad)
-11. [Marco de pruebas funcionales](#marco-pruebas)
-12. [Generador de diagramas de flujo](#diagramas-flujo)
-13. [Especificación de requisitos](#especificacion-requisitos)
+8. [Biblioteca de pruebas](#biblioteca-pruebas)
+9. [Análisis algorítmico](#analisis-algoritmico)
+10. [Análisis de costo](#analisis-costo)
+11. [Análisis de complejidad](#analisis-complejidad)
+12. [Marco de pruebas funcionales](#marco-pruebas)
+13. [Generador de diagramas de flujo](#diagramas-flujo)
+14. [Especificación de requisitos](#especificacion-requisitos)
 
 ---
 
@@ -640,12 +641,13 @@ se ejecuta automáticamente como punto de inicio del programa.
 
 ## **Inclusión de bibliotecas**
 
-Las funciones integradas de CLRS están en dos bibliotecas. Para usarlas, el programa incluye la que necesita:
+Las funciones integradas de CLRS están en tres bibliotecas. Para usarlas, el programa incluye las que necesita:
 
 | Biblioteca | Contenido |
 | ---------- | --------- |
 | `"clrs.lib.std"` | [Biblioteca estándar](#biblioteca-estandar): matemáticas, cadenas, arreglos, archivos y tipos. |
 | `"clrs.lib.gui"` | [Biblioteca de interfaces gráficas](#biblioteca-gui): ventanas, controles y cuadros de diálogo. |
+| `"clrs.lib.tst"` | [Biblioteca de pruebas](#biblioteca-pruebas): afirmaciones, y entrada y salida preparadas. |
 
 ```clrs-es
 incluir "clrs.lib.std"
@@ -656,7 +658,7 @@ Principal()
     escribir "Suma:", Suma(datos)
 ```
 
-* La línea va en la **cabecera** del archivo, antes de cualquier otra instrucción. Un programa que usa las dos bibliotecas escribe una línea para cada una.
+* La línea va en la **cabecera** del archivo, antes de cualquier otra instrucción. Un programa que usa varias bibliotecas escribe una línea para cada una.
 * Todas las funciones integradas necesitan su biblioteca, también `Longitud`. `leer` y `escribir` son parte del lenguaje y no necesitan ninguna.
 * Funciona igual en un documento sin guardar.
 * El código JavaScript generado contiene sólo las funciones que el programa usa.
@@ -1860,6 +1862,117 @@ La validación nativa se realizó en Windows x64 con Node 24 y GTK 4.22.4. Las d
 
 ---
 
+<a id="biblioteca-pruebas"></a>
+
+# **✅ Biblioteca de pruebas CLRS**
+
+La biblioteca de pruebas comprueba que una función hace lo que se espera de ella. Para usarla, [incluye la biblioteca](#inclusion-bibliotecas) al inicio del archivo:
+
+```clrs-es
+incluir "clrs.lib.tst"
+```
+
+Una **afirmación** compara lo que se espera con lo que se obtuvo. Lo esperado siempre va primero:
+
+```clrs-es
+incluir "clrs.lib.tst"
+
+Doble(n)
+    retornar n * 2
+
+ProbarDoble()
+    AfirmarIgual(6, Doble(3))
+```
+
+Una afirmación que se cumple no muestra nada. Si no se cumple, el programa se detiene y el mensaje dice en qué se diferencian los valores. Por ejemplo, `AfirmarIgual([1, 2, 3], Ordenar([3, 1, 2]))` con un orden equivocado:
+
+```text
+✕ Falló AfirmarIgual
+
+  Se esperaba  [1, 2, 3]
+  Se obtuvo    [1, 3, 2]
+  Primera diferencia: posición 1, se esperaba 2 y se obtuvo 3.
+  Línea 7, columna 5
+```
+
+## **Escribir y ejecutar pruebas**
+
+1. Crea un archivo cuyo nombre termine en `.prueba.clrs`, por ejemplo `orden.prueba.clrs`, junto al programa o en otra carpeta.
+2. Incluye la biblioteca y el archivo que quieres probar.
+3. Escribe cada prueba como una función cuyo nombre empiece con `Probar`.
+4. Pulsa **Ejecutar código CLRS**. En ese archivo se ejecutan las pruebas, no `Principal`.
+
+```clrs-es
+incluir "clrs.lib.tst"
+incluir "./orden.clrs"
+
+ProbarConRepetidos()
+    AfirmarIgual([1, 3, 3], OrdenarPorInsercion([3, 1, 3]))
+
+ProbarOrdenar(caso, entrada, esperado)
+    AfirmarIgual(esperado, OrdenarPorInsercion(entrada))
+
+CasosOrdenar()
+    retornar [
+        ["vacío", [], []],
+        ["invertido", [3, 2, 1], [1, 2, 3]]
+    ]
+```
+
+Una prueba con parámetros recibe sus datos de la función con el mismo nombre que empieza con `Casos`. Cada fila es un caso independiente y su primer valor lo nombra. La terminal muestra un resumen:
+
+```text
+● Pruebas CLRS
+────────────────────────────────────────────────────────────
+▶ orden.prueba.clrs
+
+✓ Con repetidos
+✓ Ordenar · vacío
+✕ Ordenar · invertido
+    Se esperaba  [1, 2, 3]
+    Se obtuvo    [1, 3, 2]
+    Primera diferencia: posición 1, se esperaba 2 y se obtuvo 3.
+    Línea 8, columna 5
+
+────────────────────────────────────────────────────────────
+✕ 1 falló y 2 pasaron
+```
+
+* Cada caso empieza de cero, con las variables del programa recién creadas.
+* Un caso que no termina en 5 segundos se detiene, y se continúa con el siguiente.
+* El código de salida es distinto de cero si alguna prueba no pasa, para usarlo en una integración continua.
+* Para agrupar pruebas, escribe un comentario como `/* @etiquetas lenta, examen */` justo antes de la función. Las etiquetas son palabras libres.
+
+## **Afirmaciones**
+
+| Función CLRS | Descripción | Retorno |
+| ---- | ---- | ---- |
+| `AfirmarIgual(esperado, obtenido)` | Los dos valores son iguales. En los arreglos compara todo el contenido, también el de los anidados. | - |
+| `AfirmarDistinto(noEsperado, obtenido)` | Los dos valores son distintos. | - |
+| `AfirmarVerdadero(condicion)` | La condición es `VERDAD`. Otros valores, como `1`, no la cumplen. | - |
+| `AfirmarFalso(condicion)` | La condición es `FALSO`. | - |
+| `AfirmarAproximado(esperado, obtenido, tolerancia)` | La diferencia entre dos números no supera la tolerancia. Es para números con decimales. | - |
+| `AfirmarContiene(elemento, coleccion)` | El arreglo tiene el elemento, o la cadena tiene el texto. | - |
+| `AfirmarError(funcion, argumentos)` | Al llamar a la función se produce un error. La función se escribe sin paréntesis y sus argumentos, en un arreglo: `AfirmarError(Retirar, [100, 500])`. | Mensaje del error |
+
+## **Control de la prueba**
+
+| Función CLRS | Descripción | Retorno |
+| ---- | ---- | ---- |
+| `FallarPrueba(mensaje)` | Hace fallar la prueba con ese mensaje. | - |
+| `OmitirPrueba(motivo)` | Termina la prueba sin aprobarla ni fallarla. | - |
+
+## **Entrada y salida**
+
+| Función CLRS | Descripción | Retorno |
+| ---- | ---- | ---- |
+| `PrepararEntrada(lineas)` | Prepara lo que recibirán los siguientes `leer`, con un elemento por dato: `PrepararEntrada(["Ana", 30])`. Sustituye a la preparación anterior, y pedir más datos es un error. | - |
+| `ObtenerSalida()` | Las líneas escritas con `escribir` hasta ese momento. | Arreglo |
+
+El análisis de costo no mide estas funciones, porque no son parte del algoritmo.
+
+---
+
 <a id="analisis-algoritmico"></a>
 
 # **📊 Análisis algorítmico**
@@ -3012,7 +3125,7 @@ Se escriben en minúsculas y sin acentos; la ficha muestra su nombre completo.
 | `#postcondiciones` | Postcondiciones | Lo que debe cumplirse al terminar. |
 | `#fuente` | Fuente | De dónde sale el requisito. |
 | `#dependencias` | Dependencias | Identificadores de otros requisitos. |
-| `#metodo` | Método de verificación | Por ejemplo, Prueba funcional o Inspección. |
+| `#metodo` | Método de verificación | Por ejemplo, Prueba unitaria o Prueba de integración. |
 | `#criterio` | CA-01, CA-02… | Un criterio de aceptación. Se puede repetir y se numera solo. |
 
 Todas son opcionales y sólo `#criterio` y `#extra` se repiten. Una fila sin valor no se muestra.

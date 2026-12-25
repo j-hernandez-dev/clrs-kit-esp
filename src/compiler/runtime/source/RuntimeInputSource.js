@@ -35,7 +35,12 @@ configureDeterministicRandom_${programKey}();
 `;
 }
 
-export function buildRuntimeInput(programKey) {
+/**
+ * @param {string} programKey
+ * @param {{ testing?: boolean }} [options]
+ * `testing`: el programa puede preparar su entrada con `clrs.lib.tst`.
+ */
+export function buildRuntimeInput(programKey, { testing = false } = {}) {
     return `// INPUT
 
 let automatedInputLines_${programKey} = null;
@@ -75,7 +80,13 @@ function readAutomatedInputLines_${programKey}() {
 }
 
 async function inputData_${programKey}() {
-    const automated = process.env.CLRS_TEST_MODE === "1";
+${testing ? `    const prepared = testing_${programKey}.readInput();
+
+    if (prepared != null) {
+        return prepared;
+    }
+
+` : ""}    const automated = process.env.CLRS_TEST_MODE === "1";
 
     if (automated) {
         const lines = await readAutomatedInputLines_${programKey}();

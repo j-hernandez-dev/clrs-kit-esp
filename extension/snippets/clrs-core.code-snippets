@@ -10,9 +10,9 @@
     "Incluir Biblioteca": {
         "prefix": "incluirbiblioteca",
         "body": [
-            "incluir \"${1|clrs.lib.std,clrs.lib.gui|}\""
+            "incluir \"${1|clrs.lib.std,clrs.lib.gui,clrs.lib.tst|}\""
         ],
-        "description": "Incluye la biblioteca estándar o la de interfaz gráfica; va en la cabecera, antes del código."
+        "description": "Incluye la biblioteca estándar, la de interfaz gráfica o la de pruebas; va en la cabecera, antes del código."
     },
 
     "Función Principal": {

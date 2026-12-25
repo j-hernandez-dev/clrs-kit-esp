@@ -15,7 +15,7 @@ import {
 import { linkProgram } from "../src/language/linking/ProgramLinker.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { includeProblem } from "../src/semantic/IncludeValidation.js";
-import { GuiFunctionName, LIBRARY_MODULE_NAMES, StandardFunctionName } from "../src/standard-library/LibraryNames.js";
+import { GuiFunctionName, LIBRARY_MODULE_NAMES, StandardFunctionName, TestingFunctionName } from "../src/standard-library/LibraryNames.js";
 import { CLRSDebugSources } from "../extension/debug/CLRSDebugSources.js";
 import { createServices, createSession } from "./support/DiagramHostHarness.js";
 
@@ -53,7 +53,7 @@ function run(code) {
 // Nombres ----------------------------------------------------------------------------
 
 test("un nombre de biblioteca nunca se confunde con la ruta de un archivo", () => {
-    assert.deepEqual(LIBRARY_MODULE_NAMES, ["clrs.lib.std", "clrs.lib.gui"]);
+    assert.deepEqual(LIBRARY_MODULE_NAMES, ["clrs.lib.std", "clrs.lib.gui", "clrs.lib.tst"]);
 
     for (const name of LIBRARY_MODULE_NAMES) {
         assert.equal(isLibraryPath(name), true);
@@ -69,10 +69,10 @@ test("un nombre de biblioteca nunca se confunde con la ruta de un archivo", () =
     assert.equal(includeProblem("biblioteca.clrs"), "prefix");
 });
 
-test("las funciones de las dos bibliotecas no comparten nombres", () => {
-    const standard = new Set(Object.values(StandardFunctionName));
+test("las funciones de las bibliotecas no comparten nombres", () => {
+    const names = [StandardFunctionName, GuiFunctionName, TestingFunctionName].flatMap(Object.values);
 
-    assert.deepEqual(Object.values(GuiFunctionName).filter(name => standard.has(name)), []);
+    assert.equal(new Set(names).size, names.length);
 });
 
 // Documento --------------------------------------------------------------------------
@@ -115,7 +115,7 @@ test("una biblioteca que no existe se informa con las disponibles", () => {
         assert.deepEqual(diagnostics[0].location, { startLine: 1, startColumn: 9, endLine: 1, endColumn: 27 });
         assert.equal(
             diagnostics[0].message,
-            "No existe la biblioteca «clrs.lib.estandar». Las disponibles son «clrs.lib.std» y «clrs.lib.gui»; " +
+            "No existe la biblioteca «clrs.lib.estandar». Las disponibles son «clrs.lib.std», «clrs.lib.gui» y «clrs.lib.tst»; " +
             "para incluir un archivo, escribe su ruta desde «./»."
         );
     }
@@ -216,7 +216,7 @@ test("los ayudantes de la cabecera distinguen bibliotecas y archivos", () => {
     // Aunque exista un archivo con ese nombre, la biblioteca no lo señala.
     const resolver = new MemorySourceResolver({ "/p/main.clrs": STD, "/p/clrs.lib.std": "", "/p/biblioteca.clrs": "" });
 
-    assert.deepEqual(scanIncludeHeader(STD + GUI).map(item => item.path), LIBRARY_MODULE_NAMES);
+    assert.deepEqual(scanIncludeHeader(STD + GUI).map(item => item.path), ["clrs.lib.std", "clrs.lib.gui"]);
     assert.equal(resolveIncludedSource(resolver, MAIN, "clrs.lib.std"), null);
     assert.equal(includesSource(resolver, MAIN, "/p/clrs.lib.std"), false);
     assert.equal(createIncludeSpecifier(resolver, MAIN, "/p/biblioteca.clrs").specifier, "./biblioteca.clrs");

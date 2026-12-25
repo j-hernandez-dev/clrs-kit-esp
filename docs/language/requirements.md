@@ -108,7 +108,7 @@ errores. No resuelve nada entre comentarios: eso corresponde al
 
 | Archivo | Responsabilidad |
 |---|---|
-| `CommentLines.js` | Líneas del comentario con su sangría y posición. |
+| `../language/CommentLines.js` | Líneas del comentario con su sangría y posición. |
 | `RequirementLabels.js` | Etiquetas, con su ayuda y sus valores habituales, e identificadores. |
 | `RequirementCommentReader.js` | Marcas, tablas y valores. |
 | `RequirementWarnings.js` | Códigos y mensajes. |

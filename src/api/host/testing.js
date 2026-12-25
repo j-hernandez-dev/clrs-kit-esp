@@ -1,4 +1,10 @@
 // Descubrimiento, ejecución y resultados de pruebas CLRS.
+export {
+    getTestTagCompletions,
+    getTestTagHover,
+    getTestTagTokens,
+    TestDiagnosticsService
+} from "../../testing/program/index.js";
 export { ExecutionCoverageKind } from "../../runtime/ExecutionCoverageEvent.js";
 export {
     accumulateCLRSTestCoverage,

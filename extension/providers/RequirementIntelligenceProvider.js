@@ -96,7 +96,7 @@ export class CLRSRequirementIntelligenceProvider {
     }
 
     #describeLabel({ name, title, help, values }) {
-        const content = new this.vscode.MarkdownString(`**$${name}** — ${title}\n\n${help}`);
+        const content = new this.vscode.MarkdownString(`**#${name}** — ${title}\n\n${help}`);
 
         if (values.length > 0) {
             content.appendMarkdown(`\n\nPor ejemplo: ${values.join(", ")}.`);
