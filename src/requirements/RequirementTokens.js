@@ -7,7 +7,8 @@ const TOKEN_TYPES = Object.freeze({
     section: "class",
     symbol: "operator",
     name: "property",
-    id: "enumMember"
+    id: "enumMember",
+    result: "string"
 });
 
 export const REQUIREMENT_TOKEN_TYPES = Object.freeze(Object.values(TOKEN_TYPES));

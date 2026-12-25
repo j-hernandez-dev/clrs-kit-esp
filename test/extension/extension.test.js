@@ -1285,14 +1285,14 @@ suite("CLRS Kit Extension Host", () => {
         const previousReady = webviewReadyCount(application, "requirements");
         const document = await vscode.workspace.openTextDocument({
             language: "clrs-es",
-            content: "/* @proyecto Orden */\n/*\n@id RF-001\n@requisito Ordenar\n@descripcion Ordena A.\n*/\n"
+            content: "/* #proyecto Orden */\n/*\n#id RF-001\n#requisito Ordenar\n#descripcion Ordena A.\n*/\n"
         });
         await vscode.window.showTextDocument(document);
         const opened = await vscode.commands.executeCommand("CLRS.showRequirements");
         assert.equal(opened.ok, true);
         await waitForWebviewReady(application, "requirements", previousReady);
 
-        // «Ir» lleva a la línea de `@id`, como el clic en la ventana real.
+        // «Ir» lleva a la línea de `#id`, como el clic en la ventana real.
         const { requirements } = application.controllers;
         await waitUntil(async () => (await requirements.handleMessage(
             { type: "open-target", target: 0, revision: 1 }, opened.value.panel)).value.opened === true,
@@ -1333,7 +1333,7 @@ suite("CLRS Kit Extension Host", () => {
         application ??= await extension.activate();
         const directory = await mkdtemp(path.join(os.tmpdir(), "clrs-especificacion-"));
         const file = name => vscode.Uri.file(path.join(directory, name));
-        const requirement = (id, name) => `/*\n@id ${id}\n@requisito ${name}\n@descripcion Texto.\n*/\n`;
+        const requirement = (id, name) => `/*\n#id ${id}\n#requisito ${name}\n#descripcion Texto.\n*/\n`;
         const { requirements } = application.controllers;
         const previousReady = webviewReadyCount(application, "requirements");
         const load = requirements.projectService.load.bind(requirements.projectService);
@@ -1345,14 +1345,14 @@ suite("CLRS Kit Extension Host", () => {
         const expect = expected => waitUntil(() => names() === expected, `Se esperaba «${expected}» y quedó «${names()}».`);
 
         try {
-            await writeFile(file("principal.clrs").fsPath, "/* @proyecto P */\n" + requirement("RF-001", "Uno"));
+            await writeFile(file("principal.clrs").fsPath, "/* #proyecto P */\n" + requirement("RF-001", "Uno"));
             const document = await vscode.workspace.openTextDocument(file("principal.clrs"));
             const editor = await vscode.window.showTextDocument(document);
             await vscode.commands.executeCommand("CLRS.showRequirements");
             await waitForWebviewReady(application, "requirements", previousReady);
             await expect("Uno");
 
-            await editor.edit(builder => builder.replace(new vscode.Range(3, "@requisito ".length, 3, 99), "Primero"));
+            await editor.edit(builder => builder.replace(new vscode.Range(3, "#requisito ".length, 3, 99), "Primero"));
             await expect("Primero");
             await document.save();
 
@@ -2307,20 +2307,20 @@ suite("CLRS Kit Extension Host", () => {
         const close = () => vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
         const document = await vscode.workspace.openTextDocument({
             language: "clrs-es",
-            content: "/*\n@id RF-001\n@requisito Ordenar\n@descripcion Ordena A.\n@priordad Alta\n*/\n" +
-                "/* @implementa RF-001 */\nOrdenar(A)\n    retornar A\n\n/* @verifica  */\nOrdenar([2, 1])\n"
+            content: "/*\n#id RF-001\n#requisito Ordenar\n#descripcion Ordena A.\n#priordad Alta\n*/\n" +
+                "/* #implementa RF-001 */\nOrdenar(A)\n    retornar A\n\n/* #verifica  */\nOrdenar([2, 1])\n"
         });
         const editor = await vscode.window.showTextDocument(document);
         const label = await waitForDiagnostics(document.uri, items =>
             items.some(item => item.code === "CLRS_REQUIREMENT_UNKNOWN_LABEL"));
         assert.ok(label.every(item => item.severity === vscode.DiagnosticSeverity.Warning));
 
-        const id = new vscode.Position(6, "/* @implementa RF".length);
+        const id = new vscode.Position(6, "/* #implementa RF".length);
         const run = (command, ...args) => vscode.commands.executeCommand(command, document.uri, ...args);
 
         // Al escribir el espacio sólo responden los identificadores, sin código.
         const { items } = await run("vscode.executeCompletionItemProvider",
-            new vscode.Position(10, "/* @verifica ".length), " ");
+            new vscode.Position(10, "/* #verifica ".length), " ");
         assert.deepEqual(items.map(item => item.label), ["RF-001"]);
 
         const [hover] = await run("vscode.executeHoverProvider", id);
@@ -2343,9 +2343,9 @@ suite("CLRS Kit Extension Host", () => {
             assert.equal(document.getText().replaceAll("\r\n", "\n"), text + expected);
         };
         await type("/**", "\n * ");
-        await type("/**\n * #gestion", "\n *     ");
-        await type("/**\n *     @version 1.0", "\n *     ");
-        await type("/*\n#gestion", "\n    ");
+        await type("/**\n * #titulo gestion", "\n *     ");
+        await type("/**\n *     #version 1.0", "\n *     ");
+        await type("/*\n#titulo gestion", "\n    ");
         await close();
     });
 

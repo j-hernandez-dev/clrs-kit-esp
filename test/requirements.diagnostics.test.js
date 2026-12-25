@@ -6,8 +6,8 @@ import { CLRSRequirementDiagnosticsProvider } from "../extension/providers/Requi
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { RequirementProjectService } from "../src/requirements/RequirementProjectService.js";
 
-const requirement = id => `/*\n@id ${id}\n@requisito Nombre\n@descripcion Texto.\n*/\n`;
-const link = id => `/* @implementa ${id} */\nx = 1\n`;
+const requirement = id => `/*\n#id ${id}\n#requisito Nombre\n#descripcion Texto.\n*/\n`;
+const link = id => `/* #implementa ${id} */\nx = 1\n`;
 
 /** Un editor con los archivos abiertos de `open`; `disk` son los demás. */
 function createEditor(open, disk = {}) {
@@ -102,7 +102,7 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 20));
 
 test("cada documento abierto recibe sus avisos, y uno sin requisitos no carga nada", async () => {
     const editor = createEditor({
-        "principal.clrs": `/* @proyecto P */\n${requirement("RF-001")}`,
+        "principal.clrs": `/* #proyecto P */\n${requirement("RF-001")}`,
         "a.clrs": link("RF-009"),
         "b.clrs": "/* nota @param x */\nx = 1\n"
     }, { "cerrado.clrs": requirement("RF-1") });
@@ -126,7 +126,7 @@ test("cada documento abierto recibe sus avisos, y uno sin requisitos no carga na
 
 test("un cambio en un archivo actualiza los avisos de los demás", async () => {
     const editor = createEditor({
-        "principal.clrs": "/* @proyecto P */\n", "a.clrs": link("RF-001"), "b.clrs": "x = 1\n"
+        "principal.clrs": "/* #proyecto P */\n", "a.clrs": link("RF-001"), "b.clrs": "x = 1\n"
     });
 
     editor.provider.start();
@@ -154,15 +154,15 @@ test("un cambio en un archivo actualiza los avisos de los demás", async () => {
     assert.deepEqual(editor.codes(), { "file:b.clrs": [] });
 });
 
-test("dos @proyecto en una carpeta se marcan como error", async () => {
-    const editor = createEditor({ "a.clrs": "/* @proyecto Uno */\n", "b.clrs": "/* @proyecto Dos */\n" });
+test("dos #proyecto en una carpeta se marcan como error", async () => {
+    const editor = createEditor({ "a.clrs": "/* #proyecto Uno */\n", "b.clrs": "/* #proyecto Dos */\n" });
 
     await editor.provider.refresh();
     assert.deepEqual(editor.codes(), { "file:a.clrs": ["PROJECT_CONFLICT"], "file:b.clrs": ["PROJECT_CONFLICT"] });
     assert.equal(editor.published.get("file:a.clrs")[0].severity, 0);
 });
 
-test("sin @proyecto cada documento ve sólo lo que incluye", async () => {
+test("sin #proyecto cada documento ve sólo lo que incluye", async () => {
     const editor = createEditor({
         "principal.clrs": `incluir "./a.clrs"\n${requirement("RF-001")}`, "a.clrs": link("RF-001")
     });
@@ -219,8 +219,8 @@ test("volver a cargar sólo analiza lo que cambió", async () => {
     const files = Object.fromEntries(Array.from({ length: 300 }, (_, index) => [
         `f${index}.clrs`, requirement(`RF-${String(index).padStart(3, "0")}`)
     ]));
-    const editor = createEditor({ "principal.clrs": "/* @proyecto P */\n" }, files);
-    const source = { sourceCode: "/* @proyecto P */\n", documentName: "principal.clrs", sourcePath: "/p/principal.clrs" };
+    const editor = createEditor({ "principal.clrs": "/* #proyecto P */\n" }, files);
+    const source = { sourceCode: "/* #proyecto P */\n", documentName: "principal.clrs", sourcePath: "/p/principal.clrs" };
     const first = await editor.projectService.load(source);
     const second = await editor.projectService.load(source);
 

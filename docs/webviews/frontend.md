@@ -104,7 +104,7 @@ El generador se carga sólo al exportar y no usa bibliotecas externas. La base c
 | `PdfStyle` | Medidas de la página, colores y estilos de texto. |
 | `PdfLayout` | Filas, sangrías, fondos, columnas y reparto en páginas, con las tablas que continúan. |
 | `TextShaper` | Fuente de cada carácter, anchos y partición de líneas. |
-| `PdfDocument`, `PdfPage` | Escritura del archivo PDF 1.7 y sus operadores. |
+| `PdfDocument`, `PdfPage` | Escritura del archivo PDF 1.7, sus operadores y los enlaces entre sus partes: un tramo de texto con `link` lleva a la fila que se marcó con `destination`. |
 | `TrueTypeFont`, `StandardFont` | Métricas de las fuentes de KaTeX incrustadas y de las estándar del formato. |
 | `RasterCharacter` | Dibuja como imagen los caracteres que ninguna fuente tiene. |
 | `PdfAssets` | Fuentes de símbolos e icono incluidos en el chunk, porque la CSP no admite conexiones. |

@@ -50,7 +50,8 @@ function writeLinks(links) {
         heading(3, CODE_LINKS.title),
         table(CODE_LINKS.columns, groups.map(group => [
             escapeText(group.attribute),
-            group.links.map(({ name, fileName }) => `${writeCode(name)} (${escapeText(fileName)})`).join("<br>")
+            group.links.map(({ name, fileName, result }) =>
+                `${writeCode(name)} (${escapeText(fileName)})${result == null ? "" : ` — ${escapeText(result)}`}`).join("<br>")
         ]))
     ];
 }

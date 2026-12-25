@@ -8,17 +8,19 @@ import { foldText } from "../text/TextSearch.js";
  * `role` indica dónde se usa cada una:
  *
  *  - `header`: encabezado de la ficha, fuera de las tablas;
+ *  - `table`: título y cabecera de una tabla;
  *  - `row`: fila de una tabla;
  *  - `project` y `link`: comentarios aparte, del proyecto y del código.
  */
 export const RequirementLabelRole = Object.freeze({
     HEADER: "header",
+    TABLE: "table",
     ROW: "row",
     PROJECT: "project",
     LINK: "link"
 });
 
-const { HEADER, ROW, PROJECT, LINK } = RequirementLabelRole;
+const { HEADER, TABLE, ROW, PROJECT, LINK } = RequirementLabelRole;
 
 /** Cómo se escribe normalmente el valor de una etiqueta; lo usa el autocompletado. */
 export const RequirementValueForm = Object.freeze({
@@ -28,6 +30,15 @@ export const RequirementValueForm = Object.freeze({
 });
 
 const { LINE, TEXT, LIST } = RequirementValueForm;
+
+/**
+ * Títulos que propone el autocompletado. Son sólo sugerencias: un título es
+ * texto libre, se muestra como se escribe y ninguno tiene un trato especial.
+ */
+export const SUGGESTED_SECTIONS = Object.freeze(["Gestión", "Especificación", "Trazabilidad", "Verificación"]);
+
+/** Resultados que se sugieren en `#verifica`. */
+const VERIFICATION_RESULTS = Object.freeze(["Aprobada", "Fallida"]);
 
 /**
  * `values` son sólo sugerencias: se admite cualquier otro valor.
@@ -41,6 +52,12 @@ export const REQUIREMENT_LABELS = new Map([
         "Identificador del requisito, único en el proyecto: `RF-001` si es funcional o `RNF-001` si no lo es. Obligatorio."),
     label("requisito", "Requisito", HEADER, LINE, "Nombre breve del requisito. Obligatorio."),
     label("descripcion", "Descripción", HEADER, TEXT, "Qué debe cumplir el programa. Obligatoria."),
+    label("titulo", "Título", TABLE, LINE,
+        "Empieza una tabla con el título que quieras. Sus filas van debajo, con más sangría. Se puede repetir.",
+        { repeatable: true, values: SUGGESTED_SECTIONS }),
+    label("cabecera", "Cabecera", TABLE, LINE,
+        "Los nombres de las dos columnas, separados por dos puntos: `#cabecera Criterio:Resultado`. Va justo debajo de " +
+        "`#titulo`. Es opcional: sin ella son `Atributo` y `Valor`.", { repeatable: true }),
     label("version", "Versión", ROW, LINE, "Versión del requisito, por ejemplo `1.0`."),
     label("estado", "Estado", ROW, LINE, "En qué punto está el requisito.", {
         values: ["Propuesto", "Aprobado", "En desarrollo", "Implementado", "Verificado", "Descartado"]
@@ -68,28 +85,23 @@ export const REQUIREMENT_LABELS = new Map([
     }),
     label("criterio", "Criterio", ROW, LINE,
         "Criterio de aceptación. Se puede repetir: se numeran `CA-01`, `CA-02`… en el orden de la ficha.", { repeatable: true }),
-    label("extra", "Extra", ROW, TEXT,
-        "Atributo propio: `@extra:Nombre`, con su valor debajo y más sangría. Se puede repetir.", { repeatable: true }),
+    label("extra", "Extra", ROW, LINE,
+        "Atributo propio: `#extra Nombre:valor`. Un valor largo o una lista van debajo, con más sangría. Se puede repetir.",
+        { repeatable: true }),
     label("proyecto", "Proyecto", PROJECT, LINE,
         "Título del proyecto. La carpeta de este archivo es su raíz: se leen todos sus `.clrs` y los de sus subcarpetas."),
     label("implementa", "Implementa", LINK, LINE,
         "Enlaza el código que sigue con el requisito que cumple. Se escribe una etiqueta por cada identificador.",
         { repeatable: true }),
     label("verifica", "Verifica", LINK, LINE,
-        "Enlaza el código que sigue con el requisito que comprueba. No indica si la prueba se ejecutó.", { repeatable: true })
+        "Enlaza el código que sigue con el requisito que comprueba. Después de dos puntos puedes escribir el resultado: " +
+        "`#verifica RF-001:Aprobada`.", { repeatable: true, values: VERIFICATION_RESULTS })
 ]);
 
 export const REQUIRED_LABELS = Object.freeze(["id", "requisito", "descripcion"]);
 
-/** Encabezados de una tabla que no los indica con `&`. */
+/** Las columnas de una tabla sin `#cabecera`. */
 export const DEFAULT_COLUMNS = Object.freeze(["Atributo", "Valor"]);
-
-/**
- * Títulos de sección que propone el autocompletado. Son sólo sugerencias: un
- * título es texto libre, se muestra como se escribe y ninguno tiene un trato
- * especial.
- */
-export const SUGGESTED_SECTIONS = Object.freeze(["Gestión", "Especificación", "Trazabilidad", "Verificación"]);
 
 const REQUIREMENT_TYPES = Object.freeze({ RF: "Funcional", RNF: "No funcional" });
 

@@ -3,8 +3,8 @@ import { formatDeveloperError } from "../../src/api/shared/diagnostics.js";
 import { describeRequirementDocument } from "../adapters/RequirementDocuments.js";
 import { createVSCodeLocation, createVSCodeOffsetRange, createVSCodeRange } from "./StaticDiagnosticsProvider.js";
 
-/** Los símbolos de las marcas, el espacio que precede a un valor y el guion de `RF-`. */
-export const REQUIREMENT_TRIGGER_CHARACTERS = Object.freeze(["@", "#", "&", " ", "-"]);
+/** El símbolo de las etiquetas, el espacio y los dos puntos que preceden a un valor y el guion de `RF-`. */
+export const REQUIREMENT_TRIGGER_CHARACTERS = Object.freeze(["#", " ", ":", "-"]);
 
 /** Adapta la ayuda de los comentarios de requisitos a la API de VS Code. */
 export class CLRSRequirementIntelligenceProvider {
@@ -68,7 +68,6 @@ export class CLRSRequirementIntelligenceProvider {
         const { CompletionItem, CompletionItemKind, MarkdownString, SnippetString, TextEdit } = this.vscode;
         const item = new CompletionItem(completion.label, {
             label: CompletionItemKind.Keyword,
-            section: CompletionItemKind.Class,
             value: CompletionItemKind.Value,
             id: CompletionItemKind.Reference
         }[completion.kind]);
@@ -97,7 +96,7 @@ export class CLRSRequirementIntelligenceProvider {
     }
 
     #describeLabel({ name, title, help, values }) {
-        const content = new this.vscode.MarkdownString(`**@${name}** — ${title}\n\n${help}`);
+        const content = new this.vscode.MarkdownString(`**$${name}** — ${title}\n\n${help}`);
 
         if (values.length > 0) {
             content.appendMarkdown(`\n\nPor ejemplo: ${values.join(", ")}.`);

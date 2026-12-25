@@ -4,7 +4,9 @@ import { REQUIREMENT_LABELS, RequirementLabelRole } from "./RequirementLabels.js
 
 /** @typedef {import("./CommentLines.js").CommentLine} CommentLine */
 
-const LABEL = /^@([a-z]+)/u;
+const LABEL = /^#([a-z]+)/u;
+// Una marca, aunque su etiqueta no exista.
+const MARK = /^#(?!\p{N})/u;
 const VALID_ID = /\bRN?F-\d{3}\b/gu;
 const PARTIAL_ID = /^(?:[A-Za-z]+-?)?\d*$/u;
 const LABELS_WITH_ID = ["id", "implementa", "verifica", "dependencias"];
@@ -16,13 +18,17 @@ const LABELS_WITH_ID = ["id", "implementa", "verifica", "dependencias"];
  *   isBlank: boolean, labels: readonly string[], hasTextAfter: boolean }} BaseContext
  *   `typed` es lo escrito entre los dos desplazamientos y `labels`, las
  *   etiquetas de las demás líneas del comentario.
+ * @typedef {{ linePrefix: string, reindent: { startOffset: number, endOffset: number, newText: string }|null }} Placement
+ *   `linePrefix` es lo que va antes de la marca en su línea; `reindent` lo
+ *   corrige si quedaría como texto de otra.
  * @typedef {BaseContext & { kind: "mark", isInSection: boolean, acceptsColumns: boolean,
- *   sections: readonly string[], linePrefix: string,
- *   reindent: { startOffset: number, endOffset: number, newText: string }|null }} MarkContext
- *   Una marca, con su símbolo. `linePrefix` es lo que va antes de ella en su
- *   línea; `reindent` lo corrige si la marca quedaría como texto de otra.
- * @typedef {BaseContext & { kind: "value"|"id", label: string, ids: readonly string[] }} ValueContext
- *   El valor de `label`. `ids` son los identificadores que ya nombra.
+ *   placement: Placement, tablePlacement: Placement }} MarkContext
+ *   Una marca, con su símbolo. `tablePlacement` es para `#titulo` y
+ *   `#cabecera`, que van a la altura de la tabla y no a la de sus filas.
+ * @typedef {BaseContext & { kind: "value"|"id", label: string, ids: readonly string[], linePrefix?: string,
+ *   titles?: readonly string[] }} ValueContext
+ *   El valor de `label`. `ids` son los identificadores que ya nombra y
+ *   `titles`, los títulos del requisito.
  *
  * @param {string} source
  * @param {number} offset
@@ -62,34 +68,44 @@ export function findRequirementContext(source, offset) {
         hasTextAfter: source.slice(offset, Math.min(lineEnd, end)).trim() !== ""
     };
 
-    if (/^(?:@\p{L}*|#.*|&)$/u.test(typed) || (typed === "" && row == null)) {
-        const isSection = typed.startsWith("#");
-        const parent = isSection ? null : section;
+    if (/^#\p{L}*$/u.test(typed) || (typed === "" && row == null)) {
+        const table = findTable(before, isBlank ? text.widthBefore(offset) : current.indent);
 
         return {
             ...base,
             kind: "mark",
             typed,
             startOffset,
-            isInSection: parent != null,
-            acceptsColumns: !others.some(mark => mark.section === parent && mark.line.text.startsWith("&")) &&
-                !before.some(mark => mark.section === parent && isRow(mark.line)),
-            sections: others.filter(({ line }) => line.text.startsWith("#")).map(({ line }) => line.text.slice(1).trim()),
-            ...placeMark(text, lineStart, startOffset, isSection ? section ?? row : row)
+            isInSection: section != null,
+            acceptsColumns: table != null && !others.some(mark => mark.section === table && isColumns(mark.line)) &&
+                !before.some(mark => mark.section === table && isRow(mark.line)),
+            placement: placeMark(text, lineStart, startOffset, row),
+            tablePlacement: placeMark(text, lineStart, startOffset, section ?? row)
         };
     }
 
     // Las líneas de un valor o, en la propia línea, lo que sigue a la etiqueta.
     const owner = row ?? current;
     const label = labelOf(owner);
-    const value = row == null ? /^@[a-z]+\s+(.*)$/u.exec(typed)?.[1] : typed.replace(/^-\s+/u, "");
+    const value = row == null ? /^#[a-z]+\s+(.*)$/u.exec(typed)?.[1] : typed.replace(/^-\s+/u, "");
 
     if (label == null || value == null || (row != null && label !== "dependencias")) {
         return null;
     }
 
+    // Después de `#verifica RF-001:` va el resultado.
+    const result = label === "verifica" ? /^RN?F-\d{3}\s*:\s*(.*)$/u.exec(value)?.[1] : null;
+
+    if (result != null) {
+        return { ...base, kind: "value", label, typed: result, startOffset: offset - result.length, ids: [] };
+    }
+
     if (!LABELS_WITH_ID.includes(label)) {
-        return { ...base, kind: "value", label, typed: value, startOffset: offset - value.length, ids: [] };
+        return {
+            ...base, kind: "value", label, typed: value, startOffset: offset - value.length, ids: [],
+            linePrefix: source.slice(lineStart, startOffset),
+            titles: others.flatMap(({ line }) => /^#titulo\s+(.+)$/u.exec(line.text)?.[1] ?? [])
+        };
     }
 
     // Después de un identificador sólo puede seguir una nota.
@@ -127,14 +143,14 @@ function readMarks(lines) {
             continue;
         }
 
-        if (section != null && line.indent <= section.indent) {
+        if (section != null && line.indent <= section.indent && !(isColumns(line) && line.indent === section.indent)) {
             section = null;
         }
 
-        row = line.text.startsWith("@") ? line : null;
+        row = isRowMark(line) ? line : null;
         marks.push({ line, section });
 
-        if (line.text.startsWith("#")) {
+        if (isTitle(line)) {
             section = line;
         }
     }
@@ -146,12 +162,21 @@ function readMarks(lines) {
 function findContainer(marks, indent) {
     const { line = null, section = null } = marks.at(-1) ?? {};
     const contains = owner => owner != null && indent > owner.indent;
-    const isSection = line?.text.startsWith("#");
 
     return {
-        row: line?.text.startsWith("@") && contains(line) ? line : null,
-        section: [isSection ? line : section].find(contains) ?? null
+        row: isRowMark(line) && contains(line) ? line : null,
+        section: [isTitle(line) ? line : section].find(contains) ?? null
     };
+}
+
+/** La tabla cuya cabecera iría ahí: a la altura de su título o con más sangría. */
+function findTable(marks, indent) {
+    const index = marks.findLastIndex(({ line }) => isTitle(line));
+    const title = marks[index]?.line;
+
+    return title != null && indent >= title.indent && marks.slice(index + 1).every(({ section }) => section === title)
+        ? title
+        : null;
 }
 
 /** Lo que va antes de la marca: lo suyo o, dentro de otra, lo de esa otra. */
@@ -175,6 +200,19 @@ function rowLines(lines, row) {
 
 function labelOf(line) {
     return LABEL.exec(line.text)?.[1] ?? null;
+}
+
+function isColumns(line) {
+    return line != null && labelOf(line) === "cabecera";
+}
+
+function isTitle(line) {
+    return line != null && labelOf(line) === "titulo";
+}
+
+/** Lo que tiene un valor debajo: una fila, una etiqueta del encabezado o una desconocida. */
+function isRowMark(line) {
+    return line != null && MARK.test(line.text) && !isColumns(line) && !isTitle(line);
 }
 
 function isRow(line) {

@@ -113,12 +113,12 @@ export function commentLine(text, part, start) {
 /**
  * Lo que se escribe junto a `/*` está a la altura del comentario. Si es una
  * etiqueta y debajo sigue otra marca, las dos están al mismo nivel, se hayan
- * alineado o no: `/* @id RF-001`.
+ * alineado o no: `/* #id RF-001`.
  */
 function openingIndent(first, rest, commentIndent) {
     const next = rest.find(line => line.text !== "");
 
-    return first.text.startsWith("@") && next != null && /^[@#&]/u.test(next.text)
+    return first.text.startsWith("#") && next?.text.startsWith("#")
         ? next.indent
         : commentIndent;
 }

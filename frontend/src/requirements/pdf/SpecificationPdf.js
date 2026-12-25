@@ -1,12 +1,16 @@
-import { CODE_LINKS, describeSelection, groupLinks, NO_ID, NO_NAME } from "../../../../src/api/shared/requirements.js";
+import {
+    CODE_LINKS, describeSelection, groupLinks, NO_ID, NO_NAME, outcomeOf, splitRequirementIds
+} from "../../../../src/api/shared/requirements.js";
 import { PdfComposer } from "../../pdf/PdfComposer.js";
-import { backdrop, gap, indent } from "../../pdf/PdfLayout.js";
-import { BLUE, BODY, MUTED, NOTE, PANEL, style, VIOLET, WIDTH } from "../../pdf/PdfStyle.js";
+import { backdrop, destination, gap, indent } from "../../pdf/PdfLayout.js";
+import { BLUE, BODY, FAILURE, MUTED, NOTE, PANEL, style, SUCCESS, VIOLET, WIDTH } from "../../pdf/PdfStyle.js";
 import { TextFont } from "../../pdf/TextShaper.js";
 import { countAll, countRequirements, describeContents } from "../SpecificationText.js";
 
 const { REGULAR, BOLD, CODE } = TextFont;
 const TITLE_PADDING = 12;
+/** El color de los resultados que se sugieren en `#verifica`; los demás no lo llevan. */
+const RESULT_COLORS = Object.freeze({ passed: SUCCESS, failed: FAILURE });
 
 /**
  * La especificación de requisitos en el formato PDF de la extensión. La base
@@ -33,6 +37,8 @@ class SpecificationComposer extends PdfComposer {
             context: [specification.title, countAll(specification)]
         });
         this.specification = specification;
+        // Con filtros, un requisito que no está en el documento no se enlaza.
+        this.ids = new Set(specification.requirements.map(({ id }) => id).filter(Boolean));
     }
 
     create() {
@@ -66,8 +72,9 @@ class SpecificationComposer extends PdfComposer {
             ...this.value(description, WIDTH),
             ...tables.flatMap(({ title, columns, rows }) => [
                 ...(title ? this.heading(title) : [gap(10, { keep: true })]),
-                ...this.table(columns, rows.map(({ attribute, value }) => ({
-                    name: attribute, content: width => this.value(value, width)
+                ...this.table(columns, rows.map(({ label, attribute, value }) => ({
+                    name: attribute,
+                    content: width => this.value(value, width, label === "dependencias" ? text => this.linkIds(text) : undefined)
                 })))
             ]),
             ...this.codeLinks(links)
@@ -88,13 +95,15 @@ class SpecificationComposer extends PdfComposer {
             gap(8, { keep: true })
         ];
 
+        const heading = backdrop(indent(rows, TITLE_PADDING), (page, x, y, height) => {
+            // Un poco más alto que la fila: así no se ven cortes entre fondos.
+            page.rectangle({ x: x + 3, y, width: WIDTH - 3, height: height + 0.3, fill: PANEL });
+            page.rectangle({ x, y, width: 3, height: height + 0.3, fill: VIOLET });
+        });
+
         return [
             gap(26, { keep: true }),
-            ...backdrop(indent(rows, TITLE_PADDING), (page, x, y, height) => {
-                // Un poco más alto que la fila: así no se ven cortes entre fondos.
-                page.rectangle({ x: x + 3, y, width: WIDTH - 3, height: height + 0.3, fill: PANEL });
-                page.rectangle({ x, y, width: 3, height: height + 0.3, fill: VIOLET });
-            }),
+            ...(id == null ? heading : destination(id, heading)),
             gap(10, { keep: true })
         ];
     }
@@ -107,18 +116,26 @@ class SpecificationComposer extends PdfComposer {
             ...this.heading(CODE_LINKS.title),
             ...this.table(CODE_LINKS.columns, groups.map(group => ({
                 name: group.attribute,
-                content: width => group.links.flatMap(({ name, fileName }) => this.text([
-                    { text: name, style: style(CODE, 9) }, { text: `   ${fileName}`, style: style(REGULAR, 8.5, MUTED) }
+                content: width => group.links.flatMap(({ name, fileName, result }) => this.text([
+                    { text: name, style: style(CODE, 9) }, { text: `   ${fileName}`, style: style(REGULAR, 8.5, MUTED) },
+                    ...(result == null ? [] : [{ text: `   ${result}`, style: style(BOLD, 8.5, RESULT_COLORS[outcomeOf(result)]) }])
                 ], BODY, { width }))
             })))
         ];
     }
 
-    /** Los párrafos y listas de un valor. */
-    value(blocks, width) {
+    /** Los identificadores de un texto llevan a su requisito. */
+    linkIds(text) {
+        return splitRequirementIds(text, this.ids).map(part => part.isId
+            ? { text: part.text, style: { ...BODY, color: BLUE }, link: part.text }
+            : { text: part.text });
+    }
+
+    /** Los párrafos y listas de un valor. `render` convierte cada texto en tramos. */
+    value(blocks, width, render = text => text) {
         return blocks.flatMap((block, index) => [
             ...(index > 0 ? [gap(3)] : []),
-            ...(block.kind === "list" ? this.bullets(block.items, width) : this.text(block.text, BODY, { width }))
+            ...(block.kind === "list" ? this.bullets(block.items.map(render), width) : this.text(render(block.text), BODY, { width }))
         ]);
     }
 }

@@ -6,7 +6,8 @@ const HEADER = Uint8Array.of(0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A);
 
 /**
  * Escritor mínimo de PDF 1.7: páginas, texto con fuentes estándar o
- * incrustadas, trazos e imágenes. No admite acciones, enlaces ni formularios.
+ * incrustadas, trazos, imágenes y enlaces a otras partes del documento. No
+ * admite acciones, enlaces externos ni formularios.
  */
 export class PdfDocument {
     #objects = [];
@@ -16,6 +17,8 @@ export class PdfDocument {
     #fonts = new Map();
 
     #images = new Map();
+
+    #destinations = new Map();
 
     constructor({ width, height, title, subject, creator, language = "es", created = new Date() }) {
         this.width = width;
@@ -59,6 +62,13 @@ export class PdfDocument {
         return name;
     }
 
+    /** Un lugar al que se puede enlazar. Si el nombre se repite, vale el primero. */
+    addDestination(name, page, top) {
+        if (!this.#destinations.has(name)) {
+            this.#destinations.set(name, { page, top });
+        }
+    }
+
     async save() {
         this.#objects = [];
         const catalog = this.#add(null);
@@ -83,6 +93,8 @@ export class PdfDocument {
             ));
         }
 
+        this.#writeLinks(pages);
+
         const { title, subject, creator, created } = this.information;
         const information = this.#add(
             `<< /Title ${textString(title)} /Subject ${textString(subject)} /Creator ${textString(creator)} ` +
@@ -94,6 +106,25 @@ export class PdfDocument {
             "/ViewerPreferences << /DisplayDocTitle true >> >>";
 
         return assemble(this.#objects, catalog, information);
+    }
+
+    /** Los enlaces necesitan que todas las páginas tengan ya su número. */
+    #writeLinks(pages) {
+        this.#pages.forEach((page, index) => {
+            const links = page.links.filter(({ name }) => this.#destinations.has(name)).map(({ name, box }) => {
+                const { page: target, top } = this.#destinations.get(name);
+
+                return this.#add(
+                    `<< /Type /Annot /Subtype /Link /Rect [${box.join(" ")}] /Border [0 0 0] ` +
+                    `/Dest [${reference(pages[this.#pages.indexOf(target)])} /XYZ null ${top} null] >>`
+                );
+            });
+
+            if (links.length > 0) {
+                const id = pages[index] - 1;
+                this.#objects[id] = this.#objects[id].replace(/ >>$/u, () => ` /Annots [${links.map(reference).join(" ")}] >>`);
+            }
+        });
     }
 
     #add(object) {

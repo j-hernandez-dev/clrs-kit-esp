@@ -8,8 +8,10 @@ import { requirementWarning } from "./RequirementWarnings.js";
  *   sourceId: string|null, name: string, source: import("./RequirementSource.js").RequirementSource
  * }} RequirementFile `name` es la ruta respecto de la carpeta del proyecto.
  * @typedef {{
- *   fileName: string, functionName: string|null, code: string, location: object, idLocation: object
+ *   fileName: string, functionName: string|null, code: string, result: string|null,
+ *   location: object, idLocation: object
  * }} CodeLink `location` es la del código; `idLocation`, la del identificador en el comentario.
+ *   `result` es el que se escribió en `#verifica`: nada lo comprueba.
  * @typedef {import("./RequirementCommentReader.js").Requirement & {
  *   fileName: string, implementations: readonly CodeLink[], verifications: readonly CodeLink[],
  *   dependencies: readonly { id: string, exists: boolean, location: object }[]
@@ -26,7 +28,7 @@ const TYPE_ORDER = Object.freeze({ RF: 0, RNF: 1 });
  *   declarations?: readonly { file: RequirementFile, title: string|null, location: object }[],
  *   unreadable?: readonly string[], isPartial?: boolean
  * }} input
- *   `declarations` son los `@proyecto` de la carpeta raíz; más de uno es un conflicto.
+ *   `declarations` son los `#proyecto` de la carpeta raíz; más de uno es un conflicto.
  */
 export function createRequirementProject({
     title, root = null, isDeclared = false, files, declarations = [], unreadable = [], isPartial = false
@@ -138,7 +140,7 @@ function resolveLinks(files, byId, isDeclared) {
     const warnings = [];
 
     for (const file of files) {
-        for (const { relation, id, location, commentEndOffset } of file.source.comments.links) {
+        for (const { relation, id, result, location, commentEndOffset } of file.source.comments.links) {
             const target = file.source.locateTarget(commentEndOffset);
             const linkLocation = locationIn(file, location);
 
@@ -149,7 +151,7 @@ function resolveLinks(files, byId, isDeclared) {
             if (!byId.has(id)) {
                 warnings.push(unknownId({ id, location: linkLocation }, isDeclared));
             } else if (target != null) {
-                const link = Object.freeze({ fileName: file.name, ...inFile(file, target), idLocation: linkLocation });
+                const link = Object.freeze({ fileName: file.name, ...inFile(file, target), result, idLocation: linkLocation });
 
                 for (const requirement of byId.get(id)) {
                     addLink(relation === "implementa" ? requirement.implementations : requirement.verifications, link);

@@ -4,8 +4,8 @@ import { maskComments } from "../language/SourceComments.js";
 import { SourceText } from "./CommentLines.js";
 
 /**
- * Localiza el código al que se refiere un comentario de `@implementa` o
- * `@verifica`: la primera línea de código que sigue, sin contar comentarios,
+ * Localiza el código al que se refiere un comentario de `#implementa` o
+ * `#verifica`: la primera línea de código que sigue, sin contar comentarios,
  * líneas vacías ni la cabecera de inclusiones. No necesita un programa válido.
  *
  * @param {string} source

@@ -313,7 +313,7 @@ function requirementTable(value) {
 }
 /** @param {unknown} value */
 function requirementLink(value) {
-    return isWebviewRecord(value) && keys(value, ["relation", "name", ...PLACE]) && place(value) && text(value.name) &&
+    return isWebviewRecord(value) && keys(value, ["relation", "name", "result", ...PLACE]) && place(value) && text(value.name) && nullableText(value.result) &&
         (value.relation === "implementa" || value.relation === "verifica");
 }
 /** @param {unknown} value */

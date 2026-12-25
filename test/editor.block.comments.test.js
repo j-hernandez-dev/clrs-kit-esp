@@ -73,22 +73,25 @@ test("Enter continúa un comentario «/**» con « * » y lo cierra alineado", (
 test("Enter conserva la sangría interior y entra un nivel tras una marca de requisitos", () => {
     const next = line => pressEnter([" * antes", line]).at(-1);
 
-    assert.equal(next(" *     @version 1.0"), " *     ");
+    assert.equal(next(" *     #version 1.0"), " *     ");
     assert.equal(next(" *         - elemento"), " *         ");
-    assert.equal(next(" * @id RF-001"), " * ");
-    assert.equal(next(" * #gestion"), " *     ");
-    assert.equal(next(" *     @entradas"), " *         ");
-    assert.equal(next(" *     @extra:Mi atributo"), " *         ");
+    assert.equal(next(" * #id RF-001"), " * ");
+    assert.equal(next(" * #titulo gestion"), " *     ");
+    assert.equal(next(" *     #entradas"), " *         ");
+    assert.equal(next(" *     #extra Mi atributo"), " *         ");
+    assert.equal(next(" *     #extra Ejercicios:"), " *         ");
+    assert.equal(next(" * #cabecera Campo:Dato"), " *     ");
     // Con el valor en la misma línea no hace falta entrar.
-    assert.equal(next(" * @descripcion Ordena."), " * ");
+    assert.equal(next(" *     #extra Costo:Bajo"), " *     ");
+    assert.equal(next(" * #descripcion Ordena."), " * ");
 
     // Sin asteriscos, la sangría propia de la línea ya se conserva.
-    assert.equal(pressEnter(["#gestion"]).at(-1), "    ");
-    assert.equal(pressEnter(["    @entradas"]).at(-1), "        ");
-    assert.equal(pressEnter(["    @version 1.0"]).at(-1), "    ");
+    assert.equal(pressEnter(["#titulo gestion"]).at(-1), "    ");
+    assert.equal(pressEnter(["    #entradas"]).at(-1), "        ");
+    assert.equal(pressEnter(["    #version 1.0"]).at(-1), "    ");
     assert.equal(pressEnter(["        texto libre"]).at(-1), "        ");
 
-    const names = configuration.onEnterRules.at(-1).beforeText.match(/@\(([a-z|]+)\)/u)[1].split("|");
+    const names = configuration.onEnterRules.at(-1).beforeText.match(/#\((descripcion[a-z|]+)\)/u)[1].split("|");
     const expected = [...REQUIREMENT_LABELS]
         .filter(([name, { form }]) => form !== RequirementValueForm.LINE && name !== "extra").map(([name]) => name);
     assert.deepEqual(names.filter(name => !["criterio", "fuente"].includes(name)), expected);

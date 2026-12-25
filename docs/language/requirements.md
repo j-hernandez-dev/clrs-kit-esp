@@ -13,19 +13,19 @@ lo recorre entero y comprueba también los ejemplos y las etiquetas de la guía.
 
 ```text
 /*
-@id RF-001
-@requisito Ordenar una secuencia
-@descripcion
+#id RF-001
+#requisito Ordenar una secuencia
+#descripcion
     El programa debe ordenar los enteros del arreglo
     de menor a mayor, conservando sus repeticiones.
 
-#Gestión
-    &Atributo | Valor
-    @version 1.0
-    @prioridad Alta
+#titulo Gestión
+#cabecera Atributo:Valor
+    #version 1.0
+    #prioridad Alta
 
-#Material de apoyo
-    @extra:Ejercicios
+#titulo Material de apoyo
+    #extra Ejercicios:
         - Ordenar en orden inverso.
         - Repetir con valores negativos.
 */
@@ -33,23 +33,31 @@ lo recorre entero y comprueba también los ejemplos y las etiquetas de la guía.
 
 | Marca | Significado |
 |---|---|
-| `@etiqueta valor` | Encabezado de la ficha o fila de una tabla. |
-| `@extra:Nombre` | Fila con un atributo propio. El resto de la línea es su nombre y el valor va debajo. |
-| `#Título` | Sección: una tabla con ese título. |
-| `&Uno \| Dos` | Los dos encabezados de la tabla. Es opcional; sin ella son `Atributo` y `Valor`. |
+| `#etiqueta valor` | Encabezado de la ficha o fila de una tabla. |
+| `#titulo Nombre` | Una tabla con ese título. |
+| `#cabecera Uno:Dos` | Los nombres de las dos columnas, en la línea que sigue al título y a su misma altura; también se admite con más sangría. Es opcional; sin ella son `Atributo` y `Valor`. |
+| `#extra Nombre:valor` | Fila con un atributo propio. El valor puede seguir o ir entero debajo. |
+| `#verifica RF-001:Aprobada` | Enlace con un resultado. |
 | `- elemento` | Elemento de una lista dentro de un valor. |
+
+Todo empieza con `#` y una palabra reservada, y los dos puntos separan dos
+partes. Los espacios que los rodean no cuentan.
 
 ### Qué comentarios se leen
 
 | El comentario contiene | Se interpreta como |
 |---|---|
-| `@id` o `@requisito` | Un requisito. `@id`, `@requisito` y `@descripcion` son obligatorias. |
-| `@proyecto Título` | El proyecto. |
-| `@implementa ID` o `@verifica ID` | Enlaces del código que sigue. Puede llevar más texto, como la documentación de la función. |
+| `#id` o `#requisito` | Un requisito. `#id`, `#requisito` y `#descripcion` son obligatorias. |
+| `#proyecto Título` | El proyecto. |
+| `#implementa ID` o `#verifica ID` | Enlaces del código que sigue. El comentario puede llevar más texto, como la documentación de la función. |
 | Nada de lo anterior | Un comentario ordinario. Sólo se avisa si una etiqueta se parece mucho a una de éstas. |
 
 Sólo cuentan los comentarios de bloque cerrados. Un `//` que empieza con una
 de esas etiquetas produce un aviso.
+
+`@` no es un símbolo de los requisitos: queda para las pruebas. Una etiqueta de
+requisito escrita con él, como `@id`, no se lee y produce un aviso. `#` seguido de
+un número, como `#1`, es texto.
 
 ### Sangría
 
@@ -60,31 +68,35 @@ cierra en la primera línea con la misma o menos. No hay marca de cierre.
   en el lexer. Los `*` del margen (`/**`, ` * `) cuentan como espacios.
 - El contenido escrito junto a `/*` está a la altura del comentario; una
   etiqueta seguida de otra marca está al nivel de ésta.
-- Dentro de una fila todo es texto, también `@`, `#` y `&`. Si una línea
-  empieza con una etiqueta conocida, o es un `#` con filas debajo, se avisa,
-  porque suele ser un error.
+- Dentro de una fila todo es texto, también `#`. Si una línea empieza con una
+  etiqueta conocida se avisa, porque suele ser un error.
 
 ### Contenido
 
 - **Etiquetas:** en minúsculas y sin acentos. `RequirementLabels.js` es la
   lista única, con el nombre que muestra la ficha.
-- **Títulos de sección:** los decide quien escribe. No hay ninguno
-  predeterminado: el texto que sigue a `#` se muestra tal cual, y el
+- **Títulos:** los decide quien escribe. No hay ninguno predeterminado: el
+  texto que sigue a `#titulo` se muestra tal cual, y el
   autocompletado sólo propone algunos (`SUGGESTED_SECTIONS`).
-- **Otros nombres libres:** los de `&` y `@extra:` admiten acentos y espacios, y
-  se muestran con mayúscula inicial.
+- **Otros nombres libres:** los de `#cabecera` y `#extra` admiten acentos y
+  espacios, y se muestran con mayúscula inicial. No pueden llevar dos puntos; el
+  valor de `#extra`, sí.
 - **Párrafos y listas:** las líneas seguidas forman un párrafo; una línea en
   blanco lo separa del siguiente. Un elemento de lista continúa en las líneas
   con más sangría que su guion. Las listas tienen un solo nivel.
 - **Filas sin sección:** forman una tabla general, que va primero.
 - **Filas y secciones vacías:** se omiten sin aviso, para poder partir de una
-  plantilla. La excepción es `@extra:Nombre`, cuyo valor pudo escribirse por
-  error en la misma línea.
-- **Repeticiones:** sólo `@criterio` y `@extra` se repiten en un requisito.
+  plantilla. La excepción es `#extra Nombre`, porque pudieron
+  faltar los dos puntos.
+- **Repeticiones:** sólo `#criterio` y `#extra` se repiten en un requisito.
 - **Criterios:** se numeran `CA-01`, `CA-02`… en el orden de la ficha, desde
   uno en cada requisito.
 - **Identificadores:** `RF-` (funcional) o `RNF-` (no funcional) y tres
-  dígitos. `@dependencias` admite una nota junto a cada identificador.
+  dígitos. `#dependencias` admite una nota junto a cada identificador.
+- **Resultado de una prueba:** lo que sigue a los dos puntos en
+  `#verifica RF-001:Aprobada`. Es texto libre, se muestra como se escribe y lo
+  declara el usuario: nada lo comprueba, lo guarda ni lo cambia. `Aprobada` y
+  `Fallida`, las dos que se sugieren, llevan color.
 
 ## Lector
 
@@ -129,14 +141,14 @@ puede enviar a una Webview.
 
 ### Qué archivos lo forman
 
-- **Con `@proyecto`:** la raíz es la carpeta más cercana hacia arriba, desde la
-  del documento, que tiene un `.clrs` con `@proyecto`. Entran todos los `.clrs`
+- **Con `#proyecto`:** la raíz es la carpeta más cercana hacia arriba, desde la
+  del documento, que tiene un `.clrs` con `#proyecto`. Entran todos los `.clrs`
   de esa carpeta y de sus subcarpetas, los incluya el programa o no. Se omiten
-  las subcarpetas con su propio `@proyecto`, `node_modules`, las que empiezan
+  las subcarpetas con su propio `#proyecto`, `node_modules`, las que empiezan
   con punto y los enlaces simbólicos.
-- **Sin `@proyecto`:** el documento y los archivos que incluye, también a
+- **Sin `#proyecto`:** el documento y los archivos que incluye, también a
   través de otros. El título es el nombre del documento.
-- **Sin guardar:** sólo el documento, con el título de su `@proyecto` si lo
+- **Sin guardar:** sólo el documento, con el título de su `#proyecto` si lo
   tiene.
 
 Los archivos se leen con el [`SourceResolver`](frontend.md#inclusión-de-archivos)
@@ -158,7 +170,7 @@ verdadero. `unreadable` nombra los archivos que no se pudieron leer.
 - **Dependencias:** `exists` indica si el requisito está en el proyecto.
 - **Repetidos:** todas las declaraciones se conservan, con un aviso en cada
   una, y todas reciben los enlaces de ese identificador.
-- **Dos `@proyecto` en la raíz:** `conflicts` los enumera, hay un error en cada
+- **Dos `#proyecto` en la raíz:** `conflicts` los enumera, hay un error en cada
   uno y `requirements` queda vacío, porque no se sabe de cuál es cada requisito.
 
 `warnings` reúne los avisos de todos los archivos. Sus ubicaciones llevan
@@ -185,11 +197,12 @@ código. Se usan tipos estándar de VS Code, a los que cualquier tema da color:
 
 | Marca | Tipo |
 |---|---|
-| `@etiqueta` | `keyword` |
-| `#Título` | `class` |
-| `&`, `\|` y `-` | `operator` |
-| Encabezados y nombre de `@extra:` | `property` |
+| `#etiqueta` | `keyword` |
+| El texto de `#titulo` | `class` |
+| `:` y `-` | `operator` |
+| Los nombres de `#cabecera` y `#extra` | `property` |
 | Identificadores válidos | `enumMember` |
+| Resultado de `#verifica` | `string` |
 
 El texto libre, los comentarios ordinarios y las etiquetas que no se reconocen
 conservan el color de comentario. Una gramática TextMate no puede distinguirlos,
@@ -203,7 +216,7 @@ un cambio en uno puede resolver un aviso en otro. Espera lo mismo que los demás
 diagnósticos.
 
 - Un documento sin comentarios de requisitos no carga ningún proyecto.
-- Con `@proyecto`, una sola carga sirve a todos los documentos abiertos que
+- Con `#proyecto`, una sola carga sirve a todos los documentos abiertos que
   pertenecen a él. Sólo se vuelve a leer lo que cambió.
 - Se ignoran los documentos que no están en el disco ni son nuevos, como la
   versión de Git de una comparación.
@@ -211,17 +224,18 @@ diagnósticos.
 ### Ayuda al escribir
 
 `CLRSRequirementIntelligenceProvider` adapta `RequirementIntelligenceService`.
-Responde a `@`, `#`, `&`, `-` y al espacio, porque VS Code no sugiere por sí
+Responde a `#`, `:`, `-` y al espacio, porque VS Code no sugiere por sí
 solo dentro de un comentario.
 
 | Se escribe | Se ofrece |
 |---|---|
-| `@` en un comentario nuevo | `@id`, que escribe las tres etiquetas obligatorias, `@proyecto`, `@implementa` y `@verifica`. |
-| `@` en un requisito | Las etiquetas que faltan; en una sección, sólo las de fila. |
-| `#` y `&` | Títulos de sección sugeridos y los encabezados, si aún no hay filas. |
-| El valor de `@estado`, `@prioridad`, `@riesgo`, `@dificultad` o `@metodo` | Valores habituales. Se admite cualquier otro. |
-| El valor de `@id` | El siguiente número libre de cada tipo en el proyecto. |
-| El valor de `@implementa`, `@verifica` o `@dependencias` | Los requisitos del proyecto que aún no se nombran. |
+| `#` en un comentario nuevo | `#id`, que escribe las tres etiquetas obligatorias, `#proyecto`, `#implementa` y `#verifica`. |
+| `#` en un requisito | Las etiquetas que faltan, `#titulo` y, debajo de un título sin filas, `#cabecera`. Bajo un título no se ofrecen las del encabezado. |
+| El valor de `#titulo` | Títulos sugeridos que aún no están. |
+| El valor de `#estado`, `#prioridad`, `#riesgo`, `#dificultad` o `#metodo` | Valores habituales. Se admite cualquier otro. |
+| El valor de `#id` | El siguiente número libre de cada tipo en el proyecto. |
+| El valor de `#implementa`, `#verifica` o `#dependencias` | Los requisitos del proyecto que aún no se nombran. |
+| Lo que sigue a `#verifica RF-001:` | `Aprobada` y `Fallida`. |
 
 - Un comentario sin cerrar cuenta hasta la línea del cursor.
 - Si la marca quedaría como texto de otra por su sangría, al aceptarla se coloca
@@ -242,7 +256,7 @@ Los fragmentos `requisito`, `requisitocompleto`, `proyecto`, `implementa` y
 ### Enter
 
 Las reglas de `language-configuration.json` conservan la sangría interior
-después de ` * ` y entran un nivel tras `#Título`, `@extra:Nombre` y las
+después de ` * ` y entran un nivel tras `#titulo`, `#cabecera`, `#extra Nombre` y las
 etiquetas cuyo valor suele ir debajo. En ese archivo la acción se llama
 `indent`; `indentAction`, el nombre de la API, se ignora sin avisar.
 
@@ -264,9 +278,9 @@ desde el que se busca el proyecto: el último en que se pidió la ventana.
 | `frontend/src/requirements/` | Vista React: filtros, fichas y avisos. El panel lateral y la disposición son los del informe de complejidad: `DocumentSidebar` y `document-view.css`. |
 
 La vista no conoce rutas: cada destino es un número, su posición en la lista de
-ubicaciones que conserva el controlador. **Ir** abre la línea de `@id`; los
-enlaces de «Código relacionado», la función que lleva `@implementa` o
-`@verifica`. Una petición sobre una publicación anterior no hace nada, porque
+ubicaciones que conserva el controlador. **Ir** abre la línea de `#id`; los
+enlaces de «Código relacionado», la función que lleva `#implementa` o
+`#verifica`. Una petición sobre una publicación anterior no hace nada, porque
 sus números ya no valen.
 
 La ventana muestra también los avisos de todo el proyecto, incluidos los de
@@ -282,8 +296,8 @@ hay y cuántos requisitos quedan, y **Limpiar** los quita sin borrar la búsqued
 |---|---|
 | Búsqueda | Todas las palabras escritas, en cualquier orden, en el identificador, el nombre o la descripción. |
 | Tipo | «Funcional» y «No funcional». |
-| Cobertura | «Sin implementar» y «Sin verificar»: no hay código con `@implementa` o con `@verifica`. |
-| Estado, Prioridad | Los escritos en `@estado` y `@prioridad`, en cualquier tabla. |
+| Cobertura | «Sin implementar» y «Sin verificar»: no hay código con `#implementa` o con `#verifica`. |
+| Estado, Prioridad | Los escritos en `#estado` y `#prioridad`, en cualquier tabla. |
 | Archivo | Los que declaran requisitos. |
 
 - Basta un valor de cada criterio, y se cumplen todos los criterios. No se
@@ -315,8 +329,8 @@ guardarlo por primera vez.
 
 | Estado | Lo que muestra |
 |---|---|
-| Sin requisitos | Cómo declarar uno y, sin `@proyecto`, qué archivos se revisaron. |
-| Dos `@proyecto` en la raíz | Sólo ese error, con los dos lugares. |
+| Sin requisitos | Cómo declarar uno y, sin `#proyecto`, qué archivos se revisaron. |
+| Dos `#proyecto` en la raíz | Sólo ese error, con los dos lugares. |
 | `closed` | El documento se cerró sin guardarse. |
 | `unreadable` | No se pudo leer su archivo ni queda su proyecto. |
 
@@ -348,14 +362,18 @@ resultados no se puede exportar.
 |---|---|
 | Proyecto | «ESPECIFICACIÓN DE REQUISITOS» y el título, con un recuadro de datos. |
 | Requisito | Recuadro propio con su tipo, su identificador, su nombre y su archivo. |
-| Sección `#` | Apartado numerado, como «Notación asintótica». La numeración empieza en cada requisito. |
+| `#titulo` | Apartado numerado, como «Notación asintótica». La numeración empieza en cada requisito. |
 
-- Las filas sin sección van en una tabla sin título, y los enlaces con el código,
+- Las filas sin título van en una tabla general, y los enlaces con el código,
   en «Código relacionado», con la función y su archivo pero sin la línea, que
-  cambia al editar.
+  cambia al editar. El resultado de una prueba va después; `Aprobada`, en
+  verde, y `Fallida`, en rojo.
+- Los identificadores de `#dependencias` son enlaces al recuadro de su requisito,
+  también en otra página. El que no está en el documento, porque no existe o por
+  los filtros, queda como texto.
 - Una tabla que no cabe continúa en la página siguiente y repite sus
   encabezados. Una fila de hasta 200 puntos no se reparte.
-- Los avisos del proyecto no se exportan. Sin requisitos, o con dos `@proyecto`,
+- Los avisos del proyecto no se exportan. Sin requisitos, o con dos `#proyecto`,
   no hay botón.
 
 ## Exportación a Markdown
@@ -370,7 +388,7 @@ PDF.
 | Proyecto, requisito y sección | Títulos de nivel 1, 2 y 3 |
 | Descripción | Párrafos y listas |
 | Filas | Tablas, con los elementos de una lista separados por `<br>`, porque una celda no admite listas |
-| Enlaces con el código | Sección «Código relacionado», sin la línea |
+| Enlaces con el código | Sección «Código relacionado», sin la línea y con el resultado de cada prueba, si lo tiene |
 
 No lleva índice, fecha, totales ni avisos; sólo una selección filtrada añade una
 línea bajo el título con lo que contiene. El texto se lee como se escribió: se
@@ -387,18 +405,21 @@ analizar, ejecutar ni exportar el programa. Todos los códigos empiezan con
 | Código | Situación |
 |---|---|
 | `UNKNOWN_LABEL`, `UNNAMED_LABEL` | La etiqueta no existe o falta su nombre. |
-| `LABEL_COLON` | Dos puntos en una etiqueta que no es `@extra`. |
+| `WRONG_SYMBOL` | Una etiqueta de requisito escrita con `@`. En un comentario ordinario se avisa sólo de la primera. |
+| `LABEL_COLON` | Dos puntos después de una etiqueta. |
 | `MISSING_LABEL`, `EMPTY_LABEL` | Falta una etiqueta obligatoria o su contenido. |
 | `REPEATED_LABEL`, `SECOND_ID` | Etiqueta repetida o segundo requisito en el comentario. |
 | `INVALID_ID` | El identificador no tiene la forma indicada. |
-| `UNNAMED_EXTRA`, `EMPTY_EXTRA` | A `@extra:` le falta el nombre o el valor. |
+| `RESULT_COLON`, `RESULT_IN_IMPLEMENTATION` | Hay un texto tras el identificador sin dos puntos, o un resultado en `#implementa`. |
+| `SECOND_LINK` | Dos identificadores en una misma etiqueta de enlace. |
+| `UNNAMED_EXTRA`, `EMPTY_EXTRA` | A `#extra` le falta el nombre o el valor. |
 | `UNNAMED_SECTION`, `NESTED_SECTION` | Sección sin título o dentro de otra. |
-| `INVALID_COLUMNS`, `MISPLACED_COLUMNS` | Los encabezados no son dos o no van antes de las filas. |
-| `HEADER_IN_SECTION` | `@id`, `@requisito` o `@descripcion` dentro de una sección. |
+| `INVALID_COLUMNS`, `MISPLACED_COLUMNS` | `#cabecera` no lleva dos nombres o no va entre el título y sus filas. |
+| `HEADER_IN_SECTION` | `#id`, `#requisito` o `#descripcion` dentro de una sección. |
 | `INDENTED_MARK`, `LOOSE_TEXT` | La sangría convierte una marca en texto, o deja un texto fuera de su etiqueta. |
 | `SEPARATE_COMMENT`, `ONLY_IN_REQUIREMENT` | Etiqueta en un tipo de comentario que no le corresponde. |
 | `LINE_COMMENT` | Etiqueta en un comentario `//`. |
-| `PROJECT_CONFLICT` | Hay más de un `@proyecto` en la carpeta raíz. |
+| `PROJECT_CONFLICT` | Hay más de un `#proyecto` en la carpeta raíz. |
 | `DUPLICATE_ID` | El identificador se declara más de una vez en el proyecto. |
 | `UNKNOWN_ID` | Un enlace o una dependencia nombra un requisito que no está. |
-| `LINK_WITHOUT_CODE` | No hay código después de `@implementa` o `@verifica`. |
+| `LINK_WITHOUT_CODE` | No hay código después de `#implementa` o `#verifica`. |

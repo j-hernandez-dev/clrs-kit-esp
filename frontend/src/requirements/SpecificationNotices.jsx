@@ -8,7 +8,7 @@ export default function SpecificationNotices({ specification, onOpen }) {
         return (
             <section className="document-notice error" role="alert">
                 <h2>Hay más de un proyecto en la misma carpeta</h2>
-                <p>No se sabe a cuál pertenece cada requisito. Deja un solo «@proyecto» en la carpeta.</p>
+                <p>No se sabe a cuál pertenece cada requisito. Deja un solo «#proyecto» en la carpeta.</p>
                 <ul>
                     {conflicts.map(({ title, target, ...place }) => (
                         <Notice key={target} text={title ?? "Proyecto sin título"} {...place} onOpen={() => onOpen(target)} />
@@ -34,12 +34,12 @@ export default function SpecificationNotices({ specification, onOpen }) {
                 <section className="document-notice">
                     <h2>No hay requisitos</h2>
                     <p>
-                        Declara uno en un comentario de bloque con «@id», «@requisito» y «@descripcion». El fragmento
+                        Declara uno en un comentario de bloque con «#id», «#requisito» y «#descripcion». El fragmento
                         «requisito» lo escribe por ti.
                     </p>
                     {!isDeclared && (
                         <p>
-                            Sólo se revisó este archivo y los que incluye. Con «@proyecto» se revisa toda la carpeta.
+                            Sólo se revisó este archivo y los que incluye. Con «#proyecto» se revisa toda la carpeta.
                         </p>
                     )}
                 </section>

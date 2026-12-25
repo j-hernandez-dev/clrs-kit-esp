@@ -218,6 +218,30 @@ export function drawCells(page, cells, x, y, { vertical = false } = {}) {
         position += cell.width;
     }
     flush();
+
+    if (!vertical) {
+        drawLinks(page, cells, x, y);
+    }
+}
+
+/** Un rectángulo por cada tramo seguido de celdas con el mismo enlace. */
+function drawLinks(page, cells, x, y) {
+    let position = x;
+    let start = x;
+
+    cells.forEach((cell, index) => {
+        const { link, width, size } = cell;
+
+        if (link !== cells[index - 1]?.link) {
+            start = position;
+        }
+
+        position += width;
+
+        if (link != null && link !== cells[index + 1]?.link) {
+            page.link(link, { x: start, y: y - size, width: position - start, height: size * 1.3 });
+        }
+    });
 }
 
 function isCode(font) {

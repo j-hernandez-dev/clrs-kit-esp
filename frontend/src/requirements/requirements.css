@@ -294,3 +294,17 @@
     align-items: baseline;
     gap: 0 10px;
 }
+
+/* Lo que se escribió en `#verifica`, con texto y no sólo con color. */
+.requirement-result {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.requirement-result.passed {
+    color: var(--ui-success);
+}
+
+.requirement-result.failed {
+    color: var(--ui-error);
+}

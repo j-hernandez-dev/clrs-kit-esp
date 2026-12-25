@@ -6,8 +6,10 @@
  * ese número, así que nunca pide abrir una ruta.
  *
  * @typedef {{ fileName: string, line: number, target: number }} Place
- * @typedef {Place & { relation: "implementa"|"verifica", name: string }} SpecificationLink
- *   `name` es la función o, fuera de ellas, la línea de código.
+ * @typedef {Place & {
+ *   relation: "implementa"|"verifica", name: string, result: string|null
+ * }} SpecificationLink
+ *   `name` es la función o, fuera de ellas, la línea de código; `result`, lo que se escribió en `#verifica`.
  * @typedef {Place & {
  *   key: string, id: string|null, type: string|null, name: string|null,
  *   description: readonly import("./RequirementCommentReader.js").ValueBlock[],
@@ -35,8 +37,8 @@ export function createRequirementSpecification(project) {
         line: location.startLine,
         target: locations.push(location) - 1
     });
-    const linksOf = (relation, links) => links.map(({ functionName, code, location }) => ({
-        relation, name: functionName ?? code, ...placeOf(location)
+    const linksOf = (relation, links) => links.map(({ functionName, code, result, location }) => ({
+        relation, name: functionName ?? code, result, ...placeOf(location)
     }));
     const repeated = new Map();
 

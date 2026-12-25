@@ -2936,9 +2936,9 @@ Un requisito es un comentario de bloque con tres etiquetas obligatorias:
 
 ```clrs-es
 /*
-@id RF-001
-@requisito Ordenar una secuencia
-@descripcion
+#id RF-001
+#requisito Ordenar una secuencia
+#descripcion
     El programa debe ordenar los enteros del arreglo
     de menor a mayor, conservando sus repeticiones.
 */
@@ -2955,43 +2955,43 @@ Escribe cada requisito en su propio comentario. Puede estar en cualquier archivo
 
 ## **Agregar tablas**
 
-Las demás etiquetas son filas de una tabla. Con `#` se empieza una tabla con el título que quieras, y con `&` se cambian sus dos encabezados:
+Las demás etiquetas son filas de una tabla. Con `#titulo` se empieza una tabla con el nombre que quieras, y con `#cabecera`, justo debajo, se cambian los nombres de sus dos columnas:
 
 ```clrs-es
 /*
-@id RF-001
-@requisito Ordenar una secuencia
-@descripcion Ordena los enteros del arreglo de menor a mayor.
+#id RF-001
+#requisito Ordenar una secuencia
+#descripcion Ordena los enteros del arreglo de menor a mayor.
 
-#Gestión
-    @version 1.0
-    @prioridad Alta
+#titulo Gestión
+    #version 1.0
+    #prioridad Alta
 
-#Pruebas de aceptación
-    &Criterio | Resultado esperado
-    @criterio Para [3, 1, 2] se obtiene [1, 2, 3].
-    @criterio Para [] se obtiene [].
+#titulo Pruebas de aceptación
+#cabecera Criterio:Resultado esperado
+    #criterio Para [3, 1, 2] se obtiene [1, 2, 3].
+    #criterio Para [] se obtiene [].
 
-#Material de apoyo
-    @extra:Ejercicios
+#titulo Material de apoyo
+    #extra Ejercicios:
         - Ordenar en orden inverso.
         - Repetir con valores negativos.
 */
 ```
 
-| Símbolo | Uso |
-| ------- | --- |
-| `#Título` | Empieza una tabla. El título es libre. |
-| `&Uno \| Dos` | Encabezados de la tabla. Es opcional: sin ella son `Atributo` y `Valor`. |
-| `@etiqueta` | Una fila. |
-| `@extra:Nombre` | Una fila con un atributo propio; el valor va debajo. |
+| Etiqueta | Uso |
+| -------- | --- |
+| `#titulo Nombre` | Empieza una tabla. El nombre es libre. |
+| `#cabecera Uno:Dos` | Los nombres de las dos columnas. Es opcional: sin ella son `Atributo` y `Valor`. |
+| `#estado Aprobado` | Una fila, con más sangría que el título. |
+| `#extra Costo:Bajo` | Una fila con un atributo propio. Un valor largo o una lista van debajo de `#extra Nombre:`. |
 | `- elemento` | Un elemento de una lista. |
 
-También puedes escribir filas sin ninguna sección: forman una sola tabla.
+Los dos puntos separan siempre dos partes, y los espacios a su alrededor son opcionales. También puedes escribir filas sin ningún título: forman una sola tabla.
 
 ### **La sangría**
 
-La sangría indica dónde empieza y termina cada parte, como en el código. Una sección abarca las líneas con más sangría que ella, y una etiqueta, las líneas de su valor. No hay símbolos de cierre.
+La sangría indica dónde empieza y termina cada parte, como en el código. Un título abarca las líneas con más sangría que él, y una etiqueta, las líneas de su valor. No hay símbolos de cierre.
 
 ### **Etiquetas disponibles**
 
@@ -2999,62 +2999,62 @@ Se escriben en minúsculas y sin acentos; la ficha muestra su nombre completo.
 
 | Etiqueta | Se muestra como | Contenido |
 | -------- | --------------- | --------- |
-| `@version` | Versión | Versión del requisito. |
-| `@estado` | Estado | Por ejemplo, Propuesto, En desarrollo o Verificado. |
-| `@responsable` | Responsable | Persona o equipo a cargo. |
-| `@prioridad` | Prioridad | Por ejemplo, Alta, Media o Baja. |
-| `@riesgo` | Riesgo | Por ejemplo, Alto, Medio o Bajo. |
-| `@dificultad` | Dificultad | Por ejemplo, Alta, Media o Baja. |
-| `@justificacion` | Justificación | Por qué hace falta. |
-| `@precondiciones` | Precondiciones | Lo que debe cumplirse antes. |
-| `@entradas` | Entradas | Los datos que recibe. |
-| `@salidas` | Salidas | Los resultados que produce. |
-| `@postcondiciones` | Postcondiciones | Lo que debe cumplirse al terminar. |
-| `@fuente` | Fuente | De dónde sale el requisito. |
-| `@dependencias` | Dependencias | Identificadores de otros requisitos. |
-| `@metodo` | Método de verificación | Por ejemplo, Prueba funcional o Inspección. |
-| `@criterio` | CA-01, CA-02… | Un criterio de aceptación. Se puede repetir y se numera solo. |
+| `#version` | Versión | Versión del requisito. |
+| `#estado` | Estado | Por ejemplo, Propuesto, En desarrollo o Verificado. |
+| `#responsable` | Responsable | Persona o equipo a cargo. |
+| `#prioridad` | Prioridad | Por ejemplo, Alta, Media o Baja. |
+| `#riesgo` | Riesgo | Por ejemplo, Alto, Medio o Bajo. |
+| `#dificultad` | Dificultad | Por ejemplo, Alta, Media o Baja. |
+| `#justificacion` | Justificación | Por qué hace falta. |
+| `#precondiciones` | Precondiciones | Lo que debe cumplirse antes. |
+| `#entradas` | Entradas | Los datos que recibe. |
+| `#salidas` | Salidas | Los resultados que produce. |
+| `#postcondiciones` | Postcondiciones | Lo que debe cumplirse al terminar. |
+| `#fuente` | Fuente | De dónde sale el requisito. |
+| `#dependencias` | Dependencias | Identificadores de otros requisitos. |
+| `#metodo` | Método de verificación | Por ejemplo, Prueba funcional o Inspección. |
+| `#criterio` | CA-01, CA-02… | Un criterio de aceptación. Se puede repetir y se numera solo. |
 
-Todas son opcionales y sólo `@criterio` y `@extra` se repiten. Una fila sin valor no se muestra.
+Todas son opcionales y sólo `#criterio` y `#extra` se repiten. Una fila sin valor no se muestra.
 
 ## **Definir el proyecto**
 
-`@proyecto` da un título a la especificación y convierte en raíz la carpeta de ese archivo:
+`#proyecto` da un título a la especificación y convierte en raíz la carpeta de ese archivo:
 
 ```clrs-es
-/* @proyecto Ordenamiento de secuencias */
+/* #proyecto Ordenamiento de secuencias */
 ```
 
 Desde cualquier archivo se reúnen entonces los requisitos de todos los `.clrs` de esa carpeta y de sus subcarpetas, aunque el programa no los incluya. Así también cuentan las pruebas, que suelen estar aparte.
 
-* Escribe un solo `@proyecto` por carpeta, normalmente en el archivo de la función `Principal`. Con dos, el editor marca un error y la ventana no muestra los requisitos.
-* Una subcarpeta con su propio `@proyecto` es otro proyecto, y puede repetir los identificadores.
-* Sin `@proyecto` se usan el archivo abierto y los que incluye.
+* Escribe un solo `#proyecto` por carpeta, normalmente en el archivo de la función `Principal`. Con dos, el editor marca un error y la ventana no muestra los requisitos.
+* Una subcarpeta con su propio `#proyecto` es otro proyecto, y puede repetir los identificadores.
+* Sin `#proyecto` se usan el archivo abierto y los que incluye.
 
 ## **Enlazar el código**
 
-Escribe `@implementa` antes de la función que cumple un requisito, y `@verifica` antes de la que lo comprueba. Se usa una etiqueta por cada identificador:
+Escribe `#implementa` antes de la función que cumple un requisito, y `#verifica` antes de la que lo comprueba. Se usa una etiqueta por cada identificador:
 
 ```clrs-es
 /*
 Ordena A en su lugar.
-@implementa RF-001
-@implementa RNF-001
+#implementa RF-001
+#implementa RNF-001
 */
 OrdenarPorInsercion(A)
     retornar A
 
-/* @verifica RF-001 */
+/* #verifica RF-001:Aprobada */
 ProbarOrdenados()
     escribir OrdenarPorInsercion([1, 2])
 ```
 
-`@verifica` sólo registra la relación: no indica si la prueba se ejecutó ni si fue correcta.
+En `#verifica` puedes escribir, después de dos puntos, el resultado de la prueba. El editor sugiere `Aprobada` y `Fallida`, que se muestran en verde y en rojo, pero se admite cualquier texto. La ventana y los archivos exportados lo muestran junto a la función. Lo decides tú: el kit no ejecuta la prueba ni cambia lo que escribiste. Sin resultado, sólo se registra la relación.
 
 ## **Ayuda del editor**
 
 * **Colores:** las etiquetas, los títulos, los símbolos y los identificadores se colorean con tu tema. Una etiqueta mal escrita se queda sin color.
-* **Sugerencias:** al escribir `@`, `#` o `&` dentro del comentario aparece lo que puedes agregar. También se sugieren valores habituales, el siguiente identificador libre y los requisitos del proyecto.
+* **Sugerencias:** al escribir `#` dentro del comentario aparece lo que puedes agregar. También se sugieren valores habituales, el siguiente identificador libre y los requisitos del proyecto.
 * **Fragmentos:** `requisito`, `requisitocompleto`, `proyecto`, `implementa` y `verifica` escriben el comentario entero desde el código.
 * **Avisos:** el panel Problemas señala las etiquetas que no existen, la sangría incorrecta, los identificadores repetidos y los enlaces sin destino. No impiden ejecutar el programa.
 * **Navegación:** al pasar el cursor sobre un identificador se resume su requisito, y `Ctrl` + clic abre su declaración.
@@ -3073,7 +3073,7 @@ ProbarOrdenados()
 
 | Botón | Archivo |
 | ----- | ------- |
-| **PDF** | Documento con el formato del informe de complejidad: los datos del proyecto, un recuadro por requisito, sus secciones numeradas y sus tablas. |
+| **PDF** | Documento con el formato del informe de complejidad: los datos del proyecto, un recuadro por requisito, sus secciones numeradas y sus tablas. Los identificadores de las dependencias llevan a su requisito. |
 | **MD** | Markdown sencillo, sólo con títulos, descripciones y tablas, para editarlo, convertirlo o entregarlo a un agente. |
 
 Se exporta lo que ves: con una búsqueda o con filtros, el archivo contiene sólo esos requisitos, indica cuántos son del total y su nombre termina en `-requisitos-filtrados`.

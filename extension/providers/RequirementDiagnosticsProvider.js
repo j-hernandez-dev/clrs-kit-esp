@@ -68,7 +68,7 @@ export class CLRSRequirementDiagnosticsProvider {
                 return false;
             }
 
-            // Con `@proyecto`, la misma carga sirve a todos sus archivos. Sin
+            // Con `#proyecto`, la misma carga sirve a todos sus archivos. Sin
             // él, cada documento ve sólo los que incluye.
             const members = new Set(project?.isDeclared ? project.files.map(({ sourceId }) => sourceId) : []);
 

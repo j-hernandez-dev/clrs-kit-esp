@@ -13,43 +13,43 @@ import { createSpecificationMarkdown } from "../src/requirements/SpecificationMa
 import { FONTS, ICON, parsePdf, readTexts } from "./fixtures/pdf/PdfReader.js";
 
 const FILES = {
-    "/p/principal.clrs": `/* @proyecto Orden */
+    "/p/principal.clrs": `/* #proyecto Orden */
 /*
-@id RF-001
-@requisito Ordenar una secuencia
-@descripcion
+#id RF-001
+#requisito Ordenar una secuencia
+#descripcion
     De menor a mayor.
     - Conserva el tamaño.
-@prioridad Alta
-@estado Nuevo
+#prioridad Alta
+#estado Nuevo
 */
 /*
-@id RF-002
-@requisito Mostrar
-@descripcion Escribe la sucesión ordenada.
-#Gestión
-    @prioridad media
-    @estado En revisión
+#id RF-002
+#requisito Mostrar
+#descripcion Escribe la sucesión ordenada.
+#titulo Gestión
+    #prioridad media
+    #estado En revisión
 */
 /*
-@id RF-003
-@requisito Leer
-@descripcion Pide los datos.
-@prioridad Alta
-@estado Aprobado
+#id RF-003
+#requisito Leer
+#descripcion Pide los datos.
+#prioridad Alta
+#estado Aprobado
 */
-/* @implementa RF-001 */
+/* #implementa RF-001 */
 Ordenar(A)
     retornar A
 `,
     "/p/lib/b.clrs": `/*
-@id RNF-001
-@requisito Memoria
-@descripcion O(1).
-@prioridad Baja
+#id RNF-001
+#requisito Memoria
+#descripcion O(1).
+#prioridad Baja
 */
-/* @implementa RF-003 */
-/* @verifica RF-001 */
+/* #implementa RF-003 */
+/* #verifica RF-001 */
 Probar()
     escribir 1
 `
@@ -121,7 +121,7 @@ test("un valor se marca y se desmarca sin cambiar los demás", () => {
 });
 
 test("un requisito sale del filtro al cambiar su valor en el código", async () => {
-    const files = { ...FILES, "/p/principal.clrs": FILES["/p/principal.clrs"].replace("@prioridad Alta\n@estado Nuevo", "@prioridad Baja\n@estado Nuevo") };
+    const files = { ...FILES, "/p/principal.clrs": FILES["/p/principal.clrs"].replace("#prioridad Alta\n#estado Nuevo", "#prioridad Baja\n#estado Nuevo") };
     const { specification: changed } = createRequirementSpecification(await new RequirementProjectService({
         sourceResolver: new MemorySourceResolver(files)
     }).load({ sourceCode: files["/p/principal.clrs"], documentName: "principal.clrs", sourcePath: "/p/principal.clrs" }));

@@ -4,7 +4,7 @@ import { createRequirementProject } from "./RequirementProject.js";
 import { RequirementSourceCache } from "./RequirementSource.js";
 
 /**
- * Evita recorrer un disco entero si `@proyecto` queda en una carpeta muy
+ * Evita recorrer un disco entero si `#proyecto` queda en una carpeta muy
  * general. Se recorre por niveles, así que faltarían las más profundas.
  */
 const MAX_DIRECTORIES = 5000;
@@ -12,7 +12,7 @@ const MAX_DIRECTORIES = 5000;
 /**
  * Carga el proyecto de un documento:
  *
- *  - con `@proyecto`, los `.clrs` de la carpeta más cercana hacia arriba que
+ *  - con `#proyecto`, los `.clrs` de la carpeta más cercana hacia arriba que
  *    lo declara y de sus subcarpetas, salvo las que tienen su propio proyecto;
  *  - sin él, el documento y los archivos que incluye.
  *
@@ -45,7 +45,7 @@ export async function loadRequirementProject({
         name: name ?? (id == null ? documentName : sourceBaseName(id)),
         source: sources.read(id, text)
     }));
-    // Un documento guardado con `@proyecto` ya tiene raíz: aquí sólo puede
+    // Un documento guardado con `#proyecto` ya tiene raíz: aquí sólo puede
     // declararlo uno sin guardar.
     const declarations = documentId == null ? declarationsOf(files.slice(0, 1)) : [];
 

@@ -59,7 +59,7 @@ test("el PDF del ejemplo contiene todo lo que hay en el Markdown", async () => {
     decodeGeneratedPdf(Buffer.from(bytes).toString("base64"));
     for (const line of readFile("especificacion.md").split("\n")) {
         const parts = line.replace(/^#+ /u, "").replace(/ · /u, "|").replaceAll("`", "").replace(/ \((\S+\.clrs)\)/gu, "|$1")
-            .split(/<br>|\|/u);
+            .split(/<br>|\|| — /u);
         for (const part of parts.map(compact)) {
             assert.ok(written.includes(part), `Falta en el PDF: ${part}`);
         }
@@ -101,7 +101,7 @@ test("los ejemplos de la guía son válidos y forman un proyecto sin avisos", as
     const [, complete, project, links] = examples;
     const files = {
         "/p/principal.clrs": project + complete, "/p/orden.clrs": links,
-        "/p/memoria.clrs": "/*\n@id RNF-001\n@requisito Memoria\n@descripcion O(1).\n*/\n"
+        "/p/memoria.clrs": "/*\n#id RNF-001\n#requisito Memoria\n#descripcion O(1).\n*/\n"
     };
     const service = new RequirementProjectService({ sourceResolver: new MemorySourceResolver(files) });
     const { title, requirements, warnings } = await service.load({
@@ -115,10 +115,10 @@ test("los ejemplos de la guía son válidos y forman un proyecto sin avisos", as
 });
 
 test("la guía describe todas las etiquetas con el nombre que muestra la ficha", () => {
-    const rows = new Map([...GUIDE.matchAll(/^\| `@([a-z]+)` \| ([^|]+?) \| [^|]+ \|$/gmu)].map(([, name, title]) => [name, title]));
+    const rows = new Map([...GUIDE.matchAll(/^\| `#([a-z]+)` \| ([^|]+?) \| [^|]+ \|$/gmu)].map(([, name, title]) => [name, title]));
 
     for (const [name, { title, role }] of REQUIREMENT_LABELS) {
-        assert.ok(GUIDE.includes(`@${name}`), name);
+        assert.ok(GUIDE.includes(`#${name}`), name);
 
         if (role === "row" && !["extra", "criterio"].includes(name)) {
             assert.equal(rows.get(name), title, name);

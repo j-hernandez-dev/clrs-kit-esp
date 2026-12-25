@@ -11,11 +11,16 @@ export function gap(height, { keep = false } = {}) {
 
 /**
  * Una fila por línea de texto. `spans` puede ser un texto o tramos
- * `{ text, style }`; `hang` es la sangría de las líneas que siguen a la primera.
+ * `{ text, style, link }`; `hang` es la sangría de las líneas que siguen a la
+ * primera, y `link`, el destino al que lleva un tramo.
  */
 export function textRows(shaper, spans, style, width, { leading = 1.4, align = "left", hang = 0, keep = false } = {}) {
     const parts = typeof spans === "string" ? [{ text: spans }] : spans;
-    const cells = parts.flatMap(part => shaper.shape(part.text, part.style ?? style));
+    const cells = parts.flatMap(part => {
+        const shaped = shaper.shape(part.text, part.style ?? style);
+
+        return part.link == null ? shaped : shaped.map(cell => ({ ...cell, link: part.link }));
+    });
     const height = style.size * leading;
 
     return keepEnds(breakLines(cells, width, hang).map((line, index) => ({
@@ -71,6 +76,17 @@ export function backdrop(rows, paint) {
             row.draw(page, x, y);
         }
     }));
+}
+
+/** Las mismas filas; la primera se puede enlazar con ese nombre. */
+export function destination(name, [first, ...rest]) {
+    return [{
+        ...first,
+        draw(page, x, y) {
+            page.destination(name, y);
+            first.draw(page, x, y);
+        }
+    }, ...rest];
 }
 
 /** Pone en paralelo dos listas de filas; cada fila resultante tiene una de cada una. */

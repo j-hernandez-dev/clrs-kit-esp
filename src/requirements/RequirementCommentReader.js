@@ -14,9 +14,9 @@ import { requirementWarning } from "./RequirementWarnings.js";
 /**
  * Lee los requisitos escritos en los comentarios de bloque de un archivo:
  *
- *  - un comentario con `@id` o `@requisito` declara un requisito;
- *  - `@proyecto` da título al proyecto;
- *  - `@implementa` y `@verifica` enlazan con un requisito el código que sigue;
+ *  - un comentario con `#id` o `#requisito` declara un requisito;
+ *  - `#proyecto` da título al proyecto;
+ *  - `#implementa` y `#verifica` enlazan con un requisito el código que sigue;
  *  - los demás comentarios no pertenecen a los requisitos.
  *
  * Una marca abarca su línea y las que tienen más sangría debajo. Se lee del
@@ -38,7 +38,12 @@ import { requirementWarning } from "./RequirementWarnings.js";
 const REQUIREMENT_ANCHORS = ["id", "requisito"];
 const ANCHORS = [...REQUIREMENT_ANCHORS, "proyecto", "implementa", "verifica"];
 
-const LABEL = /^@([\p{L}\p{M}\p{N}_-]*)\s*(:?)/u;
+// «#1» es un número, no una etiqueta.
+const LABEL = /^#(?!\p{N})([\p{L}\p{M}\p{N}_-]*)\s*(:?)/u;
+// `@` es de las pruebas; una etiqueta de requisito con ese símbolo es un descuido.
+const WRONG_SYMBOL = /^@([a-z]+)(?![\p{L}\p{N}_-])/u;
+const TITLE = "titulo";
+const COLUMNS = "cabecera";
 const LIST_ITEM = /^-(?:\s+|$)/u;
 // Lo que parece un identificador, esté bien escrito o no.
 const ID_CANDIDATE = /(?<![\p{L}\p{N}_-])RN?F-?\d+(?![\p{L}\p{N}_-])/giu;
@@ -48,9 +53,10 @@ const ID_CANDIDATE = /(?<![\p{L}\p{N}_-])RN?F-?\d+(?![\p{L}\p{N}_-])/giu;
  * @returns {Readonly<{
  *   requirements: readonly Requirement[],
  *   projects: readonly { title: string|null, location: object }[],
- *   links: readonly { relation: "implementa"|"verifica", id: string, location: object, commentEndOffset: number }[],
+ *   links: readonly { relation: "implementa"|"verifica", id: string, result: string|null, location: object,
+ *     commentEndOffset: number }[],
  *   warnings: readonly { code: string, severity: string, message: string, location: object }[],
- *   marks: readonly { kind: "label"|"section"|"symbol"|"name"|"id", location: object }[]
+ *   marks: readonly { kind: "label"|"section"|"symbol"|"name"|"id"|"result", location: object }[]
  * }>}
  *   La ubicación de un enlace es la de su identificador.
  *   `marks` son los símbolos y nombres reconocidos, para colorearlos.
@@ -61,7 +67,7 @@ export function readRequirementComments(sourceCode) {
 
     for (const comment of findCommentRanges(source)) {
         // Uno sin cerrar ya es un error léxico y abarca el resto del archivo.
-        if (comment.terminated && source.slice(comment.startOffset, comment.endOffset).includes("@")) {
+        if (comment.terminated && /[#@]/u.test(source.slice(comment.startOffset, comment.endOffset))) {
             reader.read(comment);
         }
     }
@@ -106,6 +112,12 @@ class CommentReader {
             this.#readProject(labels);
         } else {
             this.#readLinks(labels, comment);
+            const misspelled = blocks.find(({ intended }) => ANCHORS.includes(intended));
+
+            // Basta con el primero: el resto del comentario sigue la misma regla.
+            if (misspelled != null) {
+                this.#warnWrongSymbol(misspelled);
+            }
         }
     }
 
@@ -124,7 +136,7 @@ class CommentReader {
         let owner = null;
 
         for (const line of lines) {
-            if (owner != null && (line.text === "" || line.indent > owner.line.indent)) {
+            if (owner != null && (line.text === "" || line.indent > owner.line.indent || isOwnColumns(line, owner))) {
                 owner.body.push(line);
                 continue;
             }
@@ -151,22 +163,23 @@ class CommentReader {
 
     #openBlock(line) {
         const location = locationOf(this.text, line);
+        const label = LABEL.exec(line.text);
 
-        switch (line.text[0]) {
-            case "@": {
-                const [mark, name, colon] = LABEL.exec(line.text);
-                const markLocation = this.text.locate(line.offset, line.offset + 1 + name.length);
-                const inline = commentLine(this.text, line.text.slice(mark.length), line.offset + mark.length);
+        if (label != null) {
+            const [mark, name, colon] = label;
+            const markLocation = this.text.locate(line.offset, line.offset + 1 + name.length);
+            const inline = commentLine(this.text, line.text.slice(mark.length), line.offset + mark.length);
 
-                return { kind: "label", line, location, markLocation, name, colon: colon !== "", inline, body: [] };
-            }
-            case "#":
-                return { kind: "section", line, location, name: line.text.slice(1).trim(), body: [], blocks: [] };
-            case "&":
-                return { kind: "columns", line, location };
-            default:
-                return { kind: "text", line, location };
+            const block = { line, location, markLocation, name, colon: colon !== "", inline };
+
+            return name === TITLE ? { ...block, kind: "section", body: [], blocks: [] }
+                : name === COLUMNS ? { ...block, kind: "columns" }
+                    : { ...block, kind: "label", body: [] };
         }
+
+        const intended = WRONG_SYMBOL.exec(line.text)?.[1];
+
+        return { kind: "text", line, location, intended: REQUIREMENT_LABELS.has(intended) ? intended : null };
     }
 
     #readProject(labels) {
@@ -194,12 +207,13 @@ class CommentReader {
                 this.#mark("label", label.markLocation);
                 this.#warnColon(label);
                 this.#warnIndentedMarks(label);
-                const { id = null, location } = this.#readId(label) ?? {};
+                const { id = null, result = null, location } = this.#readLink(label) ?? {};
 
                 if (id != null) {
                     this.#links.push(Object.freeze({
                         relation: label.name,
                         id: id.text,
+                        result,
                         location,
                         commentEndOffset: comment.endOffset
                     }));
@@ -250,6 +264,11 @@ class CommentReader {
 
         this.#readTable(general, blocks, tables, state);
 
+        // Escrita antes de su título no es de ninguna tabla.
+        if (general.columnsAt != null && general.rows.length === 0) {
+            this.#warn("CLRS_REQUIREMENT_MISPLACED_COLUMNS", general.columnsAt);
+        }
+
         const labels = labelsOf(blocks);
         const anchor = labels.find(({ name }) => name === "id") ?? labels.find(({ name }) => name === "requisito");
 
@@ -288,6 +307,11 @@ class CommentReader {
                     this.#readSection(table, block, tables, state);
                     break;
                 default:
+                    if (block.intended != null) {
+                        this.#warnWrongSymbol(block);
+                        break;
+                    }
+
                     // Una línea como «-----» sólo separa.
                     if (!isText(block)) {
                         continue;
@@ -296,7 +320,7 @@ class CommentReader {
                     // Un aviso por párrafo suelto, no por línea.
                     if (previous?.kind !== "text") {
                         this.#warn("CLRS_REQUIREMENT_LOOSE_TEXT", block.location, {
-                            owner: previous?.kind === "label" ? `@${previous.name}` : null
+                            owner: previous?.kind === "label" ? `#${previous.name}` : null
                         });
                     }
             }
@@ -306,40 +330,67 @@ class CommentReader {
     }
 
     #readSection(parent, block, tables, state) {
-        const title = block.name;
+        const title = block.inline.text;
+
+        this.#mark("label", block.markLocation);
+        this.#warnColon(block);
 
         if (title === "") {
             this.#warn("CLRS_REQUIREMENT_UNNAMED_SECTION", block.location);
-        } else if (parent.title != null) {
-            this.#warn("CLRS_REQUIREMENT_NESTED_SECTION", block.location, { title });
+        } else {
+            this.#markLine("section", block.inline);
+
+            if (parent.title != null) {
+                this.#warn("CLRS_REQUIREMENT_NESTED_SECTION", block.location, { title });
+            }
         }
 
-        this.#mark("section", block.location);
         const table = newTable(title);
         tables.push(table);
         this.#readTable(table, block.blocks, tables, state);
     }
 
     #readColumns(table, block) {
-        if (table.rows.length > 0 || table.hasColumns) {
+        this.#mark("label", block.markLocation);
+        this.#warnColon(block);
+
+        if (table.rows.length > 0 || table.columnsAt != null) {
             this.#warn("CLRS_REQUIREMENT_MISPLACED_COLUMNS", block.location);
             return;
         }
 
-        const { text, offset } = block.line;
-        const titles = text.slice(1).split("|");
-        const columns = titles.map(title => capitalize(title.trim()));
-        table.hasColumns = true;
+        const titles = this.#splitAtColons(block.inline);
+        table.columnsAt = block.location;
 
-        if (columns.length === 2 && columns.every(title => title !== "")) {
-            const separator = offset + text.indexOf("|");
-            table.columns = Object.freeze(columns);
-            this.#mark("symbol", this.text.locate(offset, offset + 1));
-            this.#markLine("name", commentLine(this.text, titles[0], offset + 1));
-            this.#mark("symbol", this.text.locate(separator, separator + 1));
-            this.#markLine("name", commentLine(this.text, titles[1], separator + 1));
+        if (titles.length === 2 && titles.every(({ text }) => text !== "")) {
+            table.columns = Object.freeze(titles.map(({ text }) => capitalize(text)));
+            this.#markPair(titles[0], titles[1]);
         } else {
             this.#warn("CLRS_REQUIREMENT_INVALID_COLUMNS", block.location);
+        }
+    }
+
+    /** Las partes de una línea separadas por dos puntos; con `limit`, la última conserva los demás. */
+    #splitAtColons({ text, offset }, limit = Infinity) {
+        const parts = [];
+        let start = 0;
+
+        while (parts.length + 1 < limit && text.includes(":", start)) {
+            const colon = text.indexOf(":", start);
+            parts.push(commentLine(this.text, text.slice(start, colon), offset + start));
+            start = colon + 1;
+        }
+
+        return [...parts, { ...commentLine(this.text, text.slice(start), offset + start), colon: offset + start - 1 }];
+    }
+
+    /** Dos nombres y los dos puntos que los separan. */
+    #markPair(first, second, kind = "name") {
+        this.#markLine("name", first);
+        this.#mark("symbol", this.text.locate(second.colon, second.colon + 1));
+
+        if (kind != null) {
+            this.#markLine(kind, second);
         }
     }
 
@@ -372,9 +423,7 @@ class CommentReader {
             state.indented.add(mark);
         }
 
-        if (name !== "extra") {
-            this.#warnColon(block);
-        }
+        this.#warnColon(block);
 
         if (role === RequirementLabelRole.HEADER) {
             if (table.title != null) {
@@ -411,13 +460,18 @@ class CommentReader {
 
     #readRow(table, block, state) {
         const isExtra = block.name === "extra";
-        // Lo que sigue a `@extra:` es el nombre del atributo, no su valor.
-        const isNamed = isExtra && block.colon && block.inline.text !== "";
-        const attribute = isNamed ? capitalize(block.inline.text) : REQUIREMENT_LABELS.get(block.name).title;
-        const value = readValue(isNamed ? block.body : valueLines(block));
+        // En `#extra` va primero el nombre del atributo y, tras los dos puntos, su valor.
+        const [named, inlineValue] = isExtra ? this.#splitAtColons(block.inline, 2) : [];
+        const isNamed = isExtra && named.text !== "";
+        const attribute = isNamed ? capitalize(named.text) : REQUIREMENT_LABELS.get(block.name).title;
+        const value = readValue(isExtra
+            ? [...(inlineValue == null || inlineValue.text === "" ? [] : [inlineValue]), ...block.body]
+            : valueLines(block));
 
-        if (isNamed) {
-            this.#markLine("name", block.inline);
+        if (isNamed && inlineValue != null) {
+            this.#markPair(named, inlineValue, null);
+        } else if (isNamed) {
+            this.#markLine("name", named);
         } else if (isExtra) {
             this.#warn("CLRS_REQUIREMENT_UNNAMED_EXTRA", block.location);
         }
@@ -467,10 +521,44 @@ class CommentReader {
         return dependencies;
     }
 
-    /** @returns {{ id: ReturnType<typeof parseRequirementId>, text: string, location: object }|null} */
-    #readId(block) {
+    /** El identificador de un enlace y, en `#verifica`, el resultado que sigue a los dos puntos. */
+    #readLink(block) {
         const [line] = contentLines(block);
+        // Sólo se separa lo que sigue a un identificador completo.
+        const [, idText, gap, rest] = /^(RN?F-\d{3})(\s*:\s*|\s*,\s*|\s+)(.*)$/u.exec(line?.text ?? "") ?? [];
 
+        if (idText == null) {
+            return this.#readId(block);
+        }
+
+        return {
+            ...this.#readId(block, { ...line, text: idText }),
+            result: rest === "" ? null : this.#readResult(block.name, idText, gap,
+                commentLine(this.text, rest, line.offset + idText.length + gap.length))
+        };
+    }
+
+    /** Es texto libre, como el valor de una fila. Sin los dos puntos no se sabe si lo es. */
+    #readResult(name, id, gap, word) {
+        const [other] = word.text.match(ID_CANDIDATE) ?? [];
+        const colon = gap.indexOf(":");
+        const problem = colon < 0 ? (other == null ? "RESULT_COLON" : "SECOND_LINK")
+            : name === "verifica" ? null : "RESULT_IN_IMPLEMENTATION";
+
+        if (problem != null) {
+            this.#warn(`CLRS_REQUIREMENT_${problem}`, locationOf(this.text, word), { name, id, text: other ?? word.text });
+            return null;
+        }
+
+        const offset = word.offset - gap.length + colon;
+        this.#mark("symbol", this.text.locate(offset, offset + 1));
+        this.#markLine("result", word);
+
+        return word.text;
+    }
+
+    /** @returns {{ id: ReturnType<typeof parseRequirementId>, text: string, location: object }|null} */
+    #readId(block, line = contentLines(block)[0]) {
         if (line == null) {
             this.#warnEmpty(block);
             return null;
@@ -506,20 +594,21 @@ class CommentReader {
         // Dentro de una sección mal sangrada basta con avisar de ella.
         let section = null;
 
-        for (const [index, line] of lines.entries()) {
-            const isInSection = section != null && line.indent > section.indent;
+        for (const line of lines) {
+            const isInSection = section != null &&
+                (line.indent > section.indent || (line.indent === section.indent && labelName(line) === COLUMNS));
             const isLabel = isIndentedLabel(line.text);
 
-            section = isInSection ? section : isIndentedSection(line, lines[index + 1]) ? line : null;
+            section = isInSection ? section : isLabel && labelName(line) === TITLE ? line : null;
 
             if (isLabel) {
-                names.push(LABEL.exec(line.text)[1]);
+                names.push(labelName(line));
             }
 
-            if (!isInSection && (isLabel || section != null)) {
+            if (!isInSection && isLabel) {
                 this.#warn("CLRS_REQUIREMENT_INDENTED_MARK", locationOf(this.text, line), {
-                    mark: isLabel ? `@${names.at(-1)}` : line.text,
-                    owner: `@${block.name}`
+                    mark: `#${names.at(-1)}`,
+                    owner: `#${block.name}`
                 });
             }
         }
@@ -548,6 +637,12 @@ class CommentReader {
                 ...block, suggestion: suggestLabel(block.name)
             });
         }
+    }
+
+    #warnWrongSymbol({ intended, line }) {
+        this.#warn("CLRS_REQUIREMENT_WRONG_SYMBOL", this.text.locate(line.offset, line.offset + 1 + intended.length), {
+            name: intended
+        });
     }
 
     #warnInvalidId(text, location) {
@@ -642,7 +737,7 @@ function joinLines(lines) {
 }
 
 function newTable(title) {
-    return { title, columns: DEFAULT_COLUMNS, hasColumns: false, rows: [] };
+    return { title, columns: DEFAULT_COLUMNS, columnsAt: null, rows: [] };
 }
 
 function freezeTable({ title, columns, rows }) {
@@ -667,10 +762,13 @@ function isIndentedLabel(text) {
     return REQUIREMENT_LABELS.has(LABEL.exec(text)?.[1]);
 }
 
-/** Un `#` con filas debajo: el título es libre, pero lo que contiene lo delata. */
-function isIndentedSection(line, next) {
-    return line.text.startsWith("#") && next != null && next.indent > line.indent &&
-        (next.text.startsWith("&") || isIndentedLabel(next.text));
+/** La cabecera va a la altura del título de su tabla, y es suya. */
+function isOwnColumns(line, owner) {
+    return owner.kind === "section" && labelName(line) === COLUMNS && line.indent === owner.line.indent;
+}
+
+function labelName({ text }) {
+    return LABEL.exec(text)?.[1] ?? null;
 }
 
 function byPosition({ location: left }, { location: right }) {

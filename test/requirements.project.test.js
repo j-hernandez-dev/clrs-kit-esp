@@ -9,8 +9,8 @@ import { NodeSourceResolver } from "../src/infrastructure/sources/NodeSourceReso
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { loadRequirementProject } from "../src/requirements/RequirementProjectLoader.js";
 
-const requirement = (id, extra = "") => `/*\n@id ${id}\n@requisito Nombre ${id}\n@descripcion Texto.\n${extra}*/\n`;
-const project = title => `/* @proyecto ${title} */\n`;
+const requirement = (id, extra = "") => `/*\n#id ${id}\n#requisito Nombre ${id}\n#descripcion Texto.\n${extra}*/\n`;
+const project = title => `/* #proyecto ${title} */\n`;
 const sort = "Ordenar(A)\n    retornar A\n";
 
 /** Carga desde un documento de la carpeta «/p», con los demás archivos dados. */
@@ -34,13 +34,13 @@ const warningsOf = ({ warnings }) => warnings.map(({ code, location }) => [
     code.replace("CLRS_REQUIREMENT_", ""), location.sourceId?.replace("/p/", "") ?? null, location.startLine
 ]);
 
-test("@proyecto reúne los archivos de su carpeta y sus subcarpetas, se incluyan o no", async () => {
+test("#proyecto reúne los archivos de su carpeta y sus subcarpetas, se incluyan o no", async () => {
     const files = {
         "principal.clrs": `${project("Ordenamiento")}incluir "./lib/orden.clrs"\nescribir 1\n`,
-        "requisitos.clrs": requirement("RNF-002") + requirement("RF-010", "@dependencias\n    - RNF-002\n    - RF-002\n"),
-        "lib/orden.clrs": `/*\n@implementa RF-002\n@implementa RNF-002\n*/\n${sort}`,
+        "requisitos.clrs": requirement("RNF-002") + requirement("RF-010", "#dependencias\n    - RNF-002\n    - RF-002\n"),
+        "lib/orden.clrs": `/*\n#implementa RF-002\n#implementa RNF-002\n*/\n${sort}`,
         "lib/hondo/otro.clrs": requirement("RF-002"),
-        "pruebas/orden.clrs": `incluir "../lib/orden.clrs"\n/* @verifica RF-002 */\nProbar()\n    escribir 1\n`,
+        "pruebas/orden.clrs": `incluir "../lib/orden.clrs"\n/* #verifica RF-002 */\nProbar()\n    escribir 1\n`,
         "notas.txt": requirement("RF-050"),
         ".clrs/copia.clrs": requirement("RF-051"),
         "node_modules/x/x.clrs": requirement("RF-052")
@@ -97,10 +97,10 @@ test("un archivo dentro de una dependencia no pertenece al proyecto que la usa",
     assert.deepEqual([result.isDeclared, idsOf(result)], [false, ["RF-002"]]);
 });
 
-test("sin @proyecto se siguen las inclusiones del documento", async () => {
+test("sin #proyecto se siguen las inclusiones del documento", async () => {
     const files = {
         "principal.clrs": `incluir "./b.clrs"\nincluir "clrs.lib.std"\n${requirement("RF-001")}`,
-        "b.clrs": `incluir "./lib/c.clrs"\n/* @implementa RF-001 */\n${sort}`,
+        "b.clrs": `incluir "./lib/c.clrs"\n/* #implementa RF-001 */\n${sort}`,
         "lib/c.clrs": requirement("RF-003"),
         "suelto.clrs": requirement("RF-004")
     };
@@ -115,11 +115,11 @@ test("sin @proyecto se siguen las inclusiones del documento", async () => {
     // Desde un archivo incluido no se ve al que lo incluye; el aviso dice qué hacer.
     const included = await load(files, "b.clrs");
     assert.deepEqual(warningsOf(included), [["UNKNOWN_ID", "b.clrs", 2]]);
-    assert.match(included.warnings[0].message, /declara el proyecto con «@proyecto»/u);
+    assert.match(included.warnings[0].message, /declara el proyecto con «#proyecto»/u);
 });
 
 test("un documento sin guardar se lee solo", async () => {
-    const source = project("Borrador") + requirement("RF-001") + `/* @implementa RF-001 */\n${sort}`;
+    const source = project("Borrador") + requirement("RF-001") + `/* #implementa RF-001 */\n${sort}`;
     const result = await loadRequirementProject({ sourceCode: source, documentName: "Untitled-1" });
 
     assert.deepEqual([result.title, result.isDeclared, idsOf(result), warningsOf(result)], ["Borrador", false, ["RF-001"], []]);
@@ -141,9 +141,9 @@ test("se usa el texto del editor, también si el archivo aún no está en el dis
     assert.deepEqual([created.title, namesOf(created)], ["Otro", ["b.clrs", "nuevo.clrs", "principal.clrs"]]);
 });
 
-test("dos @proyecto en la misma carpeta son un error en ambos y no se cruzan sus requisitos", async () => {
+test("dos #proyecto en la misma carpeta son un error en ambos y no se cruzan sus requisitos", async () => {
     const files = {
-        "a.clrs": project("Uno") + requirement("RF-001", "@costo Bajo\n"),
+        "a.clrs": project("Uno") + requirement("RF-001", "#costo Bajo\n"),
         "b.clrs": `escribir 1\n${project("Dos")}${requirement("RF-001")}`,
         "lib/c.clrs": "escribir 1\n"
     };
@@ -159,7 +159,7 @@ test("dos @proyecto en la misma carpeta son un error en ambos y no se cruzan sus
     assert.deepEqual(result.warnings.map(({ severity }) => severity), ["warning", "error", "error"]);
     assert.equal(
         result.warnings[1].message,
-        "En b.clrs, línea 2 se declara otro proyecto para la misma carpeta. Deja un solo «@proyecto» en cada carpeta."
+        "En b.clrs, línea 2 se declara otro proyecto para la misma carpeta. Deja un solo «#proyecto» en cada carpeta."
     );
     assert.equal(result.warnings[1].related[0].location.sourceId, "/p/b.clrs");
 
@@ -174,7 +174,7 @@ test("dos @proyecto en la misma carpeta son un error en ambos y no se cruzan sus
 
 test("los identificadores repetidos se avisan en cada declaración y conservan sus enlaces", async () => {
     const result = await load({
-        "principal.clrs": project("P") + requirement("RF-001") + requirement("RF-001") + `/* @implementa RF-001 */\n${sort}`,
+        "principal.clrs": project("P") + requirement("RF-001") + requirement("RF-001") + `/* #implementa RF-001 */\n${sort}`,
         "lib/b.clrs": requirement("RF-001") + requirement("RF-1")
     });
 
@@ -194,8 +194,8 @@ test("los identificadores repetidos se avisan en cada declaración y conservan s
 test("se avisa de las dependencias y los enlaces sin destino", async () => {
     const result = await load({
         "principal.clrs": project("P") +
-            requirement("RF-001", "@dependencias\n    - RF-009\n    - RF-001\n    - RF-001\n") +
-            "/*\n@implementa RF-008\n@verifica RF-001\n*/\n// fin\n"
+            requirement("RF-001", "#dependencias\n    - RF-009\n    - RF-001\n    - RF-001\n") +
+            "/*\n#implementa RF-008\n#verifica RF-001\n*/\n// fin\n"
     });
 
     assert.deepEqual(warningsOf(result), [
@@ -214,18 +214,18 @@ test("un enlace apunta a la primera línea de código que sigue", async () => {
         return linksOf(result.requirements[0].implementations).map(([, name, line, number]) => [name, line, number - 5]);
     };
 
-    assert.deepEqual(await target(`/* @implementa RF-001 */\n\n// nota\n/* otra */\n/* más */ ${sort}`), [["Ordenar", "Ordenar(A)", 5]]);
-    assert.deepEqual(await target("Ordenar(A)\n    /* @implementa RF-001 */\n    retornar A // fin\n"), [["Ordenar", "retornar A", 3]]);
-    assert.deepEqual(await target("/* @implementa RF-001 */ x = \"/* a */\"\n"), [[null, "x = \"/* a */\"", 1]]);
-    assert.deepEqual(await target("/* @implementa RF-001 */\r\nOrdenar(A)\r\n    retornar A\r\n"), [["Ordenar", "Ordenar(A)", 2]]);
+    assert.deepEqual(await target(`/* #implementa RF-001 */\n\n// nota\n/* otra */\n/* más */ ${sort}`), [["Ordenar", "Ordenar(A)", 5]]);
+    assert.deepEqual(await target("Ordenar(A)\n    /* #implementa RF-001 */\n    retornar A // fin\n"), [["Ordenar", "retornar A", 3]]);
+    assert.deepEqual(await target("/* #implementa RF-001 */ x = \"/* a */\"\n"), [[null, "x = \"/* a */\"", 1]]);
+    assert.deepEqual(await target("/* #implementa RF-001 */\r\nOrdenar(A)\r\n    retornar A\r\n"), [["Ordenar", "Ordenar(A)", 2]]);
     // Un programa a medio escribir también se puede enlazar.
-    assert.deepEqual(await target("/* @implementa RF-001 */\nOrdenar(A)\n    si A ==\n"), [["Ordenar", "Ordenar(A)", 2]]);
+    assert.deepEqual(await target("/* #implementa RF-001 */\nOrdenar(A)\n    si A ==\n"), [["Ordenar", "Ordenar(A)", 2]]);
     // Dos etiquetas iguales sobre el mismo código son un solo enlace.
-    assert.deepEqual(await target(`/*\n@implementa RF-001\n@implementa RF-001\n*/\n${sort}`), [["Ordenar", "Ordenar(A)", 5]]);
+    assert.deepEqual(await target(`/*\n#implementa RF-001\n#implementa RF-001\n*/\n${sort}`), [["Ordenar", "Ordenar(A)", 5]]);
 
     // Antes de la cabecera, el código es lo que sigue a las inclusiones.
     const result = await load({
-        "principal.clrs": `/* @implementa RF-001 */\nincluir "./b.clrs"\n\n${sort}`, "b.clrs": requirement("RF-001")
+        "principal.clrs": `/* #implementa RF-001 */\nincluir "./b.clrs"\n\n${sort}`, "b.clrs": requirement("RF-001")
     });
     assert.deepEqual(linksOf(result.requirements[0].implementations), [["principal.clrs", "Ordenar", "Ordenar(A)", 4]]);
 });
@@ -285,7 +285,7 @@ test("en el disco, el editor usa sus documentos abiertos y no sigue enlaces simb
 
 test("el proyecto es inmutable y se puede enviar a una ventana", async () => {
     const result = await load({
-        "principal.clrs": project("P") + requirement("RF-001", "@criterio A\n") + `/* @implementa RF-001 */\n${sort}`
+        "principal.clrs": project("P") + requirement("RF-001", "#criterio A\n") + `/* #implementa RF-001 */\n${sort}`
     });
     const assertFrozen = value => {
         if (value != null && typeof value === "object") {

@@ -1,15 +1,13 @@
-import { CODE_LINKS, groupLinks, NO_ID, NO_NAME, titleOf } from "../../../src/api/shared/requirements.js";
-
-const REQUIREMENT_ID = /(\bRN?F-\d{3}\b)/u;
+import { CODE_LINKS, groupLinks, NO_ID, NO_NAME, outcomeOf, splitRequirementIds, titleOf } from "../../../src/api/shared/requirements.js";
 
 /** La ficha de un requisito. */
 export default function RequirementSheet({ requirement, keys, onShow, onOpen }) {
     const { key, id, type, name, fileName, line, target, description, tables, links } = requirement;
     const place = `${fileName}, línea ${line}`;
-    // Lo escrito en `@dependencias` nombra otros requisitos de la ventana.
-    const linkIds = text => text.split(REQUIREMENT_ID).map((part, index) => index % 2 === 1 && keys.has(part)
-        ? <button key={index} type="button" className="report-link" onClick={() => onShow(keys.get(part))}>{part}</button>
-        : part);
+    // Lo escrito en `#dependencias` nombra otros requisitos de la ventana.
+    const linkIds = text => splitRequirementIds(text, keys).map((part, index) => part.isId
+        ? <button key={index} type="button" className="report-link" onClick={() => onShow(keys.get(part.text))}>{part.text}</button>
+        : part.text);
 
     return (
         <section className="requirement" data-section={key} tabIndex={-1} aria-label={titleOf(requirement)}>
@@ -58,6 +56,9 @@ export default function RequirementSheet({ requirement, keys, onShow, onOpen }) 
                                             {link.name}
                                         </button>
                                         <small>{link.fileName}, línea {link.line}</small>
+                                        {link.result && (
+                                            <span className={`requirement-result ${outcomeOf(link.result) ?? ""}`.trim()}>{link.result}</span>
+                                        )}
                                     </li>
                                 ))}
                             </ul>

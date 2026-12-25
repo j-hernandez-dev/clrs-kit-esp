@@ -67,7 +67,7 @@
       }
     },
     {
-      "beforeText": "^(\\t|[ ])*[ ]\\*[ ]{9,12}(#.*\\S|@(descripcion|justificacion|precondiciones|entradas|salidas|postcondiciones|dependencias|criterio|fuente)|@extra:.*\\S)\\s*$",
+      "beforeText": "^(\\t|[ ])*[ ]\\*[ ]{9,12}(#(titulo|cabecera)\\s.*\\S|#(descripcion|justificacion|precondiciones|entradas|salidas|postcondiciones|dependencias|criterio|fuente)|#extra\\s+[^:]*[^:\\s]\\s*:?)\\s*$",
       "previousLineText": "(?=^(\\s*(/\\*\\*?|\\*)).*)(?=(?!(\\s*\\*/)))",
       "action": {
         "indent": "none",
@@ -75,7 +75,7 @@
       }
     },
     {
-      "beforeText": "^(\\t|[ ])*[ ]\\*[ ]{5,8}(#.*\\S|@(descripcion|justificacion|precondiciones|entradas|salidas|postcondiciones|dependencias|criterio|fuente)|@extra:.*\\S)\\s*$",
+      "beforeText": "^(\\t|[ ])*[ ]\\*[ ]{5,8}(#(titulo|cabecera)\\s.*\\S|#(descripcion|justificacion|precondiciones|entradas|salidas|postcondiciones|dependencias|criterio|fuente)|#extra\\s+[^:]*[^:\\s]\\s*:?)\\s*$",
       "previousLineText": "(?=^(\\s*(/\\*\\*?|\\*)).*)(?=(?!(\\s*\\*/)))",
       "action": {
         "indent": "none",
@@ -83,7 +83,7 @@
       }
     },
     {
-      "beforeText": "^(\\t|[ ])*[ ]\\*[ ]{1,4}(#.*\\S|@(descripcion|justificacion|precondiciones|entradas|salidas|postcondiciones|dependencias|criterio|fuente)|@extra:.*\\S)\\s*$",
+      "beforeText": "^(\\t|[ ])*[ ]\\*[ ]{1,4}(#(titulo|cabecera)\\s.*\\S|#(descripcion|justificacion|precondiciones|entradas|salidas|postcondiciones|dependencias|criterio|fuente)|#extra\\s+[^:]*[^:\\s]\\s*:?)\\s*$",
       "previousLineText": "(?=^(\\s*(/\\*\\*?|\\*)).*)(?=(?!(\\s*\\*/)))",
       "action": {
         "indent": "none",
@@ -130,7 +130,7 @@
       }
     },
     {
-      "beforeText": "^\\s*(#.*\\S|@(descripcion|justificacion|precondiciones|entradas|salidas|postcondiciones|dependencias|criterio|fuente)|@extra:.*\\S)\\s*$",
+      "beforeText": "^\\s*(#(titulo|cabecera)\\s.*\\S|#(descripcion|justificacion|precondiciones|entradas|salidas|postcondiciones|dependencias|criterio|fuente)|#extra\\s+[^:]*[^:\\s]\\s*:?)\\s*$",
       "action": {
         "indent": "indent"
       }

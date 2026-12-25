@@ -12,40 +12,40 @@ async function exportSource(sourceCode) {
 }
 
 test("el archivo lleva sólo los títulos, las descripciones y las tablas", async () => {
-    const markdown = await exportSource(`/* @proyecto Ordenamiento */
+    const markdown = await exportSource(`/* #proyecto Ordenamiento */
 /*
-@id RNF-001
-@requisito Memoria
-@descripcion Usa O(1).
+#id RNF-001
+#requisito Memoria
+#descripcion Usa O(1).
 */
 /*
-@id RF-001
-@requisito Ordenar
-@descripcion
+#id RF-001
+#requisito Ordenar
+#descripcion
     Ordena los enteros
     de menor a mayor.
 
     Conserva:
     - Las repeticiones.
     - Los negativos.
-@prioridad Alta
-#Comprobación propia
-    &Dato | Contenido
-    @criterio Uno
-    @entradas
+#prioridad Alta
+#titulo Comprobación propia
+#cabecera Dato:Contenido
+    #criterio Uno
+    #entradas
         Dos arreglos:
         - A
         - B
 */
-/* @implementa RF-001 */
+/* #implementa RF-001 */
 Ordenar(A)
     retornar A
 /*
-@verifica RF-001
+#verifica RF-001:Aprobada
 */
 Probar()
     escribir Ordenar([1])
-/* @verifica RF-001 */
+/* #verifica RF-001:Bien, *sin* a|b */
 escribir "a|b"
 `);
 
@@ -76,7 +76,7 @@ Conserva:
 | Relación | Código |
 | --- | --- |
 | Implementación | \`Ordenar\` (orden.clrs) |
-| Verificación | \`Probar\` (orden.clrs)<br>\`escribir "a\\|b"\` (orden.clrs) |
+| Verificación | \`Probar\` (orden.clrs) — Aprobada<br>\`escribir "a\\|b"\` (orden.clrs) — Bien, \\*sin\\* a\\|b |
 
 ## RNF-001 · Memoria
 
@@ -128,7 +128,7 @@ test("un párrafo que empieza como otra cosa sigue siendo un párrafo", () => {
         ["# no es un título", "\\# no es un título"], ["> 5 elementos", "\\> 5 elementos"], ["- 3 grados", "\\- 3 grados"],
         ["* todo", "\\* todo"], ["1. Primero", "1\\. Primero"], ["12) Doce", "12\\) Doce"], ["---", "\\---"], ["- - -", "\\- - -"],
         ["[x] hecho", "\\[x] hecho"], ["[a]: b", "\\[a]: b"],
-        ["#etiqueta", "#etiqueta"], ["-3 grados", "-3 grados"], ["1.5 veces", "1.5 veces"], ["[1, 2] ordenado", "[1, 2] ordenado"]
+        ["#titulo etiqueta", "#titulo etiqueta"], ["-3 grados", "-3 grados"], ["1.5 veces", "1.5 veces"], ["[1, 2] ordenado", "[1, 2] ordenado"]
     ]) {
         assert.equal(write(text).paragraph, expected, text);
     }

@@ -81,7 +81,7 @@ test("publica instrucciones canónicas limitadas a archivos CLRS", async () => {
     // Los requisitos de sus ejemplos se leen sin avisos y sus etiquetas existen.
     assert.deepEqual(clrsExamples.flatMap(example => readRequirementComments(example).warnings), []);
     for (const name of REQUIREMENT_LABELS.keys()) {
-        assert.ok(instructions.includes(`@${name}`), name);
+        assert.ok(instructions.includes(`#${name}`), name);
     }
 
     for (const example of clrsExamples) {

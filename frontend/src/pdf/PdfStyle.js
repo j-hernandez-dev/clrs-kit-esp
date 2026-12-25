@@ -20,6 +20,8 @@ export const PANEL = [246, 247, 251];
 export const BLUE = [37, 84, 235];
 export const VIOLET = [104, 40, 214];
 export const WARNING = [176, 74, 10];
+export const SUCCESS = [22, 110, 58];
+export const FAILURE = [186, 26, 26];
 
 export const style = (font, size, color = INK) => ({ font, size, color });
 export const BODY = style(TextFont.REGULAR, 9.5);

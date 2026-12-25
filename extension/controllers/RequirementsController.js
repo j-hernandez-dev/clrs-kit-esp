@@ -243,7 +243,7 @@ export class RequirementsController {
         return selection?.requirements.length > 0 ? selection : null;
     }
 
-    /** Sin `@proyecto`, el proyecto es el documento con lo que incluye. */
+    /** Sin `#proyecto`, el proyecto es el documento con lo que incluye. */
     #numberProject(identity) {
         if (identity !== this.#project.identity) {
             this.#project = { identity, number: this.#project.number + 1 };

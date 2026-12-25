@@ -270,37 +270,43 @@ Un programa puede documentar sus requisitos en comentarios de bloque. No
 cambian la ejecución:
 
 ```clrs
-/* @proyecto Ordenamiento de secuencias */
+/* #proyecto Ordenamiento de secuencias */
 
 /*
-@id RF-001
-@requisito Ordenar una secuencia
-@descripcion
+#id RF-001
+#requisito Ordenar una secuencia
+#descripcion
     Ordena los enteros del arreglo de menor a mayor.
 
-#Verificación
-    &Criterio | Resultado esperado
-    @criterio Para [3, 1, 2] se obtiene [1, 2, 3].
+#titulo Verificación
+#cabecera Criterio:Resultado esperado
+    #criterio Para [3, 1, 2] se obtiene [1, 2, 3].
 */
 
-/* @implementa RF-001 */
+/* #implementa RF-001 */
 OrdenarPorInsercion(A)
     retornar A
 ```
 
-- `@id`, `@requisito` y `@descripcion` son obligatorias. El identificador es
+- `#id`, `#requisito` y `#descripcion` son obligatorias. El identificador es
   `RF-` (funcional) o `RNF-` (no funcional) con tres dígitos, y es único.
 - Escribe un requisito por comentario. La sangría delimita cada parte.
-- `#` empieza una tabla con un título libre, y `&` nombra sus dos encabezados.
-- Las filas usan sólo estas etiquetas, en minúsculas y sin acentos: `@version`,
-  `@estado`, `@responsable`, `@prioridad`, `@riesgo`, `@dificultad`,
-  `@justificacion`, `@precondiciones`, `@entradas`, `@salidas`,
-  `@postcondiciones`, `@fuente`, `@dependencias`, `@metodo` y `@criterio`. Para
-  otra usa `@extra:Nombre`, con su valor debajo y más sangría.
-- Sólo `@criterio` y `@extra` se repiten; para varios valores usa una lista con
+- `#titulo` empieza una tabla con un título libre. En la línea siguiente, a la
+  misma altura, `#cabecera Uno:Dos` nombra sus dos columnas. Las filas van con
+  más sangría.
+- Todas las etiquetas empiezan con `#`, nunca con `@`, y los dos puntos separan
+  dos partes.
+- Las filas usan sólo estas etiquetas, en minúsculas y sin acentos: `#version`,
+  `#estado`, `#responsable`, `#prioridad`, `#riesgo`, `#dificultad`,
+  `#justificacion`, `#precondiciones`, `#entradas`, `#salidas`,
+  `#postcondiciones`, `#fuente`, `#dependencias`, `#metodo` y `#criterio`. Para
+  otra usa `#extra Nombre:valor`; una lista va debajo de
+  `#extra Nombre:`, con más sangría.
+- Sólo `#criterio` y `#extra` se repiten; para varios valores usa una lista con
   `-`. No numeres los criterios: el kit lo hace.
-- `@implementa` y `@verifica` van en un comentario aparte, antes de la función,
-  con una etiqueta por identificador.
+- `#implementa` y `#verifica` van en un comentario aparte, antes de la función,
+  con una etiqueta por identificador. El resultado va después de dos
+  puntos, como `#verifica RF-001:Aprobada`; escríbelo sólo si el usuario indica el resultado.
 
 ## Biblioteca estándar
 

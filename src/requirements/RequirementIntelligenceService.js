@@ -2,11 +2,10 @@ import { findRequirementContext } from "./RequirementCompletionContext.js";
 import {
     REQUIREMENT_LABELS,
     RequirementLabelRole,
-    RequirementValueForm,
-    SUGGESTED_SECTIONS
+    RequirementValueForm
 } from "./RequirementLabels.js";
 
-const { HEADER, ROW, PROJECT, LINK } = RequirementLabelRole;
+const { HEADER, TABLE, ROW, PROJECT, LINK } = RequirementLabelRole;
 const MAX_ID = 999;
 
 /**
@@ -17,7 +16,7 @@ const MAX_ID = 999;
  * `RequirementDocument` (ver `RequirementProjectService`).
  *
  * @typedef {{
- *   kind: "label"|"section"|"value"|"id", label: string, detail: string, documentation: string,
+ *   kind: "label"|"value"|"id", label: string, detail: string, documentation: string,
  *   insertText: string, startOffset: number, endOffset: number, suggestNext: boolean,
  *   reindent: { startOffset: number, endOffset: number, newText: string }|null
  * }} RequirementCompletion
@@ -47,7 +46,7 @@ export class RequirementIntelligenceService {
             return [];
         }
 
-        const { startOffset, endOffset, reindent = null } = context;
+        const { startOffset, endOffset } = context;
         const items = context.kind === "mark"
             ? markCompletions(context)
             : context.kind === "value"
@@ -55,7 +54,7 @@ export class RequirementIntelligenceService {
                 : idCompletions(context, await this.#projects.load(document));
 
         return items.map(item => ({
-            documentation: "", suggestNext: false, ...item, startOffset, endOffset, reindent
+            documentation: "", suggestNext: false, reindent: null, ...item, startOffset, endOffset
         }));
     }
 
@@ -134,56 +133,32 @@ function declarationsOf(project, id) {
 }
 
 function markCompletions(context) {
-    const { typed, labels, isInSection, acceptsColumns, sections, linePrefix, hasTextAfter } = context;
+    const { labels, isInSection, acceptsColumns, placement, tablePlacement, hasTextAfter } = context;
     const has = role => labels.some(name => REQUIREMENT_LABELS.get(name)?.role === role);
     const isRequirement = labels.includes("id") || labels.includes("requisito");
-    const items = [];
+    const offered = [...REQUIREMENT_LABELS].filter(([name, { role, repeatable }]) => {
+        if (labels.includes(name) && !repeatable) {
+            return false;
+        }
 
-    if (typed === "" || typed.startsWith("@")) {
-        const offered = [...REQUIREMENT_LABELS].filter(([name, { role, repeatable }]) => {
-            if (labels.includes(name) && !repeatable) {
-                return false;
-            }
+        if (isRequirement) {
+            return role === ROW || (role === HEADER && !isInSection) ||
+                (role === TABLE && (name !== "cabecera" || acceptsColumns));
+        }
 
-            if (isRequirement) {
-                return role === ROW || (role === HEADER && !isInSection);
-            }
+        // La primera etiqueta decide de qué trata el comentario.
+        return has(LINK) ? role === LINK : !has(PROJECT) && (name === "id" || [LINK, PROJECT].includes(role));
+    });
 
-            // La primera etiqueta decide de qué trata el comentario.
-            return has(LINK) ? role === LINK : !has(PROJECT) && (name === "id" || [LINK, PROJECT].includes(role));
-        });
+    return offered.map(([name, definition]) => {
+        const { linePrefix, reindent } = definition.role === TABLE ? tablePlacement : placement;
 
-        // Al empezar, `@id` escribe las tres etiquetas obligatorias.
-        items.push(...offered.map(([name, definition]) => labelCompletion(name, definition, {
-            linePrefix, hasTextAfter, isNew: name === "id" && !isRequirement
-        })));
-    }
-
-    if (!isRequirement) {
-        return items;
-    }
-
-    if (typed === "" || typed.startsWith("#")) {
-        items.push(...SUGGESTED_SECTIONS.filter(title => !sections.includes(title)).map(title => ({
-            kind: "section",
-            label: `#${title}`,
-            detail: "Título sugerido",
-            documentation: "Empieza una tabla con ese título. Es sólo una sugerencia: puedes escribir cualquier otro.",
-            insertText: hasTextAfter ? `#${title}` : `#${title}${below(linePrefix)}`
-        })));
-    }
-
-    if ((typed === "" || typed === "&") && acceptsColumns) {
-        items.push({
-            kind: "section",
-            label: "&Atributo | Valor",
-            detail: "Encabezados de la tabla",
-            documentation: "Son opcionales y van antes de las filas. Sin ellos se usa `Atributo | Valor`.",
-            insertText: "&${1:Atributo} | ${2:Valor}"
-        });
-    }
-
-    return items;
+        return {
+            // Al empezar, `#id` escribe las tres etiquetas obligatorias.
+            ...labelCompletion(name, definition, { linePrefix, hasTextAfter, isNew: name === "id" && !isRequirement }),
+            reindent
+        };
+    });
 }
 
 function labelCompletion(name, { title, form, help, values }, { linePrefix, hasTextAfter, isNew }) {
@@ -191,10 +166,12 @@ function labelCompletion(name, { title, form, help, values }, { linePrefix, hasT
     const suggestNext = !hasTextAfter && (expectsId || values.length > 0);
     const space = suggestNext ? "" : " ";
     const next = below(linePrefix);
-    let insertText = `@${name}`;
+    let insertText = `#${name}`;
 
-    if (name === "extra") {
-        insertText += hasTextAfter ? ":" : `:\${1:Nombre}${next}\${2:Valor}`;
+    if (name === "extra" && !hasTextAfter) {
+        insertText += " ${1:Nombre}:${2:Valor}";
+    } else if (name === "cabecera" && !hasTextAfter) {
+        insertText += ` \${1:Atributo}:\${2:Valor}${next}`;
     } else if (!hasTextAfter) {
         insertText += {
             [RequirementValueForm.LINE]: space,
@@ -205,12 +182,12 @@ function labelCompletion(name, { title, form, help, values }, { linePrefix, hasT
 
     if (isNew && !hasTextAfter) {
         const line = `\n${continuation(linePrefix)}`;
-        insertText = `@id$1${line}@requisito \${2:Nombre}${line}@descripcion${next}\${3:Texto}`;
+        insertText = `#id$1${line}#requisito \${2:Nombre}${line}#descripcion${next}\${3:Texto}`;
     }
 
     return {
         kind: "label",
-        label: name === "extra" ? "@extra:" : `@${name}`,
+        label: `#${name}`,
         detail: isNew ? "Nuevo requisito" : title,
         documentation: help,
         insertText,
@@ -218,9 +195,20 @@ function labelCompletion(name, { title, form, help, values }, { linePrefix, hasT
     };
 }
 
-function valueCompletions({ label }) {
-    return (REQUIREMENT_LABELS.get(label)?.values ?? []).map(value => ({
-        kind: "value", label: value, detail: REQUIREMENT_LABELS.get(label).title, insertText: value
+function valueCompletions({ label, titles = [], linePrefix = "", hasTextAfter }) {
+    const { title, values } = REQUIREMENT_LABELS.get(label) ?? { title: "", values: [] };
+
+    if (label !== "titulo") {
+        return values.map(value => ({ kind: "value", label: value, detail: title, insertText: value }));
+    }
+
+    // Un título lleva a su primera fila.
+    return values.filter(value => !titles.includes(value)).map(value => ({
+        kind: "value",
+        label: value,
+        detail: "Título sugerido",
+        documentation: "Es sólo una sugerencia: puedes escribir cualquier otro.",
+        insertText: hasTextAfter ? value : value + below(linePrefix)
     }));
 }
 

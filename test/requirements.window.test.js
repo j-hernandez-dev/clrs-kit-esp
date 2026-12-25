@@ -8,7 +8,7 @@ import { RequirementsController } from "../extension/controllers/RequirementsCon
 import { createWorkspaceCapabilities } from "../extension/security/WorkspaceCapabilities.js";
 import { RequirementsBridge } from "../frontend/src/requirements/RequirementsBridge.js";
 import { describeContents, ERROR_REASONS } from "../frontend/src/requirements/SpecificationText.js";
-import { CODE_LINKS, groupLinks, NO_FILTERS, titleOf } from "../src/api/shared/requirements.js";
+import { CODE_LINKS, groupLinks, NO_FILTERS, outcomeOf, splitRequirementIds, titleOf } from "../src/api/shared/requirements.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { RequirementProjectService } from "../src/requirements/RequirementProjectService.js";
 import { createRequirementSpecification } from "../src/requirements/RequirementSpecification.js";
@@ -17,10 +17,10 @@ import {
 } from "../src/webview/VisualizationProtocol.js";
 
 const FILES = {
-    "/p/principal.clrs": "/* @proyecto Orden */\n/*\n@id RF-001\n@requisito Ordenar\n@descripcion\n    Texto.\n    - Uno\n" +
-        "@estado Nuevo\n@dependencias RNF-001\n@costo Bajo\n*/\nx = 1\n",
-    "/p/lib/orden.clrs": "/*\n@id RNF-001\n@requisito Memoria\n@descripcion O(1).\n*/\n" +
-        "/* @implementa RF-001 */\nOrdenar(A)\n    retornar A\n/* @verifica RF-001 */\nescribir Ordenar([1])\n"
+    "/p/principal.clrs": "/* #proyecto Orden */\n/*\n#id RF-001\n#requisito Ordenar\n#descripcion\n    Texto.\n    - Uno\n" +
+        "#estado Nuevo\n#dependencias RNF-001\n#costo Bajo\n*/\nx = 1\n",
+    "/p/lib/orden.clrs": "/*\n#id RNF-001\n#requisito Memoria\n#descripcion O(1).\n*/\n" +
+        "/* #implementa RF-001 */\nOrdenar(A)\n    retornar A\n/* #verifica RF-001:Aprobada */\nescribir Ordenar([1])\n"
 };
 
 function createDocument(path, files = FILES) {
@@ -124,8 +124,9 @@ test("la especificación reúne los textos y separa las ubicaciones", async () =
     assert.deepEqual(order.tables[0].rows.map(({ label, attribute }) => [label, attribute]), [
         ["estado", "Estado"], ["dependencias", "Dependencias"]
     ]);
-    assert.deepEqual(order.links.map(({ relation, name, fileName, line }) => [relation, name, fileName, line]), [
-        ["implementa", "Ordenar", "lib/orden.clrs", 7], ["verifica", "escribir Ordenar([1])", "lib/orden.clrs", 10]
+    assert.deepEqual(order.links.map(({ relation, name, result, fileName, line }) => [relation, name, result, fileName, line]), [
+        ["implementa", "Ordenar", null, "lib/orden.clrs", 7],
+        ["verifica", "escribir Ordenar([1])", "Aprobada", "lib/orden.clrs", 10]
     ]);
     assert.deepEqual([memory.type, memory.links], ["No funcional", []]);
     assert.deepEqual(specification.warnings.map(({ fileName, line }) => [fileName, line]), [["principal.clrs", 10]]);
@@ -137,8 +138,8 @@ test("la especificación reúne los textos y separa las ubicaciones", async () =
 });
 
 test("los identificadores repetidos o ausentes tienen fichas distintas", async () => {
-    const body = id => `/*\n${id}@requisito Uno\n@descripcion Dos.\n*/\n`;
-    const { specification } = await specify({ "/p/principal.clrs": body("@id RF-001\n") + body("@id RF-001\n") + body("") + body("") });
+    const body = id => `/*\n${id}#requisito Uno\n#descripcion Dos.\n*/\n`;
+    const { specification } = await specify({ "/p/principal.clrs": body("#id RF-001\n") + body("#id RF-001\n") + body("") + body("") });
 
     assert.deepEqual(specification.requirements.map(({ key, id }) => [key, id]), [
         ["RF-001", "RF-001"], ["RF-001#2", "RF-001"], ["", null], ["#2", null]
@@ -359,6 +360,7 @@ test("el protocolo rechaza datos incompletos y destinos que no son números", as
     for (const change of [
         { requirements: [{ ...specification.requirements[0], target: "C:/x.clrs" }] },
         { requirements: [{ ...specification.requirements[0], sourceId: "/p/a.clrs" }] },
+        { requirements: [{ ...specification.requirements[0], links: [{ ...specification.requirements[0].links[0], result: 1 }] }] },
         { warnings: [{ message: "x" }] }, { title: null }, { extra: 1 }
     ]) {
         assert.throws(() => response({ type: "requirements", project: 1, revision: 1, specification: { ...specification, ...change } }));
@@ -456,7 +458,7 @@ test("el PDF se pide, se comprueba y se guarda en la carpeta del proyecto", asyn
     assert.deepEqual([request.type, request.revision, request.product], ["export-pdf", 1, { name: "CLRS Kit", version: "9.9.9" }]);
 
     // Editar mientras se genera no invalida lo que se pidió.
-    window.controller.projectService = { load: () => createService({ ...FILES, "/p/z.clrs": "/* @id RF-9 */" }).load({
+    window.controller.projectService = { load: () => createService({ ...FILES, "/p/z.clrs": "/* #id RF-9 */" }).load({
         sourceCode: null, documentName: "x", sourcePath: "/p/principal.clrs"
     }) };
     events.change();
@@ -523,7 +525,7 @@ test("los filtros llegan a los dos archivos, que se distinguen por su nombre", a
 });
 
 test("cada proyecto tiene su número, y el mismo desde cualquiera de sus archivos", async () => {
-    const files = { ...FILES, "/q/otro.clrs": "/* @proyecto Orden */\n" };
+    const files = { ...FILES, "/q/otro.clrs": "/* #proyecto Orden */\n" };
     const { controller, host, posted, panels } = await openReady(createWindow({ projectService: createService(files) }));
     const openFrom = async path => {
         host.session = { document: createDocument(path, files), viewColumn: 1 };
@@ -539,7 +541,7 @@ test("cada proyecto tiene su número, y el mismo desde cualquiera de sus archivo
 });
 
 test("sin requisitos, con un conflicto o sin confianza no se exporta", async () => {
-    for (const files of [{ "/p/principal.clrs": "x = 1\n" }, { "/p/principal.clrs": "/* @proyecto A */\n/* @proyecto B */\n" }]) {
+    for (const files of [{ "/p/principal.clrs": "x = 1\n" }, { "/p/principal.clrs": "/* #proyecto A */\n/* #proyecto B */\n" }]) {
         const { panels: [panel], posted, saved } = await openReady(createWindow({ projectService: {
             load: () => createService(files).load({ sourceCode: null, documentName: "x", sourcePath: "/p/principal.clrs" })
         } }));
@@ -584,6 +586,11 @@ test("los textos concuerdan en número", () => {
     assert.equal(of([], 1), "0 requisitos en 1 archivo");
     assert.equal(of([null], 1), "1 requisito en 1 archivo");
     assert.equal(titleOf({ id: null, name: null }), "Sin identificador · Sin nombre");
+    // Sólo los resultados sugeridos llevan color.
+    assert.deepEqual(["Aprobada", "FALLIDA", "Correcto"].map(outcomeOf), ["passed", "failed", null]);
+    assert.deepEqual(splitRequirementIds("RF-001 y RF-002, no RF-0011", new Set(["RF-001"])), [
+        { text: "RF-001", isId: true }, { text: " y ", isId: false }, { text: "RF-002", isId: false }, { text: ", no RF-0011", isId: false }
+    ]);
     assert.deepEqual(Object.keys(ERROR_REASONS), ["closed", "unreadable"]);
     assert.deepEqual(CODE_LINKS.relations.map(({ relation }) => relation), ["implementa", "verifica"]);
     assert.deepEqual(groupLinks([{ relation: "verifica" }]), [{ attribute: "Verificación", links: [{ relation: "verifica" }] }]);

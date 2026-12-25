@@ -49,7 +49,7 @@ El programa debe ordenar los enteros del arreglo de entrada de menor a mayor, co
 | Relación | Código |
 | --- | --- |
 | Implementación | `OrdenarPorInsercion` (lib/orden.clrs) |
-| Verificación | `ProbarConRepetidos` (pruebas/orden.clrs)<br>`ProbarVacio` (pruebas/orden.clrs) |
+| Verificación | `ProbarConRepetidos` (pruebas/orden.clrs) — Aprobada<br>`ProbarVacio` (pruebas/orden.clrs) |
 
 ## RF-002 · Mostrar el resultado
 

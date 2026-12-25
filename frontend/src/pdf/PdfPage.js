@@ -12,12 +12,31 @@ export class PdfPage {
 
     #operations = [];
 
+    #links = [];
+
     constructor(document) {
         this.#document = document;
     }
 
     get content() {
         return this.#operations.join("\n");
+    }
+
+    /** @returns {readonly { name: string, box: number[] }[]} */
+    get links() {
+        return this.#links;
+    }
+
+    /** Hace de ese rectángulo un enlace al destino con ese nombre. */
+    link(name, { x, y, width, height }) {
+        this.#links.push({
+            name, box: [number(x), this.#vertical(y + height), number(x + width), this.#vertical(y)]
+        });
+    }
+
+    /** Pone nombre a esa altura de la página, para enlazarla. */
+    destination(name, y) {
+        this.#document.addDestination(name, this, this.#vertical(y));
     }
 
     /** Dibuja glifos desde `x`, con la línea base en `y`. */
