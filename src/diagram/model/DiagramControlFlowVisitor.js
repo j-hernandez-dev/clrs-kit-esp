@@ -9,11 +9,12 @@ import {
     DIAGRAM_EDITABLE_FIGURES,
     DIAGRAM_NODE_ROLES
 } from "./DiagramEditableIdentity.js";
+import { describeFields } from "./EditableFields.js";
+import { isDescendingForLoop } from "../../ast/statements/ForNode.js";
 import {
     blockFallsThrough,
     isTerminal
 } from "./DiagramUtilities.js";
-import { forLoopStep } from "../../ast/statements/ForNode.js";
 
 export class DiagramControlFlowVisitor
     extends DiagramASTVisitor {
@@ -41,31 +42,19 @@ export class DiagramControlFlowVisitor
         });
     }
 
+    /** Una figura con los datos de su formulario; `label` los une en su texto. */
+    createEditableNode(diagram, { figure, statement, part = 0, location = statement.location, ...node }, label) {
+        const editor = describeFields(this.expressionVisitor, figure, statement, part);
+
+        return this.diagramContext.createNode(diagram, {
+            ...node, label: label(editor), location, editableFigure: figure, editor, sourceType: statement.type
+        });
+    }
+
     ifStatement(statement, diagram) {
-        const decisionId =
-            this.diagramContext.createNode(
-                diagram,
-                {
-                    type: "decision",
-                    label:
-                        this.expressionVisitor
-                            .visit(
-                                statement.condition
-                            ),
-                    location:
-                        statement.location,
-                    editableFigure:
-                        DIAGRAM_EDITABLE_FIGURES.IF,
-                    editor: {
-                        condition:
-                            this.expressionVisitor
-                                .visit(
-                                    statement.condition
-                                )
-                    },
-                    sourceType: statement.type
-                }
-            );
+        const decisionId = this.createEditableNode(diagram, {
+            type: "decision", figure: DIAGRAM_EDITABLE_FIGURES.IF, statement
+        }, ({ condition }) => condition);
         const branches = [];
         const thenBlock = this.buildBlock(
             diagram,
@@ -88,35 +77,10 @@ export class DiagramControlFlowVisitor
             const branch
             of statement.elseIfBranches ?? []
         ) {
-            const elseIfId =
-                this.diagramContext.createNode(
-                    diagram,
-                    {
-                        type: "decision",
-                        label:
-                            this.expressionVisitor
-                                .visit(
-                                    branch.condition
-                                ),
-                        location:
-                            branch.location ??
-                            branch.condition
-                                ?.location ??
-                            statement.location,
-                        editableFigure:
-                            DIAGRAM_EDITABLE_FIGURES
-                                .IF,
-                        editor: {
-                            condition:
-                                this.expressionVisitor
-                                    .visit(
-                                        branch.condition
-                                    )
-                        },
-                        sourceType:
-                            NodeTypes.IF_STATEMENT
-                    }
-                );
+            const elseIfId = this.createEditableNode(diagram, {
+                type: "decision", figure: DIAGRAM_EDITABLE_FIGURES.IF, statement, part: branches.length,
+                location: branch.location ?? branch.condition?.location ?? statement.location
+            }, ({ condition }) => condition);
 
             this.diagramContext.connect(
                 diagram,
@@ -240,34 +204,10 @@ export class DiagramControlFlowVisitor
     }
 
     whileStatement(statement, diagram) {
-        const decisionId =
-            this.diagramContext.createNode(
-                diagram,
-                {
-                    type: "decision",
-                    label:
-                        this.expressionVisitor
-                            .visit(
-                                statement.condition
-                            ),
-                    location:
-                        statement.location,
-                    editableFigure:
-                        DIAGRAM_EDITABLE_FIGURES
-                            .WHILE,
-                    editor: {
-                        condition:
-                            this.expressionVisitor
-                                .visit(
-                                    statement.condition
-                                )
-                    },
-                    role:
-                        DIAGRAM_NODE_ROLES
-                            .LOOP_DECISION,
-                    sourceType: statement.type
-                }
-            );
+        const decisionId = this.createEditableNode(diagram, {
+            type: "decision", figure: DIAGRAM_EDITABLE_FIGURES.WHILE, statement,
+            role: DIAGRAM_NODE_ROLES.LOOP_DECISION
+        }, ({ condition }) => condition);
         const body = this.buildBlock(
             diagram,
             statement.body?.statements,
@@ -348,31 +288,13 @@ export class DiagramControlFlowVisitor
      * que la comprobación y la actualización van implícitas en ella.
      */
     forStatement(statement, diagram) {
-        const preparationId =
-            this.diagramContext.createNode(
-                diagram,
-                {
-                    type: "preparation",
-                    label:
-                        this.buildForHeader(
-                            statement
-                        ),
-                    location:
-                        statement.location,
-                    editableFigure:
-                        this.getForFigure(
-                            statement
-                        ),
-                    editor:
-                        this.buildForEditor(
-                            statement
-                        ),
-                    role:
-                        DIAGRAM_NODE_ROLES
-                            .FOR_PREPARATION,
-                    sourceType: statement.type
-                }
-            );
+        const isDescending = isDescendingForLoop(statement);
+        const preparationId = this.createEditableNode(diagram, {
+            type: "preparation", statement, role: DIAGRAM_NODE_ROLES.FOR_PREPARATION,
+            figure: isDescending ? DIAGRAM_EDITABLE_FIGURES.FOR_DOWNTO : DIAGRAM_EDITABLE_FIGURES.FOR_TO
+        }, ({ variable, initialValue, finalValue, step }) =>
+            `Para ${variable} = ${initialValue} ${isDescending ? "bajahasta" : "hasta"} ${finalValue}` +
+            (step === "" ? "" : ` paso ${step}`));
         const body = this.buildBlock(
             diagram,
             statement.body?.statements,
@@ -446,69 +368,6 @@ export class DiagramControlFlowVisitor
                 DIAGRAM_EDGE_RELATIONS
                     .LOOP_EXIT
         };
-    }
-
-    buildForHeader(statement) {
-        const variable =
-            this.expressionVisitor.visit(
-                statement.initializer.left
-            );
-        const initialValue =
-            this.expressionVisitor.visit(
-                statement.initializer.right
-            );
-        const finalValue =
-            this.expressionVisitor.visit(
-                statement.condition.right
-            );
-        const incrementOperator =
-            statement.increment.right.operator;
-        const direction =
-            incrementOperator === "+"
-                ? "hasta"
-                : "bajahasta";
-        const step = forLoopStep(statement);
-
-        return (
-            `Para ${variable} = ${initialValue} ` +
-            `${direction} ${finalValue}` +
-            (step == null
-                ? ""
-                : ` paso ${this.expressionVisitor.visit(step)}`)
-        );
-    }
-
-    buildForEditor(statement) {
-        return {
-            variable:
-                this.expressionVisitor.visit(
-                    statement.initializer.left
-                ),
-            initialValue:
-                this.expressionVisitor.visit(
-                    statement.initializer.right
-                ),
-            finalValue:
-                this.expressionVisitor.visit(
-                    statement.condition.right
-                ),
-            // Vacío si el ciclo usa el paso implícito 1.
-            step:
-                forLoopStep(statement) == null
-                    ? ""
-                    : this.expressionVisitor.visit(
-                        forLoopStep(statement)
-                    )
-        };
-    }
-
-    getForFigure(statement) {
-        return statement.increment
-            ?.right?.operator === "+"
-            ? DIAGRAM_EDITABLE_FIGURES
-                .FOR_TO
-            : DIAGRAM_EDITABLE_FIGURES
-                .FOR_DOWNTO;
     }
 
     buildBlock(

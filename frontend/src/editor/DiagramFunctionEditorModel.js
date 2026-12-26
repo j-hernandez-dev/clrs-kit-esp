@@ -1,12 +1,13 @@
 import {
     DIAGRAM_NODE_EDIT_OPERATIONS,
-    DIAGRAM_STRUCTURAL_FIGURES
+    DIAGRAM_STRUCTURAL_FIGURES,
+    freezeDeep
 } from "../../../src/api/shared/visualization.js";
 
 export const DIAGRAM_FUNCTION_IDENTITY =
     "document:functions";
 
-const FUNCTION_FIELDS = deepFreeze([
+const FUNCTION_FIELDS = freezeDeep([
     {
         name: "identifier",
         label: "Identificador",
@@ -22,7 +23,7 @@ const FUNCTION_FIELDS = deepFreeze([
 ]);
 
 export function createDiagramFunctionDraft() {
-    return deepFreeze({
+    return freezeDeep({
         schemaVersion: 1,
         identityId:
             DIAGRAM_FUNCTION_IDENTITY,
@@ -53,7 +54,7 @@ export function updateDiagramFunctionDraft(
         );
     }
 
-    return deepFreeze({
+    return freezeDeep({
         ...draft,
         values: {
             ...draft.values,
@@ -93,7 +94,7 @@ export function createDiagramFunctionIntent(
         );
     }
 
-    return deepFreeze({
+    return freezeDeep({
         schemaVersion: 1,
         operation:
             DIAGRAM_NODE_EDIT_OPERATIONS
@@ -107,20 +108,4 @@ export function createDiagramFunctionIntent(
             ...draft.values
         }
     });
-}
-
-function deepFreeze(value) {
-    if (
-        value == null ||
-        typeof value !== "object" ||
-        Object.isFrozen(value)
-    ) {
-        return value;
-    }
-
-    for (const item of Object.values(value)) {
-        deepFreeze(item);
-    }
-
-    return Object.freeze(value);
 }

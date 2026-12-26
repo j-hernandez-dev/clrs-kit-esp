@@ -9,7 +9,8 @@ import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocume
 import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
 import { planIncludeAddition, planIncludeRemoval } from "../src/diagram/editing/DiagramIncludeEdits.js";
 import { createVisualizationMessage } from "../src/api/shared/webview.js";
-import { DiagramDocumentSession, VSCodeDiagramHost } from "../extension/adapters/VSCodeDiagramHost.js";
+import { DiagramDocumentSession } from "../extension/adapters/DiagramDocumentSession.js";
+import { VSCodeDiagramHost } from "../extension/adapters/VSCodeDiagramHost.js";
 import { WebviewBridge } from "../frontend/src/extension/Bridge.js";
 import { DiagramModelStore } from "../frontend/src/state/DiagramModelStore.js";
 import { countArguments, describeCall, getCallSuggestions } from "../frontend/src/editor/DiagramCallCatalog.js";

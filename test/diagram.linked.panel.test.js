@@ -187,19 +187,25 @@ test("borrar un archivo de la ruta la recorta; borrar el actual permite volver",
     assert.equal(context.current(), "util.clrs");
 });
 
-test("con el archivo cerrado en el editor se puede navegar, pero no editar", async () => {
+test("con el archivo cerrado en el editor se puede navegar, y cambiarlo vuelve a abrirlo", async () => {
     const context = await createTrailContext();
 
     await context.open("./lib/util.clrs");
     const closed = context.controller.document;
+
     closed.document.isClosed = true;
-
-    const removal = { type: "include-remove", documentVersion: closed.version, index: 0, path: "./base.clrs" };
-    assert.equal((await context.send(removal)).value.reason, "stale-panel");
-    assert.equal(context.applied.length, 0);
-
     await context.open("./base.clrs");
     assert.equal(context.trail(), "main.clrs › util.clrs › base.clrs");
+    assert.equal(closed.document.isClosed, true, "Pasar a otro archivo no abre el anterior.");
+
+    await context.back(1);
+    context.controller.document.document.isClosed = true;
+    const { version } = context.controller.document;
+    const removal = { type: "include-remove", documentVersion: version, index: 0, path: "./base.clrs" };
+
+    assert.equal((await context.send(removal)).value.removed, true);
+    assert.equal(context.controller.document.document.isClosed, false);
+    assert.equal(context.applied.length, 1);
 });
 
 test("un ciclo de inclusiones regresa a la miga existente", async () => {

@@ -1,3 +1,4 @@
+import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import {
     shiftSourceLocation
 } from "./DiagramLocations.js";
@@ -460,18 +461,6 @@ export class DiagramContext {
         };
     }
 
-    addNodeToSubgraph(subgraph, node) {
-        if (subgraph && node) {
-            subgraph.nodes.push(node);
-        }
-    }
-
-    addEdgeToSubgraph(subgraph, edge) {
-        if (subgraph && edge) {
-            subgraph.edges.push(edge);
-        }
-    }
-
     buildBlock(
         diagram,
         statements,
@@ -500,6 +489,13 @@ export class DiagramContext {
                     index += 1
                 ) {
                     const statement = list[index];
+
+                    // Una función declarada dentro de otra tiene su propio
+                    // marco: aquí no es un paso.
+                    if (statement.type === NodeTypes.FUNCTION_DECLARATION) {
+                        continue;
+                    }
+
                     const result =
                         this.withStatement(
                             statement,
@@ -592,95 +588,4 @@ export class DiagramContext {
             }
         );
     }
-}
-
-//--------------------------------------------------
-// Fachadas históricas
-//--------------------------------------------------
-
-const defaultContext = new DiagramContext();
-
-export function createDiagram() {
-    return defaultContext.createDiagram();
-}
-
-export function resetContext() {
-    defaultContext.reset();
-}
-
-export function registerFunction(name, value) {
-    defaultContext.registerFunction(name, value);
-}
-
-export function getFunction(name) {
-    return defaultContext.getFunction(name);
-}
-
-export function createNode(diagram, node) {
-    return defaultContext.createNode(
-        diagram,
-        node
-    );
-}
-
-export function connect(
-    diagram,
-    source,
-    target,
-    label = null,
-    options = {}
-) {
-    return defaultContext.connect(
-        diagram,
-        source,
-        target,
-        label,
-        options
-    );
-}
-
-export function createSubgraph(
-    diagram,
-    options
-) {
-    return defaultContext.createSubgraph(
-        diagram,
-        options
-    );
-}
-
-export function addNodeToSubgraph(
-    subgraph,
-    node
-) {
-    return defaultContext
-        .addNodeToSubgraph(
-            subgraph,
-            node
-        );
-}
-
-export function addEdgeToSubgraph(
-    subgraph,
-    edge
-) {
-    return defaultContext
-        .addEdgeToSubgraph(
-            subgraph,
-            edge
-        );
-}
-
-export function buildBlock(
-    diagram,
-    statements,
-    statementVisitor,
-    options = {}
-) {
-    return defaultContext.buildBlock(
-        diagram,
-        statements,
-        statementVisitor,
-        options
-    );
 }

@@ -16,9 +16,10 @@ import {
 } from "./SourceIdentity.js";
 
 /**
- * @typedef {{ sourceId?: string|null }} FrontendOptions
+ * @typedef {{ sourceId?: string|null, isFragment?: boolean }} FrontendOptions
  * `sourceId` identifica el archivo de origen; sus ubicaciones y errores lo
  * conservan. Sin él, el resultado es el de un programa de un solo archivo.
+ * `isFragment`: unas líneas de un programa, con la sangría que tenían en él.
  */
 
 /**
@@ -32,13 +33,13 @@ export function tokenizeSource(sourceCode, options = {}) {
     const sourceId = readSourceId(options);
 
     try {
-        return tokenizeLexicalPhases(sourceCode);
+        return tokenizeLexicalPhases(sourceCode, options.isFragment === true);
     } catch (error) {
         throw assignErrorSource(error, sourceId);
     }
 }
 
-function tokenizeLexicalPhases(sourceCode) {
+function tokenizeLexicalPhases(sourceCode, isFragment) {
     if (typeof sourceCode !== "string") {
         throw new FrontendInputError(
             "El código fuente debe ser una cadena."
@@ -53,7 +54,7 @@ function tokenizeLexicalPhases(sourceCode) {
     return addIndentationTokens(
         tokens,
         sourceCode,
-        { blockComments }
+        { blockComments, isFragment }
     );
 }
 

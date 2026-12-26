@@ -125,6 +125,11 @@ export function createController(session, services, overrides = {}) {
             pickIncludeKind: async () => ({ library: null }),
             saveDocument: async () => true,
             saveSvg: async () => true,
+            // VS Code devuelve el mismo texto con su misma versión.
+            async reopenDocument({ document }) {
+                document.isClosed = false;
+                return null;
+            },
             async applySourceEdits(document, plan) {
                 assert.equal(plan.expectedDocumentVersion, document.version);
                 applied.push(plan);

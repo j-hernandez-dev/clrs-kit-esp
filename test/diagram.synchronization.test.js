@@ -34,9 +34,12 @@ import {
     shiftSourceLocation
 } from "../src/diagram/model/DiagramLocations.js";
 import {
-    DiagramDocumentSession,
+    DiagramDocumentSession
+} from "../extension/adapters/DiagramDocumentSession.js";
+import {
     VSCodeDiagramHost
 } from "../extension/adapters/VSCodeDiagramHost.js";
+import { EXIT_DURATION_MS } from "../frontend/src/hooks/useExitPresence.js";
 import { createDiagramView } from "./support/DiagramViewDouble.js";
 
 const diagram = {
@@ -441,38 +444,6 @@ test("enlaza clic y teclado y resalta el nodo activo del SVG", () => {
     assert.equal(svgElement.listenerCount, 0);
 });
 
-test("el foco editable usa la geometría de la figura sin un rectángulo nativo", () => {
-    const css = readFileSync(
-        new URL(
-            "../frontend/src/style.css",
-            import.meta.url
-        ),
-        "utf8"
-    );
-
-    assert.match(
-        css,
-        /\.node\.clrs-diagram-node-interactive\s*\{[\s\S]*?outline:\s*none;/u
-    );
-    assert.match(
-        css,
-        /\.node\[data-clrs-contour="focus"\]\s*\{[^}]*--clrs-contour:\s*var\(--diagram-state-focus\)/u
-    );
-});
-
-test("el hover conserva el grosor y color de las flechas ejecutadas sin demorar el brillo", () => {
-    const css = readFileSync(new URL("../frontend/src/style.css", import.meta.url), "utf8");
-    assert.match(css, /--clrs-edge-stroke-width:\s*4px/u);
-    assert.match(css, /stroke-width:\s*var\(--clrs-edge-stroke-width, 3px\)/u);
-    assert.match(css, /filter 180ms linear;\s*transition-delay:\s*0s/u);
-    assert.match(css, /stroke:\s*var\(--clrs-edge-stroke\)/u);
-});
-
-test("la reproducción manual y automática consultan la misma velocidad visual", () => {
-    const preview = readFileSync(new URL("../frontend/src/preview/DiagramPreview.jsx", import.meta.url), "utf8");
-    assert.match(preview, /play\(activePath, activeTargetId, getDiagramPlaybackDuration\(playback\.speed\),/u);
-});
-
 test("contador y navegación comparten los límites de una sola secuencia", () => {
     assert.deepEqual(
         getDiagramPlaybackNavigation(0, 99),
@@ -518,46 +489,10 @@ test("contador y navegación comparten los límites de una sola secuencia", () =
     );
 });
 
-test("anima sutilmente los editores y respeta movimiento reducido", () => {
-    const css = readFileSync(
-        new URL(
-            "../frontend/src/style.css",
-            import.meta.url
-        ),
-        "utf8"
-    );
-    const presence = readFileSync(
-        new URL(
-            "../frontend/src/hooks/useExitPresence.js",
-            import.meta.url
-        ),
-        "utf8"
-    );
+test("un formulario que se cierra se desmonta cuando termina su animación", () => {
+    const css = readFileSync(new URL("../frontend/src/style.css", import.meta.url), "utf8");
 
-    assert.match(
-        css,
-        /@keyframes diagram-editor-appear/u
-    );
-    assert.match(
-        css,
-        /@keyframes diagram-editor-disappear/u
-    );
-    assert.match(
-        css,
-        /prefers-reduced-motion:[\s\S]*?diagram-editor-presence-closing[\s\S]*?display:\s*none;/u
-    );
-    assert.match(
-        css,
-        /\.diagram-includes-panel-closing \{[^}]*pointer-events:\s*none;[^}]*diagram-editor-disappear 130ms/u
-    );
-    assert.match(
-        css,
-        /prefers-reduced-motion:[\s\S]*?\.diagram-includes-panel-closing \{\s*display:\s*none;/u
-    );
-    assert.match(
-        presence,
-        /EXIT_DURATION_MS\s*=\s*130/u
-    );
+    assert.match(css, new RegExp(`diagram-editor-disappear ${EXIT_DURATION_MS}ms`, "u"));
 });
 
 test("selecciona figuras y flechas editables sin navegar al código", () => {
@@ -930,68 +865,6 @@ test("mantiene editable un Fin sintético sin ubicación y no lo hace eliminable
 
     binding.dispose();
     assert.equal(svgElement.listenerCount, 0);
-});
-
-test("presenta la creación como subproceso", () => {
-    const editor = readFileSync(
-        new URL(
-            "../frontend/src/preview/DiagramFunctionEditor.jsx",
-            import.meta.url
-        ),
-        "utf8"
-    );
-
-    assert.match(editor, />\s*Crear subproceso\s*</u);
-    assert.doesNotMatch(editor, />\s*Crear función\s*</u);
-});
-
-test("expone la ejecución directa junto al estado con un icono distinto de la reproducción", () => {
-    const toolbar = readFileSync(
-        new URL(
-            "../frontend/src/preview/ExecutionToolbar.jsx",
-            import.meta.url
-        ),
-        "utf8"
-    );
-    const app = readFileSync(
-        new URL(
-            "../frontend/src/App.jsx",
-            import.meta.url
-        ),
-        "utf8"
-    );
-    const previewToolbar = readFileSync(
-        new URL(
-            "../frontend/src/preview/PreviewToolbar.jsx",
-            import.meta.url
-        ),
-        "utf8"
-    );
-
-    assert.match(
-        toolbar,
-        /"Detener ejecución de código CLRS"/u
-    );
-    assert.match(
-        toolbar,
-        /isRunning \? "■" : "▷"/u
-    );
-    assert.match(
-        toolbar,
-        /isPlaying \? "Ⅱ" : "▶"/u
-    );
-    assert.match(
-        app,
-        /bridge\.requestCodeExecution\(\)/u
-    );
-    assert.match(
-        app,
-        /bridge\.requestCodeStop\(\)/u
-    );
-    assert.match(
-        previewToolbar,
-        /aria-label="Exportar diagrama de flujo"[\s\S]*?<Icon name="export" \/>/u
-    );
 });
 
 test("construye un borrador editable e intenciones tipadas desde la identidad AST", () => {

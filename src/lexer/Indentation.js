@@ -36,7 +36,8 @@ export const DEFAULT_TAB_WIDTH = 4;
  *
  * @param {import("chevrotain").IToken[]} tokens
  * @param {string} [sourceCode]
- * @param {{tabWidth?: number, blockComments?: readonly import("chevrotain").IToken[]}} [options]
+ * @param {{tabWidth?: number, blockComments?: readonly import("chevrotain").IToken[], isFragment?: boolean}} [options]
+ *   `isFragment`: la primera instrucción puede tener sangría, y es el nivel de todas.
  */
 export function addIndentationTokens(
     tokens,
@@ -44,18 +45,26 @@ export function addIndentationTokens(
     options = {}
 ) {
     const result = [];
-    const indentStack = [0];
     const sourceLines =
         splitSourceLines(sourceCode);
     const tabWidth =
         normalizeTabWidth(
             options.tabWidth
         );
+    const first = options.isFragment === true
+        ? tokens.find(token => token.tokenType !== NewLine)
+        : undefined;
+    const indentStack = [
+        first === undefined
+            ? 0
+            : getIndentationWidth(first, sourceLines, tabWidth)
+    ];
     const multilineCommentEnds =
         findMultilineCommentEnds(
             options.blockComments
         );
     let lastProcessedLine = -1;
+    let statementLine = 1;
     let groupingDepth = 0;
     let lastContentToken = null;
 
@@ -83,6 +92,7 @@ export function addIndentationTokens(
             }
 
             if (groupingDepth === 0) {
+                statementLine = token.startLine;
                 processStructuralIndentation({
                     token,
                     sourceLines,
@@ -94,11 +104,18 @@ export function addIndentationTokens(
         }
 
         result.push(token);
+        groupingDepth =
+            updateGroupingDepth(
+                groupingDepth,
+                token
+            );
 
         if (
             token.tokenType === RParen &&
+            groupingDepth === 0 &&
             isEmptyFunctionHeader(
                 sourceLines,
+                statementLine,
                 token.endLine,
                 tabWidth
             )
@@ -118,11 +135,6 @@ export function addIndentationTokens(
             );
         }
 
-        groupingDepth =
-            updateGroupingDepth(
-                groupingDepth,
-                token
-            );
         lastContentToken = token;
     }
 
@@ -187,19 +199,35 @@ function createCodeAfterCommentError(
 }
 
 /**
- * Si una línea declara una función sin instrucciones: la que marca el diagrama
- * con un comentario debajo de su encabezado.
+ * Si unas líneas son el encabezado de una función sin instrucciones: la que marca
+ * el diagrama con un comentario debajo. Con sus parámetros o con un comentario de
+ * bloque, un encabezado puede ocupar varias.
  *
  * @param {readonly string[]} lines
- * @param {number} lineNumber desde 1
+ * @param {number} firstLine desde 1
+ * @param {number} lastLine la que cierra el paréntesis
  */
-export function isEmptyFunctionHeader(lines, lineNumber, tabWidth = DEFAULT_TAB_WIDTH) {
-    const header = lines[lineNumber - 1] ?? "";
-    const marker = lines[lineNumber] ?? "";
+export function isEmptyFunctionHeader(lines, firstLine, lastLine, tabWidth = DEFAULT_TAB_WIDTH) {
+    const marker = lines[findCommentEnd(lines, lastLine)] ?? "";
 
+    // Un encabezado no lleva cadenas: lo que parece un comentario lo es.
     return marker.trim() === EMPTY_FUNCTION_BODY_COMMENT &&
-        /^\s*[\p{L}_][\p{L}\p{N}_]*\s*\([^()]*\)\s*$/u.test(header) &&
-        indentationWidth(marker, tabWidth) > indentationWidth(header, tabWidth);
+        /^\s*[\p{L}_][\p{L}\p{N}_]*\s*\([^()]*\)\s*$/u.test(
+            lines.slice(firstLine - 1, lastLine).join("\n").replace(/\/\/.*|\/\*[^]*?(?:\*\/|(?![^]))/gu, "")) &&
+        indentationWidth(marker, tabWidth) > indentationWidth(lines[firstLine - 1], tabWidth);
+}
+
+/** La última línea del comentario que se abre en una, o ella misma. */
+function findCommentEnd(lines, number) {
+    const line = lines[number - 1] ?? "";
+
+    if (!line.includes("/*") || !line.replace(/\/\/.*|\/\*.*?\*\//gu, "").includes("/*")) { return number; }
+
+    let end = number + 1;
+
+    while (end < lines.length && !lines[end - 1].includes("*/")) { end += 1; }
+
+    return end;
 }
 
 /** Columnas de sangría de una línea; una tabulación avanza hasta el siguiente tabulador. */

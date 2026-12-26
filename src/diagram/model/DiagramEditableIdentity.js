@@ -1,3 +1,5 @@
+import { freezeDeep } from "./DiagramImmutability.js";
+
 export {
     DIAGRAM_EDITABLE_FIGURES,
     DIAGRAM_ENTITY_TYPES,
@@ -62,7 +64,7 @@ export function attachDiagramIdentity(
         entity,
         "identity",
         {
-            value: deepFreeze(identity),
+            value: freezeDeep(identity),
             enumerable: false
         }
     );
@@ -109,20 +111,4 @@ export function findDiagramEntityByIdentity(
         .find(entity =>
             entity.identity?.id === identityId
         ) ?? null;
-}
-
-function deepFreeze(value) {
-    if (
-        value == null ||
-        typeof value !== "object" ||
-        Object.isFrozen(value)
-    ) {
-        return value;
-    }
-
-    for (const item of Object.values(value)) {
-        deepFreeze(item);
-    }
-
-    return Object.freeze(value);
 }

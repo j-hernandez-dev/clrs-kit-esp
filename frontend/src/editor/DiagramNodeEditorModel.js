@@ -1,20 +1,19 @@
 import { ENTRY_FUNCTION_NAME } from "../../../src/api/shared/standard-library.js";
 import {
+    DIAGRAM_DELETE_IMPACTS,
     DIAGRAM_EDITABLE_FIGURES,
     DIAGRAM_ENTITY_TYPES,
+    DIAGRAM_NODE_EDIT_OPERATIONS,
     DIAGRAM_STRUCTURAL_FIGURES,
+    freezeDeep,
     getDiagramIdentity
-} from "../../../src/api/shared/visualization.js";
-import {
-    DIAGRAM_DELETE_IMPACTS,
-    DIAGRAM_NODE_EDIT_OPERATIONS
 } from "../../../src/api/shared/visualization.js";
 
 export {
     DIAGRAM_NODE_EDIT_OPERATIONS
 };
 
-const FIGURE_DEFINITIONS = deepFreeze({
+const FIGURE_DEFINITIONS = freezeDeep({
     [DIAGRAM_EDITABLE_FIGURES.RETURN]: {
         title: "Terminal · retorno",
         fields: [{
@@ -143,7 +142,7 @@ export function createDiagramNodeEditorDraft(
         );
     }
 
-    return deepFreeze({
+    return freezeDeep({
         schemaVersion: 1,
         identityId: identity.id,
         nodeId: identity.modelId,
@@ -190,7 +189,7 @@ export function updateDiagramNodeEditorDraft(
         );
     }
 
-    return deepFreeze({
+    return freezeDeep({
         ...draft,
         values: {
             ...draft.values,
@@ -274,7 +273,7 @@ export function createDiagramNodeEditIntent(
 }
 
 function createDeleteIntentFromDraft(draft) {
-    return deepFreeze({
+    return freezeDeep({
         ...createIntent(
             draft,
             DIAGRAM_NODE_EDIT_OPERATIONS.DELETE,
@@ -288,7 +287,7 @@ function createDeleteIntentFromDraft(draft) {
 }
 
 function createImplicitReturnIntent(draft) {
-    return deepFreeze({
+    return freezeDeep({
         schemaVersion: 1,
         operation:
             DIAGRAM_NODE_EDIT_OPERATIONS.INSERT,
@@ -324,7 +323,7 @@ export function createDiagramNodeDeleteIntent(
             node
         );
 
-    return deepFreeze({
+    return freezeDeep({
         ...createIntent(
             draft,
             DIAGRAM_NODE_EDIT_OPERATIONS.DELETE,
@@ -368,7 +367,7 @@ export function createDiagramNodeDeletionPreview(
         }
     };
 
-    return deepFreeze({
+    return freezeDeep({
         impact,
         ...descriptions[impact],
         line,
@@ -387,7 +386,7 @@ function createIntent(
     operation,
     values
 ) {
-    return deepFreeze({
+    return freezeDeep({
         schemaVersion: 1,
         operation,
         identityId: draft.identityId,
@@ -500,20 +499,4 @@ function forFields(limitLabel, initialExample, limitExample) {
             placeholder: "1"
         }
     ];
-}
-
-function deepFreeze(value) {
-    if (
-        value == null ||
-        typeof value !== "object" ||
-        Object.isFrozen(value)
-    ) {
-        return value;
-    }
-
-    for (const item of Object.values(value)) {
-        deepFreeze(item);
-    }
-
-    return Object.freeze(value);
 }

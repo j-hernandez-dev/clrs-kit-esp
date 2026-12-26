@@ -22,7 +22,7 @@ Código fuente → Lexer Chevrotain → Indent / Dedent → EndOfLine → Parser
 | Fase | Entrada principal | Resultado |
 |---|---|---|
 | Tokenización | `src/lexer/Lexer.js` | Tokens Chevrotain. |
-| Indentación | `src/lexer/Indentation.js` | Tokens estructurales de bloque. |
+| Indentación | `src/lexer/Indentation.js` | Tokens estructurales de bloque. Un encabezado `F(a)` con `// Subproceso sin instrucciones` debajo, más adentro, declara una función vacía: es la marca que escribe el [diagramador](../visualization/flow-diagrams.md#cómo-cambia-el-código). |
 | Finales de línea | `src/lexer/LineEnds.js` | Un `EndOfLine` tras cada instrucción o encabezado. Lo agrega el parser a su propia copia: los demás consumidores reciben sólo los tokens del texto y de la sangría. |
 | Parseo | `src/parser/Parser.js` | CST o errores sintácticos localizados; el parser no guarda los tokens de una revisión ya analizada. |
 | Construcción | `src/ast/builders/ASTBuilder.js` | Árbol de nodos tipados. |
@@ -142,11 +142,11 @@ de esa área directamente. La implementación permanece en el runtime que
 ensambla el compilador. El control de arquitectura impide que el lenguaje o
 el catálogo lleguen, incluso indirectamente, a esas implementaciones.
 
-El diagramador usa el mismo frontend para construir el AST de su fuente en el
-Webview, incluido un fragmento seleccionado. Para un documento completo, el
-Host sólo adjunta los diagnósticos semánticos de la revisión que envía. No
-transfiere el AST ni el modelo semántico por el bridge. Véase la
-[sesión documental](../editor/services.md#sesión-documental-compartida).
+El diagramador construye su modelo en el Host. De un documento completo usa el
+AST y los diagnósticos de la [sesión documental](../editor/services.md#sesión-documental-compartida);
+una parte elegida se analiza aparte con `isFragment`, que admite sangría en su
+primera instrucción y la toma como el nivel de todas. La vista recibe el modelo,
+nunca el AST ni el modelo semántico.
 
 ---
 

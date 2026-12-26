@@ -12,7 +12,6 @@ import { parseSource } from "../src/language/LanguageFrontend.js";
 import {
     SourceReading
 } from "../src/language/intelligence/SourceReading.js";
-import { indexLines, inferIndentationUnit, statementSubtreeEndOffset } from "../src/diagram/editing/DiagramTextLayout.js";
 import {
     createDiagramInsertionDraft,
     selectDiagramInsertionFigure
@@ -264,18 +263,15 @@ function edit(source, intent) {
 
 test("la sangría deducida para el diagrama ignora el interior de los comentarios", () => {
     const source = ["/*", " * nota", " */", "Principal()", "    escribir 1"].join("\n");
-
-    assert.equal(inferIndentationUnit(source, ""), "    ");
-
     const edge = findEntity(source, entity =>
         entity.identity?.entityType === "edge" &&
         entity.identity.editable === true &&
         entity.identity.insertion?.containerId === "function_Principal/body" &&
         entity.identity.insertion.index === 1);
     const result = edit(source, createExampleInsertionIntent(
-        selectDiagramInsertionFigure(createDiagramInsertionDraft(edge), "write")));
+        selectDiagramInsertionFigure(createDiagramInsertionDraft(edge), "if")));
 
-    assert.match(result.split("\n")[5], /^ {4}escribir /u);
+    assert.deepEqual(result.split("\n").slice(5, 7).map(line => /^ */u.exec(line)[0].length), [4, 8]);
     assert.doesNotThrow(() => parseSource(result));
 });
 
@@ -328,7 +324,7 @@ test("editar una instrucción conserva el comentario de varias líneas que abre 
 
     assert.equal(result, [
         "Principal()",
-        "    escribir 5  /* abre",
+        "    escribir 5 /* abre",
         "   y cierra */",
         "    escribir 2"
     ].join("\n"));
@@ -348,12 +344,6 @@ test("un comentario a la izquierda de su bloque sigue a la siguiente línea de c
         "// esta nota acompaña a lo que sigue",
         "    escribir 3"
     ].join("\n");
-    const lines = indexLines(source);
-    const [principal] = parseSource(source).ast.statements;
-    const condition = principal.body.statements[1];
-    const end = statementSubtreeEndOffset(source, lines, condition);
-
-    assert.equal(source.slice(end).split("\n")[0], "// esta nota acompaña a lo que sigue");
 
     assert.equal(edit(source, createDiagramNodeDeleteIntent(findNode(source, "if"))), [
         "Principal()",

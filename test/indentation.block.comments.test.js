@@ -118,6 +118,22 @@ test("una función vacía con su marcador sigue siendo válida junto a comentari
     ]);
 });
 
+test("la marca de una función vacía va debajo de su encabezado, aunque ocupe varias líneas", () => {
+    const structure = ["PENDIENTE(a, b)", "    // Subproceso sin instrucciones", "Principal()", "    PENDIENTE(1, 2)"];
+
+    for (const header of [
+        ["PENDIENTE(a,", "    b)"],
+        ["PENDIENTE(a, // uno", "    b)  // dos"],
+        ["PENDIENTE(a, b)  /* sigue", "  abajo */"],
+        ["PENDIENTE(a, /* uno */", "    b", ")  /* sigue", "", "  abajo */"]
+    ]) {
+        assertSameStructure([...header, ...structure.slice(1)], structure);
+    }
+
+    // Una llamada no declara nada por lo que diga un comentario suelto.
+    assert.equal(diagnose(["F()", "    escribir 1", "F()", "// Subproceso sin instrucciones"]).length, 0);
+});
+
 test("el código después del cierre de un comentario de varias líneas se rechaza", () => {
     const [diagnostic] = diagnose([
         "Principal()",

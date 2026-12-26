@@ -2,7 +2,8 @@ import { tryParseSource } from "../../language/LanguageFrontend.js";
 import { createLanguageDiagnostics } from "../../language/diagnostics/LanguageDiagnostic.js";
 import { documentAnalysisCancelled } from "../../language/analysis/DocumentAnalysisCancellation.js";
 import { DiagramModelProjector } from "../model/DiagramModelProjector.js";
-import { createDiagramModelPacket, freezeDiagramModel } from "../model/DiagramModelPacket.js";
+import { freezeDeep } from "../model/DiagramImmutability.js";
+import { createDiagramModelPacket } from "../model/DiagramModelPacket.js";
 import { shiftSourceLocation } from "../model/DiagramLocations.js";
 import { projectDiagramIncludes } from "./DiagramIncludesProjection.js";
 import { describeRevisionDrift } from "../model/DiagramRevisionDrift.js";
@@ -26,6 +27,8 @@ export class DiagramDocumentProjection {
         const documentVersion = session.version ?? null;
         const sourceOrigin = session.getSourceOrigin() ?? null;
         const wholeDocument = session.isWholeDocument?.() === true;
+        // Las líneas de un fragmento pueden ir a medias: entonces no se inserta ni se elimina.
+        const isAligned = session.isAligned?.() ?? (sourceOrigin?.startColumn ?? 1) === 1;
         const previous = this.#captures.get(session);
         const current = () => session.document === rawDocument && rawDocument?.isClosed !== true &&
             (session.version ?? null) === documentVersion &&
@@ -52,7 +55,7 @@ export class DiagramDocumentProjection {
             syntaxErrors = snapshot.diagnostics.filter(diagnostic => !isProgramDiagnostic(diagnostic));
             semanticDiagnostics = snapshot.diagnostics.filter(isProgramDiagnostic);
         } else {
-            const analyze = () => this.parseFragment(sourceCode);
+            const analyze = () => this.parseFragment(sourceCode, { isFragment: !wholeDocument });
             const syntax = this.#measure("diagram.fragment.syntax", analyze);
             ast = syntax.value?.ast ?? null;
             syntaxErrors = syntax.ok ? [] : syntax.errors.flatMap(createLanguageDiagnostics);
@@ -65,7 +68,7 @@ export class DiagramDocumentProjection {
         let errors = syntaxErrors;
         if (ast != null || empty) {
             try {
-                const build = () => freezeDiagramModel(this.modelProjector.build(ast, { sourceOrigin, empty }));
+                const build = () => freezeDeep(this.modelProjector.build(ast, { sourceCode, sourceOrigin, empty }));
                 model = this.#measure("diagram.model", build);
                 errors = [];
             } catch (error) {
@@ -76,7 +79,7 @@ export class DiagramDocumentProjection {
         if (model != null) { this.#drawn.set(session, { sourceCode, sourceOrigin }); }
         const drawn = this.#drawn.get(session);
         const drift = model == null && drawn ? describeRevisionDrift(drawn, { sourceCode, sourceOrigin }) : null;
-        const presentation = freezeDiagramModel({
+        const presentation = freezeDeep({
             status: model == null ? "error" : empty ? "idle" : "ready",
             model: model == null ? null : createDiagramModelPacket(model),
             // Las ubicaciones que cruzan el canal ya son absolutas, igual que las de las figuras.
@@ -85,8 +88,9 @@ export class DiagramDocumentProjection {
                 toDiagramDiagnostic(diagnostic, plainLocation(diagnostic.location))),
             ...(drift && { drift })
         });
-        const capture = Object.freeze({ rawDocument, documentVersion, sourceCode, sourceOrigin, wholeDocument,
-            ast, syntaxErrors: Object.freeze([...syntaxErrors]), model, presentation, snapshot,
+        const capture = Object.freeze({ rawDocument, documentVersion, sourceCode, sourceOrigin, wholeDocument, isAligned,
+            // El resto del archivo de un fragmento: también debe seguir siendo válido.
+            surroundings: session.getSurroundings?.() ?? null, ast, syntaxErrors: Object.freeze([...syntaxErrors]), model, presentation, snapshot,
             includes: projectDiagramIncludes(snapshot, sourceCode) });
         this.#captures.set(session, capture);
         return capture;

@@ -1,287 +1,131 @@
-import {
-    NodeTypes
-} from "../../ast/core/NodeTypes.js";
-import {
-    DiagramGenerationError
-} from "../../errors/DiagramGenerationError.js";
-import {
-    DiagramASTVisitor
-} from "./DiagramASTVisitor.js";
-import {
-    DIAGRAM_EDITABLE_FIGURES,
-    DIAGRAM_NODE_ROLES
-} from "./DiagramEditableIdentity.js";
+import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { DiagramGenerationError } from "../../errors/DiagramGenerationError.js";
+import { DiagramASTVisitor } from "./DiagramASTVisitor.js";
+import { DIAGRAM_EDITABLE_FIGURES, DIAGRAM_NODE_ROLES, DIAGRAM_STRUCTURAL_FIGURES } from "./DiagramEditableIdentity.js";
+import { describeFields } from "./EditableFields.js";
 
-export class DiagramStatementVisitor
-    extends DiagramASTVisitor {
+/** Las instrucciones que son una sola figura. */
+export class DiagramStatementVisitor extends DiagramASTVisitor {
 
-    constructor(
-        diagramContext,
-        expressionVisitor
-    ) {
+    constructor(diagramContext, expressionVisitor) {
         super();
 
         this.diagramContext = diagramContext;
-        this.expressionVisitor =
-            expressionVisitor;
-
+        this.expressionVisitor = expressionVisitor;
         this.registerHandlers({
-            [NodeTypes.ASSIGNMENT]:
-                this.assignment,
-            [NodeTypes.FUNCTION_CALL]:
-                this.functionCall,
-            [NodeTypes.WRITE_STATEMENT]:
-                this.writeStatement,
-            [NodeTypes.READ_STATEMENT]:
-                this.readStatement,
-            [NodeTypes.RETURN_STATEMENT]:
-                this.returnStatement
+            [NodeTypes.ASSIGNMENT]: this.assignment,
+            [NodeTypes.FUNCTION_CALL]: this.functionCall,
+            [NodeTypes.WRITE_STATEMENT]: this.writeStatement,
+            [NodeTypes.READ_STATEMENT]: this.readStatement,
+            [NodeTypes.RETURN_STATEMENT]: this.returnStatement
         });
     }
 
     assignment(statement, diagram) {
-        const left =
-            this.expressionVisitor.visit(
-                statement.left
-            );
-        const right =
-            this.expressionVisitor.visit(
-                statement.right
-            );
-        const id =
-            this.diagramContext.createNode(
-                diagram,
-                {
-                    type: "process",
-                    label:
-                        `${left} = ${right}`,
-                    location:
-                        statement.location,
-                    synthetic:
-                        statement.synthetic ===
-                        true,
-                    editableFigure:
-                        DIAGRAM_EDITABLE_FIGURES
-                            .ASSIGNMENT,
-                    editor: {
-                        target: left,
-                        expression: right
-                    },
-                    sourceType: statement.type
-                }
-            );
+        const editor = this.#describe(DIAGRAM_EDITABLE_FIGURES.ASSIGNMENT, statement);
 
-        return {
-            entry: id,
-            exit: id
-        };
+        return this.#createStep(diagram, statement, {
+            type: "process",
+            label: `${editor.target} = ${editor.expression}`,
+            synthetic: statement.synthetic === true,
+            editableFigure: DIAGRAM_EDITABLE_FIGURES.ASSIGNMENT,
+            editor
+        });
     }
 
     functionCall(statement, diagram) {
         if (!statement.identifier) {
-            throw DiagramGenerationError
-                .invalidStructure(
-                    "The function call does not have an identifier.",
-                    statement,
-                    "CLRS_INVALID_DIAGRAM_FUNCTION_CALL"
-                );
-        }
-
-        const identifier =
-            statement.identifier.name;
-        const args =
-            (statement.arguments ?? [])
-                .map(argument =>
-                    this.expressionVisitor
-                        .visit(argument)
-                )
-                .join(", ");
-        const targetFunction =
-            this.diagramContext
-                .getFunction(identifier);
-        const principalCallProxy =
-            statement.synthetic === true &&
-            statement.editableSynthetic === true &&
-            statement.sourceType ===
-                NodeTypes.FUNCTION_DECLARATION;
-        const id =
-            this.diagramContext.createNode(
-                diagram,
-                {
-                    type: "call",
-                    label:
-                        `${identifier}(${args})`,
-                    location:
-                        statement.location,
-                    synthetic:
-                        statement.synthetic ===
-                        true,
-                    editableSynthetic:
-                        principalCallProxy,
-                    editableFigure:
-                        DIAGRAM_EDITABLE_FIGURES
-                            .FUNCTION_CALL,
-                    readOnly:
-                        principalCallProxy,
-                    deletable:
-                        !principalCallProxy,
-                    editor:
-                        principalCallProxy
-                            ? {
-                                identifier,
-                                arguments:
-                                    statement
-                                        .declarationParameters ??
-                                    ""
-                            }
-                            : {
-                                identifier,
-                                arguments: args
-                            },
-                    sourceType:
-                        statement.sourceType ??
-                        statement.type
-                }
+            throw DiagramGenerationError.invalidStructure(
+                "The function call does not have an identifier.",
+                statement,
+                "CLRS_INVALID_DIAGRAM_FUNCTION_CALL"
             );
-        const node = diagram.nodes.findLast(
-            item => item.id === id
-        );
-
-        if (node && targetFunction) {
-            node.reference = {
-                type: "function",
-                name: identifier,
-                subgraphId:
-                    targetFunction.subgraphId
-            };
         }
 
-        return {
-            entry: id,
-            exit: id
-        };
+        const editor = this.#describe(DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL, statement);
+        const target = this.diagramContext.getFunction(editor.identifier);
+
+        return this.#createStep(diagram, statement, {
+            type: "call",
+            label: `${editor.identifier}(${editor.arguments})`,
+            editableFigure: DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL,
+            editor,
+            ...this.#describeCallTarget(editor.identifier, target)
+        });
+    }
+
+    /**
+     * La llamada automática a `Principal`, donde se declara. Se puede consultar,
+     * pero no es una instrucción del programa: ni se edita ni se elimina.
+     */
+    entryCall(declaration, diagram) {
+        const { identifier, parameters } = this.#describe(DIAGRAM_STRUCTURAL_FIGURES.FUNCTION_DECLARATION, declaration);
+        const target = this.diagramContext.getFunction(identifier);
+
+        return this.#createStep(diagram, declaration, {
+            type: "call",
+            label: `${identifier}()`,
+            location: declaration.identifier.location ?? declaration.location,
+            synthetic: true,
+            editableSynthetic: true,
+            editableFigure: DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL,
+            readOnly: true,
+            deletable: false,
+            editor: { identifier, arguments: parameters },
+            ...this.#describeCallTarget(identifier, target)
+        });
     }
 
     writeStatement(statement, diagram) {
-        const label =
-            "Salida " +
-            (statement.expressions ?? [])
-                .map(expression =>
-                    this.expressionVisitor
-                        .visit(expression)
-                )
-                .join(", ");
-        const id =
-            this.diagramContext.createNode(
-                diagram,
-                {
-                    type: "write",
-                    label,
-                    location:
-                        statement.location,
-                    editableFigure:
-                        DIAGRAM_EDITABLE_FIGURES
-                            .WRITE,
-                    editor: {
-                        expressions:
-                            (statement.expressions ?? [])
-                                .map(expression =>
-                                    this.expressionVisitor
-                                        .visit(expression)
-                                )
-                                .join(", ")
-                    },
-                    sourceType: statement.type
-                }
-            );
+        const editor = this.#describe(DIAGRAM_EDITABLE_FIGURES.WRITE, statement);
 
-        return {
-            entry: id,
-            exit: id
-        };
+        return this.#createStep(diagram, statement, {
+            type: "write",
+            label: `Salida ${editor.expressions}`,
+            editableFigure: DIAGRAM_EDITABLE_FIGURES.WRITE,
+            editor
+        });
     }
 
     readStatement(statement, diagram) {
-        const label =
-            "Entrada " +
-            (statement.identifiers ?? [])
-                .map(identifier =>
-                    this.expressionVisitor
-                        .visit(identifier)
-                )
-                .join(", ");
-        const id =
-            this.diagramContext.createNode(
-                diagram,
-                {
-                    type: "read",
-                    label,
-                    location:
-                        statement.location,
-                    editableFigure:
-                        DIAGRAM_EDITABLE_FIGURES
-                            .READ,
-                    editor: {
-                        variables:
-                            (statement.identifiers ?? [])
-                                .map(identifier =>
-                                    this.expressionVisitor
-                                        .visit(identifier)
-                                )
-                                .join(", ")
-                    },
-                    sourceType: statement.type
-                }
-            );
+        const editor = this.#describe(DIAGRAM_EDITABLE_FIGURES.READ, statement);
 
-        return {
-            entry: id,
-            exit: id
-        };
+        return this.#createStep(diagram, statement, {
+            type: "read",
+            label: `Entrada ${editor.variables}`,
+            editableFigure: DIAGRAM_EDITABLE_FIGURES.READ,
+            editor
+        });
     }
 
     returnStatement(statement, diagram) {
-        const expression =
-            this.expressionVisitor.visit(
-                statement.expression
-            );
-        const label =
-            `Retornar ${expression}`;
-        const isProtectedTerminal =
-            this.diagramContext
-                .getProtectedFunctionTerminal() ===
-            statement;
+        const editor = this.#describe(DIAGRAM_EDITABLE_FIGURES.RETURN, statement);
 
-        const id =
-            this.diagramContext.createNode(
-                diagram,
-                {
-                    type: "return",
-                    label,
-                    location:
-                        statement.location,
-                    editableFigure:
-                        DIAGRAM_EDITABLE_FIGURES
-                            .RETURN,
-                    // Sólo la terminal final queda protegida. Vaciar su
-                    // expresión desde el editor la transforma en un Fin
-                    // sintético, por lo que la función conserva siempre un
-                    // cierre visual y estructural.
-                    deletable:
-                        !isProtectedTerminal,
-                    editor: {
-                        expression
-                    },
-                    role:
-                        DIAGRAM_NODE_ROLES
-                            .EXPLICIT_RETURN,
-                    sourceType: statement.type
-                }
-            );
+        return this.#createStep(diagram, statement, {
+            type: "return",
+            label: `Retornar ${editor.expression}`,
+            editableFigure: DIAGRAM_EDITABLE_FIGURES.RETURN,
+            // La función conserva siempre un cierre: vaciar la expresión de su
+            // último retorno lo convierte en Fin.
+            deletable: this.diagramContext.getProtectedFunctionTerminal() !== statement,
+            role: DIAGRAM_NODE_ROLES.EXPLICIT_RETURN,
+            editor
+        });
+    }
 
-        return {
-            entry: id,
-            exit: id
-        };
+    #describe(figure, statement) {
+        return describeFields(this.expressionVisitor, figure, statement);
+    }
+
+    #describeCallTarget(name, target) {
+        return target == null ? {} : { reference: { type: "function", name, subgraphId: target.subgraphId } };
+    }
+
+    #createStep(diagram, statement, node) {
+        const id = this.diagramContext.createNode(diagram, {
+            location: statement.location, sourceType: statement.type, ...node
+        });
+
+        return { entry: id, exit: id };
     }
 }

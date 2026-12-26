@@ -6,7 +6,8 @@ import {
     MAX_DIAGRAM_SVG_UNITS, MAX_REPORT_PDF_UNITS
 } from "../src/api/shared/webview.js";
 import { createVSCodeWebviewPanel } from "../extension/adapters/VSCodeWebviewPanel.js";
-import { VSCodeDiagramHost, DiagramDocumentSession } from "../extension/adapters/VSCodeDiagramHost.js";
+import { DiagramDocumentSession } from "../extension/adapters/DiagramDocumentSession.js";
+import { VSCodeDiagramHost } from "../extension/adapters/VSCodeDiagramHost.js";
 import { DiagramCommandController } from "../extension/controllers/DiagramCommandController.js";
 import { CodeCommandController } from "../extension/controllers/CodeCommandController.js";
 import { assertStandaloneDiagramSvg } from "../extension/security/StandaloneDiagramSvg.js";

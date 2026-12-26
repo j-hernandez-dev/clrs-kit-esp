@@ -1,133 +1,58 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { maskComments } from "../../language/SourceComments.js";
+import { walkStatements } from "../model/ProgramPaths.js";
 
-export function sameFunctionEnvelope(left, right) {
-    return JSON.stringify(
-        functionEnvelope(left)
-    ) === JSON.stringify(
-        functionEnvelope(right)
-    );
-}
-
-export function hasCreatedFunctionEnvelope(
-    beforeAst,
-    afterAst,
-    identifier
-) {
-    const before = functionEnvelope(beforeAst);
-    const after = functionEnvelope(afterAst);
-
-    if (after.length !== before.length + 1) {
-        return false;
-    }
-
-    const createdIndex = after.findIndex(
-        item => item.name === identifier.trim()
-    );
-
-    if (createdIndex < 0) {
-        return false;
-    }
-
-    after.splice(createdIndex, 1);
-
-    return JSON.stringify(before) ===
-        JSON.stringify(after);
-}
-
-export function hasUpdatedFunctionEnvelope(
-    beforeAst,
-    afterAst,
-    target,
-    values
-) {
-    const before = functionEnvelope(beforeAst);
-    const after = functionEnvelope(afterAst);
-    const index = target.functionIndex;
-
-    if (
-        before.length !== after.length ||
-        !Number.isInteger(index) ||
-        index < 0 ||
-        index >= before.length
-    ) {
-        return false;
-    }
-
-    const rawParameters = values.parameters;
-    const expectedParameters =
-        rawParameters.trim() === ""
-            ? []
-            : rawParameters
-                .split(",")
-                .map(parameter =>
-                    parameter
-                        .trim()
-                        .replace(
-                            /(?:\[\])+$/u,
-                            ""
-                        )
-                );
-    const expected = before.map(
-        (item, itemIndex) =>
-            itemIndex === index
-                ? {
-                    name:
-                        values.identifier.trim(),
-                    parameters:
-                        expectedParameters
-                }
-                : item
-    );
-    const uniqueNames = new Set(
-        after.map(item => item.name)
-    );
-
-    return (
-        uniqueNames.size === after.length &&
-        JSON.stringify(expected) ===
-            JSON.stringify(after)
-    );
-}
-
-export function hasDeletedFunctionEnvelope(
-    beforeAst,
-    afterAst,
-    target
-) {
-    const before = functionEnvelope(beforeAst);
-    const after = functionEnvelope(afterAst);
-    const index = target.functionIndex;
-
-    if (
-        before.length !== after.length + 1 ||
-        !Number.isInteger(index) ||
-        index < 0 ||
-        index >= before.length
-    ) {
-        return false;
-    }
-
-    before.splice(index, 1);
-
-    return JSON.stringify(before) ===
-        JSON.stringify(after);
-}
-
-function functionEnvelope(ast) {
-    return (ast?.statements ?? [])
-        .filter(statement =>
-            statement?.type ===
-                NodeTypes.FUNCTION_DECLARATION
-        )
-        .map(statement => ({
-            name:
-                statement.identifier?.name ??
-                null,
-            parameters:
-                (statement.parameters ?? [])
-                    .map(parameter =>
-                        parameter.identifier
-                            ?.name ?? null
-                    )
+/**
+ * Las funciones de un programa, con sus parámetros y su profundidad. Una edición
+ * sólo cambia las que le corresponden: así se nota, por ejemplo, que un texto
+ * escrito en un campo declaró otra.
+ */
+function listFunctions(statements) {
+    return [...walkStatements(statements)]
+        .filter(({ statement }) => statement.type === NodeTypes.FUNCTION_DECLARATION)
+        .map(({ statement, depth }) => ({
+            declaration: statement,
+            signature: describe(statement.identifier?.name, (statement.parameters ?? []).map(({ identifier }) => identifier?.name), depth)
         }));
+}
+
+function describe(name, parameters, depth) {
+    return JSON.stringify([name ?? null, parameters, depth]);
+}
+
+const same = (left, right) => left.length === right.length && left.every((signature, index) => signature === right[index]);
+
+/** Todas las funciones siguen igual, salvo las que se eliminan con `removed`. */
+export function keepsFunctions(before, after, removed = []) {
+    const omitted = new Set(listFunctions(removed).map(({ declaration }) => declaration));
+
+    return same(
+        listFunctions(before.statements).filter(({ declaration }) => !omitted.has(declaration)).map(({ signature }) => signature),
+        listFunctions(after.statements).map(({ signature }) => signature)
+    );
+}
+
+/** Sólo hay una función más, con ese nombre y esos parámetros. */
+export function addsFunction(before, after, values) {
+    const created = readSignature(values, 0);
+    const signatures = listFunctions(after.statements).map(({ signature }) => signature);
+    const position = signatures.indexOf(created);
+
+    return position >= 0 && same(listFunctions(before.statements).map(({ signature }) => signature), signatures.toSpliced(position, 1));
+}
+
+/** Sólo cambia la firma de esa función. */
+export function updatesFunction(before, after, declaration, values) {
+    return same(
+        listFunctions(before.statements).map(item => item.declaration === declaration
+            ? readSignature(values, JSON.parse(item.signature)[2]) : item.signature),
+        listFunctions(after.statements).map(({ signature }) => signature)
+    );
+}
+
+function readSignature({ identifier, parameters }, depth) {
+    const written = maskComments(parameters).trim();
+    const names = written === "" ? [] : written.split(",").map(name => name.replace(/(?:\s*\[\s*\])+\s*$/u, "").trim());
+
+    return describe(identifier.trim(), names, depth);
 }

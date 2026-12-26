@@ -1,17 +1,16 @@
 import {
     DIAGRAM_EDITABLE_FIGURES,
     DIAGRAM_ENTITY_TYPES,
+    DIAGRAM_NODE_EDIT_OPERATIONS,
+    freezeDeep,
     getDiagramIdentity
-} from "../../../src/api/shared/visualization.js";
-import {
-    DIAGRAM_NODE_EDIT_OPERATIONS
 } from "../../../src/api/shared/visualization.js";
 import {
     getDiagramNodeFigureDefinition
 } from "./DiagramNodeEditorModel.js";
 
 export const DIAGRAM_INSERTION_FIGURES =
-    deepFreeze([
+    freezeDeep([
         choice(
             DIAGRAM_EDITABLE_FIGURES.ASSIGNMENT,
             "Proceso",
@@ -97,7 +96,7 @@ export function createDiagramInsertionDraft(
     const selected = choices.find(
         item => item.figure === figure
     ) ?? choices[0];
-    return deepFreeze({
+    return freezeDeep({
         schemaVersion: 1,
         identityId: identity.id,
         edgeId: identity.modelId,
@@ -123,7 +122,7 @@ export function selectDiagramInsertionFigure(
         );
     }
 
-    return deepFreeze({
+    return freezeDeep({
         ...draft,
         figure,
         ...describeFields(figure)
@@ -145,7 +144,7 @@ export function updateDiagramInsertionDraft(
         );
     }
 
-    return deepFreeze({
+    return freezeDeep({
         ...draft,
         values: {
             ...draft.values,
@@ -187,7 +186,7 @@ export function createDiagramInsertionIntent(
         );
     }
 
-    return deepFreeze({
+    return freezeDeep({
         schemaVersion: 1,
         operation:
             DIAGRAM_NODE_EDIT_OPERATIONS.INSERT,
@@ -244,20 +243,4 @@ function choice(
         label,
         icon
     };
-}
-
-function deepFreeze(value) {
-    if (
-        value == null ||
-        typeof value !== "object" ||
-        Object.isFrozen(value)
-    ) {
-        return value;
-    }
-
-    for (const item of Object.values(value)) {
-        deepFreeze(item);
-    }
-
-    return Object.freeze(value);
 }

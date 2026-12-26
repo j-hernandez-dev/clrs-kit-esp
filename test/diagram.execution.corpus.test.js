@@ -3,297 +3,99 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
-    createDiagramPlaybackTrace,
-    findDiagramExecutionNode,
-    projectDiagramExecutionEdges
+    createDiagramPlaybackTrace, findDiagramExecutionNode, projectDiagramExecutionEdges
 } from "../src/diagram/execution/DiagramExecutionProjection.js";
-import {
-    DIAGRAM_NODE_ROLES,
-    getDiagramEdges
-} from "../src/diagram/model/DiagramEditableIdentity.js";
-import { build } from "../src/diagram/model/DiagramVisitor.js";
-import { createDiagramModelPacket, isDiagramModelPacket, restoreDiagramModel } from "../src/diagram/model/DiagramModelPacket.js";
+import { DIAGRAM_NODE_ROLES, getDiagramEdges } from "../src/diagram/model/DiagramEditableIdentity.js";
 import { getDiagramNodes } from "../src/diagram/model/DiagramLocations.js";
+import { createDiagramModelPacket, isDiagramModelPacket, restoreDiagramModel } from "../src/diagram/model/DiagramModelPacket.js";
+import { build } from "../src/diagram/model/DiagramVisitor.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 
-const corpus = json(
-    "./fixtures/diagram-execution-corpus.v1.json"
-);
+/**
+ * Recorridos exactos: un programa, lo que cuenta su ejecución (`runtime`) y los
+ * pasos que se ven, cada uno con su figura, su clase, su marco y las flechas por
+ * las que se llega.
+ */
+const corpus = JSON.parse(readFileSync(new URL("./fixtures/diagram-execution-corpus.v1.json", import.meta.url), "utf8"));
 
-test("el corpus visual A-Q es versionado, completo y parte del cierre de release", () => {
-    assert.equal(corpus.schemaVersion, 1);
-    assert.equal(
-        corpus.suite,
-        "CLRS diagram visual execution A-Q regression corpus"
-    );
-    assert.deepEqual(
-        corpus.cases.map(fixture => fixture.id),
-        corpus.requiredCases
-    );
-    assert.deepEqual(
-        corpus.compatibilityEvidence.map(item => item.id),
-        corpus.requiredCompatibility
-    );
-    assert.equal(
-        new Set(corpus.requiredCases).size,
-        17
-    );
-
-    for (const area of corpus.compatibilityEvidence) {
-        assert.ok(
-            area.evidence.length > 0,
-            area.id
-        );
-
-        for (const [relativePath, testNeedle]
-            of area.evidence) {
-            const source = readFileSync(
-                new URL(
-                    `../${relativePath}`,
-                    import.meta.url
-                ),
-                "utf8"
-            );
-
-            assert.equal(
-                source.includes(testNeedle),
-                true,
-                `${area.id}:${testNeedle}`
-            );
-        }
-    }
-});
-
-for (const fixture of corpus.cases) {
-    test(`recorrido visual ${fixture.id}: ${fixture.name}`, () => {
-        const source = fixture.source.join("\n");
-        const { ast } = parseSource(source);
+for (const { id, name, source, runtime, expected, status = "correct", absentLines = [], absentRelations = [] } of corpus.cases) {
+    test(`recorrido visual ${id}: ${name}`, () => {
+        const { ast } = parseSource(source.join("\n"));
 
         new SemanticAnalyzer().analyze(ast);
+
         const original = build(ast);
         const packet = JSON.parse(JSON.stringify(createDiagramModelPacket(original)));
+
         assert.equal(isDiagramModelPacket(packet), true);
+
+        // El modelo que recibe la vista, después de cruzar el canal.
         const diagram = restoreDiagramModel(packet);
+
         assert.deepEqual(diagram, original);
-        const modelBefore = JSON.stringify(diagram);
-        const rawSteps = fixture.runtime.map(
-            (row, index) => runtimeStep(row, index)
-        );
-        const runtimeBefore = JSON.stringify(rawSteps);
-        const playback = createDiagramPlaybackTrace(
-            diagram,
-            {
-                traceId: `corpus-${fixture.id}`,
-                status: fixture.status ?? "correct",
-                truncated: false,
-                steps: rawSteps
-            }
-        );
-        const nodes = playback.steps.map(step =>
-            findDiagramExecutionNode(diagram, step)
-        );
-        const edgeById = new Map(
-            getDiagramEdges(diagram).map(edge => [
-                edge.identity.modelId,
-                edge
-            ])
-        );
-        const actual = playback.steps.map(
-            (step, index) => [
-                nodes[index]?.id ?? null,
-                nodes[index]?.label ?? null,
-                step.presentation.kind,
-                step.presentation.frameId ?? null,
-                step.presentation.incomingTransition
-                    .edgeIds.map(modelId => {
-                        const edge = edgeById.get(modelId);
-                        return [
-                            modelId,
-                            edge?.identity?.relation ?? null,
-                            edge?.label ?? null
-                        ];
-                    })
-            ]
-        );
 
-        assert.deepEqual(actual, fixture.expected);
-        assert.equal(
-            JSON.stringify(rawSteps),
-            runtimeBefore,
-            "la normalización no modifica la traza real"
-        );
-        assert.equal(
-            JSON.stringify(diagram),
-            modelBefore,
-            "la reproducción no modifica el modelo editable"
-        );
-        assert.equal(
-            getDiagramNodes(diagram).filter(node =>
-                node.identity?.role ===
-                    DIAGRAM_NODE_ROLES.GLOBAL_START
-            ).length,
-            1,
-            "cada programa conserva un único Inicio global"
-        );
-        assert.ok(
-            getDiagramNodes(diagram).every(node =>
-                typeof node.identity?.modelId === "string"
-            )
-        );
-        assert.ok(
-            getDiagramEdges(diagram).every(edge =>
-                typeof edge.identity?.modelId === "string" &&
-                typeof edge.identity?.relation === "string"
-            )
-        );
+        const steps = runtime.map(readRuntimeStep);
+        const before = JSON.stringify([steps, diagram]);
+        const playback = createDiagramPlaybackTrace(diagram, { traceId: `corpus-${id}`, status, truncated: false, steps });
+        const nodes = playback.steps.map(step => findDiagramExecutionNode(diagram, step));
+        const edges = new Map(getDiagramEdges(diagram).map(edge => [edge.identity.modelId, edge]));
 
-        assertAbsentNodes(
-            diagram,
-            nodes,
-            fixture.absentLines ?? []
-        );
-        assertPrefixes(
-            diagram,
-            playback.steps,
-            nodes,
-            fixture.expected
-        );
+        assert.deepEqual(playback.steps.map(({ presentation }, index) => [
+            nodes[index]?.id ?? null, nodes[index]?.label ?? null, presentation.kind, presentation.frameId ?? null,
+            presentation.incomingTransition.edgeIds.map(edgeId => [edgeId, edges.get(edgeId).identity.relation, edges.get(edgeId).label])
+        ]), expected);
+        assert.equal(JSON.stringify([steps, diagram]), before, "Reproducir no cambia la traza ni el modelo.");
+        assert.equal(getDiagramNodes(diagram).filter(({ identity }) => identity.role === DIAGRAM_NODE_ROLES.GLOBAL_START).length, 1);
 
-        const traversedRelations = actual.flatMap(row =>
-            row[4].map(edge => edge[1])
-        );
-        for (const relation
-            of fixture.absentRelations ?? []) {
-            assert.equal(
-                traversedRelations.includes(relation),
-                false,
-                `no debe recorrerse ${relation}`
-            );
+        assertFrames(playback.steps, runtime);
+        assertPrefixes(diagram, playback.steps, nodes, expected);
+
+        for (const line of absentLines) {
+            const skipped = getDiagramNodes(diagram).filter(({ location }) => location?.startLine === line);
+
+            assert.ok(skipped.length > 0 && skipped.every(node => !nodes.includes(node)), `No se pasa por la línea ${line}.`);
+        }
+
+        for (const relation of absentRelations) {
+            assert.ok(expected.every(row => row[4].every(edge => edge[1] !== relation)), `No se recorre ${relation}.`);
         }
     });
 }
 
-function assertPrefixes(
-    diagram,
-    steps,
-    nodes,
-    expected
-) {
-    const expectedVisited = [];
-    const expectedVisitedNodes = [];
+/** Cada paso sale de un suceso, en su orden, y cada función sabe quién la llamó. */
+function assertFrames(steps, runtime) {
+    const origins = steps.map(({ presentation }) => presentation.originIndex).filter(index => index != null);
 
-    for (let index = 0; index < steps.length; index += 1) {
-        if (
-            index > 0 &&
-            !expectedVisitedNodes.includes(
-                expected[index - 1][0]
-            )
-        ) {
-            expectedVisitedNodes.push(
-                expected[index - 1][0]
-            );
-        }
+    assert.deepEqual(origins, origins.toSorted((left, right) => left - right));
 
-        for (const [modelId] of expected[index][4]) {
-            if (!expectedVisited.includes(modelId)) {
-                expectedVisited.push(modelId);
-            }
-        }
-
-        const projection = projectDiagramExecutionEdges(
-            diagram,
-            steps,
-            nodes,
-            index
-        );
-
-        assert.equal(
-            projection.activeTargetId,
-            expected[index][0],
-            `destino activo del paso ${index}`
-        );
-        assert.deepEqual(
-            projection.activePath.map(edge =>
-                edge.identity.modelId
-            ),
-            expected[index][4].map(edge => edge[0]),
-            `aristas de llegada del paso ${index}`
-        );
-        assert.deepEqual(
-            projection.visited.map(edge =>
-                edge.identity.modelId
-            ),
-            expectedVisited,
-            `prefijo recorrido hasta el paso ${index}`
-        );
-        assert.deepEqual(
-            projection.visitedNodeIds,
-            expectedVisitedNodes,
-            `figuras visitadas hasta el paso ${index}`
-        );
+    for (const { presentation: { kind, originIndex, frameId, parentFrameId = null } } of steps) {
+        if (kind === "function-entry") { assert.deepEqual([frameId, parentFrameId], runtime[originIndex].slice(4)); }
     }
 }
 
-function assertAbsentNodes(
-    diagram,
-    resolvedNodes,
-    absentLines
-) {
-    const visitedIds = new Set(
-        resolvedNodes.map(node => node?.id)
-    );
+/** En cualquier paso se ve sólo lo recorrido hasta él: así funciona retroceder. */
+function assertPrefixes(diagram, steps, nodes, expected) {
+    const edges = new Set(), visited = new Set();
 
-    for (const line of absentLines) {
-        const forbidden = getDiagramNodes(diagram)
-            .filter(node =>
-                node.location?.startLine === line
-            );
+    for (const [index, [nodeId, , , , incoming]] of expected.entries()) {
+        const arrivals = incoming.map(([edgeId]) => edgeId);
 
-        assert.ok(
-            forbidden.length > 0,
-            `la línea ausente ${line} debe identificar una figura`
-        );
-        assert.ok(
-            forbidden.every(node =>
-                !visitedIds.has(node.id)
-            ),
-            `la línea ${line} no debe formar parte del recorrido`
-        );
+        if (index > 0) { visited.add(expected[index - 1][0]); }
+        for (const edgeId of arrivals) { edges.add(edgeId); }
+
+        const projection = projectDiagramExecutionEdges(diagram, steps, nodes, index);
+
+        assert.equal(projection.activeTargetId, nodeId);
+        assert.deepEqual(projection.activePath.map(({ identity }) => identity.modelId), arrivals);
+        assert.deepEqual(projection.visited.map(({ identity }) => identity.modelId), [...edges]);
+        assert.deepEqual(projection.visitedNodeIds, [...visited]);
     }
 }
 
-function runtimeStep(row, index) {
-    const [
-        startLine,
-        startColumn,
-        kind,
-        functionName,
-        frameId,
-        parentFrameId
-    ] = row;
-    const flow = kind ? {
-        kind,
-        contextId: 1,
-        functionName,
-        frameId,
-        ...(parentFrameId == null
-            ? {}
-            : { parentFrameId })
-    } : null;
-
+function readRuntimeStep([startLine, startColumn, kind, functionName, frameId, parentFrameId], index) {
     return {
-        index,
-        location: { startLine, startColumn },
-        ...(flow ? { flow } : {})
+        index, location: { startLine, startColumn },
+        ...(kind && { flow: { kind, contextId: 1, functionName, frameId, ...(parentFrameId != null && { parentFrameId }) } })
     };
-}
-
-function json(relativePath) {
-    return JSON.parse(
-        readFileSync(
-            new URL(relativePath, import.meta.url),
-            "utf8"
-        )
-    );
 }

@@ -43,7 +43,7 @@ Los casos que comparten varias pruebas están en `test/fixtures/`:
 |---|---|
 | `include-corpus.v1.json` | Programas de varios archivos, guardados en `include/`: diamantes, ciclos, duplicados, rutas no admitidas y choques de nombres. `include.corpus.test.js` exige que la compilación, la ejecución y el editor den el mismo resultado, y ejecuta los ejemplos del README. Un caso nuevo es una carpeta y su entrada en el JSON. |
 | `requirements/ordenamiento/` | Un proyecto con [requisitos](../language/requirements.md) en tres archivos. `requirements.acceptance.test.js` exige la misma especificación desde cualquiera de ellos y la compara con `especificacion.md`. |
-| `diagram-*-corpus.v1.*` | Edición, ejecución, rendimiento y programas de hasta 10 000 figuras del [diagramador](../visualization/diagram-engine.md). |
+| `diagram-*-corpus.v1.*` | Recorridos paso a paso, rendimiento y programas de hasta 10 000 figuras del [diagramador](../visualization/diagram-engine.md). |
 | `gui/`, `cli/` | Programas gráficos y proyectos exportados, con la [evidencia de los ensayos nativos](../gui/acceptance.md). |
 | `complexity-*` | [Catálogos y líneas base](../analysis/precision-contract.md) del analizador. |
 

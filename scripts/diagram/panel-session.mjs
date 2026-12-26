@@ -406,7 +406,6 @@ async function openPanel(command, url, source, { main = "programa.clrs", files =
         const current = ({ sourcePath, documentVersion }) => sourcePath === session.filePath &&
             (documentVersion == null || documentVersion === session.version);
         session.matchesExecutionTrace = current;
-        session.matchesTestCoverage = current;
         session.getSelection = () => selection;
         session.select = location => { selection = location; };
         if (origin) { session.getSourceOrigin = () => origin; }

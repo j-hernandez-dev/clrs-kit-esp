@@ -1,10 +1,10 @@
 import { DiagramEditingError } from "../../errors/DiagramEditingError.js";
 import { scanIncludeHeader } from "../../language/linking/IncludeHeader.js";
 import { includeAdditionEdit, includeRemovalEdit } from "../../language/linking/IncludeHeaderEdits.js";
-import { applyEdit } from "./DiagramTextLayout.js";
+import { applyEdit } from "./SourceLayout.js";
 
 /** Operaciones sobre la cabecera; no pertenecen a ninguna figura. */
-export const DIAGRAM_INCLUDE_OPERATIONS = Object.freeze({
+const DIAGRAM_INCLUDE_OPERATIONS = Object.freeze({
     ADD: "include-add",
     REMOVE: "include-remove"
 });

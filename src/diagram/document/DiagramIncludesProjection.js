@@ -1,9 +1,9 @@
-import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { isLibraryPath } from "../../ast/core/IncludeNode.js";
 import { scanIncludeHeader } from "../../language/linking/IncludeHeader.js";
 import { ENTRY_FUNCTION_NAME, isLibraryModule, LIBRARY_MODULE_NAMES } from "../../standard-library/LibraryNames.js";
+import { getFunctionScopes } from "../model/ProgramPaths.js";
 
-export const DiagramIncludeStatus = Object.freeze({
+const DiagramIncludeStatus = Object.freeze({
     /**
      * La biblioteca existe, o el archivo se encontró y no se conocen errores
      * suyos. Si otra inclusión falla, sus nombres no se revisan hasta
@@ -127,29 +127,27 @@ function projectLibraries({ linked }, header) {
     return Object.freeze(LIBRARY_MODULE_NAMES.filter(library => visible.has(library)));
 }
 
-/** Las funciones propias llevan `file: null`; las incluidas, su archivo. */
-function projectFunctions(snapshot) {
-    const linked = snapshot.linked;
-    const statements = (linked?.ast ?? snapshot.ast)?.statements ?? [];
+/**
+ * Las funciones propias llevan `file: null`; las incluidas, su archivo. De otro
+ * archivo sólo se pueden llamar las que no están dentro de ninguna.
+ */
+function projectFunctions({ linked, ast }) {
+    const statements = (linked?.ast ?? ast)?.statements ?? [];
+    const functions = [];
 
-    return Object.freeze(
-        statements
-            .filter(statement =>
-                statement.type === NodeTypes.FUNCTION_DECLARATION &&
-                statement.identifier.name !== ENTRY_FUNCTION_NAME)
-            .map(statement => {
-                const sourceId = statement.location?.sourceId ?? null;
+    for (const declaration of getFunctionScopes(statements).keys()) {
+        const sourceId = declaration.location?.sourceId ?? null;
+        const isOwn = linked == null || sourceId == null || sourceId === linked.rootId;
 
-                return Object.freeze({
-                    name: statement.identifier.name,
-                    parameters: Object.freeze(
-                        (statement.parameters ?? []).map(parameter =>
-                            parameter.identifier.name + "[]".repeat(parameter.dimensions?.length ?? 0))
-                    ),
-                    file: linked == null || sourceId == null || sourceId === linked.rootId
-                        ? null
-                        : linked.sourceName(sourceId)
-                });
-            })
-    );
+        if (declaration.identifier.name === ENTRY_FUNCTION_NAME || (!isOwn && !statements.includes(declaration))) { continue; }
+
+        functions.push(Object.freeze({
+            name: declaration.identifier.name,
+            parameters: Object.freeze((declaration.parameters ?? []).map(({ identifier, dimensions }) =>
+                identifier.name + "[]".repeat(dimensions?.length ?? 0))),
+            file: isOwn ? null : linked.sourceName(sourceId)
+        }));
+    }
+
+    return Object.freeze(functions);
 }

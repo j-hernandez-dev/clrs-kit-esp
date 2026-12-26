@@ -390,7 +390,7 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
     );
     assert.equal(
         application.controllers.diagram
-            .executionTraceService,
+            .execution.executionTraceService,
         application.executionTraceService
     );
     assert.equal(
@@ -443,7 +443,7 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
         application.debugExecutionTraceService
     );
     // El diagrama muestra lo que miden las pruebas.
-    assert.equal(application.controllers.diagram.testCoverageStore, coverageStore);
+    assert.equal(application.controllers.diagram.execution.testCoverageStore, coverageStore);
     assert.equal(
         application
             .registrations

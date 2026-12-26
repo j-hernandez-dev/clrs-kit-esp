@@ -71,6 +71,46 @@ test("un fallo conserva el Fin de las funciones que ya habían terminado", () =>
     assert.equal(cancelled.lastStepFailed, false);
 });
 
+test("con la traza limitada no se afirma que se llegó a Fin", () => {
+    const single = build(parseSource("valor = 1").ast);
+    const steps = [{ index: 0, location: { startLine: 1, startColumn: 1 } }];
+    const labels = trace => createDiagramPlaybackTrace(single, { traceId: "t", steps, ...trace }).steps.map(step => findDiagramExecutionNode(single, step).label);
+
+    assert.deepEqual(labels({ status: "correct", truncated: true }), ["Inicio", "valor = 1"]);
+    assert.deepEqual(labels({ status: "correct", truncated: false }), ["Inicio", "valor = 1", "Fin"]);
+});
+
+test("esperar, reanudar, pausar o quedar inactivo es un estado, no otro paso", () => {
+    for (const kind of ["wait", "resume", "paused", "idle"]) {
+        const { steps, presentationState } = createDiagramPlaybackTrace(model, { traceId: "t", status: "running", steps: [
+            { index: 0, location: at(5), flow: { kind: "statement", contextId: 1 } },
+            { index: 1, location: kind === "idle" ? null : at(5), flow: { kind, contextId: 1 } }
+        ] });
+
+        assert.equal(steps.length, 2);
+        assert.equal(presentationState.flow.kind, kind);
+    }
+});
+
+test("cada retorno se anota en el paso de su función, y dos contextos no se unen con una flecha", () => {
+    const nested = build(parseSource("C()\n    retornar 1\nB()\n    retornar C()\nA()\n    retornar B()\nescribir A()").ast);
+    const enter = (line, functionName, frameId) => ({ location: { startLine: line, startColumn: 1 }, flow: { kind: "enter", contextId: 1, functionName, frameId, parentFrameId: frameId - 1 || null } });
+    const leave = (functionName, frameId) => ({ location: { startLine: 7, startColumn: 1 }, flow: { kind: "return", contextId: 1, functionName, frameId } });
+    const step = line => ({ location: { startLine: line, startColumn: 5 } });
+    const { steps } = createDiagramPlaybackTrace(nested, { traceId: "t", status: "running", steps: [
+        step(7), enter(5, "A", 1), step(6), enter(3, "B", 2), step(4), enter(1, "C", 3), step(2), leave("C", 3), leave("B", 2), leave("A", 1)
+    ].map((item, index) => ({ index, ...item })) });
+
+    assert.deepEqual(steps.filter(({ presentation }) => presentation.kind === "return").map(({ presentation }) =>
+        [presentation.frameId, presentation.stateOriginIndex]), [[1, 9], [2, 8], [3, 7]]);
+
+    const callbacks = build(parseSource("CAMBIO()\n    escribir \"uno\"\n    escribir \"dos\"").ast);
+    const raw = [[2, 1], [3, 2]].map(([startLine, contextId], index) =>
+        ({ index, location: { startLine, startColumn: 5 }, flow: { kind: "statement", contextId } }));
+
+    assert.deepEqual(projectDiagramExecutionEdges(callbacks, raw, raw.map(item => findDiagramExecutionNode(callbacks, item)), 1).visited, []);
+});
+
 test("lo ya mostrado no cambia al llegar más pasos ni al terminar", () => {
     for (const [events, status] of [[[...opening, ...finishing], "correct"], [[...opening, ...unwinding], "error"]]) {
         const complete = play(events, status).labels;

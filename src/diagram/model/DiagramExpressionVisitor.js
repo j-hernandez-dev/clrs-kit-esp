@@ -8,19 +8,29 @@ import {
     DiagramASTVisitor
 } from "./DiagramASTVisitor.js";
 
+/** Escribe las expresiones del árbol como código CLRS. */
 export class DiagramExpressionVisitor
     extends DiagramASTVisitor {
 
-    constructor() {
+    #sourceLines = null;
+
+    /**
+     * @param {{ sourceCode?: string|null }} [options] el texto del árbol, para que
+     *   un número se vea como se escribió: el árbol sólo guarda su valor
+     */
+    constructor({ sourceCode = null } = {}) {
         super();
 
+        this.sourceCode = sourceCode;
         this.registerHandlers({
             [NodeTypes.IDENTIFIER]:
                 this.identifier,
+            [NodeTypes.PARAMETER]:
+                this.parameter,
             [NodeTypes.NUMBER_LITERAL]:
-                this.literal,
+                this.number,
             [NodeTypes.SCIENTIFIC_LITERAL]:
-                this.literal,
+                this.number,
             [NodeTypes.STRING_LITERAL]:
                 this.literal,
             [NodeTypes.BOOLEAN_LITERAL]:
@@ -48,6 +58,25 @@ export class DiagramExpressionVisitor
 
     identifier(expression) {
         return expression.name;
+    }
+
+    parameter({ identifier, dimensions }) {
+        return identifier.name + "[]".repeat(dimensions?.length ?? 0);
+    }
+
+    /** `1e3` o `0.10`, y no 1000 o 0.1. */
+    number({ value, location }) {
+        if (this.sourceCode == null || location == null) {
+            return String(value);
+        }
+
+        this.#sourceLines ??= this.sourceCode.split("\n");
+
+        const written = this.#sourceLines[location.startLine - 1]
+            ?.slice(location.startColumn - 1, location.endColumn);
+
+        // Un árbol cambiado por quien lo entrega ya no dice lo mismo que su texto.
+        return written && Number(written) === value ? written : String(value);
     }
 
     literal(expression) {

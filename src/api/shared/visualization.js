@@ -11,6 +11,7 @@ export { DiagramGenerationError } from "../../errors/DiagramGenerationError.js";
 export { normalizeExecutionFlow } from "../../runtime/ExecutionFlowEvent.js";
 export { createDefaultDiagram } from "../../diagram/model/DefaultDiagram.js";
 export { DiagramModelProjector } from "../../diagram/model/DiagramModelProjector.js";
+export { freezeDeep } from "../../diagram/model/DiagramImmutability.js";
 export { restoreDiagramModel } from "../../diagram/model/DiagramModelPacket.js";
 export { getDiagramNodes, findDiagramNodeAtLocation, shiftSourceLocation, localizeSourceLocation } from "../../diagram/model/DiagramLocations.js";
 export { locateInDrawnRevision } from "../../diagram/model/DiagramRevisionDrift.js";

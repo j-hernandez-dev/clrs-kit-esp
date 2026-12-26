@@ -91,6 +91,7 @@ test("el cuerpo de una función que se empieza a escribir ya conoce sus parámet
     assert.equal(visible("para i = 1 hasta 3\n    |"), "i");
     assert.equal(visible("F(datos[], n)\n|"), "");
     assert.equal(visible("F()\n    // Subproceso sin instrucciones\n|"), "F");
+    assert.equal(visible("F(a,\n  b)  /* x\n  y */\n    // Subproceso sin instrucciones\n    |"), "F a* b*");
 });
 
 test("una función que asigna un nombre no ofrece el de fuera", () => {

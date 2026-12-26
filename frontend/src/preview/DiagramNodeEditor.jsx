@@ -199,11 +199,7 @@ export default function DiagramNodeEditor({
                             outdated ||
                             operationPending
                         }
-                        title={
-                            onDelete
-                                ? "Eliminar la instrucción o el bloque completo"
-                                : "La eliminación se habilitará al conectar la transformación del documento"
-                        }
+                        title={describeDeletion(draft, onDelete != null)}
                     >
                         Eliminar
                     </button>
@@ -355,9 +351,7 @@ export default function DiagramNodeEditor({
                                 ? `La llamada implícita a ${ENTRY_FUNCTION_NAME} es de solo lectura`
                                 : !validation.valid
                                 ? INCOMPLETE_FORM
-                                : onAccept
-                                ? "Aplicar cambios"
-                                : "La aplicación se habilitará al conectar la transformación del documento"
+                                : "Aplicar cambios"
                         }
                     >
                         Aceptar
@@ -367,4 +361,14 @@ export default function DiagramNodeEditor({
             )}
         </section>
     );
+}
+
+/** Qué hace «Eliminar» o por qué esta figura no se puede eliminar. */
+function describeDeletion({ readOnly, materialization }, canDelete) {
+    if (canDelete) { return "Eliminar la instrucción o el bloque completo"; }
+    if (readOnly) { return `La llamada a ${ENTRY_FUNCTION_NAME} es implícita: no está en el código`; }
+
+    return materialization == null
+        ? "Una función necesita su cierre. Para quitar este retorno, borra su expresión y acepta"
+        : "Fin marca el cierre de la función: no está en el código";
 }

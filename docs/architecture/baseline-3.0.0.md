@@ -93,7 +93,7 @@ No agrega funciones ni cambia el comportamiento documentado.
 | 6 | Complejidad: que las cotas sean correctas, y sus pruebas | Hecho |
 | 7 | Complejidad: velocidad y división de sus archivos más grandes | Hecho |
 | 8 | Informe, PDF y piezas que comparten las vistas | Hecho |
-| 9 | Diagramador: edición y su controlador | Pendiente |
+| 9 | Diagramador: edición y su controlador | Hecho |
 | 10 | Depurador y pruebas: sesiones, trazas y panel | Pendiente |
 | 11 | Requisitos y exportación de proyectos | Pendiente |
 | 12 | Extensión: arranque, comandos, permisos, residuos y documentación | Pendiente |
@@ -295,3 +295,33 @@ No agrega funciones ni cambia el comportamiento documentado.
   de fórmulas, reunidas en las pruebas nuevas de escritura. El informe tiene además su
   [comprobación en un navegador](../development/testing.md#vistas-en-un-navegador), como el diagrama:
   encontró una fuente que la política de contenidos bloqueaba.
+
+### Bloque 9
+
+- **Una de cada diez ediciones salía mal.** Se hicieron las 77 151 que permiten 300 programas al
+  azar, con comentarios y toda clase de formato. En 7979 se perdía un comentario o se separaba de su
+  instrucción, se reescribía código que nadie cambió o se rechazaba el cambio sin motivo. Ahora, en ninguna.
+- **Se escribe sólo lo que cambia.** Una instrucción se rehacía entera a partir de su figura: `1e3` pasaba a ser
+  `1000` y un arreglo de varias líneas quedaba en una, incluso al aceptar sin cambios
+  ([qué escribe cada operación](../visualization/flow-diagrams.md#cómo-cambia-el-código)).
+- **Se borraba de más.** Eliminar un `sino si` que está dentro de un `sino` se llevaba el `sino` entero, aunque el
+  aviso decía lo contrario. Escribir `5 /*` en un campo comentaba las instrucciones siguientes.
+- **Funciones dentro de otras.** El motor nuevo no dibujaba el programa. Ahora cada una tiene su marco y se puede
+  editar, y la reproducción distingue las que se llaman igual.
+- **Una parte del programa.** El README ofrece el diagrama de un ciclo o de un condicional, pero dentro de una función
+  no se abría si se elegían sus líneas completas o tenía un `sino`. Editar desde él podía dejar el archivo con errores.
+- **Archivos cerrados.** Con la pestaña cerrada, los botones no hacían nada y una edición esperaba para siempre; si
+  el archivo cambiaba en el disco, la vista no volvía a actualizarse. De 40 sesiones al azar que escriben, guardan,
+  cierran, cambian y reabren archivos, sólo 8 acababan bien. Ahora, las 1650 que se probaron.
+- **Rechazos con su causa.** El formulario sólo decía que el cambio no era válido, con el nombre interno del campo, y
+  el foco saltaba a **Ir**. En los campos altos, Intro agregaba un salto de línea que siempre se rechazaba.
+- **Arquitectura.** Dónde está cada instrucción y de qué se compone cada campo se decide en un solo sitio, que usan
+  el dibujo y la edición. El controlador pasa de 1374 líneas a 510, y el adaptador de VS Code, de 770 a 175: cada
+  tarea está en su archivo. La edición baja de 2289 líneas a 910.
+- **Rendimiento.** Editar cuesta lo mismo que volver a analizar el programa, 33 ms con 3000 líneas, igual que antes.
+  Guardar ya no envía otra vez el diagrama.
+- **Pruebas.** Salen 70 y entran 56. Treinta y cuatro repetían, con 50 a 100 líneas cada una, recorridos que el
+  [corpus](../../test/diagram.execution.corpus.test.js) comprueba como datos y que ahora tiene siete programas más;
+  veinticuatro eran ejemplos de ediciones que cubren el
+  [contraste](../../test/diagram.edit.contrast.test.js) y los [textos exactos](../../test/diagram.edit.text.test.js);
+  cinco miraban que existieran otras pruebas; seis, el texto de los estilos; y una, código que nadie usaba.

@@ -22,14 +22,18 @@ const { positionals: [browser], values } = parseArgs({ allowPositionals: true, o
     only: { type: "string" }, verbose: { type: "boolean" }
 } });
 
+// Con comentarios y una función dentro de otra: editar no los pierde ni la confunde.
 const SOURCE = `AUX(valor)
-    si valor < 0
+    si valor < 0  // caso raro
         escribir valor
         retornar 0
+    DOBLE(n)
+        retornar n * 2
     retornar valor
 
+/* #implementa RF-1 */
 Principal()
-    dato = 1
+    dato = 1  // el primero
     leer dato
     escribir dato
     si dato == 1
@@ -141,8 +145,12 @@ const cases = [
         name: "crear función", create: true, values: { identifier: "Doble", parameters: "n" }, action: "Crear subproceso",
         intent: createDiagramFunctionIntent(fill(createDiagramFunctionDraft(), updateDiagramFunctionDraft, { identifier: "Doble", parameters: "n" }))
     },
-    { ...updating("con un resultado inválido", write, { expressions: "dato +" }), intent: null, error: /./u },
+    updating("la función interior", node("return", item => item.label === "Retornar n * 2"), { expression: "n * 3" }),
+    { ...updating("con Intro en un campo alto", write, { expressions: '"intro"' }), submitWith: "Enter" },
+    { ...updating("con un texto pegado en varias líneas", write, { expressions: "dato, 2" }), values: { expressions: "dato,\n    2" } },
+    { ...updating("con un resultado inválido", write, { expressions: "dato +" }), intent: null, error: /se esperaba una expresión/u },
     { ...updating("con un rechazo y el teclado", write, { expressions: "dato +" }, "teclado"), intent: null, error: /./u },
+    { ...updating("con un rechazo del segundo campo", node("assignment"), { expression: "1 /*" }), submitWith: "Enter", intent: null, error: /comentario/u },
     { ...updating("sobre una revisión anterior", node("read"), { variables: "otro" }), intent: null, stale: true, error: /./u }
 ].filter(item => !values.only || item.name.includes(values.only));
 
@@ -163,7 +171,7 @@ async function open(panel, { target, create, via }) {
     return dialog;
 }
 
-async function submit(panel, { figure, values: fields = {}, action, via, stale, intent }) {
+async function submit(panel, { figure, values: fields = {}, action, via, submitWith, stale, intent }) {
     const { driver, state, until, session } = panel;
     if (figure) {
         await driver.click(await state(`panel.middle([...panel.form.querySelectorAll("[role=option]")]
@@ -175,6 +183,7 @@ async function submit(panel, { figure, values: fields = {}, action, via, stale, 
         else { await driver.insertText(value); }
     }
     if (stale) { await panel.write(session.getSource() + "\n", { announce: false }); }
+    if (submitWith) { await driver.press(submitWith); return intent; }
     async function activate(text) {
         const button = `panel.button(${JSON.stringify(text)})`;
         await until(() => state(`${button}?.disabled === false`), "No está disponible " + text);
@@ -228,7 +237,7 @@ async function exercise(panel, shard) {
             const scopeOf = new Map([...nodes, ...edges].map(({ identity }) =>
                 [identity.id, identity.insertion?.scopeId ?? identity.id.match(/^node:([^/]+)/u)[1]]));
             const seen = order.filter(Boolean).map(id => scopeOf.get(id)).filter((scope, i, all) => scope !== all[i - 1]);
-            assert.deepEqual(seen, ["function_AUX", "function_Principal", "top_level"]);
+            assert.deepEqual(seen, ["function_AUX", "function_DOBLE", "function_Principal", "top_level"]);
         });
     }
     for (const entity of values.only ? [] : [...nodes, ...edges].filter(mine)) {
@@ -255,7 +264,8 @@ async function exercise(panel, shard) {
                 const { error } = await until(async () => { const open = await state("panel.dialog()"); return open?.error && open; }, "No se informó el rechazo.");
                 assert.match(error, item.error);
                 assert.equal(session.getSource(), item.stale ? source + "\n" : source, "Un rechazo no debe escribir.");
-                // El foco sigue en el formulario: Escape funciona sin tocar el ratón.
+                // El foco vuelve al campo que se escribía: se corrige, o se cierra con Escape, sin tocar el ratón.
+                assert.equal(await state("panel.focused()"), Object.keys(item.values).at(-1), "El foco tras el rechazo.");
                 await driver.press("Escape");
                 await until(async () => await state("panel.dialog()") === null, "Escape no cerró el formulario.");
                 assert.equal(await state("panel.focused()"), item.target, "El foco vuelve a la figura.");
@@ -285,7 +295,7 @@ async function exercise(panel, shard) {
 
     // Una identidad es una posición: al cambiar el código con el formulario
     // abierto debe seguir a su figura con lo escrito, o cerrarse.
-    const first = "    dato = 1\n";
+    const first = "    dato = 1  // el primero\n";
     const read = node("read").identity.id;
     for (const { name, target, field, change, follows, identity } of values.only ? [] : [
         { name: "una línea anterior desplaza la figura", target: read, field: "variables", follows: true,

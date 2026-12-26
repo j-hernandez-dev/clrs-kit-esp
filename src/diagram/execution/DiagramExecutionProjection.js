@@ -587,9 +587,9 @@ function createSequence(diagram, initialTrace) {
 
             if (flowKind === "enter") {
                 const contextId = rawStep.flow.contextId;
-                const scope = model.functionScopes.get(
-                    rawStep.flow.functionName
-                );
+                const scope = included
+                    ? undefined
+                    : findFunctionScope(model, rawStep);
                 const entry = findScopeEntryNode(scope);
                 const stack = getContextFrames(
                     framesByContext,
@@ -647,9 +647,6 @@ function createSequence(diagram, initialTrace) {
 
             if (flowKind === "return") {
                 const contextId = rawStep.flow.contextId;
-                const scope = model.functionScopes.get(
-                    rawStep.flow.functionName
-                );
                 const stack = getContextFrames(
                     framesByContext,
                     contextId
@@ -657,8 +654,12 @@ function createSequence(diagram, initialTrace) {
                 const frame = resolveReturningFrame(
                     stack,
                     rawStep.flow.frameId,
-                    scope?.id
+                    rawStep.flow.functionName
                 );
+                // Sin su marco sólo se conoce el nombre de la función.
+                const scope = frame
+                    ? model.graphById.get(frame.scopeId)
+                    : findFunctionScope(model, rawStep);
                 const previousId = scope
                     ? getLastNode(
                         contextId,
@@ -1035,11 +1036,13 @@ function createExecutionModel(diagram) {
                     .FUNCTION_START
         );
         if (entry) {
-            functionScopes.set(
-                graph.title ??
-                    entry.label.replace(/\(.*/u, ""),
-                graph
-            );
+            const name = graph.title ??
+                entry.label.replace(/\(.*/u, "");
+
+            functionScopes.set(name, [
+                ...(functionScopes.get(name) ?? []),
+                { graph, line: entry.location?.startLine }
+            ]);
         }
     }
 
@@ -1048,9 +1051,20 @@ function createExecutionModel(diagram) {
         edgeById: new Map(edges.map(edge => [edge.identity?.modelId, edge])),
         outgoing,
         scopeByNode,
+        graphById,
         globalScope,
         functionScopes
     };
+}
+
+/**
+ * El flujo de la función que nombra un paso. Dos funciones declaradas en
+ * lugares distintos pueden llamarse igual: las distingue su línea.
+ */
+function findFunctionScope({ functionScopes }, { flow, location }) {
+    const candidates = functionScopes.get(flow.functionName) ?? [];
+
+    return (candidates.find(({ line }) => line === location?.startLine) ?? candidates[0])?.graph;
 }
 
 function findScopeEntryNode(graph) {
@@ -1146,16 +1160,9 @@ function structuralPath(
         : [];
 }
 
+/** Una unión no es un paso. Un ciclo, sí: si no tiene el suyo, no se pasó por él. */
 function canTraverseIntermediate(node) {
-    return Boolean(node) &&
-        (
-            PASS_THROUGH_NODE_TYPES.has(
-                node.type
-            ) ||
-            node.identity?.role ===
-                DIAGRAM_NODE_ROLES
-                    .FOR_PREPARATION
-        );
+    return PASS_THROUGH_NODE_TYPES.has(node?.type);
 }
 
 function getIncomingEdgeIds(step) {
@@ -1233,7 +1240,7 @@ function resolveParentFrame(stack, parentFrameId) {
 function resolveReturningFrame(
     stack,
     frameId,
-    scopeId
+    functionName
 ) {
     if (!stack || stack.length === 0) {
         return null;
@@ -1246,7 +1253,7 @@ function resolveReturningFrame(
     }
 
     return [...stack].reverse().find(frame =>
-        frame.scopeId === scopeId
+        frame.functionName === functionName
     ) ?? stack.at(-1) ?? null;
 }
 

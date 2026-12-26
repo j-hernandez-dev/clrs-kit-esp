@@ -3,6 +3,17 @@ import { useId } from "react";
 /** Por qué no se puede aceptar todavía un formulario. */
 export const INCOMPLETE_FORM = "Completa los campos obligatorios";
 
+// Una instrucción ocupa una línea: lo que se pega en varias, también.
+const LINE_BREAKS = /\s*[\r\n]+\s*/gu;
+
+/** Un campo alto es una expresión larga, no varias líneas: Intro acepta, como en los demás. */
+function submitOnEnter(event) {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) { return; }
+
+    event.preventDefault();
+    event.currentTarget.form.querySelector("button[type=submit]:enabled")?.click();
+}
+
 /**
  * Los campos de los formularios del diagrama. Lo que falta se indica en su
  * campo, y sólo después de dejarlo: ver `useFieldReview`.
@@ -32,7 +43,7 @@ export default function DiagramFormFields({
                     {required && <span className="diagram-node-editor-required" aria-hidden="true">*</span>}
                 </label>
                 <Control
-                    {...(multiline ? { rows } : { type: "text", list: suggestions[name], autoComplete: "off" })}
+                    {...(multiline ? { rows, onKeyDown: submitOnEnter } : { type: "text", list: suggestions[name], autoComplete: "off" })}
                     ref={index === 0 ? firstFieldRef : null}
                     id={id}
                     name={name}
@@ -46,7 +57,7 @@ export default function DiagramFormFields({
                     aria-describedby={isMissing ? `${id}-error` : undefined}
                     onChange={event => {
                         review.edit(name);
-                        onChange(name, event.target.value);
+                        onChange(name, event.target.value.replace(LINE_BREAKS, " "));
                     }}
                     onBlur={review.leave}
                 />

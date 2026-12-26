@@ -1329,7 +1329,8 @@ suite("CLRS Kit Extension Host", () => {
             requirements.projectService.load = load;
             requirements.dispose();
             await vscode.commands.executeCommand("workbench.action.closeAllEditors");
-            await rm(directory, { recursive: true, force: true });
+            // Windows puede tardar en soltar una carpeta que se estaba vigilando.
+            await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
         }
     });
 
@@ -1378,7 +1379,7 @@ suite("CLRS Kit Extension Host", () => {
         host.saveSvg = async svg => { savedSvg = svg; return false; };
         try {
             await waitForWebviewReady(application, "diagram", previousReady);
-            const postedModel = await diagram.postDiagramModel(opened.value.panel, opened.value.document);
+            const postedModel = await diagram.postDiagramModel();
             assert.notEqual(postedModel, false, "El Host envió el modelo validado al panel.");
             const deadline = Date.now() + 8000;
             while (!savedSvg && Date.now() < deadline) {
@@ -2386,6 +2387,23 @@ suite("CLRS Kit Extension Host", () => {
         const program = await createMultiFileProgram();
         const uri = vscode.Uri.joinPath(program.mainUri, "..", "util.prueba.clrs");
         const diagram = application.controllers.diagram;
+        const host = application.hosts.diagram;
+        const sent = [];
+
+        // Lo que se envía a la vista real, y si VS Code lo entregó.
+        host.createPanel = (...options) => {
+            const panel = Object.getPrototypeOf(host).createPanel.apply(host, options);
+
+            return {
+                ...panel,
+                postMessage(message) {
+                    const delivered = panel.postMessage(message);
+
+                    if (message.type === "test-coverage") { sent.push({ ...message, delivered }); }
+                    return delivered;
+                }
+            };
+        };
 
         try {
             await vscode.workspace.fs.writeFile(uri, Buffer.from(
@@ -2407,9 +2425,13 @@ suite("CLRS Kit Extension Host", () => {
             assert.equal(documentVersion, util.version);
             assert.deepEqual(coverage.points.map(({ kind, hitCount }) => [kind, hitCount]).toSorted(), [["function", 1], ["statement", 1]]);
             assert.equal(coverageStore.getSnapshot(uri.fsPath), null);
-            assert.equal(diagram.document.matchesTestCoverage(snapshot), true, "El diagrama abierto no reconoce la cobertura.");
-            assert.equal(await diagram.forwardTestCoverage(), true, "La vista no recibió la cobertura.");
+
+            const last = sent.at(-1);
+
+            assert.deepEqual([last.documentVersion, last.coverage?.points], [util.version, coverage.points], "El diagrama abierto no reconoce la cobertura.");
+            assert.equal(await last.delivered, true, "La vista no recibió la cobertura.");
         } finally {
+            delete host.createPanel;
             diagram.disposePanel();
             await program.dispose();
         }

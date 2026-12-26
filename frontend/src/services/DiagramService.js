@@ -56,6 +56,7 @@ export class DiagramService {
                 frontendResult.value.ast;
             const diagram =
                 this.projector.build(ast, {
+                    sourceCode,
                     sourceOrigin:
                         options.sourceOrigin ??
                         null

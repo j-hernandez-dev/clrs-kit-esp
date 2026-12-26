@@ -1,31 +1,14 @@
-import { randomUUID } from "node:crypto";
-import {
-    ApplicationError,
-    applicationFailure,
-    applicationSuccess,
-    requirePort
-} from "../../src/api/shared/application.js";
-import {
-    getPublicMessage
-} from "../../src/api/shared/diagnostics.js";
-import { isDocumentAnalysisCancelled } from "../../src/api/host/language.js";
-import { isLibraryPath } from "../../src/api/shared/syntax.js";
-import { LIBRARY_MODULE_NAMES } from "../../src/api/shared/standard-library.js";
-import { createIncludeSpecifier, resolveIncludedSource, scanIncludeHeader } from "../../src/api/host/language.js";
-import {
-    DiagramEditingError,
-    DiagramDocumentProjection,
-    DiagramSourceEditService,
-    planIncludeAddition,
-    planIncludeRemoval
-} from "../../src/api/host/visualization.js";
-import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
+import { ApplicationError, applicationFailure, applicationSuccess, requirePort } from "../../src/api/shared/application.js";
 import { MAX_DIAGRAM_SOURCE_UNITS } from "../../src/api/shared/webview.js";
-import { assertStandaloneDiagramSvg } from "../security/StandaloneDiagramSvg.js";
-import { DiagramIncludeTrail } from "./DiagramIncludeTrail.js";
-import { DiagramTests } from "./DiagramTests.js";
+import { isDocumentAnalysisCancelled } from "../../src/api/host/language.js";
+import { DiagramDocumentProjection, DiagramSourceEditService } from "../../src/api/host/visualization.js";
+import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
+import { DiagramBinding, ignoreRequest } from "./DiagramBinding.js";
+import { DiagramEditRequests } from "./DiagramEditRequests.js";
+import { DiagramExecutionFeed } from "./DiagramExecutionFeed.js";
+import { DiagramIncludeActions } from "./DiagramIncludeActions.js";
+import { DiagramSvgExport } from "./DiagramSvgExport.js";
 
-const SVG_EXPORT_TIMEOUT_MS = 30_000;
 // Al escribir en un archivo incluido, el diagrama espera una pausa.
 const INCLUDE_REFRESH_DELAY_MS = 200;
 // Analizar un archivo de más de mil líneas tarda más que la pausa entre dos
@@ -33,1342 +16,495 @@ const INCLUDE_REFRESH_DELAY_MS = 200;
 const LARGE_SOURCE_UNITS = 32 * 1024;
 const LARGE_SOURCE_DELAY_MS = 200;
 const SPLIT_ADVICE = "Repártelo en varios archivos con `incluir`, o selecciona una parte del código y abre su diagrama.";
-// Lo que llega seguido de una ejecución se envía junto.
-const EXECUTION_FLUSH_MS = 40;
 // Pasan a otro archivo, así que sirven aunque se haya cerrado el del panel.
 const NAVIGATION_REQUESTS = new Set(["include-open", "trail-open"]);
 
+/**
+ * El panel del diagrama: qué documento muestra, cuándo se vuelve a dibujar y quién
+ * atiende cada petición de la vista.
+ */
 export class DiagramCommandController {
 
     constructor(options) {
         this.capabilities = requirePort(options.capabilities, "workspaceCapabilities", ["check", "require"]);
-        this.host = requirePort(
-            options.host,
-            "diagramHost",
-            [
-                "getActiveDocument",
-                "createPanel",
-                "schedule",
-                "onDocumentChange",
-                "onSelectionChange",
-                "revealLocation",
-                "saveDocument",
-                "saveSvg"
-            ]
-        );
-        this.presenter = requirePort(
-            options.presenter,
-            "notificationPresenter",
-            ["present", "info"]
-        );
-        this.executionTraceService =
-            requirePort(
-                options.executionTraceService,
-                "executionTraceService",
-                [
-                    "getSnapshot",
-                    "subscribe"
-                ]
-            );
-        this.testCoverageStore =
-            options.testCoverageStore == null
-                ? null
-                : requirePort(
-                    options.testCoverageStore,
-                    "testCoverageStore",
-                    ["getSnapshot", "subscribe"]
-                );
-        this.testResultStore =
-            options.testResultStore == null
-                ? null
-                : requirePort(
-                    options.testResultStore,
-                    "testResultStore",
-                    ["getSnapshot", "subscribe"]
-                );
+        this.host = requirePort(options.host, "diagramHost", [
+            "getActiveDocument", "createPanel", "schedule", "onDocumentChange", "onSelectionChange",
+            "revealLocation", "saveDocument", "saveSvg"
+        ]);
+        this.presenter = requirePort(options.presenter, "notificationPresenter", ["present", "info"]);
+        this.executeDocument = options.executeDocument ?? null;
+        this.stopDocument = options.stopDocument ?? null;
+        this.developerLogger = options.developerLogger ?? console;
+        this.performanceMonitor = options.performanceMonitor == null ? null
+            : requirePort(options.performanceMonitor, "performanceMonitor", ["now", "record"]);
         this.projection = options.projection ?? new DiagramDocumentProjection({
             documentAnalysisService: options.documentAnalysisService,
             performanceMonitor: options.performanceMonitor
         });
-        this.developerLogger =
-            options.developerLogger ??
-            console;
-        this.performanceMonitor =
-            options.performanceMonitor == null
-                ? null
-                : requirePort(
-                    options.performanceMonitor,
-                    "performanceMonitor",
-                    ["now", "record"]
-                );
-        this.editingService =
-            options.editingService ??
-            new DiagramSourceEditService();
-        this.initialSourceDelay =
-            options.initialSourceDelay;
-        this.executeDocument =
-            typeof options.executeDocument ===
-                "function"
-                ? options.executeDocument
-                : null;
-        this.stopDocument =
-            typeof options.stopDocument ===
-                "function"
-                ? options.stopDocument
-                : null;
+        this.initialSourceDelay = options.initialSourceDelay;
 
-        if (
-            !Number.isFinite(
-                this.initialSourceDelay
-            ) ||
-            this.initialSourceDelay < 0
-        ) {
-            throw ApplicationError
-                .configuration(
-                    "initialSourceDelay",
-                    "un número mayor o igual que cero"
-                );
+        if (!Number.isFinite(this.initialSourceDelay) || this.initialSourceDelay < 0) {
+            throw ApplicationError.configuration("initialSourceDelay", "un número mayor o igual que cero");
         }
 
-        this.panel = null;
-        this.document = null;
-        this.panelContext = null;
-        this.exportTicket = null;
-        this.savingSvg = false;
-        this.editInFlight = null;
-        this.panelResources = [];
-        // Suscripciones del documento enlazado; el panel puede cambiarlo.
-        this.documentResources = [];
-        // Cada documento que muestra el panel tiene su número de enlace.
+        const shared = {
+            host: this.host, capabilities: this.capabilities, presenter: this.presenter, projection: this.projection,
+            presentFailure: (error, title) => this.presentFailure(error, title)
+        };
+
+        this.edits = new DiagramEditRequests({ ...shared, editingService: options.editingService ?? new DiagramSourceEditService() });
+        this.svgExport = new DiagramSvgExport(shared);
+        this.includes = new DiagramIncludeActions({
+            ...shared, sourceResolver: options.sourceResolver ?? null, showDocument: document => this.showDocument(document)
+        });
+        this.execution = new DiagramExecutionFeed({
+            executionTraceService: requirePort(options.executionTraceService, "executionTraceService", ["getSnapshot", "subscribe"]),
+            testCoverageStore: requireStore(options.testCoverageStore, "testCoverageStore"),
+            testResultStore: requireStore(options.testResultStore, "testResultStore"),
+            logger: this.developerLogger
+        });
+
+        /** @type {DiagramBinding|null} */
+        this.binding = null;
         this.bindingId = 0;
-        this.awaitingBinding = false;
-        this.includeInFlight = false;
+        this.panelResources = [];
         this.includeRefresh = null;
         this.trailRefresh = null;
         this.revisionRefresh = null;
-        this.sourceResolver = options.sourceResolver ?? null;
-        this.trail = new DiagramIncludeTrail(this.sourceResolver);
-        this.tests = new DiagramTests(this.testResultStore);
-        this.testsFlushTimer = null;
-        this.pendingExecutionSteps = [];
-        this.executionFlushTimer = null;
         this.webviewOpenedAt = null;
-        this.analysisResource =
-            options.documentAnalysisService
-                ?.onDidInvalidate?.(keys => {
-                    if (keys.includes(this.document?.documentUri)) {
-                        this.scheduleIncludeRefresh();
-                    }
-                }) ?? null;
-        this.traceResource =
-            this.executionTraceService
-                .subscribe(event => {
-                    this.forwardExecutionEvent(
-                        event
-                    );
-                });
-        this.coverageResource =
-            this.testCoverageStore
-                ?.subscribe(() => {
-                    this.forwardTestCoverage();
-                }) ?? null;
-        this.testResultsResource =
-            this.testResultStore
-                ?.subscribe(sourcePath => {
-                    if (this.tests.matches({ sourcePath })) { this.scheduleTests(); }
-                }) ?? null;
+        this.analysisResource = options.documentAnalysisService?.onDidInvalidate?.(keys => {
+            if (keys.includes(this.document?.documentUri)) { this.#scheduleIncludeRefresh(); }
+        }) ?? null;
+    }
+
+    get panel() {
+        return this.binding?.panel ?? null;
+    }
+
+    get document() {
+        return this.binding?.document ?? null;
+    }
+
+    get trail() {
+        return this.includes.trail;
     }
 
     async toggleDiagram(context) {
-        const document =
-            this.host.getActiveDocument();
+        const document = this.host.getActiveDocument();
 
-        if (!document) {
-            if (this.panel && this.document) {
-                this.panel.reveal();
-                this.postInitialState(
-                    this.panel,
-                    this.document
-                );
-
-                return applicationSuccess({
-                    panel: this.panel,
-                    document: this.document,
-                    reused: true
-                });
-            }
-
-            return this.presentFailure(
-                ApplicationError
-                    .noActiveDocument()
-            );
+        if (document == null && this.binding == null) {
+            return this.presentFailure(ApplicationError.noActiveDocument());
         }
 
-        if (
-            this.panel &&
-            sameDiagramDocument(
-                this.document,
-                document
-            )
-        ) {
-            this.document?.adopt?.(document);
-            this.panel.reveal();
-            this.postInitialState(
-                this.panel,
-                this.document
-            );
-
-            return applicationSuccess({
-                panel: this.panel,
-                document: this.document,
-                reused: true
-            });
+        if (document != null && !isSameDocument(this.document, document)) {
+            return this.openDiagram(context, document);
         }
 
-        return this.openDiagram(
-            context,
-            document
-        );
+        const change = document == null ? null : this.document.adopt?.(document);
+
+        this.panel.reveal();
+
+        if (change?.isReopened) { this.showDocument(this.document); }
+        else { this.postInitialState(this.binding); }
+
+        return applicationSuccess({ panel: this.panel, document: this.document, reused: true });
     }
 
     openDiagram(context, document) {
         this.disposePanel();
 
-        const panel =
-            this.host.createPanel(
-                context,
-                document
-            );
+        const panel = this.host.createPanel(context, document);
 
-        this.panel = panel;
-        this.panelContext = context;
-        this.bindingId += 1;
-        this.awaitingBinding = false;
-        this.trail.start(document);
-        this.webviewOpenedAt =
-            this.performanceMonitor?.now() ??
-            null;
-
+        this.webviewOpenedAt = this.performanceMonitor?.now() ?? null;
         this.panelResources.push(
-            panel.onMessage(
-                message =>
-                    this.handlePanelMessage(
-                        message,
-                        panel
-                    )
-            )
-        );
-        this.bindDocument(panel, document);
-        this.documentResources.push(
-            this.host.schedule(
-                () => {
-                    this.postInitialState(
-                        panel,
-                        document
-                    );
-                },
-                this.initialSourceDelay
-            )
-        );
-
-        this.panelResources.push(
+            panel.onMessage(message => this.handlePanelMessage(message, panel)),
             panel.onDispose(() => {
-                if (this.panel === panel) {
-                    this.panel = null;
-                    this.document = null;
-                    this.panelContext = null;
-                    this.trail.clear();
-                    this.disposePanelResources();
-                }
+                if (this.panel === panel) { this.#release(); }
             })
         );
+        this.trail.start(document);
 
-        return applicationSuccess({
-            panel,
-            document,
-            reused: false
-        });
+        const binding = this.#bind(panel, document, { isConfirmed: true });
+
+        binding.own(this.host.schedule(() => this.postInitialState(binding), this.initialSourceDelay));
+
+        return applicationSuccess({ panel, document, reused: false });
+    }
+
+    /** Muestra otro documento en el mismo panel, o el mismo si VS Code volvió a abrirlo. */
+    showDocument(document) {
+        const binding = this.#bind(this.panel, document, { isConfirmed: false });
+
+        binding.panel.setTitle?.(this.host.panelTitle?.(document) ?? document.fileName);
+        this.postInitialState(binding);
     }
 
     /** Enlaza el panel con un documento y sigue sus cambios. */
-    bindDocument(panel, document) {
-        this.document = document;
-        this.tests.start(document);
-        this.documentResources.push(
-            this.host.onDocumentChange(
-                document,
-                () => this.scheduleRevision(panel, document)
-            ),
-            this.host.onSelectionChange(
-                document,
-                () =>
-                    this.postSelection(
-                        panel,
-                        document
-                    )
-            )
+    #bind(panel, document, options) {
+        this.#cancelRefreshes();
+        this.binding?.dispose();
+
+        const binding = new DiagramBinding(this.bindingId += 1, panel, document, options);
+        const previousSources = this.trail.previousSources;
+
+        this.binding = binding;
+        this.execution.bind(binding);
+        binding.own(
+            this.host.onDocumentChange(document, change => {
+                if (change?.isReopened) { this.showDocument(document); }
+                else { this.#scheduleRevision(binding); }
+            }),
+            this.host.onSelectionChange(document, () => this.#postSelection(binding))
         );
 
-        const previous = this.trail.previousSources;
-
-        if (previous.length > 0 && this.host.onSourcesChange) {
-            this.documentResources.push(
-                this.host.onSourcesChange(previous, () => this.scheduleTrailRefresh())
-            );
+        if (previousSources.length > 0 && this.host.onSourcesChange) {
+            binding.own(this.host.onSourcesChange(previousSources, () => this.#scheduleTrailRefresh()));
         }
-    }
 
-    /**
-     * Muestra otro documento en el mismo panel. Las versiones de dos
-     * documentos no se comparan, así que hasta que la vista confirme el nuevo
-     * enlace se ignora lo que envíe: podría ser de la figura anterior.
-     */
-    showDocument(document) {
-        const panel = this.panel;
-
-        this.disposeDocumentResources();
-        this.bindingId += 1;
-        this.awaitingBinding = true;
-        this.bindDocument(panel, document);
-        panel.setTitle?.(this.host.panelTitle?.(document) ?? document.fileName);
-        this.postInitialState(panel, document);
+        return binding;
     }
 
     /** Envía la revisión actual; en un archivo grande, cuando se deja de escribir. */
-    scheduleRevision(panel, document) {
+    #scheduleRevision(binding) {
         const send = () => {
             this.revisionRefresh = null;
-            this.postDiagramModel(panel, document);
-            this.postExecutionTrace(panel, document);
-            this.postTestCoverage(panel, document);
+            this.postDiagramModel(binding);
+            this.execution.post();
         };
 
-        this.revisionRefresh?.dispose?.();
+        this.revisionRefresh?.dispose();
         this.revisionRefresh = null;
-        if (document.getSource().length <= LARGE_SOURCE_UNITS) {
+
+        if (binding.document.getSource().length <= LARGE_SOURCE_UNITS) {
             send();
-            return;
+        } else {
+            const pending = this.host.schedule(send, LARGE_SOURCE_DELAY_MS);
+
+            this.revisionRefresh = { dispose: () => pending?.dispose?.(), send };
         }
-        const pending = this.host.schedule(send, LARGE_SOURCE_DELAY_MS);
-        this.revisionRefresh = { dispose: () => pending?.dispose?.(), send };
     }
 
     /** Antes de pedir a la vista algo de la revisión actual, que la tenga. */
-    flushRevision() {
+    #flushRevision() {
         const pending = this.revisionRefresh;
+
         pending?.dispose();
         pending?.send();
     }
 
     /** Cambió un archivo incluido: el documento es el mismo, su análisis no. */
-    scheduleIncludeRefresh() {
-        const { panel, document } = this;
-
+    #scheduleIncludeRefresh() {
         this.includeRefresh?.dispose?.();
         this.includeRefresh = this.host.schedule(() => {
             this.includeRefresh = null;
-            this.postDiagramModel(panel, document);
+            this.postDiagramModel();
         }, INCLUDE_REFRESH_DELAY_MS);
     }
 
     /** Cambió un archivo por el que se pasó: quizá ya no lleva al actual. */
-    scheduleTrailRefresh() {
-        const { panel } = this;
-
+    #scheduleTrailRefresh() {
         this.trailRefresh?.dispose?.();
         this.trailRefresh = this.host.schedule(() => {
             this.trailRefresh = null;
-            this.postDocument(panel);
+            this.postDocument();
         }, INCLUDE_REFRESH_DELAY_MS);
     }
 
     async exportSvg() {
-        const denied = this.capabilities.check(WorkspaceCapability.WRITE_FILES);
-        if (denied) { return this.presentFailure(denied); }
+        this.#flushRevision();
 
-        const panel = this.panel;
-        const document = this.document;
-        if (!panel || !document || document.document?.isClosed === true) {
-            return this.presentFailure(
-                ApplicationError
-                    .invalidRequest(
-                        "No hay ningún diagrama abierto."
-                    )
-            );
-        }
-
-        if (this.savingSvg || (this.exportTicket && this.exportTicket.expiresAt > Date.now())) {
-            return applicationSuccess({ requested: false });
-        }
-        this.flushRevision();
-        const ticket = {
-            panel, document, documentVersion: document.version ?? null, requestId: randomUUID(),
-            expiresAt: Date.now() + SVG_EXPORT_TIMEOUT_MS
-        };
-        this.exportTicket = ticket;
-        let posted;
-        try {
-            posted = await panel.postMessage({ type: "export-svg", requestId: ticket.requestId, documentVersion: ticket.documentVersion });
-        } catch (error) {
-            if (this.exportTicket === ticket) { this.exportTicket = null; }
-            return this.presentFailure(error, "Error al exportar");
-        }
-        if (posted === false && this.exportTicket === ticket) { this.exportTicket = null; }
-
-        return applicationSuccess({
-            requested: posted !== false
-        });
+        return this.svgExport.request(this.binding);
     }
 
-    async handlePanelMessage(
-        message,
-        panel
-    ) {
-        const document = this.document;
-        if (!document || panel == null || panel !== this.panel ||
-            (document.document?.isClosed === true && !NAVIGATION_REQUESTS.has(message?.type))) {
-            return applicationSuccess({ ignored: true, reason: "stale-panel" });
+    async handlePanelMessage(message, panel) {
+        const { binding } = this;
+
+        if (binding == null || panel !== binding.panel) { return ignoreRequest("stale-panel"); }
+
+        if (message.type === "document-ready") {
+            if (message.bindingId === binding.id) { binding.isConfirmed = true; }
+
+            return applicationSuccess({ ready: binding.isConfirmed });
         }
 
-        if (message?.type === "webview-ready") {
-            this.recordWebviewReady();
-            this.awaitingBinding = false;
+        if (message.type !== "webview-ready" && !binding.isConfirmed) { return ignoreRequest("stale-binding"); }
 
-            this.postInitialState(
-                panel,
-                this.document
-            );
-
-            return applicationSuccess({
-                ready: true
-            });
+        if (binding.isClosed && !NAVIGATION_REQUESTS.has(message.type)) {
+            return this.#handleAfterReopening(message, binding);
         }
 
-        if (message?.type === "document-ready") {
-            if (message.bindingId === this.bindingId) { this.awaitingBinding = false; }
-            return applicationSuccess({ ready: !this.awaitingBinding });
-        }
-        if (this.awaitingBinding) {
-            return applicationSuccess({ ignored: true, reason: "stale-binding" });
-        }
-
-        if (message?.type === "trail-open") {
-            return message.bindingId === this.bindingId
-                ? this.openTrailStep(document, panel, message.step)
-                : applicationSuccess({ ignored: true, reason: "stale-binding" });
-        }
-        if (message?.type === "diagram-edit") { return this.handleDiagramEdit(message, panel); }
-        if (message?.type === "svg" || message?.type === "svg-error") { return this.finishSvgExport(message, panel, document); }
-        if (message?.documentVersion !== (document.version ?? null)) {
-            return applicationSuccess({ ignored: true, reason: "stale-document" });
-        }
-        const documentUri = document.documentUri;
-        const rebindAfterSave = () => {
-            if (this.panel === panel && this.document === document && document.documentUri !== documentUri) {
-                // Guardar como crea otra identidad documental y otra secuencia de versiones.
-                this.openDiagram(this.panelContext, document);
-            }
-        };
-        if (message.type === "request-export-svg") { return this.exportSvg(); }
-        if (message.type === "include-add") { return this.addInclude(document, panel); }
-        if (message.type === "include-remove") { return this.removeInclude(document, message); }
-        if (message.type === "include-open") { return this.openInclude(document, panel, message); }
-        if (message.type === "select-test") {
-            this.tests.choose(message.testId);
-            return applicationSuccess({ selected: this.postTests(panel, document) });
-        }
-
-        if (message.type === "navigate") {
-            try {
-                const navigated =
-                    await this.host
-                        .revealLocation(
-                            document,
-                            message.location
-                        );
-
-                return applicationSuccess({
-                    navigated
-                });
-            } catch (error) {
-                return this.presentFailure(
-                    error
-                );
-            }
-        }
-
-        if (message.type === "execute-document") {
-            if (this.executeDocument == null) {
-                return this.presentFailure(
-                    ApplicationError
-                        .invalidRequest(
-                            "No hay un archivo CLRS enlazado al diagrama para ejecutar."
-                        )
-                );
-            }
-
-            try {
-                this.capabilities.require(WorkspaceCapability.RUN_PROGRAM);
-                const result = await this.executeDocument(
-                    document, () => this.panel === panel && this.document === document && document.document?.isClosed !== true &&
-                        (document.documentUri !== documentUri || (document.version ?? null) === message.documentVersion)
-                );
-                rebindAfterSave();
-                return result;
-            } catch (error) {
-                return this.presentFailure(
-                    error,
-                    "Error al ejecutar"
-                );
-            }
-        }
-
-        if (message.type === "stop-document") {
-            if (this.stopDocument == null) {
-                return this.presentFailure(
-                    ApplicationError
-                        .invalidRequest(
-                            "No hay una ejecución CLRS enlazada al diagrama para detener."
-                        )
-                );
-            }
-
-            try {
-                return await this.stopDocument(document);
-            } catch (error) {
-                return this.presentFailure(
-                    error,
-                    "Error al detener la ejecución"
-                );
-            }
-        }
-
-        if (message.type === "save-document") {
-            try {
-                this.capabilities.require(WorkspaceCapability.WRITE_FILES);
-                const saved =
-                    await this.host
-                        .saveDocument(
-                            document
-                        );
-
-                if (saved) {
-                    rebindAfterSave();
-                    this.presenter.info(
-                        "Archivo CLRS guardado."
-                    );
-                }
-
-                return applicationSuccess({
-                    saved
-                });
-            } catch (error) {
-                return this.presentFailure(
-                    error,
-                    "Error al guardar"
-                );
-            }
-        }
-
-        return applicationSuccess({ ignored: true });
-    }
-
-    /** Elige una biblioteca o un archivo y lo agrega al final de la cabecera. */
-    async addInclude(document, panel) {
-        if (this.includeInFlight) { return applicationSuccess({ ignored: true, reason: "in-flight" }); }
-
-        this.includeInFlight = true;
-        try {
-            this.capabilities.require(WorkspaceCapability.EDIT_DIAGRAM_SOURCE);
-            this.requireWholeDocument(document);
-
-            const picked = await this.pickInclude(document, panel);
-            if (picked == null) { return applicationSuccess({ added: false }); }
-            // El diálogo pudo quedar abierto mientras el panel cambiaba.
-            if (!this.showsDocument(document, panel)) {
-                return applicationSuccess({ ignored: true, reason: "stale-document" });
-            }
-
-            const sourceCode = document.getSource();
-            const { path, name } = picked.library == null
-                ? this.describeIncludedFile(document, sourceCode, picked.file)
-                : describeIncludedLibrary(sourceCode, picked.library);
-
-            this.capabilities.require(WorkspaceCapability.EDIT_DIAGRAM_SOURCE);
-            await this.applyIncludePlan(document, planIncludeAddition({
-                sourceCode, path, documentVersion: document.version
-            }));
-            this.presenter.info(`Se incluyó «${name}».`);
-
-            return applicationSuccess({ added: true, path });
-        } catch (error) {
-            return this.presentIncludeFailure(error);
-        } finally {
-            this.includeInFlight = false;
-        }
+        return this.#handleRequest(message, binding);
     }
 
     /**
-     * La biblioteca o el archivo elegido, o null si se canceló. Si el
-     * documento ya incluye todas las bibliotecas, pasa directo a los archivos.
+     * El archivo se cerró en el editor, pero su diagrama sigue a la vista: usarlo
+     * vuelve a abrirlo. Si entretanto cambió, se ve lo que tiene ahora.
      */
-    async pickInclude(document, panel) {
-        const included = new Set(scanIncludeHeader(document.getSource()).map(include => include.path));
-        const libraries = LIBRARY_MODULE_NAMES.filter(library => !included.has(library));
+    async #handleAfterReopening(message, binding) {
+        const { document } = binding;
 
-        if (libraries.length > 0) {
-            const choice = await this.host.pickIncludeKind(document, libraries);
-            if (choice == null || choice.library != null) { return choice; }
-            if (!this.showsDocument(document, panel)) { return null; }
-        }
-
-        // Las bibliotecas sirven sin guardar; los archivos necesitan una carpeta.
-        this.requireIncludeDocument(document);
-        const file = await this.host.pickIncludeFile(document);
-
-        return file == null ? null : { library: null, file };
-    }
-
-    describeIncludedFile(document, sourceCode, file) {
-        const name = fileNameOf(file);
-        const target = createIncludeSpecifier(this.sourceResolver, document.filePath, file);
-        if (target.problem) { throw DiagramEditingError.includeNotAllowed(target.problem, name); }
-
-        const { includes } = this.projection.read(document, sourceCode).includes;
-        if (includes.some(include => this.resolveInclude(document, include.path) === target.sourceId)) {
-            throw DiagramEditingError.includeNotAllowed("duplicate", name);
-        }
-
-        return { path: target.specifier, name };
-    }
-
-    async removeInclude(document, { index, path }) {
         try {
-            this.capabilities.require(WorkspaceCapability.EDIT_DIAGRAM_SOURCE);
-            this.requireWholeDocument(document);
-            await this.applyIncludePlan(document, planIncludeRemoval({
-                sourceCode: document.getSource(), index, path, documentVersion: document.version
-            }));
+            const change = await this.host.reopenDocument(document);
 
-            return applicationSuccess({ removed: true, path });
+            // Los avisos de VS Code pudieron adelantarse y enlazarlo ya.
+            if (change?.isReopened && this.binding === binding) { this.showDocument(document); }
         } catch (error) {
-            return this.presentIncludeFailure(error);
+            this.developerLogger.error?.("No se pudo volver a abrir el documento del diagrama.", error);
+
+            return this.#rejectMissing(message, binding,
+                `No se pudo abrir «${document.fileName}». Puede que se haya movido, eliminado o cambiado de nombre.`);
+        }
+
+        if (this.binding === binding) { return this.#handleRequest(message, binding); }
+
+        // La figura es de lo que se veía antes, pero sirve para mostrar el archivo.
+        return message.type === "navigate" && this.document === document
+            ? this.#reveal(document, message.location)
+            : ignoreRequest("stale-document");
+    }
+
+    /** El archivo ya no está: quien esperaba algo recibe el motivo. */
+    #rejectMissing({ type, requestId }, binding, reason) {
+        if (type === "webview-ready") {
+            // Una vista recién cargada todavía no enseña nada.
+            binding.isConfirmed = true;
+            this.postDocument();
+            binding.post({ type: "source-unavailable", documentVersion: binding.version, error: reason });
+
+            return ignoreRequest("missing-document");
+        }
+
+        const error = ApplicationError.invalidRequest(reason);
+
+        return type === "diagram-edit" ? this.edits.reject(binding, requestId, error) : this.presentFailure(error);
+    }
+
+    async #handleRequest(message, binding) {
+        switch (message.type) {
+            case "webview-ready":
+                this.#recordWebviewReady();
+                binding.isConfirmed = true;
+                this.postInitialState(binding);
+
+                return applicationSuccess({ ready: true });
+            case "trail-open":
+                return message.bindingId === binding.id
+                    ? await this.includes.returnTo(binding, message.step) ?? this.#rejectTrailStep()
+                    : ignoreRequest("stale-binding");
+            case "diagram-edit":
+                return this.edits.handle(binding, message);
+            case "svg":
+            case "svg-error":
+                return this.svgExport.finish(binding, message);
+        }
+
+        if (message.documentVersion !== binding.version) { return ignoreRequest("stale-document"); }
+
+        switch (message.type) {
+            case "request-export-svg": return this.exportSvg();
+            case "include-add": return this.includes.add(binding);
+            case "include-remove": return this.includes.remove(binding, message);
+            case "include-open": return this.includes.open(binding, message);
+            case "select-test": return applicationSuccess({ selected: this.execution.chooseTest(message.testId) });
+            case "navigate": return this.#reveal(binding.document, message.location);
+            case "execute-document": return this.#execute(binding);
+            case "stop-document": return this.#stop(binding);
+            case "save-document": return this.#save(binding);
+            default: return applicationSuccess({ ignored: true });
         }
     }
 
-    /** Abre el archivo incluido y pasa a mostrar su diagrama en este panel. */
-    async openInclude(document, panel, { index, path }) {
-        try {
-            if (isLibraryPath(path)) { throw DiagramEditingError.includeNotAllowed("library", path); }
-            this.requireIncludeDocument(document);
+    async #reveal(document, location) {
+        return this.#attempt(async () =>
+            applicationSuccess({ navigated: await this.host.revealLocation(document, location) }));
+    }
 
-            // La vista solo elige entre lo que está escrito en la cabecera.
-            const include = scanIncludeHeader(document.getSource())[index];
-            if (include?.path !== path) { throw DiagramEditingError.staleDocument(); }
+    async #execute(binding) {
+        const { document, version } = binding;
+        const { documentUri } = document;
 
-            const sourceId = this.resolveInclude(document, path);
-            if (sourceId == null) { throw DiagramEditingError.includeNotAllowed("missing", path); }
-
-            const next = await this.host.openIncludedDocument(document, sourceId);
-            if (this.panel !== panel || this.document !== document) {
-                return applicationSuccess({ ignored: true, reason: "stale-document" });
+        return this.#attempt(async () => {
+            if (this.executeDocument == null) {
+                throw ApplicationError.invalidRequest("No hay un archivo CLRS enlazado al diagrama para ejecutar.");
             }
-            if (!sameDiagramDocument(document, next)) {
-                this.trail.push(next);
-                this.showDocument(next);
+
+            this.capabilities.require(WorkspaceCapability.RUN_PROGRAM);
+
+            // Al guardarlo por primera vez cambia de archivo, y con él de versión.
+            const result = await this.executeDocument(document, () => binding.isCurrent &&
+                (document.documentUri !== documentUri || binding.version === version));
+
+            this.#followSavedDocument(binding, documentUri);
+
+            return result;
+        }, "Error al ejecutar");
+    }
+
+    async #stop({ document }) {
+        return this.#attempt(async () => {
+            if (this.stopDocument == null) {
+                throw ApplicationError.invalidRequest("No hay una ejecución CLRS enlazada al diagrama para detener.");
             }
 
-            return applicationSuccess({ opened: true, document: next });
-        } catch (error) {
-            return this.presentIncludeFailure(error);
-        }
+            return this.stopDocument(document);
+        }, "Error al detener la ejecución");
     }
 
-    /** Vuelve a un archivo anterior de la ruta de migas. */
-    async openTrailStep(document, panel, step) {
-        const entry = this.trail.findPrevious(step);
+    async #save(binding) {
+        const { documentUri } = binding.document;
 
-        if (entry == null) {
-            // La ruta se recortó y la vista todavía mostraba el paso.
-            this.postDocument(panel);
-            return applicationSuccess({ ignored: true, reason: "stale-trail" });
-        }
-
-        try {
-            const next = await this.host.openIncludedDocument(document, entry.sourceId);
-            if (this.panel !== panel || this.document !== document) {
-                return applicationSuccess({ ignored: true, reason: "stale-document" });
-            }
-
-            this.trail.returnTo(step, next);
-            this.showDocument(next);
-
-            return applicationSuccess({ opened: true, document: next });
-        } catch (error) {
-            return this.presentIncludeFailure(error);
-        }
-    }
-
-    showsDocument(document, panel) {
-        return this.panel === panel && this.document === document && document.document?.isClosed !== true;
-    }
-
-    requireWholeDocument(document) {
-        if (document.isWholeDocument?.() === false) { throw DiagramEditingError.includeNotAllowed("fragment"); }
-    }
-
-    /** La ruta de un archivo se escribe desde la carpeta del documento. */
-    requireIncludeDocument(document) {
-        this.requireWholeDocument(document);
-        if (this.sourceResolver == null || document.document?.isUntitled === true || !document.filePath) {
-            throw DiagramEditingError.includeNotAllowed("unsaved");
-        }
-    }
-
-    resolveInclude(document, path) {
-        return resolveIncludedSource(this.sourceResolver, document.filePath, path);
-    }
-
-    async applyIncludePlan(document, plan) {
-        if (await this.host.applySourceEdits(document, plan) !== true) { throw DiagramEditingError.staleDocument(); }
-    }
-
-    presentIncludeFailure(error) {
-        return this.presentFailure(
-            isDocumentAnalysisCancelled(error) ? DiagramEditingError.staleDocument() : error,
-            "Inclusiones"
-        );
-    }
-
-    async finishSvgExport(message, panel, document) {
-        const ticket = this.exportTicket;
-        if (!ticket || ticket.panel !== panel || ticket.document !== document || message.requestId !== ticket.requestId ||
-            message.documentVersion !== ticket.documentVersion) { return applicationSuccess({ ignored: true }); }
-        this.exportTicket = null;
-        const isCurrent = () => this.panel === panel && this.document === document && document.document?.isClosed !== true &&
-            (document.version ?? null) === ticket.documentVersion;
-        if (ticket.expiresAt <= Date.now() || !isCurrent()) { return applicationSuccess({ ignored: true }); }
-        if (message.type === "svg-error") {
-            return this.presentFailure(ApplicationError.invalidRequest(message.reason === "too-large"
-                ? "El diagrama es demasiado grande para un solo archivo. Elige una función en «Flujo visible» y expórtala por separado."
-                : "No hay un diagrama renderizado para la revisión actual."), "Error al exportar");
-        }
-        try {
+        return this.#attempt(async () => {
             this.capabilities.require(WorkspaceCapability.WRITE_FILES);
-            assertStandaloneDiagramSvg(message.svg);
-            this.savingSvg = true;
-            const saved =
-                await this.host
-                    .saveSvg(message.svg, { isCurrent });
+
+            const saved = await this.host.saveDocument(binding.document);
 
             if (saved) {
-                this.presenter.info(
-                    "Diagrama exportado correctamente."
-                );
+                this.#followSavedDocument(binding, documentUri);
+                this.presenter.info("Archivo CLRS guardado.");
             }
 
-            return applicationSuccess({
-                saved
-            });
-        } catch (error) {
-            return this.presentFailure(
-                error,
-                "Error al exportar"
-            );
-        } finally {
-            this.savingSvg = false;
+            return applicationSuccess({ saved });
+        }, "Error al guardar");
+    }
+
+    /** «Guardar como» crea otro documento, con su propia cuenta de versiones. */
+    #followSavedDocument(binding, previousUri) {
+        if (binding.isShown && binding.document.documentUri !== previousUri) {
+            this.trail.start(binding.document);
+            this.showDocument(binding.document);
         }
     }
 
-    recordWebviewReady() {
-        if (
-            this.performanceMonitor == null ||
-            this.webviewOpenedAt == null
-        ) {
-            return false;
-        }
+    /** La ruta se recortó y la vista todavía mostraba el paso. */
+    #rejectTrailStep() {
+        this.postDocument();
 
-        const duration = Math.max(
-            0,
-            this.performanceMonitor.now() -
-                this.webviewOpenedAt
-        );
-
-        this.webviewOpenedAt = null;
-        return this.performanceMonitor.record(
-            "webview.diagram.ready",
-            duration
-        );
+        return ignoreRequest("stale-trail");
     }
 
-    async handleDiagramEdit(message, panel) {
-        const responsePanel = panel;
-        const requestId =
-            validRequestId(message.requestId)
-                ? message.requestId
-                : null;
+    /** Presenta el documento enlazado, su diagrama y lo que se sabe de su ejecución. */
+    postInitialState(binding = this.binding) {
+        if (!binding?.isShown) { return false; }
 
-        const lease = {};
-        try {
-            if (
-                !this.document ||
-                !responsePanel ||
-                responsePanel !== this.panel ||
-                requestId == null
-            ) {
-                throw DiagramEditingError
-                    .invalidIntent(
-                        "La solicitud no pertenece al diagrama activo."
-                    );
-            }
+        this.postDocument();
 
-            if (
-                typeof this.host
-                    .applySourceEdits !==
-                "function"
-            ) {
-                throw DiagramEditingError
-                    .applyFailed();
-            }
+        const posted = this.postDiagramModel(binding);
 
-            this.capabilities.require(WorkspaceCapability.EDIT_DIAGRAM_SOURCE);
-            if (this.editInFlight != null) { throw DiagramEditingError.invalidIntent("Ya hay una edición del diagrama en curso."); }
-            this.editInFlight = lease;
-            const document = this.document;
-            if (document.version !== message.expectedDocumentVersion) { throw DiagramEditingError.staleDocument(); }
-            const source = document.getSource();
-            if (source.length > MAX_DIAGRAM_SOURCE_UNITS) { throw DiagramEditingError.invalidIntent("La fuente supera el límite del diagramador."); }
-            const capture = this.projection.read(document, source);
-            const plan = this.editingService.planFromProjection(capture, {
-                expectedDocumentVersion: message.expectedDocumentVersion, intent: message.intent
-            });
-            if (this.panel !== responsePanel || this.document !== document || document.document !== capture.rawDocument ||
-                document.version !== capture.documentVersion) { throw DiagramEditingError.staleDocument(); }
-            const applied =
-                await this.host
-                    .applySourceEdits(
-                        document,
-                        plan
-                    );
+        this.execution.post();
 
-            if (!applied) {
-                throw DiagramEditingError
-                    .staleDocument();
-            }
-
-            await responsePanel.postMessage({
-                type: "diagram-edit-result",
-                requestId,
-                ok: true,
-                operation: plan.operation
-            });
-            this.presenter.info(
-                diagramEditSuccessMessage(
-                    plan.operation
-                )
-            );
-
-            return applicationSuccess({
-                applied: true,
-                operation: plan.operation
-            });
-        } catch (error) {
-            const reported = isDocumentAnalysisCancelled(error) ? DiagramEditingError.staleDocument() : error;
-            if (this.panel === responsePanel && requestId != null) { await responsePanel.postMessage({
-                type: "diagram-edit-result",
-                requestId,
-                ok: false,
-                code: reported?.code ?? null,
-                error: getPublicMessage(reported)
-            }); }
-
-            return this.presentFailure(
-                reported,
-                "Edición del diagrama"
-            );
-        } finally {
-            if (this.editInFlight === lease) { this.editInFlight = null; }
-        }
+        return posted;
     }
 
-    postDiagramModel(panel, document) {
-        if (this.panel !== panel || this.document !== document) { return false; }
-        const version = document.version ?? null;
-        if (this.exportTicket && this.exportTicket.documentVersion !== version) { this.exportTicket = null; }
-        const source = document.getSource();
-        if (source.length > MAX_DIAGRAM_SOURCE_UNITS) {
-            return panel.postMessage({ type: "source-unavailable", documentVersion: version,
-                error: "El archivo es demasiado grande para dibujarlo. " + SPLIT_ADVICE });
-        }
-        const active = () => this.panel === panel && this.document === document &&
-            document.document?.isClosed !== true && (document.version ?? null) === version;
-        try {
-            const capture = this.projection.read(document, source);
-            if (!active() || document.document !== capture.rawDocument) { return false; }
-            this.tests.update(capture);
-            const posted = panel.postMessage({ type: "diagram-model", projection: capture.presentation,
-                sourceOrigin: capture.sourceOrigin, documentVersion: version, wholeDocument: capture.wholeDocument,
-                selection: document.getSelection() ?? null });
-            if (posted === false) {
-                return panel.postMessage({ type: "source-unavailable", documentVersion: version,
-                    error: "El programa tiene demasiadas figuras para dibujarlo entero. " + SPLIT_ADVICE });
-            }
-            panel.postMessage({ type: "diagram-includes", documentVersion: version, ...capture.includes });
-            return posted;
-        } catch (error) {
-            if (!active() || isDocumentAnalysisCancelled(error)) { return false; }
-            this.developerLogger?.error?.("No se pudo construir el modelo del diagrama.", error);
-            return panel.postMessage({ type: "source-unavailable", documentVersion: version,
-                error: "No se pudo construir el diagrama de la revisión actual." });
-        }
-    }
-
-    postInitialState(
-        panel,
-        document
-    ) {
-        if (
-            panel !== this.panel ||
-            document !== this.document
-        ) {
-            return false;
-        }
-
-        this.postDocument(panel);
-
-        const source = this.postDiagramModel(
-            panel,
-            document
-        );
-
-        this.postExecutionTrace(
-            panel,
-            document
-        );
-        this.postTestCoverage(
-            panel,
-            document
-        );
-
-        return source;
-    }
-
-    /** Presenta el documento enlazado y la ruta por la que se llegó a él. */
-    postDocument(panel) {
-        if (panel == null || panel !== this.panel || !this.document) { return false; }
-
-        return panel.postMessage({
+    /** El archivo que se ve y la ruta por la que se llegó a él. */
+    postDocument() {
+        return this.binding?.post({
             type: "diagram-document",
-            bindingId: this.bindingId,
+            bindingId: this.binding.id,
             fileName: this.document.fileName ?? "",
             trail: this.trail.describe()
-        });
+        }) ?? false;
     }
 
-    postSelection(panel, document) {
-        if (panel !== this.panel || document !== this.document) { return false; }
-        return panel.postMessage({
-            type: "selection",
-            documentVersion: document.version ?? null,
-            location:
-                document.getSelection()
-        });
-    }
+    postDiagramModel(binding = this.binding) {
+        if (!binding?.isCurrent) { return false; }
 
-    postExecutionTrace(panel, document) {
-        if (panel !== this.panel || document !== this.document) { return false; }
-        if (this.tests.isActive) { return this.postTests(panel, document, { isInitial: true }); }
-        const trace =
-            this.executionTraceService
-                .getSnapshot();
+        const { document, version } = binding;
+        const reject = error => binding.post({ type: "source-unavailable", documentVersion: version, error });
+        const source = document.getSource();
 
-        if (!trace) {
-            return false;
+        if (source.length > MAX_DIAGRAM_SOURCE_UNITS) {
+            return reject("El archivo es demasiado grande para dibujarlo. " + SPLIT_ADVICE);
         }
 
-        return panel.postMessage({
-            type: "execution-trace",
-            documentVersion: document.version ?? null,
-            trace:
-                documentMatchesTrace(
-                    document,
-                    trace
-                )
-                    ? localizeTraceSteps(trace)
-                    : null
-        });
-    }
+        try {
+            const capture = this.projection.read(document, source);
 
-    /** Las pruebas del archivo y los pasos de la elegida: sustituyen a la traza de un programa. */
-    postTests(panel, document, options) {
-        if (panel == null || panel !== this.panel || document !== this.document) { return false; }
+            if (!binding.isCurrent || binding.version !== version || document.document !== capture.rawDocument) { return false; }
+            this.execution.tests.update(capture);
 
-        const { trace, ...tests } = this.tests.describe(this.executionTraceService.getSnapshot(), options);
+            const posted = binding.post({
+                type: "diagram-model", projection: capture.presentation, sourceOrigin: capture.sourceOrigin,
+                documentVersion: version, wholeDocument: capture.wholeDocument, selection: document.getSelection() ?? null
+            });
 
-        return panel.postMessage({
-            type: "diagram-tests",
-            documentVersion: document.version ?? null,
-            ...tests,
-            ...(trace === undefined ? {} : { trace: localizeTraceSteps(trace) })
-        });
-    }
+            if (posted === false) { return reject("El programa tiene demasiadas figuras para dibujarlo entero. " + SPLIT_ADVICE); }
+            binding.post({ type: "diagram-includes", documentVersion: version, ...capture.includes });
 
-    scheduleTests() {
-        if (this.testsFlushTimer == null && this.tests.isActive) {
-            this.testsFlushTimer = setTimeout(() => {
-                this.testsFlushTimer = null;
-                this.postTests(this.panel, this.document);
-            }, EXECUTION_FLUSH_MS);
+            return posted;
+        } catch (error) {
+            if (!binding.isCurrent || binding.version !== version || isDocumentAnalysisCancelled(error)) { return false; }
+            this.developerLogger.error?.("No se pudo construir el modelo del diagrama.", error);
+
+            return reject("No se pudo construir el diagrama de la revisión actual.");
         }
     }
 
-    postTestCoverage(panel, document) {
-        if (this.testCoverageStore == null || panel !== this.panel || document !== this.document) {
-            return false;
-        }
-
-        const sourcePath =
-            document?.filePath ??
-            document?.document?.uri?.fsPath ??
-            document?.fileName ?? null;
-        const snapshot = sourcePath == null
-            ? null
-            : this.testCoverageStore
-                .getSnapshot(sourcePath);
-        const matches = snapshot != null &&
-            documentMatchesTestCoverage(
-                document,
-                snapshot
-            );
-
-        return panel.postMessage({
-            type: "test-coverage",
-            documentVersion: document.version ?? null,
-            coverage: matches
-                ? createDiagramCoveragePayload(
-                    snapshot
-                )
-                : null
-        });
+    #postSelection(binding) {
+        return binding.post({ type: "selection", documentVersion: binding.version, location: binding.document.getSelection() });
     }
 
-    forwardTestCoverage() {
-        if (!this.panel || !this.document) {
-            return false;
-        }
+    #recordWebviewReady() {
+        if (this.webviewOpenedAt == null) { return; }
 
-        return this.postTestCoverage(
-            this.panel,
-            this.document
-        );
-    }
-
-    forwardExecutionEvent(event) {
-        const panel = this.panel;
-        const document = this.document;
-
-        if (
-            !panel ||
-            !document ||
-            !documentMatchesTrace(
-                document,
-                event.trace ?? event
-            )
-        ) {
-            return;
-        }
-
-        // De sus pruebas llegan resultados completos, y no pasos sueltos.
-        if (this.tests.isActive) {
-            this.scheduleTests();
-            return;
-        }
-
-        if (event.type === "step") {
-            this.pendingExecutionSteps.push(
-                event
-            );
-            this.scheduleExecutionFlush();
-            return;
-        }
-
-        this.flushExecutionSteps();
-
-        this.postExecutionEvent(
-            panel,
-            event
-        );
-    }
-
-    scheduleExecutionFlush() {
-        if (this.executionFlushTimer != null) {
-            return;
-        }
-
-        this.executionFlushTimer =
-            setTimeout(() => {
-                this.executionFlushTimer = null;
-                this.flushExecutionSteps();
-            }, EXECUTION_FLUSH_MS);
-    }
-
-    flushExecutionSteps() {
-        if (this.executionFlushTimer != null) {
-            clearTimeout(
-                this.executionFlushTimer
-            );
-            this.executionFlushTimer = null;
-        }
-
-        if (
-            this.pendingExecutionSteps.length ===
-                0
-        ) {
-            return;
-        }
-
-        const events =
-            this.pendingExecutionSteps;
-
-        this.pendingExecutionSteps = [];
-
-        const first = events[0];
-        const panel = this.panel;
-
-        if (!panel || !this.document || !documentMatchesTrace(this.document, first)) {
-            return;
-        }
-
-        this.postExecutionEvent(
-            panel,
-            {
-                type: "steps",
-                traceId: first.traceId,
-                sourcePath:
-                    first.sourcePath,
-                documentVersion:
-                    first.documentVersion,
-                steps: events.map(
-                    event => event.step
-                )
-            }
-        );
-    }
-
-    postExecutionEvent(panel, event) {
-        Promise.resolve(
-            panel.postMessage({
-                type: "execution-event",
-                documentVersion: this.document?.version ?? null,
-                event: localizeExecutionEvent(event)
-            })
-        ).catch(error => {
-            this.developerLogger.error?.(
-                "Error forwarding CLRS execution trace:",
-                error
-            );
-        });
+        this.performanceMonitor.record("webview.diagram.ready", Math.max(0, this.performanceMonitor.now() - this.webviewOpenedAt));
+        this.webviewOpenedAt = null;
     }
 
     dispose() {
-        this.traceResource?.dispose?.();
-        this.traceResource = null;
-        this.coverageResource?.dispose?.();
-        this.coverageResource = null;
-        this.testResultsResource?.dispose?.();
-        this.testResultsResource = null;
+        this.execution.dispose();
         this.analysisResource?.dispose?.();
         this.analysisResource = null;
         this.disposePanel();
     }
 
     disposePanel() {
-        const panel = this.panel;
+        const { panel } = this;
 
-        this.panel = null;
-        this.document = null;
-        this.panelContext = null;
-        this.webviewOpenedAt = null;
-        this.trail.clear();
-        this.disposePanelResources();
+        this.#release();
         panel?.dispose?.();
     }
 
-    disposePanelResources() {
-        this.disposeDocumentResources();
+    /** Suelta todo lo del panel, que se cierra o ya se cerró. */
+    #release() {
+        this.#cancelRefreshes();
+        this.binding?.dispose();
+        this.binding = null;
+        this.execution.bind(null);
+        this.trail.clear();
+        this.webviewOpenedAt = null;
 
-        for (
-            const resource
-            of this.panelResources
-        ) {
-            resource?.dispose?.();
-        }
-
-        this.panelResources = [];
+        for (const resource of this.panelResources.splice(0)) { resource?.dispose?.(); }
     }
 
-    disposeDocumentResources() {
-        this.includeRefresh?.dispose?.();
-        this.includeRefresh = null;
-        this.trailRefresh?.dispose?.();
-        this.trailRefresh = null;
-        this.revisionRefresh?.dispose();
-        this.revisionRefresh = null;
-        this.exportTicket = null;
-        this.editInFlight = null;
-        if (this.executionFlushTimer != null) {
-            clearTimeout(
-                this.executionFlushTimer
-            );
-            this.executionFlushTimer = null;
+    #cancelRefreshes() {
+        for (const name of ["includeRefresh", "trailRefresh", "revisionRefresh"]) {
+            this[name]?.dispose?.();
+            this[name] = null;
         }
-        clearTimeout(this.testsFlushTimer);
-        this.testsFlushTimer = null;
-
-        this.pendingExecutionSteps = [];
-
-        for (
-            const resource
-            of this.documentResources
-        ) {
-            resource?.dispose?.();
-        }
-
-        this.documentResources = [];
     }
 
-    presentFailure(
-        error,
-        fallbackTitle = null
-    ) {
-        const result =
-            applicationFailure(error);
+    async #attempt(action, title = null) {
+        try {
+            return await action();
+        } catch (error) {
+            return this.presentFailure(error, title);
+        }
+    }
 
-        this.presenter.present(result, {
-            fallbackTitle
-        });
+    presentFailure(error, fallbackTitle = null) {
+        const result = applicationFailure(error);
+
+        this.presenter.present(result, { fallbackTitle });
 
         return result;
     }
 }
 
-function diagramEditSuccessMessage(operation) {
-    switch (operation) {
-        case "insert-node":
-            return "Figura insertada en el código fuente.";
-        case "create-function":
-            return "Función creada en el código fuente.";
-        case "delete-node":
-            return "Figura eliminada del código fuente.";
-        default:
-            return "Figura actualizada en el código fuente.";
-    }
+function requireStore(store, name) {
+    return store == null ? null : requirePort(store, name, ["getSnapshot", "subscribe"]);
 }
 
-function validRequestId(value) {
-    return (
-        typeof value === "string" &&
-        value.length > 0 &&
-        value.length <= 128 &&
-        /^[A-Za-z0-9_-]+$/u.test(value)
-    );
-}
-
-function fileNameOf(filePath) {
-    return filePath.slice(Math.max(filePath.lastIndexOf("/"), filePath.lastIndexOf("\\")) + 1);
-}
-
-/** El documento pudo cambiar mientras se elegía la biblioteca. */
-function describeIncludedLibrary(sourceCode, library) {
-    if (scanIncludeHeader(sourceCode).some(include => include.path === library)) {
-        throw DiagramEditingError.includeNotAllowed("duplicate", library);
-    }
-
-    return { path: library, name: library };
-}
-
-function sameDiagramDocument(left, right) {
-    if (!left || !right) {
-        return false;
-    }
-
-    if (
-        typeof left.matchesSession ===
-            "function"
-    ) {
-        return left.matchesSession(right);
-    }
-
-    return (
-        typeof left.documentUri === "string" &&
-        left.documentUri === right.documentUri
-    );
-}
-
-const UNNAMED_SOURCE = "un archivo incluido";
-
-/**
- * El diagrama dibuja solo el documento: un paso de un archivo incluido se
- * cuenta y dice de qué archivo es, pero llega sin ubicación porque no tiene
- * nodo en este diagrama.
- */
-function localizeStep(step) {
-    return step?.location?.sourceIndex == null
-        ? step
-        : { ...step, location: null, sourceName: step.sourceName ?? UNNAMED_SOURCE };
-}
-
-export function localizeTraceSteps(trace) {
-    return Array.isArray(trace?.steps)
-        ? { ...trace, steps: trace.steps.map(localizeStep) }
-        : trace;
-}
-
-export function localizeExecutionEvent(event) {
-    switch (event?.type) {
-        case "start":
-            return { ...event, trace: localizeTraceSteps(event.trace) };
-        case "steps":
-            return { ...event, steps: event.steps.map(localizeStep) };
-        case "step":
-            return { ...event, step: localizeStep(event.step) };
-        default:
-            return event;
-    }
-}
-
-function documentMatchesTrace(
-    document,
-    trace
-) {
-    if (
-        typeof document
-            ?.matchesExecutionTrace ===
-        "function"
-    ) {
-        return document
-            .matchesExecutionTrace(trace);
-    }
-
-    return true;
-}
-
-function documentMatchesTestCoverage(
-    document,
-    snapshot
-) {
-    if (
-        typeof document
-            ?.matchesTestCoverage ===
-        "function"
-    ) {
-        return document
-            .matchesTestCoverage(snapshot);
-    }
-
-    return true;
-}
-
-function createDiagramCoveragePayload({ revision, coverage }) {
-    return Object.freeze({ revision, ...coverage });
+/** El mismo archivo y la misma parte de él. */
+function isSameDocument(left, right) {
+    return left != null && (left.matchesSession?.(right) ?? left.documentUri === right.documentUri);
 }

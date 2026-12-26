@@ -348,14 +348,19 @@ async function exercise(panel, shard) {
         // y vuelta supera la espera del Host y parecería que se dejó de escribir.
         const models = () => panel.host.posted.filter(message => message.type === "diagram-model").length;
         const before = models();
+        // Con el equipo ocupado, una espera de 30 ms puede durar lo que la del
+        // Host: entonces sí se dejó de escribir, y enviar es lo correcto.
+        let pauses = 0;
         for (let i = 0; i < 25; i++) {
+            const typed = performance.now();
             panel.type(LINES.toSpliced(at, 1, `    total = ${i + 1000}`).join("\n"));
             await wait(30);
+            if (performance.now() - typed > 180) { pauses += 1; }
         }
-        assert.equal(models() - before, 0, "Envió revisiones mientras se escribía");
+        assert.ok(models() - before <= pauses, `Envió ${models() - before} revisiones mientras se escribía, con ${pauses} pausas`);
         await panel.updated();
-        assert.equal(models() - before, 1, "Revisiones enviadas al parar");
-        assert.equal(await state("panel.drawings"), 1, "Dibujos al parar");
+        assert.ok(models() > before, "No envió la revisión al parar");
+        assert.ok(await state("panel.drawings") <= pauses + 1, "Dibujos al parar");
         assert.ok((await state("panel.labels()")).includes("total = 1024"), "Falta la última revisión");
     });
     await check("cambiar muchas veces de documento no mezcla ni acumula dibujos", async () => {

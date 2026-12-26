@@ -1,125 +1,154 @@
-import { parseSource } from "../../language/LanguageFrontend.js";
 import { DiagramEditingError } from "../../errors/DiagramEditingError.js";
-import { DIAGRAM_NODE_EDIT_OPERATIONS, DIAGRAM_STRUCTURAL_FIGURES } from "./DiagramEditSchema.js";
-import { freezeDiagramModel } from "../model/DiagramModelPacket.js";
-import { findDiagramEntityByIdentity } from "../model/DiagramEditableIdentity.js";
-import { validateIntent, validateVersion } from "./DiagramEditIntent.js";
-import { collectEditableStructure, resolveEntity, resolveFunctionCreation, resolveInsertionPoint } from "./EditableDiagramStructure.js";
-import { createSourceEdit } from "./DiagramTextEdits.js";
-import { applyEdit, indexLines } from "./DiagramTextLayout.js";
-import { sameFunctionEnvelope, hasCreatedFunctionEnvelope, hasUpdatedFunctionEnvelope, hasDeletedFunctionEnvelope } from "./DiagramFunctionEnvelope.js";
+import { parseSource } from "../../language/LanguageFrontend.js";
+import { freezeDeep } from "../model/DiagramImmutability.js";
+import { DiagramModelProjector } from "../model/DiagramModelProjector.js";
+import { validateIntent, validateValues, validateVersion } from "./DiagramEditIntent.js";
+import { DIAGRAM_NODE_EDIT_OPERATIONS } from "./DiagramEditSchema.js";
+import { requireDeletion, requireNewName, requireWholeDocument, resolveInsertion, resolveStatement } from "./DiagramEditTargets.js";
+import { createFieldsEdit } from "./DiagramFieldEdits.js";
+import { addsFunction, keepsFunctions, updatesFunction } from "./DiagramFunctionEnvelope.js";
+import { createDeletion, createFunction, createInsertion } from "./DiagramStructureEdits.js";
+import { applyEdit, SourceLayout } from "./SourceLayout.js";
 
-const { CREATE_FUNCTION, INSERT, DELETE, UPDATE } = DIAGRAM_NODE_EDIT_OPERATIONS;
+const { CREATE_FUNCTION, INSERT, DELETE } = DIAGRAM_NODE_EDIT_OPERATIONS;
 
 /** Planifica offsets; el adaptador sigue siendo el único que modifica el documento. */
 export class DiagramSourceEditService {
-    #editableStructures = new WeakMap();
 
-    constructor({ parse = parseSource } = {}) { this.parse = parse; }
+    constructor({ parse = parseSource } = {}) {
+        this.parse = parse;
+    }
 
-    /** Conveniencia para consumidores independientes del editor. */
+    /** Conveniencia para quien no tiene una captura del Host: dibuja el programa para encontrar sus figuras. */
     plan(request = {}) {
-        const intent = requireRequest(request);
-        const ast = this.#parse(request.sourceCode, intent.source?.location);
-        return this.#plan(request, intent, ast, null);
+        const intent = requireRequest(request, request.intent);
+        const { sourceCode, sourceOrigin = null, wholeDocument = false } = request;
+        const ast = this.#parse(sourceCode, wholeDocument, intent.source?.location);
+        const model = new DiagramModelProjector().build(ast, { sourceCode, sourceOrigin, empty: sourceCode.trim() === "" });
+
+        return this.#plan({ ...request, ast, model }, intent);
     }
 
     /** Sólo el Host proporciona la captura; el Webview nunca proporciona un AST. */
     planFromProjection(capture, { intent: input, expectedDocumentVersion }) {
-        const request = {
-            sourceCode: capture.sourceCode,
-            sourceOrigin: capture.sourceOrigin,
-            wholeDocument: capture.wholeDocument,
-            documentVersion: capture.documentVersion,
-            expectedDocumentVersion,
-            intent: input
-        };
-        const intent = requireRequest(request);
+        const intent = requireRequest({ ...capture, expectedDocumentVersion }, input);
+
         if (capture.ast == null || capture.model == null) {
             throw DiagramEditingError.invalidResult(capture.syntaxErrors, intent.source?.location ?? null);
         }
-        validateModelTarget(capture.model, intent);
-        validateIncludedNames(capture, intent);
-        return this.#plan(request, intent, capture.ast, capture);
+
+        return this.#plan(capture, intent);
     }
 
-    #plan(request, intent, ast, capture) {
-        const { sourceCode, expectedDocumentVersion } = request;
+    #plan(request, intent) {
+        const { sourceCode, ast, wholeDocument } = request;
         const sourceOrigin = normalizeOrigin(request.sourceOrigin);
-        const { operation } = intent;
-        let target;
-        if (operation === CREATE_FUNCTION) {
-            target = resolveFunctionCreation(ast, sourceOrigin, request, intent);
-        } else {
-            let structure = capture == null ? null : this.#editableStructures.get(capture);
-            if (structure == null) {
-                structure = collectEditableStructure(ast, sourceOrigin);
-                if (capture != null) { this.#editableStructures.set(capture, structure); }
-            }
-            target = operation === INSERT ? resolveInsertionPoint(structure, sourceOrigin, intent) : resolveEntity(structure, intent);
-        }
-        const edit = createSourceEdit(sourceCode, indexLines(sourceCode), target, intent);
-        const nextAst = this.#parse(applyEdit(sourceCode, edit), target.location ?? null);
+        const layout = new SourceLayout(sourceCode);
+        const { edit, isExpected = after => keepsFunctions(ast, after), location = null } =
+            createEdit(layout, { ...request, isAligned: request.isAligned ?? sourceOrigin.startColumn === 1 }, intent);
 
-        const declaration = target.figure === DIAGRAM_STRUCTURAL_FIGURES.FUNCTION_DECLARATION;
-        const valid = operation === CREATE_FUNCTION ? hasCreatedFunctionEnvelope(ast, nextAst, intent.values.identifier)
-            : operation === DELETE && declaration ? hasDeletedFunctionEnvelope(ast, nextAst, target)
-            : operation === UPDATE && declaration ? hasUpdatedFunctionEnvelope(ast, nextAst, target, intent.values)
-            : sameFunctionEnvelope(ast, nextAst);
-        if (!valid) {
-            throw DiagramEditingError.invalidResult([{
-                code: "CLRS_DIAGRAM_EDIT_SCOPE_CHANGED",
-                publicMessage: "La edición cambiaría la declaración o el ámbito de una función."
-            }], target.location ?? null);
+        if (edit != null) {
+            const edited = applyEdit(sourceCode, edit);
+            const after = this.#parse(edited, wholeDocument, location);
+
+            if (!isExpected(after)) { throw DiagramEditingError.scopeChanged(location); }
+            this.#requireValidDocument(request, edited, after, location);
         }
-        return freezeDiagramModel({
-            schemaVersion: 1, operation, identityId: intent.identityId, expectedDocumentVersion, sourceOrigin,
-            edits: [{ ...edit, expectedText: sourceCode.slice(edit.startOffset, edit.endOffset) }]
+
+        return freezeDeep({
+            schemaVersion: 1,
+            operation: intent.operation,
+            identityId: intent.identityId,
+            expectedDocumentVersion: request.documentVersion,
+            sourceOrigin,
+            // Vacía si se aceptó sin cambiar nada.
+            edits: edit == null ? [] : [{ ...edit, expectedText: sourceCode.slice(edit.startOffset, edit.endOffset) }]
         });
     }
 
-    #parse(sourceCode, location) {
-        try { return this.parse(sourceCode).ast; }
-        catch (error) { throw DiagramEditingError.invalidResult([error], location); }
+    /**
+     * Un fragmento válido puede romper su archivo: por ejemplo, al borrar la
+     * única instrucción de un ciclo. Si el archivo ya tenía errores no se exige.
+     */
+    #requireValidDocument({ sourceCode, surroundings }, edited, after, location) {
+        const parse = fragment => this.#parse(surroundings.before + fragment + surroundings.after, true, location);
+
+        if (surroundings == null) { return; }
+        try { parse(sourceCode); } catch { return; }
+        try { parse(edited); } catch (error) {
+            throw after.statements.length === 0 ? DiagramEditingError.emptyRequiredBlock(location) : error;
+        }
+    }
+
+    #parse(sourceCode, wholeDocument, location) {
+        try {
+            return this.parse(sourceCode, { isFragment: wholeDocument !== true }).ast;
+        } catch (error) {
+            throw DiagramEditingError.invalidResult([error], location ?? null);
+        }
     }
 }
 
-function requireRequest(request) {
-    const intent = validateIntent(request.intent);
+/** La edición de una intención y cómo deben quedar las funciones del programa. */
+function createEdit(layout, capture, intent) {
+    const { ast } = capture;
+    const { figure, values } = intent;
+    const included = capture.includes?.functions ?? [];
+
+    if (intent.operation === CREATE_FUNCTION) {
+        requireWholeDocument(capture);
+        validateValues(figure, values);
+        requireNewName(values.identifier.trim(), ast.statements, included);
+
+        return { edit: createFunction(layout, ast.statements, values), isExpected: after => addsFunction(ast, after, values) };
+    }
+
+    if (intent.operation === INSERT) {
+        const target = resolveInsertion(capture, intent);
+
+        validateValues(figure, values);
+
+        return { edit: createInsertion(layout, ast.statements, target, intent) };
+    }
+
+    const target = resolveStatement(capture, intent);
+    const { statement, part, siblings, identity } = target;
+    const { location } = identity.source;
+
+    if (intent.operation === DELETE) {
+        requireDeletion(capture, target, intent);
+
+        const removed = part > 0 ? statement.elseIfBranches[part - 1].block.statements : [statement];
+
+        return { edit: createDeletion(layout, target, target.block), isExpected: after => keepsFunctions(ast, after, removed), location };
+    }
+
+    validateValues(figure, values, { previous: identity.editor, location });
+
+    const edit = createFieldsEdit(layout, figure, target, identity.editor, values);
+
+    if (target.block != null) { return { edit, location }; }
+
+    const name = values.identifier.trim();
+
+    if (name !== statement.identifier.name) {
+        requireNewName(name, siblings, siblings === ast.statements ? included : []);
+    }
+
+    return { edit, isExpected: after => updatesFunction(ast, after, statement, values), location };
+}
+
+function requireRequest(request, input) {
+    const intent = validateIntent(input);
+
     if (typeof request.sourceCode !== "string") { throw DiagramEditingError.invalidIntent("La fuente debe ser una cadena."); }
     validateVersion(request);
+
     return intent;
-}
-
-/** Una función nueva o renombrada tampoco puede llamarse como una incluida. */
-function validateIncludedNames(capture, intent) {
-    if (intent.operation === DELETE || intent.figure !== DIAGRAM_STRUCTURAL_FIGURES.FUNCTION_DECLARATION) { return; }
-    const name = String(intent.values?.identifier ?? "").trim();
-    const included = (capture.includes?.functions ?? []).find(item => item.file != null && item.name === name);
-    if (included != null) { throw DiagramEditingError.duplicateFunction(name, included.file); }
-}
-
-function validateModelTarget(model, intent) {
-    if (intent.operation === CREATE_FUNCTION) { return; }
-    const entity = findDiagramEntityByIdentity(model, intent.identityId);
-    const identity = entity?.identity;
-    if (intent.operation === INSERT) {
-        const materializing = intent.materialization === "implicit-return";
-        const materialization = identity?.materialization;
-        const actual = materializing ? materialization?.insertion : identity?.insertion;
-        const relation = materializing ? materialization?.relation : identity?.relation;
-        const id = materializing ? intent.nodeId : intent.edgeId;
-        if (!actual || identity.modelId !== id || relation !== intent.relation ||
-            (materializing && (materialization.kind !== "implicit-return" || identity.figure !== intent.figure)) ||
-            ["scopeId", "containerId", "branch", "index", "position"].some(field => actual[field] !== intent.insertion[field])) {
-            throw DiagramEditingError.insertionNotFound();
-        }
-    } else if (identity?.modelId !== intent.nodeId || identity.figure !== intent.figure) {
-        throw DiagramEditingError.entityNotFound(intent.source?.location ?? null);
-    }
 }
 
 function normalizeOrigin(origin) {
     const normalize = value => Number.isInteger(value) && value > 0 ? value : 1;
+
     return { startLine: normalize(origin?.startLine), startColumn: normalize(origin?.startColumn) };
 }

@@ -145,7 +145,7 @@ test("una elección que llega tarde no repite la biblioteca ni cambia otro docum
 
     for (const library of [STANDARD, null]) {
         const moved = await createPicker("escribir 1", [({ controller }) => {
-            controller.document = createSession("C:/p/otro.clrs", "escribir 2");
+            controller.showDocument(createSession("C:/p/otro.clrs", "escribir 2"));
             return { library };
         }]);
 

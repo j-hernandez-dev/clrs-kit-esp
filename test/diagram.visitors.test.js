@@ -125,32 +125,6 @@ test("cada coordinador mantiene un DiagramContext aislado", () => {
     );
 });
 
-test("el coordinador conserva fachadas de instrucciones y expresiones", () => {
-    const visitor = new DiagramVisitor();
-    const ast = parseSource("dato = 1").ast;
-    const diagram =
-        visitor.diagramContext
-            .createDiagram();
-    const assignment = ast.statements[0];
-
-    assert.equal(
-        visitor.getExpression(
-            assignment.right
-        ),
-        "1"
-    );
-    assert.deepEqual(
-        visitor.statementType(
-            assignment,
-            diagram
-        ),
-        {
-            entry: "N1",
-            exit: "N1"
-        }
-    );
-});
-
 test("el visitor representa arreglos literales anidados y sus llamadas", () => {
     const visitor = new DiagramVisitor();
     const ast = parseSource([
@@ -164,7 +138,7 @@ test("el visitor representa arreglos literales anidados y sus llamadas", () => {
             .body.statements[0];
 
     assert.equal(
-        visitor.getExpression(
+        visitor.expressionVisitor.visit(
             assignment.right
         ),
         "[1, [2, 3], DUPLICA(4)]"
@@ -366,12 +340,6 @@ test("un retorno corta secuencias y retornos de ciclo aunque el AST conserve sen
             edge.target
         ]),
         [["N1", calcularReturn.id]]
-    );
-    assert.equal(
-        visitor.diagramContext.getFunction(
-            "CALCULAR"
-        ).exit,
-        calcularReturn.id
     );
     assert.ok(
         [...calcular.edges, ...principal.edges]

@@ -58,7 +58,8 @@ Las vistas descartan actualizaciones documentales atrasadas. El Host verifica
 el panel y la revisión antes de cada operación vinculada; también los vuelve a
 comprobar tras una espera cuando todavía queda un efecto por realizar. Si
 «Guardar como» cambia un documento, el Host usa la URI devuelta por VS Code y
-abre una nueva sesión, sin adoptar el editor que accidentalmente quedó activo.
+enlaza el mismo panel con ella, sin adoptar el editor que accidentalmente quedó
+activo.
 
 `diagram-model` lleva estado, topología, identidades y diagnósticos, junto
 con el origen, la selección y la versión. No lleva el documento fuente ni

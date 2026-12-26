@@ -6,7 +6,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 import { createController, createServices, createSession } from "./support/DiagramHostHarness.js";
-import { localizeExecutionEvent, localizeTraceSteps } from "../extension/controllers/DiagramCommandController.js";
+import { localizeExecutionEvent, localizeTraceSteps } from "../extension/controllers/DiagramExecutionFeed.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
 import { ProgramCompilationService } from "../src/compiler/services/ProgramCompilationService.js";
 import { buildProgramRuntime } from "../src/compiler/runtime/ProgramRuntimeSource.js";
@@ -387,16 +387,14 @@ test("el panel recibe el nombre del archivo de cada paso y nunca su ubicación",
         "C:/p/main.clrs": "incluir \"./lib/util.clrs\"\nescribir Doble(1)"
     });
     const session = createSession("C:/p/main.clrs", services.files["C:/p/main.clrs"]);
-    const { controller, panel, last } = createController(session, services, {
+    const { controller, last } = createController(session, services, {
         controller: { executionTraceService: service }
     });
     const { traceId } = service.start({ sourcePath: "C:/p/main.clrs", documentVersion: session.version });
 
     [NAMES, statement(at(2)), flow("enter", at(1, 0), { functionName: "Doble", frameId: 1 })]
         .forEach(event => service.accept(traceId, event));
-    controller.panel = panel;
-    controller.document = session;
-    controller.postExecutionTrace(panel, session);
+    controller.execution.post();
 
     const [own, foreign] = last("execution-trace").trace.steps;
 

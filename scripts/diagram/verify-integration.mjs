@@ -98,7 +98,7 @@ async function exercise(panel, shard) {
         session.edit(SOURCE);
         session.select(null);
         for (const file of Object.keys(FILES)) { panel.services.documentAnalysisService.invalidateSource(file); }
-        host.controller.postInitialState(host.panel, session);
+        host.controller.postInitialState();
         await quiet();
         await choose("Flujo visible", "__all__");
         await quiet(60);

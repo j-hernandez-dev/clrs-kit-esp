@@ -10,7 +10,7 @@ import { BreakpointExpressionCompiler } from "../extension/debug/BreakpointExpre
 import { CLRSDebugSources } from "../extension/debug/CLRSDebugSources.js";
 import { CLRSDebugAdapter } from "../extension/debug/CLRSDebugAdapter.js";
 import { CLRSDebugStateStore } from "../extension/debug/CLRSDebugStateStore.js";
-import { localizeExecutionEvent, localizeTraceSteps } from "../extension/controllers/DiagramCommandController.js";
+import { localizeExecutionEvent, localizeTraceSteps } from "../extension/controllers/DiagramExecutionFeed.js";
 import { normalizeLocation } from "../src/runtime/ExecutionTraceProtocol.js";
 import { buildProgramRuntime } from "../src/compiler/runtime/ProgramRuntimeSource.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";

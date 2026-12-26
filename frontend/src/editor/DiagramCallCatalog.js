@@ -73,11 +73,13 @@ export function describeCall(functions, identifier, argumentsText, isReviewed = 
         return null;
     }
 
-    const known = functions.find(item => item.name === name);
+    const received = countArguments(argumentsText);
+    // Dos funciones declaradas dentro de otras pueden llamarse igual.
+    const candidates = functions.filter(item => item.name === name);
+    const known = candidates.find(({ parameters }) => parameters.length === received) ?? candidates[0];
 
     if (known != null) {
         const expected = known.parameters.length;
-        const received = countArguments(argumentsText);
 
         return expected === received || !isReviewed("arguments")
             ? hint("info", describeFunction(known))

@@ -241,8 +241,8 @@ responde la línea pulsada.
 - **El formulario sigue a su figura.** Si el código cambia antes de aceptar,
   [`followDiagramEntity`](../../frontend/src/editor/DiagramEditContinuity.js) busca la misma figura en el modelo nuevo y
   conserva lo escrito. Si cambió o desapareció, el formulario se cierra: nunca actúa sobre otra.
-- **El foco vuelve** a la figura editada, a la nueva o a la que ocupa el lugar de la eliminada. Una flecha sólo se resalta
-  por tener el foco si se llegó a ella con el teclado.
+- **El foco vuelve** a la figura editada, a la nueva o a la que ocupa el lugar de la eliminada; tras un rechazo, al campo que
+  se escribía. Una flecha sólo se resalta por tener el foco si se llegó a ella con el teclado.
 - Con el tabulador se recorren, por ámbito, las flechas y después las figuras.
 
 ## Encuadre, zoom y minimapa
@@ -368,7 +368,7 @@ grafo, su significado, su legibilidad ni el resultado de cada acción.
 | ID | Criterio |
 |---|---|
 | SES-01 | `CLRS.toggleDiagram` abre el diagrama desde editor, paleta e inicio contextual. Conserva apertura, revelado, ocultación, movimiento y cierre; una vista oculta no pierde su vínculo. `CLRS.generateCodeDiagram` es un registro vacío de compatibilidad, no otra vía de exportación. |
-| SES-02 | Documento completo o fragmento: respetar URI, versión, rango, primera columna y origen de línea; otro editor activo no redirige Ir, Guardar, ejecutar ni editar. Verificar Guardar como y fuente no disponible. |
+| SES-02 | Documento completo o fragmento: respetar URI, versión, rango, primera columna y origen de línea; otro editor activo no redirige Ir, Guardar, ejecutar ni editar. Usar el diagrama de un archivo cerrado lo vuelve a abrir; si cambió en el disco, se ve lo que tiene. Verificar Guardar como y fuente no disponible. |
 | SES-03 | `idle` vacío permite primera inserción; `ready` muestra el modelo; carga, error y recuperación no confunden revisiones. Una fuente inválida puede conservar el último dibujo válido del mismo vínculo, nunca autorizar una edición obsoleta ni mostrarlo como resultado de otro archivo. |
 | SES-04 | Respetar `webview-ready` → `diagram-document` → `document-ready` con `bindingId`. Ignorar respuestas desfasadas, eventos de otro modo y resultados tras desmontaje. Al sustituir la vista liberar listeners, temporizadores, animaciones y visor. |
 | SES-05 | Entrada rápida, cambio de tema/alcance u ocultar y volver durante un render: sólo queda una escena vigente; sin superposición de resultados, doble acción ni captura vieja exportable. Error de render recuperable al siguiente modelo válido. |
@@ -386,7 +386,7 @@ figura es una sentencia.
 | GRA-03 | `decision` rombo de condición, `preparation` hexágono de `para`, con su comprobación implícita, `merge` unión circular auxiliar. Contornos y puntas se tocan en el borde real, sin penetrar texto ni quedar separados. |
 | GRA-04 | Secuencia y ramas Sí/No de `si`, `sino si` y `sino`: distinguir rama ausente de retorno. Continuar por el sucesor correcto aunque esté en un bloque exterior. No crear fusiones huérfanas cuando todas las ramas retornan. |
 | GRA-05 | `mientras` y `para`: distinguir entrada, cuerpo, retroceso y salida; respetar ciclos anidados, cero iteraciones, `hasta`, `bajahasta` y `paso`. Una salida falsa lleva a la continuación o al cierre del ámbito; un retorno no vuelve al ciclo. |
-| GRA-06 | Mantener flujo principal, global y funciones según existan. Títulos, límites y contenidos no se solapan ni mezclan. No dibujar enlaces físicos entre llamador y función que no estén en el modelo. |
+| GRA-06 | Mantener flujo principal, global y funciones según existan. Títulos, límites y contenidos no se solapan ni mezclan. Una función declarada dentro de otra tiene su propio marco, y ninguna flecha sale de él. No dibujar enlaces físicos entre llamador y función que no estén en el modelo. |
 | GRA-07 | Conservar etiquetas largas, índices, operadores, cadenas, espacios significativos, tildes, `VERDAD`, `FALSO`, `NULO` y `Retornar expresión` sin salto impuesto. Probar caracteres HTML y directivas como texto literal, sin doble escape. El editor obtiene la expresión original, no el texto decorado. |
 | GRA-08 | Cada flecha conserva ID, extremos, sentido, rótulo y destino editable aunque se redirija o comparta recorrido parcial. La punta no cambia en otra flecha al resaltar ésta. No confundir puntos de enrutamiento con fusiones semánticas. |
 
@@ -414,12 +414,12 @@ La fuente de los campos es [DiagramEditSchema](../../src/diagram/editing/Diagram
 | ID | Criterio |
 |---|---|
 | EDI-01 | Seleccionar abre el formulario correcto sin saltar al editor. Ir navega al rango; Cancelar/Escape no mutan. Cursor del editor señala la figura más específica. Tras redibujar, mantener selección por identidad válida, no por referencia DOM. |
-| EDI-02 | `update-node` respeta borrador, validación y campos, indentación, cuerpo, saltos y hermanos. Paso vacío implica 1 sin cláusula, paso explícito reaparece. Las etiquetas no alteran cadenas, arreglos ni literales al aceptar. |
-| EDI-03 | `insert-node` al inicio, entre sentencias o al final, dentro de secuencia o ramas; insertar en No ausente materializa `sino`. En vacío usar `Inicio → Fin`. No ofrecer `retornar` fuera de funciones ni inserción sin punto estructural. |
+| EDI-02 | `update-node` respeta borrador, validación y campos, indentación, cuerpo, saltos y hermanos. Sólo escribe los campos que cambiaron: los demás, el formato y los comentarios de la instrucción quedan como estaban. Paso vacío implica 1 sin cláusula, paso explícito reaparece. Las etiquetas no alteran cadenas, arreglos ni literales al aceptar. |
+| EDI-03 | `insert-node` al inicio, entre sentencias o al final, dentro de secuencia o ramas; insertar en No ausente materializa `sino`. En vacío usar `Inicio → Fin`. No separar un comentario de la instrucción que describe; el cuerpo provisional de una estructura no introduce errores. No ofrecer `retornar` fuera de funciones ni inserción sin punto estructural. |
 | EDI-04 | `create-function` sólo en documento completo: validar nombre, evitar duplicados e insertar antes de Principal con cuerpo válido. La firma admite edición y eliminación; la llamada automática global es consultable, pero ni editable ni eliminable, incluso con mensaje manipulado. |
 | EDI-05 | `delete-node` exige confirmar en dos etapas el impacto real: instrucción, rama, bloque o función. Escape desde el aviso vuelve al editor de figura. Proteger cuerpos obligatorios y cierre final; retirar sólo el `sino si` elegido o el `sino` que queda vacío. |
 | EDI-06 | Retornos tempranos eliminables según estructura. Vaciar el retorno final produce Fin sintético editable no eliminable; aceptar vacío allí no escribe, dar expresión restaura retorno. Distinguirlo del Fin global. |
-| EDI-07 | El Host revalida `requestId`, revisión, identidad, ámbito, origen, texto y operación. Mientras espera, no sustituir el destino. Rechazar fragmento inseguro, mensaje inválido o revisión vieja sin escritura; éxito: una sola edición reversible con Deshacer. |
+| EDI-07 | El Host revalida `requestId`, revisión, identidad, ámbito, origen, texto y operación. Mientras espera, no sustituir el destino. Rechazar fragmento inseguro, mensaje inválido o revisión vieja sin escritura, y decir la causa en el formulario; toda petición recibe respuesta. Una parte editada no deja inválido el archivo. Éxito: una sola edición reversible con Deshacer. |
 
 ### Ejecución, depuración y reproducción
 

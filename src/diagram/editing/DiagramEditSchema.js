@@ -1,4 +1,5 @@
 // @ts-check
+import { freezeDeep } from "../model/DiagramImmutability.js";
 
 export const DIAGRAM_ENTITY_TYPES =
     Object.freeze({
@@ -45,7 +46,7 @@ export const DIAGRAM_DELETE_IMPACTS =
 
 /** @type {Readonly<Partial<Record<string, readonly DiagramEditField[]>>>} */
 export const DIAGRAM_EDIT_FIELD_SCHEMA =
-    deepFreeze({
+    freezeDeep({
         [DIAGRAM_EDITABLE_FIGURES.RETURN]: [
             field("expression")
         ],
@@ -105,21 +106,4 @@ export function getDiagramEditFields(figure) {
 /** @param {string} name @returns {DiagramEditField} */
 function field(name, required = true) {
     return { name, required };
-}
-
-/** @template T @param {T} value @returns {Readonly<T>} */
-function deepFreeze(value) {
-    if (
-        value == null ||
-        typeof value !== "object" ||
-        Object.isFrozen(value)
-    ) {
-        return value;
-    }
-
-    for (const item of Object.values(value)) {
-        deepFreeze(item);
-    }
-
-    return Object.freeze(value);
 }

@@ -1,6 +1,7 @@
 // @ts-check
 import { attachDiagramIdentity } from "./DiagramEditableIdentity.js";
 import { DIAGRAM_EDIT_FIELD_SCHEMA } from "../editing/DiagramEditSchema.js";
+import { freezeDeep } from "./DiagramImmutability.js";
 
 const NODE_TYPES = new Set(["start", "return", "decision", "merge", "preparation", "process", "call", "read", "write"]);
 const NODE_ID = /^N[1-9]\d*$/u;
@@ -28,7 +29,7 @@ export function createDiagramModelPacket(diagram) {
             ...(node.synthetic === true && { synthetic: true }), identity: node.identity })),
         edges: scope.edges.map(edge => ({ source: edge.source, target: edge.target, label: edge.label, identity: edge.identity }))
     });
-    return freezeDiagramModel({ schemaVersion: /** @type {const} */ (1), direction: diagram.direction,
+    return freezeDeep({ schemaVersion: /** @type {const} */ (1), direction: diagram.direction,
         ...encode(diagram), subgraphs: diagram.subgraphs.map(scope => ({ id: scope.id, title: scope.title, ...encode(scope) })) });
 }
 
@@ -85,23 +86,14 @@ export function restoreDiagramModel(packet) {
     /** @param {DiagramScope} scope */
     const read = scope => ({
         nodes: scope.nodes.map(({ location, synthetic, identity, ...node }) => {
-            if (location !== undefined) { Object.defineProperty(node, "location", { value: freezeDiagramModel(location) }); }
+            if (location !== undefined) { Object.defineProperty(node, "location", { value: freezeDeep(location) }); }
             if (synthetic === true) { Object.defineProperty(node, "synthetic", { value: true }); }
             return attachDiagramIdentity(node, identity);
         }),
         edges: scope.edges.map(({ identity, ...edge }) => attachDiagramIdentity(edge, identity))
     });
-    return freezeDiagramModel({ direction: packet.direction, ...read(packet),
+    return freezeDeep({ direction: packet.direction, ...read(packet),
         subgraphs: packet.subgraphs.map(scope => ({ id: scope.id, title: scope.title, ...read(scope) })) });
-}
-
-/** @template T @param {T} value @returns {T} */
-export function freezeDiagramModel(value) {
-    if (value != null && typeof value === "object" && !Object.isFrozen(value)) {
-        for (const item of Object.values(value)) { freezeDiagramModel(item); }
-        Object.freeze(value);
-    }
-    return value;
 }
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */

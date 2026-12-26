@@ -1,6 +1,22 @@
 import { LanguageError } from "./LanguageError.js";
 import { ENTRY_FUNCTION_NAME } from "../standard-library/LibraryNames.js";
 
+/** Los campos con el nombre que tienen en los formularios. */
+const FIELD_NAMES = Object.freeze({
+    target: "Variable",
+    expression: "Expresión",
+    expressions: "Expresión",
+    variables: "Variables",
+    condition: "Condición",
+    variable: "Variable",
+    initialValue: "Inicialización",
+    finalValue: "Límite",
+    step: "Paso",
+    identifier: "Identificador",
+    arguments: "Argumentos",
+    parameters: "Parámetros"
+});
+
 export class DiagramEditingError
     extends LanguageError {
 
@@ -161,12 +177,21 @@ export class DiagramEditingError
         );
     }
 
+    /** @param {string} field @param {"empty"|"lines"|"length"|"comment"} reason */
     static invalidValue(
         field,
+        reason,
         location = null
     ) {
+        const problems = {
+            empty: "no puede quedar vacío",
+            lines: "no admite saltos de línea",
+            length: "es demasiado largo",
+            comment: "tiene un comentario que dejaría sin efecto lo que va detrás"
+        };
+
         return new DiagramEditingError(
-            `El campo «${field}» contiene un valor no válido para una edición de una sola instrucción.`,
+            `El campo «${FIELD_NAMES[field] ?? field}» ${problems[reason]}.`,
             {
                 code:
                     "CLRS_DIAGRAM_EDIT_INVALID_VALUE",
@@ -197,6 +222,14 @@ export class DiagramEditingError
                     }))
             }
         );
+    }
+
+    /** El texto escrito en un campo declaró, quitó o cambió otra función. */
+    static scopeChanged(location = null) {
+        return DiagramEditingError.invalidResult([{
+            code: "CLRS_DIAGRAM_EDIT_SCOPE_CHANGED",
+            publicMessage: "La edición cambiaría la declaración o el ámbito de una función."
+        }], location);
     }
 
     static applyFailed(cause = null) {

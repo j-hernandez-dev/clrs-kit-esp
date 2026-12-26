@@ -70,7 +70,7 @@ test("una revisión completa reutiliza el AST documental y sólo analiza el text
         { code: "CLRS_DIAGRAM_EDIT_ENTITY_NOT_FOUND" });
     const plan = editor.planFromProjection(capture, { intent, expectedDocumentVersion: 4 });
     assert.deepEqual(plan.edits.map(({ expectedText, newText }) => ({ expectedText, newText })),
-        [{ expectedText: "activo = VERDAD", newText: "activo = FALSO" }]);
+        [{ expectedText: "VERDAD", newText: "FALSO" }]);
     assert.deepEqual(calls, { analysis: 1, models: 1, candidates: 1 });
     documentAnalysisService.dispose();
 });
@@ -89,7 +89,7 @@ test("el fragmento comparte su AST entre proyección y edición sin confundir su
     assert.deepEqual(capture.presentation.semanticDiagnostics, []);
     const plan = new DiagramSourceEditService().planFromProjection(capture, { intent, expectedDocumentVersion: session.version });
     assert.deepEqual(plan.sourceOrigin, { startLine: 7, startColumn: 5 });
-    assert.deepEqual(plan.edits, [{ startOffset: 0, endOffset: 15, expectedText: "activo = VERDAD", newText: "activo = FALSO" }]);
+    assert.deepEqual(plan.edits, [{ startOffset: 9, endOffset: 15, expectedText: "VERDAD", newText: "FALSO" }]);
 });
 
 test("el modelo conserva un AST utilizable con un error semántico y el visor rechaza modelos atrasados", () => {

@@ -2756,11 +2756,13 @@ Las figuras y algunas flechas del diagrama pueden seleccionarse para modificar e
 
 Al seleccionar una figura puedes:
 
-* cambiar sus valores o expresiones;
+* cambiar sus valores o expresiones, sin tocar el resto de la línea ni sus comentarios;
 * utilizar **Ir** para abrir su línea en el editor;
 * eliminar la instrucción o el bloque que representa.
 
 Al seleccionar una flecha compatible puedes insertar una nueva asignación, entrada, salida, decisión, ciclo, retorno o llamada a función en ese punto del flujo. Al editar una llamada, el diagrama sugiere las funciones que el archivo puede usar: las propias, las de los archivos incluidos y las de las bibliotecas incluidas.
+
+Una decisión o un ciclo nuevos llevan ya una instrucción provisional, como `escribir "Pendiente"`, que puedes cambiar, o eliminar cuando agregues la tuya.
 
 El botón **Crear subproceso** permite agregar una función nueva al documento completo. Antes de aplicar cada cambio se comprueba que el código resultante continúe siendo válido, y las ediciones pueden deshacerse normalmente desde Visual Studio Code.
 
@@ -2792,6 +2794,8 @@ Esto resulta útil para estudiar:
 * una sección concreta de un programa grande.
 
 El contenido seleccionado permanece como ámbito del diagrama durante esa sesión.
+
+También puedes editar el código desde este diagrama. Para insertar o eliminar, selecciona líneas completas; basta con empezar en su primera letra.
 
 ## **Elementos compatibles**
 

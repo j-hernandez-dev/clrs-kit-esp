@@ -214,7 +214,7 @@ export class SourceReading {
             }
         } else if (isAssignment(tokens)) {
             statement.target = { token: first, name: this.#assign(first, scope, statement) };
-        } else if (isEmptyFunctionHeader(this.#lines, first.startLine)) {
+        } else if (isEmptyFunctionHeader(this.#lines, first.startLine, tokens.at(-1).endLine)) {
             this.#openBody(statement, statement.indent + 1);
         }
     }

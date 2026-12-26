@@ -757,12 +757,20 @@ test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear el
         isWholeDocument: () => true,
         getSelection: () => null
     };
+    const panel = {
+        postMessage(message) {
+            messages.push(message);
+        },
+        onMessage: () => disposable(resources),
+        onDispose: () => disposable(resources),
+        dispose() {}
+    };
     const controller =
         new DiagramCommandController({
             capabilities: trustedTestCapabilities,
             host: {
                 getActiveDocument: () => document,
-                createPanel: () => null,
+                createPanel: () => panel,
                 schedule: () =>
                     disposable(resources),
                 onDocumentChange: () =>
@@ -820,17 +828,11 @@ test("DiagramCommandController adjunta diagnósticos semánticos sin bloquear el
             initialSourceDelay: 0
         });
 
-    const panel = {
-        postMessage(message) {
-            messages.push(message);
-        }
-    };
-    controller.panel = panel;
-    controller.document = document;
-    controller.postDiagramModel(panel, document);
+    controller.openDiagram({}, document);
+    controller.postDiagramModel();
     rawDocument.version = 8;
     analysisVersion = 6;
-    assert.equal(controller.postDiagramModel(panel, document), false);
+    assert.equal(controller.postDiagramModel(), false);
     controller.dispose();
 
     assert.deepEqual(messages.map(message => message.type), ["diagram-model", "diagram-includes"]);
@@ -1131,7 +1133,7 @@ test("DiagramCommandController publica y descarta cobertura según la versión e
             startColumn: 1
         }),
         getSelection: () => null,
-        matchesTestCoverage(candidate) {
+        matchesExecutionTrace(candidate) {
             return candidate.sourcePath ===
                 this.filePath &&
                 candidate.documentVersion ===
