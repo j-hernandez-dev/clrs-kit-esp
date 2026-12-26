@@ -191,6 +191,42 @@ function join(entry, branches) {
     return result;
 }
 
+const NUMERIC_OPERATORS = new Set(["-", "*", "/", "%", "^", "<", "<=", ">", ">="]);
+
+/**
+ * Parámetros que pueden ser un arreglo aunque no lleven corchetes. Los que se
+ * restan, dividen, ordenan o usan como índice no lo son: con `p` y `r` en
+ * `(p + r) / 2`, nada de lo que se haga con `A` los cambia. Una suma sola no lo
+ * demuestra, porque también une textos.
+ *
+ * @param {any} functionNode
+ * @returns {string[]}
+ */
+export function containerParameters(functionNode) {
+    const numbers = new Set();
+    const visit = (node, isNumber) => {
+        if (node == null || typeof node !== "object") return;
+        if (node.type === T.IDENTIFIER) {
+            if (isNumber) numbers.add(node.name);
+            return;
+        }
+
+        const operands = node.type === T.BINARY_EXPRESSION && NUMERIC_OPERATORS.has(node.operator) ||
+            node.type === T.UNARY && node.operator === "-" ||
+            isNumber && (node.type === T.GROUP_EXPRESSION || node.type === T.BINARY_EXPRESSION && node.operator === "+");
+
+        for (const [key, value] of Object.entries(node)) {
+            if (key !== "location") visit(value, operands || Array.isArray(node) && isNumber || key === "indexes");
+        }
+    };
+
+    visit(functionNode.body, false);
+
+    return (functionNode.parameters ?? [])
+        .filter(({ dimensions, identifier }) => dimensions?.length > 0 || !numbers.has(identifier.name))
+        .map(({ identifier }) => identifier.name);
+}
+
 /**
  * Memoria de medidas por ámbito. Las capturas escalares son valores, no
  * enlaces al contenedor. null significa que la medida anterior ya no vale.
@@ -203,7 +239,7 @@ export class MeasureStability {
         this.references = references;
         this.stack = [];
         this.library = new WeakMap();
-        this.argumentLengths = new WeakMap();
+        this.argumentSizes = new WeakMap();
         this.stableRows = stableRows;
         this.state = {
             values: new Map(),
@@ -240,13 +276,13 @@ export class MeasureStability {
         const invalid = loop && calls.some(({ node }) => node.identifier.name !== S.LENGTH)
             ? new Set([...collectWrittenNames(statement.body), ...environment.writtenIn(statement.body)])
             : new Set();
+        const isUnstable = name => invalid.has(name) || this.stack.some(frame => frame.unstable.has(name));
         const sizes = {
             structuralLengths: this.structuralMeasures?.lengths,
             structuralSizes: this.structuralMeasures?.sizes,
             holdsArrays: call => this.references.holdsArrays(call),
             rows: name => this.stableRows.get(name),
-            length: name => invalid.has(name) || this.stack.some(frame => frame.unstable.has(name))
-                ? null : lengths.get(name)?.cost ?? null,
+            length: name => isUnstable(name) ? null : lengths.get(name)?.cost ?? null,
             number: source => {
                 const node = unwrapGroup(source);
                 const negative = node?.type === T.UNARY && node.operator === "-";
@@ -259,7 +295,15 @@ export class MeasureStability {
                 const contract = libraryCallContract(node, sizes);
                 if (contract) this.library.set(node, contract);
             } else {
-                this.argumentLengths.set(node, node.arguments.map(argument => resultLength(argument, sizes)));
+                // Un arreglo que ya no mide lo mismo que al empezar no puede
+                // pasarse con su medida de entrada, aunque la nueva se ignore.
+                const changed = name => isUnstable(name) || lengths.get(name) === null ||
+                    lengths.get(name)?.changed === true;
+
+                this.argumentSizes.set(node, node.arguments.map(argument => ({
+                    size: resultLength(argument, sizes),
+                    changed: [...collectIdentifierNames(argument)].some(changed)
+                })));
             }
             // Una llamada anterior de la misma expresión puede cambiar el
             // argumento que recibirá la siguiente (incluso a través de alias).

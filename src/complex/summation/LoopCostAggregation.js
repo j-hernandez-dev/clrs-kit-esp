@@ -2,18 +2,27 @@ import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { sumCostAlongTrajectory } from "./TrajectorySummation.js";
 import { projectRowHelpers } from "./RowHelperWork.js";
+import { PointMoment, programPoint, unknownValueName } from "../algebra/InternalNameMark.js";
+import { expressionSymbols } from "../algebra/CostExpressionSymbols.js";
+import { substituteCostExpression } from "../algebra/CostExpressionSubstitution.js";
+import { namesWrittenByLoop } from "../iteration/LoopControlVariables.js";
 
 // Transforma evidencia de trayectoria en costo; la falta de una cota no se convierte en trabajo constante.
 export function aggregateLoopIterations(
+    loop,
     iterations,
     bodyCost,
     iterationAnalysis,
     semanticSummaries,
     functions
 ) {
-    const iterationWork = projectRowHelpers(bodyCost, functions);
     const transition =
         iterationAnalysis?.transition;
+    const iterationWork = withoutIterationValues(
+        projectRowHelpers(bodyCost, functions),
+        loop,
+        transition?.variable
+    );
     const trajectory =
         iterationAnalysis?.trajectory;
     const update = transition?.update;
@@ -94,6 +103,30 @@ export function aggregateLoopIterations(
                 Cost.group(iterationWork)
             ])
         : closed;
+}
+
+/**
+ * El costo del cuerpo se mide en una vuelta, y el nombre de una variable que el
+ * ciclo escribe designa ahí su valor en esa vuelta. La suma sólo sigue a la de
+ * control: las demás cambian de una vuelta a otra y fuera del ciclo su nombre
+ * no significa lo mismo, tampoco el de otro ciclo que lo reutilice.
+ */
+function withoutIterationValues(expression, loop, control) {
+    const written = namesWrittenByLoop(loop);
+    const values = [...expressionSymbols(expression)].filter(name =>
+        name !== control && written.has(name)
+    );
+
+    return values.length === 0
+        ? expression
+        : substituteCostExpression(
+            expression,
+            new Map(values.map(name => [
+                name,
+                Cost.symbol(unknownValueName(name, programPoint(loop, PointMoment.ITERATION)))
+            ])),
+            { canonical: false }
+        );
 }
 
 function containsCostSymbol(

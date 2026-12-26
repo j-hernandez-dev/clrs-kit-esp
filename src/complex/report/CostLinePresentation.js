@@ -1,4 +1,4 @@
-import { stripShadowMarks } from "../algebra/ShadowedNameMark.js";
+import { stripInternalMarks } from "../algebra/InternalNameMark.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import {
@@ -73,7 +73,7 @@ export function presentCostLines(costReport) {
     }, lines);
 
     // El editor muestra el nombre escrito por el usuario, sin la marca interna.
-    return stripShadowMarks(lines);
+    return stripInternalMarks(lines);
 }
 
 function visit(nodes, context, lines) {
@@ -158,11 +158,12 @@ function presentFunctionLine(node, context) {
         node.costExpression ??
         null;
     const measure = bounds.worst.measure ?? bounds.best.measure ?? null;
+    const measureName = bounds.worst.measureName;
     const hover = [
         `**${name}**: mejor caso ${bounds.best.notation}, peor caso ${bounds.worst.notation}.`,
         ...(measure == null
             ? []
-            : ["", `En la recursión, el \`n\` del orden es la medida \`${measure}\`.`]),
+            : ["", `En la recursión, el \`${measureName}\` del orden es la medida \`${measure}\`.`]),
         "",
         ...describeStructuralSizes(node),
         ...scenarioHover("Mejor caso", bounds.best),

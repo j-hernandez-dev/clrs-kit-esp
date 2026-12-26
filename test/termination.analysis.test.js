@@ -381,43 +381,6 @@ test("una dirección divergente queda clasificada como terminación posible", ()
     );
 });
 
-test("los modelos de terminación permanecen fuera del JSON histórico", () => {
-    const ast = parse([
-        "RECORRE(n)",
-        "    i = 0",
-        "    mientras i < n",
-        "        i = i + 1"
-    ]);
-    const report =
-        new CostAnalysisVisitor()
-            .costAnalysis(ast);
-
-    assert.equal(
-        JSON.stringify(report).includes(
-            "termination-analysis"
-        ),
-        false
-    );
-    assert.equal(
-        JSON.stringify(report).includes(
-            "iteration-path-analysis"
-        ),
-        false
-    );
-    assert.equal(
-        JSON.stringify(report).includes(
-            "loop-transition"
-        ),
-        false
-    );
-    assert.equal(
-        JSON.stringify(report).includes(
-            "loop-invariant-analysis"
-        ),
-        false
-    );
-});
-
 function analyzeLoop(lines) {
     const ast = parse(lines);
 

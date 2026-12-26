@@ -1,75 +1,109 @@
 // Pruebas diferenciales del analizador con programas aleatorios.
 //
 // Uso:
-//   node scripts/complexity/differential-random-programs.mjs [--count 200] [--seed 1] [--family ciclos|recursion|todas]
+//   node scripts/complexity/differential-random-programs.mjs [--count 200] [--seed 1]
+//       [--family ciclos|recursion|extremos|todas]
 //
 // Genera programas con semillas consecutivas, compara lo que afirma el
 // analizador con la ejecución real y muestra cada contradicción con su
-// programa. Ver test/support/RandomProgramDifferential.js.
+// programa:
+//
+// - `ciclos` y `recursion`: ninguna entrada cuesta más que el techo del peor
+//   caso ni menos que el piso del mejor (test/support/RandomProgramDifferential.js);
+// - `extremos`: además, alguna entrada los alcanza. Programas con auxiliares,
+//   parámetros reasignados y recursiones que cambian sus datos de nivel a nivel
+//   (test/support/ExtremeCases.js y RandomCallPrograms.js).
+import { ARRAY_INPUTS, contrastExtremes, PAIR_INPUTS } from "../../test/support/ExtremeCases.js";
+import {
+    generateArrayCallProgram,
+    generateLevelProgram,
+    generateSizeCallProgram
+} from "../../test/support/RandomCallPrograms.js";
 import {
     checkRandomProgram,
     generateRandomProgram,
     generateRandomRecursiveProgram
 } from "../../test/support/RandomProgramDifferential.js";
 
+const FAMILIES = {
+    ciclos: [
+        ["ciclos", generateRandomProgram, checkRandomProgram]
+    ],
+    recursion: [
+        ["recursión", generateRandomRecursiveProgram, checkRandomProgram]
+    ],
+    extremos: [
+        ["auxiliares sobre un arreglo", generateArrayCallProgram, extremes(ARRAY_INPUTS)],
+        ["parámetros que cambian", generateSizeCallProgram, extremes(PAIR_INPUTS)],
+        ["niveles sobre un arreglo", seed => generateLevelProgram(seed, "array"), extremes(ARRAY_INPUTS)],
+        ["niveles con dos medidas", seed => generateLevelProgram(seed, "sizes"), extremes(PAIR_INPUTS)]
+    ]
+};
+
 const count = Number(option("--count") ?? 200);
 const first = Number(option("--seed") ?? 1);
 const family = option("--family") ?? "todas";
-const generators = [
-    ...(family === "recursion" ? [] : [["ciclos", generateRandomProgram]]),
-    ...(family === "ciclos" ? [] : [["recursión", generateRandomRecursiveProgram]])
-];
+const selected = family === "todas" ? Object.values(FAMILIES).flat() : FAMILIES[family];
+
+if (selected == null) {
+    console.error(`Familia desconocida: ${family}. Usa ${Object.keys(FAMILIES).join(", ")} o todas.`);
+    process.exit(2);
+}
+
 const failures = [];
 
-for (const [label, generate] of generators) {
+for (const [label, generate, check] of selected) {
     const sources = new Set();
     let checked = 0;
     let withClaims = 0;
-    let compared = 0;
     let failed = 0;
     let errors = 0;
     const inconclusive = new Map();
 
     for (let seed = first; seed < first + count; seed += 1) {
         const program = generate(seed);
-        sources.add(program.source);
         let result;
 
+        sources.add(program.source);
+
         try {
-            result = await checkRandomProgram(program);
+            result = await check(program);
         } catch (error) {
-            failures.push({ label, program, findings: [{ reason: `error: ${error.message}` }] });
+            failures.push({ label, program, reasons: [`error: ${error.message}`] });
             errors += 1;
             continue;
         }
 
         checked += result.checked;
-        for (const { code } of result.inconclusive) {
+        withClaims += result.checked > 0 || result.claims?.length > 0 ? 1 : 0;
+
+        for (const { code } of result.inconclusive ?? []) {
             inconclusive.set(code, (inconclusive.get(code) ?? 0) + 1);
         }
-        if (result.errors.length > 0) {
+
+        if (result.errors?.length > 0) {
             errors += 1;
-            failures.push({ label, program, findings: result.errors.map(item => ({
-                ...item, reason: `error de ejecución en tamaño ${item.size}: ${item.reason}`
-            })) });
+            failures.push({
+                label, program,
+                reasons: result.errors.map(({ family: input, size, reason }) =>
+                    `${input}: error de ejecución en tamaño ${size}: ${reason}`)
+            });
         }
-        withClaims += result.claims.length > 0 ? 1 : 0;
-        compared += result.checked > 0 || result.findings.length > 0 ? 1 : 0;
 
         if (result.findings.length > 0) {
-            failures.push({ label, ...result });
             failed += 1;
+            failures.push({ label, program, reasons: result.findings.map(describeFinding) });
         }
     }
 
     console.log(
         `${label}: ${count} semillas (${first}–${first + count - 1}) · fuentes distintas: ${sources.size} · ` +
-        `con afirmaciones: ${withClaims} · con contraste o hallazgo: ${compared} · ` +
-        `contrastes consistentes: ${checked} · programas con contradicciones: ${failed} · ` +
-        `programas con errores: ${errors} · contrastes inconclusos: ${[...inconclusive.values()].reduce((a,b) => a + b, 0)}`
+        `con afirmaciones: ${withClaims} · contrastes: ${checked} · programas con contradicciones: ${failed} · ` +
+        `programas con errores: ${errors}`
     );
+
     for (const [reason, total] of inconclusive) {
-        console.log(`  ${reason}: ${total}`);
+        console.log(`  inconclusos por ${reason}: ${total}`);
     }
 }
 
@@ -77,17 +111,24 @@ if (failures.length > 0) {
     process.exitCode = 1;
 }
 
-for (const failure of failures) {
-    console.log(`\n--- ${failure.label}, semilla ${failure.program.seed}`);
-    console.log(failure.program.source);
+for (const { label, program, reasons } of failures) {
+    console.log(`\n--- ${label}, semilla ${program.seed}\n${program.source}`);
+    reasons.forEach(reason => console.log(`  ${reason}`));
+}
 
-    for (const finding of failure.findings) {
-        const claim = finding.claim == null
-            ? ""
-            : `${finding.claim.scenario} ${finding.claim.outcome} O(${finding.claim.notation}) [${finding.claim.direction}] · `;
+function extremes(plan) {
+    return program => contrastExtremes(program.source, plan);
+}
 
-        console.log(`  ${claim}${finding.family ?? ""}: ${finding.reason}`);
+function describeFinding(finding) {
+    if (typeof finding === "string") {
+        return finding;
     }
+
+    const { claim } = finding;
+
+    return `${claim.scenario} ${claim.outcome} O(${claim.notation}) [${claim.direction}] · ` +
+        `${finding.family}: ${finding.reason}`;
 }
 
 function option(name) {

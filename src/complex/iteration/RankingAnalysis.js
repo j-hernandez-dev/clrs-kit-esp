@@ -4,7 +4,7 @@ import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { EXIT_VALUE_CALL } from "../asymptotic/ExitValueElimination.js";
 import { composedBound, transitionContext } from "./CompositeTransitions.js";
 import { collectWrittenNames } from "./LoopControlVariables.js";
-import { unwrapGroup } from "../ir/SemanticExpression.js";
+import { unwrapGroup, conjunctionAtoms } from "../ir/SemanticExpression.js";
 import {
     addAffine,
     isConstant,
@@ -1314,26 +1314,6 @@ function postValue(measure, state) {
     }
 
     return { lo, hi };
-}
-
-function conjunctionAtoms(condition) {
-    let node = condition;
-
-    while (node?.type === NodeTypes.GROUP_EXPRESSION) {
-        node = node.expression;
-    }
-
-    if (
-        node?.type === NodeTypes.LOGICAL_EXPRESSION &&
-        node.operator === "&&"
-    ) {
-        return [
-            ...conjunctionAtoms(node.left),
-            ...conjunctionAtoms(node.right)
-        ];
-    }
-
-    return node == null ? [] : [node];
 }
 
 /**

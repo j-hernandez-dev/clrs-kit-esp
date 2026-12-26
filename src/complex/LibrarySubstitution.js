@@ -9,8 +9,9 @@ import {
 } from "../standard-library/StandardLibraryCatalog.js";
 import { getStandardLibraryContract } from "../standard-library/StandardLibraryContracts.js";
 import { GUI_VOLUME_MEASURE } from "../standard-library/gui/GuiCostCatalog.js";
+import { COST_UNIT } from "./algebra/CostUnit.js";
 
-const C = Cost.symbol("c");
+const C = COST_UNIT;
 const K = Cost.symbol("k");
 const M = Cost.symbol("m");
 const N = Cost.symbol("n");

@@ -4,6 +4,7 @@ import { MAX_POWER, powerSum } from "../summation/PowerSums.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { StandardFunctionName as S, lengthSymbol, isLengthSymbol, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
+import { COST_UNIT_NAME } from "../algebra/CostUnit.js";
 
 /**
  * Formas cerradas de sumatorias polinómicas.
@@ -29,13 +30,13 @@ const ROUNDING = new Set([S.FLOOR, "TECHO", "floor", "ceil"]);
  * Símbolos libres (sin los índices que liga cada sumatoria interna). Sólo
  * pueden ser medidas: los signos se deciden suponiendo que crecen.
  */
-export function freeSymbols(expression, constantSymbols = new Set(["c"])) {
+export function freeSymbols(expression, constantSymbols = new Set([COST_UNIT_NAME])) {
     const names = expressionSymbols(expression);
     for (const name of constantSymbols) names.delete(name);
     return names;
 }
 
-export function closedFormSummation(expression, { constantSymbols = new Set(["c"]) } = {}) {
+export function closedFormSummation(expression, { constantSymbols = new Set([COST_UNIT_NAME]) } = {}) {
     try {
         const polynomial = toPolynomial(expression, [], { constants: constantSymbols });
 
@@ -54,7 +55,7 @@ class NotPolynomial extends Error {}
 // Esta segunda entrada devuelve un representante del orden, nunca una
 // igualdad simbólica. Si el único obstáculo es una medida redondeada,
 // probar todas sus clases N = d·t+r. No basta evaluar un tamaño por clase.
-export function summationGrowth(expression, constants = new Set(["c"])) {
+export function summationGrowth(expression, constants = new Set([COST_UNIT_NAME])) {
     try {
         return fromPolynomial(toPolynomial(expression, [], { constants }));
     } catch (error) {
@@ -177,7 +178,12 @@ function toPolynomial(node, scope, basis) {
         }
         case CostExpressionKind.CALL:
             if (node.name === S.LENGTH) {
-                const name = lengthSymbol(node.args.map(describe).join(", "));
+                // La longitud de un valor calculado no tiene un nombre propio.
+                if (node.args[0]?.kind !== CostExpressionKind.SYMBOL) {
+                    return fail();
+                }
+
+                const name = lengthSymbol(node.args[0].name);
                 return basis.name === name ? basis.size : variable(name);
             }
 
@@ -195,10 +201,6 @@ function toPolynomial(node, scope, basis) {
         default:
             return fail();
     }
-}
-
-function describe(node) {
-    return node?.kind === CostExpressionKind.SYMBOL ? node.name : "?";
 }
 
 /**

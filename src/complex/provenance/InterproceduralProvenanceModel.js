@@ -20,9 +20,9 @@ export const InterproceduralResolutionKind =
     });
 
 /**
- * Acumula, durante una pasada de anÃ¡lisis, la evidencia necesaria para
- * explicar cÃ³mo una llamada entre funciones conserva y transforma su
- * medida. Las entradas son mutables sÃ³lo durante esa pasada; el modelo que
+ * Acumula, durante una pasada de análisis, la evidencia necesaria para
+ * explicar cómo una llamada entre funciones conserva y transforma su
+ * medida. Las entradas son mutables sólo durante esa pasada; el modelo que
  * se publica al informe es completamente inmutable.
  */
 export class InterproceduralProvenanceBuilder {
@@ -165,7 +165,7 @@ export class InterproceduralProvenanceBuilder {
 
 /**
  * Consulta inmutable de las instanciaciones de costos de funciones. Una
- * traza conserva el Ã¡rbol de llamadas evaluado, las sustituciones formales
+ * traza conserva el árbol de llamadas evaluado, las sustituciones formales
  * -> reales y el resultado o causa obtenida en cada paso.
  */
 export class InterproceduralProvenanceModel {

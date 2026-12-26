@@ -1,6 +1,6 @@
 import { createAsymptoticAnalysis } from "./AsymptoticAnalysis.js";
 import { analyzeAsymptoticConditions } from "./AsymptoticCondition.js";
-import { createUnknownOrder, orderDominates, orderKey, sumOrders, withOrderMetadata } from "./AsymptoticOrder.js";
+import { createUnknownOrder, orderDominates, orderKey, sumOrders, variableOrder, withOrderMetadata, asymptoticOrderVariables } from "./AsymptoticOrder.js";
 import { createScenarioAsymptoticAnalysis } from "../scenario/index.js";
 import { recursiveBestUnknown } from "./RecursiveCostPolicy.js";
 import { attachNodeAnalysis, attachNodeScenarioAnalysis } from "./CostAnalysisMetadata.js";
@@ -9,13 +9,15 @@ import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicaliz
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { ROW_WIDTH } from "../algebra/StructuralSize.js";
-import { formatCostExpression } from "../algebra/CostExpressionFormatter.js";
+import { costExpressionName } from "../algebra/CostExpressionFormatter.js";
 import { freeSymbols } from "./SummationClosedForm.js";
-import { asymptoticOrderVariables } from "./AsymptoticOrderComposer.js";
+import { composeAsymptoticOrder } from "./AsymptoticOrderComposer.js";
+import { MEASURE_NAME } from "../algebra/MeasureName.js";
 import {
     StandardLibrarySymbolicEffect,
     getStandardLibraryDefinition
 } from "../../standard-library/StandardLibraryCatalog.js";
+import { COST_UNIT } from "../algebra/CostUnit.js";
 
 function analyzeNodeScenarios(
     classifier,
@@ -79,6 +81,28 @@ function analyzeNodeScenarios(
         confidence: scenarioConfidence
     });
 
+    // Una recursión con una entrada que sale sin volver a llamarse tiene en ella
+    // su mejor caso.
+    if (
+        isRecursiveNode(node) &&
+        node.bestByLevels == null &&
+        node.executionBounds != null &&
+        syntacticBestAnalysis.order?.known === true
+    ) {
+        bounded.witnesses.best = cheapestWitness({
+            classifier,
+            oracles: node.earlyExitOracles ?? [],
+            bounds: node.executionBounds,
+            context: bestContext,
+            location: node.location,
+            order: syntacticBestAnalysis.order
+        });
+    }
+
+    if (node.bestByLevels != null && syntacticBestAnalysis.order?.known === true) {
+        describeBestOfLevels({ classifier, node, context: bestContext, best: syntacticBestAnalysis, bounded });
+    }
+
     if (pair) {
         bounded.witnesses.best = describeWitness({ id: "divisible", label: pair.cheap });
         bounded.witnesses.worst = describeWitness({ id: "successive-remainders", label: pair.costly });
@@ -91,7 +115,7 @@ function analyzeNodeScenarios(
         bounded.confidence.worst !== "exact" &&
         worstAnalysis?.order?.known === true &&
         (node.witnessWorstOrders ?? []).some(order =>
-            orderKey(order) === orderKey(worstAnalysis.order)
+            orderKey(withMeasureNameOf(node, order)) === orderKey(worstAnalysis.order)
         )
     ) {
         bounded.confidence = {
@@ -115,7 +139,7 @@ function analyzeNodeScenarios(
             bestExpression,
             bestContext,
             node.location,
-            withOrderMetadata(node.recursiveBestLower, {
+            withOrderMetadata(withMeasureNameOf(node, node.recursiveBestLower), {
                 boundKind: "lower"
             })
         );
@@ -200,6 +224,7 @@ function analyzeNodeScenarios(
         confidence: enclosed.confidence,
         witnesses: bounded.witnesses,
         rules,
+        floor: bounded.floor,
         assumptions:
             cost.assumptions,
         evidence: [
@@ -214,6 +239,47 @@ function analyzeNodeScenarios(
         location:
             node.location
     });
+}
+
+/** Certeza, testigo y piso del mejor caso de una recursión (ver RecursionWitnesses.js). */
+function describeBestOfLevels({ classifier, node, context, best, bounded }) {
+    const { order, lower, oracle, analysis } = node.bestByLevels;
+    const reached = order.boundKind === "tight";
+    const anyInput = oracle.id === NO_WITNESS;
+    const notation = best.notation;
+    const every = lower == null
+        ? null
+        : createAnalysis(classifier, node.bestScenarioCost.simplified, context, node.location,
+            withMeasureNameOf(node, lower));
+
+    bounded.confidence = { ...bounded.confidence, best: reached ? "exact" : "upper-bound" };
+    bounded.witnesses.best = anyInput ? null : describeWitness(oracle);
+    bounded.rules = {
+        ...bounded.rules,
+        best: !anyInput
+            ? analysis == null ? "witness-bounds" : "witness-recurrence"
+            : reached ? "input-independent" : bounded.rules.best
+    };
+    bounded.floor = every;
+
+    if (reached && !anyInput) {
+        bounded.evidence = [
+            ...bounded.evidence,
+            `Con ${oracle.label}, ${analysis == null
+                ? "la función termina sin volver a llamarse"
+                : "ningún nivel de la recursión cuesta más"}. Toda ejecución cuesta al menos ` +
+            `${notation.replace(/^O/u, "Ω")}: el mejor caso es ${notation.replace(/^O/u, "Θ")}.`
+        ];
+    }
+}
+
+/** El solucionador llama siempre igual a la medida; la función puede mostrarla con otro nombre. */
+function withMeasureNameOf(node, order) {
+    return node.measureName == null || node.measureName === MEASURE_NAME
+        ? order
+        : composeAsymptoticOrder(order, new Map([
+            [MEASURE_NAME, variableOrder(node.measureName)]
+        ]));
 }
 
 /**
@@ -239,7 +305,8 @@ function boundByWitnesses({
         confidence,
         evidence: [],
         witnesses: { best: null, worst: null },
-        rules: { best: null, worst: null }
+        rules: { best: null, worst: null },
+        floor: null
     };
     const oracles = node.executionOracles;
     const bounds = node.executionBounds;
@@ -274,7 +341,7 @@ function boundByWitnesses({
     const everyExecution = createAnalysis(
         classifier,
         bounds[oracles[0].id].high,
-        contexts.best,
+        contexts.worst,
         node.location
     );
     const inputIndependent =
@@ -405,7 +472,8 @@ function boundByWitnesses({
         confidence: next,
         evidence,
         witnesses,
-        rules
+        rules,
+        floor: isTightOrder(universal) ? universal : null
     };
 }
 
@@ -451,23 +519,26 @@ function boundByCallees({ classifier, node, contexts, confidence }) {
             continue;
         }
 
-        const expression = equationRight(summary[scenario]);
+        const cost = equationRight(summary[scenario]);
         const uncertain = new Map();
+        const own = new Set();
 
-        for (const name of userCallNames(expression)) {
+        for (const name of userCallNames(cost)) {
             const callee = callees.node(name);
 
-            if (
-                callee == null ||
-                callee === node ||
-                (ownComponent != null && callees.component(name) === ownComponent)
-            ) {
+            if (callee == null) {
                 continue;
             }
 
-            const kind =
-                callee.scenarioAsymptoticAnalysis?.confidence?.[scenario] ??
-                "unknown";
+            if (callee === node || (ownComponent != null && callees.component(name) === ownComponent)) {
+                own.add(name);
+                continue;
+            }
+
+            const kind = node.untransferredCallees?.[scenario].has(name)
+                ? "upper-bound"
+                : callee.scenarioAsymptoticAnalysis?.confidence?.[scenario] ??
+                    "unknown";
 
             if (kind !== "exact") {
                 uncertain.set(name, kind);
@@ -478,6 +549,9 @@ function boundByCallees({ classifier, node, contexts, confidence }) {
             continue;
         }
 
+        // En una recursión se compara el trabajo de un nivel: la llamada propia
+        // ya incluye el de los auxiliares.
+        const expression = replaceCalls(cost, own);
         const context = contexts[scenario];
         const full = createAnalysis(classifier, expression, context, node.location);
         const reduced = createAnalysis(
@@ -556,7 +630,7 @@ function replaceCalls(expression, names) {
     }
 
     if (expression.kind === CostExpressionKind.CALL && names.has(expression.name)) {
-        return Cost.symbol("c");
+        return COST_UNIT;
     }
 
     if (typeof expression.kind !== "string") {
@@ -603,7 +677,7 @@ function cheapestWitness({
 }) {
     const target = orderKey(order);
 
-    for (const oracle of oracles.slice(1)) {
+    for (const oracle of oracles.filter(({ id }) => id !== NO_WITNESS)) {
         const analysis = createAnalysis(
             classifier,
             bounds[oracle.id].high,
@@ -1194,7 +1268,7 @@ function withSizeAliases(expression, context, local = true) {
             // Dentro de Σ cambia con i y no puede salir como un factor fijo.
             if (local && expression.name === ROW_WIDTH && expression.args[0]?.kind === "symbol" &&
                 ["symbol", "difference"].includes(expression.args[1]?.kind)) {
-                return Cost.symbol(formatCostExpression(expression));
+                return Cost.symbol(costExpressionName(expression));
             }
             const effect =
                 getStandardLibraryDefinition(expression.name)

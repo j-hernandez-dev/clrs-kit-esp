@@ -6,7 +6,7 @@ import { inferReturnRange } from "../src/complex/function-semantics/ReturnRange.
 import { lengthPreservingFunctions } from "../src/complex/function-semantics/SizeEffects.js";
 import { createFactEnvironment } from "../src/complex/scenario/FactTransfer.js";
 import { factKey } from "../src/complex/scenario/FactContext.js";
-import { summarizeComplexityCoverage } from "../src/complex/coverage/index.js";
+import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 

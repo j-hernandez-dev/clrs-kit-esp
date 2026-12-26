@@ -90,7 +90,7 @@ No agrega funciones ni cambia el comportamiento documentado.
 | 3 | Editor: autocompletado, navegación, renombrar, formato e inclusiones | Hecho |
 | 4 | Compilador y ejecución: JavaScript generado, biblioteca, terminal y procesos | Hecho |
 | 5 | Biblioteca GUI: componentes, eventos y preparación de GTK | Hecho |
-| 6 | Complejidad: que las cotas sean correctas, y sus pruebas | Pendiente |
+| 6 | Complejidad: que las cotas sean correctas, y sus pruebas | Hecho |
 | 7 | Complejidad: velocidad y división de sus archivos más grandes | Pendiente |
 | 8 | Informe, PDF y piezas que comparten las vistas | Pendiente |
 | 9 | Diagramador: edición y su controlador | Pendiente |
@@ -214,3 +214,22 @@ No agrega funciones ni cambia el comportamiento documentado.
   ([módulos](../gui/architecture.md#10-catálogo-de-capacidades)).
 - **Limpieza.** Se retiraron cuatro pruebas y el archivo histórico de una función multimedia que ya no
   existe, y las huellas que obligaban a actualizar un archivo con cada cambio en los documentos.
+
+### Bloque 6
+
+- **Los catálogos no bastaban.** Sus 113 algoritmos no contenían ninguna conclusión falsa. Al ejecutar
+  programas al azar que combinan funciones, cambian parámetros o se llaman a sí mismos con otros datos,
+  la medición contradecía 55 de 603. Ahora no contradice ninguno.
+- **Diez confusiones distintas**, cada una con su programa en el
+  [catálogo de solidez](../../test/fixtures/complexity-soundness-catalog.js) y su
+  [ejemplo antes y después](../analysis/precision-contract.md#revisión-para-la-300). Las más visibles: la
+  inserción recursiva tenía mejor caso Θ(n²), y `m = n` antes de partir `n` daba Θ(n) en vez de Θ(n log n).
+- **Los dos sentidos de una Θ.** Las pruebas sólo comprobaban que ninguna entrada superara el techo. Ahora
+  también que alguna lo alcance, que es donde estaban casi todos los errores.
+- **Más conclusiones.** El mejor caso de casi todas las recursiones se demuestra con una entrada que
+  abarata todos sus niveles. Antes quedaba sin determinar.
+- **Rendimiento.** El análisis tarda lo mismo; la velocidad es del bloque 7.
+- **Pruebas.** Se retiraron las que sólo miraban un JSON interno que nadie lee, las que medían el avance de
+  un plan terminado y dos repetidas. `npm run test:complexity` elige los archivos por lo que importan, no
+  con una lista a mano a la que le faltaban varios.
+- **Arquitectura.** Lo que sólo usaban las pruebas (`src/complex/coverage/`) está ahora con ellas.

@@ -2,6 +2,7 @@ import { logicalValue } from "../ir/ExpressionEvaluation.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { areCostExpressionsEquivalent } from "../algebra/CostExpressionCanonicalizer.js";
+import { PointMoment, programPoint } from "../algebra/InternalNameMark.js";
 import { denotesDefiniteValue } from "../abstract-domain/index.js";
 import { createIterationPathAnalysis, IterationPathOutcome } from "./IterationPathAnalysis.js";
 import {
@@ -131,13 +132,9 @@ function executeSymbolicStatement(
                 continue;
             }
 
-            path.resolver.define(
+            path.resolver.defineUnknown(
                 name,
-                Cost.symbol(name),
-                {
-                    dependencies: [name],
-                    source: "input"
-                }
+                programPoint(target)
             );
             path.origins.set(
                 name,
@@ -227,7 +224,7 @@ function executeSymbolicStatement(
             );
 
         for (const name of writes) {
-            path.resolver.forget(name);
+            path.resolver.defineUnknown(name, programPoint(statement, PointMoment.EXIT));
             path.origins.delete(name);
 
             if (controlNames.has(name)) {
@@ -447,9 +444,7 @@ function resolvePathOrigins(
 // vuelven a definir los temporales en el orden del programa.
 function recurrentResolver(body, resolver) {
     const initial = resolver.clone();
-    for (const name of collectWrittenNames(body)) {
-        initial.forget(name);
-    }
+    initial.enterLoop(collectWrittenNames(body), programPoint(body));
     return initial;
 }
 

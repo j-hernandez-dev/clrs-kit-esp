@@ -54,11 +54,6 @@ export function createLoopTrajectory({
         update: transition.update,
         value,
         magnitudeBound,
-        postValue:
-            transition.update
-                ?.piecewise === true
-                ? transition.bound
-                : magnitudeBound,
         pathAnalysis:
             transition.pathAnalysis,
         boundKind:

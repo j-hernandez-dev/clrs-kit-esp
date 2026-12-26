@@ -3,6 +3,7 @@ import {
     collectIdentifierNames,
     collectWrittenNames
 } from "./LoopControlVariables.js";
+import { conjunctionAtoms } from "../ir/SemanticExpression.js";
 
 /**
  * Argumento de conteo para un límite que crece pagado con marcas nuevas.
@@ -146,22 +147,6 @@ function branchCondition(ifNode, block) {
     return (ifNode.elseIfBranches ?? []).find(branch =>
         branch.block === block
     )?.condition ?? null;
-}
-
-function conjunctionAtoms(condition) {
-    if (
-        condition?.type === NodeTypes.LOGICAL_EXPRESSION &&
-        condition.operator === "&&"
-    ) {
-        return [
-            ...conjunctionAtoms(condition.left),
-            ...conjunctionAtoms(condition.right)
-        ];
-    }
-
-    return condition?.type === NodeTypes.GROUP_EXPRESSION
-        ? conjunctionAtoms(condition.expression)
-        : [condition];
 }
 
 /**

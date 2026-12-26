@@ -1,5 +1,5 @@
 import { CostAnalysisVisitor } from "../../src/complex/CostAnalysisVisitor.js";
-import { summarizeComplexityCoverage } from "../../src/complex/coverage/index.js";
+import { summarizeComplexityCoverage } from "./ComplexityCoverage.js";
 import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
 import { tryParseAsymptoticNotation } from "./AsymptoticNotation.js";

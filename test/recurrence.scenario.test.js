@@ -113,7 +113,7 @@ test("una salida independiente de n demuestra el mejor caso sin forzar la recurr
     assert.equal(
         node.recurrenceScenarioProfile
             .best.strategy,
-        RecurrenceBestStrategy.UNKNOWN
+        RecurrenceBestStrategy.WITNESS
     );
     assert.equal(
         node.recurrenceScenarioProfile
@@ -134,8 +134,9 @@ test("distingue conjunción terminante de una disyunción que puede mantener la 
         "    retornar 0"
     ]).statementsCost;
 
+    // Con `activo <= 0` sale en la primera llamada.
     assert.equal(conjunction.worstBigO, "O(n)");
-    assert.equal(conjunction.bestBigO, "O(?)");
+    assert.equal(conjunction.bestBigO, "O(1)");
     assert.equal(
         conjunction.recurrenceScenarioProfile
             .terminationProven,

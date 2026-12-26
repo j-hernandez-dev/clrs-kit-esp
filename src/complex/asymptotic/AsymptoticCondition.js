@@ -612,11 +612,18 @@ function addCondition(
     reason,
     context = {}
 ) {
-    if (isBoundIndexCondition(
-        kind,
-        expression,
-        context
-    )) {
+    const isScoped =
+        context.scopeIndices?.size > 0 &&
+        mentionsSymbol(expression, context.scopeIndices);
+
+    // Sólo aquí se sabe desde dónde cuenta el índice: `i + 1` no es 0 si `i`
+    // empieza en 0.
+    if (
+        isBoundIndexCondition(kind, expression, context) ||
+        isScoped && proveCondition(kind, expression, {
+            explicit: new Set(), resolvingSymbols: new Set(), ...context
+        })
+    ) {
         return;
     }
 
@@ -627,10 +634,7 @@ function addCondition(
             reason
         );
 
-    if (
-        context.scopeIndices?.size > 0 &&
-        mentionsSymbol(expression, context.scopeIndices)
-    ) {
+    if (isScoped) {
         context.scopedConditionKeys?.add(condition.key);
     }
 
@@ -786,6 +790,11 @@ function proveSymbolCondition(kind, expression, context) {
             AsymptoticConditionKind.NON_ZERO,
             AsymptoticConditionKind.GREATER_THAN_ONE,
             AsymptoticConditionKind.INTEGRAL
+        ].includes(kind) ||
+        context.nonNegativeIndices?.has(expression.name) &&
+        [
+            AsymptoticConditionKind.NON_NEGATIVE,
+            AsymptoticConditionKind.INTEGRAL
         ].includes(kind)
     ) {
         return true;
@@ -841,16 +850,19 @@ function summationConditionContext(expression, context) {
     if (
         lower.kind !== CostExpressionKind.CONSTANT ||
         !Number.isInteger(lower.value) ||
-        lower.value < 1 ||
+        lower.value < 0 ||
         !Number.isInteger(expression.step)
     ) {
         return context;
     }
 
+    // Un índice que empieza en 0 no es negativo; desde 1 es además positivo.
+    const known = lower.value === 0 ? "nonNegativeIndices" : "boundIndices";
+
     return {
         ...context,
-        boundIndices: new Set([
-            ...(context.boundIndices ?? []),
+        [known]: new Set([
+            ...(context[known] ?? []),
             expression.index
         ])
     };
@@ -863,21 +875,17 @@ function proveSumCondition(kind, terms, context) {
         );
     }
 
-    if (kind === AsymptoticConditionKind.POSITIVE) {
-        return terms.some(term =>
-            proveCondition(kind, term, context)
-        ) && terms.every(term =>
-            proveCondition(
-                AsymptoticConditionKind.NON_NEGATIVE,
-                term,
-                context
-            )
-        );
-    }
+    // Positivo, y por tanto distinto de cero, si ningún término resta.
+    const strongest = kind === AsymptoticConditionKind.NON_ZERO
+        ? AsymptoticConditionKind.POSITIVE
+        : kind;
 
-    if (kind === AsymptoticConditionKind.GREATER_THAN_ONE) {
+    if (
+        strongest === AsymptoticConditionKind.POSITIVE ||
+        strongest === AsymptoticConditionKind.GREATER_THAN_ONE
+    ) {
         return terms.some(term =>
-            proveCondition(kind, term, context)
+            proveCondition(strongest, term, context)
         ) && terms.every(term =>
             proveCondition(
                 AsymptoticConditionKind.NON_NEGATIVE,
@@ -961,13 +969,16 @@ function provePowerCondition(kind, expression, context) {
         exponent.kind !==
         CostExpressionKind.CONSTANT
     ) {
-        return kind === AsymptoticConditionKind.POSITIVE
-            ? proveCondition(
-                AsymptoticConditionKind.POSITIVE,
-                expression.base,
-                context
-            )
-            : false;
+        // `2^i` es positivo para cualquier exponente.
+        return [
+            AsymptoticConditionKind.POSITIVE,
+            AsymptoticConditionKind.NON_NEGATIVE,
+            AsymptoticConditionKind.NON_ZERO
+        ].includes(kind) && proveCondition(
+            AsymptoticConditionKind.POSITIVE,
+            expression.base,
+            context
+        );
     }
 
     if (kind === AsymptoticConditionKind.NON_NEGATIVE) {

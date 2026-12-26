@@ -20,44 +20,29 @@ import {
 import {
     parseSource
 } from "../src/language/LanguageFrontend.js";
+import { COST_UNIT } from "../src/complex/algebra/CostUnit.js";
 
-const C = Cost.symbol("c");
+const C = COST_UNIT;
 const N = Cost.symbol("n");
 
-test("las medidas estructurales usan claves canónicas equivalentes", () => {
-    const first =
-        Cost.call(
-            "Longitud",
-            [
-                Cost.sum([
-                    Cost.symbol("a"),
-                    Cost.symbol("b")
-                ])
-            ]
-        );
-    const equivalent =
-        Cost.call(
-            "Longitud",
-            [
-                Cost.sum([
-                    Cost.symbol("b"),
-                    Cost.symbol("a")
-                ])
-            ]
-        );
+test("sólo es una medida el tamaño de un dato que recibe la función", () => {
+    const sizeOf = data => Cost.call("Longitud", [data]);
+    const created = sizeOf(Cost.call("Crear", [N]));
     const normalizer =
         new AsymptoticSizeNormalizer([
-            first
+            created,
+            sizeOf(Cost.symbol("A")),
+            sizeOf(Cost.symbol("B"))
         ]);
+    const notation = expression => createAsymptoticAnalysis(
+        normalizer.resolve(expression)
+    ).notation;
 
-    assert.equal(
-        createAsymptoticAnalysis(
-            normalizer.resolve(
-                equivalent
-            )
-        ).notation,
-        "O(n)"
-    );
+    assert.equal(notation(sizeOf(Cost.symbol("A"))), "O(n)");
+    assert.equal(notation(sizeOf(Cost.symbol("B"))), "O(m)");
+    // El de un arreglo que crea otra función no se mide con la entrada.
+    assert.equal(normalizer.resolve(created), null);
+    assert.equal(normalizer.resolveOrRegister(created), null);
 });
 
 test("clasifica constantes, polinomios y productos logarítmicos", () => {
@@ -485,44 +470,35 @@ test("resuelve recurrencias demostrables y conserva costos indeterminados", () =
     );
 });
 
-test("adjunta resultados consultables sin modificar el contrato JSON", () => {
-    const report =
-        analyzeSource([
-            "LINEAL(n)",
-            "    para i = 0 hasta n - 1",
-            "        escribir i"
-        ]);
-    const functionNode =
-        report.statementsCost[0];
-    const analysis =
-        report.asymptoticAnalysis
-            .get(functionNode);
+test("cada análisis se consulta en su nodo sin añadir campos visibles al árbol de costos", () => {
+    const report = analyzeSource([
+        "PAR(n)",
+        "    si n > 0",
+        "        retornar IMPAR(n - 1)",
+        "    retornar 0",
+        "IMPAR(n)",
+        "    para i = 1 hasta n",
+        "        escribir i",
+        "    si n > 0",
+        "        retornar PAR(n - 1)",
+        "    retornar 0"
+    ]);
+    const [even, odd] = report.statementsCost;
+    const visible = node => [
+        ...Object.keys(node),
+        ...(node.instructions ?? []).flatMap(visible)
+    ];
 
-    assert.equal(
-        analysis,
-        functionNode
-            .asymptoticAnalysis
-    );
-    assert.equal(
-        analysis.notation,
-        "O(n)"
-    );
-    assert.equal(
-        Object.keys(functionNode)
-            .includes("bigO"),
-        false
-    );
-    assert.equal(
-        Object.keys(report)
-            .includes(
-                "asymptoticAnalysis"
-            ),
-        false
-    );
-    assert.equal(
-        JSON.stringify(report)
-            .includes("bigO"),
-        false
+    assert.equal(report.asymptoticAnalysis.get(odd), odd.asymptoticAnalysis);
+    assert.equal(report.recurrenceAnalysis.get(even), even.recurrenceAnalysis);
+    assert.equal(report.functionCostSummaries.get("TPAR"), even.functionCostSummary);
+    assert.equal(even.functionCallComponent, odd.functionCallComponent);
+    assert.ok(report.functionCallGraph.getVertex(even));
+
+    assert.deepEqual(Object.keys(report), ["statementsCost"]);
+    assert.deepEqual(
+        new Set(report.statementsCost.flatMap(visible)),
+        new Set(["type", "location", "expression", "instructions"])
     );
 });
 

@@ -9,7 +9,7 @@ import {
     unknownAbstractValue
 } from "../src/complex/abstract-domain/index.js";
 import { CostExpressionFactory as Cost } from "../src/complex/algebra/CostExpressionFactory.js";
-import { summarizeComplexityCoverage } from "../src/complex/coverage/index.js";
+import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import {
     analyzeRoundedAscent,
     analyzeRoundedDescent,

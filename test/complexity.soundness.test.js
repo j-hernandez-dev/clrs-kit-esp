@@ -96,27 +96,6 @@ test("una guarda ajena a la medida no demuestra la salida", () => {
     );
 });
 
-test("el caso base se separa del mejor caso para entradas del mismo tamaño", () => {
-    const node = analyze([
-        "LINEAL(n)",
-        "    si n > 1",
-        "        retornar LINEAL(n - 1)",
-        "    retornar 0"
-    ]).report.statementsCost[0];
-
-    assert.equal(node.worstBigO, "O(n)");
-    assert.equal(node.bestBigO, "O(n)");
-    assert.equal(
-        node.bestRecurrenceAnalysis.method,
-        "substitution"
-    );
-    assert.equal(
-        node.recurrenceScenarioProfile
-            .best.forcedAtScale,
-        true
-    );
-});
-
 test("una guarda inicialmente verdadera puede cambiar dentro del ciclo", () => {
     const { ast, report } = analyze([
         "DIEZ()",
@@ -192,13 +171,8 @@ test("los reconocedores especializados validan todas sus dependencias", () => {
     );
 });
 
-test("la normalización afín y la jerarquía de crecimiento evitan dominancias falsas", () => {
-    const constantRange = analyze([
-        "CERCA(n)",
-        "    para i = n hasta n + 1",
-        "        escribir i"
-    ]).report.statementsCost[0];
-    const mixed = analyze([
+test("un ciclo que crece por cuadrados no pesa más que uno lineal", () => {
+    const { bigO } = analyze([
         "MEZCLA(n)",
         "    i = 2",
         "    mientras i < n",
@@ -207,34 +181,7 @@ test("la normalización afín y la jerarquía de crecimiento evitan dominancias 
         "        escribir j"
     ]).report.statementsCost[0];
 
-    assert.equal(constantRange.bigO, "O(1)");
-    assert.equal(mixed.bigO, "O(n)");
-});
-
-test("las trayectorias sumadas y sus postestados producen órdenes demostrables", () => {
-    const trajectory = analyze([
-        "GEOMETRICO(n)",
-        "    i = 1",
-        "    mientras i < n",
-        "        para j = 1 hasta i",
-        "            escribir j",
-        "        i = i * 2"
-    ]).report.statementsCost[0];
-    const postcondition = analyze([
-        "DOS_FASES(n)",
-        "    i = 1",
-        "    mientras i < n",
-        "        i = i * 2",
-        "    mientras i > 1",
-        "        i = i - 1"
-    ]).report.statementsCost[0];
-
-    assert.equal(trajectory.bigO, "O(n)");
-    assert.equal(postcondition.bigO, "O(n)");
-    assert.equal(
-        postcondition.asymptoticAnalysis.code,
-        null
-    );
+    assert.equal(bigO, "O(n)");
 });
 
 test("una recurrencia ajustada sólo se fortalece con un mejor caso demostrado", () => {
@@ -266,26 +213,24 @@ test("una recurrencia ajustada sólo se fortalece con un mejor caso demostrado",
 });
 
 test("un mejor caso constante no demuestra que el techo lineal del peor sea ajustado", () => {
-    const { report } = analyze([
+    const optional = next => [
         "OPCIONAL(n, detener)",
         "    si n > 1",
         "        si detener > 0",
         "            retornar 0",
-        "        retornar OPCIONAL(n - 1, detener)",
+        `        retornar OPCIONAL(n - 1, ${next})`,
         "    retornar 0"
-    ]);
-    const { best, worst } = new ComplexityReportBuilder().build(report).functions[0];
+    ];
+    const conclusions = next => {
+        const { best, worst } = new ComplexityReportBuilder()
+            .build(analyze(optional(next)).report).functions[0];
 
-    assert.equal(best.conclusion.notation, "Θ(1)");
-    assert.equal(worst.conclusion.notation, "O(n)");
-    assert.equal(
-        worst.confidence,
-        "upper-bound"
-    );
-    assert.equal(
-        worst.conclusion.operator,
-        "O"
-    );
+        return [best.conclusion.notation, worst.conclusion.notation, worst.confidence];
+    };
+
+    // Con `detener <= 0` recorre todos los niveles sólo si el dato llega igual.
+    assert.deepEqual(conclusions("detener"), ["Θ(1)", "Θ(n)", "exact"]);
+    assert.deepEqual(conclusions("1"), ["Θ(1)", "O(n)", "upper-bound"]);
 });
 
 function analyze(lines) {

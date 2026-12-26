@@ -6,7 +6,7 @@ import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { complexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 import { presentCostLines } from "../src/complex/report/CostLinePresentation.js";
 import { isolateShadowedFunctions, shadowedLibraryFunctions } from "../src/complex/LibraryShadowing.js";
-import { SHADOWED_NAME_MARK } from "../src/complex/algebra/ShadowedNameMark.js";
+import { INTERNAL_NAME_MARK } from "../src/complex/algebra/InternalNameMark.js";
 import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
 import { LanguageDiagnosticSeverity, LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
 import { SemanticCallDiagnosticCode, SemanticCallDiagnosticsService } from "../src/language/diagnostics/SemanticCallDiagnosticsService.js";
@@ -72,8 +72,8 @@ test("el informe y el editor muestran el nombre escrito, sin la marca interna", 
     const built = complexityReportBuilder.build(report);
     const presented = presentCostLines(report);
 
-    assert.equal(JSON.stringify(built).includes(SHADOWED_NAME_MARK), false);
-    assert.equal(JSON.stringify(presented).includes(SHADOWED_NAME_MARK), false);
+    assert.equal(JSON.stringify(built).includes(INTERNAL_NAME_MARK), false);
+    assert.equal(JSON.stringify(presented).includes(INTERNAL_NAME_MARK), false);
     assert.ok(built.functions.some(item => item.name === "Longitud" && item.id === "TLongitud"));
     assert.match(built.functions.find(item => item.name === "RECORRE").best.original.text, /TLongitud\(A\)/u);
 });
@@ -87,7 +87,7 @@ test("sin colisiones el análisis usa el mismo programa", () => {
     const copy = isolateShadowedFunctions(shadowed);
     assert.notEqual(copy, shadowed);
     assert.equal(shadowed.statements[1].identifier.name, "Longitud", "El AST del documento no cambia.");
-    assert.equal(copy.statements[1].identifier.name, "Longitud" + SHADOWED_NAME_MARK);
+    assert.equal(copy.statements[1].identifier.name, "Longitud" + INTERNAL_NAME_MARK);
     assert.deepEqual(copy.statements[1].location, shadowed.statements[1].location);
 });
 

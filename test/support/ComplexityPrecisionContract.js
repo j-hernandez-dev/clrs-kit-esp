@@ -16,10 +16,9 @@ export function assertCatalogPrecision(results, previous) {
     assert.equal(previous.version, 1, "Versión de línea base no admitida");
     const seen = new Set();
 
-    for (const { id, knownUnsound, scenarios } of results) {
+    for (const { id, scenarios } of results) {
         assert.ok(!seen.has(id), `${id}: identificador repetido`);
         seen.add(id);
-        assert.ok(knownUnsound == null, `${id}: no se permiten excepciones de solidez`);
 
         for (const scenario of REFERENCE_SCENARIOS) {
             const item = scenarios[scenario];

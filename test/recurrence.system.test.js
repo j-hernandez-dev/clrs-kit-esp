@@ -192,26 +192,6 @@ test("conserva O(?) para coeficientes variables del sistema", () => {
     );
 });
 
-test("mantiene el sistema fuera del contrato JSON histórico", () => {
-    const report = analyze([
-        "PAR(n)",
-        "    si n > 0",
-        "        retornar IMPAR(n - 1)",
-        "    retornar 0",
-        "IMPAR(n)",
-        "    si n > 0",
-        "        retornar PAR(n - 1)",
-        "    retornar 0"
-    ]);
-
-    assert.equal(
-        JSON.stringify(report).includes(
-            "recurrence-system"
-        ),
-        false
-    );
-});
-
 function getResolution(report) {
     return report.functionCallGraph
         .getResolution("TPRIMERA") ??

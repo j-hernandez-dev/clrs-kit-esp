@@ -1,7 +1,9 @@
 import {
     createUnknownOrder,
     exponentialOrder,
-    sumOrders
+    sumOrders,
+    withOrderMetadata,
+    asymptoticOrderVariables
 } from "../asymptotic/AsymptoticOrder.js";
 import {
     accumulateToll,
@@ -17,6 +19,14 @@ import {
 import {
     RecurrenceExtractor
 } from "./RecurrenceExtractor.js";
+import { MEASURE_NAME } from "../algebra/MeasureName.js";
+import { dependsOnlyOnMeasure, solveByParts, splitToll } from "./RecurrenceToll.js";
+import {
+    measuredParameters,
+    parameterMovements,
+    tollOfAllLevels,
+    unboundedToll
+} from "./LevelToll.js";
 
 const EPSILON = 1e-8;
 const MAX_NUMERIC_VALUE = 1e12;
@@ -35,7 +45,8 @@ export class RecurrenceSystemSolver {
         definitions,
         classify,
         resolveRelation,
-        hasBaseCase
+        hasBaseCase,
+        costOf
     }) {
         const built =
             this.buildSystem({
@@ -43,7 +54,8 @@ export class RecurrenceSystemSolver {
                 definitions,
                 classify,
                 resolveRelation,
-                hasBaseCase
+                hasBaseCase,
+                costOf
             });
 
         if (!built.ok) {
@@ -72,7 +84,14 @@ export class RecurrenceSystemSolver {
             );
         const solutions =
             expansion.variants.map(
-                solveNormalizedSystem
+                variant => solveNormalizedSystem(variant, {
+                    above: built.above,
+                    // Una magnitud sólo se puede seguir si todas las funciones la
+                    // reciben en un parámetro del mismo nombre.
+                    isShared: variable => system.names.every(name =>
+                        definitions.get(name).summary.parameters.includes(variable)
+                    )
+                })
             );
         const failed =
             solutions.find(
@@ -141,7 +160,8 @@ export class RecurrenceSystemSolver {
         definitions,
         classify,
         resolveRelation,
-        hasBaseCase
+        hasBaseCase,
+        costOf
     }) {
         const recursiveNames =
             new Set(
@@ -233,12 +253,6 @@ export class RecurrenceSystemSolver {
                     recursive:
                         terms.length > 0,
                     toll: form.toll,
-                    tollOrder:
-                        classify(
-                            name,
-                            form.toll,
-                            measure
-                        ),
                     terms
                 });
             }
@@ -272,6 +286,7 @@ export class RecurrenceSystemSolver {
             });
         }
 
+        const above = classifyTolls(equations, definitions, classify, costOf);
         const reductionKind =
             relationKinds.size === 1
                 ? [...relationKinds][0]
@@ -298,12 +313,47 @@ export class RecurrenceSystemSolver {
 
         return {
             ok: true,
-            system
+            system,
+            above
         };
     }
 }
 
-function solveNormalizedSystem(system) {
+/**
+ * Anota el trabajo que acota a todos los niveles en cada alternativa.
+ *
+ * @returns {boolean} Algún nivel puede trabajar menos.
+ */
+function classifyTolls(equations, definitions, classify, costOf) {
+    const parametersOf = name => definitions.get(name).summary.parameters;
+    const movements = parameterMovements(equations.map(({ name, measure, forms }) => ({
+        name,
+        measure,
+        parameters: parametersOf(name),
+        calls: forms.flatMap(({ terms }) =>
+            terms.map(({ callee, call }) => ({ callee, args: call.args }))
+        )
+    })));
+    let above = false;
+
+    for (const { name, measure, forms } of equations) {
+        for (const form of forms) {
+            const toll = tollOfAllLevels(form.toll, movements.get(name), {
+                classify: expression => classify(name, expression, measure),
+                parametersBehind: variable => parametersOf(name).includes(variable) ? [variable] : null,
+                measured: measuredParameters(measure),
+                costOf
+            });
+
+            form.tollOrder = toll.order;
+            above ||= toll.above;
+        }
+    }
+
+    return above;
+}
+
+function solveNormalizedSystem(system, { above, isShared }) {
     const toll =
         sumOrders(
             system.equations
@@ -324,22 +374,38 @@ function solveNormalizedSystem(system) {
         });
     }
 
-    return system.reductionKind ===
+    const solve = work => system.reductionKind ===
         "decrement"
         ? solveAdditiveSystem(
             system,
-            toll
+            work
         )
         : system.reductionKind ===
             "division"
             ? solveDivisionSystem(
                 system,
-                toll
+                work
             )
             : solveMixedSystem(
                 system,
-                toll
+                work
             );
+    const parts = splitToll(toll);
+
+    if (parts == null || dependsOnlyOnMeasure(parts)) {
+        const solved = solve(toll);
+
+        return above && solved.order.known
+            ? { ...solved, order: withOrderMetadata(solved.order, { boundKind: "upper" }), boundKind: "upper" }
+            : solved;
+    }
+
+    const lost = parts.flatMap(({ factor }) => asymptoticOrderVariables(factor))
+        .find(variable => !isShared(variable));
+
+    return lost == null
+        ? solveByParts(parts, solve, above)
+        : solution({ order: unboundedToll(lost), method: null, boundKind: system.boundKind });
 }
 
 function expandSystemVariants(system) {
@@ -588,7 +654,8 @@ function solveAdditiveSystem(
         order:
             combineCharacteristicAndToll(
                 exponentialOrder(
-                    normalizedBase
+                    normalizedBase,
+                    MEASURE_NAME
                 ),
                 toll,
                 normalizedBase

@@ -1,5 +1,5 @@
 import { CostAnalysisVisitor } from "../../src/complex/CostAnalysisVisitor.js";
-import { summarizeComplexityCoverage } from "../../src/complex/coverage/index.js";
+import { summarizeComplexityCoverage } from "./ComplexityCoverage.js";
 import { TerminationAnalysisStatus as Status } from "../../src/complex/iteration/TerminationAnalysis.js";
 import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
@@ -13,7 +13,7 @@ export function analyzeCoverageCase(item, { analyzeCost } = {}) {
     try {
         new SemanticAnalyzer().analyze(ast);
     } catch (semanticError) {
-        if (item.expectedCurrentOutcome !== "semantic-error") {
+        if (item.expectedOutcome !== "semantic-error") {
             throw semanticError;
         }
         const summary = summarizeComplexityCoverage({ semanticError });

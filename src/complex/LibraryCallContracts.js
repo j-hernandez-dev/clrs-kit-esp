@@ -5,8 +5,9 @@ import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.j
 import { scaledLibraryCost } from "./LibrarySubstitution.js";
 import { unwrapGroup } from "./ir/SemanticExpression.js";
 import { LibraryModule, StandardFunctionName as S, libraryModuleOf } from "../standard-library/LibraryNames.js";
+import { COST_UNIT } from "./algebra/CostUnit.js";
 
-const C = Cost.symbol("c");
+const C = COST_UNIT;
 // Marcador algebraico, no es una llamada ni una conversión numérica de CLRS.
 export const LENGTH_VALUE = "dato de longitud";
 const exact = cost => ({ low: cost, high: cost });

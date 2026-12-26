@@ -15,7 +15,7 @@ const table = (n, m = n) => [n, m];
 function example(family, id, order, notes, source, input, sizes, domain = {}) {
     const expected = typeof order === "string" ? { best: order, worst: order } : order;
     return reference({
-        family, id, name: id, notes, source, expected, sizes, targetBlock: 23,
+        family, id, name: id, notes, source, expected, sizes,
         ...(typeof input === "function" ? { input } : { inputs: input }), ...domain
     });
 }

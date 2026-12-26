@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { CostExpressionFactory as C } from "../src/complex/algebra/CostExpressionFactory.js";
 import { AsymptoticClassifier } from "../src/complex/asymptotic/AsymptoticClassifier.js";
 import { createGrowthTerm } from "../src/complex/asymptotic/GrowthTerm.js";
-import { createKnownOrder, formatOrder, orderDominates, orderKey } from "../src/complex/asymptotic/AsymptoticOrder.js";
-import { asymptoticOrderVariables, composeAsymptoticOrder } from "../src/complex/asymptotic/AsymptoticOrderComposer.js";
+import { asymptoticOrderVariables, createKnownOrder, formatOrder, orderDominates, orderKey } from "../src/complex/asymptotic/AsymptoticOrder.js";
+import { composeAsymptoticOrder } from "../src/complex/asymptotic/AsymptoticOrderComposer.js";
 import { growsWithInput } from "../src/complex/asymptotic/UniformOrder.js";
 import { presentCostLines } from "../src/complex/report/CostLinePresentation.js";
 import { compareAsymptoticGrowth, parseAsymptoticNotation as parse } from "./support/AsymptoticNotation.js";
@@ -189,8 +189,10 @@ test("misma guarda sobre un contador y dos límites estables en CLRS", () => {
 });
 
 test("límites móviles, cancelaciones y datos sin relación no se promueven a Θ", () => {
+    // Si i y m suben a la vez, i < m se mantiene y sólo n detiene el ciclo.
+    exact(counter.replace("s = s + 1", "m = m + 1"), "n");
     for (const source of [
-        counter.replace("s = s + 1", "m = m + 1"),
+        counter.replace("s = s + 1", "m = m - 1"),
         paired.replace("s = s + 1", "B[i + 1] = 0"),
         simple.replace("Minimo(n, m)", "n - Minimo(n, m)"),
         simple.replace("Minimo(n, m)", "Maximo(n, m) - n"),

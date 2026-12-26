@@ -283,6 +283,23 @@ test("una condición sobre un índice de sumatoria no se descarga a escala", () 
         ),
         ["i > 1"]
     );
+    // Lo que vale para todo índice desde 0 no es una condición del resultado:
+    // el lector no conoce ese índice.
+    for (const divisor of [
+        Cost.sum([i, Cost.constant(1)]),
+        Cost.sum([Cost.product([Cost.constant(2), i]), Cost.constant(1)]),
+        Cost.sum([Cost.power(Cost.constant(2), i), Cost.constant(1)])
+    ]) {
+        assert.deepEqual(
+            conditions(Cost.summation("i", Cost.constant(0), n, Cost.quotient(n, divisor)), ["n"]),
+            []
+        );
+    }
+
+    assert.deepEqual(
+        conditions(Cost.summation("i", Cost.constant(0), n, Cost.quotient(n, i)), ["n"]),
+        ["i != 0"]
+    );
     // n/m no crece necesariamente cuando n y m crecen a la vez, y una resta
     // de medidas puede ser negativa.
     assert.deepEqual(conditions(log(Cost.quotient(n, m)), ["n", "m"]), ["n / m > 1"]);

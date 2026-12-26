@@ -10,11 +10,14 @@ export function createScenarioAsymptoticAnalysis({
     evidence = [],
     location = null,
     witnesses = null,
-    rules = null
+    rules = null,
+    floor = null
 }) {
     return Object.freeze({
         best,
         worst,
+        // Cota inferior demostrada de toda ejecución, si dice algo.
+        floor,
         // Entrada testigo que realiza cada escenario ({ id, label }) y regla
         // que decidió su cota; los consume la presentación.
         witnesses: Object.freeze({

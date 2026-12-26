@@ -14,6 +14,7 @@ import {
 } from "../../standard-library/StandardLibraryCatalog.js";
 import { GUI_VOLUME_MEASURE } from "../../standard-library/gui/GuiCostCatalog.js";
 import { isGuiSymbolicVolume } from "../gui/GuiCostMeasures.js";
+import { isUnknownValueName } from "../algebra/InternalNameMark.js";
 
 const SIZE_NAMES = Object.freeze([
     "n",
@@ -60,8 +61,7 @@ export class AsymptoticSizeNormalizer {
         if (
             expression?.kind !==
                 CostExpressionKind.CALL ||
-            !isSizeCall(expression) ||
-            (expression.name === GUI_VOLUME_MEASURE && !isGuiSymbolicVolume(expression))
+            !isInputSize(expression)
         ) {
             return null;
         }
@@ -82,8 +82,7 @@ export class AsymptoticSizeNormalizer {
         if (
             expression?.kind !==
                 CostExpressionKind.CALL ||
-            !isSizeCall(expression) ||
-            (expression.name === GUI_VOLUME_MEASURE && !isGuiSymbolicVolume(expression))
+            !isInputSize(expression)
         ) {
             return null;
         }
@@ -177,8 +176,7 @@ function collectSizeMeasures(
                 if (
                     candidate.kind ===
                         CostExpressionKind.CALL &&
-                    isSizeCall(candidate) &&
-                    (candidate.name !== GUI_VOLUME_MEASURE || isGuiSymbolicVolume(candidate))
+                    isInputSize(candidate)
                 ) {
                     measures.set(
                         canonicalCostExpressionKey(
@@ -194,6 +192,25 @@ function collectSizeMeasures(
     return [
         ...measures.values()
     ];
+}
+
+/**
+ * Tamaño de un dato que la función recibe. El de un arreglo que crea, lee o
+ * recibe de otra función (`Longitud(Crear(n))`) no es una medida de la entrada.
+ */
+function isInputSize(expression) {
+    if (!isSizeCall(expression)) {
+        return false;
+    }
+
+    if (expression.name === GUI_VOLUME_MEASURE) {
+        return isGuiSymbolicVolume(expression);
+    }
+
+    const [data] = expression.args;
+
+    return data?.kind === CostExpressionKind.SYMBOL &&
+        !isUnknownValueName(data.name);
 }
 
 function isSizeCall(expression) {

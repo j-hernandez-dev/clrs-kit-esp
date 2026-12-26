@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
-import { summarizeComplexityCoverage } from "../src/complex/coverage/index.js";
+import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { CostExpressionFactory as Cost } from "../src/complex/algebra/CostExpressionFactory.js";
 import { AsymptoticClassifier } from "../src/complex/asymptotic/AsymptoticClassifier.js";
 import { formatOrder } from "../src/complex/asymptotic/AsymptoticOrder.js";

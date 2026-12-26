@@ -263,52 +263,6 @@ test("mantiene O(?) cuando no puede demostrar una reducción", () => {
     }
 });
 
-test("publica análisis consultable sin alterar el contrato JSON", () => {
-    const report =
-        analyzeSource([
-            "MITAD(n)",
-            "    si n > 1",
-            "        retornar MITAD(n / 2)",
-            "    retornar 0"
-        ]);
-    const functionNode =
-        report.statementsCost[0];
-    const analysis =
-        report.recurrenceAnalysis
-            .get(functionNode);
-
-    assert.equal(
-        analysis,
-        functionNode
-            .recurrenceAnalysis
-    );
-    assert.equal(
-        analysis.notation,
-        "O(log n)"
-    );
-    assert.equal(
-        Object.keys(functionNode)
-            .includes(
-                "recurrenceAnalysis"
-            ),
-        false
-    );
-    assert.equal(
-        Object.keys(report)
-            .includes(
-                "recurrenceAnalysis"
-            ),
-        false
-    );
-    assert.equal(
-        JSON.stringify(report)
-            .includes(
-                "recurrenceAnalysis"
-            ),
-        false
-    );
-});
-
 test("resuelve productos factoriales con decrementos no unitarios", () => {
     const generalized =
         analyzeFunction([

@@ -189,6 +189,12 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - An array position without a value is `NULO` in GUI functions too, so a table row can have empty cells. GUI functions that return nothing give `NULO`.
 - Choosing a folder with a `DialogoArchivo` that has filters no longer prints GTK warnings on Windows.
 - Preparing the GUI library waits for Windows to release the new files, and no longer gives up on slow disks or connections.
+- Fixed the complexity analyzer stating a wrong order when a function changes one of its parameters. `m = n` followed by a loop that halves `n` and runs to `m` inside was Θ(n) and is now Θ(n log n). A value the analyzer cannot follow after a branch, a loop or `leer` is no longer confused with another one of the same variable.
+- Fixed wrong best and worst cases of recursive functions. The best case of a recursive insertion sort is now Θ(n), not Θ(n²). A recursion that passes something else to the next level, such as `F(n - 1, FALSO)`, no longer gets the cost of its first level at every level. When a second parameter takes part in the work, the order includes it correctly: halving `n` and running to `m` at each level is Θ(m log n), not Θ(log n + m).
+- Fixed best and worst cases taken from another function that the caller cannot cause. After `A[0] = x`, searching `x` in `A` is O(n), not Θ(n), in the worst case. Calls with a constant or negative argument, such as `G(5 - n)`, or with an array that grew before the call, no longer assume that the argument is large or unchanged.
+- Fixed the complexity of loops whose limit is an absolute value or a quotient of a subtraction, and of programs with a variable named `c`.
+- The complexity analyzer finds more tight bounds: the best case of most recursive functions, recursive selection sort, recursions with several loops and `i = i * i`. When only an upper bound is known, the report also shows the cost every run has.
+- Complexity results no longer show conditions about internal loop indexes.
 
 ## [2.2.0] - 2026-12-19
 

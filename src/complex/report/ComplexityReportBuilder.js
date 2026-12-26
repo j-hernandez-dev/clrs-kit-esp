@@ -10,7 +10,7 @@ import {
 import {
     presentComplexityResult
 } from "./ComplexityResultPresentation.js";
-import { stripShadowMarks } from "../algebra/ShadowedNameMark.js";
+import { stripInternalMarks } from "../algebra/InternalNameMark.js";
 import {
     describeScenarioBounds,
     describeStructuralSizes,
@@ -88,7 +88,7 @@ export class ComplexityReportBuilder {
             // Una función del usuario que oculta otra de la biblioteca se
             // muestra con el nombre que escribió, sin la marca interna.
             functions:
-                stripShadowMarks(functions)
+                stripInternalMarks(functions)
         });
     }
 
@@ -447,7 +447,8 @@ function serializeBounds(bound) {
             bound.rule == null
                 ? null
                 : Object.freeze({ ...bound.rule }),
-        measure: bound.measure ?? null
+        measure: bound.measure ?? null,
+        measureName: bound.measureName ?? null
     });
 }
 

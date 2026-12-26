@@ -2,11 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
-import { summarizeComplexityCoverage } from "../src/complex/coverage/index.js";
+import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import {
     analyzeFunctionInputs,
-    createInputWitnessOracles,
-    isInputMeasure
+    createInputWitnessOracles
 } from "../src/complex/scenario/InputWitness.js";
 import {
     FactContext,
@@ -424,7 +423,7 @@ test("el invariante de los ciclos de inserción describe el prefijo ya ordenado"
     const environment = createFactEnvironment({
         parameterArrays: facts.arrayParameters,
         readOnlyCalls: new Set(["Longitud"]),
-        measures: name => isInputMeasure(name, facts)
+        measures: facts.measures
     });
     const outer = declaration.body.statements[0];
     const head = environment.loopHead(

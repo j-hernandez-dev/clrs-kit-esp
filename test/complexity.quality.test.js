@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { complexityReferenceCatalog } from "./fixtures/complexity-reference-catalog.js";
-import { complexityCoverageMatrix } from "./fixtures/complexity-coverage-matrix.js";
+import { complexityOutcomes } from "./fixtures/complexity-outcomes.js";
 import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
 import { evaluateReferenceEntry } from "./support/ComplexityReferenceEvaluation.js";
 import {
@@ -77,7 +77,7 @@ test("terminación local: sólo cuenta la función objetivo y separa no terminar
     const cases = [
         "constant-cost", "linear-loop", "master-recurrence", "mixed-scc-upper-bound",
         "proven-non-termination", "mutable-loop-bound", "recurrence-without-base"
-    ].map(id => ({ id, ...analyzeCoverageCase(complexityCoverageMatrix.find(item => item.id === id)) }));
+    ].map(id => ({ id, ...analyzeCoverageCase(complexityOutcomes.find(item => item.id === id)) }));
     const result = summarizeTermination(cases);
     assert.deepEqual(result.proven, { numerator: 3, denominator: 6, percent: 50 });
     assert.equal(result.decided.numerator, 4);

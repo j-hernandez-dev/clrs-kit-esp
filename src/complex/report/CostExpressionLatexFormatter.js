@@ -2,6 +2,7 @@ import {
     CostExpressionKind,
     requireCostExpression
 } from "../algebra/CostExpression.js";
+import { withoutInternalMark } from "../algebra/InternalNameMark.js";
 
 /**
  * Presenta el álgebra de costos sin introducir reglas de simplificación.
@@ -121,7 +122,7 @@ export function formatCostExpressionLatex(
 }
 
 function identifier(value) {
-    const text = String(value);
+    const text = withoutInternalMark(String(value));
 
     if (/^[A-Za-z][A-Za-z0-9]*$/.test(text)) {
         return text;

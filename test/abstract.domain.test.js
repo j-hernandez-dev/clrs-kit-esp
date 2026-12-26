@@ -26,6 +26,7 @@ import {
 import {
     parseSource
 } from "../src/language/LanguageFrontend.js";
+import { isUnknownValueName } from "../src/complex/algebra/InternalNameMark.js";
 
 test("el dominio conserva tamaños estructurales, intervalos y enteros", () => {
     const ast = parse([
@@ -98,12 +99,14 @@ test("el entorno conserva hechos de camino y une rangos sin inventar expresiones
     const environment = model.getEnvironment(loop);
     const binding = environment.get("limite");
 
+    // Un valor desconocido, que se muestra con el nombre de la variable.
     assert.equal(
         formatCostExpression(
             binding.expression
         ),
         "limite"
     );
+    assert.ok(isUnknownValueName(binding.expression.name));
     assert.deepEqual(
         binding.abstractValue.interval,
         {

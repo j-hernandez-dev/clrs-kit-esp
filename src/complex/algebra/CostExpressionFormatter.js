@@ -3,6 +3,7 @@ import {
     requireCostExpression
 } from "./CostExpression.js";
 import { ROW_WIDTH, CELL_COUNT } from "./StructuralSize.js";
+import { withoutInternalMark } from "./InternalNameMark.js";
 
 export class CostExpressionFormatter {
 
@@ -360,9 +361,17 @@ export class CostExpressionFormatter {
 export const costExpressionFormatter =
     new CostExpressionFormatter();
 
+/** Texto para el usuario: los nombres internos se muestran como en el código. */
 export function formatCostExpression(
     expression
 ) {
-    return costExpressionFormatter
-        .format(expression);
+    return withoutInternalMark(
+        costExpressionFormatter
+            .format(expression)
+    );
+}
+
+/** Nombre de una medida como `Longitud(A)`: distingue los nombres internos. */
+export function costExpressionName(expression) {
+    return costExpressionFormatter.format(expression);
 }

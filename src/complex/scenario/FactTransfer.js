@@ -1,4 +1,4 @@
-import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
+import { evaluatedEntries, walkEvaluated } from "../ir/ExpressionEvaluation.js";
 import { scalarTemplates } from "./LoopInvariants.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import {
@@ -736,7 +736,7 @@ function collect(node, assignments, invalid) {
         invalid.add(name);
     }
 
-    walk(node, current => {
+    walkEvaluated(node, current => {
         if (
             current.type === NodeTypes.ASSIGNMENT &&
             current.left?.type === NodeTypes.IDENTIFIER
@@ -749,7 +749,7 @@ function collect(node, assignments, invalid) {
 function readTargets(node) {
     const names = new Set();
 
-    walk(node, current => {
+    walkEvaluated(node, current => {
         if (current.type === NodeTypes.READ_STATEMENT) {
             for (const target of current.identifiers ?? current.targets ?? []) {
                 if (target?.type === NodeTypes.IDENTIFIER) {
@@ -836,7 +836,7 @@ function templates(loop, entry, monotone, written) {
     // Un acceso A[j+d] propone una frontera desplazada. No se acepta
     // ninguna plantilla sin comprobar la entrada y cada vuelta que continúa.
     const offsets = new Map();
-    if (entry.regions.length && written.size) walk(loop.body, node => {
+    if (entry.regions.length && written.size) walkEvaluated(loop.body, node => {
         if (node.type !== NodeTypes.ACCESS || node.indexes.length !== 1) return;
         const at = toAffine(node.indexes[0]);
         if (!at || !Number.isSafeInteger(at.constant) || Math.abs(at.constant) !== 1) return;
@@ -912,23 +912,3 @@ function constant(value) {
     return { coefficients: {}, constant: value };
 }
 
-function walk(value, visitor) {
-    if (Array.isArray(value)) {
-        value.forEach(item => walk(item, visitor));
-        return;
-    }
-
-    if (value == null || typeof value !== "object") {
-        return;
-    }
-
-    if (typeof value.type === "string") {
-        visitor(value);
-    }
-
-    for (const [key, item] of evaluatedEntries(value)) {
-        if (key !== "location" && item != null && typeof item === "object") {
-            walk(item, visitor);
-        }
-    }
-}

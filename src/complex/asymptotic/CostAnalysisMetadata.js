@@ -1,3 +1,5 @@
+import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
+
 // Preserva el JSON histórico: las pruebas, cotas y resúmenes son metadatos no enumerables.
 function attachMetadata(target, key, value) {
     if (!Object.hasOwn(target, key)) {
@@ -84,36 +86,26 @@ export function attachRecurrenceScenarioProfile(
     );
 }
 
-export function attachBestScenarioCost(
-    node,
-    expression = null,
-    simplified = null
-) {
-    if (
-        Object.hasOwn(
-            node,
-            "bestScenarioCost"
-        )
-    ) {
+/**
+ * Costo con el que se presenta el mejor caso de una recursión.
+ *
+ * @param {object} node
+ * @param {object|null} [expression] El de una entrada concreta; por omisión, el
+ *   mismo del peor caso.
+ */
+export function attachBestScenarioCost(node, expression = null) {
+    if (Object.hasOwn(node, "bestScenarioCost")) {
         return;
     }
 
-    Object.defineProperty(
-        node,
-        "bestScenarioCost",
-        {
-            value: Object.freeze({
-                expression:
-                    expression ??
-                    node.scenarioCost.worst,
-                simplified:
-                    simplified ??
-                    expression ??
-                    node.scenarioCost
-                        .simplifiedWorst
-            })
-        }
-    );
+    Object.defineProperty(node, "bestScenarioCost", {
+        value: Object.freeze({
+            expression: expression ?? node.scenarioCost.worst,
+            simplified: expression == null
+                ? node.scenarioCost.simplifiedWorst
+                : simplifyCostExpression(expression)
+        })
+    });
 }
 
 export function attachAnalysisModel(report, model) {

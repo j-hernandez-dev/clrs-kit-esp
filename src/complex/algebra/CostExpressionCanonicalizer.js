@@ -13,6 +13,7 @@ import {
     attachRecurrenceCallMetadata,
     getRecurrenceCallMetadata
 } from "../recurrence/RecurrenceCallMetadata.js";
+import { withoutInternalMark } from "./InternalNameMark.js";
 
 /**
  * Produce una forma estructural determinista sin reemplazar la expresión
@@ -424,15 +425,21 @@ function compareSumTerms(left, right) {
     );
 }
 
+// El orden es el de los nombres que ve el usuario; los internos sólo desempatan.
 function compareExpressions(left, right) {
     const leftKey =
         costExpressionKey(left);
     const rightKey =
         costExpressionKey(right);
 
-    return leftKey < rightKey
+    return compareText(withoutInternalMark(leftKey), withoutInternalMark(rightKey)) ||
+        compareText(leftKey, rightKey);
+}
+
+function compareText(left, right) {
+    return left < right
         ? -1
-        : leftKey > rightKey
+        : left > right
             ? 1
             : 0;
 }

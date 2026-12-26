@@ -17,6 +17,7 @@ import {
     SSAEnvironment,
     SSAVersionAllocator
 } from "./SSAEnvironment.js";
+import { namesWrittenByLoop } from "../iteration/LoopControlVariables.js";
 
 const MAX_DATA_FLOW_STEPS = 1024;
 const MAX_BLOCK_REVISITS = 32;
@@ -154,7 +155,8 @@ function solveDataFlow(
         for (const edge of graph.successors(block)) {
             const edgeState = transferEdge(
                 edge,
-                output
+                output,
+                block
             );
 
             incomingByEdge.set(
@@ -162,21 +164,29 @@ function solveDataFlow(
                 edgeState
             );
             const predecessors = graph.predecessors(edge.to);
-            const incoming = predecessors
+            const target = graph.getBlock(edge.to);
+            const loopHeader = target?.kind === ControlFlowBlockKind.LOOP_HEADER &&
+                predecessors.some(predecessor => predecessor.backEdge);
+            const statesFrom = edges => edges
                 .map(predecessor =>
                     incomingByEdge.get(
                         predecessor.id
                     )
                 )
                 .filter(Boolean);
-            const loopHeader = graph.getBlock(edge.to)?.kind === ControlFlowBlockKind.LOOP_HEADER &&
-                predecessors.some(predecessor => predecessor.backEdge);
-            const merged = SSAEnvironment.merge(
-                incoming,
-                allocator,
-                edge.to,
-                { widen: loopHeader }
-            );
+            const merged = loopHeader
+                ? SSAEnvironment.mergeLoop(
+                    statesFrom(predecessors.filter(predecessor => !predecessor.backEdge)),
+                    statesFrom(predecessors.filter(predecessor => predecessor.backEdge)),
+                    namesWrittenByLoop(target.node),
+                    allocator,
+                    edge.to
+                )
+                : SSAEnvironment.merge(
+                    statesFrom(predecessors),
+                    allocator,
+                    edge.to
+                );
             const previous =
                 inputByBlock.get(edge.to);
 
@@ -390,8 +400,12 @@ function transferBlock(block, input) {
     return output;
 }
 
-function transferEdge(edge, output) {
+function transferEdge(edge, output, block) {
     const result = output.clone();
+
+    if (block.kind === ControlFlowBlockKind.LOOP_HEADER && edge.truth === false) {
+        result.leaveLoop(block.id);
+    }
 
     if (
         edge.condition != null &&

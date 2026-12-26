@@ -27,7 +27,7 @@ const INVERSE_OPERATORS =
     });
 
 /**
- * RestricciÃ³n de camino inmutable. No pretende resolver toda la lÃ³gica del
+ * Restricción de camino inmutable. No pretende resolver toda la lógica del
  * programa: conserva hechos comparativos que pueden ser compartidos por los
  * analizadores sin inventar relaciones no demostradas.
  */

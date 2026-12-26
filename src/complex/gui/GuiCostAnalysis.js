@@ -12,8 +12,9 @@ import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import { GUI_DATA_VALUE } from "./GuiCostMeasures.js";
 import { LIBRARY_MODULE_NAMES, StandardFunctionName as S, GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
+import { COST_UNIT } from "../algebra/CostUnit.js";
 
-const C = Cost.symbol("c");
+const C = COST_UNIT;
 const unknown = detail => Cost.unknown("GUI: " + detail);
 const isGuiName = name => Object.hasOwn(GUI_FUNCTION_DEFINITIONS, name);
 

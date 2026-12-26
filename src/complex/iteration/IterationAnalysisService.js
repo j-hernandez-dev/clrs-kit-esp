@@ -9,6 +9,9 @@ import {
 } from "../algebra/CostExpressionFactory.js";
 import { LoopIterationAnalyzer } from "./LoopIterationAnalyzer.js";
 import { collectWrittenNames } from "./LoopControlVariables.js";
+import { PointMoment, isUnknownValueName, programPoint } from "../algebra/InternalNameMark.js";
+import { containsUnknown } from "./LoopCostValues.js";
+import { loopExitValue } from "./LoopExitValue.js";
 import { forLoopStep, isDescendingForLoop } from "../../ast/statements/ForNode.js";
 import {
     createAbstractInterval,
@@ -182,11 +185,9 @@ export class IterationAnalysisService {
                 target.type ===
                 NodeTypes.IDENTIFIER
             ) {
-                resolver.define(
+                resolver.defineUnknown(
                     target.name,
-                    Cost.symbol(
-                        target.name
-                    )
+                    programPoint(target)
                 );
             }
         }
@@ -305,7 +306,8 @@ export class IterationAnalysisService {
         }
 
         resolver.merge(
-            branchResolvers
+            branchResolvers,
+            programPoint(statement)
         );
     }
 
@@ -345,10 +347,9 @@ export class IterationAnalysisService {
             statement.condition,
             true
         );
-
-        this.forgetNames(
-            bodyResolver,
-            writtenNames
+        bodyResolver.enterLoop(
+            writtenNames,
+            programPoint(statement)
         );
 
         this.processStatements(
@@ -356,13 +357,10 @@ export class IterationAnalysisService {
             bodyResolver,
             records
         );
-
-        this.forgetNames(
+        this.leaveLoop(
+            statement,
             resolver,
-            writtenNames
-        );
-        this.applyLoopPostState(
-            resolver,
+            writtenNames,
             analysis
         );
     }
@@ -401,9 +399,13 @@ export class IterationAnalysisService {
                 statement.body
             );
 
-        this.forgetNames(
-            bodyResolver,
-            writtenNames
+        if (variable != null) {
+            writtenNames.add(variable);
+        }
+
+        bodyResolver.enterLoop(
+            writtenNames,
+            programPoint(statement)
         );
 
         if (variable != null) {
@@ -437,62 +439,38 @@ export class IterationAnalysisService {
             records
         );
 
-        if (variable != null) {
-            writtenNames.add(variable);
-        }
-
-        this.forgetNames(
+        this.leaveLoop(
+            statement,
             resolver,
-            writtenNames
-        );
-        this.applyLoopPostState(
-            resolver,
+            writtenNames,
             analysis
         );
     }
 
-    forgetNames(resolver, names) {
-        for (const name of names) {
-            resolver.forget(name);
-        }
-    }
+    /**
+     * Después del ciclo, lo que éste escribe vale lo que demuestre su guarda
+     * al dejar de cumplirse; si no se demuestra nada, un valor desconocido.
+     */
+    leaveLoop(statement, resolver, writtenNames, analysis) {
+        const point = programPoint(statement, PointMoment.EXIT);
+        const exits = new Map(analysis?.ranking?.exitValues ?? []);
+        const controlled = loopExitValue(analysis);
 
-    applyLoopPostState(resolver, analysis) {
-        // Valores de salida acotados de un ciclo con función de rango.
-        for (const [variable, value] of analysis?.ranking?.exitValues ?? []) {
-            resolver.define(
-                variable,
-                value,
-                {
-                    dependencies: [variable],
-                    source: "loop-postcondition",
-                    exact: false
-                }
-            );
+        if (controlled != null) {
+            exits.set(analysis.trajectory.variable, controlled);
         }
 
-        const trajectory =
-            analysis?.trajectory;
-
-        if (
-            trajectory?.variable == null ||
-            trajectory.postValue == null ||
-            analysis.kind === "unknown"
-        ) {
-            return;
+        for (const name of writtenNames) {
+            resolver.defineUnknown(name, point);
         }
 
-        resolver.define(
-            trajectory.variable,
-            trajectory.postValue,
-            {
-                dependencies:
-                    [trajectory.variable],
-                source:
-                    "loop-postcondition",
+        for (const [name, value] of exits) {
+            resolver.define(name, value, {
+                dependencies: [name],
+                source: "loop-postcondition",
                 exact: false
-            }
-        );
+            });
+        }
     }
 
     sharedResolverBefore(
@@ -573,8 +551,11 @@ export class IterationAnalysisService {
 
 function isUnresolved(expression, name) {
     return expression == null ||
-        expression.kind === "unknown" ||
-        (expression.kind === "symbol" && expression.name === name);
+        containsUnknown(expression) ||
+        (
+            expression.kind === "symbol" &&
+            (expression.name === name || isUnknownValueName(expression.name))
+        );
 }
 
 /**

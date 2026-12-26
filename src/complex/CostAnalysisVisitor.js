@@ -3,7 +3,7 @@ import { stateSpaceOracles } from "./iteration/StateSpaceAnalysis.js";
 import { shapeContracts } from "./function-semantics/ResultShape.js";
 import { ReportNode } from "./ReportNode.js";
 import { analyzeReferences } from "./control-flow/ReferenceAnalysis.js";
-import { MeasureStability } from "./iteration/MeasureStability.js";
+import { containerParameters, MeasureStability } from "./iteration/MeasureStability.js";
 import { structuralMeasures } from "./iteration/StructuralMeasures.js";
 import { CostNode } from "./CostNode.js";
 import { BlockCostNode } from "./BlockCostNode.js";
@@ -44,6 +44,7 @@ import {
 } from "./soundness/index.js";
 import { StandardFunctionName as S, isLengthSymbol } from "../standard-library/LibraryNames.js";
 import { isolateShadowedFunctions } from "./LibraryShadowing.js";
+import { isEntryCopy, separateEntryValues } from "./ParameterEntryValues.js";
 
 import { analyzeGuiCosts } from "./gui/GuiCostAnalysis.js";
 import { callTerms, expressionCost } from "./CostCallExpressions.js";
@@ -64,7 +65,6 @@ import {
     analyzeFunctionInputs,
     functionInputs,
     createInputWitnessOracles,
-    isInputMeasure,
     READ_ONLY_CALL_NAMES
 } from "./scenario/InputWitness.js";
 import {
@@ -81,10 +81,14 @@ import {
 } from "./function-semantics/SizeEffects.js";
 import { lowerAdditiveIterations, lowerIterations } from "./iteration/RankingAnalysis.js";
 import { exitsOnFirstIteration } from "./scenario/FirstIteration.js";
+import { COST_UNIT } from "./algebra/CostUnit.js";
+import { callSiteData, derivedNames, scaleDecidedParameters } from "./scenario/WitnessTransfer.js";
+import { measuredParameters } from "./recurrence/LevelToll.js";
+import { mentionsCall } from "./algebra/CostExpressionSymbols.js";
 
 const READ_ONLY_CALLS = new Set(READ_ONLY_CALL_NAMES);
 
-const C = Cost.symbol("c");
+const C = COST_UNIT;
 
 export class CostAnalysisVisitor extends ASTVisitor {
 
@@ -178,6 +182,9 @@ export class CostAnalysisVisitor extends ASTVisitor {
             ast,
             semanticModel?.linkage
         );
+        // El valor de entrada de un parámetro que la función reasigna es una
+        // medida distinta de su valor actual.
+        ast = separateEntryValues(ast);
         this.oracles =
             createInputWitnessOracles(null).slice(0, 1);
         this.inputFacts =
@@ -208,8 +215,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
         this.references = analyzeReferences(ast, this.controlFlowAnalysis);
         this.functions = new Map(ast.statements.filter(node => node.type === NodeTypes.FUNCTION_DECLARATION)
             .map(node => [node.identifier.name, node]));
-        this.inputs = functionInputs(this.functions, this.controlFlowAnalysis);
         const shapes = shapeContracts(ast, READ_ONLY_CALLS, this.functionSemanticSummaryAnalysis);
+        this.readOnlyFunctions = shapes.readOnly;
         this.structuralMeasures = structuralMeasures(ast, shapes.readOnly, shapes.shapes);
         this.measures = new MeasureStability(this.functions, this.references, [], new Map(), this.structuralMeasures);
         this.arrayEffects = arrayEffects(ast, this.references);
@@ -246,8 +253,13 @@ export class CostAnalysisVisitor extends ASTVisitor {
                         this.lengthPreservingCalls
                 });
 
+        this.inputs = functionInputs(this.functions, this.controlFlowAnalysis, name =>
+            measuredParameters(this.recurrenceInputAnalysis.getFunction("T" + name)?.measure)
+        );
         this.iterationCorrections = new Map();
         this.stateSpaces = new WeakMap();
+        // Costo de cada llamada del programa, con sus argumentos resueltos.
+        this.callCosts = new WeakMap();
         const nodes = this.buildInstructions(ast.statements).filter(Boolean);
 
         this.iterationAnalysis = this.iterationAnalysis?.withCorrections?.(this.iterationCorrections)
@@ -290,14 +302,20 @@ export class CostAnalysisVisitor extends ASTVisitor {
     }
 
     getFunctionCalls(statement) {
-        return callTerms(statement, {
+        const terms = callTerms(statement, {
             library: this.measures.library,
-            argumentLengths: this.measures.argumentLengths,
+            argumentSizes: this.measures.argumentSizes,
             knownTruth: node => this.knownTruth(node),
             guiCostAnalysis: this.guiCostAnalysis,
             recurrenceInputAnalysis: this.recurrenceInputAnalysis,
             callArgumentResolver: this.callArgumentResolver
         });
+
+        for (const { node, expression } of terms) {
+            this.callCosts.set(node, expression);
+        }
+
+        return terms;
     }
 
     buildInstructionExpression(statement, context = this.factContext, base = C) {
@@ -356,7 +374,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
 
         const inputFacts = this.inputFacts;
         this.measures = new MeasureStability(this.functions, this.references,
-            (statement.parameters ?? []).map(parameter => parameter.identifier.name), inputFacts.stableRows,
+            containerParameters(statement), inputFacts.stableRows,
             this.structuralMeasures);
 
         const factOptions = {
@@ -370,7 +388,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
         };
         this.factEnvironment = createFactEnvironment({
             ...factOptions,
-            measures: name => isInputMeasure(name, inputFacts)
+            measures: inputFacts.measures
         });
         this.loopTruth = loopGuardResolver(statement.body.statements, ir?.loops ?? [],
             () => createFactEnvironment(factOptions));
@@ -517,6 +535,11 @@ export class CostAnalysisVisitor extends ASTVisitor {
         );
 
         Object.defineProperties(node, {
+            earlyExitOracles: {
+                value: Object.freeze(this.oracles.filter((oracle, index) =>
+                    !mentionsCall(highs[index], selfCall)
+                ))
+            },
             boundedEarlyExit: {
                 value:
                     exitHighs.length === 0
@@ -542,6 +565,17 @@ export class CostAnalysisVisitor extends ASTVisitor {
                             : Cost.minimum(highs)
                     )
             },
+            // El mismo sin los arreglos ordenados, que se siguen suponiendo que
+            // las posiciones crecen: vale también si un argumento es constante.
+            steadyBest: {
+                value: this.buildFunctionExpression(
+                    statement.identifier.name,
+                    parameters,
+                    Cost.minimum(this.oracles
+                        .filter(({ id }) => !id.startsWith("orden-"))
+                        .map(({ id }) => bounds[id].high))
+                )
+            },
             // Cota inferior de toda ejecución (sin entrada testigo).
             boundedLower: {
                 value:
@@ -557,6 +591,22 @@ export class CostAnalysisVisitor extends ASTVisitor {
                     ...this.inputFacts.freeScalars, ...this.inputFacts.freeFlags,
                     ...[...this.inputFacts.lookupArrays].map(lengthSymbol)
                 ])
+            },
+            inputData: {
+                value: Object.freeze({
+                    parameters: Object.freeze([...parameterNames]),
+                    inputs: this.inputFacts
+                })
+            },
+            functionName: { value: statement.identifier.name },
+            scaleDecided: { value: scaleDecidedParameters(statement, this.inputFacts) },
+            derivedNames: { value: derivedNames(statement) },
+            dataSites: {
+                value: callSiteData(statement, this.functions, item =>
+                    item.type === NodeTypes.FUNCTION_CALL && this.readOnlyFunctions.has(item.identifier.name)
+                        ? new Set()
+                        : this.factEnvironment.writtenIn(item),
+                call => this.callCosts.get(call) ?? null)
             },
             callSites: { value: this.controlFlowAnalysis?.getFunction(statement)?.callSites ?? [] },
             hasUserCalls: {
@@ -611,7 +661,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 parameters
             );
 
-        return containsCostCall(
+        return mentionsCall(
             bodyExpression,
             costName
         )
@@ -700,12 +750,12 @@ export class CostAnalysisVisitor extends ASTVisitor {
             if (statement.type === NodeTypes.FUNCTION_DECLARATION) return this.visit(statement);
             this.measures.record(statement, this.factEnvironment, this.factContext);
 
-            const node = this.visit(statement);
+            const node = isEntryCopy(statement) ? null : this.visit(statement);
 
             this.advanceFacts(statement);
 
             return node;
-        });
+        }).filter(Boolean);
     }
 
     /**
@@ -1282,6 +1332,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
     }
 
     buildLoopExpression(
+        loop,
         iterations,
         conditionCost,
         bodyExpression,
@@ -1295,6 +1346,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
         return Cost.sum([
             conditionCost,
             aggregateLoopIterations(
+                loop,
                 iterations,
                 iterationWork,
                 iterationAnalysis,
@@ -1326,6 +1378,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
             createScenarioCost({
                 best:
                     this.buildLoopExpression(
+                        statement,
                         iterations,
                         headerCost.low,
                         body.scenarioCost.best,
@@ -1333,6 +1386,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
                     ),
                 worst:
                     this.buildLoopExpression(
+                        statement,
                         iterations,
                         headerCost.high,
                         body.scenarioCost.worst,
@@ -1389,6 +1443,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 body.executionBounds,
                 (count, bodyExpression, side, oracle) =>
                     this.buildLoopExpression(
+                        statement,
                         count,
                         headerCost.at(oracle)[side],
                         floorBody(count, bodyExpression, side, iterationAnalysis),
@@ -1489,6 +1544,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
     }
 
     buildForExpression(
+        loop,
         initializerCost,
         conditionCost,
         incrementCost,
@@ -1510,6 +1566,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 )
             ]),
             aggregateLoopIterations(
+                loop,
                 iterations,
                 Cost.sum([
                     incrementCost,
@@ -1579,6 +1636,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
             );
         const fullExpression =
             this.buildForExpression(
+                statement,
                 initializerCost.high,
                 conditionCost.high,
                 incrementCost.high,
@@ -1590,6 +1648,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
             createScenarioCost({
                 best:
                     this.buildForExpression(
+                        statement,
                         initializerCost.low,
                         conditionCost.low,
                         incrementCost.low,
@@ -1657,6 +1716,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
                     const cost = expression => expression.at(oracle)[side];
 
                     return this.buildForExpression(
+                        statement,
                         cost(initializerCost),
                         cost(conditionCost),
                         cost(incrementCost),
@@ -2082,27 +2142,6 @@ function alwaysReturns(statements) {
         alwaysReturns(last.elseBlock.statements);
 }
 
-function mentionsCall(expression, name) {
-    if (expression == null || typeof expression !== "object") {
-        return false;
-    }
-
-    if (Array.isArray(expression)) {
-        return expression.some(item => mentionsCall(item, name));
-    }
-
-    if (
-        expression.kind === CostExpressionKind.CALL &&
-        expression.name === name
-    ) {
-        return true;
-    }
-
-    return Object.values(expression).some(value =>
-        mentionsCall(value, name)
-    );
-}
-
 function bindOracle(oracle, context) {
     return Object.freeze({
         id: oracle.id,
@@ -2516,37 +2555,3 @@ function collectScenarioCostRecords(
     }
 }
 
-function containsCostCall(
-    expression,
-    name
-) {
-    if (
-        expression?.kind == null
-    ) {
-        return false;
-    }
-
-    if (
-        expression.kind === "call" &&
-        expression.name === name
-    ) {
-        return true;
-    }
-
-    return Object.values(expression)
-        .some(value => {
-            if (Array.isArray(value)) {
-                return value.some(item =>
-                    containsCostCall(
-                        item,
-                        name
-                    )
-                );
-            }
-
-            return containsCostCall(
-                value,
-                name
-            );
-        });
-}

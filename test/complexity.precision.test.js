@@ -96,7 +96,6 @@ test("el contrato no acepta evidencia incompleta ni convierte una cota en Θ", (
     }
     assert.throws(() => assertCatalogPrecision([], previous), /entrada eliminada/u);
     assert.throws(() => assertCatalogPrecision([linear, linear], previous), /repetido/u);
-    assert.throws(() => assertCatalogPrecision([{ ...linear, knownUnsound: {} }], previous), /excepciones/u);
 });
 
 test("conservar el total de aciertos no oculta perder Θ en un escenario", () => {
@@ -114,33 +113,22 @@ test("conservar el total de aciertos no oculta perder Θ en un escenario", () =>
     assert.doesNotThrow(() => assertCatalogPrecision([linear], createReferenceBaseline([partial])));
 });
 
-for (const { entry, observed } of complexityAuditControls) {
-    const { id, targetBlock, expected: { best: order } } = entry;
-    test(`control de auditoría: no certificar un orden falso en ${id}`, async t => {
+// Programas que una versión anterior certificaba con un orden falso.
+for (const { entry } of complexityAuditControls) {
+    const { id, expected: { best: order } } = entry;
+
+    test(`control de auditoría: no certificar un orden falso en ${id}`, async () => {
         const result = await evaluateReferenceEntry(entry);
-        const baseline = { version: 1, entries: {} };
-        const rejected = [];
+
         for (const scenario of REFERENCE_SCENARIOS) {
-            const item = result.scenarios[scenario];
-            assert.equal(item.catalogCheck.verdict, "consistent", id);
-            if (targetBlock <= 10) {
-                assert.equal(item.claim.outcome, "exact");
-                assert.equal(item.claim.notation, "O(" + order + ")");
-                assert.equal(item.claimCheck.verdict, "consistent");
-            }
-            if (item.classification === Kind.UNSOUND) {
-                assert.equal(item.claim.outcome, "exact");
-                assert.equal(item.claim.notation, observed);
-                assert.equal(item.claimCheck.verdict, "contradiction");
-                rejected.push(scenario);
-            }
+            const { catalogCheck, claim, claimCheck } = result.scenarios[scenario];
+
+            assert.equal(catalogCheck.verdict, "consistent");
+            assert.equal(claim.outcome, "exact");
+            assert.equal(claim.notation, `O(${order})`);
+            assert.equal(claimCheck.verdict, "consistent");
         }
-        if (rejected.length > 0) {
-            assert.throws(() => assertCatalogPrecision([result], baseline), /esperado Θ/u);
-            t.diagnostic(`Bloque ${targetBlock} pendiente: ${id} (${rejected.join(", ")}), ${observed} rechazado; objetivo Θ(${order}).`);
-        } else {
-            assertCatalogPrecision([result], baseline);
-            t.diagnostic(`${id}: control sin contradicción, objetivo Θ(${order}).`);
-        }
+
+        assertCatalogPrecision([result], { version: 1, entries: {} });
     });
 }

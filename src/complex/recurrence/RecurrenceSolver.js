@@ -24,6 +24,10 @@ import {
 import {
     AdvancedRecurrenceSolver
 } from "./AdvancedRecurrenceSolver.js";
+import { isCostUnit } from "../algebra/CostUnit.js";
+import { MEASURE_NAME } from "../algebra/MeasureName.js";
+import { dependsOnlyOnMeasure, solveByParts, splitToll } from "./RecurrenceToll.js";
+import { measuredParameters, parameterMovements, tollOfAllLevels } from "./LevelToll.js";
 
 const EPSILON = 1e-8;
 
@@ -49,18 +53,23 @@ export class RecurrenceSolver {
                 new Set([functionName]),
             resolveRelation = null,
             soundness = null,
-            scenario = "worst"
+            scenario = "worst",
+            // La expresión es un mínimo entre caminos: se resuelve lo que
+            // cuesta al menos cualquiera de ellos.
+            lowerBound = false,
+            parametersBehind = name => [name],
+            costOf,
+            constants
         }
     ) {
-        const forms =
-            this.extractor.extract(
-                expression,
-                functionName,
-                {
-                    recursiveNames,
-                    resolveRelation
-                }
-            );
+        const parameters = (expression.left?.args ?? []).map(argument => argument.name);
+        const options = { recursiveNames, resolveRelation };
+        const forms = lowerBound
+            ? this.extractor.extractLowerBound(expression, functionName, {
+                ...options,
+                alwaysRecursive: soundness?.guardSeparatesBase === true
+            })
+            : this.extractor.extract(expression, functionName, options);
         const recursiveForms =
             forms.filter(
                 form =>
@@ -122,12 +131,17 @@ export class RecurrenceSolver {
             descent && scenario === "best"
                 ? [solution(createUnknownOrder("CLRS_RECURRENCE_BRANCH_UNPROVEN",
                     "No se verificó el costo local de todas las ramas exclusivas."))]
-                : forms.map(form => this.solveForm(form, classify, measure));
+                : forms.map(form => this.solveForm(form, classify, measure, {
+                    parameters,
+                    parametersBehind,
+                    costOf,
+                    constants
+                }));
         if (soundness?.partitionCandidate && recursiveForms.length === 1 &&
             solutions.every(part => part.order.known && (part.method === "base-case"
                 ? polynomialDegree(part.order) === 0 : part.linearPartition))) {
             const index = forms.indexOf(recursiveForms[0]);
-            solutions[index] = solution(variableOrder("n"), "conserved-split", {
+            solutions[index] = solution(variableOrder(MEASURE_NAME), "conserved-split", {
                 evidence: [
                     "Las dos partes conservan el tamaño salvo una constante y cada llamada cuesta Θ(1).",
                     "El árbol binario completo tiene Θ(n) nodos para cualquier posición admisible del pivote."
@@ -234,7 +248,8 @@ export class RecurrenceSolver {
     solveForm(
         form,
         classify,
-        measure = null
+        measure = null,
+        { parameters = [], parametersBehind = name => [name], costOf, constants } = {}
     ) {
         if (form.code != null) {
             return solution(
@@ -245,8 +260,6 @@ export class RecurrenceSolver {
             );
         }
 
-        const toll =
-            classify(form.toll);
         const terms =
             form.terms
                 .map(term => ({
@@ -262,15 +275,59 @@ export class RecurrenceSolver {
 
         if (terms.length === 0) {
             return solution(
-                toll,
+                classify(form.toll),
                 "base-case"
             );
         }
 
+        const name = terms[0].call.name;
+        const { order: work, above } = tollOfAllLevels(
+            form.toll,
+            parameterMovements([{
+                name,
+                parameters,
+                measure,
+                calls: terms.map(({ call }) => ({ callee: call.name, args: call.args }))
+            }]).get(name),
+            { classify, parametersBehind, measured: measuredParameters(measure), costOf, constants }
+        );
+        const parts = work.known ? splitToll(work) : null;
+
+        if (work.known && parts == null) {
+            return solution(
+                createUnknownOrder(
+                    "CLRS_RECURRENCE_ARGUMENT_UNSUPPORTED",
+                    "El trabajo de cada nivel combina la medida de la recursión con otra magnitud."
+                )
+            );
+        }
+
+        if (parts != null && !dependsOnlyOnMeasure(parts)) {
+            return {
+                ...solution(work),
+                ...solveByParts(parts, item => this.solveTerms(terms, item, measure), above)
+            };
+        }
+
+        const solved = this.solveTerms(terms, work, measure);
+
+        return above && solved.order.known
+            ? {
+                ...solved,
+                order: withOrderMetadata(solved.order, { boundKind: "upper" }),
+                boundKind: "upper",
+                bestLower: null,
+                linearPartition: false
+            }
+            : solved;
+    }
+
+    /** Recurrencia cuyo trabajo por nivel sólo depende de la medida. */
+    solveTerms(terms, toll, measure) {
         if (measure?.kind === "joint" && terms.length === 1 &&
             terms[0].relation.kind === "joint" && terms[0].constant === 1 &&
             toll.known && polynomialDegree(toll) === 0) {
-            return solution(variableOrder("n"), "joint-descent", {
+            return solution(variableOrder(MEASURE_NAME), "joint-descent", {
                 evidence: ["Cada paso cuesta una constante y reduce la medida conjunta entre dos constantes positivas."]
             });
         }
@@ -323,7 +380,7 @@ export class RecurrenceSolver {
         ) {
             return solution(
                 withOrderMetadata(
-                    logarithmicOrder("n"),
+                    logarithmicOrder(MEASURE_NAME),
                     { boundKind: "upper" }
                 ),
                 "lame",
@@ -515,7 +572,8 @@ export class RecurrenceSolver {
 
         const homogeneous =
             exponentialOrder(
-                rounded(base)
+                rounded(base),
+                MEASURE_NAME
             );
 
         return solution(
@@ -602,13 +660,13 @@ function solveVariableSplit(terms, toll, measure) {
     if (!complementary || !Number.isSafeInteger(degree) || degree < 0 ||
         !Number.isSafeInteger(logs) || logs < 0) return null;
 
-    const n = variableOrder("n");
+    const n = variableOrder(MEASURE_NAME);
     const worst = withOrderMetadata(
-        polylogarithmicOrder("n", degree + 1, logs),
+        polylogarithmicOrder(MEASURE_NAME, degree + 1, logs),
         { boundKind: "upper" }
     );
     const best = degree === 0 ? n :
-        polylogarithmicOrder("n", degree, logs + (degree === 1 ? 1 : 0));
+        polylogarithmicOrder(MEASURE_NAME, degree, logs + (degree === 1 ? 1 : 0));
 
     return solution(
         worst,
@@ -638,7 +696,7 @@ function solveCertifiedTree(soundness, recursiveForms, scenario) {
     const pair = soundness?.euclidean;
     if (!pair || recursiveForms.length !== 1) return null;
     const best = scenario === "best";
-    return solution(best ? constantOrder() : logarithmicOrder("n"), "lame", {
+    return solution(best ? constantOrder() : logarithmicOrder(MEASURE_NAME), "lame", {
         evidence: [
             "El valor absoluto del divisor baja al menos a la mitad cada dos pasos (Lamé).",
             best ? pair.cheap : pair.costly
@@ -652,8 +710,8 @@ function solveExclusiveForms(forms, classify, descent, scenario) {
     if (!descent || forms.some(form => form.code != null ||
         (form.recursive && (form.terms.length !== 1 || numericConstant(form.terms[0].coefficient) !== 1)) ||
         polynomialDegree(classify(form.toll)) !== 0)) return null;
-    const linear = variableOrder("n");
-    const logarithmic = logarithmicOrder("n");
+    const linear = variableOrder(MEASURE_NAME);
+    const logarithmic = logarithmicOrder(MEASURE_NAME);
     switch (descent) {
         case "bounded-steps":
             return solution(linear, descent, {
@@ -695,7 +753,7 @@ function polynomialDegree(order) {
         (term.specialFactors?.length ?? 0) > 0 ||
         Object.keys(term.logarithmic ?? {}).length > 0 ||
         powers.length > 1 ||
-        (powers.length === 1 && powers[0][0] !== "n")
+        (powers.length === 1 && powers[0][0] !== MEASURE_NAME)
     ) {
         return null;
     }
@@ -770,7 +828,7 @@ export function numericConstant(expression) {
         case CostExpressionKind.CONSTANT:
             return expression.value;
         case CostExpressionKind.SYMBOL:
-            return expression.name === "c"
+            return isCostUnit(expression)
                 ? 1
                 : null;
         case CostExpressionKind.GROUP:
@@ -914,7 +972,7 @@ export function solvePolynomialToll(
         );
     const critical =
         polylogarithmicOrder(
-            "n",
+            MEASURE_NAME,
             characteristic,
             0
         );
@@ -941,7 +999,7 @@ export function solvePolynomialToll(
     }
 
     return polylogarithmicOrder(
-        "n",
+        MEASURE_NAME,
         characteristic,
         comparable.logarithmic + 1
     );
@@ -970,11 +1028,11 @@ function polynomialLogProfile(order) {
         term.specialFactors.length > 0 ||
         polynomialNames.some(
             name =>
-                name !== "n"
+                name !== MEASURE_NAME
         ) ||
         logarithmicNames.some(
             name =>
-                name !== "n"
+                name !== MEASURE_NAME
         )
     ) {
         return null;
@@ -982,9 +1040,9 @@ function polynomialLogProfile(order) {
 
     return {
         polynomial:
-            term.polynomial.n ?? 0,
+            term.polynomial[MEASURE_NAME] ?? 0,
         logarithmic:
-            term.logarithmic.n ?? 0
+            term.logarithmic[MEASURE_NAME] ?? 0
     };
 }
 
@@ -999,7 +1057,7 @@ export function accumulateToll(toll) {
     }
 
     return multiplyOrders([
-        variableOrder("n"),
+        variableOrder(MEASURE_NAME),
         toll
     ]);
 }
@@ -1065,7 +1123,7 @@ export function combineCharacteristicAndToll(
         )
     ) {
         return multiplyOrders([
-            variableOrder("n"),
+            variableOrder(MEASURE_NAME),
             toll
         ]);
     }

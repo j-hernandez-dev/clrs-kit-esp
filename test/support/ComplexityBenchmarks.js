@@ -3,7 +3,7 @@ import { performance } from "node:perf_hooks";
 import { CostAnalysisVisitor } from "../../src/complex/CostAnalysisVisitor.js";
 import { complexityReferenceCatalog } from "../fixtures/complexity-reference-catalog.js";
 import { complexityVariantsCatalog } from "../fixtures/complexity-variants-catalog.js";
-import { complexityCoverageMatrix } from "../fixtures/complexity-coverage-matrix.js";
+import { complexityOutcomes } from "../fixtures/complexity-outcomes.js";
 import { complexityAuditControls } from "../fixtures/complexity-audit-controls.js";
 import { analyzeCoverageCase } from "./ComplexityAnalysis.js";
 import { evaluateReferenceCatalog } from "./ComplexityReferenceEvaluation.js";
@@ -47,12 +47,12 @@ export async function evaluateBenchmarks({ transfer = false } = {}) {
     const generalization = summarizeGeneralization(complexityVariantsCatalog, references, variants);
     const extra = transfer ? { transfer: await evaluate("transfer", complexityTransferCatalog) } : {};
     const controls = await evaluateReferenceCatalog(complexityAuditControls.map(control => control.entry));
-    const matrix = complexityCoverageMatrix.map(item => {
+    const matrix = complexityOutcomes.map(item => {
         const { termination, outcome, notation, summary } = analyzeCoverageCase(item);
-        if (outcome !== item.expectedCurrentOutcome ||
+        if (outcome !== item.expectedOutcome ||
             (item.expectedNotation != null && !notation.includes(item.expectedNotation)) ||
-            (outcome !== "semantic-error" && item.expectedCurrentCodes.some(code => !summary.unknownCodes.includes(code)))) {
-            violations.push("Matriz: " + item.id + " no reproduce el resultado, la notación o los códigos esperados.");
+            (outcome !== "semantic-error" && item.expectedCodes.some(code => !summary.unknownCodes.includes(code)))) {
+            violations.push("Resultados: " + item.id + " no reproduce el resultado, la notación o los códigos esperados.");
         }
         return { id: item.id, termination, outcome };
     });

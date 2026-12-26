@@ -107,6 +107,17 @@ export function collectIdentifierNames(
     return names;
 }
 
+const LOOP_WRITES = new WeakMap();
+
+/** Variables que un ciclo escribe, incluida la suya si es un `para`. */
+export function namesWrittenByLoop(loop) {
+    if (!LOOP_WRITES.has(loop)) {
+        LOOP_WRITES.set(loop, collectWrittenNames(loop));
+    }
+
+    return LOOP_WRITES.get(loop);
+}
+
 export function collectWrittenNames(
     node,
     names = new Set()

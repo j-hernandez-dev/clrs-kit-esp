@@ -39,8 +39,8 @@ const UNKNOWN_INTERVAL =
 
 /**
  * Valor abstracto compartido por iteraciones, recurrencias y futuros
- * resÃºmenes interprocedurales. Mantiene la expresiÃ³n simbÃ³lica histÃ³rica y
- * hechos seguros que no dependen de una ejecuciÃ³n concreta.
+ * resúmenes interprocedurales. Mantiene la expresión simbólica histórica y
+ * hechos seguros que no dependen de una ejecución concreta.
  */
 export function createAbstractValue({
     expression,
@@ -269,8 +269,8 @@ export function binaryAbstractValue(
 }
 
 /**
- * Aplica el contrato simbÃ³lico de la biblioteca sin acoplar el dominio a la
- * lista concreta de funciones estÃ¡ndar.
+ * Aplica el contrato simbólico de la biblioteca sin acoplar el dominio a la
+ * lista concreta de funciones estándar.
  */
 export function applyAbstractFunctionEffect(
     effect,

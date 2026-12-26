@@ -597,7 +597,6 @@ function variant({ variantOf, rewrite, ...entry }) {
         id: `${variantOf}--${slug(rewrite)}`,
         name: `${variantOf}: ${rewrite}`,
         family: "variante",
-        targetBlock: 0,
         ...entry
     });
 

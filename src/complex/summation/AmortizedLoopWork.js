@@ -4,7 +4,6 @@ import { evaluatedCalls } from "../ir/ExpressionEvaluation.js";
 import { comparisonFor, semanticGuard, unwrapGroup } from "../ir/SemanticExpression.js";
 import { collectWrittenNames } from "../iteration/LoopControlVariables.js";
 import { toAffine } from "../scenario/FactContext.js";
-import { isInputMeasure } from "../scenario/InputWitness.js";
 import { containerWork, drainWork, stackWork } from "./ContainerWork.js";
 import { StandardFunctionName as S, isLengthSymbol, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
 
@@ -89,7 +88,7 @@ function extent(expr, context, atEntry = false) {
     const terms = Object.entries(resolved.coefficients);
     if (terms.length !== 1) return null;
     const [[name, factor]] = terms;
-    if (factor !== 1 || !isInputMeasure(name, inputs)) return null;
+    if (factor !== 1 || !inputs.measures(name)) return null;
     if (isLengthSymbol(name)) {
         const array = lengthSymbolTarget(name);
         const size = lengths.get(array);

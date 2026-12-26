@@ -35,6 +35,7 @@ import {
     analyzeRecurrenceScenarios
 } from "./RecurrenceScenarioAnalysis.js";
 import { assignedVariables } from "../scenario/FactContext.js";
+import { PointMoment, programPoint } from "../algebra/InternalNameMark.js";
 import {
     indexGrowthRelation,
     indexGrowthSoundness,
@@ -382,8 +383,9 @@ export class RecurrenceInputAnalysisService {
                         target.type ===
                         NodeTypes.IDENTIFIER
                     ) {
-                        resolver.define(
-                            target.name
+                        resolver.defineUnknown(
+                            target.name,
+                            programPoint(target)
                         );
                     }
                 }
@@ -540,7 +542,7 @@ export class RecurrenceInputAnalysisService {
 
         // Lo que sigue al `si` ve la unión de las ramas: una variable
         // asignada en una rama (`m = l`) ya no tiene su valor anterior.
-        resolver.merge(outcomes);
+        resolver.merge(outcomes, programPoint(statement));
     }
 
     processWhile(
@@ -724,7 +726,7 @@ function validMeasures(
  */
 function forgetAssigned(resolver, node) {
     for (const name of assignedVariables(node)) {
-        resolver.forget(name);
+        resolver.defineUnknown(name, programPoint(node, PointMoment.EXIT));
     }
 }
 

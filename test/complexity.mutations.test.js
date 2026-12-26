@@ -47,7 +47,7 @@ test("una extensión fija actualiza conteo, trayectoria, invariante y costo del 
     assert.equal(block.instructions[0].iterationAnalysis, loop);
     assert.equal(loop.termination.transition, loop.transition);
     assert.equal(loop.termination.invariants, loop.invariants);
-    assert.equal(loop.trajectory.postValue.kind, "maximum");
+    assert.equal(loop.trajectory.magnitudeBound.kind, "maximum");
     assert.deepEqual(loop.termination.rankingFunction, loop.iterations);
     assert.match(loop.termination.evidence.join(" "), /primera vuelta/u);
 });

@@ -20,6 +20,8 @@ export const RecurrenceBestStrategy =
         SAME_RECURRENCE:
             "same-recurrence",
         ENVELOPE: "branch-envelope",
+        // Lo decide una entrada testigo (ver RecursionWitnesses.js).
+        WITNESS: "witness",
         UNKNOWN: "unknown"
     });
 
@@ -165,13 +167,6 @@ export function analyzeRecurrenceScenarios({
         measureWellFounded &&
         hasReachableBaseCase &&
         callsGuardedByMeasure;
-    // Una sola llamada recursiva que todo camino recursivo ejecuta (la
-    // potencia rápida decide después de llamar si multiplica una vez más):
-    // los caminos sólo difieren en costo local, no en la recurrencia.
-    const singleRecursiveSite =
-        recursiveSites.length === 1 &&
-        unboundedRecursivePaths.length > 0 &&
-        unboundedRecursivePaths.every(path => path.recursive);
     // Con un reparto que depende de los datos (pivote), un único camino no
     // fija la recurrencia: el mejor caso no es el peor.
     const variableSplit = transitions.some(transition =>
@@ -183,12 +178,22 @@ export function analyzeRecurrenceScenarios({
         transitions.length === 1 && transitions[0]?.kind === "decrement" && transitions[0].amount === 1
         ? enumerationTree(flow.node, measure) : null;
     const sameRecurrence = enumeration || terminationProven && guardSeparatesBase && !variableSplit &&
-        (joint || unboundedRecursivePaths.length === 1 || singleRecursiveSite);
-    const bestStrategy = descent && descent !== "mixed-envelope"
-        ? RecurrenceBestStrategy.ENVELOPE
-        : sameRecurrence && !descent
+        (joint || unboundedRecursivePaths.length === 1);
+    const euclidean = terminationProven && guardSeparatesBase &&
+        transitions.length === 1 && transitions[0]?.kind === "euclid"
+        ? euclideanRecursion(flow.node, measure) : null;
+    // Con varios caminos recursivos el trabajo de cada nivel puede depender de
+    // los datos: hace falta una entrada que lo abarate en todos.
+    const byWitness = terminationProven && !variableSplit && !joint && !euclidean;
+    const bestStrategy = descent
+        ? descent === "mixed-envelope"
+            ? RecurrenceBestStrategy.UNKNOWN
+            : RecurrenceBestStrategy.ENVELOPE
+        : sameRecurrence
             ? RecurrenceBestStrategy.SAME_RECURRENCE
-            : RecurrenceBestStrategy.UNKNOWN;
+            : byWitness
+                ? RecurrenceBestStrategy.WITNESS
+                : RecurrenceBestStrategy.UNKNOWN;
     const failure = terminationProven
         ? null
         : terminationFailure({
@@ -213,9 +218,7 @@ export function analyzeRecurrenceScenarios({
         guardSeparatesBase,
         descent,
         enumeration,
-        euclidean: terminationProven && guardSeparatesBase &&
-            transitions.length === 1 && transitions[0]?.kind === "euclid"
-            ? euclideanRecursion(flow.node, measure) : null,
+        euclidean,
         partitionCandidate: variableSplit && terminationProven && guardSeparatesBase &&
             unboundedRecursivePaths.length === 1 && transitions.length === 2 &&
             transitions[0]?.split != null && transitions[0].split === transitions[1]?.split,
@@ -223,7 +226,10 @@ export function analyzeRecurrenceScenarios({
         message: failure?.message ?? null,
         best: freezeBest({
             strategy: bestStrategy,
-            forcedAtScale: bestStrategy !== RecurrenceBestStrategy.UNKNOWN,
+            forcedAtScale: [
+                RecurrenceBestStrategy.SAME_RECURRENCE,
+                RecurrenceBestStrategy.ENVELOPE
+            ].includes(bestStrategy),
             unboundedRecursivePaths:
                 unboundedRecursivePaths.length,
             unboundedBasePaths:

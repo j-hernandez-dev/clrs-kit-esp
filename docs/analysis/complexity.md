@@ -19,6 +19,7 @@ El módulo `src/complex/` no es un único clasificador: construye y transforma e
 | Capa | Carpetas o archivos |
 |---|---|
 | Costos exactos y llamadas en expresiones | `CostAnalysisVisitor`, `CostCallExpressions`, `algebra/` |
+| [Valores que cambian](#valores-que-cambian-y-nombres-internos) | `ParameterEntryValues` (valor de entrada de un parámetro que se reasigna), `algebra/InternalNameMark`, `CostUnit` y `MeasureName` (nombres que el programa no puede escribir), `iteration/LoopExitValue` |
 | [Contratos paramétricos de biblioteca](precision-contract.md#contratos-paramétricos-de-la-biblioteca-estándar--bloque-10) | `LibraryCallContracts`, `LibrarySubstitution` y `iteration/MeasureStability`: trabajo por sitio de llamada, argumentos reales y longitudes conservadas o invalidadas. |
 | [Evaluación y cortocircuito](precision-contract.md#evaluación-semántica-de-expresiones-y-cortocircuito--bloque-9) | `ir/ExpressionEvaluation`: orden de los operandos y argumentos, llamadas obligatorias, condicionales u omitidas y sus efectos en las cotas por escenario. |
 | [Representación intermedia](precision-contract.md#representación-intermedia-y-normalización-semántica--bloque-6) | `ir/SemanticExpression` y `ir/FunctionIR`: condiciones equivalentes, temporales de uso único y ciclos de conteo. Las pruebas usan esta vista; los costos y las ubicaciones se obtienen del AST original. |
@@ -34,11 +35,11 @@ El módulo `src/complex/` no es un único clasificador: construye y transforma e
 | [Álgebra y sumas avanzadas](precision-contract.md#álgebra-simbólica-y-sumatorias-avanzadas--bloque-14) | `summation/PowerSums` comparte las identidades discretas; `asymptotic/RatioSeries` verifica el rango de los cocientes y `algebra/CostExpressionSymbols` protege los índices ligados. |
 | [Análisis multivariable](precision-contract.md#análisis-asintótico-multivariable--bloque-15) | `GrowthTerm` compara cada dimensión; `AsymptoticOrder` reduce sumas y conserva mínimos; `AsymptoticOrderComposer` sustituye las medidas de las llamadas. |
 | [Estructura de arreglos y matrices](precision-contract.md#propiedades-estructurales-de-arreglos-y-matrices--bloque-16) | `iteration/StructuralMeasures` comparte longitudes con los ciclos y la biblioteca. `summation/RowSummation` separa filas y celdas al justificar un recorrido completo. |
-| Funciones | `function-summary/`, `function-semantics/` (`ReturnRange`, `SizeEffects`), `call-graph/`; `FunctionCostCallResolution` y `FunctionOrderComposition` resuelven llamadas y aplican los argumentos del llamador |
-| Recurrencias | `recurrence/`: medidas (`RecurrenceInputAnalysisService`, `IndexGrowthMeasure`), escala de guardas y caminos, perfil de escenarios y solvers (`EuclideanReduction`, pivote libre); `FunctionRecurrenceResolution` conecta estos modelos con el análisis de llamadas |
+| Funciones | `function-summary/`, `function-semantics/` (`ReturnRange`, `SizeEffects`), `call-graph/`; `FunctionCostCallResolution` y `FunctionOrderComposition` resuelven llamadas y aplican los argumentos del llamador; `scenario/WitnessTransfer` y `asymptotic/ArgumentDomain` deciden [qué casos extremos hereda](#casos-extremos-a-través-de-una-llamada) |
+| Recurrencias | `recurrence/`: medidas (`RecurrenceInputAnalysisService`, `IndexGrowthMeasure`), escala de guardas y caminos, perfil de escenarios y solvers (`EuclideanReduction`, pivote libre); `LevelToll` acota el trabajo de todos los niveles; `FunctionRecurrenceResolution` y `RecursionWitnesses` conectan estos modelos con el análisis de llamadas y los testigos |
 | Clasificación | `asymptotic/CostTreeClassification`, `AsymptoticClassifier`, `AsymptoticCondition`, `ExitValueElimination`: órdenes, condiciones a escala y confianza por escenario |
 | Proveniencia | `provenance/`: registra sustituciones, métodos y motivos; la caché y la cadena de llamadas son propias de cada análisis |
-| Cobertura | `coverage/`, `unknown/` |
+| Causas de «no determinado» | `unknown/` |
 | Presentación | `report/`: `ScenarioBounds` (única fuente de cada conclusión), `CostLinePresentation` (costo en línea y hover), `ComplexityReportBuilder` (informe) |
 
 ### Flujo simplificado
@@ -68,7 +69,22 @@ AST semánticamente válido
 2. contraejemplo de solidez;
 3. prueba metamórfica cuando aplique;
 4. causa estructurada para los casos aún no resueltos;
-5. actualización del corpus de cobertura.
+5. si corrige una afirmación falsa, su programa en el [catálogo de solidez](../../test/fixtures/complexity-soundness-catalog.js).
+
+### Valores que cambian y nombres internos
+
+Un orden se escribe con valores de entrada. Confundir uno de ellos con el valor que tiene la variable en otro momento produce un orden falso, así que cada valor tiene su propio nombre:
+
+- **Parámetro que la función reasigna** ([`ParameterEntryValues.js`](../../src/complex/ParameterEntryValues.js)). En `m = n; mientras n > 1 …: n = Piso(n / 2)`, `m` vale el `n` de entrada, no el actual. Antes de analizar, el parámetro se separa de la variable que se modifica con una copia sin costo. El informe los muestra con el mismo nombre.
+- **Valor desconocido** (`unknownValueName`). Lo que sale de una rama, de una vuelta o de `leer` recibe un nombre por punto del programa. Dos valores desconocidos de `i` en dos momentos no se cancelan ni se comparan entre sí.
+- **Valor al salir de un ciclo** ([`LoopExitValue.js`](../../src/complex/iteration/LoopExitValue.js)). Es exacto sólo si el avance lo demuestra (de uno en uno hasta la cota). Si no, es `salida(variable, desde, hasta)`: una potencia de dos que pasa de `n` queda entre `n` y `2n`.
+- **Nombres del analizador.** La constante de costo `c` y la medida `n` de una recurrencia llevan una marca invisible. Un programa puede tener una variable `c` o un parámetro `n` que no sea la medida.
+
+### Decisiones para entradas grandes
+
+Una comparación entre medidas se decide «a escala»: `n > 5` es verdadera para entradas grandes. Eso vale para el orden de la función, pero no para quien la llama con `3`. `FactContext.decide` anota las medidas de cada comparación que no vale desde 0 (`scaleDecided` en el nodo de la función); con ellas se sabe qué argumentos quedan fuera de lo demostrado.
+
+El **signo** también cuenta. `Absoluto(5 - n)` crece con `n`, y un ciclo de 1 a `n * n / (5 - n)` no da vueltas. Cada orden conserva su signo eventual (`EventualSign`); si no se conoce, no se publica.
 
 ### Confianza por escenario: cuándo se afirma Θ
 
@@ -196,6 +212,20 @@ El [contrato interprocedimental](precision-contract.md#análisis-interprocedimen
 
 [`CallBindings`](../../src/complex/function-semantics/CallBindings.js) instancia condiciones y retornos afines en el ámbito correcto. El resultado puede simplificarse si todos los caminos compatibles devuelven el mismo valor **bajo sus propias restricciones**. Si una auxiliar devuelve una copia de un arreglo estable, la longitud se conserva sin equiparar las referencias. Las auxiliares de una sola expresión también pueden participar en la suma de anchos de una matriz irregular. Perder el ancho de una fila usada por el costo no autoriza a inventar otra variable de tamaño.
 
+### Casos extremos a través de una llamada
+
+El mejor y el peor caso de `BUSCAR(A, x)` existen para algún `A` y algún `x`. Quien la llama sólo los hereda si puede provocarlos ([`WitnessTransfer.js`](../../src/complex/scenario/WitnessTransfer.js)):
+
+- **Datos intactos.** Si le pasa sus propios parámetros sin haberlos cambiado, toda entrada de la función llamada es también una suya.
+- **Arreglo constante.** Si el testigo es un arreglo constante y quien llama sólo mueve elementos, sigue siéndolo. Por eso el mejor caso del ordenamiento por montículos es Θ(n).
+- **En otro caso, sólo queda el techo.** `A[0] = x` seguido de `BUSCAR(A, x)` no puede recorrer todo el arreglo, y `G(A) + H(A)` no abarata las dos llamadas si piden datos contrarios. El mejor caso usa entonces el costo del peor caso de la función llamada. Lo mismo ocurre si los datos deciden también el costo propio de quien llama.
+
+Si con esos argumentos la función cuesta lo mismo para cualquier entrada, no hay nada que heredar y el orden sigue siendo Θ.
+
+**Argumentos fuera del dominio** ([`ArgumentDomain.js`](../../src/complex/asymptotic/ArgumentDomain.js)). El orden de una función describe parámetros que crecen. Con un argumento que puede ser negativo (`G(5 - n)`) o constante (`G(3, n)`) se clasifica de nuevo su costo con el argumento sustituido. Los casos extremos sólo se conservan si ninguna condición supuso que ese parámetro era grande.
+
+**Arreglos que ya cambiaron.** Un arreglo que creció antes de la llamada no se pasa con su longitud de entrada. Si no se conoce la nueva, el costo queda sin determinar. La longitud de un arreglo que la función crea o recibe de otra tampoco es una medida de la entrada.
+
 ### Rangos de retorno y efectos de tamaño entre funciones
 
 Una función opaca (con ciclos o escrituras) puede tener un **rango de retorno** ([`ReturnRange.js`](../../src/complex/function-semantics/ReturnRange.js)). Se toman los hechos de cada `retornar`, con los invariantes de ciclo, y se comparan con cada parámetro escalar que la función no reasigna, desplazado en -1, 0 o 1. Un invariante nuevo de Houdini lo hace posible: la diferencia entre dos variables monótonas no pasa de su valor inicial. En PARTICION, `i` sólo avanza cuando `j` avanza, así que `i ≤ j - 1`.
@@ -213,9 +243,10 @@ Una lectura (`leer x`) invalida los hechos sobre `x` en el contexto de hechos, l
 ### Recursiones: mejor caso, salidas tempranas, pivotes y Euclides
 
 - **Retornos exclusivos.** En una recursión, lo que sigue a un `si` cuyas ramas retornan se trata como la rama `sino`. Así, `si A[q] < x: retornar F(der)` seguido de `retornar F(izq)` es el máximo de las dos llamadas, no su suma: la búsqueda binaria recursiva es O(log n) y no O(n).
-- **Mejor caso por salida temprana.** Si con alguna entrada testigo el cuerpo termina sin llamarse a sí mismo para cualquier tamaño (`A[q] == x` con `x` igual a la constante del arreglo), el mejor caso es ese costo no recursivo. Un argumento que la función se pasa a sí misma en la misma posición conserva el testigo. En una recursión sobre un intervalo `[p, r]` se supone, a escala, que el intervalo no es vacío (`r - p ≥ 1`), igual que `n > 0` para una medida simple.
+- **Mejor caso con un testigo** ([`RecursionWitnesses.js`](../../src/complex/asymptotic/RecursionWitnesses.js)). Con cada entrada testigo se resuelve la recurrencia de su costo máximo. La más barata acota el mejor caso por arriba, y la recurrencia de lo que cuesta al menos toda ejecución, por abajo. Si coinciden es Θ: la inserción recursiva cuesta Θ(n) con todos los elementos iguales. Un testigo que sale sin volver a llamarse (`A[q] == x`) es uno más.
+- **El testigo debe llegar a todos los niveles** (`keptByLevels`). `T(n) = T(n - 1) + n` describe a `R(x, n)` cuando `x` manda trabajar en todos los niveles; `R(0, n - 1)` sólo trabaja en el primero. Un arreglo constante lo sigue siendo si la función sólo mueve sus elementos. Un escalar mayor que todo lo demás sigue siéndolo aunque cada nivel le sume o le reste algo. En una recursión sobre un intervalo `[p, r]` se supone, a escala, que el intervalo no es vacío (`r - p ≥ 1`), igual que `n > 0` para una medida simple.
 - **Peor caso con un testigo.** El costo mínimo del cuerpo con un testigo constante (`x` mayor que todo) define una recurrencia (`T(n) = T(n/2) + c`); si su orden ajustado coincide con el del peor caso, éste es Θ. Los testigos ordenados no se usan aquí: la llamada recursiva podría recibir un arreglo ya reordenado.
-- **Misma recurrencia.** Si una llamada es obligatoria y los caminos sólo difieren en trabajo local constante (como en la potencia rápida), la recurrencia da el orden del mejor y del peor caso.
+- **Trabajo de todos los niveles** ([`LevelToll.js`](../../src/complex/recurrence/LevelToll.js)). El trabajo de un nivel puede depender de otros parámetros. Si llegan iguales, la recurrencia es lineal en ellos: `T(n, m) = T(n/2, m) + m` es Θ(m log n). Si cambian, se averigua entre qué valores se mueven y se toma el extremo que más cuesta, siempre que el costo cambie en un solo sentido ([`CostMonotonicity.js`](../../src/complex/algebra/CostMonotonicity.js)). Con `F(n - 1, m - 1)`, un ciclo de `m` a 10 da cada vez más vueltas y no hay cota.
 - **Bases separadas.** Se comprueba si las guardas impiden todas las llamadas en una franja de enteros tan ancha como el salto máximo. Las bases `n == 0` y `n == 1` cubren las dos llamadas de Fibonacci; 0 y 2 dejan un hueco. El resultado es Θ(φⁿ), con φ ≈ 1,618034.
 - **Varias medidas.** Si se consumen dos contadores a pasos positivos constantes hasta agotar el primero, el costo es Θ(min(n, m)). Si deben agotarse ambos y en cada paso disminuye al menos uno activo sin aumentar los demás, es Θ(n + m).
 - **Ramas no uniformes.** Una sola llamada por nivel puede disminuir en 1 o 2 según los datos y seguir siendo Θ(n). Si alterna resta y división, se buscan testigos estables o una división forzada por paridad. Sin demostrarlos, la mezcla de resta constante y división entera por un factor fijo sólo garantiza Ω(log n) y O(n).
@@ -226,7 +257,8 @@ Una lectura (`leer x`) invalida los hechos sobre `x` en el contexto de hechos, l
 Quedan fuera:
 
 - los árboles con poda o con un número de alternativas que depende de datos no acotados por esta regla;
-- el mejor caso de una recursión sin salidas tempranas cuyo trabajo local depende de los datos (`si A[i] > x: c = c + 1` antes de la llamada). Cada `si` duplica los caminos hasta la llamada y la regla de la misma recurrencia ya no aplica. Relajarla sin más sería falso si una rama tuviera un ciclo; hace falta resolver la recurrencia de cada testigo.
+- el mejor y el peor caso de una recursión que cambia sus datos de un nivel a otro (`R(no todo, n - 1)`): sólo quedan cotas;
+- la Ω del peor caso de una recursión que reordena el arreglo, como la inserción recursiva: haría falta seguir qué hace la llamada con sus elementos.
 
 ### Recursión por índice y argumento de conteo
 
@@ -455,7 +487,7 @@ El catálogo de referencia mide cuántos algoritmos analiza correctamente el mó
 Las pruebas [`complexity.reference`](../../test/complexity.reference.test.js), [`complexity.empirical`](../../test/complexity.empirical.test.js) y [`asymptotic.oracle`](../../test/asymptotic.oracle.test.js) comprueban que:
 
 1. el orden esperado de cada entrada explica los pasos medidos; así se valida el propio catálogo;
-2. ninguna conclusión contradice el orden esperado ni la ejecución. No se admiten excepciones mediante `knownUnsound`; los contraejemplos del motor son controles negativos separados;
+2. ninguna conclusión contradice el orden esperado ni la ejecución. No se admiten excepciones;
 3. el analizador conserva la línea base registrada.
 
 Cada conclusión se clasifica como Θ correcto, O del orden exacto (falta Ω), O holgada, Ω, condicionada, no determinada, no verificable (usa una variable que no es una medida de la entrada) o afirmación falsa. Para ver el tablero se usa `npm run report:complexity-reference`. Cuando una mejora cambia resultados, la línea base se regenera con `npm run report:complexity-reference -- --write-baseline` y se revisa su diff.
@@ -509,8 +541,15 @@ Las primeras corridas encontraron tres defectos, ya corregidos:
 Con las variables elegidas en ramas aparecieron tres defectos más, anteriores a este trabajo y ya corregidos:
 
 - **La negación de una comparación.** Suponer falsa una condición intercambiaba los operandos en lugar de negarla: `a < b` falso se guardaba como `a > b` y `m == 2` falso como `m == 2`. Con `m ∈ {0, 1}`, la rama falsa de `si m == 2` era imposible. El resto del cuerpo de un ciclo quedaba inalcanzable, el ciclo no daba una segunda vuelta y un `para` interno desaparecía del costo: se afirmaba O(n) para un ciclo Θ(n²).
-- **Restricciones viejas.** Cuando las ramas de un `si` dejan valores distintos en una variable, su nuevo valor desconocido reusa el símbolo `m`. Las restricciones guardadas sobre el `m` anterior (`m == 2`) pasaban a hablar del nuevo. Ahora se descartan cuando la variable recibe otro valor desconocido: al unir ramas, al leerla, al olvidarla tras un ciclo o al ensanchar la cabeza de un ciclo.
+- **Restricciones viejas.** Cuando las ramas de un `si` dejaban valores distintos en una variable, su nuevo valor desconocido reusaba el símbolo `m`, y las restricciones sobre el `m` anterior (`m == 2`) pasaban a hablar del nuevo. Ahora cada valor desconocido tiene su propio nombre (ver «Valores que cambian y nombres internos»).
 - **La unión después de `si`/`sino`.** Los hechos después de un `si` con `sino` omitían el final de la rama `sino`. Así se suponían los valores de las otras ramas: `si x > 0: m = 0 sino: m = 5` dejaba `m = 0`, y un ciclo bajo `si m == 0` daba un mejor caso Θ(n) que es Θ(1).
+
+**Los dos sentidos de cada Θ.** Las pruebas anteriores comprueban que ninguna entrada cueste más que el techo ni menos que el piso. [`ExtremeCases.js`](../../test/support/ExtremeCases.js) busca además la entrada más cara y la más barata de cada tamaño: el peor caso debe alcanzarse y debe existir un mejor caso tan barato como se afirma. [`complexity.extremes`](../../test/complexity.extremes.test.js) lo aplica a dos grupos de programas:
+
+- el [catálogo de solidez](../../test/fixtures/complexity-soundness-catalog.js), con programas pequeños que llegaron a tener una conclusión falsa, agrupados por la razón;
+- programas al azar de [`RandomCallPrograms.js`](../../test/support/RandomCallPrograms.js): auxiliares que comparten un arreglo, parámetros que se reasignan y recursiones, directas o mutuas, que cambian sus datos de nivel a nivel.
+
+`npm run report:complexity-differential -- --family extremos --count 500` explora más semillas. Con el analizador anterior a la revisión de la 3.0.0, la ejecución contradecía las conclusiones de 55 de los 603 programas al azar que las tenían.
 
 La campaña histórica de 3000 semillas (1500 de ciclos y 1500 recursivas) no halló contradicciones. El informe integral distingue **semillas, fuentes distintas, ejecuciones y contrastes**. Dos semillas que generan el mismo programa dentro de una familia no aportan evidencia independiente. Las series inconclusas no cuentan como aciertos y el muestreo no demuestra que un extremo sea alcanzable.
 
@@ -532,7 +571,7 @@ Fuera del catálogo quedan límites generales, documentados en sus secciones:
 - las banderas cuyo efecto no se puede determinar en todos los caminos de un testigo;
 - el progreso que requiere más de cuatro vueltas para demostrar un descenso uniforme;
 - bases disjuntas que requieren probar alcanzabilidad más allá de una barrera de enteros consecutivos;
-- el mejor caso de una recursión sin salidas tempranas cuyo trabajo local depende de los datos;
+- los casos extremos de una recursión que cambia sus datos de un nivel a otro;
 - la construcción del montículo (`HUNDIR(A, i, n)` con `i` variable), cuyo costo es un cociente que el clasificador no acota;
 - listas sin prueba del rango de los vecinos ni marcas inicializadas explícitas y búsqueda en profundidad recursiva sin una medida de casillas pendientes.
 

@@ -7,6 +7,7 @@ import { logicalValue } from "../ir/ExpressionEvaluation.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { FactContext, subtractAffine, toAffine } from "../scenario/FactContext.js";
 import { ExecutionExit, sequencePaths } from "../scenario/ExecutionBounds.js";
+import { COST_UNIT } from "../algebra/CostUnit.js";
 
 const MAX_DEPTH = 12;
 const comparisons = new Set(["<", ">", "<=", ">=", "==", "!="]);
@@ -43,8 +44,7 @@ function pathOf(nodes, bindings, facts, prefix = null) {
         if (enters) {
             const difference = instantiate(enters.difference, bindings);
             if (difference && facts.decide(enters.operator, difference) === false) {
-                const header = Cost.symbol("c");
-                path = { low: header, high: header, exit: ExecutionExit.NEVER };
+                path = { low: COST_UNIT, high: COST_UNIT, exit: ExecutionExit.NEVER };
             }
         }
         if (node.callBranches) {

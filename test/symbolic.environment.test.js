@@ -44,7 +44,7 @@ test("el entorno une expresiones canónicas equivalentes", () => {
             Cost.symbol("n")
         ])
     );
-    resolver.merge([left, right]);
+    resolver.merge([left, right], 1);
 
     const snapshot = resolver.snapshot();
     const binding =

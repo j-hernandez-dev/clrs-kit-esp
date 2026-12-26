@@ -15,7 +15,8 @@ import {
     allowedFunctionSymbols,
     scaleFunctionSymbols,
     localFunctionSymbols,
-    definitionMeasure
+    definitionMeasure,
+    distinctMeasureName
 } from "./FunctionCostDefinitions.js";
 import { createFunctionCostResolution } from "./FunctionCostCallResolution.js";
 import { prepareFunctionRecurrences } from "./FunctionRecurrenceResolution.js";
@@ -28,6 +29,9 @@ import {
     attachFunctionCallGraphModel,
     attachInterproceduralProvenanceModel
 } from "./CostAnalysisMetadata.js";
+import { MEASURE_NAME } from "../algebra/MeasureName.js";
+import { orderKey } from "./AsymptoticOrder.js";
+import { untransferredCallees } from "../scenario/WitnessTransfer.js";
 
 // Orquesta el análisis y publica sus resultados; la presentación sólo consume esos modelos.
 export class AsymptoticAnalysisService {
@@ -148,132 +152,48 @@ export class AsymptoticAnalysisService {
                     : functions.get(
                         functionName
                     ) ?? null;
-            const contexts = {
-                worst:
-                    resolution.createContext({
-                        bounds,
-                        functionName: null,
-                        functionLocation:
-                            definition?.node.location ??
-                            null,
-                        measure:
-                            definitionMeasure(
+            const contextFor = (scenario, measureName, create = resolution.createContext) =>
+                create({
+                    bounds,
+                    functionName: create === resolution.createProbeContext ? functionName : null,
+                    functionLocation:
+                        definition?.node.location ??
+                        null,
+                    measure:
+                        definitionMeasure(
+                            definition
+                        ),
+                    measureName,
+                    sizeNormalizer:
+                        definition
+                            ?.sizeNormalizer ??
+                        globalSizeNormalizer,
+                    allowedSymbols:
+                        definition == null
+                            ? null
+                            : allowedFunctionSymbols(
+                                definition,
+                                measureName
+                            ),
+                    scaleSymbols:
+                        definition == null
+                            ? null
+                            : scaleFunctionSymbols(
                                 definition
                             ),
-                        sizeNormalizer:
-                            definition
-                                ?.sizeNormalizer ??
-                            globalSizeNormalizer,
-                        allowedSymbols:
-                            definition == null
-                                ? null
-                                : allowedFunctionSymbols(
-                                    definition
-                                ),
-                        scaleSymbols:
-                            definition == null
-                                ? null
-                                : scaleFunctionSymbols(
-                                    definition
-                                ),
-                        localSymbols:
-                            definition == null
-                                ? null
-                                : localFunctionSymbols(
-                                    definition
-                                ),
-                        relationalContext:
-                            definition
-                                ?.relationalContext ??
-                            null,
-                        scenario:
-                            FunctionCostScenario
-                                .WORST
-                    }),
-                best:
-                    resolution.createContext({
-                        bounds,
-                        functionName: null,
-                        functionLocation:
-                            definition?.node.location ??
-                            null,
-                        measure:
-                            definitionMeasure(
+                    localSymbols:
+                        definition == null
+                            ? null
+                            : localFunctionSymbols(
                                 definition
                             ),
-                        sizeNormalizer:
-                            definition
-                                ?.sizeNormalizer ??
-                            globalSizeNormalizer,
-                        allowedSymbols:
-                            definition == null
-                                ? null
-                                : allowedFunctionSymbols(
-                                    definition
-                                ),
-                        scaleSymbols:
-                            definition == null
-                                ? null
-                                : scaleFunctionSymbols(
-                                    definition
-                                ),
-                        localSymbols:
-                            definition == null
-                                ? null
-                                : localFunctionSymbols(
-                                    definition
-                                ),
-                        relationalContext:
-                            definition
-                                ?.relationalContext ??
-                            null,
-                        scenario:
-                            FunctionCostScenario
-                                .BEST
-                    }),
-                lower:
-                    resolution.createContext({
-                        bounds,
-                        functionName: null,
-                        functionLocation:
-                            definition?.node.location ??
-                            null,
-                        measure:
-                            definitionMeasure(
-                                definition
-                            ),
-                        sizeNormalizer:
-                            definition
-                                ?.sizeNormalizer ??
-                            globalSizeNormalizer,
-                        allowedSymbols:
-                            definition == null
-                                ? null
-                                : allowedFunctionSymbols(
-                                    definition
-                                ),
-                        scaleSymbols:
-                            definition == null
-                                ? null
-                                : scaleFunctionSymbols(
-                                    definition
-                                ),
-                        localSymbols:
-                            definition == null
-                                ? null
-                                : localFunctionSymbols(
-                                    definition
-                                ),
-                        relationalContext:
-                            definition
-                                ?.relationalContext ??
-                            null,
-                        scenario:
-                            FunctionCostScenario
-                                .LOWER
-                    }),
-                callees
-            };
+                    relationalContext:
+                        definition
+                            ?.relationalContext ??
+                        null,
+                    worstCallees: root.untransferredCallees?.best,
+                    scenario
+                });
             const formalArguments =
                 definition == null
                     ? []
@@ -284,40 +204,78 @@ export class AsymptoticAnalysisService {
                                 parameter
                             )
                         );
-            const rootOrder =
-                definition == null
-                    ? null
-                    : resolveFunction(
-                        functionName,
-                        formalArguments,
-                        contexts.worst,
-                        FunctionCostScenario
-                            .WORST,
-                        null,
-                        { root: true }
-                    );
+            // Con sus argumentos, una llamada cuesta lo mismo para cualquier
+            // entrada si el piso de toda ejecución alcanza su peor caso.
+            const dependsOnData = call => {
+                const [low, high] = [FunctionCostScenario.LOWER, FunctionCostScenario.WORST].map(scenario =>
+                    this.classifier.classify(call, contextFor(scenario, MEASURE_NAME, resolution.createProbeContext))
+                );
 
-            const bestRootOrder =
-                definition == null
+                return !low.known || !high.known ||
+                    low.boundKind !== "tight" || high.boundKind !== "tight" ||
+                    orderKey(low) !== orderKey(high);
+            };
+
+            // Las de su propia recursión las resuelve la recurrencia.
+            const helperNode = name =>
+                functionName != null && callees.component(name) === callees.component(functionName)
                     ? null
-                    : resolveFunction(
-                    functionName,
-                    formalArguments,
-                    contexts.best,
-                    FunctionCostScenario
-                        .BEST,
-                    null,
-                    { root: true }
-                    );
+                    : callees.node(name);
+
+            Object.defineProperty(root, "untransferredCallees", {
+                value: Object.freeze({
+                    best: untransferredCallees(root, FunctionCostScenario.BEST, helperNode, dependsOnData, root.levels),
+                    worst: untransferredCallees(root, FunctionCostScenario.WORST, helperNode, dependsOnData, root.levels)
+                })
+            });
+
+            // El orden de la función y el contexto con el que se clasifican sus
+            // instrucciones, según el nombre que lleve la medida recursiva.
+            const evaluate = measureName => {
+                const contexts = {
+                    worst: contextFor(FunctionCostScenario.WORST, measureName),
+                    best: contextFor(FunctionCostScenario.BEST, measureName),
+                    lower: contextFor(FunctionCostScenario.LOWER, measureName),
+                    callees
+                };
+                const orderOf = scenario =>
+                    definition == null
+                        ? null
+                        : resolveFunction(
+                            functionName,
+                            formalArguments,
+                            contexts[scenario],
+                            scenario,
+                            null,
+                            { root: true }
+                        );
+
+                return {
+                    measureName,
+                    contexts,
+                    worst: orderOf(FunctionCostScenario.WORST),
+                    best: orderOf(FunctionCostScenario.BEST)
+                };
+            };
+            let evaluation = evaluate(MEASURE_NAME);
+            const measureName = distinctMeasureName(definition, [evaluation.worst, evaluation.best]);
+
+            if (measureName !== MEASURE_NAME) {
+                evaluation = evaluate(measureName);
+            }
+
+            const { contexts } = evaluation;
+
+            Object.defineProperty(root, "measureName", { value: measureName });
 
             classifyCostTree(
                 this.classifier,
                 root,
                 contexts,
                 recordsByRoot.get(root).records,
-                rootOrder,
+                evaluation.worst,
                 recordsByRoot.get(root).scenarioRecords,
-                bestRootOrder
+                evaluation.best
             );
             const sizes = definition?.sizeNormalizer?.entries();
             if (sizes?.length) {

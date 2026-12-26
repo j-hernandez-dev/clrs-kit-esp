@@ -19,6 +19,7 @@ import {
     requireAbstractConstraint
 } from "../abstract-domain/index.js";
 import { Octagon } from "../abstract-domain/Octagon.js";
+import { unknownValueName } from "../algebra/InternalNameMark.js";
 
 export class SymbolicEnvironment {
 
@@ -120,19 +121,53 @@ export class SymbolicEnvironment {
         return binding.expression;
     }
 
-    forget(name) {
-        this.bindings.delete(name);
-        this.relations = this.relations.forget(new Set([name]));
-        this.forgetConstraintsOn([name]);
+    /**
+     * Al empezar una vuelta de un ciclo, el símbolo de cada variable que éste
+     * escribe designa su valor en esa vuelta. Un valor anterior que se
+     * expresaba con esos símbolos deja de poder escribirse así: `t = i` antes
+     * del ciclo no es la `i` de cada vuelta.
+     */
+    enterLoop(names, point) {
+        const written = new Set(names);
+
+        for (const name of written) {
+            this.bindings.delete(name);
+        }
+
+        this.relations = this.relations.forget(written);
+        this.forgetConstraintsOn(written);
+
+        for (const [name, binding] of [...this.bindings]) {
+            if ([...collectCostSymbols(binding.expression)].some(symbol => written.has(symbol))) {
+                this.defineUnknown(name, point, {
+                    value: binding.abstractValue,
+                    relations: this.relations
+                });
+            }
+        }
     }
 
     /**
-     * Las restricciones guardan valores resueltos: el símbolo `m` nombra el
-     * valor desconocido de `m` en el momento en que se asumió. Cuando `m`
-     * recibe otro valor desconocido con el mismo símbolo (unión de ramas con
-     * valores distintos, `leer m`, olvidarla tras un ciclo), las restricciones
-     * viejas sobre `m` ya no hablan del valor nuevo y se descartan: si no,
-     * `m == 2` de una rama anterior contradiría un `si m == 2` posterior.
+     * `name` recibe en `point` un valor que no se puede expresar con los
+     * demás. `value` y `relations` son los hechos que se conocen de él.
+     */
+    defineUnknown(name, point, { value = null, relations = null } = {}) {
+        const symbol = Cost.symbol(unknownValueName(name, point));
+
+        return this.define(name, symbol, {
+            dependencies: [name],
+            exact: false,
+            source: "unknown-value",
+            relations,
+            abstractValue: value == null ? null : withAbstractExpression(value, symbol)
+        });
+    }
+
+    /**
+     * Las restricciones guardan valores resueltos: dentro de un ciclo, el
+     * símbolo `m` nombra el valor de `m` al empezar la vuelta. Al cambiar de
+     * vuelta las restricciones viejas sobre `m` ya no hablan del valor nuevo
+     * y se descartan.
      */
     forgetConstraintsOn(names) {
         const forgotten = new Set(names);
@@ -230,7 +265,11 @@ export class SymbolicEnvironment {
         return [...this.constraints.values()];
     }
 
-    merge(environments) {
+    /**
+     * Unión de las ramas que llegan a `point`. Una variable con valores
+     * distintos recibe ahí un valor desconocido nuevo.
+     */
+    merge(environments, point) {
         const candidates =
             environments
                 .map(environment =>
@@ -261,7 +300,9 @@ export class SymbolicEnvironment {
                     )
                 );
         const merged = new Map();
-        const renewed = new Set(
+        // Definida sólo en algunas ramas: en las demás conserva el valor con
+        // el que empezó la vuelta, que nombra su propio símbolo.
+        const partial = new Set(
             candidates.flatMap(environment =>
                 [...environment.bindings.keys()]
             ).filter(name => !commonNames.includes(name))
@@ -281,11 +322,7 @@ export class SymbolicEnvironment {
             );
             const expression = equivalent
                 ? first.expression
-                : Cost.symbol(name);
-
-            if (!equivalent) {
-                renewed.add(name);
-            }
+                : Cost.symbol(unknownValueName(name, point));
             const abstractValue =
                 joinAbstractValues(
                     bindings.map(binding =>
@@ -301,11 +338,12 @@ export class SymbolicEnvironment {
                     abstractValue.expression,
                     {
                         dependencies:
-                            new Set(
-                                bindings.flatMap(binding =>
+                            new Set([
+                                ...(equivalent ? [] : [name]),
+                                ...bindings.flatMap(binding =>
                                     binding.dependencies
                                 )
-                            ),
+                            ]),
                         exact:
                             equivalent &&
                             bindings.every(binding =>
@@ -324,9 +362,23 @@ export class SymbolicEnvironment {
             candidates
         );
         this.reachable = true;
-        this.forgetConstraintsOn(renewed);
+
+        for (const name of partial) {
+            this.defineUnknown(name, point, { relations: this.relations });
+        }
 
         return this;
+    }
+
+    /** Hechos que valen en todos los estados que llegan a este punto. */
+    keepCommonFacts(environments) {
+        this.relations = Octagon.join(environments.map(environment => environment.relations));
+
+        for (const key of this.constraints.keys()) {
+            if (!environments.every(environment => environment.constraints.has(key))) {
+                this.constraints.delete(key);
+            }
+        }
     }
 
     entries() {

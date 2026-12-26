@@ -3,6 +3,10 @@ import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicaliz
 import { AsymptoticSizeNormalizer } from "./AsymptoticSizeNormalizer.js";
 import { createFunctionCostSummary } from "../function-summary/index.js";
 import { attachFunctionSummary } from "./CostAnalysisMetadata.js";
+import { MEASURE_NAME, isMainMeasure } from "../algebra/MeasureName.js";
+import { withoutInternalMark } from "../algebra/InternalNameMark.js";
+import { asymptoticOrderVariables } from "./AsymptoticOrder.js";
+import { RecurrenceBestStrategy } from "../recurrence/RecurrenceScenarioAnalysis.js";
 
 function functionParametersFromNode(node) {
     const expression =
@@ -192,12 +196,15 @@ export function collectFunctions(
                 root
             );
         // Una recursión con una salida temprana que un testigo toma para
-        // cualquier tamaño tiene un mejor caso no recursivo.
+        // cualquier tamaño tiene un mejor caso no recursivo. Si el mejor caso
+        // se busca entre los testigos, ese es uno más.
         const selfRecursive =
             recurrenceDefinition?.calls?.some(call => call.recursive) === true;
+        const { soundness } = recurrenceDefinition ?? {};
         const earlyExitBest =
             selfRecursive &&
-            recurrenceDefinition?.soundness?.terminationProven === true
+            soundness?.terminationProven === true &&
+            soundness.best?.strategy !== RecurrenceBestStrategy.WITNESS
                 ? root.boundedEarlyExit ?? null
                 : null;
         const summary =
@@ -263,7 +270,7 @@ export function collectFunctions(
     for (const definition of functions.values()) {
         const reservedNames = [
             ...definition.summary
-                .parameters,
+                .parameters.map(withoutInternalMark),
             ...(
                 definition
                     .recurrenceDefinition
@@ -380,8 +387,48 @@ export function functionNameFromNode(node) {
     return expression.left.name;
 }
 
-export function allowedFunctionSymbols(definition) {
+/**
+ * Nombre con el que se muestra la medida de una recursión: `n`, salvo que el
+ * costo dependa también de un parámetro `n` que no es la medida
+ * (`F(k, n) = F(k - 1, n) + n`). Entonces es el del parámetro medido, o una
+ * letra libre.
+ *
+ * @param {object|null} definition
+ * @param {object[]} orders Órdenes de la función con la medida sin renombrar.
+ */
+export function distinctMeasureName(definition, orders) {
+    const measure = definitionMeasure(definition);
+
+    if (measure == null) {
+        return MEASURE_NAME;
+    }
+
+    const { parameters } = definition.summary;
+    const variables = new Set(orders.flatMap(order =>
+        order?.known === true ? asymptoticOrderVariables(order) : []
+    ));
+
+    if (!variables.has(MEASURE_NAME) || !parameters.some(name =>
+        isMainMeasure(name) && variables.has(name)
+    )) {
+        return MEASURE_NAME;
+    }
+
+    if (measure.kind === "parameter") {
+        return measure.parameter;
+    }
+
+    const used = new Set([
+        ...parameters.map(withoutInternalMark),
+        ...definition.sizeNormalizer.entries().map(entry => entry.alias)
+    ]);
+
+    return ["m", "k", "l", "s", "t"].find(name => !used.has(name)) ?? MEASURE_NAME;
+}
+
+export function allowedFunctionSymbols(definition, measureName = MEASURE_NAME) {
     return new Set([
+        measureName,
         ...(
             definition?.summary
                 ?.parameters ?? []

@@ -1,4 +1,7 @@
 import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.js";
+import { substituteCostExpression } from "./algebra/CostExpressionSubstitution.js";
+import { expressionSymbols } from "./algebra/CostExpressionSymbols.js";
+import { programPoint, unknownValueName } from "./algebra/InternalNameMark.js";
 import { attachRecurrenceCallMetadata } from "./recurrence/RecurrenceCallMetadata.js";
 import { evaluatedCalls } from "./ir/ExpressionEvaluation.js";
 import { LENGTH_VALUE } from "./LibraryCallContracts.js";
@@ -47,12 +50,17 @@ function buildCallArguments(
         recurrenceMetadata
             ?.arguments;
 
-    const lengths = context.argumentLengths?.get(statement);
+    const sizes = context.argumentSizes?.get(statement);
     return argumentsList.map((argument, index) => {
         const resolved = resolvedArguments?.[index] ?? context.callArgumentResolver.resolve(argument);
         const gui = context.guiCostAnalysis?.argumentValue?.(statement, index, resolved);
         if (gui && gui !== resolved) return gui;
-        const size = lengths?.[index];
+        const { size = null, changed = false } = sizes?.[index] ?? {};
+        if (changed) {
+            return size == null
+                ? withUnknownValues(resolved, programPoint(argument))
+                : Cost.call(LENGTH_VALUE, [size]);
+        }
         if (size && (size.kind === "constant" || resolved.kind === "unknown" ||
             (resolved.kind === "call" && [S.COPY, S.REVERSE, S.SORT, S.SUBSTRING].includes(resolved.name)))) {
             return Cost.call(LENGTH_VALUE, [size]);
@@ -61,8 +69,21 @@ function buildCallArguments(
     });
 }
 
+/** Los mismos datos cuando su longitud ya no es la de entrada ni se conoce. */
+function withUnknownValues(expression, point) {
+    return substituteCostExpression(
+        expression,
+        new Map([...expressionSymbols(expression)].map(name => [
+            name,
+            Cost.symbol(unknownValueName(name, point))
+        ])),
+        { canonical: false }
+    );
+}
+
 export function callTerms(statement, context) {
     return evaluatedCalls(statement, context.knownTruth).map(({ node, guards }) => ({
+        node,
         expression: buildCallCostExpression(node, context),
         contract: context.library?.get(node),
         guards

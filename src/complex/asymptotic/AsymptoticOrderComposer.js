@@ -6,7 +6,7 @@ import {
     createUnknownOrder,
     formatOrder,
     logarithmOfOrder,
-    createKnownOrder,
+    asymptoticOrderVariables,
     minimumOrders,
     multiplyOrders,
     orderKey,
@@ -72,52 +72,6 @@ export function composeAsymptoticOrder(
             evidence:
                 order.evidence ?? []
         }
-    );
-}
-
-export function asymptoticOrderVariables(order) {
-    if (!order?.known) {
-        return Object.freeze([]);
-    }
-
-    const variables = new Set();
-
-    for (const term of order.terms) {
-        Object.keys(term.polynomial)
-            .forEach(name => variables.add(name));
-        Object.keys(term.logarithmic)
-            .forEach(name => variables.add(name));
-
-        for (const factor of term.specialFactors) {
-            for (const item of factor.alternatives ?? []) {
-                for (const name of asymptoticOrderVariables(createKnownOrder([item]))) variables.add(name);
-            }
-            if (factor.variable != null) {
-                variables.add(factor.variable);
-            }
-
-            for (
-                const name
-                of asymptoticOrderVariables(
-                    factor.logOrder
-                )
-            ) {
-                variables.add(name);
-            }
-
-            for (
-                const name
-                of asymptoticOrderVariables(
-                    factor.argumentOrder
-                )
-            ) {
-                variables.add(name);
-            }
-        }
-    }
-
-    return Object.freeze(
-        [...variables].sort()
     );
 }
 

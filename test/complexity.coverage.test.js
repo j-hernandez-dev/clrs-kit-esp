@@ -1,209 +1,46 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { complexityOutcomes } from "./fixtures/complexity-outcomes.js";
 import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
-import {
-    ComplexityCoverageOutcome,
-    summarizeCoverageMatrix
-} from "../src/complex/coverage/index.js";
-import {
-    listUnknownComplexityDefinitions
-} from "../src/complex/unknown/index.js";
-import {
-    complexityCoverageMatrix
-} from "./fixtures/complexity-coverage-matrix.js";
+import { ComplexityCoverageOutcome } from "./support/ComplexityCoverage.js";
 
-test("la matriz cubre los resultados de complejidad comunicables", () => {
-    const allowedOutcomes = new Set(
-        Object.values(
-            ComplexityCoverageOutcome
-        )
+test("cada resultado posible de un análisis tiene un programa que lo produce", () => {
+    const { LOWER_BOUND, ...expected } = ComplexityCoverageOutcome;
+
+    // Los pisos sin techo se comprueban con quicksort, en el informe.
+    assert.ok(LOWER_BOUND);
+    assert.deepEqual(
+        new Set(complexityOutcomes.map(item => item.expectedOutcome)),
+        new Set(Object.values(expected))
     );
-    const identifiers = new Set();
-
-    for (const item of complexityCoverageMatrix) {
-        assert.equal(
-            identifiers.has(item.id),
-            false,
-            `Identificador repetido: ${item.id}`
-        );
-        identifiers.add(item.id);
-
-        assert.equal(
-            allowedOutcomes.has(
-                item.expectedCurrentOutcome
-            ),
-            true,
-            `${item.id}: resultado actual inválido`
-        );
-        assert.equal(
-            allowedOutcomes.has(
-                item.targetOutcome
-            ),
-            true,
-            `${item.id}: resultado objetivo inválido`
-        );
-        assert.match(
-            item.targetBlock,
-            /\S/
-        );
-
-        const result = analyzeCoverageCase(item);
-
-        assert.equal(
-            result.outcome,
-            item.expectedCurrentOutcome,
-            `${item.id}: resultado actual inesperado`
-        );
-
-        if (item.expectedNotation != null) {
-            assert.equal(
-                result.notation.includes(
-                    item.expectedNotation
-                ),
-                true,
-                `${item.id}: falta ${item.expectedNotation}`
-            );
-        }
-
-        if (result.report != null) {
-            for (
-                const code
-                of item.expectedCurrentCodes
-            ) {
-                assert.equal(
-                    result.summary.unknownCodes
-                        .includes(code),
-                    true,
-                    `${item.id}: falta ${code}`
-                );
-            }
-        }
-    }
-
-    assert.equal(
-        allowedOutcomes.has(
-            ComplexityCoverageOutcome
-                .LOWER_BOUND
-        ),
-        true
-    );
+    assert.equal(new Set(complexityOutcomes.map(item => item.id)).size, complexityOutcomes.length);
 });
 
-test("la matriz mide el catálogo caracterizado y los pendientes", () => {
-    const observed = complexityCoverageMatrix
-        .map(item => ({
-            ...item,
-            actualCoverage:
-                analyzeCoverageCase(item)
-                    .summary
-        }));
-    const summary = summarizeCoverageMatrix(
-        observed,
-        listUnknownComplexityDefinitions()
-    );
+for (const item of complexityOutcomes) {
+    const { name, expectedOutcome, expectedNotation, expectedCodes } = item;
 
-    assert.equal(summary.verified, true);
-    assert.equal(summary.cases, 32);
-    assert.equal(summary.catalog.total, 51);
-    assert.equal(summary.catalog.characterized, 20);
-    assert.equal(summary.catalog.resolved, 5);
-    assert.equal(summary.catalog.unresolved, 15);
-    assert.equal(summary.catalog.pending, 30);
-    assert.deepEqual(
-        summary.catalog.resolvedCodes,
-        [
-            "CLRS_ASYMPTOTIC_EXPRESSION_UNSUPPORTED",
-            "CLRS_ASYMPTOTIC_INTERNAL_SYMBOL_UNRESOLVED",
-            "CLRS_ITERATION_UPDATE_NOT_FOUND",
-            "CLRS_ITERATION_UPDATE_PATH_INCOMPLETE",
-            "CLRS_RECURRENCE_ARGUMENT_UNSUPPORTED"
-        ]
-    );
-    assert.deepEqual(
-        summary.catalog.semanticExcludedCodes,
-        ["CLRS_ASYMPTOTIC_CALL_UNRESOLVED"]
-    );
-    assert.deepEqual(
-        summary.catalog.missingCodes,
-        []
-    );
-    assert.deepEqual(
-        summary.outcomes,
-        {
-            conditional: 2,
-            exact: 14,
-            "non-terminating": 2,
-            "semantic-error": 1,
-            "unknown": 11,
-            "upper-bound": 2
+    test(`${name}: ${expectedOutcome}`, () => {
+        const { outcome, notation, report, summary } = analyzeCoverageCase(item);
+
+        assert.equal(outcome, expectedOutcome);
+
+        if (expectedNotation != null) {
+            assert.ok(notation.includes(expectedNotation), `${notation}`);
         }
-    );
-});
 
-test("aÃ­sla la funciÃ³n y el escenario verificados", () => {
-    const item = {
+        if (report != null) {
+            assert.deepEqual(expectedCodes.filter(code => !summary.unknownCodes.includes(code)), []);
+        }
+    });
+}
+
+test("se clasifica la función pedida aunque otra no termine", () => {
+    const { outcome, summary } = analyzeCoverageCase({
         source: [
             "AUXILIAR()",
             "    mientras VERDAD",
             "        escribir 1",
-            "OBJETIVO(n)",
-            "    para i = 0 hasta n - 1",
-            "        escribir i"
-        ],
-        functionName: "OBJETIVO"
-    };
-    const result = analyzeCoverageCase(item);
-    const auxiliary = result.summary
-        .functions.find(entry =>
-            entry.name === "AUXILIAR"
-        );
-
-    assert.equal(result.outcome, "exact");
-    assert.equal(
-        auxiliary.scenarios.worst.outcome,
-        "non-terminating"
-    );
-});
-
-test("la matriz exige observaciones ejecutadas y detecta falsos resueltos", () => {
-    assert.throws(
-        () => summarizeCoverageMatrix(
-            [{
-                id: "sin-observacion",
-                targetOutcome: "exact"
-            }],
-            []
-        ),
-        /actualCoverage/
-    );
-
-    const summary = summarizeCoverageMatrix(
-        [{
-            id: "resuelto-invalido",
-            expectedCurrentOutcome: "unknown",
-            targetOutcome: "exact",
-            resolvedCodes: ["CLRS_X"],
-            actualCoverage: {
-                outcome: "unknown",
-                notation: ["O(?)"],
-                unknownCodes: ["CLRS_X"]
-            }
-        }],
-        [{ code: "CLRS_X" }]
-    );
-
-    assert.equal(summary.verified, false);
-    assert.deepEqual(
-        summary.verification[0]
-            .resolvedCodesStillPresent,
-        ["CLRS_X"]
-    );
-});
-
-test("conserva nombres fuente que comienzan con T", () => {
-    const result = analyzeCoverageCase({
-        source: [
             "TAREA(n)",
             "    para i = 0 hasta n - 1",
             "        escribir i"
@@ -211,9 +48,11 @@ test("conserva nombres fuente que comienzan con T", () => {
         functionName: "TAREA"
     });
 
+    // Un nombre que empieza con T no pierde su inicial.
+    assert.equal(summary.functionName, "TAREA");
+    assert.equal(outcome, "exact");
     assert.equal(
-        result.summary.functionName,
-        "TAREA"
+        summary.functions.find(({ name }) => name === "AUXILIAR").scenarios.worst.outcome,
+        "non-terminating"
     );
-    assert.equal(result.outcome, "exact");
 });

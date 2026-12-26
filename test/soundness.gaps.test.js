@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
-import { summarizeComplexityCoverage } from "../src/complex/coverage/index.js";
+import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { arrayEffects } from "../src/complex/function-semantics/SizeEffects.js";
 import { analyzeFunctionInputs } from "../src/complex/scenario/InputWitness.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
@@ -339,10 +339,16 @@ test("una variable con valores distintos en las ramas no hereda restricciones vi
 
     one.assign("m", { type: "NumberLiteral", value: 1 });
     two.assign("m", { type: "NumberLiteral", value: 0 });
-    before.merge([one, two]);
+    before.merge([one, two], 1);
 
-    // `m == 2` hablaba del valor anterior de m; el nuevo vale 0 o 1.
-    assert.deepEqual(before.getConstraints(), []);
+    // `m == 2` hablaba del valor anterior de m; el nuevo vale 0 o 1 y es otro
+    // símbolo, así que ninguna restricción lo menciona.
+    const value = before.get("m").name;
+
+    assert.notEqual(value, "m");
+    assert.ok(before.getConstraints().every(constraint =>
+        constraint.left.name !== value && constraint.right.name !== value
+    ));
     assert.equal(before.evaluateCondition(equals(1)), null);
 });
 

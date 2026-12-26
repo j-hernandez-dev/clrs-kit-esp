@@ -1,9 +1,11 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
+import { PointMoment, programPoint } from "../algebra/InternalNameMark.js";
 import { assignedVariables } from "../scenario/FactContext.js";
 import { SymbolicValueResolver } from "../iteration/SymbolicValueResolver.js";
 import { addAffine, affineFromCostExpression, lengthSymbol, scaleAffine } from "./AffineExpression.js";
+import { RecurrenceBestStrategy } from "./RecurrenceScenarioAnalysis.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 const EPSILON = 1e-9;
@@ -163,7 +165,9 @@ export function indexGrowthSoundness({ name, measure, flow, recursiveNames }) {
             ? null
             : `No se encontró un camino base alcanzable de ${name} que evite la llamada recursiva.`,
         best: Object.freeze({
-            strategy: "unknown",
+            strategy: terminationProven
+                ? RecurrenceBestStrategy.WITNESS
+                : RecurrenceBestStrategy.UNKNOWN,
             forcedAtScale: false,
             unboundedRecursivePaths: 0,
             unboundedBasePaths: 0,
@@ -386,7 +390,7 @@ function replayPath(statement, parameters, site) {
                 }
 
                 for (const name of assignedVariables(current)) {
-                    resolver.forget(name);
+                    resolver.defineUnknown(name, programPoint(current, PointMoment.EXIT));
                 }
 
                 continue;

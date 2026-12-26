@@ -2,6 +2,7 @@ import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
+import { directionOf } from "../algebra/CostMonotonicity.js";
 import { isConstantGrowthTerm } from "./GrowthTerm.js";
 import {
     createUnknownOrder,
@@ -10,6 +11,7 @@ import {
     withOrderMetadata
 } from "./AsymptoticOrder.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { isCostUnit } from "../algebra/CostUnit.js";
 
 /**
  * Eliminación de valores de salida de ciclos.
@@ -27,6 +29,10 @@ import { StandardFunctionName as S } from "../../standard-library/LibraryNames.j
  *   (Θ si las esquinas lo tienen): es el caso de la mezcla, donde las vueltas
  *   del primer ciclo y los restos de los otros dos suman siempre n + m;
  * - si no, la suma de los órdenes de las esquinas es una cota superior.
+ *
+ * Los extremos también están en las esquinas si el costo no cambia de sentido
+ * en cada valor: dos ciclos anidados hasta la posición de una búsqueda cuestan
+ * más cuanto más lejos esté.
  *
  * Cualquier otra forma no se elimina y el orden queda desconocido.
  */
@@ -51,7 +57,8 @@ export function eliminateExitValues(expression, { classify, resolveSymbol }) {
         resolveLocalSymbols(expression, resolveSymbol, new Set())
     );
     const corners = cornerAssignments([...exits.entries()]);
-    const safe = isMultilinear(resolved, corners);
+    const safe = isMultilinear(resolved, corners) ||
+        [...exits.keys()].every(id => directionIn(resolved, id, corners) != null);
     const values = corners.map(corner =>
         simplifyCostExpression(substituteExits(resolved, corner))
     );
@@ -103,7 +110,7 @@ function isPositiveConstant(node) {
             return node.value > 0;
         case CostExpressionKind.SYMBOL:
             // Constantes de costo (c): positivas por definición.
-            return node.name === "c";
+            return isCostUnit(node);
         case CostExpressionKind.GROUP:
             return isPositiveConstant(node.expression);
         case CostExpressionKind.SUM:
@@ -252,6 +259,47 @@ function resolveLocalSymbols(expression, resolveSymbol, resolving) {
     });
 }
 
+/** Sentido en que cambia el costo con el valor de salida `id`. */
+function directionIn(expression, id, corners) {
+    return directionOf(expression, {
+        directionAt: node => !containsExit(node)
+            ? 0
+            : !isExitValue(node)
+                ? undefined
+                : node.args[0].name === id ? 1 : 0,
+        isNonNegative: node => isNonNegative(node, corners)
+    });
+}
+
+/** No es negativa en toda la caja: un costo, un `max(0, …)` o lo es en cada esquina. */
+function isNonNegative(node, corners) {
+    switch (node.kind) {
+        case CostExpressionKind.GROUP:
+            return isNonNegative(node.expression, corners);
+        case CostExpressionKind.SUM:
+            return node.terms.every(term => isNonNegative(term, corners)) ||
+                isLinear(node) && nonNegativeInCorners(node, corners);
+        case CostExpressionKind.PRODUCT:
+            return node.factors.every(factor => isNonNegative(factor, corners));
+        case CostExpressionKind.POWER:
+            return isNonNegative(node.base, corners);
+        case CostExpressionKind.MAXIMUM:
+            return node.expressions.some(item => isNonNegative(item, corners));
+        case CostExpressionKind.CONSTANT:
+            return node.value >= 0;
+        case CostExpressionKind.SYMBOL:
+            return true;
+        default:
+            return isLinear(node) && nonNegativeInCorners(node, corners);
+    }
+}
+
+function nonNegativeInCorners(node, corners) {
+    return corners.every(corner =>
+        nonNegativeAtScale(simplifyCostExpression(substituteExits(node, corner)))
+    );
+}
+
 /**
  * El costo es multilineal en los valores de salida.
  */
@@ -341,9 +389,24 @@ function isLinear(node) {
 /**
  * Signo a escala de una expresión lineal en medidas: constantes no
  * negativas, sumas de medidas con coeficientes positivos y longitudes de
- * segmento `x - y` (que crecen con la entrada).
+ * segmento `x - y` (que crecen con la entrada). `max(a, b) - 1` no es negativa
+ * si no lo es con alguna de sus alternativas; `min(a, b) - 1`, si no lo es con
+ * ninguna.
  */
 function nonNegativeAtScale(expression) {
+    const extremum = findExtremum(expression);
+
+    if (extremum != null) {
+        const { node, positive } = extremum;
+        const holds = alternative => nonNegativeAtScale(
+            transform(expression, item => item === node ? alternative : null)
+        );
+
+        return (node.kind === CostExpressionKind.MAXIMUM) === positive
+            ? node.expressions.some(holds)
+            : node.expressions.every(holds);
+    }
+
     const form = linearForm(expression);
 
     if (form == null) {
@@ -363,6 +426,48 @@ function nonNegativeAtScale(expression) {
 
     return entries.length === 2 &&
         entries[0][1] === -entries[1][1];
+}
+
+/**
+ * Primer máximo o mínimo de una expresión lineal, con el signo del
+ * coeficiente que lo multiplica.
+ */
+function findExtremum(node, positive = true) {
+    const first = nodes => {
+        for (const [item, sign] of nodes) {
+            const found = findExtremum(item, sign);
+
+            if (found != null) {
+                return found;
+            }
+        }
+
+        return null;
+    };
+
+    switch (node.kind) {
+        case CostExpressionKind.MAXIMUM:
+        case CostExpressionKind.MINIMUM:
+            return { node, positive };
+        case CostExpressionKind.GROUP:
+            return findExtremum(node.expression, positive);
+        case CostExpressionKind.SUM:
+            return first(node.terms.map(term => [term, positive]));
+        case CostExpressionKind.DIFFERENCE:
+            return first([[node.left, positive], [node.right, !positive]]);
+        case CostExpressionKind.PRODUCT: {
+            const negative = node.factors.filter(factor =>
+                factor.kind === CostExpressionKind.CONSTANT && factor.value < 0
+            ).length;
+
+            return first(node.factors.map(factor => [
+                factor,
+                negative % 2 === 0 ? positive : !positive
+            ]));
+        }
+        default:
+            return null;
+    }
 }
 
 function linearForm(node) {

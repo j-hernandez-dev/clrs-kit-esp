@@ -25,6 +25,7 @@ import {
 import {
     parseSource
 } from "../src/language/LanguageFrontend.js";
+import { COST_UNIT } from "../src/complex/algebra/CostUnit.js";
 
 test("las sumatorias simbólicas reducen constantes, términos lineales y cuadráticos", () => {
     const n = Cost.symbol("n");
@@ -37,7 +38,7 @@ test("las sumatorias simbólicas reducen constantes, términos lineales y cuadr�
             Cost.constant(1)
         ),
         Cost.sum([
-            Cost.symbol("c"),
+            COST_UNIT,
             i,
             Cost.power(i, Cost.constant(2))
         ])
@@ -76,7 +77,7 @@ test("las sumatorias con inicio constante se cierran sin liberar el índice", ()
         Cost.constant(1),
         n,
         Cost.sum([
-            Cost.symbol("c"),
+            COST_UNIT,
             i,
             Cost.power(i, Cost.constant(2))
         ])

@@ -91,8 +91,8 @@ parser, aunque las herramientas de prueba puedan inyectar una vista local.
 
 Se examina el código fuente versionado y el nuevo código que Git no ignora.
 La regla de exclusión para salidas de cobertura está anclada a los directorios
-de reportes; los archivos fuente bajo `src/complex/coverage/` y
-`frontend/src/coverage/` deben quedar versionados. El
+de reportes; los archivos fuente bajo `frontend/src/coverage/` deben quedar
+versionados. El
 [ejemplo manual del diagrama](../../test/internal/diagram-demo.mjs) vive en
 pruebas, ya que cruza deliberadamente los límites del producto.
 

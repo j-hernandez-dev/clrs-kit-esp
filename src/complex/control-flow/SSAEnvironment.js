@@ -8,6 +8,7 @@ import { Octagon } from "../abstract-domain/Octagon.js";
 import {
     CostExpressionFactory as Cost
 } from "../algebra/CostExpressionFactory.js";
+import { programPoint } from "../algebra/InternalNameMark.js";
 
 /**
  * Estado SSA interno del análisis de complejidad.
@@ -93,8 +94,7 @@ export class SSAEnvironment {
     }
 
     defineUnknown(name, node) {
-        this.resolver.define(name);
-        this.resolver.environment.forgetConstraintsOn([name]);
+        this.resolver.defineUnknown(name, programPoint(node));
         this.bindings.set(
             name,
             createBinding({
@@ -122,6 +122,28 @@ export class SSAEnvironment {
             condition,
             truth
         );
+
+        return this;
+    }
+
+    /**
+     * Al salir de un ciclo, el símbolo de cada variable que éste escribe deja
+     * de designar su valor en una vuelta: recibe el del punto de salida.
+     */
+    leaveLoop(joinKey) {
+        const { environment } = this.resolver;
+
+        for (const [name, binding] of this.bindings) {
+            if (binding.phiJoinKey !== joinKey) {
+                continue;
+            }
+
+            environment.defineUnknown(name, blockPoint(joinKey, true), {
+                value: this.resolver.getAbstract(name),
+                relations: environment.relations
+            });
+            this.bindings.set(name, renamedBinding(binding, this.resolver));
+        }
 
         return this;
     }
@@ -159,15 +181,17 @@ export class SSAEnvironment {
             new Map();
 
         for (const [name, binding] of this.bindings) {
-            this.resolver.define(
-                name,
-                Cost.symbol(name),
-                {
+            // Un símbolo propio (la entrada o el valor de la vuelta) ya es
+            // estable: sólo se olvida lo que se sabía de él.
+            if (binding.expression.kind === "symbol") {
+                this.resolver.define(name, binding.expression, {
                     exact: false,
-                    source:
-                        "cfg-widening"
-                }
-            );
+                    source: "cfg-widening"
+                });
+            } else {
+                this.resolver.defineUnknown(name, blockPoint(joinKey));
+            }
+
             const symbolic = this.resolver
                 .getBinding(name);
 
@@ -186,9 +210,6 @@ export class SSAEnvironment {
                         symbolic.abstractValue,
                     definitions:
                         binding.definitions,
-                    alternatives: [
-                        Cost.symbol(name)
-                    ],
                     source:
                         "cfg-widening",
                     phi: true,
@@ -201,12 +222,7 @@ export class SSAEnvironment {
         return this;
     }
 
-    static merge(
-        environments,
-        allocator,
-        joinKey,
-        options = {}
-    ) {
+    static merge(environments, allocator, joinKey) {
         const candidates = environments
             .filter(environment =>
                 environment?.isReachable()
@@ -233,92 +249,90 @@ export class SSAEnvironment {
                 candidates.map(
                     candidate =>
                         candidate.resolver
-                )
+                ),
+                blockPoint(joinKey)
             );
-        const commonNames = [
-            ...candidates[0]
-                .bindings.keys()
-        ].filter(name =>
-            candidates.every(candidate =>
-                candidate.bindings.has(name)
-            )
-        );
         const bindings = new Map();
 
-        for (const name of commonNames) {
-            const incoming = candidates.map(
-                candidate =>
-                    candidate.bindings.get(name)
-            );
-            const signatures = new Set(
+        for (const [name, incoming] of commonBindings(candidates)) {
+            const versions = new Set(
                 incoming.map(binding =>
                     binding.version
                 )
             );
 
-            if (signatures.size === 1) {
-                bindings.set(
-                    name,
-                    incoming[0]
-                );
+            bindings.set(
+                name,
+                versions.size === 1
+                    ? incoming[0]
+                    : phiBinding({
+                        name,
+                        incoming,
+                        resolver,
+                        allocator,
+                        joinKey
+                    })
+            );
+        }
+
+        return new SSAEnvironment({
+            resolver,
+            bindings,
+            allocator
+        });
+    }
+
+    /**
+     * Estado al empezar cada vuelta de un ciclo: lo que éste no escribe vale lo
+     * mismo que a la entrada y lo que escribe, el valor de esa vuelta, que
+     * nombra el propio símbolo de la variable. Mientras ninguna vuelta llegue
+     * al final, sólo cuenta la entrada.
+     *
+     * @param {SSAEnvironment[]} entries Estados que llegan desde fuera.
+     * @param {SSAEnvironment[]} repeats Estados al terminar una vuelta.
+     * @param {Set<string>} written Variables que escribe el ciclo.
+     */
+    static mergeLoop(entries, repeats, written, allocator, joinKey) {
+        const entry = SSAEnvironment.merge(entries, allocator, joinKey);
+        const again = repeats.filter(environment => environment?.isReachable());
+
+        if (!entry.isReachable() || again.length === 0) {
+            return entry;
+        }
+
+        const candidates = [entry, ...again];
+        const { resolver } = entry;
+        const { environment } = resolver;
+
+        environment.enterLoop(written, blockPoint(joinKey));
+        environment.keepCommonFacts(candidates.map(candidate =>
+            candidate.resolver.environment
+        ));
+
+        const bindings = new Map();
+
+        for (const [name, binding] of entry.bindings) {
+            if (!written.has(name)) {
+                bindings.set(name, renamedBinding(binding, resolver));
                 continue;
             }
 
-            const alternatives =
-                deduplicateAlternatives(
-                    incoming.flatMap(binding =>
-                        binding.alternatives
-                    )
-                );
-            const existingPhi = incoming.find(
-                binding =>
-                    binding.phiJoinKey ===
-                    joinKey
-            );
-
-            if (options.widen === true) {
-                resolver.define(
-                    name,
-                    Cost.symbol(name),
-                    {
-                        exact: false,
-                        // La phi sustituye la expresión histórica, no las
-                        // relaciones comunes a todas las entradas actuales.
-                        relations: resolver.environment.relations,
-                        source:
-                            "loop-phi-widening"
-                    }
-                );
-                resolver.environment.forgetConstraintsOn([name]);
+            if (!again.every(candidate => candidate.bindings.has(name))) {
+                continue;
             }
-            const safeMerged = resolver
-                .getBinding(name);
 
-            bindings.set(
+            resolver.define(name, Cost.symbol(name), {
+                exact: false,
+                relations: environment.relations,
+                source: "loop-phi"
+            });
+            bindings.set(name, phiBinding({
                 name,
-                createBinding({
-                    name,
-                    version:
-                        existingPhi?.version ??
-                        allocator.phi(
-                            joinKey,
-                            name
-                        ),
-                    expression:
-                        safeMerged.expression,
-                    abstractValue:
-                        safeMerged.abstractValue,
-                    definitions:
-                        incoming.flatMap(
-                            binding =>
-                                binding.definitions
-                        ),
-                    alternatives,
-                    source: "phi",
-                    phi: true,
-                    phiJoinKey: joinKey
-                })
-            );
+                incoming: candidates.map(candidate => candidate.bindings.get(name)),
+                resolver,
+                allocator,
+                joinKey
+            }));
         }
 
         return new SSAEnvironment({
@@ -436,6 +450,57 @@ export class SSAVersionAllocator {
 
         return this.phis.get(key);
     }
+}
+
+/** Variables definidas en todos los estados, con sus definiciones en cada uno. */
+function commonBindings(candidates) {
+    return [...candidates[0].bindings.keys()]
+        .map(name => [
+            name,
+            candidates.map(candidate => candidate.bindings.get(name))
+        ])
+        .filter(([, incoming]) => !incoming.includes(undefined));
+}
+
+/** Una variable que llega con definiciones distintas a un mismo punto. */
+function phiBinding({ name, incoming, resolver, allocator, joinKey }) {
+    const { expression, abstractValue } = resolver.getBinding(name);
+
+    return createBinding({
+        name,
+        version: allocator.phi(joinKey, name),
+        expression,
+        abstractValue,
+        definitions: incoming.flatMap(binding => binding.definitions),
+        alternatives: incoming.flatMap(binding => binding.alternatives),
+        source: "phi",
+        phi: true,
+        phiJoinKey: joinKey
+    });
+}
+
+/** La misma definición cuando su valor se escribe ahora con otro símbolo. */
+function renamedBinding(binding, resolver) {
+    const expression = resolver.get(binding.name);
+
+    return costExpressionKey(expression) === costExpressionKey(binding.expression)
+        ? binding
+        : createBinding({
+            ...binding,
+            expression,
+            abstractValue: resolver.getAbstract(binding.name),
+            alternatives: null
+        });
+}
+
+/**
+ * Punto del programa donde se unen los caminos que llegan a un bloque. Una
+ * variable de un ciclo tiene un valor al llegar a él y otro al salir.
+ */
+function blockPoint(joinKey, leaving = false) {
+    const [, number] = /:b(\d+)/u.exec(joinKey) ?? [null, 0];
+
+    return 2 * Number(number) + (leaving ? 1 : 0);
 }
 
 function createBinding({

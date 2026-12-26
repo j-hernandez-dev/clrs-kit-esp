@@ -1,6 +1,7 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
-import { semanticGuard, unwrapGroup } from "../ir/SemanticExpression.js";
+import { semanticGuard, unwrapGroup, isIdentifier } from "../ir/SemanticExpression.js";
 import { evaluatedCalls } from "../ir/ExpressionEvaluation.js";
+import { entryNameOf, isEntryCopy } from "../ParameterEntryValues.js";
 
 /**
  * Reducción euclidiana: `(a, b) → (b, a % b)`.
@@ -142,16 +143,6 @@ function isRemainder(node, dividend, divisor) {
         isIdentifier(current.right, divisor);
 }
 
-function isIdentifier(node, name) {
-    let current = node;
-
-    while (current?.type === NodeTypes.GROUP_EXPRESSION) {
-        current = current.expression;
-    }
-
-    return current?.type === NodeTypes.IDENTIFIER && current.name === name;
-}
-
 // Para cada b grande, a = b + ⌊b/φ⌋ aproxima (φb,b). Durante
 // t ≤ log_φ(b)/3 restas, el error crece como O(φ^t) y el resto
 // ideal es b/φ^t. Los restos siguen positivos y decrecientes:
@@ -166,11 +157,13 @@ function families(dividend, divisor) {
 }
 
 export function euclideanLoopFamilies(fn, loop) {
-    const pair = loopReduction(loop);
-    if (!pair || fn.body.statements[0] !== loop || evaluatedCalls(loop.body.statements).length) return null;
+    const reduction = loopReduction(loop);
+    if (!reduction || fn.body.statements.find(statement => !isEntryCopy(statement)) !== loop ||
+        evaluatedCalls(loop.body.statements).length) return null;
+    // El ciclo reasigna los dos operandos: las familias fijan su valor de entrada.
+    const [dividend, divisor] = [reduction.dividend, reduction.divisor].map(name => entryNameOf(fn, name));
     const inputs = fn.parameters.filter(p => !p.dimensions?.length).map(p => p.identifier.name);
-    if (!inputs.includes(pair.dividend) || !inputs.includes(pair.divisor)) return null;
-    return families(pair.dividend, pair.divisor);
+    return inputs.includes(dividend) && inputs.includes(divisor) ? families(dividend, divisor) : null;
 }
 
 // El teorema no prueba que toda función que use % tenga esos extremos.

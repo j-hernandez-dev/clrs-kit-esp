@@ -1,7 +1,7 @@
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { enumerationOrder } from "../recurrence/EnumerationTree.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
-import { createUnknownOrder, formatOrder } from "./AsymptoticOrder.js";
+import { constantOrder, createUnknownOrder, formatOrder, asymptoticOrderVariables } from "./AsymptoticOrder.js";
 import { composeAsymptoticOrder } from "./AsymptoticOrderComposer.js";
 import {
     createRecurrenceAnalysis,
@@ -12,9 +12,18 @@ import {
     RecurrenceBestStrategy
 } from "../recurrence/RecurrenceScenarioAnalysis.js";
 import { getMutualRecurrenceMeasure } from "../recurrence/MutualRecurrenceSolver.js";
-import { FunctionCostScenario } from "../function-summary/index.js";
-import { createSizeNormalizer } from "./FunctionCostDefinitions.js";
-import { canResolveRecursiveBest } from "./RecursiveCostPolicy.js";
+import { FunctionCostScenario, instantiateFunctionCostSummary } from "../function-summary/index.js";
+import { createSizeNormalizer, definitionMeasure } from "./FunctionCostDefinitions.js";
+import {
+    bestNeedsWitness,
+    canResolveRecursiveBest,
+    isRecursiveDefinition,
+    recursiveBestUnknown
+} from "./RecursiveCostPolicy.js";
+import { bestOfLevels, ordersWithConstants, witnessedWorstOrders } from "./RecursionWitnesses.js";
+import { argumentsOutsideDomain, recursionOutsideDomain } from "./ArgumentDomain.js";
+import { keptByLevels, propagateScaleDecisions } from "../scenario/WitnessTransfer.js";
+import { measuredParameters } from "../recurrence/LevelToll.js";
 import { createContext } from "./AsymptoticContext.js";
 import { buildOrderReplacements } from "./FunctionOrderComposition.js";
 import {
@@ -24,6 +33,11 @@ import {
     attachBestRecurrenceAnalysis,
     attachFunctionCallComponent
 } from "./CostAnalysisMetadata.js";
+import { withoutInternalMark } from "../algebra/InternalNameMark.js";
+import { expressionSymbols } from "../algebra/CostExpressionSymbols.js";
+import { substituteCostExpression } from "../algebra/CostExpressionSubstitution.js";
+import { MEASURE_NAME } from "../algebra/MeasureName.js";
+import { isConstantGrowthTerm } from "./GrowthTerm.js";
 
 function attachMutualRecurrenceResults(
     result,
@@ -246,6 +260,8 @@ export function prepareFunctionRecurrences(
 ) {
     const systems = new Map();
 
+    propagateScaleDecisions([...functions.values()].map(({ node }) => node));
+
     for (
         const component
         of callGraph.components
@@ -268,10 +284,13 @@ export function prepareFunctionRecurrences(
                         .recurrenceScenario
                 );
 
+                attachLevels([definition]);
+
                 if (
                     canResolveRecursiveBest(
                         definition
-                    )
+                    ) &&
+                    !bestNeedsWitness(definition)
                 ) {
                     attachBestScenarioCost(
                         definition.node,
@@ -347,7 +366,7 @@ export function prepareFunctionRecurrences(
                         [definition.node],
                         [
                             ...definition.summary
-                                .parameters,
+                                .parameters.map(withoutInternalMark),
                             "n"
                         ]
                     );
@@ -401,9 +420,25 @@ export function prepareFunctionRecurrences(
                 );
             }
         }
+
+        attachLevels(component.names.map(name => functions.get(name)));
     }
 
     return systems;
+}
+
+/** Anota qué conserva la recursión de estas funciones de un nivel al siguiente. */
+function attachLevels(definitions) {
+    const levels = keptByLevels(
+        definitions.map(({ node }) => node),
+        node => measuredParameters(definitionMeasure(
+            definitions.find(definition => definition.node === node)
+        ))
+    );
+
+    for (const { node } of definitions) {
+        Object.defineProperty(node, "levels", { value: levels });
+    }
 }
 
 export function resolveMutualScenario({
@@ -470,6 +505,8 @@ export function resolveMutualScenario({
                                         sizeNormalizer:
                                             member
                                                 .sizeNormalizer,
+                                        worstCallees:
+                                            member.node.untransferredCallees?.best,
                                         scenario,
                                         state
                                     });
@@ -479,7 +516,8 @@ export function resolveMutualScenario({
                                         expression,
                                         context
                                     );
-                            }
+                            },
+                            { costOf: helperCosts(functions) }
                         )
                     : Object.freeze({
                         ...system,
@@ -543,13 +581,18 @@ export function resolveMutualScenario({
         }
     }
 
-    return composeAsymptoticOrder(
-        result.order,
-        replacements
-    );
+    return withinDomain({
+        order: composeAsymptoticOrder(result.order, replacements),
+        definition, instantiation, replacements, classifier, callerContext, scenario, resolveFunction,
+        // Un parámetro que el orden perdió al suponer que crece puede contar con
+        // una constante; aquí no se resuelve de nuevo.
+        lostConstants: [...constantArguments(definition, instantiation, classifier, callerContext).keys()]
+            .some(name => !asymptoticOrderVariables(result.order).includes(name))
+    });
 }
 
 export function resolveRecursiveScenario({
+    functions,
     classifier,
     recurrenceSolver,
     name,
@@ -560,14 +603,28 @@ export function resolveRecursiveScenario({
     resolveFunction,
     provenanceId,
     provenanceRecord,
-    scenario
+    scenario: requested,
+    branch = null
 }) {
-    const recurrenceKey =
-        `${scenario}:${name}`;
+    const scenario = branch ?? requested;
+    // Con una constante se resuelve de nuevo: el orden general supone que crece.
+    const constants = branch == null
+        ? constantArguments(definition, instantiation, classifier, callerContext)
+        : new Map();
+    const recurrenceKey = [
+        scenario, name, ...[...constants].map(([parameter, { value }]) => `${parameter}=${value}`)
+    ].join(":");
     let abstractOrder =
         state.recurrenceCache
             .get(recurrenceKey) ??
         null;
+
+    if (abstractOrder == null && constants.size > 0) {
+        abstractOrder = resolveWithConstants(constants, {
+            functions, classifier, recurrenceSolver, name, definition, state, resolveFunction, provenanceId
+        })[scenario];
+        state.recurrenceCache.set(recurrenceKey, abstractOrder);
+    }
 
     if (abstractOrder == null) {
         const active =
@@ -576,59 +633,19 @@ export function resolveRecursiveScenario({
         active.add(name);
 
         try {
-            const context =
-                createContext({
-                    bounds:
-                        definition.bounds,
-                    resolveFunction,
-                    functionName: name,
-                    functionLocation:
-                        definition.node.location,
-                    provenanceId,
-                    measure:
-                        definition
-                            .recurrenceDefinition
-                            ?.measure ??
-                        null,
-                    sizeNormalizer:
-                        definition
-                            .sizeNormalizer,
-                    scenario,
-                    state
-                });
-            const recurrence =
-                recurrenceSolver.solve(
-                    definition.node
-                        .costExpression,
-                    {
-                        functionName: name,
-                        classify:
-                            expression =>
-                                classifier
-                                    .classify(
-                                        expression,
-                                        context
-                                    ),
-                        measure:
-                            definition
-                                .recurrenceDefinition
-                                ?.measure ??
-                            null,
-                        soundness:
-                            definition
-                                .recurrenceScenario ??
-                            definition
-                                .recurrenceDefinition
-                                ?.soundness ??
-                            null,
-                        scenario,
-                        location:
-                            definition.node
-                                .location
-                    }
-                );
+            const solve = createLevelSolver({
+                functions, classifier, recurrenceSolver, name, definition, state, resolveFunction, provenanceId
+            });
 
-            abstractOrder =
+            if (bestNeedsWitness(definition) && scenario !== FunctionCostScenario.WORST) {
+                abstractOrder = resolveBestByWitness(definition, name, solve, state)[scenario];
+            }
+
+            const recurrence = abstractOrder != null
+                ? { applicable: false }
+                : solve(definition.node.costExpression, scenario);
+
+            abstractOrder ??=
                 recurrence.applicable
                     ? recurrence.order
                         .known
@@ -637,12 +654,7 @@ export function resolveRecursiveScenario({
                             "CLRS_ASYMPTOTIC_RECURRENCE_UNRESOLVED",
                             `La recurrencia de ${name} fue reconocida, pero todavía no puede reducirse a un orden asintótico demostrable.`
                         )
-                    : classifier
-                        .classify(
-                            definition.node
-                                .simplifiedCostExpression,
-                            context
-                        );
+                    : solve.classify(definition.node.simplifiedCostExpression, scenario);
 
             if (recurrence.applicable) {
                 if (
@@ -677,16 +689,14 @@ export function resolveRecursiveScenario({
                     scenario ===
                         FunctionCostScenario.WORST &&
                     recurrence.order.known && !definition.recurrenceScenario?.euclidean &&
-                    !definition.recurrenceScenario?.enumeration
+                    !definition.recurrenceScenario?.enumeration &&
+                    !Object.hasOwn(definition.node, "witnessWorstOrders")
                 ) {
-                    attachWitnessWorstOrder(
-                        definition,
-                        recurrenceSolver,
-                        name,
-                        classifier,
-                        context,
-                        scenario
-                    );
+                    Object.defineProperty(definition.node, "witnessWorstOrders", {
+                        value: Object.freeze(
+                            witnessedWorstOrders(definition.node, name, levelSolution(definition, solve))
+                        )
+                    });
                 }
 
                 if (
@@ -743,122 +753,214 @@ export function resolveRecursiveScenario({
         }
     }
 
-    return composeAsymptoticOrder(
-        abstractOrder,
-        replacements
+    return withinDomain({
+        order: composeAsymptoticOrder(abstractOrder, replacements),
+        definition, instantiation, replacements, classifier, callerContext, resolveFunction,
+        scenario: requested,
+        branchIsFixed: branch != null
+    });
+}
+
+/**
+ * Parámetros ajenos a la medida que reciben una constante y de los que depende el
+ * costo.
+ */
+function constantArguments(definition, instantiation, classifier, callerContext) {
+    const measured = new Set(measuredParameters(definitionMeasure(definition)));
+    const { constants } = outsideDomainOf(definition, instantiation, classifier, callerContext);
+
+    return new Map([...constants].filter(([name]) => !measured.has(name)));
+}
+
+function outsideDomainOf(definition, { bindings }, classifier, callerContext, except = new Set()) {
+    const given = new Map(bindings.map(({ name, expression }) => [name, expression]));
+
+    return argumentsOutsideDomain(
+        definition,
+        name => except.has(name) ? null : given.get(name),
+        callerContext,
+        (expression, context) => classifier.classify(expression, context)
+    );
+}
+
+function resolveWithConstants(constants, options) {
+    const { name, definition, state } = options;
+    const scenarios = [FunctionCostScenario.WORST, FunctionCostScenario.LOWER]
+        .filter(item => !state.active[item].has(name));
+
+    scenarios.forEach(item => state.active[item].add(name));
+
+    try {
+        return ordersWithConstants(
+            definition.node,
+            levelSolution(definition, createLevelSolver({ ...options, constants })),
+            ![...constants.keys()].some(parameter => definition.node.scaleDecided?.has(parameter))
+        );
+    } finally {
+        scenarios.forEach(item => state.active[item].delete(name));
+    }
+}
+
+/** Lo que queda del orden de una recursión con los argumentos de quien la llama. */
+function withinDomain({
+    order, definition, instantiation, replacements, classifier, callerContext, scenario, resolveFunction,
+    branchIsFixed = false, lostConstants = false
+}) {
+    const measured = new Set(measuredParameters(definitionMeasure(definition)));
+    const { constants } = outsideDomainOf(definition, instantiation, classifier, callerContext);
+    // El signo de la medida ya cuenta al sustituirla.
+    const { unbounded } = outsideDomainOf(definition, instantiation, classifier, callerContext, measured);
+    const decided = [...constants.keys()].some(name =>
+        measured.has(name) && definition.node.scaleDecided?.has(name)
+    );
+    // Con una medida que no crece (`F(0, n)`) la recursión puede quedarse en su
+    // caso base, sin el trabajo de ningún nivel.
+    const still = replacements.get(MEASURE_NAME)?.terms.every(isConstantGrowthTerm) === true &&
+        !order.terms.every(isConstantGrowthTerm);
+
+    return recursionOutsideDomain(
+        order,
+        scenario,
+        { constant: decided && !branchIsFixed || still, unbounded: unbounded || lostConstants },
+        () => resolveFunction(
+            definition.summary.name,
+            definition.summary.parameters.map(name =>
+                instantiation.bindings.find(binding => binding.name === name)?.expression
+            ),
+            callerContext,
+            FunctionCostScenario.WORST
+        )
     );
 }
 
 /**
- * Cota inferior del peor caso de una recursión con una entrada testigo: el
- * costo mínimo del cuerpo con ese testigo (`low`) sigue llamando a la
- * función con los mismos arreglos y escalares controlados, así que la
- * recurrencia `T(…) = low` describe exactamente esas ejecuciones. Se
- * descartan cotas con `min` (ramas que el testigo no decide): el
- * solucionador no las trataría como cota inferior.
+ * Parámetros de los que depende una magnitud del costo: ella misma, los dos
+ * extremos de un segmento (`r - p`) o el arreglo cuya longitud nombra. `null`
+ * si no se reconoce.
  */
-function attachWitnessWorstOrder(
-    definition,
-    recurrenceSolver,
-    name,
-    classifier,
-    context,
-    scenario
-) {
-    const node = definition.node;
-    const equation = node.costExpression;
-    const oracles = node.executionOracles ?? [];
+function parametersBehind(definition, variable) {
+    const { parameters } = definition.summary;
+    const names = variable.split(" - ");
 
-    if (
-        (
-            equation?.kind !== CostExpressionKind.EQUATION &&
-            equation?.kind !== CostExpressionKind.RECURRENCE
-        ) ||
-        node.executionBounds == null ||
-        Object.hasOwn(node, "witnessWorstOrders")
-    ) {
-        return;
+    if (names.every(name => parameters.includes(name))) {
+        return names;
     }
 
-    const orders = [];
+    const size = definition.sizeNormalizer?.entries()
+        .find(entry => entry.alias === variable)?.expression;
+    const behind = size == null
+        ? []
+        : [...expressionSymbols(size)].filter(name => parameters.includes(name));
 
-    for (const oracle of oracles) {
-        // Una llamada puede recibir datos reordenados o un tamaño distinto.
-        // Sin demostrar que conserva la misma familia sólo se reutilizan los
-        // testigos constantes, no los ordenados ni los dependientes del tamaño.
-        if (oracle.id.startsWith("orden-") || oracle.id.startsWith("familia-") ||
-            oracle.id.startsWith("state-")) {
-            continue;
-        }
+    return behind.length === 0 ? null : behind;
+}
 
-        const low = node.executionBounds[oracle.id]?.low;
-
-        if (
-            low == null ||
-            !mentionsCall(low, name) ||
-            containsKind(low, CostExpressionKind.MINIMUM)
-        ) {
-            continue;
-        }
-
-        const solved = recurrenceSolver.solve(
-            equation.kind === CostExpressionKind.RECURRENCE
-                ? Cost.recurrence(equation.left, low)
-                : Cost.equation(equation.left, low),
-            {
+/**
+ * Resuelve la recurrencia de una función con distintos costos por nivel y, si
+ * se indican, con `constants` en algunos de sus parámetros.
+ *
+ * @returns {{ (equation: object, scenario: string, options?: object): object,
+ *   classify: (expression: object, scenario: string) => object }}
+ */
+function createLevelSolver({
+    functions, classifier, recurrenceSolver, name, definition, state, resolveFunction, provenanceId,
+    constants = new Map()
+}) {
+    const { node, recurrenceDefinition } = definition;
+    const measure = recurrenceDefinition?.measure ?? null;
+    const contexts = new Map();
+    const contextOf = scenario => {
+        if (!contexts.has(scenario)) {
+            contexts.set(scenario, createContext({
+                bounds: definition.bounds,
+                resolveFunction,
                 functionName: name,
-                classify: expression =>
-                    classifier.classify(expression, context),
-                measure:
-                    definition.recurrenceDefinition?.measure ?? null,
-                soundness:
-                    definition.recurrenceScenario ??
-                    definition.recurrenceDefinition?.soundness ??
-                    null,
+                functionLocation: node.location,
+                provenanceId,
+                measure,
+                sizeNormalizer: definition.sizeNormalizer,
+                worstCallees: node.untransferredCallees?.best,
                 scenario,
-                location: node.location
-            }
+                state
+            }));
+        }
+
+        return contexts.get(scenario);
+    };
+    const classify = (expression, scenario) => classifier.classify(
+        constants.size === 0 ? expression : substituteCostExpression(expression, constants),
+        contextOf(scenario)
+    );
+
+    return Object.assign((equation, scenario, { lowerBound = false } = {}) =>
+        recurrenceSolver.solve(equation, {
+            functionName: name,
+            classify: expression => classify(expression, scenario),
+            measure,
+            soundness: definition.recurrenceScenario ?? recurrenceDefinition?.soundness ?? null,
+            scenario,
+            lowerBound,
+            parametersBehind: variable => parametersBehind(definition, variable),
+            costOf: helperCosts(functions),
+            constants: new Set(constants.keys()),
+            location: node.location
+        }), { classify });
+}
+
+/** Costo de peor caso de cada llamada a un auxiliar; `null` si es recursivo. */
+function helperCosts(functions) {
+    return call => {
+        const definition = functions.get(call.name);
+
+        if (definition == null || isRecursiveDefinition(definition)) {
+            return null;
+        }
+
+        const { complete, expression } = instantiateFunctionCostSummary(
+            definition.summary, call.args, FunctionCostScenario.WORST, { allowMissing: true }
         );
 
-        if (
-            solved.applicable &&
-            solved.order?.known === true &&
-            (solved.order.boundKind ?? "tight") === "tight"
-        ) {
-            orders.push(solved.order);
+        return complete ? expression.right ?? expression : null;
+    };
+}
+
+/** `T(…) = expression`, o el costo directo si no vuelve a llamarse. */
+function levelSolution(definition, solve) {
+    const equation = definition.node.costExpression;
+    const withCost = expression => equation.kind === CostExpressionKind.RECURRENCE
+        ? Cost.recurrence(equation.left, expression)
+        : Cost.equation(equation.left, expression);
+
+    return (expression, scenario, options) => {
+        const solved = solve(withCost(expression), scenario, options);
+
+        return solved.applicable
+            ? { order: solved.order, analysis: solved.analysis }
+            : { order: solve.classify(expression, scenario), analysis: null };
+    };
+}
+
+/** Órdenes del mejor caso y de lo que cuesta al menos toda ejecución. */
+function resolveBestByWitness(definition, name, solve, state) {
+    const { node } = definition;
+    const best = bestOfLevels(node, name, levelSolution(definition, solve));
+    const orders = {
+        [FunctionCostScenario.BEST]: best?.order ?? recursiveBestUnknown(name),
+        [FunctionCostScenario.LOWER]: best?.lower ?? constantOrder()
+    };
+
+    for (const [scenario, order] of Object.entries(orders)) {
+        state.recurrenceCache.set(`${scenario}:${name}`, order);
+    }
+
+    if (best != null && !Object.hasOwn(node, "bestByLevels")) {
+        Object.defineProperty(node, "bestByLevels", { value: Object.freeze(best) });
+        attachBestScenarioCost(node, Cost.equation(node.costExpression.left, best.expression));
+
+        if (best.analysis != null) {
+            attachBestRecurrenceAnalysis(node, best.analysis);
         }
     }
 
-    Object.defineProperty(node, "witnessWorstOrders", {
-        value: Object.freeze(orders)
-    });
-}
-
-function mentionsCall(expression, name) {
-    if (expression == null || typeof expression !== "object") {
-        return false;
-    }
-
-    if (Array.isArray(expression)) {
-        return expression.some(item => mentionsCall(item, name));
-    }
-
-    return (
-        expression.kind === CostExpressionKind.CALL &&
-        expression.name === name
-    ) ||
-        Object.values(expression).some(value => mentionsCall(value, name));
-}
-
-function containsKind(expression, kind) {
-    if (expression == null || typeof expression !== "object") {
-        return false;
-    }
-
-    if (Array.isArray(expression)) {
-        return expression.some(item => containsKind(item, kind));
-    }
-
-    return expression.kind === kind ||
-        Object.values(expression).some(value => containsKind(value, kind));
+    return orders;
 }

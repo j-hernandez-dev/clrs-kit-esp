@@ -20,7 +20,8 @@ import {
     createKnownOrder,
     multiplyOrders,
     sumOrders,
-    withOrderMetadata
+    withOrderMetadata,
+    asymptoticOrderVariables
 } from "./AsymptoticOrder.js";
 import { substituteCostExpression } from "../algebra/CostExpressionSubstitution.js";
 import { freshIndex } from "../algebra/CostExpressionSymbols.js";
@@ -28,7 +29,9 @@ import { summationGrowth, freeSymbols } from "./SummationClosedForm.js";
 import { ratioSeries } from "./RatioSeries.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
-import { asymptoticOrderVariables, composeAsymptoticOrder } from "./AsymptoticOrderComposer.js";
+import { composeAsymptoticOrder } from "./AsymptoticOrderComposer.js";
+import { isCostUnit } from "../algebra/CostUnit.js";
+import { indexRange } from "./IndexRange.js";
 
 const EPSILON = 1e-10;
 
@@ -352,7 +355,7 @@ function laurentTerm(term, index) {
         ) {
             indexPower += power;
         } else if (
-            (base.kind === CostExpressionKind.SYMBOL && base.name !== "c") ||
+            (base.kind === CostExpressionKind.SYMBOL && !isCostUnit(base)) ||
             (base.kind === CostExpressionKind.CALL && base.name === S.LENGTH)
         ) {
             const key = costExpressionKey(base);
@@ -360,8 +363,7 @@ function laurentTerm(term, index) {
             measures[key] = (measures[key] ?? 0) + power;
             expressions[key] = base;
         } else if (
-            base.kind === CostExpressionKind.SYMBOL &&
-            base.name === "c"
+            isCostUnit(base)
         ) {
             continue;
         } else {
@@ -483,7 +485,7 @@ function upperBoundSummation(
 
     const termOrder = classifyExpression(
         expression.term,
-        boundIndexContext(context, expression.index)
+        boundIndexContext(context, expression)
     );
 
     if (!termOrder.known) {
@@ -614,7 +616,7 @@ function classifyUnitSummation(
 
     const scopedContext = boundIndexContext(
         context,
-        expression.index
+        expression
     );
     if (lower.value >= 0 && isTight(upperOrder) && convergentGeometric(expression)) {
         return createKnownOrder([createGrowthTerm()]);
@@ -1009,9 +1011,19 @@ function mentionsBoundIndex(expression, indices) {
         [...indices].some(index => containsSymbol(expression, index));
 }
 
-function boundIndexContext(context, index) {
+function boundIndexContext(context, summation) {
+    const { index } = summation;
+    const range = indexRange(summation);
+
     return {
         ...context,
+        semanticKey: [
+            context.semanticKey,
+            index,
+            costExpressionKey(range.lower),
+            costExpressionKey(range.upper)
+        ].join("|"),
+        indexRanges: new Map([...(context.indexRanges ?? []), [index, range]]),
         boundIndices: new Set([
             ...(context.boundIndices ?? []),
             index

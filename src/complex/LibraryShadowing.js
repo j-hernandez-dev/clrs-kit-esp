@@ -1,7 +1,7 @@
 import { NodeTypes } from "../ast/core/NodeTypes.js";
 import { SemanticSymbolKind } from "../semantic/SemanticSymbol.js";
 import { getStandardLibraryContract } from "../standard-library/StandardLibraryContracts.js";
-import { SHADOWED_NAME_MARK } from "./algebra/ShadowedNameMark.js";
+import { INTERNAL_NAME_MARK } from "./algebra/InternalNameMark.js";
 
 /**
  * Funciones declaradas en el programa con el nombre de una función de la
@@ -94,7 +94,7 @@ function copyMarking(ast, shadowed) {
     });
 
     for (const identifier of marked) {
-        identifier.name += SHADOWED_NAME_MARK;
+        identifier.name += INTERNAL_NAME_MARK;
     }
 
     return copy;

@@ -58,9 +58,9 @@ acotar el peor. Ninguna de esas transferencias basta por sí sola para afirmar �
 | [Variantes](../../test/fixtures/complexity-variants-baseline.json) | 26/30 | 24/30 | 24/30 (80 %) | 0 |
 
 Los 226 escenarios son contrastes sobre dos corpus relacionados, no 226
-algoritmos independientes. La [matriz de cobertura](../../test/fixtures/complexity-coverage-matrix.js)
-caracteriza aparte 31 casos, incluidos errores semánticos y no terminación;
-no se suma al denominador de aciertos. La selección inicial de 41 archivos de
+algoritmos independientes. Los [casos por resultado](../../test/fixtures/complexity-outcomes.js)
+caracterizan aparte 31 programas, incluidos errores semánticos y no terminación;
+no se suman al denominador de aciertos. La selección inicial de 41 archivos de
 análisis produjo 327 pruebas correctas y una expectativa desactualizada:
 `OPCIONAL(n, detener)` admite `detener = 1` para todo n grande (mejor Θ(1)).
 La recurrencia sola no fuerza el descenso; el informe sólo demuestra O(n)
@@ -1180,12 +1180,11 @@ contradicciones entre las 220 cotas contrastables. La muestra metamórfica
 conserva 38 pares de referencia y cuatro controles estables; entre los
 86 pares generados, 63 son estables y 23 inconclusos.
 
-El caso `partial-row-traversal` del [corpus de causas](../../test/fixtures/unknown-complexity-corpus.js)
+El caso `partial-row-traversal` de los [casos por resultado](../../test/fixtures/complexity-outcomes.js)
 caracteriza `CLRS_ASYMPTOTIC_ROW_AGGREGATION_UNRESOLVED`: si toda la
 carga se concentra en la fila omitida, el total de celdas no justifica
-una Θ para el prefijo. La matriz de cobertura pasa de 31 a 32 casos y
-se caracteriza una causa adicional (20 de 51). Esta matriz no forma
-parte de los porcentajes anteriores.
+una Θ para el prefijo. Los casos pasan de 31 a 32 y se caracteriza una
+causa adicional (20 de 51). No forman parte de los porcentajes anteriores.
 
 Las 1447 fuentes distintas de
 ciclos y las 259 recursivas (semillas 1–1500 por familia) conservan
@@ -1942,6 +1941,36 @@ Agotar ese presupuesto no elimina fórmulas: se renderizan sin almacenarlas.
 La caché no interviene en los cálculos, no persiste y no relaja las
 restricciones de KaTeX.
 
+## Revisión para la 3.0.0
+
+La revisión buscó conclusiones falsas ejecutando programas en los dos sentidos
+de cada afirmación (ver [«Los dos sentidos de cada Θ»](complexity.md#generalización-variantes-transferencia-y-programas-aleatorios)).
+Los catálogos no contenían ninguna; aparecieron al combinar funciones, reasignar
+parámetros y cambiar los datos entre niveles de una recursión. Cada familia
+quedó en el [catálogo de solidez](../../test/fixtures/complexity-soundness-catalog.js):
+
+| Qué se confundía | Ejemplo | Antes | Ahora |
+| --- | --- | --- | --- |
+| El valor de entrada de un parámetro con el actual | `m = n`, un ciclo que parte `n` y dentro otro hasta `m` | Θ(n) | Θ(n log n) |
+| Dos valores desconocidos del mismo nombre | dos ciclos hasta la posición que encontró una búsqueda | Θ(n²) | O(n²) |
+| La variable `c` del programa con la constante de costo | `F(c)` con un ciclo hasta `c` | Θ(1) | Θ(c) |
+| El signo de un orden | un ciclo hasta `Absoluto(5 - n)` | Θ(1) | Θ(n) |
+| La medida `n` de una recurrencia con un parámetro `n` | `k` niveles que trabajan `n` | Θ(n²) | Θ(n·k) |
+| El trabajo de un nivel con el de todos | `T(n, m) = T(n/2, m) + m` | Θ(log n + m) | Θ(m log n) |
+| El peor nivel con el mejor caso | inserción recursiva, mejor caso | Θ(n²) | Θ(n) |
+| Una recursión que cambia sus datos con una que no | `R(FALSO, n - 1)` | Θ(n²) | O(n²) |
+| Un caso extremo ajeno con uno propio | `A[0] = x` y `BUSCAR(A, x)`, peor caso | Θ(n) | O(n) |
+| Un argumento cualquiera con uno grande | `R(3, n)` con `si k > 5` | Θ(n²) | O(n²) |
+
+La ejecución contradecía las conclusiones de 55 de 603 programas al azar con el
+analizador anterior (semillas 1–200 de cada familia, 1–120 en la de parámetros).
+Con el actual no contradice ninguna de las semillas probadas de esas familias,
+varios miles. Es un muestreo: no demuestra que no queden otras.
+
+Los catálogos conservan sus resultados (77 de 83 referencias y 30 de 30
+variantes con Θ en ambos escenarios) y el análisis tarda lo mismo (+2 % en 173
+programas, menos que la variación entre corridas).
+
 ## Reproducción y cambios
 
 Desde la raíz, sin VS Code, GTK ni servicios de IA:
@@ -1951,6 +1980,7 @@ npm run test:complexity
 npm run report:complexity-reference
 npm run report:complexity-variants
 npm run report:complexity-differential -- --count 1500 --seed 1
+npm run report:complexity-differential -- --family extremos --count 500
 ```
 
 1. Ejecutar la suite antes y después de cada bloque. También se ejecuta desde

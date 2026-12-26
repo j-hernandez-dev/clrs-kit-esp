@@ -3,12 +3,15 @@ import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicaliz
 import { variableOrder } from "./AsymptoticOrder.js";
 import { affineMatchesMeasure } from "../recurrence/AffineExpression.js";
 import { indexGrowthExpression } from "../recurrence/IndexGrowthMeasure.js";
+import { MEASURE_NAME } from "../algebra/MeasureName.js";
+import { FunctionCostScenario } from "../function-summary/index.js";
 
 function contextSemanticKey({
     scenario,
     functionName,
     bounds,
-    measure
+    measure,
+    measureName
 }) {
     const normalizedBounds = [
         ...(bounds?.entries?.() ?? [])
@@ -33,7 +36,7 @@ function contextSemanticKey({
                     ])
             )
         )
-    ) + `|measure:${JSON.stringify(
+    ) + `|measure:${measureName}:${JSON.stringify(
         measure?.affine ?? null
     )}`;
 }
@@ -45,11 +48,13 @@ export function createContext({
     functionLocation = null,
     provenanceId = null,
     measure = null,
+    measureName = MEASURE_NAME,
     sizeNormalizer = null,
     allowedSymbols = null,
     scaleSymbols = null,
     localSymbols = null,
     relationalContext = null,
+    worstCallees = null,
     scenario,
     state
 }) {
@@ -65,7 +70,8 @@ export function createContext({
                 scenario,
                 functionName,
                 bounds,
-                measure
+                measure,
+                measureName
             }),
         scenario,
         functionName,
@@ -106,7 +112,7 @@ export function createContext({
                         canonicalCostExpressionKey(expression) === growthKey
                     )
                 )
-                    ? variableOrder("n")
+                    ? variableOrder(measureName)
                     : null,
         resolveSymbol:
             name =>
@@ -121,13 +127,19 @@ export function createContext({
                 null
     };
 
+    // `active`: este contexto o uno derivado, con los índices de las sumatorias
+    // que rodean la llamada.
     context.resolveCall =
-        (name, args = [], expression = null) =>
+        (name, args = [], expression = null, active = context) =>
             resolveFunction(
                 name,
                 args,
-                context,
-                scenario,
+                active,
+                // Un mejor caso que quien llama no puede provocar no acota el
+                // suyo: la llamada cuesta a lo más su peor caso.
+                scenario === FunctionCostScenario.BEST && worstCallees?.has(name)
+                    ? FunctionCostScenario.WORST
+                    : scenario,
                 expression
             );
 

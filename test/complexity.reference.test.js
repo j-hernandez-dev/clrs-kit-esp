@@ -49,8 +49,6 @@ test("el catálogo de referencia está bien formado", () => {
         identifiers.add(entry.id);
         assert.match(entry.name, /\S/u);
         assert.match(entry.functionName ?? "", /^[A-Z_][A-Z0-9_]*$/u, entry.id);
-        assert.ok(Number.isInteger(entry.targetBlock), entry.id);
-        assert.ok(entry.targetBlock >= 0 && entry.targetBlock <= 10, entry.id);
         assert.ok(entry.sizes.length >= 3, `${entry.id}: mide al menos tres tamaños.`);
         assert.deepEqual(
             [...entry.sizes].sort((left, right) => left - right),

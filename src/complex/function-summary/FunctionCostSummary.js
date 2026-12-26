@@ -11,6 +11,7 @@ import {
 import {
     instantiateCostParameters
 } from "../algebra/CostExpressionSubstitution.js";
+import { mentionsCall } from "../algebra/CostExpressionSymbols.js";
 
 export const FunctionCostScenario =
     Object.freeze({
@@ -79,14 +80,14 @@ export function createFunctionCostSummary({
         directRecursion:
             Object.freeze({
                 best:
-                    containsCostCall(
+                    mentionsCall(
                         functionBody(
                             canonicalBest
                         ),
                         name
                     ),
                 worst:
-                    containsCostCall(
+                    mentionsCall(
                         functionBody(
                             canonicalWorst
                         ),
@@ -157,38 +158,3 @@ function functionBody(expression) {
         : expression;
 }
 
-function containsCostCall(
-    expression,
-    name
-) {
-    if (
-        expression?.kind === "call" &&
-        expression.name === name
-    ) {
-        return true;
-    }
-
-    if (
-        expression == null ||
-        typeof expression !== "object"
-    ) {
-        return false;
-    }
-
-    return Object.values(expression)
-        .some(value => {
-            if (Array.isArray(value)) {
-                return value.some(item =>
-                    containsCostCall(
-                        item,
-                        name
-                    )
-                );
-            }
-
-            return containsCostCall(
-                value,
-                name
-            );
-        });
-}

@@ -7,6 +7,7 @@ import {
     CostExpressionFactory as Cost
 } from "../algebra/CostExpressionFactory.js";
 import {
+    costExpressionName,
     formatCostExpression
 } from "../algebra/CostExpressionFormatter.js";
 import {
@@ -20,22 +21,26 @@ import {
     uniformlyGrowing
 } from "./GrowthTerm.js";
 import {
-    ComplexityDomain,
-    ComplexityEventualSign
+    ComplexityDomain
 } from "./ComplexityDomain.js";
 import {
+    EventualSign,
     constantOrder,
     createUnknownOrder,
     divideOrders,
     formatOrder,
+    isNonNegativeOrder,
     logarithmOfOrder,
     minimumOrders,
     multiplyOrders,
+    negatedOrder,
     orderDominates,
     orderKey,
     powerOrder,
+    signedSumOrders,
     specialOrder,
     sumOrders,
+    unboundedBelow,
     variableOrder,
     withOrderMetadata
 } from "./AsymptoticOrder.js";
@@ -62,6 +67,8 @@ const INTERNAL_ORDER_PRESERVING_CALLS =
     ]);
 import { GUI_VOLUME_MEASURE } from "../../standard-library/gui/GuiCostCatalog.js";
 import { isStructuralSize, ROW_WIDTH, CELL_COUNT } from "../algebra/StructuralSize.js";
+import { COST_UNIT_NAME } from "../algebra/CostUnit.js";
+import { isMainMeasure } from "../algebra/MeasureName.js";
 
 const NORMALIZED_ALGEBRA_KINDS =
     new Set([
@@ -394,31 +401,50 @@ function mentionsAnySymbol(node, names) {
 }
 
 /**
- * Sumar magnitudes sólo da un orden ajustado si ningún término resta algo que
- * crece: `n - i²` puede ser negativo o mucho menor que `n + i²`.
+ * `-x` con el signo repartido en sus partes, o `null` si no se puede repartir.
  */
-function withSignedTerms(order, subtracts) {
-    return subtracts && order.known
-        ? withOrderMetadata(order, { boundKind: "upper" })
-        : order;
+function oppositeExpression(expression) {
+    const negated = item => simplifyCostExpression(
+        Cost.product([Cost.constant(-1), item])
+    );
+
+    switch (expression.kind) {
+        case CostExpressionKind.GROUP:
+            return oppositeExpression(expression.expression);
+        case CostExpressionKind.CONSTANT:
+        case CostExpressionKind.SUM:
+        case CostExpressionKind.DIFFERENCE:
+        case CostExpressionKind.PRODUCT:
+            return negated(expression);
+        case CostExpressionKind.QUOTIENT:
+            return Cost.quotient(negated(expression.numerator), expression.denominator);
+        case CostExpressionKind.MAXIMUM:
+            return Cost.minimum(expression.expressions.map(negated));
+        case CostExpressionKind.MINIMUM:
+            return Cost.maximum(expression.expressions.map(negated));
+        case CostExpressionKind.CALL: {
+            const effect = getStandardLibraryDefinition(expression.name)?.symbolicEffect;
+
+            // Redondear cambia el valor en menos de una unidad.
+            return effect?.kind === StandardLibrarySymbolicEffect.ROUNDING
+                ? Cost.call(expression.name, expression.args.map(negated))
+                : effect?.kind === StandardLibrarySymbolicEffect.EXTREMUM
+                    ? Cost[effect.operation === "maximum" ? "minimum" : "maximum"](expression.args.map(negated))
+                    : null;
+        }
+        default:
+            return null;
+    }
 }
 
-function isNegativeTerm(term) {
-    const simplified = simplifyCostExpression(term);
-
-    if (simplified.kind === CostExpressionKind.CONSTANT) {
-        return false;
-    }
-
-    if (simplified.kind === CostExpressionKind.DIFFERENCE) {
-        return true;
-    }
-
-    return simplified.kind === CostExpressionKind.PRODUCT &&
-        simplified.factors.some(factor =>
-            factor.kind === CostExpressionKind.CONSTANT &&
-            factor.value < 0
-        );
+function signedConstant(value) {
+    return withOrderMetadata(constantOrder(), {
+        eventualSign: value > 0
+            ? EventualSign.POSITIVE
+            : value < 0
+                ? EventualSign.NEGATIVE
+                : EventualSign.ZERO
+    });
 }
 
 export class AsymptoticClassifier {
@@ -427,7 +453,7 @@ export class AsymptoticClassifier {
         this.constantSymbols =
             new Set(
                 options.constantSymbols ??
-                ["c"]
+                [COST_UNIT_NAME]
             );
         this.complexityDomain =
             options.complexityDomain ??
@@ -592,24 +618,21 @@ export class AsymptoticClassifier {
 
         switch (expression.kind) {
             case CostExpressionKind.CONSTANT:
-                return constantOrder();
+                return signedConstant(expression.value);
             case CostExpressionKind.SYMBOL:
                 return this.classifySymbol(
                     expression,
                     context
                 );
             case CostExpressionKind.SUM:
-                return withSignedTerms(
-                    sumOrders(
-                        expression.terms.map(
-                            term =>
-                                this.classifyExpression(
-                                    term,
-                                    context
-                                )
-                        )
-                    ),
-                    expression.terms.some(isNegativeTerm)
+                return signedSumOrders(
+                    expression.terms.map(
+                        term =>
+                            this.classifyExpression(
+                                term,
+                                context
+                            )
+                    )
                 );
             case CostExpressionKind.SUMMATION:
                 return this.classifySummation(
@@ -617,20 +640,18 @@ export class AsymptoticClassifier {
                     context
                 );
             case CostExpressionKind.DIFFERENCE:
-                return withSignedTerms(
-                    sumOrders([
-                        this.classifyExpression(
-                            expression.left,
-                            context
-                        ),
+                return signedSumOrders([
+                    this.classifyExpression(
+                        expression.left,
+                        context
+                    ),
+                    negatedOrder(
                         this.classifyExpression(
                             expression.right,
                             context
                         )
-                    ]),
-                    simplifyCostExpression(expression.right).kind !==
-                        CostExpressionKind.CONSTANT
-                );
+                    )
+                ]);
             case CostExpressionKind.PRODUCT:
                 return multiplyOrders(
                     expression.factors.map(
@@ -643,11 +664,11 @@ export class AsymptoticClassifier {
                 );
             case CostExpressionKind.QUOTIENT:
                 return divideOrders(
-                    this.classifyExpression(
+                    this.classifyMagnitude(
                         expression.numerator,
                         context
                     ),
-                    this.classifyExpression(
+                    this.classifyMagnitude(
                         expression.denominator,
                         context
                     )
@@ -748,7 +769,7 @@ export class AsymptoticClassifier {
             .classifyPolynomial(
                 polynomial,
                 atom =>
-                    this.classifyExpression(
+                    this.classifyMagnitude(
                         atom,
                         {
                             ...context,
@@ -757,6 +778,33 @@ export class AsymptoticClassifier {
                         }
                     )
             ).order;
+    }
+
+    /**
+     * Magnitud y signo de un valor. La de uno negativo (`5 - n`) es la de su
+     * opuesto (`n - 5`), que puede ser ajustada.
+     */
+    classifyMagnitude(expression, context) {
+        const order = this.classifyExpression(expression, context);
+
+        if (!order.known || order.eventualSign !== EventualSign.NEGATIVE) {
+            return order;
+        }
+
+        const opposite = oppositeExpression(expression);
+
+        if (opposite == null) {
+            return order;
+        }
+
+        const magnitude = this.classifyExpression(
+            opposite,
+            { ...context, normalizedAlgebraDisabled: false }
+        );
+
+        return magnitude.known && isNonNegativeOrder(magnitude)
+            ? withOrderMetadata(magnitude, { eventualSign: EventualSign.NEGATIVE })
+            : order;
     }
 
     // Se conserva min(n, m) si las alternativas tienen una representación
@@ -856,14 +904,35 @@ export class AsymptoticClassifier {
         );
         const viable = orders.filter(order =>
             order.eventualSign !==
-            ComplexityEventualSign.NEGATIVE
+            EventualSign.NEGATIVE
         );
+        const total = sumOrders(viable.length === 0 ? orders : viable);
 
-        return sumOrders(
-            viable.length === 0
-                ? [constantOrder()]
-                : viable
-        );
+        if (!total.known) {
+            return total;
+        }
+
+        if (viable.length === 0) {
+            return withOrderMetadata(total, {
+                boundKind: "upper",
+                eventualSign: EventualSign.NEGATIVE
+            });
+        }
+
+        // Las demás son negativas para entradas grandes: queda max(0, …) = 0.
+        if (viable.every(order => order.eventualSign === EventualSign.ZERO)) {
+            return total;
+        }
+
+        // Con una alternativa que no es negativa, el máximo tampoco lo es.
+        const floored = viable.some(isNonNegativeOrder);
+
+        return withOrderMetadata(total, {
+            eventualSign: floored
+                ? EventualSign.NON_NEGATIVE
+                : EventualSign.UNKNOWN,
+            onlyAbove: !floored && total.onlyAbove
+        });
     }
 
     classifySymbol(expression, context) {
@@ -1121,7 +1190,7 @@ export class AsymptoticClassifier {
 
     classifyCall(expression, context) {
         if (isStructuralSize(expression)) {
-            return context.resolveSize?.(expression) ?? variableOrder(formatCostExpression(expression));
+            return context.resolveSize?.(expression) ?? variableOrder(costExpressionName(expression));
         }
         if (expression.name === ROW_WIDTH || expression.name === CELL_COUNT) {
             return createUnknownOrder("CLRS_ASYMPTOTIC_ROW_AGGREGATION_UNRESOLVED",
@@ -1133,7 +1202,7 @@ export class AsymptoticClassifier {
                 return createUnknownOrder("CLRS_ASYMPTOTIC_UNKNOWN_COST",
                     "GUI: no se pudo demostrar el volumen del argumento al componer la llamada.");
             }
-            return context.resolveSize?.(expression) ?? variableOrder(formatCostExpression(expression));
+            return context.resolveSize?.(expression) ?? variableOrder(costExpressionName(expression));
         }
         if (
             INTERNAL_ORDER_PRESERVING_CALLS
@@ -1181,7 +1250,8 @@ export class AsymptoticClassifier {
                 context.resolveCall?.(
                     expression.name,
                     expression.args,
-                    expression
+                    expression,
+                    context
                 ) ??
                 createUnknownOrder(
                     "CLRS_ASYMPTOTIC_CALL_UNRESOLVED",
@@ -1226,6 +1296,14 @@ export class AsymptoticClassifier {
                     );
             case StandardLibrarySymbolicEffect
                 .ABSOLUTE:
+                return argument == null
+                    ? null
+                    : absoluteOrder(
+                        this.classifyMagnitude(
+                            argument,
+                            context
+                        )
+                    );
             case StandardLibrarySymbolicEffect
                 .LINEAR:
                 return argument == null
@@ -1241,13 +1319,17 @@ export class AsymptoticClassifier {
                         expression
                     ) ??
                     variableOrder(
-                        formatCostExpression(
+                        costExpressionName(
                             expression
                         )
                     )
                 );
             case StandardLibrarySymbolicEffect
                 .LOGARITHMIC:
+                if (argument?.kind === CostExpressionKind.CONSTANT && argument.value > 0) {
+                    return signedConstant(Math.log(argument.value));
+                }
+
                 return argument == null
                     ? null
                     : logarithmOfOrder(
@@ -1287,14 +1369,9 @@ export class AsymptoticClassifier {
                 }
 
                 return effect.operation === "maximum"
-                    ? sumOrders(
-                        expression.args.map(
-                            item =>
-                                this.classifyExpression(
-                                    item,
-                                    context
-                                )
-                        )
+                    ? this.classifyMaximum(
+                        expression.args,
+                        context
                     )
                     : this.classifyMinimum(
                         expression.args,
@@ -1317,7 +1394,7 @@ function roundedOrder(order) {
     if (
         !order.known ||
         (
-            ["positive", "non-negative"].includes(order.eventualSign ?? "non-negative") &&
+            isNonNegativeOrder(order) &&
             order.terms.some(uniformlyGrowing)
         )
     ) {
@@ -1326,8 +1403,24 @@ function roundedOrder(order) {
 
     return withOrderMetadata(
         sumOrders([order, constantOrder()]),
-        { boundKind: "upper" }
+        {
+            boundKind: "upper",
+            eventualSign: isNonNegativeOrder(order)
+                ? EventualSign.NON_NEGATIVE
+                : order.eventualSign
+        }
     );
+}
+
+/** `|x|` conserva la magnitud y nunca es negativo. */
+function absoluteOrder(order) {
+    if (!order.known || isNonNegativeOrder(order)) {
+        return order;
+    }
+
+    return order.onlyAbove
+        ? unboundedBelow()
+        : withOrderMetadata(order, { eventualSign: EventualSign.NON_NEGATIVE });
 }
 
 
@@ -1338,8 +1431,9 @@ function roundedOrder(order) {
  */
 function compareCandidates(left, right) {
     const usesN = order => order.terms.some(term =>
-        Object.hasOwn(term.polynomial ?? {}, "n") ||
-        Object.hasOwn(term.logarithmic ?? {}, "n")
+        [term.polynomial ?? {}, term.logarithmic ?? {}].some(powers =>
+            Object.keys(powers).some(isMainMeasure)
+        )
     );
     const byN = Number(usesN(right)) - Number(usesN(left));
 

@@ -50,9 +50,9 @@ const INVERSE_OPERATORS =
     });
 
 /**
- * Mantiene valores simbÃ³licos y hechos abstractos conocidos antes de cada
- * instrucciÃ³n. La expresiÃ³n histÃ³rica se conserva para el cÃ¡lculo de costo;
- * intervalos, signos y restricciones sÃ³lo agregan pruebas seguras.
+ * Mantiene valores simbólicos y hechos abstractos conocidos antes de cada
+ * instrucción. La expresión histórica se conserva para el cálculo de costo;
+ * intervalos, signos y restricciones sólo agregan pruebas seguras.
  */
 export class SymbolicValueResolver {
 
@@ -97,11 +97,12 @@ export class SymbolicValueResolver {
         );
     }
 
-    merge(resolvers) {
+    merge(resolvers, point) {
         this.environment.merge(
             resolvers.map(resolver =>
                 resolver.environment
-            )
+            ),
+            point
         );
 
         return this;
@@ -124,8 +125,12 @@ export class SymbolicValueResolver {
         );
     }
 
-    forget(name) {
-        this.environment.forget(name);
+    enterLoop(names, point) {
+        this.environment.enterLoop(names, point);
+    }
+
+    defineUnknown(name, point) {
+        this.environment.defineUnknown(name, point);
     }
 
     assign(name, astExpression) {

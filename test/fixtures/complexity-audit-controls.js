@@ -4,7 +4,7 @@ import { ascending, reference } from "./complexity-reference-catalog.js";
 // nunca la salida equivocada. Validamos que NO se pueda certificar el error.
 const controls = [
     {
-        id: "alias", targetBlock: 8, order: "n^2", observed: "O(n)",
+        id: "alias", order: "n^2",
         source: `F(A[])
     n = Longitud(A)
     B = A
@@ -16,7 +16,7 @@ const controls = [
     },
     ...["FALSO y", "VERDAD o"].map((guard, index) => ({
         id: index === 0 ? "cortocircuito-y" : "cortocircuito-o",
-        targetBlock: 9, order: "1", observed: "O(n)",
+        order: "1",
         source: `COSTOSA(A[])
     s = 0
     para i = 1 hasta Longitud(A)
@@ -28,7 +28,7 @@ F(A[])
     retornar 2`
     })),
     {
-        id: "sum-literal", targetBlock: 10, order: "n", observed: "O(n^2)",
+        id: "sum-literal", order: "n",
         source: `F(A[])
     s = 0
     para i = 1 hasta Longitud(A)
@@ -37,10 +37,9 @@ F(A[])
     }
 ];
 
-export const complexityAuditControls = Object.freeze(controls.map(({ id, source, order, observed, targetBlock }) => ({
-    observed,
+export const complexityAuditControls = Object.freeze(controls.map(({ id, source, order }) => ({
     entry: reference({
-        id, source, targetBlock,
+        id, source,
         expected: { best: order, worst: order },
         sizes: [16, 32, 64, 128],
         input: size => [ascending(size)]

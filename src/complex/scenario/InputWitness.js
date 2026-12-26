@@ -1,15 +1,18 @@
-import { evaluatedEntries, logicalValue, skipsRight } from "../ir/ExpressionEvaluation.js";
+import { logicalValue, skipsRight, walkEvaluated } from "../ir/ExpressionEvaluation.js";
 import { symbolicFamilies } from "./SymbolicWitness.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { createFunctionIR } from "../ir/FunctionIR.js";
+import { unwrapGroup, isIdentifier } from "../ir/SemanticExpression.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import {
     FactContext,
+    growingMeasures,
     isConstant,
     lengthSymbol,
     subtractAffine
 } from "./FactContext.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { isEntryCopy } from "../ParameterEntryValues.js";
 
 /**
  * Entradas testigo para el mejor y el peor caso.
@@ -62,6 +65,14 @@ export const READ_ONLY_CALL_NAMES = Object.freeze([
 
 const READ_ONLY_CALLS = new Set(READ_ONLY_CALL_NAMES);
 
+/** Ordenar o invertir cambia de sitio los elementos, no su valor. */
+const MOVING_CALLS = new Set([S.SORT, S.REVERSE]);
+
+function isCopyOfArray(node) {
+    return node?.type === NodeTypes.FUNCTION_CALL && node.identifier.name === S.COPY &&
+        node.arguments[0]?.type === NodeTypes.IDENTIFIER;
+}
+
 const OFFSET = 10;
 
 /**
@@ -101,6 +112,10 @@ export function createInputWitnessOracles(functionNode, facts = analyzeFunctionI
                         {
                             pool: poolValue,
                             scalar: poolValue + delta,
+                            // Mayores que todo lo demás, o menores: con un
+                            // valor aún más extremo se decide lo mismo.
+                            extreme: poolValue === high && delta > 0 ||
+                                poolValue === low && delta < 0,
                             flag: flagValue
                         }
                     )
@@ -145,9 +160,10 @@ export function createInputWitnessOracles(functionNode, facts = analyzeFunctionI
 // Un argumento que sólo llega a parámetros de valor (p. ej. un selector)
 // no se convierte en tamaño por cruzar una llamada. Las aristas recursivas
 // o sin resumen conservan la clasificación prudente anterior.
-export function functionInputs(functions, controlFlow) {
+export function functionInputs(functions, controlFlow, measuredBy = () => []) {
     const facts = new Map();
     const positions = new Map();
+    const movers = new Map();
     const active = new Set();
     function visit(node, depth) {
         if (facts.has(node) || active.has(node) || depth > 24) return;
@@ -158,8 +174,11 @@ export function functionInputs(functions, controlFlow) {
             if (callee) visit(callee, depth + 1);
         }
         active.delete(node);
-        const inputs = analyzeFunctionInputs(node, flow?.ir, positions);
+        const inputs = analyzeFunctionInputs(node, flow?.ir, positions, movers, measuredBy(node.identifier.name));
         facts.set(node, inputs);
+        movers.set(node.identifier.name, new Set(node.parameters.flatMap((parameter, index) =>
+            inputs.poolArrays.has(parameter.identifier.name) ? [index] : []
+        )));
         const values = new Set();
         node.parameters.forEach((parameter, index) => {
             const name = parameter.identifier.name;
@@ -174,8 +193,19 @@ export function functionInputs(functions, controlFlow) {
 
 /**
  * Hechos de la función que determinan qué valores controla un testigo.
+ *
+ * `elementMovers`: de cada función ya analizada, en qué posiciones recibe
+ * arreglos cuyos elementos sólo cambia de sitio. Un arreglo constante lo sigue
+ * siendo después de esa llamada. `measured`: parámetros que forman la medida de
+ * su recursión.
  */
-export function analyzeFunctionInputs(functionNode, ir = createFunctionIR(functionNode), valueArguments = null) {
+export function analyzeFunctionInputs(
+    functionNode,
+    ir = createFunctionIR(functionNode),
+    valueArguments = null,
+    elementMovers = null,
+    measured = []
+) {
     const parameters = functionNode?.parameters ?? [];
     const arrayParameters = new Set();
     const scalarParameters = new Set();
@@ -200,15 +230,17 @@ export function analyzeFunctionInputs(functionNode, ir = createFunctionIR(functi
         .filter(loop => loop.counting != null)
         .map(loop => loop.counting.variable));
     const calledArrays = new Set();
+    // Arreglos que pueden recibir valores nuevos en otra función.
+    const refilledArrays = new Set();
     const readTargets = new Set();
     const literals = [0];
     const lookupLiterals = new Set();
     const escaped = new Set();
-    const rememberUses = node => walk(node, item => {
+    const rememberUses = node => walkEvaluated(node, item => {
         if (item.type === NodeTypes.IDENTIFIER) escaped.add(item.name);
     });
 
-    walk(statements, node => {
+    walkEvaluated(statements, node => {
         if (node.type === NodeTypes.FUNCTION_CALL && [S.CONTAINS, S.INDEX_OF].includes(node.identifier.name)) {
             const needle = node.arguments[1];
             if (needle?.type === NodeTypes.NUMBER_LITERAL && lookupLiterals.size < 4) {
@@ -245,6 +277,13 @@ export function analyzeFunctionInputs(functionNode, ir = createFunctionIR(functi
                     !isPassThrough(functionNode, node, index)
                 ) {
                     calledArrays.add(argument.name);
+
+                    if (
+                        !MOVING_CALLS.has(node.identifier.name) &&
+                        !elementMovers?.get(node.identifier.name)?.has(index)
+                    ) {
+                        refilledArrays.add(argument.name);
+                    }
                 }
             });
         }
@@ -258,7 +297,7 @@ export function analyzeFunctionInputs(functionNode, ir = createFunctionIR(functi
     });
 
     const poolArrays = new Set(
-        [...arrayParameters].filter(name => !calledArrays.has(name))
+        [...arrayParameters].filter(name => !refilledArrays.has(name))
     );
     // Arreglos cuyos elementos conservan su identidad de origen: no se pasan
     // a otra función, no se leen completos, no se reasignan ni se copian
@@ -285,12 +324,16 @@ export function analyzeFunctionInputs(functionNode, ir = createFunctionIR(functi
         if (target?.type === NodeTypes.ACCESS) {
             const name = target.identifier?.name;
 
-            if (name != null && !calledArrays.has(name)) {
+            if (name != null && !refilledArrays.has(name)) {
                 poolArrays.add(name);
             }
         } else if (target?.type === NodeTypes.IDENTIFIER) {
             if (assignment.right?.type === NodeTypes.ARRAY_EXPRESSION) {
-                if (!calledArrays.has(target.name)) {
+                if (!refilledArrays.has(target.name)) {
+                    poolArrays.add(target.name);
+                }
+            } else if (isCopyOfArray(assignment.right)) {
+                if (!refilledArrays.has(target.name)) {
                     poolArrays.add(target.name);
                 }
             } else if (!loopVariables.has(target.name)) {
@@ -304,12 +347,30 @@ export function analyzeFunctionInputs(functionNode, ir = createFunctionIR(functi
         poolArrays.delete(name);
     }
 
+    // Un parámetro que la función reasigna sólo con valores del pool puede
+    // empezar valiendo también P: su valor de entrada es libre.
+    const entryCopies = assignments.filter(isEntryCopy);
+
+    for (const { right } of entryCopies) {
+        poolVariables.add(right.name);
+    }
+
     // Punto fijo: se descarta todo destino que reciba algo que no sea una
     // copia de un valor del pool.
     let changed = true;
 
     while (changed) {
         changed = false;
+
+        for (const { left, right } of entryCopies) {
+            if (poolVariables.has(right.name) && !(
+                poolVariables.has(left.name) &&
+                usedOnlyAgainstPool(right.name, statements, poolArrays, poolVariables)
+            )) {
+                poolVariables.delete(right.name);
+                changed = true;
+            }
+        }
 
         for (const assignment of assignments) {
             const target = assignment.left;
@@ -319,8 +380,10 @@ export function analyzeFunctionInputs(functionNode, ir = createFunctionIR(functi
                 continue;
             }
 
+            const copied = isCopyOfArray(assignment.right) ? assignment.right.arguments[0].name : null;
             const isArrayTarget =
                 target.type === NodeTypes.ACCESS ||
+                copied != null ||
                 assignment.right?.type === NodeTypes.ARRAY_EXPRESSION;
             const set = isArrayTarget ? poolArrays : poolVariables;
 
@@ -328,7 +391,9 @@ export function analyzeFunctionInputs(functionNode, ir = createFunctionIR(functi
                 continue;
             }
 
-            const valid = isArrayTarget && target.type !== NodeTypes.ACCESS
+            const valid = copied != null && target.type !== NodeTypes.ACCESS
+                ? poolArrays.has(copied)
+                : isArrayTarget && target.type !== NodeTypes.ACCESS
                 ? (assignment.right.elements ?? []).every(element =>
                     isPoolValue(element, poolArrays, poolVariables)
                 )
@@ -346,10 +411,14 @@ export function analyzeFunctionInputs(functionNode, ir = createFunctionIR(functi
     );
     const unassigned = [...scalarParameters].filter(name =>
         !assignedNames.has(name) &&
-        !readTargets.has(name)
+        !readTargets.has(name) &&
+        !poolVariables.has(name)
     );
+    // Un valor de entrada que se copia a una variable llega a donde llegue ella.
+    const copied = new Set(entryCopies.map(({ right }) => right.name));
     const freeScalars = new Set(
         unassigned.filter(name =>
+            !copied.has(name) &&
             usedOnlyAgainstPool(
                 name,
                 statements,
@@ -367,11 +436,14 @@ export function analyzeFunctionInputs(functionNode, ir = createFunctionIR(functi
     );
     // Un parámetro escalar es una medida si actúa como tamaño: aparece en
     // la guarda o los límites de un ciclo, en los argumentos de una llamada
-    // (también la recursiva) o en una variable que llega a ellos. Los demás
-    // son valores (`si x > 0`): no crecen con la entrada, así que sus
-    // comparaciones no se deciden a escala y los testigos prueban valores a
-    // ambos lados.
-    const sizeRelevant = sizeRelevantNames(statements, assignments, valueArguments);
+    // (en la recursiva, si forma la medida o interviene en otro parámetro:
+    // `F(n - 1, x + 1)` sólo pasa `x` al nivel siguiente) o en una variable
+    // que llega a ellos. Los demás son valores
+    // (`si x > 0`): no crecen con la entrada, así que sus comparaciones no se
+    // deciden a escala y los testigos prueban valores a ambos lados.
+    const sizeRelevant = sizeRelevantNames(
+        statements, assignments, valueArguments, functionNode, measured
+    );
     const sizeParameters = new Set(
         unassigned.filter(name =>
             !freeScalars.has(name) &&
@@ -398,6 +470,7 @@ export function analyzeFunctionInputs(functionNode, ir = createFunctionIR(functi
         }
     }
     return Object.freeze({
+        measures: growingMeasures(name => isInputMeasure(name, { sizeParameters, arrayParameters })),
         arrayParameters,
         stableRows,
         lookupLiterals,
@@ -419,6 +492,9 @@ function createOracle(id, label, facts, values) {
     return Object.freeze({
         id,
         label,
+        // Valor de los elementos de un arreglo constante.
+        pool: values?.pool ?? null,
+        extreme: values?.extreme === true,
         // En un arreglo de entrada uniforme sin escrituras se conoce tanto
         // el acierto en la primera posición como la ausencia del elemento.
         lookup: call => {
@@ -542,7 +618,7 @@ function compareTerms(operator, left, right, facts, values, context) {
         return compareNumbers(operator, left.value, right.value);
     }
 
-    const isMeasure = name => isInputMeasure(name, facts);
+    const { measures } = facts;
 
     if (left.kind === "origin" || right.kind === "origin") {
         if (left.kind === "origin" && right.kind === "origin") {
@@ -553,7 +629,7 @@ function compareTerms(operator, left, right, facts, values, context) {
                 left,
                 right,
                 context,
-                isMeasure
+                measures
             );
         }
 
@@ -575,7 +651,7 @@ function compareTerms(operator, left, right, facts, values, context) {
     return context.decide(
         operator,
         subtractAffine(asAffine(left), asAffine(right)),
-        isMeasure
+        measures
     );
 }
 
@@ -663,14 +739,9 @@ function asAffine(term) {
  * Medidas de entrada: parámetros usados como tamaños y longitudes de los
  * arreglos de entrada. Crecen sin límite con la entrada.
  */
-export function isInputMeasure(name, facts) {
-    if (facts.sizeParameters.has(name)) {
-        return true;
-    }
-
-    return [...facts.arrayParameters].some(array =>
-        lengthSymbol(array) === name
-    );
+function isInputMeasure(name, { sizeParameters, arrayParameters }) {
+    return sizeParameters.has(name) ||
+        [...arrayParameters].some(array => lengthSymbol(array) === name);
 }
 
 function isPoolValue(node, poolArrays, poolVariables) {
@@ -712,6 +783,10 @@ function usedOnlyAgainstPool(
 
         if (Array.isArray(node)) {
             node.forEach(item => visit(item, allowed));
+            return;
+        }
+
+        if (isEntryCopy(node)) {
             return;
         }
 
@@ -867,21 +942,42 @@ function usedOnlyAsCondition(name, statements) {
  * límites de los ciclos y los argumentos de llamadas a funciones del
  * usuario, cerrados por las asignaciones a esas variables.
  */
-function sizeRelevantNames(statements, assignments, valueArguments) {
-    const relevant = new Set();
-    const add = node => walk(node, current => {
-        if (current.type === NodeTypes.IDENTIFIER) {
+function sizeRelevantNames(statements, assignments, valueArguments, functionNode, measured) {
+    const relevant = new Set(measured);
+    const add = (node, except = null) => walkEvaluated(node, current => {
+        if (current.type === NodeTypes.IDENTIFIER && current.name !== except) {
             relevant.add(current.name);
         }
     });
+    // `A[i] != x` compara `x` con un elemento: es un dato, no una medida.
+    const addCondition = node => {
+        switch (node?.type) {
+            case NodeTypes.GROUP_EXPRESSION:
+                return addCondition(node.expression);
+            case NodeTypes.LOGICAL_NOT:
+                return addCondition(node.operand);
+            case NodeTypes.LOGICAL_EXPRESSION:
+                addCondition(node.left);
+                return addCondition(node.right);
+            case NodeTypes.BINARY_EXPRESSION: {
+                const sides = [node.left, node.right].map(unwrapGroup);
+                const element = sides.find(side => side.type === NodeTypes.ACCESS);
+                const other = sides.find(side => side !== element);
 
-    walk(statements, node => {
+                return add(element != null && other?.type === NodeTypes.IDENTIFIER ? element : node);
+            }
+            default:
+                return add(node);
+        }
+    };
+
+    walkEvaluated(statements, node => {
         if (node.type === NodeTypes.WHILE_STATEMENT) {
-            add(node.condition);
+            addCondition(node.condition);
         }
 
         if (node.type === NodeTypes.FOR_STATEMENT) {
-            add(node.condition);
+            addCondition(node.condition);
             add(node.initializer?.right);
             add(node.increment?.right);
         }
@@ -892,7 +988,7 @@ function sizeRelevantNames(statements, assignments, valueArguments) {
         ) {
             const positions = valueArguments?.get(node.identifier.name);
             node.arguments.forEach((arg, index) => {
-                if (!positions?.has(index)) add(arg);
+                if (!positions?.has(index)) add(arg, ownParameter(functionNode, node, index));
             });
         }
     });
@@ -900,7 +996,7 @@ function sizeRelevantNames(statements, assignments, valueArguments) {
     let changed = true;
 
     while (changed) {
-        changed = false;
+        const before = relevant.size;
 
         for (const assignment of assignments) {
             const target = assignment.left;
@@ -909,12 +1005,11 @@ function sizeRelevantNames(statements, assignments, valueArguments) {
                 target?.type === NodeTypes.IDENTIFIER &&
                 relevant.has(target.name)
             ) {
-                const before = relevant.size;
-
                 add(assignment.right);
-                changed ||= relevant.size !== before;
             }
         }
+
+        changed = relevant.size !== before;
     }
 
     return relevant;
@@ -954,22 +1049,16 @@ function containsIdentifier(node, name) {
  * se llama a sí misma.
  */
 function isPassThrough(functionNode, call, index) {
-    const parameter = functionNode?.parameters?.[index]?.identifier?.name;
+    const parameter = ownParameter(functionNode, call, index);
 
-    return functionNode != null &&
-        call.identifier?.name === functionNode.identifier?.name &&
-        parameter != null &&
-        isIdentifier(call.arguments?.[index], parameter);
+    return parameter != null && isIdentifier(call.arguments?.[index], parameter);
 }
 
-function isIdentifier(node, name) {
-    let current = node;
-
-    while (current?.type === NodeTypes.GROUP_EXPRESSION) {
-        current = current.expression;
-    }
-
-    return current?.type === NodeTypes.IDENTIFIER && current.name === name;
+/** Parámetro al que llega ese argumento si la función se llama a sí misma. */
+function ownParameter(functionNode, call, index) {
+    return functionNode != null && call.identifier?.name === functionNode.identifier?.name
+        ? functionNode.parameters?.[index]?.identifier?.name ?? null
+        : null;
 }
 
 function targetName(target) {
@@ -982,23 +1071,3 @@ function targetName(target) {
         : null;
 }
 
-function walk(value, visitor) {
-    if (Array.isArray(value)) {
-        value.forEach(item => walk(item, visitor));
-        return;
-    }
-
-    if (value == null || typeof value !== "object") {
-        return;
-    }
-
-    if (typeof value.type === "string") {
-        visitor(value);
-    }
-
-    for (const [key, item] of evaluatedEntries(value)) {
-        if (key !== "location" && item != null && typeof item === "object") {
-            walk(item, visitor);
-        }
-    }
-}

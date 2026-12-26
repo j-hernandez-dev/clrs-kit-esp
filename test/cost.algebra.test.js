@@ -31,8 +31,9 @@ import {
 import {
     parseSource
 } from "../src/language/LanguageFrontend.js";
+import { COST_UNIT } from "../src/complex/algebra/CostUnit.js";
 
-const C = Cost.symbol("c");
+const C = COST_UNIT;
 const N = Cost.symbol("n");
 
 test("las rutas rápidas conservan el signo, la validación y la inmutabilidad del álgebra", () => {

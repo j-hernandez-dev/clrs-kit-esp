@@ -290,40 +290,6 @@ test("admite funciones cuyo nombre fuente comienza con T", () => {
     );
 });
 
-test("publica el grafo sin alterar el contrato JSON", () => {
-    const report = analyze([
-        "PAR(n)",
-        "    si n > 0",
-        "        retornar IMPAR(n - 1)",
-        "    retornar 0",
-        "IMPAR(n)",
-        "    si n > 0",
-        "        retornar PAR(n - 1)",
-        "    retornar 0"
-    ]);
-
-    assert.equal(
-        Object.keys(report).includes(
-            "functionCallGraph"
-        ),
-        false
-    );
-    assert.equal(
-        Object.keys(
-            report.statementsCost[0]
-        ).includes(
-            "functionCallComponent"
-        ),
-        false
-    );
-    assert.equal(
-        JSON.stringify(report).includes(
-            "functionCallGraph"
-        ),
-        false
-    );
-});
-
 function assertUnsupported(
     report,
     code

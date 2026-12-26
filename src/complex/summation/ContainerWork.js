@@ -4,6 +4,7 @@ import { libraryCallContract } from "../LibraryCallContracts.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { removalPosition } from "../iteration/ArrayDrain.js";
 import { StandardFunctionName as S, lengthSymbol } from "../../standard-library/LibraryNames.js";
+import { isCostUnit } from "../algebra/CostUnit.js";
 
 const grows = new Set([S.APPEND, S.INSERT]);
 const operations = new Set([...grows, S.REMOVE, S.COPY, S.REVERSE, S.SUM, S.MEAN]);
@@ -93,7 +94,7 @@ export function containerWork(context, count) {
         if (!cost || cost.low !== cost.high) return null;
         if (cost.high === size) linear = true;
         else if (cost.high.kind !== "constant" &&
-            !(cost.high.kind === "symbol" && cost.high.name === "c")) return null;
+            !isCostUnit(cost.high)) return null;
         if (name === S.REMOVE || name === S.INSERT) shifted = true;
     }
     const start = lengths.get(owner);

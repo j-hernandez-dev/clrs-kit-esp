@@ -12,9 +12,6 @@ import {
 import {
     parseSource
 } from "../src/language/LanguageFrontend.js";
-import {
-    unknownComplexityCorpus
-} from "./fixtures/unknown-complexity-corpus.js";
 
 test("cataloga todas las causas de O(?) sin incluir errores de API", () => {
     const definitions =
@@ -65,41 +62,6 @@ test("cataloga todas las causas de O(?) sin incluir errores de API", () => {
     );
 });
 
-test("el corpus caracteriza los O(?) actuales y su bloque futuro", () => {
-    for (const item of unknownComplexityCorpus) {
-        const report = analyze(item.source);
-        const codes =
-            new Set(
-                report
-                    .unknownComplexityAnalysis
-                    .all()
-                    .map(reason =>
-                        reason.code
-                    )
-            );
-
-        for (
-            const expected
-            of item.expectedCurrentCodes
-        ) {
-            assert.equal(
-                codes.has(expected),
-                true,
-                `${item.name}: falta ${expected}`
-            );
-        }
-
-        assert.match(
-            item.targetBlock,
-            /\S/
-        );
-        assert.match(
-            item.expectedFuture,
-            /\S/
-        );
-    }
-});
-
 test("conserva la causa de iteración y la enlaza al O(?) derivado", () => {
     const report = analyze([
         "F(n)",
@@ -145,27 +107,6 @@ test("conserva la causa de iteración y la enlaza al O(?) derivado", () => {
                     .MUTATION_INVALIDATES_PROOF
             ).length,
         2
-    );
-});
-
-test("el catálogo permanece fuera del contrato JSON histórico", () => {
-    const report = analyze([
-        "F(n)",
-        "    mientras VERDAD",
-        "        escribir n"
-    ]);
-
-    assert.equal(
-        Object.keys(report).includes(
-            "unknownComplexityAnalysis"
-        ),
-        false
-    );
-    assert.equal(
-        JSON.stringify(report).includes(
-            "unknownComplexityAnalysis"
-        ),
-        false
     );
 });
 

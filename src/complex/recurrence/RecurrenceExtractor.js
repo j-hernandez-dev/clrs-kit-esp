@@ -5,6 +5,9 @@ import {
     CostExpressionFactory as Cost
 } from "../algebra/CostExpressionFactory.js";
 import {
+    canonicalCostExpressionKey
+} from "../algebra/CostExpressionCanonicalizer.js";
+import {
     simplifyCostExpression
 } from "../algebra/CostExpressionSimplifier.js";
 import {
@@ -118,8 +121,8 @@ export class RecurrenceExtractor {
                     functionName,
                     options
                 );
-            case CostExpressionKind.MAXIMUM:
-                return expression.expressions
+            case CostExpressionKind.MAXIMUM: {
+                const forms = expression.expressions
                     .flatMap(item =>
                         this.extractForms(
                             item,
@@ -127,6 +130,19 @@ export class RecurrenceExtractor {
                             options
                         )
                     );
+
+                // Si ninguna alternativa vuelve a llamarse, el máximo es trabajo
+                // de un mismo camino (`max(0, n)` vueltas) y no abre otros.
+                return forms.some(form => form.recursive)
+                    ? forms
+                    : [constantForm(expression)];
+            }
+            case CostExpressionKind.MINIMUM:
+                return options.lowerBound
+                    ? expression.expressions.flatMap(item =>
+                        this.extractForms(item, functionName, options)
+                    )
+                    : [constantForm(expression)];
             case CostExpressionKind.CALL:
                 return [
                     this.extractCall(
@@ -142,6 +158,46 @@ export class RecurrenceExtractor {
                     )
                 ];
         }
+    }
+
+    /**
+     * Lo que cuesta al menos cualquier camino: las llamadas que hacen todos y el
+     * menor de sus trabajos.
+     *
+     * @param {object} expression
+     * @param {string} functionName
+     * @param {{ alwaysRecursive?: boolean }} [options] `alwaysRecursive`: a
+     *   escala no hay caminos que salgan sin volver a llamarse, así que los que
+     *   no llaman son del caso base.
+     */
+    extractLowerBound(expression, functionName, { alwaysRecursive = false, ...options } = {}) {
+        const forms = this.extract(expression, functionName, { ...options, lowerBound: true });
+        const paths = alwaysRecursive && forms.some(form => form.recursive)
+            ? forms.filter(form => form.recursive)
+            : forms;
+        const failed = paths.find(form => form.code != null);
+
+        if (failed != null || paths.length === 1) {
+            return [failed ?? paths[0]];
+        }
+
+        const [first, ...others] = paths;
+        const keyOf = ({ coefficient, call }) =>
+            canonicalCostExpressionKey(Cost.product([coefficient, call]));
+        const shared = others.reduce((terms, form) => {
+            const available = form.terms.map(keyOf);
+
+            return terms.filter(term => {
+                const index = available.indexOf(keyOf(term));
+
+                return index >= 0 && available.splice(index, 1).length > 0;
+            });
+        }, first.terms);
+
+        return [createForm({
+            toll: Cost.minimum(paths.map(form => form.toll)),
+            terms: shared
+        })];
     }
 
     extractCall(

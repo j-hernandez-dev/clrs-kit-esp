@@ -7,6 +7,7 @@ import { frontier } from "./FrontierTraversal.js";
 import { dataBand } from "./DataBand.js";
 import { primeMultiples } from "./PrimeMultiples.js";
 import { euclideanLoopFamilies } from "../recurrence/EuclideanReduction.js";
+import { isEntryCopy } from "../ParameterEntryValues.js";
 
 const one = Cost.constant(1);
 const exact = count => ({ low: count, high: count, atLeastOne: count.kind !== "constant" || count.value > 0 });
@@ -65,11 +66,10 @@ export function stateSpaceOracles(fn, functions, oracles, sites) {
             return id;
         });
     }
-    const first = fn.body.statements[0];
+    const [first, result, more] = fn.body.statements.filter(statement => !isEntryCopy(statement));
     const pair = first.type === T.WHILE_STATEMENT && euclideanLoopFamilies(fn, first);
     if (pair) {
         const [cheap, costly] = register(pair);
-        const [, result, more] = fn.body.statements;
         if (!more && (!result || (result.type === T.RETURN_STATEMENT &&
             result.expression?.type === T.IDENTIFIER))) sites.set(fn, { euclidean: pair });
         const input = Cost.sum([one, Cost.symbol(pair.divisor)]);

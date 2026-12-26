@@ -1,3 +1,6 @@
+import { withoutInternalMark } from "../algebra/InternalNameMark.js";
+import { isMainMeasure } from "../algebra/MeasureName.js";
+
 export function createGrowthTerm({
     polynomial = {},
     logarithmic = {},
@@ -412,7 +415,7 @@ export function formatGrowthTerm(term) {
     return factors.length === 0
         ? "1"
         // «n (n - k)!» puede leerse como una llamada a n.
-        : factors.join(factors.some(f => /^\(.+ - .+\)!/u.test(f)) ? " · " : " ");
+        : withoutInternalMark(factors.join(factors.some(f => /^\(.+ - .+\)!/u.test(f)) ? " · " : " "));
 }
 
 /**
@@ -864,12 +867,8 @@ function compareNames(left, right) {
         return 0;
     }
 
-    if (left === "n") {
-        return -1;
-    }
-
-    if (right === "n") {
-        return 1;
+    if (isMainMeasure(left) !== isMainMeasure(right)) {
+        return isMainMeasure(left) ? -1 : 1;
     }
 
     return left.localeCompare(right);

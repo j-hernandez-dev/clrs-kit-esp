@@ -1,0 +1,209 @@
+import { analyzeSource, withoutCodes } from "./ComplexityConclusions.js";
+import { evaluateLogGrowth, tryParseAsymptoticNotation } from "./AsymptoticNotation.js";
+import { compileMeasuredFunction } from "./EmpiricalComplexityOracle.js";
+
+/**
+ * Contraste de las dos direcciones de cada conclusión.
+ *
+ * El muestreo diferencial comprueba que ninguna entrada cueste más que el techo
+ * del peor caso ni menos que el piso del mejor. Aquí se busca además la entrada
+ * más cara y la más barata de cada tamaño, con familias pensadas para provocar
+ * los dos extremos, y se comprueba la otra mitad de cada Θ: que el peor caso se
+ * alcance y que exista un mejor caso tan barato como se afirma.
+ *
+ * Es una prueba por medición: detecta órdenes distintos, no los demuestra.
+ */
+
+const fill = (size, value) => Array.from({ length: size }, (_, index) => value(index));
+const ABSENT = 9;
+const PRESENT = 3;
+
+/** Arreglos con el elemento buscado al principio, al final, en todas partes o en ninguna. */
+const ARRAYS = Object.freeze({
+    constante: size => fill(size, () => PRESENT),
+    ascendente: size => fill(size, index => index),
+    descendente: size => fill(size, index => size - 1 - index),
+    alterno: size => fill(size, index => index % 2),
+    "sólo el primero": size => fill(size, index => index === 0 ? PRESENT : 0),
+    "sólo el último": size => fill(size, index => index === size - 1 ? PRESENT : 0),
+    "todos menos el primero": size => fill(size, index => index === 0 ? 0 : PRESENT),
+    "máximo delante": size => fill(size, index => index === 0 ? ABSENT : 0),
+    "mínimo al final": size => fill(size, index => index === size - 1 ? 0 : ABSENT),
+    "mitades": size => fill(size, index => index < size / 2 ? 0 : ABSENT),
+    "mitades invertidas": size => fill(size, index => index < size / 2 ? ABSENT : 0),
+    "tres valores": size => fill(size, index => index % 3),
+    negativo: size => fill(size, index => -index - 1)
+});
+
+const VALUES = Object.freeze({
+    "muy negativo": size => -4 * size * size,
+    negativo: () => -1,
+    cero: () => 0,
+    uno: () => 1,
+    presente: () => PRESENT,
+    tamaño: size => size,
+    enorme: size => 4 * size * size
+});
+
+/** Entradas de `F(A[], x)` para un tamaño. */
+export const ARRAY_INPUTS = Object.freeze({
+    sizes: Object.freeze([12, 24, 48, 96]),
+    dimensions: ["n"],
+    series: Object.freeze([{
+        name: "arreglos",
+        variables: size => ({ n: size }),
+        inputs: size => Object.values(ARRAYS).flatMap(array =>
+            Object.values(VALUES).map(value => [array(size), value(size)])
+        )
+    }])
+});
+
+/** Entradas de `F(n)`: valores cercanos, por los redondeos y la paridad. */
+export const SIZE_INPUTS = Object.freeze({
+    sizes: Object.freeze([20, 60, 180, 540]),
+    dimensions: ["n"],
+    series: Object.freeze([{
+        name: "n",
+        variables: size => ({ n: size }),
+        inputs: size => [0, 1, 2, 3].map(shift => [size + shift])
+    }])
+});
+
+/**
+ * Entradas de `F(n, m)`. Si `m` es otra medida, con distintas relaciones entre
+ * las dos; si sólo es un valor (`si m > 0`), los casos extremos se dan con
+ * cualquiera y se prueban a la vez.
+ */
+export const PAIR_INPUTS = Object.freeze({
+    sizes: Object.freeze([12, 36, 108, 324]),
+    dimensions: ["n", "m"],
+    series: Object.freeze([["m = n", 1, 1], ["m = 3n", 1, 3], ["n = 3m", 3, 1]].map(([name, a, b]) => ({
+        name,
+        variables: size => ({ n: a * size, m: b * size }),
+        inputs: size => [[0, 0], [1, 0], [0, 1], [2, 3]].map(([x, y]) => [a * size + x, b * size + y])
+    }))),
+    byValue: Object.freeze([{
+        name: "cualquier m",
+        variables: size => ({ n: size }),
+        inputs: size => [-size, -1, 0, 1, 2, 5, 7, 40, size, 2 * size + 1, 4 * size * size]
+            .flatMap(m => [[size, m], [size + 1, m]])
+    }])
+});
+
+/** Un factor sostenido mayor entre tamaños consecutivos no lo explica una constante. */
+const TOLERANCE = Math.log(1.6);
+
+/**
+ * @param {string} source Programa con una función `F`.
+ * @param {typeof ARRAY_INPUTS|typeof PAIR_INPUTS} plan
+ * @param {{ budget?: number }} [options]
+ * @returns {Promise<{ text: string, checked: number, findings: string[] }>}
+ */
+export async function contrastExtremes(source, plan, { budget = 400000 } = {}) {
+    const { text: conclusion, bounds, node } = analyzeSource(source).F;
+    const text = withoutCodes(conclusion);
+    const { valueParameters } = node.inputData.inputs;
+    const series = plan.byValue != null && valueParameters.has(plan.dimensions.at(-1))
+        ? plan.byValue
+        : plan.series;
+    const claims = ["best", "worst"]
+        .map(name => ({ name, claim: bounds[name], notation: comparable(bounds[name], plan.dimensions) }))
+        .filter(item => item.notation != null);
+    const findings = [];
+    let checked = 0;
+
+    if (claims.length === 0) {
+        return { text, checked, findings };
+    }
+
+    const compiled = await compileMeasuredFunction(source, "F");
+
+    for (const { name: serie, variables, inputs } of series) {
+        const points = [];
+
+        for (const size of plan.sizes) {
+            const steps = await costsOf(compiled, inputs(size), budget);
+
+            if (steps == null) {
+                break;
+            }
+
+            points.push({ variables: variables(size), best: Math.min(...steps), worst: Math.max(...steps) });
+        }
+
+        if (points.length < 3) {
+            continue;
+        }
+
+        for (const { name, claim, notation } of claims) {
+            if (!Object.hasOwn(points[0].variables, "m") && /m/u.test(claim.notation.replace(/min/gu, ""))) {
+                continue;
+            }
+
+            checked += 1;
+
+            const drift = steadyDrift(points.map(point =>
+                Math.log(point[name]) - evaluateLogGrowth(notation, point.variables)
+            ));
+            const label = `${name === "best" ? "mejor" : "peor"} caso ${claim.notation} con ${serie}: ` +
+                `${points.map(point => point[name]).join(", ")} pasos`;
+
+            if (drift > 0 && claim.operator !== "Ω") {
+                findings.push(`${label}, crece más`);
+            } else if (drift < 0 && claim.operator !== "O" && !isConstant(claim)) {
+                findings.push(`${label}, crece menos`);
+            }
+        }
+    }
+
+    return { text, checked, findings };
+}
+
+async function costsOf(compiled, inputs, budget) {
+    const steps = [];
+
+    for (const input of inputs) {
+        const result = await compiled.invoke(input, { budget });
+
+        if (result.status === "error") {
+            throw result.error;
+        }
+
+        if (result.status !== "returned") {
+            return null;
+        }
+
+        steps.push(result.steps);
+    }
+
+    return steps;
+}
+
+/** Una cota sin condiciones escrita sólo con las medidas del plan. */
+function comparable(claim, dimensions) {
+    if (claim.conditional || !["Θ", "O", "Ω"].includes(claim.operator)) {
+        return null;
+    }
+
+    const names = claim.notation.replace(/log|min/gu, "").match(/[a-z]/gu) ?? [];
+
+    return names.every(name => dimensions.includes(name))
+        ? tryParseAsymptoticNotation(claim.notation)
+        : null;
+}
+
+function isConstant(claim) {
+    return /^.\(1\)$/u.test(claim.notation);
+}
+
+/** 1 si el cociente sube en los dos últimos tramos, -1 si baja, 0 si se estabiliza. */
+function steadyDrift(residuals) {
+    const [first, second, third] = residuals.slice(-3);
+    const steps = [second - first, third - second];
+
+    return steps.every(step => step > TOLERANCE)
+        ? 1
+        : steps.every(step => step < -TOLERANCE)
+            ? -1
+            : 0;
+}

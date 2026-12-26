@@ -2401,6 +2401,8 @@ Los parámetros que no participan en la complejidad no afectan innecesariamente 
 
 Si el mejor o el peor caso de la función llamada sólo tiene una cota (O u Ω), quien la llama la hereda, salvo que su propio trabajo decida el orden.
 
+Los casos extremos de una función se trasladan a quien la llama si recibe sus datos sin cambios. Si antes los modificó, puede que ese caso ya no se dé. Por ejemplo, después de `A[0] = x`, una búsqueda de `x` en `A` termina enseguida: el analizador muestra O(n) en lugar de Θ(n).
+
 Las funciones de los [archivos incluidos](#inclusion-archivos) también se analizan, así que una llamada a una de ellas tiene su costo real. El costo en línea sólo aparece junto al código del archivo abierto.
 
 ---
@@ -2496,6 +2498,7 @@ El analizador se mide con un catálogo de 83 algoritmos de CLRS y de los cursos.
 | **Búsquedas** | lineal, con centinela, en escalera | Θ(1) │ Θ(n) |
 | | binaria, iterativa o recursiva | Θ(1) │ Θ(log n) |
 | **Ordenamientos cuadráticos** | inserción | Θ(n) │ Θ(n²) |
+| | inserción recursiva | Θ(n) │ O(n²) |
 | | selección, burbuja | Θ(n²) |
 | **Divide y vencerás** | ordenamiento por mezcla | Θ(n log n) |
 | | Karatsuba, Strassen | Θ(n^1.58), Θ(n^2.81) |
@@ -2517,7 +2520,7 @@ El analizador se mide con un catálogo de 83 algoritmos de CLRS y de los cursos.
 | | permutaciones | Θ(n·n!) |
 | **Grafos** | búsqueda en anchura sobre matriz de adyacencia | Θ(n) │ Θ(n²) |
 
-Quedan sin determinar el peor caso de la burbuja con bandera (acotar las pasadas es un argumento de corrección) y el de la mochila 0/1 (el programa no exige pesos no negativos, así que n y W no acotan el trabajo). La documentación técnica lista los casos abiertos con su motivo.
+Quedan sin determinar el peor caso de la burbuja con bandera (acotar las pasadas es un argumento de corrección) y el de la mochila 0/1 (el programa no exige pesos no negativos; con uno negativo se detiene, pero el analizador todavía no usa esa garantía). La documentación técnica lista los casos abiertos con su motivo.
 
 ## **Sumatorias y ciclos dependientes**
 
@@ -2568,6 +2571,8 @@ Para demostrar que una recursión termina, busca una medida que disminuya en cad
 * un índice que al menos se duplica hasta una cota (el hundimiento recursivo en un montículo).
 
 Con el rango del valor que devuelve `Particion` también demuestra que quicksort termina.
+
+El mejor y el peor caso de una recursión se demuestran con una entrada que lo sea en todos sus niveles. Si cada nivel recibe un dato distinto, como en `F(n - 1, FALSO)`, el analizador muestra la cota que vale para todos.
 
 Según el caso, puede utilizar métodos como:
 

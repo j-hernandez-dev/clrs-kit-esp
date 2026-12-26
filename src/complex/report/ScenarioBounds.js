@@ -1,6 +1,7 @@
 import {
     formatOrder,
-    orderDominates
+    orderDominates,
+    asymptoticOrderVariables
 } from "../asymptotic/AsymptoticOrder.js";
 import {
     ComplexityResultKind,
@@ -8,6 +9,8 @@ import {
 } from "./ComplexityResultPresentation.js";
 import { CELL_COUNT, ROW_WIDTH } from "../algebra/StructuralSize.js";
 import { StandardFunctionName as S, lengthSymbol } from "../../standard-library/LibraryNames.js";
+import { MEASURE_NAME } from "../algebra/MeasureName.js";
+import { withoutInternalMark } from "../algebra/InternalNameMark.js";
 
 // Los alias los asigna el normalizador de cada función: n o m pueden
 // estar reservados y celdas(M) no representa el número de columnas.
@@ -75,6 +78,14 @@ export function describeScenarioBounds(node) {
             "unknown",
         recurrence: node.recurrenceAnalysis ?? null
     });
+    // Lo que cuesta como mínimo toda ejecución vale para los dos casos.
+    const floor = analysis.floor?.order?.known === true && !isConstant(analysis.floor.order)
+        ? {
+            order: analysis.floor.order,
+            conditions: analysis.floor.assumptions ?? [],
+            from: null
+        }
+        : null;
     const recursive = Boolean(
         node.functionCostSummary?.directRecursion?.worst ||
         node.functionCallComponent?.mutual
@@ -83,9 +94,11 @@ export function describeScenarioBounds(node) {
         ? measureLabel(
             node.recurrenceAnalysis?.measure ??
             node.bestRecurrenceAnalysis?.measure ??
-            null
+            null,
+            withoutInternalMark(node.measureName ?? MEASURE_NAME)
         )
         : null;
+    const measureName = node.measureName ?? MEASURE_NAME;
 
     return Object.freeze({
         best: finishScenario({
@@ -94,8 +107,10 @@ export function describeScenarioBounds(node) {
             other: worst,
             witness: analysis.witnesses?.best ?? null,
             rule: analysis.rules?.best ?? null,
+            floor,
             recursive,
-            measure
+            measure,
+            measureName
         }),
         worst: finishScenario({
             name: "worst",
@@ -103,8 +118,10 @@ export function describeScenarioBounds(node) {
             other: best,
             witness: analysis.witnesses?.worst ?? null,
             rule: analysis.rules?.worst ?? null,
+            floor,
             recursive,
-            measure
+            measure,
+            measureName
         })
     });
 }
@@ -114,9 +131,9 @@ export function describeScenarioBounds(node) {
  * (`Longitud(A) - i`), un intervalo (`r - p + 1`), un índice que crece
  * (`(n + 1)/(i + 1)`) o un parámetro con otro nombre. Sin esta aclaración,
  * `Θ(n)` se leería como la longitud del arreglo. Devuelve `null` si la
- * medida ya se llama `n`.
+ * medida ya se llama como se muestra (`name`).
  */
-export function measureLabel(measure) {
+export function measureLabel(measure, name = "n") {
     if (measure == null) {
         return null;
     }
@@ -145,7 +162,7 @@ export function measureLabel(measure) {
             label = affineLabel(measure.affine);
     }
 
-    return label == null || label === "n" ? null : label;
+    return label == null || withoutInternalMark(label) === name ? null : label;
 }
 
 function affineLabel(affine) {
@@ -174,10 +191,6 @@ function affineLabel(affine) {
     }
 
     return terms.join(" ");
-}
-
-function mentionsMeasure(notation) {
-    return /\bn\b/u.test(String(notation ?? ""));
 }
 
 /**
@@ -361,8 +374,10 @@ function finishScenario({
     other,
     witness,
     rule,
+    floor = null,
     recursive,
-    measure = null
+    measure = null,
+    measureName = MEASURE_NAME
 }) {
     const presented = explainScenario(name, own.presented, witness);
     const kind = presented.kind;
@@ -385,18 +400,28 @@ function finishScenario({
     } else {
         // El peor caso nunca cuesta menos que el mejor; un piso constante no
         // dice nada.
-        const floor = sideOf(other, "lower");
+        const cheapest = sideOf(other, "lower");
 
         if (
-            floor != null &&
-            !isConstant(floor.order) &&
+            cheapest != null &&
+            !isConstant(cheapest.order) &&
             (
                 lower == null ||
-                strictlyBelow(lower.order, floor.order)
+                strictlyBelow(lower.order, cheapest.order)
             )
         ) {
-            lower = { ...floor, from: "best" };
+            lower = { ...cheapest, from: "best" };
         }
+    }
+
+    if (
+        floor != null &&
+        (
+            lower == null ||
+            strictlyBelow(lower.order, floor.order)
+        )
+    ) {
+        lower = floor;
     }
 
     const tight = kind === ComplexityResultKind.TIGHT;
@@ -445,10 +470,13 @@ function finishScenario({
         // Qué es `n` si la conclusión lo usa y la función es recursiva.
         measure:
             measure != null &&
-            [own.presented.notation, lower?.notation, upper?.notation]
-                .some(mentionsMeasure)
+            [own.order, lower?.order, upper?.order].some(order =>
+                order?.known === true &&
+                asymptoticOrderVariables(order).includes(measureName)
+            )
                 ? measure
-                : null
+                : null,
+        measureName: withoutInternalMark(measureName)
     });
 }
 

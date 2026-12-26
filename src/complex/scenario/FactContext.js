@@ -1,4 +1,4 @@
-import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
+import { walkEvaluated } from "../ir/ExpressionEvaluation.js";
 import { Octagon } from "../abstract-domain/Octagon.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { StandardFunctionName as S, lengthSymbol as libraryLengthSymbol } from "../../standard-library/LibraryNames.js";
@@ -352,8 +352,8 @@ export class FactContext {
 
     contains(region, index) {
         return (
-            this.decide(">=", subtractAffine(index, region.from)) === true &&
-            this.decide("<=", subtractAffine(index, region.to)) === true
+            this.decideRegion(">=", subtractAffine(index, region.from)) === true &&
+            this.decideRegion("<=", subtractAffine(index, region.to)) === true
         );
     }
 
@@ -452,15 +452,15 @@ export class FactContext {
         const regions = [];
         for (const region of this.regions) {
             if (region.array !== array || (index && (
-                this.decide("<", subtractAffine(index, region.from)) === true ||
-                this.decide(">", subtractAffine(index, region.to)) === true
+                this.decideRegion("<", subtractAffine(index, region.from)) === true ||
+                this.decideRegion(">", subtractAffine(index, region.to)) === true
             )) || this.respects(region, origin, index)) {
                 regions.push(region);
             } else if (index) {
                 // Al sobrescribir justo un extremo el resto sigue intacto.
-                if (this.decide("==", subtractAffine(index, region.to)) === true) {
+                if (this.decideRegion("==", subtractAffine(index, region.to)) === true) {
                     regions.push({ ...region, to: subtractAffine(index, constantAffine(1)) });
-                } else if (this.decide("==", subtractAffine(index, region.from)) === true) {
+                } else if (this.decideRegion("==", subtractAffine(index, region.from)) === true) {
                     regions.push({ ...region, from: addAffine(index, constantAffine(1)) });
                 }
             }
@@ -472,7 +472,7 @@ export class FactContext {
         if (index && expression?.type === NodeTypes.IDENTIFIER && origin && regions.length < MAX_REGION_CANDIDATES &&
             !mayGrowArray(this, target)) {
             const point = origin.lows.find(low => origin.highs.some(high =>
-                this.decide("==", subtractAffine(low, high)) === true));
+                this.decideRegion("==", subtractAffine(low, high)) === true));
             if (point) return this.with({ regions: [...regions, {
                 kind: "region", array, from: index, to: index, low: point, high: point
             }] });
@@ -502,7 +502,7 @@ export class FactContext {
                 : substituteIndex(value, index);
 
             return candidates.some(candidate =>
-                this.decide(operator, subtractAffine(candidate, at)) === true
+                this.decideRegion(operator, subtractAffine(candidate, at)) === true
             );
         };
 
@@ -677,12 +677,37 @@ export class FactContext {
         }
 
         const value = this.substitute(difference);
-        const lower = this.lowerBound(value, isMeasure, depth);
-        const upper = negateBound(
-            this.lowerBound(scaleAffine(value, -1), isMeasure, depth)
-        );
+        const decideWith = measures => {
+            const lower = this.lowerBound(value, measures, depth);
+            const upper = negateBound(
+                this.lowerBound(scaleAffine(value, -1), measures, depth)
+            );
 
-        return decideWithBounds(operator, lower, upper);
+            return {
+                truth: decideWithBounds(operator, lower, upper),
+                atScale: lower?.value === Infinity || upper?.value === -Infinity
+            };
+        };
+        const { truth, atScale } = decideWith(isMeasure);
+
+        // `n + 1 > 0` vale para toda medida; `n > 5`, sólo cuando crece.
+        if (truth != null && atScale && isMeasure.decided != null) {
+            const names = Object.keys(value.coefficients).filter(name => !isMeasure.decided.has(name));
+
+            if (names.length > 0 && decideWith(isMeasure.fromZero).truth !== truth) {
+                names.forEach(name => isMeasure.decided.add(name));
+            }
+        }
+
+        return truth;
+    }
+
+    /**
+     * Lo mismo entre posiciones de un arreglo. No se anota: sólo sirve para seguir
+     * de dónde viene cada elemento de un arreglo ordenado.
+     */
+    decideRegion(operator, difference) {
+        return this.decide(operator, difference, this.measures?.unrecorded ?? this.measures);
     }
 
     /**
@@ -747,7 +772,7 @@ export class FactContext {
 
             if (
                 seen.has(key) ||
-                this.decide(">", subtractAffine(region.from, region.to)) === true
+                this.decideRegion(">", subtractAffine(region.from, region.to)) === true
             ) {
                 return false;
             }
@@ -787,12 +812,12 @@ export class FactContext {
                 return origin != null &&
                     fact.lows.every(low =>
                         origin.lows.some(candidate =>
-                            this.decide(">=", subtractAffine(candidate, low)) === true
+                            this.decideRegion(">=", subtractAffine(candidate, low)) === true
                         )
                     ) &&
                     fact.highs.every(high =>
                         origin.highs.some(candidate =>
-                            this.decide("<=", subtractAffine(candidate, high)) === true
+                            this.decideRegion("<=", subtractAffine(candidate, high)) === true
                         )
                     );
             }
@@ -812,7 +837,7 @@ export class FactContext {
         let start = target.from;
 
         for (let step = 0; step <= this.regions.length; step++) {
-            if (this.decide(">", subtractAffine(start, target.to)) === true) {
+            if (this.decideRegion(">", subtractAffine(start, target.to)) === true) {
                 return true;
             }
 
@@ -827,14 +852,14 @@ export class FactContext {
             for (const region of this.regions) {
                 if (
                     region.array !== target.array ||
-                    remaining.decide("<=", subtractAffine(region.from, start)) !== true ||
-                    remaining.decide(">=", subtractAffine(region.to, start)) !== true
+                    remaining.decideRegion("<=", subtractAffine(region.from, start)) !== true ||
+                    remaining.decideRegion(">=", subtractAffine(region.to, start)) !== true
                 ) {
                     continue;
                 }
 
                 const finishes =
-                    remaining.decide("<=", subtractAffine(target.to, region.to)) === true;
+                    remaining.decideRegion("<=", subtractAffine(target.to, region.to)) === true;
                 const end = finishes ? target.to : region.to;
 
                 if (!remaining.boundsHold(target, region, start, end)) {
@@ -880,7 +905,7 @@ export class FactContext {
             );
 
             return [from, to].every(point =>
-                this.decide(">=", substituteIndex(difference, point)) === true
+                this.decideRegion(">=", substituteIndex(difference, point)) === true
             );
         };
 
@@ -1098,7 +1123,7 @@ function constantAffine(value) {
 export function assignedVariables(node) {
     const names = new Set();
 
-    walk(node, current => {
+    walkEvaluated(node, current => {
         if (
             current.type === NodeTypes.ASSIGNMENT &&
             current.left?.type === NodeTypes.IDENTIFIER
@@ -1132,7 +1157,7 @@ export function assignedVariables(node) {
 export function resizedArrays(node, parameterArrays, readOnlyCalls, references = null) {
     const names = new Set();
 
-    walk(node, current => {
+    walkEvaluated(node, current => {
         if (
             current.type === NodeTypes.ASSIGNMENT &&
             current.left?.type === NodeTypes.ACCESS
@@ -1188,7 +1213,7 @@ export function changedSymbols(node, parameterArrays, readOnlyCalls, references 
 export function writtenArrays(node, readOnlyCalls, references = null) {
     const names = new Set();
 
-    walk(node, current => {
+    walkEvaluated(node, current => {
         const targets =
             current.type === NodeTypes.ASSIGNMENT
                 ? [current.left]
@@ -1386,6 +1411,23 @@ function normalize(affine) {
 }
 
 /**
+ * Qué símbolos son medidas, que crecen sin límite con la entrada.
+ *
+ * @param {(name: string) => boolean} test
+ * @returns {((name: string) => boolean) & { decided: Set<string>, fromZero: Function, unrecorded: Function }}
+ *   `decided` reúne las medidas con las que alguna comparación se decidió
+ *   suponiendo que crecen, salvo con `unrecorded`; con `fromZero` sólo se supone
+ *   que no son negativas.
+ */
+export function growingMeasures(test) {
+    return Object.assign(name => test(name), {
+        decided: new Set(),
+        fromZero: Object.assign(name => test(name), { atLeastZero: true }),
+        unrecorded: test
+    });
+}
+
+/**
  * Cota inferior de una expresión que sólo depende de medidas: su constante si
  * no tiene símbolos, +∞ a escala si todos sus coeficientes son positivos.
  * Cualquier otro símbolo impide acotarla.
@@ -1402,7 +1444,9 @@ function scaleLowerBound(affine, isMeasure, strict) {
             value > 0 && isMeasure(name)
         )
     ) {
-        return { value: Infinity, strict: true };
+        return isMeasure.atLeastZero
+            ? { value: affine.constant, strict: false }
+            : { value: Infinity, strict: true };
     }
 
     return null;
@@ -1443,7 +1487,7 @@ function residualLowerBound(affine, fact, isMeasure) {
         symbolic = true;
     }
 
-    return symbolic
+    return symbolic && !isMeasure.atLeastZero
         ? { value: Infinity, strict: true }
         : { value: constant, strict: fact.strict };
 }
@@ -1660,23 +1704,3 @@ function affineBounds(node) {
     }
 }
 
-function walk(value, visitor) {
-    if (Array.isArray(value)) {
-        value.forEach(item => walk(item, visitor));
-        return;
-    }
-
-    if (value == null || typeof value !== "object") {
-        return;
-    }
-
-    if (typeof value.type === "string") {
-        visitor(value);
-    }
-
-    for (const [key, item] of evaluatedEntries(value)) {
-        if (key !== "location" && item != null && typeof item === "object") {
-            walk(item, visitor);
-        }
-    }
-}

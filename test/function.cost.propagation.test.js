@@ -300,7 +300,7 @@ test("compone órdenes cuasipolinomiales con medidas polinómicas", () => {
     );
 });
 
-test("publica resúmenes consultables sin alterar el contrato JSON", () => {
+test("el resumen de una función se instancia con otros argumentos", () => {
     const report = analyze([
         "RECORRE(n)",
         "    para i = 0 hasta n - 1",
@@ -326,18 +326,6 @@ test("publica resúmenes consultables sin alterar el contrato JSON", () => {
             instantiation.expression
         ).includes("m"),
         true
-    );
-    assert.equal(
-        Object.keys(node).includes(
-            "functionCostSummary"
-        ),
-        false
-    );
-    assert.equal(
-        JSON.stringify(report).includes(
-            "functionCostSummaries"
-        ),
-        false
     );
 });
 

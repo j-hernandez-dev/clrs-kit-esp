@@ -16,6 +16,22 @@ export function unwrapGroup(node) {
     return node;
 }
 
+/** El nodo, quitados los paréntesis, es la variable `name`. */
+export function isIdentifier(node, name) {
+    const value = unwrapGroup(node);
+
+    return value?.type === NodeTypes.IDENTIFIER && value.name === name;
+}
+
+/** Condiciones que deben cumplirse todas: las partes de `a y b y c`. */
+export function conjunctionAtoms(condition) {
+    const node = unwrapGroup(condition);
+
+    return node?.type === NodeTypes.LOGICAL_EXPRESSION && node.operator === "&&"
+        ? [...conjunctionAtoms(node.left), ...conjunctionAtoms(node.right)]
+        : node == null ? [] : [node];
+}
+
 /**
  * Sólo en posición de guarda: el operando restante siempre se evalúa una vez
  * y decide la misma rama. No se descartan llamadas ni operandos absorbentes.

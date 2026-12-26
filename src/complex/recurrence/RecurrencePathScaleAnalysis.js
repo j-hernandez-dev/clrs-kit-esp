@@ -38,10 +38,7 @@ export function classifyPathScale(
 
     for (
         const constraint
-        of effectivePathConstraints(
-            constraints,
-            options.recursive === true
-        )
+        of effectivePathConstraints(constraints)
     ) {
         const classification =
             classifyConstraintAtScale(
@@ -813,14 +810,11 @@ function affineFromAst(node, resolver = null) {
     );
 }
 
-function effectivePathConstraints(
-    constraints,
-    recursive
-) {
-    if (!recursive) {
-        return constraints;
-    }
-
+/**
+ * Un camino que entra a un ciclo y luego sale de él no exige que su condición
+ * sea falsa desde el principio, tanto si después vuelve a llamarse como si no.
+ */
+function effectivePathConstraints(constraints) {
     const truths = new Map();
 
     for (const constraint of constraints) {

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
-import { summarizeComplexityCoverage } from "../src/complex/coverage/index.js";
+import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import {
@@ -159,7 +159,8 @@ test("un índice que se duplica con guarda Longitud(A) se analiza sin datos", ()
             "        retornar 1 + DUPLICA(A, m)",
             "    retornar 0"
         ], "DUPLICA"),
-        { best: "unknown O(?)", worst: "exact O(log n)" }
+        // Todo recorrido da los mismos pasos: no depende de los datos.
+        { best: "exact O(log n)", worst: "exact O(log n)" }
     );
 });
 

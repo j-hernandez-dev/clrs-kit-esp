@@ -27,3 +27,13 @@ export function freshIndex(index, ...expressions) {
     while (reserved.has(fresh)) fresh += "'";
     return fresh;
 }
+
+/** La expresión llama en algún punto a la función de costo `name`. */
+export function mentionsCall(expression, name) {
+    if (expression == null || typeof expression !== "object") {
+        return false;
+    }
+
+    return expression.kind === "call" && expression.name === name ||
+        Object.values(expression).some(value => mentionsCall(value, name));
+}

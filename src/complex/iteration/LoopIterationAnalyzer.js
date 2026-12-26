@@ -1,7 +1,7 @@
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { createIterationAnalysis, IterationProgression } from "./IterationAnalysis.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
-import { semanticGuard } from "../ir/SemanticExpression.js";
+import { semanticGuard, conjunctionAtoms } from "../ir/SemanticExpression.js";
 import { analyzeRelationalLoop } from "./RelationalLoopAnalysis.js";
 import { analyzeRankingLoop } from "./RankingAnalysis.js";
 import { euclideanLoopDivisor } from "../recurrence/EuclideanReduction.js";
@@ -807,26 +807,6 @@ function sharedControlBound(node, atoms, first, resolver) {
         pathAnalysis, updates: first.updates
     });
     return combined.kind === "unknown" ? null : combined;
-}
-
-function conjunctionAtoms(condition) {
-    let node = condition;
-
-    while (node?.type === NodeTypes.GROUP_EXPRESSION) {
-        node = node.expression;
-    }
-
-    if (
-        node?.type === NodeTypes.LOGICAL_EXPRESSION &&
-        node.operator === "&&"
-    ) {
-        return [
-            ...conjunctionAtoms(node.left),
-            ...conjunctionAtoms(node.right)
-        ];
-    }
-
-    return node == null ? [] : [node];
 }
 
 function withExitFreeTightness(analysis, exitFreeTight) {

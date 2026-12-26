@@ -4,6 +4,7 @@ import { ROW_WIDTH } from "../algebra/StructuralSize.js";
 import { evaluatedCalls } from "../ir/ExpressionEvaluation.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { LENGTH_VALUE, libraryCallContract } from "../LibraryCallContracts.js";
+import { COST_UNIT } from "../algebra/CostUnit.js";
 
 // Un auxiliar de una sola expresión puede consumir el ancho de M[i].
 // Su costo se especializa dentro del sumando, no en el sitio original:
@@ -27,7 +28,7 @@ function helperWork(expr, functions) {
             return parameter == null || (parameter.dimensions?.length ?? 0) > 1;
         }
     };
-    const terms = [Cost.symbol("c")];
+    const terms = [COST_UNIT];
     for (const { node, guards } of evaluatedCalls(statement.expression)) {
         if (guards.length || functions.has(node.identifier.name)) return expr;
         const contract = libraryCallContract(node, sizes);

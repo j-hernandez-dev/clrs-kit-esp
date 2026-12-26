@@ -14,6 +14,7 @@ import {
 import { allowedFunctionSymbols, definitionMeasure } from "./FunctionCostDefinitions.js";
 import {
     isRecursiveDefinition,
+    bestNeedsWitness,
     canResolveRecursiveBest,
     recursiveBestUnknown
 } from "./RecursiveCostPolicy.js";
@@ -26,6 +27,7 @@ import {
     buildOrderReplacements,
     firstUnknownReplacement
 } from "./FunctionOrderComposition.js";
+import { argumentsOutsideDomain } from "./ArgumentDomain.js";
 
 // Cada análisis tiene su propia caché, pila de llamadas y cadena de proveniencia.
 function functionResolutionKey(
@@ -70,6 +72,51 @@ function transferredEuclid(pair, parameters, args, classifier, context, scenario
         variables[0].name === b.name) return constantOrder();
     const order = classifier.classify(Cost.logarithm(Cost.sum([b, Cost.constant(1)])), context);
     return order.known ? withOrderMetadata(order, { boundKind: "upper" }) : order;
+}
+
+/**
+ * Con un argumento fuera del dominio de la función (ver ArgumentDomain.js) vale
+ * el costo estructural con el argumento ya sustituido. El de cada caso extremo
+ * sólo si se decidió sin suponer que los parámetros crecen; si no, queda el techo
+ * del peor, que además es el mínimo si no hay ramas.
+ *
+ * @returns {object|null} Orden, o `null` si todos los argumentos son medidas.
+ */
+function resolveOutsideDomain({ definition, args, scenario, classifier, callerContext }) {
+    const { summary, node } = definition;
+    const { constants, decided, unbounded } = argumentsOutsideDomain(
+        definition,
+        name => args[summary.parameters.indexOf(name)],
+        callerContext,
+        (expression, context) => classifier.classify(expression, context)
+    );
+
+    if (constants.size === 0 && !unbounded) {
+        return null;
+    }
+
+    const uniform = canonicalCostExpressionKey(node.scenarioCost.best) ===
+        canonicalCostExpressionKey(node.scenarioCost.worst);
+    const equation = scenario === FunctionCostScenario.BEST && summary.best === node.boundedBest
+        ? node.steadyBest
+        : summary[scenario];
+    const own = !unbounded && !decided && equation != null;
+
+    if (scenario === FunctionCostScenario.LOWER && !uniform && !own) {
+        return constantOrder();
+    }
+
+    const { expression } = instantiateFunctionCostSummary(
+        own ? { ...summary, [scenario]: equation } : summary,
+        args,
+        own ? scenario : FunctionCostScenario.WORST,
+        { allowMissing: true }
+    );
+    const order = classifier.classify(expression, callerContext);
+
+    return own || uniform || scenario === FunctionCostScenario.WORST || !order.known
+        ? order
+        : withOrderMetadata(order, { boundKind: "upper" });
 }
 
 function resolveFunctionCost({
@@ -222,6 +269,27 @@ function resolveFunctionCost({
         return order;
     }
 
+    const outside = root || profile?.equation != null || isRecursiveDefinition(definition) ||
+        definition.callGraphComponent?.mutual
+        ? null
+        : resolveOutsideDomain({
+            definition, args, scenario, classifier,
+            // Las llamadas que haga dentro son suyas, no de quien la llama.
+            callerContext: { ...callerContext, functionName: name, provenanceId: provenance.id }
+        });
+
+    if (outside != null) {
+        state.cache.set(cacheKey, outside);
+        state.resolutionByCacheKey.set(cacheKey, provenance.id);
+        state.provenance.complete(provenance, {
+            kind: InterproceduralResolutionKind.SUMMARY,
+            method: "substituted-arguments",
+            order: outside
+        });
+
+        return outside;
+    }
+
     // La conservación sólo se acredita con el trabajo local del peor caso,
     // también cuando un llamador pide primero el mejor.
     if (scenario === FunctionCostScenario.BEST &&
@@ -264,6 +332,7 @@ function resolveFunctionCost({
 
     if (
         scenario === FunctionCostScenario.LOWER &&
+        !bestNeedsWitness(definition) &&
         (
             isRecursiveDefinition(definition) ||
             definition.summary.lower == null
@@ -272,9 +341,10 @@ function resolveFunctionCost({
         // Una recursión sólo aporta su mejor caso como cota inferior cuando
         // ese mejor caso está demostrado; si no, la llamada cuenta su costo
         // constante.
-        const order =
+        const best =
             isRecursiveDefinition(definition) &&
-            canResolveRecursiveBest(definition)
+            canResolveRecursiveBest(definition) &&
+            definition.earlyExitBest !== true
                 ? resolveFunction(
                     name,
                     args,
@@ -282,7 +352,10 @@ function resolveFunctionCost({
                     FunctionCostScenario.BEST,
                     callExpression
                 )
-                : constantOrder();
+                : null;
+        const order = best?.known && (best.boundKind ?? "tight") === "tight"
+            ? best
+            : constantOrder();
 
         state.cache.set(cacheKey, order);
         state.resolutionByCacheKey.set(
@@ -386,6 +459,7 @@ function resolveFunctionCost({
     ) {
         const recursiveOrder =
             resolveRecursiveScenario({
+                functions,
                 classifier,
                 recurrenceSolver,
                 name,
@@ -398,7 +472,9 @@ function resolveFunctionCost({
                     provenance.id,
                 provenanceRecord:
                     provenance,
-                scenario: linear == null ? scenario :
+                scenario,
+                // Quien llama fijó qué rama toma la recursión.
+                branch: linear == null ? null :
                     linear ? FunctionCostScenario.WORST : FunctionCostScenario.BEST
             });
 
@@ -549,6 +625,8 @@ function resolveParametricSummary({
             ),
         relationalContext:
             definition.relationalContext,
+        worstCallees:
+            definition.node.untransferredCallees?.best,
         scenario,
         state
     });
@@ -605,40 +683,53 @@ export function createFunctionCostResolution({
             new InterproceduralProvenanceBuilder(),
         nextContextId: 0
     };
-    const resolveFunction =
-        (
-            name,
-            args = [],
-            callerContext = null,
-            scenario =
-                FunctionCostScenario.WORST,
-            callExpression = null,
-            options = {}
-        ) =>
-            resolveFunctionCost({
-                classifier,
-                recurrenceSolver,
-                mutualRecurrenceSolver,
+    const resolverWith = state => {
+        const resolveFunction =
+            (
                 name,
-                args,
-                callerContext,
-                scenario,
-                callExpression,
-                root:
-                    options.root === true,
-                functions,
-                state:
-                    resolutionState,
-                resolveFunction
-            });
+                args = [],
+                callerContext = null,
+                scenario =
+                    FunctionCostScenario.WORST,
+                callExpression = null,
+                options = {}
+            ) =>
+                resolveFunctionCost({
+                    classifier,
+                    recurrenceSolver,
+                    mutualRecurrenceSolver,
+                    name,
+                    args,
+                    callerContext,
+                    scenario,
+                    callExpression,
+                    root:
+                        options.root === true,
+                    functions,
+                    state,
+                    resolveFunction
+                });
+
+        return {
+            resolveFunction,
+            createContext: options => createContext({ ...options, resolveFunction, state })
+        };
+    };
+    const resolver = resolverWith(resolutionState);
+    // Para preguntar por el costo de una llamada sin que la consulta quede en la
+    // proveniencia ni en las cachés de la que se publica.
+    const probe = resolverWith({
+        ...resolutionState,
+        cache: new Map(),
+        resolutionByCacheKey: new Map(),
+        summaryCache: new Map(),
+        summaryResolutionByKey: new Map(),
+        provenance: new InterproceduralProvenanceBuilder()
+    });
 
     return {
-        resolveFunction,
-        createContext: options => createContext({
-            ...options,
-            resolveFunction,
-            state: resolutionState
-        }),
+        ...resolver,
+        createProbeContext: probe.createContext,
         recurrenceRecords: resolutionState.recurrenceRecords,
         componentRecords: resolutionState.componentRecords,
         buildProvenance: () => resolutionState.provenance.build()

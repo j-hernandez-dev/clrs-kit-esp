@@ -14,6 +14,8 @@ import {
     sumOrders,
     variableOrder
 } from "../asymptotic/AsymptoticOrder.js";
+import { isCostUnit } from "../algebra/CostUnit.js";
+import { MEASURE_NAME } from "../algebra/MeasureName.js";
 
 const EPSILON = 1e-8;
 
@@ -126,7 +128,7 @@ export class AdvancedRecurrenceSolver {
             );
         const factors = [
             factorialOrder(
-                "n",
+                MEASURE_NAME,
                 normalized(
                     factorialExponent
                 )
@@ -142,7 +144,8 @@ export class AdvancedRecurrenceSolver {
                 exponentialOrder(
                     normalized(
                         exponentialBase
-                    )
+                    ),
+                    MEASURE_NAME
                 )
             );
         }
@@ -150,7 +153,7 @@ export class AdvancedRecurrenceSolver {
         if (polynomialExponent > EPSILON) {
             factors.push(
                 powerOrder(
-                    variableOrder("n"),
+                    variableOrder(MEASURE_NAME),
                     normalized(
                         polynomialExponent
                     )
@@ -236,7 +239,7 @@ export class AdvancedRecurrenceSolver {
             Math.log(divisor);
         const homogeneous =
             quasiPolynomialOrder(
-                "n",
+                MEASURE_NAME,
                 {
                     logarithmicCoefficient:
                         normalized(
@@ -365,10 +368,10 @@ function solvePowerToll({
     if (Math.abs(branches - 1) <= EPSILON) {
         return profile.logarithmic <= EPSILON
             ? logarithmOfOrder(
-                logarithmicOrder("n")
+                logarithmicOrder(MEASURE_NAME)
             )
             : polylogarithmicOrder(
-                "n",
+                MEASURE_NAME,
                 0,
                 profile.logarithmic
             );
@@ -385,7 +388,7 @@ function solvePowerToll({
     }
 
     return polylogarithmicOrder(
-        "n",
+        MEASURE_NAME,
         0,
         normalized(
             Math.abs(
@@ -438,7 +441,7 @@ function numericCoefficient(expression) {
         case CostExpressionKind.CONSTANT:
             return expression.value;
         case CostExpressionKind.SYMBOL:
-            return expression.name === "c"
+            return isCostUnit(expression)
                 ? 1
                 : null;
         case CostExpressionKind.GROUP:
@@ -518,15 +521,15 @@ function polylogTollProfile(order) {
 
     if (
         term.specialFactors.length > 0 ||
-        polynomialNames.some(name => name !== "n") ||
-        logarithmicNames.some(name => name !== "n")
+        polynomialNames.some(name => name !== MEASURE_NAME) ||
+        logarithmicNames.some(name => name !== MEASURE_NAME)
     ) {
         return null;
     }
 
     return {
-        polynomial: term.polynomial.n ?? 0,
-        logarithmic: term.logarithmic.n ?? 0
+        polynomial: term.polynomial[MEASURE_NAME] ?? 0,
+        logarithmic: term.logarithmic[MEASURE_NAME] ?? 0
     };
 }
 
@@ -537,7 +540,7 @@ function monomialCoefficientProfile(expression) {
                 expression.value
             );
         case CostExpressionKind.SYMBOL:
-            return expression.name === "c"
+            return isCostUnit(expression)
                 ? positiveConstantProfile(1)
                 : profile({
                     multiplier: 1,

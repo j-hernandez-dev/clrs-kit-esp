@@ -110,6 +110,32 @@ test("el PDF es un documento completo con encabezado, icono, datos y numeración
     assert.deepEqual(await exportFunction("MERGE_SORT"), bytes, "El mismo informe produce el mismo archivo.");
 });
 
+test("la medida de una recursión lleva el nombre que tiene en el orden", async () => {
+    const code = [
+        "AVANZAR(p, r, n)",
+        "    si p >= r",
+        "        retornar 0",
+        "    s = 0",
+        "    para i = 1 hasta n",
+        "        s = s + 1",
+        "    retornar AVANZAR(p + 1, r, n) + s"
+    ].join("\n");
+    const report = complexityReportBuilder.build(
+        new CompilationService().analyzeSource(code), { fileName: "orden.clrs", version: 1 }
+    );
+    const [item] = report.functions;
+    const { pages, fonts } = parsePdf(await exportFunction("MERGE_SORT", {
+        report, item, source: highlightFunctionSource(code, item.location)
+    }));
+    const text = pages.flatMap(page => readTexts(page, fonts)).map(item => item.text).join("\n");
+
+    // El programa ya usa n: la medida r - p + 1 se llama m.
+    assert.equal(item.worst.conclusion.notation, "Θ(n m)");
+    assert.match(text, /m en la recursión/u);
+    assert.match(text, /r - p \+ 1/u);
+    assert.doesNotMatch(text, /n en la recursión\nr/u);
+});
+
 test("ningún texto se sale de los márgenes, ni con nombres muy largos", async () => {
     for (const name of ["MERGE_SORT", LONG]) {
         const { pages, fonts } = parsePdf(await exportFunction(name));

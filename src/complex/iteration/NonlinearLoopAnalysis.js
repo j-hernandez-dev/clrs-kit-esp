@@ -7,6 +7,8 @@ import {
 import {
     simplifyCostExpression
 } from "../algebra/CostExpressionSimplifier.js";
+import { unwrapGroup } from "../ir/SemanticExpression.js";
+import { identifierName } from "./LoopControlVariables.js";
 
 export const NonlinearLoopKind =
     Object.freeze({
@@ -407,23 +409,13 @@ function parseDirectUpdate(expression, variable) {
         return null;
     }
 
-    if (value.operator === "^") {
-        return identifierName(
-            unwrapGroup(value.left)
-        ) !== variable
-            ? null
-            : (() => {
-                const degree = positiveIntegerLiteral(
-                    value.right
-                );
+    // `i ^ 2` e `i * i` son la misma actualización.
+    const power = polynomialPower(value);
 
-                return degree == null || degree < 2
-                    ? null
-                    : {
-                        kind: "power",
-                        degree
-                    };
-            })();
+    if (power != null) {
+        return power.variable === variable
+            ? { kind: "power", degree: power.degree }
+            : null;
     }
 
     const left = identifierName(
@@ -546,21 +538,3 @@ function numericValue(expression) {
         : null;
 }
 
-function identifierName(node) {
-    return node?.type === NodeTypes.IDENTIFIER
-        ? node.name
-        : null;
-}
-
-function unwrapGroup(node) {
-    let current = node;
-
-    while (
-        current?.type ===
-        NodeTypes.GROUP_EXPRESSION
-    ) {
-        current = current.expression;
-    }
-
-    return current;
-}

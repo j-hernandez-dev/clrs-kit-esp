@@ -3,9 +3,8 @@
  *
  * Cada entrada describe un algoritmo CLRS con su orden ajustado (Θ) conocido
  * para el mejor y el peor caso, y generadores de entradas que realizan esos
- * casos. El catálogo es la métrica del plan de ampliación del analizador:
- * `test/complexity.reference.test.js` lo contrasta con el analizador y con el
- * oráculo empírico, y `test/fixtures/complexity-reference-baseline.json`
+ * casos. `test/complexity.reference.test.js` lo contrasta con el analizador y
+ * con el oráculo empírico, y `test/fixtures/complexity-reference-baseline.json`
  * registra lo que el analizador produce hoy.
  *
  * Campos:
@@ -19,10 +18,6 @@
  * - `dimensions`: medidas independientes del dominio matemático.
  * - `definitions`: identidades afines justificadas por el problema; un índice
  *   auxiliar que no se cancele no se considera una dimensión de entrada.
- * - `targetBlock`: bloque del plan que debe llevar la entrada a Θ en ambos
- *   escenarios (0: ya lo logra la línea base).
- * - `knownUnsound`: campo histórico. El contrato de precisión no acepta
- *   excepciones en el catálogo; los controles negativos se prueban aparte.
  */
 
 export const SIZES = Object.freeze({
@@ -52,8 +47,7 @@ PRIMERO_Y_ULTIMO(A[])
     retornar A[0] + A[Longitud(A) - 1]`,
         expected: { best: "1", worst: "1" },
         input: size => [ascending(size)],
-        sizes: SIZES.constant,
-        targetBlock: 0
+        sizes: SIZES.constant
     }),
     reference({
         id: "swap",
@@ -66,8 +60,7 @@ INTERCAMBIAR(A[], i, j)
     A[j] = t`,
         expected: { best: "1", worst: "1" },
         input: size => [ascending(size), 0, size - 1],
-        sizes: SIZES.constant,
-        targetBlock: 0
+        sizes: SIZES.constant
     }),
 
     // -----------------------------------------------------------------
@@ -85,8 +78,7 @@ SUMA_ARREGLO(A[])
     retornar total`,
         expected: { best: "n", worst: "n" },
         input: size => [ascending(size)],
-        sizes: SIZES.linear,
-        targetBlock: 0
+        sizes: SIZES.linear
     }),
     reference({
         id: "maximum",
@@ -104,8 +96,7 @@ MAXIMO(A[])
             best: size => [descending(size)],
             worst: size => [ascending(size)]
         },
-        sizes: SIZES.linear,
-        targetBlock: 2
+        sizes: SIZES.linear
     }),
     reference({
         id: "prefix-sums",
@@ -120,8 +111,7 @@ PREFIJOS(A[])
     retornar P`,
         expected: { best: "n", worst: "n" },
         input: size => [ascending(size)],
-        sizes: SIZES.linear,
-        targetBlock: 0
+        sizes: SIZES.linear
     }),
     reference({
         id: "reverse-in-place",
@@ -140,8 +130,7 @@ INVERTIR(A[])
     retornar A`,
         expected: { best: "n", worst: "n" },
         input: size => [ascending(size)],
-        sizes: SIZES.linear,
-        targetBlock: 0
+        sizes: SIZES.linear
     }),
     reference({
         id: "horner",
@@ -156,8 +145,7 @@ HORNER(C[], x)
         expected: { best: "n", worst: "n" },
         input: size => [filled(size, 1), 1],
         sizes: SIZES.linear,
-        variables: size => ({ n: size, x: 1 }),
-        targetBlock: 0
+        variables: size => ({ n: size, x: 1 })
     }),
     reference({
         id: "step-two",
@@ -171,8 +159,7 @@ PASO_DOS(n)
     retornar i`,
         expected: { best: "n", worst: "n" },
         input: size => [size],
-        sizes: SIZES.linear,
-        targetBlock: 0
+        sizes: SIZES.linear
     }),
     reference({
         id: "countdown",
@@ -184,8 +171,7 @@ CUENTA_REGRESIVA(n)
         escribir i`,
         expected: { best: "n", worst: "n" },
         input: size => [size],
-        sizes: SIZES.linear,
-        targetBlock: 0
+        sizes: SIZES.linear
     }),
     reference({
         id: "iterative-factorial",
@@ -199,8 +185,7 @@ FACTORIAL_ITERATIVO(n)
     retornar f`,
         expected: { best: "n", worst: "n" },
         input: size => [size],
-        sizes: SIZES.linear,
-        targetBlock: 0
+        sizes: SIZES.linear
     }),
     reference({
         id: "iterative-fibonacci",
@@ -217,8 +202,7 @@ FIBONACCI_ITERATIVO(n)
     retornar a`,
         expected: { best: "n", worst: "n" },
         input: size => [size],
-        sizes: SIZES.linear,
-        targetBlock: 0
+        sizes: SIZES.linear
     }),
     reference({
         id: "kadane",
@@ -237,8 +221,7 @@ KADANE(A[])
     retornar mejor`,
         expected: { best: "n", worst: "n" },
         input: size => [randomIntegers(size, -5, 5, 11)],
-        sizes: SIZES.linear,
-        targetBlock: 2
+        sizes: SIZES.linear
     }),
     reference({
         id: "majority-vote",
@@ -259,8 +242,7 @@ MAYORITARIO(A[])
     retornar candidato`,
         expected: { best: "n", worst: "n" },
         input: size => [randomIntegers(size, 0, 3, 5)],
-        sizes: SIZES.linear,
-        targetBlock: 2
+        sizes: SIZES.linear
     }),
     reference({
         id: "counting",
@@ -278,8 +260,7 @@ CONTEO(A[], k)
         dimensions: ["n", "k"],
         input: (n, k = n) => [randomIntegers(n, 0, k, 3), k],
         sizes: SIZES.linear,
-        variables: size => ({ n: size, k: size }),
-        targetBlock: 0
+        variables: size => ({ n: size, k: size })
     }),
     reference({
         id: "two-pointers",
@@ -297,8 +278,7 @@ DOS_PUNTEROS(A[], objetivo)
     retornar i`,
         expected: { best: "n", worst: "n" },
         input: size => [ascending(size), size],
-        sizes: SIZES.linear,
-        targetBlock: 2
+        sizes: SIZES.linear
     }),
     reference({
         id: "merge-two-sorted",
@@ -332,7 +312,6 @@ MEZCLAR_ORDENADOS(A[], B[])
         input: (n, m = n) => [evens(n), odds(m)],
         sizes: SIZES.linear,
         variables: size => ({ n: size, m: size }),
-        targetBlock: 4,
         notes: "La suma de holguras acota el primer ciclo; i + j cuenta sus vueltas y los valores de salida de i y j cierran los restos."
     }),
     reference({
@@ -349,8 +328,7 @@ ESCALERAS(n)
     retornar F[n]`,
         expected: { best: "n", worst: "n" },
         input: size => [size],
-        sizes: SIZES.linear,
-        targetBlock: 0
+        sizes: SIZES.linear
     }),
 
     // -----------------------------------------------------------------
@@ -371,8 +349,7 @@ BUSQUEDA_LINEAL(A[], x)
             best: size => [ascending(size), 0],
             worst: size => [ascending(size), -1]
         },
-        sizes: SIZES.linear,
-        targetBlock: 3
+        sizes: SIZES.linear
     }),
     reference({
         id: "sentinel-search",
@@ -389,8 +366,7 @@ BUSQUEDA_COMPUESTA(A[], x)
             best: size => [ascending(size), 0],
             worst: size => [ascending(size), -1]
         },
-        sizes: SIZES.linear,
-        targetBlock: 3
+        sizes: SIZES.linear
     }),
     reference({
         id: "palindrome",
@@ -412,7 +388,6 @@ ES_PALINDROMO(A[])
             worst: size => [filled(size, 4)]
         },
         sizes: SIZES.linear,
-        targetBlock: 3,
         notes: "El mejor caso usa un testigo ordenado y la guarda i < j para afirmar A[i] != A[j]."
     }),
     reference({
@@ -431,7 +406,6 @@ ESTA_ORDENADO(A[])
             worst: size => [ascending(size)]
         },
         sizes: SIZES.linear,
-        targetBlock: 3,
         notes: "El mejor caso usa el testigo descendente: A[i - 1] > A[i] en la primera vuelta."
     }),
 
@@ -458,7 +432,6 @@ INSERCION(A[])
             worst: size => [descending(size)]
         },
         sizes: SIZES.quadratic,
-        targetBlock: 3,
         notes: "El peor caso usa el testigo descendente y el invariante del prefijo: ∀x ∈ [0, j - 1], origen(A[x]) ≤ j - 1 < origen(clave)."
     }),
     reference({
@@ -482,8 +455,7 @@ SELECCION(A[])
             best: size => [ascending(size)],
             worst: size => [descending(size)]
         },
-        sizes: SIZES.quadratic,
-        targetBlock: 2
+        sizes: SIZES.quadratic
     }),
     reference({
         id: "bubble-sort",
@@ -504,8 +476,7 @@ BURBUJA(A[])
             best: size => [ascending(size)],
             worst: size => [descending(size)]
         },
-        sizes: SIZES.quadratic,
-        targetBlock: 2
+        sizes: SIZES.quadratic
     }),
     reference({
         id: "bubble-sort-flag",
@@ -530,7 +501,6 @@ BURBUJA_BANDERA(A[])
             worst: size => [descending(size)]
         },
         sizes: SIZES.quadratic,
-        targetBlock: 3,
         notes: "El peor caso requiere acotar el número de pasadas: que cada pasada fije un elemento es un argumento de corrección del ordenamiento, fuera del alcance de las regiones de orígenes."
     }),
     reference({
@@ -544,8 +514,7 @@ TRIANGULAR(n)
             escribir j`,
         expected: { best: "n^2", worst: "n^2" },
         input: size => [size],
-        sizes: SIZES.quadratic,
-        targetBlock: 0
+        sizes: SIZES.quadratic
     }),
     reference({
         id: "inversions-brute-force",
@@ -565,8 +534,7 @@ CONTAR_INVERSIONES(A[])
             best: size => [ascending(size)],
             worst: size => [descending(size)]
         },
-        sizes: SIZES.quadratic,
-        targetBlock: 2
+        sizes: SIZES.quadratic
     }),
     reference({
         id: "has-duplicates",
@@ -586,7 +554,6 @@ HAY_DUPLICADOS(A[])
             worst: size => [ascending(size)]
         },
         sizes: SIZES.quadratic,
-        targetBlock: 3,
         notes: "El mejor caso especializa la primera vuelta del ciclo externo; el peor usa un testigo ascendente con j >= i + 1."
     }),
     reference({
@@ -602,8 +569,7 @@ SUMA_MATRIZ(M[][], n)
     retornar s`,
         expected: { best: "n^2", worst: "n^2" },
         input: size => [squareMatrix(size, (i, j) => i + j), size],
-        sizes: SIZES.quadratic,
-        targetBlock: 0
+        sizes: SIZES.quadratic
     }),
     reference({
         id: "transpose",
@@ -619,8 +585,7 @@ TRANSPONER(M[][], n)
     retornar M`,
         expected: { best: "n^2", worst: "n^2" },
         input: size => [squareMatrix(size, (i, j) => i * size + j), size],
-        sizes: SIZES.quadratic,
-        targetBlock: 0
+        sizes: SIZES.quadratic
     }),
     reference({
         id: "rotate-one-by-one",
@@ -639,8 +604,7 @@ ROTAR(A[], k)
         dimensions: ["n", "k"],
         input: (n, k = n) => [ascending(n), k],
         sizes: SIZES.quadratic,
-        variables: size => ({ n: size, k: size }),
-        targetBlock: 0
+        variables: size => ({ n: size, k: size })
     }),
     reference({
         id: "maximum-subarray-quadratic",
@@ -659,8 +623,7 @@ SUBARREGLO_CUADRATICO(A[])
     retornar mejor`,
         expected: { best: "n^2", worst: "n^2" },
         input: size => [randomIntegers(size, -5, 5, 17)],
-        sizes: SIZES.quadratic,
-        targetBlock: 2
+        sizes: SIZES.quadratic
     }),
     reference({
         id: "loop-calling-linear",
@@ -676,8 +639,7 @@ RECORRER_DOBLE(A[])
         RECORRER(A)`,
         expected: { best: "n^2", worst: "n^2" },
         input: size => [ascending(size)],
-        sizes: SIZES.quadratic,
-        targetBlock: 0
+        sizes: SIZES.quadratic
     }),
     reference({
         id: "bfs-adjacency-matrix",
@@ -709,7 +671,6 @@ BFS(G[][], n, s)
         },
         sizes: SIZES.quadratic,
         variables: size => ({ n: size, s: 0 }),
-        targetBlock: 4,
         notes: "Cada incremento marca una casilla nueva. Sin aristas se examina una fila; con la matriz llena la primera fila descubre los demás vértices y se examinan las n filas."
     }),
     reference({
@@ -733,8 +694,7 @@ BUSCAR_ESCALERA(M[][], n, x)
             best: size => [squareMatrix(size, (i, j) => i + j), size, size - 1],
             worst: size => [squareMatrix(size, (i, j) => i + j), size, -1]
         },
-        sizes: SIZES.quadratic,
-        targetBlock: 4
+        sizes: SIZES.quadratic
     }),
     reference({
         id: "knapsack-01",
@@ -759,7 +719,6 @@ MOCHILA(P[], V[], W)
         },
         sizes: SIZES.quadratic,
         variables: size => ({ n: size, W: size }),
-        targetBlock: 3,
         notes: "Con P[i] = W + 1 sólo se inicializa la tabla y se leen los pesos. Para el peor caso clásico se requieren pesos no negativos; aquí el código no comprueba esa precondición."
     }),
     reference({
@@ -788,8 +747,7 @@ LCS(X[], Y[])
         dimensions: ["n", "m"],
         input: (n, m = n) => [ascending(n), descending(m)],
         sizes: SIZES.quadratic,
-        variables: size => ({ n: size, m: size }),
-        targetBlock: 2
+        variables: size => ({ n: size, m: size })
     }),
 
     // -----------------------------------------------------------------
@@ -815,8 +773,7 @@ MULTIPLICAR_MATRICES(A[][], B[][], n)
             squareMatrix(size, (i, j) => i - j),
             size
         ],
-        sizes: SIZES.cubic,
-        targetBlock: 0
+        sizes: SIZES.cubic
     }),
     reference({
         id: "ordered-triples",
@@ -833,7 +790,6 @@ TRIOS(n)
         expected: { best: "n^3", worst: "n^3" },
         input: size => [size],
         sizes: Object.freeze([8, 16, 32, 64]),
-        targetBlock: 5,
         notes: "Forma cerrada de Faulhaber sobre rangos triangulares: n(n - 1)(n - 2)/6."
     }),
     reference({
@@ -856,8 +812,7 @@ SUBARREGLO_CUBICO(A[])
         input: size => [randomIntegers(size, -5, 5, 23)],
         // El trabajo cuadrático por par (i, j) pesa más que el cúbico en
         // tamaños pequeños; se mide desde 16.
-        sizes: Object.freeze([16, 32, 64, 128]),
-        targetBlock: 2
+        sizes: Object.freeze([16, 32, 64, 128])
     }),
     reference({
         id: "floyd-warshall",
@@ -876,8 +831,7 @@ FLOYD_WARSHALL(D[][], n)
             squareMatrix(size, (i, j) => (i === j ? 0 : ((i * 7 + j * 13) % 29) + 1)),
             size
         ],
-        sizes: SIZES.cubic,
-        targetBlock: 2
+        sizes: SIZES.cubic
     }),
     reference({
         id: "quadratic-with-logarithmic-inner",
@@ -896,7 +850,6 @@ CUADRATICO_LOG(n)
         expected: { best: "n^2 log n", worst: "n^2 log n" },
         input: size => [size],
         sizes: Object.freeze([8, 16, 32, 64, 128]),
-        targetBlock: 8,
         notes: "k = n se toma como valor de entrada del ciclo interno: Θ(n² log n); la condición n > 1 vale a escala."
     }),
 
@@ -917,8 +870,7 @@ DUPLICACION(n)
     retornar c`,
         expected: { best: "log n", worst: "log n" },
         input: size => [size],
-        sizes: SIZES.logarithmic,
-        targetBlock: 8
+        sizes: SIZES.logarithmic
     }),
     reference({
         id: "tripling-loop",
@@ -932,8 +884,7 @@ TRIPLICACION(n)
     retornar i`,
         expected: { best: "log n", worst: "log n" },
         input: size => [size],
-        sizes: SIZES.logarithmic,
-        targetBlock: 8
+        sizes: SIZES.logarithmic
     }),
     reference({
         id: "halving-to-one",
@@ -947,8 +898,7 @@ MITADES(n)
     retornar i`,
         expected: { best: "log n", worst: "log n" },
         input: size => [size],
-        sizes: SIZES.logarithmic,
-        targetBlock: 8
+        sizes: SIZES.logarithmic
     }),
     reference({
         id: "halving-to-zero",
@@ -962,8 +912,7 @@ MITADES_HASTA_CERO(n)
     retornar i`,
         expected: { best: "log n", worst: "log n" },
         input: size => [size],
-        sizes: SIZES.logarithmic,
-        targetBlock: 8
+        sizes: SIZES.logarithmic
     }),
     reference({
         id: "count-digits",
@@ -978,8 +927,7 @@ CONTAR_DIGITOS(n)
     retornar c`,
         expected: { best: "log n", worst: "log n" },
         input: size => [size],
-        sizes: SIZES.logarithmic,
-        targetBlock: 8
+        sizes: SIZES.logarithmic
     }),
     reference({
         id: "binary-search",
@@ -1004,7 +952,6 @@ BUSQUEDA_BINARIA(A[], x)
             worst: size => [ascending(size), size]
         },
         sizes: SIZES.logarithmicArray,
-        targetBlock: 8,
         notes: "Función de rango por mitades y testigo sin coincidencia: Θ(1)/Θ(log n); Longitud(A) + 1 > 1 vale a escala."
     }),
     reference({
@@ -1025,7 +972,6 @@ LIMITE_INFERIOR(A[], x)
         expected: { best: "log n", worst: "log n" },
         input: size => [ascending(size), size],
         sizes: SIZES.logarithmicArray,
-        targetBlock: 8,
         notes: "Toda ejecución reduce el intervalo entre m/2 - 1 y m/2: Θ(log n) en ambos casos; Longitud(A) + 1 > 1 vale a escala."
     }),
     reference({
@@ -1043,8 +989,7 @@ POTENCIA_ITERATIVA(x, n)
     retornar resultado`,
         expected: { best: "log n", worst: "log n" },
         input: size => [1, size],
-        sizes: SIZES.logarithmic,
-        targetBlock: 8
+        sizes: SIZES.logarithmic
     }),
     reference({
         id: "iterative-sift-down",
@@ -1070,7 +1015,6 @@ HUNDIR(A[], n)
             worst: size => [rootAtBottom(size), size]
         },
         sizes: SIZES.logarithmicArray,
-        targetBlock: 4,
         notes: "i + 1 se duplica hacia n/2: O(log n). La cota inferior del peor caso necesita un testigo que conserve el orden de montículo a través de los intercambios."
     }),
     reference({
@@ -1091,7 +1035,6 @@ LOG_CUADRADO(n)
         expected: { best: "(log n)^2", worst: "(log n)^2" },
         input: size => [size],
         sizes: SIZES.logarithmic,
-        targetBlock: 8,
         notes: "j = 1 se toma como valor de entrada del ciclo interno: Θ((log n)²); la condición n > 1 vale a escala."
     }),
     reference({
@@ -1106,8 +1049,7 @@ RAIZ_ENTERA(n)
     retornar i`,
         expected: { best: "n^0.5", worst: "n^0.5" },
         input: size => [size],
-        sizes: Object.freeze([256, 4096, 65536, 1048576]),
-        targetBlock: 8
+        sizes: Object.freeze([256, 4096, 65536, 1048576])
     }),
     reference({
         id: "repeated-squaring",
@@ -1123,8 +1065,7 @@ CUADRADOS(n)
     retornar c`,
         expected: { best: "log log n", worst: "log log n" },
         input: size => [size],
-        sizes: SIZES.doublyLogarithmic,
-        targetBlock: 8
+        sizes: SIZES.doublyLogarithmic
     }),
 
     // -----------------------------------------------------------------
@@ -1147,7 +1088,6 @@ N_LOG_N(A[])
         expected: { best: "n log n", worst: "n log n" },
         input: size => [ascending(size)],
         sizes: SIZES.linear,
-        targetBlock: 8,
         notes: "j = n se toma como valor de entrada del ciclo interno: Θ(n log n); la condición n > 1 vale a escala."
     }),
     reference({
@@ -1163,8 +1103,7 @@ ARMONICA(n)
     retornar c`,
         expected: { best: "n log n", worst: "n log n" },
         input: size => [size],
-        sizes: SIZES.linear,
-        targetBlock: 0
+        sizes: SIZES.linear
     }),
     reference({
         id: "geometric-outer-linear-inner",
@@ -1181,8 +1120,7 @@ GEOMETRICA(n)
     retornar c`,
         expected: { best: "n", worst: "n" },
         input: size => [size],
-        sizes: SIZES.linear,
-        targetBlock: 8
+        sizes: SIZES.linear
     }),
     reference({
         id: "two-phase-trajectory",
@@ -1198,8 +1136,7 @@ DOS_FASES(n)
     retornar i`,
         expected: { best: "n", worst: "n" },
         input: size => [size],
-        sizes: SIZES.linear,
-        targetBlock: 8
+        sizes: SIZES.linear
     }),
     reference({
         id: "sieve-of-eratosthenes",
@@ -1220,7 +1157,6 @@ CRIBA(n)
         expected: { best: "n log log n", worst: "n log log n" },
         input: size => [size],
         sizes: Object.freeze([64, 256, 1024, 4096]),
-        targetBlock: 5,
         notes: "La tabla privada selecciona exactamente los primos; la suma de los múltiplos marcados es Θ(n log log n)."
     }),
 
@@ -1246,7 +1182,6 @@ MCD_ITERATIVO(a, b)
         sizes: SIZES.logarithmic,
         variables: size => ({ a: 1.618034 * size, b: size }),
         dimensions: ["b"],
-        targetBlock: 8,
         notes: "Divisibilidad para el mejor caso y reducción de Euclides con cocientes unitarios para el peor caso."
     }),
     reference({
@@ -1268,7 +1203,6 @@ MCD_RECURSIVO(a, b)
         dimensions: ["b"],
         definitions: { n: "b" },
         variables: size => ({ a: 1.618034 * size, b: size, n: size }),
-        targetBlock: 7,
         notes: "Los mismos testigos del algoritmo iterativo; la medida recursiva n coincide con b."
     }),
 
@@ -1286,8 +1220,7 @@ FACTORIAL_RECURSIVO(n)
     retornar n * FACTORIAL_RECURSIVO(n - 1)`,
         expected: { best: "n", worst: "n" },
         input: size => [size],
-        sizes: SIZES.linear,
-        targetBlock: 2
+        sizes: SIZES.linear
     }),
     reference({
         id: "recursive-array-sum",
@@ -1302,7 +1235,6 @@ SUMA_RECURSIVA(A[], i)
         input: size => [ascending(size), 0],
         sizes: SIZES.linear,
         variables: size => ({ n: size, i: 0 }),
-        targetBlock: 7,
         notes: "Medida Longitud(A) - i (lo que falta del arreglo): A conserva su longitud y la guarda i >= Longitud(A) es la frontera."
     }),
     reference({
@@ -1316,8 +1248,7 @@ POTENCIA_INGENUA(x, n)
     retornar x * POTENCIA_INGENUA(x, n - 1)`,
         expected: { best: "n", worst: "n" },
         input: size => [1, size],
-        sizes: SIZES.linear,
-        targetBlock: 2
+        sizes: SIZES.linear
     }),
     reference({
         id: "decreasing-recursion-linear-work",
@@ -1331,8 +1262,7 @@ RECURSION_CUADRATICA(n)
         RECURSION_CUADRATICA(n - 1)`,
         expected: { best: "n^2", worst: "n^2" },
         input: size => [size],
-        sizes: SIZES.quadratic,
-        targetBlock: 2
+        sizes: SIZES.quadratic
     }),
     reference({
         id: "recursive-binary-search",
@@ -1354,8 +1284,7 @@ BUSQUEDA_BINARIA_RECURSIVA(A[], x, p, r)
             worst: size => [ascending(size), size, 0, size - 1]
         },
         sizes: SIZES.logarithmicArray,
-        variables: size => ({ n: size, p: 0, r: size - 1 }),
-        targetBlock: 7
+        variables: size => ({ n: size, p: 0, r: size - 1 })
     }),
     reference({
         id: "recursive-fast-power",
@@ -1371,8 +1300,7 @@ POTENCIA_RAPIDA(x, n)
     retornar x * z * z`,
         expected: { best: "log n", worst: "log n" },
         input: size => [1, size],
-        sizes: SIZES.logarithmic,
-        targetBlock: 7
+        sizes: SIZES.logarithmic
     }),
     reference({
         id: "recursive-sift-down",
@@ -1399,7 +1327,6 @@ HUNDIR_RECURSIVO(A[], i, n)
         },
         sizes: SIZES.logarithmicArray,
         variables: size => ({ n: size, i: 0 }),
-        targetBlock: 7,
         notes: "Medida de crecimiento (n + 1)/(i + 1): cada camino a la llamada da m ∈ {2i + 1, 2i + 2} con m < n. El peor caso es O(log n); la cota inferior necesita un montículo testigo que sobreviva a los intercambios, como en la versión iterativa."
     }),
 
@@ -1417,8 +1344,7 @@ DIVIDE(n)
     retornar 0`,
         expected: { best: "n", worst: "n" },
         input: size => [size],
-        sizes: SIZES.linear,
-        targetBlock: 2
+        sizes: SIZES.linear
     }),
     reference({
         id: "half-plus-linear",
@@ -1432,8 +1358,7 @@ MITAD_LINEAL(n)
         MITAD_LINEAL(Piso(n / 2))`,
         expected: { best: "n", worst: "n" },
         input: size => [size],
-        sizes: SIZES.linear,
-        targetBlock: 2
+        sizes: SIZES.linear
     }),
     reference({
         id: "abstract-merge-sort",
@@ -1448,8 +1373,7 @@ MEZCLA_ABSTRACTA(n)
             escribir i`,
         expected: { best: "n log n", worst: "n log n" },
         input: size => [size],
-        sizes: SIZES.linear,
-        targetBlock: 2
+        sizes: SIZES.linear
     }),
     reference({
         id: "merge",
@@ -1467,7 +1391,6 @@ MEZCLA_ABSTRACTA(n)
             q: Math.floor((size - 1) / 2),
             r: size - 1
         }),
-        targetBlock: 4,
         notes: "Con medidas de segmento el costo es Θ((q - p) + (r - q)); los valores de salida de i y j cierran los ciclos de resto."
     }),
     reference({
@@ -1489,7 +1412,6 @@ ORDENA_MEZCLA(A[], p, r)
         },
         sizes: SIZES.linear,
         variables: size => ({ n: size, p: 0, r: size - 1 }),
-        targetBlock: 4,
         notes: "Depende de MEZCLA."
     }),
     reference({
@@ -1504,8 +1426,7 @@ ORDENA_MEZCLA(A[], p, r)
             worst: size => [ascending(size), 0, size - 1]
         },
         sizes: SIZES.linear,
-        variables: size => ({ n: size, p: 0, r: size - 1 }),
-        targetBlock: 4
+        variables: size => ({ n: size, p: 0, r: size - 1 })
     }),
     reference({
         id: "quicksort",
@@ -1527,7 +1448,6 @@ QUICKSORT(A[], p, r)
         },
         sizes: Object.freeze([16, 32, 64, 128, 256]),
         variables: size => ({ n: size, p: 0, r: size - 1 }),
-        targetBlock: 7,
         notes: "El mejor caso se mide con una permutación pseudoaleatoria fija. Con el rango [p, r] de PARTICION, la partición variable da O(n²) para toda ejecución y Ω(n log n) para toda ejecución; afirmar Θ exige demostrar que existen pivotes extremos y equilibrados."
     }),
     reference({
@@ -1544,8 +1464,7 @@ KARATSUBA_ABSTRACTO(n)
             escribir i`,
         expected: { best: "n^1.584963", worst: "n^1.584963" },
         input: size => [size],
-        sizes: Object.freeze([8, 16, 32, 64, 128, 256]),
-        targetBlock: 2
+        sizes: Object.freeze([8, 16, 32, 64, 128, 256])
     }),
     reference({
         id: "strassen-shape",
@@ -1566,8 +1485,7 @@ STRASSEN_ABSTRACTO(n)
                 escribir j`,
         expected: { best: "n^2.807355", worst: "n^2.807355" },
         input: size => [size],
-        sizes: Object.freeze([4, 8, 16, 32, 64]),
-        targetBlock: 2
+        sizes: Object.freeze([4, 8, 16, 32, 64])
     }),
     reference({
         id: "integer-square-root-recursion",
@@ -1580,8 +1498,7 @@ RAIZ_RECURSIVA(n)
     retornar 0`,
         expected: { best: "log log n", worst: "log log n" },
         input: size => [size],
-        sizes: SIZES.doublyLogarithmic,
-        targetBlock: 8
+        sizes: SIZES.doublyLogarithmic
     }),
     reference({
         id: "heapsort",
@@ -1617,7 +1534,6 @@ HEAPSORT(A[])
             worst: size => [ascending(size)]
         },
         sizes: SIZES.linear,
-        targetBlock: 5,
         notes: "Σ log(n/(i + 1)) se acota con O(n log n) y Σ log fin es Θ(n log n): O(n log n). La cota inferior del peor caso necesita un testigo que conserve el orden de montículo."
     }),
 
@@ -1635,8 +1551,7 @@ FIBONACCI(n)
     retornar FIBONACCI(n - 1) + FIBONACCI(n - 2)`,
         expected: { best: "1.618034^n", worst: "1.618034^n" },
         input: size => [size],
-        sizes: SIZES.exponential,
-        targetBlock: 2
+        sizes: SIZES.exponential
     }),
     reference({
         id: "towers-of-hanoi",
@@ -1650,8 +1565,7 @@ HANOI(n, a, b, c)
         HANOI(n - 1, c, b, a)`,
         expected: { best: "2^n", worst: "2^n" },
         input: size => [size, 1, 2, 3],
-        sizes: SIZES.exponential,
-        targetBlock: 2
+        sizes: SIZES.exponential
     }),
     reference({
         id: "subset-enumeration",
@@ -1664,8 +1578,7 @@ SUBCONJUNTOS(n)
     retornar SUBCONJUNTOS(n - 1) + SUBCONJUNTOS(n - 1)`,
         expected: { best: "2^n", worst: "2^n" },
         input: size => [size],
-        sizes: SIZES.exponential,
-        targetBlock: 2
+        sizes: SIZES.exponential
     }),
     reference({
         id: "permutations",
@@ -1691,7 +1604,6 @@ PERMUTACIONES(A[], k, n)
         // El generador inicia siempre en k = 0; la fórmula general depende de n - k.
         definitions: { k: "0" },
         variables: size => ({ n: size, k: 0 }),
-        targetBlock: 7,
         notes: "Cada nivel elige una posición pendiente. Hay (n - k)! hojas de coste Θ(n) cada una."
     })
 ]);
@@ -1766,8 +1678,6 @@ export function reference({
     variables = n,
     dimensions = ["n"],
     definitions = {},
-    targetBlock,
-    knownUnsound = null,
     notes = null
 }) {
     const program = String(source).replace(/^\s*\n/u, "").trimEnd();
@@ -1787,14 +1697,6 @@ export function reference({
             dimensions: Object.freeze([...dimensions]),
             definitions: Object.freeze({ ...definitions })
         }),
-        targetBlock,
-        knownUnsound:
-            knownUnsound == null
-                ? null
-                : Object.freeze({
-                    ...knownUnsound,
-                    scenarios: Object.freeze([...knownUnsound.scenarios])
-                }),
         notes
     });
 }

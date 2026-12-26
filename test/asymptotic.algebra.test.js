@@ -13,11 +13,12 @@ import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
+import { COST_UNIT } from "../src/complex/algebra/CostUnit.js";
 
 const n = Cost.symbol("n");
 const m = Cost.symbol("m");
 const i = Cost.symbol("i");
-const c = Cost.symbol("c");
+const c = COST_UNIT;
 const one = Cost.constant(1);
 const two = Cost.constant(2);
 const log = argument => Cost.logarithm(argument, two);

@@ -365,7 +365,7 @@ test("los casos no demostrables conservan un motivo estructurado", () => {
     }
 });
 
-test("CostAnalysisVisitor usa el conteo y adjunta el análisis sin alterar JSON", () => {
+test("el conteo de un ciclo entra en su costo y se consulta desde el ciclo y el informe", () => {
     const ast =
         parse([
             "REDUCE(n)",
@@ -403,24 +403,6 @@ test("CostAnalysisVisitor usa el conteo y adjunta el análisis sin alterar JSON"
                     .body.statements[1]
             ),
         whileBlock.iterationAnalysis
-    );
-    assert.deepEqual(
-        Object.keys(report),
-        ["statementsCost"]
-    );
-    assert.equal(
-        Object.keys(whileBlock)
-            .includes(
-                "iterationAnalysis"
-            ),
-        false
-    );
-    assert.equal(
-        JSON.stringify(whileBlock)
-            .includes(
-                "iterationAnalysis"
-            ),
-        false
     );
 });
 
@@ -607,38 +589,25 @@ test("las guardas polinómicas monótonas producen una raíz asintótica", () =>
     );
 });
 
-test("las actualizaciones de potencia producen un orden logarítmico iterado", () => {
-    const ast = parse([
-        "POTENCIAS(n)",
-        "    i = 2",
-        "    mientras i < n",
-        "        i = i ^ 2"
-    ]);
-    const loop = ast.statements[0]
-        .body.statements[1];
-    const analysis = new IterationAnalysisService()
-        .analyze(ast)
-        .get(loop);
-    const report = new CostAnalysisVisitor()
-        .costAnalysis(ast);
+test("elevar al cuadrado, escrito de cualquier forma, da un logaritmo iterado", () => {
+    for (const square of ["i ^ 2", "i * i", "(i * i)"]) {
+        const ast = parse([
+            "POTENCIAS(n)",
+            "    i = 2",
+            "    mientras i < n",
+            `        i = ${square}`
+        ]);
+        const analysis = new IterationAnalysisService()
+            .analyze(ast)
+            .get(ast.statements[0].body.statements[1]);
+        const report = new CostAnalysisVisitor().costAnalysis(ast);
 
-    assert.equal(
-        analysis.nonlinear.kind,
-        NonlinearLoopKind.POWER_UPDATE
-    );
-    assert.equal(
-        analysis.progression,
-        IterationProgression.EXPONENTIAL
-    );
-    assert.equal(
-        formatCostExpression(analysis.iterations),
-        "max(0, ceil(log_2 log_2 n))"
-    );
-    assert.equal(analysis.invariants.proven, true);
-    assert.equal(
-        report.statementsCost[0].bigO,
-        "O(log log n)"
-    );
+        assert.equal(analysis.nonlinear.kind, NonlinearLoopKind.POWER_UPDATE);
+        assert.equal(analysis.progression, IterationProgression.EXPONENTIAL);
+        assert.equal(formatCostExpression(analysis.iterations), "max(0, ceil(log_2 log_2 n))");
+        assert.equal(analysis.invariants.proven, true);
+        assert.equal(report.statementsCost[0].bigO, "O(log log n)");
+    }
 });
 
 test("las progresiones de potencia sin una base inicial segura permanecen conservadoras", () => {

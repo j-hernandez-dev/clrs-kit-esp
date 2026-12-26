@@ -78,8 +78,6 @@ export async function evaluateReferenceEntry(entry, options) {
         family: entry.family,
         termination,
         functionName: entry.functionName,
-        targetBlock: entry.targetBlock,
-        knownUnsound: entry.knownUnsound,
         scenarios: Object.freeze(scenarios)
     });
 }
@@ -209,7 +207,7 @@ export function formatReferenceDashboard(results) {
         });
 
         lines.push(
-            `- ${result.id} (bloque ${result.targetBlock}): ${cells.join(" · ")}`
+            `- ${result.id}: ${cells.join(" · ")}`
         );
     }
 

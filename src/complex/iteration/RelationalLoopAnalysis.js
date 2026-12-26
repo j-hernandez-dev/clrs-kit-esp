@@ -8,6 +8,8 @@ import {
     simplifyCostExpression
 } from "../algebra/CostExpressionSimplifier.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { unwrapGroup } from "../ir/SemanticExpression.js";
+import { identifierName } from "./LoopControlVariables.js";
 
 export const RelationalLoopKind =
     Object.freeze({
@@ -501,21 +503,3 @@ function numericLiteral(node) {
         : null;
 }
 
-function identifierName(node) {
-    return node?.type === NodeTypes.IDENTIFIER
-        ? node.name
-        : null;
-}
-
-function unwrapGroup(node) {
-    let current = node;
-
-    while (
-        current?.type ===
-        NodeTypes.GROUP_EXPRESSION
-    ) {
-        current = current.expression;
-    }
-
-    return current;
-}

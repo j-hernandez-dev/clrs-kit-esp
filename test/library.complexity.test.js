@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
-import { SHADOWED_NAME_MARK } from "../src/complex/algebra/ShadowedNameMark.js";
+import { INTERNAL_NAME_MARK } from "../src/complex/algebra/InternalNameMark.js";
 import { isolateShadowedFunctions, shadowedLibraryFunctions } from "../src/complex/LibraryShadowing.js";
 import { complexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 import { presentCostLines } from "../src/complex/report/CostLinePresentation.js";
@@ -120,8 +120,8 @@ test("el informe muestra los nombres sin la marca interna", () => {
         { "/p/util.clrs": STD + traversal("RecorrerUtil") }
     );
 
-    assert.equal(JSON.stringify(report).includes(SHADOWED_NAME_MARK), false);
-    assert.equal(JSON.stringify(presentCostLines(cost)).includes(SHADOWED_NAME_MARK), false);
+    assert.equal(JSON.stringify(report).includes(INTERNAL_NAME_MARK), false);
+    assert.equal(JSON.stringify(presentCostLines(cost)).includes(INTERNAL_NAME_MARK), false);
 });
 
 /*

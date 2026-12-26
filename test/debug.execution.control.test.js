@@ -918,7 +918,7 @@ test("cada llamada recursiva conserva su propio parámetro", {
     }
 });
 
-test("la detenciÃ³n activa un corte forzado si el runtime no responde", () => {
+test("la detención activa un corte forzado si el runtime no responde", () => {
     const writes = [];
     const timers = new Map();
     const cleared = [];
@@ -988,7 +988,7 @@ test("la detenciÃ³n activa un corte forzado si el runtime no responde", () => 
     assert.equal(forcedCount, 1);
 });
 
-test("stopOnEntry omite la invocaciÃ³n automÃ¡tica y se detiene dentro de Principal", {
+test("stopOnEntry omite la invocación automática y se detiene dentro de Principal", {
     timeout: TEST_TIMEOUT_MS
 }, async () => {
     const fixture = createFixture();

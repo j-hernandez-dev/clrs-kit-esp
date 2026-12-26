@@ -15,9 +15,30 @@ import {
     powerGrowthTerm,
     segmentName,
     specialGrowthTerm,
+    strictlyLargerTerm,
     uniformlyGrowing,
     variableGrowthTerm
 } from "./GrowthTerm.js";
+import { isMainMeasure } from "../algebra/MeasureName.js";
+
+/**
+ * Signo de la magnitud que ordena: un orden habla de `|x|`, y el valor `x` puede
+ * ser negativo para entradas grandes (`5 - n`). Sin otra información es una
+ * medida: no negativa.
+ */
+export const EventualSign = Object.freeze({
+    POSITIVE: "positive",
+    NON_NEGATIVE: "non-negative",
+    NEGATIVE: "negative",
+    ZERO: "zero",
+    UNKNOWN: "unknown"
+});
+
+export function isNonNegativeOrder(order) {
+    return order.eventualSign === EventualSign.POSITIVE ||
+        order.eventualSign === EventualSign.NON_NEGATIVE ||
+        order.eventualSign === EventualSign.ZERO;
+}
 
 export function createKnownOrder(
     terms,
@@ -68,6 +89,9 @@ export function withOrderMetadata(
             eventualSign:
                 metadata.eventualSign ??
                 order.eventualSign,
+            onlyAbove:
+                metadata.onlyAbove ??
+                order.onlyAbove,
             normalForm:
                 metadata.normalForm ??
                 order.normalForm,
@@ -130,7 +154,7 @@ export function polylogarithmicOrder(
 
 export function exponentialOrder(
     base,
-    name = "n"
+    name
 ) {
     const exponentKey =
         JSON.stringify({
@@ -161,7 +185,7 @@ export function exponentialOrder(
 }
 
 export function factorialOrder(
-    name = "n",
+    name,
     exponent = 1
 ) {
     return powerOrder(
@@ -184,7 +208,7 @@ export function factorialOrder(
 }
 
 export function quasiPolynomialOrder(
-    name = "n",
+    name,
     {
         logarithmicCoefficient = 1,
         polynomialExponent = 0,
@@ -269,13 +293,162 @@ export function sumOrders(orders) {
         return unknown;
     }
 
+    if (orders.length > 0 && orders.every(order => order.eventualSign === EventualSign.ZERO)) {
+        return zeroOrder();
+    }
+
     return createKnownOrder(
         orders.flatMap(
             order =>
                 order.terms
         ),
-        mergeOrderMetadata(orders)
+        {
+            ...mergeOrderMetadata(orders),
+            eventualSign: signOfSum(orders)
+        }
     );
+}
+
+function signOfSum(orders) {
+    if (orders.every(isNonNegativeOrder)) {
+        return orders.some(order => order.eventualSign === EventualSign.POSITIVE)
+            ? EventualSign.POSITIVE
+            : EventualSign.NON_NEGATIVE;
+    }
+
+    return orders.every(order =>
+        order.eventualSign === EventualSign.NEGATIVE ||
+        order.eventualSign === EventualSign.ZERO
+    )
+        ? EventualSign.NEGATIVE
+        : EventualSign.UNKNOWN;
+}
+
+/** Signo de un producto (o de un cociente) por el de sus factores. */
+function signOfProduct(orders) {
+    if (orders.some(order => order.eventualSign === EventualSign.UNKNOWN)) {
+        return EventualSign.UNKNOWN;
+    }
+
+    const negatives = orders.filter(order =>
+        order.eventualSign === EventualSign.NEGATIVE
+    ).length;
+
+    if (negatives > 0) {
+        return negatives % 2 === 0 ? EventualSign.POSITIVE : EventualSign.NEGATIVE;
+    }
+
+    return orders.every(order => order.eventualSign === EventualSign.POSITIVE)
+        ? EventualSign.POSITIVE
+        : EventualSign.NON_NEGATIVE;
+}
+
+/**
+ * `x ≤ O(f)` sin nada que acote cuánto baja `x` (`min(5, n - m)`) sólo sirve
+ * multiplicado por algo que no sea negativo.
+ */
+function loosesItsBound(orders) {
+    return orders.some(order => order.onlyAbove) &&
+        !orders.every(order => order.onlyAbove || isNonNegativeOrder(order)) ||
+        orders.filter(order => order.onlyAbove).length > 1;
+}
+
+export function unboundedBelow() {
+    return createUnknownOrder(
+        "CLRS_ASYMPTOTIC_EXPRESSION_UNSUPPORTED",
+        "La expresión usa un valor que puede ser tan negativo como se quiera."
+    );
+}
+
+/** El mismo valor con el signo contrario. */
+export function negatedOrder(order) {
+    if (!order.known) {
+        return order;
+    }
+
+    if (order.onlyAbove) {
+        return unboundedBelow();
+    }
+
+    return withOrderMetadata(order, {
+        eventualSign: {
+            [EventualSign.POSITIVE]: EventualSign.NEGATIVE,
+            [EventualSign.NON_NEGATIVE]: EventualSign.NEGATIVE,
+            [EventualSign.NEGATIVE]: EventualSign.POSITIVE
+        }[order.eventualSign] ?? order.eventualSign
+    });
+}
+
+/**
+ * Suma de valores con signo. La suma de magnitudes siempre la acota; es
+ * ajustada si sus términos dominantes lo son y no restan: los demás, aunque
+ * resten o sólo se acoten por arriba, son de orden menor.
+ */
+export function signedSumOrders(orders) {
+    const total = sumOrders(orders);
+
+    if (!total.known) {
+        return total;
+    }
+
+    const { eventualSign, tight } = dominantOf(orders);
+
+    return withOrderMetadata(total, {
+        eventualSign,
+        boundKind: tight
+            ? "tight"
+            : total.boundKind === "tight"
+                ? "upper"
+                : total.boundKind
+    });
+}
+
+/** Signo de una suma para entradas grandes, y si su magnitud es ajustada. */
+function dominantOf(orders) {
+    const maximal = orders.filter(candidate =>
+        !orders.some(other =>
+            other !== candidate &&
+            candidate.terms.every(term =>
+                other.terms.some(larger => strictlyLargerTerm(larger, term))
+            )
+        )
+    );
+    const exact = maximal.every(order => order.boundKind === "tight");
+
+    if (orders.every(isNonNegativeOrder)) {
+        const grows = orders.some(order =>
+            order.eventualSign === EventualSign.POSITIVE ||
+            order.terms.some(uniformlyGrowing)
+        );
+
+        return {
+            eventualSign: grows ? EventualSign.POSITIVE : EventualSign.NON_NEGATIVE,
+            tight: exact
+        };
+    }
+
+    const isNegative = order =>
+        order.eventualSign === EventualSign.NEGATIVE ||
+        order.eventualSign === EventualSign.ZERO;
+
+    if (orders.every(isNegative)) {
+        return { eventualSign: EventualSign.NEGATIVE, tight: false };
+    }
+
+    // Un dominante que sólo se acota por arriba puede acabar siendo menor que
+    // los demás, y un valor sin cota inferior, mayor que el dominante.
+    if (!exact || orders.some(order => order.onlyAbove)) {
+        return { eventualSign: EventualSign.UNKNOWN, tight: false };
+    }
+
+    return maximal.every(isNonNegativeOrder)
+        ? { eventualSign: EventualSign.POSITIVE, tight: true }
+        : {
+            eventualSign: maximal.every(isNegative)
+                ? EventualSign.NEGATIVE
+                : EventualSign.UNKNOWN,
+            tight: false
+        };
 }
 
 export function minimumOrders(orders) {
@@ -289,9 +462,33 @@ export function minimumOrders(orders) {
         return orders[0];
     }
 
-    const candidates = [];
     const hasUnknown = known.length !==
         orders.length;
+    const signed = known.filter(order => !isNonNegativeOrder(order));
+
+    if (signed.some(order => order.eventualSign === EventualSign.NEGATIVE)) {
+        // Manda la alternativa más negativa: ninguna que no lo sea influye.
+        return hasUnknown || signed.some(order => order.onlyAbove)
+            ? unboundedBelow()
+            : withOrderMetadata(sumOrders(signed), {
+                boundKind: "upper",
+                eventualSign: EventualSign.NEGATIVE
+            });
+    }
+
+    const smallest = smallestOrder(known, hasUnknown);
+
+    return signed.length === 0 || !smallest.known
+        ? smallest
+        : withOrderMetadata(smallest, {
+            boundKind: "upper",
+            eventualSign: EventualSign.UNKNOWN,
+            onlyAbove: true
+        });
+}
+
+function smallestOrder(known, hasUnknown) {
+    const candidates = [];
 
     for (const order of known) {
         if (
@@ -347,7 +544,7 @@ export function minimumOrders(orders) {
 
     // No se elige una coordenada suponiendo que es la menor.
     if (!hasUnknown && known.every(order => order.boundKind === "tight" &&
-        ["positive", "non-negative"].includes(order.eventualSign)) &&
+        isNonNegativeOrder(order)) &&
         candidates.every(order => order.terms.length === 1)) {
         const minimum = minimumTerm(candidates.map(order => order.terms[0]).sort(compareGrowthTerms));
         if (minimum) return createKnownOrder([minimum], mergeOrderMetadata(known));
@@ -359,9 +556,18 @@ export function minimumOrders(orders) {
     );
 }
 
+/** Un valor que es 0 para entradas grandes, como las vueltas de `1` a `5 - n`. */
+export function zeroOrder() {
+    return withOrderMetadata(constantOrder(), { eventualSign: EventualSign.ZERO });
+}
+
 export function multiplyOrders(
     orders
 ) {
+    if (orders.some(order => order.known && order.eventualSign === EventualSign.ZERO)) {
+        return zeroOrder();
+    }
+
     const unknown =
         orders.find(
             order =>
@@ -370,6 +576,10 @@ export function multiplyOrders(
 
     if (unknown != null) {
         return unknown;
+    }
+
+    if (loosesItsBound(orders)) {
+        return unboundedBelow();
     }
 
     let terms = [
@@ -391,7 +601,10 @@ export function multiplyOrders(
 
     return createKnownOrder(
         terms,
-        mergeOrderMetadata(orders)
+        {
+            ...mergeOrderMetadata(orders),
+            eventualSign: signOfProduct(orders)
+        }
     );
 }
 
@@ -407,11 +620,15 @@ export function divideOrders(
         return denominator;
     }
 
+    if (denominator.onlyAbove || loosesItsBound([numerator, denominator])) {
+        return unboundedBelow();
+    }
+
     // X / Σ Yj ≍ min_j(X / Yj) para magnitudes positivas. Una cota
     // unilateral o un denominador con cancelación no justifica la identidad.
     if (denominator.terms.length > 1 && numerator.terms.length * denominator.terms.length <= 64 &&
         [numerator, denominator].every(order => order.boundKind === "tight" &&
-            ["positive", "non-negative"].includes(order.eventualSign))) {
+            isNonNegativeOrder(order))) {
         const parts = numerator.terms.map(top => minimumOrders(denominator.terms.map(bottom =>
             divideOrders(createKnownOrder([top]), createKnownOrder([bottom]))
         )));
@@ -449,13 +666,17 @@ export function divideOrders(
         );
     }
 
-    return createKnownOrder(
-        terms,
-        quotientOrderMetadata(
-            numerator,
-            denominator
-        )
+    const metadata = quotientOrderMetadata(
+        numerator,
+        denominator
     );
+
+    return createKnownOrder(terms, {
+        ...metadata,
+        boundKind: metadata.eventualSign === EventualSign.NEGATIVE
+            ? "upper"
+            : metadata.boundKind
+    });
 }
 
 export function powerOrder(
@@ -473,6 +694,10 @@ export function powerOrder(
             "CLRS_ASYMPTOTIC_POWER_UNSUPPORTED",
             "El exponente del orden asintótico debe ser una constante finita."
         );
+    }
+
+    if (order.onlyAbove && exponent !== 0 && exponent !== 1) {
+        return unboundedBelow();
     }
 
     if (
@@ -521,10 +746,12 @@ export function logarithmOfOrder(
         logarithmOfTerm
     );
 
-    return withOrderMetadata(
+    const logarithm = withOrderMetadata(
         sumOrders(logarithms),
         mergeOrderMetadata([order, ...logarithms])
     );
+
+    return isNonNegativeOrder(order) ? logarithm : boundedAbove(logarithm);
 }
 
 export function formatOrder(order) {
@@ -744,7 +971,7 @@ function logarithmOfTerm(term) {
         : sumOrders(components);
 
     return dividedLogarithm || dividedIterated
-        ? withOrderMetadata(logarithm, { boundKind: "upper" })
+        ? boundedAbove(logarithm)
         : logarithm;
 }
 
@@ -785,8 +1012,17 @@ function logarithmOfProfile(profile) {
         : sumOrders(parts);
 
     return shrinking
-        ? withOrderMetadata(logarithm, { boundKind: "upper" })
+        ? boundedAbove(logarithm)
         : logarithm;
+}
+
+/** `log(n / t)` no pasa de `log n`, pero baja tanto como quiera `t`. */
+function boundedAbove(order) {
+    return withOrderMetadata(order, {
+        boundKind: "upper",
+        eventualSign: EventualSign.UNKNOWN,
+        onlyAbove: true
+    });
 }
 
 // Si C ≤ A^t B^(1-t), con 0 ≤ t ≤ 1, entonces C ≤ max(A,B).
@@ -883,7 +1119,10 @@ function freezeOrder(value, metadata = {}) {
             eventualSign: {
                 value:
                     metadata.eventualSign ??
-                    "non-negative"
+                    EventualSign.NON_NEGATIVE
+            },
+            onlyAbove: {
+                value: metadata.onlyAbove === true
             },
             normalForm: {
                 value:
@@ -937,6 +1176,7 @@ function mergeOrderMetadata(orders) {
 
     return {
         boundKind,
+        onlyAbove: orders.some(order => order.onlyAbove),
         conditions:
             orders.flatMap(order =>
                 order.conditions ?? []
@@ -961,6 +1201,7 @@ function quotientOrderMetadata(
         );
 
     return {
+        eventualSign: signOfProduct([numerator, denominator]),
         ...mergeOrderMetadata([
             withOrderMetadata(
                 numerator,
@@ -984,12 +1225,14 @@ function powerOrderMetadata(order, exponent) {
     if (exponent === 0) {
         return {
             ...mergeOrderMetadata([order]),
-            boundKind: "tight"
+            boundKind: "tight",
+            onlyAbove: false
         };
     }
 
     return {
         ...mergeOrderMetadata([order]),
+        eventualSign: signOfPower(order, exponent),
         boundKind:
             exponent < 0
                 ? invertBoundKind(
@@ -999,6 +1242,14 @@ function powerOrderMetadata(order, exponent) {
                 : order.boundKind ??
                     "tight"
     };
+}
+
+function signOfPower(order, exponent) {
+    if (isNonNegativeOrder(order) || exponent % 2 === 0) {
+        return EventualSign.NON_NEGATIVE;
+    }
+
+    return Number.isInteger(exponent) ? order.eventualSign : EventualSign.UNKNOWN;
 }
 
 function invertBoundKind(kind) {
@@ -1041,15 +1292,8 @@ function compareGrowthTerms(left, right) {
 }
 
 function usesPreferredSize(term) {
-    return (
-        Object.hasOwn(
-            term.polynomial,
-            "n"
-        ) ||
-        Object.hasOwn(
-            term.logarithmic,
-            "n"
-        )
+    return [term.polynomial, term.logarithmic].some(powers =>
+        Object.keys(powers).some(isMainMeasure)
     );
 }
 
@@ -1062,4 +1306,28 @@ function normalizeDisplayNumber(value) {
     }
 
     return Number(number.toFixed(6));
+}
+
+/** Medidas que aparecen en un orden conocido. */
+export function asymptoticOrderVariables(order) {
+    if (!order?.known) {
+        return Object.freeze([]);
+    }
+
+    const variables = new Set();
+
+    for (const { polynomial, logarithmic, specialFactors } of order.terms) {
+        [...Object.keys(polynomial), ...Object.keys(logarithmic)].forEach(name => variables.add(name));
+
+        for (const { alternatives = [], variable, logOrder, argumentOrder } of specialFactors) {
+            [
+                ...alternatives.flatMap(item => asymptoticOrderVariables(createKnownOrder([item]))),
+                ...(variable == null ? [] : [variable]),
+                ...asymptoticOrderVariables(logOrder),
+                ...asymptoticOrderVariables(argumentOrder)
+            ].forEach(name => variables.add(name));
+        }
+    }
+
+    return Object.freeze([...variables].sort());
 }

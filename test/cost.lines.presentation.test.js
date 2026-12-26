@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { CLRSCostDecorator } from "../extension/providers/DecoratorProvider.js";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
-import { summarizeComplexityCoverage } from "../src/complex/coverage/index.js";
+import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { ComplexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 import { presentCostLines } from "../src/complex/report/CostLinePresentation.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";

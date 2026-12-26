@@ -1,15 +1,13 @@
 import {
     TerminationAnalysisStatus
-} from "../iteration/TerminationAnalysis.js";
-import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
-import { withoutShadowMark } from "../algebra/ShadowedNameMark.js";
+} from "../../src/complex/iteration/TerminationAnalysis.js";
+import { ENTRY_FUNCTION_NAME } from "../../src/standard-library/LibraryNames.js";
+import { withoutInternalMark } from "../../src/complex/algebra/InternalNameMark.js";
 
 /**
- * Resultados de alto nivel usados por la matriz de caracterización.
- *
- * No sustituyen el detalle del informe de complejidad: permiten separar un
- * orden demostrado, una cota conservadora y los distintos motivos por los
- * que no debe mostrarse una complejidad como si fuese concluyente.
+ * Resultado de una función en una palabra, para las pruebas: separa un orden
+ * demostrado, una cota y los motivos por los que no hay conclusión. El detalle
+ * está en el informe.
  */
 export const ComplexityCoverageOutcome =
     Object.freeze({
@@ -23,10 +21,8 @@ export const ComplexityCoverageOutcome =
     });
 
 /**
- * Reduce un informe ya calculado a una clasificación verificable para la
- * matriz de cobertura. El detalle de cada causa continúa disponible en
- * `unknownComplexityAnalysis`; este resumen sólo establece el resultado que
- * puede comunicarse con honestidad.
+ * Reduce un informe ya calculado a esas clasificaciones. El detalle de cada causa
+ * sigue en `unknownComplexityAnalysis`.
  */
 export function summarizeComplexityCoverage({
     report = null,
@@ -101,151 +97,6 @@ export function summarizeComplexityCoverage({
     });
 }
 
-export function summarizeCoverageMatrix(
-    cases,
-    definitions
-) {
-    if (!Array.isArray(cases)) {
-        throw new TypeError(
-            "Complexity coverage cases must be an array."
-        );
-    }
-
-    if (!Array.isArray(definitions)) {
-        throw new TypeError(
-            "Unknown complexity definitions must be an array."
-        );
-    }
-
-    const verifications = cases.map(
-        verifyCoverageCase
-    );
-
-    const expectedCodes = new Set(
-        cases.flatMap(item =>
-            item.expectedCurrentCodes ?? []
-        )
-    );
-    const resolvedCodes = new Set(
-        cases.flatMap(item =>
-            item.resolvedCodes ?? []
-        )
-    );
-    const observedCodes = new Set(
-        verifications.flatMap(item =>
-            item.actualCodes
-        )
-    );
-    const semanticExcludedCodes = new Set(
-        cases
-            .filter(item =>
-                item.expectedCurrentOutcome ===
-                ComplexityCoverageOutcome
-                    .SEMANTIC_ERROR
-            )
-            .flatMap(item =>
-                item.expectedCurrentCodes ?? []
-            )
-    );
-    const knownCodes = new Set(
-        definitions.map(definition =>
-            definition.code
-        )
-    );
-    const missingCodes =
-        [...new Set([
-            ...expectedCodes,
-            ...resolvedCodes,
-            ...observedCodes
-        ])]
-            .filter(code =>
-                !knownCodes.has(code)
-            )
-            .sort();
-    const characterizedCodes =
-        [...knownCodes]
-            .filter(code =>
-                (
-                    observedCodes.has(code) ||
-                    resolvedCodes.has(code)
-                ) &&
-                !semanticExcludedCodes.has(code)
-            )
-            .sort();
-    const resolvedCatalogCodes =
-        [...knownCodes]
-            .filter(code =>
-                resolvedCodes.has(code) &&
-                !observedCodes.has(code) &&
-                !semanticExcludedCodes.has(code)
-            )
-            .sort();
-    const pendingCodes =
-        [...knownCodes]
-            .filter(code =>
-                !observedCodes.has(code) &&
-                !resolvedCatalogCodes.includes(code) &&
-                !semanticExcludedCodes.has(code)
-            )
-            .sort();
-    const outcomes = new Map();
-
-    for (const item of verifications) {
-        const outcome =
-            item.actualOutcome;
-
-        outcomes.set(
-            outcome,
-            (outcomes.get(outcome) ?? 0) + 1
-        );
-    }
-
-    return Object.freeze({
-        cases: cases.length,
-        verified:
-            verifications.every(item =>
-                item.verified
-            ),
-        verification:
-            Object.freeze(verifications),
-        outcomes: Object.freeze(
-            Object.fromEntries(
-                [...outcomes.entries()]
-                    .sort(([left], [right]) =>
-                        left.localeCompare(right)
-                    )
-            )
-        ),
-        catalog: Object.freeze({
-            total: knownCodes.size,
-            characterized:
-                characterizedCodes.length,
-            resolved:
-                resolvedCatalogCodes.length,
-            unresolved:
-                characterizedCodes.length -
-                resolvedCatalogCodes.length,
-            pending: pendingCodes.length,
-            characterizedCodes:
-                Object.freeze(characterizedCodes),
-            semanticExcludedCodes:
-                Object.freeze(
-                    [...semanticExcludedCodes]
-                        .filter(code =>
-                            knownCodes.has(code)
-                        )
-                        .sort()
-                ),
-            resolvedCodes:
-                Object.freeze(resolvedCatalogCodes),
-            pendingCodes:
-                Object.freeze(pendingCodes),
-            missingCodes:
-                Object.freeze(missingCodes)
-        })
-    });
-}
-
 function classifyOutcome({
     termination,
     hasUpperBound,
@@ -309,7 +160,7 @@ function summarizeFunctionCoverage(
     report
 ) {
     // Se informa con el nombre escrito por el usuario, sin la marca interna.
-    const costName = withoutShadowMark(
+    const costName = withoutInternalMark(
         node.functionCostSummary?.name ??
         `T${node.id?.value ?? "FUNCION"}`
     );
@@ -508,105 +359,6 @@ function aggregateOutcome(outcomes) {
     return priority.find(outcome =>
         outcomes.includes(outcome)
     ) ?? ComplexityCoverageOutcome.UNKNOWN;
-}
-
-function verifyCoverageCase(item) {
-    if (
-        item == null ||
-        typeof item !== "object"
-    ) {
-        throw new TypeError(
-            "A coverage case must be an object."
-        );
-    }
-
-    if (
-        !Object.values(
-            ComplexityCoverageOutcome
-        ).includes(item.targetOutcome)
-    ) {
-        throw new TypeError(
-            `${item.id ?? "coverage-case"}: targetOutcome is required and must be valid.`
-        );
-    }
-
-    const actual = item.actualCoverage;
-
-    if (
-        actual == null ||
-        !Object.values(
-            ComplexityCoverageOutcome
-        ).includes(actual.outcome)
-    ) {
-        throw new TypeError(
-            `${item.id ?? "coverage-case"}: an executed actualCoverage result is required.`
-        );
-    }
-
-    const actualCodes = unique(
-        actual.unknownCodes ?? []
-    );
-    const semantic = actual.outcome ===
-        ComplexityCoverageOutcome
-            .SEMANTIC_ERROR;
-    const missingExpectedCodes = semantic
-        ? []
-        : (item.expectedCurrentCodes ?? [])
-            .filter(code =>
-                !actualCodes.includes(code)
-            );
-    const resolvedCodesStillPresent =
-        (item.resolvedCodes ?? [])
-            .filter(code =>
-                actualCodes.includes(code)
-            );
-    const unexpectedCodes = semantic
-        ? []
-        : actualCodes.filter(code =>
-            !(item.expectedCurrentCodes ?? [])
-                .includes(code)
-        );
-    const expectedNotation =
-        item.expectedNotation ?? null;
-    const notationMatches =
-        expectedNotation == null ||
-        actual.notation.includes(
-            expectedNotation
-        );
-    const outcomeMatches =
-        actual.outcome ===
-        item.expectedCurrentOutcome;
-
-    return Object.freeze({
-        id: item.id ?? null,
-        actualOutcome: actual.outcome,
-        expectedOutcome:
-            item.expectedCurrentOutcome,
-        targetOutcome: item.targetOutcome,
-        targetReached:
-            actual.outcome ===
-            item.targetOutcome,
-        actualCodes:
-            Object.freeze(actualCodes),
-        missingExpectedCodes:
-            Object.freeze(
-                missingExpectedCodes
-            ),
-        resolvedCodesStillPresent:
-            Object.freeze(
-                resolvedCodesStillPresent
-            ),
-        unexpectedCodes:
-            Object.freeze(unexpectedCodes),
-        notationMatches,
-        outcomeMatches,
-        verified:
-            outcomeMatches &&
-            notationMatches &&
-            missingExpectedCodes.length === 0 &&
-            resolvedCodesStillPresent.length === 0 &&
-            unexpectedCodes.length === 0
-    });
 }
 
 function collectNodes(roots) {

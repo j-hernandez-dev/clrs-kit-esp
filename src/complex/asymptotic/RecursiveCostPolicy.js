@@ -1,3 +1,4 @@
+import { RecurrenceBestStrategy } from "../recurrence/RecurrenceScenarioAnalysis.js";
 import { createUnknownOrder } from "./AsymptoticOrder.js";
 
 export function isRecursiveDefinition(definition) {
@@ -7,6 +8,12 @@ export function isRecursiveDefinition(definition) {
         definition?.callGraphComponent
             ?.mutual
     );
+}
+
+/** El mejor caso de la recursión se busca entre las entradas testigo. */
+export function bestNeedsWitness(definition) {
+    return !definition?.callGraphComponent?.mutual &&
+        definition?.recurrenceScenario?.best?.strategy === RecurrenceBestStrategy.WITNESS;
 }
 
 export function canResolveRecursiveBest(definition) {
@@ -20,6 +27,7 @@ export function canResolveRecursiveBest(definition) {
 
     return (
         definition?.earlyExitBest === true ||
+        bestNeedsWitness(definition) ||
         definition?.node?.recurrenceAnalysis?.method === "conserved-split" ||
         definition?.recurrenceScenario?.best?.forcedAtScale === true
     );

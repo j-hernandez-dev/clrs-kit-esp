@@ -90,3 +90,25 @@ export function evaluatedCalls(source, known) {
     visit(source, []);
     return calls;
 }
+
+/** Visita `value` y lo que se evalúa dentro de él (ver `evaluatedEntries`). */
+export function walkEvaluated(value, visit) {
+    if (Array.isArray(value)) {
+        value.forEach(item => walkEvaluated(item, visit));
+        return;
+    }
+
+    if (value == null || typeof value !== "object") {
+        return;
+    }
+
+    if (typeof value.type === "string") {
+        visit(value);
+    }
+
+    for (const [key, item] of evaluatedEntries(value)) {
+        if (key !== "location") {
+            walkEvaluated(item, visit);
+        }
+    }
+}

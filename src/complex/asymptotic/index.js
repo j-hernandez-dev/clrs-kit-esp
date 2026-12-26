@@ -48,10 +48,8 @@ export {
     polylogarithmicOrder,
     quasiPolynomialOrder,
     formatOrder,
-    withOrderMetadata
+    withOrderMetadata,
+    asymptoticOrderVariables
 } from "./AsymptoticOrder.js";
 
-export {
-    asymptoticOrderVariables,
-    composeAsymptoticOrder
-} from "./AsymptoticOrderComposer.js";
+export { composeAsymptoticOrder } from "./AsymptoticOrderComposer.js";

@@ -309,7 +309,7 @@ function ScenarioFacts({ bounds }) {
                 key="measure"
                 className="scenario-fact"
             >
-                <dt>n en la recursión</dt>
+                <dt>{bounds.measureName} en la recursión</dt>
                 <dd>
                     <code>{bounds.measure}</code>
                 </dd>

@@ -1,11 +1,11 @@
 import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { substituteCostExpression } from "../algebra/CostExpressionSubstitution.js";
-import { createUnknownOrder } from "./AsymptoticOrder.js";
-import { asymptoticOrderVariables } from "./AsymptoticOrderComposer.js";
+import { createUnknownOrder, asymptoticOrderVariables } from "./AsymptoticOrder.js";
 import { lengthArray } from "../recurrence/AffineExpression.js";
 import { indexGrowthExpression } from "../recurrence/IndexGrowthMeasure.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { MEASURE_NAME } from "../algebra/MeasureName.js";
 
 function expressionUsesAnySymbol(
     expression,
@@ -264,7 +264,7 @@ export function buildOrderReplacements(
 
     if (
         measure != null &&
-        required.has("n")
+        required.has(MEASURE_NAME)
     ) {
         const abstractMeasure =
             measureCostExpression(
@@ -290,7 +290,7 @@ export function buildOrderReplacements(
         }
 
         replacements.set(
-            "n",
+            MEASURE_NAME,
             expressionUsesAnySymbol(
                 abstractMeasure,
                 missing

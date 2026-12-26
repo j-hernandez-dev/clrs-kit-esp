@@ -207,7 +207,7 @@ class ReportComposer extends PdfComposer {
         return this.facts([
             range.length > 0 && ["Mejor cota disponible", range],
             bounds.witness != null && ["Entrada testigo", bounds.witness.label],
-            bounds.measure != null && ["n en la recursión", [{ text: bounds.measure, style: style(CODE, 9) }]],
+            bounds.measure != null && [`${bounds.measureName} en la recursión`, [{ text: bounds.measure, style: style(CODE, 9) }]],
             bounds.rule != null && ["Regla", bounds.rule.label]
         ]);
     }

@@ -4,6 +4,7 @@ import {
 } from "./CostExpression.js";
 import { CostExpressionFactory as Cost } from "./CostExpressionFactory.js";
 import { formatCostExpression } from "./CostExpressionFormatter.js";
+import { COST_UNIT_NAME } from "./CostUnit.js";
 
 /**
  * Forma en línea de un costo: la misma estructura que el código (no se
@@ -48,7 +49,7 @@ export function displayKey(expression) {
     }
 }
 
-const COST_CONSTANTS = new Set(["c"]);
+const COST_CONSTANTS = new Set([COST_UNIT_NAME]);
 
 function normalize(node) {
     switch (node.kind) {

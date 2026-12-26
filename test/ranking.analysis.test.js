@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
-import { summarizeComplexityCoverage } from "../src/complex/coverage/index.js";
+import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { CostExpressionFactory as Cost } from "../src/complex/algebra/CostExpressionFactory.js";
 import { AsymptoticClassifier } from "../src/complex/asymptotic/AsymptoticClassifier.js";
 import { formatOrder } from "../src/complex/asymptotic/AsymptoticOrder.js";
@@ -230,7 +230,7 @@ test("los valores de salida y un contador exacto dan Θ(n + m) en la mezcla", ()
     );
 });
 
-test("sin contador exacto o con usos no lineales, los valores de salida no se eliminan", () => {
+test("sin contador exacto no se cancelan los valores de salida; con usos no lineales queda un techo", () => {
     // Un camino avanza i y j a la vez: i + j no cuenta las vueltas.
     assert.notDeepEqual(
         scenario([
@@ -251,8 +251,8 @@ test("sin contador exacto o con usos no lineales, los valores de salida no se el
         ], "worst"),
         exact("O(n + m)")
     );
-    // El costo depende del cuadrado de un valor de salida.
-    assert.equal(
+    // El costo depende del cuadrado de un valor de salida, que llega hasta n.
+    assert.deepEqual(
         scenario([
             "F(A[], B[])",
             "    i = 0",
@@ -266,8 +266,8 @@ test("sin contador exacto o con usos no lineales, los valores de salida no se el
             "        para l = 0 hasta i",
             "            escribir l",
             "    retornar i"
-        ], "worst").notation,
-        "O(?)"
+        ], "worst"),
+        { outcome: "upper-bound", notation: "O(n^2 + m)" }
     );
 });
 
@@ -292,11 +292,14 @@ test("las esquinas de los valores de salida deciden el orden", () => {
     assert.equal(formatOrder(partial), "O(Longitud(A))");
     assert.equal(partial.boundKind, "upper");
 
-    // i² no es multilineal.
-    assert.equal(
-        classifier.classify(Cost.product([exit, exit])).known,
-        false
-    );
+    // i² no es multilineal, pero crece con i: su techo está en una esquina.
+    const square = classifier.classify(Cost.product([exit, exit]));
+
+    assert.equal(formatOrder(square), "O(Longitud(A)^2)");
+    assert.equal(square.boundKind, "upper");
+
+    // i (n - i) sube y luego baja: su máximo no está en ninguna.
+    assert.equal(classifier.classify(Cost.product([exit, rest])).known, false);
 });
 
 test("la partición mide su rango con el segmento r - p", () => {
