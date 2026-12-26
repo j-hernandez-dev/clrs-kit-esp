@@ -1,36 +1,27 @@
-import { walkEvaluated } from "../ir/ExpressionEvaluation.js";
-import { Octagon } from "../abstract-domain/Octagon.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
-import { StandardFunctionName as S, lengthSymbol as libraryLengthSymbol } from "../../standard-library/LibraryNames.js";
+import { lengthSymbol } from "../../standard-library/LibraryNames.js";
+import { Octagon } from "../abstract-domain/Octagon.js";
+import {
+    addAffine,
+    affineKey,
+    constantAffine,
+    isConstant,
+    scaleAffine,
+    substituteAffine,
+    subtractAffine,
+    symbolAffine
+} from "../algebra/AffineForm.js";
+import { affineBounds, conditionFacts, toAffine } from "./AffineReading.js";
+import { factKey, identityRegion, INDEX_SYMBOL, substituteIndex } from "./Facts.js";
+import {
+    betterLowerBound,
+    decideWithBounds,
+    negateBound,
+    pairLowerBound,
+    residualLowerBound,
+    scaleLowerBound
+} from "./LowerBounds.js";
 
-/**
- * Hechos válidos en un punto del programa.
- *
- * Un contexto conserva cuatro clases de hechos:
- *
- * - definiciones `x = e`, con `e` afín y expresada en símbolos que no tienen
- *   definición (por ejemplo `n = Longitud(A)` o, al entrar a un `para`, `i = 0`);
- * - desigualdades `e >= 0` o `e > 0`, que provienen de guardas de ciclos,
- *   condiciones de `si`, avances monótonos e invariantes de ciclo;
- * - orígenes de escalares: `clave` guarda una copia de un elemento de la
- *   entrada cuyo origen (su posición inicial) está entre dos cotas afines;
- * - regiones de arreglos: `∀x ∈ [desde, hasta]: bajo(x) ≤ origen(A[x]) ≤
- *   alto(x)`. Al empezar la función cada arreglo ordenable cumple la
- *   identidad `origen(A[x]) = x` en `[0, Longitud(A) - 1]`.
- *
- * El origen de un valor es independiente de los valores concretos de la
- * entrada: sólo describe cómo la función mueve los elementos. Los testigos
- * ordenados le dan sentido: en el ascendente el valor crece con el origen y
- * en el descendente decrece.
- *
- * Los contextos son inmutables. La propagación en orden de ejecución, la
- * unión de ramas y los invariantes de ciclo están en `FactTransfer.js`.
- *
- * Las decisiones combinan los hechos con el razonamiento «a escala» de las
- * medidas de entrada: una expresión afín sólo en medidas, con coeficientes de
- * un mismo signo, tiende a ±∞ para entradas grandes.
- */
-export const INDEX_SYMBOL = "@";
 export const MAX_REGION_CANDIDATES = 32;
 
 const NO_MEASURES = () => false;
@@ -75,6 +66,33 @@ function retainRelations(context, domain) {
     return extra.length ? context.withInequalities(extra) : context;
 }
 
+/**
+ * Hechos válidos en un punto del programa.
+ *
+ * Un contexto conserva cuatro clases de hechos:
+ *
+ * - definiciones `x = e`, con `e` afín y expresada en símbolos que no tienen
+ *   definición (por ejemplo `n = Longitud(A)` o, al entrar a un `para`, `i = 0`);
+ * - desigualdades `e >= 0` o `e > 0`, que provienen de guardas de ciclos,
+ *   condiciones de `si`, avances monótonos e invariantes de ciclo;
+ * - orígenes de escalares: `clave` guarda una copia de un elemento de la
+ *   entrada cuyo origen (su posición inicial) está entre dos cotas afines;
+ * - regiones de arreglos: `∀x ∈ [desde, hasta]: bajo(x) ≤ origen(A[x]) ≤
+ *   alto(x)`. Al empezar la función cada arreglo ordenable cumple la
+ *   identidad `origen(A[x]) = x` en `[0, Longitud(A) - 1]`.
+ *
+ * El origen de un valor es independiente de los valores concretos de la
+ * entrada: sólo describe cómo la función mueve los elementos. Los testigos
+ * ordenados le dan sentido: en el ascendente el valor crece con el origen y
+ * en el descendente decrece.
+ *
+ * Los contextos son inmutables. La propagación en orden de ejecución, la
+ * unión de ramas y los invariantes de ciclo están en `FactTransfer.js`.
+ *
+ * Las decisiones combinan los hechos con el razonamiento «a escala» de las
+ * medidas de entrada: una expresión afín sólo en medidas, con coeficientes de
+ * un mismo signo, tiende a ±∞ para entradas grandes.
+ */
 export class FactContext {
     static empty(measures = NO_MEASURES) {
         return measures === NO_MEASURES
@@ -218,7 +236,7 @@ export class FactContext {
     }
 
     substitute(affine) {
-        return substituteWith(affine, this.definitions);
+        return substituteAffine(affine, this.definitions);
     }
 
     substituteFact(fact) {
@@ -521,7 +539,7 @@ export class FactContext {
         const rewrite = value =>
             value == null || !(name in value.coefficients)
                 ? value
-                : substituteWith(value, new Map([[name, replacement]]));
+                : substituteAffine(value, new Map([[name, replacement]]));
         const origins = new Map(
             [...this.origins]
                 .filter(([key]) => key !== name)
@@ -634,11 +652,7 @@ export class FactContext {
      * comparaciones afines de una conjunción (y sus negaciones).
      */
     assume(condition) {
-        const facts = [];
-
-        collectFacts(condition, false, facts);
-
-        return this.withInequalities(facts);
+        return this.withInequalities(conditionFacts(condition));
     }
 
     /**
@@ -669,6 +683,7 @@ export class FactContext {
      * @param {string} operator Uno de `<`, `<=`, `>`, `>=`, `==`, `!=`.
      * @param {{ coefficients: object, constant: number }} difference
      * @param {(symbol: string) => boolean} [isMeasure] Medidas de entrada.
+     * @param {1 | 2} [depth] Cuántos hechos se pueden combinar.
      * @returns {boolean | null}
      */
     decide(operator, difference, isMeasure = this.measures, depth = 1) {
@@ -677,24 +692,28 @@ export class FactContext {
         }
 
         const value = this.substitute(difference);
-        const decideWith = measures => {
-            const lower = this.lowerBound(value, measures, depth);
-            const upper = negateBound(
-                this.lowerBound(scaleAffine(value, -1), measures, depth)
-            );
+        const opposite = scaleAffine(value, -1);
+        const decideWith = (measures, together) => {
+            const lower = this.lowerBound(value, measures, together);
+            const upper = negateBound(this.lowerBound(opposite, measures, together));
 
             return {
                 truth: decideWithBounds(operator, lower, upper),
                 atScale: lower?.value === Infinity || upper?.value === -Infinity
             };
         };
-        const { truth, atScale } = decideWith(isMeasure);
+        // Mirar cada hecho cuesta, y combinarlos de dos en dos, más: sólo si hace falta.
+        let { truth, atScale } = decideWith(isMeasure, 0);
+
+        for (let together = 1; truth == null && together <= depth && this.inequalities.length > 0; together++) {
+            ({ truth, atScale } = decideWith(isMeasure, together));
+        }
 
         // `n + 1 > 0` vale para toda medida; `n > 5`, sólo cuando crece.
         if (truth != null && atScale && isMeasure.decided != null) {
             const names = Object.keys(value.coefficients).filter(name => !isMeasure.decided.has(name));
 
-            if (names.length > 0 && decideWith(isMeasure.fromZero).truth !== truth) {
+            if (names.length > 0 && decideWith(isMeasure.fromZero, depth).truth !== truth) {
                 names.forEach(name => isMeasure.decided.add(name));
             }
         }
@@ -713,44 +732,26 @@ export class FactContext {
     /**
      * Mejor cota inferior conocida: `{ value, strict }` significa
      * `expresión > value` (estricta) o `expresión >= value`.
+     *
+     * @param {0 | 1 | 2} [together] Cuántos hechos se combinan además del cierre.
      */
-    lowerBound(affine, isMeasure = this.measures, depth = 1) {
-        let best = scaleLowerBound(affine, isMeasure, false);
+    lowerBound(affine, isMeasure = this.measures, together = 1) {
+        let best = scaleLowerBound(affine, isMeasure);
         if (this.inequalities.length) {
             best = betterLowerBound(best, closure(this).lowerBound(affine));
         }
 
-        for (const fact of this.inequalities) {
-            best = betterLowerBound(
-                best,
-                residualLowerBound(affine, fact, isMeasure)
-            );
-        }
-
         // Conservar el razonamiento afín anterior también para hechos
         // no octagonales (tres variables, coeficientes distintos, etc.).
-        if (depth >= 2) {
-            for (let left = 0; left < this.inequalities.length; left++) {
-                for (let right = left + 1; right < this.inequalities.length; right++) {
-                    const first = this.inequalities[left];
-                    const second = this.inequalities[right];
-
-                    best = betterLowerBound(
-                        best,
-                        residualLowerBound(
-                            affine,
-                            {
-                                affine: addAffine(first.affine, second.affine),
-                                strict: first.strict || second.strict
-                            },
-                            isMeasure
-                        )
-                    );
-                }
+        if (together >= 1) {
+            for (const fact of this.inequalities) {
+                best = betterLowerBound(best, residualLowerBound(affine, isMeasure, fact));
             }
         }
 
-        return best;
+        return together >= 2
+            ? betterLowerBound(best, pairLowerBound(affine, isMeasure, this.inequalities))
+            : best;
     }
 
     /**
@@ -960,122 +961,6 @@ function joinReachable(contexts, measures) {
 }
 
 /**
- * Símbolos (sin el índice de las regiones) que menciona un hecho.
- */
-export function factSymbols(fact) {
-    const symbols = new Set();
-    const add = value => {
-        if (value == null) {
-            return;
-        }
-
-        for (const name of Object.keys(value.coefficients)) {
-            if (name !== INDEX_SYMBOL) {
-                symbols.add(name);
-            }
-        }
-    };
-
-    switch (fact.kind) {
-        case "definition":
-            symbols.add(fact.name);
-            add(fact.value);
-            break;
-        case "inequality":
-            add(fact.affine);
-            break;
-        case "origin":
-            symbols.add(fact.name);
-            fact.lows.forEach(add);
-            fact.highs.forEach(add);
-            break;
-        case "region":
-            symbols.add(lengthSymbol(fact.array));
-            add(fact.from);
-            add(fact.to);
-            add(fact.low);
-            add(fact.high);
-            break;
-        default:
-            break;
-    }
-
-    return symbols;
-}
-
-export function factKey(fact) {
-    const key = value => value == null ? null : affineKey(value);
-
-    switch (fact.kind) {
-        case "definition":
-            return `d:${fact.name}=${key(fact.value)}`;
-        case "inequality":
-            return `i:${key(fact.affine)}${fact.strict ? ">" : ">="}0`;
-        case "origin":
-            return `o:${fact.name}:${fact.lows.map(key).join(",")}:${fact.highs.map(key).join(",")}`;
-        case "region":
-            return `r:${fact.array}:${key(fact.from)}:${key(fact.to)}:${key(fact.low)}:${key(fact.high)}`;
-        default:
-            return JSON.stringify(fact);
-    }
-}
-
-export function identityRegion(array) {
-    const index = symbolAffine(INDEX_SYMBOL);
-
-    return {
-        kind: "region",
-        array,
-        from: constantAffine(0),
-        to: addAffine(symbolAffine(lengthSymbol(array)), constantAffine(-1)),
-        low: index,
-        high: index
-    };
-}
-
-export function isIdentityRegion(region) {
-    return isIndexOnly(region.low) && isIndexOnly(region.high);
-}
-
-function isIndexOnly(value) {
-    return value != null &&
-        value.constant === 0 &&
-        Object.keys(value.coefficients).length === 1 &&
-        value.coefficients[INDEX_SYMBOL] === 1;
-}
-
-function affineKey(affine) {
-    return Object.entries(affine.coefficients)
-        .sort(([left], [right]) => left.localeCompare(right))
-        .map(([name, value]) => `${value}*${name}`)
-        .join("+") + `+${affine.constant}`;
-}
-
-function substituteIndex(affine, index) {
-    return INDEX_SYMBOL in affine.coefficients
-        ? substituteWith(affine, new Map([[INDEX_SYMBOL, index]]))
-        : affine;
-}
-
-function substituteWith(affine, definitions) {
-    let result = constantAffine(affine.constant);
-
-    for (const [name, coefficient] of Object.entries(affine.coefficients)) {
-        const definition = definitions.get(name);
-
-        result = addAffine(
-            result,
-            scaleAffine(
-                definition ?? symbolAffine(name),
-                coefficient
-            )
-        );
-    }
-
-    return normalize(result);
-}
-
-/**
  * Deja cada definición en símbolos sin definición. Las que no se resuelven
  * (ciclos) se descartan.
  */
@@ -1087,7 +972,7 @@ function resolveDefinitions(definitions) {
         const next = new Map();
 
         for (const [name, value] of current) {
-            const substituted = substituteWith(value, current);
+            const substituted = substituteAffine(value, current);
 
             if (affineKey(substituted) !== affineKey(value)) {
                 changed = true;
@@ -1111,145 +996,6 @@ function resolveDefinitions(definitions) {
             )
         )
     );
-}
-
-function constantAffine(value) {
-    return { coefficients: {}, constant: value };
-}
-
-/**
- * Variables escalares (y arreglos completos) que asigna un fragmento del AST.
- */
-export function assignedVariables(node) {
-    const names = new Set();
-
-    walkEvaluated(node, current => {
-        if (
-            current.type === NodeTypes.ASSIGNMENT &&
-            current.left?.type === NodeTypes.IDENTIFIER
-        ) {
-            names.add(current.left.name);
-        }
-
-        if (current.type === NodeTypes.READ_STATEMENT) {
-            for (const target of current.identifiers ?? current.targets ?? []) {
-                if (target?.type === NodeTypes.IDENTIFIER) {
-                    names.add(target.name);
-                } else if (target?.type === NodeTypes.ACCESS) {
-                    // Leer un elemento puede extender el arreglo.
-                    const name = target.identifier?.name;
-
-                    if (name != null) {
-                        names.add(lengthSymbol(name));
-                    }
-                }
-            }
-        }
-    });
-
-    return names;
-}
-
-/**
- * Longitudes que deben probarse invariantes. Una escritura directa sobre
- * un parámetro exige la misma comprobación que una escritura por alias.
- */
-export function resizedArrays(node, parameterArrays, readOnlyCalls, references = null) {
-    const names = new Set();
-
-    walkEvaluated(node, current => {
-        if (
-            current.type === NodeTypes.ASSIGNMENT &&
-            current.left?.type === NodeTypes.ACCESS
-        ) {
-            const name = current.left.identifier?.name;
-
-            if (references) {
-                for (const alias of references.receiver(current.left).names) names.add(alias);
-            } else if (name != null && !parameterArrays.has(name)) {
-                names.add(name);
-            }
-        }
-        if (references && current.type === NodeTypes.READ_STATEMENT) {
-            for (const target of current.identifiers ?? []) {
-                if (target.type !== NodeTypes.ACCESS) continue;
-                for (const alias of references.receiver(target).names) names.add(alias);
-            }
-        }
-
-        if (
-            current.type === NodeTypes.FUNCTION_CALL &&
-            !readOnlyCalls.has(current.identifier?.name)
-        ) {
-            for (const argument of current.arguments ?? []) {
-                if (references) {
-                    for (const alias of references.argument(argument).names) names.add(alias);
-                } else if (argument?.type === NodeTypes.IDENTIFIER) {
-                    names.add(argument.name);
-                }
-            }
-        }
-    });
-
-    return names;
-}
-
-/**
- * Símbolos cuyos hechos deja de valer un fragmento: variables que asigna y
- * longitudes de arreglos que pueden cambiar.
- */
-export function changedSymbols(node, parameterArrays, readOnlyCalls, references = null) {
-    return new Set([
-        ...assignedVariables(node),
-        ...[...resizedArrays(node, parameterArrays, readOnlyCalls, references)]
-            .map(lengthSymbol)
-    ]);
-}
-
-/**
- * Arreglos cuyos elementos puede cambiar un fragmento: destinos de
- * asignaciones y lecturas, y arreglos pasados a otra función.
- */
-export function writtenArrays(node, readOnlyCalls, references = null) {
-    const names = new Set();
-
-    walkEvaluated(node, current => {
-        const targets =
-            current.type === NodeTypes.ASSIGNMENT
-                ? [current.left]
-                : current.type === NodeTypes.READ_STATEMENT
-                    ? current.identifiers ?? current.targets ?? []
-                    : [];
-
-        for (const target of targets) {
-            if (target?.type === NodeTypes.ACCESS) {
-                const name = target.identifier?.name;
-
-                if (name != null) {
-                    names.add(name);
-                }
-                if (references) {
-                    for (const alias of references.receiver(target).names) names.add(alias);
-                }
-            }
-        }
-
-        if (
-            current.type === NodeTypes.FUNCTION_CALL &&
-            !readOnlyCalls.has(current.identifier?.name)
-        ) {
-            for (const argument of current.arguments ?? []) {
-                if (references) {
-                    for (const alias of references.argument(argument).names) names.add(alias);
-                } else if (argument?.type === NodeTypes.IDENTIFIER) {
-                    names.add(argument.name);
-                }
-            }
-            for (const name of references?.changedBy(current) ?? []) names.add(name);
-        }
-    });
-
-    return names;
 }
 
 /**
@@ -1285,422 +1031,3 @@ export function mayGrowArray(context, target, receiver = null) {
             2
         ) !== true;
 }
-
-export function lengthSymbol(name) {
-    return libraryLengthSymbol(name);
-}
-
-export function subtractAffine(left, right) {
-    return addAffine(left, scaleAffine(right, -1));
-}
-
-export function scaleAffine(affine, factor) {
-    return {
-        coefficients: Object.fromEntries(
-            Object.entries(affine.coefficients).map(([name, value]) => [
-                name,
-                value * factor
-            ])
-        ),
-        constant: affine.constant * factor
-    };
-}
-
-/**
- * Forma afín sin sustituir definiciones: literales, variables, `Longitud(X)`,
- * sumas, restas, negaciones y productos por constantes.
- */
-export function toAffine(node, allowLengths = true) {
-    switch (node?.type) {
-        case NodeTypes.NUMBER_LITERAL: {
-            const value = Number(node.value);
-
-            return Number.isFinite(value)
-                ? { coefficients: {}, constant: value }
-                : null;
-        }
-        case NodeTypes.IDENTIFIER:
-            return symbolAffine(node.name);
-        case NodeTypes.GROUP_EXPRESSION:
-            return toAffine(node.expression, allowLengths);
-        case NodeTypes.UNARY: {
-            const operand = toAffine(node.operand ?? node.argument, allowLengths);
-
-            if (operand == null) {
-                return null;
-            }
-
-            if (node.operator === "-") {
-                return scaleAffine(operand, -1);
-            }
-
-            return node.operator === "+" ? operand : null;
-        }
-        case NodeTypes.FUNCTION_CALL: {
-            const argument = node.arguments?.[0];
-
-            return allowLengths && node.identifier?.name === S.LENGTH &&
-                node.arguments?.length === 1 &&
-                argument?.type === NodeTypes.IDENTIFIER
-                ? symbolAffine(lengthSymbol(argument.name))
-                : null;
-        }
-        case NodeTypes.BINARY_EXPRESSION: {
-            const left = toAffine(node.left, allowLengths);
-            const right = toAffine(node.right, allowLengths);
-
-            if (left == null || right == null) {
-                return null;
-            }
-
-            if (node.operator === "+") {
-                return addAffine(left, right);
-            }
-
-            if (node.operator === "-") {
-                return subtractAffine(left, right);
-            }
-
-            if (node.operator === "*") {
-                if (isConstant(left)) {
-                    return scaleAffine(right, left.constant);
-                }
-
-                if (isConstant(right)) {
-                    return scaleAffine(left, right.constant);
-                }
-            }
-
-            return null;
-        }
-        default:
-            return null;
-    }
-}
-
-export function isConstant(affine) {
-    return Object.keys(affine.coefficients).length === 0;
-}
-
-export function symbolAffine(name) {
-    return { coefficients: { [name]: 1 }, constant: 0 };
-}
-
-export function addAffine(left, right) {
-    const coefficients = { ...left.coefficients };
-
-    for (const [name, value] of Object.entries(right.coefficients)) {
-        coefficients[name] = (coefficients[name] ?? 0) + value;
-    }
-
-    return normalize({
-        coefficients,
-        constant: left.constant + right.constant
-    });
-}
-
-function normalize(affine) {
-    return {
-        coefficients: Object.fromEntries(
-            Object.entries(affine.coefficients).filter(
-                ([, value]) => value !== 0
-            )
-        ),
-        constant: affine.constant
-    };
-}
-
-/**
- * Qué símbolos son medidas, que crecen sin límite con la entrada.
- *
- * @param {(name: string) => boolean} test
- * @returns {((name: string) => boolean) & { decided: Set<string>, fromZero: Function, unrecorded: Function }}
- *   `decided` reúne las medidas con las que alguna comparación se decidió
- *   suponiendo que crecen, salvo con `unrecorded`; con `fromZero` sólo se supone
- *   que no son negativas.
- */
-export function growingMeasures(test) {
-    return Object.assign(name => test(name), {
-        decided: new Set(),
-        fromZero: Object.assign(name => test(name), { atLeastZero: true }),
-        unrecorded: test
-    });
-}
-
-/**
- * Cota inferior de una expresión que sólo depende de medidas: su constante si
- * no tiene símbolos, +∞ a escala si todos sus coeficientes son positivos.
- * Cualquier otro símbolo impide acotarla.
- */
-function scaleLowerBound(affine, isMeasure, strict) {
-    const coefficients = Object.entries(affine.coefficients);
-
-    if (coefficients.length === 0) {
-        return { value: affine.constant, strict };
-    }
-
-    if (
-        coefficients.every(([name, value]) =>
-            value > 0 && isMeasure(name)
-        )
-    ) {
-        return isMeasure.atLeastZero
-            ? { value: affine.constant, strict: false }
-            : { value: Infinity, strict: true };
-    }
-
-    return null;
-}
-
-/**
- * Cota inferior de `affine` usando `fact` (`fact ≥ 0` o `> 0`): la de
- * `affine - fact`, calculada sin construir esa expresión.
- */
-function residualLowerBound(affine, fact, isMeasure) {
-    const constant = affine.constant - fact.affine.constant;
-    let symbolic = false;
-
-    for (const [name, value] of Object.entries(affine.coefficients)) {
-        const residual = value - (fact.affine.coefficients[name] ?? 0);
-
-        if (residual === 0) {
-            continue;
-        }
-
-        if (residual < 0 || !isMeasure(name)) {
-            return null;
-        }
-
-        symbolic = true;
-    }
-
-    for (const [name, value] of Object.entries(fact.affine.coefficients)) {
-        if (name in affine.coefficients || value === 0) {
-            continue;
-        }
-
-        // El residuo es -value: sólo sirve si es positivo y una medida.
-        if (value > 0 || !isMeasure(name)) {
-            return null;
-        }
-
-        symbolic = true;
-    }
-
-    return symbolic && !isMeasure.atLeastZero
-        ? { value: Infinity, strict: true }
-        : { value: constant, strict: fact.strict };
-}
-
-function betterLowerBound(left, right) {
-    if (left == null) {
-        return right;
-    }
-
-    if (right == null) {
-        return left;
-    }
-
-    if (left.value !== right.value) {
-        return left.value > right.value ? left : right;
-    }
-
-    return left.strict ? left : right;
-}
-
-function negateBound(bound) {
-    return bound == null
-        ? null
-        : { value: -bound.value, strict: bound.strict };
-}
-
-/**
- * `lower` = { value, strict }: x > value o x >= value.
- * `upper` = { value, strict }: x < value o x <= value.
- */
-function decideWithBounds(operator, lower, upper) {
-    const positive = lower != null &&
-        (lower.value > 0 || (lower.value === 0 && lower.strict));
-    const nonNegative = lower != null && lower.value >= 0;
-    const negative = upper != null &&
-        (upper.value < 0 || (upper.value === 0 && upper.strict));
-    const nonPositive = upper != null && upper.value <= 0;
-
-    switch (operator) {
-        case ">":
-            return positive ? true : nonPositive ? false : null;
-        case ">=":
-            return nonNegative ? true : negative ? false : null;
-        case "<":
-            return negative ? true : nonNegative ? false : null;
-        case "<=":
-            return nonPositive ? true : positive ? false : null;
-        case "==":
-            return positive || negative
-                ? false
-                : nonNegative && nonPositive
-                    ? true
-                    : null;
-        case "!=":
-            return positive || negative
-                ? true
-                : nonNegative && nonPositive
-                    ? false
-                    : null;
-        default:
-            return null;
-    }
-}
-
-const NEGATED = Object.freeze({
-    "<": ">=",
-    "<=": ">",
-    ">": "<=",
-    ">=": "<",
-    "==": "!=",
-    "!=": "=="
-});
-
-function collectFacts(node, negated, facts) {
-    switch (node?.type) {
-        case NodeTypes.GROUP_EXPRESSION:
-            collectFacts(node.expression, negated, facts);
-            return;
-        case NodeTypes.LOGICAL_NOT:
-            collectFacts(node.operand, !negated, facts);
-            return;
-        case NodeTypes.LOGICAL_EXPRESSION:
-            // (a y b) da ambos hechos; no (a o b) da no a y no b.
-            if (
-                (node.operator === "&&" && !negated) ||
-                (node.operator === "||" && negated)
-            ) {
-                collectFacts(node.left, negated, facts);
-                collectFacts(node.right, negated, facts);
-            }
-            return;
-        case NodeTypes.BINARY_EXPRESSION: {
-            const operator = negated
-                ? NEGATED[node.operator]
-                : node.operator;
-            // Cotas afines de cada lado: exactas si el lado es afín y, si
-            // tiene Piso o divisiones por constantes, una cota inferior y
-            // otra superior (Piso(y) está en [y - 1, y]). De `a ≤ b` se
-            // deduce `cota inferior de a ≤ cota superior de b`.
-            const left = affineBounds(node.left);
-            const right = affineBounds(node.right);
-
-            if (operator == null || left == null || right == null) {
-                return;
-            }
-
-            // Todo hecho se expresa como `e >= 0` o `e > 0`.
-            const atLeast = (high, low, strict) => {
-                facts.push({ affine: subtractAffine(high, low), strict });
-            };
-
-            switch (operator) {
-                case ">":
-                    atLeast(left.upper, right.lower, true);
-                    break;
-                case ">=":
-                    atLeast(left.upper, right.lower, false);
-                    break;
-                case "<":
-                    atLeast(right.upper, left.lower, true);
-                    break;
-                case "<=":
-                    atLeast(right.upper, left.lower, false);
-                    break;
-                case "==":
-                    atLeast(left.upper, right.lower, false);
-                    atLeast(right.upper, left.lower, false);
-                    break;
-                default:
-                    break;
-            }
-            return;
-        }
-        default:
-            return;
-    }
-}
-
-/**
- * Cotas afines `{ lower, upper }` de una expresión: iguales si es afín; con
- * Piso y divisiones por constantes positivas, una a cada lado.
- */
-function affineBounds(node) {
-    const exact = toAffine(node);
-
-    if (exact != null) {
-        return { lower: exact, upper: exact };
-    }
-
-    switch (node?.type) {
-        case NodeTypes.GROUP_EXPRESSION:
-            return affineBounds(node.expression);
-        case NodeTypes.FUNCTION_CALL: {
-            if (
-                node.identifier?.name !== S.FLOOR ||
-                node.arguments?.length !== 1
-            ) {
-                return null;
-            }
-
-            const inner = affineBounds(node.arguments[0]);
-
-            return inner == null
-                ? null
-                : {
-                    lower: addAffine(inner.lower, { coefficients: {}, constant: -1 }),
-                    upper: inner.upper
-                };
-        }
-        case NodeTypes.BINARY_EXPRESSION: {
-            const left = affineBounds(node.left);
-            const right = affineBounds(node.right);
-
-            if (left == null || right == null) {
-                return null;
-            }
-
-            switch (node.operator) {
-                case "+":
-                    return {
-                        lower: addAffine(left.lower, right.lower),
-                        upper: addAffine(left.upper, right.upper)
-                    };
-                case "-":
-                    return {
-                        lower: subtractAffine(left.lower, right.upper),
-                        upper: subtractAffine(left.upper, right.lower)
-                    };
-                case "/":
-                case "*": {
-                    const constant = isConstant(right.lower) &&
-                        isConstant(right.upper) &&
-                        right.lower.constant === right.upper.constant
-                        ? right.lower.constant
-                        : null;
-
-                    if (constant == null || constant <= 0) {
-                        return null;
-                    }
-
-                    const factor = node.operator === "/" ? 1 / constant : constant;
-
-                    return {
-                        lower: scaleAffine(left.lower, factor),
-                        upper: scaleAffine(left.upper, factor)
-                    };
-                }
-                default:
-                    return null;
-            }
-        }
-        default:
-            return null;
-    }
-}
-

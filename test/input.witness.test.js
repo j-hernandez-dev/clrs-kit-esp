@@ -3,16 +3,8 @@ import assert from "node:assert/strict";
 
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
-import {
-    analyzeFunctionInputs,
-    createInputWitnessOracles
-} from "../src/complex/scenario/InputWitness.js";
-import {
-    FactContext,
-    factKey,
-    subtractAffine,
-    toAffine
-} from "../src/complex/scenario/FactContext.js";
+import { createInputWitnessOracles } from "../src/complex/scenario/InputWitness.js";
+import { FactContext } from "../src/complex/scenario/FactContext.js";
 import { createFactEnvironment } from "../src/complex/scenario/FactTransfer.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
@@ -23,6 +15,10 @@ import {
     measureSteps
 } from "./support/EmpiricalComplexityOracle.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
+import { factKey } from "../src/complex/scenario/Facts.js";
+import { subtractAffine } from "../src/complex/algebra/AffineForm.js";
+import { toAffine } from "../src/complex/scenario/AffineReading.js";
+import { analyzeFunctionInputs } from "../src/complex/scenario/FunctionInputs.js";
 
 const INSERTION = [
     "INSERCION(A[])",
@@ -435,7 +431,7 @@ test("el invariante de los ciclos de inserción describe el prefijo ya ordenado"
     const keys = head.facts().map(factKey);
 
     // ∀x ∈ [0, j - 1]: origen(A[x]) ∈ [0, j - 1] y la identidad desde j.
-    assert.ok(keys.includes("r:A:+0:1*j+-1:+0:1*j+-1"), keys.join("\n"));
+    assert.ok(keys.includes("r:A:0:1*j+-1:0:1*j+-1"), keys.join("\n"));
     assert.ok(keys.includes("r:A:1*j+0:1*Longitud(A)+-1:1*@+0:1*@+0"), keys.join("\n"));
 });
 

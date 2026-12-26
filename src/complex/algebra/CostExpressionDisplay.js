@@ -5,6 +5,7 @@ import {
 import { CostExpressionFactory as Cost } from "./CostExpressionFactory.js";
 import { formatCostExpression } from "./CostExpressionFormatter.js";
 import { COST_UNIT_NAME } from "./CostUnit.js";
+import { costParts, mapCostParts } from "./CostExpressionParts.js";
 
 /**
  * Forma en línea de un costo: la misma estructura que el código (no se
@@ -59,43 +60,14 @@ function normalize(node) {
             return normalizeSum(node.terms.map(normalize));
         case CostExpressionKind.PRODUCT:
             return normalizeProduct(node.factors.map(normalize));
-        case CostExpressionKind.DIFFERENCE:
-            return Cost.difference(normalize(node.left), normalize(node.right));
-        case CostExpressionKind.QUOTIENT:
-            return Cost.quotient(
-                normalize(node.numerator),
-                normalize(node.denominator)
-            );
-        case CostExpressionKind.POWER:
-            return Cost.power(normalize(node.base), normalize(node.exponent));
-        case CostExpressionKind.LOGARITHM:
-            return Cost.logarithm(
-                normalize(node.argument),
-                node.base == null ? null : normalize(node.base)
-            );
-        case CostExpressionKind.FACTORIAL:
-            return Cost.factorial(normalize(node.argument));
         case CostExpressionKind.CALL:
-            return returnedValue(node) ??
-                Cost.call(node.name, node.args.map(normalize));
+            return returnedValue(node) ?? mapCostParts(node, normalize);
         case CostExpressionKind.MAXIMUM:
             return normalizeExtremum(node.expressions.map(normalize), 1);
         case CostExpressionKind.MINIMUM:
             return normalizeExtremum(node.expressions.map(normalize), -1);
-        case CostExpressionKind.SUMMATION:
-            return Cost.summation(
-                node.index,
-                normalize(node.lower),
-                normalize(node.upper),
-                normalize(node.term),
-                node.step
-            );
-        case CostExpressionKind.EQUATION:
-            return Cost.equation(normalize(node.left), normalize(node.right));
-        case CostExpressionKind.RECURRENCE:
-            return Cost.recurrence(normalize(node.left), normalize(node.right));
         default:
-            return node;
+            return mapCostParts(node, normalize);
     }
 }
 
@@ -127,10 +99,6 @@ function returnedValue(node) {
 export function returnedValues(expression) {
     const found = new Map();
     const visit = node => {
-        if (node == null || typeof node !== "object") {
-            return;
-        }
-
         if (node.kind === CostExpressionKind.CALL && returnedValue(node) != null) {
             const id = node.args[0].name;
 
@@ -144,16 +112,12 @@ export function returnedValues(expression) {
             }
         }
 
-        for (const value of Object.values(node)) {
-            if (Array.isArray(value)) {
-                value.forEach(visit);
-            } else if (value?.kind != null) {
-                visit(value);
-            }
-        }
+        costParts(node).forEach(visit);
     };
 
-    visit(expression);
+    if (expression != null) {
+        visit(expression);
+    }
 
     return [...found.values()];
 }

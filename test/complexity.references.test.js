@@ -6,6 +6,7 @@ import { arrayEffects } from "../src/complex/function-semantics/SizeEffects.js";
 import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
 import { complexityAuditControls } from "./fixtures/complexity-audit-controls.js";
 import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js";
+import { affineKey, symbolAffine } from "../src/complex/algebra/AffineForm.js";
 
 function scope(lines, helpers = "") {
     const source = ["F(A[], M[][], n)", ...lines.map(line => "    " + line), "    retornar n"].join("\n");
@@ -123,7 +124,7 @@ test("las obligaciones de escritura se trasladan por cadenas de alias y funcione
     const effects = arrayEffects(ast);
     const writes = effects.get("ENVIA").arrays.get("U");
     assert.equal(writes.grows, false);
-    assert.deepEqual(writes.bounds, [{ coefficients: { p: 1 }, constant: 0 }]);
+    assert.deepEqual(writes.bounds.map(affineKey), [affineKey(symbolAffine("p"))]);
     assert.equal(effects.get("CORTA").arrays.size, 0);
 });
 

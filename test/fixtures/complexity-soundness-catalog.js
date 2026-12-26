@@ -509,6 +509,352 @@ RESTAR(n, m)
     si n <= 0
         retornar 0
     retornar F(n - 1, m)`]
+    ],
+    "un valor que cambia de una vuelta a otra no es una medida": [
+        ["una variable que baja de cero da cada vez más vueltas", "nm", "Ω(m) │ ?", `
+F(n, m)
+    c = 0
+    para i = 1 hasta m
+        para j = n hasta 10
+            c = c + 1
+        n = n - 1
+    retornar c`],
+        ["también en la función que la recibe", "nm", "Ω(m) │ ?", `
+DESDE(k)
+    s = 0
+    para j = k hasta 10
+        s = s + 1
+    retornar s
+
+F(n, m)
+    c = 0
+    para i = 1 hasta m
+        c = c + DESDE(2 * n)
+        n = n - 1
+    retornar c`],
+        ["un contador que puede quedarse en cero no ahorra trabajo", "array", "Ω(n) │ ?", `
+F(A[], x)
+    c = 0
+    t = 0
+    para i = 0 hasta Longitud(A) - 1
+        para j = t hasta 10
+            para k = 1 hasta Longitud(A)
+                c = c + 1
+        si A[i] == x
+            t = t + 1
+    retornar c`],
+        ["ni lo garantiza dentro de un mínimo", "array", "O(n^2)", `
+F(A[], x)
+    c = 0
+    t = 0
+    para i = 0 hasta Longitud(A) - 1
+        para j = 1 hasta Minimo(t, 5)
+            para k = 1 hasta Longitud(A)
+                c = c + 1
+        si A[i] == x
+            t = t + 1
+    retornar c`]
+    ],
+    "una recursión llamada en un ciclo cuesta distinto en cada vuelta": [
+        ["al duplicar, la suma vale lo que la última vuelta", "nm", "Θ(n m)", `${HASTA}
+BAJAR(k, t)
+    si k <= 0
+        retornar 0
+    retornar BAJAR(k - 1, t) + HASTA(t)
+
+F(n, m)
+    c = 0
+    w = 1
+    mientras w < n
+        c = c + BAJAR(m, w)
+        w = w * 2
+    retornar c`],
+        ["y con una exponencial también al avanzar de uno en uno", "n", "?", `
+SUBCONJUNTOS(k)
+    si k <= 0
+        retornar 1
+    retornar SUBCONJUNTOS(k - 1) + SUBCONJUNTOS(k - 1)
+
+F(n)
+    c = 0
+    para i = 1 hasta Piso(n / 20)
+        c = c + SUBCONJUNTOS(i)
+    retornar c`]
+    ],
+    "las primeras vueltas también cuentan": [
+        ["un ciclo de i a 5 trabaja al principio", "nm", "O(n m)", `
+F(n, m)
+    c = 0
+    para i = 1 hasta n
+        para j = i hasta 5
+            para k = 1 hasta m
+                c = c + 1
+    retornar c`],
+        ["aunque el trabajo sea lo que más cuesta", "n", "O(n^4)", `
+F(n)
+    c = 0
+    para i = n bajahasta 1
+        para j = 1 hasta 5 - i
+            para k = 1 hasta n * n
+                c = c + 1
+    retornar c`],
+        ["una función que recibe el índice", "nm", "O(n m)", `
+POCAS(i, m)
+    s = 0
+    para j = 1 hasta 5 - i
+        para k = 1 hasta m
+            s = s + 1
+    retornar s
+
+F(n, m)
+    c = 0
+    para i = 1 hasta n
+        c = c + POCAS(i, m)
+    retornar c`],
+        ["una recursión que recibe el índice", "nm", "O(n^2 m)", `
+NIVELES(k, i, m)
+    si k <= 0
+        retornar 0
+    s = 0
+    para j = i hasta 5
+        para h = 1 hasta m
+            s = s + 1
+    retornar NIVELES(k - 1, i, m) + s
+
+F(n, m)
+    c = 0
+    para i = 1 hasta n
+        c = c + NIVELES(n, i, m)
+    retornar c`],
+        ["si dentro el trabajo es constante, no cambian el orden", "n", "Θ(n)", `
+F(n)
+    c = 0
+    para i = 1 hasta n
+        para j = i hasta 5
+            c = c + 1
+    retornar c`]
+    ],
+    "el caso base cuesta en cada final de la recursión": [
+        ["con dos llamadas hay tantos como hojas", "nm", "Θ(n m)", `${HASTA}
+DIVIDIR(k, m)
+    si k <= 1
+        retornar HASTA(m)
+    retornar DIVIDIR(Piso(k / 2), m) + DIVIDIR(Piso(k / 2), m)
+
+F(n, m)
+    retornar DIVIDIR(n, m)`],
+        ["con una hay uno solo", "nm", "Θ(log n + m)", `${HASTA}
+DIVIDIR(k, m)
+    si k <= 1
+        retornar HASTA(m)
+    retornar DIVIDIR(Piso(k / 2), m) + 1
+
+F(n, m)
+    retornar DIVIDIR(n, m)`],
+        ["ahí la medida ya es pequeña", "n", "Θ(log n)", `${HASTA}
+F(n)
+    si n <= 1
+        retornar HASTA(n * n)
+    retornar F(Piso(n / 2)) + 1`],
+        ["recibe el parámetro que creció por el camino", "nm", "?", `${HASTA}
+DOBLAR(k, m)
+    si k <= 0
+        retornar HASTA(m)
+    retornar DOBLAR(k - 1, 2 * m) + 1
+
+F(n, m)
+    retornar DOBLAR(Piso(n / 60), m)`],
+        ["cuál se alcanza puede depender de la paridad", "nm", "O(n + m)", `${HASTA}
+PAR(k, m)
+    si k <= 0
+        retornar HASTA(m)
+    retornar IMPAR(k - 1, m) + 1
+
+IMPAR(k, m)
+    si k <= 0
+        retornar 0
+    retornar PAR(k - 1, m) + 1
+
+F(n, m)
+    retornar PAR(n, m)`]
+    ],
+    "los últimos niveles pueden tomar otras ramas": [
+        ["una rama que sólo se toma en uno", "nm", "O(n + m) │ O(n m)", `
+BAJAR(k, m)
+    si k <= 0
+        retornar 0
+    s = 0
+    si k == 1
+        para h = 1 hasta m
+            s = s + 1
+    retornar BAJAR(k - 1, m) + s
+
+F(n, m)
+    retornar BAJAR(n, m)`],
+        ["escrita de otra manera", "nm", "O(n + m) │ O(n m)", `
+BAJAR(k, m)
+    si k <= 0
+        retornar 0
+    s = 0
+    t = k
+    si no (t > 4) y m > 0
+        para h = 1 hasta m
+            s = s + 1
+    retornar BAJAR(k - 1, m) + s
+
+F(n, m)
+    retornar BAJAR(n, m)`],
+        ["un ciclo de k a 5", "nm", "O(n + m)", `
+BAJAR(k, m)
+    si k <= 0
+        retornar 0
+    s = 0
+    para j = k hasta 5
+        para h = 1 hasta m
+            s = s + 1
+    retornar BAJAR(k - 1, m) + s
+
+F(n, m)
+    retornar BAJAR(n, m)`],
+        ["dentro de una función auxiliar", "nm", "O(n m)", `
+AL_FINAL(k, m)
+    s = 0
+    si k < 5
+        para h = 1 hasta m
+            s = s + 1
+    retornar s
+
+BAJAR(k, m)
+    si k <= 0
+        retornar 0
+    retornar BAJAR(k - 1, m) + AL_FINAL(k, m)
+
+F(n, m)
+    retornar BAJAR(n, m)`],
+        ["dos funciones que se turnan", "nm", "? │ O(n m)", `
+PAR(k, m)
+    si k <= 0
+        retornar 0
+    s = 0
+    si k < 5
+        para h = 1 hasta m
+            s = s + 1
+    retornar IMPAR(k - 1, m) + s
+
+IMPAR(k, m)
+    si k <= 0
+        retornar 0
+    retornar PAR(k - 1, m) + 1
+
+F(n, m)
+    retornar PAR(n, m)`]
+    ],
+    "lo que cuesta al menos una recursión no es su mejor caso conocido": [
+        ["un auxiliar puede ahorrarse el trabajo", "array", "O(n^2)", `
+SI_HACE_FALTA(A[], m)
+    si A[0] * A[1] == 35
+        retornar 0
+    s = 0
+    para j = 1 hasta m
+        s = s + 1
+    retornar s
+
+NIVELES(A[], k, m)
+    si k <= 0
+        retornar 0
+    retornar NIVELES(A, k - 1, m) + SI_HACE_FALTA(A, m)
+
+F(A[], x)
+    retornar NIVELES(A, Longitud(A), Longitud(A))`]
+    ],
+    "un argumento no siempre es grande ni deja sitio a los ciclos": [
+        ["de un elemento del arreglo no se sabe nada", "array", "?", `
+G(a, b)
+    s = 0
+    para j = a hasta 5
+        para h = 1 hasta b
+            s = s + 1
+    retornar s
+
+F(A[], x)
+    retornar G(A[0], Longitud(A))`],
+        ["ni aunque otra llamada le pase el índice", "array", "Ω(n) │ ?", `
+G(a, b)
+    s = 0
+    para j = a hasta 5
+        para h = 1 hasta b
+            s = s + 1
+    retornar s
+
+F(A[], x)
+    c = 0
+    para i = 1 hasta Longitud(A)
+        c = c + G(i, 3)
+    retornar c + G(A[0], Longitud(A))`],
+        ["un mínimo con una constante no crece", "nm", "O(m)", `
+G(a, b)
+    s = 0
+    para j = a hasta 5
+        para h = 1 hasta b
+            s = s + 1
+    retornar s
+
+F(n, m)
+    retornar G(Minimo(n, 4), m)`],
+        ["una constante también dentro de la rama que elige", "n", "O(n)", `
+G(a, b)
+    s = 0
+    si a < 5
+        para j = 1 hasta 5 - a
+            para h = 1 hasta b
+                s = s + 1
+    retornar s
+
+F(n)
+    retornar G(3, n)`],
+        ["una condición que el índice cumple una vez", "nm", "O(n m + n^2)", `
+G(a, b)
+    s = 0
+    si a == 1
+        para j = a hasta b
+            s = s + 1
+    retornar s
+
+F(n, m)
+    c = 0
+    para i = 1 hasta n
+        c = c + G(n - i, m)
+    retornar c`],
+        ["una condición que un argumento negativo no cumple", "nm", "O(n + m)", `
+G(a, b)
+    s = 0
+    si a > 5
+        para j = a hasta b
+            s = s + 1
+    retornar s
+
+F(n, m)
+    retornar G(5 - n, Maximo(n, m))`],
+        ["con dos iguales, de a - b no queda nada", "nm", "Θ(n)", `
+G(a, b)
+    s = 0
+    para j = 1 hasta a
+        para h = 1 hasta a - b
+            s = s + 1
+    retornar s
+
+F(n, m)
+    retornar G(n, n)`],
+        ["un segmento negativo está vacío, también dos veces", "nm", "Θ(1)", `
+G(a, b)
+    s = 0
+    para j = a hasta b
+        para h = a hasta b
+            s = s + 1
+    retornar s
+
+F(n, m)
+    retornar G(n + m, m)`]
     ]
 };
 

@@ -14,6 +14,5 @@ export {
 } from "./RelationalContext.js";
 export {
     SSAEnvironment,
-    SSAStateSnapshot,
     SSAVersionAllocator
 } from "./SSAEnvironment.js";

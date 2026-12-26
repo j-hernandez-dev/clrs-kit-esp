@@ -1,13 +1,13 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
-import {
-    addAffine,
-    FactContext,
-    subtractAffine,
-    symbolAffine,
-    toAffine
-} from "../scenario/FactContext.js";
+import { FactContext } from "../scenario/FactContext.js";
 import { createFactEnvironment } from "../scenario/FactTransfer.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { addAffine, constantAffine, subtractAffine, symbolAffine } from "../algebra/AffineForm.js";
+import { toAffine } from "../scenario/AffineReading.js";
+import { memoizeByIdentity } from "../algebra/IdentityMemo.js";
+
+const OFFSETS = Object.freeze([-1, 0, 1]);
+const READ_ONLY_CALLS = new Set([S.LENGTH]);
 
 /**
  * Rango del valor devuelto en función de los parámetros.
@@ -25,10 +25,7 @@ import { StandardFunctionName as S } from "../../standard-library/LibraryNames.j
  *
  * @returns {{ lower: object[], upper: object[], variants: object[] } | null}
  */
-const OFFSETS = Object.freeze([-1, 0, 1]);
-const READ_ONLY_CALLS = new Set([S.LENGTH]);
-
-export function inferReturnRange(functionNode) {
+export const inferReturnRange = memoizeByIdentity(functionNode => {
     const parameters = (functionNode?.parameters ?? [])
         .filter(parameter => (parameter.dimensions?.length ?? 0) === 0)
         .map(parameter => parameter.identifier?.name)
@@ -103,7 +100,7 @@ export function inferReturnRange(functionNode) {
         upper: unconditional.upper,
         variants: Object.freeze(variants)
     });
-}
+});
 
 function boundsUnder(functionNode, environment, stable, requires) {
     const returns = [];
@@ -133,7 +130,7 @@ function boundsUnder(functionNode, environment, stable, requires) {
     // De la cota más estrecha a la más holgada.
     for (const name of stable) {
         for (const offset of [...OFFSETS].reverse()) {
-            const bound = addAffine(symbolAffine(name), constant(offset));
+            const bound = addAffine(symbolAffine(name), constantAffine(offset));
 
             if (values.every(({ context, value }) =>
                 context.decide(">=", subtractAffine(value, bound), undefined, 2) === true
@@ -144,7 +141,7 @@ function boundsUnder(functionNode, environment, stable, requires) {
         }
 
         for (const offset of OFFSETS) {
-            const bound = addAffine(symbolAffine(name), constant(offset));
+            const bound = addAffine(symbolAffine(name), constantAffine(offset));
 
             if (values.every(({ context, value }) =>
                 context.decide("<=", subtractAffine(value, bound), undefined, 2) === true
@@ -288,8 +285,4 @@ function assignedNames(node) {
     visit(node);
 
     return names;
-}
-
-function constant(value) {
-    return { coefficients: {}, constant: value };
 }

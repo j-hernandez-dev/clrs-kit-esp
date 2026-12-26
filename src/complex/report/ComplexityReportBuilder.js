@@ -1,6 +1,4 @@
-import {
-    costExpressionKey
-} from "../algebra/CostExpression.js";
+import { costExpressionKey, sharingExpressions } from "../algebra/CostExpression.js";
 import {
     formatCostExpression
 } from "../algebra/CostExpressionFormatter.js";
@@ -19,8 +17,9 @@ import {
 import {
     formatOrder
 } from "../asymptotic/AsymptoticOrder.js";
+import { costNameOf, functionOfCost } from "../algebra/CostName.js";
 
-export const ComplexityReportStatus =
+const ComplexityReportStatus =
     Object.freeze({
         KNOWN: "known",
         CONDITIONAL: "conditional",
@@ -55,16 +54,11 @@ export class ComplexityReportBuilder {
                     node.type ===
                     "FunctionDeclaration"
             );
-        const functions = functionNodes.map(
-            node => withSourceFile(
-                this.buildFunction(
-                    node,
-                    costReport
-                ),
-                node.location,
-                document
-            )
-        );
+        const functions = sharingExpressions(() => functionNodes.map(node => withSourceFile(
+            this.buildFunction(node, costReport),
+            node.location,
+            document
+        )));
 
         return Object.freeze({
             kind: "complexity-report",
@@ -104,7 +98,7 @@ export class ComplexityReportBuilder {
             graph?.getVertex(node) ?? null;
         const sourceName =
             vertex?.sourceName ??
-            sourceFunctionName(
+            functionOfCost(
                 summary?.name ??
                 "FUNCIÓN"
             );
@@ -183,7 +177,7 @@ export class ComplexityReportBuilder {
             name: sourceName,
             costName:
                 summary?.name ??
-                `T${sourceName}`,
+                costNameOf(sourceName),
             parameters:
                 Object.freeze([
                     ...(summary?.parameters ?? [])
@@ -505,7 +499,7 @@ function buildLocalCallGraph(graph, vertex) {
                     id: name,
                     label:
                         item?.sourceName ??
-                        sourceFunctionName(name),
+                        functionOfCost(name),
                     current:
                         name === vertex.name,
                     location:
@@ -575,7 +569,7 @@ function serializeInterproceduralTrace(trace) {
     return Object.freeze({
         id: trace.id,
         functionName:
-            sourceFunctionName(
+            functionOfCost(
                 trace.callee
             ),
         costName: trace.callee,
@@ -584,7 +578,7 @@ function serializeInterproceduralTrace(trace) {
                 ? null
                 : Object.freeze({
                     name:
-                        sourceFunctionName(
+                        functionOfCost(
                             trace.caller
                         ),
                     costName: trace.caller
@@ -801,14 +795,6 @@ function combineStatuses(statuses) {
     }
 
     return ComplexityReportStatus.PARTIAL;
-}
-
-function sourceFunctionName(name) {
-    const value = String(name);
-
-    return value.startsWith("T")
-        ? value.slice(1)
-        : value;
 }
 
 /**

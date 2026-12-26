@@ -2,7 +2,7 @@ import {
     requireCostExpression
 } from "../algebra/CostExpression.js";
 
-export const FunctionSemanticSummaryStatus =
+const FunctionSemanticSummaryStatus =
     Object.freeze({
         TRANSPARENT: "transparent",
         OPAQUE: "opaque"

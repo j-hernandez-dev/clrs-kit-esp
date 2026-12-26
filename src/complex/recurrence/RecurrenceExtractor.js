@@ -10,9 +10,7 @@ import {
 import {
     simplifyCostExpression
 } from "../algebra/CostExpressionSimplifier.js";
-import {
-    getRecurrenceCallMetadata
-} from "./RecurrenceCallMetadata.js";
+import { getRecurrenceCallMetadata } from "../algebra/RecurrenceCallMetadata.js";
 
 const MAX_BRANCHES = 64;
 const ZERO = Cost.constant(0);

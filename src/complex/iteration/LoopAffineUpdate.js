@@ -5,6 +5,7 @@ import {
     getStandardLibraryDefinition
 } from "../../standard-library/StandardLibraryCatalog.js";
 import { numericValue } from "./LoopCostValues.js";
+import { nameTable } from "../algebra/NameTable.js";
 
 const UPDATE_EPSILON = 1e-10;
 
@@ -46,18 +47,10 @@ function combineAffinePair(
         return null;
     }
 
-    const coefficients = {};
+    const coefficients = nameTable();
 
-    for (
-        const name
-        of Object.keys(
-            left.coefficients
-        )
-    ) {
-        coefficients[name] =
-            left.coefficients[name] +
-            rightSign *
-                right.coefficients[name];
+    for (const name in left.coefficients) {
+        coefficients[name] = left.coefficients[name] + rightSign * right.coefficients[name];
     }
 
     return {
@@ -115,16 +108,14 @@ function scaleAffine(affine, scalar) {
         return null;
     }
 
+    const coefficients = nameTable();
+
+    for (const name in affine.coefficients) {
+        coefficients[name] = affine.coefficients[name] * scalar;
+    }
+
     return {
-        coefficients:
-            Object.fromEntries(
-                Object.entries(
-                    affine.coefficients
-                ).map(([name, value]) => [
-                    name,
-                    value * scalar
-                ])
-            ),
+        coefficients,
         constant:
             affine.constant * scalar,
         rounded: affine.rounded,
@@ -188,16 +179,14 @@ function affineValue(
     variable = null,
     coefficient = 0
 ) {
+    const coefficients = nameTable();
+
+    for (const name of variables) {
+        coefficients[name] = name === variable ? coefficient : 0;
+    }
+
     return {
-        coefficients:
-            Object.fromEntries(
-                variables.map(name => [
-                    name,
-                    name === variable
-                        ? coefficient
-                        : 0
-                ])
-            ),
+        coefficients,
         constant,
         rounded: false,
         absolute: false

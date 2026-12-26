@@ -104,7 +104,7 @@ export function isScenarioCost(value) {
     );
 }
 
-export function requireScenarioCost(
+function requireScenarioCost(
     value,
     dependency = "scenarioCost"
 ) {
@@ -202,29 +202,15 @@ function normalizeConfidence(
     return value;
 }
 
-function combineConfidence(values) {
-    const unique = new Set(values);
+/** Confianza de varias partes juntas: la de las inexactas, si todas coinciden. */
+export function combineConfidence(values) {
+    const inexact = new Set(values.filter(value => value !== ScenarioCostConfidence.EXACT));
 
-    if (
-        unique.has(
-            ScenarioCostConfidence.UNKNOWN
-        )
-    ) {
-        return ScenarioCostConfidence.UNKNOWN;
+    if (inexact.size === 0) {
+        return ScenarioCostConfidence.EXACT;
     }
 
-    if (unique.size === 1) {
-        return values[0] ??
-            ScenarioCostConfidence.EXACT;
-    }
-
-    unique.delete(
-        ScenarioCostConfidence.EXACT
-    );
-
-    return unique.size === 1
-        ? [...unique][0]
-        : ScenarioCostConfidence.UNKNOWN;
+    return inexact.size === 1 ? [...inexact][0] : ScenarioCostConfidence.UNKNOWN;
 }
 
 function containsUnknown(expression) {

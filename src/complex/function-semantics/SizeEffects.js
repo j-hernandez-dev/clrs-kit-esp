@@ -1,14 +1,6 @@
-import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import { analyzeReferences } from "../control-flow/ReferenceAnalysis.js";
-import {
-    assignedVariables,
-    factSymbols,
-    lengthSymbol,
-    subtractAffine,
-    symbolAffine
-} from "../scenario/FactContext.js";
 import { inferReturnRange } from "./ReturnRange.js";
 import {
     callMayGrow,
@@ -18,7 +10,15 @@ import {
     resizesFirstArgument,
     writeMayGrow
 } from "../scenario/FactTransfer.js";
-import { StandardFunctionName as S, isLengthSymbol } from "../../standard-library/LibraryNames.js";
+import {
+    isLengthSymbol,
+    lengthSymbol,
+    StandardFunctionName as S
+} from "../../standard-library/LibraryNames.js";
+import { assignedVariables } from "../scenario/WrittenVariables.js";
+import { factSymbols } from "../scenario/Facts.js";
+import { affineForm, affineKey, subtractAffine, symbolAffine } from "../algebra/AffineForm.js";
+import { walkEvaluated } from "../ir/ExpressionEvaluation.js";
 
 /**
  * Funciones que no cambian la longitud de los arreglos que reciben.
@@ -68,23 +68,36 @@ export function arrayEffects(ast, references = analyzeReferences(ast)) {
             }
         ])
     );
+    // El efecto de una función sólo depende del suyo y del de las que llama.
+    const uses = new Map(functions.map(node => [node.identifier.name, usedFunctions(node)]));
     let effects = new Map(
         functions.map(node => [node.identifier.name, emptyEffect(node)])
     );
+    let pending = new Set(effects.keys());
 
     for (let round = 0; round < MAX_EFFECT_ROUNDS; round++) {
-        const next = new Map(
-            functions.map(node => [
-                node.identifier.name,
-                summarizeEffects(node, effects, returnRanges, references)
-            ])
+        const next = new Map(functions.map(node => {
+            const { name } = node.identifier;
+
+            return [
+                name,
+                pending.has(name)
+                    ? summarizeEffects(node, effects, returnRanges, references)
+                    : effects.get(name)
+            ];
+        }));
+        const changed = [...next.keys()].filter(name =>
+            effectKey(next.get(name)) !== effectKey(effects.get(name))
         );
 
-        if (effectsKey(next) === effectsKey(effects)) {
+        if (changed.length === 0) {
             return next;
         }
 
         effects = next;
+        pending = new Set([...uses.keys()].filter(name =>
+            changed.some(other => uses.get(name).has(other))
+        ));
     }
 
     return new Map(
@@ -98,6 +111,19 @@ export function arrayEffects(ast, references = analyzeReferences(ast)) {
             return [node.identifier.name, effect];
         })
     );
+}
+
+/** La propia función y las que aparecen llamadas en su cuerpo. */
+function usedFunctions(node) {
+    const names = new Set([node.identifier.name]);
+
+    walkEvaluated(node.body, current => {
+        if (current.type === NodeTypes.FUNCTION_CALL) {
+            names.add(current.identifier?.name);
+        }
+    });
+
+    return names;
 }
 
 function emptyEffect(node) {
@@ -345,10 +371,7 @@ function parameterBound(index, stable, context) {
 
     for (const shift of SHIFTS) {
         for (const name of stable) {
-            const bound = {
-                coefficients: { [name]: 1 },
-                constant: shift
-            };
+            const bound = affineForm({ [name]: 1 }, shift);
 
             if (
                 context.decide(
@@ -423,7 +446,7 @@ function callsIn(statement) {
                 ]
                 : [statement];
 
-    visit(parts, current => {
+    walkEvaluated(parts, current => {
         if (current.type === NodeTypes.FUNCTION_CALL) {
             calls.push(current);
         }
@@ -434,15 +457,6 @@ function callsIn(statement) {
 
 function affineEquals(left, right) {
     return affineKey(left) === affineKey(right);
-}
-
-function affineKey(affine) {
-    return JSON.stringify([
-        Object.entries(affine.coefficients)
-            .filter(([, value]) => value !== 0)
-            .sort(([a], [b]) => a.localeCompare(b)),
-        affine.constant
-    ]);
 }
 
 function requirementsKey(requires) {
@@ -462,18 +476,15 @@ function arraysKey(arrays) {
         ]);
 }
 
-function effectsKey(effects) {
-    return JSON.stringify(
-        [...effects].map(([name, effect]) => [
-            name,
-            arraysKey(effect.arrays),
-            effect.rows,
-            (effect.variants ?? []).map(variant => [
-                requirementsKey(variant.requires),
-                arraysKey(variant.arrays)
-            ])
+function effectKey(effect) {
+    return JSON.stringify([
+        arraysKey(effect.arrays),
+        effect.rows,
+        effect.variants.map(variant => [
+            requirementsKey(variant.requires),
+            arraysKey(variant.arrays)
         ])
-    );
+    ]);
 }
 
 export function lengthPreservingFunctions(ast) {
@@ -514,7 +525,7 @@ function locallyPreserving(node) {
     );
     let preserving = true;
 
-    visit(node.body, current => {
+    walkEvaluated(node.body, current => {
         if (
             current.type === NodeTypes.ASSIGNMENT &&
             current.left?.type === NodeTypes.IDENTIFIER &&
@@ -545,7 +556,7 @@ function locallyPreserving(node) {
 function arrayCalls(node) {
     const callees = [];
 
-    visit(node?.body, current => {
+    walkEvaluated(node?.body, current => {
         if (
             current.type === NodeTypes.FUNCTION_CALL &&
             (current.arguments ?? []).some(argument =>
@@ -557,25 +568,4 @@ function arrayCalls(node) {
     });
 
     return callees;
-}
-
-function visit(value, visitor) {
-    if (Array.isArray(value)) {
-        value.forEach(item => visit(item, visitor));
-        return;
-    }
-
-    if (value == null || typeof value !== "object") {
-        return;
-    }
-
-    if (typeof value.type === "string") {
-        visitor(value);
-    }
-
-    for (const [key, item] of evaluatedEntries(value)) {
-        if (key !== "location" && item != null && typeof item === "object") {
-            visit(item, visitor);
-        }
-    }
 }

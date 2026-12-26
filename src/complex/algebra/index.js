@@ -12,13 +12,11 @@ export {
 
 export {
     CostExpressionFormatter,
-    costExpressionFormatter,
     formatCostExpression
 } from "./CostExpressionFormatter.js";
 
 export {
     CostExpressionSimplifier,
-    costExpressionSimplifier,
     simplifyCostExpression
 } from "./CostExpressionSimplifier.js";
 
@@ -26,12 +24,10 @@ export {
     areCostExpressionsEquivalent,
     canonicalCostExpressionKey,
     canonicalizeCostExpression,
-    CostExpressionCanonicalizer,
-    costExpressionCanonicalizer
+    CostExpressionCanonicalizer
 } from "./CostExpressionCanonicalizer.js";
 
 export {
-    CostParameterSubstitutionCode,
     createCostParameterSubstitution,
     instantiateCostParameters,
     substituteCostExpression
@@ -40,8 +36,6 @@ export {
 export {
     NormalizedPolynomial,
     normalizePolynomialExpression,
-    normalizedPolynomialKey,
-    polynomialMagnitudeExpression,
     polynomialToCostExpression,
     requirePolynomial
 } from "./NormalizedPolynomial.js";

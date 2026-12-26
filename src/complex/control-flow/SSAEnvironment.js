@@ -164,6 +164,21 @@ export class SSAEnvironment {
         );
     }
 
+    /**
+     * Si los dos estados dicen lo mismo: las mismas definiciones con los mismos
+     * valores y los mismos hechos.
+     */
+    equals(other) {
+        return this === other || (
+            this.isReachable() === other.isReachable() &&
+            this.bindings.size === other.bindings.size &&
+            [...this.bindings].every(([name, binding]) =>
+                sameBinding(binding, other.bindings.get(name))
+            ) &&
+            this.resolver.environment.hasSameFacts(other.resolver.environment)
+        );
+    }
+
     snapshot() {
         return new SSAStateSnapshot({
             environment:
@@ -343,7 +358,7 @@ export class SSAEnvironment {
     }
 }
 
-export class SSAStateSnapshot {
+class SSAStateSnapshot {
 
     constructor({
         environment,
@@ -479,11 +494,27 @@ function phiBinding({ name, incoming, resolver, allocator, joinKey }) {
     });
 }
 
+function sameBinding(left, right) {
+    return left === right || (
+        right != null &&
+        left.version === right.version &&
+        sameExpression(left.expression, right.expression) &&
+        left.alternatives.length === right.alternatives.length &&
+        left.alternatives.every((value, index) => sameExpression(value, right.alternatives[index])) &&
+        left.abstractValue.interval.lower === right.abstractValue.interval.lower &&
+        left.abstractValue.interval.upper === right.abstractValue.interval.upper
+    );
+}
+
+function sameExpression(left, right) {
+    return left === right || costExpressionKey(left) === costExpressionKey(right);
+}
+
 /** La misma definición cuando su valor se escribe ahora con otro símbolo. */
 function renamedBinding(binding, resolver) {
     const expression = resolver.get(binding.name);
 
-    return costExpressionKey(expression) === costExpressionKey(binding.expression)
+    return sameExpression(expression, binding.expression)
         ? binding
         : createBinding({
             ...binding,

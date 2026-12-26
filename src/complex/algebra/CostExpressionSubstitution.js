@@ -9,12 +9,9 @@ import {
     canonicalizeCostExpression
 } from "./CostExpressionCanonicalizer.js";
 import { expressionSymbols, freshIndex } from "./CostExpressionSymbols.js";
-import {
-    attachRecurrenceCallMetadata,
-    getRecurrenceCallMetadata
-} from "../recurrence/RecurrenceCallMetadata.js";
+import { mapCostParts } from "./CostExpressionParts.js";
 
-export const CostParameterSubstitutionCode =
+const CostParameterSubstitutionCode =
     Object.freeze({
         ARGUMENT_MISSING:
             "CLRS_ASYMPTOTIC_CALL_ARGUMENT_MISSING",
@@ -195,223 +192,45 @@ export function substituteCostExpression(
         );
 }
 
-function substituteExpression(
-    expression,
-    replacements
-) {
-    if (
-        expression.kind ===
-            CostExpressionKind.SYMBOL &&
-        replacements.has(
-            expression.name
-        )
-    ) {
-        return replacements.get(
-            expression.name
-        );
+function substituteExpression(expression, replacements) {
+    // Sin ninguno de esos nombres, la sustitución no cambia nada.
+    if (![...replacements.keys()].some(name => expressionSymbols(expression).has(name))) {
+        return expression;
     }
 
     switch (expression.kind) {
-        case CostExpressionKind.SUM:
-            return Cost.sum(
-                substituteMany(
-                    expression.terms,
-                    replacements
-                )
-            );
+        case CostExpressionKind.SYMBOL:
+            return replacements.get(expression.name);
         case CostExpressionKind.SUMMATION:
-            return substituteSummation(
-                expression,
-                replacements
-            );
-        case CostExpressionKind.DIFFERENCE:
-            return Cost.difference(
-                substituteExpression(
-                    expression.left,
-                    replacements
-                ),
-                substituteExpression(
-                    expression.right,
-                    replacements
-                )
-            );
-        case CostExpressionKind.PRODUCT:
-            return Cost.product(
-                substituteMany(
-                    expression.factors,
-                    replacements
-                )
-            );
-        case CostExpressionKind.QUOTIENT:
-            return Cost.quotient(
-                substituteExpression(
-                    expression.numerator,
-                    replacements
-                ),
-                substituteExpression(
-                    expression.denominator,
-                    replacements
-                )
-            );
-        case CostExpressionKind.GROUP:
-            return Cost.group(
-                substituteExpression(
-                    expression.expression,
-                    replacements
-                )
-            );
-        case CostExpressionKind.POWER:
-            return Cost.power(
-                substituteExpression(
-                    expression.base,
-                    replacements
-                ),
-                substituteExpression(
-                    expression.exponent,
-                    replacements
-                )
-            );
-        case CostExpressionKind.LOGARITHM:
-            return Cost.logarithm(
-                substituteExpression(
-                    expression.argument,
-                    replacements
-                ),
-                expression.base == null
-                    ? null
-                    : substituteExpression(
-                        expression.base,
-                        replacements
-                    )
-            );
-        case CostExpressionKind.FACTORIAL:
-            return Cost.factorial(
-                substituteExpression(
-                    expression.argument,
-                    replacements
-                )
-            );
-        case CostExpressionKind.CALL:
-            return substituteCall(
-                expression,
-                replacements
-            );
-        case CostExpressionKind.MINIMUM:
-            return Cost.minimum(
-                substituteMany(
-                    expression.expressions,
-                    replacements
-                )
-            );
-        case CostExpressionKind.MAXIMUM:
-            return Cost.maximum(
-                substituteMany(
-                    expression.expressions,
-                    replacements
-                )
-            );
-        case CostExpressionKind.EQUATION:
-            return Cost.equation(
-                substituteExpression(
-                    expression.left,
-                    replacements
-                ),
-                substituteExpression(
-                    expression.right,
-                    replacements
-                )
-            );
-        case CostExpressionKind.RECURRENCE:
-            return Cost.recurrence(
-                substituteExpression(
-                    expression.left,
-                    replacements
-                ),
-                substituteExpression(
-                    expression.right,
-                    replacements
-                )
-            );
+            return substituteSummation(expression, replacements);
         default:
-            return expression;
+            return mapCostParts(expression, part => substituteExpression(part, replacements));
     }
 }
 
-function substituteCall(
-    expression,
-    replacements
-) {
-    const call =
-        Cost.call(
-            expression.name,
-            substituteMany(
-                expression.args,
-                replacements
-            )
-        );
-    const recurrenceMetadata =
-        getRecurrenceCallMetadata(
-            expression
-        );
-
-    if (recurrenceMetadata != null) {
-        attachRecurrenceCallMetadata(
-            call,
-            recurrenceMetadata
-        );
-    }
-
-    return call;
-}
-
-function substituteSummation(
-    expression,
-    replacements
-) {
+function substituteSummation(expression, replacements) {
     const termReplacements = new Map(replacements);
+    let { index } = expression;
 
-    termReplacements.delete(expression.index);
-    let index = expression.index;
-    if (termReplacements.size) {
-        const free = expressionSymbols(expression.term);
-        // Al sustituir x por i en Σ_i (x + i), el i insertado debe
-        // seguir libre. Renombrar sólo si la sustitución llega al cuerpo.
-        for (const [name, value] of termReplacements) {
-            if (free.has(name) && expressionSymbols(value).has(index)) {
-                index = freshIndex(index, expression, ...termReplacements.values());
-                termReplacements.set(expression.index, Cost.symbol(index));
-                break;
-            }
-        }
+    termReplacements.delete(index);
+
+    // Al sustituir x por i en Σ_i (x + i), el i insertado debe
+    // seguir libre. Renombrar sólo si la sustitución llega al cuerpo.
+    const captured = [...termReplacements].some(([name, value]) =>
+        expressionSymbols(expression.term).has(name) && expressionSymbols(value).has(index)
+    );
+
+    if (captured) {
+        index = freshIndex(index, expression, ...termReplacements.values());
+        termReplacements.set(expression.index, Cost.symbol(index));
     }
 
     return Cost.summation(
         index,
-        substituteExpression(
-            expression.lower,
-            replacements
-        ),
-        substituteExpression(
-            expression.upper,
-            replacements
-        ),
-        substituteExpression(
-            expression.term,
-            termReplacements
-        ),
+        substituteExpression(expression.lower, replacements),
+        substituteExpression(expression.upper, replacements),
+        substituteExpression(expression.term, termReplacements),
         expression.step
-    );
-}
-
-function substituteMany(
-    expressions,
-    replacements
-) {
-    return expressions.map(expression =>
-        substituteExpression(
-            expression,
-            replacements
-        )
     );
 }
 

@@ -10,7 +10,6 @@ import {
 } from "../src/complex/asymptotic/AsymptoticAnalysis.js";
 import {
     AsymptoticConditionKind,
-    analyzeAsymptoticConditions,
     createAsymptoticCondition
 } from "../src/complex/asymptotic/AsymptoticCondition.js";
 import {
@@ -22,6 +21,7 @@ import {
 import {
     ComplexityReportBuilder
 } from "../src/complex/report/ComplexityReportBuilder.js";
+import { analyzeAsymptoticConditions } from "../src/complex/asymptotic/ConditionAnalysis.js";
 
 const N = Cost.symbol("n");
 

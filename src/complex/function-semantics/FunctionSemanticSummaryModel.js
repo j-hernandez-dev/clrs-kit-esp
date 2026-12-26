@@ -11,15 +11,17 @@ import {
     scaleAffine
 } from "../recurrence/AffineExpression.js";
 import { FactContext } from "../scenario/FactContext.js";
-import { commonReturn, compatibleReturns, constraintFacts } from "./CallBindings.js";
-import { EXIT_VALUE_CALL } from "../asymptotic/ExitValueElimination.js";
+import { commonReturn, compatibleReturns, constraintFacts, extremumOfReturns } from "./CallBindings.js";
 import {
     CostExpressionFactory as Cost
 } from "../algebra/CostExpressionFactory.js";
 import {
-    getStandardLibraryDefinition
+    getStandardLibraryDefinition,
+    StandardLibrarySymbolicEffect
 } from "../../standard-library/StandardLibraryCatalog.js";
 import { StandardFunctionName as S, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
+import { constantAffine } from "../algebra/AffineForm.js";
+import { InternalCall } from "../algebra/InternalCall.js";
 
 /**
  * Instancia resúmenes semánticos con los valores abstractos reales de cada
@@ -93,7 +95,7 @@ export class FunctionSemanticSummaryModel {
             constraints.flatMap(item => constraintFacts(item))
         );
         const instantiate = affine => {
-            let result = { coefficients: {}, constant: affine.constant };
+            let result = constantAffine(affine.constant);
 
             for (const [symbol, coefficient] of Object.entries(affine.coefficients)) {
                 const value = argumentAffines.get(symbol);
@@ -137,7 +139,7 @@ export class FunctionSemanticSummaryModel {
         const location = node?.location ?? {};
 
         return createAbstractValue({
-            expression: Cost.call(EXIT_VALUE_CALL, [
+            expression: Cost.call(InternalCall.EXIT_VALUE, [
                 Cost.symbol(
                     `${name}@${location.startLine ?? 0}:${location.startColumn ?? 0}`
                 ),
@@ -195,6 +197,17 @@ export class FunctionSemanticSummaryModel {
 
         const common = commonReturn(summary, args, facts, feasible, returned);
         if (common) return common;
+
+        const operation = extremumOfReturns(summary, FactContext.empty());
+
+        if (operation != null) {
+            return applyAbstractFunctionEffect(
+                { kind: StandardLibrarySymbolicEffect.EXTREMUM, operation },
+                returned,
+                Cost[operation](returned.map(value => value.expression))
+            );
+        }
+
         return joinAbstractValues(
             returned,
             Cost.call(

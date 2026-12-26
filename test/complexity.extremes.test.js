@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { complexitySoundnessCatalog } from "./fixtures/complexity-soundness-catalog.js";
 import { ARRAY_INPUTS, contrastExtremes, PAIR_INPUTS, SIZE_INPUTS } from "./support/ExtremeCases.js";
 import {
+    generateArgumentProgram,
     generateArrayCallProgram,
+    generateFinalLevelProgram,
     generateLevelProgram,
     generateSizeCallProgram
 } from "./support/RandomCallPrograms.js";
@@ -46,6 +48,14 @@ for (const { title, count, generate, plan } of [
     {
         title: "recursiones al azar cuyo segundo parámetro cambia de nivel a nivel",
         count: 40, generate: seed => generateLevelProgram(seed, "sizes"), plan: PAIR_INPUTS
+    },
+    {
+        title: "programas al azar que trabajan en las primeras vueltas o en los últimos niveles",
+        count: 60, generate: generateFinalLevelProgram, plan: PAIR_INPUTS
+    },
+    {
+        title: "auxiliares al azar que reciben toda clase de argumentos",
+        count: 60, generate: generateArgumentProgram, plan: PAIR_INPUTS
     }
 ]) {
     test(title, async () => {

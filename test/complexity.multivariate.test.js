@@ -203,8 +203,11 @@ test("límites móviles, cancelaciones y datos sin relación no se promueven a �
     const helper = simple.replace("F(", "G(");
     exact(helper + "\n\nF(n, m)\n    retornar G(m, n * n)", "min(n^2, m)");
     exact(helper + "\n\nF(n)\n    retornar G(n, n * n)", "n");
+    // De lo que se lee no se sabe nada, pero el mínimo no pasa de n.
     const read = helper + "\n\nF(n)\n    k = NULO\n    leer k\n    retornar G(n, k)";
-    for (const item of scenarios(analyze(read))) assert.equal(item.outcome, "unknown");
+    for (const item of scenarios(analyze(read))) {
+        assert.deepEqual([item.outcome, item.notation, item.conditions], ["upper-bound", "O(n)", []]);
+    }
 });
 
 test("programas instrumentados: variar cada eje sin imponer tamaños iguales", async () => {

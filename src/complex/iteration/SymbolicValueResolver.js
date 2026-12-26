@@ -3,7 +3,6 @@ import {
     NodeTypes
 } from "../../ast/core/NodeTypes.js";
 import { semanticGuard } from "../ir/SemanticExpression.js";
-import { scaleAffine, subtractAffine, symbolAffine, toAffine } from "../scenario/FactContext.js";
 import {
     CostExpressionFactory as Cost
 } from "../algebra/CostExpressionFactory.js";
@@ -28,26 +27,9 @@ import {
     SymbolicEnvironment
 } from "./SymbolicEnvironment.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
-
-const COMPARISON_OPERATORS =
-    new Set([
-        "<",
-        "<=",
-        ">",
-        ">=",
-        "==",
-        "!="
-    ]);
-
-const INVERSE_OPERATORS =
-    Object.freeze({
-        "<": ">",
-        "<=": ">=",
-        ">": "<",
-        ">=": "<=",
-        "==": "==",
-        "!=": "!="
-    });
+import { scaleAffine, subtractAffine, symbolAffine } from "../algebra/AffineForm.js";
+import { toAffine } from "../scenario/AffineReading.js";
+import { FLIPPED_COMPARISON, isComparison, NEGATED_COMPARISON } from "../ir/ComparisonOperators.js";
 
 /**
  * Mantiene valores simbólicos y hechos abstractos conocidos antes de cada
@@ -374,7 +356,7 @@ export class SymbolicValueResolver {
             node.right
         );
 
-        if (COMPARISON_OPERATORS.has(node.operator)) {
+        if (isComparison(node.operator)) {
             const comparison =
                 compareAbstractValues(
                     left,
@@ -488,8 +470,8 @@ export class SymbolicValueResolver {
             const part = semanticGuard(pending.pop());
             if (part.type === NodeTypes.LOGICAL_EXPRESSION && part.operator === node.operator) {
                 pending.push(part.right, part.left);
-            } else if (part.type === NodeTypes.BINARY_EXPRESSION && COMPARISON_OPERATORS.has(part.operator)) {
-                const operator = truth ? part.operator : negatedComparison(part.operator);
+            } else if (part.type === NodeTypes.BINARY_EXPRESSION && isComparison(part.operator)) {
+                const operator = truth ? part.operator : NEGATED_COMPARISON[part.operator];
                 const difference = differenceOf(part);
                 if (state.decide(operator, difference) === false) return !truth;
                 state = constrain(state, difference, operator);
@@ -526,7 +508,7 @@ export class SymbolicValueResolver {
         if (
             node?.type ===
                 NodeTypes.BINARY_EXPRESSION &&
-            COMPARISON_OPERATORS.has(
+            isComparison(
                 node.operator
             )
         ) {
@@ -588,7 +570,7 @@ export class SymbolicValueResolver {
         if (
             node?.type !==
                 NodeTypes.BINARY_EXPRESSION ||
-            !COMPARISON_OPERATORS.has(
+            !isComparison(
                 node.operator
             )
         ) {
@@ -600,9 +582,7 @@ export class SymbolicValueResolver {
         // operandos.
         const operator = truth
             ? node.operator
-            : negatedComparison(
-                node.operator
-            );
+            : NEGATED_COMPARISON[node.operator];
         const left = this.resolveAbstract(
             node.left
         );
@@ -667,7 +647,7 @@ export class SymbolicValueResolver {
         ) {
             this.refineIdentifier(
                 rightNode.name,
-                inverseComparison(operator),
+                FLIPPED_COMPARISON[operator],
                 this.resolveAbstract(
                     leftNode
                 ).interval
@@ -773,26 +753,6 @@ function binaryExpression(
         default:
             return Cost.unknown();
     }
-}
-
-function inverseComparison(operator) {
-    return INVERSE_OPERATORS[operator] ??
-        operator;
-}
-
-const NEGATED_OPERATORS =
-    Object.freeze({
-        "<": ">=",
-        "<=": ">",
-        ">": "<=",
-        ">=": "<",
-        "==": "!=",
-        "!=": "=="
-    });
-
-function negatedComparison(operator) {
-    return NEGATED_OPERATORS[operator] ??
-        operator;
 }
 
 function constantNumber(expression) {

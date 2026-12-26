@@ -2,8 +2,8 @@ import {
     CostExpressionKind,
     requireCostExpression
 } from "./CostExpression.js";
-import { ROW_WIDTH, CELL_COUNT } from "./StructuralSize.js";
 import { withoutInternalMark } from "./InternalNameMark.js";
+import { InternalCall } from "./InternalCall.js";
 
 export class CostExpressionFormatter {
 
@@ -334,7 +334,7 @@ export class CostExpressionFormatter {
     requiresProductSpace(factor) {
         return (
             (factor.kind === CostExpressionKind.CALL &&
-                (factor.name === ROW_WIDTH || factor.name === CELL_COUNT)) ||
+                (factor.name === InternalCall.ROW_WIDTH || factor.name === InternalCall.CELL_COUNT)) ||
             factor.kind ===
                 CostExpressionKind.LOGARITHM ||
             factor.kind ===
@@ -358,7 +358,7 @@ export class CostExpressionFormatter {
     }
 }
 
-export const costExpressionFormatter =
+const costExpressionFormatter =
     new CostExpressionFormatter();
 
 /** Texto para el usuario: los nombres internos se muestran como en el código. */

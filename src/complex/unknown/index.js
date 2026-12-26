@@ -1,9 +1,7 @@
 export {
     getUnknownComplexityDefinition,
-    isUnknownComplexityCode,
     listUnknownComplexityDefinitions,
-    UnknownComplexityCategory,
-    UnknownComplexityPhase
+    UnknownComplexityCategory
 } from "./UnknownComplexityCatalog.js";
 
 export {

@@ -63,8 +63,8 @@ Windows x64, Intel Core Ultra 7 155H, Node 24.16.0
 | Requisitos | Reunir un proyecto de tres archivos | 1,2 | 1,9 |
 | Requisitos | Escribir el Markdown | 0,2 | 0,5 |
 
-El cálculo de costos es la única parte lenta, unos 30 ms por función, y ocupa además
-el 40 % de la CPU de las pruebas unitarias.
+El cálculo de costos era la única parte lenta, unos 30 ms por función, y ocupaba además
+el 40 % de la CPU de las pruebas unitarias. El [bloque 7](#bloque-7) lo reduce a la cuarta parte.
 
 | Publicado | 2.0.4 | Hoy |
 |---|---:|---:|
@@ -91,7 +91,7 @@ No agrega funciones ni cambia el comportamiento documentado.
 | 4 | Compilador y ejecución: JavaScript generado, biblioteca, terminal y procesos | Hecho |
 | 5 | Biblioteca GUI: componentes, eventos y preparación de GTK | Hecho |
 | 6 | Complejidad: que las cotas sean correctas, y sus pruebas | Hecho |
-| 7 | Complejidad: velocidad y división de sus archivos más grandes | Pendiente |
+| 7 | Complejidad: velocidad y división de sus archivos más grandes | Hecho |
 | 8 | Informe, PDF y piezas que comparten las vistas | Pendiente |
 | 9 | Diagramador: edición y su controlador | Pendiente |
 | 10 | Depurador y pruebas: sesiones, trazas y panel | Pendiente |
@@ -233,3 +233,32 @@ No agrega funciones ni cambia el comportamiento documentado.
   un plan terminado y dos repetidas. `npm run test:complexity` elige los archivos por lo que importan, no
   con una lista a mano a la que le faltaban varios.
 - **Arquitectura.** Lo que sólo usaban las pruebas (`src/complex/coverage/`) está ahora con ellas.
+
+### Bloque 7
+
+- **Entre 3 y 4 veces más rápido**, midiendo las dos versiones por turnos en el mismo equipo. El programa de
+  20 funciones de la tabla pasa de 1300 a 350 ms, y los doce del informe de rendimiento, de 6,8 a 1,9 s.
+  El más lento, el ordenamiento por mezcla, de 1,1 a 0,3 s.
+- **Casi todo era trabajo repetido.** El análisis volvía a simplificar y clasificar las mismas expresiones,
+  comparaba estados convirtiéndolos en texto y recalculaba los efectos de todas las funciones aunque sólo
+  cambiaran los de una. [Ahora cada cosa se calcula una vez](../analysis/complexity.md#trabajo-que-no-se-repite).
+- **Ni la velocidad ni la división cambian los resultados.** 2153 programas dieron el mismo informe, árbol de
+  costo y líneas del editor, byte por byte, después de cada uno de esos cambios.
+- **Más conclusiones falsas, ya corregidas.** Aparecieron al comprobarlo todo con programas nuevos; las de la
+  recursión ya estaban en la 2.2.0. Casi todas tenían la misma causa: lo que no cuesta nada con valores
+  grandes se daba siempre por gratis. Una recursión con dos llamadas cuyo caso base recorre `m` cuesta
+  Θ(n·m), y decía Θ(n + m). Si sólo lo recorre `si k == 1`, cuesta Θ(n + m), y decía Θ(n·m). Un ciclo de `i`
+  a 5 que recorre `m` no contaba. Tampoco se supone ya que un valor desconocido (`A[0]`, `i % 7`) sea grande.
+  La [tabla del contrato](../analysis/precision-contract.md#revisión-para-la-300) las resume.
+- **Pruebas que las habrían visto.** Dos familias nuevas de programas al azar y medidas que no son
+  proporcionales entre sí. En una de ellas, la ejecución contradecía a la versión anterior en 64 de 200
+  programas; ahora en ninguno. El catálogo de solidez gana 30 programas pequeños, uno por cada razón.
+- **Los nombres cambiaban el resultado.** Con una variable llamada `constructor`, tres ciclos anidados daban
+  Θ(n) en vez de Θ(n³). El valor de una función `TAREA` se confundía con el costo de `AREA`, y una función
+  propia `max`, `floor`, `ceil`, `salida` o `celdas`, con una operación del motor. Se encontró al leer el
+  código más usado; ahora una prueba cambia los nombres y exige el mismo resultado.
+- **Archivos.** El mayor pasa de 2557 líneas a 1046. `CostAnalysisVisitor` queda en 485 y los demás se
+  reparten por tema. Hay 53 archivos más y unas 800 líneas menos: había siete tablas para negar o invertir
+  una comparación y ocho funciones distintas para recorrer o cambiar una expresión.
+- **Pruebas.** Una función que sólo usaban las pruebas se retiró, y ahora comprueban la que usa el análisis.
+  Cinco miraban el texto de una clave o el tipo interno de un objeto: ahora miran su significado.

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { INTERNAL_NAME_MARK } from "../src/complex/algebra/InternalNameMark.js";
-import { isolateShadowedFunctions, shadowedLibraryFunctions } from "../src/complex/LibraryShadowing.js";
+import { isolateFunctionNames } from "../src/complex/FunctionNameIsolation.js";
 import { complexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 import { presentCostLines } from "../src/complex/report/CostLinePresentation.js";
 import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
@@ -140,10 +140,12 @@ test("los programas de los catálogos se analizan igual con el modelo semántico
         const { model, errors } = new SemanticAnalyzer().collect(ast);
 
         assert.deepEqual(errors, [], id);
-        if (shadowedLibraryFunctions(ast).size === 0) {
-            assert.equal(isolateShadowedFunctions(ast, model), ast, id);
+        const byName = isolateFunctionNames(ast);
+
+        if (byName === ast) {
+            assert.equal(isolateFunctionNames(ast, model), ast, id);
         } else {
-            assert.deepEqual(isolateShadowedFunctions(ast, model), isolateShadowedFunctions(ast), id);
+            assert.deepEqual(isolateFunctionNames(ast, model), byName, id);
         }
         checked += 1;
     }

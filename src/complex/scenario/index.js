@@ -2,7 +2,6 @@ export {
     createScenarioCost,
     createUniformScenarioCost,
     isScenarioCost,
-    requireScenarioCost,
     ScenarioCostConfidence,
     sumScenarioCosts
 } from "./ScenarioCost.js";

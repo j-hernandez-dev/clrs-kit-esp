@@ -1,3 +1,5 @@
+import { nameTable } from "../algebra/NameTable.js";
+
 /**
  * Octágonos sobre escalares numéricos: ±x ±y ≥ c (o > c).
  * Cada par de filas representa +x, -x. La celda [i,j] acota por debajo
@@ -15,6 +17,8 @@ const zero = Object.freeze({ value: 0, strict: false });
 const stronger = (a, b) => a != null && (b == null ||
     a.value > b.value || (a.value === b.value && a.strict && !b.strict));
 const impossible = bound => stronger(bound, zero);
+const sameBound = (a, b) => a === b ||
+    a != null && b != null && a.value === b.value && a.strict === b.strict;
 
 function sum(a, b, divisor = 1) {
     const value = (a.value + b.value) / divisor;
@@ -238,7 +242,8 @@ export class Octagon {
                 if (!bound || i === j || (i >> 1) > (j >> 1)) continue;
                 const x = this.#names[i >> 1];
                 const y = this.#names[j >> 1];
-                const coefficients = { [x]: i % 2 ? -1 : 1 };
+                const coefficients = nameTable();
+                coefficients[x] = i % 2 ? -1 : 1;
                 if (x !== y) coefficients[y] = j % 2 ? 1 : -1;
                 const constant = -bound.value / (x === y ? 2 : 1);
                 if (representable(constant)) {
@@ -248,11 +253,14 @@ export class Octagon {
         }
     }
 
-    // Forma compacta para comparar estados consecutivos en el CFG.
-    key() {
-        return this.#names.length ? [this.#names, this.#rows.map(row =>
-            row.map(bound => bound && (bound.strict ? ">" + bound.value : bound.value))
-        )] : this.bottom;
+    /** Si guarda las mismas cotas, con los nombres en el mismo orden. */
+    equals(other) {
+        return this === other || (
+            this.bottom === other.bottom &&
+            this.#names.length === other.#names.length &&
+            this.#names.every((name, i) => name === other.#names[i]) &&
+            this.#rows.every((row, i) => row.every((bound, j) => sameBound(bound, other.#rows[i][j])))
+        );
     }
 }
 

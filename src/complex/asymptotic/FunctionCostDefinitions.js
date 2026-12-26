@@ -7,6 +7,8 @@ import { MEASURE_NAME, isMainMeasure } from "../algebra/MeasureName.js";
 import { withoutInternalMark } from "../algebra/InternalNameMark.js";
 import { asymptoticOrderVariables } from "./AsymptoticOrder.js";
 import { RecurrenceBestStrategy } from "../recurrence/RecurrenceScenarioAnalysis.js";
+import { functionOfCost, isCostName } from "../algebra/CostName.js";
+import { calledNames } from "../algebra/CostExpressionParts.js";
 
 function functionParametersFromNode(node) {
     const expression =
@@ -108,7 +110,9 @@ function findRecursiveFunctions(roots) {
             // El costo es una ecuación T(...) = cuerpo: sólo cuenta el cuerpo.
             calls.set(
                 name,
-                collectUserCalls(worst?.right ?? worst)
+                worst == null ? [] : [...calledNames(worst.right ?? worst)]
+                    .filter(isCostName)
+                    .map(functionOfCost)
             );
         }
     }
@@ -137,34 +141,6 @@ function findRecursiveFunctions(roots) {
     }
 
     return recursive;
-}
-
-function collectUserCalls(expression, names = new Set()) {
-    if (expression == null || typeof expression !== "object") {
-        return names;
-    }
-
-    if (
-        expression.kind === CostExpressionKind.CALL &&
-        typeof expression.name === "string" &&
-        expression.name.startsWith("T")
-    ) {
-        names.add(expression.name.slice(1));
-    }
-
-    for (const [key, value] of Object.entries(expression)) {
-        if (key === "kind") {
-            continue;
-        }
-
-        if (Array.isArray(value)) {
-            value.forEach(item => collectUserCalls(item, names));
-        } else if (value != null && typeof value === "object") {
-            collectUserCalls(value, names);
-        }
-    }
-
-    return names;
 }
 
 export function collectFunctions(

@@ -2,12 +2,13 @@ import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.j
 import { substituteCostExpression } from "./algebra/CostExpressionSubstitution.js";
 import { expressionSymbols } from "./algebra/CostExpressionSymbols.js";
 import { programPoint, unknownValueName } from "./algebra/InternalNameMark.js";
-import { attachRecurrenceCallMetadata } from "./recurrence/RecurrenceCallMetadata.js";
 import { evaluatedCalls } from "./ir/ExpressionEvaluation.js";
 import { LENGTH_VALUE } from "./LibraryCallContracts.js";
 import { StandardFunctionName as S } from "../standard-library/LibraryNames.js";
+import { costNameOf } from "./algebra/CostName.js";
+import { withRecurrenceCallMetadata } from "./algebra/RecurrenceCallMetadata.js";
 
-export function buildCallCostExpression(statement, context) {
+function buildCallCostExpression(statement, context) {
     const guiCost = context.guiCostAnalysis?.get(statement);
     if (guiCost) { return guiCost.expression; }
     const functionName =
@@ -19,24 +20,14 @@ export function buildCallCostExpression(statement, context) {
         context.recurrenceInputAnalysis
             ?.getCall(statement) ??
         null;
-    const expression =
+
+    return withRecurrenceCallMetadata(
         Cost.call(
-            "T" + functionName,
-            buildCallArguments(
-                context,
-                statement,
-                recurrenceMetadata
-            )
-        );
-
-    if (recurrenceMetadata != null) {
-        attachRecurrenceCallMetadata(
-            expression,
-            recurrenceMetadata
-        );
-    }
-
-    return expression;
+            costNameOf(functionName),
+            buildCallArguments(context, statement, recurrenceMetadata)
+        ),
+        recurrenceMetadata
+    );
 }
 
 function buildCallArguments(

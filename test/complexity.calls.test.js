@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
 import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js";
+import { withoutInternalMark } from "../src/complex/algebra/InternalNameMark.js";
 
 const work = `TRABAJO(n, k)
     si k > 0
@@ -37,7 +38,7 @@ test("instancia el costo por llamada directa y transitiva, sin contaminar la cac
         const caller = "F(n)\n    INTERMEDIO(n, " + selector + ")";
         const report = tight([work, wrapper, caller].join("\n"), expected);
         const site = report.interproceduralProvenance.traceFor("F", "worst")[0].children[0].children[0];
-        assert.equal(site.callee, "TTRABAJO");
+        assert.equal(withoutInternalMark(site.callee), "TTRABAJO");
         assert.equal(site.method, "guarded-call-path");
         assert.equal(site.notation, "O(" + expected + ")");
         assert.doesNotMatch(JSON.stringify(report), /entrySymbols|callBranches|conditionPrefix/u);

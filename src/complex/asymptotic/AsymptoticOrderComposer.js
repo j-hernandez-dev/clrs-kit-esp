@@ -2,11 +2,12 @@ import {
     createSpecialFactor
 } from "./GrowthTerm.js";
 import {
+    asCeiling,
+    asymptoticOrderVariables,
     constantOrder,
     createUnknownOrder,
+    EventualSign,
     formatOrder,
-    logarithmOfOrder,
-    asymptoticOrderVariables,
     minimumOrders,
     multiplyOrders,
     orderKey,
@@ -17,6 +18,7 @@ import {
     variableOrder,
     withOrderMetadata
 } from "./AsymptoticOrder.js";
+import { logarithmOfOrder } from "./OrderLogarithm.js";
 
 const COMPOSITION_UNSUPPORTED =
     "CLRS_ASYMPTOTIC_CALL_COMPOSITION_UNSUPPORTED";
@@ -33,14 +35,14 @@ export function composeAsymptoticOrder(
         return order;
     }
 
-    const normalized =
-        replacements instanceof Map
-            ? replacements
-            : new Map(
-                Object.entries(
-                    replacements
-                )
-            );
+    // Donde una medida multiplica, absorbe sumandos que siguen contando si vale 0:
+    // de `k·t + k` queda `k·t`, y con `t` = 0 cuesta `k`.
+    const normalized = new Map([
+        ...(replacements instanceof Map ? replacements : Object.entries(replacements))
+    ].map(([name, given]) => [name, given.known && given.eventualSign === EventualSign.ZERO
+        ? asCeiling(constantOrder())
+        : given
+    ]));
     const terms = [];
 
     for (const term of order.terms) {

@@ -100,7 +100,7 @@ test("oráculo finito: 64 máquinas de dos estados, sin suponer una fase inicial
 test("se componen ambos extremos de la guarda y temporales escritos en orden", () => {
     const body = [...phases(2, "t = i + 1"), "    i = t", "    j = j - 1"];
     const analysis = tight(loop(body, { extra: ["j = Longitud(A)"], guard: "i < j" }));
-    assert.deepEqual(analysis.transition.measure.coefficients, { "^i": -1, "^j": 1 });
+    assert.deepEqual({ ...analysis.transition.measure.coefficients }, { "^i": -1, "^j": 1 });
 });
 
 test("intercambiar dos contadores no basta: debe haber progreso en la composición", () => {

@@ -1,4 +1,4 @@
-export const UnknownComplexityPhase =
+const UnknownComplexityPhase =
     Object.freeze({
         ITERATION: "iteration",
         SYMBOLIC_RESOLUTION:
@@ -116,10 +116,6 @@ export function getUnknownComplexityDefinition(
 
 export function listUnknownComplexityDefinitions() {
     return [...DEFINITIONS];
-}
-
-export function isUnknownComplexityCode(code) {
-    return CATALOG.has(code);
 }
 
 function entry(code, phase, category) {

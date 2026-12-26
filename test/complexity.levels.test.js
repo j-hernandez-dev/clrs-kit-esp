@@ -6,7 +6,8 @@ import { directionOf } from "../src/complex/algebra/CostMonotonicity.js";
 import { AsymptoticClassifier } from "../src/complex/asymptotic/AsymptoticClassifier.js";
 import { formatOrder } from "../src/complex/asymptotic/AsymptoticOrder.js";
 import { parameterMovements, tollOfAllLevels } from "../src/complex/recurrence/LevelToll.js";
-import { FactContext, growingMeasures } from "../src/complex/scenario/FactContext.js";
+import { FactContext } from "../src/complex/scenario/FactContext.js";
+import { growingMeasures } from "../src/complex/scenario/LowerBounds.js";
 
 const [n, m] = ["n", "m"].map(Cost.symbol);
 const number = Cost.constant;

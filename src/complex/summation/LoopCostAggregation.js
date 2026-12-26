@@ -6,6 +6,12 @@ import { PointMoment, programPoint, unknownValueName } from "../algebra/Internal
 import { expressionSymbols } from "../algebra/CostExpressionSymbols.js";
 import { substituteCostExpression } from "../algebra/CostExpressionSubstitution.js";
 import { namesWrittenByLoop } from "../iteration/LoopControlVariables.js";
+import { functionOfCost, isCostName } from "../algebra/CostName.js";
+import { costParts } from "../algebra/CostExpressionParts.js";
+import {
+    getStandardLibraryDefinition,
+    StandardLibraryCost
+} from "../../standard-library/StandardLibraryCatalog.js";
 
 // Transforma evidencia de trayectoria en costo; la falta de una cota no se convierte en trabajo constante.
 export function aggregateLoopIterations(
@@ -28,11 +34,7 @@ export function aggregateLoopIterations(
     const update = transition?.update;
     const dependsOnTrajectory =
         transition?.variable != null &&
-        containsCostSymbol(
-            iterationWork,
-            transition.variable,
-            semanticSummaries
-        );
+        dependsOn(iterationWork, transition.variable, semanticSummaries);
     const trajectorySum =
         dependsOnTrajectory
             ? sumCostAlongTrajectory({
@@ -129,55 +131,39 @@ function withoutIterationValues(expression, loop, control) {
         );
 }
 
-function containsCostSymbol(
-    expression,
-    name,
-    semanticSummaries = null
-) {
-    if (
-        expression?.kind === "symbol" &&
-        expression.name === name
-    ) {
-        return true;
-    }
-
-    if (
-        expression == null ||
-        typeof expression !== "object"
-    ) {
-        return false;
+/** El costo de una vuelta cambia con el valor de `name`. */
+function dependsOn(expression, name, semanticSummaries) {
+    if (expression.kind === "symbol") {
+        return expression.name === name;
     }
 
     if (
         expression.kind === "call" &&
-        expression.name?.startsWith("T") &&
-        semanticSummaries
-            ?.get(
-                expression.name.slice(1)
-            )
-            ?.transparent === true
+        isCostName(expression.name) &&
+        hasConstantCost(functionOfCost(expression.name), semanticSummaries)
     ) {
         return false;
     }
 
-    return Object.entries(expression)
-        .some(([key, value]) => {
-            if (key === "kind" || key === "name") {
-                return false;
-            }
+    return costParts(expression).some(part => dependsOn(part, name, semanticSummaries));
+}
 
-            return Array.isArray(value)
-                ? value.some(item =>
-                    containsCostSymbol(
-                        item,
-                        name,
-                        semanticSummaries
-                    )
-                )
-                : containsCostSymbol(
-                    value,
-                    name,
-                    semanticSummaries
-                );
-        });
+/**
+ * Una función sin ciclos que sólo llama a otras así, o a las de costo constante
+ * de la biblioteca, cuesta lo mismo con cualquier argumento. Una recursión, no.
+ */
+function hasConstantCost(name, semanticSummaries, callers = []) {
+    const library = getStandardLibraryDefinition(name);
+
+    if (library != null) {
+        return library.cost === StandardLibraryCost.CONSTANT;
+    }
+
+    const summary = semanticSummaries?.get(name);
+
+    return summary?.transparent === true &&
+        !callers.includes(name) &&
+        summary.dependencies.every(callee =>
+            hasConstantCost(callee, semanticSummaries, [...callers, name])
+        );
 }

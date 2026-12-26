@@ -1,12 +1,10 @@
 export {
     CostExpressionLatexFormatter,
-    costExpressionLatexFormatter,
     formatCostExpressionLatex
 } from "./CostExpressionLatexFormatter.js";
 
 export {
     ComplexityReportBuilder,
-    ComplexityReportStatus,
     complexityReportBuilder
 } from "./ComplexityReportBuilder.js";
 

@@ -7,7 +7,7 @@ import {
     getStandardLibraryDefinition
 } from "../../standard-library/StandardLibraryCatalog.js";
 import { IterationAnalysisKind, IterationProgression } from "./IterationAnalysis.js";
-import { exitValueExpression } from "./RankingAnalysis.js";
+import { exitValueExpression } from "./RankingBounds.js";
 
 /**
  * Valor de la variable de control al salir de un ciclo.

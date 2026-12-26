@@ -7,6 +7,7 @@ import {
 
 import { MAX_POWER, powerSum } from "./PowerSums.js";
 import { sumRowWork } from "./RowSummation.js";
+import { InternalCall } from "../algebra/InternalCall.js";
 
 const symbolic = {
     constant: value => Cost.constant(value),
@@ -63,7 +64,7 @@ function inclusiveCount(lower, upper, step) {
     }
     const span = Cost.difference(upper, lower);
     const end = step === 1 && !needsFloor(upper) ? span
-        : Cost.call("floor", [step === 1 ? span : Cost.quotient(span, Cost.constant(step))]);
+        : Cost.call(InternalCall.FLOOR, [step === 1 ? span : Cost.quotient(span, Cost.constant(step))]);
     const count = end === span && isZero(lower) &&
         upper.kind === CostExpressionKind.DIFFERENCE && upper.right.kind === CostExpressionKind.CONSTANT &&
         upper.right.value === 1 ? upper.left : Cost.sum([end, Cost.constant(1)]);

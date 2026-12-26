@@ -9,6 +9,7 @@ import {
 } from "../algebra/CostExpressionSimplifier.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { identifierName } from "./LoopControlVariables.js";
+import { InternalCall } from "../algebra/InternalCall.js";
 
 export const NonlinearLoopKind =
     Object.freeze({
@@ -101,9 +102,9 @@ function analyzePolynomialGuard(
         Cost.constant(update.amount)
     );
     const iterations = guard.operator === "<"
-        ? Cost.call("ceil", [distance])
+        ? Cost.call(InternalCall.CEILING, [distance])
         : Cost.sum([
-            Cost.call("floor", [distance]),
+            Cost.call(InternalCall.FLOOR, [distance]),
             Cost.constant(1)
         ]);
     const measure = Cost.maximum([
@@ -177,9 +178,9 @@ function analyzePowerUpdate(
         Cost.constant(update.degree)
     );
     const iterations = guard.operator === "<"
-        ? Cost.call("ceil", [logarithm])
+        ? Cost.call(InternalCall.CEILING, [logarithm])
         : Cost.sum([
-            Cost.call("floor", [logarithm]),
+            Cost.call(InternalCall.FLOOR, [logarithm]),
             Cost.constant(1)
         ]);
 
@@ -537,4 +538,3 @@ function numericValue(expression) {
         ? simplified.value
         : null;
 }
-

@@ -14,7 +14,9 @@ export {
 
 export {
     collectIdentifierNames,
-    collectWrittenNames,
+    collectWrittenNames
+} from "./LoopControlVariables.js";
+export {
     LoopIterationAnalyzer
 } from "./LoopIterationAnalyzer.js";
 
@@ -33,8 +35,7 @@ export {
 } from "./NonlinearLoopAnalysis.js";
 
 export {
-    SymbolicEnvironment,
-    SymbolicEnvironmentSnapshot
+    SymbolicEnvironment
 } from "./SymbolicEnvironment.js";
 
 export {
@@ -43,16 +44,12 @@ export {
 } from "./IterationPathAnalysis.js";
 
 export {
-    createLoopInvariant,
-    createLoopInvariantAnalysis,
     createLoopTransition,
-    deriveLoopInvariantAnalysis,
-    LoopInvariantKind
+    deriveLoopInvariantAnalysis
 } from "./LoopProof.js";
 
 export {
     createLoopTrajectory,
-    isConstantTrajectoryLength,
     isGrowingTrajectory,
     isShrinkingTrajectory,
     trajectoryValueAt

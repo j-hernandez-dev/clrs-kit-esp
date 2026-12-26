@@ -5,10 +5,10 @@ import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { inferReturnRange } from "../src/complex/function-semantics/ReturnRange.js";
 import { lengthPreservingFunctions } from "../src/complex/function-semantics/SizeEffects.js";
 import { createFactEnvironment } from "../src/complex/scenario/FactTransfer.js";
-import { factKey } from "../src/complex/scenario/FactContext.js";
 import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
+import { factKey } from "../src/complex/scenario/Facts.js";
 
 const PARTITION = returned => [
     "PARTICION(A[], p, r)",

@@ -3,6 +3,7 @@ import { describeScenarioBounds, formatScenarioBoundsInline } from "../../src/co
 import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
 import { withLibraries } from "./LibraryPrograms.js";
+import { withoutInternalMark } from "../../src/complex/algebra/InternalNameMark.js";
 
 /**
  * Lo que el usuario ve de cada función: `{ F: { text: "Θ(1) │ Θ(n)", bounds } }`.
@@ -22,7 +23,7 @@ export function analyzeSource(source) {
         .map(([name, node]) => {
             const bounds = describeScenarioBounds(node);
 
-            return [name, { node, bounds, text: formatScenarioBoundsInline(bounds) }];
+            return [withoutInternalMark(name), { node, bounds, text: formatScenarioBoundsInline(bounds) }];
         }));
 }
 

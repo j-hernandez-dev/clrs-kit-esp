@@ -12,6 +12,10 @@ import {
 } from "./AsymptoticOrder.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import { isCostUnit } from "../algebra/CostUnit.js";
+import { affineOfCost } from "../algebra/CostAffineForm.js";
+import { symbolAffine } from "../algebra/AffineForm.js";
+import { InternalCall } from "../algebra/InternalCall.js";
+import { calledNames, costParts, mapCostParts, someCostPart } from "../algebra/CostExpressionParts.js";
 
 /**
  * Eliminación de valores de salida de ciclos.
@@ -36,7 +40,6 @@ import { isCostUnit } from "../algebra/CostUnit.js";
  *
  * Cualquier otra forma no se elimina y el orden queda desconocido.
  */
-export const EXIT_VALUE_CALL = "salida";
 
 const MAX_EXIT_VALUES = 4;
 
@@ -88,7 +91,7 @@ export function eliminateExitValues(expression, { classify, resolveSymbol }) {
  * queda acotado por abajo si cada esquina lo está: un orden ajustado con
  * signo no negativo. Para el orden constante eso no basta (el clasificador
  * da Θ(1) también al 0), así que cada esquina debe ser una constante
- * positiva: entre TECHO y Piso de n/2 la diferencia puede ser 0.
+ * positiva: entre el techo y el piso de n/2 la diferencia puede ser 0.
  */
 function cornersBoundedBelow(orders, values) {
     if (
@@ -125,7 +128,7 @@ function isPositiveConstant(node) {
 /**
  * Redondear cambia un valor en menos de una unidad: Piso(x) ∈ [x - 1, x] y
  * Redondear(x) ∈ [x - 1/2, x + 1/2]. Con esas cajas, las cancelaciones entre
- * un valor y su redondeo (n - Piso(n/2) = TECHO(n/2)) se deciden en las
+ * un valor y su redondeo (n - ⌊n/2⌋ = ⌈n/2⌉) se deciden en las
  * esquinas como los valores de salida. Llamadas iguales comparten la caja.
  */
 const ROUNDING_BOXES = Object.freeze({
@@ -154,7 +157,7 @@ export function eliminateRoundingBoxes(expression, options) {
         const [low, high] = ROUNDING_BOXES[node.name];
         const argument = node.args[0];
 
-        return Cost.call(EXIT_VALUE_CALL, [
+        return Cost.call(InternalCall.EXIT_VALUE, [
             Cost.symbol(boxes.get(key)),
             shiftBy(argument, low),
             shiftBy(argument, high)
@@ -180,37 +183,26 @@ function unresolved() {
 }
 
 function collectExitValues(expression, exits) {
-    visit(expression, node => {
-        if (isExitValue(node)) {
-            const id = node.args[0].name;
+    if (isExitValue(expression)) {
+        const [{ name: id }, low, high] = expression.args;
 
-            if (!exits.has(id)) {
-                exits.set(id, {
-                    low: node.args[1],
-                    high: node.args[2]
-                });
-            }
+        if (!exits.has(id)) {
+            exits.set(id, { low, high });
         }
-    });
+    }
+
+    costParts(expression).forEach(part => collectExitValues(part, exits));
 }
 
 function isExitValue(node) {
     return node?.kind === CostExpressionKind.CALL &&
-        node.name === EXIT_VALUE_CALL &&
+        node.name === InternalCall.EXIT_VALUE &&
         node.args?.length === 3 &&
         node.args[0]?.kind === CostExpressionKind.SYMBOL;
 }
 
-function containsExit(node) {
-    let found = false;
-
-    visit(node, current => {
-        if (isExitValue(current)) {
-            found = true;
-        }
-    });
-
-    return found;
+function containsExit(expression) {
+    return calledNames(expression).has(InternalCall.EXIT_VALUE) && someCostPart(expression, isExitValue);
 }
 
 function cornerAssignments(entries) {
@@ -428,6 +420,15 @@ function nonNegativeAtScale(expression) {
         entries[0][1] === -entries[1][1];
 }
 
+/** Forma afín en símbolos y llamadas; cada llamada cuenta como un nombre. */
+function linearForm(expression) {
+    return affineOfCost(expression, part =>
+        part.kind === CostExpressionKind.SYMBOL || part.kind === CostExpressionKind.CALL
+            ? symbolAffine(canonicalCostExpressionKey(part))
+            : null
+    );
+}
+
 /**
  * Primer máximo o mínimo de una expresión lineal, con el signo del
  * coeficiente que lo multiplica.
@@ -470,111 +471,12 @@ function findExtremum(node, positive = true) {
     }
 }
 
-function linearForm(node) {
-    switch (node.kind) {
-        case CostExpressionKind.CONSTANT:
-            return { coefficients: {}, constant: node.value };
-        case CostExpressionKind.SYMBOL:
-        case CostExpressionKind.CALL:
-            return {
-                coefficients: { [canonicalCostExpressionKey(node)]: 1 },
-                constant: 0
-            };
-        case CostExpressionKind.GROUP:
-            return linearForm(node.expression);
-        case CostExpressionKind.SUM: {
-            const forms = node.terms.map(linearForm);
-
-            return forms.includes(null) ? null : forms.reduce(addForms);
-        }
-        case CostExpressionKind.DIFFERENCE: {
-            const left = linearForm(node.left);
-            const right = linearForm(node.right);
-
-            return left == null || right == null
-                ? null
-                : addForms(left, scaleForm(right, -1));
-        }
-        case CostExpressionKind.PRODUCT: {
-            const forms = node.factors.map(linearForm);
-
-            if (forms.includes(null)) {
-                return null;
-            }
-
-            const variable = forms.filter(form =>
-                Object.keys(form.coefficients).length > 0
-            );
-
-            if (variable.length > 1) {
-                return null;
-            }
-
-            const factor = forms
-                .filter(form => !variable.includes(form))
-                .reduce((total, form) => total * form.constant, 1);
-
-            return variable.length === 0
-                ? { coefficients: {}, constant: factor }
-                : scaleForm(variable[0], factor);
-        }
-        default:
-            return null;
-    }
-}
-
-function addForms(left, right) {
-    const coefficients = { ...left.coefficients };
-
-    for (const [name, value] of Object.entries(right.coefficients)) {
-        coefficients[name] = (coefficients[name] ?? 0) + value;
-    }
-
-    return { coefficients, constant: left.constant + right.constant };
-}
-
-function scaleForm(form, factor) {
-    return {
-        coefficients: Object.fromEntries(
-            Object.entries(form.coefficients).map(([name, value]) => [
-                name,
-                value * factor
-            ])
-        ),
-        constant: form.constant * factor
-    };
-}
-
-function visit(node, visitor) {
-    if (node == null || typeof node !== "object") {
-        return;
-    }
-
-    if (Array.isArray(node)) {
-        node.forEach(item => visit(item, visitor));
-        return;
-    }
-
-    if (typeof node.kind === "string") {
-        visitor(node);
-    }
-
-    for (const value of Object.values(node)) {
-        if (value != null && typeof value === "object") {
-            visit(value, visitor);
-        }
-    }
-}
-
 /**
- * Reemplaza nodos de abajo hacia arriba; `replace` devuelve el reemplazo o
- * `null` para conservar el nodo (con sus hijos ya transformados).
+ * Reemplaza nodos de arriba abajo; `replace` devuelve el reemplazo o `null` para
+ * seguir por sus partes. No entra en las sumatorias, cuyos valores pueden
+ * depender del índice.
  */
 function transform(node, replace) {
-    if (node == null || typeof node !== "object" || typeof node.kind !== "string") {
-        return node;
-    }
-
     const direct = replace(node);
 
     if (direct != null) {
@@ -582,32 +484,12 @@ function transform(node, replace) {
     }
 
     switch (node.kind) {
-        case CostExpressionKind.SUM:
-            return Cost.sum(node.terms.map(term => transform(term, replace)));
-        case CostExpressionKind.PRODUCT:
-            return Cost.product(node.factors.map(factor => transform(factor, replace)));
-        case CostExpressionKind.DIFFERENCE:
-            return Cost.difference(transform(node.left, replace), transform(node.right, replace));
-        case CostExpressionKind.QUOTIENT:
-            return Cost.quotient(transform(node.numerator, replace), transform(node.denominator, replace));
-        case CostExpressionKind.GROUP:
-            return Cost.group(transform(node.expression, replace));
-        case CostExpressionKind.MAXIMUM:
-            return Cost.maximum(node.expressions.map(item => transform(item, replace)));
-        case CostExpressionKind.MINIMUM:
-            return Cost.minimum(node.expressions.map(item => transform(item, replace)));
-        case CostExpressionKind.CALL:
-            return Cost.call(node.name, node.args.map(item => transform(item, replace)));
-        case CostExpressionKind.LOGARITHM:
-            return Cost.logarithm(
-                transform(node.argument, replace),
-                node.base == null ? null : transform(node.base, replace)
-            );
-        case CostExpressionKind.POWER:
-            return Cost.power(transform(node.base, replace), transform(node.exponent, replace));
+        case CostExpressionKind.SUMMATION:
+        case CostExpressionKind.RECURRENCE:
+            return node;
         case CostExpressionKind.EQUATION:
             return Cost.equation(node.left, transform(node.right, replace));
         default:
-            return node;
+            return mapCostParts(node, part => transform(part, replace));
     }
 }

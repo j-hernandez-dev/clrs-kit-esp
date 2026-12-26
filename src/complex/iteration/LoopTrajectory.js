@@ -1,7 +1,4 @@
-import {
-    CostExpressionKind,
-    requireCostExpression
-} from "../algebra/CostExpression.js";
+import { requireCostExpression } from "../algebra/CostExpression.js";
 import {
     CostExpressionFactory as Cost
 } from "../algebra/CostExpressionFactory.js";
@@ -339,9 +336,4 @@ export function isShrinkingTrajectory(trajectory) {
         update.scale > 0 &&
         update.scale < 1
     );
-}
-
-export function isConstantTrajectoryLength(trajectory) {
-    return trajectory?.length?.kind ===
-        CostExpressionKind.CONSTANT;
 }

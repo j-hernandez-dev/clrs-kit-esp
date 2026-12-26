@@ -3,9 +3,10 @@ import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.
 import { evaluatedCalls } from "../ir/ExpressionEvaluation.js";
 import { comparisonFor, semanticGuard, unwrapGroup } from "../ir/SemanticExpression.js";
 import { collectWrittenNames } from "../iteration/LoopControlVariables.js";
-import { toAffine } from "../scenario/FactContext.js";
 import { containerWork, drainWork, stackWork } from "./ContainerWork.js";
 import { StandardFunctionName as S, isLengthSymbol, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
+import { toAffine } from "../scenario/AffineReading.js";
+import { nameTable } from "../algebra/NameTable.js";
 
 const ONE = Cost.constant(1);
 const symbol = name => ({ type: T.IDENTIFIER, name });
@@ -280,7 +281,7 @@ export function amortizedLoopWork({ loop, analysis, entry, lengths, inputs, func
     const enters = Object.freeze({
         operator: guard.operator === "<" ? ">" : ">=",
         difference: Object.freeze({
-            coefficients: Object.freeze({ ...threshold.coefficients }),
+            coefficients: Object.freeze(nameTable(threshold.coefficients)),
             constant: threshold.constant - outer.start.value
         })
     });

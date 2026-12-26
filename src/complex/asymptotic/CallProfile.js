@@ -2,12 +2,14 @@ import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { bindArguments, instantiate, constraintFacts } from "../function-semantics/CallBindings.js";
-import { getRecurrenceCallMetadata } from "../recurrence/RecurrenceCallMetadata.js";
 import { logicalValue } from "../ir/ExpressionEvaluation.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
-import { FactContext, subtractAffine, toAffine } from "../scenario/FactContext.js";
+import { FactContext } from "../scenario/FactContext.js";
 import { ExecutionExit, sequencePaths } from "../scenario/ExecutionBounds.js";
 import { COST_UNIT } from "../algebra/CostUnit.js";
+import { subtractAffine } from "../algebra/AffineForm.js";
+import { toAffine } from "../scenario/AffineReading.js";
+import { getRecurrenceCallMetadata } from "../algebra/RecurrenceCallMetadata.js";
 
 const MAX_DEPTH = 12;
 const comparisons = new Set(["<", ">", "<=", ">=", "==", "!="]);

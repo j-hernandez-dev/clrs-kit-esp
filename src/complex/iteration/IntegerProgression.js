@@ -23,7 +23,7 @@ import {
  * enteros es finita y se recorre con exactitud.
  */
 
-export const RoundingMode = Object.freeze({
+const RoundingMode = Object.freeze({
     FLOOR: "floor",
     NEAREST: "nearest"
 });
@@ -98,7 +98,7 @@ export function createControlUpdateFunction(
  * misma semántica que el runtime (`Piso` = Math.floor, `Redondear` = Math.round).
  * Devuelve `NaN` si la expresión depende de otra cosa.
  */
-export function evaluateControlUpdate(
+function evaluateControlUpdate(
     expression,
     variable,
     value
@@ -314,7 +314,7 @@ export function comparisonGuard(operator, bound) {
  * `low <= e <= high`. `monotone` indica que la expresión no decrece al crecer
  * la variable e `integerValued`, que produce enteros para entradas enteras.
  */
-export function affineEnvelope(expression, variable) {
+function affineEnvelope(expression, variable) {
     switch (expression?.kind) {
         case CostExpressionKind.SYMBOL:
             return expression.name === variable

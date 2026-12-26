@@ -1,6 +1,7 @@
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { costExpressionKey } from "../algebra/CostExpression.js";
-import { CELL_COUNT, ROW_WIDTH, cellTotal, rowMeasures } from "../algebra/StructuralSize.js";
+import { cellTotal, rowMeasures } from "../algebra/StructuralSize.js";
+import { InternalCall } from "../algebra/InternalCall.js";
 
 const zero = node => node.kind === "constant" && node.value === 0;
 
@@ -11,7 +12,7 @@ export function sumRowWork({ lower, upper, step, term, index }, containsIndex, s
     if (lower.kind !== "constant" || ![0, 1].includes(lower.value) || step !== 1) return null;
     const variable = node => node?.kind === "symbol" && node.name === index;
     const width = node => {
-        if (node.kind !== "call" || node.name !== ROW_WIDTH) return false;
+        if (node.kind !== "call" || node.name !== InternalCall.ROW_WIDTH) return false;
         const key = node.args[1];
         return zero(lower) ? variable(key) : key?.kind === "difference" && variable(key.left) &&
             key.right.kind === "constant" && key.right.value === 1;
@@ -20,7 +21,7 @@ export function sumRowWork({ lower, upper, step, term, index }, containsIndex, s
     function sum(node) {
         // Al cerrar otra dimensión, Σ_i celdas(M[i], d) cuenta las
         // posiciones de nivel d + 1. El rango debe ser el de M completo.
-        const nested = node.kind === "call" && node.name === CELL_COUNT;
+        const nested = node.kind === "call" && node.name === InternalCall.CELL_COUNT;
         const row = nested ? node.args[0] : node;
         if (width(row)) {
             const matrix = row.args[0];

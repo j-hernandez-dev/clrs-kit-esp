@@ -13,10 +13,6 @@ import {
     substituteCostExpression
 } from "../src/complex/algebra/CostExpressionSubstitution.js";
 import {
-    attachRecurrenceCallMetadata,
-    getRecurrenceCallMetadata
-} from "../src/complex/recurrence/RecurrenceCallMetadata.js";
-import {
     instantiateFunctionCostSummary
 } from "../src/complex/function-summary/index.js";
 import {
@@ -25,6 +21,10 @@ import {
 import {
     parseSource
 } from "../src/language/LanguageFrontend.js";
+import {
+    getRecurrenceCallMetadata,
+    withRecurrenceCallMetadata
+} from "../src/complex/algebra/RecurrenceCallMetadata.js";
 
 test("la sustitución de parámetros es simultánea y evita capturas", () => {
     const expression =
@@ -119,16 +119,10 @@ test("la sustitución conserva metadatos de llamadas recursivas", () => {
                     amount: 1
                 })
         });
-    const call =
-        Cost.call(
-            "TF",
-            [Cost.symbol("n")]
-        );
+    const plain = Cost.call("TF", [Cost.symbol("n")]);
+    const call = withRecurrenceCallMetadata(plain, metadata);
 
-    attachRecurrenceCallMetadata(
-        call,
-        metadata
-    );
+    assert.equal(getRecurrenceCallMetadata(plain), null);
 
     const substituted =
         substituteCostExpression(

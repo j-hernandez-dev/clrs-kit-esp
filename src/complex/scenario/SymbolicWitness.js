@@ -1,25 +1,31 @@
 import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
+import { lengthSymbol, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { INDEX_SYMBOL } from "./Facts.js";
 import {
-    INDEX_SYMBOL, addAffine, isConstant, lengthSymbol, scaleAffine,
-    subtractAffine, symbolAffine, toAffine
-} from "./FactContext.js";
-import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+    addAffine,
+    constantAffine,
+    isConstant,
+    scaleAffine,
+    subtractAffine,
+    symbolAffine
+} from "../algebra/AffineForm.js";
+import { toAffine } from "./AffineReading.js";
+import { nameTable } from "../algebra/NameTable.js";
 
 // El presupuesto limita propuestas, no la evaluación posterior de un testigo.
 // Nunca se recortan las condiciones reales del programa.
 const MAX_GUARDS = 24;
 const MAX_INPUTS = 8;
 const MAX_FAMILIES = 12;
-const constant = value => ({ coefficients: {}, constant: value });
-const ZERO = constant(0);
+const ZERO = constantAffine(0);
 const integerForm = form => form && Number.isSafeInteger(form.constant) &&
     Object.values(form.coefficients).every(Number.isSafeInteger);
 
 function substitute(form, resolve) {
     if (!integerForm(form)) return null;
-    let result = constant(form.constant);
+    let result = constantAffine(form.constant);
     for (const [name, factor] of Object.entries(form.coefficients)) {
         const value = resolve(name);
         if (!value) return null;
@@ -172,10 +178,11 @@ function collectAtoms(guard, atoms, inputs, positive = true) {
 
 function divided(value, divisor) {
     if (!integerForm(value) || !Number.isSafeInteger(divisor) || !divisor) return null;
-    const result = {
-        constant: value.constant / divisor,
-        coefficients: Object.fromEntries(Object.entries(value.coefficients).map(([k, v]) => [k, v / divisor]))
-    };
+    const coefficients = nameTable();
+    for (const name in value.coefficients) {
+        coefficients[name] = value.coefficients[name] / divisor;
+    }
+    const result = { coefficients, constant: value.constant / divisor };
     return integerForm(result) ? result : null;
 }
 
@@ -211,7 +218,7 @@ function propose(atom, truth, values, inputs, reverse) {
             return null;
         });
         if (!rest) continue;
-        const result = divided(subtractAffine(constant(target), rest), form.coefficients[name]);
+        const result = divided(subtractAffine(constantAffine(target), rest), form.coefficients[name]);
         if (!result || (!index && INDEX_SYMBOL in result.coefficients)) continue;
         for (const other of names) {
             const map = atom.reads.has(other) ? values.arrays : values.scalars;

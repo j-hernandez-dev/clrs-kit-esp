@@ -5,6 +5,7 @@ import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { substituteCostExpression } from "../algebra/CostExpressionSubstitution.js";
 import { expressionSymbols } from "../algebra/CostExpressionSymbols.js";
 import { isNonNegativeOrder, asymptoticOrderVariables } from "./AsymptoticOrder.js";
+import { mapCostParts } from "../algebra/CostExpressionParts.js";
 
 /**
  * Intervalo que recorre el índice de una sumatoria con algún término. Si el
@@ -108,21 +109,9 @@ function findFlooredValue(node) {
 
 function replaceNode(expression, target, replacement) {
     const key = canonicalCostExpressionKey(target);
-    const visit = node => {
-        if (node == null || typeof node !== "object") {
-            return node;
-        }
-
-        if (Array.isArray(node)) {
-            return node.map(visit);
-        }
-
-        if (node.kind === target.kind && canonicalCostExpressionKey(node) === key) {
-            return replacement;
-        }
-
-        return Object.fromEntries(Object.entries(node).map(([name, value]) => [name, visit(value)]));
-    };
+    const visit = part => part.kind === target.kind && canonicalCostExpressionKey(part) === key
+        ? replacement
+        : mapCostParts(part, visit);
 
     return simplifyCostExpression(visit(expression));
 }

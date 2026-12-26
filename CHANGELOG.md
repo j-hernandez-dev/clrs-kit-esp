@@ -195,6 +195,11 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - Fixed the complexity of loops whose limit is an absolute value or a quotient of a subtraction, and of programs with a variable named `c`.
 - The complexity analyzer finds more tight bounds: the best case of most recursive functions, recursive selection sort, recursions with several loops and `i = i * i`. When only an upper bound is known, the report also shows the cost every run has.
 - Complexity results no longer show conditions about internal loop indexes.
+- The complexity analyzer is 3 to 4 times faster, and 5 times faster on the slowest programs. Merge sort takes 0.3 s instead of 1.1 s.
+- Fixed wrong complexity orders when part of the work is done only for small values. A base case that runs to `m` is counted once for each leaf of the recursion: with two calls that halve `n` it is Θ(n·m), not Θ(n + m). A loop from `i` to 5 that runs to `m` inside a loop over `i` is O(n·m), not Θ(n). Work done at a single level, as in `si k == 1`, is no longer charged to every level.
+- The complexity analyzer no longer assumes that a value it does not know is large, such as an element of an array, `i % 7` or a variable that decreases in every turn. The order used to leave out loops that do run.
+- Fixed the complexity analyzer depending on names. A variable named like a JavaScript property, such as `constructor`, made it fail or state a wrong order: three nested loops were Θ(n) instead of Θ(n³). The value of a function named `TAREA` was confused with the cost of another one named `AREA`, and your own `max`, `floor`, `ceil`, `salida` or `celdas` with an operation of the analyzer.
+- The complexity analyzer recognizes a function that returns the larger or the smaller of two values by what it does, whatever its name.
 
 ## [2.2.0] - 2026-12-19
 

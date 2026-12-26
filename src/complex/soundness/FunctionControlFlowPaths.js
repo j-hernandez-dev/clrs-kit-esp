@@ -186,7 +186,7 @@ function processIf(
             )
         );
     } else {
-        outputs.push(...remaining);
+        outputs.push(...remaining.map(asSkip));
     }
 
     return deduplicateStates(outputs);
@@ -211,11 +211,7 @@ function processLoop(
         callSites
     );
     const zeroIteration = evaluated.map(state =>
-        withConstraint(
-            state,
-            condition,
-            false
-        )
+        asSkip(withConstraint(state, condition, false))
     );
     const bodyStates = truth === false ? [] : evaluated.map(state =>
         withConstraint(
@@ -289,6 +285,19 @@ function createPathState() {
     return {
         calls: new Set(),
         constraints: Object.freeze([])
+    };
+}
+
+/** La última condición no se cumple, y por eso el camino se salta un cuerpo. */
+function asSkip(state) {
+    const last = state.constraints.at(-1);
+
+    return last?.truth !== false ? state : {
+        ...state,
+        constraints: Object.freeze([
+            ...state.constraints.slice(0, -1),
+            Object.freeze({ ...last, skips: true })
+        ])
     };
 }
 

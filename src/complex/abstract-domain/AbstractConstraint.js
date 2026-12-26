@@ -5,26 +5,7 @@ import {
 import {
     canonicalizeCostExpression
 } from "../algebra/CostExpressionCanonicalizer.js";
-
-const COMPARISON_OPERATORS =
-    new Set([
-        "<",
-        "<=",
-        ">",
-        ">=",
-        "==",
-        "!="
-    ]);
-
-const INVERSE_OPERATORS =
-    Object.freeze({
-        "<": ">=",
-        "<=": ">",
-        ">": "<=",
-        ">=": "<",
-        "=": "!=",
-        "!=": "="
-    });
+import { isComparison } from "../ir/ComparisonOperators.js";
 
 /**
  * Restricción de camino inmutable. No pretende resolver toda la lógica del
@@ -45,7 +26,7 @@ export function createAbstractConstraint({
         "abstract constraint right expression"
     );
 
-    if (!COMPARISON_OPERATORS.has(operator)) {
+    if (!isComparison(operator)) {
         throw new TypeError(
             "An abstract constraint requires a comparison operator."
         );
@@ -67,31 +48,6 @@ export function createAbstractConstraint({
             right: normalizedRight
         })
     });
-}
-
-export function invertAbstractConstraint(
-    constraint
-) {
-    requireAbstractConstraint(constraint);
-
-    return createAbstractConstraint({
-        left: constraint.left,
-        operator:
-            INVERSE_OPERATORS[
-                constraint.operator
-            ],
-        right: constraint.right
-    });
-}
-
-export function constraintsEquivalent(
-    left,
-    right
-) {
-    requireAbstractConstraint(left);
-    requireAbstractConstraint(right);
-
-    return left.key === right.key;
 }
 
 export function requireAbstractConstraint(

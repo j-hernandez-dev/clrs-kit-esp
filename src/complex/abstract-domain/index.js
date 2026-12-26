@@ -1,28 +1,30 @@
 export {
-    AbstractIntegrality,
+    AbstractIntegrality
+} from "./AbstractIntegrality.js";
+export {
     AbstractSign,
+    createAbstractInterval
+} from "./AbstractInterval.js";
+export {
     applyAbstractFunctionEffect,
     binaryAbstractValue,
     compareAbstractValues,
     constantAbstractValue,
-    createAbstractInterval,
     createAbstractValue,
     denotesDefiniteValue,
-    evaluateAbstractCostExpression,
-    intersectIntervals,
     joinAbstractValues,
     refineAbstractValue,
     requireAbstractValue,
-    signOfInterval,
     symbolicAbstractValue,
     unaryAbstractValue,
     unknownAbstractValue,
     withAbstractExpression
 } from "./AbstractValue.js";
+export {
+    evaluateAbstractCostExpression
+} from "./AbstractEvaluation.js";
 
 export {
-    constraintsEquivalent,
     createAbstractConstraint,
-    invertAbstractConstraint,
     requireAbstractConstraint
 } from "./AbstractConstraint.js";

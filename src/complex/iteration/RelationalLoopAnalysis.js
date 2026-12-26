@@ -10,6 +10,7 @@ import {
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { identifierName } from "./LoopControlVariables.js";
+import { InternalCall } from "../algebra/InternalCall.js";
 
 export const RelationalLoopKind =
     Object.freeze({
@@ -59,7 +60,7 @@ export function analyzeRelationalLoop(
     );
     const iterations = Cost.maximum([
         Cost.constant(0),
-        Cost.call("ceil", [
+        Cost.call(InternalCall.CEILING, [
             Cost.logarithm(
                 Cost.sum([
                     initialMeasure,
@@ -502,4 +503,3 @@ function numericLiteral(node) {
         ? value
         : null;
 }
-

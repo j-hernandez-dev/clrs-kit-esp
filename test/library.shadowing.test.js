@@ -5,7 +5,7 @@ import { parseSource } from "../src/language/LanguageFrontend.js";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { complexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 import { presentCostLines } from "../src/complex/report/CostLinePresentation.js";
-import { isolateShadowedFunctions, shadowedLibraryFunctions } from "../src/complex/LibraryShadowing.js";
+import { isolateFunctionNames } from "../src/complex/FunctionNameIsolation.js";
 import { INTERNAL_NAME_MARK } from "../src/complex/algebra/InternalNameMark.js";
 import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
 import { LanguageDiagnosticSeverity, LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
@@ -80,14 +80,13 @@ test("el informe y el editor muestran el nombre escrito, sin la marca interna", 
 
 test("sin colisiones el análisis usa el mismo programa", () => {
     const { ast } = parseSource(LOOP.join("\n"));
-    assert.equal(isolateShadowedFunctions(ast), ast);
-    assert.equal(shadowedLibraryFunctions(ast).size, 0);
+    assert.equal(isolateFunctionNames(ast), ast);
 
     const shadowed = parseSource([...LOOP, "Longitud(A[])", "    retornar 5"].join("\n")).ast;
-    const copy = isolateShadowedFunctions(shadowed);
+    const copy = isolateFunctionNames(shadowed);
     assert.notEqual(copy, shadowed);
     assert.equal(shadowed.statements[1].identifier.name, "Longitud", "El AST del documento no cambia.");
-    assert.equal(copy.statements[1].identifier.name, "Longitud" + INTERNAL_NAME_MARK);
+    assert.equal(copy.statements[1].identifier.name, INTERNAL_NAME_MARK + "Longitud");
     assert.deepEqual(copy.statements[1].location, shadowed.statements[1].location);
 });
 

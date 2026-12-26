@@ -5,6 +5,8 @@ import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { StandardFunctionName as S, lengthSymbol, isLengthSymbol, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
 import { COST_UNIT_NAME } from "../algebra/CostUnit.js";
+import { nameTable } from "../algebra/NameTable.js";
+import { InternalCall, isFloorOrCeiling } from "../algebra/InternalCall.js";
 
 /**
  * Formas cerradas de sumatorias polinómicas.
@@ -24,40 +26,32 @@ import { COST_UNIT_NAME } from "../algebra/CostUnit.js";
  * simbólicas (c) valen 1. Eliminar redondeos sólo es exacto si el
  * polinomio interior ya toma valores enteros.
  */
-const ROUNDING = new Set([S.FLOOR, "TECHO", "floor", "ceil"]);
 
 /**
  * Símbolos libres (sin los índices que liga cada sumatoria interna). Sólo
  * pueden ser medidas: los signos se deciden suponiendo que crecen.
  */
 export function freeSymbols(expression, constantSymbols = new Set([COST_UNIT_NAME])) {
-    const names = expressionSymbols(expression);
-    for (const name of constantSymbols) names.delete(name);
-    return names;
-}
-
-export function closedFormSummation(expression, { constantSymbols = new Set([COST_UNIT_NAME]) } = {}) {
-    try {
-        const polynomial = toPolynomial(expression, [], { constants: constantSymbols });
-
-        return polynomial == null ? null : fromPolynomial(polynomial);
-    } catch (error) {
-        if (error instanceof NotPolynomial) {
-            return null;
-        }
-
-        throw error;
-    }
+    return new Set([...expressionSymbols(expression)].filter(name => !constantSymbols.has(name)));
 }
 
 class NotPolynomial extends Error {}
 
-// Esta segunda entrada devuelve un representante del orden, nunca una
-// igualdad simbólica. Si el único obstáculo es una medida redondeada,
-// probar todas sus clases N = d·t+r. No basta evaluar un tamaño por clase.
-export function summationGrowth(expression, constants = new Set([COST_UNIT_NAME])) {
+/**
+ * Un polinomio con el mismo orden que la sumatoria (la propia suma, salvo que
+ * haya medidas redondeadas), o `null` si no tiene esa forma.
+ *
+ * Con una medida redondeada como único obstáculo se prueban todas sus clases
+ * N = d·t + r: no basta evaluar un tamaño por clase.
+ *
+ * @param {object} expression
+ * @param {Set<string>} [constants]
+ * @param {Set<string>} [small] Nombres que también valen poco: no se puede dar por
+ *   nulo `max(0, 5 - i)`.
+ */
+export function summationGrowth(expression, constants = new Set([COST_UNIT_NAME]), small = new Set()) {
     try {
-        return fromPolynomial(toPolynomial(expression, [], { constants }));
+        return fromPolynomial(toPolynomial(expression, [], { constants, small }));
     } catch (error) {
         if (!(error instanceof NotPolynomial)) throw error;
         if (!(error instanceof RoundedMeasure)) return null;
@@ -67,7 +61,7 @@ export function summationGrowth(expression, constants = new Set([COST_UNIT_NAME]
             const size = add(scale(variable(name), period), constant(r));
             let polynomial;
             try {
-                polynomial = toPolynomial(expression, [], { constants, name, size });
+                polynomial = toPolynomial(expression, [], { constants, small, name, size });
             } catch (cause) {
                 if (cause instanceof NotPolynomial) return null;
                 throw cause;
@@ -95,7 +89,7 @@ function roundPolynomial(inner, operation, scope) {
     const fractional = [...inner].filter(([key, value]) => key !== "" && !Number.isSafeInteger(value));
     if (!fractional.length) {
         const offset = inner.get("") ?? 0;
-        const round = operation === S.FLOOR || operation === "floor" ? Math.floor : Math.ceil;
+        const round = operation !== InternalCall.CEILING ? Math.floor : Math.ceil;
         return add(inner, constant(round(offset) - offset));
     }
     if (fractional.length !== 1) fail();
@@ -187,7 +181,7 @@ function toPolynomial(node, scope, basis) {
                 return basis.name === name ? basis.size : variable(name);
             }
 
-            if (ROUNDING.has(node.name) && node.args.length === 1) {
+            if (isFloorOrCeiling(node.name) && node.args.length === 1) {
                 const inner = toPolynomial(node.args[0], scope, basis);
                 return roundPolynomial(inner, node.name, scope);
             }
@@ -240,7 +234,7 @@ function extremum(node, scope, basis) {
         return linear;
     }
 
-    if (nonNegativeOnRegion(scale(linear, -1), scope)) {
+    if (!mentionsAny(linear, basis.small) && nonNegativeOnRegion(scale(linear, -1), scope)) {
         return constant(0);
     }
 
@@ -599,19 +593,21 @@ function monomialKey(powers) {
 }
 
 function parseMonomial(key) {
-    if (key === "") {
-        return {};
-    }
+    const powers = nameTable();
 
-    return Object.fromEntries(
-        key.split("*").map(part => {
+    if (key !== "") {
+        for (const part of key.split("*")) {
             const caret = part.lastIndexOf("^");
 
-            return caret < 0
-                ? [part, 1]
-                : [part.slice(0, caret), Number(part.slice(caret + 1))];
-        })
-    );
+            if (caret < 0) {
+                powers[part] = 1;
+            } else {
+                powers[part.slice(0, caret)] = Number(part.slice(caret + 1));
+            }
+        }
+    }
+
+    return powers;
 }
 
 function fromPolynomial(polynomial) {

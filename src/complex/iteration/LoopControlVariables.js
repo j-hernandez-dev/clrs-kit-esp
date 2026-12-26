@@ -1,7 +1,7 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { comparisonFor } from "../ir/SemanticExpression.js";
 
-export { COMPARISON_INVERSE, unwrapGroup } from "../ir/SemanticExpression.js";
+export { unwrapGroup } from "../ir/SemanticExpression.js";
 
 export function normalizeCondition(condition, variable) {
     const relation = comparisonFor(condition, variable);

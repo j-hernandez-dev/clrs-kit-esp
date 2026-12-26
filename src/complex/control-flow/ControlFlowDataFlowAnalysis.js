@@ -1,7 +1,4 @@
 import {
-    costExpressionKey
-} from "../algebra/CostExpression.js";
-import {
     NodeTypes
 } from "../../ast/core/NodeTypes.js";
 import {
@@ -142,10 +139,7 @@ function solveDataFlow(
 
         if (
             previousOutput != null &&
-            statesEqual(
-                previousOutput,
-                output
-            )
+            previousOutput.equals(output)
         ) {
             continue;
         }
@@ -202,7 +196,7 @@ function solveDataFlow(
 
             if (
                 previous == null ||
-                !statesEqual(previous, merged)
+                !previous.equals(merged)
             ) {
                 inputByBlock.set(
                     edge.to,
@@ -418,47 +412,6 @@ function transferEdge(edge, output, block) {
     }
 
     return result;
-}
-
-function statesEqual(left, right) {
-    return stateKey(left) ===
-        stateKey(right);
-}
-
-function stateKey(state) {
-    const snapshot = state.snapshot();
-
-    return JSON.stringify({
-        reachable: snapshot.reachable,
-        relations: snapshot.environment.relations.key(),
-        bindings: snapshot.bindings
-            .map(binding => ({
-                name: binding.name,
-                version: binding.version,
-                expression:
-                    costExpressionKey(
-                        binding.expression
-                    ),
-                alternatives:
-                    binding.alternatives.map(
-                        costExpressionKey
-                    ),
-                interval:
-                    binding.abstractValue
-                        .interval
-            }))
-            .sort((left, right) =>
-                left.name.localeCompare(
-                    right.name
-                )
-            ),
-        constraints:
-            snapshot.getConstraints()
-                .map(constraint =>
-                    constraint.key
-                )
-                .sort()
-    });
 }
 
 function createCallSite(

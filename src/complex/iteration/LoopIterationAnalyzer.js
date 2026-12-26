@@ -17,17 +17,17 @@ import {
     collectWrittenNames
 } from "./LoopControlVariables.js";
 import { analyzeBodyPaths, evaluateBooleanCondition } from "./LoopBodyPathAnalysis.js";
-import { findWhileControl, parseUpdate } from "./LoopControlUpdates.js";
+import { findWhileControl } from "./LoopControlUpdates.js";
 import {
-    analyzeProgression,
-    analyzeRelationalInterval,
     analyzeNonlinearProgression,
-    analyzeSymbolicStep,
-    createKnownIteration,
-    createUnknownIteration
+    analyzeProgression,
+    analyzeRelationalInterval
 } from "./LoopProgressionAnalysis.js";
 import { StandardFunctionName as S, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
 import { forLoopStep, isDescendingForLoop } from "../../ast/statements/ForNode.js";
+import { analyzeSymbolicStep } from "./AdditiveProgression.js";
+import { createKnownIteration, createUnknownIteration } from "./IterationResults.js";
+import { parseUpdate } from "./UpdateParsing.js";
 
 /**
  * Un paso explícito varía durante el ciclo si usa la variable de control o

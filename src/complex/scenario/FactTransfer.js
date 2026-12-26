@@ -1,26 +1,19 @@
 import { evaluatedEntries, walkEvaluated } from "../ir/ExpressionEvaluation.js";
 import { scalarTemplates } from "./LoopInvariants.js";
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { FactContext, joinContexts, MAX_REGION_CANDIDATES, mayGrowArray } from "./FactContext.js";
+import { lengthSymbol, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import {
     addAffine,
-    changedSymbols,
-    factKey,
-    factSymbols,
-    FactContext,
-    INDEX_SYMBOL,
-    isIdentityRegion,
-    joinContexts,
-    lengthSymbol,
-    MAX_REGION_CANDIDATES,
-    mayGrowArray,
-    resizedArrays,
+    constantAffine,
     scaleAffine,
     subtractAffine,
-    symbolAffine,
-    toAffine,
-    writtenArrays
-} from "./FactContext.js";
-import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+    symbolAffine
+} from "../algebra/AffineForm.js";
+import { changedSymbols, resizedArrays, writtenArrays } from "./WrittenVariables.js";
+import { factKey, factSymbols, INDEX_SYMBOL, isIdentityRegion } from "./Facts.js";
+import { toAffine } from "./AffineReading.js";
+import { memoizeByIdentity } from "../algebra/IdentityMemo.js";
 
 /**
  * Propagación de hechos en orden de ejecución.
@@ -81,7 +74,6 @@ export function createFactEnvironment({
         ...lengthPreservingCalls,
         ...(arrayEffects?.keys() ?? [])
     ]);
-    const guardEffects = new WeakMap();
     const environment = {
         measures,
 
@@ -91,7 +83,8 @@ export function createFactEnvironment({
             return FactContext.empty(measures);
         },
 
-        changedIn(node) {
+        /** Símbolos cuyos hechos puede invalidar `node`. */
+        changedIn: memoizeByIdentity(node => {
             const changed = changedSymbols(node, parameterArrays, nonResizingCalls, references);
             // Las funciones con resumen se excluyen del barrido sintáctico.
             // Sus efectos (incluidas filas) también deben participar en la
@@ -100,11 +93,10 @@ export function createFactEnvironment({
                 changed.add(lengthSymbol(name));
             }
             return changed;
-        },
+        }),
 
-        writtenIn(node) {
-            return writtenArrays(node, readOnlyCalls, references);
-        },
+        /** Arreglos cuyos elementos puede escribir `node`. */
+        writtenIn: memoizeByIdentity(node => writtenArrays(node, readOnlyCalls, references)),
 
         /**
          * Arreglos que las llamadas de `node` pueden alargar con los hechos
@@ -124,12 +116,12 @@ export function createFactEnvironment({
                 return effects;
             }
 
-            walkCalls(node, call => {
-                if (!isReachable(call)) return;
+            for (const call of callsWithin(node)) {
+                if (!isReachable(call)) continue;
                 const effect = arrayEffects.get(call.identifier?.name);
 
                 if (effect == null && !resizesFirstArgument(call.identifier?.name)) {
-                    return;
+                    continue;
                 }
 
                 // No hay una obligación que acote lo que escribe en un arreglo global.
@@ -151,7 +143,7 @@ export function createFactEnvironment({
                         effects.push({ call, position, names, definite: refs?.definite ?? names });
                     }
                 }
-            });
+            }
 
             return effects;
         },
@@ -297,14 +289,8 @@ export function createFactEnvironment({
         // No reutilizar una comparación que puede mezclar dos longitudes.
         afterGuard(context, condition, truth = true) {
             if (context.unreachable || !condition) return context;
-            if (!guardEffects.has(condition)) {
-                guardEffects.set(condition, {
-                    changed: environment.changedIn(condition),
-                    written: environment.writtenIn(condition)
-                });
-            }
-            const { changed, written } = guardEffects.get(condition);
-            const clean = context.withoutRegionsOf(written);
+            const changed = environment.changedIn(condition);
+            const clean = context.withoutRegionsOf(environment.writtenIn(condition));
             return changed.size ? clean.kill(changed) : clean.assume(truth ? condition : negation(condition));
         },
 
@@ -388,6 +374,9 @@ export function createFactEnvironment({
         }
     };
     const heads = new WeakMap();
+    const resizedLengths = memoizeByIdentity(node =>
+        [...resizedArrays(node, parameterArrays, nonResizingCalls, references)].map(lengthSymbol)
+    );
 
     /**
      * Houdini: se parte de todos los candidatos que valen a la entrada y se
@@ -529,11 +518,6 @@ export function createFactEnvironment({
             : next.withInequalities(facts);
     }
 
-    function resizedLengths(node) {
-        return [...resizedArrays(node, parameterArrays, nonResizingCalls, references)]
-            .map(lengthSymbol);
-    }
-
     return environment;
 }
 
@@ -591,7 +575,7 @@ export function callMayGrow(effect, call, position, context, refs = null) {
  * llamada en su lugar.
  */
 export function instantiateAffine(affine, parameters, args, context) {
-    let value = { coefficients: {}, constant: affine.constant };
+    let value = constantAffine(affine.constant);
 
     for (const [name, coefficient] of Object.entries(affine.coefficients)) {
         const position = parameters.indexOf(name);
@@ -612,6 +596,14 @@ export function instantiateAffine(affine, parameters, args, context) {
 /**
  * Llamadas a funciones dentro de un nodo, sin entrar en declaraciones.
  */
+const callsWithin = memoizeByIdentity(node => {
+    const calls = [];
+
+    walkCalls(node, call => calls.push(call));
+
+    return calls;
+});
+
 function walkCalls(node, visitor) {
     if (Array.isArray(node)) {
         node.forEach(item => walkCalls(item, visitor));
@@ -797,7 +789,7 @@ function templates(loop, entry, monotone, written) {
         if (relax > 0) {
             candidates.push({
                 kind: "inequality",
-                affine: addAffine(fact.affine, constant(relax)),
+                affine: addAffine(fact.affine, constantAffine(relax)),
                 strict: false
             });
         }
@@ -905,10 +897,5 @@ function templates(loop, entry, monotone, written) {
 }
 
 function shift(affine, amount) {
-    return addAffine(affine, constant(amount));
+    return addAffine(affine, constantAffine(amount));
 }
-
-function constant(value) {
-    return { coefficients: {}, constant: value };
-}
-

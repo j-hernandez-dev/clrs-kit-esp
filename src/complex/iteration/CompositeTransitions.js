@@ -1,13 +1,13 @@
-import {
-    addAffine, FactContext, scaleAffine, subtractAffine
-} from "../scenario/FactContext.js";
+import { FactContext } from "../scenario/FactContext.js";
+import { addAffine, constantAffine, scaleAffine, subtractAffine } from "../algebra/AffineForm.js";
+import { nameTable } from "../algebra/NameTable.js";
 
 // Presupuesto de búsqueda, no de ejecución. Nunca se certifica un
 // subconjunto de los caminos de un horizonte incompleto.
 const MAX_STEPS = 4;
 const MAX_FRONTIER = 64;
 const MAX_EDGES = 256;
-const ONE = { coefficients: {}, constant: 1 };
+const ONE = constantAffine(1);
 
 // Para e % 2 == 0, sólo importan los coeficientes impares de e. La
 // constante indica si se invierte la paridad. Una expresión fraccionaria
@@ -97,7 +97,7 @@ export function composedBound({ candidates, continuing, contexts, guardFacts, ad
                 widths: Object.freeze(widths),
                 measure: Object.freeze({
                     constant: measure.constant,
-                    coefficients: Object.freeze({ ...measure.coefficients })
+                    coefficients: Object.freeze(nameTable(measure.coefficients))
                 }),
                 decrease: kind,
                 evidence: `En toda secuencia factible de ${steps} vueltas que continúan, ` +

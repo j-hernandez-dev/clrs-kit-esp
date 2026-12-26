@@ -2,9 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { createFactEnvironment } from "../src/complex/scenario/FactTransfer.js";
-import { factKey, toAffine } from "../src/complex/scenario/FactContext.js";
 import { Octagon } from "../src/complex/abstract-domain/Octagon.js";
 import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
+import { factKey } from "../src/complex/scenario/Facts.js";
+import { toAffine } from "../src/complex/scenario/AffineReading.js";
 
 function affine(text) {
     const { ast } = parseSource("F()\n    x = " + text);
@@ -62,7 +63,8 @@ test("ensanchamiento: conserva la suma, descarta límites móviles y no los rein
     assert.equal(widened.decide("==", affine("a + b - 4")), true);
     assert.equal(widened.decide(">=", affine("a")), true);
     assert.equal(widened.decide("<=", affine("a - 1")), null);
-    assert.deepEqual(widened.widen(initial).key(), widened.key());
+    assert.equal(widened.widen(initial).equals(widened), true);
+    assert.equal(widened.equals(initial), false);
     assert.equal(widened.widen(Octagon.empty()).decide("==", affine("a + b - 4")), null);
 });
 

@@ -86,12 +86,14 @@ export class SymbolicEnvironment {
     }
 
     clone() {
-        return new SymbolicEnvironment(
-            this.bindings,
-            this.constraints.values(),
-            this.reachable,
-            this.relations
-        );
+        const copy = new SymbolicEnvironment();
+
+        copy.bindings = new Map(this.bindings);
+        copy.constraints = new Map(this.constraints);
+        copy.reachable = this.reachable;
+        copy.relations = this.relations;
+
+        return copy;
     }
 
     define(
@@ -370,6 +372,12 @@ export class SymbolicEnvironment {
         return this;
     }
 
+    hasSameFacts(other) {
+        return this.constraints.size === other.constraints.size &&
+            [...this.constraints.keys()].every(key => other.constraints.has(key)) &&
+            this.relations.equals(other.relations);
+    }
+
     /** Hechos que valen en todos los estados que llegan a este punto. */
     keepCommonFacts(environments) {
         this.relations = Octagon.join(environments.map(environment => environment.relations));
@@ -395,7 +403,7 @@ export class SymbolicEnvironment {
     }
 }
 
-export class SymbolicEnvironmentSnapshot {
+class SymbolicEnvironmentSnapshot {
 
     constructor(
         bindings = [],

@@ -2,7 +2,9 @@ import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
-import { lengthSymbol, toAffine } from "./FactContext.js";
+import { lengthSymbol } from "../../standard-library/LibraryNames.js";
+import { toAffine } from "./AffineReading.js";
+import { costNameOf } from "../algebra/CostName.js";
 
 /**
  * Qué casos extremos de un auxiliar puede provocar quien lo llama.
@@ -302,7 +304,7 @@ export function propagateScaleDecisions(nodes) {
  */
 export function untransferredCallees(caller, scenario, nodeOf, dependsOnData, levels = null) {
     const sites = (caller.dataSites ?? [])
-        .map(site => ({ ...site, costName: "T" + site.callee, callee: nodeOf("T" + site.callee) }))
+        .map(site => ({ ...site, costName: costNameOf(site.callee), callee: nodeOf(costNameOf(site.callee)) }))
         .filter(({ callee, cost }) =>
             callee != null && callee !== caller && cost != null && dependsOnData(cost)
         );
@@ -384,6 +386,33 @@ export function scaleDecidedParameters({ parameters }, { measures, arrayParamete
     return new Set(parameters
         .map(({ identifier }) => identifier.name)
         .filter(name => measures.decided.has(arrayParameters.has(name) ? lengthSymbol(name) : name)));
+}
+
+/**
+ * La condición se decide sólo porque se supone que los parámetros crecen: `k < 5`,
+ * y no `k + 1 > 0`.
+ *
+ * @param {object} oracle Testigo (ver WitnessEvaluation.js).
+ * @param {object} condition
+ * @param {import("./FactContext.js").FactContext} context
+ */
+export function isDecidedByGrowth(oracle, condition, context) {
+    return oracle.evaluate(condition, context) != null &&
+        oracle.evaluateAnySize?.(condition, context) == null;
+}
+
+/**
+ * Parámetros que, al suponerlos grandes, dejan trabajo fuera de los casos extremos.
+ *
+ * @param {Map<string, Set<string>>} derived Ver `derivedNames`.
+ * @param {object[]} conditions Las que descartaron una rama o un ciclo por eso.
+ */
+export function parametersThatLoseWork(derived, conditions) {
+    const names = new Set(conditions.flatMap(condition => [...namesOutsideAccess(condition)]));
+
+    return new Set([...derived]
+        .filter(([, values]) => [...values].some(name => names.has(name)))
+        .map(([parameter]) => parameter));
 }
 
 /** Variables cuyo valor interviene; un índice sólo elige un dato. */

@@ -7,6 +7,7 @@ import {
 import {
     substituteCostExpression
 } from "../algebra/CostExpressionSubstitution.js";
+import { costNameOf, isCostName } from "../algebra/CostName.js";
 
 export const InterproceduralResolutionKind =
     Object.freeze({
@@ -168,7 +169,7 @@ export class InterproceduralProvenanceBuilder {
  * traza conserva el árbol de llamadas evaluado, las sustituciones formales
  * -> reales y el resultado o causa obtenida en cada paso.
  */
-export class InterproceduralProvenanceModel {
+class InterproceduralProvenanceModel {
 
     constructor(records = []) {
         this.records = Object.freeze(
@@ -457,12 +458,9 @@ function groupBy(records, keyOf) {
     return groups;
 }
 
+/** El nombre de costo de una función, dado éste o el de la función. */
 function toCostName(name) {
-    const value = String(name);
-
-    return value.startsWith("T")
-        ? value
-        : "T" + value;
+    return isCostName(name) ? name : costNameOf(name);
 }
 
 function freezeLocation(location) {

@@ -2,11 +2,12 @@ import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { PointMoment, programPoint } from "../algebra/InternalNameMark.js";
-import { assignedVariables } from "../scenario/FactContext.js";
 import { SymbolicValueResolver } from "../iteration/SymbolicValueResolver.js";
 import { addAffine, affineFromCostExpression, lengthSymbol, scaleAffine } from "./AffineExpression.js";
 import { RecurrenceBestStrategy } from "./RecurrenceScenarioAnalysis.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { assignedVariables } from "../scenario/WrittenVariables.js";
+import { constantAffine } from "../algebra/AffineForm.js";
 
 const EPSILON = 1e-9;
 const MAX_REPLAYED_PATHS = 32;
@@ -242,7 +243,7 @@ export function indexGrowthScaleFacts(measure) {
     return (measure?.next ?? []).map(next => ({
         affine: addAffine(
             addAffine(createLinear(measure.bound), scaleAffine(next, -1)),
-            { constant: -1, coefficients: {} }
+            constantAffine(-1)
         ),
         strict: false
     }));

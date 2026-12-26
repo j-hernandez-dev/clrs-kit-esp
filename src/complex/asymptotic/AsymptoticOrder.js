@@ -1,14 +1,12 @@
 import {
     constantGrowthTerm,
-    createSpecialFactor,
     createGrowthTerm,
+    createSpecialFactor,
     divideGrowthTerms,
     formatGrowthTerm,
     growthTermDominates,
     growthTermKey,
     isIteratedLogarithmFactor,
-    iteratedLogarithmFactor,
-    iteratedProfile,
     logarithmicGrowthTerm,
     minimumTerm,
     multiplyGrowthTerms,
@@ -19,7 +17,7 @@ import {
     uniformlyGrowing,
     variableGrowthTerm
 } from "./GrowthTerm.js";
-import { isMainMeasure } from "../algebra/MeasureName.js";
+import { compareGrowthTerms, coveredBySum, reduceTerms } from "./OrderReduction.js";
 
 /**
  * Signo de la magnitud que ordena: un orden habla de `|x|`, y el valor `x` puede
@@ -40,11 +38,76 @@ export function isNonNegativeOrder(order) {
         order.eventualSign === EventualSign.ZERO;
 }
 
+/**
+ * Orden de crecimiento: los términos dominantes o, si no se pudo determinar, el
+ * código y el mensaje del motivo. Lo demás son propiedades heredadas: explican el
+ * orden, pero no cuentan al compararlo ni al guardarlo.
+ */
+class AsymptoticOrder {
+    #boundKind;
+    #eventualSign;
+    #onlyAbove;
+    #normalForm;
+    #conditions;
+    #evidence;
+
+    constructor({ known, terms, code, message }, metadata) {
+        this.known = known;
+        this.terms = terms;
+        this.code = code;
+        this.message = message;
+        this.#boundKind = normalizeBoundKind(metadata.boundKind);
+        this.#eventualSign = metadata.eventualSign ?? EventualSign.NON_NEGATIVE;
+        this.#onlyAbove = metadata.onlyAbove === true;
+        this.#normalForm = metadata.normalForm ?? null;
+        this.#conditions = distinctConditions(metadata.conditions);
+        this.#evidence = metadata.evidence?.length > 0
+            ? Object.freeze([...new Set(metadata.evidence)])
+            : NOTHING;
+        Object.freeze(this);
+    }
+
+    get boundKind() {
+        return this.#boundKind;
+    }
+
+    get eventualSign() {
+        return this.#eventualSign;
+    }
+
+    get onlyAbove() {
+        return this.#onlyAbove;
+    }
+
+    get normalForm() {
+        return this.#normalForm;
+    }
+
+    get conditions() {
+        return this.#conditions;
+    }
+
+    get evidence() {
+        return this.#evidence;
+    }
+}
+
+const NOTHING = Object.freeze([]);
+
+function distinctConditions(conditions) {
+    return conditions?.length > 0
+        ? Object.freeze([...new Map(conditions.map(condition => [
+            condition.key ?? JSON.stringify(condition),
+            condition
+        ])).values()])
+        : NOTHING;
+}
+
 export function createKnownOrder(
     terms,
     metadata = {}
 ) {
-    return freezeOrder({
+    return new AsymptoticOrder({
         known: true,
         terms:
             Object.freeze(
@@ -60,7 +123,7 @@ export function createUnknownOrder(
     message,
     metadata = {}
 ) {
-    return freezeOrder({
+    return new AsymptoticOrder({
         known: false,
         terms: Object.freeze([]),
         code,
@@ -75,7 +138,7 @@ export function withOrderMetadata(
     order,
     metadata = {}
 ) {
-    return freezeOrder(
+    return new AsymptoticOrder(
         {
             known: order.known,
             terms: order.terms,
@@ -105,6 +168,16 @@ export function withOrderMetadata(
             ]
         }
     );
+}
+
+/** El orden es exacto: acota el valor por arriba y por abajo. */
+export function isTight(order) {
+    return order?.known === true && (order.boundKind ?? "tight") === "tight";
+}
+
+/** El mismo orden, pero sólo como cota superior. */
+export function asCeiling(order) {
+    return order.known ? withOrderMetadata(order, { boundKind: "upper" }) : order;
 }
 
 export function constantOrder() {
@@ -297,7 +370,7 @@ export function sumOrders(orders) {
         return zeroOrder();
     }
 
-    return createKnownOrder(
+    const total = createKnownOrder(
         orders.flatMap(
             order =>
                 order.terms
@@ -306,6 +379,21 @@ export function sumOrders(orders) {
             ...mergeOrderMetadata(orders),
             eventualSign: signOfSum(orders)
         }
+    );
+
+    return total.boundKind === "upper" && isReached(total, orders)
+        ? withOrderMetadata(total, { boundKind: "tight" })
+        : total;
+}
+
+/** Entre magnitudes que no restan, basta que las ajustadas crezcan como el total. */
+function isReached(total, orders) {
+    const exact = orders.filter(({ boundKind, eventualSign }) =>
+        boundKind === "tight" && eventualSign !== EventualSign.ZERO
+    );
+
+    return exact.length > 0 && orders.every(isNonNegativeOrder) && orderDominates(
+        createKnownOrder(exact.flatMap(order => order.terms)), total
     );
 }
 
@@ -391,7 +479,7 @@ export function signedSumOrders(orders) {
         return total;
     }
 
-    const { eventualSign, tight } = dominantOf(orders);
+    const { eventualSign, tight } = dominantOf(orders, total);
 
     return withOrderMetadata(total, {
         eventualSign,
@@ -404,7 +492,7 @@ export function signedSumOrders(orders) {
 }
 
 /** Signo de una suma para entradas grandes, y si su magnitud es ajustada. */
-function dominantOf(orders) {
+function dominantOf(orders, total) {
     const maximal = orders.filter(candidate =>
         !orders.some(other =>
             other !== candidate &&
@@ -423,7 +511,7 @@ function dominantOf(orders) {
 
         return {
             eventualSign: grows ? EventualSign.POSITIVE : EventualSign.NON_NEGATIVE,
-            tight: exact
+            tight: exact || total.boundKind === "tight"
         };
     }
 
@@ -700,6 +788,10 @@ export function powerOrder(
         return unboundedBelow();
     }
 
+    if (order.eventualSign === EventualSign.ZERO && exponent > 0) {
+        return order;
+    }
+
     if (
         exponent < 0 &&
         order.terms.some(term =>
@@ -733,25 +825,6 @@ export function powerOrder(
             exponent
         )
     );
-}
-
-export function logarithmOfOrder(
-    order
-) {
-    if (!order.known) {
-        return order;
-    }
-
-    const logarithms = order.terms.map(
-        logarithmOfTerm
-    );
-
-    const logarithm = withOrderMetadata(
-        sumOrders(logarithms),
-        mergeOrderMetadata([order, ...logarithms])
-    );
-
-    return isNonNegativeOrder(order) ? logarithm : boundedAbove(logarithm);
 }
 
 export function formatOrder(order) {
@@ -797,367 +870,7 @@ export function orderDominates(
     );
 }
 
-function logarithmOfTerm(term) {
-    const profile = iteratedProfile(term);
-
-    if (profile != null) {
-        return logarithmOfProfile(profile);
-    }
-
-    const components = [];
-    let dividedIterated = false;
-
-    for (
-        const factor
-        of term.specialFactors
-    ) {
-        if (
-            factor.type ===
-                "quasi-polynomial"
-        ) {
-            const argumentOrder =
-                factor.argumentOrder ??
-                (
-                    factor.variable == null
-                        ? null
-                        : variableOrder(
-                            factor.variable
-                        )
-                );
-
-            if (argumentOrder == null) {
-                return createUnknownOrder(
-                    "CLRS_ASYMPTOTIC_LOGARITHM_UNSUPPORTED",
-                    "No se pudo determinar el argumento del termino cuasipolinomico."
-                );
-            }
-
-            const logarithm =
-                logarithmOfOrder(
-                    argumentOrder
-                );
-
-            if (!logarithm.known) {
-                return logarithm;
-            }
-
-            if (
-                factor.logarithmicCoefficient !== 0
-            ) {
-                components.push(
-                    powerOrder(
-                        logarithm,
-                        2
-                    )
-                );
-            } else if (
-                factor.polynomialExponent !== 0
-            ) {
-                components.push(logarithm);
-            }
-            continue;
-        }
-
-        if (isIteratedLogarithmFactor(factor)) {
-            // log((log log n)^c) = c·log log log n: con c < 0 el logaritmo
-            // sólo resta, como log(n/t).
-            if (factor.count < 0) {
-                dividedIterated = true;
-                continue;
-            }
-
-            components.push(
-                specialOrder(
-                    iteratedLogarithmFactor(
-                        factor.variable,
-                        factor.iterations + 1
-                    )
-                )
-            );
-            continue;
-        }
-
-        if (factor.type === "minimum" && factor.count > 0 &&
-            factor.alternatives.every(uniformlyGrowing)) {
-            const parts = factor.alternatives.map(logarithmOfTerm);
-            if (parts.every(part => part.known)) {
-                components.push(minimumOrders(parts));
-                continue;
-            }
-        }
-
-        if (factor.logOrder != null) {
-            components.push(
-                factor.logOrder
-            );
-            continue;
-        }
-
-        if (
-            factor.type ===
-                "factorial" &&
-            factor.variable != null
-        ) {
-            components.push(
-                multiplyOrders([
-                    variableOrder(
-                        factor.variable
-                    ),
-                    logarithmicOrder(
-                        factor.variable
-                    )
-                ])
-            );
-            continue;
-        }
-
-        return createUnknownOrder(
-            "CLRS_ASYMPTOTIC_LOGARITHM_UNSUPPORTED",
-            "No se pudo determinar el logaritmo del término dominante."
-        );
-    }
-
-    // log(n/t) = log n - log t: un exponente negativo sólo resta. Sin él
-    // queda una cota superior (con t ≥ 1), no un orden ajustado.
-    let divided = false;
-
-    for (
-        const [name, exponent]
-        of Object.entries(
-            term.polynomial
-        )
-    ) {
-        if (exponent > 0) {
-            components.push(
-                logarithmicOrder(name)
-            );
-        } else if (exponent < 0) {
-            divided = true;
-        }
-    }
-
-    if (divided) {
-        return withOrderMetadata(
-            components.length === 0
-                ? constantOrder()
-                : sumOrders(components),
-            { boundKind: "upper" }
-        );
-    }
-
-    // log(log^a n · log^b m) = a·log log n + b·log log m: un término por
-    // variable, no un único factor con una suma dentro.
-    let dividedLogarithm = false;
-
-    for (
-        const [name, exponent]
-        of Object.entries(
-            term.logarithmic
-        )
-    ) {
-        if (exponent > 0) {
-            components.push(
-                specialOrder(
-                    iteratedLogarithmFactor(name, 2)
-                )
-            );
-        } else if (exponent < 0) {
-            dividedLogarithm = true;
-        }
-    }
-
-    const logarithm = components.length === 0
-        ? constantOrder()
-        : sumOrders(components);
-
-    return dividedLogarithm || dividedIterated
-        ? boundedAbove(logarithm)
-        : logarithm;
-}
-
-/**
- * log(n^a · log^b n · (log log n)^c · …) = a·log n + b·log log n + …: por
- * cada variable manda el primer nivel con exponente distinto de cero. Si es
- * positivo da el logaritmo de un nivel más (log(n / log n) = Θ(log n)); si
- * es negativo el factor tiende a cero y su logaritmo sólo resta, así que el
- * resultado queda como cota superior, igual que log(n/t).
- */
-function logarithmOfProfile(profile) {
-    const parts = [];
-    let shrinking = false;
-
-    for (const [name, levels] of profile) {
-        const level = levels.findIndex(value =>
-            value != null && Math.abs(value) > 1e-12
-        );
-
-        if (level < 0) {
-            continue;
-        }
-
-        if (levels[level] < 0) {
-            shrinking = true;
-            continue;
-        }
-
-        parts.push(
-            level === 0
-                ? logarithmicOrder(name)
-                : specialOrder(iteratedLogarithmFactor(name, level + 1))
-        );
-    }
-
-    const logarithm = parts.length === 0
-        ? constantOrder()
-        : sumOrders(parts);
-
-    return shrinking
-        ? boundedAbove(logarithm)
-        : logarithm;
-}
-
-/** `log(n / t)` no pasa de `log n`, pero baja tanto como quiera `t`. */
-function boundedAbove(order) {
-    return withOrderMetadata(order, {
-        boundKind: "upper",
-        eventualSign: EventualSign.UNKNOWN,
-        onlyAbove: true
-    });
-}
-
-// Si C ≤ A^t B^(1-t), con 0 ≤ t ≤ 1, entonces C ≤ max(A,B).
-// Buscar un t común, no uno por eje. Exponentes enteros pequeños para
-// comparar las fracciones por productos cruzados exactos en Number.
-function coveredByPair(c, a, b) {
-    let lo = 0, loDen = 1, hi = 1, hiDen = 1;
-    for (const name of Object.keys(c)) {
-        const slope = (a[name] ?? 0) - (b[name] ?? 0);
-        const gap = c[name] - (b[name] ?? 0);
-        if (slope === 0 && gap > 0) return false;
-        if (slope > 0 && gap * loDen > lo * slope) {
-            lo = gap;
-            loDen = slope;
-        }
-        if (slope < 0 && -gap * hiDen < -hi * slope) {
-            hi = -gap;
-            hiDen = -slope;
-        }
-        if (lo * hiDen > hi * loDen) return false;
-    }
-    return true;
-}
-
-function eligible(term) {
-    return term.specialFactors.length === 0 && !Object.keys(term.logarithmic).length &&
-        Object.values(term.polynomial).every(p => Number.isInteger(p) && p >= 0 && p <= 1000);
-}
-
-// Para monomios crecientes basta cubrir cada elección de la variable
-// mayor. Así n log m ≤ n log n + m log m sin imponer n = m.
-function coveredAtLargest(term, terms) {
-    const axes = new Set([...Object.keys(term.polynomial), ...Object.keys(term.logarithmic)]);
-    const powers = [...Object.values(term.polynomial), ...Object.values(term.logarithmic)];
-    if (axes.size < 2 || term.specialFactors.length ||
-        !powers.every(p => Number.isInteger(p) && p >= 0 && p <= 1000)) return false;
-    const degree = Object.values(term.polynomial).reduce((x, y) => x + y, 0);
-    const logs = Object.values(term.logarithmic).reduce((x, y) => x + y, 0);
-    return [...axes].every(name => terms.some(item => item !== term &&
-        !item.specialFactors.length && (item.polynomial[name] ?? 0) >= degree &&
-        (item.logarithmic[name] ?? 0) >= logs &&
-        [...Object.values(item.polynomial), ...Object.values(item.logarithmic)].every(p => p >= 0)
-    ));
-}
-
-function coveredBySum(term, terms) {
-    if (terms.length < 2 || terms.length > 32) return false;
-    if (coveredAtLargest(term, terms)) return true;
-    if (!eligible(term)) return false;
-    const others = terms.filter(item => item !== term && eligible(item));
-    return others.some((a, i) => others.some((b, j) => i < j &&
-        coveredByPair(term.polynomial, a.polynomial, b.polynomial)));
-}
-
-function reduceTerms(terms) {
-    const unique =
-        new Map();
-
-    for (const term of terms) {
-        unique.set(
-            growthTermKey(term),
-            term
-        );
-    }
-
-    const candidates = [...unique.values()].sort(compareGrowthTerms);
-    const maximal = candidates.filter((term, index) =>
-        !candidates.some((other, otherIndex) =>
-            index !== otherIndex && growthTermDominates(other, term) &&
-            (otherIndex < index || !growthTermDominates(term, other))
-        )
-    );
-    // Eliminar un término sólo con testigos que siguen en el conjunto.
-    for (let i = maximal.length - 1; i >= 0 && maximal.length > 2; i--) {
-        if (coveredBySum(maximal[i], maximal)) maximal.splice(i, 1);
-    }
-    return maximal;
-}
-
-function freezeOrder(value, metadata = {}) {
-    const order = {
-        ...value
-    };
-
-    Object.defineProperties(
-        order,
-        {
-            boundKind: {
-                value:
-                    normalizeBoundKind(
-                        metadata.boundKind
-                    )
-            },
-            eventualSign: {
-                value:
-                    metadata.eventualSign ??
-                    EventualSign.NON_NEGATIVE
-            },
-            onlyAbove: {
-                value: metadata.onlyAbove === true
-            },
-            normalForm: {
-                value:
-                    metadata.normalForm ?? null
-            },
-            conditions: {
-                value:
-                    Object.freeze([
-                        ...new Map(
-                            (metadata.conditions ?? [])
-                                .map(condition => [
-                                    condition.key ??
-                                        JSON.stringify(
-                                            condition
-                                        ),
-                                    condition
-                                ])
-                        ).values()
-                    ])
-            },
-            evidence: {
-                value:
-                    Object.freeze([
-                        ...new Set(
-                            metadata.evidence ?? []
-                        )
-                    ])
-            }
-        }
-    );
-
-    return Object.freeze(order);
-}
-
-function mergeOrderMetadata(orders) {
+export function mergeOrderMetadata(orders) {
     const kinds = new Set(
         orders.map(order =>
             order.boundKind ?? "tight"
@@ -1273,28 +986,6 @@ function normalizeBoundKind(value) {
     ].includes(value)
         ? value
         : "tight";
-}
-
-function compareGrowthTerms(left, right) {
-    const leftUsesN =
-        usesPreferredSize(left);
-    const rightUsesN =
-        usesPreferredSize(right);
-
-    if (leftUsesN !== rightUsesN) {
-        return leftUsesN ? -1 : 1;
-    }
-
-    return formatGrowthTerm(left)
-        .localeCompare(
-            formatGrowthTerm(right)
-        );
-}
-
-function usesPreferredSize(term) {
-    return [term.polynomial, term.logarithmic].some(powers =>
-        Object.keys(powers).some(isMainMeasure)
-    );
 }
 
 function normalizeDisplayNumber(value) {

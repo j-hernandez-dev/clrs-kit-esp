@@ -29,6 +29,16 @@ export const ExecutionExit = Object.freeze({
     MAYBE: "maybe"
 });
 
+/** El oráculo cuando evalúa siempre con los mismos hechos. */
+export function bindOracle(oracle, context) {
+    return Object.freeze({
+        id: oracle.id,
+        label: oracle.label,
+        lookup: oracle.lookup,
+        evaluate: condition => oracle.evaluate(condition, context)
+    });
+}
+
 /**
  * @param {ReadonlyArray<{ id: string }>} oracles
  * @param {(oracle: object) => { low: object, high: object, exit: string }} build
@@ -133,7 +143,7 @@ export function alternativeExecutionBounds(
     });
 }
 
-export function alternativePaths(paths) {
+function alternativePaths(paths) {
     if (paths.length === 1) {
         return paths[0];
     }

@@ -1,6 +1,6 @@
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
-import { variableOrder } from "./AsymptoticOrder.js";
+import { asCeiling, variableOrder } from "./AsymptoticOrder.js";
 import { affineMatchesMeasure } from "../recurrence/AffineExpression.js";
 import { indexGrowthExpression } from "../recurrence/IndexGrowthMeasure.js";
 import { MEASURE_NAME } from "../algebra/MeasureName.js";
@@ -11,7 +11,8 @@ function contextSemanticKey({
     functionName,
     bounds,
     measure,
-    measureName
+    measureName,
+    lowestValues
 }) {
     const normalizedBounds = [
         ...(bounds?.entries?.() ?? [])
@@ -38,7 +39,9 @@ function contextSemanticKey({
         )
     ) + `|measure:${measureName}:${JSON.stringify(
         measure?.affine ?? null
-    )}`;
+    )}` + [...(lowestValues ?? [])].map(([name, value]) =>
+        `|${name} >= ${canonicalCostExpressionKey(value)}`
+    ).join("");
 }
 
 export function createContext({
@@ -55,6 +58,7 @@ export function createContext({
     localSymbols = null,
     relationalContext = null,
     worstCallees = null,
+    lowestValues = null,
     scenario,
     state
 }) {
@@ -71,8 +75,12 @@ export function createContext({
                 functionName,
                 bounds,
                 measure,
-                measureName
+                measureName,
+                lowestValues
             }),
+        // Valor más pequeño de los nombres que no siempre son grandes: el índice
+        // de un ciclo, que empieza por él, y el parámetro que lo recibe.
+        lowestValues,
         scenario,
         functionName,
         functionLocation,
@@ -129,19 +137,16 @@ export function createContext({
 
     // `active`: este contexto o uno derivado, con los índices de las sumatorias
     // que rodean la llamada.
-    context.resolveCall =
-        (name, args = [], expression = null, active = context) =>
-            resolveFunction(
-                name,
-                args,
-                active,
-                // Un mejor caso que quien llama no puede provocar no acota el
-                // suyo: la llamada cuesta a lo más su peor caso.
-                scenario === FunctionCostScenario.BEST && worstCallees?.has(name)
-                    ? FunctionCostScenario.WORST
-                    : scenario,
-                expression
-            );
+    context.resolveCall = (name, args = [], expression = null, active = context) => {
+        // Un mejor caso que quien llama no puede provocar no acota el suyo: la
+        // llamada cuesta a lo más su peor caso.
+        const isCeiling = scenario === FunctionCostScenario.BEST && worstCallees?.has(name) === true;
+        const order = resolveFunction(
+            name, args, active, isCeiling ? FunctionCostScenario.WORST : scenario, expression
+        );
+
+        return isCeiling ? asCeiling(order) : order;
+    };
 
     return context;
 }

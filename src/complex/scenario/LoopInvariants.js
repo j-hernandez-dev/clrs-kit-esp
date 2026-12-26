@@ -1,8 +1,8 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { semanticGuard } from "../ir/SemanticExpression.js";
-import {
-    addAffine, factKey, isConstant, scaleAffine, subtractAffine, symbolAffine, toAffine
-} from "./FactContext.js";
+import { addAffine, isConstant, scaleAffine, subtractAffine, symbolAffine } from "../algebra/AffineForm.js";
+import { factKey } from "./Facts.js";
+import { toAffine } from "./AffineReading.js";
 
 // Sólo se acota la búsqueda, nunca la obligación de probar un candidato.
 const MAX_TEMPLATES = 32;

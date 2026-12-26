@@ -3,15 +3,18 @@ import { enumerationTree } from "./EnumerationTree.js";
 import { euclideanRecursion } from "./EuclideanReduction.js";
 import {
     classifyPathScale,
-    collectLoopScaleFacts,
     hasEffectiveMeasureGuard,
+    isBoundaryAlternative,
+    RecurrencePathScale,
+    worksOnlyWhenSmall
+} from "./RecurrencePathScaleAnalysis.js";
+import { collectLoopScaleFacts } from "./ConditionAtScale.js";
+import {
     hasEqualityGuard,
     integerBoundary,
-    isBoundaryAlternative,
     isBoundaryCompatible,
-    pathBoundaryKind,
-    RecurrencePathScale
-} from "./RecurrencePathScaleAnalysis.js";
+    pathBoundaryKind
+} from "./RecursionBoundary.js";
 
 export { classifyPathScale, hasEffectiveMeasureGuard, RecurrencePathScale } from "./RecurrencePathScaleAnalysis.js";
 
@@ -99,6 +102,8 @@ export function analyzeRecurrenceScenarios({
             id: `recurrence-path:${index}`,
             recursive,
             scale,
+            worksOnlyWhenSmall: !joint && recursive &&
+                worksOnlyWhenSmall(exit.constraints, measure, loopScaleFacts),
             boundaryKind,
             kind: exit.kind,
             constraints: exit.constraints,
@@ -138,6 +143,9 @@ export function analyzeRecurrenceScenarios({
             path.scale ===
                 RecurrencePathScale.UNBOUNDED
         );
+    // El trabajo de una rama que sólo se toma en los últimos niveles (`si k == 1`)
+    // no es el de los demás.
+    const sameWork = !recursivePaths.some(path => path.worksOnlyWhenSmall);
     const unboundedBasePaths =
         basePaths.filter(path =>
             path.scale ===
@@ -178,7 +186,7 @@ export function analyzeRecurrenceScenarios({
         transitions.length === 1 && transitions[0]?.kind === "decrement" && transitions[0].amount === 1
         ? enumerationTree(flow.node, measure) : null;
     const sameRecurrence = enumeration || terminationProven && guardSeparatesBase && !variableSplit &&
-        (joint || unboundedRecursivePaths.length === 1);
+        (joint || unboundedRecursivePaths.length === 1 && sameWork);
     const euclidean = terminationProven && guardSeparatesBase &&
         transitions.length === 1 && transitions[0]?.kind === "euclid"
         ? euclideanRecursion(flow.node, measure) : null;

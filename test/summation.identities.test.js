@@ -6,7 +6,7 @@ import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { CostExpressionFactory as Cost } from "../src/complex/algebra/CostExpressionFactory.js";
 import { AsymptoticClassifier } from "../src/complex/asymptotic/AsymptoticClassifier.js";
 import { formatOrder } from "../src/complex/asymptotic/AsymptoticOrder.js";
-import { closedFormSummation } from "../src/complex/asymptotic/SummationClosedForm.js";
+import { summationGrowth } from "../src/complex/asymptotic/SummationClosedForm.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { parseAsymptoticNotation } from "./support/AsymptoticNotation.js";
@@ -46,7 +46,7 @@ test("una sumatoria triangular anidada tiene forma cerrada exacta", () => {
             Cost.difference(n, Cost.sum([one, t, i]))
         ])
     );
-    const closed = closedFormSummation(
+    const closed = summationGrowth(
         Cost.summation("i", one, n, inner)
     );
     const evaluate = value => evaluateAt(closed, value);
@@ -63,7 +63,7 @@ test("la forma cerrada se rechaza si un rango puede ser más que vacío", () => 
     // j = i + 5 hasta n: para i > n - 4 el rango tiene longitud negativa y
     // S(b) - S(a - 1) restaría términos inexistentes.
     assert.equal(
-        closedFormSummation(
+        summationGrowth(
             Cost.summation(
                 "i",
                 one,

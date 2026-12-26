@@ -8,11 +8,6 @@ export {
 } from "./RecurrenceAnalysisModel.js";
 
 export {
-    attachRecurrenceCallMetadata,
-    getRecurrenceCallMetadata
-} from "./RecurrenceCallMetadata.js";
-
-export {
     RecurrenceExtractor
 } from "./RecurrenceExtractor.js";
 
@@ -30,11 +25,13 @@ export {
 
 export {
     analyzeRecurrenceScenarios,
+    RecurrenceBestStrategy
+} from "./RecurrenceScenarioAnalysis.js";
+export {
     classifyPathScale,
     hasEffectiveMeasureGuard,
-    RecurrenceBestStrategy,
     RecurrencePathScale
-} from "./RecurrenceScenarioAnalysis.js";
+} from "./RecurrencePathScaleAnalysis.js";
 
 export {
     AdvancedRecurrenceSolver

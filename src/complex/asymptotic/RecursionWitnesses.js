@@ -1,7 +1,7 @@
 import { FunctionCostScenario } from "../function-summary/index.js";
-import { constantOrder, orderDominates, orderKey, withOrderMetadata } from "./AsymptoticOrder.js";
+import { constantOrder, isTight, orderDominates, orderKey, sumOrders, withOrderMetadata } from "./AsymptoticOrder.js";
 import { isConstantGrowthTerm } from "./GrowthTerm.js";
-import { mentionsCall } from "../algebra/CostExpressionSymbols.js";
+import { mentionsCall } from "../algebra/CostExpressionParts.js";
 
 /**
  * Casos extremos de una recursión a partir de entradas testigo.
@@ -53,10 +53,12 @@ export function witnessedWorstOrders(node, name, solve) {
  * @param {object} node Nodo de costo de la función.
  * @param {string} name Nombre de costo (`TF`).
  * @param {SolveLevel} solve
+ * @param {(expression: object) => object} smallLevels Lo más que cuestan los niveles
+ *   de medida pequeña: ahí se cumplen condiciones que en los demás no (`si k == 1`).
  * @returns {{ order: object, lower: object|null, oracle: object, expression: object, analysis: object|null }|null}
  *   `null` si no se conoce ni el peor caso.
  */
-export function bestOfLevels(node, name, solve) {
+export function bestOfLevels(node, name, solve, smallLevels) {
     const kept = keptOracles(node);
     const bounds = node.executionBounds ?? {};
     const [any] = node.executionOracles ?? [];
@@ -72,8 +74,14 @@ export function bestOfLevels(node, name, solve) {
             ))
             .map(oracle => {
                 const expression = bounds[oracle.id].high;
+                const solved = solve(expression, FunctionCostScenario.BEST);
 
-                return { oracle, expression, ...solve(expression, FunctionCostScenario.BEST) };
+                return {
+                    oracle, expression, ...solved,
+                    order: mentionsCall(expression, name)
+                        ? sumOrders([solved.order, smallLevels(expression)])
+                        : solved.order
+                };
             }),
         // El mejor caso nunca cuesta más que el peor.
         { oracle: any, expression: worst, ...solve(worst, FunctionCostScenario.WORST) }
@@ -122,8 +130,3 @@ export function ordersWithConstants(node, solve, floorHolds) {
 
     return { best: order, worst: order, lower: lower ?? constantOrder() };
 }
-
-function isTight(order) {
-    return order.known && (order.boundKind ?? "tight") === "tight";
-}
-

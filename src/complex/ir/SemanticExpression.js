@@ -1,12 +1,5 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
-
-export const COMPARISON_INVERSE = Object.freeze({
-    "<": ">",
-    "<=": ">=",
-    ">": "<",
-    ">=": "<=",
-    "!=": "!="
-});
+import { FLIPPED_COMPARISON, isComparison } from "./ComparisonOperators.js";
 
 // Las proyecciones devuelven nodos del AST, no expresiones que deban ejecutarse.
 export function unwrapGroup(node) {
@@ -72,7 +65,8 @@ export function comparisonFor(source, variable) {
     const guard = semanticGuard(source);
     if (
         guard?.type !== NodeTypes.BINARY_EXPRESSION ||
-        !Object.hasOwn(COMPARISON_INVERSE, guard.operator)
+        !isComparison(guard.operator) ||
+        guard.operator === "=="
     ) {
         return null;
     }
@@ -84,7 +78,7 @@ export function comparisonFor(source, variable) {
         return null;
     }
     return {
-        operator: direct ? guard.operator : COMPARISON_INVERSE[guard.operator],
+        operator: direct ? guard.operator : FLIPPED_COMPARISON[guard.operator],
         bound: direct ? right : left
     };
 }

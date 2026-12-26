@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { arrayEffects } from "../src/complex/function-semantics/SizeEffects.js";
-import { analyzeFunctionInputs } from "../src/complex/scenario/InputWitness.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { SymbolicValueResolver } from "../src/complex/iteration/SymbolicValueResolver.js";
@@ -13,6 +12,7 @@ import {
     measureSteps
 } from "./support/EmpiricalComplexityOracle.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
+import { analyzeFunctionInputs } from "../src/complex/scenario/FunctionInputs.js";
 
 const PARTITION = [
     "PARTICION(A[], p, r)",

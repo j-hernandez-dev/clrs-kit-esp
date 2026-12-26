@@ -11,11 +11,14 @@
 // - `ciclos` y `recursion`: ninguna entrada cuesta más que el techo del peor
 //   caso ni menos que el piso del mejor (test/support/RandomProgramDifferential.js);
 // - `extremos`: además, alguna entrada los alcanza. Programas con auxiliares,
-//   parámetros reasignados y recursiones que cambian sus datos de nivel a nivel
+//   parámetros reasignados, recursiones que cambian sus datos de nivel a nivel y
+//   trabajo que sólo existe en las primeras vueltas o en los últimos niveles
 //   (test/support/ExtremeCases.js y RandomCallPrograms.js).
 import { ARRAY_INPUTS, contrastExtremes, PAIR_INPUTS } from "../../test/support/ExtremeCases.js";
 import {
+    generateArgumentProgram,
     generateArrayCallProgram,
+    generateFinalLevelProgram,
     generateLevelProgram,
     generateSizeCallProgram
 } from "../../test/support/RandomCallPrograms.js";
@@ -36,7 +39,9 @@ const FAMILIES = {
         ["auxiliares sobre un arreglo", generateArrayCallProgram, extremes(ARRAY_INPUTS)],
         ["parámetros que cambian", generateSizeCallProgram, extremes(PAIR_INPUTS)],
         ["niveles sobre un arreglo", seed => generateLevelProgram(seed, "array"), extremes(ARRAY_INPUTS)],
-        ["niveles con dos medidas", seed => generateLevelProgram(seed, "sizes"), extremes(PAIR_INPUTS)]
+        ["niveles con dos medidas", seed => generateLevelProgram(seed, "sizes"), extremes(PAIR_INPUTS)],
+        ["primeras vueltas y últimos niveles", generateFinalLevelProgram, extremes(PAIR_INPUTS)],
+        ["argumentos de toda clase", generateArgumentProgram, extremes(PAIR_INPUTS)]
     ]
 };
 

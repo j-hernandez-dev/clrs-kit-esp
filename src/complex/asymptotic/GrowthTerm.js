@@ -1,5 +1,7 @@
 import { withoutInternalMark } from "../algebra/InternalNameMark.js";
 import { isMainMeasure } from "../algebra/MeasureName.js";
+import { nameTable } from "../algebra/NameTable.js";
+import { memoizeByIdentity } from "../algebra/IdentityMemo.js";
 
 export function createGrowthTerm({
     polynomial = {},
@@ -196,22 +198,13 @@ export function powerGrowthTerm(
     });
 }
 
-export function growthTermKey(term) {
-    return JSON.stringify({
-        polynomial:
-            term.polynomial,
-        logarithmic:
-            term.logarithmic,
-        specialFactors:
-            term.specialFactors.map(
-                factor => ({
-                    key: factor.key,
-                    count:
-                        factor.count
-                })
-            )
-    });
-}
+export const growthTermKey = memoizeByIdentity(({ polynomial, logarithmic, specialFactors }) =>
+    JSON.stringify({
+        polynomial,
+        logarithmic,
+        specialFactors: specialFactors.map(({ key, count }) => ({ key, count }))
+    })
+);
 
 export function growthTermDominates(
     left,
@@ -427,7 +420,7 @@ export function segmentName(name) {
 }
 
 function freezePowers(powers) {
-    const normalized = {};
+    const normalized = nameTable();
 
     for (
         const name
@@ -490,17 +483,10 @@ function normalizeSpecialFactors(
 }
 
 function addPowers(left, right) {
-    const result = {
-        ...left
-    };
+    const result = nameTable(left);
 
-    for (
-        const [name, exponent]
-        of Object.entries(right)
-    ) {
-        result[name] =
-            (result[name] ?? 0) +
-            exponent;
+    for (const name in right) {
+        result[name] = (result[name] ?? 0) + right[name];
     }
 
     return result;
@@ -510,32 +496,23 @@ function subtractPowers(
     left,
     right
 ) {
-    const result = {
-        ...left
-    };
+    const result = nameTable(left);
 
-    for (
-        const [name, exponent]
-        of Object.entries(right)
-    ) {
-        result[name] =
-            (result[name] ?? 0) -
-            exponent;
+    for (const name in right) {
+        result[name] = (result[name] ?? 0) - right[name];
     }
 
     return result;
 }
 
 function scalePowers(powers, scale) {
-    return Object.fromEntries(
-        Object.entries(powers)
-            .map(
-                ([name, exponent]) => [
-                    name,
-                    exponent * scale
-                ]
-            )
-    );
+    const scaled = nameTable();
+
+    for (const name in powers) {
+        scaled[name] = powers[name] * scale;
+    }
+
+    return scaled;
 }
 
 function subtractSpecialFactors(

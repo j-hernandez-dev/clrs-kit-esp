@@ -1412,7 +1412,7 @@ determina qué llamadas coexisten en una ejecución y el costo de su trabajo
 local. Una rama base de tamaño acotado no es un testigo del mejor caso
 a escala. Dos llamadas en la misma suma **no** son dos alternativas.
 
-- [Frontera discreta](../../src/complex/recurrence/RecurrencePathScaleAnalysis.js).
+- [Frontera discreta](../../src/complex/recurrence/RecursionBoundary.js).
   Para tamaños enteros y restas positivas acotadas por D, bastan D valores
   consecutivos donde se excluyan **todas** las llamadas. Se prueban las
   guardas afines de cada camino, incluidas negaciones, conjunciones y
@@ -1933,6 +1933,17 @@ afirmar una aceleración global. Para comparar, usar el mismo equipo, versión
 de Node y carga similar, repetir la campaña y revisar las muestras lentas.
 Los tiempos no se usan como umbral de CI ni cambian la confianza matemática.
 
+En la revisión para la 3.0.0 se midieron las dos versiones alternándolas en el
+mismo equipo, tres veces cada una (mediana de las tres, en milisegundos):
+
+| Análisis de costos | Mediana | p95 |
+| --- | ---: | ---: |
+| Antes | 102 | 1039 |
+| Después de [no repetir trabajo](complexity.md#trabajo-que-no-se-repite) | 37 | 189 |
+
+Ese cambio no toca los resultados: 2153 programas (los catálogos y otros al
+azar) dieron el mismo informe, árbol de costo y líneas del editor, byte por byte.
+
 Se reutilizan constantes inmutables y fórmulas sin cambios; no se construyen
 claves de producto si no hay factores simbólicos que combinar. El webview
 reutiliza el HTML de la misma fórmula y modo sólo durante la selección
@@ -1961,15 +1972,26 @@ quedó en el [catálogo de solidez](../../test/fixtures/complexity-soundness-cat
 | Una recursión que cambia sus datos con una que no | `R(FALSO, n - 1)` | Θ(n²) | O(n²) |
 | Un caso extremo ajeno con uno propio | `A[0] = x` y `BUSCAR(A, x)`, peor caso | Θ(n) | O(n) |
 | Un argumento cualquiera con uno grande | `R(3, n)` con `si k > 5` | Θ(n²) | O(n²) |
+| Lo que vale una variable en cada vuelta con una medida | `n = n - 1` y dentro un ciclo de `n` a 10 | Θ(m) | Ω(m) |
+| Las primeras vueltas con las demás | dentro de un ciclo, otro de `i` a 5 que recorre `m` | Θ(n) | O(n·m) |
+| El caso base con un nivel más | `T(n) = 2T(n/2) + 1` y `T(1) = m` | Θ(n + m) | Θ(n·m) |
+| Los últimos niveles con los primeros | una recursión que recorre `m` sólo `si k == 1` | Θ(n·m) | O(n·m) |
+| Un valor desconocido con uno grande | `G(A[0], n)` con un ciclo de `a` a 5 | Θ(1) | ? |
+| Un segmento vacío con uno largo | `G(n + m, m)` con dos ciclos de `a` a `b` | Θ(n²) | Θ(1) |
 
 La ejecución contradecía las conclusiones de 55 de 603 programas al azar con el
 analizador anterior (semillas 1–200 de cada familia, 1–120 en la de parámetros).
 Con el actual no contradice ninguna de las semillas probadas de esas familias,
 varios miles. Es un muestreo: no demuestra que no queden otras.
 
-Los catálogos conservan sus resultados (77 de 83 referencias y 30 de 30
-variantes con Θ en ambos escenarios) y el análisis tarda lo mismo (+2 % en 173
-programas, menos que la variación entre corridas).
+De hecho quedaban. Las seis últimas filas aparecieron después, al añadir dos
+familias (trabajo en las primeras vueltas o en los últimos niveles, y auxiliares
+con toda clase de argumentos) y medidas que no son proporcionales entre sí. En la
+primera, la ejecución contradecía a la versión publicada antes en 64 de los 200
+primeros programas; ahora en ninguno.
+
+Los catálogos conservan sus resultados: 77 de 83 referencias y 30 de 30
+variantes con Θ en ambos escenarios.
 
 ## Reproducción y cambios
 

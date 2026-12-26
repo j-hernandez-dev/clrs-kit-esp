@@ -7,10 +7,6 @@ import {
     CostExpressionFactory as Cost
 } from "./CostExpressionFactory.js";
 import {
-    attachRecurrenceCallMetadata,
-    getRecurrenceCallMetadata
-} from "../recurrence/RecurrenceCallMetadata.js";
-import {
     simplifySymbolicSummation
 } from "../summation/SymbolicSummation.js";
 import {
@@ -19,7 +15,12 @@ import {
 } from "./NormalizedPolynomial.js";
 import { guiDataMeasureReplacement } from "../gui/GuiCostMeasures.js";
 import { LENGTH_VALUE } from "../LibraryCallContracts.js";
+import { memoizeByIdentity } from "./IdentityMemo.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { affineOfCost } from "./CostAffineForm.js";
+import { isConstant, subtractAffine, symbolAffine } from "./AffineForm.js";
+import { mapCostParts } from "./CostExpressionParts.js";
+import { getRecurrenceCallMetadata, withRecurrenceCallMetadata } from "./RecurrenceCallMetadata.js";
 
 /**
  * Simplificador deliberadamente conservador. Sólo aplica identidades
@@ -27,7 +28,7 @@ import { StandardFunctionName as S } from "../../standard-library/LibraryNames.j
  */
 export class CostExpressionSimplifier {
 
-    simplify(expression) {
+    simplify = memoizeByIdentity(expression => {
         requireCostExpression(expression);
 
         switch (expression.kind) {
@@ -60,23 +61,6 @@ export class CostExpressionSimplifier {
                 return this.simplifyPower(
                     expression
                 );
-            case CostExpressionKind.LOGARITHM:
-                return Cost.logarithm(
-                    this.simplify(
-                        expression.argument
-                    ),
-                    expression.base == null
-                        ? null
-                        : this.simplify(
-                            expression.base
-                        )
-                );
-            case CostExpressionKind.FACTORIAL:
-                return Cost.factorial(
-                    this.simplify(
-                        expression.argument
-                    )
-                );
             case CostExpressionKind.CALL:
                 return simplifyCall(
                     expression,
@@ -95,28 +79,10 @@ export class CostExpressionSimplifier {
                     expression.expressions,
                     "minimum"
                 );
-            case CostExpressionKind.EQUATION:
-                return Cost.equation(
-                    this.simplify(
-                        expression.left
-                    ),
-                    this.simplify(
-                        expression.right
-                    )
-                );
-            case CostExpressionKind.RECURRENCE:
-                return Cost.recurrence(
-                    this.simplify(
-                        expression.left
-                    ),
-                    this.simplify(
-                        expression.right
-                    )
-                );
             default:
-                return expression;
+                return mapCostParts(expression, this.simplify);
         }
-    }
+    });
 
     simplifySum(terms) {
         const flattened = [];
@@ -287,7 +253,7 @@ export class CostExpressionSimplifier {
         }
 
         const affineConstant =
-            constantAffineDifference(
+            constantDifference(
                 left,
                 right
             );
@@ -607,173 +573,27 @@ export class CostExpressionSimplifier {
     }
 }
 
-function constantAffineDifference(left, right) {
-    const leftAffine = affineForm(left);
-    const rightAffine = affineForm(right);
+/** `left - right` si es una constante. */
+function constantDifference(left, right) {
+    const leftForm = linearForm(left);
+    const rightForm = linearForm(right);
 
-    if (
-        leftAffine == null ||
-        rightAffine == null
-    ) {
+    if (leftForm == null || rightForm == null) {
         return null;
     }
 
-    const names = new Set([
-        ...leftAffine.coefficients.keys(),
-        ...rightAffine.coefficients.keys()
-    ]);
+    const difference = subtractAffine(leftForm, rightForm);
 
-    for (const name of names) {
-        if (
-            (leftAffine.coefficients.get(name) ?? 0) !==
-            (rightAffine.coefficients.get(name) ?? 0)
-        ) {
-            return null;
-        }
-    }
-
-    return leftAffine.constant -
-        rightAffine.constant;
+    return isConstant(difference) ? difference.constant : null;
 }
 
-function affineForm(expression) {
-    switch (expression.kind) {
-        case CostExpressionKind.CONSTANT:
-            return {
-                constant: expression.value,
-                coefficients: new Map()
-            };
-        case CostExpressionKind.SYMBOL:
-            return {
-                constant: 0,
-                coefficients:
-                    new Map([[
-                        expression.name,
-                        1
-                    ]])
-            };
-        case CostExpressionKind.GROUP:
-            return affineForm(
-                expression.expression
-            );
-        case CostExpressionKind.SUM:
-            return combineAffine(
-                expression.terms
-            );
-        case CostExpressionKind.DIFFERENCE: {
-            const left = affineForm(
-                expression.left
-            );
-            const right = affineForm(
-                expression.right
-            );
-
-            return left == null || right == null
-                ? null
-                : mergeAffine(left, right, -1);
-        }
-        case CostExpressionKind.PRODUCT: {
-            let scalar = 1;
-            let affine = null;
-
-            for (const factor of expression.factors) {
-                if (
-                    factor.kind ===
-                    CostExpressionKind.CONSTANT
-                ) {
-                    scalar *= factor.value;
-                    continue;
-                }
-
-                if (affine != null) {
-                    return null;
-                }
-
-                affine = affineForm(factor);
-                // Un factor no afín no es el elemento neutro. Por ejemplo
-                // 2·max(0,n) - 1 no es la constante 2 - 1.
-                if (affine == null) return null;
-            }
-
-            if (affine == null) {
-                return {
-                    constant: scalar,
-                    coefficients: new Map()
-                };
-            }
-
-            return scaleAffine(
-                affine,
-                scalar
-            );
-        }
-        default:
-            return null;
-    }
-}
-
-function combineAffine(expressions) {
-    let result = {
-        constant: 0,
-        coefficients: new Map()
-    };
-
-    for (const expression of expressions) {
-        const affine = affineForm(expression);
-
-        if (affine == null) {
-            return null;
-        }
-
-        result = mergeAffine(
-            result,
-            affine,
-            1
-        );
-    }
-
-    return result;
-}
-
-function mergeAffine(left, right, sign) {
-    const coefficients = new Map(
-        left.coefficients
+function linearForm(expression) {
+    return affineOfCost(expression, part =>
+        part.kind === CostExpressionKind.SYMBOL ? symbolAffine(part.name) : null
     );
-
-    for (const [name, value] of right.coefficients) {
-        const combined =
-            (coefficients.get(name) ?? 0) +
-            sign * value;
-
-        if (combined === 0) {
-            coefficients.delete(name);
-        } else {
-            coefficients.set(name, combined);
-        }
-    }
-
-    return {
-        constant:
-            left.constant +
-            sign * right.constant,
-        coefficients
-    };
 }
 
-function scaleAffine(affine, scalar) {
-    return {
-        constant: affine.constant * scalar,
-        coefficients: new Map(
-            [...affine.coefficients]
-                .map(([name, value]) => [
-                    name,
-                    value * scalar
-                ])
-        )
-    };
-}
-
-export const costExpressionSimplifier =
+const costExpressionSimplifier =
     new CostExpressionSimplifier();
 
 export function simplifyCostExpression(
@@ -799,17 +619,6 @@ function simplifyCall(
     if (call.name === S.LENGTH && call.args[0]?.kind === "call" && call.args[0].name === LENGTH_VALUE) {
         return call.args[0].args[0];
     }
-    const metadata =
-        getRecurrenceCallMetadata(
-            expression
-        );
 
-    if (metadata != null) {
-        attachRecurrenceCallMetadata(
-            call,
-            metadata
-        );
-    }
-
-    return call;
+    return withRecurrenceCallMetadata(call, getRecurrenceCallMetadata(expression));
 }

@@ -123,46 +123,6 @@ export function polynomialToCostExpression(
     );
 }
 
-export function polynomialMagnitudeExpression(
-    polynomial
-) {
-    requirePolynomial(polynomial);
-
-    if (polynomial.isZero()) {
-        return Cost.constant(0);
-    }
-
-    return sumExpression(
-        polynomial.terms.map(term =>
-            termToExpression(
-                term,
-                Math.abs(
-                    term.coefficient
-                )
-            )
-        )
-    );
-}
-
-export function normalizedPolynomialKey(
-    polynomial
-) {
-    requirePolynomial(polynomial);
-
-    return JSON.stringify(
-        polynomial.terms.map(term => ({
-            coefficient:
-                term.coefficient,
-            factors:
-                term.factors.map(factor => ({
-                    key: factor.key,
-                    exponent:
-                        factor.exponent
-                }))
-        }))
-    );
-}
-
 export function requirePolynomial(value) {
     if (
         value?.kind !==

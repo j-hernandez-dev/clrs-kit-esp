@@ -1,5 +1,5 @@
 import { stripInternalMarks } from "../algebra/InternalNameMark.js";
-import { CostExpressionKind } from "../algebra/CostExpression.js";
+import { CostExpressionKind, sharingExpressions } from "../algebra/CostExpression.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import {
     displayCostExpression,
@@ -13,6 +13,7 @@ import {
     formatScenarioBoundsInline,
     shortCode
 } from "./ScenarioBounds.js";
+import { costNameOf } from "../algebra/CostName.js";
 
 const NO_WITNESS = "none";
 const PLACEHOLDER = "vueltas__";
@@ -64,13 +65,13 @@ export function presentCostLines(costReport) {
             .map(node => [node.functionCostSummary.name, node])
     );
 
-    visit(costReport?.statementsCost ?? [], {
+    sharingExpressions(() => visit(costReport?.statementsCost ?? [], {
         report: costReport,
         functions,
         oracles: null,
         loopVariables: [],
         emitted: new Set()
-    }, lines);
+    }, lines));
 
     // El editor muestra el nombre escrito por el usuario, sin la marca interna.
     return stripInternalMarks(lines);
@@ -302,7 +303,7 @@ function recursiveLine(node, context, line) {
     if (
         own == null ||
         !calledFunctions(node, context.functions).some(call =>
-            `T${call.name}` === own
+            costNameOf(call.name) === own
         )
     ) {
         return null;

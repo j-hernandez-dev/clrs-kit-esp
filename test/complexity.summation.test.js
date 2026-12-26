@@ -5,7 +5,7 @@ import { simplifyCostExpression as simplify } from "../src/complex/algebra/CostE
 import { substituteCostExpression as substitute } from "../src/complex/algebra/CostExpressionSubstitution.js";
 import { AsymptoticClassifier } from "../src/complex/asymptotic/AsymptoticClassifier.js";
 import { formatOrder } from "../src/complex/asymptotic/AsymptoticOrder.js";
-import { closedFormSummation, freeSymbols, summationGrowth } from "../src/complex/asymptotic/SummationClosedForm.js";
+import { freeSymbols, summationGrowth } from "../src/complex/asymptotic/SummationClosedForm.js";
 import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
 import { compileMeasuredFunction } from "./support/EmpiricalComplexityOracle.js";
 
@@ -70,7 +70,7 @@ test("cierres polinómicos: 84 rangos y grados, incluidos pasos y extremos vací
 test("Faulhaber concuerda con la suma directa y respeta signos y redondeos", () => {
     for (let degree = 0; degree <= 6; degree++) {
         const original = sum(power(i, degree), 1);
-        const closed = closedFormSummation(original);
+        const closed = summationGrowth(original);
         assert.ok(closed);
         for (const size of [1, 2, 4, 12]) {
             const vars = { n: size };
@@ -81,9 +81,9 @@ test("Faulhaber concuerda con la suma directa y respeta signos y redondeos", () 
     assert.equal(simplify(sum(clipped, -3, num(2))).value, 3);
     const scaled = C.difference(C.product([num(2), C.maximum([num(0), n])]), num(1));
     assert.equal(evaluate(simplify(scaled), { n: 9 }), 17);
-    assert.equal(closedFormSummation(sum(C.call("Piso", [C.quotient(i, num(2))]))), null);
-    assert.equal(closedFormSummation(sum(i, 1, C.quotient(n, num(2)))), null);
-    assert.equal(closedFormSummation(C.summation("i", m, n, i)), null);
+    assert.equal(summationGrowth(sum(C.call("Piso", [C.quotient(i, num(2))]))), null);
+    assert.equal(summationGrowth(sum(i, 1, C.quotient(n, num(2)))), null);
+    assert.equal(summationGrowth(C.summation("i", m, n, i)), null);
     assert.equal(simplify(sum(power(i, 7))).kind, "summation");
     assert.equal(evaluate(simplify(sum(i, 1, C.quotient(n, num(2)))), { n: 7 }), 6);
 });
@@ -92,7 +92,6 @@ test("un orden por residuos exige el mismo grado en todas las clases", () => {
     const floorDiv = divisor => C.call("Piso", [C.quotient(n, num(divisor))]);
     for (const divisor of [2, 3, 4, 8]) {
         const triangular = sum(i, 1, floorDiv(divisor));
-        assert.equal(closedFormSummation(triangular), null);
         assert.equal(summationGrowth(triangular).exponent.value, 2);
         assert.equal(order(triangular), "O(n^2) tight");
     }

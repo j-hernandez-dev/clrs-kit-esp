@@ -5,7 +5,6 @@ import {
     createUnknownOrder,
     exponentialOrder,
     factorialOrder,
-    logarithmOfOrder,
     logarithmicOrder,
     multiplyOrders,
     polylogarithmicOrder,
@@ -16,6 +15,7 @@ import {
 } from "../asymptotic/AsymptoticOrder.js";
 import { isCostUnit } from "../algebra/CostUnit.js";
 import { MEASURE_NAME } from "../algebra/MeasureName.js";
+import { logarithmOfOrder } from "../asymptotic/OrderLogarithm.js";
 
 const EPSILON = 1e-8;
 
@@ -564,12 +564,6 @@ function monomialCoefficientProfile(expression) {
             return maximumProfile(
                 expression.expressions
             );
-        case CostExpressionKind.CALL:
-            return expression.name === "max"
-                ? maximumProfile(
-                    expression.args
-                )
-                : null;
         default:
             return null;
     }

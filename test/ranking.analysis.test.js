@@ -6,7 +6,6 @@ import { summarizeComplexityCoverage } from "./support/ComplexityCoverage.js";
 import { CostExpressionFactory as Cost } from "../src/complex/algebra/CostExpressionFactory.js";
 import { AsymptoticClassifier } from "../src/complex/asymptotic/AsymptoticClassifier.js";
 import { formatOrder } from "../src/complex/asymptotic/AsymptoticOrder.js";
-import { exitValueExpression } from "../src/complex/iteration/RankingAnalysis.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { parseAsymptoticNotation } from "./support/AsymptoticNotation.js";
@@ -16,6 +15,7 @@ import {
     measureSteps
 } from "./support/EmpiricalComplexityOracle.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
+import { exitValueExpression } from "../src/complex/iteration/RankingBounds.js";
 
 const STAIRCASE = [
     "BUSCAR_ESCALERA(M[][], n, x)",

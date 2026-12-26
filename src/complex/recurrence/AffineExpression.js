@@ -6,6 +6,7 @@ import {
     getStandardLibraryDefinition
 } from "../../standard-library/StandardLibraryCatalog.js";
 import { StandardFunctionName as S, lengthSymbol as libraryLengthSymbol, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
+import { nameTable } from "../algebra/NameTable.js";
 
 const EPSILON = 1e-9;
 
@@ -147,19 +148,10 @@ export function addAffine(
     left,
     right
 ) {
-    const coefficients = {
-        ...left.coefficients
-    };
+    const coefficients = nameTable(left.coefficients);
 
-    for (
-        const [name, value]
-        of Object.entries(
-            right.coefficients
-        )
-    ) {
-        coefficients[name] =
-            (coefficients[name] ?? 0) +
-            value;
+    for (const name in right.coefficients) {
+        coefficients[name] = (coefficients[name] ?? 0) + right.coefficients[name];
     }
 
     return createAffine(
@@ -173,19 +165,13 @@ export function scaleAffine(
     affine,
     scale
 ) {
-    return createAffine(
-        affine.constant * scale,
-        Object.fromEntries(
-            Object.entries(
-                affine.coefficients
-            ).map(
-                ([name, value]) => [
-                    name,
-                    value * scale
-                ]
-            )
-        )
-    );
+    const coefficients = nameTable();
+
+    for (const name in affine.coefficients) {
+        coefficients[name] = affine.coefficients[name] * scale;
+    }
+
+    return createAffine(affine.constant * scale, coefficients);
 }
 
 export function substituteAffine(
@@ -549,22 +535,15 @@ function affineQuotient(expression) {
 function normalizeCoefficients(
     coefficients
 ) {
-    return Object.fromEntries(
-        Object.entries(
-            coefficients
-        ).filter(
-            ([, value]) =>
-                !nearZero(value)
-        ).map(
-            ([name, value]) => [
-                name,
-                normalizeNumber(value)
-            ]
-        ).sort(
-            ([left], [right]) =>
-                left.localeCompare(right)
-        )
-    );
+    const normalized = nameTable();
+
+    for (const name of Object.keys(coefficients).sort((left, right) => left.localeCompare(right))) {
+        if (!nearZero(coefficients[name])) {
+            normalized[name] = normalizeNumber(coefficients[name]);
+        }
+    }
+
+    return normalized;
 }
 
 function normalizeNumber(value) {

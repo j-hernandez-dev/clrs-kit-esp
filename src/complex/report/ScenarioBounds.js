@@ -7,17 +7,17 @@ import {
     ComplexityResultKind,
     presentComplexityResult
 } from "./ComplexityResultPresentation.js";
-import { CELL_COUNT, ROW_WIDTH } from "../algebra/StructuralSize.js";
 import { StandardFunctionName as S, lengthSymbol } from "../../standard-library/LibraryNames.js";
 import { MEASURE_NAME } from "../algebra/MeasureName.js";
 import { withoutInternalMark } from "../algebra/InternalNameMark.js";
+import { InternalCall } from "../algebra/InternalCall.js";
 
 // Los alias los asigna el normalizador de cada función: n o m pueden
 // estar reservados y celdas(M) no representa el número de columnas.
 export function describeStructuralSizes(node) {
     const sizes = node?.structuralSizes ?? [];
     const matrices = new Set(sizes.filter(({ expression }) =>
-        expression.name === CELL_COUNT || expression.name === ROW_WIDTH
+        expression.name === InternalCall.CELL_COUNT || expression.name === InternalCall.ROW_WIDTH
     ).map(({ expression }) => expression.args[0].name));
     const lines = [];
     for (const { alias, expression } of sizes) {
@@ -32,10 +32,10 @@ export function describeStructuralSizes(node) {
             continue;
         }
         if (expression.name === S.LENGTH) lines.push(alias + " = cantidad de filas de " + data.name);
-        if (expression.name === CELL_COUNT) lines.push(index
+        if (expression.name === InternalCall.CELL_COUNT) lines.push(index
             ? alias + " = total de posiciones del nivel " + index.value + " de " + data.name
             : alias + " = total de celdas de " + data.name);
-        if (expression.name === ROW_WIDTH) lines.push(alias + " = longitud de " + data.name + "[" + index.value + "]");
+        if (expression.name === InternalCall.ROW_WIDTH) lines.push(alias + " = longitud de " + data.name + "[" + index.value + "]");
     }
     return lines.length ? ["Medidas: " + lines.join("; ") + "."] : [];
 }
@@ -133,7 +133,7 @@ export function describeScenarioBounds(node) {
  * `Θ(n)` se leería como la longitud del arreglo. Devuelve `null` si la
  * medida ya se llama como se muestra (`name`).
  */
-export function measureLabel(measure, name = "n") {
+function measureLabel(measure, name = "n") {
     if (measure == null) {
         return null;
     }

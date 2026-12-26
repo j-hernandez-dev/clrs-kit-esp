@@ -1,36 +1,26 @@
+import { GUI_VOLUME_MEASURE } from "../../standard-library/gui/GuiCostCatalog.js";
 import {
-    CostExpressionKind,
-    costExpressionKey,
-    requireCostExpression
-} from "../algebra/CostExpression.js";
+    getStandardLibraryDefinition,
+    StandardLibrarySymbolicEffect
+} from "../../standard-library/StandardLibraryCatalog.js";
+import { costExpressionKey, CostExpressionKind, requireCostExpression } from "../algebra/CostExpression.js";
+import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
+import { costExpressionName, formatCostExpression } from "../algebra/CostExpressionFormatter.js";
+import { someCostPart } from "../algebra/CostExpressionParts.js";
+import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
+import { isCostName } from "../algebra/CostName.js";
+import { COST_UNIT_NAME } from "../algebra/CostUnit.js";
+import { memoizeByIdentity } from "../algebra/IdentityMemo.js";
+import { InternalCall } from "../algebra/InternalCall.js";
+import { normalizePolynomialExpression } from "../algebra/NormalizedPolynomial.js";
+import { isStructuralSize } from "../algebra/StructuralSize.js";
+import { AsymptoticConditionKind, createAsymptoticCondition } from "./AsymptoticCondition.js";
 import {
-    CostExpressionFactory as Cost
-} from "../algebra/CostExpressionFactory.js";
-import {
-    costExpressionName,
-    formatCostExpression
-} from "../algebra/CostExpressionFormatter.js";
-import {
-    simplifyCostExpression
-} from "../algebra/CostExpressionSimplifier.js";
-import {
-    normalizePolynomialExpression
-} from "../algebra/NormalizedPolynomial.js";
-import {
-    createSpecialFactor,
-    uniformlyGrowing
-} from "./GrowthTerm.js";
-import {
-    ComplexityDomain
-} from "./ComplexityDomain.js";
-import {
-    EventualSign,
     constantOrder,
     createUnknownOrder,
     divideOrders,
-    formatOrder,
+    EventualSign,
     isNonNegativeOrder,
-    logarithmOfOrder,
     minimumOrders,
     multiplyOrders,
     negatedOrder,
@@ -40,35 +30,32 @@ import {
     signedSumOrders,
     specialOrder,
     sumOrders,
-    unboundedBelow,
     variableOrder,
-    withOrderMetadata
+    withOrderMetadata,
+    zeroOrder
 } from "./AsymptoticOrder.js";
-import {
-    StandardLibrarySymbolicEffect,
-    getStandardLibraryDefinition
-} from "../../standard-library/StandardLibraryCatalog.js";
-import {
-    classifyAsymptoticSummation
-} from "./AsymptoticSummation.js";
+import { classifyAsymptoticSummation } from "./AsymptoticSummation.js";
+import { deriveContext, rememberClassification } from "./ClassificationMemory.js";
+import { ComplexityDomain } from "./ComplexityDomain.js";
 import { eliminateExitValues, eliminateRoundingBoxes } from "./ExitValueElimination.js";
+import { createSpecialFactor } from "./GrowthTerm.js";
+import { pairOrder, segmentBasis, segmentOrder, segmentPair, segmentSymbols } from "./SegmentMeasures.js";
+import { freeSymbols, summationGrowth } from "./SummationClosedForm.js";
 import {
-    AsymptoticConditionKind,
-    createAsymptoticCondition
-} from "./AsymptoticCondition.js";
-import { summationGrowth, freeSymbols } from "./SummationClosedForm.js";
-import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
-
-
-const INTERNAL_ORDER_PRESERVING_CALLS =
-    new Set([
-        "ceil",
-        "floor"
-    ]);
-import { GUI_VOLUME_MEASURE } from "../../standard-library/gui/GuiCostCatalog.js";
-import { isStructuralSize, ROW_WIDTH, CELL_COUNT } from "../algebra/StructuralSize.js";
-import { COST_UNIT_NAME } from "../algebra/CostUnit.js";
-import { isMainMeasure } from "../algebra/MeasureName.js";
+    absoluteOrder,
+    compareCandidates,
+    isLinearOrder,
+    oppositeExpression,
+    orderExpression,
+    roundedOrder,
+    signedConstant
+} from "./ValueOrders.js";
+import { logarithmOfOrder } from "./OrderLogarithm.js";
+import { isUnknownValueName } from "../algebra/InternalNameMark.js";
+import { FunctionCostScenario } from "../function-summary/index.js";
+import { expressionSymbols } from "../algebra/CostExpressionSymbols.js";
+import { directionOf } from "../algebra/CostMonotonicity.js";
+import { substituteCostExpression } from "../algebra/CostExpressionSubstitution.js";
 
 const NORMALIZED_ALGEBRA_KINDS =
     new Set([
@@ -80,371 +67,18 @@ const NORMALIZED_ALGEBRA_KINDS =
         CostExpressionKind.POWER
     ]);
 
-/**
- * Medida de segmento: `x - y + c` cuenta los enteros de un intervalo
- * delimitado por dos parámetros (`para j = p hasta r - 1`). Su orden es el de
- * la longitud del segmento, `x - y`, que se trata como una medida propia. Sin
- * esto, `x - y` sólo se acota por arriba con `x + y`.
- *
- * Si los segmentos de una expresión ordenan sus extremos en una cadena
- * (`p < q < r`), cada uno se expresa con los huecos consecutivos:
- * `r - p = (r - q) + (q - p)`. La identidad es exacta y da a todas las
- * expresiones de una función la misma forma canónica.
- *
- * Sólo se reconocen diferencias de dos símbolos con el mismo coeficiente; los
- * símbolos internos siguen marcándose como no resueltos al clasificar.
- */
-function segmentOrder(expressions, constantSymbols, basis, allowed) {
-    if (expressions.length !== 2) {
-        return null;
-    }
+const containsPolynomialAtom = memoizeByIdentity(expression => someCostPart(expression, ({ kind }) =>
+    kind === CostExpressionKind.SUMMATION || kind === CostExpressionKind.MAXIMUM
+));
 
-    const simplified = expressions.map(simplifyCostExpression);
-    const floorIndex = simplified.findIndex(expression =>
-        expression.kind === CostExpressionKind.CONSTANT &&
-        expression.value <= 0
+function mentionsAnySymbol(expression, names) {
+    return names instanceof Set && names.size > 0 && someCostPart(expression, part =>
+        part.kind === CostExpressionKind.SYMBOL && names.has(part.name)
     );
-
-    if (floorIndex < 0) {
-        return null;
-    }
-
-    const pair = segmentPair(simplified[1 - floorIndex], constantSymbols, allowed);
-
-    return pair == null ? null : pairOrder(pair, basis);
 }
 
-/**
- * Los extremos de un segmento deben ser medidas de entrada: un índice de
- * sumatoria o una variable local no lo son.
- */
-function segmentPair(expression, constantSymbols, allowed = null) {
-    const form = linearForm(expression, constantSymbols);
-
-    if (form == null) {
-        return null;
-    }
-
-    const entries = Object.entries(form.coefficients)
-        .filter(([, value]) => value !== 0);
-
-    if (entries.length !== 2) {
-        return null;
-    }
-
-    const [[firstName, first], [secondName, second]] = entries;
-
-    if (
-        first !== -second ||
-        (
-            typeof allowed === "function" &&
-            !(allowed(firstName) && allowed(secondName))
-        )
-    ) {
-        return null;
-    }
-
-    return first > 0
-        ? { high: firstName, low: secondName }
-        : { high: secondName, low: firstName };
-}
-
-/**
- * Símbolos que pueden ser extremos de un segmento: las medidas permitidas del
- * contexto, sin los índices de sumatoria ligados.
- */
-function segmentSymbols(context) {
-    const allowed = context?.allowedSymbols;
-    const measure = context?.measureSymbols;
-    const bound = context?.boundIndices;
-
-    return name =>
-        (!(allowed instanceof Set) || allowed.has(name)) &&
-        !(measure instanceof Set && measure.has(name)) &&
-        !(bound instanceof Set && bound.has(name));
-}
-
-function pairOrder(pair, basis) {
-    const high = basis?.indexOf(pair.high) ?? -1;
-    const low = basis?.indexOf(pair.low) ?? -1;
-
-    if (high < 0 || low < 0 || low >= high) {
-        return variableOrder(`${pair.high} - ${pair.low}`);
-    }
-
-    const gaps = [];
-
-    for (let index = low; index < high; index++) {
-        gaps.push(variableOrder(`${basis[index + 1]} - ${basis[index]}`));
-    }
-
-    return gaps.length === 1 ? gaps[0] : sumOrders(gaps);
-}
-
-/**
- * Cadena de extremos de los segmentos de una expresión, de menor a mayor, o
- * `null` si no forman una cadena única.
- */
-function segmentBasis(expression, constantSymbols, allowed) {
-    const pairs = [];
-    const visit = node => {
-        if (node == null || typeof node !== "object") {
-            return;
-        }
-
-        if (Array.isArray(node)) {
-            node.forEach(visit);
-            return;
-        }
-
-        if (
-            node.kind === CostExpressionKind.SUM ||
-            node.kind === CostExpressionKind.DIFFERENCE
-        ) {
-            const pair = segmentPair(node, constantSymbols, allowed);
-
-            if (pair != null) {
-                pairs.push(pair);
-            }
-        }
-
-        for (const value of Object.values(node)) {
-            if (value != null && typeof value === "object") {
-                visit(value);
-            }
-        }
-    };
-
-    visit(expression);
-
-    if (pairs.length === 0) {
-        return null;
-    }
-
-    const names = [...new Set(pairs.flatMap(pair => [pair.high, pair.low]))];
-    const below = new Map(names.map(name => [name, new Set()]));
-
-    for (const pair of pairs) {
-        below.get(pair.high).add(pair.low);
-    }
-
-    // Cierre transitivo y orden total.
-    let changed = true;
-
-    while (changed) {
-        changed = false;
-
-        for (const name of names) {
-            for (const lower of [...below.get(name)]) {
-                for (const deeper of below.get(lower)) {
-                    if (!below.get(name).has(deeper)) {
-                        below.get(name).add(deeper);
-                        changed = true;
-                    }
-                }
-            }
-        }
-    }
-
-    if (names.some(name => below.get(name).has(name))) {
-        return null;
-    }
-
-    const sorted = [...names].sort(
-        (left, right) => below.get(left).size - below.get(right).size
-    );
-
-    return sorted.every((name, index) => below.get(name).size === index)
-        ? sorted
-        : null;
-}
-
-function linearForm(expression, constantSymbols) {
-    switch (expression.kind) {
-        case CostExpressionKind.CONSTANT:
-            return { coefficients: {}, constant: expression.value };
-        case CostExpressionKind.SYMBOL:
-            // Las constantes simbólicas (c) son positivas: no cambian qué
-            // símbolos forman la diferencia.
-            return constantSymbols.has(expression.name)
-                ? { coefficients: {}, constant: 1 }
-                : { coefficients: { [expression.name]: 1 }, constant: 0 };
-        case CostExpressionKind.GROUP:
-            return linearForm(expression.expression, constantSymbols);
-        case CostExpressionKind.CALL:
-            // Redondear cambia el valor en menos de 1: no altera qué
-            // símbolos forman la diferencia ni su orden.
-            return [S.FLOOR, "TECHO", "floor", "ceil"].includes(expression.name) &&
-                expression.args.length === 1
-                ? linearForm(expression.args[0], constantSymbols)
-                : null;
-        case CostExpressionKind.QUOTIENT: {
-            const numerator = linearForm(expression.numerator, constantSymbols);
-            const denominator = simplifyCostExpression(expression.denominator);
-
-            return numerator != null &&
-                denominator.kind === CostExpressionKind.CONSTANT &&
-                denominator.value > 0
-                ? scaleLinearForm(numerator, 1 / denominator.value)
-                : null;
-        }
-        case CostExpressionKind.SUM: {
-            const forms = expression.terms.map(term =>
-                linearForm(term, constantSymbols)
-            );
-
-            return forms.includes(null)
-                ? null
-                : forms.reduce(addLinearForms);
-        }
-        case CostExpressionKind.DIFFERENCE: {
-            const left = linearForm(expression.left, constantSymbols);
-            const right = linearForm(expression.right, constantSymbols);
-
-            return left == null || right == null
-                ? null
-                : addLinearForms(left, scaleLinearForm(right, -1));
-        }
-        case CostExpressionKind.PRODUCT: {
-            const forms = expression.factors.map(factor =>
-                linearForm(factor, constantSymbols)
-            );
-
-            if (forms.includes(null)) {
-                return null;
-            }
-
-            const variable = forms.filter(form =>
-                Object.keys(form.coefficients).length > 0
-            );
-
-            if (variable.length > 1) {
-                return null;
-            }
-
-            const factor = forms
-                .filter(form => !variable.includes(form))
-                .reduce((total, form) => total * form.constant, 1);
-
-            return variable.length === 0
-                ? { coefficients: {}, constant: factor }
-                : scaleLinearForm(variable[0], factor);
-        }
-        default:
-            return null;
-    }
-}
-
-function addLinearForms(left, right) {
-    const coefficients = { ...left.coefficients };
-
-    for (const [name, value] of Object.entries(right.coefficients)) {
-        coefficients[name] = (coefficients[name] ?? 0) + value;
-    }
-
-    return { coefficients, constant: left.constant + right.constant };
-}
-
-function scaleLinearForm(form, factor) {
-    return {
-        coefficients: Object.fromEntries(
-            Object.entries(form.coefficients).map(([name, value]) => [
-                name,
-                value * factor
-            ])
-        ),
-        constant: form.constant * factor
-    };
-}
-
-function containsPolynomialAtom(node) {
-    if (node == null || typeof node !== "object") {
-        return false;
-    }
-
-    if (Array.isArray(node)) {
-        return node.some(containsPolynomialAtom);
-    }
-
-    return node.kind === CostExpressionKind.SUMMATION ||
-        node.kind === CostExpressionKind.MAXIMUM ||
-        Object.values(node).some(containsPolynomialAtom);
-}
-
-function mentionsAnySymbol(node, names) {
-    if (!(names instanceof Set) || names.size === 0) {
-        return false;
-    }
-
-    let found = false;
-    const visit = value => {
-        if (found || value == null || typeof value !== "object") {
-            return;
-        }
-
-        if (Array.isArray(value)) {
-            value.forEach(visit);
-            return;
-        }
-
-        if (value.kind === CostExpressionKind.SYMBOL && names.has(value.name)) {
-            found = true;
-            return;
-        }
-
-        Object.values(value).forEach(visit);
-    };
-
-    visit(node);
-
-    return found;
-}
-
-/**
- * `-x` con el signo repartido en sus partes, o `null` si no se puede repartir.
- */
-function oppositeExpression(expression) {
-    const negated = item => simplifyCostExpression(
-        Cost.product([Cost.constant(-1), item])
-    );
-
-    switch (expression.kind) {
-        case CostExpressionKind.GROUP:
-            return oppositeExpression(expression.expression);
-        case CostExpressionKind.CONSTANT:
-        case CostExpressionKind.SUM:
-        case CostExpressionKind.DIFFERENCE:
-        case CostExpressionKind.PRODUCT:
-            return negated(expression);
-        case CostExpressionKind.QUOTIENT:
-            return Cost.quotient(negated(expression.numerator), expression.denominator);
-        case CostExpressionKind.MAXIMUM:
-            return Cost.minimum(expression.expressions.map(negated));
-        case CostExpressionKind.MINIMUM:
-            return Cost.maximum(expression.expressions.map(negated));
-        case CostExpressionKind.CALL: {
-            const effect = getStandardLibraryDefinition(expression.name)?.symbolicEffect;
-
-            // Redondear cambia el valor en menos de una unidad.
-            return effect?.kind === StandardLibrarySymbolicEffect.ROUNDING
-                ? Cost.call(expression.name, expression.args.map(negated))
-                : effect?.kind === StandardLibrarySymbolicEffect.EXTREMUM
-                    ? Cost[effect.operation === "maximum" ? "minimum" : "maximum"](expression.args.map(negated))
-                    : null;
-        }
-        default:
-            return null;
-    }
-}
-
-function signedConstant(value) {
-    return withOrderMetadata(constantOrder(), {
-        eventualSign: value > 0
-            ? EventualSign.POSITIVE
-            : value < 0
-                ? EventualSign.NEGATIVE
-                : EventualSign.ZERO
-    });
+function mentionsUnknownValue(expression) {
+    return [...expressionSymbols(expression)].some(isUnknownValueName);
 }
 
 export class AsymptoticClassifier {
@@ -465,23 +99,19 @@ export class AsymptoticClassifier {
             expression
         );
 
-        const simplified =
-            simplifyCostExpression(
-                expression
-            );
-        const classificationContext = {
-            ...context,
-            resolvingSymbols:
-                context.resolvingSymbols ??
-                new Set(),
-            segmentBasis:
-                context.segmentBasis ??
-                segmentBasis(
-                    simplified,
-                    this.constantSymbols,
-                    segmentSymbols(context)
-                )
-        };
+        return this.classifySimplified(simplifyCostExpression(expression), context);
+    }
+
+    classifySimplified = rememberClassification((simplified, context) => {
+        const basis = context.segmentBasis ?? segmentBasis(
+            simplified,
+            this.constantSymbols,
+            segmentSymbols(context)
+        );
+        const classificationContext = deriveContext(context, `basis:${JSON.stringify(basis)}`, () => ({
+            resolvingSymbols: context.resolvingSymbols ?? new Set(),
+            segmentBasis: basis
+        }));
         const withoutExitValues =
             eliminateExitValues(
                 simplified,
@@ -540,12 +170,9 @@ export class AsymptoticClassifier {
             !orderDominates(withoutRounding, order)
             ? withoutRounding
             : order;
-    }
+    });
 
-    classifyExpression(
-        expression,
-        context
-    ) {
+    classifyExpression = rememberClassification((expression, context) => {
         const resolved =
             context.resolveExpression?.(
                 expression
@@ -572,13 +199,13 @@ export class AsymptoticClassifier {
                 allowed instanceof Set &&
                 [...freeSymbols(expression, this.constantSymbols)]
                     .every(name => allowed.has(name))
-                    ? summationGrowth(expression, this.constantSymbols)
+                    ? summationGrowth(expression, this.constantSymbols, new Set(context.lowestValues?.keys()))
                     : null;
 
             if (closed != null) {
                 const order = this.classifyExpression(
                     closed,
-                    { ...context, polynomialChecked: true }
+                    deriveContext(context, "polynomial", () => ({ polynomialChecked: true }))
                 );
 
                 if (
@@ -733,7 +360,7 @@ export class AsymptoticClassifier {
                     "La expresión de costo no tiene una representación asintótica estructurada."
                 );
         }
-    }
+    });
 
     classifyNormalizedAlgebra(
         expression,
@@ -771,11 +398,7 @@ export class AsymptoticClassifier {
                 atom =>
                     this.classifyMagnitude(
                         atom,
-                        {
-                            ...context,
-                            normalizedAlgebraDisabled:
-                                true
-                        }
+                        deriveContext(context, "atoms", () => ({ normalizedAlgebraDisabled: true }))
                     )
             ).order;
     }
@@ -799,7 +422,7 @@ export class AsymptoticClassifier {
 
         const magnitude = this.classifyExpression(
             opposite,
-            { ...context, normalizedAlgebraDisabled: false }
+            deriveContext(context, "algebra", () => ({ normalizedAlgebraDisabled: false }))
         );
 
         return magnitude.known && isNonNegativeOrder(magnitude)
@@ -810,6 +433,22 @@ export class AsymptoticClassifier {
     // Se conserva min(n, m) si las alternativas tienen una representación
     // estructural. Sólo las restantes requieren elegir una región explícita.
     classifyMinimum(expressions, context) {
+        const measured = expressions.filter(item => !mentionsUnknownValue(item));
+        const hasUnknownValue = measured.length < expressions.length;
+
+        // Con un valor desconocido, el mínimo puede ser 0 o negativo: por abajo no
+        // garantiza trabajo y por arriba sólo lo acotan las demás alternativas.
+        if (hasUnknownValue && context.scenario === FunctionCostScenario.LOWER) {
+            return zeroOrder();
+        }
+        if (hasUnknownValue && measured.length > 0) {
+            const bound = this.classifyMinimum(measured, context);
+
+            return !bound.known ? bound : withOrderMetadata(bound, {
+                boundKind: "upper", eventualSign: EventualSign.UNKNOWN, onlyAbove: true
+            });
+        }
+
         const orders = expressions.map(item =>
             this.classifyExpression(item, context)
         );
@@ -818,7 +457,8 @@ export class AsymptoticClassifier {
         if (
             order.known ||
             order.code !== "CLRS_ASYMPTOTIC_MINIMUM_INCOMPARABLE" ||
-            // Una elección que depende de i no es un supuesto global.
+            // Una elección que depende de i o de un valor desconocido no es un supuesto global.
+            hasUnknownValue ||
             expressions.some(item => mentionsAnySymbol(item, context.boundIndices)) ||
             !orders.every(item =>
                 item.known &&
@@ -895,12 +535,8 @@ export class AsymptoticClassifier {
             return segment;
         }
 
-        const orders = expressions.map(
-            expression =>
-                this.classifyExpression(
-                    expression,
-                    context
-                )
+        const orders = expressions.map(expression =>
+            this.classifyAlternative(expression, context)
         );
         const viable = orders.filter(order =>
             order.eventualSign !==
@@ -935,6 +571,48 @@ export class AsymptoticClassifier {
         });
     }
 
+    /**
+     * Una alternativa de `max(0, …)`. `5 - i` es negativo para un `i` grande, pero no
+     * en las primeras vueltas: si sólo baja, ninguna otra vale más que la primera.
+     */
+    classifyAlternative(expression, context) {
+        const order = this.classifyExpression(expression, context);
+        const name = order.eventualSign === EventualSign.NEGATIVE &&
+            context.scenario !== FunctionCostScenario.LOWER
+            ? [...(context.lowestValues?.keys() ?? [])].findLast(item =>
+                expressionSymbols(expression).has(item)
+            )
+            : null;
+
+        if (name == null) {
+            return order;
+        }
+
+        const falls = directionOf(expression, {
+            directionAt: node => node.kind === CostExpressionKind.SYMBOL
+                ? Number(node.name === name)
+                : undefined,
+            isNonNegative: node => isNonNegativeOrder(this.classifyExpression(node, context))
+        }) === -1;
+        const highest = falls
+            ? this.classifyMaximum([Cost.constant(0), simplifyCostExpression(
+                substituteCostExpression(expression, new Map([
+                    [name, context.lowestValues.get(name)]
+                ]))
+            )], context)
+            : order;
+
+        if (!highest.known) {
+            return highest;
+        }
+
+        return highest.eventualSign === EventualSign.ZERO
+            ? order
+            : withOrderMetadata(highest, {
+                boundKind: "upper", eventualSign: EventualSign.NON_NEGATIVE
+            });
+    }
+
     classifySymbol(expression, context) {
         if (
             this.constantSymbols.has(
@@ -954,29 +632,22 @@ export class AsymptoticClassifier {
             !context.resolvingSymbols
                 .has(expression.name)
         ) {
-            const resolvingSymbols =
-                new Set(
-                    context.resolvingSymbols
-                );
-
-            resolvingSymbols.add(
-                expression.name
-            );
-
             return this.classifyExpression(
                 simplifyCostExpression(
                     replacement
                 ),
-                {
-                    ...context,
-                    resolvingSymbols
-                }
+                resolvingContext(context, expression.name)
             );
         }
 
-        return variableOrder(
-            expression.name
-        );
+        const order = variableOrder(expression.name);
+
+        // El valor de una variable en una vuelta cualquiera puede quedarse en 0 o ser
+        // muy negativo (`n` después de varios `n = n - 1`): `max(0, 10 - n)` no es 0.
+        // En una cota inferior sí se puede quitar, porque no resta trabajo.
+        return isUnknownValueName(expression.name) && context.scenario !== FunctionCostScenario.LOWER
+            ? withOrderMetadata(order, { eventualSign: EventualSign.UNKNOWN })
+            : order;
     }
 
     classifySummation(expression, context) {
@@ -1139,15 +810,7 @@ export class AsymptoticClassifier {
                     Cost.factorial(
                         replacement
                     ),
-                    {
-                        ...context,
-                        resolvingSymbols:
-                            new Set([
-                                ...context
-                                    .resolvingSymbols,
-                                argument.name
-                            ])
-                    }
+                    resolvingContext(context, argument.name)
                 );
             }
 
@@ -1192,7 +855,7 @@ export class AsymptoticClassifier {
         if (isStructuralSize(expression)) {
             return context.resolveSize?.(expression) ?? variableOrder(costExpressionName(expression));
         }
-        if (expression.name === ROW_WIDTH || expression.name === CELL_COUNT) {
+        if (expression.name === InternalCall.ROW_WIDTH || expression.name === InternalCall.CELL_COUNT) {
             return createUnknownOrder("CLRS_ASYMPTOTIC_ROW_AGGREGATION_UNRESOLVED",
                 "No se ha demostrado cómo varía la longitud de las filas recorridas.");
         }
@@ -1205,22 +868,11 @@ export class AsymptoticClassifier {
             return context.resolveSize?.(expression) ?? variableOrder(costExpressionName(expression));
         }
         if (
-            INTERNAL_ORDER_PRESERVING_CALLS
-                .has(expression.name) &&
+            (expression.name === InternalCall.FLOOR || expression.name === InternalCall.CEILING) &&
             expression.args.length === 1
         ) {
             return this.classifyExpression(
                 expression.args[0],
-                context
-            );
-        }
-
-        if (
-            expression.name === "max" &&
-            expression.args.length > 0
-        ) {
-            return this.classifyMaximum(
-                expression.args,
                 context
             );
         }
@@ -1244,7 +896,8 @@ export class AsymptoticClassifier {
         }
 
         if (
-            expression.name.startsWith("T")
+            standardDefinition == null &&
+            isCostName(expression.name)
         ) {
             return (
                 context.resolveCall?.(
@@ -1385,119 +1038,9 @@ export class AsymptoticClassifier {
     }
 }
 
-/**
- * Redondear cambia el valor en menos de una unidad: si el argumento crece sin
- * cota, Piso(x) = Θ(x). Si no crece (Piso(1/n), Piso(n/(n + 1))) el redondeo
- * puede valer 0 y sólo queda la cota superior O(x + 1).
- */
-function roundedOrder(order) {
-    if (
-        !order.known ||
-        (
-            isNonNegativeOrder(order) &&
-            order.terms.some(uniformlyGrowing)
-        )
-    ) {
-        return order;
-    }
-
-    return withOrderMetadata(
-        sumOrders([order, constantOrder()]),
-        {
-            boundKind: "upper",
-            eventualSign: isNonNegativeOrder(order)
-                ? EventualSign.NON_NEGATIVE
-                : order.eventualSign
-        }
-    );
-}
-
-/** `|x|` conserva la magnitud y nunca es negativo. */
-function absoluteOrder(order) {
-    if (!order.known || isNonNegativeOrder(order)) {
-        return order;
-    }
-
-    return order.onlyAbove
-        ? unboundedBelow()
-        : withOrderMetadata(order, { eventualSign: EventualSign.NON_NEGATIVE });
-}
-
-
-
-/**
- * Orden elegido primero cuando el mínimo es incomparable: el que usa `n`,
- * después el de texto menor. Sólo fija una elección estable.
- */
-function compareCandidates(left, right) {
-    const usesN = order => order.terms.some(term =>
-        [term.polynomial ?? {}, term.logarithmic ?? {}].some(powers =>
-            Object.keys(powers).some(isMainMeasure)
-        )
-    );
-    const byN = Number(usesN(right)) - Number(usesN(left));
-
-    return byN !== 0
-        ? byN
-        : formatOrder(left).localeCompare(formatOrder(right));
-}
-
-/**
- * El orden como expresión (n^2 log n + m), o null si tiene factores
- * especiales.
- */
-function orderExpression(order) {
-    if (order.terms.some(term => (term.specialFactors?.length ?? 0) > 0)) {
-        return null;
-    }
-
-    const terms = order.terms.map(term => {
-        const factors = [
-            ...Object.entries(term.polynomial ?? {}).map(([name, power]) =>
-                power === 1
-                    ? Cost.symbol(name)
-                    : Cost.power(Cost.symbol(name), Cost.constant(power))
-            ),
-            ...Object.entries(term.logarithmic ?? {}).map(([name, power]) => {
-                const log = Cost.logarithm(Cost.symbol(name), Cost.constant(2));
-
-                return power === 1
-                    ? log
-                    : Cost.power(log, Cost.constant(power));
-            })
-        ];
-
-        return factors.length === 0
-            ? Cost.constant(1)
-            : factors.length === 1
-                ? factors[0]
-                : Cost.product(factors);
-    });
-
-    return terms.length === 1 ? terms[0] : Cost.sum(terms);
-}
-
-function isLinearOrder(order) {
-    if (
-        !order.known ||
-        order.terms.length !== 1
-    ) {
-        return false;
-    }
-
-    const [term] =
-        order.terms;
-    const polynomial =
-        Object.entries(
-            term.polynomial
-        );
-
-    return (
-        polynomial.length === 1 &&
-        polynomial[0][1] === 1 &&
-        Object.keys(
-            term.logarithmic
-        ).length === 0 &&
-        term.specialFactors.length === 0
-    );
+/** El contexto mientras se clasifica el valor de `name`, para no volver a entrar en él. */
+function resolvingContext(context, name) {
+    return deriveContext(context, `value:${name}`, () => ({
+        resolvingSymbols: new Set([...context.resolvingSymbols, name])
+    }));
 }

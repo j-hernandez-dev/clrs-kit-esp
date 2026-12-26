@@ -1,41 +1,41 @@
 import {
-    CostExpressionKind,
-    requireCostExpression
-} from "../algebra/CostExpression.js";
-import {
-    CostExpressionFactory as Cost
-} from "../algebra/CostExpressionFactory.js";
+    getStandardLibraryDefinition,
+    StandardLibrarySymbolicEffect
+} from "../../standard-library/StandardLibraryCatalog.js";
+import { CostExpressionKind, requireCostExpression } from "../algebra/CostExpression.js";
 import {
     areCostExpressionsEquivalent,
     canonicalizeCostExpression
 } from "../algebra/CostExpressionCanonicalizer.js";
+import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import {
-    getStandardLibraryDefinition,
-    StandardLibrarySymbolicEffect
-} from "../../standard-library/StandardLibraryCatalog.js";
-
-export const AbstractSign =
-    Object.freeze({
-        NEGATIVE: "negative",
-        NON_POSITIVE: "non-positive",
-        ZERO: "zero",
-        NON_NEGATIVE: "non-negative",
-        POSITIVE: "positive",
-        UNKNOWN: "unknown"
-    });
-
-export const AbstractIntegrality =
-    Object.freeze({
-        YES: "yes",
-        NO: "no",
-        UNKNOWN: "unknown"
-    });
-
-const UNKNOWN_INTERVAL =
-    createAbstractInterval(
-        -Infinity,
-        Infinity
-    );
+    AbstractIntegrality,
+    combineAdditiveIntegrality,
+    combineMultiplicativeIntegrality,
+    inferIntegrality,
+    mergeIntegrality,
+    powerIntegrality
+} from "./AbstractIntegrality.js";
+import {
+    absoluteInterval,
+    addIntervals,
+    createAbstractInterval,
+    divideIntervals,
+    exponentialInterval,
+    extremumInterval,
+    intersectIntervals,
+    joinIntervals,
+    logarithmicInterval,
+    multiplyIntervals,
+    negateBound,
+    normalizeInterval,
+    powerInterval,
+    rootInterval,
+    roundInterval,
+    signOfInterval,
+    subtractIntervals,
+    UNKNOWN_INTERVAL
+} from "./AbstractInterval.js";
 
 /**
  * Valor abstracto compartido por iteraciones, recurrencias y futuros
@@ -393,210 +393,6 @@ export function applyAbstractFunctionEffect(
 }
 
 /**
- * Evalúa una expresión algebraica ya construida dentro del dominio
- * abstracto. Es el puente deliberadamente pequeño entre un resumen de
- * función y los argumentos concretos de una llamada: no interpreta AST ni
- * ejecuta código de usuario.
- *
- * `resolveCall` puede devolver un valor abstracto para una llamada conocida
- * (por ejemplo, una función propia resumida). Devolver `null` conserva un
- * resultado opaco y evita convertir una hipótesis en un hecho probado.
- */
-export function evaluateAbstractCostExpression(
-    expression,
-    options = {}
-) {
-    requireCostExpression(
-        expression,
-        "abstract expression"
-    );
-
-    const symbols = normalizeAbstractSymbols(
-        options.symbols
-    );
-    const resolveCall =
-        typeof options.resolveCall === "function"
-            ? options.resolveCall
-            : null;
-
-    const evaluate = current => {
-        switch (current.kind) {
-            case CostExpressionKind.CONSTANT:
-                return constantAbstractValue(
-                    current.value
-                );
-            case CostExpressionKind.SYMBOL:
-                return symbols.get(current.name) ??
-                    symbolicAbstractValue(
-                        current.name
-                    );
-            case CostExpressionKind.GROUP: {
-                const value = evaluate(
-                    current.expression
-                );
-
-                return withAbstractExpression(
-                    value,
-                    Cost.group(value.expression)
-                );
-            }
-            case CostExpressionKind.SUM:
-                return current.terms.reduce(
-                    (left, term) => {
-                        const right = evaluate(term);
-
-                        return binaryAbstractValue(
-                            "+",
-                            left,
-                            right,
-                            Cost.sum([
-                                left.expression,
-                                right.expression
-                            ])
-                        );
-                    },
-                    constantAbstractValue(0)
-                );
-            case CostExpressionKind.DIFFERENCE:
-                return evaluateBinary(
-                    "-",
-                    current.left,
-                    current.right
-                );
-            case CostExpressionKind.PRODUCT:
-                return current.factors.reduce(
-                    (left, factor) => {
-                        const right = evaluate(factor);
-
-                        return binaryAbstractValue(
-                            "*",
-                            left,
-                            right,
-                            Cost.product([
-                                left.expression,
-                                right.expression
-                            ])
-                        );
-                    },
-                    constantAbstractValue(1)
-                );
-            case CostExpressionKind.QUOTIENT:
-                return evaluateBinary(
-                    "/",
-                    current.numerator,
-                    current.denominator
-                );
-            case CostExpressionKind.POWER:
-                return evaluateBinary(
-                    "^",
-                    current.base,
-                    current.exponent
-                );
-            case CostExpressionKind.LOGARITHM: {
-                const argument = evaluate(
-                    current.argument
-                );
-                const base = current.base == null
-                    ? null
-                    : evaluate(current.base);
-
-                return applyAbstractFunctionEffect(
-                    {
-                        kind: "logarithmic",
-                        base: constantCostValue(
-                            base?.expression,
-                            Math.E
-                        )
-                    },
-                    [argument],
-                    Cost.logarithm(
-                        argument.expression,
-                        base == null
-                            ? null
-                            : base.expression
-                    )
-                );
-            }
-            case CostExpressionKind.MINIMUM:
-            case CostExpressionKind.MAXIMUM: {
-                const values = current.expressions.map(
-                    evaluate
-                );
-
-                return applyAbstractFunctionEffect(
-                    {
-                        kind: "extremum",
-                        operation:
-                            current.kind ===
-                            CostExpressionKind.MINIMUM
-                                ? "minimum"
-                                : "maximum"
-                    },
-                    values,
-                    current.kind ===
-                    CostExpressionKind.MINIMUM
-                        ? Cost.minimum(
-                            values.map(value =>
-                                value.expression
-                            )
-                        )
-                        : Cost.maximum(
-                            values.map(value =>
-                                value.expression
-                            )
-                        )
-                );
-            }
-            case CostExpressionKind.CALL: {
-                const args = current.args.map(evaluate);
-                const instantiated = Cost.call(
-                    current.name,
-                    args.map(argument =>
-                        argument.expression
-                    )
-                );
-                const resolved = resolveCall?.(
-                    current.name,
-                    args,
-                    instantiated
-                );
-
-                if (resolved != null) {
-                    requireAbstractValue(resolved);
-                    return resolved;
-                }
-
-                return unknownAbstractValue(instantiated);
-            }
-            default:
-                return unknownAbstractValue(current);
-        }
-    };
-
-    const evaluateBinary = (
-        operator,
-        leftExpression,
-        rightExpression,
-    ) => {
-        const left = evaluate(leftExpression);
-        const right = evaluate(rightExpression);
-
-        return binaryAbstractValue(
-            operator,
-            left,
-            right,
-            abstractBinaryExpression(
-                operator,
-                left.expression,
-                right.expression
-            )
-        );
-    };
-
-    return evaluate(expression);
-}
-
-/**
  * Indica si una expresión simbólica denota un único valor en el punto donde se
  * evalúa. Las expresiones desconocidas, las textuales y las llamadas opacas o
  * definidas por el usuario no lo hacen: su igualdad estructural no implica
@@ -802,136 +598,12 @@ export function compareAbstractValues(
     }
 }
 
-export function createAbstractInterval(
-    lower = -Infinity,
-    upper = Infinity
-) {
-    const normalizedLower = Number(lower);
-    const normalizedUpper = Number(upper);
-
-    if (
-        Number.isNaN(normalizedLower) ||
-        Number.isNaN(normalizedUpper) ||
-        normalizedLower > normalizedUpper
-    ) {
-        throw new TypeError(
-            "An abstract interval requires lower <= upper numeric bounds."
-        );
-    }
-
-    return Object.freeze({
-        lower: normalizedLower,
-        upper: normalizedUpper
-    });
-}
-
-export function intersectIntervals(left, right) {
-    const lower = Math.max(
-        left.lower,
-        right.lower
-    );
-    const upper = Math.min(
-        left.upper,
-        right.upper
-    );
-
-    return lower > upper
-        ? null
-        : createAbstractInterval(
-            lower,
-            upper
-        );
-}
-
-export function signOfInterval(interval) {
-    if (interval.lower === 0 && interval.upper === 0) {
-        return AbstractSign.ZERO;
-    }
-
-    if (interval.lower > 0) {
-        return AbstractSign.POSITIVE;
-    }
-
-    if (interval.lower >= 0) {
-        return AbstractSign.NON_NEGATIVE;
-    }
-
-    if (interval.upper < 0) {
-        return AbstractSign.NEGATIVE;
-    }
-
-    if (interval.upper <= 0) {
-        return AbstractSign.NON_POSITIVE;
-    }
-
-    return AbstractSign.UNKNOWN;
-}
-
 export function requireAbstractValue(value) {
     if (value?.kind !== "abstract-value") {
         throw new TypeError(
             "A valid abstract value is required."
         );
     }
-}
-
-function normalizeAbstractSymbols(symbols) {
-    if (symbols == null) {
-        return new Map();
-    }
-
-    const entries = symbols instanceof Map
-        ? [...symbols.entries()]
-        : Array.isArray(symbols)
-            ? symbols
-            : Object.entries(symbols);
-    const normalized = new Map();
-
-    for (const [name, value] of entries) {
-        requireAbstractValue(value);
-        normalized.set(String(name), value);
-    }
-
-    return normalized;
-}
-
-function constantCostValue(expression, fallback) {
-    return expression?.kind ===
-        CostExpressionKind.CONSTANT
-        ? expression.value
-        : fallback;
-}
-
-function abstractBinaryExpression(
-    operator,
-    left,
-    right
-) {
-    switch (operator) {
-        case "+":
-            return Cost.sum([left, right]);
-        case "-":
-            return Cost.difference(left, right);
-        case "*":
-            return Cost.product([left, right]);
-        case "/":
-            return Cost.quotient(left, right);
-        case "^":
-            return Cost.power(left, right);
-        default:
-            return Cost.unknown();
-    }
-}
-
-function normalizeInterval(interval) {
-    if (interval == null) {
-        return UNKNOWN_INTERVAL;
-    }
-
-    return createAbstractInterval(
-        interval.lower,
-        interval.upper
-    );
 }
 
 function inferInterval(expression) {
@@ -942,15 +614,6 @@ function inferInterval(expression) {
             expression.value
         )
         : UNKNOWN_INTERVAL;
-}
-
-function inferIntegrality(expression) {
-    return expression.kind ===
-        CostExpressionKind.CONSTANT
-        ? Number.isInteger(expression.value)
-            ? AbstractIntegrality.YES
-            : AbstractIntegrality.NO
-        : AbstractIntegrality.UNKNOWN;
 }
 
 function normalizeStructuralSize(structuralSize) {
@@ -976,271 +639,6 @@ function normalizeStructuralSize(structuralSize) {
     });
 }
 
-function addIntervals(left, right) {
-    return createAbstractInterval(
-        addBounds(left.lower, right.lower),
-        addBounds(left.upper, right.upper)
-    );
-}
-
-function subtractIntervals(left, right) {
-    return createAbstractInterval(
-        subtractBounds(left.lower, right.upper),
-        subtractBounds(left.upper, right.lower)
-    );
-}
-
-function multiplyIntervals(left, right) {
-    if (
-        !Number.isFinite(left.lower) ||
-        !Number.isFinite(left.upper) ||
-        !Number.isFinite(right.lower) ||
-        !Number.isFinite(right.upper)
-    ) {
-        if (
-            left.lower === 0 &&
-            left.upper === 0 ||
-            right.lower === 0 &&
-            right.upper === 0
-        ) {
-            return createAbstractInterval(0, 0);
-        }
-
-        return UNKNOWN_INTERVAL;
-    }
-
-    const values = [
-        left.lower * right.lower,
-        left.lower * right.upper,
-        left.upper * right.lower,
-        left.upper * right.upper
-    ];
-
-    return createAbstractInterval(
-        Math.min(...values),
-        Math.max(...values)
-    );
-}
-
-function divideIntervals(left, right) {
-    if (
-        right.lower <= 0 &&
-        right.upper >= 0 ||
-        !Number.isFinite(left.lower) ||
-        !Number.isFinite(left.upper) ||
-        !Number.isFinite(right.lower) ||
-        !Number.isFinite(right.upper)
-    ) {
-        return UNKNOWN_INTERVAL;
-    }
-
-    return multiplyIntervals(
-        left,
-        createAbstractInterval(
-            1 / right.upper,
-            1 / right.lower
-        )
-    );
-}
-
-function powerInterval(left, right) {
-    if (
-        right.lower !== right.upper ||
-        !Number.isFinite(right.lower) ||
-        right.lower < 0 ||
-        !Number.isFinite(left.lower) ||
-        !Number.isFinite(left.upper)
-    ) {
-        return UNKNOWN_INTERVAL;
-    }
-
-    const exponent = right.lower;
-
-    if (!Number.isInteger(exponent)) {
-        return left.lower >= 0
-            ? createAbstractInterval(
-                Math.pow(left.lower, exponent),
-                Math.pow(left.upper, exponent)
-            )
-            : UNKNOWN_INTERVAL;
-    }
-
-    const values = [
-        Math.pow(left.lower, exponent),
-        Math.pow(left.upper, exponent)
-    ];
-
-    if (
-        exponent % 2 === 0 &&
-        left.lower <= 0 &&
-        left.upper >= 0
-    ) {
-        values.push(0);
-    }
-
-    return createAbstractInterval(
-        Math.min(...values),
-        Math.max(...values)
-    );
-}
-
-function roundInterval(interval, direction) {
-    const round = direction === "floor"
-        ? Math.floor
-        : Math.round;
-
-    return createAbstractInterval(
-        roundBound(interval.lower, round),
-        roundBound(interval.upper, round)
-    );
-}
-
-function absoluteInterval(interval) {
-    if (interval.lower >= 0) {
-        return interval;
-    }
-
-    if (interval.upper <= 0) {
-        return createAbstractInterval(
-            negateBound(interval.upper),
-            negateBound(interval.lower)
-        );
-    }
-
-    return createAbstractInterval(
-        0,
-        Math.max(
-            Math.abs(interval.lower),
-            Math.abs(interval.upper)
-        )
-    );
-}
-
-function extremumInterval(intervals, operation) {
-    if (operation === "minimum") {
-        return createAbstractInterval(
-            Math.min(...intervals.map(item => item.lower)),
-            Math.min(...intervals.map(item => item.upper))
-        );
-    }
-
-    return createAbstractInterval(
-        Math.max(...intervals.map(item => item.lower)),
-        Math.max(...intervals.map(item => item.upper))
-    );
-}
-
-function logarithmicInterval(interval, base = Math.E) {
-    if (
-        interval.lower < 1 ||
-        base <= 0 ||
-        base === 1
-    ) {
-        return UNKNOWN_INTERVAL;
-    }
-
-    return createAbstractInterval(
-        Math.log(interval.lower) /
-            Math.log(base),
-        Number.isFinite(interval.upper)
-            ? Math.log(interval.upper) /
-                Math.log(base)
-            : Infinity
-    );
-}
-
-function rootInterval(interval, exponent = 1 / 2) {
-    if (interval.lower < 0 || exponent <= 0) {
-        return UNKNOWN_INTERVAL;
-    }
-
-    return createAbstractInterval(
-        Math.pow(interval.lower, exponent),
-        Number.isFinite(interval.upper)
-            ? Math.pow(interval.upper, exponent)
-            : Infinity
-    );
-}
-
-function exponentialInterval(interval, base = Math.E) {
-    if (base <= 0 || base === 1) {
-        return UNKNOWN_INTERVAL;
-    }
-
-    return createAbstractInterval(
-        Number.isFinite(interval.lower)
-            ? Math.pow(base, interval.lower)
-            : interval.lower === -Infinity
-                ? 0
-                : Infinity,
-        Number.isFinite(interval.upper)
-            ? Math.pow(base, interval.upper)
-            : interval.upper === -Infinity
-                ? 0
-                : Infinity
-    );
-}
-
-function joinIntervals(left, right) {
-    return createAbstractInterval(
-        Math.min(left.lower, right.lower),
-        Math.max(left.upper, right.upper)
-    );
-}
-
-function combineAdditiveIntegrality(left, right) {
-    return left === AbstractIntegrality.YES &&
-        right === AbstractIntegrality.YES
-        ? AbstractIntegrality.YES
-        : left === AbstractIntegrality.NO &&
-            right === AbstractIntegrality.NO
-            ? AbstractIntegrality.UNKNOWN
-            : AbstractIntegrality.UNKNOWN;
-}
-
-function combineMultiplicativeIntegrality(left, right) {
-    if (
-        left.integral === AbstractIntegrality.YES &&
-        right.integral === AbstractIntegrality.YES
-    ) {
-        return AbstractIntegrality.YES;
-    }
-
-    if (
-        left.interval.lower === 0 &&
-        left.interval.upper === 0 ||
-        right.interval.lower === 0 &&
-        right.interval.upper === 0
-    ) {
-        return AbstractIntegrality.YES;
-    }
-
-    return AbstractIntegrality.UNKNOWN;
-}
-
-function powerIntegrality(left, right) {
-    return left.integral === AbstractIntegrality.YES &&
-        right.interval.lower === right.interval.upper &&
-        Number.isInteger(right.interval.lower) &&
-        right.interval.lower >= 0
-        ? AbstractIntegrality.YES
-        : AbstractIntegrality.UNKNOWN;
-}
-
-function mergeIntegrality(values) {
-    return values.length > 0 &&
-        values.every(value =>
-            value === AbstractIntegrality.YES
-        )
-        ? AbstractIntegrality.YES
-        : values.length > 0 &&
-            values.every(value =>
-                value === AbstractIntegrality.NO
-            )
-            ? AbstractIntegrality.NO
-            : AbstractIntegrality.UNKNOWN;
-}
-
 function sharedStructuralSize(values) {
     const first = values[0].structuralSize;
 
@@ -1263,40 +661,4 @@ function singletonEqual(left, right) {
     return left.lower === left.upper &&
         right.lower === right.upper &&
         left.lower === right.lower;
-}
-
-function addBounds(left, right) {
-    if (
-        left === -Infinity &&
-        right === Infinity ||
-        left === Infinity &&
-        right === -Infinity
-    ) {
-        return left === -Infinity
-            ? -Infinity
-            : Infinity;
-    }
-
-    return left + right;
-}
-
-function subtractBounds(left, right) {
-    return addBounds(
-        left,
-        negateBound(right)
-    );
-}
-
-function negateBound(value) {
-    return value === Infinity
-        ? -Infinity
-        : value === -Infinity
-            ? Infinity
-            : -value;
-}
-
-function roundBound(value, round) {
-    return Number.isFinite(value)
-        ? round(value)
-        : value;
 }

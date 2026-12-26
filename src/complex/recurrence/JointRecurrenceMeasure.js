@@ -1,6 +1,7 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
-import { subtractAffine, toAffine } from "../scenario/FactContext.js";
 import { semanticGuard } from "../ir/SemanticExpression.js";
+import { subtractAffine } from "../algebra/AffineForm.js";
+import { toAffine } from "../scenario/AffineReading.js";
 
 // Una guarda afín sobre una sola coordenada separa los tamaños enteros
 // en agotados y activos. Una segunda frontera distinta requiere otro dominio.

@@ -1,12 +1,13 @@
 import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
-import { ROW_LENGTHS, ROW_WIDTH, cellTotal } from "../algebra/StructuralSize.js";
+import { cellTotal } from "../algebra/StructuralSize.js";
 import { comparisonFor, unwrapGroup } from "../ir/SemanticExpression.js";
 import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
 import { collectWrittenNames } from "./LoopControlVariables.js";
 import { stateFacts } from "./StateSpaceFacts.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { InternalCall } from "../algebra/InternalCall.js";
 
 const id = node => unwrapGroup(node)?.type === T.IDENTIFIER ? unwrapGroup(node).name : null;
 const literal = node => unwrapGroup(node)?.type === T.NUMBER_LITERAL ? unwrapGroup(node).value : null;
@@ -144,16 +145,16 @@ function rowShape(matrix, at, indices) {
         if (matrix.rows) {
             return matrix.rows[position] && { length: matrix.rows[position], size: matrix.sizes[position] };
         }
-        return subarray(matrix, Cost.call(ROW_WIDTH, [matrix.input, Cost.constant(position)]));
+        return subarray(matrix, Cost.call(InternalCall.ROW_WIDTH, [matrix.input, Cost.constant(position)]));
     }
     if (matrix.uniform && position === null) return { length: matrix.uniform, size: null };
     const offset = unwrapGroup(at);
     const shifted = offset.type === T.BINARY_EXPRESSION && offset.operator === "-" && literal(offset.right) === 1;
     const index = id(shifted ? offset.left : offset);
     if (!indices.has(index)) return null;
-    const data = matrix.input ?? Cost.call(ROW_LENGTHS, matrix.rows);
+    const data = matrix.input ?? Cost.call(InternalCall.ROW_LENGTHS, matrix.rows);
     const key = shifted ? Cost.difference(Cost.symbol(index), Cost.constant(1)) : Cost.symbol(index);
-    const width = Cost.call(ROW_WIDTH, [data, key]);
+    const width = Cost.call(InternalCall.ROW_WIDTH, [data, key]);
     return matrix.input ? subarray(matrix, width) : { length: width, size: null };
 }
 

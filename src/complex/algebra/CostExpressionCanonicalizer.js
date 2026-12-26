@@ -9,11 +9,9 @@ import {
 import {
     simplifyCostExpression
 } from "./CostExpressionSimplifier.js";
-import {
-    attachRecurrenceCallMetadata,
-    getRecurrenceCallMetadata
-} from "../recurrence/RecurrenceCallMetadata.js";
 import { withoutInternalMark } from "./InternalNameMark.js";
+import { memoizeByIdentity } from "./IdentityMemo.js";
+import { mapCostParts } from "./CostExpressionParts.js";
 
 /**
  * Produce una forma estructural determinista sin reemplazar la expresión
@@ -22,7 +20,7 @@ import { withoutInternalMark } from "./InternalNameMark.js";
  */
 export class CostExpressionCanonicalizer {
 
-    canonicalize(expression) {
+    canonicalize = memoizeByIdentity(expression => {
         requireCostExpression(expression);
 
         return this.canonicalizeExpression(
@@ -30,27 +28,13 @@ export class CostExpressionCanonicalizer {
                 expression
             )
         );
-    }
+    });
 
-    canonicalizeExpression(expression) {
+    canonicalizeExpression = memoizeByIdentity(expression => {
         switch (expression.kind) {
             case CostExpressionKind.SUM:
                 return this.canonicalizeSum(
                     expression.terms
-                );
-            case CostExpressionKind.SUMMATION:
-                return Cost.summation(
-                    expression.index,
-                    this.canonicalizeExpression(
-                        expression.lower
-                    ),
-                    this.canonicalizeExpression(
-                        expression.upper
-                    ),
-                    this.canonicalizeExpression(
-                        expression.term
-                    ),
-                    expression.step
                 );
             case CostExpressionKind.DIFFERENCE:
                 return simplifyCostExpression(
@@ -86,58 +70,15 @@ export class CostExpressionCanonicalizer {
                 return this.canonicalizePower(
                     expression
                 );
-            case CostExpressionKind.LOGARITHM:
-                return Cost.logarithm(
-                    this.canonicalizeExpression(
-                        expression.argument
-                    ),
-                    expression.base == null
-                        ? null
-                        : this.canonicalizeExpression(
-                            expression.base
-                        )
-                );
-            case CostExpressionKind.FACTORIAL:
-                return Cost.factorial(
-                    this.canonicalizeExpression(
-                        expression.argument
-                    )
-                );
-            case CostExpressionKind.CALL:
-                return canonicalizeCall(
-                    expression,
-                    argument =>
-                        this.canonicalizeExpression(
-                            argument
-                        )
-                );
             case CostExpressionKind.MINIMUM:
             case CostExpressionKind.MAXIMUM:
                 return this.canonicalizeExtremum(
                     expression
                 );
-            case CostExpressionKind.EQUATION:
-                return Cost.equation(
-                    this.canonicalizeExpression(
-                        expression.left
-                    ),
-                    this.canonicalizeExpression(
-                        expression.right
-                    )
-                );
-            case CostExpressionKind.RECURRENCE:
-                return Cost.recurrence(
-                    this.canonicalizeExpression(
-                        expression.left
-                    ),
-                    this.canonicalizeExpression(
-                        expression.right
-                    )
-                );
             default:
-                return expression;
+                return mapCostParts(expression, this.canonicalizeExpression);
         }
-    }
+    });
 
     canonicalizeSum(terms) {
         const flattened = [];
@@ -377,7 +318,7 @@ export class CostExpressionCanonicalizer {
     }
 }
 
-export const costExpressionCanonicalizer =
+const costExpressionCanonicalizer =
     new CostExpressionCanonicalizer();
 
 export function canonicalizeCostExpression(
@@ -448,30 +389,4 @@ function normalizeNumber(value) {
     return Object.is(value, -0)
         ? 0
         : value;
-}
-
-function canonicalizeCall(
-    expression,
-    canonicalize
-) {
-    const call =
-        Cost.call(
-            expression.name,
-            expression.args.map(
-                canonicalize
-            )
-        );
-    const recurrenceMetadata =
-        getRecurrenceCallMetadata(
-            expression
-        );
-
-    if (recurrenceMetadata != null) {
-        attachRecurrenceCallMetadata(
-            call,
-            recurrenceMetadata
-        );
-    }
-
-    return call;
 }

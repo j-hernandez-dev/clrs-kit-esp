@@ -1,18 +1,25 @@
-import { addAffine, lengthSymbol, scaleAffine, subtractAffine, symbolAffine } from "../scenario/FactContext.js";
 import { LENGTH_VALUE } from "../LibraryCallContracts.js";
-import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { lengthSymbol, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import {
+    addAffine,
+    constantAffine,
+    isConstant,
+    scaleAffine,
+    subtractAffine,
+    symbolAffine
+} from "../algebra/AffineForm.js";
 
 // Para decidir un camino se exige igualdad, no equivalencia asintótica.
-// En particular no se pueden borrar Piso/TECHO, redondear fracciones o
+// En particular no se pueden borrar redondeos, redondear fracciones o
 // identificar dos llamadas opacas por tener el mismo nombre.
 function safe(form) {
     return form && Number.isSafeInteger(form.constant) &&
         Object.values(form.coefficients).every(Number.isSafeInteger) ? form : null;
 }
 
-export function exactAffine(expr) {
+function exactAffine(expr) {
     switch (expr?.kind) {
-        case "constant": return safe({ coefficients: {}, constant: expr.value });
+        case "constant": return safe(constantAffine(expr.value));
         case "symbol": return symbolAffine(expr.name);
         case "group": return exactAffine(expr.expression);
         case "call": {
@@ -20,7 +27,7 @@ export function exactAffine(expr) {
             const [arg] = expr.args;
             if (expr.name === S.LENGTH && arg.kind === "symbol") return symbolAffine(lengthSymbol(arg.name));
             if (expr.name === S.FLOOR && arg.kind === "constant") {
-                return safe({ coefficients: {}, constant: Math.floor(arg.value) });
+                return safe(constantAffine(Math.floor(arg.value)));
             }
             return null;
         }
@@ -32,13 +39,13 @@ export function exactAffine(expr) {
         case "sum":
         case "product": {
             const sum = expr.kind === "sum";
-            let value = { coefficients: {}, constant: sum ? 0 : 1 };
+            let value = constantAffine(sum ? 0 : 1);
             for (const part of sum ? expr.terms : expr.factors) {
                 const next = exactAffine(part);
                 if (!next) return null;
                 if (sum) value = safe(addAffine(value, next));
-                else if (!Object.keys(next.coefficients).length) value = safe(scaleAffine(value, next.constant));
-                else if (!Object.keys(value.coefficients).length) value = safe(scaleAffine(next, value.constant));
+                else if (isConstant(next)) value = safe(scaleAffine(value, next.constant));
+                else if (isConstant(value)) value = safe(scaleAffine(next, value.constant));
                 else return null;
                 if (!value) return null;
             }
@@ -50,7 +57,7 @@ export function exactAffine(expr) {
 
 export function instantiate(form, bindings) {
     if (!safe(form)) return null;
-    let result = { constant: form.constant, coefficients: {} };
+    let result = constantAffine(form.constant);
     for (const [key, coefficient] of Object.entries(form.coefficients)) {
         const value = bindings.get(key);
         if (!value) return null;
@@ -138,4 +145,27 @@ export function commonReturn(summary, args, facts, paths, values) {
         return difference && contexts[i].decide("==", difference) === true;
     }));
     return values[index] ?? null;
+}
+
+/**
+ * `maximum` si todo camino devuelve la mayor de las alternativas de la función;
+ * `minimum`, si la menor. Se decide con sus parámetros: vale para cualquier
+ * argumento.
+ */
+export function extremumOfReturns({ returns }, facts) {
+    const forms = returns.map(item => exactAffine(item.expression));
+
+    if (returns.length < 2 || returns.length > 8 || forms.includes(null)) {
+        return null;
+    }
+
+    const contexts = returns.map(item => facts.withInequalities(
+        item.constraints.flatMap(constraint => constraintFacts(constraint))
+    ));
+    const always = operator => contexts.every((context, index) =>
+        forms.every((form, other) => other === index ||
+            context.decide(operator, subtractAffine(forms[index], form)) === true)
+    );
+
+    return always(">=") ? "maximum" : always("<=") ? "minimum" : null;
 }

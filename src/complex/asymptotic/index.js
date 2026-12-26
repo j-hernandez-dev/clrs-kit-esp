@@ -16,10 +16,7 @@ export {
 } from "./AsymptoticClassifier.js";
 
 export {
-    ComplexityBoundKind,
-    ComplexityDomain,
-    ComplexityEventualSign,
-    createComplexityValue
+    ComplexityDomain
 } from "./ComplexityDomain.js";
 
 export {
@@ -28,11 +25,11 @@ export {
 
 export {
     AsymptoticConditionKind,
-    analyzeAsymptoticConditions,
-    createAsymptoticCondition,
-    isConditionProven,
-    requireAsymptoticCondition
+    createAsymptoticCondition
 } from "./AsymptoticCondition.js";
+export {
+    analyzeAsymptoticConditions
+} from "./ConditionAnalysis.js";
 
 export {
     AsymptoticSizeNormalizer

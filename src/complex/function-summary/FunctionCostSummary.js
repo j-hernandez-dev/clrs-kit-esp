@@ -11,7 +11,7 @@ import {
 import {
     instantiateCostParameters
 } from "../algebra/CostExpressionSubstitution.js";
-import { mentionsCall } from "../algebra/CostExpressionSymbols.js";
+import { mentionsCall } from "../algebra/CostExpressionParts.js";
 
 export const FunctionCostScenario =
     Object.freeze({
@@ -157,4 +157,3 @@ function functionBody(expression) {
         ? expression.right
         : expression;
 }
-

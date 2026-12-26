@@ -4,8 +4,8 @@
  * `generateRandomProgram` escribe una sola función. Los de aquí añaden lo que
  * aquélla no cubre: auxiliares que leen, ordenan o alargan el arreglo, datos que
  * quien llama fija antes, parámetros que se reasignan en ciclos y ramas, copias
- * del valor original, argumentos que pueden ser negativos y recursiones con un
- * segundo parámetro.
+ * del valor original, argumentos que pueden ser negativos, recursiones con un
+ * segundo parámetro y trabajo que sólo existe con valores pequeños.
  */
 
 const ARRAY_HELPERS = Object.freeze({
@@ -370,6 +370,158 @@ export function generateLevelProgram(seed, input) {
     return finish(`R(${parameters})`, seed, [...relay, "", ...(array
         ? ["F(A[], x)", `    retornar R(A, Longitud(A), ${given})`]
         : ["F(n, m)", `    retornar R(n, ${given})`])]);
+}
+
+/**
+ * `F(n, m)` cuyo trabajo está en las primeras vueltas de un ciclo o en los últimos
+ * niveles de una recursión: casos base que recorren `m`, ramas como `si k == 1` y
+ * ciclos de `k` a 4. Con valores grandes no cuestan nada, y ahí es fácil perderlos.
+ *
+ * @param {number} seed
+ */
+export function generateFinalLevelProgram(seed) {
+    const { pick, chance, write, finish } = programWriter(seed, {});
+    const count = (depth, limit) => {
+        write(depth, `para h = 1 hasta ${limit}`);
+        write(depth + 1, "c = c + 1");
+    };
+    // Trabajo que sólo se hace, o sólo se omite, con un valor pequeño de `name`.
+    const work = (depth, name) => {
+        const kind = pick(["si", "si", "desde", "resta", "mientras"]);
+
+        if (kind === "si") {
+            write(depth, `si ${pick([
+                `${name} == 1`, `${name} < 4`, `${name} <= 2`, `no (${name} > 3)`,
+                `${name} > 3`, `${name} % 2 == 0`, `${name} < 4 y m > 2`
+            ])}`);
+        } else if (kind === "mientras") {
+            write(depth, `g = ${name}`);
+            write(depth, "mientras g < 4");
+            write(depth + 1, "g = g + 1");
+        } else {
+            write(depth, `para g = ${kind === "desde" ? `${name} hasta 4` : `1 hasta 4 - ${name}`}`);
+        }
+
+        count(depth + 1, pick(["m", "m", "m", name, "4", `${name} * ${name}`]));
+    };
+
+    if (chance(0.4)) {
+        const range = pick(["para i = 1 hasta n", "para i = n bajahasta 1", "para i = 1 hasta n paso 2"]);
+
+        write(1, "c = 0");
+
+        if (chance(0.5)) {
+            write(1, range);
+            work(2, "i");
+            write(1, "retornar c");
+
+            return finish("F(n, m)", seed, []);
+        }
+
+        work(1, "k");
+
+        return finish("G(k, m)", seed, [
+            "", "F(n, m)", "    c = 0", `    ${range}`, "        c = c + G(i, m)", "    retornar c"
+        ]);
+    }
+
+    const halves = chance(0.6);
+    const next = halves ? "Piso(k / 2)" : "k - 1";
+    const isBase = `si k <= ${halves ? 1 : 0}`;
+    // Con `S` en medio, la recursión es de dos funciones que se llaman entre sí.
+    const relayed = chance(0.25);
+    const call = `c = c + ${relayed ? "S" : "R"}(${next}, m)`;
+    const relay = [
+        "", "S(k, m)", "    c = 0", `    ${isBase}`,
+        ...(chance(0.5) ? ["        para h = 1 hasta m", "            c = c + 1"] : []),
+        "        retornar c", `    retornar R(${next}, m) + 1`
+    ];
+
+    write(1, "c = 0");
+    write(1, isBase);
+
+    if (chance(0.5)) {
+        count(2, pick(["m", "m", "k", "3"]));
+    }
+
+    write(2, "retornar c");
+
+    if (chance(0.6)) {
+        work(1, "k");
+    }
+
+    write(1, call);
+
+    if (halves && chance(0.4)) {
+        write(1, call);
+    }
+
+    return finish("R(k, m)", seed, [...(relayed ? relay : []), "", "F(n, m)", "    retornar R(n, m)"]);
+}
+
+/**
+ * `F(n, m)` que llama a un auxiliar con toda clase de argumentos: el índice de un
+ * ciclo, lo que le falta, un resto, constantes o dos veces lo mismo. Con ellos un
+ * ciclo de `a` a `b` puede quedar vacío, o darse sólo en las primeras vueltas.
+ *
+ * @param {number} seed
+ */
+export function generateArgumentProgram(seed) {
+    const { pick, chance, write, finish } = programWriter(seed, {});
+    const range = () => pick([
+        "1 hasta a", "a hasta 5", "a hasta b", "b hasta a", "1 hasta 5 - a",
+        "1 hasta b", "a hasta 2 * a", "1 hasta a - b", "a bajahasta 1"
+    ]);
+    const loops = (depth, nested) => {
+        write(depth, `para j${depth} = ${range()}`);
+
+        if (nested) {
+            loops(depth + 1, false);
+        } else {
+            write(depth + 1, "c = c + 1");
+        }
+    };
+    const recursive = chance(0.3);
+    const inLoop = chance(0.7);
+    const values = inLoop
+        ? ["i", "i", "i", "n - i", "2 * i", "i - 1", "Piso(i / 2)", "i % 5", "n", "m", "3", "m - i", "i + m", "n + 1"]
+        : ["n", "m", "3", "0", "n - m", "n % 5", "2 * m", "Piso(n / 2)", "5 - n", "n + m", "Minimo(n, 4)", "Maximo(n, m)"];
+
+    write(1, "c = 0");
+
+    if (recursive) {
+        write(1, "si k <= 1");
+        write(2, "retornar c");
+    }
+
+    if (chance(0.3)) {
+        write(1, `si ${pick(["a < 5", "a > 5", "b > 5", "a == 1", "a > b", "a % 2 == 0"])}`);
+        loops(2, chance(0.4));
+    } else {
+        loops(1, chance(0.6));
+    }
+
+    if (chance(0.3)) {
+        loops(1, false);
+    }
+
+    if (recursive) {
+        write(1, "c = c + G(Piso(k / 2), a, b)");
+    }
+
+    const call = `G(${[
+        ...(recursive ? [pick(["n", "m", inLoop ? "i" : "n"])] : []),
+        pick(values), pick([...values, "m", "m", "n"])
+    ].join(", ")})`;
+
+    return finish(recursive ? "G(k, a, b)" : "G(a, b)", seed, ["", "F(n, m)", ...(inLoop
+        ? [
+            "    c = 0",
+            `    para i = ${pick(["1 hasta n", "n bajahasta 1", "1 hasta m", "1 hasta 4"])}`,
+            `        c = c + ${call}`,
+            "    retornar c"
+        ]
+        : [`    retornar ${call}`])]);
 }
 
 function programWriter(seed, helpers) {

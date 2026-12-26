@@ -1,8 +1,7 @@
 import { costExpressionKey } from "../algebra/CostExpression.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
-
-const ROUND = new Set([S.FLOOR, "TECHO", "floor", "ceil"]);
+import { isFloorOrCeiling } from "../algebra/InternalCall.js";
 
 // Descomponer únicamente X + d con d constante entero. No identificar
 // medidas independientes por el orden que les asigna el clasificador.
@@ -27,7 +26,7 @@ function shifted(node) {
 
 function unwrap(node) {
     if (node.kind === "group") return unwrap(node.expression);
-    if (node.kind === "call" && ROUND.has(node.name) && node.args.length === 1) {
+    if (node.kind === "call" && isFloorOrCeiling(node.name) && node.args.length === 1) {
         return unwrap(node.args[0]);
     }
     if (node.kind === "maximum" && node.expressions.length === 2 &&

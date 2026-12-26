@@ -7,10 +7,11 @@ import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { comparisonFor, unwrapGroup } from "../ir/SemanticExpression.js";
 import { grownNames } from "../scenario/FactTransfer.js";
 import { collectIdentifierNames, collectWrittenNames } from "./LoopControlVariables.js";
-import { analyzeProgression, createUnknownIteration } from "./LoopProgressionAnalysis.js";
+import { analyzeProgression } from "./LoopProgressionAnalysis.js";
 import { createIterationAnalysis } from "./IterationAnalysis.js";
 import { createTerminationAnalysis } from "./TerminationAnalysis.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { createUnknownIteration } from "./IterationResults.js";
 
 const ONE = Cost.constant(1);
 const MUTATED = "CLRS_ITERATION_BOUND_MUTATED";

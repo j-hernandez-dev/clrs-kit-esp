@@ -145,7 +145,7 @@ export class MutualRecurrenceSolver {
         system,
         definitions,
         classify,
-        { costOf } = {}
+        { classifySmall, costOf } = {}
     ) {
         if (!system?.applicable) {
             return Object.freeze({
@@ -165,6 +165,7 @@ export class MutualRecurrenceSolver {
             componentSystem: system,
             definitions,
             classify,
+            classifySmall,
             costOf,
             resolveRelation:
                 (name, call) =>

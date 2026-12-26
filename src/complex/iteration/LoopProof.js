@@ -9,7 +9,7 @@ import {
 } from "../algebra/CostExpressionSimplifier.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
-export const LoopInvariantKind =
+const LoopInvariantKind =
     Object.freeze({
         GUARD_DISTANCE: "guard-distance",
         PROGRESS: "progress",
@@ -75,7 +75,7 @@ export function createLoopTransition({
     });
 }
 
-export function createLoopInvariant({
+function createLoopInvariant({
     kind,
     expression = null,
     proven = false,
@@ -279,7 +279,7 @@ function deriveNonlinearInvariantAnalysis(
     });
 }
 
-export function createLoopInvariantAnalysis({
+function createLoopInvariantAnalysis({
     invariants = [],
     rankingFunction = null,
     evidence = []

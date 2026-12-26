@@ -1,6 +1,5 @@
 export {
-    createFunctionSemanticSummary,
-    FunctionSemanticSummaryStatus
+    createFunctionSemanticSummary
 } from "./FunctionSemanticSummary.js";
 
 export {

@@ -13,7 +13,7 @@ import {
     withOrderMetadata
 } from "./AsymptoticOrder.js";
 
-export const ComplexityBoundKind =
+const ComplexityBoundKind =
     Object.freeze({
         TIGHT: "tight",
         UPPER: "upper",
@@ -21,7 +21,7 @@ export const ComplexityBoundKind =
         UNKNOWN: "unknown"
     });
 
-export const ComplexityEventualSign = EventualSign;
+const ComplexityEventualSign = EventualSign;
 
 /**
  * Interpreta una forma polinómica normal sin confundir magnitud con ajuste.
@@ -137,7 +137,7 @@ export class ComplexityDomain {
     }
 }
 
-export function createComplexityValue({
+function createComplexityValue({
     order,
     boundKind = ComplexityBoundKind.TIGHT,
     eventualSign =

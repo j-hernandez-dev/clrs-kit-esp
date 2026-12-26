@@ -159,20 +159,13 @@ test("CostAnalysisVisitor usa ASTVisitor sin cambiar el informe", () => {
             }
         ]
     );
-
-    const assignment = ast.statements[0].body.statements[0];
-
-    assert.deepEqual(
-        visitor.statementType(assignment),
-        visitor.visit(assignment)
-    );
 });
 
 test("CostAnalysisVisitor propaga errores de visitor para nodos no soportados", () => {
     const visitor = new CostAnalysisVisitor();
 
     assert.throws(
-        () => visitor.statementType({
+        () => visitor.visit({
             type: NodeTypes.BLOCK,
             statements: [],
             location

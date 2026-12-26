@@ -5,8 +5,8 @@ import { parseSource } from "../src/language/LanguageFrontend.js";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { createFunctionIR } from "../src/complex/ir/FunctionIR.js";
 import { comparisonFor, semanticGuard } from "../src/complex/ir/SemanticExpression.js";
-import { analyzeFunctionInputs } from "../src/complex/scenario/InputWitness.js";
 import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
+import { analyzeFunctionInputs } from "../src/complex/scenario/FunctionInputs.js";
 
 function program(...lines) {
     return ["F(A[], n)", ...lines.map(line => "    " + line)].join("\n");

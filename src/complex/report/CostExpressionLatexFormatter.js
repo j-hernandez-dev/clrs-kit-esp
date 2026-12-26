@@ -111,7 +111,7 @@ export class CostExpressionLatexFormatter {
     }
 }
 
-export const costExpressionLatexFormatter =
+const costExpressionLatexFormatter =
     new CostExpressionLatexFormatter();
 
 export function formatCostExpressionLatex(

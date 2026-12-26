@@ -7,6 +7,7 @@ import {
 import {
     parseSource
 } from "../src/language/LanguageFrontend.js";
+import { withoutInternalMark } from "../src/complex/algebra/InternalNameMark.js";
 
 test("construye el grafo y ordena primero las dependencias", () => {
     const report = analyze([
@@ -269,25 +270,21 @@ test("resuelve reducciones mixtas y ramificación interna constante", () => {
     );
 });
 
-test("admite funciones cuyo nombre fuente comienza con T", () => {
+test("una función cuyo nombre empieza por T no es el costo de otra", () => {
     const report = analyze([
+        "ABLA(n)",
+        "    retornar 1",
         "TABLA(n)",
         "    retornar n",
         "USA(n)",
         "    retornar TABLA(n)"
     ]);
-    const graph =
-        report.functionCallGraph;
+    const graph = report.functionCallGraph;
+    const [other, called] = report.statementsCost.map(node => graph.getVertex(node));
 
-    assert.equal(
-        graph.getVertex("TABLA").name,
-        "TTABLA"
-    );
-    assert.equal(
-        graph.outgoing("TUSA")[0]
-            .callee,
-        "TTABLA"
-    );
+    assert.equal(withoutInternalMark(called.sourceName), "TABLA");
+    assert.equal(graph.outgoing("TUSA")[0].callee, called.name);
+    assert.notEqual(called.name, other.name);
 });
 
 function assertUnsupported(

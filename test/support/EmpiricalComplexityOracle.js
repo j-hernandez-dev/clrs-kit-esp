@@ -152,6 +152,11 @@ export async function compileMeasuredFunction(source, functionName, { maxDepth }
                 if (error instanceof StepBudgetExceeded) {
                     return { status: "exhausted", ...counts() };
                 }
+                // Una recursión lineal en un tamaño grande no cabe en la pila de
+                // Node: no hay medida, pero el programa no es incorrecto.
+                if (error instanceof RangeError && /call stack/u.test(error.message)) {
+                    return { status: "exhausted", limit: "stack", ...counts() };
+                }
                 return { status: "error", ...counts(), error };
             }
         }

@@ -1,6 +1,7 @@
 import {
     DirectedCallGraph
 } from "../../call-graph/index.js";
+import { costNameOf, functionOfCost } from "../algebra/CostName.js";
 
 export class FunctionCallGraph {
 
@@ -19,7 +20,7 @@ export class FunctionCallGraph {
                                 definition.summary
                                     .name,
                             sourceName:
-                                sourceFunctionName(
+                                functionOfCost(
                                     definition.summary
                                         .name
                                 ),
@@ -133,7 +134,7 @@ export class FunctionCallGraph {
                 nameOrNode
             ) ??
             this.vertexByName.get(
-                toCostName(nameOrNode)
+                costNameOf(nameOrNode)
             ) ??
             null
         );
@@ -194,11 +195,11 @@ function collectEdges(
 
     for (const record of records) {
         const caller =
-            toCostName(
+            costNameOf(
                 record.caller
             );
         const callee =
-            toCostName(
+            costNameOf(
                 record.callee
             );
 
@@ -266,14 +267,4 @@ function expandCallArguments(record) {
     }
 
     return variants;
-}
-
-function toCostName(name) {
-    return "T" + name;
-}
-
-function sourceFunctionName(costName) {
-    return costName.startsWith("T")
-        ? costName.slice(1)
-        : costName;
 }

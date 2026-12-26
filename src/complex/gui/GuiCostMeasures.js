@@ -4,7 +4,7 @@ import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.
 
 // Marca exclusivamente algebraica. No convierte un arreglo en un número CLRS.
 export const GUI_DATA_VALUE = "dato GUI";
-export function isGuiVolume(expression) {
+function isGuiVolume(expression) {
     return expression?.kind === "call" && expression.name === GUI_VOLUME_MEASURE && expression.args.length === 1;
 }
 export function isGuiSymbolicVolume(expression) {
