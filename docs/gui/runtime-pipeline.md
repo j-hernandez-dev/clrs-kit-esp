@@ -1169,6 +1169,8 @@ La comprobación definitiva de recursos utiliza `Gio.SettingsSchemaSource.getDef
 
 En el bundle oficial Windows, antes de cargar el addon, el hijo calcula `GSETTINGS_SCHEMA_DIR` y `XDG_DATA_DIRS` desde la entrada ESM efectiva y el directorio `lib/binding/node-v<ABI>-win32-<arquitectura>/share`. Se emplea el marcador `girepository-1.0` para distinguir este layout de builds contra GTK externo. La búsqueda privada no debe quedar enmascarada por schemas de otra instalación. El programa generado aplica la misma configuración antes de cargar node-gtk; no se modifica el entorno del Extension Host ni variables globales del sistema.
 
+Un programa que lanza el CLI no repite el probe, porque se acaba de superar. Si aun así no puede cargar node-gtk, lo ejecuta entonces para explicar la causa. Un proyecto exportado no tiene quien lo compruebe antes, y lo ejecuta siempre.
+
 Linux/macOS conservan sus rutas nativas y realizan la misma resolución GIO. Si el GTK del sistema carece de recursos, no se reinstala npm para intentar solucionarlo ni se ejecutan gestores de paquetes nativos.
 
 Un programa sin GUI no inicia este probe. GSettings es una verificación de recursos del propio GTK, no una capacidad adicional del lenguaje. La carga nativa nunca se realiza en el Extension Host; los fallos del hijo se convierten en diagnósticos CLRS en español.
@@ -1332,6 +1334,16 @@ mtime/identidad del manifest
 package-lock
 versión requerida
 ```
+
+---
+
+## 19.2 Validación recordada entre ejecuciones
+
+Cada ejecución del CLI es un proceso nuevo, así que esa caché no le sirve. En Windows, `ValidatedInstallation.js` guarda en `.runtime/validated.json` qué instalación superó el probe: versión de Node, versión de node-gtk y tamaño y fecha del ejecutable, del lock, del manifest, del binding, de la carpeta de bibliotecas y de los schemas. Si todo coincide, la instalación está lista sin cargar GTK otra vez. Si algo cambió, falta el archivo o no se puede leer, se ejecuta el probe completo y se repara como siempre.
+
+Sólo se hace en Windows, donde GTK viene entero en la carpeta privada. En Linux y macOS pertenece al sistema y puede cambiar sin que cambie esa carpeta, por lo que el probe se ejecuta siempre.
+
+El CLI tampoco inicia otro Node para conocer su versión si el elegido es el que ya lo ejecuta.
 
 ---
 
@@ -2316,6 +2328,16 @@ Para eventos cuyo retorno controla GTK, el contrato público debe requerir un re
 No se debe esperar asincrónicamente un retorno cuando GTK ya necesita decidir si propaga el evento.
 
 Los detalles por evento son autoridad de `api-catalog.md`.
+
+---
+
+## 37.3 Turnos
+
+Las respuestas informativas van de una en una (`GuiResponses.js`). Una función que puede abrir un diálogo es `async` entera y cede el paso en cada operación; sin turnos, dos respuestas se mezclarían aunque ninguna abriera el diálogo.
+
+Una respuesta deja libre el turno al terminar, al fallar o mientras espera a una persona, con un diálogo o con `leer`, y lo recupera antes de continuar. Esperar un archivo no lo libera. Una función síncrona no lo reserva, porque nada la interrumpe. `Principal` no es una respuesta y no ocupa turno.
+
+En un programa gráfico, las funciones que sólo calculan se generan síncronas. Las que usan operaciones gráficas siguen siendo `async`, salvo las que responden a un evento.
 
 ---
 

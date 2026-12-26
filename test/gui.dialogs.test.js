@@ -61,6 +61,19 @@ for (const [action, method, multiple, empty] of [
     });
 }
 
+test("GUI diálogos: los filtros son para archivos, y no se usan al elegir carpetas", async t => {
+    const { call, operations } = await setup(t);
+    call("DialogoArchivo", "f");
+    call("Establecer", "f", "titulo", "Elige");
+    call("Establecer", "f", "filtros", [["Texto", ["*.txt"]]]); call("Establecer", "f", "filtro_predeterminado", 0);
+    for (const [action, filtered] of [["AbrirArchivo", true], ["GuardarArchivo", true], ["ElegirCarpeta", false], ["ElegirCarpetas", false]]) {
+        call(action, "f", null);
+        const { native } = operations.at(-1);
+        assert.deepEqual([native.Title, native.Filters !== undefined, native.DefaultFilter !== undefined], ["Elige", filtered, filtered], action);
+    }
+    assert.deepEqual(call("Obtener", "f", "filtros"), [["Texto", ["*.txt"]]]);
+});
+
 test("GUI diálogos: alertas esperan elección; Mostrar no espera pero conserva vida sin ventanas", async t => {
     const { call, session, operations } = await setup(t);
     call("DialogoAlerta", "a", "Mensaje");

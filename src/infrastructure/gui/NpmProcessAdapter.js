@@ -11,7 +11,8 @@ export class NpmProcessAdapter {
     constructor(processAdapter, options = {}) {
         this.process = processAdapter;
         this.findCli = options.findCli ?? findNpmCli;
-        this.timeoutMs = options.timeoutMs ?? 300_000;
+        // Descarga decenas de megabytes: el límite es para un proceso colgado, no para una conexión lenta.
+        this.timeoutMs = options.timeoutMs ?? 1_800_000;
     }
 
     async install({ packages, cache, runtime, locked, signal }) {

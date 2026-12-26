@@ -270,7 +270,7 @@ try {
     };
     const windows = Gtk.Window.getToplevels();
     for (let index = 0; index < windows.getNItems(); index++) { visit(windows.getItem(index)); }
-    for (const text of ["Luis", "Eva", "NULO", "Falso", "19"]) { assert.ok(rendered.includes(text), `Celda nativa: ${text}`); }
+    for (const text of ["Luis", "Eva", "NULO", "FALSO", "19"]) { assert.ok(rendered.includes(text), `Celda nativa: ${text}`); }
     recordCheck("native-column-factories-render-and-node-timer");
     call("Cerrar", "window"); await session.waitForIdle();
 } finally {

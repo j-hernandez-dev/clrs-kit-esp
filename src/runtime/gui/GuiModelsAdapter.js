@@ -1,54 +1,44 @@
 import { GuiFunctionName } from "../../standard-library/LibraryNames.js";
-/** Modelos GTK reales; copias de valores CLRS, sin widgets de celda públicos. */
-export function createGuiModelsAdapter({ Gtk, fail, connect }) {
+/** Listas y tablas, con los modelos reales de GTK. Reciben y entregan copias de los valores del programa. */
+export function createGuiModelsAdapter({ Gtk, fail, connect, direct }) {
     const invalid = Gtk.INVALID_LIST_POSITION ?? 0xffffffff;
+    const invalidValue = () => fail("CLRS_GUI_INVALID_PROPERTY_VALUE");
     const modes = { ninguno: Gtk.SelectionMode.NONE, unica: Gtk.SelectionMode.SINGLE,
         explorar: Gtk.SelectionMode.BROWSE, multiple: Gtk.SelectionMode.MULTIPLE };
-    const cloneRows = rows => rows.map(row => [...row]);
-    const validateRows = (rows, width) => {
-        if (rows.some(row => row.length !== width)) { fail("CLRS_GUI_INVALID_PROPERTY_VALUE"); }
+
+    // Selección: una lista y una tabla la guardan de forma distinta y la muestran igual.
+    const listSelection = {
+        mode: ({ native }) => Object.keys(modes).find(key => modes[key] === native.getSelectionMode()),
+        count: record => record.children.size,
+        one: ({ native }) => native.getSelectedRow()?.getIndex() ?? -1,
+        many: ({ native }) => native.getSelectedRows().map(row => row.getIndex()).sort((a, b) => a - b),
+        write({ native }, mode, indices) {
+            // GTK no deja vaciar la selección en el modo «explorar».
+            const emptied = mode === "explorar" && indices.length === 0;
+            if (emptied) { native.setSelectionMode(modes.unica); }
+            native.unselectAll();
+            for (const index of indices) { native.selectRow(native.getRowAtIndex(index)); }
+            if (emptied) { native.setSelectionMode(modes.explorar); }
+        },
+        setMode({ native }, mode) { native.setSelectionMode(modes[mode]); }
     };
-    const states = new Set();
-    const release = state => {
-        if (!states.has(state)) { return; }
-        state.native.setModel(null);
-        for (const entry of state.columns) { entry.unsubscribe.forEach(stop => stop()); }
-        state.columns = []; state.model = null; state.selection = null;
-        states.delete(state);
-    };
-    const modeOf = record => record.type === "ListBox"
-        ? Object.keys(modes).find(key => modes[key] === record.native.getSelectionMode()) : record.state.mode;
-    const count = record => record.type === "ListBox" ? record.children.size : record.state.model.getNItems();
-    const readSelection = record => {
-        const mode = modeOf(record);
-        if (mode === "ninguno") { return null; }
-        if (record.type === "ListBox") {
-            if (mode === "multiple") { return record.native.getSelectedRows().map(row => row.getIndex()).sort((a, b) => a - b); }
-            return record.native.getSelectedRow()?.getIndex() ?? -1;
-        }
-        const selection = record.state.selection;
-        if (mode !== "multiple") { const index = selection.getSelected(); return index === invalid ? -1 : index; }
-        const indices = [];
-        for (let index = 0; index < count(record); index++) { if (selection.isSelected(index)) { indices.push(index); } }
-        return indices;
-    };
-    const writeSelection = (record, value) => {
-        const mode = modeOf(record);
-        if (mode === "ninguno") { fail("CLRS_GUI_ACTION_NOT_SUPPORTED"); }
-        if (mode === "multiple" ? !Array.isArray(value) : !Number.isInteger(value)) { fail("CLRS_GUI_INVALID_PROPERTY_VALUE"); }
-        const indices = mode === "multiple" ? [...new Set(value)] : value === -1 ? [] : [value];
-        if (indices.some(index => !Number.isInteger(index) || index < 0 || index >= count(record))) {
-            fail("CLRS_GUI_INVALID_PROPERTY_VALUE");
-        }
-        if (record.type === "ListBox") {
-            if (mode === "explorar" && indices.length === 0) { record.native.setSelectionMode(modes.unica); }
-            record.native.unselectAll();
-            for (const index of indices) { record.native.selectRow(record.native.getRowAtIndex(index)); }
-            if (mode === "explorar" && indices.length === 0) { record.native.setSelectionMode(modes.explorar); }
-        } else if (mode !== "multiple") { record.state.selection.setSelected(indices[0] ?? invalid); }
-        else {
-            record.state.selection.unselectAll();
-            for (const index of indices) { record.state.selection.selectItem(index, false); }
+    const tableSelection = {
+        mode: ({ state }) => state.mode,
+        count: ({ state }) => state.model.getNItems(),
+        one({ state }) { const index = state.selection.getSelected(); return index === invalid ? -1 : index; },
+        // El conjunto de GTK ya está en orden y sólo contiene las filas elegidas.
+        many({ state }) {
+            const chosen = state.selection.getSelection();
+            return Array.from({ length: Number(chosen.getSize()) }, (_, position) => chosen.getNth(position));
+        },
+        write({ state }, mode, indices) {
+            if (mode !== "multiple") { state.selection.setSelected(indices[0] ?? invalid); return; }
+            state.selection.unselectAll();
+            for (const index of indices) { state.selection.selectItem(index, false); }
+        },
+        setMode({ native, state }, mode) {
+            const selection = buildSelection(state.model, mode);
+            native.setModel(selection); state.selection = selection; state.mode = mode;
         }
     };
     const buildSelection = (model, mode) => {
@@ -60,109 +50,158 @@ export function createGuiModelsAdapter({ Gtk, fail, connect }) {
         if (mode === "unica") { selection.setSelected(invalid); }
         return selection;
     };
-    const rebuildColumns = (state, titles) => {
+    const readSelection = (selection, record) => {
+        const mode = selection.mode(record);
+        return mode === "ninguno" ? null : mode === "multiple" ? selection.many(record) : selection.one(record);
+    };
+    const writeSelection = (selection, record, value) => {
+        const mode = selection.mode(record);
+        if (mode === "ninguno") { fail("CLRS_GUI_ACTION_NOT_SUPPORTED"); }
+        if (mode === "multiple" ? !Array.isArray(value) : !Number.isInteger(value)) { invalidValue(); }
+        const indices = mode === "multiple" ? [...new Set(value)] : value === -1 ? [] : [value];
+        if (indices.some(index => !Number.isInteger(index) || index < 0 || index >= selection.count(record))) { invalidValue(); }
+        selection.write(record, mode, indices);
+    };
+    // Tras un cambio, sigue elegido lo que estaba y todavía existe.
+    const keepSelection = (selection, record, previous) => {
+        const mode = selection.mode(record);
+        if (mode === "ninguno") { return; }
+        const kept = [previous ?? []].flat().filter(index => index !== -1 && index < selection.count(record));
+        writeSelection(selection, record, mode === "multiple" ? kept : kept[0] ?? -1);
+    };
+    const selectionProperties = selection => ({
+        seleccion: {
+            read: record => readSelection(selection, record),
+            write(record, value) { writeSelection(selection, record, value); }
+        },
+        modo_seleccion: {
+            read: record => selection.mode(record),
+            write(record, value) {
+                const previous = readSelection(selection, record);
+                selection.setMode(record, value);
+                keepSelection(selection, record, previous);
+            }
+        }
+    });
+
+    // Filas de una tabla: cada una se guarda como texto en el modelo.
+    const tables = new Set();
+    const requireWidth = (rows, width) => { if (rows.some(row => row.length !== width)) { invalidValue(); } };
+    const rowsOf = ({ model }) => Array.from({ length: model.getNItems() }, (_, index) => JSON.parse(model.getString(index)));
+    // El mismo texto que muestra `escribir`, sin interpretar marcas.
+    const cellText = value => value === null ? "NULO" : value === true ? "VERDAD" : value === false ? "FALSO" : String(value);
+    const releaseColumns = state => { for (const { stops } of state.columns) { stops.forEach(stop => stop()); } };
+    const showColumns = (state, titles) => {
         const next = titles.map((title, index) => {
             const factory = new Gtk.SignalListItemFactory();
-            const unsubscribe = [
+            const stops = [
                 connect(factory, "setup", item => item.setChild(new Gtk.Label())),
-                connect(factory, "bind", item => {
-                    const row = JSON.parse(item.getItem().getString());
-                    const value = row[index];
-                    // La proyección textual mantiene valores escalares, no interpreta markup.
-                    item.getChild().setText(value === null ? "NULO" : typeof value === "boolean"
-                        ? value ? "Verdadero" : "Falso" : String(value));
-                })
+                connect(factory, "bind", item => { item.getChild().setText(cellText(JSON.parse(item.getItem().getString())[index])); })
             ];
-            return { column: Gtk.ColumnViewColumn.new(title, factory), unsubscribe };
+            return { column: Gtk.ColumnViewColumn.new(title, factory), stops };
         });
-        for (const previous of state.columns) {
-            state.native.removeColumn(previous.column);
-            previous.unsubscribe.forEach(stop => stop());
-        }
-        for (const entry of next) { state.native.appendColumn(entry.column); }
-        state.columns = next;
-        state.titles = [...titles];
+        for (const { column } of state.columns) { state.native.removeColumn(column); }
+        releaseColumns(state);
+        for (const { column } of next) { state.native.appendColumn(column); }
+        state.columns = next; state.titles = [...titles];
     };
-    return {
-        create(type, args) {
-            if (type === "ListBox") { return { native: new Gtk.ListBox(), state: {} }; }
-            // GtkDropDown no permite deseleccionar su SingleSelection interno en GTK 4.22.
-            // La fila vacía privada ofrece ese estado sin alterar opciones/índices públicos.
-            const model = Gtk.StringList.new(type === "DropDown" ? ["", ...args[1]] : []);
-            if (type === "DropDown") {
-                const native = Gtk.DropDown.new(model, null);
-                native.setSelected(args[1].length ? 1 : 0);
-                return { native, state: { model } };
-            }
-            const selection = buildSelection(model, "unica");
-            const native = Gtk.ColumnView.new(selection);
-            const state = { model, selection, native, mode: "unica", columns: [], titles: [] };
-            states.add(state);
-            rebuildColumns(state, args[1]);
-            return { native, state };
+    const createTable = args => {
+        const model = Gtk.StringList.new([]), selection = buildSelection(model, "unica");
+        const native = Gtk.ColumnView.new(selection);
+        const state = { model, selection, native, mode: "unica", columns: [], titles: [] };
+        tables.add(state);
+        showColumns(state, args[1]);
+        return { native, state };
+    };
+    const releaseTable = state => {
+        if (!tables.delete(state)) { return; }
+        state.native.setModel(null);
+        releaseColumns(state);
+        state.columns = []; state.model = null; state.selection = null;
+    };
+    const rowActions = {
+        [GuiFunctionName.APPEND_ROW](state, row) { requireWidth([row], state.titles.length); state.model.append(JSON.stringify(row)); },
+        [GuiFunctionName.REMOVE_ROW](state, index) {
+            if (index >= state.model.getNItems()) { fail("CLRS_GUI_INVALID_ARGUMENT"); }
+            state.model.remove(index);
         },
-        property(record, name, value, write) {
-            const { native, state } = record;
-            if (record.type === "DropDown") {
-                if (name === "opciones") {
-                    if (!write) { return { value: Array.from({ length: state.model.getNItems() - 1 }, (_, i) => state.model.getString(i + 1)) }; }
-                    const previous = native.getSelected();
-                    state.model.splice(0, state.model.getNItems(), ["", ...value]);
-                    native.setSelected(previous <= value.length ? previous : 0);
-                } else if (name === "seleccion") {
-                    if (!write) { return { value: native.getSelected() === invalid ? -1 : native.getSelected() - 1 }; }
-                    if (value < -1 || value >= state.model.getNItems() - 1) { fail("CLRS_GUI_INVALID_PROPERTY_VALUE"); }
-                    native.setSelected(value + 1);
-                } else if (name === "valor") {
-                    const index = native.getSelected();
-                    return { value: index === invalid || index === 0 ? null : state.model.getString(index) };
-                } else { return null; }
-                return { value: undefined };
+        [GuiFunctionName.CLEAR_ROWS](state) { state.model.splice(0, state.model.getNItems(), []); }
+    };
+
+    // GtkDropDown no permite deseleccionar su SingleSelection interno en GTK 4.22. La primera
+    // fila, vacía y privada, ofrece ese estado sin alterar las opciones ni sus índices.
+    const createDropDown = args => {
+        const model = Gtk.StringList.new(["", ...args[1]]), native = Gtk.DropDown.new(model, null);
+        native.setSelected(args[1].length ? 1 : 0);
+        return { native, state: { model } };
+    };
+    const chosen = ({ native }) => native.getSelected() === invalid ? 0 : native.getSelected();
+    const catalog = {
+        DropDown: {
+            create: createDropDown,
+            properties: {
+                opciones: {
+                    read: ({ state: { model } }) => Array.from({ length: model.getNItems() - 1 }, (_, index) => model.getString(index + 1)),
+                    write({ native, state: { model } }, value) {
+                        const previous = native.getSelected();
+                        model.splice(0, model.getNItems(), ["", ...value]);
+                        native.setSelected(previous <= value.length ? previous : 0);
+                    }
+                },
+                seleccion: {
+                    read: record => chosen(record) - 1,
+                    write({ native, state }, value) {
+                        if (value < -1 || value >= state.model.getNItems() - 1) { invalidValue(); }
+                        native.setSelected(value + 1);
+                    }
+                },
+                valor: { read(record) { const index = chosen(record); return index === 0 ? null : record.state.model.getString(index); } },
+                busqueda: direct("getEnableSearch", "setEnableSearch"), mostrar_flecha: direct("getShowArrow", "setShowArrow")
             }
-            if (name === "seleccion") {
-                if (!write) { return { value: readSelection(record) }; }
-                writeSelection(record, value);
-            } else if (name === "modo_seleccion") {
-                if (!write) { return { value: modeOf(record) }; }
-                const old = readSelection(record);
-                if (record.type === "ListBox") { native.setSelectionMode(modes[value]); }
-                else {
-                    const replacement = buildSelection(state.model, value);
-                    native.setModel(replacement); state.selection = replacement; state.mode = value;
-                }
-                if (value !== "ninguno") {
-                    const previous = (Array.isArray(old) ? old : old === null || old === -1 ? [] : [old]).filter(i => i < count(record));
-                    writeSelection(record, value === "multiple" ? previous : previous[0] ?? -1);
-                }
-            } else if (record.type === "ColumnView" && name === "datos") {
-                if (!write) { return { value: Array.from({ length: state.model.getNItems() }, (_, i) => JSON.parse(state.model.getString(i))) }; }
-                validateRows(value, state.titles.length);
-                const previous = readSelection(record);
-                state.model.splice(0, state.model.getNItems(), cloneRows(value).map(row => JSON.stringify(row)));
-                if (state.mode !== "ninguno") {
-                    writeSelection(record, state.mode === "multiple" ? previous.filter(i => i < value.length)
-                        : previous < value.length ? previous : -1);
-                }
-            } else if (record.type === "ColumnView" && name === "columnas") {
-                if (!write) { return { value: [...state.titles] }; }
-                for (let i = 0; i < state.model.getNItems(); i++) {
-                    validateRows([JSON.parse(state.model.getString(i))], value.length);
-                }
-                rebuildColumns(state, value);
-            } else { return null; }
-            return { value: undefined };
+        },
+        ListBox: {
+            create: () => ({ native: new Gtk.ListBox(), state: {} }),
+            properties: {
+                ...selectionProperties(listSelection), activar_un_clic: direct("getActivateOnSingleClick", "setActivateOnSingleClick"),
+                separadores: direct("getShowSeparators", "setShowSeparators")
+            }
+        },
+        ColumnView: {
+            create: createTable,
+            properties: {
+                ...selectionProperties(tableSelection),
+                columnas: {
+                    read: ({ state }) => [...state.titles],
+                    write({ state }, value) { requireWidth(rowsOf(state), value.length); showColumns(state, value); }
+                },
+                datos: {
+                    read: ({ state }) => rowsOf(state),
+                    write(record, value) {
+                        const { model, titles } = record.state;
+                        requireWidth(value, titles.length);
+                        const previous = readSelection(tableSelection, record);
+                        model.splice(0, model.getNItems(), value.map(row => JSON.stringify(row)));
+                        keepSelection(tableSelection, record, previous);
+                    }
+                },
+                reordenable: direct("getReorderable", "setReorderable"), separadores_filas: direct("getShowRowSeparators", "setShowRowSeparators"),
+                separadores_columnas: direct("getShowColumnSeparators", "setShowColumnSeparators"),
+                activar_un_clic: direct("getSingleClickActivate", "setSingleClickActivate"),
+                seleccion_arrastre: direct("getEnableRubberband", "setEnableRubberband")
+            }
+        }
+    };
+    const componentOf = type => Object.hasOwn(catalog, type) ? catalog[type] : null;
+    return {
+        create(type, args) { return componentOf(type)?.create(args) ?? null; },
+        property(record, name, value, write) {
+            const property = componentOf(record.type)?.properties;
+            if (!property || !Object.hasOwn(property, name)) { return null; }
+            return { value: property[name][write ? "write" : "read"](record, value) };
         },
         action(record, name, args) {
-            if (record.type !== "ColumnView") { return false; }
-            const state = record.state;
-            if (name === GuiFunctionName.APPEND_ROW) {
-                validateRows([args[1]], state.titles.length); state.model.append(JSON.stringify([...args[1]]));
-            } else if (name === GuiFunctionName.REMOVE_ROW) {
-                if (args[1] >= state.model.getNItems()) { fail("CLRS_GUI_INVALID_ARGUMENT"); }
-                state.model.remove(args[1]);
-            } else if (name === GuiFunctionName.CLEAR_ROWS) { state.model.splice(0, state.model.getNItems(), []); }
-            else { return false; }
-            return true;
+            if (record.type !== "ColumnView" || !Object.hasOwn(rowActions, name)) { return null; }
+            return { value: rowActions[name](record.state, args[1]) };
         },
         detachListChild(parent, child) {
             // GtkListBoxRow se retira primero; después se libera su hijo para poder reanexarlo.
@@ -170,7 +209,7 @@ export function createGuiModelsAdapter({ Gtk, fail, connect }) {
             parent.native.remove(row);
             row.setChild(null);
         },
-        release(record) { if (record.type === "ColumnView") { release(record.state); } },
-        dispose() { for (const state of states) { release(state); } }
+        release(record) { if (record.type === "ColumnView") { releaseTable(record.state); } },
+        dispose() { for (const state of [...tables]) { releaseTable(state); } }
     };
 }

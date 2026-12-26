@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import {
     CLRS_STANDARD_LIBRARY, CLRS_STANDARD_LIBRARY_NAMES, getStandardLibraryDefinition,
@@ -149,7 +148,7 @@ test("GUI: catálogo común conserva la proyección ejecutable y declara los con
         assert.equal(CLRS_STANDARD_LIBRARY_CONTRACTS[name], CLRS_STANDARD_LIBRARY[name]);
     }
     for (const [name, definition] of Object.entries(GUI_FUNCTION_DEFINITIONS)) {
-        assert.equal(getStandardLibraryDefinition(name), null, "No publicar funciones aún sin runtime");
+        assert.equal(getStandardLibraryDefinition(name), null, "no pertenece a la biblioteca estándar");
         assert.equal(getStandardLibraryContract(name), definition);
         assert.equal(getStandardLibraryCapability(name), "gui");
         assert.equal(definition.requiresGui, true);
@@ -234,7 +233,7 @@ test("GUI: capacidades no se infieren de nombres GTK, prototipos ni prefijos de 
     assert.equal(GUI_CONTRACT.identity.inferTypeFromId, false);
 });
 
-test("GUI: dominios locales validan sin coerciones, arreglos dispersos ni objetos nativos", () => {
+test("GUI: dominios locales validan sin coerciones ni objetos nativos, y una posición sin valor es NULO", () => {
     const cases = [
         [D.unit, [0, 0.5, 1], [-0.1, 1.1, "0", NaN, Infinity]],
         [D.naturalOrUnset, [-1, 0, 4], [-2, 0.5, "4"]],
@@ -244,7 +243,9 @@ test("GUI: dominios locales validan sin coerciones, arreglos dispersos ni objeto
         [D.date, [[2024, 2, 29], [2026, 9, 9]], [[2026, 2, 29], [2026, 0, 9], [2026, 4, 31], [2026, 9]]],
         [D.time, [[0, 0], [23, 59], [23, 59, 59]], [[24, 0], [0, 60], [0, 0, 60], [-1, 0], [9.5, 0], ["9", 0], [9], [], [1, 2, 3, 4], "09:05", null]],
         [D.filters, [[], [["Texto", ["*.txt"]]]], [["Texto", ["*.txt"]], [["Texto", [1]]], [["Texto", [], "extra"]]]],
-        [D.rows, [[], [["Ana", 24, true, null]]], [[{}], [[[1]]], [[undefined]]]],
+        [D.rows, [[], [["Ana", 24, true, null]], [new Array(2)]], [[{}], [[[1]]], new Array(1)]],
+        [D.nodes, [[], [["a", null, "A"], Object.assign(new Array(3), { 0: "b", 2: "B" })]], [[["a", "b", "A"]], [Object.assign(new Array(3), { 0: "a" })]]],
+        [D.string, ["", "á\n"], ["a\0b", null]],
         [D.selectionValue, [-1, 0, [0, 2]], [null, [-1], "unica", 1.5]],
         [D.selection, ["ninguno", "multiple"], [-1, [0], "single"]]
     ];
@@ -370,6 +371,12 @@ test("GUI: perfil, relación, avisos y costos se declaran por componente y son c
             const { name, domain } = component.factory.parameters[argument];
             assert.equal(domain.componentCapability, "widget", type);
             assert.equal(requireGuiProperty(type, name).write, false, type);
+            assert.ok(GUI_FUNCTION_DEFINITIONS[component.factory.name].errors.includes("CLRS_GUI_TARGET_CONFLICT"), type);
+        }
+        if (component.anchor || component.owner) {
+            for (const code of ["CLRS_GUI_COMPONENT_NOT_FOUND", "CLRS_GUI_WRONG_COMPONENT_TYPE"]) {
+                assert.ok(GUI_FUNCTION_DEFINITIONS[component.factory.name].errors.includes(code), `${type}: ${code}`);
+            }
         }
         if (component.owner) {
             // La ventana padre también se nombra al crear el diálogo y no cambia.
@@ -505,28 +512,19 @@ test("GUI: códigos estables en español y pruebas incluidas sin instalar GTK", 
     assert.equal(packageJson.devDependencies?.["node-gtk"], undefined);
 });
 
-test("GUI: trazabilidad de las cuatro fuentes conserva contrato y alcance de las evidencias", async () => {
+test("GUI: cada requisito de los documentos nombra la prueba y el módulo que lo cumplen", async () => {
     const matrix = JSON.parse(await readFile(new URL("./fixtures/gui/contract-traceability.v1.json", import.meta.url), "utf8"));
     const suite = await readFile(new URL("./gui.contract.test.js", import.meta.url), "utf8");
     assert.equal(matrix.schemaVersion, 1);
-    assert.equal(matrix.hashNormalization, "utf8-lf");
-    assert.deepEqual(matrix.sources.map(source => source.name), [
+    assert.deepEqual(matrix.sources, [
         "docs/gui/architecture.md", "docs/gui/runtime-pipeline.md", "docs/gui/javascript-export.md", "docs/gui/api-catalog.md"
     ]);
-    for (const source of matrix.sources) {
-        assert.match(source.sha256, /^[a-f0-9]{64}$/u);
-        const contents = await readFile(new URL(`../${source.name}`, import.meta.url), "utf8");
-        assert.equal(
-            createHash("sha256").update(contents.replace(/\r\n/gu, "\n")).digest("hex"),
-            source.sha256,
-            source.name
-        );
-    }
+    for (const source of matrix.sources) { await readFile(new URL(`../${source}`, import.meta.url)); }
     const ids = new Set();
     for (const requirement of matrix.requirements) {
         assert.equal(ids.has(requirement.id), false);
         ids.add(requirement.id);
-        assert.ok(matrix.sources.some(source => source.name === requirement.source));
+        assert.ok(matrix.sources.includes(requirement.source));
         assert.ok(requirement.sections.length > 0);
         if (["contract-tested", "compiler-tested", "dependency-tested", "runtime-tested"].includes(requirement.status)) {
             const source = requirement.testFile

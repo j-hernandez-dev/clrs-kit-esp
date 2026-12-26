@@ -62,6 +62,7 @@ Los ensayos con GTK real se piden de forma expresa:
 ```powershell
 npm run test:gui:corpus:native
 npm run test:gui:scenarios -- .runtime/packages
+npm run test:gui:random -- .runtime/packages 1 4000
 npm run test:gui:debug:native
 npm run test:gui:portable-install:native
 npm run test:gui:portable-build:native
@@ -70,8 +71,15 @@ node scripts/gui/validate-schema-repair.mjs
 
 El primero instala node-gtk en una carpeta de prueba de `.runtime/`, la usa en
 procesos con tiempo límite y la retira. Incluye los programas y la matriz, que el
-segundo ejecuta solos con un node-gtk ya instalado. Ningún ensayo administra
+segundo ejecuta solos con un node-gtk ya instalado, y las operaciones al azar del
+tercero. Ningún ensayo administra
 paquetes del sistema, y la reparación de schemas es específica de Windows.
+
+El ensayo al azar aplica miles de operaciones a todos los componentes, sin mostrar
+ventanas. Comprueba que cada función sólo dé los errores que declara, que una
+operación que falla no cambie nada, que se lea lo que se escribió y que cada cambio
+de estado avise una vez con el valor actual. El segundo argumento es la semilla: con
+la misma, repite las mismas operaciones. El tercero, cuántas.
 
 Para trabajar sin red, `validate-corpus`, `validate-debug`, `validate-export` y
 `validate-portable-build` aceptan la carpeta de un node-gtk ya instalado. El

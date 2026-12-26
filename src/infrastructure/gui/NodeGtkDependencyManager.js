@@ -10,6 +10,7 @@ import { NodeGtkResolver } from "./NodeGtkResolver.js";
 import { NodeGtkProbe } from "./NodeGtkProbe.js";
 import { NpmProcessAdapter } from "./NpmProcessAdapter.js";
 import { PRIVATE_GUI_MANIFEST, readPrivateGuiLock } from "./PrivateGuiProject.js";
+import { ValidatedInstallation } from "./ValidatedInstallation.js";
 
 export { PRIVATE_GUI_MANIFEST, validPrivateGuiLock } from "./PrivateGuiProject.js";
 const flights = new Map();
@@ -18,6 +19,7 @@ const nativeSystemFailures = new Set(["CLRS_GUI_DEP_GTK_NOT_FOUND", "CLRS_GUI_DE
 export class NodeGtkDependencyManager {
     constructor(options) {
         this.layout = options.layout ?? new PrivateRuntimeLayout(options.extensionRoot);
+        this.validated = new ValidatedInstallation(this.layout);
         const processes = options.processAdapter ?? new GuiProcessAdapter();
         this.inspector = options.inspector ?? new NodeRuntimeInspector(processes, options.nodeCommand);
         this.resolver = options.resolver ?? new NodeGtkResolver(processes);
@@ -81,7 +83,7 @@ export class NodeGtkDependencyManager {
             try {
                 await this.layout.assertSafe(this.layout.packages, { kind: "directory" });
                 previousLock = await readPrivateGuiLock(this.layout.packages);
-                const ready = await this.validate(this.layout.packages, runtime, signal);
+                const ready = await this.validateInstalled(runtime, signal);
                 this.transition("READY");
                 return ready;
             } catch (error) {
@@ -108,6 +110,7 @@ export class NodeGtkDependencyManager {
             checkGuiCancellation(signal);
             const ready = await this.layout.publish(stage, packages => this.validate(packages, runtime, signal), { signal });
             checkGuiCancellation(signal);
+            await this.validated.remember(runtime, ready);
             this.transition("READY");
             return ready;
         } catch (cause) {
@@ -123,15 +126,28 @@ export class NodeGtkDependencyManager {
         }
     }
 
-    async validate(packages, runtime, signal) {
+    /** La instalación vigente: si es la misma que ya se comprobó, no se vuelve a cargar GTK. */
+    async validateInstalled(runtime, signal) {
+        const known = await this.validated.recall(runtime);
         checkGuiCancellation(signal);
-        const resolved = await this.resolver.resolve(packages, runtime, { signal });
-        const gtkVersion = await this.probe.check(resolved, runtime, { signal });
-        checkGuiCancellation(signal);
-        this.transition("NODE_GTK_READY");
-        this.transition("GTK_READY");
-        return Object.freeze({ version: dependency.version, entryUrl: resolved.entryUrl, gtkVersion,
-            nodeExecutable: runtime.executable, nodeVersion: runtime.version, nodeAbi: runtime.abi, platform: runtime.platform });
+        if (known) { return this.confirm(known, runtime); }
+        const ready = await this.validate(this.layout.packages, runtime, signal);
+        await this.validated.remember(runtime, ready);
+        return ready;
     }
 
+    async validate(packages, runtime, signal) {
+        checkGuiCancellation(signal);
+        const { entryUrl } = await this.resolver.resolve(packages, runtime, { signal });
+        const gtkVersion = await this.probe.check({ entryUrl }, runtime, { signal });
+        checkGuiCancellation(signal);
+        return this.confirm({ entryUrl, gtkVersion }, runtime);
+    }
+
+    confirm({ entryUrl, gtkVersion }, runtime) {
+        this.transition("NODE_GTK_READY");
+        this.transition("GTK_READY");
+        return Object.freeze({ version: dependency.version, entryUrl, gtkVersion,
+            nodeExecutable: runtime.executable, nodeVersion: runtime.version, nodeAbi: runtime.abi, platform: runtime.platform });
+    }
 }

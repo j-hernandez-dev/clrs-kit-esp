@@ -19,11 +19,18 @@ export const GUI_BINDING_LOAD_PROTOCOL = Object.freeze({
     moduleImportsEndMarker: MODULE_IMPORTS_END_MARKER
 });
 
-/** Genera la única región autorizada para resolver y cargar node-gtk con Node normal. */
-export function createGuiBindingLoadSource({ moduleSpecifier, capabilities }) {
+/**
+ * Genera la única región autorizada para resolver y cargar node-gtk con Node normal.
+ *
+ * `verified`: quien lanza el programa acaba de comprobar el entorno. Repetirlo cargaría GTK dos
+ * veces, así que sólo se hace si falla, para explicar por qué. Un proyecto exportado no tiene
+ * a nadie que lo compruebe antes.
+ */
+export function createGuiBindingLoadSource({ moduleSpecifier, capabilities, verified = false }) {
     if (typeof moduleSpecifier !== "string" || moduleSpecifier.length === 0 || !Array.isArray(capabilities)) {
         throw new TypeError("La carga GUI requiere un módulo y capacidades estructuradas.");
     }
+    const check = `await checkGuiEnvironmentIsolated($clrs$gui$url, ${JSON.stringify(capabilities)}, ${JSON.stringify(GUI_ERROR_MESSAGES)});`;
     return `${getGuiEnvironmentSource()}
 let $clrs$gui$url;
 ${BINDING_DECLARATION}
@@ -33,9 +40,9 @@ catch (cause) {
     const error = new Error("[CLRS_GUI_DEP_RESOLUTION_FAILED] " + guiEnvironmentMessage("CLRS_GUI_DEP_RESOLUTION_FAILED", ${JSON.stringify(GUI_ERROR_MESSAGES)}, process.platform));
     error.name = "CLRSUserError"; error.code = "CLRS_GUI_DEP_RESOLUTION_FAILED"; error.cause = cause; throw error;
 }
-await checkGuiEnvironmentIsolated($clrs$gui$url, ${JSON.stringify(capabilities)}, ${JSON.stringify(GUI_ERROR_MESSAGES)});
-await configureGuiPrivateEnvironment($clrs$gui$url);
-$clrs$gui$binding = await import($clrs$gui$url);
+${verified ? "" : check + "\n"}await configureGuiPrivateEnvironment($clrs$gui$url);
+${verified ? `try { $clrs$gui$binding = await import($clrs$gui$url); }
+catch (cause) { ${check} throw cause; }` : "$clrs$gui$binding = await import($clrs$gui$url);"}
 ${END_MARKER}`;
 }
 

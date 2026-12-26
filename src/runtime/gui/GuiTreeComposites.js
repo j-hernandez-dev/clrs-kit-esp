@@ -8,7 +8,7 @@ export function createGuiTreeComposites({ Gtk, GLib, gi, fail, connect, useStyle
     const buildNodes = data => {
         const nodes = [], roots = [], byKey = new Map();
         for (const [key, parentKey, text] of data) {
-            const parent = parentKey === null ? null : byKey.get(parentKey), siblings = parent ? parent.children : roots;
+            const parent = byKey.get(parentKey) ?? null, siblings = parent ? parent.children : roots;
             const node = { key, parent, text, index: nodes.length, place: siblings.length, children: [] };
             siblings.push(node); nodes.push(node); byKey.set(key, node);
         }

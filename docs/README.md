@@ -63,7 +63,6 @@ la trazabilidad ejecutable:
 - [cost-model.md](../test/fixtures/gui/cost-model.md)
 - [testing-evidence.md](../test/fixtures/gui/testing-evidence.md)
 - [export-evidence.md](../test/fixtures/gui/export-evidence.md)
-- [validación histórica multimedia](../test/internal/gui-media/validation-history.md)
 
 ## Criterio editorial
 

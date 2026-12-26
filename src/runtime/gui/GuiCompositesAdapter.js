@@ -127,7 +127,7 @@ export function createGuiCompositesAdapter({ Gtk, Gio, GLib, gi, fail, connect, 
     };
     const compositeOf = type => Object.hasOwn(composites, type) ? composites[type] : null;
     return {
-        create(type, args, target) { return compositeOf(type)?.create(args, target) ?? null; },
+        create(type, args, { target }) { return compositeOf(type)?.create(args, target) ?? null; },
         property(record, name, value, write) {
             const table = compositeOf(record.type)?.[write ? "write" : "read"];
             if (!table || !Object.hasOwn(table, name)) { return null; }

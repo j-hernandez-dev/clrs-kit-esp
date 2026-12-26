@@ -10,7 +10,7 @@ import { fakeGtk } from "./fixtures/gui/FakeGtk.js";
 const fail = code => { throw new GuiContractError(code); };
 function setup() {
     const fake = fakeModels();
-    const adapter = createGuiModelsAdapter({ ...fake, fail });
+    const adapter = createGuiModelsAdapter({ ...fake, fail, direct: () => ({}) });
     const make = (type, args) => ({ type, id: type, children: new Set(["a", "b", "c"]),
         ...adapter.create(type, [type, ...args]) });
     return { ...fake, adapter, make,
@@ -49,7 +49,7 @@ test("GUI controles: ColumnView copia filas, valida ancho antes de mutar y usa f
     assert.throws(() => write(record, "datos", [[1]]), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
     assert.throws(() => write(record, "columnas", ["Una"]), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
     assert.deepEqual(read(record, "columnas"), ["Texto", "Valor", "Estado"]);
-    for (const [index, expected] of ["<b>Sin markup</b>", "NULO", "Verdadero"].entries()) {
+    for (const [index, expected] of ["<b>Sin markup</b>", "NULO", "VERDAD"].entries()) {
         const factory = record.native.columns[index].factory;
         const item = { setChild(child) { this.child = child; }, getChild() { return this.child; },
             getItem: () => ({ getString: () => record.state.model.getString(0) }) };
@@ -110,7 +110,7 @@ function controlsSetup() {
     const records = new Map();
     const adapter = createGuiControlsAdapter({ Gtk, gi: binding.default, GLib: {}, fail,
         get: id => records.get(id) ?? fail("CLRS_GUI_COMPONENT_NOT_FOUND"),
-        createModels: () => ({ property: () => null, action: () => false, release() {}, dispose() {} }) });
+        createModels: () => ({ property: () => null, action: () => null, release() {}, dispose() {} }) });
     return { adapter, records, read: (record, name) => adapter.property(record, name, undefined, false).value,
         write: (record, name, value) => adapter.property(record, name, value, true) };
 }

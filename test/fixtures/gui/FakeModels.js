@@ -26,7 +26,7 @@ export function fakeModels() {
         setCanUnselect(value) { this.canUnselect = value; }
         setSelected(index) { this.selected = index; }
         getSelected() { return this.selected; }
-        isSelected(index) { return this.indices.has(index); }
+        getSelection() { const chosen = [...this.indices].sort((a, b) => a - b); return { getSize: () => BigInt(chosen.length), getNth: position => chosen[position] }; }
         selectItem(index) { this.indices.add(index); }
         unselectAll() { this.indices.clear(); }
     }

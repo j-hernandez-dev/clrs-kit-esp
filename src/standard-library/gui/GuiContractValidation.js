@@ -18,7 +18,8 @@ function matches(value, domain, isFunctionReference, ancestors) {
         case "void": return value === undefined;
         case "function-reference": return isFunctionReference(value) === true;
         case "boolean": return typeof value === "boolean";
-        case "string": return typeof value === "string"
+        // Un texto de GTK termina en el carácter nulo: lo que siguiera desaparecería.
+        case "string": return typeof value === "string" && !value.includes("\0")
             && (domain.minLength === undefined || value.length >= domain.minLength)
             && (!domain.enum || domain.enum.includes(value));
         case "number": return typeof value === "number" && Number.isFinite(value)
@@ -26,21 +27,19 @@ function matches(value, domain, isFunctionReference, ancestors) {
             && (domain.minimum === undefined || value >= domain.minimum)
             && (domain.maximum === undefined || value <= domain.maximum)
             && (domain.exclusiveMinimum === undefined || value > domain.exclusiveMinimum);
+        // Cualquier valor del lenguaje: la propiedad que lo recibe decide si le sirve.
         case "clrs-value":
-            if (!Array.isArray(value)) {
-                return matches(value, GUI_DOMAINS.scalar, isFunctionReference, ancestors);
-            }
-            return matches(value, { type: "array", items: domain }, isFunctionReference, ancestors);
+            if (Array.isArray(value)) { return matches(value, { type: "array", items: domain }, isFunctionReference, ancestors); }
+            return typeof value === "string" || matches(value, GUI_DOMAINS.scalar, isFunctionReference, ancestors);
         case "array": {
             if (!Array.isArray(value) || ancestors.has(value)) { return false; }
             if (domain.tuple && value.length !== domain.tuple.length) { return false; }
             ancestors.add(value);
-            // Array#every ignora huecos; los arreglos del contrato deben ser densos.
             let valid = true;
             for (let index = 0; index < value.length; index += 1) {
                 const itemDomain = domain.tuple ? domain.tuple[index] : domain.items;
-                if (!Object.hasOwn(value, index) || !itemDomain
-                    || !matches(value[index], itemDomain, isFunctionReference, ancestors)) {
+                // Una posición sin valor es NULO, como en el resto del lenguaje.
+                if (!itemDomain || !matches(value[index] ?? null, itemDomain, isFunctionReference, ancestors)) {
                     valid = false;
                     break;
                 }
@@ -63,7 +62,7 @@ function isCalendarDate([year, month, day]) {
 function isTreeNodeList(nodes) {
     const keys = new Set();
     for (const [key, parent] of nodes) {
-        if (keys.has(key) || (parent !== null && !keys.has(parent))) { return false; }
+        if (keys.has(key) || (parent != null && !keys.has(parent))) { return false; }
         keys.add(key);
     }
     return true;

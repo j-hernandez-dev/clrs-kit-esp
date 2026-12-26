@@ -483,6 +483,7 @@
     "test:gui:controls": "node scripts/gui/validate-controls.mjs",
     "test:gui:events": "node scripts/gui/validate-events.mjs",
     "test:gui:scenarios": "node scripts/gui/validate-scenarios.mjs",
+    "test:gui:random": "node scripts/gui/validate-random.mjs",
     "test:gui:debug:native": "node scripts/gui/validate-debug.mjs",
     "test:gui:corpus:native": "node scripts/gui/validate-corpus.mjs",
     "test:gui:portable-lock:native": "node scripts/gui/validate-portable-lock.mjs",

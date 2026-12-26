@@ -6,6 +6,9 @@ import path from "node:path";
 
 /** Separa la opción de los demás argumentos. */
 export function readLocalBinding(args = process.argv.slice(2)) {
+    // Ignorar una opción mal escrita haría el ensayo completo, con la descarga de node-gtk.
+    const unknown = args.find(argument => argument.startsWith("-") && argument !== "--node-gtk");
+    assert.equal(unknown, undefined, `Opción desconocida: ${unknown}. Con un node-gtk ya instalado, usa --node-gtk <carpeta>.`);
     const index = args.indexOf("--node-gtk");
     if (index === -1) { return { positional: args, folder: null }; }
     assert.ok(args[index + 1], "Indica la carpeta que contiene node-gtk ya instalado.");

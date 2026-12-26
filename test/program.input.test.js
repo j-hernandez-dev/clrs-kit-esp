@@ -66,7 +66,7 @@ function openTerminal() {
 
     return {
         read: new Function("createInterface", "input", "output", "process",
-            `${buildRuntimeInput("clrs")}\nreturn readValue_clrs;`)(createInterface, input, output, { env: {} }),
+            `const runtimeGuiContext_clrs = null;\n${buildRuntimeInput("clrs")}\nreturn readValue_clrs;`)(createInterface, input, output, { env: {} }),
         async press(text) {
             await delay(5);
             input.write(text);

@@ -22,7 +22,8 @@ export function assembleGuiJavaScript({ dependencies, library, userCode, endProg
     const source = `
 ${createGuiBindingLoadSource({
         moduleSpecifier: context.moduleUrl === "node-gtk" ? "node-gtk" : url.href,
-        capabilities: gui.usage.capabilities
+        capabilities: gui.usage.capabilities,
+        verified: context.moduleUrl !== "node-gtk"
     })}
 runtimeGuiContext_${programKey} = new $clrs$gui$AsyncLocalStorage();
 let $clrs$gui$scopeSequence = 1;
@@ -50,7 +51,9 @@ function $clrs$gui$dispatch(reference, id, args, immediate) {
         return $clrs$gui$invokeCallback(reference, id, args, true);
     }
     const parent = runtimeGuiContext_${programKey}.getStore();
-    const scope = { id: ++$clrs$gui$scopeSequence, frames: [], location: reference.location };
+    const scope = { id: ++$clrs$gui$scopeSequence, frames: [], location: reference.location,
+        // Sólo una respuesta que puede esperar reserva el turno.
+        whileWaiting: immediate || reference.synchronous ? null : $clrs$gui$session.whileWaiting };
     return runtimeGuiContext_${programKey}.run(scope, () => {
         const located = { ...reference, callback: (...values) => {
             try {
@@ -87,12 +90,14 @@ function $clrs$gui$invoke(name, args) {
     try {
         const result = $clrs$gui$session.invoke(name, args);
         if (result?.then && $clrs$gui$awaitedFunctions.has(name)) {
-            const resume = runtimeGuiFlow_${programKey}.wait(runtimeGuiContext_${programKey}.getStore() ?? $clrs$gui$rootScope, location, name);
-            return result.then(value => { resume(); return value; }, error => {
+            const scope = runtimeGuiContext_${programKey}.getStore() ?? $clrs$gui$rootScope;
+            const resume = runtimeGuiFlow_${programKey}.wait(scope, location, name);
+            return (scope.whileWaiting?.(result) ?? result).then(value => { resume(); return value; }, error => {
                 runtimeGuiFlow_${programKey}.fail(); resume(); return locate(error);
             });
         }
-        return result?.then ? result.catch(locate) : result;
+        // Lo que una función no devuelve es NULO.
+        return result?.then ? result.catch(locate) : result ?? null;
     } catch (error) { return locate(error); }
 }
 ${gui.usage.functionNames.map(name => `function ${name}(...args) { return $clrs$gui$invoke(${JSON.stringify(name)}, args); }`).join("\n")}

@@ -30,11 +30,13 @@ export function createGuiDialogsAdapter({ Gtk, Gio, gi, get, fail, track, isWind
             native.setDefaultFilter(value === -1 ? null : native.getFilters().getItem(value));
         }
     };
-    const construct = (type, values) => {
+    const construct = (type, values, omitted = []) => {
         const native = type === "AlertDialog" ? new Gtk.AlertDialog({ message: values.mensaje }) : new Gtk.FileDialog();
-        for (const [name, value] of Object.entries(values)) { apply(native, name, value); }
+        for (const [name, value] of Object.entries(values)) { if (!omitted.includes(name)) { apply(native, name, value); } }
         return native;
     };
+    // Windows no admite filtros de archivo al elegir carpetas, y GTK protesta en la consola del programa.
+    const FILE_ONLY = ["filtros", "filtro_predeterminado"];
     const cancelled = (error, cancellable) => {
         if (cancellable.isCancelled()) { return true; }
         if (typeof error?.matches === "function") {
@@ -79,7 +81,6 @@ export function createGuiDialogsAdapter({ Gtk, Gio, gi, get, fail, track, isWind
             if (!types.has(record.type)) { return null; }
             const values = record.state.values;
             if (!write) { return { value: copy(values[name]) }; }
-            if (typeof value === "string" && value.includes("\0")) { fail("CLRS_GUI_INVALID_PROPERTY_VALUE"); }
             const indices = record.type === "AlertDialog" ? ["boton_cancelar", "boton_predeterminado"] : ["filtro_predeterminado"];
             const model = record.type === "AlertDialog" ? "botones" : "filtros";
             for (const index of indices) {
@@ -112,7 +113,7 @@ export function createGuiDialogsAdapter({ Gtk, Gio, gi, get, fail, track, isWind
                 }
             }
             // Una instantánea por operación permite reusar/configurar el ID sin alterar un diálogo abierto.
-            const native = construct(record.type, record.state.values);
+            const native = construct(record.type, record.state.values, start.startsWith("select") ? FILE_ONLY : []);
             const cancellable = new Gio.Cancellable();
             const fallback = () => kind === "multiple" ? [] : kind === "alert" ? -1 : null;
             const operation = { parent, native, cancellable, finish, settled: false };
@@ -158,7 +159,8 @@ export function createGuiDialogsAdapter({ Gtk, Gio, gi, get, fail, track, isWind
         cancelAll() {
             for (const operation of pending) { operation.cancellable.cancel(); }
         },
-        async dispose() {
+        /** Al terminar la sesión: cancela los abiertos y espera a que GTK los cierre. */
+        async cancelAndWait() {
             disposed = true;
             let cancellationFailed = false;
             for (const operation of [...pending]) {

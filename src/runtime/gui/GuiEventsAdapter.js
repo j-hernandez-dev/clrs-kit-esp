@@ -41,7 +41,10 @@ export function createGuiEventsAdapter({ Gtk, gi, connect, observe, turnOf, read
     };
     return {
         begin() { mutationDepth++; },
-        end() {
+        // GTK no avisa de todo lo que cambia una operación: al terminar se repasan los
+        // estados del componente que la recibió, y se cuentan los que ya no son iguales.
+        end(record) {
+            for (const subscription of subscriptions.get(record) ?? []) { if (subscription.state) { dirty.add(subscription); } }
             if (--mutationDepth !== 0) { return; }
             for (const entry of [...dirty]) { dirty.delete(entry); entry.send(); }
         },
@@ -56,6 +59,7 @@ export function createGuiEventsAdapter({ Gtk, gi, connect, observe, turnOf, read
             const normalize = (...nativeArgs) => payloads[descriptor.payload.kind](nativeArgs, record, descriptor, controller);
             const signature = args => JSON.stringify([args, turnOf(record)]);
             const subscription = {
+                state: stateEvent,
                 stop() {
                     let failure;
                     for (const stop of stops.splice(0)) { try { stop(); } catch (error) { failure ??= error; } }

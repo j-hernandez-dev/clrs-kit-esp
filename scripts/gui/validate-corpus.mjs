@@ -43,13 +43,15 @@ try {
         ["controls", "native-controls-validation.mjs"],
         ["events", "native-events-validation.mjs"],
         ["file-dialog", "native-file-dialog-validation.mjs"],
-        ["scenarios", "native-scenarios-validation.mjs"]
+        ["scenarios", "native-scenarios-validation.mjs"],
+        ["random", "native-random-validation.mjs"]
     ]) {
         console.error("GUI corpus:", name);
         const result = await processes.run(runtime.nodeExecutable,
             [fileURLToPath(new URL(file, import.meta.url)), runtime.entryUrl],
             { cwd: root, timeoutMs: 180_000 });
         assert.equal(result.code, 0, `${name}: ${result.stderr.slice(-4000)}`);
+        assert.doesNotMatch(result.stderr, /-CRITICAL \*\*/u, name);
         const lines = result.stdout.split(/\r?\n/u);
         let evidence;
         for (let index = lines.length - 1; index >= 0 && !evidence; index--) {

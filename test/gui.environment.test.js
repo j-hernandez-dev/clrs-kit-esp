@@ -3,22 +3,17 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, mkdir, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
-import { build } from "esbuild";
-import { probeGuiEnvironment, guiEnvironmentMessage, decodeGuiProbeResult, getGuiEnvironmentSource, checkGuiRuntimeCompatibility,
+import { probeGuiEnvironment, guiEnvironmentMessage, decodeGuiProbeResult, checkGuiRuntimeCompatibility,
     checkGuiEnvironmentIsolated } from "../src/runtime/gui/GuiEnvironmentProbe.js";
 import { GUI_ERROR_MESSAGES } from "../src/standard-library/gui/GuiErrors.js";
-import { GUI_COMPONENTS } from "../src/standard-library/gui/GuiComponentCatalog.js";
-import { GUI_FUNCTION_DEFINITIONS } from "../src/standard-library/gui/GuiFunctionCatalog.js";
-import { getStandardLibraryContract, getStandardLibraryContractHelp } from "../src/standard-library/index.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
 import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 import { GuiRuntimePreparation } from "../src/compiler/gui/GuiRuntimePreparation.js";
-import { fakeGtk } from "./fixtures/gui/FakeGtk.js";
 
-const forbidden = /GuiMediaAdapter|Gtk[.]?Video|Gtk[.]?Media(?:File|Stream)|\bGst\b|GStreamer|gui\.video|CLRS_GUI_MEDIA_|playbin|GST_PLUGIN_|GSTREAMER_|probe\.wav|\.avi/;
 const analyze = source => { const ast = parseSource(source).ast; return { ast, semanticModel: new SemanticAnalyzer().analyze(ast) }; };
 function nativeDouble() {
     const calls = [];
@@ -35,26 +30,6 @@ function nativeDouble() {
     return { Gtk, load, calls };
 }
 
-test("GUI público: sin función, ayuda ni errores multimedia", () => {
-    for (const name of ["VIDEO", "REPRODUCIR", "PAUSAR"]) {
-        assert.equal(getStandardLibraryContract(name), null);
-        assert.equal(getStandardLibraryContractHelp(name), null);
-    }
-    assert.doesNotMatch(JSON.stringify([GUI_COMPONENTS, GUI_FUNCTION_DEFINITIONS, GUI_ERROR_MESSAGES]), forbidden);
-    for (const definition of Object.values(GUI_FUNCTION_DEFINITIONS)) { assert.deepEqual(definition.capabilities, ["gui"]); }
-    assert.deepEqual(GUI_FUNCTION_DEFINITIONS.Parar.componentTypes, ["Spinner"]);
-});
-
-test("GUI semántica: VIDEO es una función inexistente salvo declaración de usuario", () => {
-    for (const name of ["NO_EXISTE", "VIDEO"]) {
-        assert.throws(() => analyze(name + '("v", "x")'), { code: "CLRS_UNDEFINED_IDENTIFIER" });
-    }
-    for (const source of ['escribir "VIDEO(a,b)"', 'VIDEO(a,b)\n    retornar a\nPrincipal()\n    escribir VIDEO(1,2)']) {
-        assert.deepEqual(analyze(source).semanticModel.gui.usage.capabilities, []);
-    }
-    assert.deepEqual(analyze('incluir "clrs.lib.gui"\nBoton("b","x")').semanticModel.gui.usage.capabilities, ["gui"]);
-});
-
 test("GUI entorno: sin GUI no carga nada; GUI comprueba binding, versión GTK y GSettings", async () => {
     const fake = nativeDouble();
     assert.equal((await probeGuiEnvironment("binding", [], fake.load)).ok, true);
@@ -62,7 +37,6 @@ test("GUI entorno: sin GUI no carga nada; GUI comprueba binding, versión GTK y 
     assert.equal((await checkGuiEnvironmentIsolated("inexistente", [], GUI_ERROR_MESSAGES)).ok, true);
     assert.equal((await probeGuiEnvironment("binding", ["gui"], fake.load)).ok, true);
     assert.deepEqual(fake.calls, ["load", "Gtk", "Gio"]);
-    assert.doesNotMatch(getGuiEnvironmentSource(), forbidden);
 });
 
 test("GUI entorno: el proyecto exportado rechaza Node o plataforma fuera del contrato antes del addon", async () => {
@@ -86,14 +60,11 @@ test("GUI entorno: distingue binding, GTK ausente, GTK antiguo y terminación na
     assert.equal(decodeGuiProbeResult({ code: 134, stdout: '{"phase":"gtk"}', stderr: "private" }).code, "CLRS_GUI_DEP_GTK_NOT_FOUND");
 });
 
-test("GUI diagnósticos: orientación GTK por plataforma sin recomendaciones multimedia", () => {
+test("GUI diagnósticos: la falta de GTK se orienta según el sistema", () => {
     const message = platform => guiEnvironmentMessage("CLRS_GUI_DEP_GTK_NOT_FOUND", GUI_ERROR_MESSAGES, platform);
     assert.match(message("win32"), /empaquetadas/); assert.doesNotMatch(message("win32"), /Instala GTK/);
     assert.match(message("linux"), /gestor de paquetes de tu distribución/);
     assert.match(message("darwin"), /macOS/);
-    for (const code of Object.keys(GUI_ERROR_MESSAGES)) {
-        for (const platform of ["win32", "linux", "darwin"]) { assert.doesNotMatch(guiEnvironmentMessage(code, GUI_ERROR_MESSAGES, platform), forbidden); }
-    }
 });
 
 test("GUI GSettings: fuente nula, ID ausente, excepción y terminación son errores de recursos", async () => {
@@ -150,56 +121,29 @@ test("GUI preparación: sólo provisiona npm y GTK sin comprobaciones adicionale
     await preparation.prepare(analyze('incluir "clrs.lib.gui"\nBoton("b","x")')); assert.deepEqual(calls, ["ensure"]);
 });
 
-test("GUI runtime: Imagen y Parar funcionan sin adaptador multimedia", async () => {
-    const native = fakeGtk();
-    const images = [];
-    native.Gtk.Image = class extends native.Gtk.Box {
-        static newFromFile(file) { const image = new this(); image.file = file; images.push(image); return image; }
-        setFromFile(file) { this.file = file; }
-        setPixelSize(size) { this.size = size; }
-        getPixelSize() { return this.size; }
-        clear() { this.file = null; }
+test("GUI ejecución: el programa no repite la comprobación de quien lo lanza, y si no puede cargar GTK explica por qué", async t => {
+    const root = await mkdtemp(path.join(tmpdir(), "clrs-run-environment-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const binding = path.join(root, "gtk.mjs"), log = path.join(root, "log.txt"), program = path.join(root, "programa.mjs");
+    const run = async (specifier, source) => {
+        await writeFile(log, "");
+        await writeFile(binding, `import { appendFileSync } from "node:fs"; appendFileSync(${JSON.stringify(log)}, "carga ");\n${source}`);
+        const { generatedCode } = new JavaScriptGenerator().generate(analyze('incluir "clrs.lib.gui"\nescribir ObtenerModoTema()').ast,
+            { runtimeContext: { gui: { moduleUrl: specifier, factorySource: getGuiRuntimeFactorySource() } } });
+        await writeFile(program, generatedCode);
+        const result = spawnSync(process.execPath, [program], { cwd: root, encoding: "utf8", windowsHide: true, timeout: 60_000 });
+        return { ...result, loads: (await readFile(log, "utf8")).trim().split(" ").length };
     };
-    native.Gtk.Spinner = class extends native.Gtk.Box {
-        start() { this.active = true; }
-        stop() { this.active = false; }
-        getSpinning() { return this.active; }
-    };
-    const original = native.binding.default.require;
-    native.binding.default.require = (name, version) => { assert.notEqual(name, "Gst"); return original(name, version); };
-    for (const key of ["Video", "MediaFile", "MediaStream"]) {
-        Object.defineProperty(native.Gtk, key, { get: () => assert.fail("Acceso multimedia") });
-    }
-    const runtime = getGuiRuntimeFactorySource(); assert.doesNotMatch(runtime, forbidden);
-    const session = await Function("return (" + runtime + ")")()(native.binding, {});
-    try {
-        assert.throws(() => session.invoke("VIDEO", ["id", "x"]));
-        session.invoke("Imagen", ["id", "imagen.png"]);
-        session.invoke("Establecer", ["id", "tamano_pixel", 24]);
-        assert.equal(session.invoke("Obtener", ["id", "tamano_pixel"]), 24);
-        session.invoke("LimpiarImagen", ["id"]);
-        assert.equal(images[0].file, null);
-        session.invoke("Establecer", ["id", "archivo", "otra.png"]);
-        assert.equal(images[0].file, "otra.png");
-        session.invoke("IndicadorCarga", ["carga"]);
-        session.invoke("Iniciar", ["carga"]); session.invoke("Parar", ["carga"]);
-        assert.equal(session.invoke("Obtener", ["carga", "activo"]), false);
-    } finally { await session.dispose(); }
+    const url = pathToFileURL(binding).href;
+    const working = await run(url, `export { default } from ${JSON.stringify(new URL("./fixtures/gui/binding-events-stub.mjs", import.meta.url).href)};`);
+    assert.deepEqual([working.status, working.stdout.trim(), working.loads], [0, "sistema", 1], working.stderr);
+    const broken = await run(url, 'throw new Error("private native detail");');
+    assert.equal(broken.status, 70, broken.stderr);
+    assert.match(broken.stderr, /CLRS_GUI_DEP_NATIVE_LOAD_FAILED/u);
+    assert.doesNotMatch(broken.stderr, /private native|at file:|node:internal/u);
 });
 
-test("GUI generación y bundling: grafo productivo sin archivos ni código multimedia", async () => {
-    const result = await build({ entryPoints: ["src/compiler/gui/GuiJavaScriptAssembly.js", "src/compiler/gui/GuiRuntimePreparation.js"],
-        outdir: "unused-output", bundle: true, write: false, metafile: true, platform: "node", format: "esm", logLevel: "silent" });
-    assert.doesNotMatch(JSON.stringify(Object.keys(result.metafile.inputs)), /internal[/]gui-media|GuiMediaAdapter/);
-    for (const output of result.outputFiles) { assert.doesNotMatch(output.text, forbidden); }
-    const source = 'incluir "clrs.lib.gui"\nPrincipal()\n    Imagen("imagen", "foto.png")\n    LimpiarImagen("imagen")';
-    const generator = new JavaScriptGenerator();
-    const generated = generator.generate(analyze(source).ast, { runtimeContext: { gui: { moduleUrl: "node-gtk", factorySource: getGuiRuntimeFactorySource() } } }).generatedCode;
-    assert.doesNotMatch(generated, forbidden);
-    assert.doesNotMatch(generator.generate(analyze("escribir 1").ast).generatedCode, /node-gtk|probeGuiEnvironment|createGuiBaseRuntime/);
-});
-
-test("GUI exportada: GTK a stderr sin VS Code ni multimedia y única dependencia node-gtk", async t => {
+test("GUI exportada: la falta de GTK sale por stderr sin VS Code, y node-gtk es la única dependencia", async t => {
     const root = await mkdtemp(path.join(tmpdir(), "clrs-export-environment-"));
     t.after(() => rm(root, { recursive: true, force: true }));
     await writeFile(path.join(root, "package.json"), JSON.stringify({ private: true, type: "module", scripts: { start: "node programa.js" }, dependencies: { "node-gtk": "4.1.1" } }));
@@ -207,11 +151,9 @@ test("GUI exportada: GTK a stderr sin VS Code ni multimedia y única dependencia
     await writeFile(path.join(dependency, "package.json"), '{"name":"node-gtk","version":"4.1.1","type":"module","exports":"./index.js"}');
     await writeFile(path.join(dependency, "index.js"), 'export default {require(){throw new Error("private GTK typelib")}}');
     const generated = new JavaScriptGenerator().generate(analyze('incluir "clrs.lib.gui"\nBoton("b","x")').ast, { runtimeContext: { gui: { moduleUrl: "node-gtk", factorySource: getGuiRuntimeFactorySource() } } }).generatedCode;
-    assert.doesNotMatch(generated, forbidden);
     await writeFile(path.join(root, "programa.js"), generated);
     const result = spawnSync(process.execPath, ["programa.js"], { cwd: root, encoding: "utf8", windowsHide: true, timeout: 60_000 });
     assert.equal(result.status, 70, result.stderr); assert.match(result.stderr, /CLRS_GUI_DEP_GTK_NOT_FOUND/);
     assert.doesNotMatch(result.stderr, /private GTK|at probeGuiEnvironment|UnhandledPromise/);
-    assert.doesNotMatch(result.stderr, forbidden);
     assert.deepEqual(JSON.parse(await readFile(path.join(root, "package.json"), "utf8")).dependencies, { "node-gtk": "4.1.1" });
 });

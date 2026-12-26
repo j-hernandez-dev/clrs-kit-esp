@@ -50,10 +50,10 @@ export const GUI_WIDGET_PROPERTIES = freezeGuiContract({
     expandir_vertical: property(D.boolean, "GtkWidget:vexpand"),
     alineacion_horizontal: property(D.alignment, "GtkWidget:halign"),
     alineacion_vertical: property(D.alignment, "GtkWidget:valign"),
-    margen_superior: property(D.natural, "GtkWidget:margin-top"),
-    margen_inferior: property(D.natural, "GtkWidget:margin-bottom"),
-    margen_inicio: property(D.natural, "GtkWidget:margin-start"),
-    margen_fin: property(D.natural, "GtkWidget:margin-end"),
+    margen_superior: property(D.spacing, "GtkWidget:margin-top"),
+    margen_inferior: property(D.spacing, "GtkWidget:margin-bottom"),
+    margen_inicio: property(D.spacing, "GtkWidget:margin-start"),
+    margen_fin: property(D.spacing, "GtkWidget:margin-end"),
     enfocable: property(D.boolean, "GtkWidget:focusable"),
     cursor: property(D.nullableCursor, "GtkWidget.set_cursor_from_name", { normalization: "null-restores-default-cursor" })
 });
@@ -185,7 +185,7 @@ const components = {
         factory: factory(G.ENTRY), description: "Crea un campo de texto de una línea.",
         properties: { ...editableProperties,
             marcador: property(D.nullableString, "GtkEntry:placeholder-text"),
-            longitud_maxima: property(D.natural, "GtkEntry:max-length"),
+            longitud_maxima: property(D.textLength, "GtkEntry:max-length"),
             ancho_caracteres: property(D.naturalOrUnset, "GtkEditable:width-chars"),
             alineacion_texto: property(D.unit, "GtkEditable:xalign"),
             marco: property(D.boolean, "GtkEntry:has-frame") },
@@ -330,8 +330,8 @@ const components = {
     },
     Grid: {
         factory: factory(G.GRID), description: "Crea un contenedor de filas y columnas.",
-        properties: { separacion_filas: property(D.natural, "GtkGrid:row-spacing"),
-            separacion_columnas: property(D.natural, "GtkGrid:column-spacing"),
+        properties: { separacion_filas: property(D.spacing, "GtkGrid:row-spacing"),
+            separacion_columnas: property(D.spacing, "GtkGrid:column-spacing"),
             filas_homogeneas: property(D.boolean, "GtkGrid:row-homogeneous"),
             columnas_homogeneas: property(D.boolean, "GtkGrid:column-homogeneous") },
         actions: { [G.PLACE]: ["GtkGrid.attach"], [G.REMOVE_CHILD]: ["GtkGrid.remove"] }, children: manyChildren

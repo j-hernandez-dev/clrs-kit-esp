@@ -58,7 +58,7 @@ test("GUI base: dos clases de ventana, IDs únicos y registro privado por sesió
     assert.ok(apps[0].windows[0] instanceof Gtk.Window);
     assert.ok(apps[0].windows[1] instanceof Gtk.ApplicationWindow);
     assert.throws(() => call("Caja", "v", "vertical", 0), { code: "CLRS_GUI_DUPLICATE_ID" });
-    assert.deepEqual(Object.keys(session).sort(), ["dispose", "invoke", "settle", "waitForIdle"]);
+    assert.deepEqual(Object.keys(session).sort(), ["dispose", "invoke", "settle", "waitForIdle", "whileWaiting"]);
     const other = await setup(t);
     assert.throws(() => other.call("Mostrar", "v"), { code: "CLRS_GUI_COMPONENT_NOT_FOUND" });
     other.call("Ventana", "v", "Otro proceso");
@@ -89,6 +89,65 @@ test("GUI base: propiedades curadas, dominios, enums y tamaño solicitado", asyn
     call("Restaurar", "v");
     assert.equal(call("Obtener", "v", "maximizada"), false);
     assert.equal(call("Obtener", "v", "pantalla_completa"), false);
+});
+
+test("GUI base: se lee el número que se escribió, aunque GTK lo guarde con menos precisión", async t => {
+    const { call, all } = await setup(t);
+    call("CampoEntrada", "e");
+    const [entry] = all;
+    for (const value of [0, 0.042, 1 / 3, 0.5, 1]) {
+        for (const name of ["opacidad", "alineacion_texto"]) {
+            call("Establecer", "e", name, value);
+            assert.equal(call("Obtener", "e", name), value, name);
+        }
+    }
+    assert.equal(entry.getAlignment(), 1);
+    // Si cambia por otra vía, manda lo que tiene GTK.
+    call("Establecer", "e", "opacidad", 0.5); entry.opacity = 0.2;
+    assert.equal(call("Obtener", "e", "opacidad"), 0.2);
+});
+
+test("GUI base: quitar un icono que no hay conserva el texto o la imagen", async t => {
+    const { call, all } = await setup(t);
+    call("Boton", "b", "Guardar"); call("BotonAlternable", "a", "Fijar"); call("Enlace", "e", "https://example.invalid", "Ayuda");
+    for (const [id, text] of [["b", "Guardar"], ["a", "Fijar"], ["e", "Ayuda"]]) {
+        call("Establecer", id, "icono", null);
+        assert.deepEqual([call("Obtener", id, "texto"), call("Obtener", id, "icono")], [text, null], id);
+        call("Establecer", id, "icono", "document-save");
+        assert.deepEqual([call("Obtener", id, "texto"), call("Obtener", id, "icono")], ["", "document-save"], id);
+        call("Establecer", id, "icono", null);
+        assert.deepEqual([call("Obtener", id, "texto"), call("Obtener", id, "icono")], ["", null], id);
+    }
+    call("Imagen", "i", "foto.png");
+    call("Establecer", "i", "icono", null);
+    assert.equal(all.at(-1).file, "foto.png");
+});
+
+test("GUI base: Imagen cambia de fuente y se limpia; IndicadorCarga empieza y para", async t => {
+    const { call, all } = await setup(t);
+    call("Imagen", "i", "foto.png");
+    const [image] = all;
+    call("Establecer", "i", "icono", "edit-copy"); assert.deepEqual([image.file, call("Obtener", "i", "icono")], [null, "edit-copy"]);
+    call("Establecer", "i", "archivo", "otra.png"); assert.deepEqual([image.file, call("Obtener", "i", "icono")], ["otra.png", null]);
+    call("LimpiarImagen", "i"); assert.equal(image.file, null);
+    call("Establecer", "i", "tamano_pixel", 24); assert.equal(call("Obtener", "i", "tamano_pixel"), 24);
+    call("IndicadorCarga", "c"); assert.equal(call("Obtener", "c", "activo"), false);
+    call("Iniciar", "c"); assert.equal(call("Obtener", "c", "activo"), true);
+    call("Parar", "c"); assert.equal(call("Obtener", "c", "activo"), false);
+});
+
+test("GUI base: lo que GTK no puede guardar se rechaza, en lugar de perderse", async t => {
+    const { call } = await setup(t);
+    call("CampoEntrada", "e"); call("Cuadricula", "g");
+    for (const [id, name, limit] of [["e", "margen_superior", 32767], ["e", "margen_fin", 32767],
+        ["g", "separacion_filas", 32767], ["g", "separacion_columnas", 32767], ["e", "longitud_maxima", 65535]]) {
+        call("Establecer", id, name, limit);
+        assert.throws(() => call("Establecer", id, name, limit + 1), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" }, name);
+        assert.equal(call("Obtener", id, name), limit, name);
+    }
+    // Un texto de GTK termina en el carácter nulo: lo que sigue desaparecería.
+    assert.throws(() => call("Establecer", "e", "texto", "a\0b"), { code: "CLRS_GUI_INVALID_PROPERTY_VALUE" });
+    assert.throws(() => call("Etiqueta", "t", "a\0b"), { code: "CLRS_GUI_INVALID_ARGUMENT" });
 });
 
 test("GUI base: contención única/múltiple, orden, cuadrícula, ciclos y retiro explícito", async t => {

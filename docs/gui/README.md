@@ -14,7 +14,6 @@ la documentación no dependan de rutas externas.
 | [acceptance.md](acceptance.md) | Programas de aceptación, matriz mínima, plataformas comprobadas y pendientes. |
 | [portable-executable-export.md](portable-executable-export.md) | Arquitectura, implementación, pruebas y evidencias del ejecutable portable. |
 
-Las evidencias ejecutables y los experimentos históricos permanecen en
-[`test/fixtures/gui/`](../../test/fixtures/gui/) y
-[`test/internal/gui-media/`](../../test/internal/gui-media/). No amplían el
-contrato público por sí mismos.
+Las evidencias ejecutables permanecen en
+[`test/fixtures/gui/`](../../test/fixtures/gui/). No amplían el contrato público
+por sí mismas.

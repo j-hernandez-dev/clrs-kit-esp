@@ -12,17 +12,13 @@ El estado vigente, de la biblioteca 3.0.0, está en
 | `library-3.0.win32-x64.node24.json` | Ensayos de la 3.0.0 con GTK real. |
 
 Los contratos normativos están en [docs/gui](../../../docs/gui/README.md).
-Los hashes de trazabilidad se calculan sobre UTF-8 con saltos LF, también
-cuando Git materializa archivos CRLF en Windows.
-
 Los apartados siguientes conservan el historial de cada bloque. Sus notas
 de versión, limitaciones y tareas futuras describen el momento del ensayo;
 el estado actual se consulta en el documento de aceptación enlazado.
 
 La matriz `contract-traceability.v1.json` vincula los cuatro documentos normativos
 entregados el 9 de septiembre de 2026 y revisados el 10 de septiembre con los
-contratos y las pruebas de estos bloques. Conserva los hashes de la revisión vigente; las pruebas
-no dependen de que exista la carpeta Downloads del autor.
+contratos y las pruebas de estos bloques: cada requisito nombra el módulo y la prueba que lo cumplen.
 
 ## Autoridad compartida
 
@@ -402,14 +398,8 @@ semántica es únicamente `gui`; la preparación y el probe sólo comprueban
 node-gtk y GTK >= 4.10. `Imagen`, sus propiedades y `LimpiarImagen` mantienen
 su implementación. `Parar` se aplica exclusivamente al indicador de carga.
 
-El trabajo previo de multimedia se conserva en `test/internal/gui-media/`,
-separado del producto. Sus adaptadores/probes no se importan desde `src/`,
-no se serializan en el JavaScript, no se incluyen en el bundle ni en el VSIX.
-Las instantáneas de contratos y pruebas anteriores son archivos de texto; las
-tres comprobaciones internas autocontenidas se ejecutan sólo de forma explícita,
-fuera de la aceptación GUI. El informe anterior completo se conserva allí como
-`validation-history.md`; sus resultados y recomendaciones son históricos,
-no requisitos de la biblioteca actual.
+El trabajo previo de multimedia no forma parte del producto. Se retiró del
+repositorio en la 3.0.0 y se puede consultar en el historial de Git.
 
 ### Pruebas y alcance del bloque 6
 

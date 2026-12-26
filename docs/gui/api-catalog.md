@@ -90,6 +90,10 @@ La GUI reutiliza los valores existentes de CLRS.
 
 `IdentificadorGUI` no constituye un nuevo tipo del lenguaje.
 
+Una posición sin valor de un arreglo es `Nulo`: sirve donde se admite `Nulo`, como en una celda de `Tabla`. Una función que no devuelve nada da `Nulo`.
+
+Un texto de GTK termina en el carácter nulo. Para no perder lo que sigue, una cadena que lo contenga se rechaza.
+
 Ejemplo:
 
 ```clrs
@@ -272,6 +276,18 @@ objetos JavaScript
 ```
 
 Los demás argumentos dependen del evento.
+
+### 4.5 Avisos de estado
+
+Un evento que informa de un estado, como `seleccion_cambiada`, `fecha_cambiada` o `cambio`, avisa cuando el estado cambia, lo cambie el usuario o el programa y sea cual sea la operación que lo cambió. Entrega el valor final, una sola vez por operación, y no avisa si queda igual.
+
+GTK no siempre lo dice: no avisa si la fecha pasa a otro mes con el mismo día, ni si al insertar o quitar filas cambia el índice de la elegida. Por eso el runtime repasa los estados del componente al terminar cada operación.
+
+### 4.6 Orden de las respuestas
+
+Las respuestas a los eventos se ejecutan de una en una y en el orden en que ocurrieron. La siguiente empieza cuando termina la anterior, o mientras esa espera a una persona con un diálogo o con `leer`. Así, ninguna encuentra a medias lo que hace otra.
+
+Una respuesta con retorno inmediato, como la de `cerrar`, no espera su turno.
 
 ---
 
@@ -486,14 +502,18 @@ ContextMenu
 | `expandir_vertical` | Lógico | RW | `GtkWidget:vexpand` |
 | `alineacion_horizontal` | Cadena enumerada | RW | `GtkWidget:halign` |
 | `alineacion_vertical` | Cadena enumerada | RW | `GtkWidget:valign` |
-| `margen_superior` | Entero `>= 0` | RW | `GtkWidget:margin-top` |
-| `margen_inferior` | Entero `>= 0` | RW | `GtkWidget:margin-bottom` |
-| `margen_inicio` | Entero `>= 0` | RW | `GtkWidget:margin-start` |
-| `margen_fin` | Entero `>= 0` | RW | `GtkWidget:margin-end` |
+| `margen_superior` | Entero `0..32767` | RW | `GtkWidget:margin-top` |
+| `margen_inferior` | Entero `0..32767` | RW | `GtkWidget:margin-bottom` |
+| `margen_inicio` | Entero `0..32767` | RW | `GtkWidget:margin-start` |
+| `margen_fin` | Entero `0..32767` | RW | `GtkWidget:margin-end` |
 | `enfocable` | Lógico | RW | `GtkWidget:focusable` |
 | `cursor` | Cadena enumerada o Nulo | RW | `GtkWidget.set_cursor_from_name` |
 
 `ancho_minimo = -1` y `alto_minimo = -1` restauran el comportamiento natural de GTK.
+
+Los márgenes tienen el máximo de GTK, que ignora en silencio un número mayor.
+
+GTK guarda `opacidad` con menos precisión. `Obtener` devuelve el número que escribió el programa mientras GTK conserve ese valor.
 
 `cursor` empieza en `NULO`: el componente usa su cursor propio o hereda el de su contenedor. Asignar `NULO` devuelve ese estado. GTK cambia por su cuenta el cursor de los campos de texto y de las etiquetas seleccionables; el runtime repone el que pidió el programa. En los campos también lo aplica al widget interno que recibe el puntero.
 
@@ -1084,6 +1104,8 @@ Restaurar           → unfullscreen + unmaximize + unminimize según estado
 
 Una ventana sólo admite un hijo principal mediante `Contener`.
 
+`Cerrar` funciona igual si la ventana todavía no se ha mostrado: produce `cerrar` y, si nadie lo impide, la cierra. `GtkWindow.close()` no hace nada en ese caso, y el runtime emite la petición por su cuenta.
+
 ### Eventos
 
 | Evento | Callback | GTK |
@@ -1198,7 +1220,7 @@ Gtk.Entry
 | `texto` | Cadena | RW | `GtkEditable:text` |
 | `marcador` | Cadena o Nulo | RW | `GtkEntry:placeholder-text` |
 | `editable` | Lógico | RW | `GtkEditable:editable` |
-| `longitud_maxima` | Entero `>= 0` | RW | `GtkEntry:max-length` |
+| `longitud_maxima` | Entero `0..65535` | RW | `GtkEntry:max-length` |
 | `ancho_caracteres` | Entero `>= -1` | RW | `GtkEditable:width-chars` |
 | `alineacion_texto` | Número `0..1` | RW | `GtkEditable:xalign` |
 | `marco` | Lógico | RW | `GtkEntry:has-frame` |
@@ -1211,6 +1233,8 @@ Gtk.Entry
 | `activar` | `funcion(id, texto)` | `GtkEntry::activate` |
 
 `activar` representa normalmente la activación mediante Enter.
+
+`longitud_maxima` cuenta caracteres y descarta los que sobran, al escribir y también al asignar `texto`. Con `0` sólo queda el máximo de GTK, unos 65 500 caracteres. `alineacion_texto` se lee como se escribió, igual que `opacidad`.
 
 ---
 
@@ -1318,7 +1342,7 @@ Gtk.Button
 
 `texto` e `icono` representan las formas simples de contenido soportadas por CLRS.
 
-Si se cambia entre texto e icono, el runtime debe mantener un resultado determinista y no exponer el `child` GTK arbitrario.
+Si se cambia entre texto e icono, el runtime debe mantener un resultado determinista y no exponer el `child` GTK arbitrario. Cada uno sustituye al otro. Asignar `Nulo` a `icono` quita el icono; si no hay ninguno, no cambia nada y el texto se conserva. Lo mismo vale para `ToggleButton` y `LinkButton`.
 
 ### Eventos específicos
 
@@ -1812,7 +1836,7 @@ Gtk.Image
 
 `archivo` e `icono` son fuentes alternativas.
 
-Establecer una nueva fuente reemplaza la anterior.
+Establecer una nueva fuente reemplaza la anterior. Asignar `Nulo` a `icono` sólo quita un icono: no borra la imagen de un archivo, que se retira con `LimpiarImagen`.
 
 `tamano_pixel = -1` permite que GTK utilice el tamaño natural/configurado.
 
@@ -1904,8 +1928,8 @@ Gtk.Grid
 
 | Propiedad | Tipo | Acceso | GTK |
 |---|---|---:|---|
-| `separacion_filas` | Entero `>= 0` | RW | `GtkGrid:row-spacing` |
-| `separacion_columnas` | Entero `>= 0` | RW | `GtkGrid:column-spacing` |
+| `separacion_filas` | Entero `0..32767` | RW | `GtkGrid:row-spacing` |
+| `separacion_columnas` | Entero `0..32767` | RW | `GtkGrid:column-spacing` |
 | `filas_homogeneas` | Lógico | RW | `GtkGrid:row-homogeneous` |
 | `columnas_homogeneas` | Lógico | RW | `GtkGrid:column-homogeneous` |
 
@@ -2167,7 +2191,7 @@ Lógico
 Nulo
 ```
 
-El runtime presenta cada valor mediante una conversión textual estable de CLRS.
+El runtime presenta cada valor con el mismo texto que `escribir`: `VERDAD`, `FALSO`, `NULO`, los números y las cadenas sin comillas.
 
 No se exponen widgets de celda individuales.
 
@@ -2376,6 +2400,8 @@ El runtime crea los `Gtk.FileFilter` correspondientes.
 `filtro_predeterminado` utiliza un índice base cero.
 
 `-1` significa «sin filtro predeterminado explícito».
+
+Los filtros sólo se usan al elegir archivos: Windows no los admite al elegir carpetas.
 
 ### 9.24.2 Rutas locales
 

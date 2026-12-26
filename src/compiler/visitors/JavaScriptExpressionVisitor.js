@@ -131,7 +131,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         // En una función que nunca espera, sus llamadas tampoco.
         this.awaitCalls = true;
         /** Las funciones del programa que nunca esperan; ver `findSynchronousFunctions`. */
-        this.synchronousFunctions = new Map();
+        this.synchronousFunctions = new Set();
         this.programKey = options.programKey ?? DEFAULT_GENERATION_CONTEXT.programKey;
         this.gui = null;
         this.locations = null;
@@ -284,7 +284,10 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
     neverWaits(expression) {
         const symbol = this.identifierResolver.semanticModel?.getSymbol(expression.identifier);
 
-        return this.synchronousFunctions.has(symbol) || isSynchronousLibraryFunction(symbol);
+        // Llamar a una función propia también deja pasar a los eventos de un programa gráfico,
+        // aunque sólo calcule; no si responde a uno en el acto.
+        return isSynchronousLibraryFunction(symbol) ||
+            (this.gui?.usage.requiresGui ? this.gui.synchronousFunctions : this.synchronousFunctions).has(symbol);
     }
 
     /** ¿Llama a una función de esa biblioteca, y no a una propia con su nombre? */

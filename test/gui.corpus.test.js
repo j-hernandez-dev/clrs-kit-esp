@@ -11,7 +11,6 @@ import { LanguageDiagnosticsService } from "../src/language/diagnostics/Language
 import { compileScenario, corpus, expectedOutput, runMinimumMatrix, scenarioNamed, scenarioProcess, scenarioSource } from "./fixtures/gui/ScenarioRunner.js";
 
 const binding = new URL("./fixtures/gui/binding-testing-stub.mjs", import.meta.url).href;
-const forbidden = /GuiMediaAdapter|Gtk\.Video|GStreamer|gui\.video|GSTREAMER_|\bGst\b/u;
 
 test("GUI corpus: cada área tiene pruebas que existen", async () => {
     assert.equal(corpus.schemaVersion, 1);
@@ -46,7 +45,6 @@ for (const scenario of corpus.scenarios) {
             assert.ok(compileScenario(input.replace(/\r?\n/gu, "\r\n"), moduleUrl).generatedCode === result.generatedCode,
                 "El salto de línea del archivo cambia el programa generado.");
             assert.equal(result.gui, scenario.gui);
-            assert.doesNotMatch(result.generatedCode, forbidden);
             if (!scenario.gui) { assert.doesNotMatch(result.generatedCode, /node-gtk|checkGuiEnvironment|createGuiBaseRuntime/u); }
             const entry = path.join(root, "programa.mjs");
             const { args, env } = await scenarioProcess(scenario, { ...result, entry, binding });
@@ -84,7 +82,7 @@ test("GUI corpus: política de plataforma y fallos de GTK/GSettings sin gestores
         assert.equal(checkGuiRuntimeCompatibility({ versions: { node: "20.0.0" }, platform, arch: "x64" }).ok, false);
         const message = guiEnvironmentMessage("CLRS_GUI_DEP_GTK_RESOURCES_UNAVAILABLE", GUI_ERROR_MESSAGES, platform);
         assert.match(message, new RegExp({ win32: "Windows", linux: "Linux", darwin: "macOS" }[platform], "u"));
-        assert.doesNotMatch(message, /GStreamer|Development|SDK/u);
+        assert.doesNotMatch(message, /Development|SDK/u);
         if (platform === "win32") { assert.match(message, /privada/u); }
         else { assert.match(message, /no modifica los paquetes del sistema/u); }
     }

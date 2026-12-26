@@ -89,7 +89,7 @@ No agrega funciones ni cambia el comportamiento documentado.
 | 2 | Lenguaje: léxico, sintaxis, semántica y mensajes | Hecho |
 | 3 | Editor: autocompletado, navegación, renombrar, formato e inclusiones | Hecho |
 | 4 | Compilador y ejecución: JavaScript generado, biblioteca, terminal y procesos | Hecho |
-| 5 | Biblioteca GUI: componentes, eventos y preparación de GTK | Pendiente |
+| 5 | Biblioteca GUI: componentes, eventos y preparación de GTK | Hecho |
 | 6 | Complejidad: que las cotas sean correctas, y sus pruebas | Pendiente |
 | 7 | Complejidad: velocidad y división de sus archivos más grandes | Pendiente |
 | 8 | Informe, PDF y piezas que comparten las vistas | Pendiente |
@@ -187,3 +187,30 @@ No agrega funciones ni cambia el comportamiento documentado.
   seis de esos archivos y una que no comprobaba nada.
 - **Exportación.** La validación del ejecutable de consola buscaba un texto que cambió en el
   bloque 3. Ahora una prueba lo vigila.
+
+### Bloque 5
+
+- **Un ensayo que no existía.** `npm run test:gui:random` aplica operaciones al azar a los 44
+  componentes con GTK real. Encontró buena parte de los errores de este bloque; las pruebas no podían
+  verlos, porque el doble de GTK era más permisivo que GTK. Ahora lo imita en esos puntos.
+- **Un programa que no terminaba.** `Cerrar` no hacía nada con una ventana que nunca se mostró. Dieciséis
+  pruebas describían lo correcto y pasaban sólo por el doble.
+- **Respuestas mezcladas.** Dos respuestas a eventos que pudieran abrir un diálogo avanzaban a la vez:
+  una búsqueda y la siguiente mezclaban sus filas en la tabla. Ahora van
+  [de una en una](../gui/api-catalog.md#46-orden-de-las-respuestas).
+- **Avisos perdidos.** GTK no avisa si la fecha cambia de mes con el mismo día, si una opción cambia de
+  texto en el mismo lugar o si una fila elegida se mueve. Los estados se repasan tras cada operación.
+- **Valores que se perdían.** Quitar un icono que no había borraba el texto. Los márgenes mayores que
+  32767 y lo que sigue al carácter nulo desaparecían sin decirlo; ahora son errores. `opacidad` y
+  `alineacion_texto` se leen como se escribieron.
+- **Regla acordada.** Las celdas de `Tabla` muestran `VERDAD` y `FALSO`, como `escribir`.
+- **Preparación de GTK.** Un antivirus que revisara los archivos nuevos hacía fallar la instalación en
+  Windows, y los límites de tiempo no alcanzaban en un disco o una conexión lentos.
+- **Rendimiento.** Un programa que abre y cierra una ventana baja de 1.92 a 1.22 s. GTK se cargaba tres
+  veces: para comprobar la instalación, para repetirlo dentro del programa y para usarla. Fibonacci(29)
+  dentro de un programa gráfico baja de 248 a 146 ms.
+- **Arquitectura.** `GuiBaseRuntime.js` pasa de 472 a 240 líneas y sólo lleva la sesión. Todos los
+  adaptadores tienen la misma forma, y cada control se describe en un solo sitio
+  ([módulos](../gui/architecture.md#10-catálogo-de-capacidades)).
+- **Limpieza.** Se retiraron cuatro pruebas y el archivo histórico de una función multimedia que ya no
+  existe, y las huellas que obligaban a actualizar un archivo con cada cambio en los documentos.

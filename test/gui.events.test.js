@@ -5,6 +5,7 @@ import { isGuiValueInDomain } from "../src/standard-library/gui/GuiContractValid
 import { GuiContractError } from "../src/standard-library/gui/GuiErrors.js";
 import { createGuiEventsAdapter } from "../src/runtime/gui/GuiEventsAdapter.js";
 import { createGuiEventLoop } from "../src/runtime/gui/GuiEventLoop.js";
+import { createGuiResponses } from "../src/runtime/gui/GuiResponses.js";
 import { createGuiCallbackReference, invokeGuiCallback } from "../src/compiler/gui/GuiCallbackBridge.js";
 import { fakeGtk } from "./fixtures/gui/FakeGtk.js";
 import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
@@ -160,6 +161,38 @@ test("GUI eventos: modelo, buffer, fecha y filas producen instantáneas y elimin
     assert.deepEqual(failures, []);
 });
 
+// GTK no avisa de todo lo que cambia una operación: aquí ninguna señal cuenta el cambio completo.
+test("GUI eventos: una operación avisa una vez de cada estado que cambia, aunque GTK no lo diga", async t => {
+    const session = await Function(`return (${getGuiRuntimeFactorySource()})`)()(fakeGtk().binding, { invokeCallback: invokeGuiCallback });
+    t.after(() => session.dispose());
+    const notices = [];
+    const call = (name, ...args) => session.invoke(name, args);
+    const on = (id, event) => call("Conectar", id, event, createGuiCallbackReference((...args) => { notices.push(args); }, true));
+    const after = async (...operation) => { call(...operation); await session.settle(); return notices.splice(0); };
+
+    call("SelectorFecha", "fecha"); call("Establecer", "fecha", "fecha", [2026, 1, 15]); on("fecha", "fecha_cambiada");
+    assert.deepEqual(await after("Establecer", "fecha", "fecha", [2026, 3, 15]), [["fecha", [2026, 3, 15]]], "otro mes, el mismo día");
+    assert.deepEqual(await after("Establecer", "fecha", "fecha", [2027, 3, 15]), [["fecha", [2027, 3, 15]]], "otro año");
+    assert.deepEqual(await after("Establecer", "fecha", "fecha", [2027, 3, 15]), []);
+
+    call("ListaDesplegable", "opcion", ["Uno", "Dos"]); on("opcion", "seleccion_cambiada");
+    assert.deepEqual(await after("Establecer", "opcion", "opciones", ["Tres", "Dos"]), [["opcion", 0, "Tres"]], "otro texto en el mismo lugar");
+    assert.deepEqual(await after("Establecer", "opcion", "opciones", ["Tres", "Cuatro"]), []);
+
+    call("CuadroLista", "lista"); for (const id of ["a", "b", "c"]) { call("Etiqueta", id, id); }
+    call("Anexar", "lista", "a"); call("Anexar", "lista", "b"); call("Establecer", "lista", "seleccion", 0); on("lista", "seleccion_cambiada");
+    assert.deepEqual(await after("Preponer", "lista", "c"), [["lista", 1]], "la fila elegida baja un lugar");
+    assert.deepEqual(await after("Establecer", "lista", "modo_seleccion", "multiple"), [["lista", [1]]]);
+    assert.deepEqual(await after("Quitar", "lista", "c"), [["lista", [0]]]);
+    assert.deepEqual(await after("Establecer", "lista", "modo_seleccion", "ninguno"), [["lista", null]]);
+
+    call("Tabla", "tabla", ["N"]); call("Establecer", "tabla", "datos", [[1], [2], [3]]);
+    call("Establecer", "tabla", "seleccion", 1); on("tabla", "seleccion_cambiada");
+    assert.deepEqual(await after("AnexarFila", "tabla", [4]), []);
+    assert.deepEqual(await after("QuitarFila", "tabla", 0), [["tabla", 0]], "la fila elegida sube un lugar");
+    assert.deepEqual(await after("LimpiarFilas", "tabla"), [["tabla", -1]]);
+});
+
 test("GUI callbacks: vida pendiente tras cerrar ventana, errores localizados y sin unhandledRejection", async t => {
     const native = fakeGtk();
     native.Gtk.Button = class extends native.Gtk.Box { getLabel() { return this.label; } };
@@ -180,6 +213,35 @@ test("GUI callbacks: vida pendiente tras cerrar ventana, errores localizados y s
     await Promise.resolve(); assert.equal(ended, false);
     resume(); await assert.rejects(idle, thrown => thrown === error && thrown.location === location);
     assert.equal(native.all[1].signals.size, 0);
+});
+
+test("GUI respuestas: van en orden y de una en una, salvo mientras una espera a una persona", async () => {
+    const log = [], alive = { id: "c", live: true }, closed = { id: "x", live: false };
+    const responses = createGuiResponses({ canAnswer: record => record.live, track: promise => promise,
+        invokeCallback: (reference, id, args, immediate) => immediate ? args[0] : Promise.resolve().then(() => reference.callback(id, ...args)) });
+    const steps = async (name, pause) => { log.push(name + "1"); await (pause ? responses.whileWaiting(pause) : null); log.push(name + "2"); await null; log.push(name + "3"); };
+    let answered;
+    const person = new Promise(resolve => { answered = resolve; });
+    const send = (callback, synchronous, record = alive) => responses.dispatch({ callback, synchronous }, record, [], false);
+
+    send(() => steps("a"), false); send(() => steps("b", person), false); send(() => { log.push("c"); }, true); send(() => steps("d"), false);
+    send(() => { log.push("no"); }, true, closed);
+    assert.equal(responses.dispatch({ callback() {} }, alive, [true], true), true, "una respuesta inmediata no espera turno");
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(log, ["a1", "a2", "a3", "b1", "c", "d1", "d2", "d3"]);
+
+    // Al volver, la que esperaba tampoco interrumpe a la que esté en marcha.
+    send(() => steps("e"), false); answered();
+    await responses.settle();
+    assert.deepEqual(log.slice(8), ["e1", "e2", "e3", "b2", "b3"]);
+
+    // Una que falla deja libre el turno, y la siguiente ya encuentra cerrado el componente.
+    const failing = createGuiResponses({ canAnswer: record => record.live, track: promise => promise.catch(() => {}),
+        invokeCallback: async reference => reference.callback() });
+    failing.dispatch({ callback() { alive.live = false; throw new Error("fallo"); } }, alive, [], false);
+    failing.dispatch({ callback() { log.push("tarde"); } }, alive, [], false);
+    await failing.settle();
+    assert.equal(log.includes("tarde"), false);
 });
 
 test("GUI loop: iteración no bloqueante acotada y sin fuentes después de detener", async () => {

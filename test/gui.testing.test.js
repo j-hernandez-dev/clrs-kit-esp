@@ -96,6 +96,17 @@ test("GUI pruebas: cancelar un diálogo de archivo retorna NULO y limpia el runt
     assert.deepEqual(outcome.statuses, ["passed"], outcome.results[0].message);
 });
 
+test("GUI pruebas: dos respuestas a una misma operación van una detrás de otra, como en el programa", async () => {
+    // Las dos pueden abrir un diálogo; en el programa ninguna se interrumpe si no lo abre.
+    const answer = name => `${name}(id, a, b)\n    para i = 1 hasta 2\n        Establecer("e", "texto", "${name}" + i)\n        escribir "${name}", Obtener("e", "texto")\n` +
+        "    si a == \"ayuda\"\n        x = AbrirArchivo(\"f\", NULO)\n";
+    const outcome = await setup().run(`${GUI}${answer("AlEscribir")}${answer("AlElegir")}Principal()\n    Etiqueta("e", "")\n    DialogoArchivo("f")\n` +
+        "    CuadroCombinado(\"c\", [\"Uno\"])\n    Conectar(\"c\", \"cambio\", AlEscribir)\n    Conectar(\"c\", \"seleccion_cambiada\", AlElegir)\n    Establecer(\"c\", \"texto\", \"Uno\")\n",
+    outputTest(["AlEscribir AlEscribir1", "AlEscribir AlEscribir2", "AlElegir AlElegir1", "AlElegir AlElegir2"]));
+
+    assert.deepEqual(outcome.statuses, ["passed"], outcome.results[0].message);
+});
+
 test("GUI pruebas: los errores de la interfaz conservan su mensaje y su línea del programa", async () => {
     const { results: [result] } = await setup().run(`${GUI}Principal()\n    CampoEntrada("e")\n    CampoEntrada("e")\n`, outputTest([]));
 
@@ -106,7 +117,8 @@ test("GUI pruebas: los errores de la interfaz conservan su mensaje y su línea d
 
 test("GUI pruebas: una respuesta que no termina y cancelar cierran el proceso y retiran sus archivos", async () => {
     const program = `${GUI}Pendiente()\n    DialogoArchivo("f")\n    Establecer("f", "titulo", "pendiente")\n    ruta = AbrirArchivo("f", NULO)\n    escribir "no alcanzado"\n`;
-    const slow = setup({ limits: { stepMs: 5000 } });
+    // El límite cuenta desde que la prueba empieza, no desde que arranca su proceso.
+    const slow = setup({ limits: { stepMs: 1000 } });
     // Nadie responde el diálogo: las pruebas no inventan la respuesta de una persona.
     const outcome = await slow.run(program, "ProbarPendiente()\n    Pendiente()\n");
 

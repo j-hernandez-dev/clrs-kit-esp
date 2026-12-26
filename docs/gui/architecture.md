@@ -553,7 +553,19 @@ Donde se pide una ventana se declara la capacidad `toplevel`, no una lista de ti
 
 `GuiCompositesAdapter.js` reúne los componentes con piezas, estilo o destino privados. Sus piezas nunca se registran: el programa no puede nombrarlas ni recibir eventos suyos. Los campos formados por varias piezas están en `GuiInputComposites.js`. Tienen un solo estado y avisan ellos mismos, en un orden fijo, mediante el origen `composite` del adaptador de eventos. `GuiSectionComposites.js` contiene `Pestanas` y `Acordeon`, que comparten las acciones y el aviso de selección. `GuiMenuComposites.js` contiene `Menu`, `BarraMenu` y `MenuContextual`: cada menú tiene un solo modelo y una sola acción, que recibe el índice elegido, y la barra usa ambos sin tratar el menú como un widget. `GuiNavigationComposites.js` contiene `MigasPan`, `BarraHerramientas` y `BarraDesplazamiento`; esta guarda los límites públicos y calcula con ellos los del ajuste de GTK. `GuiTreeComposites.js` contiene `ListaJerarquica`: las claves, la expansión y la selección viven en un modelo propio, y el de GTK sólo muestra las filas visibles. El estilo interno se carga con el primer componente que lo necesita y se retira al terminar la sesión.
 
-`GuiWindowsAdapter.js` crea los diálogos, los une a su ventana padre e impide que una ventana modal se quede con las pulsaciones hechas en las que bloquea.
+`GuiBaseRuntime.js` lleva la sesión: registra los componentes, reparte cada operación y decide cuándo termina el programa. No conoce ningún componente. Pregunta a los adaptadores en un orden fijo, y responde el primero que sabe hacerlo. Todos tienen la misma forma: `create`, `property`, `action`, `release` y `dispose`, y cada uno implementa sólo lo que le toca.
+
+| Módulo | Responsabilidad |
+| --- | --- |
+| `GuiDialogsAdapter.js` | Alertas y selectores de archivo. |
+| `GuiRelations.js` | Contener hijos, anclar a un destino y depender de una ventana. |
+| `GuiWindowsAdapter.js` | Ventanas y diálogos con contenido: creación, propiedades y cierre. Los une a su ventana padre e impide que una ventana modal se quede con las pulsaciones hechas en las que bloquea. |
+| `GuiCompositesAdapter.js` | Componentes con piezas privadas. |
+| `GuiControlsAdapter.js` y `GuiModelsAdapter.js` | Controles, listas y tablas. De cada uno se declara en un solo sitio cómo se crea y cómo se lee y se escribe cada propiedad. |
+| `GuiWidgetsAdapter.js` | Propiedades comunes, cursor y contenedores que sólo reparten el espacio. |
+| `GuiEventsAdapter.js` | De una señal de GTK a los argumentos del evento, y repaso de los estados tras cada operación. |
+| `GuiResponses.js` | Turno de las respuestas del programa. |
+| `GuiTheme.js` | Tema de la sesión. |
 
 El JavaScript generado recibe sólo lo que ejecuta: dominios, accesos, eventos, acciones y relaciones. Los textos de ayuda, los costos y la trazabilidad se quedan en el editor.
 

@@ -21,6 +21,19 @@ import { findSynchronousFunctions } from "../semantic/SynchronousFunctions.js";
 import { assembleGuiJavaScript } from "./gui/GuiJavaScriptAssembly.js";
 
 /**
+ * En un programa gráfico, cada operación deja pasar a los eventos que provocó, así que las
+ * funciones que las usan esperan; no lo hacen las que sólo calculan ni las que responden a
+ * un evento en el acto.
+ */
+function findProgramSynchronousFunctions(ast, semanticModel) {
+    const { gui } = semanticModel;
+
+    return gui?.usage.requiresGui
+        ? new Set([...gui.synchronousFunctions, ...findSynchronousFunctions(ast, semanticModel, { usesGui: false }).keys()])
+        : findSynchronousFunctions(ast, semanticModel);
+}
+
+/**
  * Generador puro de JavaScript. No conoce rutas, archivos ni procesos.
  */
 export class JavaScriptGenerator {
@@ -77,10 +90,7 @@ export class JavaScriptGenerator {
         const previousGui = this.expressionVisitor.gui;
         this.expressionVisitor.gui = semanticModel.gui ?? null;
         const previousSynchronous = this.expressionVisitor.synchronousFunctions;
-        // En un programa gráfico sólo no esperan las que responden a un evento en el acto.
-        this.expressionVisitor.synchronousFunctions = semanticModel.gui?.usage.requiresGui
-            ? semanticModel.gui.synchronousFunctions
-            : findSynchronousFunctions(ast, semanticModel);
+        this.expressionVisitor.synchronousFunctions = findProgramSynchronousFunctions(ast, semanticModel);
         const previousSettles = this.expressionVisitor.settlesGuiCalls;
         this.expressionVisitor.settlesGuiCalls = options.isTestProgram === true;
         const restoreLocations = this.expressionVisitor.setLocations?.(this.statementVisitor.runtimeLocations ?? null);

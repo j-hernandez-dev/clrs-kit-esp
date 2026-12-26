@@ -178,6 +178,17 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - The debugger does not list a variable until it has a value, instead of showing it as `indefinido`.
 - Fixed the complexity analyzer stating that a loop ends when a function it calls makes a global array longer, or when that array is also the one the function receives.
 - The VSIX now contains only the files listed in `package.json`, so a stray file in the project folder can no longer end up in the package. It also drops `.gitignore` and an unused image, and shrinks from 3.7 to 3.15 MB.
+- GUI programs start about 37% faster on Windows (1.92 s to 1.22 s in our measurements). A program no longer repeats the environment check its launcher just made, and an unchanged private GTK installation is not loaded again only to check it.
+- In a GUI program, functions that only compute no longer wait internally, so recursion is faster and endless recursion is reported with its line.
+- Responses to GUI events now run one at a time. Two responses that could open a dialog used to interleave, for example mixing the rows of two searches in one table. Another response can still start while one waits for a dialog or `leer`.
+- `Cerrar` now closes a window that was never shown and reports `cerrar`. The program used to keep running forever.
+- State events are no longer missed: `SelectorFecha` reports another month or year with the same day, `ListaDesplegable` reports another text in the same position, and `CuadroLista` and `Tabla` report a selection that moves when rows or the selection mode change.
+- Assigning `NULO` to `icono` keeps the text or the image when there is no icon. `opacidad` and `alineacion_texto` read back the exact number you wrote.
+- **Breaking change (3.0.0):** `Tabla` shows logical values as `VERDAD` and `FALSO`, like `escribir`. It used to show `Verdadero` and `Falso`.
+- Values GTK cannot store are now errors instead of being lost: margins and grid spacing above 32767, `longitud_maxima` above 65535, and texts with a null character.
+- An array position without a value is `NULO` in GUI functions too, so a table row can have empty cells. GUI functions that return nothing give `NULO`.
+- Choosing a folder with a `DialogoArchivo` that has filters no longer prints GTK warnings on Windows.
+- Preparing the GUI library waits for Windows to release the new files, and no longer gives up on slow disks or connections.
 
 ## [2.2.0] - 2026-12-19
 

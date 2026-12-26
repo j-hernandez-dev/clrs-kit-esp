@@ -1,10 +1,29 @@
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { GuiDependencyError, checkGuiCancellation } from "./GuiDependencyError.js";
 import { inspectManagedPath, isInsideDirectory } from "../process/ManagedPaths.js";
 
 export { isInsideDirectory as inside };
+
+const RENAME_WAIT_MS = 10_000;
+
+/**
+ * En Windows no se puede renombrar una carpeta mientras algo tenga abierto uno de sus archivos,
+ * y un antivirus revisa los recién instalados: basta con esperar a que los suelte.
+ */
+async function renameDirectory(from, to, signal) {
+    const deadline = Date.now() + RENAME_WAIT_MS;
+    for (;;) {
+        try { await fs.rename(from, to); return; }
+        catch (error) {
+            if (process.platform !== "win32" || !["EPERM", "EACCES", "EBUSY"].includes(error.code) || Date.now() > deadline) { throw error; }
+        }
+        await delay(100);
+        checkGuiCancellation(signal);
+    }
+}
 
 export class PrivateRuntimeLayout {
     #ownedStages = new Map();
@@ -75,12 +94,12 @@ export class PrivateRuntimeLayout {
             checkGuiCancellation(signal);
             if (installed) {
                 if (await this.assertSafe(backup)) { throw new Error("Ya existe la ruta de respaldo del runtime."); }
-                await fs.rename(this.packages, backup);
+                await renameDirectory(this.packages, backup, signal);
                 backedUp = true;
                 this.#ownedStages.set(backup, installed);
             }
             checkGuiCancellation(signal);
-            await fs.rename(stage, this.packages); published = true;
+            await renameDirectory(stage, this.packages, signal); published = true;
             const result = await validate(this.packages);
             checkGuiCancellation(signal);
             if (backedUp) {
@@ -92,12 +111,12 @@ export class PrivateRuntimeLayout {
             if (published) {
                 await this.assertSafe(this.packages, { kind: "directory", allowMissing: false });
                 if (await this.assertSafe(stage)) { throw new Error("El staging cambió antes de retirar la instalación.", { cause: error }); }
-                await fs.rename(this.packages, stage);
+                await renameDirectory(this.packages, stage);
             }
             if (backedUp) {
                 await this.assertSafe(backup, { kind: "directory", allowMissing: false });
                 if (await this.assertSafe(this.packages)) { throw new Error("El destino cambió antes de restaurar el runtime.", { cause: error }); }
-                await fs.rename(backup, this.packages);
+                await renameDirectory(backup, this.packages);
                 this.#ownedStages.delete(backup);
             }
             throw error;

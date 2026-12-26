@@ -123,7 +123,7 @@ export async function checkGuiEnvironmentIsolated(entryUrl, capabilities, messag
     let result;
     try {
         result = spawnSync(process.execPath, ["--input-type=module", "-e", request.source],
-            { env, encoding: "utf8", timeout: 10000, killSignal: "SIGKILL", windowsHide: true, maxBuffer: 65536 });
+            { env, encoding: "utf8", timeout: 60000, killSignal: "SIGKILL", windowsHide: true, maxBuffer: 65536 });
     } finally { await request.cleanup(); }
     const report = decodeGuiProbeResult(result);
     if (!report.ok) {

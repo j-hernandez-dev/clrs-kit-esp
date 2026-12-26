@@ -5,6 +5,11 @@ import { GUI_COMPONENTS } from "./GuiComponentCatalog.js";
 import { guiFunctionCost } from "./GuiCostCatalog.js";
 import { GuiFunctionName as G } from "../LibraryNames.js";
 
+// Un componente que acompaña a otro, o que depende de una ventana, nombra al que ya existe.
+const relationErrors = ({ anchor, owner }) => [
+    ...(anchor || owner ? ["CLRS_GUI_COMPONENT_NOT_FOUND", "CLRS_GUI_WRONG_COMPONENT_TYPE"] : []),
+    ...(anchor ? ["CLRS_GUI_TARGET_CONFLICT"] : [])
+];
 const functions = Object.fromEntries(Object.values(GUI_COMPONENTS).map(component => [
     component.factory.name, {
         kind: "factory", parameters: component.factory.parameters, returns: D.void,
@@ -14,22 +19,23 @@ const functions = Object.fromEntries(Object.values(GUI_COMPONENTS).map(component
             // Sólo si el rango se da al crear el componente.
             ...component.constraints.filter(rule => rule.kind === "ordered-range"
                 && component.factory.parameters.some(({ name }) => name === rule.minimum))],
-        errors: ["CLRS_GUI_INVALID_ARGUMENT", "CLRS_GUI_INVALID_ID", "CLRS_GUI_DUPLICATE_ID"],
+        errors: ["CLRS_GUI_INVALID_ARGUMENT", "CLRS_GUI_INVALID_ID", "CLRS_GUI_DUPLICATE_ID", ...relationErrors(component)],
         source: component.source
     }
 ]));
 
 const id = arg("componente", D.id, "Identificador de un componente de esta ejecución.");
 const propertyName = arg("propiedad", D.string, "Nombre público de una propiedad catalogada.");
-const componentErrors = ["CLRS_GUI_INVALID_ID", "CLRS_GUI_COMPONENT_NOT_FOUND"];
+const componentErrors = ["CLRS_GUI_INVALID_ARGUMENT", "CLRS_GUI_INVALID_ID", "CLRS_GUI_COMPONENT_NOT_FOUND"];
 const propertyErrors = [...componentErrors, "CLRS_GUI_PROPERTY_NOT_FOUND"];
 Object.assign(functions, {
     [G.SET]: {
         kind: "property-write", parameters: [id, propertyName, arg("dato", D.value, "Valor compatible con la propiedad.")],
         returns: D.void, documentation: "Modifica una propiedad pública del componente.",
         effects: ["write-component"], constraints: [{ kind: "property-domain", component: 0, property: 1, value: 2 }],
+        // Con la selección desactivada, una lista no admite que se le asigne.
         errors: [...propertyErrors, "CLRS_GUI_PROPERTY_READ_ONLY", "CLRS_GUI_INVALID_PROPERTY_VALUE",
-            "CLRS_GUI_WRONG_COMPONENT_TYPE"],
+            "CLRS_GUI_WRONG_COMPONENT_TYPE", "CLRS_GUI_ACTION_NOT_SUPPORTED"],
         source: { document: "docs/gui/api-catalog.md", heading: `4.1 ${G.SET}` }
     },
     [G.GET]: {
@@ -112,7 +118,7 @@ for (const [name, descriptor] of Object.entries(actions)) {
         fileSystemEffect: "none",
         constraints: [...(descriptor.constraints ?? []), ...(descriptor.relation ? [{ kind: descriptor.relation,
             sameSession: true, noImplicitReparent: true, validateMembership: true }] : [])],
-        errors: [...componentErrors, "CLRS_GUI_INVALID_ARGUMENT", "CLRS_GUI_ACTION_NOT_SUPPORTED", "CLRS_GUI_WRONG_COMPONENT_TYPE",
+        errors: [...componentErrors, "CLRS_GUI_ACTION_NOT_SUPPORTED", "CLRS_GUI_WRONG_COMPONENT_TYPE",
             ...(descriptor.relation ? ["CLRS_GUI_PARENT_CONFLICT", "CLRS_GUI_CHILD_NOT_FOUND"] : []),
             ...(descriptor.selectsPath ? ["CLRS_GUI_FILE_NOT_LOCAL", "CLRS_GUI_DIALOG_RESOURCES_UNAVAILABLE"] : []), ...(descriptor.extraErrors ?? [])],
         source: { document: "docs/gui/api-catalog.md", heading: "12. Tabla resumida de acciones" }

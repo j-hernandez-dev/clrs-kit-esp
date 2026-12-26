@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { detectGuiUsage } from "../src/semantic/gui/GuiUsageDetector.js";
@@ -29,7 +32,7 @@ function code(source, options = {}) {
 }
 function hasCode(error, code) { return error.code === code || error.diagnostics?.some(diagnostic => diagnostic.code === code); }
 
-// Puerto de prueba del futuro runtime, no implementación de la API gráfica.
+// Un runtime mínimo que conecta y avisa: basta para comprobar cómo se arma el programa.
 function fakeRuntime(_binding, { invokeCallback, programKey }) {
     const listeners = [];
     const pending = [];
@@ -224,7 +227,7 @@ const completeRuntimeContext = { gui: {
     factorySource: getGuiRuntimeFactorySource()
 } };
 
-test("GUI bloque 7: JavaScript generado ejecuta callback, await de diálogo y cierre con runtime canónico", () => {
+test("GUI programa: una respuesta espera a su diálogo y después cierra la ventana", () => {
     const result = code([
         "AL_CAMBIO(id, texto)", '    archivo = AbrirArchivo("f", "v")', "    escribir texto, archivo", '    Cerrar("v")',
         "Principal()", '    VentanaAplicacion("v", "Prueba")', '    CampoEntrada("e")', '    DialogoArchivo("f")',
@@ -232,10 +235,47 @@ test("GUI bloque 7: JavaScript generado ejecuta callback, await de diálogo y ci
         '    Establecer("e", "texto", "CALLBACK")'
     ].join("\n"), { runtimeContext: completeRuntimeContext });
     assert.match(execute(result.generatedCode), /CALLBACK.*\/seleccion.txt/);
-    assert.doesNotMatch(result.generatedCode, /GuiMediaAdapter|GStreamer|Gtk\.Video|gui\.video/);
 });
 
-test("GUI bloque 7: JavaScript generado espera diálogos sin ventana y retorna valores CLRS", () => {
+// Una función que puede abrir un diálogo es asíncrona entera, aunque casi nunca lo abra.
+const SEARCH = [
+    "Buscar(id, texto)", '    LimpiarFilas("t")', "    para i = 1 hasta 3", '        AnexarFila("t", [Resultado(texto, i)])',
+    '    si texto == "ayuda"', '        ruta = AbrirArchivo("f", NULO)', "        escribir ruta",
+    "Resultado(texto, i)", "    retornar texto + i"
+];
+
+test("GUI generación: las respuestas a varios eventos no se mezclan, y una que espera a una persona deja pasar a las demás", () => {
+    const result = code([...SEARCH, "Principal()", '    CampoEntrada("e")', '    Tabla("t", ["Resultado"])', '    DialogoArchivo("f")',
+        '    Conectar("e", "cambio", Buscar)', ...["a", "ab", "ayuda", "x"].map(text => `    Establecer("e", "texto", "${text}")`),
+        '    ruta = AbrirArchivo("f", NULO)', '    escribir Obtener("t", "datos")'
+    ].join("\n"), { runtimeContext: completeRuntimeContext });
+    assert.deepEqual(execute(result.generatedCode).trim().split(/\r?\n/u).sort(), ["/seleccion.txt", '[["x1"], ["x2"], ["x3"]]']);
+    // La que sólo calcula no espera, aunque la llame una que sí.
+    const declaration = name => new RegExp(`(\\w+) function \\S+\\$${Buffer.from(name).toString("hex")}\\(`, "u").exec(";" + result.userCode)?.[1];
+    assert.deepEqual([declaration("Buscar"), declaration("Resultado")], ["async", undefined]);
+});
+
+test("GUI generación: mientras una respuesta espera un dato de la consola, otras responden", async t => {
+    const result = code(["Preguntar(id, texto)", '    dato = ""', "    leer dato", '    escribir texto, "recibe", dato', "Avisar(id, texto)", '    escribir "aviso", texto',
+        "Principal()", '    CampoEntrada("a")', '    CampoEntrada("b")', '    Conectar("a", "cambio", Preguntar)', '    Conectar("b", "cambio", Avisar)',
+        '    Establecer("a", "texto", "uno")', '    Establecer("b", "texto", "dos")'
+    ].join("\n"), { runtimeContext: completeRuntimeContext });
+    const directory = await mkdtemp(path.join(os.tmpdir(), "clrs-gui-leer-"));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const entry = path.join(directory, "programa.mjs");
+    await writeFile(entry, result.generatedCode);
+    const child = spawn(process.execPath, [entry], { windowsHide: true, timeout: CHILD_TIMEOUT_MS, stdio: ["pipe", "pipe", "inherit"] });
+    let output = "";
+    child.stdout.setEncoding("utf8").on("data", text => {
+        output += text;
+        // El dato se escribe cuando la otra respuesta ya avisó.
+        if (output.includes("aviso dos")) { child.stdin.end("7\n"); }
+    });
+    assert.equal(await new Promise(resolve => { child.once("close", resolve); }), 0);
+    assert.match(output, /aviso dos\s+uno recibe 7/u);
+});
+
+test("GUI programa: espera sus diálogos aunque no tenga ventana, y recibe valores del lenguaje", () => {
     const result = code([
         "Principal()", '    DialogoAlerta("a", "Elige")', '    Establecer("a", "botones", ["No", "Sí"])',
         '    eleccion = ElegirAlerta("a", NULO)', "    escribir eleccion", '    DialogoArchivo("f")',
@@ -244,7 +284,7 @@ test("GUI bloque 7: JavaScript generado espera diálogos sin ventana y retorna v
     assert.match(execute(result.generatedCode), /1[\s\S]*\/seleccion.txt/);
 });
 
-test("GUI bloque 7: errores async y recursos nativos ausentes salen por el canal CLRS", () => {
+test("GUI programa: un error en una respuesta o la falta de recursos de GTK se explican al usuario", () => {
     const sources = [
         ['AL_CAMBIO(id, texto)\n    LanzarError("Callback fallido")\nPrincipal()\n    CampoEntrada("e")\n    Conectar("e", "cambio", AL_CAMBIO)\n    Establecer("e", "texto", "x")', /Callback fallido/, {}],
         ['Principal()\n    DialogoArchivo("f")\n    archivo = AbrirArchivo("f", NULO)', /recursos de configuración/, { CLRS_GUI_TEST_MISSING_SCHEMAS: "1" }]

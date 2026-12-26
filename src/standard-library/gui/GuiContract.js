@@ -132,6 +132,9 @@ export const GUI_DOMAINS = freezeGuiContract({
     positive: { ...number, exclusiveMinimum: 0 },
     unit: { ...number, minimum: 0, maximum: 1 },
     natural: { ...integer, minimum: 0 },
+    // Límites de GTK: con un número mayor, no hace el cambio o lo recorta sin avisar.
+    spacing: { ...integer, minimum: 0, maximum: 32767 },
+    textLength: { ...integer, minimum: 0, maximum: 65535 },
     positiveInteger: { ...integer, minimum: 1 },
     headingLevel: { ...integer, minimum: 1, maximum: 3 },
     naturalOrUnset: { ...integer, minimum: -1 },

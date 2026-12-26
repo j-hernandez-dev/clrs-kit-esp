@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
+import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { NodeGtkDependencyManager, PRIVATE_GUI_MANIFEST, validPrivateGuiLock }
@@ -56,6 +57,41 @@ test("GUI dependencias: primera instalación transaccional y segunda ejecución 
     assert.deepEqual(await fs.readdir(path.join(root, ".runtime", "staging")), []);
     assert.deepEqual(await fs.readdir(path.join(root, ".runtime", "locks")), []);
     assert.deepEqual(JSON.parse(await fs.readFile(path.join(root, ".runtime/packages/package.json"))), PRIVATE_GUI_MANIFEST);
+});
+
+test("GUI dependencias: en Windows, una instalación ya comprobada no vuelve a cargar GTK mientras no cambie", async t => {
+    const { calls, options, root } = await fixture(t);
+    const windows = { ...runtime, platform: "win32" };
+    options.inspector = { async inspect() { return windows; } };
+    const bundle = path.join(root, ".runtime/packages/node_modules/node-gtk/lib/binding", `node-v${windows.abi}-win32-${windows.arch}`);
+    options.resolver = { async resolve(packages) { calls.push("resolve"); return { entryUrl: pathToFileURL(path.join(packages, "node_modules/node-gtk/lib/index.mjs")).href }; } };
+    options.npm = { async install({ packages }) {
+        calls.push("install");
+        await fs.writeFile(path.join(packages, "package-lock.json"), JSON.stringify(lock));
+        const library = path.join(packages, "node_modules/node-gtk/lib"), binding = path.join(library, "binding", path.basename(bundle));
+        for (const folder of ["girepository-1.0", "share/glib-2.0/schemas"]) { await fs.mkdir(path.join(binding, folder), { recursive: true }); }
+        await fs.writeFile(path.join(library, "../package.json"), "{}"); await fs.writeFile(path.join(library, "index.mjs"), "");
+        for (const file of ["node_gtk.node", "libgtk-4-1.dll", "share/glib-2.0/schemas/gschemas.compiled"]) { await fs.writeFile(path.join(binding, file), "x"); }
+    } };
+    // Cada programa se ejecuta en un proceso nuevo: lo que recuerda está en la carpeta privada.
+    const again = async () => { calls.length = 0; const states = []; const ready = await new NodeGtkDependencyManager({ ...options, onState: state => states.push(state) }).ensure(); return { ready, states }; };
+    const { ready } = await again();
+    assert.equal(calls.filter(name => name === "probe").length, 2);
+    const second = await again();
+    assert.deepEqual(calls, []);
+    assert.deepEqual([second.ready, second.states.at(-1)], [ready, "READY"]);
+
+    // Un antivirus retira una biblioteca, cambia el esquema o se usa otro Node.
+    for (const change of [() => fs.rm(path.join(bundle, "libgtk-4-1.dll")),
+        () => fs.writeFile(path.join(bundle, "share/glib-2.0/schemas/gschemas.compiled"), "dañado"),
+        () => { windows.version = "24.99.0"; }, () => fs.writeFile(path.join(root, ".runtime/validated.json"), "{")]) {
+        await delay(20); await change();
+        await again(); assert.deepEqual(calls, ["resolve", "probe"]);
+        await again(); assert.deepEqual(calls, []);
+    }
+    // En otros sistemas GTK no es de CLRS: puede cambiar sin que cambie esta carpeta.
+    windows.platform = "linux";
+    await again(); await again(); assert.deepEqual(calls, ["resolve", "probe"]);
 });
 
 test("GUI dependencias: node-gtk sólo se confirma después del probe nativo", async t => {
@@ -271,6 +307,24 @@ test("GUI layout: publicación fallida restaura packages anterior", async t => {
     assert.equal(await fs.readFile(path.join(layout.packages, "marker"), "utf8"), "anterior");
 });
 
+test("GUI layout: espera a que Windows suelte la carpeta recién instalada", { skip: process.platform !== "win32" }, async t => {
+    const { root } = await fixture(t);
+    const layout = new PrivateRuntimeLayout(root); await layout.prepare();
+    const publish = async (text, held) => {
+        const stage = await layout.createStage();
+        await fs.writeFile(path.join(stage, "marker"), text);
+        // Un antivirus abre los archivos nuevos, y mientras tanto su carpeta no se puede renombrar.
+        const handle = await fs.open(path.join(held ?? stage, "marker"));
+        const closed = delay(250).then(() => handle.close());
+        const published = await layout.publish(stage, packages => fs.readFile(path.join(packages, "marker"), "utf8"));
+        await closed;
+        return published;
+    };
+    assert.equal(await publish("primera"), "primera");
+    assert.equal(await publish("segunda", layout.packages), "segunda", "tampoco la que se reemplaza");
+    assert.deepEqual(await fs.readdir(layout.staging), []);
+});
+
 test("GUI layout: cancelar durante la comprobación definitiva restaura la instalación anterior", async t => {
     const { root } = await fixture(t);
     const layout = new PrivateRuntimeLayout(root); await layout.prepare();
@@ -302,9 +356,21 @@ test("GUI inspector: utiliza el Node seleccionado y rechaza Electron/major no so
     const adapter = new GuiProcessAdapter();
     assert.equal((await new NodeRuntimeInspector(adapter, process.execPath).inspect()).executable, process.execPath);
     for (const info of [{ ...runtime, version: "20.1.0" }, { ...runtime, electron: true }]) {
-        const inspector = new NodeRuntimeInspector({ async run() { return { code: 0, stdout: JSON.stringify(info) }; } });
+        const inspector = new NodeRuntimeInspector({ async run() { return { code: 0, stdout: JSON.stringify(info) }; } }, "node", { own: { execPath: "otro", versions: {} } });
         await assert.rejects(inspector.inspect(), failure("CLRS_GUI_DEP_NODE_UNSUPPORTED"));
     }
+});
+
+test("GUI inspector: sólo inicia otro Node si el elegido no es el que ya ejecuta este código", async () => {
+    const started = [];
+    const adapter = new GuiProcessAdapter({ spawn(command, ...rest) { started.push(command); return spawn(command, ...rest); } });
+    const expected = { ...runtime, electron: false };
+    assert.deepEqual(await new NodeRuntimeInspector(adapter, process.execPath).inspect(), expected);
+    assert.deepEqual(started, []);
+    // El Extension Host es Electron, aunque se presente como Node.
+    const own = { ...expected, execPath: process.execPath, versions: { ...process.versions, electron: "39" } };
+    assert.deepEqual(await new NodeRuntimeInspector(adapter, process.execPath, { own }).inspect(), expected);
+    assert.deepEqual(started, [process.execPath]);
 });
 
 test("toolchain de Node y npm: sólo rutas absolutas en Windows, Linux y macOS", async () => {

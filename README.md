@@ -1145,10 +1145,10 @@ Todos los componentes visuales admiten las siguientes propiedades. No se aplican
 | `"expandir_vertical"` | Lógico | RW |
 | `"alineacion_horizontal"` | `"inicio"`, `"centro"`, `"fin"` o `"rellenar"` | RW |
 | `"alineacion_vertical"` | `"inicio"`, `"centro"`, `"fin"` o `"rellenar"` | RW |
-| `"margen_superior"` | Entero `>= 0` | RW |
-| `"margen_inferior"` | Entero `>= 0` | RW |
-| `"margen_inicio"` | Entero `>= 0` | RW |
-| `"margen_fin"` | Entero `>= 0` | RW |
+| `"margen_superior"` | Entero entre `0` y `32767` | RW |
+| `"margen_inferior"` | Entero entre `0` y `32767` | RW |
+| `"margen_inicio"` | Entero entre `0` y `32767` | RW |
+| `"margen_fin"` | Entero entre `0` y `32767` | RW |
 | `"enfocable"` | Lógico | RW |
 | `"cursor"` | `"normal"`, `"puntero"`, `"texto"`, `"espera"`, `"cruz"`, `"mover"` o `"prohibido"`; `NULO` vuelve al cursor propio del componente | RW |
 
@@ -1235,7 +1235,7 @@ Principal()
 | `CampoEntrada` | `"texto"` | Cadena | RW |
 | `CampoEntrada` | `"marcador"` | Cadena o `NULO` | RW |
 | `CampoEntrada` | `"editable"` | Lógico | RW |
-| `CampoEntrada` | `"longitud_maxima"` | Entero `>= 0` | RW |
+| `CampoEntrada` | `"longitud_maxima"` | Entero entre `0` y `65535`; `0` no pone límite | RW |
 | `CampoEntrada` | `"ancho_caracteres"` | Entero `>= -1` | RW |
 | `CampoEntrada` | `"alineacion_texto"` | Número entre `0` y `1` | RW |
 | `CampoEntrada` | `"marco"` | Lógico | RW |
@@ -1251,6 +1251,8 @@ Principal()
 | `AreaTexto` | `"acepta_tabulador"` | Lógico | RW |
 | `AreaTexto` | `"cursor_visible"` | Lógico | RW |
 | `AreaTexto` | `"sobrescritura"` | Lógico | RW |
+
+`"longitud_maxima"` descarta los caracteres que sobran, al escribir en el campo y también al asignar `"texto"`.
 
 #### **Botones**
 
@@ -1276,6 +1278,8 @@ Principal()
 | `Enlace` | `"marco"` | Lógico | RW |
 | `Enlace` | `"uri"` | Cadena | RW |
 | `Enlace` | `"visitado"` | Lógico | RW |
+
+En un botón, el texto y el icono se sustituyen entre sí. Asignar `NULO` a `"icono"` quita el icono; si no hay ninguno, el texto se conserva.
 
 Los `BotonRadio` que reciben el mismo `grupo` son excluyentes: al activar uno se desactiva el que estaba activo. El grupo es un nombre que eliges, no un componente, y no importa en qué orden se crean. Al empezar ninguno está activo.
 
@@ -1386,8 +1390,8 @@ Conectar("inicio", "valor_cambiado", CambiarHora)
 | `Caja` | `"orientacion"` | `"horizontal"` o `"vertical"` | RW |
 | `Caja` | `"separacion"` | Entero `>= 0` | RW |
 | `Caja` | `"homogeneo"` | Lógico | RW |
-| `Cuadricula` | `"separacion_filas"` | Entero `>= 0` | RW |
-| `Cuadricula` | `"separacion_columnas"` | Entero `>= 0` | RW |
+| `Cuadricula` | `"separacion_filas"` | Entero entre `0` y `32767` | RW |
+| `Cuadricula` | `"separacion_columnas"` | Entero entre `0` y `32767` | RW |
 | `Cuadricula` | `"filas_homogeneas"` | Lógico | RW |
 | `Cuadricula` | `"columnas_homogeneas"` | Lógico | RW |
 | `ContenedorDesplazable` | `"politica_horizontal"` | `"automatico"`, `"siempre"` o `"nunca"` | RW |
@@ -1612,7 +1616,7 @@ Principal()
 | `Tabla` | `"activar_un_clic"` | Lógico | RW |
 | `Tabla` | `"seleccion_arrastre"` | Lógico | RW |
 
-Las celdas de `"datos"` admiten `Cadena`, `Número`, `Lógico` o `NULO`.
+Las celdas de `"datos"` admiten `Cadena`, `Número`, `Lógico` o `NULO`, y se ven con el mismo texto que muestra `escribir`: por ejemplo, `VERDAD`.
 
 Para `"seleccion"`:
 
@@ -1840,6 +1844,10 @@ Los siguientes eventos pueden conectarse a cualquier componente visual. No se ap
 | `"borde_excedido"` | `ContenedorDesplazable` | `Funcion(id, borde)` |
 
 Al elegir una opción, `CuadroCombinado` avisa en este orden: `"cambio"`, `"seleccion_cambiada"` y `"activar"`. Los dos primeros sólo ocurren si cambió el texto o la selección, y `valor` es `NULO` cuando el índice es `-1`. `"activar"` ocurre al confirmar con `Entrar` o al elegir una opción, nunca por usar `Establecer`.
+
+Los eventos que informan de un cambio ocurren aunque lo haga el programa, con `Establecer` o con otra acción. Por ejemplo, si quitas una fila anterior a la elegida, `"seleccion_cambiada"` entrega el índice nuevo. Avisan una vez por operación, y sólo si el valor cambió.
+
+Las respuestas se ejecutan de una en una, en el orden de los eventos. La siguiente empieza cuando termina la anterior o mientras esa espera a una persona, con un diálogo o con `leer`.
 
 En `Pestanas`, `"seleccion_cambiada"` ocurre cuando cambia la página que se ve, aunque su índice sea el mismo porque otra ocupó su lugar. En `Acordeon`, cambiar de una sección a otra produce un solo aviso, y cerrar la que estaba abierta entrega `-1`.
 

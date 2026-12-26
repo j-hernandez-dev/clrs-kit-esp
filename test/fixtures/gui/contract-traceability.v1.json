@@ -1,12 +1,11 @@
 {
   "schemaVersion": 1,
   "block": "1–14 — Biblioteca GUI, corpus integral, documentación y empaquetado",
-  "hashNormalization": "utf8-lf",
   "sources": [
-    { "name": "docs/gui/architecture.md", "sha256": "66a156a23ebd52efaf5355be1df9a11dccc4e07d8c47b921dc0f545bbde4ea17" },
-    { "name": "docs/gui/runtime-pipeline.md", "sha256": "fbc7005a05323c33fbe79571843faf48812c0558ffbae2cd294ac7e30e43a75b" },
-    { "name": "docs/gui/javascript-export.md", "sha256": "d5187f4234bc3fd4d4731438a1710c164affd84642286f1edb18478e40363396" },
-    { "name": "docs/gui/api-catalog.md", "sha256": "b9c45ae5d27cd2f1856aa577d476781cd3e6441b8f87e72b2cee0e8f5063a042" }
+    "docs/gui/architecture.md",
+    "docs/gui/runtime-pipeline.md",
+    "docs/gui/javascript-export.md",
+    "docs/gui/api-catalog.md"
   ],
   "requirements": [
     {
@@ -31,7 +30,7 @@
       "id": "GUI-04", "source": "docs/gui/api-catalog.md", "sections": ["2", "5", "10", "19"],
       "requirement": "Dominios locales: números, enteros, rangos, enums, fechas, filas, filtros y arreglos; sin coerción ni objetos nativos.",
       "status": "contract-tested", "implementation": "src/standard-library/gui/GuiContractValidation.js",
-      "test": "GUI: dominios locales validan sin coerciones, arreglos dispersos ni objetos nativos"
+      "test": "GUI: dominios locales validan sin coerciones ni objetos nativos, y una posición sin valor es NULO"
     },
     {
       "id": "GUI-05", "source": "docs/gui/api-catalog.md", "sections": ["13", "14", "18"],

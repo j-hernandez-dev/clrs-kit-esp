@@ -109,7 +109,9 @@ ${testing ? `    const prepared = testing_${programKey}.readInput();
 
 /** Lo que se escribió, con su tipo: un número, un valor lógico o una cadena. */
 async function readValue_${programKey}() {
-    const text = String(await readLine_${programKey}());
+    const line = readLine_${programKey}();
+    // Mientras la persona escribe, un programa gráfico puede atender otros eventos.
+    const text = String(await (runtimeGuiContext_${programKey}?.getStore()?.whileWaiting?.(line) ?? line));
     const word = text.trim();
 
     if (word !== "" && !Number.isNaN(Number(word))) {

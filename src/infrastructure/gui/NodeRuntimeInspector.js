@@ -7,6 +7,7 @@ export class NodeRuntimeInspector {
         this.process = processAdapter;
         this.command = command;
         this.resolveExecutable = options.resolveExecutable ?? resolveNodeExecutable;
+        this.own = options.own ?? process;
     }
 
     async inspect({ signal } = {}) {
@@ -15,9 +16,7 @@ export class NodeRuntimeInspector {
             const environment = this.process.environment ?? process.env;
             const command = await this.resolveExecutable(this.command, { environment });
             checkGuiCancellation(signal);
-            const result = await this.process.run(command, ["-p", "JSON.stringify({executable:process.execPath,version:process.versions.node,abi:process.versions.modules,platform:process.platform,arch:process.arch,electron:!!process.versions.electron})"], { signal });
-            if (result.code !== 0) { throw new Error("Node no inició."); }
-            const runtime = JSON.parse(result.stdout);
+            const runtime = await this.isOwn(command, environment) ? describeRuntime(this.own) : await this.ask(command, signal);
             const compatibility = checkGuiRuntimeCompatibility({ versions: { node: runtime?.version },
                 platform: runtime?.platform, arch: runtime?.arch });
             if (!compatibility.ok || runtime.electron !== false || !/^[0-9]+$/u.test(runtime.abi ?? "")
@@ -32,6 +31,22 @@ export class NodeRuntimeInspector {
             throw new GuiDependencyError("CLRS_GUI_DEP_NODE_UNSUPPORTED", error);
         }
     }
+
+    /** El Node elegido suele ser el que ya ejecuta este código: no hace falta iniciar otro para preguntarle. */
+    async isOwn(command, environment) {
+        if (this.own.versions.electron) { return false; }
+        return command === await this.resolveExecutable(this.own.execPath, { environment }).catch(() => null);
+    }
+
+    async ask(command, signal) {
+        const result = await this.process.run(command, ["-p", `JSON.stringify((${describeRuntime.toString()})(process))`], { signal });
+        if (result.code !== 0) { throw new Error("Node no inició."); }
+        return JSON.parse(result.stdout);
+    }
+}
+
+function describeRuntime({ execPath, versions, platform, arch }) {
+    return { executable: execPath, version: versions.node, abi: versions.modules, platform, arch, electron: !!versions.electron };
 }
 
 function isFullyQualified(value) {

@@ -34,6 +34,10 @@ export function fakeGtk() {
         getNative() { return this.getRoot(); }
         computeBounds() { return [true, { getX: () => 0, getY: () => 0, getWidth: () => this.getWidth(), getHeight: () => this.getHeight() }]; }
         actionGroups = new Map();
+        // Como GTK: la opacidad se guarda en ocho bits.
+        alpha = 255;
+        get opacity() { return this.alpha / 255; }
+        set opacity(value) { this.alpha = Math.round(value * 255); }
         // Un cuadro por vuelta, hasta que el llamado devuelva false.
         addTickCallback(callback) { const frame = () => { if (callback()) { setImmediate(frame); } }; setImmediate(frame); }
         insertActionGroup(name, group) { if (group) { this.actionGroups.set(name, group); } else { this.actionGroups.delete(name); } }
@@ -104,7 +108,9 @@ export function fakeGtk() {
             if (visible) { for (const widget of all) { if (widget instanceof ListView && widget.getRoot() === this) { widget.emit("map"); } } }
             this.emit("notify::visible");
         }
-        show() { this.setVisible(true); }
+        realized = false;
+        getRealized() { return this.realized; }
+        show() { this.realized = true; this.setVisible(true); }
         hide() { this.setVisible(false); }
         setTransientFor(owner) { this.owner = owner; }
         presses(key) {
@@ -131,7 +137,15 @@ export function fakeGtk() {
         setActive(active) { this.active = active; this.emit("notify::is-active"); }
         isMaximized() { return !!this.maximized; }
         isFullscreen() { return !!this.fullscreened; }
-        close() { if (this.emit("close-request")) { return; } if (this.hideOnClose) { this.hide(); } else { this.destroy(); } }
+        // Como GTK: si nadie se opone, la ventana que se oculta al cerrar responde por sí misma.
+        emit(name, ...args) {
+            const handled = super.emit(name, ...args);
+            if (name !== "close-request" || handled || !this.hideOnClose) { return handled; }
+            this.hide();
+            return true;
+        }
+        // Como GTK: no hace nada si la ventana nunca se mostró.
+        close() { if (this.realized && !this.emit("close-request")) { this.destroy(); } }
         destroy() { this.app?.removeWindow(this); this.app = null; this.destroyed = true; }
         maximize() { this.maximized = true; }
         minimize() { this.minimized = true; }
@@ -233,6 +247,11 @@ export function fakeGtk() {
             if (text) { this.text = text; this.emit("changed"); }
         }
         type(text) { this.text = text; this.emit("changed"); }
+        // Como GTK: la alineación pierde precisión.
+        getAlignment() { return this.alignment ?? 0; }
+        setAlignment(value) { this.alignment = Math.fround(value); }
+        getMaxLength() { return this.maxLength ?? 0; }
+        setMaxLength(value) { this.maxLength = value; }
         getPlaceholderText() { return this.placeholder ?? null; }
         setPlaceholderText(text) { this.placeholder = text ?? ""; } // GTK no conserva null.
         setPosition(position) { this.position = position; }
@@ -241,8 +260,13 @@ export function fakeGtk() {
         // Como GTK: el menú adicional no se puede retirar.
         setExtraMenu(menu) { if (!menu) { throw new Error("setExtraMenu"); } this.extraMenu = menu; }
     }
+    // Como GTK: el texto y el icono se sustituyen entre sí, y sin contenido no queda ninguno.
     class Button extends Widget {
-        getLabel() { return this.label; }
+        getLabel() { return this.label ?? null; }
+        setLabel(label) { this.label = label; this.iconName = null; }
+        getIconName() { return this.iconName ?? null; }
+        setIconName(name) { this.iconName = name; this.label = null; }
+        setChild(child) { super.setChild(child); this.label = this.iconName = null; }
         getChild() { return this.text ??= new Label({ label: this.label }); }
     }
     class ToggleButton extends Button {
@@ -253,7 +277,12 @@ export function fakeGtk() {
     }
     class Image extends Widget {
         static newFromFile(file) { return new Image({ file }); }
-        clear() { this.file = null; }
+        setFromFile(file) { this.file = file; this.iconName = null; }
+        getIconName() { return this.iconName ?? null; }
+        setFromIconName(name) { this.iconName = name; this.file = null; }
+        clear() { this.file = this.iconName = null; }
+        getPixelSize() { return this.pixelSize ?? -1; }
+        setPixelSize(size) { this.pixelSize = size; }
     }
     class ProgressBar extends Widget {
         fraction = 0;
@@ -270,7 +299,16 @@ export function fakeGtk() {
     class Calendar extends Widget {
         date = GLib.DateTime.newLocal(2026, 1, 1);
         getDate() { return this.date; }
-        selectDay(date) { this.date = date; this.emit("day-selected"); }
+        // Como GTK: sólo avisa de lo que cambia, y «day-selected» no cuenta el mes ni el año.
+        selectDay(date) {
+            const parts = { year: "getYear", month: "getMonth", day: "getDayOfMonth" }, previous = this.date;
+            this.date = date;
+            for (const [part, read] of Object.entries(parts)) {
+                if (previous[read]() === date[read]()) { continue; }
+                this.emit("notify::" + part);
+                if (part === "day") { this.emit("day-selected"); }
+            }
+        }
         markDay() {} unmarkDay() {} clearMarks() {}
     }
     class TextBuffer extends Signals {
@@ -357,13 +395,28 @@ export function fakeGtk() {
         popdown() { super.popdown(); this.emit("closed"); }
         choose(index) { this.popdown(); activate(this, this.model.items[index]); }
     }
+    // Como GTK: cada hijo va en una fila, y al moverse la fila elegida su índice cambia sin aviso.
     class ListBox extends Widget {
-        selected = null;
         mode = 1;
+        chosen = new Set();
+        get selected() { return this.getSelectedRow(); }
+        place(child) { return child instanceof ListBoxRow ? child : Object.assign(new ListBoxRow(), { child }); }
+        wrap(child) { const row = this.place(child); if (row !== child) { row.append(child); } return row; }
+        append(child) { super.append(this.wrap(child)); }
+        prepend(child) { super.prepend(this.wrap(child)); }
+        remove(row) { super.remove(row); this.choose([...this.chosen].filter(item => item !== row)); }
+        choose(rows) {
+            if (rows.length === this.chosen.size && rows.every(row => this.chosen.has(row))) { return; }
+            this.chosen = new Set(rows);
+            this.emit("row-selected"); this.emit("selected-rows-changed");
+        }
         getSelectionMode() { return this.mode; }
-        setSelectionMode(mode) { this.mode = mode; }
-        selectRow(row) { this.selected = row; }
-        unselectAll() { this.selected = null; }
+        setSelectionMode(mode) { this.mode = mode; if (mode === 0) { this.choose([]); } }
+        getSelectedRows() { return this.children.filter(row => this.chosen.has(row)); }
+        getSelectedRow() { return this.getSelectedRows()[0] ?? null; }
+        getRowAtIndex(index) { return this.children[index] ?? null; }
+        selectRow(row) { this.choose(this.mode === 3 ? [...this.chosen, row] : [row]); }
+        unselectAll() { if (this.mode !== 2) { this.choose([]); } }
     }
     class ListBoxRow extends Widget {
         visible = true;
@@ -446,13 +499,13 @@ export function fakeGtk() {
             else if (index === this.page) { this.page = Math.min(index, this.pages.length - 1); this.emit("notify::page"); }
         }
     }
-    class StringList {
+    class StringList extends Signals {
         static new(values) { return Object.assign(new StringList(), { values }); }
         getNItems() { return this.values.length; }
         getString(index) { return this.values[index]; }
-        splice(start, count, values) { this.values.splice(start, count, ...values); }
-        append(value) { this.values.push(value); }
-        remove(index) { this.values.splice(index, 1); }
+        splice(start, count, values) { this.values.splice(start, count, ...values); this.emit("items-changed", start, count, values.length); }
+        append(value) { this.splice(this.values.length, 0, [value]); }
+        remove(index) { this.splice(index, 1, []); }
     }
     class DropDown extends Widget {
         static new(model) { return new DropDown({ model, selected: 0 }); }
@@ -518,9 +571,16 @@ export function fakeGtk() {
             if (row !== this.row) { this.row = row; this.emit("selection-changed"); }
         }
     }
+    // Como GTK: al quitar o insertar filas la selección se mueve con la suya, sin «selection-changed».
     class ListSelection extends Signals {
         selected = 0xffffffff;
-        constructor(list) { super(); this.list = list; }
+        constructor(list) {
+            super(); this.list = list;
+            list.connect("items-changed", (start, removed, added) => {
+                this.move(index => index < start ? index : index < start + removed ? 0xffffffff : index - removed + added);
+            });
+        }
+        move(place) { if (this.selected !== 0xffffffff) { this.selected = place(this.selected); } }
         getNItems() { return this.list.getNItems(); }
         setAutoselect() {} setCanUnselect() {}
         getSelected() { return this.selected; }
@@ -529,7 +589,8 @@ export function fakeGtk() {
     class MultiSelection extends ListSelection {
         rows = new Set();
         static new(list) { return new MultiSelection(list); }
-        isSelected(index) { return this.rows.has(index); }
+        move(place) { this.rows = new Set([...this.rows].map(place).filter(index => index !== 0xffffffff)); }
+        getSelection() { const chosen = [...this.rows].sort((a, b) => a - b); return { getSize: () => BigInt(chosen.length), getNth: position => chosen[position] }; }
         selectItem(index) { this.rows.add(index); this.emit("selection-changed"); }
         unselectAll() { this.rows.clear(); }
     }

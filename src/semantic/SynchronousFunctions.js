@@ -11,9 +11,10 @@ import { SemanticSymbolKind as Kind } from "./SemanticSymbol.js";
  *
  * @param {any} ast
  * @param {{ getSymbol: (node: any) => any }} model
+ * @param {{ usesGui?: boolean }} [options] `usesGui`: si pueden llamar a las funciones gráficas que no esperan
  * @returns {Map<any, { calls: Set<any> }>} por símbolo, las funciones propias a las que llama cada una
  */
-export function findSynchronousFunctions(ast, model) {
+export function findSynchronousFunctions(ast, model, { usesGui = true } = {}) {
     const functions = new Map();
 
     walkAST(ast, node => {
@@ -33,7 +34,7 @@ export function findSynchronousFunctions(ast, model) {
 
             if (isOnlyFunction(symbol)) {
                 functions.get(own).calls.add(symbol);
-            } else if (gui == null ? !isSynchronousLibraryFunction(symbol) : gui.asynchronous) {
+            } else if (gui == null ? !isSynchronousLibraryFunction(symbol) : gui.asynchronous || !usesGui) {
                 functions.delete(own);
             }
         }

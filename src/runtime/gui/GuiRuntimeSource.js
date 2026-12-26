@@ -12,10 +12,14 @@ import { createGuiSectionComposites } from "./GuiSectionComposites.js";
 import { createGuiMenuComposites } from "./GuiMenuComposites.js";
 import { createGuiNavigationComposites } from "./GuiNavigationComposites.js";
 import { createGuiTreeComposites } from "./GuiTreeComposites.js";
+import { createGuiRelations } from "./GuiRelations.js";
+import { createGuiTheme } from "./GuiTheme.js";
+import { createGuiWidgetsAdapter } from "./GuiWidgetsAdapter.js";
 import { createGuiWindowsAdapter } from "./GuiWindowsAdapter.js";
 import { createGuiEventsAdapter } from "./GuiEventsAdapter.js";
 import { createGuiDialogsAdapter } from "./GuiDialogsAdapter.js";
 import { createGuiEventLoop } from "./GuiEventLoop.js";
+import { createGuiResponses } from "./GuiResponses.js";
 import { GuiFunctionName } from "../../standard-library/LibraryNames.js";
 
 /** Una sola implementación, autocontenida tanto en JS temporal como exportado. */
@@ -59,9 +63,13 @@ export function getGuiRuntimeFactorySource() {
                 createMenus: (${createGuiMenuComposites.toString()}),
                 createNavigation: (${createGuiNavigationComposites.toString()}),
                 createTrees: (${createGuiTreeComposites.toString()}),
+                createRelations: (${createGuiRelations.toString()}),
+                createTheme: (${createGuiTheme.toString()}),
+                createWidgets: (${createGuiWidgetsAdapter.toString()}),
                 createWindows: (${createGuiWindowsAdapter.toString()}),
                 createEvents: (${createGuiEventsAdapter.toString()}),
                 createDialogs: (${createGuiDialogsAdapter.toString()}),
+                createResponses: (${createGuiResponses.toString()}),
                 createEventLoop: (${createGuiEventLoop.toString()})
             });
         } catch (cause) {
