@@ -1,37 +1,21 @@
 import { createContext, useContext } from "react";
-import {
-    useKaTeXHtml
-} from "../math/useKaTeXHtml.js";
 
-export const ReportFormulaRenderer = createContext(null);
+import { renderClrsFormula } from "../math/RenderFormula.js";
+import { useKaTeXHtml } from "../math/useKaTeXHtml.js";
 
-export default function Formula({
-    latex,
-    display = true
-}) {
-    const source = latex ?? "\\text{?}";
-    const renderer = useContext(ReportFormulaRenderer);
-    const html = useKaTeXHtml(source, {
-        renderer,
-        displayMode: display
-    });
+/** Recuerda las fórmulas ya dibujadas de la función que se muestra. */
+export const ReportFormulaRenderer = createContext(renderClrsFormula);
 
-    return (
-        <div
-            className={
-                display
-                    ? "report-formula"
-                    : "report-formula-inline"
-            }
-            {...(
-                html == null
-                    ? { children: source }
-                    : {
-                        dangerouslySetInnerHTML: {
-                            __html: html
-                        }
-                    }
-            )}
-        />
-    );
+/**
+ * Una fórmula dibujada con KaTeX. `text` es la misma fórmula como texto: la lee un
+ * lector de pantalla y es lo que se ve si no se puede dibujar, por ejemplo por ser
+ * demasiado larga.
+ */
+export default function Formula({ latex, text, isInline = false }) {
+    const html = useKaTeXHtml(latex, useContext(ReportFormulaRenderer), !isInline);
+    const className = isInline ? "report-formula-inline" : "report-formula";
+
+    return html == null
+        ? <div className={`${className} plain`}>{text}</div>
+        : <div className={className} role="math" aria-label={text} dangerouslySetInnerHTML={{ __html: html }} />;
 }

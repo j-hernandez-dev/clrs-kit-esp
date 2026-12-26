@@ -15,7 +15,7 @@ import {
     measureSteps
 } from "./support/EmpiricalComplexityOracle.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
-import { exitValueExpression } from "../src/complex/iteration/RankingBounds.js";
+import { exitValueExpression } from "../src/complex/algebra/ExitValue.js";
 
 const STAIRCASE = [
     "BUSCAR_ESCALERA(M[][], n, x)",

@@ -24,9 +24,9 @@ const CONTROL_TYPES = new Set([
 ]);
 
 /**
- * Orden de crecimiento del costo de cada instrucción de una función, en su
- * mejor y su peor ejecución. Lo muestra el costo en línea de las estructuras
- * de control.
+ * Orden de crecimiento del costo de cada instrucción de una función, o de una
+ * instrucción global, en su mejor y su peor ejecución. Lo muestra el costo en
+ * línea de las estructuras de control.
  *
  * Las cotas de toda ejecución (`executionBounds.none`) encierran el costo de
  * la línea. El extremo inferior es el mejor caso (Θ) si alguna entrada
@@ -41,12 +41,9 @@ const CONTROL_TYPES = new Set([
  * la ubicación de su instrucción y se combinan: mínimo de los pisos y máximo
  * de los techos.
  */
-export function attachLineOrders(classifier, functionNode, contexts) {
-    const oracles = functionNode.executionOracles;
-
-    if (!Array.isArray(oracles) || contexts.worst == null) {
-        return;
-    }
+export function attachLineOrders(classifier, root, contexts) {
+    // El código global no recibe entradas: no hay testigos que las representen.
+    const oracles = root.executionOracles ?? [];
 
     const groups = new Map();
     const collect = nodes => {
@@ -72,7 +69,9 @@ export function attachLineOrders(classifier, functionNode, contexts) {
     const context = {
         ...contexts.worst,
         allowedSymbols: null,
-        resolveSymbol: () => null
+        resolveSymbol: () => null,
+        // Lo completan los alias de los tamaños (ver `withSizeAliases`).
+        scaleSymbols: new Set(contexts.worst.scaleSymbols ?? [])
     };
     const cache = new Map();
     const classify = expression => {
@@ -87,7 +86,7 @@ export function attachLineOrders(classifier, functionNode, contexts) {
                         withSizeAliases(expression, context)
                     ),
                     context,
-                    functionNode.location
+                    root.location
                 )
             );
         }
@@ -95,7 +94,7 @@ export function attachLineOrders(classifier, functionNode, contexts) {
         return cache.get(key);
     };
 
-    collect(functionNode.instructions);
+    collect(root.instructions);
 
     for (const group of groups.values()) {
         const lows = group.map(node => node.executionBounds[NO_WITNESS].low);
@@ -178,7 +177,9 @@ export function attachLineOrders(classifier, functionNode, contexts) {
 
 /**
  * `Longitud(A)` se escribe con su alias de tamaño (`n`), como en la conclusión
- * de la función. Así `max(0, Longitud(A) - 1 - i)` es el segmento `n - i`.
+ * de la función. Así `max(0, Longitud(A) - 1 - i)` es el segmento `n - i`. Si `A` es
+ * un parámetro, el alias crece con la entrada igual que él: `n > 1` no condiciona
+ * el orden de una línea, como tampoco el de la función.
  */
 function withSizeAliases(expression, context, local = true) {
     const map = node => withSizeAliases(node, context, local);
@@ -205,6 +206,10 @@ function withSizeAliases(expression, context, local = true) {
                     names.length === 1 &&
                     order.terms[0].polynomial[names[0]] === 1
                 ) {
+                    if (expression.args.every(({ name }) => context.scaleSymbols.has(name))) {
+                        context.scaleSymbols.add(names[0]);
+                    }
+
                     return Cost.symbol(names[0]);
                 }
             }

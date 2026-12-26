@@ -175,6 +175,78 @@ test("un resultado condicionado conserva sus condiciones en línea", () => {
     assert.match(lines.get(3).hover, /Condiciones: k \+ m - n >= 0/u);
 });
 
+test("una condición que vale para entradas grandes no acompaña al orden de una línea", () => {
+    const lines = byLine(presentCostLines(analyze([
+        "BUSCA(A[], x)",
+        "    p = 0",
+        "    r = Longitud(A) - 1",
+        "    mientras p <= r",
+        "        q = Piso((p + r) / 2)",
+        "        si A[q] == x",
+        "            retornar q",
+        "        si A[q] < x",
+        "            p = q + 1",
+        "        sino",
+        "            r = q - 1",
+        "    retornar -1"
+    ])));
+
+    // `n + 1 > 1` siempre se cumple a escala, como en la conclusión de la función.
+    assert.equal(lines.get(1).text, "Θ(1) │ Θ(log n)");
+    assert.equal(lines.get(4).text, "Θ(1) │ Θ(log n)");
+    assert.doesNotMatch(lines.get(4).hover, /Condiciones/u);
+
+    // Un índice no crece con la entrada: su condición se queda.
+    const nested = byLine(presentCostLines(analyze([
+        "F(A[])",
+        "    para i = 1 hasta Longitud(A)",
+        "        j = 1",
+        "        mientras j < i",
+        "            j = j * 2"
+    ])));
+
+    assert.equal(nested.get(4).text, "Θ(log i) [i > 1]");
+});
+
+test("una línea con orden no tiene nada pendiente", () => {
+    const lines = byLine(presentCostLines(analyze([
+        "F(n, k)",
+        "    para i = n bajahasta k paso 3",
+        "        para j = 1 hasta i",
+        "            escribir j"
+    ])));
+
+    // El orden de la línea depende de `i`, que es una variable suya.
+    assert.equal(lines.get(2).text, "Θ(i)");
+    assert.doesNotMatch(lines.get(2).hover, /Pendiente/u);
+    assert.doesNotMatch(lines.get(0).hover, /Pendiente/u);
+    assert.match(lines.get(1).hover, /`i'` numera las vueltas del ciclo de `i`, desde 0/u);
+    assert.match(lines.get(1).hover, /max\(0, n - 3i'\)/u);
+});
+
+test("el valor con el que una variable sale de un ciclo se explica como tal", () => {
+    const merge = complexityReferenceCatalog.find(({ id }) => id === "merge-sort");
+    const lines = presentCostLines(analyze(merge.source.split("\n")));
+    const [header] = lines.filter(({ kind }) => kind === "function");
+
+    assert.match(header.hover, /5c\(⟨i⟩ \+ ⟨j⟩\)/u);
+    assert.match(header.hover, /- `⟨i⟩` es el valor de `i` al salir del ciclo de la línea \d+: entre `0` y `1 \+ q - p`\./u);
+    assert.doesNotMatch(header.hover, /`⟨[ij]⟩` es el valor que devolvió/u);
+});
+
+test("los nombres largos de un producto no se juntan en uno solo", () => {
+    const lines = byLine(presentCostLines(analyze([
+        "AREA(base, altura)",
+        "    para i = 1 hasta base * altura",
+        "        escribir i",
+        "DOBLE(base, altura)",
+        "    AREA(base * altura, 2)"
+    ])));
+
+    assert.equal(lines.get(4).text, "TAREA(altura·base, 2)");
+    assert.match(lines.get(1).hover, /max\(0, altura·base\)/u);
+});
+
 test("lo desconocido se muestra como ? con un código breve y su motivo", () => {
     const lines = byLine(presentCostLines(analyze([
         "LIMITE_MUTABLE(n)",

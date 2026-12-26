@@ -5,7 +5,8 @@ import {
 import { CostExpressionFactory as Cost } from "./CostExpressionFactory.js";
 import { formatCostExpression } from "./CostExpressionFormatter.js";
 import { COST_UNIT_NAME } from "./CostUnit.js";
-import { costParts, mapCostParts } from "./CostExpressionParts.js";
+import { mapCostParts } from "./CostExpressionParts.js";
+import { isExitValue } from "./ExitValue.js";
 
 /**
  * Forma en línea de un costo: la misma estructura que el código (no se
@@ -27,13 +28,20 @@ export function displayCostExpression(expression) {
     return normalize(expression);
 }
 
-export function formatInlineCost(expression) {
-    return formatCostExpression(displayCostExpression(expression));
+/**
+ * @param {object} expression
+ * @param {import("./ReadableNames.js").ReadableNames} [names] Los de todos los
+ *   costos que se muestran juntos.
+ */
+export function formatInlineCost(expression, names) {
+    return formatCostExpression(displayCostExpression(expression), names);
 }
 
 /**
  * Clave de comparación de la forma en línea: estructural, salvo que el orden
- * de los factores de un producto y de los términos de una suma no importa.
+ * de los factores de un producto y de los términos de una suma no importa. Un valor
+ * acotado se reconoce por su identificador: dos momentos de una misma variable son
+ * dos valores.
  * No usa el canonicalizador para que la presentación no dependa del álgebra
  * del análisis.
  */
@@ -46,7 +54,9 @@ export function displayKey(expression) {
         case CostExpressionKind.GROUP:
             return displayKey(expression.expression);
         default:
-            return costExpressionKey(expression);
+            return isExitValue(expression)
+                ? `value(${expression.args[0].name})`
+                : costExpressionKey(expression);
     }
 }
 
@@ -60,8 +70,6 @@ function normalize(node) {
             return normalizeSum(node.terms.map(normalize));
         case CostExpressionKind.PRODUCT:
             return normalizeProduct(node.factors.map(normalize));
-        case CostExpressionKind.CALL:
-            return returnedValue(node) ?? mapCostParts(node, normalize);
         case CostExpressionKind.MAXIMUM:
             return normalizeExtremum(node.expressions.map(normalize), 1);
         case CostExpressionKind.MINIMUM:
@@ -69,57 +77,6 @@ function normalize(node) {
         default:
             return mapCostParts(node, normalize);
     }
-}
-
-const RETURNED_VALUE = /^(.+)@\d+:\d+$/u;
-
-/**
- * `salida(F@línea:columna, desde, hasta)` es el valor que devolvió la llamada
- * a `F` en esa posición (ver `ReturnRange.js`). En línea se escribe `⟨F⟩`:
- * el identificador interno no dice nada al leer el código.
- */
-function returnedValue(node) {
-    const id = node.args?.[0];
-    const match =
-        node.name === "salida" &&
-        node.args.length === 3 &&
-        id?.kind === CostExpressionKind.SYMBOL
-            ? RETURNED_VALUE.exec(id.name)
-            : null;
-
-    return match == null
-        ? null
-        : Cost.symbol(`⟨${match[1]}⟩`);
-}
-
-/**
- * Valores devueltos por llamadas que aparecen en el costo, con su rango:
- * `{ name: "PARTICION", line: 16, low, high }`.
- */
-export function returnedValues(expression) {
-    const found = new Map();
-    const visit = node => {
-        if (node.kind === CostExpressionKind.CALL && returnedValue(node) != null) {
-            const id = node.args[0].name;
-
-            if (!found.has(id)) {
-                found.set(id, {
-                    name: RETURNED_VALUE.exec(id)[1],
-                    line: Number(id.split("@")[1].split(":")[0]),
-                    low: node.args[1],
-                    high: node.args[2]
-                });
-            }
-        }
-
-        costParts(node).forEach(visit);
-    };
-
-    if (expression != null) {
-        visit(expression);
-    }
-
-    return [...found.values()];
 }
 
 function normalizeSum(items) {

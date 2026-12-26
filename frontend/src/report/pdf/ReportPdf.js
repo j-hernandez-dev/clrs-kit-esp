@@ -2,12 +2,13 @@ import {
     boundKindLabel,
     boundOriginLabel,
     confidenceLabel,
-    countCalls,
     proofEvidence,
     proofStatusLabel,
     recurrenceLabel,
+    repeatedCallsLabel,
     SCENARIO_LABELS,
     statusLabel,
+    traceCallsLabel,
     traceNotes,
     traceResultLabel
 } from "../ReportLabels.js";
@@ -102,31 +103,30 @@ class ReportComposer extends PdfComposer {
         const chartHeight = 128;
         const scenarios = [this.item.best, this.item.worst];
         const formulas = scenarios.map(scenario =>
-            stack(this.formula(latexOf(scenario), notationOf(scenario), { size: 17, width: inner })));
+            stack(this.formula(scenario.conclusion.latex, notationOf(scenario), { size: 17, width: inner })));
         const formulaHeight = Math.max(...formulas.map(formula => formula.height));
         const cards = scenarios.map((scenario, index) => {
             const color = SCENARIO_COLORS[scenario.name];
-            const notation = notationOf(scenario);
+            const { label, summary, growth } = scenario.conclusion;
 
             return {
                 color,
                 content: stack([
                     this.labels(
                         SCENARIO_LABELS[scenario.name].toUpperCase(), style(BOLD, 7.5, color),
-                        scenario.conclusion?.label ?? "No determinado", style(BOLD, 7.5, MUTED), inner
+                        label, style(BOLD, 7.5, MUTED), inner
                     ),
                     gap(4),
                     formulas[index],
                     gap(4 + formulaHeight - formulas[index].height),
-                    ...this.text(
-                        scenario.conclusion?.summary ?? "Consulta el desarrollo para conocer el alcance del resultado.",
-                        NOTE, { width: inner }
-                    )
+                    ...this.text(summary, NOTE, { width: inner })
                 ]),
                 chart: stack([
-                    this.labels("Crecimiento asintótico", style(BOLD, 8), notation, style(REGULAR, 8, MUTED), inner),
+                    this.labels(
+                        "Crecimiento asintótico", style(BOLD, 8), notationOf(scenario), style(REGULAR, 8, MUTED), inner
+                    ),
                     gap(4),
-                    growthChartRow(this.shaper, orderOf(scenario), { width: inner, height: chartHeight })
+                    growthChartRow(this.shaper, growth, { width: inner, height: chartHeight })
                 ])
             };
         });
@@ -213,8 +213,7 @@ class ReportComposer extends PdfComposer {
     }
 
     proof(scenario) {
-        const proof = scenario.conclusion?.proof;
-        if (proof == null) { return []; }
+        const { proof } = scenario.conclusion;
 
         return [
             ...this.subheading("Verificación del resultado", proofStatusLabel(proof.status)),
@@ -278,9 +277,8 @@ class ReportComposer extends PdfComposer {
     trace(trace) {
         if (trace == null) { return []; }
 
-        const calls = countCalls(trace.traces);
         return [
-            ...this.subheading(trace.title, `${calls} ${calls === 1 ? "llamada" : "llamadas"}`),
+            ...this.subheading(trace.title, traceCallsLabel(trace)),
             ...this.text(trace.summary, NOTE),
             gap(4),
             ...trace.traces.flatMap(step => this.traceStep(step, 0))
@@ -297,7 +295,7 @@ class ReportComposer extends PdfComposer {
         // Cada pareja se mantiene unida al repartirlas en líneas.
         const together = text => text.replaceAll(" ", "\u00A0");
         const bindings = step.bindings.map(binding => together(`${binding.parameter} = ${binding.argument.text}`));
-        const replacements = (step.transfer?.replacements ?? []).flatMap((item, index) => [
+        const replacements = step.replacements.flatMap((item, index) => [
             { text: together(`${index > 0 ? "    " : ""}${item.variable} `) },
             { text: "⇒", style: style(REGULAR, 9, MUTED) },
             { text: together(` ${readable(item.notation)}`) }
@@ -306,7 +304,7 @@ class ReportComposer extends PdfComposer {
             ...beside(
                 this.text([
                     {
-                        text: step.caller?.name == null ? "Función analizada  " : `${step.caller.name} llama a  `,
+                        text: step.caller == null ? "Función analizada  " : `${step.caller} llama a  `,
                         style: NOTE
                     },
                     { text: step.functionName, style: style(CODE_BOLD, 9.5) }
@@ -358,21 +356,19 @@ class ReportComposer extends PdfComposer {
 
     callGraph() {
         const graph = this.item.callGraph;
-        if (graph == null || graph.edges.length === 0) { return []; }
+        if (graph == null) { return []; }
 
         const nodes = new Map(graph.nodes.map(node => [node.id, node]));
-        // Varias llamadas entre las mismas funciones ocupan una sola línea.
-        const calls = Map.groupBy(graph.edges, edge => `${edge.from}\n${edge.to}`);
         const name = id => {
-            const node = nodes.get(id);
-            return { text: node?.label ?? id, style: style(node?.current ? CODE_BOLD : CODE, 9, node?.current ? BLUE : INK) };
+            const { label, current } = nodes.get(id);
+            return { text: label, style: style(current ? CODE_BOLD : CODE, 9, current ? BLUE : INK) };
         };
 
         return [
             ...this.heading("Grafo de llamadas", "Relaciones directas"),
-            ...[...calls.values()].flatMap(([edge, ...others]) => this.text([
+            ...graph.edges.flatMap(edge => this.text([
                 name(edge.from), { text: "  →  ", style: style(REGULAR, 10, MUTED) }, name(edge.to),
-                { text: others.length > 0 ? `   (${others.length + 1} llamadas)` : "", style: NOTE }
+                { text: `   ${repeatedCallsLabel(edge)}`, style: NOTE }
             ], BODY, { leading: 1.6 }))
         ];
     }
@@ -393,20 +389,12 @@ class ReportComposer extends PdfComposer {
     }
 }
 
-function orderOf(scenario) {
-    return scenario.conclusion?.notation ?? scenario.asymptotic.notation;
-}
-
 function notationOf(scenario) {
-    return readable(orderOf(scenario));
+    return readable(scenario.conclusion.notation);
 }
 
 /** «n^2» se escribe «n²»; un exponente compuesto se queda como está. */
 function readable(notation) {
     return notation.replace(/\^(\d+|[nk])(?![\w(])/gu, (_, exponent) =>
         Array.from(exponent, digit => "⁰¹²³⁴⁵⁶⁷⁸⁹ⁿᵏ"["0123456789nk".indexOf(digit)]).join(""));
-}
-
-function latexOf(scenario) {
-    return scenario.conclusion?.latex ?? scenario.asymptotic.latex;
 }

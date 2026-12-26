@@ -1,152 +1,198 @@
-import {
-    CostExpressionKind,
-    requireCostExpression
-} from "../algebra/CostExpression.js";
+import { CostExpressionKind as Kind, requireCostExpression } from "../algebra/CostExpression.js";
+import { displayExponent, displayNumber, signedTerms, withSign } from "../algebra/CostExpressionNotation.js";
+import { InternalCall } from "../algebra/InternalCall.js";
 import { withoutInternalMark } from "../algebra/InternalNameMark.js";
+import { readableNames } from "../algebra/ReadableNames.js";
+import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 
 /**
- * Presenta el álgebra de costos sin introducir reglas de simplificación.
- * El resultado está pensado para KaTeX y conserva la estructura que produjo
- * el analizador.
+ * Fórmula de un costo en LaTeX para KaTeX. Conserva la estructura que produjo el
+ * analizador, sin reglas de simplificación, y toma las mismas decisiones que su
+ * texto (ver `CostExpressionNotation.js`).
+ *
+ * @param {object} expression
+ * @param {import("../algebra/ReadableNames.js").ReadableNames} [names] Los de todas
+ *   las fórmulas que se muestran juntas.
  */
-export class CostExpressionLatexFormatter {
+export function formatCostExpressionLatex(expression, names = readableNames(requireCostExpression(expression))) {
+    return format(names.read(requireCostExpression(expression)));
+}
 
-    format(expression) {
-        requireCostExpression(expression);
+function format(expression) {
+    switch (expression.kind) {
+        case Kind.CONSTANT:
+            return scientific(displayNumber(expression.value));
+        case Kind.SYMBOL:
+            return nameLatex(expression.name);
+        case Kind.SUM:
+        case Kind.DIFFERENCE:
+            return formatTerms(signedTerms(expression));
+        case Kind.SUMMATION:
+            return `\\sum_{${lowerLimit(expression)}}^{${format(expression.upper)}} ${operand(expression.term, FACTOR)}`;
+        case Kind.PRODUCT:
+            return formatProduct(expression);
+        case Kind.QUOTIENT: {
+            const { negative, expression: { numerator, denominator } } = withSign(expression);
 
-        switch (expression.kind) {
-            case CostExpressionKind.CONSTANT:
-                return String(expression.value);
-            case CostExpressionKind.SYMBOL:
-                return identifier(expression.name);
-            case CostExpressionKind.SUM:
-                return expression.terms.length === 0
-                    ? "0"
-                    : expression.terms
-                        .map(term => this.format(term))
-                        .join(" + ");
-            case CostExpressionKind.SUMMATION:
-                return `\\sum_{${identifier(expression.index)}=${this.format(expression.lower)}}^{${this.format(expression.upper)}} ${this.productFactor(expression.term)}`;
-            case CostExpressionKind.DIFFERENCE:
-                return `${this.operand(expression.left)} - ${this.operand(expression.right)}`;
-            case CostExpressionKind.PRODUCT:
-                return expression.factors.length === 0
-                    ? "1"
-                    : expression.factors
-                        .map(factor =>
-                            this.productFactor(factor)
-                        )
-                        .join(" \\cdot ");
-            case CostExpressionKind.QUOTIENT:
-                return `\\frac{${this.format(expression.numerator)}}{${this.format(expression.denominator)}}`;
-            case CostExpressionKind.GROUP:
-                return `\\left(${this.format(expression.expression)}\\right)`;
-            case CostExpressionKind.POWER:
-                return `{${this.powerOperand(expression.base)}}^{${this.format(expression.exponent)}}`;
-            case CostExpressionKind.LOGARITHM:
-                return expression.base == null
-                    ? `\\log\\left(${this.format(expression.argument)}\\right)`
-                    : `\\log_{${this.format(expression.base)}}\\left(${this.format(expression.argument)}\\right)`;
-            case CostExpressionKind.FACTORIAL:
-                return `${this.powerOperand(expression.argument)}!`;
-            case CostExpressionKind.CALL:
-                return `${identifier(expression.name)}\\left(${expression.args
-                    .map(argument => this.format(argument))
-                    .join(", ")}\\right)`;
-            case CostExpressionKind.MAXIMUM:
-            case CostExpressionKind.MINIMUM: {
-                const operation =
-                    expression.kind === CostExpressionKind.MAXIMUM
-                        ? "max"
-                        : "min";
-
-                return `\\${operation}\\left(${expression.expressions
-                    .map(item => this.format(item))
-                    .join(", ")}\\right)`;
-            }
-            case CostExpressionKind.EQUATION:
-            case CostExpressionKind.RECURRENCE:
-                return `${this.format(expression.left)} = ${this.format(expression.right)}`;
-            case CostExpressionKind.UNKNOWN:
-                return "\\text{?}";
-            case CostExpressionKind.RAW:
-                return `\\text{${escapeText(expression.value)}}`;
-            default:
-                return "\\text{?}";
+            return `${negative ? "-" : ""}\\frac{${format(numerator)}}{${format(denominator)}}`;
         }
-    }
-
-    operand(expression) {
-        return (
-            expression.kind === CostExpressionKind.SUM ||
-            expression.kind === CostExpressionKind.SUMMATION ||
-            expression.kind === CostExpressionKind.DIFFERENCE ||
-            expression.kind === CostExpressionKind.EQUATION ||
-            expression.kind === CostExpressionKind.RECURRENCE
-        )
-            ? `\\left(${this.format(expression)}\\right)`
-            : this.format(expression);
-    }
-
-    productFactor(expression) {
-        return (
-            expression.kind === CostExpressionKind.SUM ||
-            expression.kind === CostExpressionKind.SUMMATION ||
-            expression.kind === CostExpressionKind.DIFFERENCE ||
-            expression.kind === CostExpressionKind.EQUATION ||
-            expression.kind === CostExpressionKind.RECURRENCE
-        )
-            ? `\\left(${this.format(expression)}\\right)`
-            : this.format(expression);
-    }
-
-    powerOperand(expression) {
-        return (
-            expression.kind === CostExpressionKind.CONSTANT ||
-            expression.kind === CostExpressionKind.SYMBOL ||
-            expression.kind === CostExpressionKind.CALL
-        )
-            ? this.format(expression)
-            : `\\left(${this.format(expression)}\\right)`;
+        case Kind.GROUP:
+            return parenthesized(format(expression.expression));
+        case Kind.POWER:
+            return `{${powerBase(expression.base)}}^{${exponentLatex(expression.exponent)}}`;
+        case Kind.LOGARITHM:
+            return `\\log${expression.base == null ? "" : `_{${format(expression.base)}}`}` +
+                parenthesized(format(expression.argument));
+        case Kind.FACTORIAL:
+            return `${powerBase(expression.argument)}!`;
+        case Kind.CALL:
+            return formatCall(expression);
+        case Kind.MAXIMUM:
+            return `\\max${parenthesized(list(expression.expressions))}`;
+        case Kind.MINIMUM:
+            return `\\min${parenthesized(list(expression.expressions))}`;
+        case Kind.EQUATION:
+        case Kind.RECURRENCE:
+            return `${format(expression.left)} = ${format(expression.right)}`;
+        case Kind.RAW:
+            return `\\text{${escapeText(expression.value)}}`;
+        default:
+            return "\\text{?}";
     }
 }
 
-const costExpressionLatexFormatter =
-    new CostExpressionLatexFormatter();
+// Lo que va entre paréntesis según el sitio que ocupa.
+const EQUATIONS = [Kind.EQUATION, Kind.RECURRENCE];
+const SUMS = [Kind.SUM, Kind.DIFFERENCE, ...EQUATIONS];
+const FACTOR = new Set([...SUMS, Kind.SUMMATION]);
+const SUBTRACTED = new Set(SUMS);
+const ADDED = new Set(EQUATIONS);
+const PLAIN_BASE = new Set([Kind.CONSTANT, Kind.SYMBOL, Kind.CALL]);
 
-export function formatCostExpressionLatex(
-    expression
-) {
-    return costExpressionLatexFormatter
-        .format(expression);
+function parenthesized(latex) {
+    return `\\left(${latex}\\right)`;
 }
 
-function identifier(value) {
+function operand(expression, grouped) {
+    return grouped.has(expression.kind)
+        ? parenthesized(format(expression))
+        : format(expression);
+}
+
+function list(expressions) {
+    return expressions.map(format).join(", ");
+}
+
+function formatTerms(terms) {
+    if (terms.length === 0) {
+        return "0";
+    }
+
+    return terms.map(({ negative, expression }, index) => {
+        const latex = operand(expression, negative ? SUBTRACTED : ADDED);
+
+        return index === 0
+            ? `${negative ? "-" : ""}${latex}`
+            : ` ${negative ? "-" : "+"} ${latex}`;
+    }).join("");
+}
+
+function formatProduct(expression) {
+    const { negative, expression: magnitude } = withSign(expression);
+    const factors = magnitude.kind === Kind.PRODUCT ? magnitude.factors : [magnitude];
+    const latex = factors.map((factor, index) => {
+        const text = operand(factor, FACTOR);
+
+        return index > 0 && text.startsWith("-") ? parenthesized(text) : text;
+    });
+
+    return `${negative ? "-" : ""}${latex.length === 0 ? "1" : latex.join(" \\cdot ")}`;
+}
+
+function lowerLimit({ index, lower, step }) {
+    const start = `${nameLatex(index)}=${format(lower)}`;
+
+    return step === 1
+        ? start
+        : `\\substack{${start} \\\\ \\text{paso } ${step}}`;
+}
+
+function formatCall({ name, args }) {
+    switch (name) {
+        case InternalCall.FLOOR:
+            return `\\left\\lfloor ${list(args)}\\right\\rfloor`;
+        case InternalCall.CEILING:
+            return `\\left\\lceil ${list(args)}\\right\\rceil`;
+        case InternalCall.ROW_WIDTH:
+            return `${nameLatex(S.LENGTH)}${parenthesized(`${format(args[0])}\\left[${format(args[1])}\\right]`)}`;
+        default:
+            return `${nameLatex(name)}${parenthesized(list(args))}`;
+    }
+}
+
+function powerBase(expression) {
+    const latex = format(expression);
+
+    return PLAIN_BASE.has(expression.kind) && !latex.startsWith("-")
+        ? latex
+        : parenthesized(latex);
+}
+
+function exponentLatex(exponent) {
+    return exponent.kind === Kind.CONSTANT
+        ? scientific(displayExponent(exponent.value))
+        : format(exponent);
+}
+
+function scientific(number) {
+    return number.replace(/e\+?(-?\d+)$/u, " \\cdot 10^{$1}");
+}
+
+const SHORT_NAME = /^\p{L}\d*'*$/u;
+const LONG_NAME = /[\p{L}_][\p{L}\p{N}_]*'*/gu;
+const BOUNDED_VALUE = /^⟨(.+)⟩(?:_(.+))?$/u;
+/** El nombre de una medida se forma con otros: `Longitud(A)`, `Longitud(M[i])`. */
+const COMPOSED_NAME = /^[\p{L}\p{N}_'()[\]]+$/u;
+
+/** Un nombre de una letra va en cursiva, como una variable, y los demás, en redonda. */
+function nameLatex(value) {
     const text = withoutInternalMark(String(value));
 
-    if (/^[A-Za-z][A-Za-z0-9]*$/.test(text)) {
+    if (SHORT_NAME.test(text)) {
         return text;
     }
 
+    const bounded = BOUNDED_VALUE.exec(text);
+
+    if (bounded != null) {
+        const [, name, moment] = bounded;
+
+        return `\\langle ${nameLatex(name)} \\rangle${moment == null ? "" : `_{${moment}}`}`;
+    }
+
+    if (COMPOSED_NAME.test(text)) {
+        return text.replace(LONG_NAME, name => SHORT_NAME.test(name) ? name : upright(name));
+    }
+
+    return upright(text);
+}
+
+function upright(text) {
     // En modo matemático un espacio sin escapar no se dibuja.
     return `\\mathrm{${escapeText(text).replaceAll(" ", "\\ ")}}`;
 }
 
-function escapeText(value) {
-    const replacements = {
-        "\\": "\\textbackslash{}",
-        "{": "\\{",
-        "}": "\\}",
-        "_": "\\_",
-        "%": "\\%",
-        "#": "\\#",
-        "&": "\\&"
-    };
+const ESCAPED = Object.freeze({
+    "\\": "\\textbackslash{}",
+    "{": "\\{",
+    "}": "\\}",
+    "_": "\\_",
+    "%": "\\%",
+    "#": "\\#",
+    "&": "\\&",
+    "$": "\\$"
+});
 
-    return [...String(value)]
-        .map(character =>
-            replacements[character] ??
-            character
-        )
-        .join("");
+function escapeText(value) {
+    return String(value).replace(/[\\{}_%#&$]/gu, character => ESCAPED[character]);
 }

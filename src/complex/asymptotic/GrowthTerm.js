@@ -1,3 +1,4 @@
+import { displayExponent } from "../algebra/CostExpressionNotation.js";
 import { withoutInternalMark } from "../algebra/InternalNameMark.js";
 import { isMainMeasure } from "../algebra/MeasureName.js";
 import { nameTable } from "../algebra/NameTable.js";
@@ -81,6 +82,11 @@ export function isIteratedLogarithmFactor(factor) {
         factor.iterations >= 2;
 }
 
+/**
+ * `argument` es la expresión del exponente o del factorial, o la potencia completa
+ * de una genérica, si el factor viene de una. Sirve para escribirlo sin interpretar
+ * su etiqueta (ver `OrderExpression.js`); no cuenta para compararlo.
+ */
 export function createSpecialFactor({
     key,
     label,
@@ -97,6 +103,7 @@ export function createSpecialFactor({
     logarithmicCoefficient = null,
     polynomialExponent = null,
     logBase = null,
+    argument = null,
     comparable = false
 }) {
     return Object.freeze({
@@ -115,6 +122,7 @@ export function createSpecialFactor({
         logarithmicCoefficient,
         polynomialExponent,
         logBase,
+        ...(argument ? { argument } : {}),
         comparable
     });
 }
@@ -825,16 +833,13 @@ function formatPower(
         return base;
     }
 
-    return (
-        (grouped
-            ? `(${base})`
-            : base) +
-        "^" +
-        exponent
-    );
+    const text = displayExponent(exponent);
+
+    return `${grouped ? `(${base})` : base}^${text.includes("/") ? `(${text})` : text}`;
 }
 
-function orderedNames(powers) {
+/** Nombres de esas potencias en el orden en que se escriben. */
+export function orderedNames(powers) {
     return Object.keys(powers)
         .sort(compareNames);
 }

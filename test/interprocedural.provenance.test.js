@@ -114,15 +114,8 @@ test("serializa una vista legible de la proveniencia sólo cuando hay llamadas i
     );
     assert.deepEqual(
         trace.traces[0].children[0]
-            .transfer.requiredParameters,
-        ["x"]
-    );
-    assert.deepEqual(
-        trace.traces[0].children[0]
-            .transfer.replacements.map(
-                item => item.notation
-            ),
-        ["O(n)"]
+            .replacements,
+        [{ variable: "x", notation: "O(n)" }]
     );
     assert.equal(local.worst.interprocedural, null);
     assert.equal(

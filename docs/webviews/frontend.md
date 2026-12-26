@@ -10,7 +10,9 @@
 | `complexity-report` | `ComplexityReportApp` | Informe de complejidad |
 | `requirements` | `RequirementsApp` | [Especificación de requisitos](../language/requirements.md#ventana) |
 
-Las aplicaciones se cargan de forma diferida. Vite produce un único `frontend/dist/index.html` y un chunk separado para cada una. KaTeX y su CSS se importan mediante `useKaTeXHtml` cuando una fórmula necesita renderizado.
+Las aplicaciones se cargan de forma diferida. Vite produce un único `frontend/dist/index.html` y un chunk separado para cada una. `main.jsx` no usa `Suspense`: React retiene 300 ms cualquier pantalla de carga que llegue a dibujar, y la vista suele estar lista en menos de 100.
+
+KaTeX y su CSS se importan mediante `useKaTeXHtml` la primera vez que se necesitan; después, una fórmula sale en el mismo dibujo que el resto. `Formula` recibe también su texto: lo lee un lector de pantalla y es lo que se ve si la fórmula no se puede dibujar. Vite no incrusta ninguna fuente, porque la CSP no admite fuentes `data:`.
 
 Las vistas comparten [`controls.css`](../../frontend/src/controls.css): las variables `--ui-*` (medidas, tipografía y colores tomados del tema activo de VS Code) y los controles `ui-select` y `ui-button`, con el estilo de su editor de configuración. Las listas se crean con [`Select`](../../frontend/src/controls/Select.jsx), que corta con puntos suspensivos la opción elegida cuando no cabe. Las variables `--ui-code-font`, `--ui-code-font-size` y `--ui-code-font-weight` contienen la fuente del código del usuario; las usan las figuras del diagrama y sus campos de edición. Una vista nueva debe partir de ahí y no fijar colores propios. El informe y la especificación comparten además [`document-view.css`](../../frontend/src/document-view.css): lateral, documento con scroll, avisos y enlaces. [`DocumentSidebar`](../../frontend/src/controls/DocumentSidebar.jsx) es ese lateral, con el nombre de la vista, un buscador y la lista de lo que contiene; busca con `matchesSearch`, de `src/api/shared/text.js`, sin distinguir mayúsculas ni acentos. [`SidebarToggle`](../../frontend/src/controls/SidebarToggle.jsx) es la barra con el botón que oculta el lateral. El título, el buscador y los elementos del lateral ocupan el mismo ancho; la barra de desplazamiento va en su margen. Los iconos salen del [banco de iconos](../development/change-guides.md#añadir-o-usar-un-icono).
 
@@ -115,7 +117,7 @@ El informe, en `frontend/src/report/pdf/`, aporta su contenido:
 |---|---|
 | `ReportPdf` | Apartados del informe. Es puro: recibe el informe, las fuentes y el icono, y se prueba en Node. |
 | `FormulaGeometry`, `FormulaRows` | Miden en el navegador la fórmula que dibuja KaTeX y la pasan al documento. Una fórmula ancha se reparte en líneas y, si no cabe, se reduce. |
-| `GrowthChartDrawing` | Gráfica de crecimiento vectorial, con el mismo perfil que la de la vista. |
+| `GrowthChartDrawing` | Gráfica de crecimiento vectorial. Comparte la geometría de la curva y sus marcas ([`GrowthCurve.js`](../../frontend/src/report/GrowthCurve.js)) con la de la vista. |
 | `ReportPdfAssets` | KaTeX y las demás fuentes de las fórmulas. |
 
 La [especificación de requisitos](../language/requirements.md#exportación-a-pdf) es el otro documento, en `frontend/src/requirements/pdf/`. Un documento nuevo hereda de `PdfComposer`, devuelve sus filas a `save` y no cambia la base salvo que la pieza sirva a varios.

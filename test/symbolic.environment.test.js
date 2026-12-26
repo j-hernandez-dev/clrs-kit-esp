@@ -118,7 +118,7 @@ test("compone varias actualizaciones aditivas de una iteración", () => {
         formatCostExpression(
             analysis.iterations
         ),
-        "max(0, ceil(n / 3))"
+        "max(0, ⌈n / 3⌉)"
     );
     assert.equal(
         analysis.updates[0].offset,
@@ -157,7 +157,7 @@ test("reconoce una composición afín como logarítmica", () => {
         formatCostExpression(
             analysis.iterations
         ),
-        "max(0, ceil(log_2 ((n + 2) / 2)))"
+        "max(0, ⌈log_2 ((n + 2) / 2)⌉)"
     );
     assert.equal(
         report.statementsCost[0].bigO,
@@ -205,7 +205,7 @@ test("combina el avance de ambos extremos de la condición", () => {
         formatCostExpression(
             analysis.iterations
         ),
-        "max(0, ceil(n / 2))"
+        "max(0, ⌈n / 2⌉)"
     );
     assert.deepEqual(
         analysis.updates[0].variables,

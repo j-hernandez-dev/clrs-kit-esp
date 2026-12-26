@@ -71,6 +71,7 @@ npm run test:webview:navigation -- "C:/Program Files (x86)/Microsoft/Edge/Applic
 | Comando | Qué comprueba |
 |---|---|
 | `test:webview:chromium` | Medidas de texto, distribución de cada ámbito, zonas de clic, exportación y cambio de tema en seis configuraciones. |
+| `test:webview:report` | El informe con su controlador: fórmulas, curvas, colores del tema, navegación, archivos incluidos y PDF, sin que la CSP bloquee nada. |
 | `test:webview:editing` | Selecciona, edita, inserta y elimina con ratón y teclado. El código debe ser idéntico al del servicio de edición. |
 | `test:webview:navigation` | Ajusta, centra, busca, arrastra, redimensiona y usa el minimapa sin redibujar. |
 | `test:webview:playback` | Reproduce la traza de un programa real y mide la animación y la cadencia. |

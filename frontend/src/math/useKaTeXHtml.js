@@ -1,64 +1,47 @@
-import {
-    useEffect,
-    useState
-} from "react";
-import { renderClrsFormula } from "./RenderFormula.js";
+import { useEffect, useMemo, useState } from "react";
 
-let katexLoader = null;
+let loaded = null;
+let loading = null;
 
+/** KaTeX se carga la primera vez que hace falta. Si falla, la siguiente lo reintenta. */
 export function loadKaTeX() {
-    katexLoader ??= Promise.all([
+    loading ??= Promise.all([
         import("katex"),
         import("katex/dist/katex.min.css")
-    ]).then(([module]) =>
-        module.default ?? module
-    );
+    ]).then(([module]) => {
+        loaded = module.default ?? module;
 
-    return katexLoader;
+        return loaded;
+    }).catch(error => {
+        loading = null;
+        throw error;
+    });
+
+    return loading;
 }
 
-export function useKaTeXHtml(
-    latex,
-    options = {}
-) {
-    const source =
-        latex ?? "\\text{?}";
-    const displayMode =
-        options.displayMode !== false;
-    const renderer = options.renderer;
-    const [html, setHtml] = useState(null);
+/**
+ * HTML de una fórmula, o null mientras KaTeX se carga y si no la puede dibujar. Una
+ * vez cargado, la fórmula sale en el mismo dibujo que el resto de la vista.
+ *
+ * @param {string} latex
+ * @param {(katex: object, latex: string, displayMode: boolean) => string|null} render
+ */
+export function useKaTeXHtml(latex, render, displayMode) {
+    const [katex, setKaTeX] = useState(loaded);
 
     useEffect(() => {
-        let active = true;
+        let isActive = true;
 
-        setHtml(null);
+        if (katex == null) {
+            loadKaTeX().then(module => { if (isActive) { setKaTeX(module); } }, () => {});
+        }
 
-        void loadKaTeX()
-            .then(katex => {
-                if (!active) {
-                    return;
-                }
+        return () => { isActive = false; };
+    }, [katex]);
 
-                setHtml(
-                    renderer == null
-                        ? renderClrsFormula(katex, source, displayMode)
-                        : renderer(katex, source, displayMode)
-                );
-            })
-            .catch(() => {
-                if (active) {
-                    setHtml(null);
-                }
-            });
-
-        return () => {
-            active = false;
-        };
-    }, [
-        renderer,
-        source,
-        displayMode
-    ]);
-
-    return html;
+    return useMemo(
+        () => katex == null ? null : render(katex, latex, displayMode),
+        [katex, latex, render, displayMode]
+    );
 }

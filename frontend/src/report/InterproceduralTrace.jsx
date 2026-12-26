@@ -1,141 +1,73 @@
 import Formula from "./Formula.jsx";
 import Icon from "../icons/Icon.jsx";
-import { countCalls, traceNotes, traceResultLabel } from "./ReportLabels.js";
+import { traceCallsLabel, traceNotes, traceResultLabel } from "./ReportLabels.js";
 
-export default function InterproceduralTrace({
-    trace,
-    onNavigate
-}) {
+export default function InterproceduralTrace({ trace, onNavigate }) {
     if (trace == null) {
         return null;
     }
 
     return (
-        <details
-            className="report-section interprocedural"
-            open
-        >
+        <details className="report-section interprocedural" open>
             <summary>
                 <Icon name="chevron-right" />
                 <span>{trace.title}</span>
-                <small>
-                    {countCalls(trace.traces)} llamadas
-                </small>
+                <small>{traceCallsLabel(trace)}</small>
             </summary>
-            <p className="interprocedural-summary">
-                {trace.summary}
-            </p>
+            <p className="interprocedural-summary">{trace.summary}</p>
             <div className="interprocedural-traces">
-                {trace.traces.map(item => (
-                    <TraceStep
-                        key={item.id}
-                        step={item}
-                        onNavigate={onNavigate}
-                    />
-                ))}
+                {trace.traces.map(item => <TraceStep key={item.id} step={item} onNavigate={onNavigate} />)}
             </div>
         </details>
     );
 }
 
 function TraceStep({ step, onNavigate }) {
-    const caller = step.caller?.name;
-
     return (
         <section className="trace-step">
             <header className="trace-step-header">
                 <div>
                     <span className="trace-step-eyebrow">
-                        {caller == null
-                            ? "Función analizada"
-                            : `${caller} llama a`}
+                        {step.caller == null ? "Función analizada" : `${step.caller} llama a`}
                     </span>
-                    <button
-                        className="report-link"
-                        type="button"
-                        onClick={() =>
-                            onNavigate(step.location)
-                        }
-                    >
+                    <button className="report-link" type="button" onClick={() => onNavigate(step.location)}>
                         {step.functionName}
                     </button>
                 </div>
-                <TraceResult result={step.result} />
+                <span className={`trace-result ${step.result.status}`}>{traceResultLabel(step.result)}</span>
             </header>
 
             {step.bindings.length > 0 && (
                 <div className="trace-bindings">
-                    {step.bindings.map(binding => (
-                        <div
-                            className="trace-binding"
-                            key={binding.parameter}
-                        >
-                            <code>{binding.parameter}</code>
+                    {step.bindings.map(({ parameter, argument }) => (
+                        <div className="trace-binding" key={parameter}>
+                            <code>{parameter}</code>
                             <span>=</span>
-                            <Formula
-                                latex={
-                                    binding.argument.latex
-                                }
-                                display={false}
-                            />
+                            <Formula {...argument} isInline />
                         </div>
                     ))}
                 </div>
             )}
 
-            {step.transfer?.replacements.length > 0 && (
-                <div className="trace-bindings transfer-bindings">
-                    {step.transfer.replacements.map(
-                        replacement => (
-                            <div
-                                className="trace-binding"
-                                key={replacement.variable}
-                            >
-                                <code>
-                                    {replacement.variable}
-                                </code>
-                                <span>{"\u21d2"}</span>
-                                <code>
-                                    {replacement.notation}
-                                </code>
-                            </div>
-                        )
-                    )}
-                </div>
-            )}
-
-            {traceNotes(step).map(note => (
-                <p
-                    key={note.text}
-                    className={`trace-${note.kind}`}
-                >
-                    {note.text}
-                </p>
-            ))}
-
-            {step.children.length > 0 && (
-                <div className="trace-children">
-                    {step.children.map(child => (
-                        <TraceStep
-                            key={child.id}
-                            step={child}
-                            onNavigate={onNavigate}
-                        />
+            {step.replacements.length > 0 && (
+                <div className="trace-bindings">
+                    {step.replacements.map(({ variable, notation }) => (
+                        <div className="trace-binding" key={variable}>
+                            <code>{variable}</code>
+                            <span>⇒</span>
+                            <code>{notation}</code>
+                        </div>
                     ))}
                 </div>
             )}
-        </section>
-    );
-}
 
-function TraceResult({ result }) {
-    return (
-        <span
-            className={
-                `trace-result ${result.status}`
-            }
-        >
-            {traceResultLabel(result)}
-        </span>
+            {traceNotes(step).map(({ kind, text }) => <p key={text} className={`trace-${kind}`}>{text}</p>)}
+
+            {step.children.length > 0 && (
+                <div className="trace-children">
+                    {step.children.map(child => <TraceStep key={child.id} step={child} onNavigate={onNavigate} />)}
+                </div>
+            )}
+        </section>
     );
 }

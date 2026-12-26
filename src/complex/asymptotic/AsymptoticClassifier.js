@@ -730,6 +730,7 @@ export class AsymptoticClassifier {
                         ),
                     logOrder:
                         exponentOrder,
+                    argument: exponent,
                     comparable:
                         isLinearOrder(
                             exponentOrder
@@ -771,6 +772,7 @@ export class AsymptoticClassifier {
                 rank: 4,
                 type: "generic-power",
                 variable: comparable ? base.name : null,
+                argument: expression,
                 comparable
             })
         );
@@ -846,6 +848,7 @@ export class AsymptoticClassifier {
                     ),
                 rank: 3,
                 type: "factorial",
+                argument,
                 comparable: false
             })
         );

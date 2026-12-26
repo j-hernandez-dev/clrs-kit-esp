@@ -1,6 +1,6 @@
 import Formula from "./Formula.jsx";
 import InterproceduralTrace from "./InterproceduralTrace.jsx";
-import AsymptoticGrowthChart from "./AsymptoticGrowthChart.jsx";
+import GrowthChart from "./GrowthChart.jsx";
 import Icon from "../icons/Icon.jsx";
 import {
     boundKindLabel,
@@ -17,6 +17,7 @@ export default function ScenarioSection({
     scenario,
     onNavigate
 }) {
+    const { conclusion } = scenario;
     const proofEvidence = readProofEvidence(scenario);
 
     return (
@@ -30,89 +31,46 @@ export default function ScenarioSection({
                             scenario.name
                         ]}
                     </span>
-                    <Formula
-                        latex={
-                            scenario.conclusion
-                                ?.latex ??
-                            scenario.asymptotic
-                                .latex
-                        }
-                    />
+                    <Formula latex={conclusion.latex} text={conclusion.notation} />
                 </div>
-                <ResultBadge
-                    conclusion={
-                        scenario.conclusion
-                    }
-                />
+                <ResultBadge conclusion={conclusion} />
             </header>
 
             <div className="result-conclusion">
-                <strong>
-                    {scenario.conclusion
-                        ?.label ??
-                        "Alcance no especificado"}
-                </strong>
-                <p>
-                    {scenario.conclusion
-                        ?.summary ??
-                        "Consulta el desarrollo para conocer el alcance del resultado."}
-                </p>
+                <strong>{conclusion.label}</strong>
+                <p>{conclusion.summary}</p>
             </div>
 
             <ScenarioFacts
                 bounds={scenario.bounds}
             />
 
-            <AsymptoticGrowthChart
-                scenario={scenario}
-            />
+            <GrowthChart notation={conclusion.notation} growth={conclusion.growth} />
 
-            {scenario.conclusion?.proof != null && (
-                <details
-                    className="report-section proof-verification"
-                    open
-                >
-                    <summary>
-                        <Icon name="chevron-right" />
-                        <span>
-                            {"Verificaci\u00f3n del resultado"}
-                        </span>
-                        <small>
-                            {proofStatusLabel(
-                                scenario.conclusion
-                                    .proof.status
-                            )}
-                        </small>
-                    </summary>
-                    <dl className="proof-grid">
-                        <div>
-                            <dt>Confianza</dt>
-                            <dd>
-                                {confidenceLabel(
-                                    scenario.conclusion
-                                        .proof.confidence
-                                )}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>Alcance</dt>
-                            <dd>
-                                {boundKindLabel(
-                                    scenario.conclusion
-                                        .proof.boundKind
-                                )}
-                            </dd>
-                        </div>
-                    </dl>
-                    {proofEvidence.length > 0 && (
-                        <ul className="condition-list">
-                            {proofEvidence.map(evidence => (
-                                <li key={evidence}>{evidence}</li>
-                            ))}
-                        </ul>
-                    )}
-                </details>
-            )}
+            <details className="report-section proof-verification" open>
+                <summary>
+                    <Icon name="chevron-right" />
+                    <span>Verificación del resultado</span>
+                    <small>{proofStatusLabel(conclusion.proof.status)}</small>
+                </summary>
+                <dl className="proof-grid">
+                    <div>
+                        <dt>Confianza</dt>
+                        <dd>{confidenceLabel(conclusion.proof.confidence)}</dd>
+                    </div>
+                    <div>
+                        <dt>Alcance</dt>
+                        <dd>{boundKindLabel(conclusion.proof.boundKind)}</dd>
+                    </div>
+                </dl>
+                {proofEvidence.length > 0 && (
+                    <ul className="condition-list">
+                        {proofEvidence.map(evidence => (
+                            <li key={evidence}>{evidence}</li>
+                        ))}
+                    </ul>
+                )}
+            </details>
 
             {scenario.asymptotic.conditions.length > 0 && (
                 <details className="report-section conditions" open>
@@ -193,12 +151,7 @@ export default function ScenarioSection({
                                     <h4>
                                         {step.title}
                                     </h4>
-                                    <Formula
-                                        latex={
-                                            step.formula
-                                                .latex
-                                        }
-                                    />
+                                    <Formula {...step.formula} />
                                     <p>
                                         {step.explanation}
                                     </p>
@@ -228,7 +181,7 @@ export default function ScenarioSection({
                     <ul className="reason-list">
                         {scenario.reasons.map(
                             reason => (
-                                <li key={`${reason.code}-${reason.message}`}>
+                                <li key={`${reason.code} ${reason.location?.startLine} ${reason.message}`}>
                                     <code>
                                         {reason.code}
                                     </code>
@@ -344,10 +297,7 @@ function BoundSide({ label, side }) {
             <span className="bound-label">
                 {label}
             </span>
-            <Formula
-                latex={side.latex}
-                display={false}
-            />
+            <Formula latex={side.latex} text={side.notation} isInline />
             {side.from != null && (
                 <small>
                     {boundOriginLabel(side)}
@@ -368,22 +318,11 @@ export function StatusBadge({ status }) {
 }
 
 export function ResultBadge({ conclusion }) {
-    const kind =
-        conclusion?.kind ??
-        "unknown";
+    const { kind, conditional, label } = conclusion;
 
     return (
-        <span
-            className={[
-                "result-badge",
-                kind,
-                conclusion?.conditional
-                    ? "conditional"
-                    : ""
-            ].filter(Boolean).join(" ")}
-        >
-            {conclusion?.label ??
-                "No determinado"}
+        <span className={`result-badge ${kind}${conditional ? " conditional" : ""}`}>
+            {label}
         </span>
     );
 }

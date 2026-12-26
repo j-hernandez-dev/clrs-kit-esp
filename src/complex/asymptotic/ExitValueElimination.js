@@ -14,6 +14,7 @@ import { StandardFunctionName as S } from "../../standard-library/LibraryNames.j
 import { isCostUnit } from "../algebra/CostUnit.js";
 import { affineOfCost } from "../algebra/CostAffineForm.js";
 import { symbolAffine } from "../algebra/AffineForm.js";
+import { exitValueExpression, isExitValue } from "../algebra/ExitValue.js";
 import { InternalCall } from "../algebra/InternalCall.js";
 import { calledNames, costParts, mapCostParts, someCostPart } from "../algebra/CostExpressionParts.js";
 
@@ -157,11 +158,7 @@ export function eliminateRoundingBoxes(expression, options) {
         const [low, high] = ROUNDING_BOXES[node.name];
         const argument = node.args[0];
 
-        return Cost.call(InternalCall.EXIT_VALUE, [
-            Cost.symbol(boxes.get(key)),
-            shiftBy(argument, low),
-            shiftBy(argument, high)
-        ]);
+        return exitValueExpression(boxes.get(key), shiftBy(argument, low), shiftBy(argument, high));
     });
 
     return boxes.size === 0
@@ -192,13 +189,6 @@ function collectExitValues(expression, exits) {
     }
 
     costParts(expression).forEach(part => collectExitValues(part, exits));
-}
-
-function isExitValue(node) {
-    return node?.kind === CostExpressionKind.CALL &&
-        node.name === InternalCall.EXIT_VALUE &&
-        node.args?.length === 3 &&
-        node.args[0]?.kind === CostExpressionKind.SYMBOL;
 }
 
 function containsExit(expression) {

@@ -4,6 +4,7 @@ import {
 import {
     composeAsymptoticOrder
 } from "../asymptotic/AsymptoticOrderComposer.js";
+import { costExpressionKey } from "../algebra/CostExpression.js";
 import {
     substituteCostExpression
 } from "../algebra/CostExpressionSubstitution.js";
@@ -165,6 +166,17 @@ export class InterproceduralProvenanceBuilder {
 }
 
 /**
+ * Pasos que enseña la traza de una función. Sin límite, un programa con funciones por
+ * capas daría un paso por cada camino entre ellas: miles con treinta funciones.
+ */
+const MAXIMUM_STEPS = 60;
+/** Llamadas que se encadenan: cada función tiene además su propia traza. */
+const MAXIMUM_DEPTH = 12;
+
+/** Por qué un paso con llamadas no las enseña. */
+const TraceCut = Object.freeze({ REPEATED: "repeated", LIMIT: "limit" });
+
+/**
  * Consulta inmutable de las instanciaciones de costos de funciones. Una
  * traza conserva el árbol de llamadas evaluado, las sustituciones formales
  * -> reales y el resultado o causa obtenida en cada paso.
@@ -174,12 +186,6 @@ class InterproceduralProvenanceModel {
     constructor(records = []) {
         this.records = Object.freeze(
             records.map(freezeRecord)
-        );
-        this.recordById = new Map(
-            this.records.map(record => [
-                record.id,
-                record
-            ])
         );
         this.recordsByCallee = groupBy(
             this.records,
@@ -193,94 +199,88 @@ class InterproceduralProvenanceModel {
         );
     }
 
-    get(id) {
-        return this.recordById.get(id) ?? null;
-    }
-
-    all() {
-        return [...this.records];
-    }
-
-    forFunction(name, scenario = null) {
-        const costName = toCostName(name);
-
-        return [
-            ...this.recordsByCallee
-                .get(costName) ?? []
-        ].filter(record =>
-            scenario == null ||
-            record.scenario === scenario
-        );
-    }
-
-    rootsFor(name, scenario = null) {
-        return this.forFunction(name, scenario)
-            .filter(record => record.root);
-    }
-
+    /**
+     * Las trazas de una función. Cada paso lleva sus llamadas en `children`, una vez
+     * cada una aunque el análisis la evaluara varias, y `cut` dice por qué no están
+     * (`TraceCut`), o es `null`.
+     */
     traceFor(name, scenario = null) {
-        return this.rootsFor(name, scenario)
-            .map(record =>
-                this.buildTrace(record, new Set())
-            );
+        return (this.recordsByCallee.get(toCostName(name)) ?? [])
+            .filter(record => record.root && (scenario == null || record.scenario === scenario))
+            .map(record => this.buildTrace(record));
     }
 
-    buildTrace(
-        record,
-        ancestors,
-        expressionBindings = [],
-        orderReplacements = new Map()
-    ) {
-        const nextAncestors = new Set(ancestors);
-        nextAncestors.add(record.id);
-        const displayed = rebindRecord(
-            record,
-            expressionBindings,
-            orderReplacements
-        );
-        let childRecords = [
-            ...this.childrenByParent
-                .get(record.id) ?? []
-        ];
+    /** Por niveles: si no caben todos, se muestran los más cercanos a la función. */
+    buildTrace(root) {
+        const createStep = (record, ...context) => ({ ...rebindRecord(record, ...context), children: [], cut: null });
+        const trace = createStep(root, [], new Map());
+        const pending = [{ record: root, step: trace, ancestors: [root.id] }];
+        const detailed = new Set();
+        let available = MAXIMUM_STEPS;
 
-        if (
-            childRecords.length === 0 &&
-            record.reusedFrom != null &&
-            !nextAncestors.has(
-                record.reusedFrom
-            )
-        ) {
-            childRecords = [
-                ...this.childrenByParent
-                    .get(record.reusedFrom) ?? []
-            ];
+        for (const { record, step, ancestors } of pending) {
+            const calls = this.callsOf(record, ancestors);
+            const shown = new Set();
+
+            if (calls.length === 0) {
+                continue;
+            }
+
+            if (detailed.has(callKey(step))) {
+                step.cut = TraceCut.REPEATED;
+                continue;
+            }
+
+            if (ancestors.length > MAXIMUM_DEPTH) {
+                step.cut = TraceCut.LIMIT;
+                continue;
+            }
+
+            detailed.add(callKey(step));
+
+            for (const call of calls) {
+                const child = createStep(call, step.bindings, new Map(
+                    step.transferReplacements.map(({ name, order }) => [name, order])
+                ));
+                const key = `${callKey(child)} ${child.notation}`;
+
+                if (shown.has(key)) {
+                    continue;
+                }
+
+                if (available === 0) {
+                    step.cut = TraceCut.LIMIT;
+                    break;
+                }
+
+                shown.add(key);
+                available -= 1;
+                step.children.push(child);
+                pending.push({ record: call, step: child, ancestors: [...ancestors, call.id] });
+            }
         }
 
-        const children = childRecords
-            .filter(child =>
-                !nextAncestors.has(child.id)
-            )
-            .map(child =>
-                this.buildTrace(
-                    child,
-                    nextAncestors,
-                    displayed.bindings,
-                    new Map(
-                        displayed
-                            .transferReplacements
-                            .map(replacement => [
-                                replacement.name,
-                                replacement.order
-                            ])
-                    )
-                )
-            );
+        for (const { step } of pending) {
+            Object.freeze(step.children);
+            Object.freeze(step);
+        }
 
-        return Object.freeze({
-            ...displayed,
-            children: Object.freeze(children)
-        });
+        return trace;
     }
+
+    /** Las llamadas que evaluó un paso, o las del resultado que reutilizó. */
+    callsOf(record, ancestors) {
+        const own = this.childrenByParent.get(record.id) ?? [];
+        const calls = own.length === 0 && !ancestors.includes(record.reusedFrom)
+            ? this.childrenByParent.get(record.reusedFrom) ?? []
+            : own;
+
+        return calls.filter(call => !ancestors.includes(call.id));
+    }
+}
+
+function callKey({ callee, bindings }) {
+    return `${callee}(${bindings.map(({ name, expression }) => `${name}=${costExpressionKey(expression)}`).join(", ")})`;
 }
 
 function freezeRecord(record) {
@@ -421,7 +421,7 @@ function rebindRecord(
                 })
         );
 
-    return Object.freeze({
+    return {
         ...record,
         arguments: Object.freeze([...args]),
         bindings: Object.freeze([...bindings]),
@@ -434,7 +434,7 @@ function rebindRecord(
             Object.freeze(
                 transferReplacements
             )
-    });
+    };
 }
 
 function groupBy(records, keyOf) {

@@ -71,6 +71,10 @@ export class ComplexityReportController {
         this.selectedFunctionId = null;
         this.publishedReport = null;
         this.webviewOpenedAt = null;
+        // El informe también presenta las funciones de los archivos incluidos.
+        this.invalidations = this.documentAnalysisService.onDidInvalidate?.(uris => {
+            if (uris.includes(this.document?.documentUri)) { this.scheduleUpdate(); }
+        }) ?? null;
     }
 
     openReport(context, selection = null) {
@@ -348,6 +352,7 @@ export class ComplexityReportController {
     }
 
     dispose() {
+        this.invalidations?.dispose();
         this.disposePanel();
     }
 

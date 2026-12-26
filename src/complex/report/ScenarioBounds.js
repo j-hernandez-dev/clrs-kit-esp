@@ -76,7 +76,8 @@ export function describeScenarioBounds(node) {
             analysis.confidence?.worst ??
             scenario?.confidence?.worst ??
             "unknown",
-        recurrence: node.recurrenceAnalysis ?? null
+        // Encerrado por el mejor caso, no depende de lo que diera su recurrencia.
+        recurrence: analysis.rules?.worst === "enclosure" ? null : node.recurrenceAnalysis ?? null
     });
     // Lo que cuesta como mínimo toda ejecución vale para los dos casos.
     const floor = analysis.floor?.order?.known === true && !isConstant(analysis.floor.order)
@@ -227,6 +228,8 @@ const RULE_LABELS = Object.freeze({
         "pivote libre: reparto equilibrado y reparto más desigual",
     "capped-by-worst":
         "el mejor caso no supera al peor",
+    "callee-bound":
+        "la hereda de una función que llama, de la que sólo se conoce una cota",
     constant:
         "costo constante",
     enclosure:
@@ -425,18 +428,16 @@ function finishScenario({
     }
 
     const tight = kind === ComplexityResultKind.TIGHT;
-    const ruleCode =
-        rule ??
-        (
-            kind !== ComplexityResultKind.UNKNOWN && !recursive
-                ? "structural"
-                : null
-        );
+    // Un resultado sin determinar no tiene regla que lo decidiera.
+    const ruleCode = kind === ComplexityResultKind.UNKNOWN
+        ? null
+        : rule ?? (recursive ? null : "structural");
 
     return Object.freeze({
         name,
         kind,
         operator: presented.operator,
+        order: kind === ComplexityResultKind.UNKNOWN ? null : own.order,
         notation: presented.notation,
         label: presented.label,
         summary: presented.summary,
@@ -444,6 +445,7 @@ function finishScenario({
         conditions: own.conditions,
         confidence: own.confidence,
         boundKind: presented.boundKind,
+        analysis: own.analysis,
         code: own.analysis?.code ?? null,
         message: own.analysis?.message ?? null,
         presented,
@@ -526,6 +528,8 @@ function freezeSide(side, operator) {
     }
 
     return Object.freeze({
+        order: side.order,
+        operator,
         notation: formatOrder(side.order).replace(/^O/u, operator),
         from: side.from,
         conditions: Object.freeze([...side.conditions])

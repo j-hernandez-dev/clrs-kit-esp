@@ -45,7 +45,7 @@ test("el costo de una matriz irregular distingue filas y celdas sin presuponer u
         assert.equal(termination, "terminates");
         assert.match(expression, /Longitud\(M\)/u);
         assert.match(expression, /celdas\(M\)/u);
-        assert.doesNotMatch(expression, /anchoFila|Longitud\(fila\)/u);
+        assert.doesNotMatch(expression, /Longitud\((?:fila\)|\w+\[)/u);
     }
 });
 
@@ -68,7 +68,7 @@ test("el cierre exige visitar todas las filas una vez, no un sentido ni un orige
 
 test("una fila fija aporta un ancho propio, no el total de celdas", () => {
     const { expression, report } = tight(scan.replace("Longitud(M[i])", "Longitud(M[0])"), "n m");
-    assert.match(expression, /anchoFila\(M, 0\)/u);
+    assert.match(expression, /Longitud\(M\[0\]\)/u);
     assert.doesNotMatch(expression, /celdas\(/u);
     assert.match(presentCostLines(report)[0].hover, /m = longitud de M\[0\]/u);
     tight("F(M[][])\n    retornar Suma(M[0]) + Suma(M[1])", "n + m");
@@ -121,7 +121,7 @@ test("informe y decoraciones comparten las medidas; el ancho local no escapa al 
     assert.ok(new ComplexityReportBuilder().build(report).functions[0].evidence.includes(explanation));
     assert.equal(lines[0].text, "Θ(n + m)");
     assert.ok(lines[0].hover.includes(explanation));
-    assert.equal(lines[3].text, "Θ(anchoFila(M, i))");
+    assert.equal(lines[3].text, "Θ(Longitud(M[i]))");
     assert.doesNotMatch(lines[0].hover, /Pendiente/u);
     const reserved = tight(reduce.replace("M[][]", "M[][], n, m"), "k + l");
     assert.match(presentCostLines(reserved.report)[0].hover, /k = cantidad de filas de M; l = total de celdas de M/u);

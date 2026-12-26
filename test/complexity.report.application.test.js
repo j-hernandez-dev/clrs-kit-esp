@@ -53,6 +53,32 @@ test("el panel comparte el snapshot documental y conserva su versión exacta", (
     );
 });
 
+test("el informe se vuelve a hacer cuando cambia un archivo que incluye el programa", () => {
+    let invalidate = null;
+    let isListening = true;
+    const fixture = createFixture({
+        onDidInvalidate(listener) {
+            invalidate = listener;
+
+            return { dispose() { isListening = false; } };
+        }
+    });
+
+    // Sin el panel abierto no hay nada que actualizar.
+    invalidate(["file:///a.clrs"]);
+    assert.equal(fixture.messages.length, 0);
+
+    fixture.controller.openReport({ extensionUri: {} });
+    invalidate(["file:///otro.clrs"]);
+    assert.equal(fixture.messages.length, 1);
+    invalidate(["file:///otro.clrs", "file:///a.clrs"]);
+    assert.equal(fixture.messages.length, 2);
+    assert.equal(fixture.messages[1].type, "complexity-report");
+
+    fixture.controller.dispose();
+    assert.equal(isListening, false);
+});
+
 test("el panel navega al código mediante el host", async () => {
     const fixture = createFixture();
 

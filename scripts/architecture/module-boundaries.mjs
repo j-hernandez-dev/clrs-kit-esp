@@ -16,6 +16,7 @@ const COST_REPORT_VALUES = new Set([
     "src/complex/asymptotic/AsymptoticAnalysis.js",
     "src/complex/asymptotic/AsymptoticOrder.js",
     "src/complex/asymptotic/GrowthTerm.js",
+    "src/complex/asymptotic/OrderExpression.js",
     "src/complex/asymptotic/OrderReduction.js",
     "src/errors/ComplexAnalysisError.js",
     "src/errors/LanguageError.js",

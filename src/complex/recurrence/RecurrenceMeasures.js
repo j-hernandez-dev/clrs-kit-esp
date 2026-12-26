@@ -4,7 +4,7 @@ import {
 } from "../../standard-library/StandardLibraryCatalog.js";
 import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
-import { InternalCall } from "../algebra/InternalCall.js";
+import { isExitValue } from "../algebra/ExitValue.js";
 import { compareAffineReduction, createAffine, lengthSymbol, substituteAffine } from "./AffineExpression.js";
 import { isEuclideanCall } from "./EuclideanReduction.js";
 import { generalizedReductionForCall } from "./GeneralizedReduction.js";
@@ -442,12 +442,7 @@ function collectBoundedValues(expression, exits) {
         return;
     }
 
-    if (
-        expression.kind === CostExpressionKind.CALL &&
-        expression.name === InternalCall.EXIT_VALUE &&
-        expression.args?.length === 3 &&
-        expression.args[0]?.kind === CostExpressionKind.SYMBOL
-    ) {
+    if (isExitValue(expression)) {
         exits.set(expression.args[0].name, {
             low: expression.args[1],
             high: expression.args[2]
@@ -465,11 +460,7 @@ function replaceBoundedValues(expression, corner) {
         return expression;
     }
 
-    if (
-        expression.kind === CostExpressionKind.CALL &&
-        expression.name === InternalCall.EXIT_VALUE &&
-        corner.has(expression.args?.[0]?.name)
-    ) {
+    if (isExitValue(expression) && corner.has(expression.args[0].name)) {
         return corner.get(expression.args[0].name);
     }
 

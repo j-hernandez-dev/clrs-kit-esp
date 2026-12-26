@@ -92,7 +92,7 @@ No agrega funciones ni cambia el comportamiento documentado.
 | 5 | Biblioteca GUI: componentes, eventos y preparación de GTK | Hecho |
 | 6 | Complejidad: que las cotas sean correctas, y sus pruebas | Hecho |
 | 7 | Complejidad: velocidad y división de sus archivos más grandes | Hecho |
-| 8 | Informe, PDF y piezas que comparten las vistas | Pendiente |
+| 8 | Informe, PDF y piezas que comparten las vistas | Hecho |
 | 9 | Diagramador: edición y su controlador | Pendiente |
 | 10 | Depurador y pruebas: sesiones, trazas y panel | Pendiente |
 | 11 | Requisitos y exportación de proyectos | Pendiente |
@@ -262,3 +262,36 @@ No agrega funciones ni cambia el comportamiento documentado.
   una comparación y ocho funciones distintas para recorrer o cambiar una expresión.
 - **Pruebas.** Una función que sólo usaban las pruebas se retiró, y ahora comprueban la que usa el análisis.
   Cinco miraban el texto de una clave o el tipo interno de un objeto: ahora miran su significado.
+
+### Bloque 8
+
+- **Fórmulas que decían otra cosa.** `Θ(2^(n - 1))` se dibujaba con sólo el paréntesis en el exponente,
+  `min(n, m)` como el producto de tres letras y `columnas_max` como «columnas» con subíndice. `base * altura`
+  se leía `alturabase`, una variable que no existe. El LaTeX salía de sustituir trozos del texto; ahora sale
+  de la estructura del orden, y [el texto y la fórmula comparten sus decisiones](../analysis/complexity.md#cómo-se-escribe-un-costo).
+- **La gráfica dibujaba otra curva** en 77 de los 165 órdenes distintos de 2183 programas: `Θ(n m)` era una
+  recta y `Θ(n (log n)^2)`, un logaritmo. Ahora coinciden todas las que se pueden contrastar.
+- **Restos del analizador a la vista**, hasta en el ordenamiento por mezcla: `salida(i@14:5, 0, 1 + q - p)`,
+  `#i:iteration` o «Regla: callee-bound». Dos momentos del mismo índice se escribían igual y se sumaban
+  entre sí. Una prueba recorre los catálogos y exige que no quede ninguno.
+- **Informes que no se abrían.** La cadena de llamadas repetía cada una tantas veces como el análisis la
+  evaluaba (doce, en quicksort) y seguía todos los caminos. Con treinta funciones en seis capas el informe
+  pesaba 48 MB y tardaba 3,2 s; ahora, 1,1 MB y 0,2 s. El grafo sólo enseñaba ocho funciones, sin decirlo.
+- **Lo que no se sabe.** En un tercio de los resultados sin determinar el informe sólo decía «contiene una
+  cantidad desconocida». Ahora da la causa y su línea, como ya hacía el editor.
+- **El código global** no contaba lo que hay dentro de un `si` o de un ciclo: dos ciclos anidados costaban
+  como uno. Es un error del análisis que ya tenía la 2.2.0, y se vio al mirar las líneas del editor.
+- **Archivos incluidos y varios editores.** El informe y el costo en línea no se enteraban de que cambiaba un
+  archivo incluido, y ocultar el costo sólo limpiaba el editor activo. Además se analizaba en cada tecla;
+  ahora, al dejar de escribir.
+- **Abrir una vista tarda menos.** El informe pasa de 453 a 138 ms, medido en Edge con las dos versiones por
+  turnos. La mayor parte era una espera fija de React que también tenían el diagrama y los requisitos. La
+  gráfica se dibuja sin biblioteca externa y el código de la vista baja de 185 a 18 KB.
+- **Arquitectura.** El constructor del informe pasa de 845 líneas a 260 y deja de llevar datos que ninguna
+  vista leía. Se retiran el informe inventado para el modo de desarrollo y cuatro textos que se calculaban
+  para cada instrucción y sólo miraba una prueba.
+- **Pruebas.** Entran 26 y salen 7, sustituidas: dos de la gráfica, porque el clasificador que probaban ya
+  no existe; dos del costo en línea y una del PDF, que usaban datos inventados y ahora usan programas; y dos
+  de fórmulas, reunidas en las pruebas nuevas de escritura. El informe tiene además su
+  [comprobación en un navegador](../development/testing.md#vistas-en-un-navegador), como el diagrama:
+  encontró una fuente que la política de contenidos bloqueaba.

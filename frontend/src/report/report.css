@@ -236,10 +236,141 @@
     font: 12px/1.4 var(--ui-code-font);
 }
 
-.growth-chart-canvas {
+/*
+ * Los rótulos son texto y sólo la curva es un SVG, que se estira con el recuadro: así
+ * no hay que medir nada y el trazo sigue los colores del tema activo.
+ */
+.growth-plot {
+    --growth-color: color-mix(
+        in srgb,
+        var(--vscode-charts-orange, #d18616) var(--growth-share),
+        var(--vscode-charts-green, #89d185)
+    );
+
+    display: grid;
+    grid-template: 145px 20px 18px / 16px auto minmax(0, 1fr);
+    column-gap: 6px;
+    padding: 8px 4px 0 0;
+    color: var(--ui-muted);
+    font-size: 11px;
+    line-height: 1;
+}
+
+.growth-axis {
+    align-self: end;
+    justify-self: center;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.growth-axis-time {
+    align-self: center;
+    writing-mode: vertical-rl;
+    rotate: 180deg;
+}
+
+.growth-axis-size {
+    grid-column: 3;
+}
+
+/* Cada número queda centrado en su línea de la cuadrícula. */
+.growth-ticks {
+    display: flex;
+    justify-content: space-between;
+}
+
+.growth-ticks span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 0;
+    white-space: nowrap;
+}
+
+.growth-ticks-time {
+    flex-direction: column;
+    text-align: right;
+}
+
+.growth-ticks-time span {
+    justify-content: flex-end;
+}
+
+.growth-ticks-size {
+    grid-column: 3;
+    padding-top: 13px;
+}
+
+.growth-ticks-size span {
+    width: 0;
+}
+
+.growth-area {
     position: relative;
+    min-width: 0;
+}
+
+.growth-area svg {
+    display: block;
     width: 100%;
-    height: 200px;
+    height: 100%;
+    overflow: visible;
+}
+
+.growth-area path {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+}
+
+.growth-area .growth-grid {
+    stroke: var(--report-line);
+}
+
+.growth-area .growth-line {
+    stroke: var(--growth-color);
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.growth-area .growth-fill {
+    fill: color-mix(in srgb, var(--growth-color) 12%, transparent);
+}
+
+.growth-point,
+.growth-tooltip {
+    position: absolute;
+    pointer-events: none;
+}
+
+.growth-point {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--growth-color);
+    translate: -50% -50%;
+}
+
+.growth-tooltip {
+    z-index: 1;
+    padding: 6px 8px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-small);
+    color: var(--ui-surface-foreground);
+    background: var(--ui-surface);
+    box-shadow: var(--ui-shadow);
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: nowrap;
+    translate: 10px -50%;
+}
+
+.growth-tooltip.before {
+    translate: calc(-100% - 10px) -50%;
+}
+
+.growth-tooltip strong {
+    display: block;
+    font-weight: 600;
 }
 
 .proof-grid {
@@ -288,6 +419,12 @@
     overflow-y: hidden;
     scrollbar-width: thin;
     color: var(--ui-surface-foreground);
+}
+
+/* La fórmula como texto, si KaTeX no la pudo dibujar. */
+.report-formula.plain,
+.report-formula-inline.plain {
+    font: 12px/1.5 var(--ui-code-font);
 }
 
 .report-formula .katex-display {
@@ -584,7 +721,7 @@
 .call-graph {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 10px 28px;
     padding: 8px 0 2px;
 }
 
@@ -605,8 +742,13 @@
     border-color: var(--ui-focus);
 }
 
-.call-arrow {
+.call-arrow,
+.call-count {
     color: var(--ui-muted);
+}
+
+.call-count {
+    font-size: 12px;
 }
 
 @media (max-width: 900px) {

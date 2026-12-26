@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { formatCostExpression } from "../src/complex/algebra/CostExpressionFormatter.js";
+import { readableNames } from "../src/complex/algebra/ReadableNames.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 
 test("una trayectoria geométrica suma el trabajo del estado i(k)", () => {
@@ -21,7 +22,7 @@ test("una trayectoria geométrica suma el trabajo del estado i(k)", () => {
     assert.equal(trajectory.kind, "loop-trajectory");
     assert.equal(
         formatCostExpression(trajectory.value),
-        "2^#i:iteration"
+        "2^i'"
     );
     assert.match(
         formatCostExpression(
@@ -47,10 +48,9 @@ test("el postestado de un ciclo alimenta la fase siguiente", () => {
         .getEnvironment(loops[1]);
 
     assert.equal(report.statementsCost[0].bigO, "O(n)");
-    assert.match(
-        formatCostExpression(second.iterations),
-        /n/
-    );
+    // Empieza en el valor con el que `i` sale del primero, que está entre `n` y `2n`.
+    assert.equal(formatCostExpression(second.iterations), "max(0, ⟨i⟩ - 1)");
+    assert.equal(readableNames(second.iterations).values[0].line, 3);
     assert.equal(
         environment.get("i").source,
         "loop-postcondition"

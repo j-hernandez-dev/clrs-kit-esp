@@ -145,7 +145,7 @@ test("el informe muestra el conteo exacto y explica que el índice avanza de k e
     const texts = [...strings(report(loop("n, k", "para i = 1 hasta n paso k")))];
 
     assert.ok(
-        texts.some(text => text.includes("floor((n - 1) / k) + 1")),
+        texts.some(text => text.includes("⌊(n - 1) / k⌋ + 1")),
         "falta el conteo ⌊(n − 1)/k⌋ + 1"
     );
     assert.ok(texts.includes(

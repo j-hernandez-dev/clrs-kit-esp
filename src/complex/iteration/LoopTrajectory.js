@@ -9,6 +9,7 @@ import {
     IterationProgression
 } from "./IterationAnalysis.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { turnName } from "../algebra/InternalNameMark.js";
 
 /**
  * Secuencia simbólica de estados observados al inicio de cada vuelta. El
@@ -28,8 +29,7 @@ export function createLoopTrajectory({
         "loop trajectory length"
     );
 
-    const index =
-        `#${transition.variable}:iteration`;
+    const index = turnName(transition.variable);
     const indexExpression = Cost.symbol(index);
     const value = trajectoryValue(
         transition,

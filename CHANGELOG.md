@@ -200,6 +200,17 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - The complexity analyzer no longer assumes that a value it does not know is large, such as an element of an array, `i % 7` or a variable that decreases in every turn. The order used to leave out loops that do run.
 - Fixed the complexity analyzer depending on names. A variable named like a JavaScript property, such as `constructor`, made it fail or state a wrong order: three nested loops were Θ(n) instead of Θ(n³). The value of a function named `TAREA` was confused with the cost of another one named `AREA`, and your own `max`, `floor`, `ceil`, `salida` or `celdas` with an operation of the analyzer.
 - The complexity analyzer recognizes a function that returns the larger or the smaller of two values by what it does, whatever its name.
+- Fixed formulas in the complexity report and its PDF that said something else. `Θ(2^(n - 1))` raised only the parenthesis, `min(n, m)` was drawn as a product of letters, and `columnas_max` as `columnas` with a subscript. Inline costs wrote `base * altura` as `alturabase`; they now write `altura·base`.
+- Fixed the growth chart of the complexity report drawing the wrong curve for many orders. `Θ(n m)` was a straight line and `Θ(n (log n)^2)` a logarithm. With several measures, all of them grow at once.
+- The formulas and explanations of the complexity analyzer no longer show its internal names, such as `salida(i@14:5, 0, n)`, `#i:iteration` or `floor`. They use `⟨i⟩` for the value a variable has after a loop, `i'` for the turns of a loop, and `⌊ ⌋`, and explain them. Two different moments of the same variable are no longer added together.
+- Fixed the complexity report not opening for programs with a long chain of calls or many functions that call each other. The chain of calls shows each call once, where quicksort used to show the same one twelve times, and says in which report the rest is. The call graph shows every direct relation instead of eight functions at most.
+- When an order cannot be determined, the complexity report now gives the specific cause and its line, as the editor already did. A result that is not determined no longer names a rule.
+- Fixed the inline cost of `si`, `mientras` and `para` outside functions, which left out everything inside them. Two nested loops cost the same as one. They now show their order, and the lines inside them show their cost.
+- Inline costs no longer add conditions that always hold for large inputs, such as `[n > 1]`, and a line with a known order no longer lists pending reasons.
+- When the best case is Θ(f) and the worst case is known to be O(f), the worst case is now Θ(f) in every case. Some used to say "between Ω(n) and O(n)".
+- The complexity report and the inline costs now update when an included file changes. Hiding inline costs clears every visible editor, not only the active one, and costs are recalculated when you stop typing instead of on every key.
+- The complexity report, the flow diagram and the requirements window open about 0.3 s sooner, and the loading screen no longer flashes. Screen readers can read the formulas of the report.
+
 
 ## [2.2.0] - 2026-12-19
 

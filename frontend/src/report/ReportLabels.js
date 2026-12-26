@@ -83,17 +83,27 @@ export function boundOriginLabel(side) {
 
 /** Evidencia del resultado que la recurrencia no repite. */
 export function proofEvidence(scenario) {
-    return scenario.conclusion?.proof?.evidence.filter(
+    return scenario.conclusion.proof.evidence.filter(
         line => !scenario.recurrence?.evidence.includes(line)
-    ) ?? [];
+    );
 }
 
-export function countCalls(traces) {
-    return traces.reduce(
-        (count, trace) =>
-            count + 1 + countCalls(trace.children),
-        0
-    );
+/** Cuántas llamadas muestra una traza. El primer paso es la propia función. */
+export function traceCallsLabel({ traces }) {
+    return callsLabel(countCalls(traces) - traces.length);
+}
+
+/** Las llamadas que tiene en el código una relación del grafo, si son varias. */
+export function repeatedCallsLabel({ calls }) {
+    return calls > 1 ? `(${callsLabel(calls)})` : "";
+}
+
+function callsLabel(count) {
+    return count === 1 ? "1 llamada" : `${count} llamadas`;
+}
+
+function countCalls(steps) {
+    return steps.reduce((count, step) => count + 1 + countCalls(step.children), 0);
 }
 
 export function traceResultLabel(result) {
@@ -102,32 +112,26 @@ export function traceResultLabel(result) {
         : "Sin resolver";
 }
 
-/** Avisos sobre los argumentos de una llamada propagada. */
+/** Avisos sobre los argumentos de una llamada propagada y sobre lo que no muestra. */
 export function traceNotes(step) {
-    const ignored = step.transfer?.ignoredMissing ?? [];
-    const relevant = step.missing.filter(parameter =>
-        !ignored.includes(parameter)
-    );
     const notes = [];
+    const add = (condition, kind, text) => {
+        if (condition) {
+            notes.push({ kind, text });
+        }
+    };
 
-    if (relevant.length > 0) {
-        notes.push({
-            kind: "warning",
-            text: `Faltan argumentos relevantes para: ${relevant.join(", ")}.`
-        });
-    }
-    if (ignored.length > 0) {
-        notes.push({
-            kind: "note",
-            text: `Los argumentos ausentes para ${ignored.join(", ")} no intervienen en el orden propagado.`
-        });
-    }
-    if (step.extraArguments.length > 0) {
-        notes.push({
-            kind: "note",
-            text: "La llamada incluye argumentos adicionales que no intervienen en este costo."
-        });
-    }
+    add(step.missing.length > 0, "warning", `Faltan argumentos relevantes para: ${step.missing.join(", ")}.`);
+    add(
+        step.ignoredMissing.length > 0, "note",
+        `Los argumentos ausentes para ${step.ignoredMissing.join(", ")} no intervienen en el orden propagado.`
+    );
+    add(
+        step.hasExtraArguments, "note",
+        "La llamada incluye argumentos adicionales que no intervienen en este costo."
+    );
+    add(step.cut === "repeated", "note", "Sus llamadas ya aparecen en otro paso.");
+    add(step.cut === "limit", "note", `Las llamadas que faltan están en el informe de ${step.functionName}.`);
 
     return notes;
 }

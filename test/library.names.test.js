@@ -57,7 +57,6 @@ test("el símbolo de longitud tiene la forma de su llamada", () => {
 const CONTENT = [
     /CatalogData\.js$/u,
     /^extension[\\/]getting-started[\\/]/u,
-    /^frontend[\\/]src[\\/]report[\\/]ReportPreviewFixture\.js$/u,
     /^src[\\/]compiler[\\/]test[\\/]/u,
     /^src[\\/]standard-library[\\/]LibraryNames\.js$/u
 ];

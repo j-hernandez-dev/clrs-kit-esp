@@ -1,6 +1,5 @@
-import {
-    NodeTypes
-} from "../../ast/core/NodeTypes.js";
+import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { walkAST } from "../../ast/visitors/walkAST.js";
 import {
     ControlFlowBlockKind,
     ControlFlowDataFlowAnalysis
@@ -42,14 +41,17 @@ export class ComplexityControlFlowAnalysisService {
         };
 
         for (const statement of ast.statements ?? []) {
-            markReachable(statement);
-
             if (
                 statement.type !==
                 NodeTypes.FUNCTION_DECLARATION
             ) {
+                // El código global no tiene grafo de flujo: cuenta entero, también lo
+                // que está dentro de un `si` o de un ciclo.
+                walkAST(statement, markReachable);
                 continue;
             }
+
+            markReachable(statement);
 
             const dataFlow =
                 this.dataFlowAnalyzer

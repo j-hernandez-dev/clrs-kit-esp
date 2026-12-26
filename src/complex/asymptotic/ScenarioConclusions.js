@@ -177,9 +177,8 @@ export function capBestByWorst(bestAnalysis, worstAnalysis) {
 /**
  * El mejor caso nunca supera al peor caso con el mismo tamaño de entrada. Si
  * el mejor caso es Θ(f) demostrado y el peor caso es O(f), el peor caso queda
- * encerrado: también es Θ(f). La regla sólo fortalece la conclusión cuando
- * ambas clasificaciones son órdenes completos del mismo término y la cota
- * inferior no depende de condiciones que el peor caso no declare.
+ * encerrado: también es Θ(f), aunque su propia clasificación sólo diera un techo.
+ * La cota inferior no puede depender de condiciones que el peor caso no declare.
  */
 export function encloseWorstCase(
     bestAnalysis,
@@ -187,17 +186,20 @@ export function encloseWorstCase(
     confidence
 ) {
     const unchanged = {
+        worst: worstAnalysis,
         confidence,
         evidence: []
     };
+    const isTight = confidence.worst === "exact" && worstAnalysis?.boundKind === "tight";
 
     if (
+        isTight ||
         confidence.best !== "exact" ||
-        confidence.worst !== "upper-bound" ||
+        confidence.worst === "lower-bound" ||
         bestAnalysis?.order?.known !== true ||
         worstAnalysis?.order?.known !== true ||
         bestAnalysis.boundKind !== "tight" ||
-        worstAnalysis.boundKind !== "tight" ||
+        !["tight", "upper"].includes(worstAnalysis.boundKind) ||
         orderKey(bestAnalysis.order) !==
             orderKey(worstAnalysis.order)
     ) {
@@ -218,6 +220,12 @@ export function encloseWorstCase(
     }
 
     return {
+        worst: worstAnalysis.boundKind === "tight" ? worstAnalysis : Object.freeze({
+            ...worstAnalysis,
+            order: withOrderMetadata(worstAnalysis.order, { boundKind: "tight" }),
+            boundKind: "tight",
+            tight: true
+        }),
         confidence: {
             ...confidence,
             worst: "exact"

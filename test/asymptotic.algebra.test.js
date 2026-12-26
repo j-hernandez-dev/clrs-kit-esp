@@ -282,7 +282,7 @@ test("el costo en línea de la inserción se lee sin ruido algebraico", () => {
     const texts = [];
     const visit = nodes => {
         for (const node of nodes) {
-            texts.push(node.inlineExpression);
+            texts.push(formatInlineCost(node.costExpression));
             visit(node.instructions ?? []);
         }
     };

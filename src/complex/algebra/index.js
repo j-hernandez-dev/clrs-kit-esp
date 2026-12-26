@@ -11,7 +11,6 @@ export {
 } from "./CostExpressionFactory.js";
 
 export {
-    CostExpressionFormatter,
     formatCostExpression
 } from "./CostExpressionFormatter.js";
 

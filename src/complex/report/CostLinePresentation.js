@@ -4,20 +4,21 @@ import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.
 import {
     displayCostExpression,
     displayKey,
-    formatInlineCost,
-    returnedValues
+    formatInlineCost
 } from "../algebra/CostExpressionDisplay.js";
+import { readableNames } from "../algebra/ReadableNames.js";
 import {
     describeScenarioBounds,
     describeStructuralSizes,
     formatScenarioBoundsInline,
     shortCode
 } from "./ScenarioBounds.js";
-import { costNameOf } from "../algebra/CostName.js";
+import { functionOfCost } from "../algebra/CostName.js";
+import { nameNotes } from "./NameNotes.js";
+import { pendingReasons } from "./PendingReasons.js";
 
 const NO_WITNESS = "none";
 const PLACEHOLDER = "vueltas__";
-const AFTER_FACTOR = /(?<=[\w)])vueltas__/gu;
 const CONTROL_TYPES = new Set([
     "IfStatement",
     "ElseIfStatement",
@@ -143,10 +144,8 @@ function presentFunctionLine(node, context) {
         return null;
     }
 
-    const name = String(
-        node.functionCostSummary?.name ?? "función"
-    ).replace(/^T/u, "");
-    const reasons = reasonsWithin(context.report, node);
+    const name = functionOfCost(node.functionCostSummary?.name ?? "función");
+    const reasons = reasonsOf(context, node, SCENARIOS.filter(name => bounds[name].kind === "unknown"));
     const scenario = node.scenarioCost;
     const best =
         node.bestScenarioCost?.simplified ??
@@ -219,16 +218,25 @@ function costHover(best, worst) {
         return [];
     }
 
-    const bestText = best == null ? null : formatInlineCost(best);
-    const worstText = worst == null ? null : formatInlineCost(worst);
+    const names = readableNames(best, worst);
+    const bestText = best == null ? null : formatInlineCost(best, names);
+    const worstText = worst == null ? null : formatInlineCost(worst, names);
 
-    return bestText === worstText || bestText == null
-        ? ["", `Función de costo: \`${worstText}\`.`]
-        : [
-            "",
-            `Función de costo del mejor caso: \`${bestText}\`.`,
-            `Función de costo del peor caso: \`${worstText}\`.`
-        ];
+    return [
+        "",
+        ...(bestText === worstText || bestText == null
+            ? [`Función de costo: \`${worstText}\`.`]
+            : [
+                `Función de costo del mejor caso: \`${bestText}\`.`,
+                `Función de costo del peor caso: \`${worstText}\`.`
+            ]),
+        ...valuesHover(names)
+    ];
+}
+
+/** Qué es cada nombre de un hover que no está en el programa. */
+function valuesHover(names) {
+    return nameNotes(names, text => `\`${text}\``).map(note => `- ${note}`);
 }
 
 /**
@@ -237,26 +245,21 @@ function costHover(best, worst) {
  */
 function presentControlLine(node, context) {
     const line = node.location.startLine - 1;
-    const orders = node.lineOrders ?? null;
-    const bounds = node.executionBounds?.[NO_WITNESS] ?? null;
+    const orders = node.lineOrders;
+    const bounds = node.executionBounds[NO_WITNESS];
+    const unresolved = SCENARIOS.filter(name => orders[name].notation === "?");
 
-    if (orders == null || bounds == null) {
-        // Sin cotas por ejecución (un árbol parcial), se conserva el costo.
-        return presentStatementLine(node, context, line);
-    }
-
-    const reasons = reasonsWithin(context.report, node);
-
-    if (orders.best.notation === "?" || orders.worst.notation === "?") {
+    if (unresolved.length > 0) {
         return recursiveLine(node, context, line) ??
-            unknownLine(line, reasons, orders);
+            unknownLine(line, reasonsOf(context, node, unresolved), orders);
     }
 
     const best = claimText(orders.best);
     const worst = claimText(orders.worst);
     const uniform = sameCost(bounds.low, bounds.high);
-    const low = formatInlineCost(bounds.low);
-    const high = formatInlineCost(bounds.high);
+    const names = readableNames(bounds.low, bounds.high);
+    const low = formatInlineCost(bounds.low, names);
+    const high = formatInlineCost(bounds.high, names);
     const hover = [
         `**Orden de la línea**: mejor ejecución ${orders.best.notation}, peor ejecución ${orders.worst.notation}.`,
         ...describeStructuralSizes(context.functionNode),
@@ -268,7 +271,7 @@ function presentControlLine(node, context) {
     ];
     const iterations =
         LOOP_TYPES.has(node.type) && !uniform
-            ? iterationForm(node, bounds, context.loopVariables)
+            ? iterationForm(node, bounds, context.loopVariables, names)
             : null;
 
     if (iterations != null) {
@@ -288,7 +291,7 @@ function presentControlLine(node, context) {
         line,
         kind: "control",
         text: best === worst ? best : `${best} │ ${worst}`,
-        hover: [...hover, ...reasonsHover(reasons)].join("\n")
+        hover: [...hover, ...valuesHover(names)].join("\n")
     });
 }
 
@@ -302,9 +305,7 @@ function recursiveLine(node, context, line) {
 
     if (
         own == null ||
-        !calledFunctions(node, context.functions).some(call =>
-            costNameOf(call.name) === own
-        )
+        !calledFunctions(node, context.functions).some(call => call.costName === own)
     ) {
         return null;
     }
@@ -319,7 +320,7 @@ function recursiveLine(node, context, line) {
         return null;
     }
 
-    const name = own.replace(/^T/u, "");
+    const name = functionOfCost(own);
 
     return Object.freeze({
         line,
@@ -329,7 +330,7 @@ function recursiveLine(node, context, line) {
             `**Orden de la línea**: el de la recursión de \`${name}\`, mejor caso ${bounds.best.notation}, peor caso ${bounds.worst.notation}.`,
             `- La estructura contiene las llamadas recursivas: cuando se ejecuta, cuesta lo que \`${name}\` en los subproblemas.`,
             "",
-            `Costo en cada ejecución: \`${node.inlineExpression ?? node.expression}\`.`
+            `Costo en cada ejecución: \`${formatInlineCost(node.costExpression)}\`.`
         ].join("\n")
     });
 }
@@ -366,10 +367,6 @@ function claimNotes(orders) {
 
 function unknownLine(line, reasons, orders = null) {
     const code = reasons[0]?.code ?? orders?.worst.code ?? orders?.best.code ?? null;
-    const known =
-        orders == null
-            ? null
-            : [orders.best, orders.worst].find(claim => claim.notation !== "?");
 
     return Object.freeze({
         line,
@@ -377,59 +374,51 @@ function unknownLine(line, reasons, orders = null) {
         text: code == null ? "?" : `? ${shortCode(code)}`,
         hover: [
             "**Costo no determinado.**",
-            ...(known == null
+            ...(orders == null || orders.best.notation === "?"
                 ? []
-                : [`Sólo se sabe que la mejor ejecución cuesta ${known.notation}.`]),
-            ...reasons.map(reason =>
-                `- \`${reason.code}\`: ${reason.message}`
-            )
+                : [`Sólo se sabe que la mejor ejecución cuesta ${orders.best.notation}.`]),
+            ...reasonNotes(reasons)
         ].join("\n")
     });
 }
 
 function presentStatementLine(node, context, line) {
-    const fallback =
-        node.inlineExpression ??
-        node.expression ??
-        "?";
-    const reasons = reasonsWithin(context.report, node);
     const bounds = node.executionBounds?.[NO_WITNESS] ?? null;
 
     if (isUnknownCost(node, bounds)) {
-        return unknownLine(line, reasons);
+        return unknownLine(line, reasonsOf(context, node));
     }
 
+    const isUniform = bounds == null || sameCost(bounds.low, bounds.high);
+    const names = isUniform ? readableNames(node.costExpression) : readableNames(bounds.low, bounds.high);
     const calls = calledFunctions(node, context.functions);
-    const callHover = calls.length === 0
-        ? []
-        : [
-            "",
-            "**Funciones llamadas:**",
-            ...calls.map(({ name, bounds: callee }) =>
-                `- \`${name}\`: mejor caso ${callee.best.notation}, peor caso ${callee.worst.notation}.`
-            ),
-            ...returnedValues(node.costExpression).map(value =>
-                `- \`⟨${value.name}⟩\` es el valor que devolvió \`${value.name}\` en la línea ${value.line}: entre \`${formatInlineCost(value.low)}\` y \`${formatInlineCost(value.high)}\`.`
-            )
-        ];
+    const callHover = [
+        ...(calls.length === 0 ? [] : ["", "**Funciones llamadas:**"]),
+        ...calls.map(({ name, bounds: callee }) =>
+            `- \`${name}\`: mejor caso ${callee.best.notation}, peor caso ${callee.worst.notation}.`
+        ),
+        ...valuesHover(names)
+    ];
     const kind = calls.length === 0 ? "uniform" : "call";
 
-    if (bounds == null || sameCost(bounds.low, bounds.high)) {
+    if (isUniform) {
+        const text = formatInlineCost(node.costExpression, names);
+
         return Object.freeze({
             line,
             kind,
-            text: fallback,
+            text,
             hover: [
                 bounds == null || calls.length > 0
-                    ? `Costo de la instrucción: \`${fallback}\`.`
-                    : `Costo de la instrucción: \`${fallback}\`. Es el mismo con cualquier entrada.`,
+                    ? `Costo de la instrucción: \`${text}\`.`
+                    : `Costo de la instrucción: \`${text}\`. Es el mismo con cualquier entrada.`,
                 ...callHover
             ].join("\n")
         });
     }
 
-    const low = formatInlineCost(bounds.low);
-    const high = formatInlineCost(bounds.high);
+    const low = formatInlineCost(bounds.low, names);
+    const high = formatInlineCost(bounds.high, names);
     const witnesses = statementWitnesses(node, context.oracles, bounds);
 
     return Object.freeze({
@@ -483,7 +472,7 @@ function calledFunctions(node, functions) {
 
         return bounds == null
             ? []
-            : [{ name: name.replace(/^T/u, ""), bounds }];
+            : [{ costName: name, name: functionOfCost(name), bounds }];
     });
 }
 
@@ -504,7 +493,7 @@ function sourceKey(node) {
  * símbolo `t_j` en lugar de la cantidad del peor caso. Sólo se usa si la
  * forma reproduce exactamente las dos cotas.
  */
-function iterationForm(node, bounds, loopVariables) {
+function iterationForm(node, bounds, loopVariables, names) {
     const iterations = node.executionIterations?.[NO_WITNESS];
 
     if (
@@ -533,17 +522,12 @@ function iterationForm(node, bounds, loopVariables) {
         return null;
     }
 
-    // El formateador junta los factores (3c·t_j se vería 3ct_j).
-    const cost = formatInlineCost(withSymbol)
-        .replace(AFTER_FACTOR, `·${symbol}`)
-        .replaceAll(PLACEHOLDER, symbol);
-
     return {
         symbol,
         outer,
-        cost,
-        low: formatInlineCost(iterations.low),
-        high: formatInlineCost(iterations.high)
+        cost: formatInlineCost(withSymbol, names).replaceAll(PLACEHOLDER, symbol),
+        low: formatInlineCost(iterations.low, names),
+        high: formatInlineCost(iterations.high, names)
     };
 }
 
@@ -642,68 +626,18 @@ function witnessSuffix(oracle) {
 function reasonsHover(reasons) {
     return reasons.length === 0
         ? []
-        : [
-            "",
-            "**Pendiente:**",
-            ...reasons.map(reason =>
-                `- \`${reason.code}\`: ${reason.message}`
-            )
-        ];
+        : ["", "**Pendiente:**", ...reasonNotes(reasons)];
 }
 
-const GENERIC_CODES = new Set([
-    "CLRS_ASYMPTOTIC_UNKNOWN_COST"
-]);
+/** El hover no da la línea: la misma causa en dos sitios se dice una vez. */
+function reasonNotes(reasons) {
+    return [...new Set(reasons.map(({ code, message }) => `- \`${code}\`: ${message}`))];
+}
 
-/**
- * Motivos de lo desconocido en el nodo y sus instrucciones, sin repetir y
- * con las causas específicas antes que el costo desconocido genérico que
- * propagan.
- */
-function reasonsWithin(report, root) {
-    const model = report?.unknownComplexityAnalysis;
+const SCENARIOS = Object.freeze(["best", "worst"]);
 
-    if (model == null) {
-        return [];
-    }
-
-    const seen = new Map();
-    const collect = node => {
-        let reasons = [];
-
-        try {
-            reasons = model.get(node) ?? [];
-        } catch {
-            reasons = [];
-        }
-
-        for (const reason of reasons) {
-            // La fila puede variar por vuelta y, aun así, haberse sumado
-            // exactamente en el nodo consultado. Si falta la cota, conservar
-            // el motivo tanto en la función como en la línea del ciclo.
-            if (reason.code === "CLRS_ASYMPTOTIC_ROW_AGGREGATION_UNRESOLVED") {
-                const order = root.lineOrders?.[reason.scenario]?.notation;
-                const resolved = root.scenarioAsymptoticAnalysis?.[reason.scenario]?.order?.known;
-                if (order != null ? order !== "?" : resolved) continue;
-            }
-            const key = `${reason.code}:${reason.message}`;
-
-            if (!seen.has(key)) {
-                seen.set(key, reason);
-            }
-        }
-
-        for (const child of node.instructions ?? []) {
-            collect(child);
-        }
-    };
-
-    collect(root);
-
-    return [...seen.values()].sort((left, right) =>
-        Number(GENERIC_CODES.has(left.code)) -
-        Number(GENERIC_CODES.has(right.code))
-    );
+function reasonsOf(context, node, scenarios = SCENARIOS) {
+    return pendingReasons(context.report?.unknownComplexityAnalysis, node, scenarios);
 }
 
 function isUnknownCost(node, bounds) {

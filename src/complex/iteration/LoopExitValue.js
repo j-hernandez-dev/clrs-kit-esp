@@ -7,7 +7,7 @@ import {
     getStandardLibraryDefinition
 } from "../../standard-library/StandardLibraryCatalog.js";
 import { IterationAnalysisKind, IterationProgression } from "./IterationAnalysis.js";
-import { exitValueExpression } from "./RankingBounds.js";
+import { exitValueExpression, loopExitId } from "../algebra/ExitValue.js";
 
 /**
  * Valor de la variable de control al salir de un ciclo.
@@ -79,8 +79,7 @@ export function loopExitValue(analysis) {
     }
 
     const first = stopsEarlier ? start : farthest(bound);
-    const { startLine = 0, startColumn = 0 } = analysis.location ?? {};
-    const id = `${transition.variable}@${startLine}:${startColumn}`;
+    const id = loopExitId(transition.variable, analysis.location);
 
     return ascending
         ? exitValueExpression(id, first, last)

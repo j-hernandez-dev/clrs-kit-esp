@@ -149,19 +149,16 @@ test("ningún texto se sale de los márgenes, ni con nombres muy largos", async 
     }
 });
 
-test("un informe sin conclusión, código ni relaciones también se exporta", async () => {
-    const scenario = {
-        name: "best", status: "unknown", confidence: "unknown", bounds: null, recurrence: null, conclusion: null,
-        asymptotic: { status: "unknown", notation: "O(?)", latex: "\\text{?}", conditions: [] },
-        explanations: [], interprocedural: null,
-        reasons: [{ code: "CICLO", message: "No se conoce el número de vueltas.", location: { startLine: 4 } }]
-    };
-    const item = {
-        name: "F", signature: "F()", file: "otro.clrs", status: "unknown", best: scenario,
-        worst: { ...scenario, name: "worst" }, assumptions: [], evidence: [], callGraph: null
-    };
-    const { pages, fonts } = parsePdf(await exportFunction("MERGE_SORT", { item, source: null }));
+test("una función sin orden determinado, código ni relaciones también se exporta", async () => {
+    const report = complexityReportBuilder.build(new CompilationService().analyzeSource([
+        "F(n)", "    k = NULO", "    leer k", "    mientras n > 0", "        n = n - k"
+    ].join("\n")), { fileName: "orden.clrs", version: 1 });
+    const item = { ...report.functions[0], file: "otro.clrs" };
+    const { pages, fonts } = parsePdf(await exportFunction("MERGE_SORT", { report, item, source: null }));
     const text = pages.flatMap(page => readTexts(page, fonts)).map(entry => entry.text).join("\n");
+
+    assert.equal(item.worst.conclusion.growth, null);
+    assert.equal(item.callGraph, null);
 
     for (const expected of [
         "otro.clrs", "orden.clrs", "No determinado", "El código de la función no está disponible.",

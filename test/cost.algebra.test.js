@@ -489,26 +489,8 @@ test("el visitante estructura costos de biblioteca con la medida del parámetro 
         functionNode.expression
     );
     assert.equal(
-        formatCostExpression(
-            functionNode
-                .simplifiedCostExpression
-        ),
-        functionNode
-            .simplifiedExpression
-    );
-    assert.equal(
-        formatCostExpression(
-            functionNode
-                .canonicalCostExpression
-        ),
-        functionNode
-            .canonicalExpression
-    );
-    assert.equal(
-        functionNode.canonicalCostKey,
-        canonicalCostExpressionKey(
-            functionNode.costExpression
-        )
+        canonicalCostExpressionKey(functionNode.simplifiedCostExpression),
+        canonicalCostExpressionKey(functionNode.costExpression)
     );
     assert.deepEqual(
         Object.keys(functionNode),

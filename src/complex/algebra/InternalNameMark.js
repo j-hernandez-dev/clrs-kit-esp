@@ -9,7 +9,8 @@
  * - la constante de costo `c`, que no es una variable `c` (ver `CostUnit.js`).
  *
  * Un valor desconocido de una variable lleva además el punto del programa donde
- * lo recibe (ver `unknownValueName`).
+ * lo recibe (ver `unknownValueName`), y la vuelta de un ciclo, su variable (ver
+ * `turnName`).
  *
  * La presentación la quita: el usuario siempre ve el nombre que escribió.
  */
@@ -18,12 +19,15 @@ export const INTERNAL_NAME_MARK = "\u2060";
 /** Delimita el punto del programa donde nace un valor desconocido. */
 const POINT_MARK = "\u2061";
 
-const MARKS = new RegExp(`${INTERNAL_NAME_MARK}|${POINT_MARK}\\d+${POINT_MARK}`, "gu");
+const MARKS = new RegExp(`${INTERNAL_NAME_MARK}|${POINT_MARK}\\d+${POINT_MARK}|#(\\w+):iteration`, "gu");
+/** Casi ningún texto lleva marcas: esto lo descarta sin sustituir nada. */
+const MARKED = new RegExp(`[${INTERNAL_NAME_MARK}${POINT_MARK}#]`, "u");
 const UNKNOWN_VALUE = new RegExp(`${POINT_MARK}\\d+${POINT_MARK}$`, "u");
 
+/** El texto como lo ve el usuario. La vuelta de un ciclo sobre `i` es `i'`. */
 export function withoutInternalMark(text) {
-    return typeof text === "string"
-        ? text.replace(MARKS, "")
+    return typeof text === "string" && MARKED.test(text)
+        ? text.replace(MARKS, (_, variable) => variable == null ? "" : `${variable}'`)
         : text;
 }
 
@@ -42,6 +46,21 @@ export function unknownValueName(name, point) {
 
 export function isUnknownValueName(name) {
     return UNKNOWN_VALUE.test(name);
+}
+
+const TURN = /^#(.+):iteration'*$/u;
+
+/**
+ * Número de vuelta de un ciclo sobre `variable`: el índice de las sumatorias sobre
+ * sus vueltas. No puede coincidir con un nombre del programa.
+ */
+export function turnName(variable) {
+    return `#${variable}:iteration`;
+}
+
+/** La variable del ciclo cuyas vueltas cuenta ese nombre, o `null` si no es uno. */
+export function turnVariable(name) {
+    return TURN.exec(name)?.[1] ?? null;
 }
 
 /** Momentos de un ciclo (o de una unión, que sólo tiene el primero). */

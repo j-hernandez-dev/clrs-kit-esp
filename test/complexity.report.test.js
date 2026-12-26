@@ -4,13 +4,7 @@ import assert from "node:assert/strict";
 import {
     CompilationService
 } from "../src/compiler/services/CompilationService.js";
-import {
-    CostExpressionFactory as Cost
-} from "../src/complex/algebra/CostExpressionFactory.js";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
-import {
-    formatCostExpressionLatex
-} from "../src/complex/report/CostExpressionLatexFormatter.js";
 import {
     ComplexityReportBuilder
 } from "../src/complex/report/ComplexityReportBuilder.js";
@@ -21,44 +15,10 @@ import {
 import {
     complexityReferenceCatalog
 } from "./fixtures/complexity-reference-catalog.js";
+import { complexityVariantsCatalog } from "./fixtures/complexity-variants-catalog.js";
 import { withLibraries } from "./support/LibraryPrograms.js";
-
-test("formatea el álgebra de costos como LaTeX apto para KaTeX", () => {
-    const expression = Cost.equation(
-        Cost.call("TOrdenar", [
-            Cost.symbol("A")
-        ]),
-        Cost.sum([
-            Cost.product([
-                Cost.symbol("n"),
-                Cost.logarithm(
-                    Cost.symbol("n"),
-                    Cost.constant(2)
-                )
-            ]),
-            Cost.quotient(
-                Cost.symbol("m"),
-                Cost.constant(2)
-            )
-        ])
-    );
-
-    assert.equal(
-        formatCostExpressionLatex(expression),
-        "TOrdenar\\left(A\\right) = n \\cdot \\log_{2}\\left(n\\right) + \\frac{m}{2}"
-    );
-    assert.equal(
-        formatCostExpressionLatex(
-            Cost.raw("costo_{x}\\ruta")
-        ),
-        "\\text{costo\\_\\{x\\}\\textbackslash{}ruta}"
-    );
-    // KaTeX no dibuja un espacio sin escapar en modo matemático.
-    assert.equal(
-        formatCostExpressionLatex(Cost.symbol("dato de longitud")),
-        "\\mathrm{dato\\ de\\ longitud}"
-    );
-});
+import { createVisualizationMessage, WebviewDirection, WebviewMode } from "../src/api/shared/webview.js";
+import { traceCallsLabel, traceNotes } from "../frontend/src/report/ReportLabels.js";
 
 test("construye un informe serializable con escenarios, pasos y navegación", () => {
     const costReport =
@@ -255,7 +215,7 @@ test("expone el método y la seguridad de recurrencias avanzadas", () => {
     );
     assert.match(
         quasiPolynomial
-            .asymptotic.latex,
+            .conclusion.latex,
         /\\log_\{2\}/
     );
     // CUASI sólo puede seguir su camino recursivo para entradas grandes: el
@@ -350,34 +310,6 @@ test("presenta cada alcance asintótico sin fortalecer la conclusión", () => {
     );
 });
 
-test("formatea logaritmos iterados como LaTeX anidado", () => {
-    const report =
-        new ComplexityReportBuilder()
-            .build(
-                new CompilationService()
-                    .analyzeSource([
-                        "incluir \"clrs.lib.std\"",
-                        "RAIZ_RECURSIVA(n)",
-                        "    si n > 1",
-                        "        retornar RAIZ_RECURSIVA(RaizCuadrada(n))",
-                        "    retornar 0"
-                    ].join("\n"))
-            );
-    const latex = report.functions[0]
-        .worst.asymptotic.latex;
-
-    assert.equal(
-        latex.includes(
-            "\\log\\left(\\log\\left(n\\right)\\right)"
-        ),
-        true
-    );
-    assert.equal(
-        latex.includes("\\log(log)"),
-        false
-    );
-});
-
 test("cada escenario expone la mejor cota disponible, su testigo y su regla", () => {
     const scenarios = id => {
         const entry = complexityReferenceCatalog.find(item => item.id === id);
@@ -426,7 +358,7 @@ test("cada escenario expone la mejor cota disponible, su testigo y su regla", ()
     assert.match(JSON.stringify(insertion), /al menos Ω\(/u);
 
     const enumeration = scenarios("permutations");
-    assert.equal(enumeration.best.conclusion.latex, "\\Theta\\left(n \\cdot (n - k)!\\right)");
+    assert.equal(enumeration.best.conclusion.latex, "\\Theta\\left(n \\cdot \\left(n - k\\right)!\\right)");
     assert.match(enumeration.worst.recurrence.methodLabel, /árbol de búsqueda/u);
 
     // Las recurrencias nombran su método.
@@ -441,4 +373,162 @@ test("cada escenario expone la mejor cota disponible, su testigo y su regla", ()
         JSON.parse(JSON.stringify(quicksort.best.bounds)),
         quicksort.best.bounds
     );
+});
+
+/** Funciones que recorren `n` y llaman a otras: `calls(i)` son las que llama la número `i`. */
+function callingFunctions(count, calls) {
+    return Array.from({ length: count }, (_, index) => [
+        `F${index}(n)`,
+        "    s = 0",
+        "    para i = 1 hasta n",
+        "        s = s + i",
+        ...calls(index).map(callee => `    s = s + F${callee}(n)`),
+        "    retornar s"
+    ].join("\n")).join("\n\n");
+}
+
+function buildReport(source) {
+    return new ComplexityReportBuilder().build(
+        new CompilationService().analyzeSource(withLibraries(source)), { version: 1 }
+    );
+}
+
+function referenceReport(id) {
+    const { source, functionName } = complexityReferenceCatalog.find(entry => entry.id === id);
+
+    return buildReport(source).functions.find(({ name }) => name === functionName);
+}
+
+test("la traza enseña cada llamada una vez, aunque el análisis la evalúe varias", () => {
+    const { interprocedural } = referenceReport("quicksort").worst;
+    const [root] = interprocedural.traces;
+
+    assert.deepEqual(root.children.map(step => [step.caller, step.functionName, step.result.notation]), [
+        ["QUICKSORT", "PARTICION", "O(n)"]
+    ]);
+    assert.equal(traceCallsLabel(interprocedural), "1 llamada");
+    // La propia función no es una llamada: no recibe argumentos.
+    assert.equal(root.caller, null);
+    assert.deepEqual([root.bindings, root.replacements], [[], []]);
+    assert.deepEqual(root.children[0].bindings.map(({ parameter }) => parameter), ["A", "p", "r"]);
+
+    // Dos llamadas distintas a la misma función sí son dos pasos.
+    const twice = buildReport("G(n)\n    para i = 1 hasta n\n        escribir i\n\nF(a, b)\n    G(a)\n    G(b * b)");
+
+    assert.deepEqual(
+        twice.functions[1].worst.interprocedural.traces[0].children
+            .map(({ bindings }) => bindings[0].argument.text).sort(),
+        ["a", "b^2"]
+    );
+    assert.equal(traceCallsLabel(twice.functions[1].worst.interprocedural), "2 llamadas");
+});
+
+test("el informe de un programa con muchas funciones cabe en la vista y dice qué no enseña", () => {
+    const steps = function* (step) {
+        yield step;
+
+        for (const child of step.children) {
+            yield* steps(child);
+        }
+    };
+    const traceOf = item => [...steps(item.worst.interprocedural.traces[0])];
+    const open = report => createVisualizationMessage(WebviewMode.REPORT, WebviewDirection.RESPONSE, {
+        type: "complexity-report", report, selectedFunctionId: null, documentVersion: 1
+    });
+
+    // Una cadena de cuarenta: cada función enseña las doce siguientes.
+    const chain = buildReport(callingFunctions(40, index => index < 39 ? [index + 1] : []));
+    const links = traceOf(chain.functions[0]);
+
+    assert.doesNotThrow(() => open(chain));
+    assert.deepEqual(links.map(({ functionName }) => functionName), Array.from({ length: 13 }, (_, index) => `F${index}`));
+    assert.deepEqual(traceNotes(links.at(-1)).map(({ text }) => text), [
+        "Las llamadas que faltan están en el informe de F12."
+    ]);
+    assert.deepEqual(links.slice(0, -1).flatMap(traceNotes), []);
+
+    // Seis capas de cinco funciones, cada una con todas las siguientes: hay 3905 caminos.
+    const layered = buildReport(callingFunctions(30, index => index < 25
+        ? Array.from({ length: 5 }, (_, next) => (Math.floor(index / 5) + 1) * 5 + next)
+        : []));
+    const shown = traceOf(layered.functions[0]);
+
+    assert.doesNotThrow(() => open(layered));
+    assert.ok(JSON.stringify(layered).length < 4_000_000);
+    assert.equal(shown.length, 61);
+    // Se empieza por las más cercanas, y cada función detalla sus llamadas una sola vez.
+    assert.equal(shown.filter(({ caller }) => caller === "F0").length, 5);
+    const detailed = shown.filter(({ children }) => children.length > 0).map(({ functionName }) => functionName);
+    assert.equal(new Set(detailed).size, detailed.length);
+    assert.ok(shown.some(({ cut }) => cut === "repeated"));
+});
+
+test("el grafo tiene todas las relaciones de una función y cuenta las llamadas repetidas", () => {
+    const report = buildReport([
+        "BASE(n)", "    retornar n", "",
+        ...Array.from({ length: 12 }, (_, index) => `USA${index}(n)\n    retornar BASE(n) + BASE(${index})\n`)
+    ].join("\n"));
+    const { nodes, edges } = report.functions[0].callGraph;
+
+    assert.equal(nodes.length, 13);
+    assert.deepEqual(nodes.filter(({ current }) => current).map(({ label }) => label), ["BASE"]);
+    assert.deepEqual(edges.map(({ from, to, calls }) => [from, to, calls]), Array.from(
+        { length: 12 }, (_, index) => [`TUSA${index}`, "TBASE", 2]
+    ));
+    assert.deepEqual(
+        referenceReport("merge-sort").callGraph.edges.map(({ from, to, calls }) => [from, to, calls]),
+        [["TORDENA_MEZCLA", "TORDENA_MEZCLA", 2], ["TORDENA_MEZCLA", "TMEZCLA", 1]]
+    );
+    assert.equal(referenceReport("array-sum").callGraph, null);
+});
+
+test("una conclusión nombra la regla que la decidió, y sin conclusión no hay regla", () => {
+    for (const { id, source } of [...complexityReferenceCatalog, ...complexityVariantsCatalog]) {
+        for (const { name, best, worst } of buildReport(source).functions) {
+            for (const { conclusion, bounds, reasons, name: scenario } of [best, worst]) {
+                const where = `${id}: ${name}, ${scenario}`;
+
+                assert.equal(bounds.rule == null, conclusion.kind === "unknown", where);
+                assert.equal(reasons.length > 0, conclusion.kind === "unknown", where);
+                // Un código sin nombre se mostraría tal cual.
+                assert.doesNotMatch(bounds.rule?.label ?? "", /^[a-z:-]+$|^recurrencia \(/u, where);
+            }
+        }
+    }
+
+    assert.match(referenceReport("heapsort").worst.bounds.rule.label, /hereda de una función que llama/u);
+});
+
+test("si las dos cotas de un escenario coinciden, su orden es ajustado", () => {
+    // El mejor caso de `R` es Θ(n) y ninguna ejecución pasa de O(n).
+    const { functions } = buildReport([
+        "R(A[], n, x)", "    si n <= 0", "        retornar 0", "    retornar S(A, n - 1, A[n - 1])", "",
+        "S(A[], n, x)", "    si n <= 0", "        retornar 0", "    retornar R(A, n - 1, A[0])"
+    ].join("\n"));
+
+    for (const { best, worst } of functions) {
+        assert.equal(best.conclusion.notation, "Θ(n)");
+        assert.equal(worst.conclusion.notation, "Θ(n)");
+        assert.equal(worst.bounds.range, null);
+        assert.equal(worst.bounds.rule.code, "enclosure");
+    }
+});
+
+test("lo que falta para un orden lleva a la línea que lo causa", () => {
+    const { worst } = buildReport([
+        "F(n)", "    k = NULO", "    leer k", "    mientras n > 0", "        n = n - k"
+    ].join("\n")).functions[0];
+
+    // Primero la causa concreta y después el costo desconocido que propaga.
+    assert.deepEqual(worst.reasons.map(({ code, location }) => [code, location.startLine]), [
+        ["CLRS_ITERATION_UPDATE_NOT_FOUND", 4], ["CLRS_ASYMPTOTIC_UNKNOWN_COST", 1]
+    ]);
+});
+
+test("la función de costo explica los nombres que no están en el programa", () => {
+    const [step] = referenceReport("merge").worst.explanations;
+
+    assert.match(step.formula.text, /⟨i⟩ \+ ⟨j⟩/u);
+    assert.match(step.explanation, /⟨i⟩ es el valor de i al salir del ciclo de la línea \d+: entre 0 y 1 \+ q - p\./u);
+    assert.doesNotMatch(referenceReport("array-sum").worst.explanations[0].explanation, /⟨/u);
 });

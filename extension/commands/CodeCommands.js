@@ -38,7 +38,7 @@ export function registerCodeCommands(
         requirePort(
             options.costDecorator,
             "costDecorator",
-            ["update"]
+            ["start", "refresh"]
         );
     const viewState =
         requireObject(
@@ -53,21 +53,6 @@ export function registerCodeCommands(
         );
     const languageId =
         options.config.languageId;
-
-    function updateDecorations() {
-        const editor =
-            vscode.window.activeTextEditor;
-
-        if (
-            !editor ||
-            editor.document.languageId !==
-                languageId
-        ) {
-            return;
-        }
-
-        costDecorator.update(editor);
-    }
 
     lifecycle.add(
         vscode.commands.registerCommand(
@@ -92,38 +77,6 @@ export function registerCodeCommands(
             )
     );
     lifecycle.add(
-        vscode.window
-            .onDidChangeActiveTextEditor(
-                updateDecorations
-            )
-    );
-    lifecycle.add(
-        vscode.workspace
-            .onDidChangeTextDocument(
-                updateDecorations
-            )
-    );
-    lifecycle.add(
-        vscode.window
-            .onDidChangeVisibleTextEditors(
-                editors => {
-                    for (
-                        const editor
-                        of editors
-                    ) {
-                        if (
-                            editor.document
-                                .languageId ===
-                            languageId
-                        ) {
-                            costDecorator
-                                .update(editor);
-                        }
-                    }
-                }
-            )
-    );
-    lifecycle.add(
         vscode.commands.registerCommand(
             "CLRS.copyCostExpression",
             text =>
@@ -140,7 +93,7 @@ export function registerCodeCommands(
                 controller.toggleCost(
                     viewState,
                     codeLensProvider,
-                    updateDecorations
+                    () => costDecorator.refresh()
                 )
         )
     );
@@ -159,10 +112,7 @@ export function registerCodeCommands(
         )
     );
 
-    updateDecorations();
+    costDecorator.start();
 
-    return {
-        controller,
-        updateDecorations
-    };
+    return { controller };
 }

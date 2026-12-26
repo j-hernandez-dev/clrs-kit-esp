@@ -1,7 +1,6 @@
 import { createScenarioAsymptoticAnalysis } from "../scenario/index.js";
 import { orderKey, withOrderMetadata } from "./AsymptoticOrder.js";
 import { attachNodeAnalysis, attachNodeScenarioAnalysis } from "./CostAnalysisMetadata.js";
-import { attachLineOrders } from "./LineOrders.js";
 import { createAnalysis, isRecursiveNode } from "./NodeAnalysis.js";
 import { recursiveBestUnknown } from "./RecursiveCostPolicy.js";
 import { boundByCallees, capBestByWorst, encloseWorstCase, isConstantOrder } from "./ScenarioConclusions.js";
@@ -189,6 +188,7 @@ function analyzeNodeScenarios(
         confidence: inherited.confidence,
         evidence: [...enclosure.evidence, ...inherited.evidence]
     };
+    const isEnclosed = enclosure.evidence.length > 0 && inherited.confidence.worst === "exact";
     const rules = {
         best:
             inherited.rules.best ??
@@ -196,13 +196,7 @@ function analyzeNodeScenarios(
             recurrenceRule(bestRecurrence),
         worst:
             inherited.rules.worst ??
-            (
-                enclosed.confidence.worst === "exact" &&
-                bounded.confidence.worst !== "exact"
-                    ? "enclosure"
-                    : bounded.rules.worst ??
-                        recurrenceRule(node.recurrenceAnalysis)
-            )
+            (isEnclosed ? "enclosure" : bounded.rules.worst ?? recurrenceRule(node.recurrenceAnalysis))
     };
 
     if (aggregate) {
@@ -215,7 +209,7 @@ function analyzeNodeScenarios(
     }
     return createScenarioAsymptoticAnalysis({
         best: bestAnalysis,
-        worst: worstAnalysis,
+        worst: isEnclosed ? enclosure.worst : worstAnalysis,
         confidence: enclosed.confidence,
         witnesses: bounded.witnesses,
         rules,
@@ -305,9 +299,5 @@ export function classifyCostTree(
             scenarioRecords,
             null
         );
-    }
-
-    if (node.type === "FunctionDeclaration") {
-        attachLineOrders(classifier, node, contexts);
     }
 }

@@ -2252,7 +2252,9 @@ Fib(n)                                  ⟶ Θ(1.618034^n)
 - `Ω` u `O` en lugar de `Θ` indican que sólo se demostró un piso o un techo.
 - Las condiciones de un resultado condicionado aparecen entre corchetes: `Θ(log k) [k > 1]`.
 - `?` seguido de un código breve indica un costo que no pudo determinarse (por ejemplo, `? ITERATION_BOUND_MUTATED`).
-- `⟨Particion⟩` es el valor que devolvió una llamada a `Particion`.
+- `⟨Particion⟩` es el valor que devolvió una llamada a `Particion`, y `⟨i⟩`, el de la variable `i` al salir de un ciclo.
+- `i'` numera las vueltas del ciclo de `i`, desde 0, cuando el índice no avanza de uno en uno.
+- `⌊x⌋` y `⌈x⌉` redondean `x` hacia abajo y hacia arriba.
 - En una función recursiva, el `n` del orden es la medida de la recursión: lo que falta del arreglo (`Longitud(A) - i`), el tamaño del intervalo (`r - p + 1`) o el parámetro que disminuye. El hover lo indica.
 
 Al pasar el cursor sobre un costo se explica de dónde sale:
@@ -2644,6 +2646,8 @@ Cada función puede mostrar:
 4. **Verificación del resultado**
 
 Las expresiones matemáticas se muestran mediante KaTeX.
+
+Cada caso lleva una gráfica de su orden de crecimiento. Si el orden tiene varias medidas, todas crecen a la vez: `Θ(n m)` se dibuja como `n²`.
 
 Cuando intervienen varias funciones, el informe puede mostrar también la cadena de llamadas utilizada para obtener el resultado.
 

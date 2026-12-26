@@ -18,6 +18,7 @@ import {
     variableOrder,
     withOrderMetadata
 } from "./AsymptoticOrder.js";
+import { orderExpression } from "./OrderExpression.js";
 import { logarithmOfOrder } from "./OrderLogarithm.js";
 
 const COMPOSITION_UNSUPPORTED =
@@ -277,6 +278,7 @@ function composeSpecialFactor(
                     groupedOrderLabel(
                         replacement
                     ) + "!",
+                argument: variable == null ? orderExpression(replacement) : null,
                 variable,
                 comparable:
                     variable != null ||
@@ -340,6 +342,7 @@ function composeSpecialFactor(
                         ),
                     logOrder:
                         composedExponent,
+                    argument: null,
                     comparable:
                         variable != null ||
                         isPolynomialMeasure(

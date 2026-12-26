@@ -14,7 +14,6 @@
     "vite": "^8.1.1"
   },
   "dependencies": {
-    "chart.js": "^4.5.1",
     "katex": "^0.16.47",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",

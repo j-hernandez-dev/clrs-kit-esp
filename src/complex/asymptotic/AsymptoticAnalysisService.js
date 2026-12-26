@@ -21,6 +21,7 @@ import {
 import { createFunctionCostResolution } from "./FunctionCostCallResolution.js";
 import { prepareFunctionRecurrences } from "./FunctionRecurrenceResolution.js";
 import { classifyCostTree } from "./CostTreeClassification.js";
+import { attachLineOrders } from "./LineOrders.js";
 import {
     attachAnalysisModel,
     attachScenarioAnalysisModel,
@@ -277,6 +278,7 @@ export class AsymptoticAnalysisService {
                 recordsByRoot.get(root).scenarioRecords,
                 evaluation.best
             );
+            attachLineOrders(this.classifier, root, contexts);
             const sizes = definition?.sizeNormalizer?.entries();
             if (sizes?.length) {
                 Object.defineProperty(root, "structuralSizes", { value: Object.freeze(sizes) });

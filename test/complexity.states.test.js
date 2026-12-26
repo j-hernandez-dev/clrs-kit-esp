@@ -185,7 +185,7 @@ test("una tabla de salida independiente conserva los anchos de la entrada", () =
 test("las sumatorias de tensores irregulares cuentan por separado cada nivel", () => {
     const { node, report } = exact(tensor, "n + k + m");
     assert.match(node.expression, /celdas\(M, 3\)/u);
-    assert.doesNotMatch(node.expression, /anchoFila/u);
+    assert.doesNotMatch(node.expression, /Longitud\(\w+\[/u);
     assert.match(presentCostLines(report)[0].hover, /nivel 3 de M/u);
     exact(tensor.replace("M[][][]", "M[][][][]").replace("s = s + M[i][j][k]",
         "para h = 0 hasta Longitud(M[i][j][k]) - 1\n                    s = s + M[i][j][k][h]"),

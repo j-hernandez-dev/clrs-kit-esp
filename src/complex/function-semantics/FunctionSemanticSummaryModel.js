@@ -21,7 +21,7 @@ import {
 } from "../../standard-library/StandardLibraryCatalog.js";
 import { StandardFunctionName as S, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
 import { constantAffine } from "../algebra/AffineForm.js";
-import { InternalCall } from "../algebra/InternalCall.js";
+import { exitValueExpression, returnedValueId } from "../algebra/ExitValue.js";
 
 /**
  * Instancia resúmenes semánticos con los valores abstractos reales de cada
@@ -136,16 +136,8 @@ export class FunctionSemanticSummaryModel {
             return null;
         }
 
-        const location = node?.location ?? {};
-
         return createAbstractValue({
-            expression: Cost.call(InternalCall.EXIT_VALUE, [
-                Cost.symbol(
-                    `${name}@${location.startLine ?? 0}:${location.startColumn ?? 0}`
-                ),
-                affineToCost(low),
-                affineToCost(high)
-            ]),
+            expression: exitValueExpression(returnedValueId(name, node?.location), affineToCost(low), affineToCost(high)),
             exact: false
         });
     }

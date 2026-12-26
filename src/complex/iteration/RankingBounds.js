@@ -9,20 +9,11 @@ import {
 } from "../algebra/AffineForm.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
+import { exitValueExpression, loopExitId } from "../algebra/ExitValue.js";
 import { InternalCall } from "../algebra/InternalCall.js";
 import { exact, isExact, PRE } from "./LoopPathExecution.js";
 
 /** Cotas del número de vueltas a partir de las holguras que cada una reduce. */
-
-/**
- * Valor de una variable al salir del ciclo: `salida(id, desde, hasta)`. Las
- * cotas valen para cualquier ejecución que termine normalmente; el
- * clasificador asintótico las usa para eliminar el valor (ver
- * `ExitValueElimination.js`).
- */
-export function exitValueExpression(id, low, high) {
-    return Cost.call(InternalCall.EXIT_VALUE, [Cost.symbol(id), low, high]);
-}
 
 /**
  * Para cada variable que sólo avanza (de 0 a d por vuelta) y que una guarda
@@ -32,7 +23,6 @@ export function exitValueExpression(id, low, high) {
 export function exitValueBounds(node, measures, continuing, pathContexts, toCost) {
     const values = new Map();
     const changed = new Set(continuing.flatMap(path => [...path.state.keys()]));
-    const location = node.location ?? {};
 
     for (const variable of changed) {
         const pre = symbolAffine(PRE + variable);
@@ -97,11 +87,7 @@ export function exitValueBounds(node, measures, continuing, pathContexts, toCost
 
             values.set(
                 variable,
-                exitValueExpression(
-                    `${variable}@${location.startLine ?? 0}:${location.startColumn ?? 0}`,
-                    low,
-                    high
-                )
+                exitValueExpression(loopExitId(variable, node.location), low, high)
             );
             break;
         }

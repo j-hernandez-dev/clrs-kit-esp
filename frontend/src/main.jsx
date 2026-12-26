@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from "react";
+import React from "react";
 import ReactDOM from "react-dom/client";
 
 import ViewBoundary from "./controls/ViewBoundary.jsx";
@@ -8,9 +8,9 @@ import "./style.css";
 
 /** Cada vista se descarga sólo cuando se abre. */
 const VIEWS = {
-    diagram: lazy(() => import("./DiagramRoot.jsx")),
-    "complexity-report": lazy(() => import("./report/ComplexityReportApp.jsx")),
-    requirements: lazy(() => import("./requirements/RequirementsApp.jsx"))
+    diagram: () => import("./DiagramRoot.jsx"),
+    "complexity-report": () => import("./report/ComplexityReportApp.jsx"),
+    requirements: () => import("./requirements/RequirementsApp.jsx")
 };
 
 const requested =
@@ -18,16 +18,24 @@ const requested =
     globalThis.__CLRS_WEBVIEW_MODE__ ??
     new URLSearchParams(globalThis.location?.search ?? "").get("view");
 const view = Object.hasOwn(VIEWS, requested) ? requested : "diagram";
-const View = VIEWS[view];
 
 document.documentElement.dataset.webviewMode = view;
 
-ReactDOM.createRoot(document.getElementById("app")).render(
-    <React.StrictMode>
-        <ViewBoundary view={view}>
-            <Suspense fallback={<LoadingState view={view} />}>
-                <View />
-            </Suspense>
-        </ViewBoundary>
-    </React.StrictMode>
-);
+const root = ReactDOM.createRoot(document.getElementById("app"));
+
+function render(content) {
+    root.render(
+        <React.StrictMode>
+            <ViewBoundary view={view}>{content}</ViewBoundary>
+        </React.StrictMode>
+    );
+}
+
+/** Una vista que no se pudo cargar se trata como una que falla al dibujarse. */
+function FailedView({ error }) {
+    throw error;
+}
+
+// `Suspense` retiene la pantalla de carga 300 ms aunque la vista ya haya llegado.
+render(<LoadingState view={view} />);
+VIEWS[view]().then(({ default: View }) => render(<View />), error => render(<FailedView error={error} />));

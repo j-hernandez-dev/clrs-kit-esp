@@ -46,5 +46,5 @@ export const apiEntries = {
 };
 
 export const approvedBrowserPackages = [
-    "chart.js", "chevrotain", "katex", "react", "react-dom", "svg-pan-zoom"
+    "chevrotain", "katex", "react", "react-dom", "svg-pan-zoom"
 ];

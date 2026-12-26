@@ -95,22 +95,6 @@ export default function ComplexityReportApp() {
                 }
                     });
 
-            if (
-                import.meta.env.DEV &&
-                new URLSearchParams(
-                    globalThis.location.search
-                ).has("preview")
-            ) {
-                void import(
-                    "./ReportPreviewFixture.js"
-                ).then(module => {
-                    setReport(
-                        module.reportPreviewFixture
-                    );
-                    setSelectedId("TOrdenar");
-                });
-            }
-
             return disconnect;
         },
         []

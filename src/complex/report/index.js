@@ -1,5 +1,4 @@
 export {
-    CostExpressionLatexFormatter,
     formatCostExpressionLatex
 } from "./CostExpressionLatexFormatter.js";
 

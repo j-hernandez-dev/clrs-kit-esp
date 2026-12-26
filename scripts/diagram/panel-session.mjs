@@ -1,40 +1,15 @@
-// El panel compilado, dentro de un marco como en VS Code, con la CSP real. Sólo
-// el anfitrión es simulado: los eventos de ratón y teclado son del navegador.
+// El panel compilado del diagrama, dentro de un marco como en VS Code, con la CSP real.
+// Sólo el anfitrión es simulado: los eventos de ratón y teclado son del navegador.
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
-import http from "node:http";
-import os from "node:os";
-import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
-import { createWebviewContentSecurityPolicy } from "../../extension/commands/webview/WebViewContent.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../../src/api/shared/webview.js";
 import { ExecutionTraceService } from "../../src/runtime/ExecutionTraceService.js";
 import { applyPlan, createController, createServices, createSession } from "../../test/support/DiagramHostHarness.js";
 import { TestCoverageStore } from "../../extension/testing/TestCoverageStore.js";
 import { TestResultStore } from "../../extension/testing/TestResultStore.js";
-import { withChromium } from "../architecture/chromium.mjs";
+import { createViewDriver, withView } from "../architecture/view-session.mjs";
 
-const frontend = fileURLToPath(new URL("../../frontend/", import.meta.url));
-
-const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".woff2": "font/woff2" };
-
-const HOST_PAGE = `<!doctype html><meta charset="utf-8"><body style="margin:0">
-<script src="/host-tools.js"></script>
-<iframe src="/panel.html" style="border:0;width:100vw;height:100vh;display:block"></iframe>`;
-
-// Se ejecuta en el marco antes que la aplicación.
-const VSCODE_API = `window.acquireVsCodeApi = () => ({
-    postMessage: message => parent.outbox.push(message), getState() {}, setState() {}
-});
-addEventListener("securitypolicyviolation", event => parent.blocked.push(event.violatedDirective + " " + event.blockedURI + " " + event.sample));`;
-
-const HOST_TOOLS = `window.outbox = [];
-// Lo que la política de contenidos impidió. El panel no debe intentar nada así.
-window.blocked = [];
-window.panel = {
+const HOST_TOOLS = `window.panel = {
     // Trabajo desde esta llamada: piezas del dibujo y fotogramas sin él.
     watchWork() {
         this.workObserver?.disconnect();
@@ -409,107 +384,12 @@ window.panel = {
     center(selector) { return this.middle(this.document.querySelector(selector)); }
 };`;
 
-/** Sirve una compilación de Vite en 127.0.0.1 con el marco del anfitrión. */
-async function servePanel(dist) {
-    const pages = {
-        "/host.html": ["text/html", () => HOST_PAGE], "/host-tools.js": ["text/javascript", () => HOST_TOOLS],
-        "/vscode-api.js": ["text/javascript", () => VSCODE_API],
-        "/panel.html": ["text/html", async () => (await readFile(path.join(dist, "index.html"), "utf8"))
-            .replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="${createWebviewContentSecurityPolicy(
-                { cspSource: origin }, { mode: "diagram" })}"><script src="/vscode-api.js"></script>`)]
-    };
-    let origin = "";
-    const server = http.createServer(async (request, response) => {
-        const { pathname } = new URL(request.url, "http://127.0.0.1");
-        try {
-            if (pages[pathname]) {
-                const [type, read] = pages[pathname];
-                response.setHeader("content-type", type);
-                response.end(await read());
-                return;
-            }
-            const file = path.join(dist, path.normalize(pathname));
-            if (!file.startsWith(path.resolve(dist))) { throw new Error("Fuera de la compilación."); }
-            response.setHeader("content-type", TYPES[path.extname(file)] ?? "application/octet-stream");
-            response.end(await readFile(file));
-        } catch {
-            response.statusCode = 404;
-            response.end();
-        }
-    });
-    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-    origin = "http://127.0.0.1:" + server.address().port;
-    return { url: origin + "/host.html", close: () => server.close() };
-}
-
-/** Órdenes sobre el panel abierto. Las coordenadas son las de la ventana. */
-function createPanelDriver(command) {
-    async function evaluate(expression) {
-        const { result, exceptionDetails } = await command("Runtime.evaluate",
-            { expression, awaitPromise: true, returnByValue: true }, 15_000);
-        if (exceptionDetails) { throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text); }
-        return result.value;
-    }
-    async function until(read, failure, timeoutMs = 8000) {
-        for (const end = Date.now() + timeoutMs; Date.now() < end;) {
-            const value = await read();
-            if (value) { return value; }
-            await delay(12);
-        }
-        throw new Error(typeof failure === "function" ? await failure() : failure);
-    }
-    const KEYS = { Enter: 13, Escape: 27, Tab: 9, Delete: 46, " ": 32 };
-    return {
-        command, evaluate, until,
-        async click([x, y]) {
-            const mouse = { x, y, button: "left", clickCount: 1 };
-            await command("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-            await command("Input.dispatchMouseEvent", { type: "mousePressed", ...mouse });
-            await command("Input.dispatchMouseEvent", { type: "mouseReleased", ...mouse });
-        },
-        async press(key, modifiers = 0) {
-            const code = { key, code: key === " " ? "Space" : key, windowsVirtualKeyCode: KEYS[key], modifiers };
-            await command("Input.dispatchKeyEvent", { type: "keyDown", ...code, ...(key === "Enter" && { text: "\r" }), ...(key === " " && { text: " " }) });
-            await command("Input.dispatchKeyEvent", { type: "keyUp", ...code });
-        },
-        async insertText(text) { await command("Input.insertText", { text }); },
-        async drag(from, to) {
-            const button = { button: "left", clickCount: 1 };
-            await command("Input.dispatchMouseEvent", { type: "mousePressed", x: from[0], y: from[1], ...button });
-            for (let i = 1; i <= 4; i++) {
-                await command("Input.dispatchMouseEvent", { type: "mouseMoved", button: "left", buttons: 1,
-                    x: from[0] + (to[0] - from[0]) * i / 4, y: from[1] + (to[1] - from[1]) * i / 4 });
-            }
-            await command("Input.dispatchMouseEvent", { type: "mouseReleased", x: to[0], y: to[1], ...button });
-        },
-        resize: (width, height) => command("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }),
-        async wheel([x, y], deltaY) {
-            await command("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY });
-        },
-        navigate: url => command("Page.navigate", { url }, 10_000),
-        /** Imagen PNG de un recuadro de la ventana. */
-        async shot({ x, y, width, height }) {
-            return (await command("Page.captureScreenshot", { format: "png", clip: { x, y, width, height, scale: 1 } }, 10_000)).data;
-        },
-        reduceMotion: reduce => command("Emulation.setEmulatedMedia",
-            { features: [{ name: "prefers-reduced-motion", value: reduce ? "reduce" : "" }] })
-    };
-}
-
-const run = promisify(execFile);
-async function compile(folder, readable) {
-    const dist = path.join(folder, "dist");
-    await run(process.execPath, [path.join(frontend, "node_modules/vite/bin/vite.js"), "build", frontend,
-        "--outDir", dist, "--emptyOutDir", ...(readable ? ["--minify", "false"] : [])]);
-    return dist;
-}
-
 /**
  * Une el panel del navegador con el controlador real y documentos en memoria.
  * `files` son los demás archivos del proyecto: sólo se leen, salvo que se abran.
  */
 async function openPanel(command, url, source, { main = "programa.clrs", files = {} } = {}) {
-    const driver = createPanelDriver(command);
+    const driver = createViewDriver(command);
     const services = createServices({ ...files, [main]: source });
     const panel = {
         latencyMs: 0, trace: new ExecutionTraceService(), coverage: new TestCoverageStore(), testResults: new TestResultStore(),
@@ -639,37 +519,24 @@ async function openPanel(command, url, source, { main = "programa.clrs", files =
 
 /**
  * Ejecuta `exercise(panel, shard)` en paneles recién abiertos y une sus
- * resultados. Todo lo que crea queda en una carpeta temporal que se elimina.
- * `readable` conserva los nombres del código, para analizar un perfil.
+ * resultados. `size` y `readable` son los de `withView`.
  */
-export async function runPanels({ browser, shards = 1, source, workspace, exercise, size = [1200, 1500], readable = false }) {
-    const temp = await realpath(os.tmpdir());
-    const folder = await mkdtemp(path.join(temp, "clrs-panel-"));
-    try {
-        const server = await servePanel(await compile(folder, readable));
+export async function runPanels({ browser, shards = 1, source, workspace, exercise, size, readable }) {
+    return withView({ browser, mode: "diagram", tools: HOST_TOOLS, size, readable }, async ({ url, open }) => {
         const started = performance.now();
-        const open = shard => withChromium(browser, async scratch => {
-            const page = path.join(scratch, "start.html");
-            await writeFile(page, "<!doctype html>");
-            return page;
-        }, async command => {
-            const panel = await openPanel(command, server.url, source, workspace);
+        const parts = await Promise.all(Array.from({ length: shards }, (_, shard) => open(async command => {
+            const panel = await openPanel(command, url, source, workspace);
             const part = await exercise(panel, shard);
+            // El panel no debe intentar nada que la política de contenidos impida.
             const blocked = await panel.state("blocked");
             if (blocked.length) { part.problems.push("Bloqueado por la política de contenidos: " + [...new Set(blocked)].join(", ")); }
             return part;
-        },
-        [`--window-size=${size.join(",")}`, "--force-device-scale-factor=1"]);
-        try {
-            const parts = await Promise.all(Array.from({ length: shards }, (_, shard) => open(shard)));
-            return {
-                results: new Map(parts.flatMap(part => [...part.results])), problems: parts.flatMap(part => part.problems),
-                seconds: (performance.now() - started) / 1000
-            };
-        } finally { server.close(); }
-    } finally {
-        if (path.dirname(folder) === temp) { await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 }); }
-    }
+        })));
+        return {
+            results: new Map(parts.flatMap(part => [...part.results])), problems: parts.flatMap(part => part.problems),
+            seconds: (performance.now() - started) / 1000
+        };
+    });
 }
 
 /** Muestra los fallos. Devuelve cuántos hay. */

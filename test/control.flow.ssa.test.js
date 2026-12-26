@@ -87,7 +87,7 @@ test("SSA crea una unión phi y conserva sus alternativas fuente", () => {
     assert.match(binding.displayName, /^m#\d+$/);
     assert.deepEqual(
         binding.alternatives
-            .map(formatCostExpression)
+            .map(expression => formatCostExpression(expression))
             .sort(),
         ["n - 1", "n - 2"]
             .sort()

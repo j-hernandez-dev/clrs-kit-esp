@@ -184,7 +184,7 @@ test("mientras reconoce divisiones constantes como costo logarítmico", () => {
         formatCostExpression(
             analysis.iterations
         ),
-        "max(0, ceil(log_2 n))"
+        "max(0, ⌈log_2 n⌉)"
     );
     assert.equal(
         analysis.exact,
@@ -384,7 +384,7 @@ test("el conteo de un ciclo entra en su costo y se consulta desde el ciclo y el 
 
     assert.equal(
         whileBlock.expression,
-        "c + max(0, ceil(log_2 n))(c + (c))"
+        "c + max(0, ⌈log_2 n⌉)(c + (c))"
     );
     assert.equal(
         whileBlock.iterationAnalysis
@@ -440,7 +440,7 @@ test("mientras interpreta redondeos estándar sobre progresiones geométricas", 
             formatCostExpression(
                 analysis.iterations
             ),
-            "max(0, ceil(log_2 n))"
+            "max(0, ⌈log_2 n⌉)"
         );
     }
 });
@@ -580,7 +580,7 @@ test("las guardas polinómicas monótonas producen una raíz asintótica", () =>
     );
     assert.equal(
         formatCostExpression(analysis.iterations),
-        "max(0, ceil(n^0.5))"
+        "max(0, ⌈n^0.5⌉)"
     );
     assert.equal(analysis.invariants.proven, true);
     assert.equal(
@@ -604,7 +604,7 @@ test("elevar al cuadrado, escrito de cualquier forma, da un logaritmo iterado", 
 
         assert.equal(analysis.nonlinear.kind, NonlinearLoopKind.POWER_UPDATE);
         assert.equal(analysis.progression, IterationProgression.EXPONENTIAL);
-        assert.equal(formatCostExpression(analysis.iterations), "max(0, ceil(log_2 log_2 n))");
+        assert.equal(formatCostExpression(analysis.iterations), "max(0, ⌈log_2 log_2 n⌉)");
         assert.equal(analysis.invariants.proven, true);
         assert.equal(report.statementsCost[0].bigO, "O(log log n)");
     }

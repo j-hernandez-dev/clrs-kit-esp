@@ -87,7 +87,8 @@ Un orden se escribe con valores de entrada. Confundir uno de ellos con el valor 
 
 - **Parámetro que la función reasigna** ([`ParameterEntryValues.js`](../../src/complex/ParameterEntryValues.js)). En `m = n; mientras n > 1 …: n = Piso(n / 2)`, `m` vale el `n` de entrada, no el actual. Antes de analizar, el parámetro se separa de la variable que se modifica con una copia sin costo. El informe los muestra con el mismo nombre.
 - **Valor desconocido** (`unknownValueName`). Lo que sale de una rama, de una vuelta o de `leer` recibe un nombre por punto del programa. Dos valores desconocidos de `i` en dos momentos no se cancelan ni se comparan entre sí. Tampoco se supone que sean grandes ni positivos: después de varios `n = n - 1`, un ciclo de `n` a 10 da cada vez más vueltas.
-- **Valor al salir de un ciclo** ([`LoopExitValue.js`](../../src/complex/iteration/LoopExitValue.js)). Es exacto sólo si el avance lo demuestra (de uno en uno hasta la cota). Si no, es `salida(variable, desde, hasta)`: una potencia de dos que pasa de `n` queda entre `n` y `2n`.
+- **Valor al salir de un ciclo** ([`LoopExitValue.js`](../../src/complex/iteration/LoopExitValue.js)). Es exacto sólo si el avance lo demuestra (de uno en uno hasta la cota). Si no, es `salida(variable, desde, hasta)`: una potencia de dos que pasa de `n` queda entre `n` y `2n`. [`ExitValue.js`](../../src/complex/algebra/ExitValue.js) los crea y los reconoce, igual que el valor que devuelve una llamada.
+- **Vuelta de un ciclo** (`turnName`). El índice de una sumatoria sobre las vueltas de un ciclo no es la variable del ciclo. La presentación la escribe `i'` (ver [Cómo se escribe un costo](#cómo-se-escribe-un-costo)).
 - **Nombres del analizador.** La constante de costo `c` y la medida `n` de una recurrencia llevan una marca invisible. Un programa puede tener una variable `c` o un parámetro `n` que no sea la medida.
 - **Nombres de función** ([`FunctionNameIsolation.js`](../../src/complex/FunctionNameIsolation.js)). El costo de `AREA` se llama `TAREA`, y el motor escribe `floor`, `ceil` o `salida` para sus propias operaciones. Una función del programa con uno de esos nombres, o con el de una de la biblioteca, lleva la misma marca. Nada se deduce de cómo se llama: que `max(a, b)` devuelve el mayor se demuestra con sus `retornar`, igual que en `mayor(a, b)`.
 - **Tablas por nombre** ([`NameTable.js`](../../src/complex/algebra/NameTable.js)). Los coeficientes y los exponentes se guardan por nombre en tablas que no heredan nada. En un objeto corriente, una variable llamada `constructor` encontraría una función de JavaScript.
@@ -110,7 +111,7 @@ Cada nodo del árbol de costo conserva una expresión de mejor y de peor caso y 
 
 1. **Ramas uniformes** ([`ConditionalCost.js`](../../src/complex/cost-tree/ConditionalCost.js)). Si ninguna rama del `si` contiene `retornar`, todas continúan con las mismas instrucciones. Si además todas las rutas, incluida la falsa implícita, tienen el mismo orden ajustado (`haveUniformTightOrder`, en [`UniformOrder.js`](../../src/complex/asymptotic/UniformOrder.js)), el máximo y el mínimo conservan ese orden. Entonces la confianza del condicional es la combinación de la de sus ramas, en lugar de `upper-bound` (peor caso) y `syntactic-bound` (mejor caso). La clasificación no usa contexto: una llamada o un costo desconocido hace fallar la comparación.
 2. **Ciclos limitados por su conteo** (`loopConfidence`, en [`LoopCost.js`](../../src/complex/cost-tree/LoopCost.js)). La confianza de un ciclo no puede superar la de su número de iteraciones. Un conteo que sólo acota por arriba (salida temprana o caminos con pasos distintos) limita el ciclo a `upper-bound`, aunque su cuerpo sea uniforme.
-3. **Encierro del peor caso** (`encloseWorstCase`, en [`ScenarioConclusions.js`](../../src/complex/asymptotic/ScenarioConclusions.js)). El mejor caso nunca supera al peor con el mismo tamaño. Si el mejor caso es Θ(f) demostrado y el peor es O(f) con el mismo orden completo, el peor caso también es Θ(f). La regla exige que las condiciones de la cota inferior estén incluidas en las del peor caso. Así se resuelve el peor caso de las recursiones cuyo camino recursivo es forzado a escala (Hanói, Fibonacci, factorial, divide y vencerás).
+3. **Encierro del peor caso** (`encloseWorstCase`, en [`ScenarioConclusions.js`](../../src/complex/asymptotic/ScenarioConclusions.js)). El mejor caso nunca supera al peor con el mismo tamaño. Si el mejor caso es Θ(f) demostrado y el peor es O(f) con el mismo orden completo, el peor caso también es Θ(f), aunque su propia clasificación sólo diera un techo. La regla exige que las condiciones de la cota inferior estén incluidas en las del peor caso. Así se resuelve el peor caso de las recursiones cuyo camino recursivo es forzado a escala (Hanói, Fibonacci, factorial, divide y vencerás).
 
 Además, **quien llama hereda la certeza del llamado** (`boundByCallees`, en `ScenarioConclusions`). El costo de una función se compone con el orden del mejor o del peor caso de las funciones que llama, y ese orden puede ser sólo una cota. Por ejemplo, G con una rama que nunca corre tiene peor caso O(n), y cuesta Θ(1). Si el escenario de quien llama es exacto y alguna llamada (fuera de su propia recursión) va a una función cuyo escenario no lo es, el costo se clasifica de nuevo con esas llamadas reemplazadas por una constante. Si el orden no cambia, esas llamadas no lo determinan y el escenario sigue exacto (un ciclo propio Θ(n²) más una llamada O(n)). Si cambia, queda con la certeza del llamado: cota inferior si todos los llamados inciertos sólo la tienen, cota superior en otro caso. Para esto, `AsymptoticAnalysisService` clasifica las funciones en el orden del grafo de llamadas (primero las llamadas) y conserva el orden del programa en los registros. Antes, una función que sólo llamaba a G afirmaba Θ(n). Las líneas con ciclos ya eran sólidas, porque sus cotas inferiores usan las cotas inferiores demostradas del llamado.
 
@@ -383,14 +384,14 @@ La comprobación de esquinas, también para los valores de salida, no se conform
 
 **Medidas independientes.** No se supone `n = m`. Por ejemplo, `2^n + m` conserva las dos contribuciones y `n² + nm + m²` se reduce a Θ(n² + m²). El mínimo de monomios positivos incomparables se representa como tal: `Minimo(n, m)` da Θ(min(n,m)) sin condiciones, y `Maximo(n, m)` da Θ(n + m). Un contador ascendente con `i < n y i < m` usa el mínimo cuando ambos límites son estables. Para una alternativa compuesta no representable, como `Minimo(n, m + k)`, puede conservarse una región explícita: Θ(n) si `k + m - n >= 0`.
 
-**Forma en línea** ([`CostExpressionDisplay.js`](../../src/complex/algebra/CostExpressionDisplay.js)). `inlineExpression` es la expresión de cada instrucción con la misma estructura que el código, pero:
+**Forma en línea** ([`CostExpressionDisplay.js`](../../src/complex/algebra/CostExpressionDisplay.js)). `formatInlineCost` escribe un costo con la misma estructura que el código, pero:
 
 - sin grupos redundantes: `(c)` pasa a ser `c` y `c + (c + c)` pasa a ser `3c`;
 - con los términos semejantes agrupados: `max(0, j)(c + (c + c))` pasa a ser `3c max(0, j)`;
 - con el coeficiente al frente de cada producto: `c(max(0, n) + 1)`;
 - con las alternativas iguales de `max` y `min` colapsadas: `max(2c, 2c)` pasa a ser `2c`.
 
-La forma no distribuye ni expande, es idempotente y el decorador del editor la muestra. `expression` conserva el texto histórico.
+La forma no distribuye ni expande, es idempotente y el decorador del editor la muestra. Dos valores acotados distintos no se juntan aunque sean de la misma variable: `displayKey` los reconoce por su identificador. `expression` conserva la estructura completa.
 
 Las pruebas de [`asymptotic.algebra.test.js`](../../test/asymptotic.algebra.test.js) incluyen pruebas metamórficas: renombrar las medidas, invertir el orden de sumas y productos o multiplicar por una constante no cambia el orden ni su tipo de cota.
 
@@ -415,7 +416,7 @@ Las pruebas de [`asymptotic.algebra.test.js`](../../test/asymptotic.algebra.test
 
 Un literal de arreglo pertenece a la expresión que lo contiene y no crea por sí mismo una dimensión asintótica variable: su cantidad de elementos está escrita en la fuente. `CostAnalysisVisitor` conserva el costo local de la instrucción y recorre el literal completo para incorporar llamadas anidadas, incluidas las ubicadas dentro de matrices. Cuando el dominio no puede demostrar la relación entre una colección y una medida de entrada, mantiene el valor simbólico desconocido en lugar de inferir una complejidad a partir de su forma visual.
 
-En un recorrido completo de una matriz, la complejidad distingue el número de filas del total de celdas. Por ejemplo, si se recorre cada fila hasta `Longitud(M[i]) - 1` y se hace trabajo constante por celda, el orden es Θ(n + m), donde n cuenta filas y m suma sus longitudes. La forma cuadrada no se deduce de `M[][]`. Las medidas internas `anchoFila` y `celdas` se explican en el informe; no son funciones de la biblioteca.
+En un recorrido completo de una matriz, la complejidad distingue el número de filas del total de celdas. Por ejemplo, si se recorre cada fila hasta `Longitud(M[i]) - 1` y se hace trabajo constante por celda, el orden es Θ(n + m), donde n cuenta filas y m suma sus longitudes. La forma cuadrada no se deduce de `M[][]`. La medida interna `celdas` se explica en el informe; no es una función de la biblioteca. El ancho de una fila se escribe `Longitud(M[i])`.
 
 ### Semántica entera y no terminación
 
@@ -438,7 +439,7 @@ Dos expresiones idénticas sólo prueban igualdad si denotan un valor definido (
 - **La afirmación**: Θ, O, Ω o no determinado, con sus condiciones. Es la misma regla de alcance de antes (`presentComplexityResult`).
 - **La mejor cota verdadera disponible** cuando no hay Θ. El mejor caso nunca cuesta más que el peor, así que toma su O como techo. El peor nunca cuesta menos que el mejor, así que toma su Ω como piso, salvo que sea constante. Quicksort: el mejor caso queda entre Ω(n log n) y O(n²); el peor caso del montículo, entre Ω(n) y O(n log n).
 - **La entrada testigo** que realiza el escenario (`witnesses` del análisis por escenario). La registra `WitnessConclusions` al demostrar la cota. Si toda ejecución tiene el mismo orden, el costo no depende de los valores y no se nombra ningún testigo.
-- **La regla** que decidió la cota (`rules`), por ejemplo:
+- **La regla** que decidió la cota (`rules`). Un resultado sin determinar no tiene ninguna. Por ejemplo:
   - una entrada testigo;
   - la cota inferior de toda ejecución;
   - la recurrencia con un testigo;
@@ -454,15 +455,37 @@ Dos expresiones idénticas sólo prueban igualdad si denotan un valor definido (
   - Los órdenes (`lineOrders`) los calcula `LineOrders` con las cotas de toda ejecución (`executionBounds.none`), en los símbolos de la propia línea; `Longitud(A)` se escribe con su alias.
   - Un extremo es Θ si su orden es ajustado y alguna entrada testigo lo alcanza (comparando órdenes, no expresiones). Si no, el mejor caso queda como Ω y el peor como O. Si el piso y el techo tienen el mismo orden ajustado, toda ejecución lo tiene.
   - Una estructura que contiene la llamada recursiva toma los órdenes de la función: cuando se ejecuta, cuesta lo que la recursión.
+  - El alias de un tamaño crece con la entrada igual que su arreglo, así que `n > 1` no condiciona el orden de una línea, como tampoco el de la función. Una condición sobre un índice (`Θ(log i) [i > 1]`) se conserva.
+  - En el código global también muestran su orden, y cuentan lo que hay dentro. No hay entradas testigo: sus extremos distintos quedan como Ω y O.
 - **Ciclo con vueltas que dependen de los datos:** el hover lo escribe con `t_j`, donde `j` es la variable del `para` que lo contiene, por ejemplo `c + 3c·t_j` con `t_j` entre `0` y `max(0, j)`. Las vueltas por oráculo se guardan en `executionIterations`. La forma con `t_j` sólo se usa si, al sustituir las vueltas del mejor caso, reproduce exactamente su costo.
 - **Invocación de funciones del usuario:** conserva su costo en línea (`c + TFIB(n - 1) + TFIB(n - 2)`), y el hover da los órdenes de cada función llamada.
-  - El valor que devolvió una llamada (`salida(PARTICION@16:13, p, r)`) se escribe `⟨PARTICION⟩`, y el hover da su rango.
 - **Instrucciones simples:** conservan su costo operacional (`c`, `2c`).
-- **Lo desconocido:** se muestra como `?` con un código breve (`? ITERATION_BOUND_MUTATED`). El hover da el motivo del catálogo, con las causas específicas antes que el costo desconocido genérico que propagan. Las condiciones de un resultado condicionado se escriben entre corchetes: `Θ(log k) [k > 1]`.
+- **Lo desconocido:** se muestra como `?` con un código breve (`? ITERATION_BOUND_MUTATED`). Las condiciones de un resultado condicionado se escriben entre corchetes: `Θ(log k) [k > 1]`.
+- **Lo pendiente** ([`PendingReasons.js`](../../src/complex/report/PendingReasons.js)) es lo mismo en el hover y en el informe: los motivos del catálogo que hay en la función, cada uno en su línea, con las causas específicas antes que el costo desconocido genérico que propagan. Sólo se busca en los escenarios sin orden: si una línea tiene el suyo, no le falta nada, aunque dependa de una variable local.
 
 Cada instrucción del código recibe una sola decoración. Al normalizar los retornos tempranos de una recursión, `si … retornar` seguido de más instrucciones pasa a ser un `si … sino`. Si el código no escribía ese `sino`, la rama sintética queda marcada como `implicit`: no tiene línea propia y abarca las instrucciones que siguen, que conservan sus ubicaciones (no toma la del `si`). Las copias de una instrucción en varias ramas comparten su ubicación: se combinan en `lineOrders` (mínimo de los pisos, máximo de los techos) y se decoran una vez.
 
+#### Cómo se escribe un costo
+
+El texto ([`CostExpressionFormatter.js`](../../src/complex/algebra/CostExpressionFormatter.js)) y la fórmula en LaTeX ([`CostExpressionLatexFormatter.js`](../../src/complex/report/CostExpressionLatexFormatter.js)) toman las mismas decisiones, reunidas en [`CostExpressionNotation.js`](../../src/complex/algebra/CostExpressionNotation.js) y [`ReadableNames.js`](../../src/complex/algebra/ReadableNames.js). Ninguna simplifica:
+
+| Se escribe | Y no | Por qué |
+|---|---|---|
+| `n - 3i` | `n + -3i` | Un término negativo se resta. |
+| `3c·tope`, `n^2·c` | `3ctope`, `n^2c` | Dos factores sólo se juntan si no se leen como otro nombre, otro número u otro exponente. |
+| `⌊n / 2⌋`, `Longitud(M[i])` | `floor(n / 2)`, `anchoFila(M, i)` | Las operaciones del motor no son funciones del programa. `Piso(n / 2)` sí lo es, si la escribió el usuario. |
+| `n^(1/3)`, `2.584963` | dieciséis decimales | Sólo son el error del cálculo. |
+| `i'` | el índice interno | Numera las vueltas del ciclo de `i`, desde 0. |
+| `⟨PARTICION⟩` | `salida(PARTICION()@16:13, p, r)` | Lo que devolvió esa llamada. |
+| `⟨i⟩`, o `⟨i⟩_5` y `⟨i⟩_9` | `salida(i@5:5, 0, n)` | El valor de `i` al salir de un ciclo. Dos momentos llevan su línea. |
+
+Quien muestra una fórmula con esos nombres los explica con `nameNotes`: los hovers y el primer paso del desarrollo dicen qué es cada `⟨…⟩` y entre qué valores está.
+
+La fórmula de una conclusión y su curva salen de la estructura del orden ([`OrderExpression.js`](../../src/complex/asymptotic/OrderExpression.js)), nunca de su texto.
+
 La presentación respeta el límite del informe: no simplifica ni sustituye con el álgebra del análisis. Compara costos con la forma en línea de [`CostExpressionDisplay.js`](../../src/complex/algebra/CostExpressionDisplay.js) (`displayKey`), que ya no depende del canonicalizador.
+
+#### El informe
 
 En el informe, cada escenario muestra además la mejor cota disponible, la entrada testigo, la regla y, en una recursión, qué es el `n` del orden (`bounds` en cada escenario serializado).
 
@@ -479,13 +502,21 @@ Otros datos que se añadieron:
 - Una cota tomada del otro escenario conserva las condiciones que hereda.
 - Un motivo pendiente con ubicación ofrece un botón para ir a su línea.
 - El método de una recurrencia se nombra con `ruleLabel`, igual que las reglas de las cotas.
-- El webview reutiliza el HTML de una fórmula repetida sólo mientras dura la selección de una función. Para eso tiene un presupuesto acotado y no guarda nada de forma persistente.
+- El webview reutiliza el HTML de una fórmula repetida sólo mientras dura la selección de una función. Para eso tiene un presupuesto acotado y no guarda nada de forma persistente. Una fórmula de más de 8192 caracteres se muestra como texto.
 
 `npm run report:complexity-performance` mide el análisis y la construcción del informe sobre doce programas fijos. Comprueba que el JSON sea reproducible entre rondas y no usa los tiempos como criterio de aprobación. Véase el [contrato del bloque 24](precision-contract.md#explicabilidad-rendimiento-y-cierre-técnico--bloque-24).
 
-El informe se construye en `ComplexityReportBuilder` y se presenta mediante `frontend/src/report/`. El constructor sólo lee el resultado: no recibe el AST, no ejecuta el programa y no vuelve a clasificar. Los metadatos de análisis siguen fuera del JSON histórico del costo. Incluye mejor/peor caso, LaTeX, grafo local, condiciones, cadena interprocedimental y una gráfica adaptativa de crecimiento para cada escenario. El perfil asintótico parte del origen, emplea una escala verde–naranja, con los colores de gráficas del tema activo, según la complejidad demostrada y deja el lienzo sin curva cuando el orden es desconocido. Los controles y paneles siguen el editor de configuración de VS Code: comparten `frontend/src/controls.css` con el diagramador y ningún color es fijo, así que el informe se adapta al tema activo.
+El informe se construye en `ComplexityReportBuilder` y se presenta mediante `frontend/src/report/`. El constructor sólo lee el resultado: no recibe el AST, no ejecuta el programa y no vuelve a clasificar. Los metadatos de análisis siguen fuera del JSON histórico del costo. Incluye mejor/peor caso, LaTeX, grafo local, condiciones, cadena interprocedimental y una gráfica de crecimiento para cada escenario:
+
+- **Gráfica** ([`OrderGrowth.js`](../../src/complex/report/OrderGrowth.js)). El informe lleva ya el valor del orden para cada tamaño, de 0 a 10. Con varias medidas crecen todas a la vez, así que `Θ(n m)` se dibuja como `n²`; una que sólo divide, como el paso de `Θ(n k^-1 + 1)`, se deja fija. El color va del verde al naranja de las gráficas del tema activo según el orden, y sin orden no hay curva.
+- **Cadena de llamadas** (`traceFor`, en [`InterproceduralProvenanceModel.js`](../../src/complex/provenance/InterproceduralProvenanceModel.js)). Cada llamada aparece una vez, aunque el análisis la evalúe varias, y una función que ya se detalló no repite las suyas. Se detiene en 12 llamadas encadenadas o 60 pasos, los más cercanos primero, y dice en qué informe está el resto. Sin ese límite, treinta funciones en seis capas daban un informe de 48 MB.
+- **Grafo.** Todas las relaciones directas de la función, con el número de llamadas de cada una.
+
+Los controles y paneles siguen el editor de configuración de VS Code: comparten `frontend/src/controls.css` con el diagramador y ningún color es fijo, así que el informe se adapta al tema activo.
 
 El botón **PDF** exporta el informe de la función elegida. El documento se genera en el Webview, a partir del mismo informe que está en pantalla, y no vuelve a analizar nada. Los textos de estados, cotas y evidencias están en `ReportLabels.js`, que comparten la vista y el PDF. Véase [Exportación del informe en PDF](../webviews/frontend.md#exportación-del-informe-en-pdf).
+
+El informe se vuelve a hacer al cambiar el documento o un archivo que incluye, y el costo en línea, en todos los editores visibles, cuando se deja de escribir.
 
 `ComplexityReportController` mantiene una única sesión por informe enlazado. Si el foco está en el propio Webview y ya no existe un editor de texto activo, ejecutar de nuevo `CLRS.showComplexityReport` revela y actualiza el panel existente en su grupo actual, en lugar de crear otra pestaña o devolver un falso error de documento ausente. La sesión puede adoptar otra instancia visible del mismo documento sin perder su URI ni sus listeners.
 
@@ -576,6 +607,8 @@ Con las variables elegidas en ramas aparecieron tres defectos más, anteriores a
 Con dos medidas se prueban también `m = n²/2` y `n = m²/2`. Si siempre fueran proporcionales, `n + m` crecería como `n` y no se notaría la diferencia.
 
 `npm run report:complexity-differential -- --family extremos --count 500` explora más semillas. Con el analizador anterior a la revisión de la 3.0.0, la ejecución contradecía las conclusiones de 55 de los 603 programas al azar que las tenían.
+
+Un hallazgo es un aviso, no una demostración. Con tamaños pequeños aún pesan los términos menores, y la entrada más barata puede no estar entre las que se prueban: de 3400 programas nuevos salieron cuatro avisos y los cuatro eran falsos. Antes de cambiar una conclusión hay que medir el programa con tamaños mayores y ver si el cociente entre los pasos y el orden se estabiliza.
 
 La campaña histórica de 3000 semillas (1500 de ciclos y 1500 recursivas) no halló contradicciones. El informe integral distingue **semillas, fuentes distintas, ejecuciones y contrastes**. Dos semillas que generan el mismo programa dentro de una familia no aportan evidencia independiente. Las series inconclusas no cuentan como aciertos y el muestreo no demuestra que un extremo sea alcanzable.
 
