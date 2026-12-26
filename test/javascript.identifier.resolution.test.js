@@ -28,19 +28,19 @@ test("mapea bindings CLRS a identificadores JavaScript higiénicos", () => {
 
     assert.match(
         generated,
-        /async function \$clrs\$0\$f\$66756e6374696f6e\(\$clrs\$1\$p\$766172\)/
+        /function \$clrs\$0\$f\$66756e6374696f6e\(\$clrs\$1\$p\$766172 = null\)/
     );
     assert.match(
         generated,
-        /let \$clrs\$1\$v\$636c617373;/
+        /let \$clrs\$1\$v\$636c617373 = /
     );
     assert.match(
         generated,
-        /await Longitud\("hola"\)/
+        / Longitud\("hola"\)/
     );
     assert.doesNotMatch(
         generated,
-        /async function function|var var|var class|var await/
+        /function function|var var|var class|var await/
     );
 });
 

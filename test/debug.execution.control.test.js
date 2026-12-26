@@ -442,7 +442,7 @@ test("los logpoints interpolan estado y funciones estándar sin pausar", {
 }, async () => {
     const fixture = createFixture([
         "Principal()",
-        "    A[0] = 5",
+        "    A = [5]",
         "    A[1] = 8",
         "    para i = 0 hasta 1",
         "        valor = A[i]",
@@ -656,7 +656,7 @@ test("la pausa conserva globales, arreglos y activaciones anidadas", {
 }, async () => {
     const fixture = createFixture([
         "base = 10",
-        "A[0] = 5",
+        "A = [5]",
         "CALCULA(x)",
         "    local = x + base",
         "    retornar local",
@@ -705,10 +705,8 @@ test("la pausa conserva globales, arreglos y activaciones anidadas", {
             "5"
         );
         assert.equal(principal.name, "Principal");
-        assert.equal(
-            principal.locals[0].value,
-            "indefinido"
-        );
+        // «resultado» todavía no existe: se está calculando su valor.
+        assert.deepEqual(principal.locals, []);
         assert.equal(calcula.name, "CALCULA");
         assert.deepEqual(
             calcula.parameters.map(item =>
@@ -808,14 +806,7 @@ test("depura arreglos literales anidados y conserva el origen de sus llamadas", 
                 .children[0].value,
             "11"
         );
-        assert.equal(
-            principal.locals.find(
-                variable =>
-                    variable.name ===
-                    "resultado"
-            ).value,
-            "indefinido"
-        );
+        assert.deepEqual(principal.locals, []);
 
         const cursor =
             readTrace(fixture.tracePath)

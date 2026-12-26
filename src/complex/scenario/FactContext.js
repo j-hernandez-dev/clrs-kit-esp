@@ -1220,6 +1220,7 @@ export function writtenArrays(node, readOnlyCalls, references = null) {
                     names.add(argument.name);
                 }
             }
+            for (const name of references?.changedBy(current) ?? []) names.add(name);
         }
     });
 

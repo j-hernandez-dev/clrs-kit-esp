@@ -50,7 +50,7 @@ test("asignar un nombre visible lo reasigna en lugar de declarar otro", () => {
 test("leer una variable antes de su primera asignación es un error", () => {
     assert.deepEqual(codesOf(["escribir x", "x = 1"]), ["CLRS_VARIABLE_USED_BEFORE_ASSIGNMENT@1"]);
     assert.deepEqual(codesOf(["x = x + 1"]), ["CLRS_VARIABLE_USED_BEFORE_ASSIGNMENT@1"]);
-    assert.deepEqual(codesOf(["B[B[0]] = 1"]), ["CLRS_VARIABLE_USED_BEFORE_ASSIGNMENT@1"]);
+    assert.deepEqual(codesOf(["escribir B[0]", "B = [1]"]), ["CLRS_VARIABLE_USED_BEFORE_ASSIGNMENT@1"]);
 });
 
 test("una variable de un bloque no es visible fuera de él", () => {

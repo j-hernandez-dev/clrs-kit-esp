@@ -5,7 +5,7 @@ import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { simplifyCostExpression } from "../algebra/CostExpressionSimplifier.js";
 import { comparisonFor, unwrapGroup } from "../ir/SemanticExpression.js";
-import { writeMayGrow } from "../scenario/FactTransfer.js";
+import { grownNames } from "../scenario/FactTransfer.js";
 import { collectIdentifierNames, collectWrittenNames } from "./LoopControlVariables.js";
 import { analyzeProgression, createUnknownIteration } from "./LoopProgressionAnalysis.js";
 import { createIterationAnalysis } from "./IterationAnalysis.js";
@@ -148,10 +148,11 @@ function mutations(statement, environment, facts, references) {
     for (const target of targets) {
         if (target?.type !== T.ACCESS) continue;
         const refs = references.receiver(target);
-        if (!read && !writeMayGrow(facts, target, refs)) continue;
+        const names = read ? refs.names : grownNames(facts, target, refs);
+        if (!names.size) continue;
         const base = target.identifier.name + "[]".repeat(target.indexes.length - 1);
         effects.push({
-            ...refs, statement, index: read ? null : target.indexes.at(-1), base,
+            ...refs, names, statement, index: read ? null : target.indexes.at(-1), base,
             evidence: (read ? "Lectura" : "Escritura") + " de la línea " + site + " en " + base
         });
     }
@@ -196,8 +197,8 @@ function join(entry, branches) {
  * Cada ciclo recibe los efectos de todas las ramas y ciclos que contiene.
  */
 export class MeasureStability {
-    constructor(functions, references, arrays = [], stableRows = new Map(), structuralLengths) {
-        this.structuralLengths = structuralLengths;
+    constructor(functions, references, arrays = [], stableRows = new Map(), structuralMeasures) {
+        this.structuralMeasures = structuralMeasures;
         this.functions = functions;
         this.references = references;
         this.stack = [];
@@ -240,7 +241,9 @@ export class MeasureStability {
             ? new Set([...collectWrittenNames(statement.body), ...environment.writtenIn(statement.body)])
             : new Set();
         const sizes = {
-            structuralLengths: this.structuralLengths,
+            structuralLengths: this.structuralMeasures?.lengths,
+            structuralSizes: this.structuralMeasures?.sizes,
+            holdsArrays: call => this.references.holdsArrays(call),
             rows: name => this.stableRows.get(name),
             length: name => invalid.has(name) || this.stack.some(frame => frame.unstable.has(name))
                 ? null : lengths.get(name)?.cost ?? null,

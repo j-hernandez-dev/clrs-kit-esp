@@ -4,6 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { captureProcessStream, spawnProcess, terminateProcess } from "../infrastructure/process/NodeProcessLifecycle.js";
 import { createTestProcessEnvironment } from "../infrastructure/process/ProcessEnvironment.js";
 import { createTemporaryRunFiles } from "../infrastructure/process/TemporaryRunFiles.js";
+import { createValueRules } from "../language/ValueRules.js";
 import { buildProcessExit } from "../runtime/ProcessExitSource.js";
 import { runTestSession } from "../runtime/testing/TestSession.js";
 import { createTestStepRecorder } from "../runtime/testing/TestStepRecorder.js";
@@ -54,7 +55,7 @@ const recorder = plan.steps == null ? null : (${createTestStepRecorder.toString(
 
 await (${runTestSession.toString()})({
     loadProgram: runTest => loadTestProgram(runTest, recorder?.record),
-    values: (${createTestingValues.toString()})(),
+    values: (${createTestingValues.toString()})((${createValueRules.toString()})()),
     plan,
     recorder,
     send,

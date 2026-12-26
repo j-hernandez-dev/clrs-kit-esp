@@ -121,7 +121,7 @@ try {
 }
 
 function addProcessInterfaceProbe(sourceText) {
-    const marker = '("correct");\nprocess.exit(0);';
+    const marker = '("correct");\nawait exitProgram_clrs(0);';
     assert.equal(sourceText.split(marker).length, 2, "El cierre correcto del runtime CLRS debe ser único.");
     const probe = [
         '("correct");',

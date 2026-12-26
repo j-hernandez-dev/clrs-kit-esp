@@ -4,6 +4,7 @@ import { tryParseSource } from "../LanguageFrontend.js";
 import { readStatements } from "../intelligence/SourceStatements.js";
 import { includeAdditionEdit } from "../linking/IncludeHeaderEdits.js";
 import { isLibraryModule } from "../../standard-library/LibraryNames.js";
+import { arrayCreationEdit } from "./ArrayCreation.js";
 import {
     diagnosticCodeValue, locationOf, requestedDiagnostics, requireSourceCode, withoutRepeatedPlans
 } from "./CorrectionPlans.js";
@@ -31,6 +32,7 @@ export class CLRSCorrectionPlanner {
             .filter(({ location }) => Number.isFinite(location?.startLine))
             .map(diagnostic =>
                 planMissingLibrary(diagnostic, sourceCode) ??
+                planMissingArray(diagnostic, sourceCode) ??
                 this.#planPositiveStep(diagnostic, sourceCode) ??
                 this.#planEquality(diagnostic, sourceCode))
             .filter(plan => plan != null));
@@ -117,6 +119,24 @@ function planMissingLibrary(diagnostic, sourceCode) {
             diagnostic,
             target: diagnostic.location,
             edits: [includeAdditionEdit(sourceCode, library)]
+        });
+}
+
+/** Crea el arreglo antes de escribir en sus posiciones. */
+function planMissingArray(diagnostic, sourceCode) {
+    const name = diagnostic.data?.identifier;
+    const edit = diagnosticCodeValue(diagnostic.code) !== "CLRS_ARRAY_NOT_INITIALIZED" || typeof name !== "string"
+        ? null
+        : arrayCreationEdit(sourceCode, name, diagnostic.location);
+
+    return edit == null
+        ? null
+        : describePlan({
+            id: "create-array",
+            title: `Crear el arreglo con «${name} = []»`,
+            diagnostic,
+            target: diagnostic.location,
+            edits: [edit]
         });
 }
 

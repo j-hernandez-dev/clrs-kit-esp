@@ -90,15 +90,9 @@ export function readCalls(tokens) {
     return { calls, open: open.map(({ call }) => call).filter(call => call != null) };
 }
 
-/** `nombre =` o `nombre[…] =`, al comienzo de una instrucción. */
+/** `nombre =`, al comienzo de una instrucción. Escribir en una posición no declara el arreglo. */
 export function isAssignment(tokens) {
-    let index = 1;
-
-    while (tokens[index]?.tokenType === LBracket) {
-        index = closingIndex(tokens, index) + 1;
-    }
-
-    return tokens[0]?.tokenType === Identifier && index > 0 && tokens[index]?.tokenType === Assignment;
+    return tokens[0]?.tokenType === Identifier && tokens[1]?.tokenType === Assignment;
 }
 
 /**

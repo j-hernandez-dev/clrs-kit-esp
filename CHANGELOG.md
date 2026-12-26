@@ -153,7 +153,6 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - Names that start with `VERDAD` or `FALSO`, such as `VERDADERO`, are now valid.
 - Clearer errors for common mistakes: a reserved word used as a name (`y = 2`), `=` instead of `==`, chained comparisons (`0 < x < 10`), accented letters in names, symbols from other languages (`&&`, `≤`) and invisible characters. Errors appear in the order of the file, and an incomplete line is marked on that line instead of the next one.
 - The location of a statement now covers exactly its text. It used to end at the last operator or comma, and a `si`, a loop or a function reached into the following statement.
-- `escribir` shows arrays correctly with Node.js 26, which printed them as `Proxy([ 1, 2 ])`.
 - The README explains that assigning an array to another variable does not copy it, and shows the order of operations.
 - Completion offers only the names you can use at the cursor while you type too. With any error in the file, it used to offer variables of blocks that had already ended and functions declared inside others, and it left out the parameters of an inner function. The body of a function you start writing already knows its parameters.
 - Go to definition, references, the outline and the call hierarchy keep working when the file has errors in other lines, except syntax errors. They also work with the cursor right after a name, as does renaming.
@@ -165,6 +164,19 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - In a project opened through a symbolic link, a `subst` drive or a Windows short name, definitions, unsaved changes and breakpoints of included files belong to the files you have open. They used to open a second copy.
 - The editor is faster in large files. With 4,500 lines, completion, signature help, parameter hints and colors take 30 ms together instead of 1.4 seconds after each change. With ten included files, each change is analyzed in 24 ms instead of 115.
 - On Linux and macOS, a program no longer loses its last lines of output when whoever reads them is slower.
+- **Breaking change (3.0.0):** an array must be created before writing to its positions, with `A = []` or with its values. `A[0] = 1` used to create the array, and to replace a number, a text or `NULO` with one without notice. Each row of a matrix is created too: `M[0] = []` before `M[0][0] = 1`. The editor marks a missing array and its quick fix adds `A = []` in the right place.
+- **Breaking change (3.0.0):** inside a function, `A[0] = 9` changes the array of the program. It used to create a local array when the function did not receive it.
+- **Breaking change (3.0.0):** an index must be an integer from zero. A negative, decimal or non-numeric index stops the program and the message shows it; it used to read nothing or store a hidden value. The characters of a text can be read with an index but not changed. The editor reports the uses that would always fail, and the program, the tests, the debugger and exported projects give the same message for the rest.
+- **Breaking change (3.0.0):** `escribir` shows values as they are written in CLRS: `VERDAD`, `FALSO`, `NULO` and whole arrays such as `[1, "dos", FALSO]`, also when joined to a text. A matrix that does not fit in one line has one row per line. It used to show `true` and `null`, cut long arrays and give a special meaning to `%d`.
+- **Breaking change (3.0.0):** `Copiar` copies the arrays inside an array too, such as the rows of a matrix. The complexity analyzer counts the elements of every level and knows that no row is shared.
+- A position without a value, a missing argument and a function that returns nothing are always `NULO`. They used to be an undefined value that showed up as `undefined`, `NaN` or an empty array.
+- Fixed `leer` with redirected input: a program that read more than one value stopped with an internal message of Node.js. When the input runs out, the program says so. In a terminal, several lines pasted at once are kept for the next `leer`.
+- Fixed errors shown on the wrong line: after calling a function, an error later in the same line was reported inside that function.
+- Clearer errors while running: calling something that is not a function, giving a library function a value it cannot use, and reading or writing a file name what is wrong. For example: «`Longitud` necesita una cadena o un arreglo, y recibió `NULO`».
+- Fixed `Reemplazar` giving a special meaning to `$&` or `$1` in the new text, and `EsCadenaNumerica` accepting `VERDAD`, `NULO` and arrays.
+- Programs run between 1.3 and 4 times faster, and up to 9 times faster if they used to fill arrays by position.
+- The debugger does not list a variable until it has a value, instead of showing it as `indefinido`.
+- Fixed the complexity analyzer stating that a loop ends when a function it calls makes a global array longer, or when that array is also the one the function receives.
 - The VSIX now contains only the files listed in `package.json`, so a stray file in the project folder can no longer end up in the package. It also drops `.gitignore` and an unused image, and shrinks from 3.7 to 3.15 MB.
 
 ## [2.2.0] - 2026-12-19

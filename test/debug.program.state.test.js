@@ -16,7 +16,7 @@ import {
 test("la instrumentación separa globales, parámetros y variables de cada bloque", () => {
     const { ast } = parseSource([
         "base = 10",
-        "A[0] = 5",
+        "A = [5]",
         "si VERDAD",
         "    interna = 1",
         "Calcula(x)",
@@ -36,6 +36,7 @@ test("la instrumentación separa globales, parámetros y variables de cada bloqu
             leaveFrameName: "leaveFrame",
             enterBlockName: "enterBlock",
             leaveBlockName: "leaveBlock",
+            observedName: "observed",
             identifierResolver: new JavaScriptIdentifierResolver(
                 new SemanticAnalyzer().analyze(ast)
             )
@@ -53,22 +54,22 @@ test("la instrumentación separa globales, parámetros y variables de cada bloqu
     );
     assert.match(
         instrumentation.enterFrame(calcula),
-        /^enterFrame\("Calcula", .*, \["x"\], \(\) => \(\{"x": /u
+        /^observed && enterFrame\("Calcula", .*, \["x"\], \(\) => \(\{"x": /u
     );
     assert.match(
         instrumentation.enterBlock(calcula.body.statements),
-        /^enterBlock\(\["local"\], /u
+        /^observed && enterBlock\(\["local"\], /u
     );
     // «local» se reasigna en el si; el bloque sólo declara «extra».
     assert.match(
         instrumentation.enterBlock(conditional.thenBlock.statements),
-        /^enterBlock\(\["extra"\], /u
+        /^observed && enterBlock\(\["extra"\], /u
     );
     assert.equal(instrumentation.enterBlock([]), "");
-    assert.equal(instrumentation.leaveBlock(), "leaveBlock();\n");
+    assert.equal(instrumentation.leaveBlock(), "observed && leaveBlock();\n");
     assert.equal(
         instrumentation.leaveFrame(),
-        "leaveFrame();\n"
+        "observed && leaveFrame();\n"
     );
 });
 
@@ -103,8 +104,8 @@ test("el store DAP publica pila, ámbitos y valores expandibles", () => {
                 parameters: [],
                 locals: [{
                     name: "resultado",
-                    type: "indefinido",
-                    value: "indefinido",
+                    type: "nulo",
+                    value: "NULO",
                     children: []
                 }]
             }, {

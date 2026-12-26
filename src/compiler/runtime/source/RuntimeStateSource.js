@@ -8,11 +8,19 @@
  */
 export function declareRuntimeState(programKey, { isTestProgram = false } = {}) {
     return `
+// El último paso, en números: crear un objeto en cada uno costaría más que el paso.
+let runtimeStartLine_${programKey} = null;
+let runtimeStartColumn_${programKey} = null;
+let runtimeEndLine_${programKey} = null;
+let runtimeEndColumn_${programKey} = null;
+// El mismo lugar como objeto, cuando alguien lo pide. Ver \`lastRuntimeStep\`.
 let runtimeLocation_${programKey} = null;
 const runtimeTracePath_${programKey} = process.env.CLRS_TRACE_FILE ?? null;
 let runtimeTraceFile_${programKey} = null;
 const runtimeIsTraced_${programKey} = runtimeTracePath_${programKey} != null${isTestProgram ? " || $clrs$recordStep != null" : ""};
 const runtimeControlPath_${programKey} = process.env.CLRS_CONTROL_FILE ?? null;
+// Sin nadie que siga la ejecución, no hace falta anotar funciones ni variables.
+const runtimeIsObserved_${programKey} = runtimeIsTraced_${programKey} || runtimeControlPath_${programKey} != null;
 const runtimeTraceLimit_${programKey} = 10000;
 let runtimeTraceCount_${programKey} = 0;
 let runtimeTraceTruncated_${programKey} = false;
@@ -43,7 +51,7 @@ function getRuntimeFrames_${programKey}() {
 function locateRuntimeError_${programKey}(error) {
     runtimeGuiFlow_${programKey}?.fail();
     if (error instanceof Error && !error.location) {
-        error.location = runtimeGuiContext_${programKey}?.getStore()?.location ?? runtimeLocation_${programKey};
+        error.location = currentRuntimeLocation_${programKey}();
     }
     return error;
 }
@@ -71,10 +79,6 @@ function enterRuntimeFrame_${programKey}(
     parameterNames,
     provider
 ) {
-    if (runtimeControlPath_${programKey} == null && !runtimeIsTraced_${programKey}) {
-        return;
-    }
-
     const frames = getRuntimeFrames_${programKey}();
     const parent = frames.at(-1);
     const frame = {
@@ -104,10 +108,6 @@ function enterRuntimeFrame_${programKey}(
 }
 
 function leaveRuntimeFrame_${programKey}() {
-    if (runtimeControlPath_${programKey} == null && !runtimeIsTraced_${programKey}) {
-        return;
-    }
-
     const frames = getRuntimeFrames_${programKey}();
     const frame = frames.pop();
     const parent = frames.at(-1);
@@ -129,10 +129,6 @@ function runtimeBlockStack_${programKey}() {
 }
 
 function enterRuntimeBlock_${programKey}(names, provider) {
-    if (runtimeControlPath_${programKey} == null && runtimeTracePath_${programKey} == null) {
-        return;
-    }
-
     runtimeBlockStack_${programKey}().push({
         names: Array.isArray(names) ? names : [],
         provider: typeof provider === "function"
@@ -142,10 +138,6 @@ function enterRuntimeBlock_${programKey}(names, provider) {
 }
 
 function setRuntimeBlockProvider_${programKey}(provider) {
-    if (runtimeControlPath_${programKey} == null && runtimeTracePath_${programKey} == null) {
-        return;
-    }
-
     const block = runtimeBlockStack_${programKey}().at(-1);
 
     if (block && typeof provider === "function") {
@@ -154,10 +146,6 @@ function setRuntimeBlockProvider_${programKey}(provider) {
 }
 
 function leaveRuntimeBlock_${programKey}() {
-    if (runtimeControlPath_${programKey} == null && runtimeTracePath_${programKey} == null) {
-        return;
-    }
-
     runtimeBlockStack_${programKey}().pop();
 }
 
@@ -310,63 +298,31 @@ function serializeRuntimeValue_${programKey}(
     depth,
     ancestors
 ) {
-    if (value === undefined) {
+    const scalarType = {
+        null: "nulo",
+        string: "cadena",
+        number: "número",
+        boolean: "booleano",
+        bigint: "entero grande",
+        function: "función",
+        symbol: "símbolo"
+    }[values_${programKey}.kindOf(value)];
+
+    if (scalarType != null) {
         return {
-            type: "indefinido",
-            value: "indefinido",
+            type: scalarType,
+            value: values_${programKey}.write(value),
             children: []
         };
-    }
-
-    if (value === null) {
-        return {
-            type: "nulo",
-            value: "NULO",
-            children: []
-        };
-    }
-
-    switch (typeof value) {
-        case "string":
-            return {
-                type: "cadena",
-                value: JSON.stringify(value),
-                children: []
-            };
-        case "number":
-            return {
-                type: "número",
-                value: String(value),
-                children: []
-            };
-        case "boolean":
-            return {
-                type: "booleano",
-                value: value ? "VERDAD" : "FALSO",
-                children: []
-            };
-        case "bigint":
-            return {
-                type: "entero grande",
-                value: String(value),
-                children: []
-            };
-        case "function":
-            return {
-                type: "función",
-                value: "[función]",
-                children: []
-            };
-        case "symbol":
-            return {
-                type: "símbolo",
-                value: String(value),
-                children: []
-            };
     }
 
     const isArray = Array.isArray(value);
-    const keys = Object.keys(value);
+    const count = isArray ? value.length : Object.keys(value).length;
+    const visibleCount = Math.min(count, runtimeStateChildLimit_${programKey});
+    // En un arreglo cuentan todas sus posiciones, también las que no tienen valor.
+    const visibleKeys = isArray
+        ? Array.from({ length: visibleCount }, (_, index) => String(index))
+        : Object.keys(value).slice(0, visibleCount);
     const summary = isArray
         ? "Arreglo(" + String(value.length) + ")"
         : "Objeto";
@@ -388,10 +344,6 @@ function serializeRuntimeValue_${programKey}(
     }
 
     ancestors.add(value);
-    const visibleKeys = keys.slice(
-        0,
-        runtimeStateChildLimit_${programKey}
-    );
     const children = visibleKeys.map(key => {
         try {
             return {
@@ -414,12 +366,12 @@ function serializeRuntimeValue_${programKey}(
 
     ancestors.delete(value);
 
-    if (keys.length > visibleKeys.length) {
+    if (count > visibleCount) {
         children.push({
             name: "…",
             type: "información",
             value:
-                String(keys.length - visibleKeys.length) +
+                String(count - visibleCount) +
                 " elementos más",
             children: []
         });

@@ -104,7 +104,7 @@ El esquema, las definiciones, las referencias, la jerarquía de llamadas y el ca
 
 ### Correcciones y orientaciones
 
-`CLRSCorrectionPlanner` propone ediciones sólo si no hay que adivinar la intención: `=` por `==` en la condición del error, el paso negativo de un `para` y la biblioteca que falta. `CLRSCorrectionExplanationPlanner` explica sin editar los errores que dependen de una decisión: un nombre sin definir, una lectura antes de asignar y una variable usada fuera de su bloque.
+`CLRSCorrectionPlanner` propone ediciones sólo si no hay que adivinar la intención: `=` por `==` en la condición del error, el paso negativo de un `para`, la biblioteca que falta y el arreglo sin crear. Para este último, `arrayCreationEdit` escribe `A = []` fuera de los ciclos que recorren sus posiciones, donde no se vacía en cada vuelta, pero dentro del ciclo que crea cada fila de una matriz. `CLRSCorrectionExplanationPlanner` explica sin editar los errores que dependen de una decisión: un nombre sin definir, una lectura antes de asignar y una variable usada fuera de su bloque.
 
 ### Ciclo `para` con paso
 

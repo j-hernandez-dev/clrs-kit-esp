@@ -11,6 +11,7 @@ const C = Cost.symbol("c");
 export const LENGTH_VALUE = "dato de longitud";
 const exact = cost => ({ low: cost, high: cost });
 const unknown = name => Cost.unknown("Biblioteca: no se demostró el tamaño del argumento de " + name + ".");
+const UNKNOWN_ROWS = Cost.unknown("Biblioteca: no se demostró cuántos elementos tienen los arreglos que contiene el argumento de " + S.COPY + ".");
 
 // Longitud del valor, no trabajo de producirlo. Por ejemplo Copiar(A) tiene
 // longitud Longitud(A); su recorrido se cobra en su propio sitio, no aquí.
@@ -124,6 +125,15 @@ function sliceCost(call, size, facts) {
 /**
  * Trabajo propio de la operación para entradas válidas. Las cotas distintas
  * no se convierten en Θ por el hecho de que la función sea incorporada.
+ *
+ * @param {any} call
+ * @param {{
+ *   length: (name: string) => any, number: (node: any) => number|null,
+ *   holdsArrays: (call: any) => boolean, structuralSizes?: WeakMap<any, { low: any, high: any }>,
+ *   [key: string]: any
+ * }} facts
+ * `holdsArrays`: si puede haber arreglos dentro del primer argumento.
+ * `structuralSizes`: los elementos de todos los niveles de un arreglo, si se conocen.
  */
 export function libraryCallContract(call, facts) {
     const name = call.identifier.name;
@@ -140,6 +150,13 @@ export function libraryCallContract(call, facts) {
     const size = resultLength(arg, facts);
     if (name === S.SUBSTRING) return sliceCost(call, size, facts);
     if (!size) return exact(unknown(name));
+    // Si dentro no hay otros arreglos, la copia recorre sólo la longitud exterior.
+    if (name === S.COPY && facts.holdsArrays(call)) {
+        const nested = facts.structuralSizes?.get(arg);
+        if (!nested) return { low: size, high: Cost.sum([size, UNKNOWN_ROWS]) };
+        const high = scaledLibraryCost(model, nested.high);
+        return { low: nested.low === nested.high ? high : scaledLibraryCost(model, nested.low), high };
+    }
     if (name === S.INSERT || name === S.REMOVE) return spliceCost(call, size, facts);
     const high = scaledLibraryCost(model, size);
     if (size.kind === "constant") return exact(high);

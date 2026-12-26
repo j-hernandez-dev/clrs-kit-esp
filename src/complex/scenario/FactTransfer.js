@@ -52,6 +52,17 @@ export function writeMayGrow(context, target, refs) {
         [...refs.definite].every(name => mayGrowArray(context, target, name));
 }
 
+/**
+ * De los nombres que pueden referirse al arreglo escrito, los que la escritura puede
+ * alargar. Si `e < Longitud(A)`, `B[e] = v` no alarga A: o B es A y la posición ya
+ * existe, o es otro arreglo.
+ */
+export function grownNames(context, target, refs, names = refs.names) {
+    return writeMayGrow(context, target, refs)
+        ? new Set([...names].filter(name => mayGrowArray(context, target, name)))
+        : new Set();
+}
+
 export function createFactEnvironment({
     parameterArrays = new Set(),
     readOnlyCalls = new Set([S.LENGTH]),
@@ -120,6 +131,10 @@ export function createFactEnvironment({
                 if (effect == null && !resizesFirstArgument(call.identifier?.name)) {
                     return;
                 }
+
+                // No hay una obligación que acote lo que escribe en un arreglo global.
+                const outer = effect == null ? null : references?.changedBy(call);
+                if (outer?.size) effects.push({ call, position: -1, names: outer, definite: new Set() });
 
                 for (const { position, indexes } of effect?.rows ?? []) {
                     const refs = references?.argument(call.arguments[position], indexes);
@@ -209,10 +224,8 @@ export function createFactEnvironment({
                             target.indexes.length > 1 || name !== target.identifier.name
                         );
                         if (aliases.length) {
-                            next = next.withoutRegionsOf(new Set(aliases));
-                            if (writeMayGrow(context, target, refs)) {
-                                next = next.kill(aliases.map(lengthSymbol));
-                            }
+                            next = next.withoutRegionsOf(new Set(aliases))
+                                .kill([...grownNames(context, target, refs, aliases)].map(lengthSymbol));
                         }
                     }
                     return withReturnRange(

@@ -245,7 +245,7 @@ suite("CLRS Kit Extension Host", () => {
 
         assert.match(
             source,
-            /async function \$clrs\$0\$f\$5072696e636970616c/
+            /function \$clrs\$0\$f\$5072696e636970616c/
         );
         assert.match(
             source,

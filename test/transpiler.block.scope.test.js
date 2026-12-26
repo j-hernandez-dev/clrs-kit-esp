@@ -13,7 +13,7 @@ function generate(lines) {
 function readable(lines) {
     return generate(lines).userCode
         .split("\n")
-        .filter(line => !/^\s*(setRuntimeLocation|registerRuntimeGlobals|enterRuntimeFrame|enterRuntimeBlock|leaveRuntimeBlock)/u.test(line))
+        .filter(line => !/^\s*(setRuntimeLocation|registerRuntimeGlobals|runtimeIsObserved)/u.test(line))
         .map(line => line
             .replace(/\$clrs\$[0-9a-z]+\$[a-z]\$([0-9a-f]+)/gu, (_, hex) =>
                 hex.match(/../gu).map(code => String.fromCodePoint(parseInt(code, 16))).join(""))
@@ -48,7 +48,7 @@ test("el JavaScript generado no contiene declaraciones var", () => {
         "        s = s + A[i]",
         "    retornar s",
         "Principal()",
-        "    B[0] = 1",
+        "    B = [1]",
         "    total = Sumar(B)",
         "    escribir total"
     ]);
@@ -68,10 +68,10 @@ test("la primera asignación declara con let y las demás reasignan", () => {
         "escribir x"
     ]);
 
-    assert.equal(code.match(/let x;/gu)?.length, 1);
-    assert.equal(code.match(/let z;/gu)?.length, 1);
-    assert.match(code, /let x;\nx = 1;\nx = x \+ 1;/u);
-    assert.match(code, /if \(.*\) \{\nx = 3;\nlet z;\nz = 4;\nz = z \+ 1;/u);
+    assert.equal(code.match(/let x\b/gu)?.length, 1);
+    assert.equal(code.match(/let z\b/gu)?.length, 1);
+    assert.match(code, /let x = 1;\nx = x \+ 1;/u);
+    assert.match(code, /if \(.*\) \{\nx = 3;\nlet z = 4;\nz = z \+ 1;/u);
 });
 
 test("la variable de control del para se declara en el ciclo salvo que ya exista", () => {
@@ -80,15 +80,15 @@ test("la variable de control del para se declara en el ciclo salvo que ya exista
 
     assert.match(own, /^for \(let i = 1;/mu);
     assert.match(reused, /^for \(i = 1;/mu);
-    assert.equal(reused.match(/let i;/gu)?.length, 1);
+    assert.equal(reused.match(/let i\b/gu)?.length, 1);
 });
 
-test("una escritura en un elemento crea el arreglo al declararlo y lo conserva después", () => {
-    const code = readable(["B[0] = 1", "B[1] = 2", "escribir B"]);
+test("escribir en una posición no declara la variable ni la cambia por otra", () => {
+    const code = readable(["B = []", "B[0] = 1", "Cambiar()", "    B[1] = 2", "Cambiar()", "escribir B"]);
 
-    assert.match(code, /let B = cre_array_\w+\(undefined, 1\);\nB\[0\] = 1;/u);
-    assert.match(code, /\nB = cre_array_\w+\(B, 1\);\nB\[1\] = 2;/u);
-    assert.equal(code.match(/let B/gu)?.length, 1);
+    assert.match(code, /let B = \[\];\nwriteItem_clrs\(B, 0, 1, "B"\);/u);
+    assert.match(code, /\nwriteItem_clrs\(B, 1, 2, "B"\);/u);
+    assert.equal(code.match(/\bB = /gu)?.length, 1);
 });
 
 test("los parámetros y las funciones se reasignan sin declararse otra vez", () => {

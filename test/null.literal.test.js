@@ -7,7 +7,6 @@ import { NodeTypes } from "../src/ast/core/NodeTypes.js";
 import { validateAST } from "../src/ast/validation/ASTValidator.js";
 import { parseSource, tokenizeSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
-import { Transpiler } from "../src/compiler/Transpiler.js";
 import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { guiConstantValue } from "../src/semantic/gui/GuiSemanticAnalysis.js";
@@ -48,9 +47,9 @@ test("NULO: semántica, JavaScript, GUI y depuración conservan el valor null", 
     const statements = ast.statements[0].body.statements;
     const literal = statements[0].right;
     const array = statements[1].right;
-    const transpiler = new Transpiler("nulo.clrs", false);
-    assert.equal(transpiler.getExpression(literal), "null");
-    assert.equal(transpiler.getExpression(array), "[1, null, [null]]");
+    const generator = new JavaScriptGenerator();
+    assert.equal(generator.expressionVisitor.visit(literal), "null");
+    assert.equal(generator.expressionVisitor.visit(array), "[1, null, [null]]");
     const generated = new JavaScriptGenerator().generate(ast).generatedCode;
     const execution = spawnSync(process.execPath, ["--input-type=module"], {
         input: generated,
@@ -59,7 +58,7 @@ test("NULO: semántica, JavaScript, GUI y depuración conservan el valor null", 
         windowsHide: true
     });
     assert.equal(execution.status, 0, execution.stderr);
-    assert.equal(execution.stdout.trim(), "null");
+    assert.equal(execution.stdout.trim(), "NULO");
     assert.deepEqual(guiConstantValue(literal), { known: true, value: null });
     const breakpoint = new BreakpointExpressionCompiler().compileBreakpoint({ condition: "dato == NULO" });
     assert.equal(breakpoint.ok, true);

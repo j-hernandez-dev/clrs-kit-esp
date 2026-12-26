@@ -1,9 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import {
-    standartLibrary
-} from "../src/compiler/StandartLibrary.js";
+import { buildStandardFunctions } from "../src/compiler/runtime/source/StandardFunctionsSource.js";
 import {
     costSubstitution
 } from "../src/complex/LibrarySubstitution.js";
@@ -53,6 +51,8 @@ test("el catálogo comparte nombres, costos y funciones del runtime", () => {
         true
     );
 
+    const { source } = buildStandardFunctions();
+
     for (
         const name
         of CLRS_STANDARD_LIBRARY_NAMES
@@ -73,7 +73,7 @@ test("el catálogo comparte nombres, costos y funciones del runtime", () => {
             `Falta el costo de ${name}.`
         );
         assert.match(
-            standartLibrary,
+            source,
             new RegExp(
                 `function\\s+${name}\\s*\\(`
             ),

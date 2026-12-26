@@ -40,7 +40,7 @@ const VALID_SOURCE = [
     "    total = Longitud(A)",
     "    retornar total + limite",
     "Principal()",
-    "    datos[0] = GLOBAL",
+    "    datos = [GLOBAL]",
     "    resultado = PROCESA(datos, 2)",
     "    escribir resultado"
 ].join("\n");
@@ -161,7 +161,7 @@ test("mantiene completado y firmas locales mientras el código está incompleto"
         "PROCESA(A[], limite)",
         "    retornar limite",
         "Principal()",
-        "    datos[0] = 1",
+        "    datos = [1]",
         "    resultado = PROCESA(datos, "
     ].join("\n");
     const service =

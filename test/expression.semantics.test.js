@@ -4,7 +4,9 @@ import { spawnSync } from "node:child_process";
 
 import { BreakpointExpressionCompiler } from "../extension/debug/BreakpointExpressionCompiler.js";
 import { buildRuntimeDebugger } from "../src/compiler/runtime/source/RuntimeDebugSource.js";
+import { buildRuntimeValues } from "../src/compiler/runtime/source/RuntimeValueSource.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
+import { VALUE_RULES } from "../src/language/ValueRules.js";
 
 /**
  * Qué vale cada expresión al ejecutarla y en una condición del depurador. El
@@ -27,7 +29,7 @@ function run(source) {
 }
 
 const evaluateInDebugger = new Function(
-    `${buildRuntimeDebugger("clrs")}\nreturn evaluateRuntimeDebugExpression_clrs;`)();
+    `${buildRuntimeValues("clrs")}\n${buildRuntimeDebugger("clrs")}\nreturn evaluateRuntimeDebugExpression_clrs;`)();
 
 /** Lo que vale una expresión en un breakpoint, con las variables de esa línea. */
 function debug(text, bindings) {
@@ -39,7 +41,7 @@ function assertValues(cases, setup = []) {
 
     assert.deepEqual(
         cases.map(([expression], index) => `${expression} → ${output[index]}`),
-        cases.map(([expression, value]) => `${expression} → ${value}`)
+        cases.map(([expression, value]) => `${expression} → ${VALUE_RULES.toText(value)}`)
     );
 }
 
@@ -93,13 +95,13 @@ test("«!=» es siempre lo contrario de «==»", () => {
     const bindings = { datos: [1], vacio: null };
 
     assert.deepEqual(
-        pairs.filter((_, index) => !["true false", "false true"].includes(output[index]))
+        pairs.filter((_, index) => !["VERDAD FALSO", "FALSO VERDAD"].includes(output[index]))
             .map(([left, right]) => `${left}, ${right}`),
         []
     );
     assert.deepEqual(
         pairs.map(([left, right]) =>
-            `${debug(`${left} == ${right}`, bindings)} ${debug(`${left} != ${right}`, bindings)}`),
+            [debug(`${left} == ${right}`, bindings), debug(`${left} != ${right}`, bindings)].map(VALUE_RULES.toText).join(" ")),
         output
     );
 });
@@ -136,7 +138,7 @@ test("cientos de expresiones al azar valen lo mismo en la tabla, el programa y e
     assert.ok(expressions.length > 400, String(expressions.length));
     assert.deepEqual(
         expressions.map(({ text }, index) => `${text} → ${output[index]}`),
-        expressions.map(({ text, value }) => `${text} → ${Object.is(value, -0) ? "-0" : value}`)
+        expressions.map(({ text, value }) => `${text} → ${VALUE_RULES.toText(value)}`)
     );
     assert.deepEqual(output.slice(expressions.length).map(Number), Object.values(variables));
     assert.deepEqual(

@@ -82,7 +82,7 @@ test("presenta en español los rechazos esperados sin registrarlos como fallos i
     const document = createDocument([
         "incluir \"clrs.lib.std\"",
         "Principal()",
-        "    A[0] = 1",
+        "    A = [1]",
         "    n = Longitud(A)"
     ].join("\n"));
 

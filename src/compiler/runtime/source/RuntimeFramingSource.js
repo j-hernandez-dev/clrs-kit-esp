@@ -51,7 +51,7 @@ function printError_${programKey}(error) {
         return;
     }
     const message = runtimeErrorMessage_${programKey}(error)${testing ? '.replaceAll("\\n", "\\n  ")' : ""};
-    const location = error?.location ?? runtimeLocation_${programKey};
+    const location = error?.location ?? currentRuntimeLocation_${programKey}();
     const locationMessage = runtimeLocationMessage_${programKey}(location);
 
     console.error(
@@ -202,7 +202,7 @@ function describeTestFailure_${programKey}(error) {
     return {
         status: error?.clrsTest?.status ?? "errored",
         message,
-        location: error?.location ?? runtimeLocation_${programKey}
+        location: error?.location ?? currentRuntimeLocation_${programKey}()
     };
 }
 
@@ -214,35 +214,33 @@ ${runtimeErrorMessages(programKey)}
 /** El mensaje en español de un error de ejecución. */
 function runtimeErrorMessages(programKey) {
     return `function runtimeErrorMessage_${programKey}(error) {
-    switch (error?.code) {
-        case "ENOENT":
-            return "El archivo solicitado no existe.";
-        case "EACCES":
-        case "EPERM":
-            return "No hay permisos suficientes para completar la operación.";
-    }
+    const message = String(error?.message);
+    // JavaScript menciona las variables y las funciones del programa con su nombre codificado.
+    const nameIn = pattern => {
+        const name = pattern.exec(message)?.[1];
+
+        return name == null ? null : values_${programKey}.decodeName(name) ?? name;
+    };
 
     switch (error?.name) {
         case "CLRSUserError":
-            return String(error.message);
-        case "TypeError":
-            return "El programa intentó realizar una operación con un valor incompatible.";
+            return message;
+        case "TypeError": {
+            const name = nameIn(/^(\\S+) is not a function$/u);
+
+            return name == null
+                ? "El programa intentó realizar una operación con un valor incompatible."
+                : \`«\${name}» no es una función, así que no se puede llamar.\`;
+        }
         case "ReferenceError": {
-            const uninitialized = /^Cannot access '\\$clrs\\$[0-9a-z]+\\$[a-z]\\$([0-9a-f]+)' before initialization$/u
-                .exec(String(error.message));
+            const name = nameIn(/^Cannot access '(\\$clrs\\S+)' before initialization$/u);
 
-            if (uninitialized != null) {
-                const name = uninitialized[1].match(/../gu)
-                    .map(code => String.fromCodePoint(parseInt(code, 16)))
-                    .join("");
-
-                return \`La variable «\${name}» se usó antes de asignarle un valor.\`;
-            }
-
-            return "El programa intentó utilizar un identificador que no está disponible.";
+            return name == null
+                ? "El programa intentó utilizar un identificador que no está disponible."
+                : \`La variable «\${name}» se usó antes de asignarle un valor.\`;
         }
         case "RangeError":
-            return /call stack/u.test(String(error.message))
+            return /call stack/u.test(message)
                 ? "Una función se llamó a sí misma demasiadas veces. Revisa si la recursión tiene un caso que la termine."
                 : "El programa utilizó un valor fuera del rango permitido.";
         case "SyntaxError":

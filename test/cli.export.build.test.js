@@ -4,6 +4,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { compileProgram } from "./support/ProgramRunner.js";
+
 const projectRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 test("build CLI nativo: el smoke test cubre el binario host y su interfaz de proceso", async () => {
@@ -23,6 +25,13 @@ test("build CLI nativo: el smoke test cubre el binario host y su interfaz de pro
         "runtime-created-no-bootstrap-packable-or-gtk-files"]) {
         assert.match(script, new RegExp(evidence, "u"));
     }
+});
+
+test("build CLI nativo: el smoke test encuentra dónde termina el programa exportado", async () => {
+    const [, marker] = /const marker = '(.+)';/u.exec(await source("scripts/cli/validate-portable-build.mjs"));
+
+    // Exportar usa la misma clave fija que generar sin indicar otra.
+    assert.equal(compileProgram("escribir 1").split(marker.replace("\\n", "\n")).length, 2);
 });
 
 test("build CLI nativo: la matriz host es opt-in y no realiza cross-compilation", async () => {

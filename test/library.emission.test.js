@@ -116,7 +116,7 @@ test("las funciones de archivos importan de Node solo lo que usan", t => {
     ].join("\n"));
 
     assert.deepEqual(fileImports(code), ["readFile", "stat", "writeFile", "appendFile", "unlink"]);
-    assert.deepEqual(run(code), ["hola 4 true", "false"]);
+    assert.deepEqual(run(code), ["hola 4 VERDAD", "FALSO"]);
     assert.deepEqual(fileImports(compile(`${STD}escribir ExisteArchivo("x")`)), ["stat"]);
     assert.deepEqual(fileImports(compile(`${STD}escribir Longitud("x")`)), []);
 });

@@ -37,13 +37,12 @@ Sólo al ejecutar:
 | `CompilationArtifact.js` | Une AST, origen, JavaScript generado y destino. |
 | `JavaScriptGenerator.js` y `GenerationContext.js` | Emisión sin IO; el contexto inmutable nombra los helpers de cada artefacto. |
 | `JavaScriptIdentifierResolver.js` | Proyecta bindings CLRS a identificadores JavaScript internos y libres de colisiones. |
-| `Transpiler.js` | Fachada histórica conservada para consumidores existentes. |
 | `ArtifactMaterialization.js` y `FileSystemEmitter.js` | Persistencia posterior a la generación. La ejecución posee su directorio temporal. |
 | `NodeProgramRunner.js` | Lanza el hijo Node.js con argumentos separados y adapta el resultado a la terminal. |
 | `RuntimeLocationInstrumentation.js` | Mapea errores JavaScript a ubicaciones CLRS. |
 | `RuntimeStateInstrumentation.js` | Captura estado para trazas y DAP. |
 | `RuntimeSourceTable.js` | Índice de cada archivo incluido; lo comparten las instrumentaciones de ubicación, estado y cobertura. |
-| `ProgramRuntimeSource.js` | Ensambla código autónomo: arreglos, entrada, estado, traza, depuración y las funciones de la biblioteca estándar que usa el programa, con las que ellas llaman (`StandardFunctionsSource.js`). El uso proviene de `SemanticModel.usedFunctions`. Sin esa lista, el runtime lleva la biblioteca completa, como la fachada histórica `StandartLibrary.js`. |
+| `ProgramRuntimeSource.js` | Ensambla código autónomo: [reglas de los valores](#valores-y-arreglos), entrada, salida, estado, traza, depuración y las funciones de la biblioteca estándar que usa el programa, con las que ellas llaman (`StandardFunctionsSource.js`). El uso proviene de `SemanticModel.usedFunctions`. Sin esa lista, el runtime lleva la biblioteca completa. |
 
 Las exportaciones permanentes solicitadas por **Generar código JavaScript** se
 ubican bajo `app/<nombre-del-programa>/`. El nombre de carpeta y el archivo de
@@ -82,7 +81,7 @@ host.
 
 `JavaScriptExpressionVisitor` transpila recursivamente cada `ArrayExpression` a un literal JavaScript equivalente. Esto permite usar arreglos vacíos, valores anidados y expresiones en asignaciones, argumentos, retornos y llamadas de biblioteca sin introducir una ruta de ejecución especial. Cada evaluación materializa las colecciones internas como arreglos independientes y conserva la instrumentación de ubicación, estado y cobertura del código CLRS original.
 
-El Webview consume el modelo de diagrama del Host; no necesita una fachada propia de parsing. `src/compiler/Pipeline.js` se conserva para los consumidores internos que aún usan su contrato histórico. Las nuevas capacidades deben preferir `LanguageFrontend` y `CompilationService`.
+El Webview consume el modelo de diagrama del Host; no necesita una fachada propia de parsing. Las nuevas capacidades deben usar `LanguageFrontend` y `CompilationService`.
 
 ### Programas de varios archivos
 
@@ -185,19 +184,43 @@ function(var)
 se emite conceptualmente como:
 
 ```js
-async function $clrs$0$f$66756e6374696f6e(
-    $clrs$1$p$766172
+function $clrs$0$f$66756e6374696f6e(
+    $clrs$1$p$766172 = null
 ) {
-    let $clrs$1$v$636c617373;
-    $clrs$1$v$636c617373 =
-        $clrs$1$p$766172 + 1;
+    let $clrs$1$v$636c617373 =
+        add_clrs($clrs$1$p$766172, 1);
     return $clrs$1$v$636c617373;
 }
 ```
 
-La asignación que declara una variable emite `let` y las siguientes la reasignan sin volver a declararla (`declaresJavaScriptBinding`). La variable de control de un `para` se declara en la cabecera (`for (let i = …)`) salvo que ya existiera; entonces el ciclo la reutiliza. Una escritura en un elemento declara el arreglo con `cre_array(undefined, d)` y las siguientes lo conservan con `cre_array(A, d)`. El nombre interno depende de la función que contiene al símbolo, no de su bloque: dos bloques hermanos pueden reutilizar un nombre sin conflicto. Si una función lee una global que todavía no se asignó, el error de JavaScript se presenta como «La variable «g» se usó antes de asignarle un valor.». Sólo el uso del generador sin modelo semántico conserva `var`, porque entonces no hay ámbitos que decidan la declaración.
+La asignación que declara una variable emite `let` y las siguientes la reasignan sin volver a declararla (`declaresJavaScriptBinding`). La variable de control de un `para` se declara en la cabecera (`for (let i = …)`) salvo que ya existiera; entonces el ciclo la reutiliza. Escribir en una posición no declara nada. El nombre interno depende de la función que contiene al símbolo, no de su bloque: dos bloques hermanos pueden reutilizar un nombre sin conflicto. Si una función lee una global que todavía no se asignó, el error de JavaScript se presenta como «La variable «g» se usó antes de asignarle un valor.». Sólo el uso del generador sin modelo semántico conserva `var`, porque entonces no hay ámbitos que decidan la declaración.
 
 El incremento de un `para` suma (`hasta`) o resta (`bajahasta`) su paso (`forStepValue`). Sin cláusula es el 1 implícito; un paso literal mayor que cero se emite tal cual; un paso calculado se envuelve en `checkForStep_<clave>(…)` ([`RuntimeLoopSource.js`](../../src/compiler/runtime/source/RuntimeLoopSource.js)), que se evalúa en cada vuelta y detiene el programa con «El paso del ciclo «para» debe ser un número mayor que cero; en esta vuelta valió 0.» si el valor no es válido. La ubicación del error es la expresión del paso. Todo paso que no sea un número ni esté entre paréntesis se agrupa, para que `bajahasta … paso a - b` reste `(a - b)` completo.
+
+### Valores y arreglos
+
+[`createValueRules`](../../src/language/ValueRules.js) dice qué se puede hacer con cada valor y cómo se escribe: qué es un índice válido, qué tiene posiciones, cómo se suma o se une, cómo se copia y qué mensaje explica cada error. Su fuente se incluye en el JavaScript generado, y el editor, el depurador y la biblioteca de pruebas usan la misma función. Por eso un programa, una prueba, una condición de breakpoint y un proyecto exportado se comportan igual.
+
+- `A[i]` se emite como `readItem(A, i, "A")` y `M[i][j]` como `readCell(M, [i, j], "M")`; al escribir, `writeItem` y `writeCell`. Una posición sin valor da `null`, que es `NULO`.
+- `a + b` se emite tal cual si `ValueTypes` demuestra que JavaScript da el mismo resultado, y como `add(a, b)` si alguno puede ser un valor que CLRS escribe distinto, como `VERDAD`.
+- `escribir` convierte sus valores con `toText` y entrega una sola cadena a la consola. No usa el formato de Node, que daba otro sentido a `%d` y recortaba los arreglos largos.
+- Un parámetro sin argumento y una función sin `retornar` dan `null`.
+
+Las funciones de la biblioteca comprueban su primer argumento y explican qué necesitan. El depurador evalúa esas mismas funciones, no una copia: lleva las que no cambian nada (`PURE_STANDARD_FUNCTIONS`).
+
+### Funciones que esperan
+
+`leer`, los archivos y los diálogos suspenden el programa; lo demás no. [`findSynchronousFunctions`](../../src/semantic/SynchronousFunctions.js) reúne las funciones que nunca esperan, también a través de las que llaman, y sólo las demás se emiten con `async` y `await`. Una llamada a algo que se desconoce, como un parámetro, espera por si acaso. Los programas gráficos conservan las esperas, salvo en las respuestas que GTK exige en el acto.
+
+### Ubicación de cada paso
+
+`setRuntimeLocation` guarda la línea y la columna en números, y el objeto que las describe sólo se crea si alguien lo pide: un error, la traza o el depurador. Al volver de una función, `returnTo` recupera la ubicación de quien la llamó, así que un error posterior en la misma línea se atribuye a esa línea y no al final de la función. Las lecturas de variables para depurar se preparan sólo si alguien sigue la ejecución (`runtimeIsObserved`).
+
+### Entrada
+
+Con la entrada redirigida, todos los `leer` comparten una sola lectura. En una terminal, cada `leer` abre la suya y la cierra al terminar, para que Ctrl+C detenga el programa mientras calcula; las líneas que sobran al pegar varias quedan para los siguientes. Si la entrada se acaba, el programa termina con un error en la línea del `leer`.
+
+### Qué cambia en el código fuente
 
 Este lowering no reescribe el código fuente ni modifica el AST. Diagnósticos, navegación, Inlay Hints, diagramas, complejidad, marcos DAP y variables depuradas continúan mostrando `function`, `var` y `class`. Sólo el artefacto JavaScript usa los nombres internos. Los consumidores que ya poseen un `SemanticModel` deben entregarlo al generador para evitar repetir el análisis.
 

@@ -12,6 +12,7 @@ import {
 import { inferReturnRange } from "./ReturnRange.js";
 import {
     callMayGrow,
+    grownNames,
     createFactEnvironment,
     instantiateAffine,
     resizesFirstArgument,
@@ -232,11 +233,12 @@ function summarizeWith(node, effects, requires, returnRanges, references) {
     environment.visitSites(node.body?.statements, entry, (statement, context) => {
         for (const target of writeTargets(statement)) {
             const refs = references.receiver(target);
-            if (statement.type !== NodeTypes.READ_STATEMENT && !writeMayGrow(context, target, refs)) {
+            const isRead = statement.type === NodeTypes.READ_STATEMENT;
+            if (!isRead && !writeMayGrow(context, target, refs)) {
                 continue;
             }
             recordRows(refs);
-            for (const array of refs.parameters) {
+            for (const array of isRead ? refs.parameters : grownNames(context, target, refs, refs.parameters)) {
                 record(
                     array,
                     statement.type === NodeTypes.READ_STATEMENT

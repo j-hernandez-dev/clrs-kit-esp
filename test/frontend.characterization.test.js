@@ -15,10 +15,6 @@ import {
     LexicalError,
     ParserError
 } from "../src/errors/FrontendErrors.js";
-import {
-    parserCode as parseNodeTokens,
-    tokenizeCode as tokenizeNodeCode
-} from "../src/compiler/Pipeline.js";
 
 test("la indentación se caracteriza mediante tokens Indent y Dedent", () => {
     const tokens = tokenizeSource([
@@ -221,22 +217,6 @@ test("funciones y control de flujo conservan su forma y ubicación", () => {
     assert.equal(conditional.thenBlock.statements[0].type, "WriteStatement");
     assert.equal(conditional.elseBlock.statements[0].type, "WriteStatement");
     assert.equal(conditional.location.startLine, 6);
-});
-
-test("el frontend compartido y el pipeline Node conservan el mismo AST", () => {
-    const sourceCode = [
-        "Principal()",
-        "    escribir \"hola\""
-    ].join("\n");
-
-    const result = tryParseSource(sourceCode);
-    assert.equal(result.ok, true);
-    assert.deepEqual(result.value.ast, parseSource(sourceCode).ast);
-
-    assert.deepEqual(
-        parseNodeTokens(tokenizeNodeCode(sourceCode)),
-        parseSource(sourceCode).ast
-    );
 });
 
 test("arreglos y ciclos conservan sus nodos característicos", () => {

@@ -2,6 +2,7 @@ import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { ROW_WIDTH } from "../algebra/StructuralSize.js";
 import { evaluatedCalls } from "../ir/ExpressionEvaluation.js";
+import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { LENGTH_VALUE, libraryCallContract } from "../LibraryCallContracts.js";
 
 // Un auxiliar de una sola expresión puede consumir el ancho de M[i].
@@ -19,7 +20,12 @@ function helperWork(expr, functions) {
             return value?.kind === "call" && value.name === LENGTH_VALUE ? value.args[0] : null;
         },
         rows: () => null,
-        number: () => null
+        number: () => null,
+        // Lo que recibe es la fila que declara el parámetro: con un solo `[]`, sus elementos son escalares.
+        holdsArrays({ arguments: [argument] }) {
+            const parameter = fn.parameters.find(param => param.identifier.name === unwrapGroup(argument).name);
+            return parameter == null || (parameter.dimensions?.length ?? 0) > 1;
+        }
     };
     const terms = [Cost.symbol("c")];
     for (const { node, guards } of evaluatedCalls(statement.expression)) {

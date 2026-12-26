@@ -1,4 +1,5 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { walkAST } from "../../ast/visitors/walkAST.js";
 import { SemanticSymbolKind } from "../SemanticSymbol.js";
 import { GUI_CONTRACT } from "../../standard-library/gui/GuiContract.js";
 import { LibraryModule } from "../../standard-library/LibraryNames.js";
@@ -16,20 +17,6 @@ export function resolvedGuiIdentifierDefinition(identifier, model) {
     return definition?.requiresGui ? definition : null;
 }
 
-/** Recorre el AST existente, incluidas ramas/arreglos; nunca inspecciona texto fuente. */
-export function walkGuiAst(value, visit, owner = null, parent = null) {
-    if (!value || typeof value !== "object") { return; }
-    if (Array.isArray(value)) {
-        value.forEach(child => walkGuiAst(child, visit, owner, parent));
-        return;
-    }
-    if (value.type) { visit(value, owner, parent); }
-    const childOwner = value.type === NodeTypes.FUNCTION_DECLARATION ? value : owner;
-    for (const [key, child] of Object.entries(value)) {
-        if (key !== "location") { walkGuiAst(child, visit, childOwner, value); }
-    }
-}
-
 /**
  * El programa necesita GTK si incluye la biblioteca GUI, de forma directa o a
  * través de otro archivo, aunque no llame a sus funciones. Las llamadas dicen
@@ -40,7 +27,7 @@ export function detectGuiUsage(ast, semanticModel) {
     const requiresGui = semanticModel.librariesFrom().has(LibraryModule.GUI);
     // Sin la biblioteca, ningún nombre del programa puede ser una de sus funciones.
     if (requiresGui) {
-        walkGuiAst(ast, node => {
+        walkAST(ast, node => {
             const definition = resolvedGuiDefinition(node, semanticModel);
             if (definition) { calls.push(Object.freeze({ node, definition })); }
         });

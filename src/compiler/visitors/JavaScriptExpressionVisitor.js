@@ -1,5 +1,8 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { LibraryModule } from "../../standard-library/LibraryNames.js";
+import { isSynchronousLibraryFunction } from "../../semantic/SynchronousFunctions.js";
+import { ValueType } from "../../semantic/ValueTypes.js";
+import { DEFAULT_GENERATION_CONTEXT } from "../GenerationContext.js";
 import { ASTVisitor } from "../../ast/visitors/ASTVisitor.js";
 import { TranspilerError } from "../../errors/TranspilerError.js";
 import {
@@ -125,7 +128,11 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
     constructor(options = {}) {
         super();
 
+        // En una función que nunca espera, sus llamadas tampoco.
         this.awaitCalls = true;
+        /** Las funciones del programa que nunca esperan; ver `findSynchronousFunctions`. */
+        this.synchronousFunctions = new Map();
+        this.programKey = options.programKey ?? DEFAULT_GENERATION_CONTEXT.programKey;
         this.gui = null;
         this.locations = null;
         // Al probar un programa gráfico: ver `assembleGuiJavaScript`.
@@ -205,22 +212,34 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
     }
 
     emitBinary(expression) {
-        const operator =
-            comparesWithNull(expression)
-                ? expression.operator
-                : this.getOperator(expression.operator);
-        const left =
-            expression.operator === "^"
-                ? this.emitPiece(expression.left)
-                : this.visit(expression.left);
+        const { operator, left, right } = expression;
+
+        if (operator === "+" && !this.addsLikeJavaScript(left, right)) {
+            return `${this.helper("add")}(${this.visit(left)}, ${this.visit(right)})`;
+        }
 
         return (
-            left +
-            " " +
-            operator +
-            " " +
-            this.visit(expression.right)
+            (operator === "^" ? this.emitPiece(left) : this.visit(left)) +
+            ` ${comparesWithNull(expression) ? operator : this.getOperator(operator)} ` +
+            this.visit(right)
         );
+    }
+
+    /**
+     * Si el `+` de JavaScript da lo mismo que el de CLRS: no hay ningún valor que se
+     * escriba distinto, como `VERDAD`, al unirlo con una cadena.
+     */
+    addsLikeJavaScript(left, right) {
+        const types = this.identifierResolver.semanticModel?.valueTypes;
+        const either = types == null ? ValueType.UNKNOWN : types.typeOf(left) | types.typeOf(right);
+
+        return (either & ~(ValueType.NUMBER | ValueType.STRING)) === 0 ||
+            (either & ~(ValueType.NUMBER | ValueType.BOOLEAN | ValueType.NULL)) === 0;
+    }
+
+    /** El nombre de una función del runtime en este programa. */
+    helper(name) {
+        return `${name}_${this.programKey}`;
     }
 
     emitIdentifier(expression) {
@@ -253,13 +272,19 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             ? `${target}.call(${[this.locations.literal(expression.location), args].filter(Boolean).join(", ")})`
             : `${target}(${args})`;
 
-        if (!this.awaitCalls) {
+        if (!this.awaitCalls || this.neverWaits(expression)) {
             return call;
         }
 
         return this.settlesGuiCalls && this.callsLibrary(expression, LibraryModule.GUI)
             ? `await $clrs$gui$settled(${call})`
             : `await ${call}`;
+    }
+
+    neverWaits(expression) {
+        const symbol = this.identifierResolver.semanticModel?.getSymbol(expression.identifier);
+
+        return this.synchronousFunctions.has(symbol) || isSynchronousLibraryFunction(symbol);
     }
 
     /** ¿Llama a una función de esa biblioteca, y no a una propia con su nombre? */
@@ -290,7 +315,20 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         return `[${elements}]`;
     }
 
+    /** Leer y escribir una posición se comprueba al ejecutar: ver `createValueRules`. */
     emitAccess(expression) {
+        const { name, target, indexes, isCell } = this.describeAccess(expression);
+
+        return `${this.helper(isCell ? "readCell" : "readItem")}(${target}, ${indexes}, ${name})`;
+    }
+
+    emitIndexedWrite(expression, value) {
+        const { name, target, indexes, isCell } = this.describeAccess(expression);
+
+        return `${this.helper(isCell ? "writeCell" : "writeItem")}(${target}, ${indexes}, ${value}, ${name})`;
+    }
+
+    describeAccess(expression) {
         if (!expression.identifier) {
             throw new TranspilerError(
                 "Array access does not have an identifier",
@@ -298,16 +336,15 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             );
         }
 
-        let result =
-            this.identifierResolver.resolve(
-                expression.identifier
-            );
+        const indexes = this.visitMany(expression.indexes ?? []);
+        const isCell = indexes.length !== 1;
 
-        for (const index of expression.indexes ?? []) {
-            result += `[${this.visit(index)}]`;
-        }
-
-        return result;
+        return {
+            name: JSON.stringify(expression.identifier.name),
+            target: this.identifierResolver.resolve(expression.identifier),
+            indexes: isCell ? `[${indexes.join(", ")}]` : indexes[0],
+            isCell
+        };
     }
 
     getOperator(operator) {

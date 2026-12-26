@@ -19,7 +19,7 @@ import {
 } from "../src/compiler/JavaScriptGenerator.js";
 import {
     FileSystemEmitter
-} from "../src/compiler/adapters/FileSystemEmitter.js";
+} from "../src/infrastructure/process/FileSystemEmitter.js";
 import {
     NodeProgramRunner
 } from "../src/compiler/adapters/NodeProgramRunner.js";
@@ -48,12 +48,11 @@ test("JavaScriptGenerator genera código sin conocer archivos", () => {
         result.userCode,
         `registerRuntimeGlobals_${DEFAULT_GENERATION_CONTEXT.programKey}(() => ({"dato": (() => { try { return $clrs$0$v$6461746f; } catch { return runtimeUnboundBinding_${DEFAULT_GENERATION_CONTEXT.programKey}; } })()}));\n` +
         `setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(1, 1, 1, 8);\n` +
-        "let $clrs$0$v$6461746f;\n" +
-        "$clrs$0$v$6461746f = 1;\n"
+        "let $clrs$0$v$6461746f = 1;\n"
     );
     assert.match(
         result.generatedCode,
-        /let \$clrs\$0\$v\$6461746f;\n\$clrs\$0\$v\$6461746f = 1;/
+        /let \$clrs\$0\$v\$6461746f = 1;/
     );
     assert.equal(
         "fileEmitter" in generator,
@@ -150,7 +149,7 @@ test("ejecuta literales de arreglo en asignaciones, argumentos y retornos", asyn
                 "    matriz = CONSTRUIR(4)",
                 "    mixto = [VERDAD, \"dos\", 3]",
                 "    irregular = [[1], [2, 3]]",
-                "    incremental[0] = 7",
+                "    incremental = [7]",
                 "    incremental[1] = 8",
                 "    desdeArgumento = CONTAR([10, 20])",
                 "    escribir Longitud(vacio)",
@@ -190,7 +189,7 @@ test("ejecuta literales de arreglo en asignaciones, argumentos y retornos", asyn
                 "0",
                 "manzana|pera|uva",
                 "5 texto 0",
-                "true dos 3",
+                "VERDAD dos 3",
                 "3",
                 "7 8",
                 "2",

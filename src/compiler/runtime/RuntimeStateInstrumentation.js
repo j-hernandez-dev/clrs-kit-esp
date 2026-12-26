@@ -5,7 +5,6 @@ import {
     normalizeJavaScriptIdentifierResolver
 } from "../JavaScriptIdentifierResolver.js";
 import {
-    assignedIdentifier,
     declaresJavaScriptBinding
 } from "../JavaScriptBindingDeclarations.js";
 import { DEFAULT_GENERATION_CONTEXT } from "../GenerationContext.js";
@@ -42,6 +41,10 @@ export class RuntimeStateInstrumentation {
         this.blockProviderName =
             options.blockProviderName ??
             `setRuntimeBlockProvider_${programKey}`;
+        // Preparar la lectura de las variables sólo sirve si alguien sigue la ejecución.
+        this.observedName =
+            options.observedName ??
+            `runtimeIsObserved_${programKey}`;
         this.unboundName =
             options.unboundName ??
             `runtimeUnboundBinding_${programKey}`;
@@ -89,7 +92,7 @@ export class RuntimeStateInstrumentation {
                 );
 
         return (
-            `${this.enterFrameName}(` +
+            `${this.observedName} && ${this.enterFrameName}(` +
             `${JSON.stringify(
                 declaration.identifier.name
             )}, ` +
@@ -118,7 +121,7 @@ export class RuntimeStateInstrumentation {
     }
 
     leaveFrame() {
-        return `${this.leaveFrameName}();\n`;
+        return `${this.observedName} && ${this.leaveFrameName}();\n`;
     }
 
     /**
@@ -134,7 +137,7 @@ export class RuntimeStateInstrumentation {
         }
 
         return (
-            `${this.enterBlockName}(` +
+            `${this.observedName} && ${this.enterBlockName}(` +
             `${JSON.stringify(
                 bindings.map(binding => binding.name)
             )}, ` +
@@ -144,13 +147,13 @@ export class RuntimeStateInstrumentation {
     }
 
     leaveBlock() {
-        return `${this.leaveBlockName}();\n`;
+        return `${this.observedName} && ${this.leaveBlockName}();\n`;
     }
 
     /** El ciclo registra su variable antes de la primera vuelta... */
     enterLoop(identifier) {
         return (
-            `${this.enterBlockName}(` +
+            `${this.observedName} && ${this.enterBlockName}(` +
             `${JSON.stringify([identifier.name])}, ` +
             "null);\n"
         );
@@ -159,7 +162,7 @@ export class RuntimeStateInstrumentation {
     /** ...y la lee desde la condición, donde el binding de la vuelta es visible. */
     loopProvider(identifier) {
         return (
-            `${this.blockProviderName}(` +
+            `${this.observedName} && ${this.blockProviderName}(` +
             `${this.bindingsProvider([bindingEntry(identifier)])}` +
             ")"
         );
@@ -175,8 +178,9 @@ export class RuntimeStateInstrumentation {
                 continue;
             }
 
+            // Escribir en una posición no declara nada: `left` es un acceso, sin nombre propio.
             const identifier =
-                assignedIdentifier(statement.left);
+                statement.left;
 
             if (
                 typeof identifier?.name !== "string" ||

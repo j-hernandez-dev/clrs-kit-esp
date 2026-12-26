@@ -1,14 +1,27 @@
 import { CLRS_STANDARD_LIBRARY_NAMES } from "./StandardLibraryCatalog.js";
 import { StandardFunctionName as S, TestingFunctionName as T } from "./LibraryNames.js";
 
-// El runtime histórico usa async también en operaciones que no suspenden.
-// Promedio/Varianza conservan por ahora sus implementaciones asíncronas existentes.
-const ASYNC_IMPLEMENTATIONS = new Set([
+const FILE_FUNCTIONS = [
     S.READ_FILE, S.FILE_EXISTS, S.FILE_SIZE, S.CREATE_FILE,
-    S.WRITE_FILE, S.DELETE_FILE, S.MEAN, S.VARIANCE,
+    S.WRITE_FILE, S.DELETE_FILE
+];
+const ASYNC_IMPLEMENTATIONS = new Set([
+    // Esperan al disco.
+    ...FILE_FUNCTIONS,
     // Espera a la función que recibe, que puede suspender.
     T.ASSERT_ERROR
 ]);
+const WITH_EFFECTS = new Set([
+    ...FILE_FUNCTIONS,
+    S.RANDOM,
+    S.APPEND, S.REMOVE, S.INSERT, S.SORT, S.REVERSE,
+    S.THROW_ERROR
+]);
+
+/** Las que sólo calculan: evaluarlas al depurar no cambia nada del programa. */
+export const PURE_STANDARD_FUNCTIONS = Object.freeze(
+    CLRS_STANDARD_LIBRARY_NAMES.filter(name => !WITH_EFFECTS.has(name))
+);
 export const SYNCHRONOUS_STANDARD_FUNCTIONS = Object.freeze(
     [...CLRS_STANDARD_LIBRARY_NAMES, ...Object.values(T)].filter(name => !ASYNC_IMPLEMENTATIONS.has(name))
 );

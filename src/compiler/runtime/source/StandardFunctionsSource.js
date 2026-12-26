@@ -1,265 +1,168 @@
 import { StandardFunctionName as S } from "../../../standard-library/LibraryNames.js";
 
+/** Lo que admite el primer argumento de una función, y cómo se comprueba. */
+const TEXT = { kinds: ["string"], isMissing: name => `typeof ${name} !== "string"` };
+const LIST = { kinds: ["array"], isMissing: name => `!Array.isArray(${name})` };
+const SEQUENCE = { kinds: ["string", "array"], isMissing: name => `${TEXT.isMissing(name)} && ${LIST.isMissing(name)}` };
+
+/** Una función que calcula un valor con `Math`, sin comprobar qué recibe. */
+const math = (name, parameters, expression) => ({
+    name, source: () => `function ${name}(${parameters}) {
+    return ${expression};
+}`
+});
+
+/** Una función que explica qué necesita si su primer argumento es otra cosa. */
+const checked = (name, parameters, accepts, body, options = {}) => {
+    const [first] = /^\w+/u.exec(parameters);
+
+    return { ...options, name, source: rules => `${options.isAsync ? "async " : ""}function ${name}(${parameters}) {
+    if (${accepts.isMissing(first)}) { ${rules}.rejectArgument(${first}, ${JSON.stringify(accepts.kinds)}, "${name}"); }
+${typeof body === "function" ? body(rules) : body}
+}` };
+};
+
+/** Las de archivos esperan al disco y dicen qué archivo falló. */
+const file = (name, parameters, imports, body) => checked(name, parameters, TEXT, rules => `
+    try {
+${typeof body === "function" ? body(rules) : body}
+    } catch (error) {
+        throw ${rules}.describeFileError(error, ruta);
+    }`, { imports, isAsync: true });
+
 /**
  * Implementaciones emitidas de la biblioteca estándar; el catálogo no depende
  * de ellas. Cada programa lleva solo las que usa.
  *
  * `uses`: otras funciones de la biblioteca a las que llama la implementación.
  * `imports`: nombres de `fs/promises` que necesita.
+ * `source`: recibe el nombre de las reglas de los valores (`createValueRules`).
  */
 const SECTIONS = Object.freeze([
     {
         title: "FILES",
         functions: [
-            { name: S.READ_FILE, imports: ["readFile"], source: `async function ${S.READ_FILE}(ruta) {
-    try {
-        return await readFile(ruta, 'utf8');
-    } catch (err) {
-        if (err.code === 'ENOENT') {
-            return "";
-        }
-        throw err;
-    }
-}` },
-            { name: S.FILE_EXISTS, imports: ["stat"], source: `async function ${S.FILE_EXISTS}(ruta) {
-    try {
-        return (await stat(ruta)).isFile();
-    } catch {
-        return false;
-    }
-}` },
-            { name: S.FILE_SIZE, imports: ["stat"], source: `async function ${S.FILE_SIZE}(ruta) {
-    try {
-        return (await stat(ruta)).size;
-    } catch (err) {
-        if (err.code === 'ENOENT') {
-            return 0;
-        }
-        throw err;
-    }
-}` },
-            { name: S.CREATE_FILE, imports: ["writeFile"], source: `async function ${S.CREATE_FILE}(ruta) {
-    await writeFile(ruta, "");
-}` },
-            { name: S.WRITE_FILE, imports: ["appendFile"], source: `async function ${S.WRITE_FILE}(ruta, contenido) {
-    await appendFile(ruta, contenido, "utf8");
-}` },
-            { name: S.DELETE_FILE, imports: ["unlink"], source: `async function ${S.DELETE_FILE}(ruta) {
-    try {
-        await unlink(ruta);
-    } catch (err) {
-        if (err.code !== "ENOENT") {
-            throw err;
-        }
-    }
-}` }
+            // Un archivo que no existe se lee vacío y mide 0.
+            file(S.READ_FILE, "ruta", ["readFile"], `        return await readFile(ruta, "utf8").catch(error => {
+            if (error.code === "ENOENT") { return ""; }
+            throw error;
+        });`),
+            file(S.FILE_EXISTS, "ruta", ["stat"], "        return await stat(ruta).then(found => found.isFile(), () => false);"),
+            file(S.FILE_SIZE, "ruta", ["stat"], `        return await stat(ruta).then(found => found.size, error => {
+            if (error.code === "ENOENT") { return 0; }
+            throw error;
+        });`),
+            file(S.CREATE_FILE, "ruta", ["writeFile"], "        await writeFile(ruta, \"\");\n        return null;"),
+            file(S.WRITE_FILE, "ruta, contenido", ["appendFile"], rules =>
+                `        await appendFile(ruta, ${rules}.toText(contenido), "utf8");\n        return null;`),
+            file(S.DELETE_FILE, "ruta", ["unlink"], `        await unlink(ruta).catch(error => {
+            if (error.code !== "ENOENT") { throw error; }
+        });
+        return null;`)
         ]
     },
     {
         title: "MATH",
         functions: [
-            { name: S.ABSOLUTE, source: `async function ${S.ABSOLUTE}(x) {
-    return Math.abs(x);
+            math(S.ABSOLUTE, "x", "Math.abs(x)"),
+            math(S.MINIMUM, "a, b", "Math.min(a, b)"),
+            math(S.MAXIMUM, "a, b", "Math.max(a, b)"),
+            math(S.ROUND, "x", "Math.round(x)"),
+            math(S.FLOOR, "x", "Math.floor(x)"),
+            math(S.SQUARE_ROOT, "x", "Math.sqrt(x)"),
+            math(S.CUBE_ROOT, "x", "Math.cbrt(x)"),
+            math(S.EXPONENTIAL, "x", "Math.exp(x)"),
+            math(S.NATURAL_LOG, "x", "Math.log(x)"),
+            math(S.LOG10, "x", "Math.log10(x)"),
+            math(S.LOG2, "x", "Math.log2(x)"),
+            math(S.SINE, "x", "Math.sin(x)"),
+            math(S.COSINE, "x", "Math.cos(x)"),
+            math(S.TANGENT, "x", "Math.tan(x)"),
+            math(S.ARCSINE, "x", "Math.asin(x)"),
+            math(S.ARCCOSINE, "x", "Math.acos(x)"),
+            math(S.TO_RADIANS, "x", "x * (Math.PI / 180)"),
+            math(S.TO_DEGREES, "x", "x * (180 / Math.PI)"),
+            math(S.PI, "", "Math.PI"),
+            math(S.E, "", "Math.E"),
+            { name: S.RANDOM, source: () => `function ${S.RANDOM}(minimo, maximo) {
+    return minimo == null || maximo == null
+        ? Math.random()
+        : Math.random() * (maximo - minimo) + minimo;
 }` },
-            { name: S.MINIMUM, source: `async function ${S.MINIMUM}(a, b) {
-    return Math.min(a, b);
-}` },
-            { name: S.MAXIMUM, source: `async function ${S.MAXIMUM}(a, b) {
-    return Math.max(a, b);
-}` },
-            { name: S.ROUND, source: `async function ${S.ROUND}(decimal) {
-    return Math.round(decimal);
-}` },
-            { name: S.FLOOR, source: `async function ${S.FLOOR}(decimal) {
-    return Math.floor(decimal);
-}` },
-            { name: S.SQUARE_ROOT, source: `async function ${S.SQUARE_ROOT}(x) {
-    return Math.sqrt(x);
-}` },
-            { name: S.CUBE_ROOT, source: `async function ${S.CUBE_ROOT}(x) {
-    return Math.cbrt(x);
-}` },
-            { name: S.EXPONENTIAL, source: `async function ${S.EXPONENTIAL}(x) {
-    return Math.exp(x);
-}` },
-            { name: S.NATURAL_LOG, source: `async function ${S.NATURAL_LOG}(x) {
-    return Math.log(x);
-}` },
-            { name: S.LOG10, source: `async function ${S.LOG10}(x) {
-    return Math.log10(x);
-}` },
-            { name: S.LOG2, source: `async function ${S.LOG2}(x) {
-    return Math.log2(x);
-}` },
-            { name: S.SINE, source: `async function ${S.SINE}(x) {
-    return Math.sin(x);
-}` },
-            { name: S.COSINE, source: `async function ${S.COSINE}(x) {
-    return Math.cos(x);
-}` },
-            { name: S.TANGENT, source: `async function ${S.TANGENT}(x) {
-    return Math.tan(x);
-}` },
-            { name: S.ARCSINE, source: `async function ${S.ARCSINE}(x) {
-    return Math.asin(x);
-}` },
-            { name: S.ARCCOSINE, source: `async function ${S.ARCCOSINE}(x) {
-    return Math.acos(x);
-}` },
-            { name: S.TO_RADIANS, source: `async function ${S.TO_RADIANS}(x) {
-    return x * (Math.PI / 180);
-}` },
-            { name: S.TO_DEGREES, source: `async function ${S.TO_DEGREES}(x) {
-    return x * (180 / Math.PI);
-}` },
-            { name: S.PI, source: `async function ${S.PI}() {
-    return Math.PI;
-}` },
-            { name: S.E, source: `async function ${S.E}() {
-    return Math.E;
-}` },
-            { name: S.RANDOM, source: `async function ${S.RANDOM}(min, max) {
-    if (min === undefined || max === undefined) {
-        return Math.random();
-    }
-    return Math.random() * (max - min) + min;
-}` },
-            { name: S.MEAN, uses: [S.SUM], source: `async function ${S.MEAN}(x) {
-    const suma = await ${S.SUM}(x);
-    return suma / x.length;
-}` },
-            { name: S.SUM, source: `async function ${S.SUM}(x) {
-    return x.reduce((acc, val) => acc + val, 0);
-}` },
-            { name: S.MEDIAN, source: `async function ${S.MEDIAN}(x) {
-    const sorted = [...x].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
+            checked(S.MEAN, "arreglo", LIST, `    return ${S.SUM}(arreglo) / arreglo.length;`, { uses: [S.SUM] }),
+            checked(S.SUM, "arreglo", LIST, "    return arreglo.reduce((suma, valor) => suma + valor, 0);"),
+            checked(S.MEDIAN, "arreglo", LIST, `    const orden = Array.from(arreglo, valor => valor ?? null).sort((a, b) => a - b);
+    const mitad = Math.floor(orden.length / 2);
 
-    if (sorted.length % 2 === 0) {
-        return (sorted[mid - 1] + sorted[mid]) / 2;
-    }
-    return sorted[mid];
-}` },
-            { name: S.VARIANCE, uses: [S.MEAN], source: `async function ${S.VARIANCE}(x) {
-    const prom = await ${S.MEAN}(x);
-    return ${S.MEAN}(x.map(v => (v - prom) ** 2));
-}` }
+    return orden.length % 2 === 0
+        ? (orden[mitad - 1] + orden[mitad]) / 2
+        : orden[mitad];`),
+            checked(S.VARIANCE, "arreglo", LIST, `    const promedio = ${S.MEAN}(arreglo);
+
+    return ${S.MEAN}(Array.from(arreglo, valor => ((valor ?? null) - promedio) ** 2));`, { uses: [S.MEAN] })
         ]
     },
     {
         title: "STRINGS",
         functions: [
-            { name: S.LENGTH, source: `async function ${S.LENGTH}(estructura) {
-    return estructura.length;
+            checked(S.LENGTH, "estructura", SEQUENCE, "    return estructura.length;"),
+            checked(S.CHARACTER_AT, "cadena, posicion", TEXT, "    return cadena.charAt(posicion);"),
+            checked(S.SUBSTRING, "cadena, inicio, fin", SEQUENCE, "    return cadena.slice(inicio ?? undefined, fin ?? undefined);"),
+            checked(S.TO_UPPERCASE, "cadena", TEXT, "    return cadena.toUpperCase();"),
+            checked(S.TO_LOWERCASE, "cadena", TEXT, "    return cadena.toLowerCase();"),
+            checked(S.TRIM, "cadena", TEXT, "    return cadena.trim();"),
+            // Como función: en un texto, JavaScript da otro sentido a «$&» o «$1».
+            checked(S.REPLACE, "cadena, viejo, nuevo", TEXT, rules =>
+                `    return cadena.replaceAll(${rules}.toText(viejo), () => ${rules}.toText(nuevo));`),
+            checked(S.SPLIT, "cadena, separador", TEXT, "    return cadena.split(separador ?? undefined);"),
+            { name: S.IS_NUMERIC_STRING, source: () => `function ${S.IS_NUMERIC_STRING}(cadena) {
+    return (typeof cadena === "string" || typeof cadena === "number") &&
+        !Number.isNaN(Number(cadena)) && String(cadena).trim() !== "";
 }` },
-            { name: S.CHARACTER_AT, source: `async function ${S.CHARACTER_AT}(cadena, posicion) {
-    return cadena.charAt(posicion);
-}` },
-            { name: S.SUBSTRING, source: `async function ${S.SUBSTRING}(cadena, inicio, fin) {
-    return cadena.slice(inicio, fin);
-}` },
-            { name: S.TO_UPPERCASE, source: `async function ${S.TO_UPPERCASE}(cadena) {
-    return cadena.toUpperCase();
-}` },
-            { name: S.TO_LOWERCASE, source: `async function ${S.TO_LOWERCASE}(cadena) {
-    return cadena.toLowerCase();
-}` },
-            { name: S.TRIM, source: `async function ${S.TRIM}(cadena) {
-    return cadena.trim();
-}` },
-            { name: S.REPLACE, source: `async function ${S.REPLACE}(cadena, viejo, nuevo) {
-    return cadena.replaceAll(viejo, nuevo);
-}` },
-            { name: S.SPLIT, source: `async function ${S.SPLIT}(cadena, separador) {
-    return cadena.split(separador);
-}` },
-            { name: S.IS_NUMERIC_STRING, source: `async function ${S.IS_NUMERIC_STRING}(cadena) {
-    return !isNaN(cadena) && String(cadena).trim() !== "";
-}` },
-            { name: S.IS_EMPTY, source: `async function ${S.IS_EMPTY}(cadena) {
-    return cadena.length === 0;
-}` },
-            { name: S.STARTS_WITH, source: `async function ${S.STARTS_WITH}(cadena, texto) {
-    return cadena.startsWith(texto);
-}` },
-            { name: S.ENDS_WITH, source: `async function ${S.ENDS_WITH}(cadena, texto) {
-    return cadena.endsWith(texto);
-}` }
+            checked(S.IS_EMPTY, "cadena", SEQUENCE, "    return cadena.length === 0;"),
+            checked(S.STARTS_WITH, "cadena, texto", TEXT, rules => `    return cadena.startsWith(${rules}.toText(texto));`),
+            checked(S.ENDS_WITH, "cadena, texto", TEXT, rules => `    return cadena.endsWith(${rules}.toText(texto));`)
         ]
     },
     {
         title: "ARRAY",
         functions: [
-            { name: S.APPEND, source: `async function ${S.APPEND}(arreglo, valor) {
-    arreglo.push(valor);
-    return arreglo;
-}` },
-            { name: S.REMOVE, source: `function ${S.REMOVE}(arreglo, indice) {
-    arreglo.splice(indice, 1);
-    return arreglo;
-}` },
-            { name: S.INSERT, source: `function ${S.INSERT}(arreglo, indice, valor) {
-    arreglo.splice(indice, 0, valor);
-    return arreglo;
-}` },
-            { name: S.INDEX_OF, source: `function ${S.INDEX_OF}(arreglo, valor) {
-    return arreglo.indexOf(valor);
-}` },
-            { name: S.CONTAINS, source: `function ${S.CONTAINS}(arreglo, valor) {
-    return arreglo.includes(valor);
-}` },
-            { name: S.SORT, source: `function ${S.SORT}(arreglo) {
-    arreglo.sort((a, b) => {
-        if (typeof a === "number" && typeof b === "number") {
-            return a - b;
-        }
-
-        return String(a).localeCompare(String(b));
-    });
-
-    return arreglo;
-}` },
-            { name: S.REVERSE, source: `async function ${S.REVERSE}(arreglo) {
-    return arreglo.reverse();
-}` },
-            { name: S.COPY, source: `async function ${S.COPY}(arreglo) {
-    return arreglo.slice();
-}` },
-            { name: S.JOIN, source: `async function ${S.JOIN}(arreglo, separador) {
-    return arreglo.join(separador);
-}` }
+            checked(S.APPEND, "arreglo, valor", LIST, "    arreglo.push(valor);\n    return arreglo;"),
+            // Como en JavaScript, un índice negativo cuenta desde el final.
+            checked(S.REMOVE, "arreglo, indice", LIST, "    arreglo.splice(indice, 1);\n    return arreglo;"),
+            checked(S.INSERT, "arreglo, indice, valor", LIST, "    arreglo.splice(indice, 0, valor);\n    return arreglo;"),
+            // Una posición sin valor es NULO, y JavaScript la distingue de `null`.
+            checked(S.INDEX_OF, "arreglo, valor", SEQUENCE, rules => `    if (typeof arreglo === "string") { return arreglo.indexOf(${rules}.toText(valor)); }
+    return valor == null ? arreglo.findIndex(item => item == null) : arreglo.indexOf(valor);`),
+            checked(S.CONTAINS, "arreglo, valor", SEQUENCE, rules => `    if (typeof arreglo === "string") { return arreglo.includes(${rules}.toText(valor)); }
+    return arreglo.includes(valor) || (valor == null && arreglo.includes(undefined));`),
+            checked(S.SORT, "arreglo", LIST, rules => `    return arreglo.sort((a, b) => typeof a === "number" && typeof b === "number"
+        ? a - b
+        : ${rules}.toText(a).localeCompare(${rules}.toText(b)));`),
+            checked(S.REVERSE, "arreglo", LIST, "    return arreglo.reverse();"),
+            checked(S.COPY, "arreglo", SEQUENCE, rules => `    return ${rules}.copy(arreglo);`),
+            checked(S.JOIN, "arreglo, separador", LIST, rules =>
+                `    return Array.from(arreglo, ${rules}.toText).join(separador ?? ",");`)
         ]
     },
     {
         title: "TYPES",
         functions: [
-            { name: S.IS_NUMBER, source: `async function ${S.IS_NUMBER}(valor) {
-    return typeof valor === "number";
+            math(S.IS_NUMBER, "valor", "typeof valor === \"number\""),
+            math(S.IS_STRING, "valor", "typeof valor === \"string\""),
+            math(S.IS_BOOLEAN, "valor", "typeof valor === \"boolean\""),
+            { name: S.TO_STRING, source: rules => `function ${S.TO_STRING}(valor) {
+    return ${rules}.toText(valor);
 }` },
-            { name: S.IS_STRING, source: `async function ${S.IS_STRING}(valor) {
-    return typeof valor === "string";
-}` },
-            { name: S.IS_BOOLEAN, source: `async function ${S.IS_BOOLEAN}(valor) {
-    return typeof valor === "boolean";
-}` },
-            { name: S.TO_STRING, source: `async function ${S.TO_STRING}(valor) {
-    return valor.toString();
-}` },
-            { name: S.TO_NUMBER, source: `async function ${S.TO_NUMBER}(valor) {
-    return Number(valor);
-}` },
-            { name: S.TO_BOOLEAN, source: `async function ${S.TO_BOOLEAN}(valor) {
-    return Boolean(valor);
-}` }
+            math(S.TO_NUMBER, "valor", "Number(valor)"),
+            math(S.TO_BOOLEAN, "valor", "Boolean(valor)")
         ]
     },
     {
         title: "ERROR",
         functions: [
-            { name: S.THROW_ERROR, source: `async function ${S.THROW_ERROR}(mensaje) {
-    const error = new Error(mensaje);
-    error.name = "CLRSUserError";
-    throw error;
+            { name: S.THROW_ERROR, source: rules => `function ${S.THROW_ERROR}(mensaje) {
+    return ${rules}.fail(mensaje == null ? "El programa se detuvo con «${S.THROW_ERROR}», sin un mensaje." : ${rules}.toText(mensaje));
 }` }
         ]
     }
@@ -273,9 +176,10 @@ const FUNCTIONS = new Map(
  * Fuente de las funciones indicadas y de las que ellas llaman.
  *
  * @param {Iterable<string>|null} [names] null: toda la biblioteca.
+ * @param {string} [rules] cómo se llaman en el programa las reglas de los valores
  * @returns {{ source: string, imports: ReadonlySet<string> }}
  */
-export function buildStandardFunctions(names = null) {
+export function buildStandardFunctions(names = null, rules = "values") {
     const selected = names == null
         ? new Set(FUNCTIONS.keys())
         : withDependencies(names);
@@ -286,7 +190,7 @@ export function buildStandardFunctions(names = null) {
         const included = functions.filter(item => selected.has(item.name));
 
         if (included.length > 0) {
-            blocks.push(`// ${title}`, ...included.map(item => item.source));
+            blocks.push(`// ${title}`, ...included.map(item => item.source(rules)));
             included.forEach(item => item.imports?.forEach(name => imports.add(name)));
         }
     }

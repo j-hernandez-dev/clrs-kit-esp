@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { parseSource } from "../src/language/LanguageFrontend.js";
-import { Transpiler } from "../src/compiler/Transpiler.js";
+import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
 import {
     CostAnalysisVisitor
 } from "../src/complex/CostAnalysisVisitor.js";
@@ -16,9 +16,9 @@ test("los consumidores aceptan expresiones científicas y unarias del contrato",
     ].join("\n"));
     const assignment = ast.statements[0].body.statements[0];
 
-    const transpiler = new Transpiler("contrato.clrs", false);
+    const generator = new JavaScriptGenerator();
     assert.equal(
-        transpiler.getExpression(assignment.right),
+        generator.expressionVisitor.visit(assignment.right),
         "-100"
     );
 

@@ -3,51 +3,26 @@
  *
  * La función es autocontenida: su fuente se incluye en el JavaScript de los
  * programas que usan `clrs.lib.tst`. No puede usar nada de este módulo.
+ *
+ * @param {ReturnType<typeof import("../../language/ValueRules.js").createValueRules>} rules
+ * Las reglas de los valores en todo el lenguaje.
  */
-export function createTestingValues() {
+export function createTestingValues({ kindOf, describeKind, functionName, write: writeValue }) {
     const TEXT_LIMIT = 200;
     const ITEM_LIMIT = 30;
     const DEPTH_LIMIT = 8;
     // Las cadenas cortas se comparan de un vistazo.
     const SHORT_TEXT = 12;
 
-    const KINDS = {
-        number: "un número",
-        string: "una cadena",
-        boolean: "un valor lógico",
-        array: "un arreglo",
-        function: "una función",
-        null: "NULO",
-        undefined: "un valor indefinido"
-    };
-
-    const kindOf = value => value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
-    const describeKind = value => KINDS[kindOf(value)] ?? "un valor desconocido";
-
-    /** Leer una posición vacía de un arreglo de CLRS puede crearla: aquí sólo se mira. */
-    const itemAt = (array, index) => Object.getOwnPropertyDescriptor(array, index)?.value;
+    /** Una posición sin valor es NULO. */
+    const itemAt = (array, index) => array[index] ?? null;
 
     const isSame = (left, right) => left === right || (Number.isNaN(left) && Number.isNaN(right));
 
-    /** El nombre que la función tiene en CLRS, o null. */
-    function functionName(value) {
-        const emitted = /^\$clrs\$[0-9a-z]+\$[a-z]\$([0-9a-f]+)$/u.exec(value.name);
-
-        return emitted == null
-            ? value.name || null
-            : emitted[1].match(/../gu).map(code => String.fromCodePoint(Number.parseInt(code, 16))).join("");
-    }
-
     function quote(text) {
-        const visible = text.length > TEXT_LIMIT ? text.slice(0, TEXT_LIMIT) : text;
-        const escaped = visible
-            .replaceAll("\\", "\\\\")
-            .replaceAll("\"", "\\\"")
-            .replaceAll("\n", "\\n")
-            .replaceAll("\r", "\\r")
-            .replaceAll("\t", "\\t");
-
-        return `"${escaped}"` + (visible === text ? "" : `… (${text.length} caracteres)`);
+        return text.length > TEXT_LIMIT
+            ? `${writeValue(text.slice(0, TEXT_LIMIT))}… (${text.length} caracteres)`
+            : writeValue(text);
     }
 
     /** El valor como se escribe en CLRS, recortado si es muy largo. */
@@ -59,18 +34,10 @@ export function createTestingValues() {
             switch (kindOf(item)) {
                 case "string":
                     return quote(item);
-                case "boolean":
-                    return item ? "VERDAD" : "FALSO";
-                case "null":
-                    return "NULO";
-                case "undefined":
-                    return "indefinido";
-                case "function":
-                    return functionName(item) ?? KINDS.function;
                 case "array":
                     return writeArray(item);
                 default:
-                    return String(item);
+                    return writeValue(item);
             }
         };
         const writeArray = array => {
@@ -118,7 +85,7 @@ export function createTestingValues() {
             return null;
         };
 
-        let difference = compare(expected, actual);
+        let difference = compare(expected ?? null, actual ?? null);
 
         while (difference == null && pending.length > 0) {
             const current = pending.at(-1);
@@ -166,11 +133,11 @@ export function createTestingValues() {
 
     /** Lo que no se ve a simple vista entre dos valores distintos, o null. */
     function explainValues(expected, actual) {
-        if (actual === undefined) {
-            return "Un valor es indefinido si se lee una posición que no existe o si la función no retorna nada.";
+        if (actual === null) {
+            return "Una posición sin valor da NULO, y una función que no retorna nada también.";
         }
         if (kindOf(expected) !== kindOf(actual)) {
-            return expected === null || actual === null
+            return expected === null
                 ? null
                 : `Son de tipos distintos: se esperaba ${describeKind(expected)} y se obtuvo ${describeKind(actual)}.`;
         }

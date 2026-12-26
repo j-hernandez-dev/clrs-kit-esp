@@ -21,7 +21,7 @@ function exact(source, best, worst = best) {
 const returns = (expression, params = "A[]") => "F(" + params + ")\n    retornar " + expression;
 
 test("la longitud exterior de un literal es fija, incluso si los valores dependen de la entrada", () => {
-    for (const expr of ["Suma([])", "Suma([Longitud(A), 1, 2])", "Copiar([[1], A])", "Mediana([1, 2, 3])",
+    for (const expr of ["Suma([])", "Suma([Longitud(A), 1, 2])", "Mediana([1, 2, 3])",
         "Ordenar([3, 2, 1])", "Invertir([])", "Suma(Copiar([1, 2, 3]))", "Suma(Agregar([1], 2))"]) {
         exact(returns(expr), "1");
     }
@@ -40,6 +40,26 @@ test("dos recorridos de datos independientes no se confunden ni capturan nombres
     exact("F(A[])\n    n = Longitud(A)\n    B = Copiar(A)\n    retornar Suma(B)", "n");
     const copy = exact(returns("Suma(Copiar(A))"), "n");
     assert.equal(copy.expression.match(/Longitud\(A\)/gu).length, 2);
+});
+
+test("Copiar recorre los elementos de todos los niveles", async () => {
+    exact(returns("Copiar([[1, 2], [3]])"), "1");
+    exact(returns("Copiar([[1], A])"), "n");
+    exact("F(A[], B[])\n    M = [A, B]\n    retornar Copiar(M)", "n + m");
+    exact(returns("Copiar(M[0])", "M[][]"), "n");
+    // Una fila que está en varias posiciones se copia una sola vez: el total no es siempre exacto.
+    const matrix = analyze(returns("Copiar(M)", "M[][]"));
+    for (const claim of [matrix.best, matrix.worst]) {
+        assert.deepEqual([claim.outcome, claim.notation], ["upper-bound", "O(n + m)"]);
+    }
+    // Una fila que se agrega puede medir cualquier cosa.
+    const growing = analyze("F(A[])\n    M = []\n    para i = 1 hasta Longitud(A)\n        Agregar(M, A)\n        B = Copiar(M)");
+    assert.equal(growing.worst.outcome, "unknown");
+
+    const { invoke } = await compileMeasuredFunction(returns("Copiar(M)", "M[][]"), "F");
+    const row = [1, 2, 3, 4];
+    assert.equal((await invoke([[[1], [2, 3], []]])).librarySteps, 3 + 3);
+    assert.equal((await invoke([[row, row, row]])).librarySteps, 3 + 4);
 });
 
 test("los argumentos literales y las copias conservan su medida al atravesar otra función", () => {

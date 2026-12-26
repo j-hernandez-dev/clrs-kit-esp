@@ -86,9 +86,9 @@ ProbarSaldoInsuficiente()
     AfirmarContiene("Saldo", mensaje)
 ```
 
-Sólo detecta lo que CLRS considera un error, como `LanzarError` u operar con `NULO`.
-Leer una posición que no existe **no** da error hoy: devuelve un valor indefinido.
-Cambiar eso sería una decisión del lenguaje, aparte de esta biblioteca.
+Sólo detecta lo que CLRS considera un error, como `LanzarError`, un índice que no es
+válido o usar `NULO` como un arreglo. Leer una posición que no existe **no** es un error:
+vale `NULO`.
 
 **Entrada y salida.** Permiten probar un programa completo:
 

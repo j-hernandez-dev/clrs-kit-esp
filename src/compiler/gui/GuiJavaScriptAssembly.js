@@ -19,10 +19,6 @@ export function assembleGuiJavaScript({ dependencies, library, userCode, endProg
         throw new TranspilerError("La dependencia GUI requiere una URL de archivo resuelta por la infraestructura.", null,
             { code: "CLRS_GUI_DEP_RESOLUTION_FAILED" });
     }
-    for (const name of gui.synchronousStandardFunctions) {
-        // Sólo declaraciones del runtime propio, nunca texto/AST del usuario.
-        library = library.replace(`async function ${name}(`, `function ${name}(`);
-    }
     const source = `
 ${createGuiBindingLoadSource({
         moduleSpecifier: context.moduleUrl === "node-gtk" ? "node-gtk" : url.href,
@@ -46,7 +42,7 @@ runtimeGuiTerminate_${programKey} = () => {
 };
 const $clrs$gui$invokeCallback = ${invokeGuiCallback.toString()};
 const $clrs$gui$pollDebug = () => runtimeGuiContext_${programKey}.run($clrs$gui$rootScope, () =>
-    handleRuntimeDebug_${programKey}($clrs$gui$rootScope.location ?? runtimeLocation_${programKey}, true));
+    handleRuntimeDebug_${programKey}(currentRuntimeLocation_${programKey}(), true));
 function $clrs$gui$dispatch(reference, id, args, immediate) {
     // GTK exige el retorno en esta misma pila. Sólo un llamador CLRS activo
     // comparte sus frames; un evento externo no hereda funciones suspendidas.
@@ -86,7 +82,7 @@ const $clrs$gui$callback = ${createGuiCallbackReference.toString()};
 const $clrs$gui$awaitedFunctions = new Set(${JSON.stringify(gui.usage.functionNames.filter(name => GUI_FUNCTION_DEFINITIONS[name]?.asynchronous))});
 function $clrs$gui$invoke(name, args) {
     if (runtimeGuiCancellation_${programKey}) { throw runtimeGuiCancellation_${programKey}; }
-    const location = runtimeGuiContext_${programKey}.getStore()?.location ?? runtimeLocation_${programKey};
+    const location = currentRuntimeLocation_${programKey}();
     const locate = error => { runtimeGuiFlow_${programKey}.fail(); if (error instanceof Error && !error.location) { error.location = location; } throw error; };
     try {
         const result = $clrs$gui$session.invoke(name, args);

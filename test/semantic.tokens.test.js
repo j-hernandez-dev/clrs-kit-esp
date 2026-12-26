@@ -19,7 +19,7 @@ const VALID_SOURCE = [
     "    total = total + limite",
     "    retornar total",
     "Principal()",
-    "    datos[0] = 1",
+    "    datos = [1]",
     "    resultado = PROCESA(datos, 2)"
 ].join("\n");
 
@@ -133,7 +133,7 @@ test("mantiene tokens tolerantes durante una llamada incompleta", () => {
         "PROCESA(A[], limite)",
         "    retornar limite",
         "Principal()",
-        "    datos[0] = 1",
+        "    datos = [1]",
         "    resultado = PROCESA(datos, ",
         "    escribir \"PROCESA datos Longitud\"",
         "    // PROCESA(datos)",

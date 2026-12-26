@@ -8,6 +8,7 @@ import { CompilationService } from "../src/compiler/services/CompilationService.
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { runTestSession } from "../src/runtime/testing/TestSession.js";
 import { createTestStepRecorder } from "../src/runtime/testing/TestStepRecorder.js";
+import { VALUE_RULES } from "../src/language/ValueRules.js";
 import { createTestingValues } from "../src/runtime/testing/TestingValues.js";
 import { readTestSteps, TestExecutor, TestSessionProcess } from "../src/testing/index.js";
 
@@ -281,7 +282,7 @@ test("un archivo tiene un tiempo máximo, y el consumidor puede fallar", async (
     // El proceso tampoco empieza otro caso cuando se acaba el tiempo.
     const sent = [];
     await runTestSession({
-        values: createTestingValues(), now: () => time, send: message => sent.push(message.type),
+        values: createTestingValues(VALUE_RULES), now: () => time, send: message => sent.push(message.type),
         plan: { isSingle: false, limitMs: 1000, tests: [{ name: "ProbarX", casesFunction: "CasosX", parameterCount: 1, cases: null, position: 0 }] },
         loadProgram: runTest => runTest({
             functions: { CasosX: () => [["a"], ["b"]], ProbarX: () => { time += 2000; } },
@@ -378,7 +379,7 @@ test("las pruebas que no pasan conservan sus pasos aunque las demás los agoten"
     const location = line => ({ startLine: line, startColumn: 1, endLine: line, endColumn: 2 });
 
     await runTestSession({
-        recorder, values: createTestingValues(), now: () => 0,
+        recorder, values: createTestingValues(VALUE_RULES), now: () => 0,
         send: message => { if (message.type === "result") { sent.push(message); } },
         // De diez pasos, los últimos cinco son para las que no pasen.
         plan: {

@@ -1,11 +1,11 @@
 import { NodeTypes as N } from "../../ast/core/NodeTypes.js";
 import { SemanticError } from "../../errors/SemanticError.js";
-import { SemanticSymbolKind as K } from "../SemanticSymbol.js";
 import { decodeLanguageStringLiteral } from "../../language/StringLiteralSemantics.js";
 import { isGuiValueInDomain } from "../../standard-library/gui/GuiContractValidation.js";
 import { GUI_COMPONENTS } from "../../standard-library/gui/GuiComponentCatalog.js";
-import { canInvokeStandardSynchronously } from "../../standard-library/StandardLibraryInvocation.js";
-import { detectGuiUsage, resolvedGuiDefinition, resolvedGuiIdentifierDefinition, walkGuiAst } from "./GuiUsageDetector.js";
+import { walkAST } from "../../ast/visitors/walkAST.js";
+import { findSynchronousFunctions, isOnlyFunction } from "../SynchronousFunctions.js";
+import { detectGuiUsage, resolvedGuiDefinition, resolvedGuiIdentifierDefinition } from "./GuiUsageDetector.js";
 import { GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
 
 const immediateEvents = new Set(Object.values(GUI_COMPONENTS).flatMap(component =>
@@ -17,16 +17,14 @@ export function analyzeGuiSemantics(ast, context) {
     const usage = detectGuiUsage(ast, model);
     const callbacks = new WeakMap();
     const synchronousFunctions = new Set();
-    const synchronousStandardFunctions = new Set();
-    if (!usage.requiresGui) { return { usage, callbacks, synchronousFunctions, synchronousStandardFunctions }; }
-    walkGuiAst(ast, (node, _owner, parent) => {
+    if (!usage.requiresGui) { return { usage, callbacks, synchronousFunctions }; }
+    walkAST(ast, (node, _owner, parent) => {
         if (node.type !== N.IDENTIFIER || !resolvedGuiIdentifierDefinition(node, model)) { return; }
         if (parent?.type === N.FUNCTION_CALL && parent.identifier === node) { return; }
         if (resolvedGuiDefinition(parent, model)?.name === G.CONNECT && parent.arguments[2] === node) { return; }
         context.report(new SemanticError("Las funciones GUI deben invocarse directamente; no pueden almacenarse ni pasarse como valores.", node,
             { code: "CLRS_GUI_FUNCTION_REFERENCE_NOT_ALLOWED" }));
     });
-    const functions = collectFunctions(ast, model);
     const callbackCalls = [];
     const report = (code, message, node) => context.report(new SemanticError(message, node, { code }));
 
@@ -58,67 +56,28 @@ export function analyzeGuiSemantics(ast, context) {
         if (definition.name !== G.CONNECT) { continue; }
         const argument = args[2];
         const symbol = argument.type === N.IDENTIFIER ? model.getSymbol(argument) : null;
-        if (!isUnambiguousFunction(symbol) || !functions.has(symbol)) {
+        if (!isOnlyFunction(symbol)) {
             report("CLRS_GUI_INVALID_CALLBACK", `${G.CONNECT} requiere un identificador de función CLRS, no una cadena, llamada ni variable.`, argument);
             continue;
         }
         callbackCalls.push({ node, argument, symbol, event: guiConstantValue(args[1]) });
     }
 
-    // Punto fijo: una llamada indirecta/desconocida o suspensión contamina sus llamadores.
-    const unsafe = new Set([...functions].filter(([, info]) => info.suspends).map(([symbol]) => symbol));
-    let changed = true;
-    while (changed) {
-        changed = false;
-        for (const [symbol, info] of functions) {
-            if (!unsafe.has(symbol) && [...info.dependencies].some(dependency => unsafe.has(dependency))) {
-                unsafe.add(symbol); changed = true;
-            }
-        }
-    }
+    const candidates = findSynchronousFunctions(ast, model);
     const markSynchronous = symbol => {
         if (synchronousFunctions.has(symbol)) { return; }
         synchronousFunctions.add(symbol);
-        const info = functions.get(symbol);
-        info.standardFunctions.forEach(name => synchronousStandardFunctions.add(name));
-        info.dependencies.forEach(markSynchronous);
+        candidates.get(symbol).calls.forEach(markSynchronous);
     };
     for (const call of callbackCalls) {
-        const synchronous = !unsafe.has(call.symbol);
+        const synchronous = candidates.has(call.symbol);
         callbacks.set(call.node, Object.freeze({ symbol: call.symbol, synchronous, location: call.argument.location }));
         if (synchronous) { markSynchronous(call.symbol); }
         else if (call.event.known && immediateEvents.has(call.event.value)) {
             report("CLRS_GUI_CALLBACK_REQUIRES_SYNC", `El evento «${call.event.value}» requiere respuesta inmediata. Su callback no puede leer entrada, esperar archivos/diálogos ni realizar llamadas potencialmente asíncronas.`, call.argument);
         }
     }
-    return { usage, callbacks, synchronousFunctions, synchronousStandardFunctions };
-}
-
-function isUnambiguousFunction(symbol) {
-    return symbol?.hasKind(K.FUNCTION) && !symbol.hasKind(K.VARIABLE) && !symbol.hasKind(K.PARAMETER);
-}
-
-function collectFunctions(ast, model) {
-    const functions = new Map();
-    walkGuiAst(ast, node => {
-        if (node.type === N.FUNCTION_DECLARATION) {
-            functions.set(model.getSymbol(node.identifier), { suspends: false, dependencies: new Set(), standardFunctions: new Set() });
-        }
-    });
-    walkGuiAst(ast, (node, owner) => {
-        if (!owner) { return; }
-        const info = functions.get(model.getSymbol(owner.identifier));
-        if (node.type === N.READ_STATEMENT) { info.suspends = true; }
-        if (node.type !== N.FUNCTION_CALL) { return; }
-        const symbol = model.getSymbol(node.identifier);
-        const gui = resolvedGuiDefinition(node, model);
-        if (gui) { info.suspends ||= gui.asynchronous; }
-        else if (isUnambiguousFunction(symbol) && functions.has(symbol)) { info.dependencies.add(symbol); }
-        else if (symbol?.hasKind(K.BUILTIN) && !symbol.declarations.length && canInvokeStandardSynchronously(symbol.name)) {
-            info.standardFunctions.add(symbol.name);
-        } else { info.suspends = true; }
-    });
-    return functions;
+    return { usage, callbacks, synchronousFunctions };
 }
 
 export function guiConstantValue(node) {

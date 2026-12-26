@@ -176,7 +176,7 @@ test("impide renombrar predefinidos o documentos inválidos", () => {
     const sourceCode = [
         "incluir \"clrs.lib.std\"",
         "Principal()",
-        "    A[0] = 1",
+        "    A = [1]",
         "    n = Longitud(A)"
     ].join("\n");
     const service = new RenameService();

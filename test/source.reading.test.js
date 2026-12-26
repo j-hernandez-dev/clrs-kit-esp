@@ -97,6 +97,9 @@ test("una función que asigna un nombre no ofrece el de fuera", () => {
     // Leerlo antes sería un error: en toda la función es una variable local.
     assert.equal(visible("total = 1\nF()\n    |\n    total = 2\n    retornar total"), "F");
     assert.equal(visible("total = 1\nF()\n    |\n    retornar total"), "F total");
+    // Escribir en una posición no asigna el nombre: el arreglo es el de fuera.
+    assert.equal(visible("A = []\nF()\n    A[0] = 1\n    |"), "A F");
+    assert.equal(visible("A[0] = 1\n|"), "");
 });
 
 test("un paréntesis sin cerrar no oculta el resto del documento", () => {

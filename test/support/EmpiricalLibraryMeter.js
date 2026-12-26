@@ -4,7 +4,7 @@
  * No se consultan el catálogo de costos ni las fórmulas del analizador.
  */
 const scans = [
-    "Suma", "Copiar", "Invertir", "Unir", "Mediana", "Ordenar",
+    "Suma", "Invertir", "Unir", "Mediana", "Ordenar",
     "AMayusculas", "AMinusculas", "Recortar", "Reemplazar", "Dividir", "EsCadenaNumerica"
 ];
 
@@ -28,7 +28,17 @@ function observedLookup(array, operation, tick) {
     });
 }
 
+/** Copiar recorre cada arreglo una vez, por muchos lugares que lo contengan. */
+function countItems(value, visited = new Set()) {
+    if (!Array.isArray(value) || visited.has(value)) {
+        return 0;
+    }
+    visited.add(value);
+    return value.reduce((total, item) => total + countItems(item, visited), value.length);
+}
+
 const units = Object.fromEntries(scans.map(name => [name, first => first.length]));
+units.Copiar = value => typeof value === "string" ? value.length : countItems(value);
 units.EmpiezaCon = units.TerminaCon = (text, part) => part.length;
 units.Eliminar = (array, index) => spliceWork(array, index, 1);
 units.Insertar = (array, index) => spliceWork(array, index, 0);
@@ -39,8 +49,8 @@ export function wrapOperation(name, fn, tick) {
         return (array, value) => fn(observedLookup(array, op, tick), value);
     }
     if (name === "Subcadena") {
-        return async (...args) => {
-            const result = await fn(...args);
+        return (...args) => {
+            const result = fn(...args);
             tick(result.length);
             return result;
         };
@@ -55,14 +65,14 @@ export function wrapOperation(name, fn, tick) {
 // efectivas, sin presuponer n log n ni modificar Array.prototype.
 export function instrumentLibrary(library) {
     const hooks = [
-        ["[...x].sort((a, b) => a - b)", "[...x].sort((a, b) => { __clrsMeter.tick(1); return a - b; })"],
-        ["arreglo.sort((a, b) => {", "arreglo.sort((a, b) => { __clrsMeter.tick(1);"]
+        [".sort((a, b) => a - b)", ".sort((a, b) => { __clrsMeter.tick(1); return a - b; })"],
+        ["arreglo.sort((a, b) => ", "arreglo.sort((a, b) => __clrsMeter.tick(1) || "]
     ];
     for (const [original, measured] of hooks) {
         if (!library.includes(original)) {
             throw new Error("Cambió el comparador nativo; revisar la instrumentación del oráculo.");
         }
-        library = library.replace(original, measured);
+        library = library.replaceAll(original, measured);
     }
     const names = [...Object.keys(units), "IndiceDe", "Contiene", "Subcadena"];
     return library + "\n" + names.map(name =>

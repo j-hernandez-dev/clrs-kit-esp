@@ -4,7 +4,7 @@ import { shapeContracts } from "./function-semantics/ResultShape.js";
 import { ReportNode } from "./ReportNode.js";
 import { analyzeReferences } from "./control-flow/ReferenceAnalysis.js";
 import { MeasureStability } from "./iteration/MeasureStability.js";
-import { structuralLengths } from "./iteration/StructuralMeasures.js";
+import { structuralMeasures } from "./iteration/StructuralMeasures.js";
 import { CostNode } from "./CostNode.js";
 import { BlockCostNode } from "./BlockCostNode.js";
 import { ComplexAnalysisError } from "../errors/ComplexAnalysisError.js";
@@ -210,8 +210,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
             .map(node => [node.identifier.name, node]));
         this.inputs = functionInputs(this.functions, this.controlFlowAnalysis);
         const shapes = shapeContracts(ast, READ_ONLY_CALLS, this.functionSemanticSummaryAnalysis);
-        this.structuralLengths = structuralLengths(ast, shapes.readOnly, shapes.shapes);
-        this.measures = new MeasureStability(this.functions, this.references, [], new Map(), this.structuralLengths);
+        this.structuralMeasures = structuralMeasures(ast, shapes.readOnly, shapes.shapes);
+        this.measures = new MeasureStability(this.functions, this.references, [], new Map(), this.structuralMeasures);
         this.arrayEffects = arrayEffects(ast, this.references);
         this.returnRanges = new Map((this.functionSemanticSummaryAnalysis?.all?.() ?? [])
             .filter(summary => summary.returnRange)
@@ -228,7 +228,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
                     functionSummaryResolver:
                         this
                             .functionSemanticSummaryAnalysis,
-                    structuralLengths: this.structuralLengths,
+                    structuralLengths: this.structuralMeasures.lengths,
                     controlFlowAnalysis:
                         this.controlFlowAnalysis
                 });
@@ -357,7 +357,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
         const inputFacts = this.inputFacts;
         this.measures = new MeasureStability(this.functions, this.references,
             (statement.parameters ?? []).map(parameter => parameter.identifier.name), inputFacts.stableRows,
-            this.structuralLengths);
+            this.structuralMeasures);
 
         const factOptions = {
             references: this.references,
@@ -1764,7 +1764,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
         const proof = space?.work ?? amortizedLoopWork({
             loop: statement, analysis: iterationAnalysis,
             entry: facts.entry, lengths: facts.lengths,
-            inputs: this.inputFacts, functions: this.functions,
+            inputs: this.inputFacts, functions: this.functions, references: this.references,
             writtenArrays: () => this.factEnvironment.writtenIn(statement.body),
             analysisOf: loop => this.iterationCorrections.get(loop) ?? this.iterationAnalysis?.get(loop)
         });

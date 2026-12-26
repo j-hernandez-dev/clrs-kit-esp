@@ -5,26 +5,10 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { standartLibrary } from "../src/compiler/StandartLibrary.js";
 import { NodeProgramRunner } from "../src/compiler/adapters/NodeProgramRunner.js";
 import { EventEmitter } from "node:events";
 
 const cli = fileURLToPath(new URL("../src/compiler/CliEntry.js", import.meta.url));
-
-test("LEER: sólo el AbortError específico de Ctrl+C se clasifica como cancelación y cierra readline", async () => {
-    const source = standartLibrary.slice(standartLibrary.indexOf("async function inputData_"),
-        standartLibrary.indexOf("// FILES"));
-    for (const message of ["Aborted with Ctrl+C", "Otro error de entrada"]) {
-        let closed = 0;
-        const error = Object.assign(new Error(message), { name: "AbortError" });
-        const read = new Function("createInterface", "process", "input", "output", `return (${source.trim()});`)(
-            () => ({ async question() { throw error; }, close() { closed += 1; } }),
-            { env: {} }, {}, {});
-        await assert.rejects(read(), value => value === error);
-        assert.equal(closed, 1);
-        assert.equal(error.clrsInputCancelled === true, message === "Aborted with Ctrl+C");
-    }
-});
 
 test("runner: cancelación de readline mantiene código 70 y presenta Cancelado con tiempo", async () => {
     const child = new EventEmitter();

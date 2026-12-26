@@ -445,7 +445,7 @@ test("GUI exportación: proyecto trasladado conserva callbacks, temas y diálogo
     await fs.rm(root, { recursive: true, force: true });
     for (let execution = 0; execution < 2; execution++) {
         const result = spawnSync(process.execPath, [path.join(destination, artifact.outputFileName)], { cwd: os.tmpdir(), encoding: "utf8", windowsHide: true, timeout: 60_000 });
-        assert.equal(result.status, 0, result.stderr); assert.equal(result.stdout, "hola\noscuro\ntrue\n");
+        assert.equal(result.status, 0, result.stderr); assert.equal(result.stdout, "hola\noscuro\nVERDAD\n");
     }
 });
 

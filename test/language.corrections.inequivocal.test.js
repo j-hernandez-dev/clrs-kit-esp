@@ -205,6 +205,33 @@ test("no actúa sin el código, fase y ubicación diagnóstica correspondientes"
     );
 });
 
+test("crea el arreglo donde no se vacía en cada vuelta ni se comparte entre filas", () => {
+    const cases = [
+        // Fuera de los ciclos que recorren sus posiciones.
+        ["para i = 0 hasta 9", "    A[i] = i"],
+        ["para i = 0 hasta 9", "    para j = 0 hasta 9", "        M[i][j] = 0"],
+        ["i = 0", "mientras i < 9", "    A[i] = i", "    i = i + 1"],
+        ["k = 0", "para i = 0 hasta 9", "    si i > 3", "        A[k] = i", "        k = k + 1"],
+        // La fila de una matriz es nueva en cada vuelta del ciclo exterior.
+        ["M = []", "para i = 0 hasta 2", "    para j = 0 hasta 2", "        fila[j] = j", "    M[i] = fila"],
+        ["M = []", "para i = 0 hasta 2", "    fila[0] = i", "    fila[1] = 2 * i", "    M[i] = fila"],
+        // Donde se ve en todos los lugares que lo usan, y en su función.
+        ["x = 1", "si x > 1", "    escribir x", "sino", "    A[0] = 1", "escribir A"],
+        ["x = 1", "si x > 1", "    escribir x", "sino", "    A[0] = 1", "    escribir A"],
+        ["F()", "    leer A[0]", "    retornar A", "B = F()"]
+    ];
+    const lines = cases.map(source => {
+        const sourceCode = source.join("\r\n");
+        const [{ title, edits: [edit] }, ...others] = plan(sourceCode);
+        const corrected = sourceCode.slice(0, edit.startOffset) + edit.newText + sourceCode.slice(edit.endOffset);
+
+        assert.deepEqual([title, others], [`Crear el arreglo con «${edit.newText.trim()}»`, []]);
+        return corrected.split("\r\n").findIndex((line, index) => line !== source[index]);
+    });
+
+    assert.deepEqual(lines, [0, 0, 1, 1, 2, 2, 1, 4, 1]);
+});
+
 test("el plan y todas sus ediciones permanecen inmutables", () => {
     const result = plan([
         "Principal()",

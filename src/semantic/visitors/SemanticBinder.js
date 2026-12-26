@@ -33,7 +33,8 @@ import {
  *
  * - Asignar un nombre que no es visible declara una variable en el bloque
  *   actual; asignar un nombre visible desde un bloque exterior de la misma
- *   función lo reasigna.
+ *   función lo reasigna. Escribir en una posición no asigna el nombre: usa un
+ *   arreglo que ya debe existir, también si está fuera de la función.
  * - Una variable es visible desde su declaración hasta el final de su bloque.
  * - La variable de control de un `para` pertenece al ciclo, salvo que el
  *   nombre ya fuera visible: entonces el ciclo la reutiliza.
@@ -253,7 +254,9 @@ export class SemanticBinder extends ASTVisitor {
             boundary,
             pendingReads: [],
             functions: [],
-            declarations: new Map()
+            declarations: new Map(),
+            // Arreglos sin crear de los que ya se avisó, también fuera de la función.
+            missingArrays: new Set(previous?.missingArrays)
         };
 
         this.region = region;
@@ -270,7 +273,8 @@ export class SemanticBinder extends ASTVisitor {
     }
 
     finishRegion(region) {
-        for (const pending of region.pendingReads) {
+        // Primero las escrituras: si falta crear el arreglo, sus lecturas fallan por lo mismo.
+        for (const pending of region.pendingReads.toSorted((left, right) => right.isIndexedWrite - left.isIndexedWrite)) {
             this.classifyPendingRead(region, pending);
         }
 
@@ -343,10 +347,20 @@ export class SemanticBinder extends ASTVisitor {
                     .resolveOwn(name)
                     ?.library;
 
+            if (region.missingArrays.has(name)) {
+                return;
+            }
+
+            if (pending.isIndexedWrite) {
+                region.missingArrays.add(name);
+            }
+
             this.context.report(
-                library == null
-                    ? SemanticError.undefinedIdentifier(node)
-                    : SemanticError.libraryNotIncluded(node, library)
+                pending.isIndexedWrite
+                    ? SemanticError.arrayNotInitialized(node)
+                    : library == null
+                        ? SemanticError.undefinedIdentifier(node)
+                        : SemanticError.libraryNotIncluded(node, library)
             );
             return;
         }
@@ -505,13 +519,7 @@ export class SemanticBinder extends ASTVisitor {
      * Reasigna la variable visible en la misma función o declara una nueva en
      * el bloque actual.
      */
-    declareTarget(target, { loop = false } = {}) {
-        this.mark(target);
-
-        const identifier =
-            target.type === NodeTypes.ACCESS
-                ? target.identifier
-                : target;
+    declareTarget(identifier, { loop = false } = {}) {
         const name = identifier.name;
         const visible = this.findVisible(
             name,
@@ -560,7 +568,6 @@ export class SemanticBinder extends ASTVisitor {
         }
 
         this.context.bind(identifier, symbol);
-        this.context.bind(target, symbol);
 
         return symbol;
     }
@@ -584,7 +591,7 @@ export class SemanticBinder extends ASTVisitor {
 
     // Lecturas ----------------------------------------------------------------
 
-    resolveRead(identifier, extraNodes = []) {
+    resolveRead(identifier, { extraNodes = [], isIndexedWrite = false } = {}) {
         this.mark(identifier);
 
         const symbol = this.findVisible(identifier.name);
@@ -598,6 +605,7 @@ export class SemanticBinder extends ASTVisitor {
             node: identifier,
             unit: this.unit,
             extraNodes,
+            isIndexedWrite,
             scope: this.context.currentScope,
             chain: this.context.currentScope.chainToBoundary
         });
@@ -676,11 +684,20 @@ export class SemanticBinder extends ASTVisitor {
         this.mark(node.left);
 
         if (node.left?.type === NodeTypes.ACCESS) {
-            this.visitMany(node.left.indexes ?? []);
+            this.visitIndexedWrite(node.left);
+            this.visit(node.right);
+            return;
         }
 
         this.visit(node.right);
         this.declareTarget(node.left);
+    }
+
+    /** Guardar un valor en una posición usa el arreglo: no lo crea ni declara la variable. */
+    visitIndexedWrite(node) {
+        this.mark(node);
+        this.resolveRead(node.identifier, { extraNodes: [node], isIndexedWrite: true });
+        this.visitMany(node.indexes ?? []);
     }
 
     visitIf(node) {
@@ -785,7 +802,14 @@ export class SemanticBinder extends ASTVisitor {
 
     visitRead(node) {
         this.mark(node);
-        this.visitMany(node.identifiers ?? []);
+
+        for (const target of node.identifiers ?? []) {
+            if (target.type === NodeTypes.ACCESS) {
+                this.visitIndexedWrite(target);
+            } else {
+                this.visit(target);
+            }
+        }
     }
 
     visitWrite(node) {
@@ -806,7 +830,7 @@ export class SemanticBinder extends ASTVisitor {
 
     visitAccess(node) {
         this.mark(node);
-        this.resolveRead(node.identifier, [node]);
+        this.resolveRead(node.identifier, { extraNodes: [node] });
         this.visitMany(node.indexes ?? []);
     }
 

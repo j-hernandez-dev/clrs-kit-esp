@@ -1,5 +1,7 @@
-import { StandardFunctionName as S } from "../../../standard-library/LibraryNames.js";
 // Protocolo local de control, puntos de ruptura y avance del proceso hijo.
+import { PURE_STANDARD_FUNCTIONS } from "../../../standard-library/StandardLibraryInvocation.js";
+import { buildStandardFunctions } from "./StandardFunctionsSource.js";
+
 export function buildRuntimeControl(programKey) {
     return `function readRuntimeControl_${programKey}() {
     if (runtimeControlPath_${programKey} == null) {
@@ -42,7 +44,7 @@ export function buildRuntimeControl(programKey) {
 
         return state.command;
     } catch {
-        // Una escritura concurrente se volverÃ¡ a leer en el siguiente punto.
+        // Una escritura concurrente se volverá a leer en el siguiente punto.
         return null;
     }
 }
@@ -231,27 +233,23 @@ function evaluateRuntimeDebugExpression_${programKey}(
                 "» no está disponible en este ámbito."
             );
 
-        case "Access": {
-            let value =
+        case "Access":
+            return readCell_${programKey}(
                 evaluateRuntimeDebugExpression_${programKey}(
                     {
                         type: "Identifier",
                         name: expression.name
                     },
                     bindings
-                );
-
-            for (const index of expression.indexes ?? []) {
-                value = value[
+                ),
+                (expression.indexes ?? []).map(index =>
                     evaluateRuntimeDebugExpression_${programKey}(
                         index,
                         bindings
                     )
-                ];
-            }
-
-            return value;
-        }
+                ),
+                expression.name
+            );
 
         case "GroupExpression":
             return evaluateRuntimeDebugExpression_${programKey}(
@@ -328,7 +326,7 @@ function evaluateRuntimeDebugExpression_${programKey}(
                 isRuntimeNullLiteral_${programKey}(expression.right);
 
             switch (expression.operator) {
-                case "+": return left + right;
+                case "+": return add_${programKey}(left, right);
                 case "-": return left - right;
                 case "*": return left * right;
                 case "/": return left / right;
@@ -374,76 +372,22 @@ function isRuntimeNullLiteral_${programKey}(expression) {
 }
 
 function callRuntimeDebugFunction_${programKey}(name, args) {
-    const first = args[0];
-    const second = args[1];
+    const library = runtimeDebugLibrary_${programKey}();
 
-    switch (name) {
-        case "${S.ABSOLUTE}": return Math.abs(first);
-        case "${S.MINIMUM}": return Math.min(first, second);
-        case "${S.MAXIMUM}": return Math.max(first, second);
-        case "${S.ROUND}": return Math.round(first);
-        case "${S.FLOOR}": return Math.floor(first);
-        case "${S.SQUARE_ROOT}": return Math.sqrt(first);
-        case "${S.CUBE_ROOT}": return Math.cbrt(first);
-        case "${S.EXPONENTIAL}": return Math.exp(first);
-        case "${S.NATURAL_LOG}": return Math.log(first);
-        case "${S.LOG10}": return Math.log10(first);
-        case "${S.LOG2}": return Math.log2(first);
-        case "${S.SINE}": return Math.sin(first);
-        case "${S.COSINE}": return Math.cos(first);
-        case "${S.TANGENT}": return Math.tan(first);
-        case "${S.ARCSINE}": return Math.asin(first);
-        case "${S.ARCCOSINE}": return Math.acos(first);
-        case "${S.TO_RADIANS}": return first * (Math.PI / 180);
-        case "${S.TO_DEGREES}": return first * (180 / Math.PI);
-        case "${S.PI}": return Math.PI;
-        case "${S.E}": return Math.E;
-        case "${S.MEAN}": return first.reduce((sum, item) => sum + item, 0) / first.length;
-        case "${S.SUM}": return first.reduce((sum, item) => sum + item, 0);
-        case "${S.MEDIAN}": {
-            const ordered = [...first].sort((left, right) => left - right);
-            const middle = Math.floor(ordered.length / 2);
-
-            return ordered.length % 2 === 0
-                ? (ordered[middle - 1] + ordered[middle]) / 2
-                : ordered[middle];
-        }
-        case "${S.VARIANCE}": {
-            const average = first.reduce((sum, item) => sum + item, 0) / first.length;
-
-            return first.reduce(
-                (sum, item) => sum + (item - average) ** 2,
-                0
-            ) / first.length;
-        }
-        case "${S.LENGTH}": return first.length;
-        case "${S.CHARACTER_AT}": return first.charAt(second);
-        case "${S.SUBSTRING}": return first.slice(second, args[2]);
-        case "${S.TO_UPPERCASE}": return first.toUpperCase();
-        case "${S.TO_LOWERCASE}": return first.toLowerCase();
-        case "${S.TRIM}": return first.trim();
-        case "${S.REPLACE}": return first.replaceAll(second, args[2]);
-        case "${S.SPLIT}": return first.split(second);
-        case "${S.IS_NUMERIC_STRING}": return !isNaN(first) && String(first).trim() !== "";
-        case "${S.IS_EMPTY}": return first.length === 0;
-        case "${S.STARTS_WITH}": return first.startsWith(second);
-        case "${S.ENDS_WITH}": return first.endsWith(second);
-        case "${S.INDEX_OF}": return first.indexOf(second);
-        case "${S.CONTAINS}": return first.includes(second);
-        case "${S.COPY}": return first.slice();
-        case "${S.JOIN}": return first.join(second);
-        case "${S.IS_NUMBER}": return typeof first === "number";
-        case "${S.IS_STRING}": return typeof first === "string";
-        case "${S.IS_BOOLEAN}": return typeof first === "boolean";
-        case "${S.TO_STRING}": return first.toString();
-        case "${S.TO_NUMBER}": return Number(first);
-        case "${S.TO_BOOLEAN}": return Boolean(first);
-        default:
-            throw new Error(
-                "La función «" + name +
-                "» no está disponible en expresiones de depuración."
-            );
+    if (!Object.hasOwn(library, name)) {
+        throw new Error(
+            "La función «" + name +
+            "» no está disponible en expresiones de depuración."
+        );
     }
+
+    return library[name](...args);
+}
+
+// Las del programa son sólo las que usa; aquí están todas las que no cambian nada.
+function runtimeDebugLibrary_${programKey}() {
+${indent(buildStandardFunctions(PURE_STANDARD_FUNCTIONS, `values_${programKey}`).source)}
+    return { ${PURE_STANDARD_FUNCTIONS.join(", ")} };
 }
 
 function matchesRuntimeHitCondition_${programKey}(
@@ -467,38 +411,6 @@ function matchesRuntimeHitCondition_${programKey}(
     }
 }
 
-function formatRuntimeDebugValue_${programKey}(value) {
-    if (value === undefined) {
-        return "indefinido";
-    }
-
-    if (value === null) {
-        return "NULO";
-    }
-
-    if (value === true) {
-        return "VERDAD";
-    }
-
-    if (value === false) {
-        return "FALSO";
-    }
-
-    if (typeof value === "string") {
-        return value;
-    }
-
-    if (typeof value === "object") {
-        try {
-            return JSON.stringify(value);
-        } catch {
-            return String(value);
-        }
-    }
-
-    return String(value);
-}
-
 function renderRuntimeLogpoint_${programKey}(
     segments,
     bindings
@@ -513,7 +425,7 @@ function renderRuntimeLogpoint_${programKey}(
         }
 
         try {
-            return formatRuntimeDebugValue_${programKey}(
+            return toText_${programKey}(
                 evaluateRuntimeDebugExpression_${programKey}(
                     segment.expression,
                     bindings
@@ -788,4 +700,8 @@ function handleRuntimeDebug_${programKey}(location, idle = false) {
 }
 
 `;
+}
+
+function indent(source) {
+    return source.replace(/^(?=.)/gmu, "    ");
 }

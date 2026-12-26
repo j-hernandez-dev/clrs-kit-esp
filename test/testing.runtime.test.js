@@ -9,6 +9,7 @@ import { buildProgramRuntime } from "../src/compiler/runtime/ProgramRuntimeSourc
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
+import { VALUE_RULES } from "../src/language/ValueRules.js";
 import { createTestingRuntime } from "../src/runtime/testing/TestingRuntime.js";
 import { createTestingValues } from "../src/runtime/testing/TestingValues.js";
 import { TestingFunctionName } from "../src/standard-library/LibraryNames.js";
@@ -28,7 +29,7 @@ const AT = Object.freeze({ startLine: 7, startColumn: 5, endLine: 7, endColumn: 
 
 const createRuntime = (options = {}) => createTestingRuntime({
     names: TestingFunctionName,
-    values: createTestingValues(),
+    values: createTestingValues(VALUE_RULES),
     describeError: error => error.message,
     ...options
 });
@@ -83,13 +84,15 @@ async function run(source, options = {}) {
 
 test("AfirmarIgual compara el contenido de los arreglos", () => {
     for (const [expected, actual] of [
-        [1, 1], ["a", "a"], [null, null], [true, true], [[], []], [NaN, NaN], [0, -0], [undefined, undefined],
+        [1, 1], ["a", "a"], [null, null], [true, true], [[], []], [NaN, NaN], [0, -0],
+        // Una posición sin valor es NULO.
+        [null, undefined], [[null, 1], Object.assign([], { 1: 1 })],
         [[1, [2, ["x", null]]], [1, [2, ["x", null]]]]
     ]) {
         assert.equal(failureOf("assertEqual", expected, actual), null, JSON.stringify(expected));
         assert.notEqual(failureOf("assertNotEqual", expected, actual), null, JSON.stringify(expected));
     }
-    for (const [expected, actual] of [[1, 2], [1, "1"], [null, false], [0, null], [[1], [2]], [[1], [1, 2]], [[], null], [undefined, null]]) {
+    for (const [expected, actual] of [[1, 2], [1, "1"], [null, false], [0, null], [[1], [2]], [[1], [1, 2]], [[], null], [undefined, 0]]) {
         assert.notEqual(failureOf("assertEqual", expected, actual), null, JSON.stringify([expected, actual]));
         assert.equal(failureOf("assertNotEqual", expected, actual), null, JSON.stringify([expected, actual]));
     }
@@ -98,7 +101,10 @@ test("AfirmarIgual compara el contenido de los arreglos", () => {
 test("el mensaje muestra los valores como se escriben en CLRS y explica la diferencia", () => {
     const cases = [
         [7, 6, ["Se esperaba  7", "Se obtuvo    6"]],
-        [true, null, ["Se esperaba  VERDAD", "Se obtuvo    NULO"]],
+        [true, null, [
+            "Se esperaba  VERDAD", "Se obtuvo    NULO", "Una posición sin valor da NULO, y una función que no retorna nada también."
+        ]],
+        [null, 0, ["Se esperaba  NULO", "Se obtuvo    0"]],
         [[1, 2, 3], [1, 3, 2], [
             "Se esperaba  [1, 2, 3]", "Se obtuvo    [1, 3, 2]", "Primera diferencia: posición 1, se esperaba 2 y se obtuvo 3."
         ]],
@@ -120,11 +126,8 @@ test("el mensaje muestra los valores como se escriben en CLRS y explica la difer
         // Un infinito no es un decimal que se perdió.
         [0, Infinity, ["Se esperaba  0", "Se obtuvo    Infinity"]],
         [0, NaN, ["Se esperaba  0", "Se obtuvo    NaN"]],
-        [1, undefined, [
-            "Se esperaba  1", "Se obtuvo    indefinido",
-            "Un valor es indefinido si se lee una posición que no existe o si la función no retorna nada."
-        ]],
-        ["a\t\"b\"\n", "\\", ["Se esperaba  \"a\\t\\\"b\\\"\\n\"", "Se obtuvo    \"\\\\\""]]
+        // Una barra inversa se escribe sola: en CLRS, dos son dos.
+        ["a\t\"b\"\n", "C:\\datos", ["Se esperaba  \"a\\t\\\"b\\\"\\n\"", "Se obtuvo    \"C:\\datos\""]]
     ];
 
     for (const [expected, actual, lines] of cases) {
@@ -144,7 +147,7 @@ test("entre dos cadenas parecidas, el mensaje dice qué cambia", () => {
 });
 
 test("los valores largos, anidados o que se contienen se recortan", () => {
-    const { describe } = createTestingValues();
+    const { describe } = createTestingValues(VALUE_RULES);
     const numbers = Array.from({ length: 1000 }, (_, index) => index);
     const cyclic = [1];
     cyclic.push(cyclic);
@@ -201,7 +204,7 @@ test("AfirmarAproximado admite la tolerancia exacta y explica el resto", () => {
     }
     // Lo que escribe quien prueba está mal: no es un fallo del código probado.
     assert.match(failureOf("assertClose", [1], [1], 0.1)[0], /«esperado» debe ser un número, y es un arreglo\. Compara los elementos uno por uno/u);
-    assert.match(failureOf("assertClose", 1, 1)[0], /«tolerancia» debe ser un número, y es un valor indefinido/u);
+    assert.match(failureOf("assertClose", 1, 1)[0], /«tolerancia» debe ser un número, y es NULO/u);
     assert.match(failureOf("assertClose", 1, 1, -1)[0], /no puede ser negativa, y es -1/u);
 });
 
@@ -320,12 +323,12 @@ test("se prueba un programa completo con su entrada y su salida", async () => {
     const { status, stdout, stderr } = await run([
         `${TST}incluir "./saludo.clrs"`, "", "Principal()",
         "    PrepararEntrada([\"Ana\", 30])", "    Saludar()",
-        "    AfirmarIgual([\"Hola, Ana\", \"31 true [ 1, 2 ]\"], ObtenerSalida())",
+        "    AfirmarIgual([\"Hola, Ana\", \"31 VERDAD [1, 2]\"], ObtenerSalida())",
         "    AfirmarIgual(2, 2)", "    escribir \"listo\""
     ].join("\n"), { files });
 
     assert.deepEqual([status, stderr], [0, ""]);
-    assert.deepEqual(stdout.split("\n"), ["Hola, Ana", "31 true [ 1, 2 ]", "listo"]);
+    assert.deepEqual(stdout.split("\n"), ["Hola, Ana", "31 VERDAD [1, 2]", "listo"]);
 
     const missing = await run(`${TST}incluir "./saludo.clrs"\nPrepararEntrada(["Ana"])\nSaludar()`, { files });
     assert.equal(missing.status, 70);
@@ -341,7 +344,7 @@ test("AfirmarError recibe los errores de CLRS con su mensaje en español", async
     ].join("\n"));
 
     assert.deepEqual(stdout.split("\n"), [
-        "Saldo insuficiente", "El programa intentó realizar una operación con un valor incompatible.", "propio"
+        "Saldo insuficiente", "«Longitud» necesita una cadena o un arreglo, y recibió NULO.", "propio"
     ]);
     assert.equal(status, 70);
     assert.match(stderr, /^✕ Falló AfirmarError\n\n {2}.*«Retirar».*\n {2}Devolvió 400\.\n {2}Línea 13, columna 5$/u);
@@ -359,11 +362,11 @@ test("omitir termina el programa sin error, y fallar lo dice en el encabezado", 
 
 test("comparar o mostrar un arreglo de CLRS no lo modifica", async () => {
     const { stdout, stderr } = await run(
-        `${TST}A[2] = 5\nB[2] = 5\nAfirmarIgual(A, B)\nAfirmarContiene(5, A)\nescribir A\nM[1][0] = 7\nescribir M\nf = AfirmarIgual\nf([1], A)`);
+        `${TST}A = []\nA[2] = 5\nAfirmarIgual([NULO, NULO, 5], A)\nAfirmarContiene(NULO, A)\nescribir A, A[9]\n` +
+        "M = [1]\nescribir M, M[1]\nf = AfirmarIgual\nf([1], A)");
 
-    // Node 26 escribiría «Proxy([…])».
-    assert.equal(stdout, "[ <2 empty items>, 5 ]\n[ <1 empty item>, [ 7 ] ]");
-    assert.match(stderr, /Se obtuvo {4}\[indefinido, indefinido, 5\]/u);
+    assert.equal(stdout, "[NULO, NULO, 5] NULO\n[1] NULO");
+    assert.match(stderr, /Se obtuvo {4}\[NULO, NULO, 5\]/u);
     // Desde una variable no se conoce la llamada: vale la última línea.
     assert.match(stderr, /Línea 10, columna 1$/u);
 });

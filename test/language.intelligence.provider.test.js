@@ -60,7 +60,7 @@ test("adapta completado, hover y firmas a objetos de VS Code", () => {
     const hoverDocument =
         createDocument([
             "Principal()",
-            "    arreglo[0] = 1",
+            "    arreglo = [1]",
             "    longitud = Longitud(arreglo)"
         ].join("\n"));
     const hover = provider.provideHover(

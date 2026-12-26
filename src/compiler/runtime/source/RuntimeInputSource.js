@@ -1,4 +1,5 @@
-// Entrada interactiva, o por tubería si nadie va a responder, y reproducibilidad de las pruebas.
+// Entrada de la consola, de un archivo o de otro programa, y reproducibilidad de las pruebas.
+
 export function buildRuntimeSeed(programKey) {
     return `function configureDeterministicRandom_${programKey}() {
     if (process.env.CLRS_TEST_MODE !== "1") {
@@ -24,6 +25,7 @@ export function buildRuntimeSeed(programKey) {
             value ^ (value >>> 7),
             value | 61
         );
+
         return (
             (value ^ (value >>> 14)) >>> 0
         ) / 4294967296;
@@ -36,6 +38,10 @@ configureDeterministicRandom_${programKey}();
 }
 
 /**
+ * `leer` toma una línea. Pueden llegar varias juntas, porque se pegaron en la
+ * terminal o porque la entrada es un archivo: las que sobran son de los siguientes,
+ * también una sin terminar.
+ *
  * @param {string} programKey
  * @param {{ testing?: boolean }} [options]
  * `testing`: el programa puede preparar su entrada con `clrs.lib.tst`.
@@ -43,63 +49,75 @@ configureDeterministicRandom_${programKey}();
 export function buildRuntimeInput(programKey, { testing = false } = {}) {
     return `// INPUT
 
-let automatedInputLines_${programKey} = null;
-let automatedInputIndex_${programKey} = 0;
+const pendingInput_${programKey} = [];
+let unfinishedInput_${programKey} = "";
+let inputLines_${programKey} = null;
 
-function readAutomatedInputLines_${programKey}() {
-    if (automatedInputLines_${programKey} == null) {
-        automatedInputLines_${programKey} =
-            new Promise((resolve, reject) => {
-                let received = "";
+function endOfInput_${programKey}() {
+    const error = new Error("El programa pide un valor con «leer», pero la entrada ya terminó.");
 
-                input.setEncoding("utf8");
-                input.on("data", chunk => {
-                    received += chunk;
-                });
-                input.once("end", () => {
-                    resolve(
-                        received.split(/\\r\\n|\\r|\\n/u)
-                    );
-                });
-                input.once("error", reject);
-            });
-    }
-
-    return automatedInputLines_${programKey};
+    error.name = "CLRSUserError";
+    return error;
 }
 
-async function inputData_${programKey}() {
+async function readLine_${programKey}() {
 ${testing ? `    const prepared = testing_${programKey}.readInput();
 
     if (prepared != null) {
         return prepared;
     }
 
-` : ""}    const automated = process.env.CLRS_TEST_MODE === "1";
-
-    if (automated) {
-        const lines = await readAutomatedInputLines_${programKey}();
-        const answer = lines[
-            automatedInputIndex_${programKey}
-        ] ?? "";
-
-        automatedInputIndex_${programKey} += 1;
-        return answer;
+` : ""}    if (pendingInput_${programKey}.length > 0) {
+        return pendingInput_${programKey}.shift();
     }
 
+    if (!input.isTTY) {
+        if (process.env.CLRS_TEST_MODE !== "1") { output.write("> "); }
+
+        // Una sola lectura para todo el programa: cada una retiene más de lo que entrega.
+        inputLines_${programKey} ??= createInterface({ input, crlfDelay: Infinity })[Symbol.asyncIterator]();
+        const { value, done } = await inputLines_${programKey}.next();
+
+        if (done) { throw endOfInput_${programKey}(); }
+        return value;
+    }
+
+    // Entre dos lecturas la terminal vuelve a su modo normal, y Ctrl+C detiene el programa.
     const rl = createInterface({ input, output });
+    // Si se cerró con Ctrl+C, lo dice la propia lectura, un poco después.
+    const closed = new Promise((resolve, reject) =>
+        rl.once("close", () => setImmediate(() => reject(endOfInput_${programKey}()))));
+
+    rl.on("line", line => pendingInput_${programKey}.push(line));
+
     try {
-        return await rl.question("> ");
+        const answer = rl.question("> ");
+
+        if (unfinishedInput_${programKey} !== "") { rl.write(unfinishedInput_${programKey}); }
+        return await Promise.race([answer, closed]);
     } catch (error) {
-        if (error?.name === "AbortError" && error?.message === "Aborted with Ctrl+C") {
-            error.clrsInputCancelled = true;
-        }
+        if (error?.name !== "AbortError") { throw error; }
+        // Ctrl+C detiene el programa; Ctrl+D dice que no hay más datos.
+        if (error.message !== "Aborted with Ctrl+C") { throw endOfInput_${programKey}(); }
+        error.clrsInputCancelled = true;
         throw error;
     } finally {
+        unfinishedInput_${programKey} = rl.line ?? "";
         rl.close();
     }
 }
 
+/** Lo que se escribió, con su tipo: un número, un valor lógico o una cadena. */
+async function readValue_${programKey}() {
+    const text = String(await readLine_${programKey}());
+    const word = text.trim();
+
+    if (word !== "" && !Number.isNaN(Number(word))) {
+        return Number(word);
+    }
+
+    return word === "VERDAD" ? true : word === "FALSO" ? false : text;
+}
 
 `;
 }

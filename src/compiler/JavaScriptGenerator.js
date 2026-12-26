@@ -17,6 +17,7 @@ import {
     JavaScriptIdentifierResolver
 } from "./JavaScriptIdentifierResolver.js";
 import { LibraryModule } from "../standard-library/LibraryNames.js";
+import { findSynchronousFunctions } from "../semantic/SynchronousFunctions.js";
 import { assembleGuiJavaScript } from "./gui/GuiJavaScriptAssembly.js";
 
 /**
@@ -75,6 +76,11 @@ export class JavaScriptGenerator {
         this.statementVisitor.callsEntryFunction = options.isTestProgram !== true;
         const previousGui = this.expressionVisitor.gui;
         this.expressionVisitor.gui = semanticModel.gui ?? null;
+        const previousSynchronous = this.expressionVisitor.synchronousFunctions;
+        // En un programa gráfico sólo no esperan las que responden a un evento en el acto.
+        this.expressionVisitor.synchronousFunctions = semanticModel.gui?.usage.requiresGui
+            ? semanticModel.gui.synchronousFunctions
+            : findSynchronousFunctions(ast, semanticModel);
         const previousSettles = this.expressionVisitor.settlesGuiCalls;
         this.expressionVisitor.settlesGuiCalls = options.isTestProgram === true;
         const restoreLocations = this.expressionVisitor.setLocations?.(this.statementVisitor.runtimeLocations ?? null);
@@ -84,6 +90,7 @@ export class JavaScriptGenerator {
                 .emitProgram(ast.statements);
         } finally {
             this.expressionVisitor.gui = previousGui;
+            this.expressionVisitor.synchronousFunctions = previousSynchronous;
             this.expressionVisitor.settlesGuiCalls = previousSettles;
             this.statementVisitor.callsEntryFunction = previousEntry;
             restoreLocations?.();
@@ -200,84 +207,5 @@ export class JavaScriptGenerator {
                 ast.location
             );
         }
-    }
-
-    statementType(statement) {
-        return this.statementVisitor.visit(statement);
-    }
-
-    getExpression(expression) {
-        return this.expressionVisitor.visit(expression);
-    }
-
-    getOperator(operator) {
-        return this.expressionVisitor.getOperator(operator);
-    }
-
-    getLiteral(literal) {
-        return this.expressionVisitor.getLiteral(literal);
-    }
-
-    getReferenceName(expression) {
-        return this.expressionVisitor
-            .getReferenceName(expression);
-    }
-
-    generateVariable(identifier, dimensions) {
-        return this.statementVisitor
-            .generateVariable(
-                identifier,
-                dimensions
-            );
-    }
-
-    assignment(statement) {
-        return this.statementVisitor
-            .assignment(statement);
-    }
-
-    functionsDeclaration(statement) {
-        return this.statementVisitor
-            .functionsDeclaration(statement);
-    }
-
-    functionCall(statement) {
-        return this.statementVisitor
-            .functionCall(statement);
-    }
-
-    writeStatement(statement) {
-        return this.statementVisitor
-            .writeStatement(statement);
-    }
-
-    readStatement(statement) {
-        return this.statementVisitor
-            .readStatement(statement);
-    }
-
-    ifStatement(statement) {
-        return this.statementVisitor
-            .ifStatement(statement);
-    }
-
-    buildBlock(statements = []) {
-        return this.statementVisitor
-            .buildBlock(statements);
-    }
-
-    whileStatement(statement) {
-        return this.statementVisitor
-            .whileStatement(statement);
-    }
-
-    forStatement(statement) {
-        return this.statementVisitor
-            .forStatement(statement);
-    }
-
-    returnStatement(statement) {
-        return this.statementVisitor
-            .returnStatement(statement);
     }
 }

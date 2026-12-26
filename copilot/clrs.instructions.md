@@ -174,12 +174,25 @@ como elementos y arreglos anidados; no se permite una coma final.
 ```clrs
 datos = [10, 20, 30]
 datos[1] = 25
-matriz = [[1, 2], [3, 4]]
-escribir matriz[1][0]
+tabla = []
+
+para i = 0 hasta 2
+    tabla[i] = []
+
+    para j = 0 hasta 2
+        tabla[i][j] = i * j
 ```
 
+Crea siempre el arreglo antes de escribir en sus posiciones, con `[]` o con un
+literal: `datos[0] = 1` sin `datos = []` es un error. En una matriz, cada fila se
+crea también. Un índice es un entero desde cero; para dividir usa `Piso`, como en
+`datos[Piso(n / 2)]`. Una posición sin valor es `NULO`. Los caracteres de una
+cadena se leen con `texto[i]`, pero no se cambian.
+
 Asignar un arreglo a otra variable o pasarlo a una función no lo copia: es el
-mismo arreglo. Para uno independiente usa `Copiar(arreglo)`, de `clrs.lib.std`.
+mismo arreglo. Por eso `datos[0] = 1` dentro de una función cambia el arreglo del
+programa. Para uno independiente usa `Copiar(arreglo)`, de `clrs.lib.std`, que
+copia también los arreglos que contiene.
 
 Los índices públicos de arreglos y de la GUI comienzan en cero. En parámetros
 de función, `datos[]` declara una dimensión y `matriz[][]` dos dimensiones.

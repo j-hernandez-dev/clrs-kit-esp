@@ -86,24 +86,53 @@ function finishRuntimeTrace_${programKey}(status) {
 export function buildLocationTracking(programKey, { sourceNames = null } = {}) {
     const multiFile = sourceNames != null;
 
-    return `function setRuntimeLocation_${programKey}(
+    return `${multiFile ? `let runtimeSourceIndex_${programKey} = null;
+
+` : ""}function setRuntimeLocation_${programKey}(
     startLine,
     startColumn,
     endLine,
     endColumn,
     debug = true${multiFile ? ",\n    sourceIndex = null" : ""}
 ) {
-    runtimeLocation_${programKey} = {
-        startLine,
-        startColumn,
-        endLine,
-        endColumn${multiFile ? ",\n        ...(sourceIndex == null ? {} : { sourceIndex })" : ""}
-    };
+    runtimeStartLine_${programKey} = startLine;
+    runtimeStartColumn_${programKey} = startColumn;
+    runtimeEndLine_${programKey} = endLine;
+    runtimeEndColumn_${programKey} = endColumn;${multiFile ? `
+    runtimeSourceIndex_${programKey} = sourceIndex;` : ""}
+    runtimeLocation_${programKey} = null;
+
+    if (runtimeIsObserved_${programKey} || runtimeGuiContext_${programKey} != null) {
+        observeRuntimeLocation_${programKey}(lastRuntimeStep_${programKey}(), debug);
+    }
+}
+
+/** Dónde está el programa, o null antes de su primera instrucción. */
+function currentRuntimeLocation_${programKey}() {
+    // Con interfaz gráfica, varias respuestas pueden quedar a medias: cada una tiene la suya.
+    return runtimeGuiContext_${programKey}?.getStore()?.location ?? lastRuntimeStep_${programKey}();
+}
+
+function lastRuntimeStep_${programKey}() {
+    if (runtimeLocation_${programKey} == null && runtimeStartLine_${programKey} != null) {
+        runtimeLocation_${programKey} = {
+            startLine: runtimeStartLine_${programKey},
+            startColumn: runtimeStartColumn_${programKey},
+            endLine: runtimeEndLine_${programKey},
+            endColumn: runtimeEndColumn_${programKey}${multiFile ? `,
+            ...(runtimeSourceIndex_${programKey} == null ? {} : { sourceIndex: runtimeSourceIndex_${programKey} })` : ""}
+        };
+    }
+
+    return runtimeLocation_${programKey};
+}
+
+/** Lo que necesitan la traza, el depurador y los eventos gráficos en cada paso. */
+function observeRuntimeLocation_${programKey}(location, debug) {
     const guiContext = runtimeGuiContext_${programKey}?.getStore();
-    if (guiContext) { guiContext.location = runtimeLocation_${programKey}; }
-    updateRuntimeFrameLocation_${programKey}(
-        runtimeLocation_${programKey}
-    );
+
+    if (guiContext) { guiContext.location = location; }
+    updateRuntimeFrameLocation_${programKey}(location);
 
     if (
         runtimeTraceCount_${programKey} <
@@ -111,7 +140,7 @@ export function buildLocationTracking(programKey, { sourceNames = null } = {}) {
     ) {
         writeRuntimeTrace_${programKey}({
             type: "location",
-            location: runtimeLocation_${programKey},
+            location,
             ...(runtimeGuiFlow_${programKey} ? { flow: runtimeGuiFlow_${programKey}.describe("statement") } : {})
         });
         runtimeTraceCount_${programKey} += 1;
@@ -124,9 +153,7 @@ export function buildLocationTracking(programKey, { sourceNames = null } = {}) {
     }
 
     if (debug !== false) {
-        handleRuntimeDebug_${programKey}(
-            runtimeLocation_${programKey}
-        );
+        handleRuntimeDebug_${programKey}(location);
     }
 }
 

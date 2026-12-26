@@ -236,7 +236,7 @@ function rebuildWork({ node, guards }, context) {
 
 // Produce cotas de orden, no sustituye la cuenta exacta de instrucciones.
 // Las vueltas del ciclo exterior son a la vez costo obligatorio y presupuesto.
-export function amortizedLoopWork({ loop, analysis, entry, lengths, inputs, functions, analysisOf, writtenArrays }) {
+export function amortizedLoopWork({ loop, analysis, entry, lengths, inputs, functions, references, analysisOf, writtenArrays }) {
     if (analysis?.drain) return drainWork(analysis.drain);
     const outer = analysis?.transition;
     if (!simpleProgression(analysis) || !analysis.tight || analysis.guard ||
@@ -246,7 +246,7 @@ export function amortizedLoopWork({ loop, analysis, entry, lengths, inputs, func
             functions.has(node.identifier.name))) return null;
     const sites = inspect(loop, functions);
     if (!sites || (!sites.inner.length && !sites.calls.length)) return null;
-    const context = { ...sites, loop, outer, entry, lengths, inputs, analysisOf, writtenArrays,
+    const context = { ...sites, loop, outer, entry, lengths, inputs, references, analysisOf, writtenArrays,
         count: analysis.iterations,
         written: collectWrittenNames(loop.body) };
     const updates = sites.writes.get(outer.variable) ?? [];

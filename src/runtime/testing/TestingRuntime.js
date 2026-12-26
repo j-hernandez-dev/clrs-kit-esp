@@ -180,7 +180,7 @@ export function createTestingRuntime({
 
         throw failure(location, names.ASSERT_ERROR, [
             `Se esperaba un error al llamar a ${name == null ? "la función" : `«${name}»`}, y terminó sin ninguno.`,
-            ...(result === undefined ? [] : [`Devolvió ${describe(result)}.`])
+            ...(result == null ? [] : [`Devolvió ${describe(result)}.`])
         ]);
     }
 

@@ -1,7 +1,7 @@
 import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { canonicalCostExpressionKey } from "../algebra/CostExpressionCanonicalizer.js";
-import { ROW_LENGTHS, ROW_WIDTH } from "../algebra/StructuralSize.js";
+import { ROW_LENGTHS, ROW_WIDTH, cellTotal } from "../algebra/StructuralSize.js";
 import { comparisonFor, unwrapGroup } from "../ir/SemanticExpression.js";
 import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
 import { collectWrittenNames } from "./LoopControlVariables.js";
@@ -34,8 +34,8 @@ function boundedCell(target, loop, matrices) {
 }
 
 // Sólo conservar formas que no pueden cambiar, ni siquiera por una fila
-// compartida o por Copiar (superficial). Ante un escape sin contrato, dejar
-// que el análisis normal de efectos decida; no suponer que no hay alias.
+// compartida. Ante un escape sin contrato, dejar que el análisis normal de
+// efectos decida; no suponer que no hay alias.
 function stableBindings(body, matrices, readOnly, localTables) {
     const writes = new Map();
     function visit(node, loop) {
@@ -75,10 +75,12 @@ function shapeOf(node, shapes, indices, sites, projections) {
         return sites.get(node.arguments[0]);
     }
     if (node.type === T.ARRAY_EXPRESSION) {
-        const rows = node.elements.map(item => sites.get(item)?.length);
-        const result = { length: Cost.constant(rows.length) };
+        const items = node.elements.map(item => sites.get(item));
+        const rows = items.map(shape => shape?.length);
+        const result = { length: Cost.constant(rows.length), size: literalSize(node.elements, items) };
         if (rows.length && rows.every(Boolean)) {
             result.rows = rows;
+            result.sizes = items.map(sizeOf);
             const first = canonicalCostExpressionKey(rows[0]);
             if (rows.every(width => canonicalCostExpressionKey(width) === first)) result.uniform = rows[0];
         }
@@ -101,22 +103,58 @@ function shapeOf(node, shapes, indices, sites, projections) {
     return shape;
 }
 
+/**
+ * Los elementos de todos los niveles de una forma: lo que recorre `Copiar`. Dos
+ * posiciones de una entrada pueden tener la misma fila, que se recorre una sola vez;
+ * por eso sus filas sólo dan una cota superior. Es null si no se conoce algún nivel.
+ *
+ * @returns {{ low: any, high: any }|null}
+ */
+function sizeOf(shape) {
+    if (shape.size !== undefined) return shape.size;
+    const rows = Array.from({ length: Math.max(0, (shape.rank ?? 1) - 1) }, (_, level) => cellTotal(shape.input, level + 2));
+    return { low: shape.length, high: rows.length ? Cost.sum([shape.length, ...rows]) : shape.length };
+}
+
+function literalSize(elements, shapes) {
+    const length = Cost.constant(elements.length);
+    const nested = elements.map((item, index) => shapes[index] ? sizeOf(shapes[index]) : isScalar(item) ? NOTHING : null);
+    if (nested.some(size => size == null)) return null;
+    const [low, high] = ["low", "high"].map(bound => add([length, ...nested.map(size => size[bound])]));
+    return { low, high: canonicalCostExpressionKey(low) === canonicalCostExpressionKey(high) ? low : high };
+}
+
+const NOTHING = Object.freeze({ low: Cost.constant(0), high: Cost.constant(0) });
+
+function add(terms) {
+    const fixed = terms.reduce((sum, term) => term.kind === "constant" ? sum + term.value : sum, 0);
+    const varying = terms.filter(term => term.kind !== "constant");
+    return varying.length ? Cost.sum([Cost.constant(fixed), ...varying]) : Cost.constant(fixed);
+}
+
+/** Lo que nunca es un arreglo: un nombre, una posición, una llamada o un `o` pueden serlo. */
+function isScalar(node) {
+    return ![T.IDENTIFIER, T.ACCESS, T.FUNCTION_CALL, T.LOGICAL_EXPRESSION].includes(unwrapGroup(node).type);
+}
+
 function rowShape(matrix, at, indices) {
     if (!matrix?.rows && !matrix?.input) return null;
     const position = literal(at);
     if (Number.isSafeInteger(position) && position >= 0) {
-        const width = matrix.rows ? matrix.rows[position] :
-            Cost.call(ROW_WIDTH, [matrix.input, Cost.constant(position)]);
-        return width && subarray(matrix, width);
+        if (matrix.rows) {
+            return matrix.rows[position] && { length: matrix.rows[position], size: matrix.sizes[position] };
+        }
+        return subarray(matrix, Cost.call(ROW_WIDTH, [matrix.input, Cost.constant(position)]));
     }
-    if (matrix.uniform && position === null) return { length: matrix.uniform };
+    if (matrix.uniform && position === null) return { length: matrix.uniform, size: null };
     const offset = unwrapGroup(at);
     const shifted = offset.type === T.BINARY_EXPRESSION && offset.operator === "-" && literal(offset.right) === 1;
     const index = id(shifted ? offset.left : offset);
     if (!indices.has(index)) return null;
     const data = matrix.input ?? Cost.call(ROW_LENGTHS, matrix.rows);
     const key = shifted ? Cost.difference(Cost.symbol(index), Cost.constant(1)) : Cost.symbol(index);
-    return subarray(matrix, Cost.call(ROW_WIDTH, [data, key]));
+    const width = Cost.call(ROW_WIDTH, [data, key]);
+    return matrix.input ? subarray(matrix, width) : { length: width, size: null };
 }
 
 // El ancho queda ligado a la ruta de índices, no a una columna común.
@@ -127,7 +165,7 @@ function subarray(matrix, width) {
         : { length: width };
 }
 
-function analyzeScope(body, parameters, readOnly, lengths, projections) {
+function analyzeScope(body, parameters, readOnly, measures, projections) {
     const matrices = new Set(parameters.filter(p => p.dimensions?.length === 2).map(p => p.identifier.name));
     // Una tabla auxiliar nueva no invalida los anchos de la entrada.
     // No reutilizar, en cambio, el tamaño cero del literal tras llenarla.
@@ -166,20 +204,27 @@ function analyzeScope(body, parameters, readOnly, lengths, projections) {
         const shape = node.type === T.GROUP_EXPRESSION ? sites.get(node.expression) :
             shapeOf(node, shapes, indices, sites, projections);
         if (shape) {
+            const size = sizeOf(shape);
             sites.set(node, shape);
-            lengths.set(node, shape.length);
+            measures.lengths.set(node, shape.length);
+            if (size) measures.sizes.set(node, size);
         }
     }
     visit(body, initial, new Set());
 }
 
-// Claves por sitio del AST: un nombre local no puede filtrarse a otra
-// función ni de una rama a la siguiente. No se altera el AST compartido.
-export function structuralLengths(ast, readOnly, projections = new Map()) {
-    const lengths = new WeakMap();
+/**
+ * Claves por sitio del AST: un nombre local no puede filtrarse a otra función ni de
+ * una rama a la siguiente. No se altera el AST compartido.
+ *
+ * @returns {{ lengths: WeakMap<any, any>, sizes: WeakMap<any, { low: any, high: any }> }}
+ * `lengths`: la longitud exterior de un arreglo. `sizes`: los elementos de todos sus niveles.
+ */
+export function structuralMeasures(ast, readOnly, projections = new Map()) {
+    const measures = { lengths: new WeakMap(), sizes: new WeakMap() };
     for (const node of ast.statements) {
-        if (node.type === T.FUNCTION_DECLARATION) analyzeScope(node.body, node.parameters ?? [], readOnly, lengths, projections);
+        if (node.type === T.FUNCTION_DECLARATION) analyzeScope(node.body, node.parameters ?? [], readOnly, measures, projections);
     }
-    analyzeScope(ast.statements, [], readOnly, lengths, projections);
-    return lengths;
+    analyzeScope(ast.statements, [], readOnly, measures, projections);
+    return measures;
 }

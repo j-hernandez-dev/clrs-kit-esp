@@ -21,6 +21,8 @@ export class SemanticModel {
         this.symbolByNode =
             context.symbolByNode;
         this.gui = context.gui;
+        /** Qué clases de valor puede tener cada expresión: ver `ValueTypes`. */
+        this.valueTypes = context.valueTypes;
         // Programa enlazado del que proviene el modelo, o null.
         this.linkage = context.linkage ?? null;
         this.libraries = context.libraries;

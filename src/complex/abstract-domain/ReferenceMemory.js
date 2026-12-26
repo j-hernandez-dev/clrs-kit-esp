@@ -8,11 +8,14 @@ import { StandardFunctionName as S } from "../../standard-library/LibraryNames.j
 const TOP = Symbol("unknown");
 const NONE = new Set([null]);
 const UNKNOWN = new Set([TOP]);
-const ANY = "*";
-const ORIGINAL = Symbol("shallow-copy");
+export const ANY = "*";
+// Los parámetros, sus filas y los arreglos globales que usa una función: entre
+// ellos puede haber coincidencias que la función no muestra.
+const INPUT = Symbol("input");
 const MAX_ALTERNATIVES = 24;
 const MAX_DEPTH = 6;
-const SAME_CONTAINER = new Set([S.APPEND, S.INSERT, S.REMOVE, S.SORT, S.REVERSE]);
+/** Devuelven el mismo arreglo que reciben, y lo cambian. */
+export const SAME_CONTAINER = new Set([S.APPEND, S.INSERT, S.REMOVE, S.SORT, S.REVERSE]);
 
 function union(a, b) {
     if (a === b || a.has(TOP)) return a;
@@ -20,6 +23,12 @@ function union(a, b) {
     const values = new Set([...a, ...b]);
     if (values.size > MAX_ALTERNATIVES) return UNKNOWN;
     return values.size === a.size ? a : values;
+}
+
+function rootOf(region) {
+    let root = region;
+    while (root?.owner) root = root.owner;
+    return root;
 }
 
 function single(values) {
@@ -34,8 +43,10 @@ function overlaps(a, b) {
             if (!left || !right) continue;
             if (left === TOP || right === TOP || left === right) return true;
             // Dos parámetros pueden recibir el mismo objeto en una llamada.
-            // Dos filas de una matriz de entrada tampoco tienen por qué ser distintas.
-            if (left.input && right.input && left.dimensions === right.dimensions) return true;
+            // Dos filas de una matriz de entrada tampoco tienen por qué ser
+            // distintas, ni las de una copia suya, que conserva esa forma.
+            if (left.family && left.family === right.family && (left.dimensions === right.dimensions ||
+                left.dimensions == null || right.dimensions == null)) return true;
         }
     }
     return false;
@@ -52,9 +63,19 @@ function indexOf(node) {
  * variables; las claves objeto, celdas de regiones, nunca nombres de usuario.
  */
 export class ReferenceMemory {
-    constructor(parameters, repeated) {
+    /**
+     * @param {any[]} parameters
+     * @param {WeakSet<any>} repeated sitios que se ejecutan más de una vez
+     * @param {{ globals?: Iterable<string>, isProgram?: boolean }} [scope]
+     * `globals`: las variables globales que usa una función. `isProgram`: es el código
+     * de fuera de las funciones, donde esas variables son las propias.
+     */
+    constructor(parameters, repeated, { globals = [], isProgram = false } = {}) {
+        this.isProgram = isProgram;
+        this.globals = new Map();
         this.repeated = repeated;
         this.regions = new Map();
+        this.copies = new Map();
         this.inputs = new Map();
         this.entry = new Map();
         for (const [position, parameter] of parameters.entries()) {
@@ -63,10 +84,24 @@ export class ReferenceMemory {
             // El parámetro se conserva para sustituirlo al volver al llamador;
             // no prueba por sí mismo identidad de dos valores escalares.
             const name = parameter.identifier.name;
-            const region = { input: true, position, name, dimensions, unique: true };
+            const region = { input: true, family: INPUT, position, name, dimensions, unique: true };
             this.inputs.set(name, region);
             this.entry.set(name, new Set([region]));
         }
+        for (const name of globals) this.entry.set(name, new Set([this.globalRegion(name)]));
+    }
+
+    /** Un arreglo global visto desde una función: no se sabe qué contiene. */
+    globalRegion(name) {
+        if (!this.globals.has(name)) {
+            this.globals.set(name, { global: name, family: INPUT, implicit: true, unique: true });
+        }
+        return this.globals.get(name);
+    }
+
+    /** A qué se refiere en este punto la variable global `name`. */
+    global(state, name) {
+        return this.isProgram ? state.get(name) ?? NONE : new Set([this.globalRegion(name)]);
     }
 
     allocate(node) {
@@ -82,30 +117,25 @@ export class ReferenceMemory {
         if (!owner.cells.has(index)) {
             owner.cells.set(index, {
                 owner, index, depth: (owner.depth ?? 0) + 1,
-                input: owner.input, dimensions: owner.dimensions - 1,
+                input: owner.input, family: owner.family, implicit: owner.implicit,
+                dimensions: owner.dimensions == null ? undefined : owner.dimensions - 1,
                 unique: owner.unique && index !== ANY
             });
         }
         return owner.cells.get(index);
     }
 
-    initial(key, state) {
-        if (typeof key === "string" || key.index === ORIGINAL) return NONE;
-        if (key.owner.dimensions > 1) return new Set([key]);
-        const original = state.get(key.owner.cells?.get(ORIGINAL));
-        if (!original) return NONE;
-        // Sólo las celdas implícitas de entrada: las escritas explícitamente
-        // se copiaron en su momento, no se leen del estado posterior.
-        if (original.has(TOP)) return UNKNOWN;
-        return new Set([...original].map(base => base ? this.cell(base, key.index) : null));
+    /** Lo que hay en una celda que nadie escribió: la fila de una matriz de entrada o de su copia. */
+    initial(key) {
+        return typeof key !== "string" && (key.owner.implicit || key.owner.dimensions > 1) ? new Set([key]) : NONE;
     }
 
     join(previous, incoming) {
         if (!previous) return incoming;
         let result = previous;
         for (const key of new Set([...previous.keys(), ...incoming.keys()])) {
-            const a = previous.get(key) ?? this.initial(key, previous);
-            const b = incoming.get(key) ?? this.initial(key, incoming);
+            const a = previous.get(key) ?? this.initial(key);
+            const b = incoming.get(key) ?? this.initial(key);
             const merged = union(a, b);
             if (merged !== a) {
                 if (result === previous) result = new Map(previous);
@@ -122,9 +152,9 @@ export class ReferenceMemory {
             if (!owner) continue;
             const key = this.cell(owner, index);
             if (key === TOP) return UNKNOWN;
-            values = union(values, state.get(key) ?? this.initial(key, state));
+            values = union(values, state.get(key) ?? this.initial(key));
             for (const [i, slot] of owner.cells) {
-                if (i !== ORIGINAL && (index === ANY || i === ANY) && state.has(slot)) {
+                if ((index === ANY || i === ANY) && state.has(slot)) {
                     values = union(values, state.get(slot));
                 }
             }
@@ -138,37 +168,74 @@ export class ReferenceMemory {
             const key = this.cell(owner, index);
             if (key === TOP) continue;
             const strong = single(owners) && index !== ANY;
-            state.set(key, strong ? value : union(state.get(key) ?? this.initial(key, state), value));
+            state.set(key, strong ? value : union(state.get(key) ?? this.initial(key), value));
         }
     }
 
-    // Copiar usa slice(): sólo el contenedor exterior tiene identidad nueva.
+    /**
+     * Copiar crea un arreglo nuevo por cada uno que contiene su argumento, a cualquier
+     * nivel: ninguno se comparte con el original, y los que coincidían ahí coinciden
+     * también en la copia.
+     */
     copy(state, source, node) {
-        const copy = this.allocate(node);
-        const result = new Set([copy]);
-        let originals = new Set();
-        const indexes = new Set();
-        let wildcard = new Set();
-        for (const owner of source) {
-            if (owner === TOP) {
-                wildcard = UNKNOWN;
-                continue;
+        const copies = new Map();
+        const copyAll = regions => regions.has(TOP)
+            ? UNKNOWN
+            : [...regions].reduce((result, region) => union(result, new Set([region && copyOf(region)])), new Set());
+        const copyOf = region => {
+            if (!copies.has(region)) {
+                const copy = this.allocateCopy(node, region);
+                const cells = [...region.cells ?? []].filter(([, slot]) => state.has(slot))
+                    .map(([index, slot]) => [index, state.get(slot)]);
+
+                copies.set(region, copy);
+                for (const [index, values] of cells) {
+                    this.store(state, new Set([copy]), index, copyAll(values));
+                }
             }
-            if (!owner) continue;
-            if (owner.dimensions > 1) originals = union(originals, new Set([owner]));
-            for (const [index, key] of owner.cells ?? []) {
-                if (!state.has(key)) continue;
-                if (index === ORIGINAL) originals = union(originals, state.get(key));
-                else if (index === ANY) wildcard = union(wildcard, state.get(key));
-                else indexes.add(index);
-            }
+
+            return copies.get(region);
+        };
+
+        if (source.has(TOP)) {
+            const result = new Set([this.allocate(node)]);
+
+            this.store(state, result, ANY, UNKNOWN);
+            return result;
         }
-        if (originals.size) this.store(state, result, ORIGINAL, originals);
-        for (const index of indexes) {
-            this.store(state, result, index, this.read(state, source, index));
+
+        const result = copyAll(new Set([...source].filter(region => region)));
+
+        // La copia de un valor sin referencias conocidas también es un arreglo nuevo.
+        return result.size > 0 ? result : new Set([this.allocate(node)]);
+    }
+
+    /** El arreglo que crea este `Copiar` a partir de otro: el mismo cada vez que se analiza. */
+    allocateCopy(node, source) {
+        if (!this.copies.has(node)) {
+            this.copies.set(node, new Map());
         }
-        if (wildcard.size) this.store(state, result, ANY, wildcard);
-        return result;
+
+        const copies = this.copies.get(node);
+
+        if (!copies.has(source)) {
+            copies.set(source, {
+                site: node, family: source.family && node, implicit: source.implicit,
+                // Un parámetro sin `[]` que se copia es un arreglo.
+                dimensions: source.dimensions === 0 ? 1 : source.dimensions,
+                unique: source.unique && !this.repeated.has(node)
+            });
+        }
+
+        return copies.get(source);
+    }
+
+    /** ¿Alguna posición puede tener otro arreglo? Un parámetro sin `[]` se toma como un escalar. */
+    holdsArrays(state, node, summaries) {
+        const local = new Map(state);
+        const cells = this.read(local, this.value(local, node, summaries), ANY);
+
+        return [...cells].some(region => region != null && region.dimensions !== 0);
     }
 
     value(state, source, summaries, receiver = false) {
@@ -208,10 +275,10 @@ export class ReferenceMemory {
                 const instantiate = region => {
                     if (!region) return NONE;
                     if (region === TOP) return UNKNOWN;
-                    if (region.input) {
+                    if (region.family === INPUT) {
                         return region.owner
                             ? this.read(state, instantiate(region.owner), region.index)
-                            : argument(region.position);
+                            : region.input ? argument(region.position) : this.global(state, region.global);
                     }
                     // Al volver, una asignación local nueva no se identifica con
                     // el sitio del llamador. Su contenido puede haber escapado.
@@ -232,6 +299,10 @@ export class ReferenceMemory {
         const local = new Map(state);
         let refs = this.value(local, node, summaries, receiver);
         for (const index of path) refs = this.read(local, refs, index);
+        return this.describeReferences(state, refs);
+    }
+
+    describeReferences(state, refs) {
         const names = new Set();
         const definite = new Set();
         const parameters = new Set();
@@ -257,7 +328,8 @@ export class ReferenceMemory {
             }
             rows.push({ position: input.position, indexes });
         }
-        return { names, definite, parameters, rows };
+        const globals = new Set([...refs].map(ref => ref === TOP ? ANY : rootOf(ref)?.global).filter(name => name != null));
+        return { names, definite, parameters, rows, globals };
     }
 
     relation(state, left, right, summaries) {
@@ -306,8 +378,8 @@ export class ReferenceMemory {
     }
 }
 
-export function analyzeReferenceFlow(graph, summaries) {
-    const memory = new ReferenceMemory(graph.node.parameters ?? [], repeatedSites(graph));
+export function analyzeReferenceFlow(graph, summaries, scope) {
+    const memory = new ReferenceMemory(graph.node.parameters ?? [], repeatedSites(graph), scope);
     const incoming = new Map([[graph.entry, memory.entry]]);
     const pending = new Set([graph.entry]);
     let steps = 0;

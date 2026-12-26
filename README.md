@@ -298,7 +298,7 @@ escribir i
 
 Bloques hermanos pueden usar el mismo nombre para variables distintas, como dos ciclos con `i`.
 
-Las funciones leen las variables del programa, aunque se asignen después de la declaración de la función. Si una función asigna un nombre, ese nombre es una **variable local** en toda la función y no modifica la variable exterior del mismo nombre; leerla antes de asignarla en la función es un error. Si una función lee una variable del programa que todavía no tiene valor al ejecutarse, el programa se detiene con un error en español.
+Las funciones leen las variables del programa, aunque se asignen después de la declaración de la función. Si una función asigna un nombre, ese nombre es una **variable local** en toda la función y no modifica la variable exterior del mismo nombre; leerla antes de asignarla en la función es un error. Escribir en una posición no asigna el nombre: dentro de una función, `A[0] = 9` cambia el arreglo `A` del programa. Si una función lee una variable del programa que todavía no tiene valor al ejecutarse, el programa se detiene con un error en español.
 
 ## **Salida**
 
@@ -320,6 +320,24 @@ escribir "Edad:", edad
 escribir "Hola " + nombre
 ```
 
+Los valores se muestran como se escriben en CLRS, también al unirlos con un texto:
+
+```clrs-es
+datos = [1, "dos", FALSO]
+
+escribir datos, NULO
+escribir "¿Terminó? " + VERDAD
+```
+
+El programa muestra:
+
+```text
+[1, "dos", FALSO] NULO
+¿Terminó? VERDAD
+```
+
+Un arreglo se muestra completo. Si es una matriz que no cabe en una línea, cada fila ocupa la suya.
+
 ## **Entrada**
 
 La instrucción `leer` permite obtener valores desde la consola.
@@ -339,6 +357,8 @@ b = 0
 
 leer a, b
 ```
+
+Cada dato ocupa una línea. Funciona igual si los escribes uno por uno, si pegas varias líneas a la vez o si la entrada viene de un archivo.
 
 La instrucción `leer` asigna valores, pero **no declara variables**. Por ello, las variables deben existir previamente.
 
@@ -364,23 +384,19 @@ escribir "Hola\nMundo"
 
 ## **Arreglos**
 
-Los arreglos en CLRS son **dinámicos**.
+Los arreglos en CLRS son **dinámicos**: crecen al escribir en posiciones nuevas. La primera posición es la `0`.
 
-Pueden inicializarse directamente mediante una lista de valores entre corchetes:
+Antes de usar un arreglo hay que crearlo, con sus valores o vacío:
 
 ```clrs-es
 numeros = [10, 20, 30]
+cuadrados = []
+
+para i = 0 hasta 4
+    cuadrados[i] = i * i
 ```
 
-También pueden construirse o ampliarse asignando valores directamente a sus posiciones:
-
-```clrs-es
-numeros[0] = 10
-numeros[1] = 20
-numeros[2] = 30
-```
-
-Su tamaño y estructura se determinan conforme se inicializan o utilizan nuevas posiciones.
+Una posición a la que no se le ha dado valor es `NULO`. Por ejemplo, `numeros[9] == NULO` es verdadero.
 
 CLRS también admite arreglos multidimensionales mediante arreglos anidados:
 
@@ -391,13 +407,28 @@ matriz = [
 ]
 ```
 
-También pueden construirse mediante índices:
+Para llenar una matriz por posiciones, cada fila se crea también, porque es un arreglo:
 
 ```clrs-es
-matriz[0][0] = 10
-matriz[0][1] = 20
-matriz[1][0] = 30
+tabla = []
+
+para i = 0 hasta 2
+    tabla[i] = []
+
+    para j = 0 hasta 2
+        tabla[i][j] = i + j
 ```
+
+Con corchetes también se lee un carácter de una cadena: si `palabra` es `"hola"`, `palabra[0]` es `"h"`.
+
+Estos usos son errores. El editor los señala cuando fallarían siempre; los demás detienen el programa en su línea. El mensaje dice qué ocurrió y cómo corregirlo:
+
+| Ejemplo | Por qué es un error |
+| ------- | ------------------- |
+| `A[0] = 1`, si `A` no existe | Escribir en una posición no crea el arreglo. Antes hace falta `A = []`; el editor puede agregarlo por ti. |
+| `x[0] = 1`, si `x` es un número, un valor lógico o `NULO` | Sólo un arreglo guarda valores por posición. Si `x` debe ser un arreglo, créalo con `x = []`. |
+| `A[-1]`, `A[1.5]` o `A["0"]` | Un índice es un número entero, desde cero. Para usar el resultado de una división: `A[Piso(n / 2)]`. |
+| `palabra[0] = "H"` | Los caracteres de una cadena se leen, pero no se cambian. |
 
 Al asignar un arreglo a otra variable **no se copia**: las dos variables usan el mismo arreglo, como en el libro *Introducción a los algoritmos*. Lo mismo ocurre al pasarlo a una función.
 
@@ -409,7 +440,7 @@ B[0] = 99
 escribir A[0]
 ```
 
-El resultado es `99`. Para obtener un arreglo independiente se usa la función `Copiar` de la [biblioteca estándar](#biblioteca-estandar): `B = Copiar(A)`.
+El resultado es `99`. Para obtener un arreglo independiente se usa la función `Copiar` de la [biblioteca estándar](#biblioteca-estandar): `B = Copiar(A)`. También copia los arreglos que contiene, como las filas de una matriz.
 
 ## **Estructuras selectivas**
 
@@ -934,7 +965,7 @@ Todas las funciones de la biblioteca, tanto la estándar como la de interfaces g
 | `Contiene(arreglo, valor)` | Verifica existencia. | Lógico |
 | `Ordenar(arreglo)` | Ordena el arreglo. | Arreglo |
 | `Invertir(arreglo)` | Invierte el arreglo. | Arreglo |
-| `Copiar(arreglo)` | Copia el arreglo. | Arreglo |
+| `Copiar(arreglo)` | Copia el arreglo y todos los que contiene. | Arreglo |
 | `Unir(arreglo, separador)` | Une elementos en cadena. | Cadena |
 
 ## **Tipos**
@@ -944,7 +975,7 @@ Todas las funciones de la biblioteca, tanto la estándar como la de interfaces g
 | `EsNumero(valor)` | Verifica si un valor es de tipo numérico.          | Lógico  |
 | `EsCadena(valor)` | Verifica si un valor es de tipo cadena.            | Lógico  |
 | `EsLogico(valor)` | Verifica si un valor es de tipo lógico (booleano). | Lógico  |
-| `ACadena(valor)` | Convierte un valor a una cadena de texto.          | Cadena  |
+| `ACadena(valor)` | Convierte un valor al texto que mostraría `escribir`. | Cadena  |
 | `ANumero(valor)` | Convierte un valor a un número.                    | Número  |
 | `ALogico(valor)` | Convierte un valor a un valor lógico.              | Lógico  |
 

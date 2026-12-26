@@ -87,7 +87,9 @@ export function containerWork(context, count) {
             if (balance < 1 || !removalPosition(call.arguments[1], owner)) return null;
             balance--;
         }
-        const cost = libraryCallContract(call, { length: () => size, number: literal });
+        const cost = libraryCallContract(call, {
+            length: () => size, number: literal, holdsArrays: item => context.references.holdsArrays(item)
+        });
         if (!cost || cost.low !== cost.high) return null;
         if (cost.high === size) linear = true;
         else if (cost.high.kind !== "constant" &&

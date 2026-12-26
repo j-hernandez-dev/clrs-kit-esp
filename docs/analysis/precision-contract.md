@@ -472,9 +472,16 @@ la última dimensión escrita y `argument(expresión)` para un argumento.
   instancias. El retorno interrumpe la propagación por ese camino.
 - Las celdas distinguen índices constantes y escrituras a índice variable.
   En `M[i][j]` se modifica la fila, no necesariamente la longitud de `M`.
-  Los literales crean contenedores; `Copiar` copia el exterior y comparte
-  las filas. `Agregar`, `Eliminar`, `Insertar`, `Ordenar` e `Invertir` devuelven el
-  contenedor recibido.
+  Los literales crean contenedores. `Copiar` crea uno por cada arreglo que
+  contiene su argumento, a cualquier nivel: ninguna fila se comparte con el
+  original, y las que coincidían en él coinciden en la copia. `Agregar`,
+  `Eliminar`, `Insertar`, `Ordenar` e `Invertir` devuelven el contenedor recibido.
+- Un arreglo global que usa una función puede ser el mismo que recibe por
+  un parámetro. Escribir en una de sus posiciones cambia ese arreglo, no uno
+  local, y quien llama a la función cuenta con ese cambio aunque ocurra en
+  otra función a la que esta llame.
+- Una escritura `B[e] = v` no alarga A si `e < Longitud(A)`, aunque B pueda
+  ser A: si son el mismo arreglo, la posición ya existe.
 - Los retornos que proceden de parámetros se instancian en cada llamada.
   Las obligaciones de escritura siguen el origen del parámetro y las
   referencias del llamador. En `PON(B, k)`, con `B = A`, se puede comprobar
@@ -666,7 +673,8 @@ asignada ni el costo de todas las operaciones internas de V8.
 
 | Familia | Medida y límites |
 |---|---|
-| `Suma`, `Promedio`, `Varianza`, `Copiar`, `Invertir`, `Unir` | Longitud exterior del primer argumento. El modelo de `Varianza` cuenta dos recorridos de suma. `Longitud` consulta la longitud en tiempo constante. |
+| `Copiar` | Los elementos de todos los niveles de su argumento. Si no contiene otros arreglos, su longitud: Θ(n). Una matriz recibida cuesta O(n + m), con n filas y m celdas en total; no se afirma Θ porque una fila que esté en varias posiciones se copia una sola vez. Si no se conoce el tamaño de lo que contiene, sólo queda la cota inferior. El espacio de la copia sigue la misma medida; el analizador no calcula el costo en memoria. |
+| `Suma`, `Promedio`, `Varianza`, `Invertir`, `Unir` | Longitud exterior del primer argumento. El modelo de `Varianza` cuenta dos recorridos de suma. `Longitud` consulta la longitud en tiempo constante. |
 | `IndiceDe`, `Contiene` | Prefijo examinado: desde una posición hasta el arreglo completo. Los testigos uniformes sin escrituras permiten demostrar coincidencia inmediata o ausencia. |
 | `Insertar`, `Eliminar` | Sufijo desplazado según el índice, incluidos índices negativos. Una posición desconocida no demuestra un recorrido completo. |
 | `Mediana`, `Ordenar` | Para tamaño variable, recorrido lineal y cota superior del catálogo n log n. No se supone el mismo número de comparaciones para todas las entradas. |

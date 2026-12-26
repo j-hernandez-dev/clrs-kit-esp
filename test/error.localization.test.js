@@ -572,7 +572,7 @@ test("el runtime oculta el TypeError nativo y lo conserva en modo de desarrollo"
     );
     assert.match(
         publicExecution.stderr,
-        /El programa intentó realizar una operación con un valor incompatible/
+        /«dato» no es una función, así que no se puede llamar\./
     );
     assert.match(
         publicExecution.stderr,
@@ -657,20 +657,19 @@ test("un error propagado conserva la ubicación interna de la función", async (
 test("las condiciones repetidas restauran su ubicación antes de reevaluarse", async () => {
     const execution =
         await runCli([
+            "incluir \"clrs.lib.std\"",
             "Principal()",
-            "    A[0] = 1",
+            "    A = [2, 1]",
             "    mientras Ordenar(A)",
+            "        escribir \"vuelta\"",
             "        A = 1"
         ].join("\n"));
 
     assert.equal(execution.exitCode, 1);
+    assert.match(execution.stdout, /\nvuelta\n/u);
     assert.match(
         execution.stderr,
-        /Línea 3, columna 14/
-    );
-    assert.doesNotMatch(
-        execution.stderr,
-        /Línea 4, columna 9/
+        /«Ordenar» necesita un arreglo, y recibió un número\.\s+Línea 4, columna 14/
     );
 });
 

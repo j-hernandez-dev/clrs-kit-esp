@@ -107,6 +107,58 @@ export class SemanticError extends LanguageError {
     }
 
     /**
+     * `nombre[índice] = valor` sobre un nombre que no existe: guardar en una
+     * posición no crea el arreglo.
+     */
+    static arrayNotInitialized(node) {
+        const error = new SemanticError(
+            `El arreglo «${node.name}» no existe todavía. Créalo antes de usar sus posiciones con «${node.name} = []».`,
+            node,
+            {
+                code:
+                    "CLRS_ARRAY_NOT_INITIALIZED"
+            }
+        );
+
+        error.diagnostics[0].identifier =
+            node.name;
+        error.diagnostics[0].data = {
+            kind: "array-not-initialized",
+            identifier: node.name
+        };
+
+        return error;
+    }
+
+    /**
+     * Un uso de `nombre[índice]` que fallaría siempre; ver `checkIndexing`.
+     *
+     * @param {any} node el acceso, o su índice
+     * @param {string} message
+     * @param {{ reason: "target"|"index", identifier: string }} details
+     */
+    static invalidIndexing(node, message, { reason, identifier }) {
+        const error = new SemanticError(
+            message,
+            node,
+            {
+                code:
+                    "CLRS_INVALID_INDEXING"
+            }
+        );
+
+        error.diagnostics[0].identifier =
+            identifier;
+        error.diagnostics[0].data = {
+            kind: "indexing",
+            reason,
+            identifier
+        };
+
+        return error;
+    }
+
+    /**
      * Uso de una función de una biblioteca que el archivo no incluye.
      *
      * @param {any} node identificador de la función

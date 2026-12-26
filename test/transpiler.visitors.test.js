@@ -11,7 +11,7 @@ import { TranspilerError } from "../src/errors/TranspilerError.js";
 import {
     buildProgramRuntime
 } from "../src/compiler/runtime/ProgramRuntimeSource.js";
-import { Transpiler } from "../src/compiler/Transpiler.js";
+import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
 import {
     JavaScriptExpressionVisitor
 } from "../src/compiler/visitors/JavaScriptExpressionVisitor.js";
@@ -72,64 +72,29 @@ test("los visitors JavaScript separan expresiones e instrucciones", () => {
     );
 });
 
-test("Transpiler coordina ambos visitors y conserva sus fachadas", () => {
-    const { ast } = parseSource([
-        "Principal()",
-        "    dato = 2 ^ 3"
-    ].join("\n"));
-    const transpiler = createTranspiler();
-    const assignment =
-        ast.statements[0].body.statements[0];
-
-    assert.ok(
-        transpiler.expressionVisitor
-        instanceof JavaScriptExpressionVisitor
-    );
-    assert.ok(
-        transpiler.statementVisitor
-        instanceof JavaScriptStatementVisitor
-    );
-
-    assert.equal(
-        transpiler.getExpression(assignment.right),
-        transpiler.expressionVisitor.visit(
-            assignment.right
-        )
-    );
-    assert.equal(
-        transpiler.statementType(assignment),
-        transpiler.statementVisitor.visit(
-            assignment
-        )
-    );
-    assert.equal(
-        transpiler.buildBlock([assignment]),
-        transpiler.statementVisitor.buildBlock(
-            [assignment]
-        )
-    );
-});
-
 test("emitProgram produce solo código de usuario", () => {
     const { ast } = parseSource([
         "Principal()",
         "    escribir \"hola\""
     ].join("\n"));
-    const transpiler = createTranspiler();
+    const generator = new JavaScriptGenerator();
 
     assert.equal(
-        transpiler.emitProgram(ast),
-        "async function $clrs$0$f$5072696e636970616c() {\n" +
-        `\tenterRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}("Principal", {"startLine":1,"startColumn":1,"endLine":2,"endColumn":19}, [], () => ({}));\n` +
+        generator.emitProgram(ast),
+        // No lee ni usa archivos: se ejecuta sin esperas.
+        "function $clrs$0$f$5072696e636970616c() {\n" +
+        `\tconst $clrs$caller = currentRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}();\n` +
+        `\truntimeIsObserved_${DEFAULT_GENERATION_CONTEXT.programKey} && enterRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}("Principal", {"startLine":1,"startColumn":1,"endLine":2,"endColumn":19}, [], () => ({}));\n` +
         "\ttry {\n" +
         `\t\tsetRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(2, 5, 2, 19);\n` +
-        "\t\tconsole.log(\"hola\");\n" +
+        `\t\twriteLine_${DEFAULT_GENERATION_CONTEXT.programKey}("hola");\n` +
+        `\t\treturn returnTo_${DEFAULT_GENERATION_CONTEXT.programKey}($clrs$caller, null);\n` +
         "\t} finally {\n" +
-        `\t\tleaveRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}();\n` +
+        `\t\truntimeIsObserved_${DEFAULT_GENERATION_CONTEXT.programKey} && leaveRuntimeFrame_${DEFAULT_GENERATION_CONTEXT.programKey}();\n` +
         "\t}\n" +
         "}\n" +
         `setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(1, 1, 2, 19, false);\n` +
-        "await $clrs$0$f$5072696e636970616c();\n"
+        "$clrs$0$f$5072696e636970616c();\n"
     );
 });
 
@@ -180,8 +145,8 @@ test("la instrumentación conserva ubicaciones CLRS en statements y expresiones"
 
 test("assembleProgram conserva exactamente runtime, usuario y cierre", () => {
     const { ast } = parseSource("dato = 1");
-    const transpiler = createTranspiler();
-    const userCode = transpiler.emitProgram(ast);
+    const generator = new JavaScriptGenerator();
+    const userCode = generator.emitProgram(ast);
     const { dependencies, library, endProgram } =
         buildProgramRuntime(
             undefined,
@@ -189,7 +154,7 @@ test("assembleProgram conserva exactamente runtime, usuario y cierre", () => {
         );
 
     assert.equal(
-        transpiler.assembleProgram(ast),
+        generator.assembleProgram(ast),
         dependencies +
         library +
         userCode +
@@ -206,7 +171,7 @@ test("el generador publica los puntos que instrumenta, y sólo al probar", () =>
         "    mientras dato < 2",
         "        dato = dato + 1"
     ].join("\n"));
-    const measured = createTranspiler()
+    const measured = new JavaScriptGenerator()
         .generateTestProgram(ast, { functions: [], measures: () => true });
     const kinds = measured.coveragePoints
         .map(point => point.kind);
@@ -226,11 +191,11 @@ test("el generador publica los puntos que instrumenta, y sólo al probar", () =>
         [...measured.generatedCode.matchAll(/countTestCo\w+_clrs\((\d+)/gu)].map(([, index]) => Number(index)).toSorted(),
         [0, 1, 2, 3, 4, 5]
     );
-    assert.doesNotMatch(createTranspiler().generate(ast).generatedCode, /coverage/iu);
+    assert.doesNotMatch(new JavaScriptGenerator().generate(ast).generatedCode, /coverage/iu);
 });
 
 test("el emisor de literales conserva las secuencias de escape específicas", () => {
-    const transpiler = createTranspiler();
+    const generator = new JavaScriptGenerator();
     const literal = {
         type: NodeTypes.STRING_LITERAL,
         value: "línea 1\n\t\"línea 2\"\r\b",
@@ -238,16 +203,16 @@ test("el emisor de literales conserva las secuencias de escape específicas", ()
     };
 
     assert.equal(
-        transpiler.getLiteral(literal),
+        generator.expressionVisitor.getLiteral(literal),
         "\"línea 1\\n\\t\\\"línea 2\\\"\\r\\b\""
     );
 });
 
 test("nodos no soportados producen ASTVisitorError por capa", () => {
-    const transpiler = createTranspiler();
+    const generator = new JavaScriptGenerator();
 
     assert.throws(
-        () => transpiler.getExpression({
+        () => generator.expressionVisitor.visit({
             type: NodeTypes.BLOCK,
             statements: [],
             location
@@ -260,7 +225,7 @@ test("nodos no soportados producen ASTVisitorError por capa", () => {
     );
 
     assert.throws(
-        () => transpiler.statementType({
+        () => generator.statementVisitor.visit({
             type: NodeTypes.IDENTIFIER,
             name: "dato",
             location
@@ -273,17 +238,17 @@ test("nodos no soportados producen ASTVisitorError por capa", () => {
 });
 
 test("el coordinador conserva errores de raíz como TranspilerError", () => {
-    const transpiler = createTranspiler();
+    const generator = new JavaScriptGenerator();
 
     assert.throws(
-        () => transpiler.emitProgram(null),
+        () => generator.emitProgram(null),
         error =>
             error instanceof TranspilerError &&
             error.code === "CLRS_TRANSPILER_ERROR"
     );
 
     assert.throws(
-        () => transpiler.emitProgram({
+        () => generator.emitProgram({
             type: NodeTypes.IDENTIFIER,
             name: "dato",
             location
@@ -295,14 +260,14 @@ test("el coordinador conserva errores de raíz como TranspilerError", () => {
 });
 
 test("interpreta los escapes propios escritos en una cadena CLRS", () => {
-    const transpiler = createTranspiler();
+    const generator = new JavaScriptGenerator();
     const { ast } = parseSource(
         String.raw`mensaje = "linea 1\n\t\"linea 2\"\r\b\q"`
     );
     const literal =
         ast.statements[0].right;
     const generatedLiteral =
-        transpiler.getLiteral(literal);
+        generator.expressionVisitor.getLiteral(literal);
 
     assert.equal(
         generatedLiteral,
@@ -313,10 +278,3 @@ test("interpreta los escapes propios escritos en una cadena CLRS", () => {
         "linea 1\n\t\"linea 2\"\r\b\\q"
     );
 });
-
-function createTranspiler() {
-    return new Transpiler(
-        "visitors.clrs",
-        false
-    );
-}

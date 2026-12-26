@@ -17,7 +17,6 @@ import { IncludeError } from "../src/errors/IncludeError.js";
 import { FrontendInputError } from "../src/errors/FrontendErrors.js";
 import { formatLanguageError, formatTerminalError } from "../src/errors/ErrorFormatter.js";
 import { AnalyzeCostUseCase } from "../src/application/usecases/AnalyzeCostUseCase.js";
-import { generate as pipelineGenerate } from "../src/compiler/Pipeline.js";
 
 /**
  * Bloque 5 de `incluir`: un programa enlazado se compila en un solo
@@ -230,26 +229,6 @@ test("una ruta relativa del archivo se resuelve desde la carpeta de trabajo", ()
         const prepared = new CompilationService().prepareSource(source, relative(process.cwd(), sourcePath));
 
         assert.deepEqual(prepared.sources.names, ["lib.clrs", "main.clrs"]);
-    } finally {
-        rmSync(directory, { recursive: true, force: true });
-    }
-});
-
-test("la API histórica Pipeline.generate también enlaza los archivos incluidos", async () => {
-    const directory = mkdtempSync(join(tmpdir(), "clrs-b5-"));
-
-    try {
-        writeFileSync(join(directory, "lib.clrs"), "Doble(x)\n    retornar x * 2");
-
-        const sourcePath = join(directory, "main.clrs");
-        const source = "incluir \"./lib.clrs\"\nescribir Doble(5)";
-
-        writeFileSync(sourcePath, source);
-        await pipelineGenerate(source, sourcePath);
-
-        const result = execute(readFileSync(join(directory, ".clrs", "js", "main.js"), "utf8"));
-
-        assert.deepEqual(result.stdout, ["10"]);
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }

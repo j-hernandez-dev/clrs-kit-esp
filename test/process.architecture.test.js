@@ -21,15 +21,19 @@ import { TestSessionProcess } from "../src/testing/index.js";
 
 test("los helpers de generación pertenecen al artefacto, incluso al reutilizar el generador", () => {
     const generator = new JavaScriptGenerator();
-    const ast = parseSource("datos[0] = 1\ndato = NULO\nleer dato\nescribir dato").ast;
+    const ast = parseSource("datos = []\ndatos[0] = 1\ndato = datos[0]\nleer dato\nescribir dato").ast;
     const baseline = generator.generate(ast);
     for (const programKey of ["ejecucion_a", "ejecucion_b"]) {
         const generationContext = createGenerationContext(programKey);
         const result = generator.generate(ast, { generationContext });
         assert.ok(Object.isFrozen(generationContext));
-        for (const helper of ["cre_array", "inputData", "registerRuntimeGlobals", "setRuntimeLocation"]) {
+        for (const helper of ["readValue", "writeLine", "registerRuntimeGlobals", "setRuntimeLocation"]) {
             assert.ok(result.userCode.includes(`${helper}_${programKey}(`), helper);
             assert.ok(result.generatedCode.includes(`function ${helper}_${programKey}(`), helper);
+        }
+        for (const rule of ["readItem", "writeItem"]) {
+            assert.ok(result.userCode.includes(`${rule}_${programKey}(`), rule);
+            assert.ok(result.generatedCode.includes(`${rule}: ${rule}_${programKey}`), rule);
         }
         assert.doesNotMatch(result.generatedCode, /_clrs\(|globalThis\.ProgramKey/u);
     }
@@ -216,7 +220,7 @@ test("un programa entrega toda su salida aunque quien la lee vaya más lento", (
         });
     };
     const correct = execute("para i = 1 hasta 40\n    escribir i");
-    const failed = execute("para i = 1 hasta 40\n    escribir i\nA = NULO\nescribir A[0][1]");
+    const failed = execute("para i = 1 hasta 40\n    escribir i\nLeer(A)\n    retornar A[0]\nescribir Leer(NULO)");
 
     assert.equal(correct.status, 0, correct.stderr);
     assert.deepEqual(correct.stdout.trim().split(/\r?\n/u), Array.from({ length: 40 }, (_, index) => String(index + 1)));

@@ -73,8 +73,8 @@ test("los comentarios de requisitos no cambian el programa", () => {
 
     const main = run("principal.clrs");
     assert.equal(main.status, 0, main.stdout + main.stderr);
-    assert.match(main.stdout, /\n\[ 1, 2, 3, 3 \]\n/u);
-    assert.match(run("pruebas/orden.clrs").stdout, /Con repetidos: {2}\[ 1, 2, 3, 3 \]\nVacío: {2}\[\]/u);
+    assert.match(main.stdout, /\n\[1, 2, 3, 3\]\n/u);
+    assert.match(run("pruebas/orden.clrs").stdout, /Con repetidos: {2}\[1, 2, 3, 3\]\nVacío: {2}\[\]/u);
 });
 
 test("dar formato al ejemplo no cambia sus requisitos", () => {

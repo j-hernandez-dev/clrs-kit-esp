@@ -1,7 +1,6 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { ASTVisitor } from "../../ast/visitors/ASTVisitor.js";
 import { TranspilerError } from "../../errors/TranspilerError.js";
-import * as Tokens from "../../lexer/tokens/Index.js";
 import { normalizeGenerationContext } from "../GenerationContext.js";
 import {
     JavaScriptExpressionVisitor
@@ -19,6 +18,9 @@ import {
 import { ENTRY_FUNCTION_NAME } from "../../standard-library/LibraryNames.js";
 import { declaresJavaScriptBinding } from "../JavaScriptBindingDeclarations.js";
 import { evaluateLiteralStep, forLoopStep } from "../../ast/statements/ForNode.js";
+
+/** Dónde estaba el programa cuando llamó a la función. Ningún nombre de CLRS puede escribirse así. */
+const CALLER_LOCATION = "$clrs$caller";
 
 /**
  * Emite instrucciones y bloques JavaScript.
@@ -46,6 +48,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         // Al probar un archivo, su función principal sólo se ejecuta si se la llama.
         this.callsEntryFunction = true;
         this.generationContext = normalizeGenerationContext(options.generationContext);
+        this.expressionVisitor.programKey = this.generationContext.programKey;
         const { programKey } = this.generationContext;
         this.runtimeLocations =
             options.runtimeLocations ??
@@ -128,45 +131,29 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             runtimeState: this.runtimeState
         };
         this.generationContext = generationContext;
+        this.expressionVisitor.programKey = programKey;
         this.runtimeLocations = this.instrumentation.locations ?? new RuntimeLocationInstrumentation({ programKey });
         this.runtimeState = this.instrumentation.state ?? new RuntimeStateInstrumentation({
             programKey,
             identifierResolver: this.identifierResolver
         });
-        return () => Object.assign(this, previous);
+        return () => {
+            Object.assign(this, previous);
+            this.expressionVisitor.programKey = previous.generationContext.programKey;
+        };
     }
 
     /**
-     * Declara con `let` sólo en la asignación que crea la variable; las
-     * demás asignaciones reasignan el mismo binding. Una escritura en un
-     * elemento crea el arreglo si todavía no lo es.
+     * `let` sólo en la asignación que crea la variable: las demás cambian la
+     * misma. Sin modelo semántico no hay ámbitos de bloque, y `var` admite
+     * declararla otra vez.
      */
-    generateVariable(identifier, dimensions) {
-        const emittedIdentifier =
-            this.identifierResolver.resolve(
-                identifier
-            );
-        const declares =
-            this.declaresBinding(identifier);
-        const createArray = `cre_array_${this.generationContext.programKey}`;
+    declarationKeyword(identifier) {
+        const declares = this.declaresBinding(identifier);
 
-        if (declares == null) {
-            // Sin modelo semántico no hay ámbitos de bloque: se conserva la
-            // declaración por función, que admite redeclarar.
-            return dimensions === 0
-                ? `var ${emittedIdentifier};\n`
-                : `var ${emittedIdentifier} = ${createArray}(${emittedIdentifier}, ${dimensions});\n`;
-        }
-
-        if (dimensions === 0) {
-            return declares
-                ? `let ${emittedIdentifier};\n`
-                : "";
-        }
-
-        return declares
-            ? `let ${emittedIdentifier} = ${createArray}(undefined, ${dimensions});\n`
-            : `${emittedIdentifier} = ${createArray}(${emittedIdentifier}, ${dimensions});\n`;
+        return declares === false
+            ? ""
+            : declares == null ? "var " : "let ";
     }
 
     /**
@@ -188,36 +175,26 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             );
         }
 
-        const target =
-            this.expressionVisitor.visit(statement.left);
         const value =
             this.expressionVisitor.visit(statement.right);
-        const identifier =
-            statement.left?.type ===
-                NodeTypes.ACCESS
-                ? statement.left.identifier
-                : statement.left;
-        const dimensions =
-            statement.left.indexes != undefined
-                ? statement.left.indexes.length
-                : 0;
+        const isIndexed =
+            statement.left.type === NodeTypes.ACCESS;
 
         return (
             this.markStatement(
                 statement.location
             ) +
-            this.generateVariable(
-                identifier,
-                dimensions
-            ) +
-            `${target} = ${value};\n`
+            (isIndexed
+                ? this.expressionVisitor.emitIndexedWrite(statement.left, value)
+                : `${this.declarationKeyword(statement.left)}${this.expressionVisitor.visit(statement.left)} = ${value}`) +
+            ";\n"
         );
     }
 
     functionsDeclaration(statement) {
         const previousAwaitCalls = this.expressionVisitor.awaitCalls;
         const symbol = this.identifierResolver.semanticModel?.getSymbol(statement.identifier);
-        this.expressionVisitor.awaitCalls = !this.expressionVisitor.gui?.synchronousFunctions.has(symbol);
+        this.expressionVisitor.awaitCalls = !this.expressionVisitor.synchronousFunctions.has(symbol);
         try {
             return this.emitFunctionDeclaration(statement);
         } finally {
@@ -240,15 +217,17 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
 
         instruction +=
             parameters
+                // Un argumento que falta es NULO, no un valor de JavaScript.
                 .map(parameter =>
-                    this.identifierResolver
+                    `${this.identifierResolver
                         .resolve(
                             parameter.identifier
-                        )
+                        )} = null`
                 )
                 .join(", ");
 
         instruction += ") {\n";
+        instruction += `\tconst ${CALLER_LOCATION} = currentRuntimeLocation_${this.generationContext.programKey}();\n`;
         instruction +=
             this.indentInstruction(
                 this.testCoverage
@@ -265,7 +244,10 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
                 this.buildBlock(
                     statement.body
                         ?.statements
-                )
+                ) +
+                (statement.body?.statements.at(-1)?.type === NodeTypes.RETURN_STATEMENT
+                    ? ""
+                    : this.indentInstruction(this.emitReturn("null")))
             );
         if (this.expressionVisitor.gui?.usage.requiresGui) {
             instruction += `\t} catch ($clrs$gui$error) {\n\t\tthrow locateRuntimeError_${this.generationContext.programKey}($clrs$gui$error);\n`;
@@ -313,39 +295,17 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             this.markStatement(
                 statement.location
             ) +
-            `console.log(${values});\n`
+            `writeLine_${this.generationContext.programKey}(${values});\n`
         );
     }
 
     readStatement(statement) {
-        const identifiers =
-            statement.identifiers ?? [];
+        const value = `await readValue_${this.generationContext.programKey}()`;
 
-        return (
-            this.markStatement(
-                statement.location
-            ) +
-            identifiers
-            .map(identifier => {
-                const expression =
-                    this.expressionVisitor.visit(
-                        identifier
-                    );
-
-                return `
-${expression} = String(await inputData_${this.generationContext.programKey}());
-
-if (${expression}.trim() !== "" && !Number.isNaN(Number(${expression}))) {
-    ${expression} = Number(${expression});
-} else if (${expression} === "${Tokens.FalseLiteral.LABEL}") {
-    ${expression} = false;
-} else if (${expression} === "${Tokens.TrueLiteral.LABEL}") {
-    ${expression} = true;
-}
-`;
-            })
-            .join("")
-        );
+        return this.markStatement(statement.location) +
+            (statement.identifiers ?? []).map(target => target.type === NodeTypes.ACCESS
+                ? `${this.expressionVisitor.emitIndexedWrite(target, value)};\n`
+                : `${this.expressionVisitor.visit(target)} = ${value};\n`).join("");
     }
 
     ifStatement(statement) {
@@ -604,8 +564,13 @@ if (${expression}.trim() !== "" && !Number.isNaN(Number(${expression}))) {
             this.markStatement(
                 statement.location
             ) +
-            `return ${expression};\n`
+            this.emitReturn(expression)
         );
+    }
+
+    /** Al volver, la ubicación es otra vez la de quien llamó. */
+    emitReturn(value) {
+        return `return returnTo_${this.generationContext.programKey}(${CALLER_LOCATION}, ${value});\n`;
     }
 
     markStatement(location) {

@@ -1,5 +1,4 @@
 import { normalizeGenerationContext } from "../GenerationContext.js";
-import { buildRuntimeArrays } from "./source/RuntimeArraySource.js";
 import { buildRuntimeControl, buildRuntimeDebugger } from "./source/RuntimeDebugSource.js";
 import {
     buildRuntimeDependencies, buildRuntimeEnd, buildTestProgramEnd, buildTestProgramStart, buildTestProgramState
@@ -8,6 +7,7 @@ import { buildRuntimeInput, buildRuntimeSeed } from "./source/RuntimeInputSource
 import { buildRuntimeLoops } from "./source/RuntimeLoopSource.js";
 import { buildRuntimeState, declareRuntimeState } from "./source/RuntimeStateSource.js";
 import { buildLocationTracking, buildTraceSource } from "./source/RuntimeTraceSource.js";
+import { buildRuntimeOutput, buildRuntimeValues } from "./source/RuntimeValueSource.js";
 import { buildStandardFunctions } from "./source/StandardFunctionsSource.js";
 import { buildTestingFunctions } from "./source/TestingFunctionsSource.js";
 
@@ -35,22 +35,23 @@ export function buildProgramRuntime(context, { sources = null, standardFunctions
     const { programKey } = normalizeGenerationContext(context);
     const sourceNames = sources?.names ?? null;
     const multiFile = Array.isArray(sourceNames) && sourceNames.length > 1;
-    const standardLibrary = buildStandardFunctions(standardFunctions);
+    const standardLibrary = buildStandardFunctions(standardFunctions, `values_${programKey}`);
     const testing = buildTestingFunctions(programKey, testingFunctions, { isTestProgram });
 
     return {
-        dependencies: buildRuntimeDependencies(standardLibrary.imports) + testing.dependencies,
+        dependencies: buildRuntimeDependencies(standardLibrary.imports),
         library: (isTestProgram ? buildTestProgramStart() : "") +
             declareRuntimeState(programKey, { isTestProgram }) +
             (isTestProgram ? buildTestProgramState(programKey, coveragePointCount) : "") +
             buildRuntimeSeed(programKey) +
+            buildRuntimeValues(programKey) +
             buildTraceSource(programKey, { isTestProgram }) +
             buildRuntimeControl(programKey) +
             buildRuntimeState(programKey) +
             buildRuntimeDebugger(programKey, { multiFile }) +
             buildLocationTracking(programKey, { sourceNames: multiFile ? sourceNames : null }) +
-            buildRuntimeArrays(programKey) +
             buildRuntimeLoops(programKey) +
+            buildRuntimeOutput(programKey, { capturesOutput: testing.capturesOutput, isTestProgram }) +
             buildRuntimeInput(programKey, { testing: testing.isUsed }) +
             standardLibrary.source +
             testing.source,

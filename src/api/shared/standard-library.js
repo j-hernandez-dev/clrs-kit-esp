@@ -20,6 +20,7 @@ export {
     getStandardLibraryDefinition,
     getStandardLibraryHelp
 } from "../../standard-library/index.js";
+export { PURE_STANDARD_FUNCTIONS } from "../../standard-library/StandardLibraryInvocation.js";
 export { GUI_FUNCTION_DEFINITIONS } from "../../standard-library/gui/GuiFunctionCatalog.js";
 export { isTestFile, TEST_FILE_SUFFIX } from "../../standard-library/testing/TestConventions.js";
 export { LIBRARY_MODULE_HELP, LIBRARY_MODULE_LABEL } from "../../standard-library/StandardLibraryHelpCatalog.js";

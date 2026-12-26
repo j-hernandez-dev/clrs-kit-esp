@@ -30,7 +30,8 @@ const METHODS = Object.freeze({
  * @param {{ isTestProgram?: boolean }} [options]
  * `isTestProgram`: el programa se carga para probarlo. Lleva siempre el
  * runtime, y lo que escribe se guarda en vez de mostrarse.
- * @returns {{ source: string, dependencies: string, isUsed: boolean }}
+ * @returns {{ source: string, isUsed: boolean, capturesOutput: boolean }}
+ * `capturesOutput`: hay que guardar lo que escribe el programa.
  */
 export function buildTestingFunctions(programKey, names = [], { isTestProgram = false } = {}) {
     const used = new Set(names);
@@ -38,18 +39,18 @@ export function buildTestingFunctions(programKey, names = [], { isTestProgram = 
     const capturesOutput = isTestProgram || used.has(T.GET_OUTPUT);
 
     if (functions.length === 0 && !isTestProgram) {
-        return { source: "", dependencies: "", isUsed: false };
+        return { source: "", isUsed: false, capturesOutput };
     }
 
     return {
         isUsed: true,
-        dependencies: capturesOutput ? "import { format as formatTestingOutput } from 'node:util';\n" : "",
+        capturesOutput,
         source: `
 // TESTING
 
 const testing_${programKey} = (${createTestingRuntime.toString()})({
     names: ${JSON.stringify(T)},
-    values: (${createTestingValues.toString()})(),
+    values: (${createTestingValues.toString()})(values_${programKey}),
     isTestProgram: ${isTestProgram},
     describeError: error => runtimeErrorMessage_${programKey}(error),
     isCancellation: error => error != null && error === runtimeGuiCancellation_${programKey},
@@ -58,15 +59,9 @@ const testing_${programKey} = (${createTestingRuntime.toString()})({
         if (scope) { scope.failed = false; }
     }
 });
-${isTestProgram ? `console.log = (...values) => testing_${programKey}.recordOutput(formatTestingOutput(...values));
-` : capturesOutput ? `const writeTestingOutput_${programKey} = console.log;
-console.log = (...values) => {
-    testing_${programKey}.recordOutput(formatTestingOutput(...values));
-    writeTestingOutput_${programKey}(...values);
-};
-` : ""}
+
 ${functions.map(name => `function ${name}(...args) {
-    return testing_${programKey}.${METHODS[name]}(this ?? runtimeLocation_${programKey}, args);
+    return testing_${programKey}.${METHODS[name]}(this ?? currentRuntimeLocation_${programKey}(), args);
 }`).join("\n\n")}
 `
     };

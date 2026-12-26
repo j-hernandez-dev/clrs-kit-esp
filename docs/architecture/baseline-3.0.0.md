@@ -88,7 +88,7 @@ No agrega funciones ni cambia el comportamiento documentado.
 | 1 | Integración continua, pruebas lentas, contratos y mediciones | Hecho |
 | 2 | Lenguaje: léxico, sintaxis, semántica y mensajes | Hecho |
 | 3 | Editor: autocompletado, navegación, renombrar, formato e inclusiones | Hecho |
-| 4 | Compilador y ejecución: JavaScript generado, biblioteca, terminal y procesos | Pendiente |
+| 4 | Compilador y ejecución: JavaScript generado, biblioteca, terminal y procesos | Hecho |
 | 5 | Biblioteca GUI: componentes, eventos y preparación de GTK | Pendiente |
 | 6 | Complejidad: que las cotas sean correctas, y sus pruebas | Pendiente |
 | 7 | Complejidad: velocidad y división de sus archivos más grandes | Pendiente |
@@ -160,3 +160,30 @@ No agrega funciones ni cambia el comportamiento documentado.
 - **Integración continua.** El bloque 2 pasó completo en macOS y en Windows con Node 22 y 24.
   Mostró que en Linux un programa podía perder el final de su salida, y que agotar la pila
   del parser daba a veces un error interno.
+
+### Bloque 4
+
+- **Reglas acordadas.** Un arreglo se crea con `[]` o con sus valores antes de escribir en sus
+  posiciones; un índice es un entero desde cero; `escribir` muestra los valores como se escriben
+  en CLRS; y `Copiar` copia todos los niveles. El editor avisa de lo que fallaría siempre y el
+  resto se comprueba al ejecutar ([detalles](../language/compilation.md#valores-y-arreglos)).
+- **Valores de JavaScript a la vista.** Leer una posición vacía devolvía otro arreglo y hacía
+  crecer el primero, `x[0] = 1` cambiaba un número por un arreglo sin decirlo, `A[-1]` guardaba un
+  valor que después no aparecía, y `escribir` daba otro sentido a `%d`.
+- **Una sola regla para todos.** El programa, el editor, el depurador y las pruebas usan
+  `ValueRules.js`. Antes el depurador tenía su propia copia de 46 funciones de la biblioteca, que
+  ya no hacían lo mismo.
+- **Entrada redirigida.** El segundo `leer` de un programa no terminaba nunca. En una terminal, las
+  líneas pegadas de una vez se perdían.
+- **Errores en otra línea.** Después de llamar a una función, un error en la misma línea se
+  atribuía al interior de esa función.
+- **Análisis de costo.** Afirmaba que terminaba un ciclo que no termina, si una función alarga el
+  arreglo global que lo limita. `Copiar` cuenta los elementos de todos los niveles.
+- **Rendimiento.** Ordenar 2000 números por burbuja baja de 243 a 92 ms; Fibonacci(29), de 129 a 29;
+  sumar 3 millones de números, de 130 a 38; y multiplicar dos matrices de 60 × 60 llenadas por
+  posiciones, de 247 a 27. Las funciones que no leen ni usan archivos ya no esperan, y la ubicación
+  de cada paso no crea un objeto.
+- **Limpieza.** Se retiraron seis archivos que sólo usaban sus propias pruebas, y siete pruebas:
+  seis de esos archivos y una que no comprobaba nada.
+- **Exportación.** La validación del ejecutable de consola buscaba un texto que cambió en el
+  bloque 3. Ahora una prueba lo vigila.

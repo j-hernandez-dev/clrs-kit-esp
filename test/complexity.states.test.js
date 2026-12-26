@@ -222,10 +222,11 @@ test("el código compilado distingue estados vacíos, repetidos y densos", async
             assert.ok(dense ? ratio > 10 && ratio < 17 : ratio > 2.5 && ratio < 5, source);
         }
     }
-    // Sin el recorte, incluso con una sola fila y W fijo, el trabajo
-    // puede crecer al alejar el peso negativo.
+    // Sin el recorte, un peso negativo lleva el ciclo fuera de la tabla, y ahí
+    // se detiene el programa: alejar más ese peso ya no cuesta más.
     const raw = await compileMeasuredFunction(band, "F");
-    const run = await raw.invoke([[-100], [1], 4]);
-    assert.equal(run.status, "returned");
-    assert.ok(run.steps > 5 * (await raw.invoke([[1], [1], 4])).steps);
+    const runs = [await raw.invoke([[-100], [1], 4]), await raw.invoke([[-1000], [1], 4])];
+    assert.deepEqual(runs.map(run => run.status), ["error", "error"]);
+    assert.equal(runs[0].error.message, "El índice de «T» debe ser un número entero mayor o igual que cero, y es -1.");
+    assert.equal(runs[0].steps, runs[1].steps);
 });

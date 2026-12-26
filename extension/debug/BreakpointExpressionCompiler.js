@@ -5,60 +5,13 @@ import {
     parseSource,
     decodeLanguageStringLiteral
 } from "../../src/api/shared/language.js";
-import { StandardFunctionName as S } from "../../src/api/shared/standard-library.js";
+import { PURE_STANDARD_FUNCTIONS } from "../../src/api/shared/standard-library.js";
 
 const DEBUG_BINDING =
     "__CLRS_DEBUG_EXPRESSION__";
 
 const SAFE_STANDARD_FUNCTIONS =
-    new Set([
-        S.ABSOLUTE,
-        S.MINIMUM,
-        S.MAXIMUM,
-        S.ROUND,
-        S.FLOOR,
-        S.SQUARE_ROOT,
-        S.CUBE_ROOT,
-        S.EXPONENTIAL,
-        S.NATURAL_LOG,
-        S.LOG10,
-        S.LOG2,
-        S.SINE,
-        S.COSINE,
-        S.TANGENT,
-        S.ARCSINE,
-        S.ARCCOSINE,
-        S.TO_RADIANS,
-        S.TO_DEGREES,
-        S.PI,
-        S.E,
-        S.MEAN,
-        S.SUM,
-        S.MEDIAN,
-        S.VARIANCE,
-        S.LENGTH,
-        S.CHARACTER_AT,
-        S.SUBSTRING,
-        S.TO_UPPERCASE,
-        S.TO_LOWERCASE,
-        S.TRIM,
-        S.REPLACE,
-        S.SPLIT,
-        S.IS_NUMERIC_STRING,
-        S.IS_EMPTY,
-        S.STARTS_WITH,
-        S.ENDS_WITH,
-        S.INDEX_OF,
-        S.CONTAINS,
-        S.COPY,
-        S.JOIN,
-        S.IS_NUMBER,
-        S.IS_STRING,
-        S.IS_BOOLEAN,
-        S.TO_STRING,
-        S.TO_NUMBER,
-        S.TO_BOOLEAN
-    ]);
+    new Set(PURE_STANDARD_FUNCTIONS);
 
 export class BreakpointExpressionCompiler {
 

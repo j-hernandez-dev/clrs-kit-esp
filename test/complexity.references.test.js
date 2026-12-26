@@ -41,18 +41,25 @@ test("la unión conserva la incertidumbre, corta retornos y alcanza el punto fij
     assert.equal(conditional.relation("A", "B"), "may");
 });
 
-test("Copiar es superficial: estructura externa independiente y filas compartidas hasta reasignarlas", () => {
+test("Copiar es profundo: ninguna fila se comparte con el original, y las que coinciden siguen coincidiendo", () => {
     const { relation } = scope([
-        "B = Copiar(M)", "fila = M[0]", "M[0] = []", "vieja = B[0]", "nueva = M[0]",
-        "L = [[1], [2]]", "D = Copiar(L)", "x = L[0]", "z = D[0]", "w = D[1]", "r = D[n]"
+        "B = Copiar(M)", "fila = M[0]", "M[0] = []", "primera = B[0]", "segunda = B[1]", "nueva = M[0]",
+        "L = [[1], [2]]", "D = Copiar(L)", "x = L[0]", "z = D[0]", "w = D[1]", "r = D[n]",
+        "S = [A, A, x]", "T = Copiar(S)", "a = T[0]", "b = T[1]", "c = T[2]", "U = Copiar(T)", "d = U[0]"
     ]);
     assert.equal(relation("B", "M"), "none");
-    assert.equal(relation("fila", "vieja"), "must");
-    assert.equal(relation("fila", "nueva"), "none");
-    assert.equal(relation("x", "z"), "must");
-    assert.equal(relation("x", "w"), "none");
-    assert.equal(relation("r", "x"), "may");
+    assert.equal(relation("primera", "fila"), "none");
+    assert.equal(relation("primera", "nueva"), "none");
+    // Dos posiciones de la matriz recibida pueden tener la misma fila; las de su copia, también.
+    assert.equal(relation("primera", "segunda"), "may");
+    assert.equal(relation("x", "z"), "none");
+    assert.equal(relation("z", "w"), "none");
+    assert.equal(relation("r", "x"), "none");
     assert.equal(relation("r", "w"), "may");
+    assert.equal(relation("a", "b"), "must");
+    assert.equal(relation("a", "c"), "none");
+    assert.equal(relation("a", "A"), "none");
+    assert.equal(relation("a", "d"), "none");
 });
 
 test("una escritura de fila afecta a su región y no a la longitud exterior", () => {
@@ -61,8 +68,8 @@ test("una escritura de fila afecta a su región y no a la longitud exterior", ()
         "L = [A, []]", "C = L[0]", "L[n] = R", "D = L[0]"
     ]);
     const refs = memory.receiver(statements[3].left);
-    assert.ok(refs.definite.has("R") && refs.definite.has("S"));
-    assert.ok(!refs.names.has("M") && !refs.names.has("B"));
+    assert.ok(refs.definite.has("S"));
+    assert.ok(!refs.names.has("R") && !refs.names.has("M") && !refs.names.has("B"));
     assert.equal(relation("A", "T"), "must");
     assert.equal(relation("A", "C"), "must");
     assert.equal(relation("A", "D"), "may");
@@ -180,6 +187,32 @@ test("una mutación posible por índice, lectura o llamada impide certificar el 
         [["B = DEV(A)"], "B[i + 1] = 0", "DEV(X)\n    retornar X"],
         [["M = [A]"], "M[0][i + 1] = 1"]
     ]) assertMutable(analyzeLoop(init, write, helper));
+});
+
+test("un arreglo global que cambia una función puede ser el que recibe o el que limita un ciclo", () => {
+    const program = (before, limit, body) => [
+        "G = [1, 2, 3]", "F(G)", ...before, "F(A[])", "    i = 0", `    mientras i < Longitud(${limit})`, `        ${body}`, "        i = i + 1"
+    ].join("\n");
+    const grow = ["CRECE()", "    G[Longitud(G)] = 1"];
+
+    for (const [before, limit, body] of [
+        [[], "A", "G[Longitud(G)] = 0"],
+        [[], "A", "Agregar(G, 1)"],
+        [[], "G", "Agregar(A, 1)"],
+        [grow, "G", "CRECE()"],
+        [grow, "A", "CRECE()"],
+        [[...grow, "OTRA()", "    CRECE()"], "A", "OTRA()"],
+        [["DAME()", "    retornar G"], "A", "Agregar(DAME(), 1)"]
+    ]) {
+        assertMutable(analyzeCoverageCase({ source: program(before, limit, body), scenario: "both", functionName: "F" }));
+    }
+    // Escribir dentro del arreglo no lo alarga, aunque sea el mismo; leerlo, tampoco.
+    for (const body of ["G[i] = 0", "x = G[0]", "B = Copiar(A)\n        B[Longitud(B)] = 1"]) {
+        const { summary, termination } = analyzeCoverageCase({ source: program([], "A", body), scenario: "both", functionName: "F" });
+
+        assert.equal(termination, "terminates", body);
+        assert.equal(summary.functions.find(fn => fn.name === "F").scenarios.worst.notation, body.includes("Copiar") ? "O(n^2)" : "O(n)", body);
+    }
 });
 
 test("escribir en una copia dentro de una función no cambia la longitud recibida", () => {

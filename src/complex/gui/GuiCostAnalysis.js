@@ -1,8 +1,9 @@
 import { NodeTypes as N } from "../../ast/core/NodeTypes.js";
+import { walkAST } from "../../ast/visitors/walkAST.js";
 import { SemanticModel } from "../../semantic/SemanticModel.js";
 import { bindSemanticContext } from "../../semantic/SemanticAnalyzer.js";
 import { DEFAULT_GLOBAL_SYMBOLS } from "../../semantic/StandardSymbols.js";
-import { resolvedGuiDefinition, walkGuiAst } from "../../semantic/gui/GuiUsageDetector.js";
+import { resolvedGuiDefinition } from "../../semantic/gui/GuiUsageDetector.js";
 import { GUI_FUNCTION_DEFINITIONS } from "../../standard-library/gui/GuiFunctionCatalog.js";
 import { GUI_COMPONENTS } from "../../standard-library/gui/GuiComponentCatalog.js";
 import { GUI_COST_ASSUMPTIONS, GUI_VOLUME_MEASURE, guiPropertyCost, guiEventConnectionCost } from "../../standard-library/gui/GuiCostCatalog.js";
@@ -25,7 +26,7 @@ const isGuiName = name => Object.hasOwn(GUI_FUNCTION_DEFINITIONS, name);
  */
 export function analyzeGuiCosts(ast, linkage = null) {
     let candidate = false;
-    walkGuiAst(ast, node => { if (node.type === N.FUNCTION_CALL && Object.hasOwn(GUI_FUNCTION_DEFINITIONS, node.identifier.name)) { candidate = true; } });
+    walkAST(ast, node => { if (node.type === N.FUNCTION_CALL && Object.hasOwn(GUI_FUNCTION_DEFINITIONS, node.identifier.name)) { candidate = true; } });
     if (!candidate) { return { get: () => null, isGuiName, assumptions: [], calls: [] }; }
     // El mismo análisis que la semántica; los diagnósticos siguen siendo
     // responsabilidad del frontend, no se relanza aquí un error de usuario.
@@ -34,7 +35,7 @@ export function analyzeGuiCosts(ast, linkage = null) {
     const model = new SemanticModel(context);
     const byCall = new WeakMap(), calls = [], owners = new WeakMap();
     const functions = new Map(), forwarding = [];
-    walkGuiAst(ast, (node, owner) => {
+    walkAST(ast, (node, owner) => {
         if (node.type === N.FUNCTION_DECLARATION) { functions.set(node.identifier.name, node); }
         if (node.type === N.FUNCTION_CALL && owner) { owners.set(node, owner); }
     });
@@ -43,12 +44,12 @@ export function analyzeGuiCosts(ast, linkage = null) {
     const readonlyBuiltin = node => getStandardLibraryDefinition(node.identifier.name)
         && model.getSymbol(node.identifier)?.declarations.length === 0
         && !mutatingBuiltins.has(node.identifier.name);
-    walkGuiAst(ast, (node, owner) => {
+    walkAST(ast, (node, owner) => {
         if (!owner) { return; }
         const parameters = new Set(owner.parameters.map(p => p.identifier.name));
         const usesParameter = value => {
             let uses = false;
-            walkGuiAst(value, child => { if (child.type === N.IDENTIFIER && parameters.has(child.name)) { uses = true; } });
+            walkAST(value, child => { if (child.type === N.IDENTIFIER && parameters.has(child.name)) { uses = true; } });
             return uses;
         };
         // Sin un seguimiento de alias/mutaciones probado no se sustituye el
@@ -82,7 +83,7 @@ export function analyzeGuiCosts(ast, linkage = null) {
             const fact = literals.get(owner)?.get(name);
             return fact && fact.assignment.location.endLine < at.location.startLine ? fact.value : null;
         });
-    walkGuiAst(ast, (node, owner) => {
+    walkAST(ast, (node, owner) => {
         const definition = resolvedGuiDefinition(node, model);
         if (!definition) { return; }
         let profile = definition.cost;
@@ -99,7 +100,7 @@ export function analyzeGuiCosts(ast, linkage = null) {
     changed = true;
     while (changed) {
         changed = false;
-        walkGuiAst(ast, (node, owner) => {
+        walkAST(ast, (node, owner) => {
             if (owner && node.type === N.FUNCTION_CALL && guiFunctions.has(node.identifier.name)
                 && !guiFunctions.has(owner.identifier.name)) { guiFunctions.add(owner.identifier.name); changed = true; }
         });
@@ -142,12 +143,12 @@ function collectLocalComponentTypes(functions, model) {
             if ([N.IF_STATEMENT, N.FOR_STATEMENT, N.WHILE_STATEMENT].includes(statement.type)) { known.clear(); continue; }
             // Los argumentos se evalúan antes de la operación exterior. Una
             // llamada anidada desconocida invalida hechos antes de consultarlos.
-            walkGuiAst(statement, node => {
+            walkAST(statement, node => {
                 if (node.type !== N.FUNCTION_CALL) { return; }
                 const definition = resolvedGuiDefinition(node, model);
                 if (!definition || definition.asynchronous || [G.CLOSE, G.CONNECT].includes(definition.name)) { known.clear(); }
             });
-            walkGuiAst(statement, node => {
+            walkAST(statement, node => {
                 if (resolvedGuiDefinition(node, model)?.cost.kind === "property") {
                     types.set(node, known.get(literalString(node.arguments[0])));
                 }
@@ -163,19 +164,19 @@ function collectLocalComponentTypes(functions, model) {
 /** Literales locales dominantes sin alias, escrituras posteriores ni escapes. */
 function collectStableLiterals(ast, model, readonlyBuiltin) {
     const byOwner = new WeakMap();
-    walkGuiAst(ast, (node, owner, parent) => {
+    walkAST(ast, (node, owner, parent) => {
         if (node.type !== N.ASSIGNMENT || !owner || parent !== owner.body
             || node.left.type !== N.IDENTIFIER || !literalOnly(node.right)
             || owner.parameters.some(p => p.identifier.name === node.left.name)) { return; }
         const facts = byOwner.get(owner) ?? new Map();
         facts.set(node.left.name, { value: node.right, assignment: node }); byOwner.set(owner, facts);
     });
-    walkGuiAst(ast, (node, owner) => {
+    walkAST(ast, (node, owner) => {
         const facts = byOwner.get(owner);
         if (!facts) { return; }
         const uses = (value, name) => {
             let found = false;
-            walkGuiAst(value, child => { if (child.type === N.IDENTIFIER && child.name === name) { found = true; } });
+            walkAST(value, child => { if (child.type === N.IDENTIFIER && child.name === name) { found = true; } });
             return found;
         };
         for (const [name, fact] of facts) {

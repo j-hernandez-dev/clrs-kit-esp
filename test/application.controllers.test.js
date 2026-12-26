@@ -119,7 +119,7 @@ test("los cuatro casos de uso comparten el mismo contrato integral", async () =>
     assert.equal(generated.ok, true);
     assert.match(
         generated.value.generatedCode,
-        /async function \$clrs\$0\$f\$5072696e636970616c/
+        /function \$clrs\$0\$f\$5072696e636970616c/
     );
     assert.equal(executed.ok, true);
     assert.equal(

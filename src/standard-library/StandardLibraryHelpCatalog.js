@@ -229,7 +229,7 @@ const RAW_HELP = Object.freeze({
     ),
     [S.COPY]: help(
         ["arreglo"],
-        "Crea una copia independiente de un arreglo."
+        "Crea una copia independiente de un arreglo y de todos los que contiene."
     ),
     [S.JOIN]: help(
         ["arreglo", "separador"],

@@ -26,8 +26,3 @@ export function declaresJavaScriptBinding(semanticModel, identifier) {
 
     return declaration?.node === identifier;
 }
-
-/** Identificador escrito por una asignación: la variable o el arreglo de un acceso. */
-export function assignedIdentifier(target) {
-    return target?.identifier ?? target;
-}

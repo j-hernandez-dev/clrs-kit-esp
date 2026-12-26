@@ -26,7 +26,7 @@ const SOURCE = [
     "    total = total + 1",
     "    retornar total",
     "Principal()",
-    "    A[0] = 2",
+    "    A = [2]",
     "    longitud = Longitud(A)",
     "    resultado = SUMA(dato, A)",
     "    escribir resultado"

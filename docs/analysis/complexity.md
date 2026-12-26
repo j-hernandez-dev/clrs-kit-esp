@@ -524,7 +524,7 @@ El catálogo tiene 77 de 83 entradas con Θ correcto en ambos escenarios y ningu
 | Ordenamiento por montículo | Θ(n) / O(n log n) | Lo mismo para cada hundimiento de la fase de extracción. |
 | Quicksort | Ω(n log n) / O(n²) | Afirmar Θ exige demostrar que existen pivotes extremos (arreglo ordenado) y equilibrados. |
 | Burbuja con bandera | Θ(n) / O(?) | Acotar las pasadas es un argumento de corrección del ordenamiento: cada pasada fija un elemento. |
-| Mochila 0/1 | Θ(n + W) / O(?) | El programa no exige pesos no negativos. Sin un límite inferior sobre `P[i]`, n y W no acotan el trabajo. |
+| Mochila 0/1 | Θ(n + W) / O(?) | El programa no exige pesos no negativos. Con uno negativo se detiene al llegar a la posición -1 de la tabla, y el analizador todavía no usa esa garantía para acotar el ciclo. |
 
 Fuera del catálogo quedan límites generales, documentados en sus secciones:
 

@@ -146,7 +146,7 @@ test("GUI generación: callbacks síncronos conservan llamadas, closures y nombr
     assert.deepEqual(result.requiredCapabilities, ["gui"]);
     assert.match(result.userCode, /\$clrs\$gui\$callback\(\$clrs\$/u);
     assert.match(result.generatedCode, /\nfunction Longitud\(/u);
-    assert.match(result.userCode, /return Longitud\(/u);
+    assert.match(result.userCode, /return returnTo_clrs\(\$clrs\$caller, Longitud\(/u);
     const output = execute(result.generatedCode);
     assert.match(output, /RETORNO true/u);
     assert.match(output, /IDLE .+\nDISPOSE/u);
