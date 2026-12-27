@@ -43,6 +43,7 @@ El simulador de la computadora es otro módulo. Éste sólo deja preparado lo qu
 | 13 | El registro de cada lectura y escritura es del simulador. |
 | 14 | La memoria se comporta igual en el kit, en un proyecto exportado y en su ejecutable, incluido el aviso de fugas. |
 | 15 | Un bloque con propiedad no se guarda en un arreglo normal, que no tiene un final definido donde liberarlo. Sí en un campo o en un bloque de `Puntero`. |
+| 16 | En el diagrama, una estructura es la figura «Tipo de dato»: el símbolo de clase de UML, con su nombre y sus miembros, en el flujo global. Se crea con un botón propio, que `clrs.lib.mem` habilita ([sección 10](#las-estructuras-en-el-diagrama)). |
 
 ## 2. Qué añade al lenguaje
 
@@ -313,6 +314,65 @@ CLRS no declara los tipos de las variables, así que un verificador completo, co
 El aviso de lo que queda sin liberar sólo sale si el programa termina bien. Después de un error, lo que falte por liberar
 es consecuencia de él, y el aviso distraería.
 
+### Las estructuras en el diagrama
+
+Acordado para el bloque 10; todavía no está hecho. Hasta entonces el diagrama no dibuja las estructuras.
+
+**Botón.** En la barra del diagrama, justo a la derecha de «Crear un subproceso / función», con su icono en el banco
+común. No está en el menú que se abre al pulsar una flecha: una estructura, como una función, es una declaración.
+
+| Situación | Botón |
+| --- | --- |
+| El programa no incluye `clrs.lib.mem` | Deshabilitado; al pasar el cursor explica que hace falta incluirla |
+| Se añade `incluir "clrs.lib.mem"` | Se habilita en ese momento, con el nombre «Crear un tipo de dato / estructura» |
+| La biblioteca llega a través de otro archivo incluido | También se habilita, porque en ese archivo ya se pueden declarar estructuras |
+| Se quita la inclusión | Vuelve a deshabilitarse |
+| El diagrama es sólo de una parte del programa | Deshabilitado, igual que el de crear un subproceso |
+
+**Formulario.** El mismo al crear y al editar la figura, con el título «Tipo de dato · estructura» y dos campos
+obligatorios:
+
+| Campo | Qué se escribe | Ejemplo de ayuda |
+| --- | --- | --- |
+| Estructura | Su nombre, en una línea, como «Variable» en un proceso | `Nodo` |
+| Miembros | Sus campos, uno por línea, en un cuadro de varias líneas como «Expresión» en un proceso | `clave: Entero32` y, debajo, `siguiente: Puntero` |
+
+Los ejemplos sólo orientan: los campos empiezan vacíos. En el código se escribe el nombre y, debajo con sangría, cada
+miembro. Una estructura nueva va después de las inclusiones y de las estructuras que ya haya, antes de la primera
+instrucción o función: así es lo primero del flujo global.
+
+**Dibujo.** El símbolo de clase de UML, con dos compartimentos separados por una línea:
+
+```text
+┌────────────────────┐
+│        Nodo        │
+├────────────────────┤
+│ clave: Entero32    │
+│ siguiente: Puntero │
+└────────────────────┘
+```
+
+- Arriba, únicamente el nombre de la estructura, centrado.
+- Abajo, los miembros alineados a la izquierda, uno por línea, en el orden en que se declaran y con el formato
+  `nombre: Tipo`.
+- Sin modificadores de acceso (`+`, `-`, `#`, `/`), sin viñetas y sin ningún otro adorno.
+
+**Lugar y recorrido.** La figura forma parte del flujo global, en el lugar donde está declarada y unida por flechas a
+lo que tiene antes y después. El recorrido paso a paso pasa por ella como por cualquier otra figura de ese flujo: es un
+paso y queda marcada como visitada. Nunca está dentro de una función, un `si` o un ciclo, porque una estructura sólo se
+declara en el nivel principal.
+
+**Qué cambia en el código del diagrama:**
+
+- `keepsStructures` rechaza hoy cualquier edición que cambie una estructura. Tendrá que admitir la que se pide y
+  seguir protegiendo las demás.
+- Los campos de los formularios no admiten saltos de línea, y `Entrar` acepta el formulario. En «Miembros» hacen
+  falta las líneas, así que ahí `Entrar` pasa a la siguiente.
+- Las estructuras están en `ProgramNode.structures`, fuera de las instrucciones: el diagrama tiene que colocarlas
+  por su posición en el archivo.
+- Declarar una estructura no ejecuta nada, así que hoy no deja rastro en el recorrido. Habrá que añadir su paso sin
+  cambiar el JavaScript de los programas que no usan la biblioteca.
+
 ### El gestor
 
 | Pieza | Qué decide |
@@ -381,7 +441,7 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 7 | **Propiedad compartida** | Las cinco funciones y el aviso de ciclos. |
 | 8 | **Editor** | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, ayuda con el equivalente en C o Rust, renombrar campos, colores, formato y snippets. |
 | 9 | **Depurador y pruebas** | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso. |
-| 10 | **Diagrama** | Dibujar y editar `*p = 5` y `x.clave = 10`. Las estructuras no se ejecutan y no se dibujan. |
+| 10 | **Diagrama** | Dibujar y editar `*p = 5` y `x.clave = 10`. Crear, dibujar y editar estructuras con la figura [«Tipo de dato»](#las-estructuras-en-el-diagrama). |
 | 11 | **Complejidad** | El costo de las 27 funciones y ninguna cota falsa por escribir a través de un puntero. Un recorrido de lista sin longitud conocida queda sin determinar, y lo dice. |
 | 12 | **Cierre** | Ejemplos, instrucciones de Copilot, documentación, rendimiento y revisión completa. |
 
