@@ -50,7 +50,7 @@ Los literales de arreglo utilizan corchetes y separan sus elementos mediante com
 
 ### Precedencia de los operadores
 
-De mayor a menor: `^` (asocia por la derecha y admite un exponente con signo), los signos `-` y `+`, `*` `/` `%`, `+` `-`, las comparaciones (no se encadenan), `no`, `y`, `o`. El AST la refleja con su forma, y quien escribe código a partir de él debe conservarla: `JavaScriptExpressionVisitor` pone entre paréntesis lo que JavaScript leería de otra manera, como `no a == b`, `- -a`, `-a ^ 2` y `F(a) ^ 2`.
+De mayor a menor: `*` delante de un puntero, `^` (asocia por la derecha y admite un exponente con signo), los signos `-` y `+`, `*` `/` `%`, `+` `-`, las comparaciones (no se encadenan), `no`, `y`, `o`. El AST la refleja con su forma, y quien escribe código a partir de él debe conservarla: `JavaScriptExpressionVisitor` pone entre paréntesis lo que JavaScript leería de otra manera, como `no a == b`, `- -a`, `-a ^ 2` y `F(a) ^ 2`.
 
 `==` y `!=` son opuestos y estrictos. Frente al literal `NULO` incluyen `undefined`, que es lo que da una posición sin valor o una función sin retorno. `test/expression.semantics.test.js` compara cientos de expresiones al azar con un evaluador independiente, en el programa y en las condiciones del depurador.
 

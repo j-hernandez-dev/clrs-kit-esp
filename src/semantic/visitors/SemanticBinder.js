@@ -95,6 +95,8 @@ export class SemanticBinder extends ASTVisitor {
                 this.visitUnary,
             [NodeTypes.UNARY]:
                 this.visitUnary,
+            [NodeTypes.DEREFERENCE]:
+                this.visitDereference,
             [NodeTypes.GROUP_EXPRESSION]:
                 this.visitGroup,
             [NodeTypes.ARRAY_EXPRESSION]:
@@ -689,6 +691,13 @@ export class SemanticBinder extends ASTVisitor {
             return;
         }
 
+        // `*p = valor` lee `p`: no la declara ni la reasigna.
+        if (node.left?.type === NodeTypes.DEREFERENCE) {
+            this.visit(node.left);
+            this.visit(node.right);
+            return;
+        }
+
         this.visit(node.right);
         this.declareTarget(node.left);
     }
@@ -843,6 +852,11 @@ export class SemanticBinder extends ASTVisitor {
     visitUnary(node) {
         this.mark(node);
         this.visit(node.operand);
+    }
+
+    visitDereference(node) {
+        this.mark(node);
+        this.visit(node.pointer);
     }
 
     visitGroup(node) {

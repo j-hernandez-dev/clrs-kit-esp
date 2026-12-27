@@ -21,6 +21,7 @@ import { buildTestingFunctions } from "./source/TestingFunctionsSource.js";
  *   standardFunctions?: Iterable<string>|null,
  *   testingFunctions?: Iterable<string>,
  *   memoryNames?: Iterable<string>,
+ *   usesMemory?: boolean,
  *   isTestProgram?: boolean,
  *   coveragePointCount?: number
  * }} [options]
@@ -28,19 +29,20 @@ import { buildTestingFunctions } from "./source/TestingFunctionsSource.js";
  * `standardFunctions`: funciones de la biblioteca estándar que usa el
  * programa; null las incluye todas.
  * `testingFunctions`: las de la biblioteca de pruebas; sin ellas no se emite nada.
- * `memoryNames`: las funciones y los tipos de la biblioteca de memoria; lo mismo.
+ * `memoryNames`: las funciones y los tipos de la biblioteca de memoria; lo mismo, salvo que
+ * `usesMemory` diga que hace falta de todos modos.
  * `isTestProgram`: en lugar de un programa que se ejecuta y termina, un módulo
  * que exporta `loadTestProgram`. Cada llamada carga el programa de nuevo, con
  * sus variables recién creadas, y le entrega sus funciones a quien la hizo.
  * `coveragePointCount`: cuántos contadores de cobertura necesita ese módulo.
  */
-export function buildProgramRuntime(context, { sources = null, standardFunctions = null, testingFunctions = [], memoryNames = [], isTestProgram = false, coveragePointCount = 0 } = {}) {
+export function buildProgramRuntime(context, { sources = null, standardFunctions = null, testingFunctions = [], memoryNames = [], usesMemory = false, isTestProgram = false, coveragePointCount = 0 } = {}) {
     const { programKey } = normalizeGenerationContext(context);
     const sourceNames = sources?.names ?? null;
     const multiFile = Array.isArray(sourceNames) && sourceNames.length > 1;
     const standardLibrary = buildStandardFunctions(standardFunctions, `values_${programKey}`);
     const testing = buildTestingFunctions(programKey, testingFunctions, { isTestProgram });
-    const memory = buildMemoryFunctions(programKey, memoryNames, { sourceNames: multiFile ? sourceNames : null });
+    const memory = buildMemoryFunctions(programKey, memoryNames, { isUsed: usesMemory, sourceNames: multiFile ? sourceNames : null });
 
     return {
         dependencies: buildRuntimeDependencies(standardLibrary.imports),

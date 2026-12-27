@@ -1,6 +1,6 @@
 # Biblioteca de memoria `clrs.lib.mem`
 
-**Estado:** hechos los [bloques 1 y 2](#12-bloques): los programas ya reservan, usan y liberan bloques.
+**Estado:** hechos los [bloques 1 a 3](#12-bloques): los programas ya usan bloques y punteros.
 
 Un programa que incluye esta biblioteca reserva, usa y libera memoria como en C, y puede hacerlo también
 con las reglas de propiedad y préstamo de Rust. La meta es que un error de memoria **se entienda**: el
@@ -90,7 +90,10 @@ Si falta algo, el mensaje dice qué puede ser:
 | `p < q` y las demás | Orden dentro del mismo bloque |
 
 Un puntero puede quedar justo después del último elemento, como en C, pero no leerse ahí. `escribir p`
-muestra su dirección, como `0x1000`.
+muestra su dirección, como `0x1000`. Unido a una cadena con `+`, se une ese texto.
+
+Un `para` puede recorrer un bloque: `para p = datos hasta datos + 4`. Siempre da un paso más allá de su límite, y
+ese último puntero puede quedar fuera del bloque, también hacia atrás: sólo es un error si se usa.
 
 ## 3. Tipos
 
@@ -131,7 +134,8 @@ una variable.
 | `CompararMemoria(a, b, cantidad)` | `memcmp` | 0 si son iguales; -1 o 1 según cuál es menor en la primera diferencia. |
 | `BuscarEnMemoria(origen, valor, cantidad)` | `memchr` | Un puntero al primer elemento igual, o `NULO`. |
 
-Las cinco últimas cuentan **elementos**, no bytes, y las dos zonas deben ser del mismo tipo. Es la única
+Las cinco últimas cuentan **elementos**, no bytes, y las dos zonas deben ser del mismo tipo. Al copiar, un elemento
+sin valor sigue sin tenerlo; al comparar o buscar, es un error. Es la única
 diferencia con C: allí, rellenar enteros con el byte 1 da 16 843 009 en cada uno.
 
 ### Inspiradas en Rust (11)
@@ -262,7 +266,9 @@ CLRS no declara los tipos de las variables, así que un verificador completo, co
 | Clases de valor | [`ValueTypes.js`](../../src/semantic/ValueTypes.js) gana «puntero». Así se sabe dónde `+`, `-` y `==` necesitan un trato especial. |
 | Gramática | `*` delante de un acceso, `.campo` y la declaración de una estructura. Nodos nuevos en el AST; `A[i][j]` conserva el suyo, que usan 27 archivos. |
 | Ubicación de cada llamada | Como en la biblioteca de pruebas, el emisor llama a cada función con `.call(ubicación, …)`. El gestor la guarda para decir dónde se reservó y dónde se liberó. |
+| Operaciones con punteros | En un programa con memoria, `-`, `==` y las comparaciones que podrían ser entre punteros llaman a su regla. Las que seguro son de números se emiten como siempre. |
 | Funciones que reciben un lugar | `Direccion` y `Transferir` necesitan saber de dónde sale su argumento, no sólo su valor. Las resuelve el compilador. |
+| Complejidad | [`PointerIsolation.js`](../../src/complex/PointerIsolation.js) cambia cada operación con punteros por una de costo desconocido, para no afirmar nada falso hasta el bloque 11. |
 | Liberación automática | `try … finally` en los bloques de código donde una variable puede ser dueña, y en ningún otro. |
 
 **Compromiso:** un programa que no incluye `clrs.lib.mem` genera exactamente el mismo JavaScript que hoy.
@@ -274,6 +280,7 @@ CLRS no declara los tipos de las variables, así que un verificador completo, co
 | Nombres de funciones y tipos | `MemoryFunctionName` y `MemoryTypeName`, en [`LibraryNames.js`](../../src/standard-library/LibraryNames.js) |
 | Firmas, ayuda y qué argumento es un tipo | [`MemoryCatalog.js`](../../src/standard-library/memory/MemoryCatalog.js) |
 | Un tipo sólo donde se pide | [`LibraryTypeRules.js`](../../src/semantic/LibraryTypeRules.js) |
+| `*` y `Direccion` donde siempre fallarían | [`PointerRules.js`](../../src/semantic/PointerRules.js) |
 | Las funciones al ejecutar, las reglas con punteros y el aviso de lo que queda sin liberar | [`MemoryRuntime.js`](../../src/runtime/memory/MemoryRuntime.js) |
 | Su inclusión en el JavaScript | [`MemoryFunctionsSource.js`](../../src/compiler/runtime/source/MemoryFunctionsSource.js) |
 
@@ -299,6 +306,7 @@ es consecuencia de él, y el aviso distraería.
 
 [`memory.manager`](../../test/memory.manager.test.js) compara miles de operaciones al azar con un modelo sencillo: mismas
 direcciones, huecos, medidas y contenido. `CLRS_MEMORY_SEED` y `CLRS_MEMORY_COUNT` eligen otras.
+[`memory.pointers`](../../test/memory.pointers.test.js) hace lo mismo con cientos de expresiones y un evaluador independiente.
 
 ### Lo que demostró el prototipo
 
@@ -334,7 +342,7 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | ---: | --- | --- |
 | 1 | **Gestor de memoria** (hecho) | Nada visible. Bloques, primer ajuste, división y unión de huecos, tipos, inicialización y punteros. Se contrasta con operaciones al azar frente a un modelo sencillo. |
 | 2 | **Biblioteca y bloques** (hecho) | `incluir "clrs.lib.mem"`, los tipos, las tres reservas, `Redimensionar`, `Liberar`, `Tamano`, `Alineacion`, `datos[i]`, la medición y el aviso de fugas. Ejecutar y exportar. |
-| 3 | **Punteros y zonas** | `*`, `Direccion`, la aritmética, las comparaciones, los bloques de `Puntero` y las cinco funciones de zonas. |
+| 3 | **Punteros y zonas** (hecho) | `*`, `Direccion`, la aritmética, las comparaciones, los bloques de `Puntero` y las cinco funciones de zonas. |
 | 4 | **Estructuras** | Declararlas, `x.campo`, `Desplazamiento` y usarlas entre archivos. Listas y árboles manuales. |
 | 5 | **Propiedad** | `ReservarConPropiedad`, `Transferir`, `Clonar` y la liberación automática, también de listas. |
 | 6 | **Préstamos** | `Prestar`, `PrestarMutable` y `FinalizarPrestamo`. |

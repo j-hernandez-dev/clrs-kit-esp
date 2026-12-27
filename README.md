@@ -2242,12 +2242,58 @@ Un tipo sólo se escribe donde una función lo pide. Un valor que no cabe en su 
 | `ReservarAlineado(tipo, cantidad, alineacion)` | Lo mismo, en una dirección múltiplo de `alineacion`. | `aligned_alloc` |
 | `Redimensionar(bloque, cantidad)` | Cambia el tamaño y devuelve otro puntero. Los anteriores dejan de servir. | `realloc` |
 | `Liberar(bloque)` | Libera el bloque. | `free` |
+| `Direccion(posicion)` | Devuelve un puntero a una posición, como `datos[2]`. | `&` |
 | `Tamano(algo)` | Bytes de un tipo o de un bloque. | `sizeof` |
 | `Alineacion(tipo)` | De qué número debe ser múltiplo su dirección. | `alignof` |
+| `CopiarMemoria(destino, origen, cantidad)` | Copia elementos entre dos zonas que no se pisan. | `memcpy` |
+| `MoverMemoria(destino, origen, cantidad)` | Copia elementos aunque las zonas se pisen. | `memmove` |
+| `RellenarMemoria(destino, valor, cantidad)` | Guarda el mismo valor en varios elementos. | `memset` |
+| `CompararMemoria(a, b, cantidad)` | `0` si son iguales; si no, `-1` o `1` según cuál es menor en la primera diferencia. | `memcmp` |
+| `BuscarEnMemoria(origen, valor, cantidad)` | Devuelve un puntero al primer elemento con ese valor, o `NULO`. | `memchr` |
 | `MemoriaEnUso()` | Bytes reservados y sin liberar. | - |
 | `PicoMemoria()` | Máximo de bytes sin liberar a la vez. | - |
 
-La memoria crece según la necesita el programa, hasta 1 GiB.
+Las cantidades son de elementos, no de bytes. La memoria crece según la necesita el programa, hasta 1 GiB.
+
+## **Punteros**
+
+Un puntero indica dónde está un elemento. Con `*` delante se lee o se cambia ese elemento, y `Direccion` da el puntero a una posición:
+
+```clrs-es
+incluir "clrs.lib.mem"
+
+Intercambiar(a, b)
+    temporal = *a
+    *a = *b
+    *b = temporal
+
+Principal()
+    datos = Reservar(Entero32, 3)
+
+    para p = datos hasta datos + 2
+        *p = (p - datos + 1) * 10
+
+    Intercambiar(datos, Direccion(datos[2]))
+    escribir datos[0], datos[1], datos[2]
+    Liberar(datos)
+```
+
+```text
+30 20 10
+```
+
+| Escritura | Significado |
+| --------- | ----------- |
+| `*p`, `*p = 5` | Lee o cambia el elemento al que apunta `p`. |
+| `*(p + 1)` | El elemento siguiente, igual que `p[1]`. |
+| `*p + 1` | El valor más uno. |
+| `*p ^ 2` | El valor al cuadrado. |
+| `**q` | El elemento al que apunta el puntero guardado donde apunta `q`. |
+| `p + n`, `p - n` | Un puntero `n` elementos más adelante o más atrás. |
+| `p - q` | Cuántos elementos hay entre dos punteros del mismo bloque. |
+| `p == q`, `p < q` | Si apuntan al mismo elemento, o cuál va antes en el mismo bloque. |
+
+Un puntero puede quedar justo después del último elemento, por ejemplo para saber dónde termina un recorrido, pero ahí no se puede leer. `*` sólo existe con esta biblioteca, y las variables no tienen dirección: sólo los elementos de un bloque.
 
 ## **Errores de memoria**
 
@@ -2258,6 +2304,7 @@ En C, estos errores pueden parecer que funcionan o hacer fallar el programa en o
 * **Salirse del bloque.**
 * **Leer un elemento sin valor.** `Reservar` no pone ninguno; `ReservarEnCero`, sí.
 * **Usar `NULO`** como si fuera un bloque.
+* **Usar `*` con algo que no es un puntero**, o medir y ordenar punteros de bloques distintos.
 
 ```text
 «datos» apunta a un bloque que se liberó en la línea 7. Se había reservado en la línea 4.

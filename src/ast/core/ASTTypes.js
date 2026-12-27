@@ -82,6 +82,13 @@
  */
 
 /**
+ * @typedef {ASTNodeBase & {
+ *   type: "Dereference",
+ *   pointer: ASTExpression
+ * }} DereferenceNode
+ */
+
+/**
  * @typedef {
  *   IdentifierNode |
  *   LiteralNode |
@@ -90,7 +97,8 @@
  *   GroupExpressionNode |
  *   FunctionCallNode |
  *   ArrayExpressionNode |
- *   AccessNode
+ *   AccessNode |
+ *   DereferenceNode
  * } ASTExpression
  */
 
@@ -104,7 +112,7 @@
 /**
  * @typedef {ASTNodeBase & {
  *   type: "Assignment",
- *   left: IdentifierNode|AccessNode,
+ *   left: IdentifierNode|AccessNode|DereferenceNode,
  *   right: ASTExpression
  * }} AssignmentNode
  */
@@ -153,7 +161,7 @@
 /**
  * @typedef {ASTNodeBase & {
  *   type: "ReadStatement",
- *   identifiers: (IdentifierNode|AccessNode)[]
+ *   identifiers: (IdentifierNode|AccessNode|DereferenceNode)[]
  * }} ReadNode
  */
 

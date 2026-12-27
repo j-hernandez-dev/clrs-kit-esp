@@ -245,6 +245,7 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - Removed two internal commands that did nothing, `CLRS.generateCodeDiagram` and `CLRS.copyCostExpression`.
 - In the Marketplace, the extension is now listed under **Programming Languages**, **Debuggers**, **Testing** and **Education**. It was in **Language Packs**, the category for translations of the interface.
 - **New memory library (3.0.0), in progress:** `incluir "clrs.lib.mem"` lets a program reserve, use and release memory as in C, with eleven sized types such as `Entero32`. `Reservar`, `ReservarEnCero`, `ReservarAlineado`, `Redimensionar` and `Liberar` manage blocks, which are used like arrays. Using a released block, releasing it twice, going out of bounds, reading an element without a value or storing one that does not fit stops the program with an explanation and the lines involved. A program that ends with unreleased blocks says where each one was reserved, also when exported. Normal variables and arrays do not change.
+- Pointers in `clrs.lib.mem`: `*p` reads or changes the element a pointer refers to, `Direccion(datos[2])` gives a pointer to an element, and pointers can be moved, subtracted and compared inside their block, also in a `para`. `CopiarMemoria`, `MoverMemoria`, `RellenarMemoria`, `CompararMemoria` and `BuscarEnMemoria` work on several elements at once. `*` in front of a name only exists with this library; `2 ** 3` explains that a power is written with `^`.
 
 ## [2.2.0] - 2026-12-19
 

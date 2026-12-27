@@ -29,6 +29,9 @@ const BINARY_OPERATORS = new Set([
     "Or"
 ]);
 
+/** Los que también van delante de su operando: un signo, o `*` con un puntero. */
+const PREFIX_OPERATORS = new Set(["Plus", "Minus", "Multiply"]);
+
 const PREFIX_CONTEXT = new Set([
     ...BINARY_OPERATORS,
     "LParen",
@@ -36,6 +39,7 @@ const PREFIX_CONTEXT = new Set([
     "Comma",
     "Return",
     "Print",
+    "Scan",
     "If",
     "While",
     "To",
@@ -326,7 +330,9 @@ function needsSpace(tokens, index) {
     if (
         currentName === "LParen"
     ) {
-        return previousName !== "Identifier";
+        // `*(p + 1)`, pero `2 * (p + 1)`.
+        return previousName !== "Identifier" &&
+            !(previousName === "Multiply" && isPrefix(tokens, index - 1));
     }
 
     if (currentName === "LBracket") {
@@ -348,13 +354,13 @@ function needsSpace(tokens, index) {
         BINARY_OPERATORS.has(
             currentName
         ) &&
-        !isUnarySign(tokens, index)
+        !isPrefix(tokens, index)
     ) {
         return true;
     }
 
     if (
-        isUnarySign(tokens, index - 1)
+        isPrefix(tokens, index - 1)
     ) {
         return false;
     }
@@ -370,14 +376,8 @@ function needsSpace(tokens, index) {
     return true;
 }
 
-function isUnarySign(tokens, index) {
-    const token = tokens[index];
-    const name = tokenName(token);
-
-    if (
-        name !== "Plus" &&
-        name !== "Minus"
-    ) {
+function isPrefix(tokens, index) {
+    if (!PREFIX_OPERATORS.has(tokenName(tokens[index]))) {
         return false;
     }
 

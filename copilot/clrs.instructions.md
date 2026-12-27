@@ -534,12 +534,18 @@ CasosOrdenar()
 ## Biblioteca de memoria
 
 Requiere `incluir "clrs.lib.mem"`. Úsala sólo si se pide gestionar memoria: las
-variables y los arreglos normales no la necesitan. Existen exactamente estas 9
+variables y los arreglos normales no la necesitan. Existen exactamente estas 15
 funciones:
 
 - Bloques: `Reservar(tipo, cantidad)`, `ReservarEnCero(tipo, cantidad)`,
   `ReservarAlineado(tipo, cantidad, alineacion)`,
   `Redimensionar(bloque, cantidad)`, `Liberar(bloque)`.
+- Punteros: `Direccion(posicion)`, como en `Direccion(datos[2])`.
+- Zonas: `CopiarMemoria(destino, origen, cantidad)`,
+  `MoverMemoria(destino, origen, cantidad)`,
+  `RellenarMemoria(destino, valor, cantidad)`,
+  `CompararMemoria(a, b, cantidad)`,
+  `BuscarEnMemoria(origen, valor, cantidad)`.
 - Consultas: `Tamano(algo)`, `Alineacion(tipo)`, `MemoriaEnUso()`,
   `PicoMemoria()`.
 
@@ -553,6 +559,9 @@ escriben como argumento de esas funciones: no se guardan en variables.
   `ReservarEnCero`.
 - Guarda lo que devuelve `Redimensionar`: el puntero anterior deja de servir.
 - Libera cada bloque una sola vez y no lo uses después.
+- `*p` lee el elemento al que apunta `p`, y `*p = 5` lo cambia. `p + 1` avanza
+  un elemento, y `p - q` y `p < q` son sólo para el mismo bloque.
+- `Direccion` recibe una posición de un bloque, nunca una variable.
 - No existen `&`, `->`, `struct`, `new` ni declaraciones de tipo.
 
 ```clrs

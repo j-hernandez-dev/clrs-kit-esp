@@ -22,6 +22,8 @@ import {
 import { analyzeGuiSemantics } from "./gui/GuiSemanticAnalysis.js";
 import { checkIndexing } from "./IndexingRules.js";
 import { checkLibraryTypes } from "./LibraryTypeRules.js";
+import { checkPointers } from "./PointerRules.js";
+import { LibraryModule } from "../standard-library/LibraryNames.js";
 import { ValueTypes } from "./ValueTypes.js";
 
 /**
@@ -81,9 +83,13 @@ export class SemanticAnalyzer {
         context.gui = analyzeGuiSemantics(ast, context);
         const getSymbol = node => context.symbolByNode.get(node) ?? null;
 
-        context.valueTypes = new ValueTypes(ast, getSymbol);
+        context.valueTypes = new ValueTypes(ast, getSymbol, { hasPointers: context.librariesFrom().has(LibraryModule.MEMORY) });
         checkIndexing(context.valueTypes, error => context.report(error));
         checkLibraryTypes(ast, getSymbol, error => context.report(error));
+        checkPointers(context.valueTypes, {
+            librariesFrom: sourceId => context.librariesFrom(sourceId),
+            report: error => context.report(error)
+        });
 
         const inOrder = programOrder(context.linkage);
 

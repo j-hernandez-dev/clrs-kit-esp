@@ -52,7 +52,9 @@ export class DiagramExpressionVisitor
             [NodeTypes.FUNCTION_CALL]:
                 this.functionCall,
             [NodeTypes.ACCESS]:
-                this.access
+                this.access,
+            [NodeTypes.DEREFERENCE]:
+                this.dereference
         });
     }
 
@@ -132,6 +134,10 @@ export class DiagramExpressionVisitor
             expression.operator +
             this.visit(expression.operand)
         );
+    }
+
+    dereference(expression) {
+        return "*" + this.visit(expression.pointer);
     }
 
     group(expression) {

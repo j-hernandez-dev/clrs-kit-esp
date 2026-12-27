@@ -89,8 +89,8 @@ test("un cierre que no corresponde o un operando de más no se toman por falta d
 });
 
 test("lo que se esperaba se resume y se señala el símbolo que falla", () => {
-    assert.deepEqual(syntaxError("x = 1 + * 2"), [
-        "Después de «+» se esperaba una expresión, pero se encontró «*».", "1:9"
+    assert.deepEqual(syntaxError("x = 1 + / 2"), [
+        "Después de «+» se esperaba una expresión, pero se encontró «/».", "1:9"
     ]);
     assert.deepEqual(syntaxError("x 5"), [
         "Después de «x» se esperaba «(», «[» o «=», pero se encontró «5».", "1:3"
@@ -99,7 +99,7 @@ test("lo que se esperaba se resume y se señala el símbolo que falla", () => {
         "Después de «=» se esperaba una expresión, pero se encontró el final de la línea.", "1:3"
     ]);
     assert.deepEqual(syntaxError("leer 5"), [
-        "Se esperaba un identificador, pero se encontró «5».", "1:6"
+        "Después de «leer» se esperaba un identificador, pero se encontró «5».", "1:6"
     ]);
 });
 

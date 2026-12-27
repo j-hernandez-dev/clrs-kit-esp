@@ -1,55 +1,16 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import test, { after } from "node:test";
+import { readFileSync } from "node:fs";
+import test from "node:test";
 
-import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
 import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
 import { SemanticCallDiagnosticsService } from "../src/language/diagnostics/SemanticCallDiagnosticsService.js";
 import { LanguageIntelligenceService } from "../src/language/intelligence/LanguageIntelligenceService.js";
 import { SemanticTokenService } from "../src/language/intelligence/SemanticTokenService.js";
-import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { MemoryTypeName } from "../src/standard-library/LibraryNames.js";
+import { compile, diagnose, main, MEM, run } from "./support/MemoryPrograms.js";
 
 /** `clrs.lib.mem` desde un programa: lo que genera, lo que hace y lo que explica. */
-
-const MAIN = "/p/main.clrs";
-const MEM = "incluir \"clrs.lib.mem\"\n";
-const main = (...lines) => `Principal()\n${lines.map(line => `    ${line}`).join("\n")}\n`;
-
-function compile(source, files = {}) {
-    const service = new CompilationService({ sourceResolver: new MemorySourceResolver(files) });
-    const { ast, semanticModel, sources } = service.prepareSource(source, MAIN);
-
-    return service.createArtifact(ast, MAIN, { semanticModel, sources }).generatedCode;
-}
-
-const folder = mkdtempSync(path.join(os.tmpdir(), "clrs-mem-"));
-let programs = 0;
-
-after(() => rmSync(folder, { recursive: true, force: true }));
-
-/** @returns {Promise<{ status: number, output: string[], errors: string[] }>} */
-function run(source, { files = {}, input = "" } = {}) {
-    const program = path.join(folder, `${programs += 1}.mjs`);
-    const lines = text => text.replaceAll("\r\n", "\n").split("\n").filter(line => line.trim() !== "");
-
-    writeFileSync(program, compile(source, files));
-
-    return new Promise(resolve => {
-        // Solo corta un proceso colgado: con la suite en paralelo Node tarda en arrancar.
-        const child = execFile(process.execPath, [program],
-            { encoding: "utf8", timeout: 60000, windowsHide: true, maxBuffer: 1 << 24 },
-            (error, stdout, stderr) => resolve({ status: error?.code ?? 0, output: lines(stdout), errors: lines(stderr) }));
-
-        child.stdin.end(input);
-    });
-}
-
-const diagnose = source => new LanguageDiagnosticsService().analyze(source, { sourcePath: MAIN }).diagnostics;
 
 // Ejecución -------------------------------------------------------------------------------
 
@@ -247,10 +208,11 @@ test("el ejemplo y los mensajes del README son los reales", async () => {
     const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8").replaceAll("\r\n", "\n");
     const section = /\n<a id="biblioteca-memoria"><\/a>\n([^]*?)\n<a id=/u.exec(readme)[1];
     const blocks = [...section.matchAll(/```(\S+)\n([^]*?)\n```/gu)].map(([, language, text]) => ({ language, text }));
-    const example = blocks.filter(({ language }) => language === "clrs-es")[1].text;
-    const [output, misfit, stale, notice] = blocks.filter(({ language }) => language === "text").map(({ text }) => text.split("\n"));
-    const [normal, leaked, used, wrong] = await Promise.all([
+    const [, example, pointers] = blocks.filter(({ language }) => language === "clrs-es").map(({ text }) => text);
+    const [output, misfit, swapped, stale, notice] = blocks.filter(({ language }) => language === "text").map(({ text }) => text.split("\n"));
+    const [normal, swap, leaked, used, wrong] = await Promise.all([
         run(example),
+        run(pointers),
         run(example.replace("    Liberar(datos)\n", "")),
         run(`${example}\n    escribir datos[0]`.replace("Liberar(datos)\n    escribir \"Bytes en uso:\", MemoriaEnUso()", "Liberar(datos)")
             .replace("    escribir \"Bytes en uso:\", MemoriaEnUso()\n    Liberar", "    Liberar")),
@@ -258,6 +220,7 @@ test("el ejemplo y los mensajes del README son los reales", async () => {
     ]);
 
     assert.deepEqual([normal.output, normal.errors], [output, []]);
+    assert.deepEqual([swap.output, swap.errors], [swapped, []]);
     assert.deepEqual(leaked.errors, notice);
     assert.deepEqual([used.errors[1].trim(), wrong.errors[1].trim()], [stale[0].replace("7", "8"), misfit[0]]);
 });

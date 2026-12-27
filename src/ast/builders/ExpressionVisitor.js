@@ -446,17 +446,10 @@ export class ExpressionVisitor {
      */
     visitPower(ctx) {
 
-        const access =
-            CSTAdapter.first(
-                ctx,
-                "access"
-            );
-
-
-        let node =
-            this.visitAccess(access);
-
-
+        const dereference = CSTAdapter.first(ctx, "dereference");
+        const node = dereference == null
+            ? this.visitAccess(CSTAdapter.first(ctx, "access"))
+            : this.visitDereference(dereference);
 
         const exponent =
             CSTAdapter.first(
@@ -482,6 +475,21 @@ export class ExpressionVisitor {
             node,
             right,
             location
+        );
+    }
+
+    /**
+     * @param {any} ctx
+     * @returns {any}
+     */
+    visitDereference(ctx) {
+        const nested = CSTAdapter.first(ctx, "dereference");
+
+        return ASTFactory.dereference(
+            nested == null
+                ? this.visitAccess(CSTAdapter.first(ctx, "access"))
+                : this.visitDereference(nested),
+            LocationHelper.from(ctx)
         );
     }
 

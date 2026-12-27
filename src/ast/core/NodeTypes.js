@@ -30,6 +30,7 @@ export const NodeTypes = Object.freeze({
     ARRAY_EXPRESSION: "ArrayExpression",
     ACCESS: "Access",
     UNARY: "UnaryExpression",
+    DEREFERENCE: "Dereference",
 
     /**
      * =========================

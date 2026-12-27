@@ -1,0 +1,46 @@
+import { execFile } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after } from "node:test";
+
+import { CompilationService } from "../../src/compiler/services/CompilationService.js";
+import { LanguageDiagnosticsService } from "../../src/language/diagnostics/LanguageDiagnosticsService.js";
+import { MemorySourceResolver } from "../../src/language/linking/SourceResolver.js";
+
+/** Programas con `clrs.lib.mem`: se compilan como en la extensión y se ejecutan en su propio proceso. */
+
+export const MAIN = "/p/main.clrs";
+export const MEM = "incluir \"clrs.lib.mem\"\n";
+export const main = (...lines) => `Principal()\n${lines.map(line => `    ${line}`).join("\n")}\n`;
+
+const folder = mkdtempSync(path.join(os.tmpdir(), "clrs-mem-"));
+let programs = 0;
+
+after(() => rmSync(folder, { recursive: true, force: true }));
+
+export function compile(source, files = {}) {
+    const service = new CompilationService({ sourceResolver: new MemorySourceResolver(files) });
+    const { ast, semanticModel, sources } = service.prepareSource(source, MAIN);
+
+    return service.createArtifact(ast, MAIN, { semanticModel, sources }).generatedCode;
+}
+
+/** @returns {Promise<{ status: number, output: string[], errors: string[] }>} */
+export function run(source, { files = {}, input = "" } = {}) {
+    const program = path.join(folder, `${programs += 1}.mjs`);
+    const lines = text => text.replaceAll("\r\n", "\n").split("\n").filter(line => line.trim() !== "");
+
+    writeFileSync(program, compile(source, files));
+
+    return new Promise(resolve => {
+        // Solo corta un proceso colgado: con la suite en paralelo Node tarda en arrancar.
+        const child = execFile(process.execPath, [program],
+            { encoding: "utf8", timeout: 60000, windowsHide: true, maxBuffer: 1 << 24 },
+            (error, stdout, stderr) => resolve({ status: error?.code ?? 0, output: lines(stdout), errors: lines(stderr) }));
+
+        child.stdin.end(input);
+    });
+}
+
+export const diagnose = source => new LanguageDiagnosticsService().analyze(source, { sourcePath: MAIN }).diagnostics;

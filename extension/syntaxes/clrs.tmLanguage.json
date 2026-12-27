@@ -180,7 +180,7 @@
         },
         {
           "name": "support.function.clrs",
-          "match": "\\b(Reservar|ReservarEnCero|ReservarAlineado|Redimensionar|Liberar|Tamano|Alineacion|MemoriaEnUso|PicoMemoria)\\b(?=\\s*\\()"
+          "match": "\\b(Reservar|ReservarEnCero|ReservarAlineado|Redimensionar|Liberar|Direccion|Tamano|Alineacion|CopiarMemoria|MoverMemoria|RellenarMemoria|CompararMemoria|BuscarEnMemoria|MemoriaEnUso|PicoMemoria)\\b(?=\\s*\\()"
         },
         {
           "name": "support.type.clrs",

@@ -1,9 +1,10 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
-import { LibraryModule } from "../../standard-library/LibraryNames.js";
+import { LibraryModule, MemoryFunctionName } from "../../standard-library/LibraryNames.js";
 import { isSynchronousLibraryFunction } from "../../semantic/SynchronousFunctions.js";
 import { ValueType } from "../../semantic/ValueTypes.js";
 import { DEFAULT_GENERATION_CONTEXT } from "../GenerationContext.js";
 import { ASTVisitor } from "../../ast/visitors/ASTVisitor.js";
+import { describeExpression } from "../../ast/utils/ExpressionText.js";
 import { TranspilerError } from "../../errors/TranspilerError.js";
 import {
     LANGUAGE_ESCAPE_CHARACTERS
@@ -25,6 +26,7 @@ const LOCATED_LIBRARIES = [LibraryModule.TESTING, LibraryModule.MEMORY];
 const SINGLE_PIECES = new Set([
     NodeTypes.IDENTIFIER,
     NodeTypes.ACCESS,
+    NodeTypes.DEREFERENCE,
     NodeTypes.GROUP_EXPRESSION,
     NodeTypes.ARRAY_EXPRESSION,
     NodeTypes.NUMBER_LITERAL,
@@ -123,6 +125,18 @@ function escapeLiteralCharacter(character) {
     }
 }
 
+/** Lo que apunta y `*` con ello, como se escribieron, para los mensajes. */
+function describePointer(node) {
+    const name = node.pointer.type === NodeTypes.GROUP_EXPRESSION ? node.pointer.expression : node.pointer;
+
+    return `${JSON.stringify(describeExpression(name))}, ${JSON.stringify(describeExpression(node))}`;
+}
+
+/** Un destino que no es una variable: `nombre[índice]` o `*puntero`. */
+export function isMemoryPlace(node) {
+    return node.type === NodeTypes.ACCESS || node.type === NodeTypes.DEREFERENCE;
+}
+
 /**
  * Emite fragmentos JavaScript para expresiones del AST.
  */
@@ -137,6 +151,8 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         this.synchronousFunctions = new Set();
         this.programKey = options.programKey ?? DEFAULT_GENERATION_CONTEXT.programKey;
         this.gui = null;
+        /** Si el programa puede tener punteros, que no se operan ni se comparan como un número. */
+        this.usesMemory = false;
         this.locations = null;
         // Al probar un programa gráfico: ver `assembleGuiJavaScript`.
         this.settlesGuiCalls = false;
@@ -174,7 +190,9 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             [NodeTypes.ARRAY_EXPRESSION]:
                 this.emitArrayExpression,
             [NodeTypes.ACCESS]:
-                this.emitAccess
+                this.emitAccess,
+            [NodeTypes.DEREFERENCE]:
+                this.emitDereference
         });
     }
 
@@ -221,11 +239,51 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             return `${this.helper("add")}(${this.visit(left)}, ${this.visit(right)})`;
         }
 
+        const onPointers = this.usesMemory ? this.emitPointerBinary(expression) : null;
+
+        if (onPointers !== null) {
+            return onPointers;
+        }
+
         return (
             (operator === "^" ? this.emitPiece(left) : this.visit(left)) +
             ` ${comparesWithNull(expression) ? operator : this.getOperator(operator)} ` +
             this.visit(right)
         );
+    }
+
+    /** Si una expresión podría ser un puntero; fuera de un programa con memoria, nunca. */
+    mayBePointer(node) {
+        const types = this.identifierResolver.semanticModel?.valueTypes;
+
+        return this.usesMemory && (types == null || types.mayBePointer(types.typeOf(node), true));
+    }
+
+    /** Una resta o una comparación que podría ser entre punteros, o null si nunca lo es. */
+    emitPointerBinary(expression) {
+        const { operator, left, right } = expression;
+        const [first, second] = [left, right].map(node => this.mayBePointer(node));
+        const operands = () => [this.visit(left), this.visit(right)];
+
+        switch (operator) {
+            case "-":
+                return first || second ? `${this.helper("subtract")}(${operands().join(", ")})` : null;
+            case "==":
+            case "!=":
+                // Con el literal NULO basta la comparación de siempre.
+                return first && second && !comparesWithNull(expression)
+                    ? `${operator === "!=" ? "!" : ""}${this.helper("isEqual")}(${operands().join(", ")})`
+                    : null;
+            case "<":
+            case ">":
+            case "<=":
+            case ">=":
+                return first && second
+                    ? `${this.helper("compare")}(${operands().join(`, "${operator}", `)})`
+                    : null;
+            default:
+                return null;
+        }
     }
 
     /**
@@ -256,6 +314,10 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
                 "The function call does not have an identifier",
                 expression.location
             );
+        }
+
+        if (expression.identifier.name === MemoryFunctionName.ADDRESS && this.callsLibrary(expression, LibraryModule.MEMORY)) {
+            return this.emitAddress(expression.arguments[0]);
         }
 
         const callback = this.gui?.callbacks.get(expression);
@@ -326,6 +388,28 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         const { name, target, indexes, isCell } = this.describeAccess(expression);
 
         return `${this.helper(isCell ? "readCell" : "readItem")}(${target}, ${indexes}, ${name})`;
+    }
+
+    /** Guardar en `nombre[índice]` o en `*puntero`. */
+    emitPlaceWrite(target, value) {
+        return target.type === NodeTypes.DEREFERENCE
+            ? `${this.helper("writePointer")}(${this.visit(target.pointer)}, ${value}, ${describePointer(target)})`
+            : this.emitIndexedWrite(target, value);
+    }
+
+    emitDereference(expression) {
+        return `${this.helper("readPointer")}(${this.visit(expression.pointer)}, ${describePointer(expression)})`;
+    }
+
+    /** `Direccion(datos[2])` recibe la posición, no su valor; la de `*p` es `p`. */
+    emitAddress(place) {
+        if (place.type === NodeTypes.DEREFERENCE) {
+            return this.visit(place.pointer);
+        }
+
+        const { name, target } = this.describeAccess(place);
+
+        return `${this.helper("addressOf")}(${target}, [${this.visitMany(place.indexes).join(", ")}], ${name})`;
     }
 
     emitIndexedWrite(expression, value) {

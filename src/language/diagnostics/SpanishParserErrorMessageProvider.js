@@ -178,6 +178,14 @@ function describeFailure({ expected, token, previousToken, ruleName = null }, to
         return describe(reservedWordMessage(token));
     }
 
+    // `*p = 5` empieza así, pero también una expresión partida en dos líneas.
+    if (names.has("Assignment") && nameOf(firstOfLine(tokens, position)) === "Multiply") {
+        return describe(
+            "Una línea que empieza con «*» guarda un valor donde apunta un puntero, como «*p = 5». " +
+            "Si continúa la expresión anterior, enciérrala toda entre paréntesis."
+        );
+    }
+
     const summary = summarizeExpected(expected, names, previousToken);
     const after = expected.length > 1 && isWritten(previousToken)
         ? `Después de ${formatActualToken(previousToken)} se esperaba`
@@ -241,7 +249,7 @@ function trackGroup(open, token) {
 
 const EXPRESSION_STARTS = new Set([
     "Not", "Minus", "Plus", "ScientificLiteral", "NumberLiteral", "StringLiteral",
-    "TrueLiteral", "FalseLiteral", "NullLiteral", "LBracket", "Identifier", "LParen"
+    "TrueLiteral", "FalseLiteral", "NullLiteral", "LBracket", "Identifier", "LParen", "Multiply"
 ]);
 /** Instrucciones que calculan un valor: ahí `=` se escribió por `==`. */
 const USES_VALUE = new Set(["If", "Else", "While", "Print", "Return"]);
@@ -260,6 +268,9 @@ function summarizeExpected(expected, names, previousToken) {
     if (names.has("NumberLiteral") && names.has("Identifier")) {
         groups.push("una expresión");
         grouped = EXPRESSION_STARTS;
+    } else if (names.has("Multiply") && names.has("Identifier")) {
+        // Dónde se guarda un valor: casi siempre, una variable.
+        grouped = new Set(["Multiply"]);
     } else if (names.has("Multiply") && names.has("Plus")) {
         groups.push("un operador");
         // La gramática solo admite índices después de un identificador.

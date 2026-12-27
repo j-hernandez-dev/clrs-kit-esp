@@ -132,9 +132,9 @@ test("los límites son los del bloque, contados desde el puntero", () => {
     failsWith(() => memory.read(block, -1, "datos"), "El índice -1 está fuera del bloque «datos», que tiene 5 elementos: del 0 al 4.");
     failsWith(() => memory.read(single, 1, "x"), "El índice 1 está fuera del bloque «x», que tiene 1 elemento: el 0.");
     failsWith(() => memory.read(middle, 2, "p"), "«p[2]» está fuera del bloque, que tiene 5 elementos: del 0 al 4. «p» apunta a su elemento 3.");
-    failsWith(() => memory.read(end, 0, "p"), "«p[0]» está fuera del bloque, que tiene 5 elementos: del 0 al 4. «p» apunta a su elemento 5.");
+    failsWith(() => memory.read(end, 0, "p"), "«p[0]» está fuera del bloque, que tiene 5 elementos: del 0 al 4. «p» apunta justo después del último.");
     failsWith(() => memory.move(block, 6, "p"), "El puntero quedaría en el elemento 6 de un bloque que tiene 5 elementos: del 0 al 4. Sólo puede llegar hasta justo después del último.");
-    failsWith(() => memory.move(block, 0.5, "p"), "«p» avanza un número entero de elementos, y recibió 0.5.");
+    failsWith(() => memory.move(block, 0.5, "p"), "Un puntero avanza un número entero de elementos, y recibió 0.5.");
     failsWith(() => memory.read(block, 1.5, "datos"), "El índice de «datos» debe ser un número entero, y es 1.5.");
     failsWith(() => memory.read(block, "1", "datos"), "El índice de «datos» debe ser un número entero, y es una cadena. Conviértela con «ANumero».");
     failsWith(() => memory.read(null, 0, "datos"), "«datos» vale NULO y no apunta a nada. Antes hay que reservar un bloque, o crear un arreglo con «[]».");
@@ -269,7 +269,66 @@ function contrast(random, context) {
     };
     const expire = block => { for (const entry of pointers) { if (entry.block === block) { entry.block = null; } } };
     // Muchos pequeños, donde importa el redondeo a 16 bytes, y algunos grandes.
+    const orderOf = ({ block, index }, step) => block.items[index + step];
     const amount = () => random() < 0.5 ? Math.ceil(random() * 20) : Math.ceil(random() ** 4 * 6000) + 1;
+
+    /** Copiar, rellenar, buscar y comparar entre dos punteros a bloques del mismo tipo. */
+    function contrastZones(target, source) {
+        const room = Math.min(target.block.items.length - target.index, source.block.items.length - source.index);
+        const count = Math.floor(random() * (Math.min(room, 60) + 1));
+        const overlaps = target.block === source.block && count > 0 && Math.abs(target.index - source.index) < count;
+        const values = Array.from({ length: count }, (_, step) => orderOf(source, step));
+        const { key } = target.block;
+        const sample = () => key === "POINTER" ? pick(random, [null, target.pointer]) : SAMPLES[key](random);
+        const isEqual = (left, right) => key !== "POINTER" || left === null || right === null ? left === right : memory.isSame(left, right);
+
+        assert.equal(memory.isSame(target.pointer, source.pointer), target.block === source.block && target.index === source.index, context);
+        if (target.block === source.block) {
+            assert.equal(memory.distance(target.pointer, source.pointer), target.index - source.index, context);
+        } else {
+            assert.throws(() => memory.distance(target.pointer, source.pointer), /bloques distintos/u, context);
+        }
+
+        switch (Math.floor(random() * 4)) {
+            case 0:
+                if (overlaps) { assert.throws(() => memory.copy(target.pointer, source.pointer, count), /zonas que se pisan/u, context); }
+                memory.copy(target.pointer, source.pointer, count, { allowsOverlap: overlaps });
+                target.block.items.splice(target.index, count, ...values);
+                values.forEach((item, step) => {
+                    if (item === EMPTY) { assert.throws(() => memory.read(target.pointer, step, "p"), /ningún valor/u, context); }
+                    else { assert.equal(memory.read(target.pointer, step, "p"), item, context); }
+                });
+                break;
+            case 1: {
+                const value = sample();
+
+                memory.fill(target.pointer, value, count);
+                target.block.items.fill(value, target.index, target.index + count);
+                break;
+            }
+            case 2: {
+                const value = values.length > 0 && random() < 0.7 && values.at(-1) !== EMPTY ? values.at(-1) : sample();
+                const found = values.findIndex(item => item === EMPTY || isEqual(item, value));
+                const search = () => memory.find(source.pointer, value, count);
+
+                if (found >= 0 && values[found] === EMPTY) { assert.throws(search, /elemento sin valor/u, context); }
+                else { assert.equal(search()?.index ?? null, found < 0 ? null : source.index + found, context); }
+                break;
+            }
+            default: {
+                const step = values.findIndex((item, index) =>
+                    item === EMPTY || orderOf(target, index) === EMPTY || !isEqual(item, orderOf(target, index)));
+                const check = () => memory.compare(target.pointer, source.pointer, count);
+
+                if (step >= 0 && (values[step] === EMPTY || orderOf(target, step) === EMPTY)) { assert.throws(check, /elemento sin valor/u, context); }
+                else if (step < 0) { assert.equal(check(), 0, context); }
+                else {
+                    assert.notEqual(check(), 0, context);
+                    if (typeof values[step] === "number") { assert.equal(check(), orderOf(target, step) < values[step] ? -1 : 1, context); }
+                }
+            }
+        }
+    }
 
     for (let step = 0; step < 600; step += 1) {
         const live = pointers.filter(entry => entry.block !== null);
@@ -293,6 +352,13 @@ function contrast(random, context) {
 
             if (block !== null) { expire(entry.block); }
             adopt(pointer, block);
+        } else if (action < 0.62 && action >= 0.5) {
+            // La mitad de las veces, dos zonas cercanas del mismo bloque: suelen pisarse.
+            const index = Math.min(entry.block.items.length, Math.max(0, entry.index + Math.floor(random() * 13) - 6));
+
+            contrastZones(entry, random() < 0.5
+                ? { pointer: memory.move(entry.pointer, index - entry.index), block: entry.block, index }
+                : pick(random, live.filter(({ block }) => block.key === entry.block.key)));
         } else if (action < 0.5) {
             const target = Math.floor(random() * (entry.block.items.length + 1));
 

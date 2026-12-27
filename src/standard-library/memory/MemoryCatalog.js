@@ -2,7 +2,7 @@ import { defineFunction, defineParameter, describeForEditor } from "../FunctionD
 import { MemoryFunctionName as M, MemoryTypeName as T } from "../LibraryNames.js";
 import { StandardLibraryReturnType } from "../StandardLibraryCatalog.js";
 
-const { VOID, NUMBER, UNKNOWN } = StandardLibraryReturnType;
+const { VOID, NUMBER, POINTER } = StandardLibraryReturnType;
 
 /** Si el primer argumento de una función debe ser un tipo, o también puede serlo. */
 export const TypeArgument = Object.freeze({ REQUIRED: "required", ACCEPTED: "accepted" });
@@ -11,41 +11,48 @@ const TYPE = defineParameter("tipo", `Qué guarda cada elemento, como \`${T.INTE
     { type: TypeArgument.REQUIRED });
 const COUNT = defineParameter("cantidad", "Cuántos elementos, no cuántos bytes. Sin ella, uno.");
 const BLOCK = defineParameter("bloque", "El puntero que devolvió la reserva.");
-const POINTER = { returnLabel: "Puntero o NULO" };
+const OR_NULL = { returnLabel: "Puntero o NULO" };
+const AMOUNT = defineParameter("cantidad", "Cuántos elementos, no cuántos bytes.");
+const TARGET = defineParameter("destino", "Un puntero al primer elemento que se escribe.");
 
 /**
  * Contratos de `clrs.lib.mem`: sus firmas y su ayuda. Todavía no declaran costo.
  */
 export const MEMORY_FUNCTION_DEFINITIONS = Object.freeze({
     ...defineFunction(
-        M.RESERVE, [TYPE, COUNT], UNKNOWN,
+        M.RESERVE, [TYPE, COUNT], POINTER,
         "Reserva un bloque de memoria y devuelve un puntero a su comienzo, o `NULO` si no hay memoria. " +
         "Sus elementos no tienen valor hasta que se les asigna uno. En C: `malloc`.\n\n" +
         `Ejemplo: \`datos = ${M.RESERVE}(${T.INTEGER_32}, 100)\`. Se usa como un arreglo, \`datos[0] = 150\`, ` +
         `y se libera con \`${M.RELEASE}(datos)\`.`,
-        POINTER
+        OR_NULL
     ),
     ...defineFunction(
-        M.RESERVE_ZEROED, [TYPE, COUNT], UNKNOWN,
+        M.RESERVE_ZEROED, [TYPE, COUNT], POINTER,
         `Lo mismo que \`${M.RESERVE}\`, con todos sus elementos en cero, \`FALSO\` o \`NULO\`. En C: \`calloc\`.`,
-        POINTER
+        OR_NULL
     ),
     ...defineFunction(
         M.RESERVE_ALIGNED,
-        [TYPE, defineParameter("cantidad", "Cuántos elementos, no cuántos bytes."),
-            defineParameter("alineacion", "Una potencia de dos, como `64`.")], UNKNOWN,
+        [TYPE, AMOUNT, defineParameter("alineacion", "Una potencia de dos, como `64`.")], POINTER,
         `Lo mismo que \`${M.RESERVE}\`, en una dirección múltiplo de \`alineacion\`. En C: \`aligned_alloc\`.`,
-        POINTER
+        OR_NULL
     ),
     ...defineFunction(
-        M.RESIZE, [BLOCK, defineParameter("cantidad", "Cuántos elementos tendrá.")], UNKNOWN,
+        M.RESIZE, [BLOCK, defineParameter("cantidad", "Cuántos elementos tendrá.")], POINTER,
         "Cambia el tamaño de un bloque y conserva los elementos que caben. Devuelve otro puntero: los anteriores dejan de " +
         "servir, aunque el bloque no se mueva. Si no hay memoria devuelve `NULO` y el bloque sigue como estaba. En C: `realloc`.",
-        POINTER
+        OR_NULL
     ),
     ...defineFunction(
         M.RELEASE, [BLOCK], VOID,
         "Libera un bloque. Después no se puede usar ningún puntero a él. Con `NULO` no hace nada. En C: `free`."
+    ),
+    ...defineFunction(
+        M.ADDRESS, [defineParameter("posicion", "Una posición de un bloque, como `datos[2]`, y no su valor.")], POINTER,
+        "Devuelve un puntero a una posición de un bloque. En C: `&`.\n\n" +
+        `Ejemplo: \`p = ${M.ADDRESS}(datos[2])\`. Después, \`*p\` es lo mismo que \`datos[2]\`, y \`p + 1\` apunta a \`datos[3]\`.`,
+        { returnLabel: T.POINTER }
     ),
     ...defineFunction(
         M.SIZE, [defineParameter("algo", "Un tipo, o el puntero que devolvió una reserva.", { type: TypeArgument.ACCEPTED })], NUMBER,
@@ -54,6 +61,29 @@ export const MEMORY_FUNCTION_DEFINITIONS = Object.freeze({
     ...defineFunction(
         M.ALIGNMENT, [TYPE], NUMBER,
         "De qué número debe ser múltiplo la dirección de un tipo. En C: `alignof`."
+    ),
+    ...defineFunction(
+        M.COPY, [TARGET, defineParameter("origen", "Un puntero al primer elemento que se copia."), AMOUNT], VOID,
+        `Copia elementos de un bloque a otro del mismo tipo. Las dos zonas no pueden pisarse: para eso está \`${M.MOVE}\`. En C: \`memcpy\`.`
+    ),
+    ...defineFunction(
+        M.MOVE, [TARGET, defineParameter("origen", "Un puntero al primer elemento que se copia."), AMOUNT], VOID,
+        "Copia elementos aunque las dos zonas se pisen, por ejemplo para desplazarlos dentro de un bloque. En C: `memmove`."
+    ),
+    ...defineFunction(
+        M.FILL, [TARGET, defineParameter("valor", "El valor que se guarda en cada elemento."), AMOUNT], VOID,
+        "Guarda el mismo valor en varios elementos. En C, `memset` lo hace byte a byte."
+    ),
+    ...defineFunction(
+        M.COMPARE,
+        [defineParameter("a", "Un puntero al comienzo de la primera zona."), defineParameter("b", "Un puntero al comienzo de la segunda."), AMOUNT], NUMBER,
+        "Compara elementos en orden: `0` si son iguales; si no, `-1` o `1` según cuál es menor en la primera diferencia. En C: `memcmp`."
+    ),
+    ...defineFunction(
+        M.FIND,
+        [defineParameter("origen", "Un puntero al primer elemento donde se busca."), defineParameter("valor", "El valor que se busca."), AMOUNT], POINTER,
+        "Busca un valor y devuelve un puntero al primer elemento que lo tiene, o `NULO`. En C: `memchr`.",
+        OR_NULL
     ),
     ...defineFunction(
         M.IN_USE, [], NUMBER,

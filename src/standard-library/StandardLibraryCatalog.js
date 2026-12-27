@@ -17,7 +17,8 @@ export const StandardLibraryReturnType =
         NUMBER: "number",
         STRING: "string",
         BOOLEAN: "boolean",
-        ARRAY: "array"
+        ARRAY: "array",
+        POINTER: "pointer"
     });
 
 export const StandardLibrarySymbolicEffect =

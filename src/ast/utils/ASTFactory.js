@@ -9,6 +9,7 @@ import { FunctionCallNode } from "../expressions/FunctionCallNode.js";
 import { GroupExpressionNode } from "../expressions/GroupExpressionNode.js";
 import { AccessNode } from "../expressions/AccessNode.js";
 import { UnaryNode } from "../expressions/UnaryNode.js";
+import { DereferenceNode } from "../expressions/DereferenceNode.js";
 import { ArrayExpressionNode } from "../expressions/ArrayExpressionNode.js";
 
 import { ProgramNode } from "../core/ProgramNode.js";
@@ -107,6 +108,14 @@ export class ASTFactory {
      */
     static unary(operator, operand, location) {
         return new UnaryNode(operator, operand, location);
+    }
+
+    /**
+     * @param {any} pointer
+     * @param {any} location
+     */
+    static dereference(pointer, location) {
+        return new DereferenceNode(pointer, location);
     }
 
     /**

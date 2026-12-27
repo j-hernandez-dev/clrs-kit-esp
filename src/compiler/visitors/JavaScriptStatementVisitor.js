@@ -3,6 +3,7 @@ import { ASTVisitor } from "../../ast/visitors/ASTVisitor.js";
 import { TranspilerError } from "../../errors/TranspilerError.js";
 import { normalizeGenerationContext } from "../GenerationContext.js";
 import {
+    isMemoryPlace,
     JavaScriptExpressionVisitor
 } from "./JavaScriptExpressionVisitor.js";
 import {
@@ -177,15 +178,14 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
 
         const value =
             this.expressionVisitor.visit(statement.right);
-        const isIndexed =
-            statement.left.type === NodeTypes.ACCESS;
+        const isPlace = isMemoryPlace(statement.left);
 
         return (
             this.markStatement(
                 statement.location
             ) +
-            (isIndexed
-                ? this.expressionVisitor.emitIndexedWrite(statement.left, value)
+            (isPlace
+                ? this.expressionVisitor.emitPlaceWrite(statement.left, value)
                 : `${this.declarationKeyword(statement.left)}${this.expressionVisitor.visit(statement.left)} = ${value}`) +
             ";\n"
         );
@@ -303,8 +303,8 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         const value = `await readValue_${this.generationContext.programKey}()`;
 
         return this.markStatement(statement.location) +
-            (statement.identifiers ?? []).map(target => target.type === NodeTypes.ACCESS
-                ? `${this.expressionVisitor.emitIndexedWrite(target, value)};\n`
+            (statement.identifiers ?? []).map(target => isMemoryPlace(target)
+                ? `${this.expressionVisitor.emitPlaceWrite(target, value)};\n`
                 : `${this.expressionVisitor.visit(target)} = ${value};\n`).join("");
     }
 
@@ -459,6 +459,14 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             this.buildBlock(
                 statement.body?.statements
             );
+        // Un ciclo puede recorrer un bloque con un puntero: `para p = datos hasta datos + 4`.
+        const onPointer = this.expressionVisitor.mayBePointer(statement.initializer?.right);
+        const comparison = onPointer
+            ? `${this.expressionVisitor.helper("compare")}(${variable}, "${conditionOperator}", ${end})`
+            : `${variable} ${conditionOperator} ${end}`;
+        const advance = onPointer
+            ? `${this.expressionVisitor.helper("advance")}(${variable}, ${incrementOperator}${incrementValue})`
+            : `${variable} ${incrementOperator} ${incrementValue}`;
         const ownsVariable =
             this.ownsLoopVariable(statement) === true;
         const keyword = {
@@ -470,7 +478,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             this.runtimeLocations.wrap(
                 this.testCoverage
                     .wrapLoop(
-                        `${variable} ${conditionOperator} ${end}`,
+                        comparison,
                         statement.condition
                             ?.location ??
                             statement.location
@@ -485,7 +493,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             : loopCondition;
         const trackedIncrement =
             this.runtimeLocations.wrap(
-                `${variable} ${incrementOperator} ${incrementValue}`,
+                advance,
                 statement.increment?.location ??
                     statement.location,
                 { debug: false }

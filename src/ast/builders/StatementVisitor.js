@@ -413,7 +413,11 @@ export class StatementVisitor {
      * @param {any} ctx
      */
     visitLValue(ctx) {
+        const dereference = CSTAdapter.first(ctx, "dereference");
 
+        if (dereference != null) {
+            return this.expressionVisitor.visitDereference(dereference);
+        }
 
         const identifier =
             CSTAdapter.first(

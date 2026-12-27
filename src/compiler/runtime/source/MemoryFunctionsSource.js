@@ -14,16 +14,17 @@ import {
  *
  * @param {string} programKey
  * @param {Iterable<string>} [names] las funciones y los tipos que usa
- * @param {{ sourceNames?: ReadonlyArray<string>|null }} [options]
+ * @param {{ isUsed?: boolean, sourceNames?: ReadonlyArray<string>|null }} [options]
+ * `isUsed`: hace falta aunque no use ningún nombre, porque el programa tiene `*`.
  * @returns {{ isUsed: boolean, createRuntime: (rules: string) => string, source: string }}
  * `createRuntime`: crea la memoria a partir de las reglas de los valores; ver `buildRuntimeValues`.
  */
-export function buildMemoryFunctions(programKey, names = [], { sourceNames = null } = {}) {
+export function buildMemoryFunctions(programKey, names = [], { isUsed = false, sourceNames = null } = {}) {
     const used = [...names];
     const memory = `memory_${programKey}`;
     const keyOf = name => Object.keys(MemoryTypeName).find(key => MemoryTypeName[key] === name);
 
-    if (used.length === 0) {
+    if (!isUsed && used.length === 0) {
         return { isUsed: false, createRuntime: () => "", source: "" };
     }
 

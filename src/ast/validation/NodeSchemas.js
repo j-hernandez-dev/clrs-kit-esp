@@ -18,12 +18,14 @@ const EXPRESSION_NODE_TYPES = Object.freeze([
     NodeTypes.GROUP_EXPRESSION,
     NodeTypes.ARRAY_EXPRESSION,
     NodeTypes.ACCESS,
-    NodeTypes.UNARY
+    NodeTypes.UNARY,
+    NodeTypes.DEREFERENCE
 ]);
 
 const ASSIGNABLE_NODE_TYPES = Object.freeze([
     NodeTypes.IDENTIFIER,
-    NodeTypes.ACCESS
+    NodeTypes.ACCESS,
+    NodeTypes.DEREFERENCE
 ]);
 
 const EXECUTABLE_NODE_TYPES = Object.freeze([

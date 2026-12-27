@@ -1,3 +1,5 @@
+import { LibraryModule } from "../standard-library/LibraryNames.js";
+
 /**
  * Resultado consultable del análisis semántico.
  */
@@ -42,6 +44,12 @@ export class SemanticModel {
                 .filter(({ symbol }) => symbol.library === library)
                 .map(({ symbol }) => symbol.name)
         );
+    }
+
+    /** Si el programa necesita la memoria al ejecutar: usa algo de su biblioteca, o `*`. */
+    get usesMemory() {
+        return (this.valueTypes?.dereferences.length ?? 0) > 0 ||
+            this.references.some(({ symbol }) => symbol.library === LibraryModule.MEMORY);
     }
 
     getScope(node) {

@@ -1,4 +1,4 @@
-import { isLibraryType, LIBRARY_MODULE_NAMES, MemoryFunctionName, MemoryTypeName } from "../standard-library/LibraryNames.js";
+import { isLibraryType, LIBRARY_MODULE_NAMES, LibraryModule, MemoryFunctionName, MemoryTypeName } from "../standard-library/LibraryNames.js";
 import { LanguageError } from "./LanguageError.js";
 
 const STEP_LITERAL_DESCRIPTIONS = Object.freeze({
@@ -195,6 +195,55 @@ export class SemanticError extends LanguageError {
             {
                 code:
                     "CLRS_TYPE_EXPECTED"
+            }
+        );
+    }
+
+    /** `*x` de algo que nunca es un puntero. `isPower`: va detrás de otro `*`, como en `2 ** 3`. */
+    static pointerExpected(node, operand, kinds, { isPower = false } = {}) {
+        const hint = isPower
+            ? " Una potencia se escribe con «^»."
+            : kinds === "un arreglo" ? ` El primer elemento de un arreglo es «${operand}[0]».` : "";
+
+        return new SemanticError(
+            `«*» necesita un puntero, y «${operand}» es ${kinds}.${hint}`,
+            node,
+            {
+                code:
+                    "CLRS_POINTER_EXPECTED"
+            }
+        );
+    }
+
+    /** `*x` en un archivo que no ve la biblioteca de memoria. */
+    static pointerNotIncluded(node, text, { isPower = false } = {}) {
+        const library = LibraryModule.MEMORY;
+        const error = new SemanticError(
+            `«${text}» accede a donde apunta un puntero, y es de «${library}». Para usarlo, agrega «incluir "${library}"» al inicio del archivo.` +
+            (isPower ? " Si querías una potencia, se escribe con «^»." : ""),
+            node,
+            {
+                code:
+                    "CLRS_LIBRARY_NOT_INCLUDED"
+            }
+        );
+
+        error.diagnostics[0].data = { kind: "missing-library", identifier: "*", library };
+
+        return error;
+    }
+
+    /** `Direccion` de algo que no es una posición. `name`: la variable que recibió, si es una. */
+    static placeExpected(node, name) {
+        return new SemanticError(
+            name == null
+                ? `«${MemoryFunctionName.ADDRESS}» necesita una posición de un bloque, como en «${MemoryFunctionName.ADDRESS}(datos[0])».`
+                : `«${name}» es una variable, y las variables no están en esta memoria. ` +
+                    `La dirección de un elemento es «${MemoryFunctionName.ADDRESS}(${name}[0])».`,
+            node,
+            {
+                code:
+                    "CLRS_PLACE_EXPECTED"
             }
         );
     }

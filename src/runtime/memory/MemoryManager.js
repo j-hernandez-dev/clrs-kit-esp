@@ -47,10 +47,18 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
         /** Como se escribe en CLRS. */
         toString() { return `0x${this.address.toString(16)}`; }
+
+        /** Una operación que no es de punteros, como `p * 2`: JavaScript operaría con su texto. */
+        [Symbol.toPrimitive](hint) {
+            return hint === "string"
+                ? this.toString()
+                : fail("Un puntero sólo se puede avanzar con «+» y «-», restar a otro o comparar.");
+        }
     }
 
     const isPointer = value => value instanceof Pointer;
-    const { fail } = values;
+
+    function fail(message) { values.fail(message); }
 
     /** Un `ArrayBuffer` que crece solo haría mucho más lento cada acceso. */
     function enlarge(capacity) {
@@ -72,11 +80,14 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
     const countElements = count => count === 1 ? "1 elemento: el 0" : `${count} elementos: del 0 al ${count - 1}`;
 
+    /** El nombre de lo que apunta, si se escribió uno. */
+    const subject = name => name === null ? "El puntero" : `«${name}»`;
+
     function explainReleased({ release, place }, name) {
         return release.isResize
-            ? `«${name}» apunta al bloque de antes de «${names.RESIZE}», en ${describePlace(release.place)}. ` +
+            ? `${subject(name)} apunta al bloque de antes de «${names.RESIZE}», en ${describePlace(release.place)}. ` +
                 "Usa el puntero que devolvió esa llamada."
-            : `«${name}» apunta a un bloque que se liberó en ${describePlace(release.place)}. ` +
+            : `${subject(name)} apunta a un bloque que se liberó en ${describePlace(release.place)}. ` +
                 `Se había reservado en ${describePlace(place)}.`;
     }
 
@@ -92,7 +103,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         return target.block;
     }
 
-    function rejectAccess(target, index, name) {
+    function rejectAccess(target, index, name, label) {
         const block = requireTarget(target, name);
 
         if (!Number.isInteger(index)) {
@@ -103,8 +114,8 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
         fail(target.index === 0
             ? `El índice ${index} está fuera del bloque «${name}», que tiene ${countElements(block.count)}.`
-            : `«${name}[${index}]» está fuera del bloque, que tiene ${countElements(block.count)}. ` +
-                `«${name}» apunta a su elemento ${target.index}.`);
+            : `«${label ?? `${name}[${index}]`}» está fuera del bloque, que tiene ${countElements(block.count)}. ` +
+                `«${name}» apunta ${target.index === block.count ? "justo después del último" : `a su elemento ${target.index}`}.`);
     }
 
     function requireCount(count, name) {
@@ -251,8 +262,8 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
     // --- Lectura y escritura ----------------------------------------------------------
 
-    /** El elemento `index` contado desde el puntero: su posición en el bloque. */
-    function locate(target, index, name) {
+    /** El elemento `index` contado desde el puntero: su posición en el bloque. `label`: ver `read`. */
+    function locate(target, index, name, label) {
         if (isPointer(target)) {
             const position = target.index + index;
             const { block } = target;
@@ -262,22 +273,27 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
             }
         }
 
-        return rejectAccess(target, index, name);
+        return rejectAccess(target, index, name, label);
     }
 
     /**
      * El puntero que resulta de avanzar o retroceder. Como en C, puede quedar justo
      * después del último elemento, aunque ahí no se lea nada.
+     *
+     * @param {string|null} [name] la variable que lo guarda, si se sabe
+     * @param {{ isLoop?: boolean }} [options]
+     * `isLoop`: lo avanza un `para`, que siempre da un paso más allá de su límite. Ese puntero
+     * no llega a usarse, y si se usa es un error.
      */
-    function move(target, count, name) {
+    function move(target, count, name = null, { isLoop = false } = {}) {
         const block = requireTarget(target, name);
         const index = target.index + count;
 
         if (!Number.isInteger(count)) {
-            fail(`«${name}» avanza un número entero de elementos, y recibió ` +
+            fail("Un puntero avanza un número entero de elementos, y recibió " +
                 `${typeof count === "number" ? values.write(count) : values.describeKind(count)}.`);
         }
-        if (index < 0 || index > block.count) {
+        if (!isLoop && (index < 0 || index > block.count)) {
             fail(`El puntero quedaría en el elemento ${index} de un bloque que tiene ${countElements(block.count)}. ` +
                 "Sólo puede llegar hasta justo después del último.");
         }
@@ -285,32 +301,50 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         return new Pointer(block, index);
     }
 
-    /** `nombre[índice]` */
-    function read(target, index, name) {
-        const position = locate(target, index, name);
-        const { block } = target;
-        const { type } = block;
-        const address = block.address + position * type.size;
+    /**
+     * `nombre[índice]`, o `*nombre` si se da `label`: cómo se escribió, para los mensajes.
+     *
+     * @param {string} name
+     * @param {string} [label]
+     */
+    function read(target, index, name, label) {
+        const position = locate(target, index, name, label);
 
-        if ((written[address >> 3] & (1 << (address & 7))) === 0) {
-            fail(`«${name}[${index}]» no tiene ningún valor todavía. ` +
+        if (!hasValue(target.block, position)) {
+            fail(`«${label ?? `${name}[${index}]`}» no tiene ningún valor todavía. ` +
                 `«${names.RESERVE_ZEROED}» da un bloque lleno de ceros.`);
         }
 
-        return type.isPointer
-            ? block.pointers?.[position] ?? null
-            : type.read(view, address);
+        return load(target.block, position);
     }
 
-    /** `nombre[índice] = valor` */
-    function write(target, index, value, name) {
-        const position = locate(target, index, name);
-        const { block } = target;
-        const { type } = block;
-        const address = block.address + position * type.size;
-        const problem = type.explain(value);
+    function hasValue({ address, type }, position) {
+        const at = address + position * type.size;
+
+        return (written[at >> 3] & (1 << (at & 7))) !== 0;
+    }
+
+    /** Un elemento que tiene valor. */
+    function load({ address, type, pointers }, position) {
+        return type.isPointer
+            ? pointers?.[position] ?? null
+            : type.read(view, address + position * type.size);
+    }
+
+    /** `nombre[índice] = valor`, o `*nombre = valor` */
+    function write(target, index, value, name, label) {
+        const position = locate(target, index, name, label);
+        const problem = target.block.type.explain(value);
 
         if (problem !== null) { fail(problem); }
+        store(target.block, position, value);
+    }
+
+    /** Guarda un valor que ya se comprobó. */
+    function store(block, position, value) {
+        const { type } = block;
+        const address = block.address + position * type.size;
+
         if (type.isPointer) {
             block.pointers ??= [];
             block.pointers[position] = value ?? null;
@@ -321,6 +355,135 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         written[address >> 3] |= 1 << (address & 7);
     }
 
+    // --- Dos punteros ------------------------------------------------------------------
+
+    const isSame = (left, right) => left.block === right.block && left.index === right.index;
+
+    /** Los elementos que hay entre dos punteros del mismo bloque. */
+    function distance(left, right) {
+        for (const pointer of [left, right]) { requireTarget(pointer, null); }
+        if (left.block !== right.block) {
+            fail("Los dos punteros son de bloques distintos: sólo se puede medir u ordenar dentro del mismo.");
+        }
+
+        return left.index - right.index;
+    }
+
+    // --- Zonas -------------------------------------------------------------------------
+
+    /** Una parte de un bloque: `count` elementos desde donde apunta. */
+    function requireZone(pointer, count, name) {
+        if (!isPointer(pointer)) {
+            fail(`«${name}» necesita un puntero, y recibió ${values.describeKind(pointer)}.`);
+        }
+        if (!Number.isInteger(count) || count < 0) {
+            fail(`«${name}» necesita una cantidad entera, desde cero, y recibió ` +
+                `${typeof count === "number" ? values.write(count) : values.describeKind(count)}.`);
+        }
+
+        const block = requireTarget(pointer, null);
+
+        if (pointer.index + count > block.count) {
+            fail(`«${name}» llegaría al elemento ${pointer.index + count - 1} de un bloque que tiene ${countElements(block.count)}.`);
+        }
+
+        return block;
+    }
+
+    function requireSameType(left, right, name) {
+        if (left.type !== right.type) {
+            fail(`«${name}» necesita dos bloques del mismo tipo, y recibió uno de «${left.type.name}» y otro de «${right.type.name}».`);
+        }
+    }
+
+    /**
+     * Copia elementos, también los que no tienen valor: siguen sin tenerlo.
+     *
+     * @param {{ allowsOverlap?: boolean, name?: string }} [options]
+     */
+    function copy(target, source, count, { allowsOverlap = false, name = names.COPY } = {}) {
+        const to = requireZone(target, count, name);
+        const from = requireZone(source, count, name);
+
+        requireSameType(to, from, name);
+        if (!allowsOverlap && to === from && count > 0 && Math.abs(target.index - source.index) < count) {
+            fail(`«${name}» no puede copiar entre dos zonas que se pisan. «${names.MOVE}» sí puede.`);
+        }
+
+        const { type } = to;
+        const size = count * type.size;
+        const [start, begin] = [target.address, source.address];
+
+        new Uint8Array(view.buffer).copyWithin(start, begin, begin + size);
+        // Dentro del mismo bloque, el orden evita leer lo que ya se escribió.
+        const isForward = start <= begin;
+
+        for (let step = 0; step < count; step += 1) {
+            const offset = (isForward ? step : count - 1 - step) * type.size;
+            const [at, origin] = [start + offset, begin + offset];
+            const bit = 1 << (at & 7);
+
+            if ((written[origin >> 3] & (1 << (origin & 7))) === 0) { written[at >> 3] &= ~bit; } else { written[at >> 3] |= bit; }
+            if (type.isPointer) {
+                to.pointers ??= [];
+                to.pointers[target.index + offset / type.size] = from.pointers?.[source.index + offset / type.size] ?? null;
+            }
+        }
+    }
+
+    function fill(target, value, count) {
+        const block = requireZone(target, count, names.FILL);
+        const problem = block.type.explain(value);
+
+        if (problem !== null) { fail(problem); }
+        for (let step = 0; step < count; step += 1) { store(block, target.index + step, value); }
+    }
+
+    /** Un orden entre dos valores del mismo tipo. Dos punteros distintos se ordenan por su dirección. */
+    function order(left, right) {
+        if (isPointer(left) && isPointer(right)) { return isSame(left, right) ? 0 : left.address < right.address ? -1 : 1; }
+        if (left === null || right === null) { return left === right ? 0 : left === null ? -1 : 1; }
+        // Un carácter se ordena por su código; así también si ocupa dos posiciones de una cadena.
+        const [first, second] = typeof left === "string" ? [left.codePointAt(0), right.codePointAt(0)] : [left, right];
+
+        return first < second ? -1 : first > second ? 1 : 0;
+    }
+
+    /** Un elemento de una zona ya comprobada. */
+    function loadFrom({ block, index }, step, name) {
+        if (!hasValue(block, index + step)) {
+            fail(`«${name}» llegó a un elemento sin valor: el ${index + step} de su bloque. ` +
+                `«${names.RESERVE_ZEROED}» da un bloque lleno de ceros.`);
+        }
+
+        return load(block, index + step);
+    }
+
+    function compare(left, right, count) {
+        requireSameType(requireZone(left, count, names.COMPARE), requireZone(right, count, names.COMPARE), names.COMPARE);
+
+        for (let step = 0; step < count; step += 1) {
+            const result = order(loadFrom(left, step, names.COMPARE), loadFrom(right, step, names.COMPARE));
+
+            if (result !== 0) { return result; }
+        }
+
+        return 0;
+    }
+
+    /** El primer elemento con ese valor, o null. */
+    function find(source, value, count) {
+        const block = requireZone(source, count, names.FIND);
+        const problem = block.type.explain(value);
+
+        if (problem !== null) { fail(problem); }
+        for (let step = 0; step < count; step += 1) {
+            if (order(loadFrom(source, step, names.FIND), value ?? null) === 0) { return new Pointer(block, source.index + step); }
+        }
+
+        return null;
+    }
+
     return {
         reserve,
         release,
@@ -328,6 +491,12 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         move,
         read,
         write,
+        isSame,
+        distance,
+        copy,
+        fill,
+        compare,
+        find,
         /** Los bytes que se pidieron para un bloque. */
         sizeOf(pointer, name) {
             const { count, type } = requireBlock(pointer, name);

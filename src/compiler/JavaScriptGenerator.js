@@ -91,6 +91,8 @@ export class JavaScriptGenerator {
         this.expressionVisitor.gui = semanticModel.gui ?? null;
         const previousSynchronous = this.expressionVisitor.synchronousFunctions;
         this.expressionVisitor.synchronousFunctions = findProgramSynchronousFunctions(ast, semanticModel);
+        const previousMemory = this.expressionVisitor.usesMemory;
+        this.expressionVisitor.usesMemory = semanticModel.usesMemory;
         const previousSettles = this.expressionVisitor.settlesGuiCalls;
         this.expressionVisitor.settlesGuiCalls = options.isTestProgram === true;
         const restoreLocations = this.expressionVisitor.setLocations?.(this.statementVisitor.runtimeLocations ?? null);
@@ -102,6 +104,7 @@ export class JavaScriptGenerator {
             this.expressionVisitor.gui = previousGui;
             this.expressionVisitor.synchronousFunctions = previousSynchronous;
             this.expressionVisitor.settlesGuiCalls = previousSettles;
+            this.expressionVisitor.usesMemory = previousMemory;
             this.statementVisitor.callsEntryFunction = previousEntry;
             restoreLocations?.();
             this.statementVisitor
@@ -134,6 +137,7 @@ export class JavaScriptGenerator {
             standardFunctions: semanticModel.usedFunctions(LibraryModule.STANDARD),
             testingFunctions: semanticModel.usedFunctions(LibraryModule.TESTING),
             memoryNames: semanticModel.usedFunctions(LibraryModule.MEMORY),
+            usesMemory: semanticModel.usesMemory,
             isTestProgram: options.isTestProgram === true,
             coveragePointCount: options.coverage?.points.length ?? 0
         });

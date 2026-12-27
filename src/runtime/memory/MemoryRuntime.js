@@ -26,7 +26,8 @@ export function createMemoryRuntime({
     names, typeNames, floorName, rules, createTypes, createSpace, createManager, sourceNames = null
 }) {
     const MAXIMUM_PLACES = 10;
-    const isPointer = value => value?.isMemoryPointer === true;
+    // Primero la clase: preguntarle a un número por una propiedad es mucho más lento.
+    const isPointer = value => typeof value === "object" && value !== null && value.isMemoryPointer === true;
     const describeKind = value => isPointer(value) ? "un puntero" : rules.describeKind(value);
     const base = { ...rules, describeKind };
 
@@ -76,6 +77,16 @@ export function createMemoryRuntime({
         writeItem(readRow(target, indexes, last, name), indexes[last], value, rowName(name, indexes, last));
     }
 
+    /** «un número», o el puntero que falta. */
+    function requirePointer(value, name) {
+        if (value != null && !isPointer(value)) {
+            rules.fail(`«*» necesita un puntero, y «${name}» es ${describeKind(value)}.` +
+                (Array.isArray(value) ? ` El primer elemento de un arreglo es «${name}[0]».` : ""));
+        }
+
+        return value;
+    }
+
     const values = {
         ...base,
         kindOf: value => isPointer(value) ? "pointer" : rules.kindOf(value),
@@ -83,6 +94,46 @@ export function createMemoryRuntime({
         writeItem,
         readCell,
         writeCell,
+
+        // Lo que el emisor sólo usa en un programa con memoria. Ver `JavaScriptExpressionVisitor`.
+
+        /** `*nombre`; `label` es el texto entero. */
+        readPointer: (target, name, label) => memory.read(requirePointer(target, name), 0, name, label),
+        writePointer: (target, value, name, label) => { memory.write(requirePointer(target, name), 0, value, name, label); },
+        /** `Direccion(nombre[índice]…)` */
+        addressOf(target, indexes, name) {
+            const last = indexes.length - 1;
+            const row = readRow(target, indexes, last, name);
+            const label = rowName(name, indexes, last);
+
+            if (row != null && !isPointer(row)) {
+                rules.fail(`«${label}» es ${describeKind(row)} y no está en esta memoria. Reserva un bloque para tener la dirección de sus elementos.`);
+            }
+
+            return memory.move(row, indexes[last], label);
+        },
+        add: (left, right) => isPointer(left) && typeof right !== "string" && !isPointer(right) ? memory.move(left, right)
+            : isPointer(right) && typeof left !== "string" && !isPointer(left) ? memory.move(right, left)
+                : isPointer(left) && isPointer(right) ? rules.fail("Dos punteros no se pueden sumar. Restarlos da los elementos que hay entre ellos.")
+                    : rules.add(left, right),
+        subtract: (left, right) => !isPointer(left) ? left - right
+            : isPointer(right) ? memory.distance(left, right)
+                : memory.move(left, typeof right === "number" ? -right : right),
+        /** Lo que un `para` suma o resta a su variable en cada vuelta. */
+        advance: (value, step) => isPointer(value) ? memory.move(value, step, null, { isLoop: true }) : value + step,
+        isEqual: (left, right) => left === right || (isPointer(left) && isPointer(right) && memory.isSame(left, right)),
+        /** `<`, `>`, `<=` y `>=` */
+        compare(left, operator, right) {
+            const arePointers = isPointer(left) && isPointer(right);
+            const [first, second] = arePointers ? [memory.distance(left, right), 0] : [left, right];
+
+            switch (operator) {
+                case "<": return first < second;
+                case ">": return first > second;
+                case "<=": return first <= second;
+                default: return first >= second;
+            }
+        },
         /** El mensaje de siempre, sin llamar «un objeto de JavaScript» a un puntero. */
         rejectArgument(value, kinds, name) {
             try {
@@ -120,6 +171,25 @@ export function createMemoryRuntime({
 
             return null;
         },
+        // El compilador resuelve sus llamadas: aquí sólo llega si se guarda en una variable.
+        [names.ADDRESS]: () => rules.fail(`«${names.ADDRESS}» necesita una posición de un bloque, como en «${names.ADDRESS}(datos[0])».`),
+        [names.COPY]: (_place, [target, source, count]) => {
+            memory.copy(target, source, count);
+
+            return null;
+        },
+        [names.MOVE]: (_place, [target, source, count]) => {
+            memory.copy(target, source, count, { allowsOverlap: true, name: names.MOVE });
+
+            return null;
+        },
+        [names.FILL]: (_place, [target, value, count]) => {
+            memory.fill(target, value, count);
+
+            return null;
+        },
+        [names.COMPARE]: (_place, [left, right, count]) => memory.compare(left, right, count),
+        [names.FIND]: (_place, [source, value, count]) => memory.find(source, value, count),
         [names.SIZE](_place, [value]) {
             if (!isType(value) && !isPointer(value)) {
                 rules.fail(`«${names.SIZE}» necesita un tipo o un puntero, y recibió ${describeKind(value)}.`);

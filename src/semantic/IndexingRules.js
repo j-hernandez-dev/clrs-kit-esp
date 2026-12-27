@@ -3,7 +3,7 @@ import { SemanticError } from "../errors/SemanticError.js";
 import { VALUE_RULES } from "../language/ValueRules.js";
 import { ValueType } from "./ValueTypes.js";
 
-const { NUMBER, STRING, BOOLEAN, NULL, ARRAY, FUNCTION, UNKNOWN } = ValueType;
+const { NUMBER, STRING, BOOLEAN, NULL, ARRAY, FUNCTION, UNKNOWN, POINTER } = ValueType;
 const KINDS = [[NUMBER, "number"], [STRING, "string"], [BOOLEAN, "boolean"], [NULL, "null"], [FUNCTION, "function"]];
 
 /**
@@ -32,7 +32,7 @@ function checkTarget(node, types, isWrite) {
     for (const [depth, type] of targetTypes(node, types).entries()) {
         const writes = isWrite && depth === indexes.length - 1;
 
-        if (type !== 0 && (type & (ARRAY | UNKNOWN | (writes ? 0 : STRING))) === 0) {
+        if (type !== 0 && (type & (ARRAY | UNKNOWN | POINTER | (writes ? 0 : STRING))) === 0) {
             const kinds = KINDS.filter(([bit]) => (type & bit) !== 0).map(([, kind]) => kind);
             const name = depth === 0 ? identifier.name : `${identifier.name}[${describeIndex(indexes[0])}]`;
 
@@ -71,6 +71,11 @@ function checkIndexes(node, types) {
         const sample = type !== 0 && (type & (NUMBER | UNKNOWN)) === 0
             ? (type & ARRAY) !== 0 ? [] : SAMPLES.find(([bit]) => (type & bit) !== 0)[1]
             : value;
+
+        // Un puntero que no está al principio del bloque también retrocede: `p[-1]`.
+        if (Number.isInteger(sample) && types.mayBePointer(targets[depth])) {
+            continue;
+        }
 
         if (sample !== undefined && !VALUE_RULES.isIndex(sample)) {
             return SemanticError.invalidIndexing(index, VALUE_RULES.explainIndex(identifier.name, literalText(index) ?? sample), {

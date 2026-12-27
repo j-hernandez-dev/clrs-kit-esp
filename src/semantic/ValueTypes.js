@@ -8,20 +8,31 @@ import { SemanticSymbolKind as Kind } from "./SemanticSymbol.js";
 
 /** Las clases de valor que puede tener una expresión, como un conjunto de bits. */
 export const ValueType = Object.freeze({
-    NUMBER: 1, STRING: 2, BOOLEAN: 4, NULL: 8, ARRAY: 16, FUNCTION: 32, UNKNOWN: 64
+    NUMBER: 1, STRING: 2, BOOLEAN: 4, NULL: 8, ARRAY: 16, FUNCTION: 32, UNKNOWN: 64, POINTER: 128
 });
 
-const { NUMBER, STRING, BOOLEAN, NULL, ARRAY, FUNCTION, UNKNOWN } = ValueType;
+const { NUMBER, STRING, BOOLEAN, NULL, ARRAY, FUNCTION, UNKNOWN, POINTER } = ValueType;
 const TYPED_VALUE = NUMBER | STRING | BOOLEAN;
 const RETURN_TYPES = new Map([
     [StandardLibraryReturnType.NUMBER, NUMBER],
     [StandardLibraryReturnType.STRING, STRING],
     [StandardLibraryReturnType.BOOLEAN, BOOLEAN],
     [StandardLibraryReturnType.ARRAY, ARRAY],
+    [StandardLibraryReturnType.POINTER, POINTER | NULL],
     [StandardLibraryReturnType.VOID, NULL],
     [StandardLibraryReturnType.NEVER, 0]
 ]);
 const COMPARISONS = new Set(["==", "!=", "<", ">", "<=", ">="]);
+const KIND_NAMES = [
+    [NUMBER, "un número"], [STRING, "una cadena"], [BOOLEAN, "un valor lógico"], [NULL, "NULO"], [ARRAY, "un arreglo"], [FUNCTION, "una función"]
+];
+
+/** Las clases de un conjunto, como «un número o una cadena». */
+export function describeKinds(type) {
+    const names = KIND_NAMES.filter(([bit]) => (type & bit) !== 0).map(([, name]) => name);
+
+    return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} o ${names.at(-1)}`;
+}
 
 /**
  * Qué clases de valor puede tener cada expresión de un programa.
@@ -33,6 +44,10 @@ const COMPARISONS = new Set(["==", "!=", "<", ">", "<=", ">="]);
 export class ValueTypes {
     /** Los usos de `nombre[índice]` del programa, cada uno con el nodo que lo contiene. */
     accesses = [];
+    /** Los usos de `*`, igual. */
+    dereferences = [];
+    /** Las llamadas del programa. */
+    calls = [];
     /** Lo que se asigna a cada nombre, lo que devuelve cada función y lo que guarda cada arreglo. */
     #values = new Map();
     #returns = new Map();
@@ -46,9 +61,13 @@ export class ValueTypes {
     /**
      * @param {any} ast
      * @param {(node: any) => any} getSymbol
+     * @param {{ hasPointers?: boolean }} [options]
+     * `hasPointers`: algún archivo del programa incluye la biblioteca de memoria, así que
+     * lo que no se sabe qué es, como un parámetro, puede ser un puntero.
      */
-    constructor(ast, getSymbol) {
+    constructor(ast, getSymbol, { hasPointers = false } = {}) {
         this.getSymbol = getSymbol;
+        this.hasPointers = hasPointers;
         walkAST(ast, (node, owner, parent) => this.#collect(node, owner, parent));
         this.#solve();
     }
@@ -87,6 +106,11 @@ export class ValueTypes {
         }
     }
 
+    /** `acceptsUnknown`: también lo que no se sabe qué es, aunque el programa no pueda tener punteros. */
+    mayBePointer(type, acceptsUnknown = this.hasPointers) {
+        return (type & POINTER) !== 0 || (acceptsUnknown && (type & UNKNOWN) !== 0);
+    }
+
     /** Lo que puede haber en las posiciones de una variable. */
     typeOfItems(identifier) {
         const symbol = this.getSymbol(identifier);
@@ -96,7 +120,7 @@ export class ValueTypes {
             return STRING | NULL;
         }
 
-        return this.#shared.has(symbol) || (type & UNKNOWN) !== 0 ? UNKNOWN : (this.#types.get(this.#items.get(symbol)) ?? 0) | NULL;
+        return this.#shared.has(symbol) || (type & (UNKNOWN | POINTER)) !== 0 ? UNKNOWN : (this.#types.get(this.#items.get(symbol)) ?? 0) | NULL;
     }
 
     #collect(node, owner, parent) {
@@ -112,6 +136,12 @@ export class ValueTypes {
                 break;
             case N.ACCESS:
                 this.accesses.push({ node, parent });
+                break;
+            case N.DEREFERENCE:
+                this.dereferences.push({ node, parent });
+                break;
+            case N.FUNCTION_CALL:
+                this.calls.push(node);
                 break;
             case N.IDENTIFIER: {
                 const symbol = this.getSymbol(node);
@@ -130,7 +160,7 @@ export class ValueTypes {
     #collectWrite(target, value) {
         if (target.type === N.IDENTIFIER) {
             add(this.#values, this.getSymbol(target), value);
-        } else if (target.indexes.length === 1) {
+        } else if (target.type === N.ACCESS && target.indexes.length === 1) {
             add(this.#items, this.getSymbol(target.identifier), value);
         }
     }
@@ -197,7 +227,7 @@ export class ValueTypes {
 
         return value.type === N.ARRAY_EXPRESSION
             ? value.elements.reduce((types, element) => types | this.typeOf(element), 0)
-            : (this.typeOf(value) & (ARRAY | UNKNOWN)) !== 0 ? UNKNOWN : 0;
+            : (this.typeOf(value) & (ARRAY | UNKNOWN | POINTER)) !== 0 ? UNKNOWN : 0;
     }
 
     #typeOfName(node) {
@@ -239,16 +269,19 @@ export class ValueTypes {
             return BOOLEAN;
         }
 
+        const [first, second] = [this.typeOf(left), this.typeOf(right)];
+        // `p + 1` y `p - 1` son punteros.
+        const pointer = (operator === "+" || operator === "-") && (this.mayBePointer(first) || this.mayBePointer(second)) ? POINTER : 0;
+
         if (operator !== "+") {
-            return NUMBER;
+            return NUMBER | pointer;
         }
 
-        const [first, second] = [this.typeOf(left), this.typeOf(right)];
         const isText = type => (type & (STRING | ARRAY | FUNCTION | UNKNOWN)) !== 0;
         const isNumeric = type => (type & (NUMBER | BOOLEAN | NULL | UNKNOWN)) !== 0;
 
         return first === 0 || second === 0 ? 0
-            : (isText(first) || isText(second) ? STRING : 0) | (isNumeric(first) && isNumeric(second) ? NUMBER : 0);
+            : pointer | (isText(first) || isText(second) ? STRING : 0) | (isNumeric(first) && isNumeric(second) ? NUMBER : 0);
     }
 }
 

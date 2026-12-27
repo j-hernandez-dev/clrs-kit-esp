@@ -191,6 +191,10 @@ function visitNode(node, path, diagnostics, ancestors) {
             visitExpression(node.operand, `${path}.operand`, diagnostics, ancestors);
             break;
 
+        case NodeTypes.DEREFERENCE:
+            visitExpression(node.pointer, `${path}.pointer`, diagnostics, ancestors);
+            break;
+
         case NodeTypes.GROUP_EXPRESSION:
             visitExpression(node.expression, `${path}.expression`, diagnostics, ancestors);
             break;

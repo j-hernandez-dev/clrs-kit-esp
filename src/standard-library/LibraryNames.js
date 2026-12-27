@@ -214,8 +214,14 @@ export const MemoryFunctionName = Object.freeze({
     RESERVE_ALIGNED: "ReservarAlineado",
     RESIZE: "Redimensionar",
     RELEASE: "Liberar",
+    ADDRESS: "Direccion",
     SIZE: "Tamano",
     ALIGNMENT: "Alineacion",
+    COPY: "CopiarMemoria",
+    MOVE: "MoverMemoria",
+    FILL: "RellenarMemoria",
+    COMPARE: "CompararMemoria",
+    FIND: "BuscarEnMemoria",
     IN_USE: "MemoriaEnUso",
     PEAK: "PicoMemoria"
 });

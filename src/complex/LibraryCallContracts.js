@@ -18,6 +18,8 @@ function scaledLibraryCost(model, size) {
 
 // Marcador algebraico, no es una llamada ni una conversión numérica de CLRS.
 export const LENGTH_VALUE = "dato de longitud";
+/** Con lo que `isolatePointers` sustituye cada operación con punteros. No es un nombre de CLRS. */
+export const POINTER_ACCESS = "*";
 const exact = cost => ({ low: cost, high: cost });
 const unknown = name => Cost.unknown("Biblioteca: no se demostró el tamaño del argumento de " + name + ".");
 const UNKNOWN_ROWS = Cost.unknown("Biblioteca: no se demostró cuántos elementos tienen los arreglos que contiene el argumento de " + S.COPY + ".");
@@ -149,6 +151,9 @@ export function libraryCallContract(call, facts) {
     const model = getStandardLibraryDefinition(name)?.cost;
     if (libraryModuleOf(name) === LibraryModule.TESTING) {
         return exact(Cost.unknown(`Biblioteca de pruebas: el trabajo de ${name} no se mide, porque no es parte del algoritmo.`));
+    }
+    if (name === POINTER_ACCESS) {
+        return exact(Cost.unknown("Biblioteca de memoria: todavía no se estudia lo que cambia un puntero."));
     }
     if (libraryModuleOf(name) === LibraryModule.MEMORY) {
         return exact(Cost.unknown(`Biblioteca de memoria: el trabajo de ${name} todavía no se mide.`));
