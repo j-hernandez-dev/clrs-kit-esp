@@ -1,3 +1,5 @@
+import { EOF } from "chevrotain";
+
 import * as Tokens from "../../lexer/tokens/Index.js";
 import { startsFunctionDeclaration } from "../declarations/FunctionDeclaration.js";
 
@@ -29,7 +31,7 @@ export function registerStatementRules(parser) {
             { ALT: () => parser.SUBRULE(parser.writeStatement) },
             { ALT: () => parser.SUBRULE(parser.returnStatement) },
             {
-              GATE: () => parser.LA(2).tokenType === Tokens.LParen,
+              GATE: () => isCallStatement(parser),
               ALT: () => parser.SUBRULE(parser.functionCall)
             },
             // Al final: también empieza con un identificador.
@@ -42,4 +44,27 @@ export function registerStatementRules(parser) {
 
   });
 
+}
+
+/** `F(x)` como instrucción, y no el comienzo de `F(x).campo = 1`. */
+function isCallStatement(parser) {
+  if (parser.LA(2).tokenType !== Tokens.LParen) {
+    return false;
+  }
+
+  let index = 3;
+
+  for (let depth = 1; depth > 0; index += 1) {
+    const { tokenType } = parser.LA(index);
+
+    if (tokenType === Tokens.LParen) {
+      depth += 1;
+    } else if (tokenType === Tokens.RParen) {
+      depth -= 1;
+    } else if (tokenType === EOF) {
+      return true;
+    }
+  }
+
+  return parser.LA(index).tokenType !== Tokens.Dot;
 }

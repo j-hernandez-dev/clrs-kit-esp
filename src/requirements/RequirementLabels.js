@@ -1,4 +1,4 @@
-import { foldText } from "../text/TextSearch.js";
+import { findSimilarName } from "../text/SimilarName.js";
 
 /**
  * Etiquetas de los comentarios de requisitos. Es la única lista: la usan el
@@ -143,46 +143,11 @@ export function parseRequirementId(text) {
  * @returns {string|null}
  */
 export function suggestLabel(name, candidates = REQUIREMENT_LABELS.keys()) {
-    const written = foldText(name);
-    // Una etiqueta corta se parece a demasiadas palabras.
-    const limit = written.length >= 6 ? 2 : written.length >= 4 ? 1 : 0;
-    let best = null;
-    let bestDistance = limit + 1;
-
-    for (const candidate of candidates) {
-        const distance = editDistance(written, candidate);
-
-        if (distance < bestDistance) {
-            best = candidate;
-            bestDistance = distance;
-        }
-    }
-
-    return best;
+    return findSimilarName(name, candidates);
 }
 
 function label(name, title, role, form, help, { repeatable = false, values = [] } = {}) {
     return [name, Object.freeze({ title, role, form, help, repeatable, values: Object.freeze(values) })];
-}
-
-function editDistance(left, right) {
-    let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
-
-    for (let row = 1; row <= left.length; row += 1) {
-        const current = [row];
-
-        for (let column = 1; column <= right.length; column += 1) {
-            current[column] = Math.min(
-                previous[column] + 1,
-                current[column - 1] + 1,
-                previous[column - 1] + (left[row - 1] === right[column - 1] ? 0 : 1)
-            );
-        }
-
-        previous = current;
-    }
-
-    return previous[right.length];
 }
 
 /** Una línea que empieza un apartado de un requisito. */

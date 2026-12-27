@@ -33,5 +33,5 @@ export {
     getSemanticCallGraph,
     SemanticCallVertexKind
 } from "../../semantic/SemanticCallGraph.js";
-export { getSemanticNavigationIndex } from "../../semantic/SemanticNavigationIndex.js";
+export { getSemanticNavigationIndex, STRUCTURE_FIELD_KIND } from "../../semantic/SemanticNavigationIndex.js";
 export { SemanticSymbolKind } from "../../semantic/SemanticSymbol.js";

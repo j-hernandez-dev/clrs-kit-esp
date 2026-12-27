@@ -23,7 +23,27 @@ export class ASTBuilder {
         return ASTFactory.program(
             CSTAdapter.get(cst, "statement").map(statement => this.statementVisitor.visitStatement(statement)),
             LocationHelper.from(cst),
-            CSTAdapter.get(cst, "includeStatement").map(include => this.visitInclude(include))
+            CSTAdapter.get(cst, "includeStatement").map(include => this.visitInclude(include)),
+            CSTAdapter.get(cst, "structureDeclaration").map(structure => this.visitStructure(structure))
+        );
+    }
+
+    /** @param {any} ctx */
+    visitStructure(ctx) {
+        const name = CSTAdapter.token(ctx, "Identifier");
+
+        return ASTFactory.structureDeclaration(
+            ASTFactory.identifier(name.image, LocationHelper.fromTokens(name)),
+            CSTAdapter.get(ctx, "structureField").map(field => {
+                const [fieldName, typeName] = CSTAdapter.get(field, "Identifier");
+
+                return ASTFactory.structureField(
+                    ASTFactory.fieldName(fieldName.image, LocationHelper.fromTokens(fieldName)),
+                    ASTFactory.identifier(typeName.image, LocationHelper.fromTokens(typeName)),
+                    LocationHelper.from(field)
+                );
+            }),
+            LocationHelper.from(ctx)
         );
     }
 

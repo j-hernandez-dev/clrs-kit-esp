@@ -217,6 +217,7 @@ export const MemoryFunctionName = Object.freeze({
     ADDRESS: "Direccion",
     SIZE: "Tamano",
     ALIGNMENT: "Alineacion",
+    OFFSET: "Desplazamiento",
     COPY: "CopiarMemoria",
     MOVE: "MoverMemoria",
     FILL: "RellenarMemoria",

@@ -7,7 +7,7 @@ const { VOID, NUMBER, POINTER } = StandardLibraryReturnType;
 /** Si el primer argumento de una función debe ser un tipo, o también puede serlo. */
 export const TypeArgument = Object.freeze({ REQUIRED: "required", ACCEPTED: "accepted" });
 
-const TYPE = defineParameter("tipo", `Qué guarda cada elemento, como \`${T.INTEGER_32}\` o \`${T.REAL_64}\`.`,
+const TYPE = defineParameter("tipo", `Qué guarda cada elemento, como \`${T.INTEGER_32}\`, o una estructura del programa.`,
     { type: TypeArgument.REQUIRED });
 const COUNT = defineParameter("cantidad", "Cuántos elementos, no cuántos bytes. Sin ella, uno.");
 const BLOCK = defineParameter("bloque", "El puntero que devolvió la reserva.");
@@ -49,18 +49,23 @@ export const MEMORY_FUNCTION_DEFINITIONS = Object.freeze({
         "Libera un bloque. Después no se puede usar ningún puntero a él. Con `NULO` no hace nada. En C: `free`."
     ),
     ...defineFunction(
-        M.ADDRESS, [defineParameter("posicion", "Una posición de un bloque, como `datos[2]`, y no su valor.")], POINTER,
-        "Devuelve un puntero a una posición de un bloque. En C: `&`.\n\n" +
+        M.ADDRESS, [defineParameter("posicion", "Una posición de un bloque, como `datos[2]`, o un campo, como `nodo.clave`.")], POINTER,
+        "Devuelve un puntero a una posición de un bloque o a un campo. En C: `&`.\n\n" +
         `Ejemplo: \`p = ${M.ADDRESS}(datos[2])\`. Después, \`*p\` es lo mismo que \`datos[2]\`, y \`p + 1\` apunta a \`datos[3]\`.`,
         { returnLabel: T.POINTER }
     ),
     ...defineFunction(
-        M.SIZE, [defineParameter("algo", "Un tipo, o el puntero que devolvió una reserva.", { type: TypeArgument.ACCEPTED })], NUMBER,
-        "Los bytes que ocupa un tipo o un bloque. En C: `sizeof`."
+        M.SIZE, [defineParameter("algo", "Un tipo, una estructura o el puntero que devolvió una reserva.", { type: TypeArgument.ACCEPTED })], NUMBER,
+        "Los bytes que ocupa un tipo, una estructura o un bloque. Los de una estructura incluyen los que quedan sin usar entre " +
+        "sus campos. En C: `sizeof`."
     ),
     ...defineFunction(
         M.ALIGNMENT, [TYPE], NUMBER,
-        "De qué número debe ser múltiplo la dirección de un tipo. En C: `alignof`."
+        "De qué número debe ser múltiplo la dirección de un tipo. La de una estructura es la mayor de sus campos. En C: `alignof`."
+    ),
+    ...defineFunction(
+        M.OFFSET, [defineParameter("campo", "Una estructura y uno de sus campos, como `Nodo.siguiente`.")], NUMBER,
+        "En qué byte de la estructura empieza un campo. En C: `offsetof`."
     ),
     ...defineFunction(
         M.COPY, [TARGET, defineParameter("origen", "Un puntero al primer elemento que se copia."), AMOUNT], VOID,
@@ -97,24 +102,36 @@ export const MEMORY_FUNCTION_DEFINITIONS = Object.freeze({
 
 export const MEMORY_EDITOR_HELP = describeForEditor(MEMORY_FUNCTION_DEFINITIONS);
 
-const integers = (bits, minimum, maximum, c, rust) =>
-    describeType(bits / 8, `Un entero de ${minimum} a ${maximum}.`, c, rust);
-
-/** Qué guarda cada tipo. */
-export const MEMORY_TYPE_HELP = Object.freeze({
-    [T.INTEGER_8]: integers(8, "-128", "127", "int8_t", "i8"),
-    [T.INTEGER_16]: integers(16, "-32 768", "32 767", "int16_t", "i16"),
-    [T.INTEGER_32]: integers(32, "-2 147 483 648", "2 147 483 647", "int32_t", "i32"),
-    [T.NATURAL_8]: integers(8, "0", "255", "uint8_t", "u8"),
-    [T.NATURAL_16]: integers(16, "0", "65 535", "uint16_t", "u16"),
-    [T.NATURAL_32]: integers(32, "0", "4 294 967 295", "uint32_t", "u32"),
-    [T.REAL_32]: describeType(4, "Un número con decimales y unas 7 cifras exactas: `0.1` se lee como `0.10000000149011612`.", "float", "f32"),
-    [T.REAL_64]: describeType(8, "Un número con decimales, como los de CLRS.", "double", "f64"),
-    [T.BOOLEAN]: describeType(1, "`VERDAD` o `FALSO`.", "bool", "bool"),
-    [T.CHARACTER]: describeType(4, "Una letra o un símbolo, también `ñ` o `😀`.", "char32_t", "char"),
-    [T.POINTER]: describeType(8, "Un puntero a cualquier bloque, o `NULO`.", "void *", "*mut")
+/** Cuántos bytes ocupa cada tipo, que son también su alineación. Los da `createMemoryTypes`. */
+export const MEMORY_TYPE_SIZES = Object.freeze({
+    [T.INTEGER_8]: 1,
+    [T.INTEGER_16]: 2,
+    [T.INTEGER_32]: 4,
+    [T.NATURAL_8]: 1,
+    [T.NATURAL_16]: 2,
+    [T.NATURAL_32]: 4,
+    [T.REAL_32]: 4,
+    [T.REAL_64]: 8,
+    [T.BOOLEAN]: 1,
+    [T.CHARACTER]: 4,
+    [T.POINTER]: 8
 });
 
-function describeType(bytes, description, c, rust) {
-    return `${description}\n\nOcupa ${bytes === 1 ? "1 byte" : `${bytes} bytes`}. En C: \`${c}\`. En Rust: \`${rust}\`.`;
-}
+/** Qué guarda cada tipo. */
+export const MEMORY_TYPE_HELP = Object.freeze(Object.fromEntries([
+    [T.INTEGER_8, "Un entero de -128 a 127.", "int8_t", "i8"],
+    [T.INTEGER_16, "Un entero de -32 768 a 32 767.", "int16_t", "i16"],
+    [T.INTEGER_32, "Un entero de -2 147 483 648 a 2 147 483 647.", "int32_t", "i32"],
+    [T.NATURAL_8, "Un entero de 0 a 255.", "uint8_t", "u8"],
+    [T.NATURAL_16, "Un entero de 0 a 65 535.", "uint16_t", "u16"],
+    [T.NATURAL_32, "Un entero de 0 a 4 294 967 295.", "uint32_t", "u32"],
+    [T.REAL_32, "Un número con decimales y unas 7 cifras exactas: `0.1` se lee como `0.10000000149011612`.", "float", "f32"],
+    [T.REAL_64, "Un número con decimales, como los de CLRS.", "double", "f64"],
+    [T.BOOLEAN, "`VERDAD` o `FALSO`.", "bool", "bool"],
+    [T.CHARACTER, "Una letra o un símbolo, también `ñ` o `😀`.", "char32_t", "char"],
+    [T.POINTER, "Un puntero a cualquier bloque, o `NULO`.", "void *", "*mut"]
+].map(([name, description, c, rust]) => {
+    const bytes = MEMORY_TYPE_SIZES[name];
+
+    return [name, `${description}\n\nOcupa ${bytes === 1 ? "1 byte" : `${bytes} bytes`}. En C: \`${c}\`. En Rust: \`${rust}\`.`];
+})));

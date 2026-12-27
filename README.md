@@ -716,7 +716,7 @@ Las funciones integradas de CLRS están en cuatro bibliotecas. Para usarlas, el 
 | `"clrs.lib.std"` | [Biblioteca estándar](#biblioteca-estandar): matemáticas, cadenas, arreglos, archivos y tipos. |
 | `"clrs.lib.gui"` | [Biblioteca de interfaces gráficas](#biblioteca-gui): ventanas, controles y cuadros de diálogo. |
 | `"clrs.lib.tst"` | [Biblioteca de pruebas](#biblioteca-pruebas): afirmaciones, y entrada y salida preparadas. |
-| `"clrs.lib.mem"` | [Biblioteca de memoria](#biblioteca-memoria): reservar, usar y liberar bloques, como en C. |
+| `"clrs.lib.mem"` | [Biblioteca de memoria](#biblioteca-memoria): reservar, usar y liberar memoria como en C, con punteros y estructuras. |
 
 ```clrs-es
 incluir "clrs.lib.std"
@@ -2227,7 +2227,7 @@ Un bloque guarda elementos de un solo tipo, que decide cuántos bytes ocupa cada
 | `Caracter` | 4 | Una letra o un símbolo. |
 | `Puntero` | 8 | Un puntero a otro bloque, o `NULO`. |
 
-Un tipo sólo se escribe donde una función lo pide. Un valor que no cabe en su tipo es un error:
+Un tipo sólo se escribe donde una función lo pide o en el campo de una estructura. Un valor que no cabe en su tipo es un error:
 
 ```text
 «Entero32» guarda enteros de -2 147 483 648 a 2 147 483 647, y recibió 3.5. Para quitar los decimales usa «Piso».
@@ -2242,9 +2242,10 @@ Un tipo sólo se escribe donde una función lo pide. Un valor que no cabe en su 
 | `ReservarAlineado(tipo, cantidad, alineacion)` | Lo mismo, en una dirección múltiplo de `alineacion`. | `aligned_alloc` |
 | `Redimensionar(bloque, cantidad)` | Cambia el tamaño y devuelve otro puntero. Los anteriores dejan de servir. | `realloc` |
 | `Liberar(bloque)` | Libera el bloque. | `free` |
-| `Direccion(posicion)` | Devuelve un puntero a una posición, como `datos[2]`. | `&` |
-| `Tamano(algo)` | Bytes de un tipo o de un bloque. | `sizeof` |
+| `Direccion(posicion)` | Devuelve un puntero a una posición, como `datos[2]`, o a un campo, como `x.clave`. | `&` |
+| `Tamano(algo)` | Bytes de un tipo, de una estructura o de un bloque. | `sizeof` |
 | `Alineacion(tipo)` | De qué número debe ser múltiplo su dirección. | `alignof` |
+| `Desplazamiento(Nodo.campo)` | En qué byte de la estructura empieza un campo. | `offsetof` |
 | `CopiarMemoria(destino, origen, cantidad)` | Copia elementos entre dos zonas que no se pisan. | `memcpy` |
 | `MoverMemoria(destino, origen, cantidad)` | Copia elementos aunque las zonas se pisen. | `memmove` |
 | `RellenarMemoria(destino, valor, cantidad)` | Guarda el mismo valor en varios elementos. | `memset` |
@@ -2295,6 +2296,56 @@ Principal()
 
 Un puntero puede quedar justo después del último elemento, por ejemplo para saber dónde termina un recorrido, pero ahí no se puede leer. `*` sólo existe con esta biblioteca, y las variables no tienen dirección: sólo los elementos de un bloque.
 
+## **Estructuras**
+
+Una estructura reúne varios datos en un mismo bloque. Se declara con su nombre solo en una línea y, debajo con sangría, sus campos con su tipo. Con ellas se construyen listas enlazadas, árboles y grafos:
+
+```clrs-es
+incluir "clrs.lib.mem"
+
+Nodo
+    clave: Entero32
+    siguiente: Puntero
+
+Anteponer(cabeza, clave)
+    x = Reservar(Nodo)
+    x.clave = clave
+    x.siguiente = cabeza
+    retornar x
+
+Principal()
+    lista = NULO
+
+    para i = 1 hasta 3
+        lista = Anteponer(lista, i * 10)
+
+    mientras lista != NULO
+        escribir lista.clave
+        siguiente = lista.siguiente
+        Liberar(lista)
+        lista = siguiente
+```
+
+```text
+30
+20
+10
+```
+
+| Escritura | Significado |
+| --------- | ----------- |
+| `x.clave`, `x.clave = 5` | Lee o cambia un campo de la estructura a la que apunta `x`. En C es `x->clave`. |
+| `x.siguiente.clave` | El campo de la estructura a la que lleva otro campo. |
+| `nodos[2].clave` | El campo de un elemento, si se reservaron varios con `Reservar(Nodo, 10)`. |
+| `pila.datos[0]` | Una posición del bloque al que apunta un campo. |
+| `(*p).clave` | El campo, cuando `p` apunta a un puntero, como `Direccion(x.siguiente)`. |
+
+* Una estructura se declara en el nivel principal del archivo. Se puede usar antes de su declaración y desde los archivos que lo incluyen, y nada más puede llamarse como ella.
+* Un campo es de uno de los tipos de la memoria. Para enlazar estructuras se guarda un `Puntero`.
+* Una estructura se usa campo a campo. Para copiarla entera está `CopiarMemoria`.
+
+Los campos se colocan en el orden en que se escriben, como en C. Cada uno empieza en un múltiplo de su tamaño, así que puede quedar espacio sin usar entre ellos: un `Nodo` ocupa 16 bytes, no 12. `Tamano(Nodo)` y `Desplazamiento(Nodo.siguiente)` lo muestran.
+
 ## **Errores de memoria**
 
 En C, estos errores pueden parecer que funcionan o hacer fallar el programa en otro sitio. Aquí se detienen donde ocurren:
@@ -2303,7 +2354,8 @@ En C, estos errores pueden parecer que funcionan o hacer fallar el programa en o
 * **Liberarlo dos veces.**
 * **Salirse del bloque.**
 * **Leer un elemento sin valor.** `Reservar` no pone ninguno; `ReservarEnCero`, sí.
-* **Usar `NULO`** como si fuera un bloque.
+* **Usar `NULO`** como si fuera un bloque o una estructura.
+* **Usar un campo que la estructura no tiene.**
 * **Usar `*` con algo que no es un puntero**, o medir y ordenar punteros de bloques distintos.
 
 ```text

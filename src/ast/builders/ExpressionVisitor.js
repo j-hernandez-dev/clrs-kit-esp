@@ -541,33 +541,83 @@ export class ExpressionVisitor {
                     this.visitExpression(expr)
                 );
 
-        /**
-         * Si no tiene índices:
-         *
-         * x
-         *
-         * devuelve Identifier
-         */
-        if (indexes.length === 0) {
+        return this.visitFieldSelections(
+            this.createAccess(base, indexes, ctx),
+            ctx
+        );
+    }
 
-            return base;
+    /**
+     * `x`, o `matriz[i][j]` si tiene índices.
+     *
+     * @param {any} identifier
+     * @param {any[]} indexes
+     * @param {any} ctx
+     */
+    createAccess(identifier, indexes, ctx) {
+        return indexes.length === 0
+            ? identifier
+            : ASTFactory.access(identifier, indexes, LocationHelper.fromMerge(
+                identifier.location,
+                LocationHelper.fromTokens(CSTAdapter.get(ctx, "RBracket").at(-1))
+            ));
+    }
 
+    /**
+     * Los `.campo` que siguen a una expresión: cada uno se lee de lo anterior.
+     *
+     * @param {any} base
+     * @param {any} ctx
+     */
+    visitFieldSelections(base, ctx) {
+        return CSTAdapter.get(ctx, "fieldSelection").reduce((object, selection) => {
+            const name = CSTAdapter.token(selection, "Identifier");
+
+            return ASTFactory.fieldAccess(
+                object,
+                ASTFactory.fieldName(name.image, LocationHelper.fromTokens(name)),
+                CSTAdapter.get(selection, "expression").map(index => this.visitExpression(index)),
+                LocationHelper.fromMerge(object.location, LocationHelper.from(selection))
+            );
+        }, base);
+    }
+
+    /**
+     * Donde se guarda un valor: ver `LValue`.
+     *
+     * @param {any} ctx
+     */
+    visitPlace(ctx) {
+        const dereference = CSTAdapter.first(ctx, "dereference");
+
+        if (dereference != null) {
+            return this.visitDereference(dereference);
         }
 
-        const location = LocationHelper.from(ctx);
+        const call = CSTAdapter.first(ctx, "functionCall");
+        const group = CSTAdapter.first(ctx, "group");
+        const name = CSTAdapter.token(ctx, "Identifier");
+        const base = call != null
+            ? this.visitFunctionCall(call)
+            : group != null
+                ? this.createGroup(group, ctx)
+                : this.createAccess(
+                    ASTFactory.identifier(name.image, LocationHelper.fromTokens(name)),
+                    CSTAdapter.get(ctx, "expression").map(index => this.visitExpression(index)),
+                    ctx
+                );
 
-        /**
-         * Si tiene índices:
-         *
-         * arr[0]
-         *
-         * matriz[i][j]
-         *
-         */
-        return ASTFactory.access(
-            base,
-            indexes,
-            location
+        return this.visitFieldSelections(base, ctx);
+    }
+
+    /**
+     * @param {any} expression
+     * @param {any} ctx el nodo que tiene sus paréntesis
+     */
+    createGroup(expression, ctx) {
+        return ASTFactory.group(
+            this.visitExpression(expression),
+            LocationHelper.fromMerge(CSTAdapter.token(ctx, "LParen"), CSTAdapter.token(ctx, "RParen"))
         );
     }
 
@@ -782,39 +832,7 @@ export class ExpressionVisitor {
          * =========================
          */
         if (CSTAdapter.has(ctx, "expression")) {
-
-
-            const expression =
-                this.visitExpression(
-                    CSTAdapter.first(ctx, "expression")
-                );
-
-
-            const leftParen =
-                CSTAdapter.token(
-                    ctx,
-                    "LParen"
-                );
-
-
-            const rightParen =
-                CSTAdapter.token(
-                    ctx,
-                    "RParen"
-                );
-
-
-            const location =
-                LocationHelper.fromMerge(
-                    LocationHelper.fromTokens(leftParen),
-                    LocationHelper.fromTokens(rightParen)
-                );
-
-
-            return ASTFactory.group(
-                expression,
-                location
-            );
+            return this.createGroup(CSTAdapter.first(ctx, "expression"), ctx);
         }
 
         throw new Error(

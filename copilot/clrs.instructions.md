@@ -534,7 +534,7 @@ CasosOrdenar()
 ## Biblioteca de memoria
 
 Requiere `incluir "clrs.lib.mem"`. Úsala sólo si se pide gestionar memoria: las
-variables y los arreglos normales no la necesitan. Existen exactamente estas 15
+variables y los arreglos normales no la necesitan. Existen exactamente estas 16
 funciones:
 
 - Bloques: `Reservar(tipo, cantidad)`, `ReservarEnCero(tipo, cantidad)`,
@@ -546,12 +546,13 @@ funciones:
   `RellenarMemoria(destino, valor, cantidad)`,
   `CompararMemoria(a, b, cantidad)`,
   `BuscarEnMemoria(origen, valor, cantidad)`.
-- Consultas: `Tamano(algo)`, `Alineacion(tipo)`, `MemoriaEnUso()`,
-  `PicoMemoria()`.
+- Consultas: `Tamano(algo)`, `Alineacion(tipo)`,
+  `Desplazamiento(Nodo.campo)`, `MemoriaEnUso()`, `PicoMemoria()`.
 
 Los tipos son `Entero8`, `Entero16`, `Entero32`, `Natural8`, `Natural16`,
 `Natural32`, `Real32`, `Real64`, `Logico`, `Caracter` y `Puntero`. Sólo se
-escriben como argumento de esas funciones: no se guardan en variables.
+escriben como argumento de esas funciones o en un campo: no se guardan en
+variables.
 
 - Un bloque se usa como un arreglo: `datos[0] = 5`. No tiene `Longitud`: guarda
   la cantidad en una variable.
@@ -561,8 +562,14 @@ escriben como argumento de esas funciones: no se guardan en variables.
 - Libera cada bloque una sola vez y no lo uses después.
 - `*p` lee el elemento al que apunta `p`, y `*p = 5` lo cambia. `p + 1` avanza
   un elemento, y `p - q` y `p < q` son sólo para el mismo bloque.
-- `Direccion` recibe una posición de un bloque, nunca una variable.
-- No existen `&`, `->`, `struct`, `new` ni declaraciones de tipo.
+- `Direccion` recibe una posición de un bloque o un campo, nunca una variable.
+- Una estructura es su nombre solo en una línea y, debajo con sangría, sus
+  campos `nombre: Tipo`. Va en el nivel principal del archivo, sin palabra
+  reservada ni paréntesis. Nada más puede llamarse como ella.
+- `x.clave` usa un campo a través del puntero `x`, y se puede encadenar:
+  `x.siguiente.clave`. En un bloque de varias, `nodos[2].clave`.
+- Un campo no puede ser otra estructura ni un arreglo: guarda un `Puntero`.
+- No existen `&`, `->`, `struct`, `new` ni variables con tipo.
 
 ```clrs
 incluir "clrs.lib.mem"
@@ -576,6 +583,20 @@ Principal()
 
     escribir datos[n - 1]
     Liberar(datos)
+```
+
+```clrs
+incluir "clrs.lib.mem"
+
+Nodo
+    clave: Entero32
+    siguiente: Puntero
+
+Anteponer(cabeza, clave)
+    x = Reservar(Nodo)
+    x.clave = clave
+    x.siguiente = cabeza
+    retornar x
 ```
 
 ## Corrección de errores

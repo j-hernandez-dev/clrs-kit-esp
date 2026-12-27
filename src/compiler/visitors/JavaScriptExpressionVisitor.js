@@ -4,6 +4,7 @@ import { isSynchronousLibraryFunction } from "../../semantic/SynchronousFunction
 import { ValueType } from "../../semantic/ValueTypes.js";
 import { DEFAULT_GENERATION_CONTEXT } from "../GenerationContext.js";
 import { ASTVisitor } from "../../ast/visitors/ASTVisitor.js";
+import { unwrapGroup } from "../../ast/expressions/GroupExpressionNode.js";
 import { describeExpression } from "../../ast/utils/ExpressionText.js";
 import { TranspilerError } from "../../errors/TranspilerError.js";
 import {
@@ -27,6 +28,7 @@ const SINGLE_PIECES = new Set([
     NodeTypes.IDENTIFIER,
     NodeTypes.ACCESS,
     NodeTypes.DEREFERENCE,
+    NodeTypes.FIELD_ACCESS,
     NodeTypes.GROUP_EXPRESSION,
     NodeTypes.ARRAY_EXPRESSION,
     NodeTypes.NUMBER_LITERAL,
@@ -125,16 +127,24 @@ function escapeLiteralCharacter(character) {
     }
 }
 
-/** Lo que apunta y `*` con ello, como se escribieron, para los mensajes. */
-function describePointer(node) {
-    const name = node.pointer.type === NodeTypes.GROUP_EXPRESSION ? node.pointer.expression : node.pointer;
-
-    return `${JSON.stringify(describeExpression(name))}, ${JSON.stringify(describeExpression(node))}`;
+/** Una expresión como se escribió, para los mensajes. */
+function quoteExpression(node) {
+    return JSON.stringify(describeExpression(node));
 }
 
-/** Un destino que no es una variable: `nombre[índice]` o `*puntero`. */
+/** Lo que apunta y `*` con ello. */
+function describePointer(node) {
+    return `${quoteExpression(unwrapGroup(node.pointer))}, ${quoteExpression(node)}`;
+}
+
+/** `nodo.campo` sin sus índices: lo que nombra la posición de `nodo.campo[0]`. */
+function quoteField({ object, field }) {
+    return JSON.stringify(`${describeExpression(object)}.${field.name}`);
+}
+
+/** Un destino que no es una variable: `nombre[índice]`, `*puntero` o `nodo.campo`. */
 export function isMemoryPlace(node) {
-    return node.type === NodeTypes.ACCESS || node.type === NodeTypes.DEREFERENCE;
+    return [NodeTypes.ACCESS, NodeTypes.DEREFERENCE, NodeTypes.FIELD_ACCESS].includes(node.type);
 }
 
 /**
@@ -192,7 +202,9 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             [NodeTypes.ACCESS]:
                 this.emitAccess,
             [NodeTypes.DEREFERENCE]:
-                this.emitDereference
+                this.emitDereference,
+            [NodeTypes.FIELD_ACCESS]:
+                this.emitFieldAccess
         });
     }
 
@@ -321,8 +333,12 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         }
 
         const callback = this.gui?.callbacks.get(expression);
+        const takesField = expression.identifier.name === MemoryFunctionName.OFFSET && this.callsLibrary(expression, LibraryModule.MEMORY);
         const args = (expression.arguments ?? []).map((argument, index) => {
-            const emitted = this.visit(argument);
+            // `Desplazamiento(Nodo.clave)` recibe la estructura y el nombre del campo.
+            const emitted = takesField
+                ? `${this.visit(argument.object)}, ${JSON.stringify(argument.field.name)}`
+                : this.visit(argument);
             return callback && index === 2
                 ? `$clrs$gui$callback(${emitted}, ${callback.synchronous}, ${JSON.stringify(callback.location)})`
                 : emitted;
@@ -390,15 +406,54 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         return `${this.helper(isCell ? "readCell" : "readItem")}(${target}, ${indexes}, ${name})`;
     }
 
-    /** Guardar en `nombre[índice]` o en `*puntero`. */
+    /** Guardar en `nombre[índice]`, en `*puntero` o en `nodo.campo`. */
     emitPlaceWrite(target, value) {
-        return target.type === NodeTypes.DEREFERENCE
-            ? `${this.helper("writePointer")}(${this.visit(target.pointer)}, ${value}, ${describePointer(target)})`
+        if (target.type === NodeTypes.DEREFERENCE) {
+            return `${this.helper("writePointer")}(${this.visit(target.pointer)}, ${value}, ${describePointer(target)})`;
+        }
+
+        return target.type === NodeTypes.FIELD_ACCESS && target.indexes.length === 0
+            ? `${this.helper("writeField")}(${this.describeField(target)}, ${value}, ${quoteExpression(target.object)})`
             : this.emitIndexedWrite(target, value);
     }
 
     emitDereference(expression) {
         return `${this.helper("readPointer")}(${this.visit(expression.pointer)}, ${describePointer(expression)})`;
+    }
+
+    /** `nodo.campo`, o `nodo.campo[índice]`: ahí el campo es un puntero a otro bloque. */
+    emitFieldAccess(expression) {
+        return expression.indexes.length > 0
+            ? this.emitAccess(expression)
+            : `${this.helper("readField")}(${this.describeField(expression)}, ${quoteExpression(expression.object)})`;
+    }
+
+    /** La estructura y el nombre del campo, que reciben todas las funciones de los campos. */
+    describeField({ object, field }) {
+        return `${this.emitFieldOwner(object)}, ${JSON.stringify(field.name)}`;
+    }
+
+    /**
+     * Lo que va antes del punto. En `nodos[2].clave` y en `(*p).clave` no es un valor, sino
+     * un elemento del bloque: una estructura entera no se puede leer.
+     */
+    emitFieldOwner(object) {
+        const node = unwrapGroup(object);
+
+        if (node.type === NodeTypes.DEREFERENCE) {
+            return `${this.helper("elementBehind")}(${this.visit(node.pointer)}, ${describePointer(node)})`;
+        }
+
+        return node.type === NodeTypes.ACCESS || (node.type === NodeTypes.FIELD_ACCESS && node.indexes.length > 0)
+            ? this.emitPosition("elementAt", node)
+            : this.visit(node);
+    }
+
+    /** Una función que recibe la posición, y no su valor. */
+    emitPosition(helper, place) {
+        const { name, target } = this.describeAccess(place);
+
+        return `${this.helper(helper)}(${target}, [${this.visitMany(place.indexes).join(", ")}], ${name})`;
     }
 
     /** `Direccion(datos[2])` recibe la posición, no su valor; la de `*p` es `p`. */
@@ -407,9 +462,9 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             return this.visit(place.pointer);
         }
 
-        const { name, target } = this.describeAccess(place);
-
-        return `${this.helper("addressOf")}(${target}, [${this.visitMany(place.indexes).join(", ")}], ${name})`;
+        return place.type === NodeTypes.FIELD_ACCESS && place.indexes.length === 0
+            ? `${this.helper("addressOfField")}(${this.describeField(place)}, ${quoteExpression(place.object)})`
+            : this.emitPosition("addressOf", place);
     }
 
     emitIndexedWrite(expression, value) {
@@ -418,8 +473,11 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         return `${this.helper(isCell ? "writeCell" : "writeItem")}(${target}, ${indexes}, ${value}, ${name})`;
     }
 
+    /** `nombre[índice]…` o `nodo.campo[índice]…` */
     describeAccess(expression) {
-        if (!expression.identifier) {
+        const isField = expression.type === NodeTypes.FIELD_ACCESS;
+
+        if (!isField && !expression.identifier) {
             throw new TranspilerError(
                 "Array access does not have an identifier",
                 expression.location
@@ -430,8 +488,10 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         const isCell = indexes.length !== 1;
 
         return {
-            name: JSON.stringify(expression.identifier.name),
-            target: this.identifierResolver.resolve(expression.identifier),
+            name: isField ? quoteField(expression) : JSON.stringify(expression.identifier.name),
+            target: isField
+                ? `${this.helper("readField")}(${this.describeField(expression)}, ${quoteExpression(expression.object)})`
+                : this.identifierResolver.resolve(expression.identifier),
             indexes: isCell ? `[${indexes.join(", ")}]` : indexes[0],
             isCell
         };

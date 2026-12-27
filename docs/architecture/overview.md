@@ -80,7 +80,7 @@ clrs-kit-esp-gpt/
 | `semantic/` | Ámbitos, símbolos, bindings, referencias y navegación. |
 | `standard-library/` | Catálogo canónico, ayuda, costo, efectos simbólicos y nombres públicos (`LibraryNames.js`). |
 | `testing/` | Lectura de las pruebas de un archivo, sus avisos y etiquetas, ejecución en su propio proceso y cobertura. |
-| `text/` | Comparación y búsqueda de textos sin mayúsculas ni acentos. |
+| `text/` | Comparación y búsqueda de textos sin mayúsculas ni acentos, y el nombre más parecido a otro. |
 | `webview/` | Protocolo entre la extensión y sus vistas, y qué SVG se admite. |
 
 ### `extension/`

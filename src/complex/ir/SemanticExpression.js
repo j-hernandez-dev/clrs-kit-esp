@@ -1,13 +1,9 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
+import { unwrapGroup } from "../../ast/expressions/GroupExpressionNode.js";
 import { FLIPPED_COMPARISON, isComparison } from "./ComparisonOperators.js";
 
 // Las proyecciones devuelven nodos del AST, no expresiones que deban ejecutarse.
-export function unwrapGroup(node) {
-    while (node?.type === NodeTypes.GROUP_EXPRESSION) {
-        node = node.expression;
-    }
-    return node;
-}
+export { unwrapGroup };
 
 /** El nodo, quitados los paréntesis, es la variable `name`. */
 export function isIdentifier(node, name) {

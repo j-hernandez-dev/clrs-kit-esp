@@ -4,7 +4,7 @@ import { getRequirementTokens, REQUIREMENT_TOKEN_TYPES } from "../../src/api/hos
 import { getTestTagTokens } from "../../src/api/host/testing.js";
 import { DocumentProvider } from "./DocumentProvider.js";
 
-const TOKEN_TYPES = Object.freeze([...CLRS_SEMANTIC_TOKEN_TYPES, ...REQUIREMENT_TOKEN_TYPES]);
+const TOKEN_TYPES = Object.freeze([...new Set([...CLRS_SEMANTIC_TOKEN_TYPES, ...REQUIREMENT_TOKEN_TYPES])]);
 
 /**
  * Convierte los tokens neutrales al formato delta de VS Code. Reúne los del

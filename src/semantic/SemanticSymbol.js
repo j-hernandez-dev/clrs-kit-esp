@@ -2,6 +2,7 @@ export const SemanticSymbolKind = Object.freeze({
     VARIABLE: "variable",
     FUNCTION: "function",
     PARAMETER: "parameter",
+    STRUCTURE: "structure",
     BUILTIN: "builtin",
     GLOBAL: "global"
 });
@@ -46,4 +47,13 @@ export class SemanticSymbol {
     hasKind(kind) {
         return this.kinds.has(kind);
     }
+}
+
+export function isStructure(symbol) {
+    return symbol?.hasKind(SemanticSymbolKind.STRUCTURE) === true;
+}
+
+/** Una estructura que se llama como otra cosa: es un error que ya se avisó, y no hay más que decir de sus usos. */
+export function isAmbiguousStructure(symbol) {
+    return isStructure(symbol) && symbol.kinds.size > 1;
 }

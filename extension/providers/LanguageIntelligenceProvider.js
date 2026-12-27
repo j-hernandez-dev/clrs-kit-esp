@@ -136,7 +136,10 @@ function getCompletionItemKind({ CompletionItemKind }, kind) {
         case LanguageCompletionKind.PARAMETER:
             return CompletionItemKind.TypeParameter;
         case LanguageCompletionKind.TYPE:
+        case LanguageCompletionKind.STRUCTURE:
             return CompletionItemKind.Struct;
+        case LanguageCompletionKind.FIELD:
+            return CompletionItemKind.Field;
         case LanguageCompletionKind.KEYWORD:
             return CompletionItemKind.Keyword;
         default:

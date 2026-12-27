@@ -74,13 +74,19 @@ function createUnusedLibraryDiagnostics({ ast, semanticModel }) {
     }
 
     const rootSource = semanticModel.linkage?.rootId ?? null;
+    const isOwn = ({ node }) =>
+        rootSource == null ||
+        node.location?.sourceId === rootSource;
     const used = new Set(
         semanticModel.references
-            .filter(({ node }) =>
-                rootSource == null ||
-                node.location?.sourceId === rootSource)
+            .filter(isOwn)
             .map(({ symbol }) => symbol.library)
     );
+
+    // `*p` y `p.campo` son de la biblioteca de memoria, aunque no nombren nada de ella.
+    if ([...semanticModel.valueTypes?.dereferences ?? [], ...semanticModel.valueTypes?.fieldAccesses ?? []].some(isOwn)) {
+        used.add(LibraryModule.MEMORY);
+    }
 
     return ast.includes
         .filter(({ path }) =>

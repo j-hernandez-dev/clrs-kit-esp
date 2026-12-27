@@ -1,4 +1,4 @@
-import { getSemanticNavigationIndex, SemanticSymbolKind } from "../../src/api/host/language.js";
+import { getSemanticNavigationIndex, SemanticSymbolKind, STRUCTURE_FIELD_KIND } from "../../src/api/host/language.js";
 import { createVSCodeLocation, createVSCodeRange, toLanguagePosition } from "../adapters/VSCodeLocations.js";
 import { DocumentProvider } from "./DocumentProvider.js";
 
@@ -54,6 +54,10 @@ function getVSCodeSymbolKind({ SymbolKind }, kind) {
             return SymbolKind.Function;
         case SemanticSymbolKind.PARAMETER:
             return SymbolKind.TypeParameter;
+        case SemanticSymbolKind.STRUCTURE:
+            return SymbolKind.Struct;
+        case STRUCTURE_FIELD_KIND:
+            return SymbolKind.Field;
         default:
             return SymbolKind.Variable;
     }

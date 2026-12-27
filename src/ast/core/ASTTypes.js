@@ -89,6 +89,24 @@
  */
 
 /**
+ * @typedef {ASTNodeBase & {
+ *   type: "FieldName",
+ *   name: string
+ * }} FieldNameNode
+ */
+
+/**
+ * `indexes` son los de un campo que apunta a otro bloque: `pila.datos[0]`.
+ *
+ * @typedef {ASTNodeBase & {
+ *   type: "FieldAccess",
+ *   object: ASTExpression,
+ *   field: FieldNameNode,
+ *   indexes: ASTExpression[]
+ * }} FieldAccessNode
+ */
+
+/**
  * @typedef {
  *   IdentifierNode |
  *   LiteralNode |
@@ -98,7 +116,8 @@
  *   FunctionCallNode |
  *   ArrayExpressionNode |
  *   AccessNode |
- *   DereferenceNode
+ *   DereferenceNode |
+ *   FieldAccessNode
  * } ASTExpression
  */
 
@@ -112,7 +131,7 @@
 /**
  * @typedef {ASTNodeBase & {
  *   type: "Assignment",
- *   left: IdentifierNode|AccessNode|DereferenceNode,
+ *   left: IdentifierNode|AccessNode|DereferenceNode|FieldAccessNode,
  *   right: ASTExpression
  * }} AssignmentNode
  */
@@ -161,7 +180,7 @@
 /**
  * @typedef {ASTNodeBase & {
  *   type: "ReadStatement",
- *   identifiers: (IdentifierNode|AccessNode|DereferenceNode)[]
+ *   identifiers: (IdentifierNode|AccessNode|DereferenceNode|FieldAccessNode)[]
  * }} ReadNode
  */
 
@@ -207,9 +226,26 @@
 
 /**
  * @typedef {ASTNodeBase & {
+ *   type: "StructureField",
+ *   field: FieldNameNode,
+ *   valueType: IdentifierNode
+ * }} StructureFieldNode
+ */
+
+/**
+ * @typedef {ASTNodeBase & {
+ *   type: "StructureDeclaration",
+ *   identifier: IdentifierNode,
+ *   fields: StructureFieldNode[]
+ * }} StructureDeclarationNode
+ */
+
+/**
+ * @typedef {ASTNodeBase & {
  *   type: "Program",
  *   statements: ASTStatement[],
- *   includes?: IncludeNode[]
+ *   includes?: IncludeNode[],
+ *   structures?: StructureDeclarationNode[]
  * }} ProgramNode
  */
 
@@ -227,7 +263,10 @@
  *   BlockNode |
  *   ASTExpression |
  *   ASTStatement |
- *   ParameterNode
+ *   ParameterNode |
+ *   FieldNameNode |
+ *   StructureFieldNode |
+ *   StructureDeclarationNode
  * } ASTNode
  */
 

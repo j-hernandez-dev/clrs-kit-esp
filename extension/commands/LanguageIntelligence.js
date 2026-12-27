@@ -71,7 +71,8 @@ export function registerLanguageIntelligence(
     );
 
     return Object.freeze({
-        completion: trackDisposable(lifecycle, vscode.languages.registerCompletionItemProvider(selector, provider)),
+        // Al escribir el punto se ofrecen los campos.
+        completion: trackDisposable(lifecycle, vscode.languages.registerCompletionItemProvider(selector, provider, ".")),
         hover: trackDisposable(lifecycle, vscode.languages.registerHoverProvider(selector, provider)),
         signatureHelp: trackDisposable(lifecycle, vscode.languages.registerSignatureHelpProvider(selector, provider, "(", ",")),
         inlayHints: trackDisposable(lifecycle, vscode.languages.registerInlayHintsProvider(selector, provider))

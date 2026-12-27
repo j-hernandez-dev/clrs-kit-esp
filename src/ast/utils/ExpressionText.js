@@ -20,6 +20,9 @@ export function describeExpression(node) {
             return "NULO";
         case N.ACCESS:
             return node.identifier.name + node.indexes.map(index => `[${describeExpression(index)}]`).join("");
+        case N.FIELD_ACCESS:
+            return `${describeExpression(node.object)}.${node.field.name}` +
+                node.indexes.map(index => `[${describeExpression(index)}]`).join("");
         case N.DEREFERENCE:
             return `*${describeExpression(node.pointer)}`;
         case N.GROUP_EXPRESSION:

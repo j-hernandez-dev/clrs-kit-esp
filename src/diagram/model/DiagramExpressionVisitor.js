@@ -54,7 +54,9 @@ export class DiagramExpressionVisitor
             [NodeTypes.ACCESS]:
                 this.access,
             [NodeTypes.DEREFERENCE]:
-                this.dereference
+                this.dereference,
+            [NodeTypes.FIELD_ACCESS]:
+                this.fieldAccess
         });
     }
 
@@ -180,17 +182,15 @@ export class DiagramExpressionVisitor
                 );
         }
 
-        let result =
-            expression.identifier.name;
+        return expression.identifier.name + this.positions(expression.indexes ?? []);
+    }
 
-        for (
-            const index
-            of expression.indexes ?? []
-        ) {
-            result += `[${this.visit(index)}]`;
-        }
+    fieldAccess({ object, field, indexes }) {
+        return `${this.visit(object)}.${field.name}` + this.positions(indexes);
+    }
 
-        return result;
+    positions(indexes) {
+        return indexes.map(index => `[${this.visit(index)}]`).join("");
     }
 
     getLiteral(literal) {

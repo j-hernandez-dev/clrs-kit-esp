@@ -121,7 +121,8 @@ function visitNode(node, path, diagnostics, ancestors) {
 
     switch (node.type) {
         case NodeTypes.PROGRAM:
-            validateIncludes(node.includes, `${path}.includes`, diagnostics, ancestors);
+            validateHeader(node.includes, NodeTypes.INCLUDE, `${path}.includes`, diagnostics, ancestors);
+            validateHeader(node.structures, NodeTypes.STRUCTURE_DECLARATION, `${path}.structures`, diagnostics, ancestors);
             validateStatements(node.statements, `${path}.statements`, diagnostics, ancestors);
             break;
 
@@ -134,6 +135,7 @@ function visitNode(node, path, diagnostics, ancestors) {
             break;
 
         case NodeTypes.IDENTIFIER:
+        case NodeTypes.FIELD_NAME:
             requireNonEmptyString(node.name, `${path}.name`, diagnostics, node);
             break;
 
@@ -218,6 +220,12 @@ function visitNode(node, path, diagnostics, ancestors) {
             visitExpressionArray(node.indexes, `${path}.indexes`, diagnostics, ancestors, true);
             break;
 
+        case NodeTypes.FIELD_ACCESS:
+            visitExpression(node.object, `${path}.object`, diagnostics, ancestors);
+            visitExpectedType(node.field, NodeTypes.FIELD_NAME, `${path}.field`, diagnostics, ancestors);
+            visitExpressionArray(node.indexes, `${path}.indexes`, diagnostics, ancestors);
+            break;
+
         case NodeTypes.ASSIGNMENT:
             visitAssignable(node.left, `${path}.left`, diagnostics, ancestors);
             visitExpression(node.right, `${path}.right`, diagnostics, ancestors);
@@ -286,23 +294,33 @@ function visitNode(node, path, diagnostics, ancestors) {
             visitIdentifier(node.identifier, `${path}.identifier`, diagnostics, ancestors);
             visitDimensions(node.dimensions, `${path}.dimensions`, diagnostics, ancestors);
             break;
+
+        case NodeTypes.STRUCTURE_DECLARATION:
+            visitIdentifier(node.identifier, `${path}.identifier`, diagnostics, ancestors);
+            if (requireArray(node.fields, `${path}.fields`, diagnostics, node, true)) {
+                node.fields.forEach((field, index) => {
+                    visitExpectedType(field, NodeTypes.STRUCTURE_FIELD, `${path}.fields[${index}]`, diagnostics, ancestors);
+                });
+            }
+            break;
+
+        case NodeTypes.STRUCTURE_FIELD:
+            visitExpectedType(node.field, NodeTypes.FIELD_NAME, `${path}.field`, diagnostics, ancestors);
+            visitIdentifier(node.valueType, `${path}.valueType`, diagnostics, ancestors);
+            break;
     }
 
     ancestors.delete(node);
 }
 
-/** La cabecera es opcional en ASTs sintéticos; si existe, solo admite inclusiones. */
-function validateIncludes(includes, path, diagnostics, ancestors) {
-    if (includes === undefined) {
+/** Las inclusiones y las estructuras son opcionales en ASTs sintéticos; si existen, sólo admiten eso. */
+function validateHeader(nodes, type, path, diagnostics, ancestors) {
+    if (nodes === undefined || !requireArray(nodes, path, diagnostics, null)) {
         return;
     }
 
-    if (!requireArray(includes, path, diagnostics, null)) {
-        return;
-    }
-
-    includes.forEach((include, index) => {
-        visitExpectedType(include, NodeTypes.INCLUDE, `${path}[${index}]`, diagnostics, ancestors);
+    nodes.forEach((node, index) => {
+        visitExpectedType(node, type, `${path}[${index}]`, diagnostics, ancestors);
     });
 }
 

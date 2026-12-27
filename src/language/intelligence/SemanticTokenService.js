@@ -5,7 +5,15 @@ import { getStandardLibraryHelp } from "../../standard-library/StandardLibraryHe
 import { DocumentReader } from "./DocumentReader.js";
 import { NameKind } from "./SourceReading.js";
 
-export const SemanticTokenType = Object.freeze({ ...NameKind, TYPE: "type" });
+/** Los de VS Code, para que cada tema tenga su color. */
+export const SemanticTokenType = Object.freeze({
+    FUNCTION: "function",
+    VARIABLE: "variable",
+    PARAMETER: "parameter",
+    TYPE: "type",
+    STRUCTURE: "struct",
+    FIELD: "property"
+});
 export const SemanticTokenModifier = Object.freeze({
     DECLARATION: "declaration",
     MODIFICATION: "modification",
@@ -14,6 +22,13 @@ export const SemanticTokenModifier = Object.freeze({
 export const CLRS_SEMANTIC_TOKEN_TYPES = Object.freeze(Object.values(SemanticTokenType));
 export const CLRS_SEMANTIC_TOKEN_MODIFIERS = Object.freeze(Object.values(SemanticTokenModifier));
 
+const TYPES_BY_KIND = Object.freeze({
+    [NameKind.FUNCTION]: SemanticTokenType.FUNCTION,
+    [NameKind.VARIABLE]: SemanticTokenType.VARIABLE,
+    [NameKind.PARAMETER]: SemanticTokenType.PARAMETER,
+    [NameKind.STRUCTURE]: SemanticTokenType.STRUCTURE,
+    [NameKind.FIELD]: SemanticTokenType.FIELD
+});
 const TOKENS_BY_SNAPSHOT = new WeakMap();
 const JAVASCRIPT_GLOBALS = new Set(JAVASCRIPT_GLOBAL_SYMBOLS);
 
@@ -48,8 +63,13 @@ export class SemanticTokenService {
 function describeToken(reading, token) {
     const name = reading.find(token);
 
+    // Un campo lo es aunque ninguna estructura lo tenga todavía.
+    if (name == null && reading.isFieldName(token)) {
+        return createToken(token, SemanticTokenType.FIELD, []);
+    }
+
     if (name != null) {
-        return createToken(token, name.kind,
+        return createToken(token, TYPES_BY_KIND[name.kind],
             name.token === token ? [SemanticTokenModifier.DECLARATION]
                 : reading.isAssigned(token) ? [SemanticTokenModifier.MODIFICATION] : []);
     }

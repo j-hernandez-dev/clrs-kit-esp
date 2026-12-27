@@ -1,13 +1,15 @@
 import { indentationWidth, isEmptyFunctionHeader } from "../../lexer/Indentation.js";
 import {
-    Else, For, Identifier, If, LParen, StringLiteral, UnterminatedBlockComment, UnterminatedString, While
+    Dot, Else, For, Identifier, If, LParen, NumberLiteral, StringLiteral, UnterminatedBlockComment, UnterminatedString, While
 } from "../../lexer/tokens/Index.js";
-import { isAssignment, readCalls, readParameters, readStatements } from "./SourceStatements.js";
+import { isAssignment, isField, readCalls, readParameters, readStatements } from "./SourceStatements.js";
 
 export const NameKind = Object.freeze({
     FUNCTION: "function",
     VARIABLE: "variable",
-    PARAMETER: "parameter"
+    PARAMETER: "parameter",
+    STRUCTURE: "structure",
+    FIELD: "field"
 });
 
 /**
@@ -16,7 +18,9 @@ export const NameKind = Object.freeze({
  * @property {string} kind uno de `NameKind`
  * @property {string[]} parameters los de una función, con sus `[]`
  * @property {string} [label] un parámetro con sus `[]`
- * @property {SourceName} [owner] la función de un parámetro
+ * @property {SourceName} [owner] la función de un parámetro, o la estructura de un campo
+ * @property {SourceName[]} [fields] los de una estructura
+ * @property {string} [valueType] el tipo de un campo
  * @property {string} [file] el archivo incluido que lo declara
  * @property {import("chevrotain").IToken} token dónde se declara
  * @property {number} statement la instrucción que lo declara
@@ -116,14 +120,65 @@ export class SourceReading {
         return this.#lines[position.line - 1]?.slice(from, position.column - 1).includes("//") ?? false;
     }
 
+    /** Si un símbolo es el nombre de un campo: lo que sigue a un punto o empieza una línea de una estructura. */
+    isFieldName(token) {
+        return this.#tokenBefore(token)?.tokenType === Dot || this.#statementOf(token).field?.token === token;
+    }
+
+    /**
+     * Los campos que se pueden escribir en una posición, o null si no va detrás de un
+     * punto. Detrás del de un número van sus decimales: ninguno.
+     */
+    fieldsAt(position) {
+        const word = this.wordAt(position);
+        const dot = word === null
+            ? this.tokens[countWhile(this.tokens, token => startsBefore(token, position)) - 1]
+            : this.#tokenBefore(word);
+
+        if (dot?.tokenType !== Dot || dot.startLine !== position.line) {
+            return null;
+        }
+
+        const owner = this.#tokenBefore(dot);
+        const name = owner?.tokenType === Identifier ? this.find(owner) : null;
+
+        return owner?.tokenType === NumberLiteral ? []
+            : (name?.kind === NameKind.STRUCTURE ? [name] : this.structures).flatMap(({ fields }) => fields);
+    }
+
+    /** Si lo que se escribe en una posición es el tipo de un campo. */
+    expectsFieldType(position) {
+        const { tokens = [] } = this.statements[this.#indexBefore(position)] ?? {};
+
+        return isField(tokens) && tokens[1].startLine === position.line && startsBefore(tokens[1], position);
+    }
+
+    /** Las estructuras que se pueden usar, con los campos de cada una. */
+    get structures() {
+        return [...this.#program.names.values(), ...this.#program.parent.names.values()]
+            .filter(({ kind }) => kind === NameKind.STRUCTURE);
+    }
+
+    /** Los campos con un nombre: puede haber uno en cada estructura. */
+    fieldsNamed(name) {
+        return this.structures.flatMap(({ fields }) => fields).filter(field => field.name === name);
+    }
+
     /** Si un símbolo es el nombre al que su instrucción da un valor. */
     isAssigned(token) {
         return this.#statementOf(token).target?.token === token;
     }
 
-    /** @returns {SourceName|null} a qué nombre del programa se refiere un símbolo */
+    /**
+     * @returns {SourceName|null} a qué nombre del programa se refiere un símbolo. Un campo
+     * puede ser de varias estructuras: ver `fieldsNamed`.
+     */
     find(token) {
         const statement = this.#statementOf(token);
+
+        if (this.isFieldName(token)) {
+            return statement.field?.token === token ? statement.field : this.fieldsNamed(token.image)[0] ?? null;
+        }
 
         if (statement.target?.token === token) {
             return statement.target.name;
@@ -171,7 +226,9 @@ export class SourceReading {
         const statement = this.statements[
             countWhile(this.statements, ({ tokens: [first] }) => first.startLine <= line) - 1];
 
-        return statement?.declares ?? statement?.scope.region.owner ?? null;
+        return statement?.declares?.kind === NameKind.STRUCTURE
+            ? null
+            : statement?.declares ?? statement?.scope.region.owner ?? null;
     }
 
     #readNames() {
@@ -191,7 +248,7 @@ export class SourceReading {
                 open.push({
                     indent: statement.indent,
                     scope: open.length === levels && header != null
-                        ? this.#openBody(header, statement.indent)
+                        ? this.#openStructure(header, statement) ?? this.#openBody(header, statement.indent)
                         : open.at(-1).scope
                 });
             }
@@ -203,9 +260,18 @@ export class SourceReading {
 
     #readStatement(statement) {
         const { tokens, scope } = statement;
-        const [first, second] = tokens;
+        const [first, second, third] = tokens;
 
-        if (first.tokenType === For) {
+        if (scope.structure != null) {
+            // Mientras se escribe, una línea puede no ser todavía un campo.
+            if (isField(tokens)) {
+                statement.field = {
+                    name: first.image, kind: NameKind.FIELD, token: first, statement: statement.index, parameters: [],
+                    owner: scope.structure, valueType: third?.image ?? ""
+                };
+                scope.structure.fields.push(statement.field);
+            }
+        } else if (first.tokenType === For) {
             // La variable de control pertenece al ciclo, también en el encabezado.
             statement.body = new Scope(scope, statement.indent + 1, scope.region);
 
@@ -217,6 +283,30 @@ export class SourceReading {
         } else if (isEmptyFunctionHeader(this.#lines, first.startLine, tokens.at(-1).endLine)) {
             this.#openBody(statement, statement.indent + 1);
         }
+    }
+
+    /** El cuerpo de una estructura: un nombre solo en su línea y, debajo, un campo. Si no lo es, null. */
+    #openStructure(header, { tokens, indent }) {
+        const [token] = header.tokens;
+
+        if (header.scope !== this.#program || header.tokens.length !== 1 || token.tokenType !== Identifier || !isField(tokens)) {
+            return null;
+        }
+
+        const structure = {
+            name: token.image, kind: NameKind.STRUCTURE, token, statement: header.index, parameters: [], fields: []
+        };
+
+        // De dos con el mismo nombre vale la primera; la segunda es un error.
+        if (!header.scope.names.has(structure.name)) {
+            header.scope.names.set(structure.name, structure);
+        }
+
+        header.declares = structure;
+        header.body = new Scope(header.scope, indent, header.scope.region);
+        header.body.structure = structure;
+
+        return header.body;
     }
 
     /** El ámbito del bloque que sigue a un encabezado; sin encabezado, el mismo. */
@@ -341,6 +431,11 @@ export class SourceReading {
         return parameters == null ? null : functionBody(statement, parameters, indent);
     }
 
+    /** El símbolo anterior a otro, o undefined. */
+    #tokenBefore(token) {
+        return this.tokens[countWhile(this.tokens, item => item.startOffset < token.startOffset) - 1];
+    }
+
     #statementOf(token) {
         return this.statements[
             countWhile(this.statements, ({ tokens: [first] }) => first.startOffset <= token.startOffset) - 1];
@@ -359,6 +454,8 @@ class Scope {
     names = new Map();
     /** Lo que asigna una función en cualquiera de sus bloques. */
     assigned = new Set();
+    /** La estructura de la que este bloque tiene los campos, o null. */
+    structure = null;
 
     constructor(parent, indent, region, names = []) {
         this.parent = parent;

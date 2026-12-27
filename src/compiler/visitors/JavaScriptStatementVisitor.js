@@ -93,12 +93,23 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         });
     }
 
-    emitProgram(statements) {
+    /** Las estructuras van antes que todo: una función las puede usar desde el principio. */
+    emitProgram(statements, structures = []) {
         return (
+            structures.map(structure => this.emitStructure(structure)).join("") +
             this.runtimeState
                 .registerGlobals(statements) +
             this.visitMany(statements).join("")
         );
+    }
+
+    emitStructure({ identifier, fields }) {
+        const list = fields
+            .map(({ field, valueType }) => `[${JSON.stringify(field.name)}, ${this.identifierResolver.resolve(valueType)}]`)
+            .join(", ");
+
+        return `const ${this.identifierResolver.resolve(identifier)} = ` +
+            `${this.expressionVisitor.helper("defineStructure")}(${JSON.stringify(identifier.name)}, [${list}]);\n`;
     }
 
     /**

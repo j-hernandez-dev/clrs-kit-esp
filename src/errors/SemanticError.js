@@ -1,4 +1,6 @@
-import { isLibraryType, LIBRARY_MODULE_NAMES, LibraryModule, MemoryFunctionName, MemoryTypeName } from "../standard-library/LibraryNames.js";
+import {
+    isLibraryType, LIBRARY_MODULE_NAMES, LibraryModule, MemoryFunctionName, MemoryTypeName, StandardFunctionName
+} from "../standard-library/LibraryNames.js";
 import { LanguageError } from "./LanguageError.js";
 
 const STEP_LITERAL_DESCRIPTIONS = Object.freeze({
@@ -87,12 +89,16 @@ export class SemanticError extends LanguageError {
         );
     }
 
-    static undefinedIdentifier(node) {
+    /** `structure`: la que tiene el campo que se usa, si se escribió `nombre.campo`. */
+    static undefinedIdentifier(node, { structure } = {}) {
         const identifier =
             node?.name ??
             "<desconocido>";
         const error = new SemanticError(
-            `El identificador «${identifier}» no está definido.`,
+            structure === undefined
+                ? `El identificador «${identifier}» no está definido.`
+                : `«${identifier}» no existe todavía. Antes de usar sus campos hay que reservarlo, ` +
+                    `como en «${identifier} = ${MemoryFunctionName.RESERVE}(${structure})».`,
             node,
             {
                 code:
@@ -217,20 +223,9 @@ export class SemanticError extends LanguageError {
 
     /** `*x` en un archivo que no ve la biblioteca de memoria. */
     static pointerNotIncluded(node, text, { isPower = false } = {}) {
-        const library = LibraryModule.MEMORY;
-        const error = new SemanticError(
-            `«${text}» accede a donde apunta un puntero, y es de «${library}». Para usarlo, agrega «incluir "${library}"» al inicio del archivo.` +
-            (isPower ? " Si querías una potencia, se escribe con «^»." : ""),
-            node,
-            {
-                code:
-                    "CLRS_LIBRARY_NOT_INCLUDED"
-            }
-        );
-
-        error.diagnostics[0].data = { kind: "missing-library", identifier: "*", library };
-
-        return error;
+        return missingMemoryLibrary(node, "*",
+            `«${text}» accede a donde apunta un puntero, y es de «${LibraryModule.MEMORY}». Para usarlo`,
+            isPower ? " Si querías una potencia, se escribe con «^»." : "");
     }
 
     /** `Direccion` de algo que no es una posición. `name`: la variable que recibió, si es una. */
@@ -248,17 +243,124 @@ export class SemanticError extends LanguageError {
         );
     }
 
-    /** Un tipo donde sólo cabe un valor. */
-    static typeMisused(node) {
+    /** Un tipo o una estructura donde sólo cabe un valor. */
+    static typeMisused(node, { isStructure = false } = {}) {
         return new SemanticError(
-            `«${node.name}» es un tipo, no un valor. Sólo se escribe donde una función lo pide, ` +
-            `como en «${MemoryFunctionName.RESERVE}(${node.name}, 10)».`,
+            isStructure
+                ? `«${node.name}» es una estructura, no un valor. Para tener una se reserva, ` +
+                    `como en «${variableFor(node.name)} = ${MemoryFunctionName.RESERVE}(${node.name})».`
+                : `«${node.name}» es un tipo, no un valor. Sólo se escribe donde una función lo pide, ` +
+                    `como en «${MemoryFunctionName.RESERVE}(${node.name}, 10)».`,
             node,
             {
                 code:
                     "CLRS_TYPE_MISUSED"
             }
         );
+    }
+
+    /** Una estructura en un archivo que no ve la biblioteca de memoria. */
+    static structureNotIncluded(node) {
+        return missingMemoryLibrary(node, node.name,
+            `Las estructuras son de «${LibraryModule.MEMORY}». Para declarar «${node.name}»`);
+    }
+
+    /** `nodo.campo` en un archivo que no ve la biblioteca de memoria. */
+    static fieldNotIncluded(node, text) {
+        return missingMemoryLibrary(node, ".",
+            `«${text}» es el campo de una estructura, y es de «${LibraryModule.MEMORY}». Para usarlo`);
+    }
+
+    /** `Reservar(Nodo)` sin que exista `Nodo`. */
+    static undefinedStructure(node, similar = null) {
+        return structureError(node, "CLRS_UNDEFINED_STRUCTURE",
+            `No hay ningún tipo ni ninguna estructura «${node.name}».` + suggestion(similar));
+    }
+
+    /**
+     * @param {any} node identificador de la segunda declaración
+     * @param {{ name: string, line: number }|null} [previous]
+     * la primera, cuando está en otro archivo del programa
+     */
+    static duplicateStructure(node, previous = null) {
+        return structureError(node, "CLRS_DUPLICATE_STRUCTURE", previous == null
+            ? `La estructura «${node.name}» ya fue declarada.`
+            : `La estructura «${node.name}» ya fue declarada en ${previous.name}, línea ${previous.line}.`);
+    }
+
+    /** Una estructura con el nombre de una función o un tipo de biblioteca. */
+    static structureNameTaken(node, library) {
+        return structureError(node, "CLRS_STRUCTURE_NAME",
+            `«${node.name}» ya es ${isLibraryType(node.name) ? "un tipo" : "una función"} de «${library}». ` +
+            "La estructura necesita otro nombre.");
+    }
+
+    /** Una función, una variable o un parámetro con el nombre de una estructura. */
+    static nameIsStructure(node, kind) {
+        const example = variableFor(node.name);
+
+        return structureError(node, "CLRS_STRUCTURE_NAME",
+            `«${node.name}» es una estructura. ${NAMED_KINDS[kind]} necesita otro nombre` +
+            (kind === "function" || example === node.name ? "." : `, como «${example}».`));
+    }
+
+    static duplicateField(node, structure) {
+        return structureError(node, "CLRS_DUPLICATE_FIELD",
+            `El campo «${node.name}» está repetido en la estructura «${structure}».`);
+    }
+
+    /** El tipo de un campo no es ninguno de los de la biblioteca. */
+    static fieldTypeExpected(node, field, { isStructure = false, similar } = {}) {
+        return structureError(node, "CLRS_FIELD_TYPE", isStructure
+            ? `Un campo no puede ser otra estructura. Para enlazarla se guarda un puntero a ella: «${field}: ${MemoryTypeName.POINTER}».`
+            : `«${node.name}» no es un tipo.` + (similar === undefined
+                ? ` Los que hay son ${listNames(Object.values(MemoryTypeName))}.`
+                : suggestion(similar)));
+    }
+
+    /** `structure`: la única donde podría estar, o null si vale cualquiera. */
+    static unknownField(node, similar = null, structure = null) {
+        return structureError(node, "CLRS_UNKNOWN_FIELD",
+            `${structure === null ? "Ninguna estructura" : `La estructura «${structure}» no`} tiene el campo «${node.name}».` +
+            suggestion(similar));
+    }
+
+    /** Un campo de una estructura que está en un archivo que éste no ve. */
+    static hiddenField(node, { name, file }) {
+        return structureError(node, "CLRS_UNKNOWN_FIELD",
+            `El campo «${node.name}» es de la estructura «${name}» de ${file}, que este archivo no incluye.`);
+    }
+
+    /** `Nodo.campo`, con la estructura en lugar de un puntero a una. */
+    static structureIsNotPointer(node, field) {
+        const example = variableFor(node.name);
+
+        return structureError(node, "CLRS_INVALID_FIELD",
+            `«${node.name}» es una estructura, y sus campos se usan a través de un puntero: ` +
+            `«${example} = ${MemoryFunctionName.RESERVE}(${node.name})» y después «${example}.${field}».`);
+    }
+
+    /** `x.campo` de algo que nunca es un puntero. */
+    static fieldOfValue(node, owner, kinds) {
+        return structureError(node, "CLRS_INVALID_FIELD",
+            `«${owner}» es ${kinds} y no tiene campos: sólo los tiene un puntero a una estructura.`);
+    }
+
+    /** `x.campo[0]` de un campo que no es un puntero. */
+    static fieldNotIndexable(node, text, kinds) {
+        return structureError(node, "CLRS_INVALID_FIELD", `«${text}» es ${kinds} y no tiene posiciones.`);
+    }
+
+    /** `A.longitud`, como en el libro. */
+    static lengthIsFunction(node, owner) {
+        return structureError(node, "CLRS_INVALID_FIELD",
+            `La longitud se obtiene con una función: «${StandardFunctionName.LENGTH}(${owner})».`);
+    }
+
+    /** `Desplazamiento` de algo que no es un campo de una estructura. */
+    static fieldExpected(node) {
+        return structureError(node, "CLRS_FIELD_EXPECTED",
+            `«${MemoryFunctionName.OFFSET}» necesita una estructura y uno de sus campos, como en «${MemoryFunctionName.OFFSET}(Nodo.clave)».`);
     }
 
     /**
@@ -534,7 +636,7 @@ export class SemanticError extends LanguageError {
     static includeCollision(node, { name, earlier, later }) {
         const describe = kind => kind === "function"
             ? "la función"
-            : "la variable global";
+            : kind === "structure" ? "la estructura" : "la variable global";
         const other = earlier.kind === later.kind
             ? "la"
             : `${describe(earlier.kind)} «${name}»`;
@@ -589,6 +691,38 @@ export class SemanticError extends LanguageError {
             }
         );
     }
+}
+
+const NAMED_KINDS = Object.freeze({ function: "La función", variable: "La variable", parameter: "El parámetro" });
+
+function structureError(node, code, message) {
+    return new SemanticError(message, node, { code });
+}
+
+/** Falta incluir la biblioteca de memoria; `purpose` dice para qué. */
+function missingMemoryLibrary(node, identifier, purpose, hint = "") {
+    const library = LibraryModule.MEMORY;
+    const error = new SemanticError(
+        `${purpose}, agrega «incluir "${library}"» al inicio del archivo.${hint}`,
+        node,
+        {
+            code:
+                "CLRS_LIBRARY_NOT_INCLUDED"
+        }
+    );
+
+    error.diagnostics[0].data = { kind: "missing-library", identifier, library };
+
+    return error;
+}
+
+function suggestion(similar) {
+    return similar === null ? "" : ` ¿Quisiste escribir «${similar}»?`;
+}
+
+/** Un buen nombre de variable para una estructura: `nodo` para `Nodo`. */
+function variableFor(structure) {
+    return structure[0].toLowerCase() + structure.slice(1);
 }
 
 /** «a», «b» y «c». */

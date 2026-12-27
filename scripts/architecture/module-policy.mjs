@@ -17,7 +17,7 @@ export const coreDependencies = {
     performance: [],
     requirements: ["language", "text"],
     runtime: [],
-    semantic: ["ast", "call-graph", "errors", "language", "standard-library"],
+    semantic: ["ast", "call-graph", "errors", "language", "standard-library", "text"],
     "standard-library": [],
     text: [],
     testing: ["ast", "errors", "infrastructure", "language", "runtime", "standard-library", "text"],

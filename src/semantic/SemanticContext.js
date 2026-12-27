@@ -42,6 +42,8 @@ export class SemanticContext {
         this.functionScopeByNode =
             new WeakMap();
         this.symbolByNode = new WeakMap();
+        /** La declaración de cada estructura, por su símbolo. */
+        this.structures = new Map();
         this.references = [];
         this.errors = [];
 
@@ -56,6 +58,32 @@ export class SemanticContext {
         return this.linkage == null
             ? this.libraries
             : this.linkage.librariesFrom(sourceId ?? this.linkage.rootId);
+    }
+
+    /**
+     * Las estructuras que puede usar un archivo: las suyas y las de lo que incluye.
+     *
+     * @returns {Map<any, any>} la declaración de cada una, por su símbolo
+     */
+    structuresFrom(sourceId = null) {
+        if (this.linkage == null) {
+            return this.structures;
+        }
+
+        const visible = this.linkage.visibleFrom(sourceId ?? this.linkage.rootId);
+
+        return new Map([...this.structures].filter(([, { location }]) => visible.has(location?.sourceId)));
+    }
+
+    /**
+     * Una estructura del programa con ese campo y el archivo donde está, la vea o no
+     * quien pregunta. Sin varios archivos, null: se ven todas.
+     */
+    findStructureWith(field) {
+        const [symbol, { location }] = this.linkage == null ? [null, {}]
+            : [...this.structures].find(([, { fields }]) => fields.some(item => item.field.name === field)) ?? [null, {}];
+
+        return symbol === null ? null : { name: symbol.name, file: this.linkage.sourceName(location.sourceId) };
     }
 
     recordScope(node, scope = this.currentScope) {

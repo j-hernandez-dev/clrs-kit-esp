@@ -2,6 +2,7 @@ import {
     tokenLabel
 } from "chevrotain";
 import { KEYWORDS, FalseLiteral, NullLiteral, TrueLiteral } from "../../lexer/tokens/Index.js";
+import { isLibraryModule, isLibraryType, LibraryModule, MemoryTypeName } from "../../standard-library/LibraryNames.js";
 
 /**
  * Mensajes de reconocimiento destinados al usuario final.
@@ -42,11 +43,11 @@ export function createSpanishParserErrorMessageProvider({
         buildNotAllInputParsedMessage: ({ firstRedundant, ruleName }) =>
             report({ expected: [], token: firstRedundant, previousToken: null, ruleName }),
 
-        buildNoViableAltMessage: ({ expectedPathsPerAlt, actual, previous }) =>
-            report(findFailure(expectedPathsPerAlt.flat(), actual, previous)),
+        buildNoViableAltMessage: ({ expectedPathsPerAlt, actual, previous, ruleName }) =>
+            report({ ...findFailure(expectedPathsPerAlt.flat(), actual, previous), ruleName }),
 
-        buildEarlyExitMessage: ({ expectedIterationPaths, actual, previous }) =>
-            report(findFailure(expectedIterationPaths, actual, previous))
+        buildEarlyExitMessage: ({ expectedIterationPaths, actual, previous, ruleName }) =>
+            report({ ...findFailure(expectedIterationPaths, actual, previous), ruleName })
     });
 }
 
@@ -137,6 +138,39 @@ function describeFailure({ expected, token, previousToken, ruleName = null }, to
     }
 
     const names = new Set(expected.map(type => type.name));
+    const first = firstOfLine(tokens, position);
+
+    if (ruleName === "structureDeclaration" || ruleName === "structureField") {
+        return describe(...explainStructure(token, names, tokens, position));
+    }
+
+    if (nameOf(first) === "Identifier" && tokens[position - 1] === first) {
+        const message = nameOf(token) === "EndOfLine" ? explainLonelyName(first, tokens, position)
+            : nameOf(token) === "Colon" ? explainMisplacedField(first, tokens) : null;
+
+        if (message !== null) { return describe(message, first); }
+    }
+
+    if (nameOf(token) === "Colon" && names.has("RParen") && nameOf(previousToken) === "Identifier") {
+        return describe(`«${previousToken.image}» no lleva tipo: sólo lo llevan los campos de una estructura.`);
+    }
+
+    if (ruleName === "fieldSelection" && !RESERVED_WORDS.has(token.tokenType)) {
+        return describe(`Después de «.» va el nombre de un campo, pero se encontró ${formatActualToken(token)}.`);
+    }
+
+    // `(*p).clave = 5` empieza así, pero también una expresión partida en dos líneas.
+    if (names.size === 1 && names.has("Dot") && nameOf(first) === "LParen") {
+        return describe(
+            "Una línea que empieza con «(» no es una instrucción. " +
+            "Si continúa la expresión anterior, enciérrala toda entre paréntesis.",
+            first
+        );
+    }
+
+    if (ruleName === "LValue" && names.size === 1 && names.has("Dot")) {
+        return describe("Un valor se guarda en una variable, en una posición o en un campo.", previousToken);
+    }
 
     if (COMPARISONS.has(nameOf(token)) && !names.has("NumberLiteral") && followsComparison(tokens, position)) {
         return describe("Las comparaciones no se encadenan. Únelas con «y», por ejemplo: a < b y b < c.");
@@ -147,7 +181,7 @@ function describeFailure({ expected, token, previousToken, ruleName = null }, to
         return describe(reservedWordMessage(previousToken), previousToken);
     }
 
-    if (nameOf(token) === "Assignment" && USES_VALUE.has(nameOf(firstOfLine(tokens, position)))) {
+    if (nameOf(token) === "Assignment" && USES_VALUE.has(nameOf(first))) {
         return describe("«=» asigna un valor a una variable. Para comparar se usa «==».");
     }
 
@@ -179,7 +213,7 @@ function describeFailure({ expected, token, previousToken, ruleName = null }, to
     }
 
     // `*p = 5` empieza así, pero también una expresión partida en dos líneas.
-    if (names.has("Assignment") && nameOf(firstOfLine(tokens, position)) === "Multiply") {
+    if (names.has("Assignment") && nameOf(first) === "Multiply") {
         return describe(
             "Una línea que empieza con «*» guarda un valor donde apunta un puntero, como «*p = 5». " +
             "Si continúa la expresión anterior, enciérrala toda entre paréntesis."
@@ -194,6 +228,98 @@ function describeFailure({ expected, token, previousToken, ruleName = null }, to
     return describe(
         `${after} ${summary}, pero se encontró ${formatActualToken(token)}.`
     );
+}
+
+const FIELD_EXAMPLE = `clave: ${MemoryTypeName.INTEGER_32}`;
+
+/** Qué falla dentro de una estructura, y el símbolo que hay que señalar. */
+function explainStructure(token, names, tokens, position) {
+    const field = firstOfLine(tokens, position);
+    const start = tokens.indexOf(field);
+    const isFirst = nameOf(tokens[start - 1]) === "Indent";
+    const next = tokens[position + 1];
+
+    if (RESERVED_WORDS.has(token.tokenType) && nameOf(next) === "Colon") {
+        return [reservedWordMessage(token)];
+    }
+
+    if (names.has("Colon") && nameOf(token) === "EndOfLine") {
+        return [`Falta el tipo del campo «${field.image}», por ejemplo «${field.image}: ${MemoryTypeName.INTEGER_32}».`, field];
+    }
+
+    if (names.has("Colon") && nameOf(token) === "Identifier") {
+        return [isLibraryType(field.image)
+            ? `El nombre de un campo va antes de su tipo: «${token.image}: ${field.image}».`
+            : "Entre el nombre de un campo y su tipo va «:», como en " +
+                `«${field.image}: ${isLibraryType(token.image) ? token.image : MemoryTypeName.INTEGER_32}».`];
+    }
+
+    // Una estructura que empieza con otra cosa es una función sin sus paréntesis.
+    if (isFirst && !names.has("EndOfLine") && (names.has("Colon") || token === field)) {
+        const header = tokens[start - 3];
+
+        return [missingParenthesesMessage(header), header];
+    }
+
+    if (names.has("Identifier") && nameOf(tokens[position - 1]) === "Colon") {
+        const example = nameOf(token) === "Multiply" ? MemoryTypeName.POINTER : MemoryTypeName.INTEGER_32;
+
+        return [`Después de «:» va el tipo del campo, como en «${field.image}: ${example}», ` +
+            `pero se encontró ${formatActualToken(token)}.`];
+    }
+
+    if (names.has("EndOfLine")) {
+        switch (nameOf(token)) {
+            case "LBracket":
+                return [`Un campo no puede ser un arreglo. Usa un «${MemoryTypeName.POINTER}» a un bloque, que se reserva aparte.`];
+            case "Assignment":
+                return ["Un campo no lleva un valor inicial: se le asigna después de reservar la estructura."];
+            default:
+                return [`Cada campo va en su propia línea, como «${FIELD_EXAMPLE}».`];
+        }
+    }
+
+    return [nameOf(token) === "Indent"
+        ? unexpectedContentMessage(token)
+        : `Dentro de una estructura sólo van sus campos, como «${FIELD_EXAMPLE}». Lo demás va fuera, sin esta sangría.`];
+}
+
+/** Un nombre solo en su línea. */
+function explainLonelyName(name, tokens, position) {
+    const isHeader = nameOf(tokens[position + 1]) === "Indent";
+
+    if (isHeader && nameOf(tokens[position + 3]) === "Colon") {
+        return `La estructura «${name.image}» debe declararse en el nivel principal del archivo, sin sangría.`;
+    }
+
+    return isHeader
+        ? missingParenthesesMessage(name)
+        : `«${name.image}» solo no es una instrucción. Para llamar a una función faltan sus paréntesis: «${name.image}()».` +
+            (name.startColumn === 1 && mayHaveStructures(tokens)
+                ? ` Para declarar una estructura faltan debajo sus campos, como «${FIELD_EXAMPLE}».` : "");
+}
+
+function missingParenthesesMessage(name) {
+    return `Si «${name.image}» es una función, faltan sus paréntesis: «${name.image}()».`;
+}
+
+/** `clave: Entero32` donde no hay una estructura. */
+function explainMisplacedField(field, tokens) {
+    const [name, open, close, , indent] = tokens.slice(tokens.indexOf(field) - 5, tokens.indexOf(field));
+
+    return nameOf(indent) === "Indent" && nameOf(name) === "Identifier" && nameOf(open) === "LParen" && nameOf(close) === "RParen"
+        ? `Una estructura se declara sin paréntesis: «${name.image}».`
+        : `«${field.image}» parece un campo, y sólo se declara dentro de una estructura: ` +
+            "el nombre de ésta solo en su línea y, debajo con sangría, sus campos.";
+}
+
+/** Si el archivo incluye la biblioteca de memoria, u otro archivo que puede incluirla. */
+function mayHaveStructures(tokens) {
+    return tokens.some((token, index) => {
+        const path = isInclude(token) ? tokens[index + 1]?.image?.slice(1, -1) : null;
+
+        return path === LibraryModule.MEMORY || (path != null && !isLibraryModule(path));
+    });
 }
 
 const CLOSING_BY_OPENING = Object.freeze({ LParen: "RParen", LBracket: "RBracket" });
@@ -270,7 +396,7 @@ function summarizeExpected(expected, names, previousToken) {
         grouped = EXPRESSION_STARTS;
     } else if (names.has("Multiply") && names.has("Identifier")) {
         // Dónde se guarda un valor: casi siempre, una variable.
-        grouped = new Set(["Multiply"]);
+        grouped = new Set(["Multiply", "LParen"]);
     } else if (names.has("Multiply") && names.has("Plus")) {
         groups.push("un operador");
         // La gramática solo admite índices después de un identificador.
@@ -279,10 +405,11 @@ function summarizeExpected(expected, names, previousToken) {
             : new Set([...BINARY_OPERATORS, "LBracket"]);
     }
 
+    // El punto de un campo sólo sirve con la biblioteca de memoria: no se propone.
     return joinAlternatives([
         ...groups,
         ...expected
-            .filter(type => !grouped.has(type.name))
+            .filter(type => !grouped.has(type.name) && (type.name !== "Dot" || expected.length === 1))
             .map(formatExpectedToken)
     ]);
 }

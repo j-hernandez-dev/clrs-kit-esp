@@ -129,6 +129,16 @@ export class DiagramEditingError
         );
     }
 
+    static nameIsStructure(identifier) {
+        return new DiagramEditingError(
+            `«${identifier}» es una estructura. La función necesita otro nombre.`,
+            {
+                code:
+                    "CLRS_DIAGRAM_EDIT_NAME_IS_STRUCTURE"
+            }
+        );
+    }
+
     /** `file`: archivo incluido donde ya existe; null si es el documento. */
     static duplicateFunction(identifier, file = null) {
         return new DiagramEditingError(

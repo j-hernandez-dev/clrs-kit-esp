@@ -105,7 +105,7 @@ export class StatementVisitor {
 
 
         const left =
-            this.visitLValue(lvalue);
+            this.expressionVisitor.visitPlace(lvalue);
 
 
 
@@ -392,7 +392,7 @@ export class StatementVisitor {
         const targets =
             lvalues.map(
                 (/** @type {any} */ lvalue) =>
-                    this.visitLValue(lvalue)
+                    this.expressionVisitor.visitPlace(lvalue)
             );
 
 
@@ -405,82 +405,6 @@ export class StatementVisitor {
         return ASTFactory.read(
             targets,
             location
-        );
-
-    }
-
-    /**
-     * @param {any} ctx
-     */
-    visitLValue(ctx) {
-        const dereference = CSTAdapter.first(ctx, "dereference");
-
-        if (dereference != null) {
-            return this.expressionVisitor.visitDereference(dereference);
-        }
-
-        const identifier =
-            CSTAdapter.first(
-                ctx,
-                "Identifier"
-            );
-
-
-
-        const identifierLocation =
-            LocationHelper.fromTokens(
-                identifier
-            );
-
-
-
-        const identifierNode =
-            ASTFactory.identifier(
-                identifier.image,
-                identifierLocation
-            );
-
-
-
-        const indexes =
-            CSTAdapter.get(
-                ctx,
-                "expression"
-            ) ?? [];
-
-
-
-        /*
-         * Variable simple
-         *
-         * x
-         */
-        if (indexes.length === 0) {
-
-            return identifierNode;
-
-        }
-
-
-
-        /*
-         * Acceso a arreglo
-         *
-         * matriz[1][2]
-         */
-        const indexNodes =
-            indexes.map(
-                (/** @type {any} */ expr) =>
-                    this.expressionVisitor
-                        .visitExpression(expr)
-            );
-
-
-
-        return ASTFactory.access(
-            identifierNode,
-            indexNodes,
-            LocationHelper.from(ctx)
         );
 
     }

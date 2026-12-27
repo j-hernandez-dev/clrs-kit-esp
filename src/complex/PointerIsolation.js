@@ -5,9 +5,9 @@ import { POINTER_ACCESS } from "./LibraryCallContracts.js";
 import { unwrapGroup } from "./ir/SemanticExpression.js";
 
 /**
- * Programa que analiza el motor de costos cuando hay punteros. Escribir en `*p`
- * cambia bloques que otras variables nombran, y `p + 1` es otro nombre del mismo
- * bloque: el motor no sigue esos cambios, así que no debe afirmar nada de una
+ * Programa que analiza el motor de costos cuando hay punteros. Escribir en `*p` o en
+ * `p.campo` cambia bloques que otras variables nombran, y `p + 1` es otro nombre del
+ * mismo bloque: el motor no sigue esos cambios, así que no debe afirmar nada de una
  * función que los hace.
  *
  * Cada operación con punteros pasa a ser una llamada a `POINTER_ACCESS`, de costo
@@ -37,11 +37,9 @@ export function isolatePointers(ast, semanticModel = null) {
     function rebuild(node) {
         if (Array.isArray(node)) { return node.map(rebuild); }
         if (node == null || typeof node !== "object") { return node; }
-        if (node.type === T.DEREFERENCE) { return call(node, node.pointer); }
-        if (node.type === T.ASSIGNMENT && node.left.type === T.DEREFERENCE) { return call(node, node.left.pointer, node.right); }
-        if (node.type === T.READ_STATEMENT && node.identifiers.some(({ type }) => type === T.DEREFERENCE)) {
-            return call(node, ...node.identifiers.map(target => target.type === T.DEREFERENCE ? target.pointer : target));
-        }
+        if (isPointerPlace(node)) { return call(node, ...partsOf(node)); }
+        if (node.type === T.ASSIGNMENT && isPointerPlace(node.left)) { return call(node, ...partsOf(node.left), node.right); }
+        if (node.type === T.READ_STATEMENT && node.identifiers.some(isPointerPlace)) { return call(node, ...node.identifiers.flatMap(partsOf)); }
         if (node.type === T.BINARY_EXPRESSION && "+-".includes(node.operator) &&
             [node.left, node.right].some(side => pointers.get(owner)?.has(unwrapGroup(side)?.name))) {
             return call(node, node.left, node.right);
@@ -64,6 +62,20 @@ export function isolatePointers(ast, semanticModel = null) {
     const isolated = rebuild(ast);
 
     return found ? isolated : ast;
+}
+
+/** `*p` o `p.campo`: lo que contiene no está en ninguna variable. */
+function isPointerPlace({ type }) {
+    return type === T.DEREFERENCE || type === T.FIELD_ACCESS;
+}
+
+/** Las expresiones que se evalúan para llegar a un sitio. */
+function partsOf(node) {
+    switch (node.type) {
+        case T.DEREFERENCE: return [node.pointer];
+        case T.FIELD_ACCESS: return [node.object, ...node.indexes];
+        default: return [node];
+    }
 }
 
 /** Los nombres que cada función usa con `[ ]`: si además se les suma algo, son punteros. */

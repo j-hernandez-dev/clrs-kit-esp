@@ -35,6 +35,7 @@ import { registerExpressionRules } from "./expressions/Expression.js";
  */
 import { registerParameterRules } from "./declarations/ParameterRules.js";
 import { registerFunctionDeclarationRules } from "./declarations/FunctionDeclaration.js";
+import { registerStructureDeclarationRules } from "./declarations/StructureDeclaration.js";
 
 /**
  * Calls
@@ -162,6 +163,7 @@ class ClrsParser extends CstParser {
     registerParameterRules(this);
 
     registerFunctionDeclarationRules(this);
+    registerStructureDeclarationRules(this);
 
     /**
      * ==================================

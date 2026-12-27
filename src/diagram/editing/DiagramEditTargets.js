@@ -104,13 +104,19 @@ export function requireWholeDocument({ wholeDocument }) {
 }
 
 /**
- * Una función no puede llamarse como otra de su mismo lugar, ni como una de un
- * archivo incluido.
+ * Una función no puede llamarse como otra de su mismo lugar, como una de un archivo
+ * incluido ni como una estructura.
  *
+ * @param {string} name
  * @param {readonly any[]} siblings las instrucciones junto a las que se declara
- * @param {readonly any[]} included las funciones de los archivos incluidos
+ * @param {{ included: readonly any[], structures?: readonly any[] }} others
+ * `included`: las funciones de los archivos incluidos. `structures`: las del documento.
  */
-export function requireNewName(name, siblings, included) {
+export function requireNewName(name, siblings, { included, structures = [] }) {
+    if (structures.some(({ identifier }) => identifier.name === name)) {
+        throw DiagramEditingError.nameIsStructure(name);
+    }
+
     if (siblings.some(({ type, identifier }) => type === NodeTypes.FUNCTION_DECLARATION && identifier?.name === name)) {
         throw DiagramEditingError.duplicateFunction(name);
     }

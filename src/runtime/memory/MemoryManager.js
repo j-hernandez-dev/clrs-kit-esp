@@ -7,7 +7,8 @@
  * caducó aunque otro bloque ocupe ya el mismo sitio. En los bytes sólo cabe la
  * dirección, así que cada bloque guarda aparte los punteros que contiene.
  *
- * Todo lo que un programa lee o escribe pasa por `locate`.
+ * Todo lo que un programa lee o escribe pasa por `locate` o, si es el campo de una
+ * estructura, por `locateField`.
  *
  * @param {{
  *   names: Record<string, string>,
@@ -56,7 +57,27 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         }
     }
 
+    /**
+     * El campo de un elemento, para los punteros que da «Direccion(nodo.campo)»: se usa
+     * como un bloque de un solo elemento, y caduca con el suyo.
+     */
+    class Field {
+        constructor(owner, position, { name, type, offset }) {
+            this.owner = owner;
+            this.name = name;
+            this.type = type;
+            this.count = 1;
+            this.address = owner.address + position * owner.type.size + offset;
+        }
+
+        get release() { return this.owner.release; }
+
+        get place() { return this.owner.place; }
+    }
+
     const isPointer = value => value instanceof Pointer;
+    /** El bloque que se reservó, también si se apunta a un campo. */
+    const ownerOf = block => block.owner ?? block;
 
     function fail(message) { values.fail(message); }
 
@@ -79,6 +100,11 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     // --- Qué salió mal ------------------------------------------------------------
 
     const countElements = count => count === 1 ? "1 elemento: el 0" : `${count} elementos: del 0 al ${count - 1}`;
+    const listFields = type => {
+        const names = type.parts.map(({ name }) => `«${name}»`);
+
+        return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`;
+    };
 
     /** El nombre de lo que apunta, si se escribió uno. */
     const subject = name => name === null ? "El puntero" : `«${name}»`;
@@ -112,10 +138,63 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
                 : values.explainIndex(name, index));
         }
 
-        fail(target.index === 0
-            ? `El índice ${index} está fuera del bloque «${name}», que tiene ${countElements(block.count)}.`
-            : `«${label ?? `${name}[${index}]`}» está fuera del bloque, que tiene ${countElements(block.count)}. ` +
-                `«${name}» apunta ${target.index === block.count ? "justo después del último" : `a su elemento ${target.index}`}.`);
+        if (target.index === 0) {
+            fail(block.owner === null
+                ? `El índice ${index} está fuera del bloque «${name}», que tiene ${countElements(block.count)}.`
+                : `«${name}» apunta sólo al campo «${block.name}»: no llega a los demás.`);
+        }
+        rejectOutside(target, name, label ?? `${name}[${index}]`);
+    }
+
+    /** Un puntero que no está en ningún elemento de su bloque. */
+    function rejectOutside({ block, index }, name, label) {
+        fail(block.owner === null
+            ? `«${label}» está fuera del bloque, que tiene ${countElements(block.count)}. ` +
+                `«${name}» apunta ${index === block.count ? "justo después del último" : `a su elemento ${index}`}.`
+            : `«${label}» está fuera del campo «${block.name}». «${name}» apunta justo después de él.`);
+    }
+
+    /** Un elemento de un bloque de estructuras no es un valor que quepa en una variable. */
+    function rejectWhole(type, label) {
+        // El campo de `*p` es `p.campo`, y el de `**q`, `(*q).campo`.
+        const owner = label.replace(/^\*(\*.*)$/u, "($1)").replace(/^\*/u, "");
+
+        fail(`«${label}» es una estructura «${type.name}» entera. Se usa campo a campo, como en «${owner}.${type.parts[0].name}», ` +
+            `y se copia con «${names.COPY}».`);
+    }
+
+    /** `owner`: lo que va antes del punto, como se escribió; puede ser `(*p)`. */
+    function rejectField(target, field, owner) {
+        const name = owner.replace(/^\((.*)\)$/u, "$1");
+
+        if (target == null) {
+            fail(`«${name}» vale NULO: no apunta a ninguna estructura, y no tiene el campo «${field}».`);
+        }
+        if (!isPointer(target)) {
+            fail(`«${name}» es ${values.describeKind(target)} y no tiene campos: sólo los tiene un puntero a una estructura.`);
+        }
+
+        const { type } = requireTarget(target, name);
+
+        if (type.isPointer) {
+            fail(`«${name}» apunta a un puntero, no a una estructura. El campo de aquello a lo que lleva es «(*${owner}).${field}».`);
+        }
+        if (type.fields === null) {
+            fail(`«${name}» apunta a un elemento de «${type.name}», que no tiene campos.`);
+        }
+        if (!type.fields.has(field)) {
+            fail(`«${name}» apunta a una estructura «${type.name}», que no tiene el campo «${field}». Tiene ${listFields(type)}.`);
+        }
+
+        rejectOutside(target, name, `${owner}.${field}`);
+    }
+
+    /** Buscar o rellenar con un valor no tiene sentido si cada elemento tiene varios. */
+    function requireSimple({ type }, name) {
+        if (type.fields !== null) {
+            fail(`«${name}» trabaja con un solo valor, y cada «${type.name}» tiene ${listFields(type)}. ` +
+                "Recorre el bloque y usa el campo que necesites.");
+        }
     }
 
     function requireCount(count, name) {
@@ -140,6 +219,9 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
                 : `Este bloque ya se liberó en ${describePlace(block.release.place)}. ` +
                     `Se había reservado en ${describePlace(block.place)}.`);
         }
+        if (block.owner !== null) {
+            fail(`«${name}» necesita el comienzo del bloque, y recibió un puntero a su campo «${block.name}».`);
+        }
         if (index !== 0) {
             fail(`«${name}» necesita el comienzo del bloque, y recibió un puntero a su elemento ${index}.`);
         }
@@ -150,7 +232,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     // --- Bloques --------------------------------------------------------------------
 
     function addBlock(address, size, type, count, alignment, place) {
-        const block = { address, size, type, count, alignment, place, release: null, pointers: null };
+        const block = { address, size, type, count, alignment, place, release: null, pointers: null, owner: null };
 
         live.add(block);
         inUse += count * type.size;
@@ -293,6 +375,9 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
             fail("Un puntero avanza un número entero de elementos, y recibió " +
                 `${typeof count === "number" ? values.write(count) : values.describeKind(count)}.`);
         }
+        if (!isLoop && (index < 0 || index > block.count) && block.owner !== null) {
+            fail(`El puntero apunta sólo al campo «${block.name}»: no llega a los demás.`);
+        }
         if (!isLoop && (index < 0 || index > block.count)) {
             fail(`El puntero quedaría en el elemento ${index} de un bloque que tiene ${countElements(block.count)}. ` +
                 "Sólo puede llegar hasta justo después del último.");
@@ -309,64 +394,140 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
      */
     function read(target, index, name, label) {
         const position = locate(target, index, name, label);
+        const { block } = target;
+        const { type } = block;
+        const address = block.address + position * type.size;
 
-        if (!hasValue(target.block, position)) {
-            fail(`«${label ?? `${name}[${index}]`}» no tiene ningún valor todavía. ` +
-                `«${names.RESERVE_ZEROED}» da un bloque lleno de ceros.`);
-        }
+        if (type.fields !== null) { rejectWhole(type, label ?? `${name}[${index}]`); }
+        if (!hasValue(address)) { rejectEmpty(label ?? `${name}[${index}]`); }
 
-        return load(target.block, position);
+        return load(block, type, address);
     }
 
-    function hasValue({ address, type }, position) {
-        const at = address + position * type.size;
-
-        return (written[at >> 3] & (1 << (at & 7))) !== 0;
+    function rejectEmpty(label, detail = "") {
+        fail(`«${label}» no tiene ningún valor todavía.${detail} «${names.RESERVE_ZEROED}» da un bloque lleno de ceros.`);
     }
 
-    /** Un elemento que tiene valor. */
-    function load({ address, type, pointers }, position) {
-        return type.isPointer
-            ? pointers?.[position] ?? null
-            : type.read(view, address + position * type.size);
+    const hasValue = address => (written[address >> 3] & (1 << (address & 7))) !== 0;
+
+    /** Lo que hay en una dirección que tiene valor. */
+    function load(block, type, address) {
+        if (!type.isPointer) { return type.read(view, address); }
+
+        const owner = ownerOf(block);
+
+        return owner.pointers?.[(address - owner.address) / type.size] ?? null;
     }
 
     /** `nombre[índice] = valor`, o `*nombre = valor` */
     function write(target, index, value, name, label) {
         const position = locate(target, index, name, label);
-        const problem = target.block.type.explain(value);
+        const { block } = target;
+        const { type } = block;
+
+        if (type.fields !== null) { rejectWhole(type, label ?? `${name}[${index}]`); }
+        requireValue(type, value);
+        store(block, type, block.address + position * type.size, value);
+    }
+
+    function requireValue(type, value) {
+        const problem = type.explain(value);
 
         if (problem !== null) { fail(problem); }
-        store(target.block, position, value);
     }
 
     /** Guarda un valor que ya se comprobó. */
-    function store(block, position, value) {
-        const { type } = block;
-        const address = block.address + position * type.size;
+    function store(block, type, address, value) {
+        if (type.isPointer) { recordPointer(block, type, address, value); }
 
-        if (type.isPointer) {
-            block.pointers ??= [];
-            block.pointers[position] = value ?? null;
-            type.write(view, address, value?.address ?? 0);
-        } else {
-            type.write(view, address, value);
-        }
+        type.write(view, address, type.isPointer ? value?.address ?? 0 : value);
         written[address >> 3] |= 1 << (address & 7);
     }
 
+    /** A qué reserva pertenece el puntero de una dirección. */
+    function recordPointer(block, type, address, value) {
+        const owner = ownerOf(block);
+
+        owner.pointers ??= [];
+        owner.pointers[(address - owner.address) / type.size] = value ?? null;
+    }
+
+    // --- Campos --------------------------------------------------------------------------
+
+    /** Dónde está un campo dentro de la estructura a la que apunta un puntero. */
+    function locateField(target, field, name) {
+        if (isPointer(target)) {
+            const { block, index } = target;
+            const part = block.type.fields?.get(field);
+
+            if (part !== undefined && block.release === null && index >= 0 && index < block.count) {
+                return part;
+            }
+        }
+
+        return rejectField(target, field, name);
+    }
+
+    const fieldAddress = ({ block, index }, { offset }) => block.address + index * block.type.size + offset;
+
+    /** `nombre.campo` */
+    function readField(target, field, name) {
+        const part = locateField(target, field, name);
+        const address = fieldAddress(target, part);
+
+        if (!hasValue(address)) {
+            rejectEmpty(`${name}.${field}`, target.block.count === 1 ? "" : ` Es del elemento ${target.index} de su bloque.`);
+        }
+
+        return load(target.block, part.type, address);
+    }
+
+    /** `nombre.campo = valor` */
+    function writeField(target, field, value, name) {
+        const part = locateField(target, field, name);
+
+        requireValue(part.type, value);
+        store(target.block, part.type, fieldAddress(target, part), value);
+    }
+
+    /** Un puntero a un campo. */
+    function pointToField(target, field, name) {
+        const part = locateField(target, field, name);
+
+        return new Pointer(new Field(target.block, target.index, part), 0);
+    }
+
+    /** Un puntero a un elemento, que debe existir: el de `nombre[índice]` en `nombre[índice].campo`. */
+    const pointTo = (target, index, name, label) => new Pointer(target.block, locate(target, index, name, label));
+
+    /** Si apunta a un bloque de estructuras: sus elementos no son valores, sino sitios con campos. */
+    const pointsToStructure = value => isPointer(value) && value.block.type.fields !== null;
+
     // --- Dos punteros ------------------------------------------------------------------
 
-    const isSame = (left, right) => left.block === right.block && left.index === right.index;
+    /** El mismo sitio del mismo bloque: una estructura y su primer campo empiezan juntos. */
+    const isSame = (left, right) => ownerOf(left.block) === ownerOf(right.block) && left.address === right.address;
 
-    /** Los elementos que hay entre dos punteros del mismo bloque. */
-    function distance(left, right) {
+    /** Los bytes que hay entre dos punteros del mismo bloque: su signo los ordena. */
+    function span(left, right) {
         for (const pointer of [left, right]) { requireTarget(pointer, null); }
-        if (left.block !== right.block) {
+        if (ownerOf(left.block) !== ownerOf(right.block)) {
             fail("Los dos punteros son de bloques distintos: sólo se puede medir u ordenar dentro del mismo.");
         }
 
-        return left.index - right.index;
+        return left.address - right.address;
+    }
+
+    /** Los elementos que hay entre dos punteros del mismo bloque. */
+    function distance(left, right) {
+        const bytes = span(left, right);
+        const isSameField = left.block.owner !== null && right.block.owner !== null && left.block.address === right.block.address;
+
+        if (left.block !== right.block && !isSameField) {
+            fail("Los dos punteros no recorren los mismos elementos: al menos uno apunta a un campo.");
+        }
+
+        return bytes / left.block.type.size;
     }
 
     // --- Zonas -------------------------------------------------------------------------
@@ -406,37 +567,39 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         const from = requireZone(source, count, name);
 
         requireSameType(to, from, name);
-        if (!allowsOverlap && to === from && count > 0 && Math.abs(target.index - source.index) < count) {
-            fail(`«${name}» no puede copiar entre dos zonas que se pisan. «${names.MOVE}» sí puede.`);
-        }
 
         const { type } = to;
         const size = count * type.size;
         const [start, begin] = [target.address, source.address];
+
+        if (!allowsOverlap && ownerOf(to) === ownerOf(from) && Math.abs(start - begin) < size) {
+            fail(`«${name}» no puede copiar entre dos zonas que se pisan. «${names.MOVE}» sí puede.`);
+        }
 
         new Uint8Array(view.buffer).copyWithin(start, begin, begin + size);
         // Dentro del mismo bloque, el orden evita leer lo que ya se escribió.
         const isForward = start <= begin;
 
         for (let step = 0; step < count; step += 1) {
-            const offset = (isForward ? step : count - 1 - step) * type.size;
-            const [at, origin] = [start + offset, begin + offset];
-            const bit = 1 << (at & 7);
+            const element = (isForward ? step : count - 1 - step) * type.size;
 
-            if ((written[origin >> 3] & (1 << (origin & 7))) === 0) { written[at >> 3] &= ~bit; } else { written[at >> 3] |= bit; }
-            if (type.isPointer) {
-                to.pointers ??= [];
-                to.pointers[target.index + offset / type.size] = from.pointers?.[source.index + offset / type.size] ?? null;
+            for (const { type: kind, offset } of type.parts) {
+                const [at, origin] = [start + element + offset, begin + element + offset];
+                const bit = 1 << (at & 7);
+
+                if (kind.isPointer) { recordPointer(to, kind, at, load(from, kind, origin)); }
+                if (hasValue(origin)) { written[at >> 3] |= bit; } else { written[at >> 3] &= ~bit; }
             }
         }
     }
 
     function fill(target, value, count) {
         const block = requireZone(target, count, names.FILL);
-        const problem = block.type.explain(value);
+        const { type } = block;
 
-        if (problem !== null) { fail(problem); }
-        for (let step = 0; step < count; step += 1) { store(block, target.index + step, value); }
+        requireSimple(block, names.FILL);
+        requireValue(type, value);
+        for (let step = 0; step < count; step += 1) { store(block, type, target.address + step * type.size, value); }
     }
 
     /** Un orden entre dos valores del mismo tipo. Dos punteros distintos se ordenan por su dirección. */
@@ -449,23 +612,30 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         return first < second ? -1 : first > second ? 1 : 0;
     }
 
-    /** Un elemento de una zona ya comprobada. */
-    function loadFrom({ block, index }, step, name) {
-        if (!hasValue(block, index + step)) {
-            fail(`«${name}» llegó a un elemento sin valor: el ${index + step} de su bloque. ` +
+    /** Una parte de un elemento de una zona ya comprobada. */
+    function loadPart(pointer, step, { name: field, type, offset }, name) {
+        const address = pointer.address + step * pointer.block.type.size + offset;
+
+        if (!hasValue(address)) {
+            const position = `${pointer.index + step} de su bloque`;
+
+            fail(`«${name}» llegó a ${field === null ? `un elemento sin valor: el ${position}` : `un campo sin valor: «${field}», del elemento ${position}`}. ` +
                 `«${names.RESERVE_ZEROED}» da un bloque lleno de ceros.`);
         }
 
-        return load(block, index + step);
+        return load(pointer.block, type, address);
     }
 
+    /** Las estructuras se comparan campo a campo, sin mirar los bytes que no se usan. */
     function compare(left, right, count) {
         requireSameType(requireZone(left, count, names.COMPARE), requireZone(right, count, names.COMPARE), names.COMPARE);
 
         for (let step = 0; step < count; step += 1) {
-            const result = order(loadFrom(left, step, names.COMPARE), loadFrom(right, step, names.COMPARE));
+            for (const part of left.block.type.parts) {
+                const result = order(loadPart(left, step, part, names.COMPARE), loadPart(right, step, part, names.COMPARE));
 
-            if (result !== 0) { return result; }
+                if (result !== 0) { return result; }
+            }
         }
 
         return 0;
@@ -474,11 +644,13 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     /** El primer elemento con ese valor, o null. */
     function find(source, value, count) {
         const block = requireZone(source, count, names.FIND);
-        const problem = block.type.explain(value);
 
-        if (problem !== null) { fail(problem); }
+        requireSimple(block, names.FIND);
+        requireValue(block.type, value);
         for (let step = 0; step < count; step += 1) {
-            if (order(loadFrom(source, step, names.FIND), value ?? null) === 0) { return new Pointer(block, source.index + step); }
+            if (order(loadPart(source, step, block.type.parts[0], names.FIND), value ?? null) === 0) {
+                return new Pointer(block, source.index + step);
+            }
         }
 
         return null;
@@ -491,7 +663,13 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         move,
         read,
         write,
+        readField,
+        writeField,
+        pointToField,
+        pointTo,
+        pointsToStructure,
         isSame,
+        span,
         distance,
         copy,
         fill,

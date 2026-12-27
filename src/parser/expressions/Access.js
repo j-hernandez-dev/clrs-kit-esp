@@ -3,9 +3,11 @@
 import * as Tokens from "../../lexer/tokens/Index.js";
 
 /**
- * acceso ::=
- *     identificador
- *     { "[" expression "]" } ;
+ * acceso    ::= primario { "[" expresion "]" } { seleccion }
+ * seleccion ::= "." identificador { "[" expresion "]" }
+ *
+ * Sólo un nombre admite índices. Un campo se puede leer de todo lo que pueda dar un
+ * puntero, también de `F(x)` o de `(*p)`.
  */
 
 /**
@@ -37,6 +39,20 @@ export function registerAccessRules(parser) {
       }
     ]);
 
+    parser.MANY(() => {
+      parser.SUBRULE(parser.fieldSelection);
+    });
+
+  });
+
+  parser.RULE("fieldSelection", () => {
+    parser.CONSUME(Tokens.Dot);
+    parser.CONSUME(Tokens.Identifier);
+    parser.MANY(() => {
+      parser.CONSUME(Tokens.LBracket);
+      parser.SUBRULE(parser.expression);
+      parser.CONSUME(Tokens.RBracket);
+    });
   });
 
 }

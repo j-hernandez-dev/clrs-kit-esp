@@ -4,6 +4,7 @@ import {
     GuiFunctionName as G,
     isLibraryType,
     LIBRARY_MODULE_NAMES,
+    MemoryFunctionName as M,
     TestingFunctionName as T,
     isLibraryModule,
     libraryModuleOf
@@ -13,11 +14,12 @@ import {
     getStandardLibraryHelp,
     LIBRARY_MODULE_HELP
 } from "../../standard-library/StandardLibraryHelpCatalog.js";
-import { MEMORY_TYPE_HELP, TypeArgument } from "../../standard-library/memory/MemoryCatalog.js";
+import { MEMORY_TYPE_HELP, MEMORY_TYPE_SIZES, TypeArgument } from "../../standard-library/memory/MemoryCatalog.js";
 import { getStandardLibraryContract } from "../../standard-library/StandardLibraryContracts.js";
 import { SourceText } from "../CommentLines.js";
 import { scanIncludeHeader } from "../linking/IncludeHeader.js";
 import { createIncludeAddition } from "../linking/IncludeHeaderEdits.js";
+import { createStructureType } from "../StructureType.js";
 import { DocumentReader } from "./DocumentReader.js";
 import { LANGUAGE_WORDS } from "./LanguageWords.js";
 import { describeLibrary, describeLibraryFunction, describeLibraryOrigin, describeReturnType } from "./LibraryHelpText.js";
@@ -66,8 +68,16 @@ export class LanguageIntelligenceService {
             return NO_COMPLETIONS;
         }
 
-        const names = reading.visibleAt(position).map(({ name, local }) =>
-            describeNameCompletion(name, local ? Priority.LOCAL : Priority.OUTER));
+        const fields = reading.fieldsAt(position);
+
+        if (fields !== null) {
+            return describeFieldCompletions(fields);
+        }
+
+        // Una estructura sólo se escribe donde cabe un tipo.
+        const names = reading.visibleAt(position)
+            .filter(({ name }) => name.kind !== NameKind.STRUCTURE)
+            .map(({ name, local }) => describeNameCompletion(name, local ? Priority.LOCAL : Priority.OUTER));
 
         if (expectsFunction(reading, position)) {
             return sortCompletions(names
@@ -77,8 +87,18 @@ export class LanguageIntelligenceService {
 
         const word = reading.wordAt(position);
         const includeEdits = planLibraryIncludes(sourceCode, position, libraries);
-        const types = typeArgumentAt(reading, position) == null ? []
-            : Object.keys(MEMORY_TYPE_HELP).map(name => describeTypeCompletion(name, includeEdits));
+        const libraryTypes = Object.keys(MEMORY_TYPE_HELP).map(name => describeTypeCompletion(name, includeEdits));
+        const structures = reading.structures.map(name => describeNameCompletion(name, Priority.LOCAL));
+
+        if (reading.expectsFieldType(position)) {
+            return sortCompletions(libraryTypes);
+        }
+
+        if (expectsFieldOfStructure(reading, position)) {
+            return sortCompletions(structures);
+        }
+
+        const types = typeArgumentAt(reading, position) == null ? [] : [...libraryTypes, ...structures];
 
         if (typeArgumentAt(reading, position) === TypeArgument.REQUIRED) {
             return sortCompletions(types);
@@ -115,11 +135,22 @@ export class LanguageIntelligenceService {
         const hover = (signature, documentation) => Object.freeze({
             signature, documentation, location: locationOf(word)
         });
+
+        if (word.tokenType === Identifier && reading.isFieldName(word)) {
+            const fields = reading.fieldsNamed(word.image);
+
+            return fields.length === 0 ? null : hover(describeFieldSignature(fields), describeFields(fields));
+        }
+
         const name = word.tokenType === Identifier ? reading.find(word) : null;
+
+        if (name?.kind === NameKind.STRUCTURE) {
+            return hover(describeStructureSignature(name), `${describeName(name)} ${describePlace(name)}`);
+        }
 
         if (name != null) {
             return hover(name.kind === NameKind.FUNCTION ? signatureOf(name) : `${KIND_LABELS[name.kind]} ${name.label ?? name.name}`,
-                `${describeName(name)} Definición: ${name.file == null ? "" : `${name.file}, `}línea ${name.token.startLine}.`);
+                `${describeName(name)} ${describePlace(name)}`);
         }
 
         const help = getStandardLibraryHelp(word.image);
@@ -186,13 +217,28 @@ export class LanguageIntelligenceService {
     }
 }
 
+const COMPLETION_DETAILS = Object.freeze({
+    [NameKind.PARAMETER]: "parámetro",
+    [NameKind.VARIABLE]: "variable implícita",
+    [NameKind.STRUCTURE]: "estructura"
+});
 const KIND_LABELS = Object.freeze({
     [NameKind.PARAMETER]: "parámetro",
     [NameKind.VARIABLE]: "variable"
 });
 
-function describeName({ kind, owner, file }) {
+function describePlace({ file, token }) {
+    return `Definición: ${file == null ? "" : `${file}, `}línea ${token.startLine}.`;
+}
+
+function describeName({ kind, owner, file, fields }) {
     switch (kind) {
+        case NameKind.STRUCTURE: {
+            const bytes = measureStructure(fields);
+
+            return `Estructura${file == null ? "" : ` declarada en ${file}`}.` +
+                (bytes === null ? "" : ` Cada una ocupa ${bytes} ${bytes === 1 ? "byte" : "bytes"}.`);
+        }
         case NameKind.FUNCTION:
             return file == null ? "Función declarada en este documento." : `Función declarada en ${file}.`;
         case NameKind.PARAMETER:
@@ -200,6 +246,58 @@ function describeName({ kind, owner, file }) {
         default:
             return "Variable declarada mediante su primera asignación; existe hasta el final de su bloque.";
     }
+}
+
+/** Los bytes que ocupa una estructura, o null si algún campo no tiene todavía un tipo. */
+function measureStructure(fields) {
+    const types = fields.map(({ name, valueType }) => [name, { size: MEMORY_TYPE_SIZES[valueType], alignment: MEMORY_TYPE_SIZES[valueType] }]);
+
+    return types.length > 0 && types.every(([, { size }]) => size !== undefined)
+        ? createStructureType("", types).size
+        : null;
+}
+
+/** La estructura entera, como se declara. */
+function describeStructureSignature({ name, fields }) {
+    return [name, ...fields.map(field => `    ${describeField(field)}`)].join("\n");
+}
+
+function describeField({ name, valueType }) {
+    return valueType === "" ? name : `${name}: ${valueType}`;
+}
+
+/** Un nombre de campo puede ser de varias estructuras, y con otro tipo en cada una. */
+function describeFieldSignature(fields) {
+    const signatures = new Set(fields.map(describeField));
+
+    return signatures.size === 1 ? [...signatures][0] : fields[0].name;
+}
+
+function describeFields(fields) {
+    const describe = field => `${field.owner.name}. ${describePlace({ ...field, file: field.owner.file })}`;
+
+    return fields.length === 1
+        ? `Campo de ${describe(fields[0])}`
+        : `Campo de ${fields.length} estructuras:\n\n${fields.map(field =>
+            `- \`${describeField(field)}\` de ${describe(field)}`).join("\n")}`;
+}
+
+/** Un mismo nombre puede ser el campo de varias estructuras. */
+function describeFieldCompletions(all) {
+    const names = new Map();
+
+    for (const field of all) {
+        names.set(field.name, [...names.get(field.name) ?? [], field]);
+    }
+
+    return sortCompletions([...names.values()].map(fields => Object.freeze({
+        label: fields[0].name,
+        kind: LanguageCompletionKind.FIELD,
+        detail: `campo de ${[...new Set(fields.map(({ owner }) => owner.name))].join(", ")}`,
+        documentation: describeFields(fields),
+        parameters: Object.freeze([]),
+        priority: Priority.LOCAL
+    })));
 }
 
 function signatureOf({ name, parameters }) {
@@ -231,6 +329,13 @@ function expectsFunction(reading, position) {
     const call = reading.callAt(position);
 
     return call != null && FUNCTION_PARAMETERS.get(call.callee.image) === call.position && reading.find(call.callee) == null;
+}
+
+/** `Desplazamiento(Nodo.campo)`: antes del punto sólo cabe una estructura. */
+function expectsFieldOfStructure(reading, position) {
+    const call = reading.callAt(position);
+
+    return call?.callee.image === M.OFFSET && reading.find(call.callee) == null;
 }
 
 /** Si el argumento que se escribe debe o puede ser un tipo: ver `TypeArgument`. */
@@ -268,9 +373,7 @@ function describeNameCompletion(name, priority) {
     return Object.freeze({
         label: name.name,
         kind: name.kind,
-        detail: name.kind === NameKind.FUNCTION
-            ? signatureOf(name)
-            : name.kind === NameKind.PARAMETER ? "parámetro" : "variable implícita",
+        detail: name.kind === NameKind.FUNCTION ? signatureOf(name) : COMPLETION_DETAILS[name.kind],
         documentation: describeName(name),
         parameters: Object.freeze([...name.parameters]),
         priority

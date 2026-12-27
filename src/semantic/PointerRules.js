@@ -2,6 +2,7 @@ import { NodeTypes as N } from "../ast/core/NodeTypes.js";
 import { describeExpression } from "../ast/utils/ExpressionText.js";
 import { SemanticError } from "../errors/SemanticError.js";
 import { LibraryModule, MemoryFunctionName as M } from "../standard-library/LibraryNames.js";
+import { namesLibrary } from "./LibraryTypeRules.js";
 import { describeKinds } from "./ValueTypes.js";
 
 /**
@@ -30,13 +31,11 @@ export function checkPointers(types, { librariesFrom, report }) {
     }
 
     for (const call of types.calls) {
-        const symbol = types.getSymbol(call.identifier);
-
-        if (call.identifier.name !== M.ADDRESS || symbol?.library == null || symbol.declarations.length > 0) { continue; }
+        if (!namesLibrary(call.identifier, types.getSymbol, M.ADDRESS)) { continue; }
 
         const [place] = call.arguments;
 
-        if (place?.type !== N.ACCESS && place?.type !== N.DEREFERENCE) {
+        if (![N.ACCESS, N.DEREFERENCE, N.FIELD_ACCESS].includes(place?.type)) {
             report(SemanticError.placeExpected(place ?? call, place?.type === N.IDENTIFIER ? place.name : null));
         }
     }

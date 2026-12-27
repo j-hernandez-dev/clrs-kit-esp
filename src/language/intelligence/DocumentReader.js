@@ -80,7 +80,7 @@ export class DocumentReader {
             file = {
                 name,
                 sourceCode,
-                globals: new SourceReading(sourceCode).globals.map(global => ({ ...global, file: name }))
+                globals: new SourceReading(sourceCode).globals.map(global => placeInFile(global, name))
             };
         }
 
@@ -94,4 +94,15 @@ export class DocumentReader {
 
         return file.globals;
     }
+}
+
+/** Un nombre de otro archivo. Los campos de una estructura son de la que se devuelve. */
+function placeInFile(name, file) {
+    const placed = { ...name, file };
+
+    if (name.fields != null) {
+        placed.fields = name.fields.map(field => ({ ...field, owner: placed }));
+    }
+
+    return placed;
 }

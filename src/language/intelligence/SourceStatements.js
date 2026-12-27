@@ -1,6 +1,6 @@
 import { indentationWidth } from "../../lexer/Indentation.js";
 import { scanTokens } from "../../lexer/Lexer.js";
-import { Assignment, Comma, Identifier, LBracket, LParen, RBracket, RParen } from "../../lexer/tokens/Index.js";
+import { Assignment, Colon, Comma, Identifier, LBracket, LParen, RBracket, RParen } from "../../lexer/tokens/Index.js";
 
 const CLOSINGS = new Map([[LParen, RParen], [LBracket, RBracket]]);
 
@@ -93,6 +93,11 @@ export function readCalls(tokens) {
 /** `nombre =`, al comienzo de una instrucción. Escribir en una posición no declara el arreglo. */
 export function isAssignment(tokens) {
     return tokens[0]?.tokenType === Identifier && tokens[1]?.tokenType === Assignment;
+}
+
+/** `nombre:`, al comienzo de una línea: el campo de una estructura. */
+export function isField(tokens) {
+    return tokens[0]?.tokenType === Identifier && tokens[1]?.tokenType === Colon;
 }
 
 /**

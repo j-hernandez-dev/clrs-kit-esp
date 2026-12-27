@@ -9,6 +9,7 @@ const ROLE_CODES = Object.freeze({
     [SemanticSymbolKind.FUNCTION]: "f",
     [SemanticSymbolKind.PARAMETER]: "p",
     [SemanticSymbolKind.VARIABLE]: "v",
+    [SemanticSymbolKind.STRUCTURE]: "s",
     [SemanticSymbolKind.GLOBAL]: "g"
 });
 
@@ -142,6 +143,7 @@ function symbolRole(symbol) {
         SemanticSymbolKind.FUNCTION,
         SemanticSymbolKind.PARAMETER,
         SemanticSymbolKind.VARIABLE,
+        SemanticSymbolKind.STRUCTURE,
         SemanticSymbolKind.GLOBAL
     ];
 

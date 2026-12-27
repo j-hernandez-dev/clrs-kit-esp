@@ -1,3 +1,4 @@
+import { createStructureType } from "../../../language/StructureType.js";
 import { createMemoryManager } from "../../../runtime/memory/MemoryManager.js";
 import { createMemoryRuntime } from "../../../runtime/memory/MemoryRuntime.js";
 import { createMemorySpace } from "../../../runtime/memory/MemorySpace.js";
@@ -15,7 +16,7 @@ import {
  * @param {string} programKey
  * @param {Iterable<string>} [names] las funciones y los tipos que usa
  * @param {{ isUsed?: boolean, sourceNames?: ReadonlyArray<string>|null }} [options]
- * `isUsed`: hace falta aunque no use ningún nombre, porque el programa tiene `*`.
+ * `isUsed`: hace falta aunque no use ningún nombre, porque el programa tiene `*` o campos.
  * @returns {{ isUsed: boolean, createRuntime: (rules: string) => string, source: string }}
  * `createRuntime`: crea la memoria a partir de las reglas de los valores; ver `buildRuntimeValues`.
  */
@@ -36,6 +37,7 @@ export function buildMemoryFunctions(programKey, names = [], { isUsed = false, s
     floorName: ${JSON.stringify(StandardFunctionName.FLOOR)},
     rules: ${rules},
     createTypes: ${createMemoryTypes.toString()},
+    createStructure: ${createStructureType.toString()},
     createSpace: ${createMemorySpace.toString()},
     createManager: ${createMemoryManager.toString()},
     sourceNames: ${JSON.stringify(sourceNames)}

@@ -50,6 +50,14 @@ export function updatesFunction(before, after, declaration, values) {
     );
 }
 
+/** Ninguna edición del diagrama cambia las estructuras: no las dibuja. */
+export function keepsStructures(before, after) {
+    const describeAll = ({ structures = [] }) => structures.map(({ identifier, fields }) =>
+        JSON.stringify([identifier.name, ...fields.map(({ field, valueType }) => [field.name, valueType.name])]));
+
+    return same(describeAll(before), describeAll(after));
+}
+
 function readSignature({ identifier, parameters }, depth) {
     const written = maskComments(parameters).trim();
     const names = written === "" ? [] : written.split(",").map(name => name.replace(/(?:\s*\[\s*\])+\s*$/u, "").trim());

@@ -1,7 +1,7 @@
 import { NodeTypes as N } from "../ast/core/NodeTypes.js";
 import { StandardLibraryReturnType } from "../standard-library/StandardLibraryCatalog.js";
 import { getStandardLibraryContract } from "../standard-library/StandardLibraryContracts.js";
-import { isLibraryType, StandardFunctionName as S } from "../standard-library/LibraryNames.js";
+import { isLibraryType, MemoryTypeName as T, StandardFunctionName as S } from "../standard-library/LibraryNames.js";
 import { walkAST } from "../ast/visitors/walkAST.js";
 import { SemanticScopeType } from "./SemanticScope.js";
 import { SemanticSymbolKind as Kind } from "./SemanticSymbol.js";
@@ -22,6 +22,8 @@ const RETURN_TYPES = new Map([
     [StandardLibraryReturnType.VOID, NULL],
     [StandardLibraryReturnType.NEVER, 0]
 ]);
+/** Qué se lee de un campo de cada tipo; los demás guardan números. */
+const FIELD_TYPES = new Map([[T.BOOLEAN, BOOLEAN], [T.CHARACTER, STRING], [T.POINTER, POINTER | NULL]]);
 const COMPARISONS = new Set(["==", "!=", "<", ">", "<=", ">="]);
 const KIND_NAMES = [
     [NUMBER, "un número"], [STRING, "una cadena"], [BOOLEAN, "un valor lógico"], [NULL, "NULO"], [ARRAY, "un arreglo"], [FUNCTION, "una función"]
@@ -46,6 +48,8 @@ export class ValueTypes {
     accesses = [];
     /** Los usos de `*`, igual. */
     dereferences = [];
+    /** Los usos de `nodo.campo`, igual. */
+    fieldAccesses = [];
     /** Las llamadas del programa. */
     calls = [];
     /** Lo que se asigna a cada nombre, lo que devuelve cada función y lo que guarda cada arreglo. */
@@ -57,6 +61,8 @@ export class ValueTypes {
     /** Globales leídas en una función: quien incluya el archivo puede reasignarlas antes de llamarla. */
     #late = new Set();
     #types = new Map();
+    /** Lo que puede haber en los campos con cada nombre, sean de la estructura que sean. */
+    #fields = new Map();
 
     /**
      * @param {any} ast
@@ -101,6 +107,8 @@ export class ValueTypes {
                 return this.#typeOfCall(node);
             case N.ACCESS:
                 return node.indexes.length === 1 ? this.typeOfItems(node.identifier) : UNKNOWN;
+            case N.FIELD_ACCESS:
+                return node.indexes.length === 0 ? this.typeOfField(node.field.name) : UNKNOWN;
             default:
                 return UNKNOWN;
         }
@@ -109,6 +117,14 @@ export class ValueTypes {
     /** `acceptsUnknown`: también lo que no se sabe qué es, aunque el programa no pueda tener punteros. */
     mayBePointer(type, acceptsUnknown = this.hasPointers) {
         return (type & POINTER) !== 0 || (acceptsUnknown && (type & UNKNOWN) !== 0);
+    }
+
+    /**
+     * Lo que se puede leer de un campo. Vale para cualquier objeto: sólo tienen campos
+     * las estructuras del programa.
+     */
+    typeOfField(name) {
+        return this.#fields.get(name) ?? UNKNOWN;
     }
 
     /** Lo que puede haber en las posiciones de una variable. */
@@ -140,6 +156,12 @@ export class ValueTypes {
             case N.DEREFERENCE:
                 this.dereferences.push({ node, parent });
                 break;
+            case N.FIELD_ACCESS:
+                this.fieldAccesses.push({ node, parent });
+                break;
+            case N.STRUCTURE_FIELD:
+                this.#fields.set(node.field.name, (this.#fields.get(node.field.name) ?? 0) | (FIELD_TYPES.get(node.valueType.name) ?? NUMBER));
+                break;
             case N.FUNCTION_CALL:
                 this.calls.push(node);
                 break;
@@ -169,6 +191,7 @@ export class ValueTypes {
     #onlyLooksAt(node, parent) {
         switch (parent?.type) {
             case N.ACCESS:
+            case N.FIELD_ACCESS:
             case N.WRITE_STATEMENT:
             case N.BINARY_EXPRESSION:
             case N.LOGICAL_NOT:
@@ -233,7 +256,8 @@ export class ValueTypes {
     #typeOfName(node) {
         const symbol = this.getSymbol(node);
 
-        if (symbol == null || this.#late.has(node) || symbol.hasKind(Kind.PARAMETER)) {
+        // Una estructura no es un valor: ver `checkLibraryTypes`.
+        if (symbol == null || this.#late.has(node) || symbol.hasKind(Kind.PARAMETER) || symbol.hasKind(Kind.STRUCTURE)) {
             return UNKNOWN;
         }
 

@@ -33,6 +33,9 @@ export function readScopes(source) {
                 stack = stack.slice(0, -1);
             } else {
                 paint(names, match.index, after, [state.name, rule.name, rule.beginCaptures?.[0].name]);
+                for (const [group, { name }] of Object.entries(rule.captures ?? {})) {
+                    if (match.indices[group] != null) { paint(names, ...match.indices[group], [name]); }
+                }
                 if (rule.begin != null) {
                     stack = [...stack, { name: rule.name, end: rule.end, endName: rule.endCaptures?.[0].name, patterns: rule.patterns ?? [] }];
                 }
@@ -75,7 +78,7 @@ function expand(patterns) {
 }
 
 function execute(pattern, line, position) {
-    if (!expressions.has(pattern)) { expressions.set(pattern, new RegExp(pattern, "gu")); }
+    if (!expressions.has(pattern)) { expressions.set(pattern, new RegExp(pattern, "dgu")); }
 
     const expression = expressions.get(pattern);
 

@@ -19,13 +19,15 @@ const EXPRESSION_NODE_TYPES = Object.freeze([
     NodeTypes.ARRAY_EXPRESSION,
     NodeTypes.ACCESS,
     NodeTypes.UNARY,
-    NodeTypes.DEREFERENCE
+    NodeTypes.DEREFERENCE,
+    NodeTypes.FIELD_ACCESS
 ]);
 
 const ASSIGNABLE_NODE_TYPES = Object.freeze([
     NodeTypes.IDENTIFIER,
     NodeTypes.ACCESS,
-    NodeTypes.DEREFERENCE
+    NodeTypes.DEREFERENCE,
+    NodeTypes.FIELD_ACCESS
 ]);
 
 const EXECUTABLE_NODE_TYPES = Object.freeze([
@@ -46,7 +48,10 @@ const VALIDATED_NODE_TYPES = Object.freeze([
     NodeTypes.INCLUDE,
     ...EXPRESSION_NODE_TYPES,
     ...EXECUTABLE_NODE_TYPES,
-    NodeTypes.PARAMETER
+    NodeTypes.PARAMETER,
+    NodeTypes.FIELD_NAME,
+    NodeTypes.STRUCTURE_DECLARATION,
+    NodeTypes.STRUCTURE_FIELD
 ]);
 
 const expressionTypes = new Set(EXPRESSION_NODE_TYPES);

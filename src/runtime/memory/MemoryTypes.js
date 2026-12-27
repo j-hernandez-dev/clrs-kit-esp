@@ -8,15 +8,20 @@
  * Los bytes van en orden *little-endian* en cualquier equipo. Un tipo ocupa lo mismo
  * que su alineación, así que un elemento bien colocado nunca se reparte entre dos.
  *
+ * @typedef {{ name: string|null, type: MemoryType, offset: number }} MemoryPart
  * @typedef {{
  *   name: string,
  *   size: number,
  *   alignment: number,
  *   isPointer: boolean,
+ *   fields: ReadonlyMap<string, MemoryPart>|null,
+ *   parts: ReadonlyArray<MemoryPart>,
  *   explain: (value: unknown) => string|null,
  *   read: (view: DataView, address: number) => any,
  *   write: (view: DataView, address: number, value: any) => void
  * }} MemoryType
+ * `fields`: los de una estructura, por su nombre, o null si es un tipo simple.
+ * `parts`: lo que guarda un elemento: sus campos o, en un tipo simple, él mismo.
  * `explain`: por qué no se puede guardar ese valor, o null si cabe.
  * Un puntero se lee y se escribe como la dirección a la que apunta; a qué reserva
  * pertenece lo recuerda el gestor.
@@ -38,9 +43,13 @@ export function createMemoryTypes({ names, floorName, values }) {
         ? values.write(value)
         : values.describeKind(value);
 
-    const define = (key, size, rest) => Object.freeze({
-        name: names[key], size, alignment: size, isPointer: false, ...rest
-    });
+    function define(key, size, rest) {
+        const type = { name: names[key], size, alignment: size, isPointer: false, fields: null, parts: [], ...rest };
+
+        type.parts = Object.freeze([Object.freeze({ name: null, type, offset: 0 })]);
+
+        return Object.freeze(type);
+    }
 
     function integer(key, size, isSigned) {
         const bits = size * 8;

@@ -145,6 +145,8 @@ Las funciones de cada biblioteca, y los tipos de `clrs.lib.mem`, se pueden usar 
 | Funciones como argumento | El último argumento de `Conectar` y el primero de `AfirmarError` sólo ofrecen funciones del programa, y las escriben sin paréntesis. |
 | Biblioteca sin uso | `CLRS_UNUSED_LIBRARY` atenúa la línea `incluir` si el archivo no usa ninguna función de esa biblioteca. No se revisan los archivos que sólo declaran funciones y variables, porque otros pueden usar la biblioteca a través de ellos. |
 
+Las [estructuras de `clrs.lib.mem`](../memory/library-3.0.md#estructuras) y sus campos salen de la misma lectura del documento (`SourceReading`), también con errores y desde los archivos incluidos. Tras un punto se ofrecen sólo campos, los de todas las estructuras visibles, porque no se sabe a cuál apunta la variable; el nombre de una estructura se ofrece sólo donde cabe un tipo. Un campo tiene su color y su ayuda aunque haya una variable que se llame igual, y en el esquema del documento aparece dentro de su estructura.
+
 `includeAdditionEdit` (`src/language/linking/IncludeHeaderEdits.js`) decide dónde va la línea para la corrección, el autocompletado y el diagramador. Mientras el documento tiene errores de sintaxis, `includedLibraries` obtiene las bibliotecas visibles de las cabeceras, sin analizar el resto.
 
 ### Integración declarativa

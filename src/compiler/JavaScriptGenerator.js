@@ -99,7 +99,7 @@ export class JavaScriptGenerator {
 
         try {
             return this.statementVisitor
-                .emitProgram(ast.statements);
+                .emitProgram(ast.statements, ast.structures);
         } finally {
             this.expressionVisitor.gui = previousGui;
             this.expressionVisitor.synchronousFunctions = previousSynchronous;

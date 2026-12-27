@@ -1,6 +1,6 @@
 # Biblioteca de memoria `clrs.lib.mem`
 
-**Estado:** hechos los [bloques 1 a 3](#12-bloques): los programas ya usan bloques y punteros.
+**Estado:** hechos los [bloques 1 a 4](#12-bloques): los programas ya usan bloques, punteros y estructuras.
 
 Un programa que incluye esta biblioteca reserva, usa y libera memoria como en C, y puede hacerlo también
 con las reglas de propiedad y préstamo de Rust. La meta es que un error de memoria **se entienda**: el
@@ -65,12 +65,27 @@ por `*`, y también `2 * *p`, así que ningún programa válido cambia de signif
 - Un nombre solo en su línea y, debajo con sangría, al menos un campo `nombre: Tipo`.
 - Van en el nivel principal del archivo. Como las funciones, se pueden usar antes de su declaración y desde
   los archivos que lo incluyen.
-- No pueden llamarse como una función, una variable global o un tipo.
+- Nada más puede llamarse igual en los archivos que la ven: ni una función, ni una variable, ni un parámetro.
+  `Nodo = Reservar(Nodo)` leería la variable donde se quiso escribir la estructura. Tampoco puede llamarse como
+  un tipo o una función de una biblioteca incluida.
 - Un campo es de un tipo básico o `Puntero`. Un campo que sea otra estructura o un arreglo queda para
   más adelante.
-- `x.clave` accede a través del puntero, como en el libro, sin distinguir `.` y `->`. En un bloque de varias,
-  `x[2].clave`. Se pueden encadenar: `x.siguiente.clave`.
+- `x.clave` accede a través del puntero, como en el libro, sin distinguir `.` y `->`.
 - Una estructura se usa campo a campo. Para copiarla entera está `CopiarMemoria`.
+
+Un campo se lee de cualquier cosa que pueda dar un puntero, y los accesos se encadenan:
+
+| Escritura | Significado |
+| --- | --- |
+| `x.siguiente.clave` | El campo de aquello a lo que lleva otro campo |
+| `nodos[2].clave`, `(nodos + 2).clave` | El campo de un elemento de un bloque de varias |
+| `pila.datos[0]` | Una posición del bloque al que apunta un campo |
+| `(*p).clave` | El campo de aquello a lo que lleva `*p`. Si `p` ya apunta a una estructura, es `p.clave`. |
+| `Buscar(lista, 5).clave` | El campo del nodo que devuelve una función |
+| `Direccion(x.clave)` | Un puntero a ese campo, que no llega a los demás |
+
+Antes del punto, `nodos[2]` y `*p` no son un valor, sino un elemento: una estructura entera no cabe en una variable.
+Un puntero a una estructura y otro a su primer campo son iguales con `==`, porque señalan el mismo sitio.
 
 Si falta algo, el mensaje dice qué puede ser:
 
@@ -79,6 +94,9 @@ Si falta algo, el mensaje dice qué puede ser:
 | `Insertar` y debajo `x = 5` | Si es una función, faltan los paréntesis: `Insertar()`. |
 | `Nodo` y debajo `clave` | Falta el tipo del campo, por ejemplo `clave: Entero32`. |
 | `Nodo` y nada debajo | Añade sus campos, o los paréntesis si es una función. |
+| `Entero32 clave` | El nombre va antes de su tipo: `clave: Entero32`. |
+| `siguiente: Nodo` | Un campo no puede ser otra estructura. Se guarda un puntero a ella: `siguiente: Puntero`. |
+| `A.longitud` | La longitud se obtiene con una función: `Longitud(A)`. |
 
 ### Operaciones con punteros
 
@@ -138,6 +156,9 @@ Las cinco últimas cuentan **elementos**, no bytes, y las dos zonas deben ser de
 sin valor sigue sin tenerlo; al comparar o buscar, es un error. Es la única
 diferencia con C: allí, rellenar enteros con el byte 1 da 16 843 009 en cada uno.
 
+Las estructuras se copian enteras y se comparan campo a campo, sin mirar los bytes que quedan entre ellos: en C, ésos
+hacen que `memcmp` dé distintas dos que son iguales. Rellenar y buscar trabajan con un solo valor, y no las admiten.
+
 ### Inspiradas en Rust (11)
 
 | Función | Rust | Qué hace |
@@ -176,6 +197,8 @@ comprueba que no queda nada sin liberar.
 | Salirse del bloque | «El índice 10 está fuera del bloque `datos`, que tiene 5 elementos: del 0 al 4.» |
 | Leer sin inicializar | «`datos[2]` no tiene ningún valor todavía. `ReservarEnCero` da un bloque lleno de ceros.» |
 | Usar `NULO` | «`x` vale `NULO` y no apunta a nada. Antes hay que reservar un bloque, o crear un arreglo con `[]`.» |
+| Un campo de `NULO` | «`x.siguiente` vale `NULO`: no apunta a ninguna estructura, y no tiene el campo `clave`.» |
+| Un campo que no tiene | «`x` apunta a una estructura `Punto`, que no tiene el campo `clave`. Tiene `x` e `y`.» |
 | Un valor que no cabe | «`Entero32` guarda enteros de -2 147 483 648 a 2 147 483 647, y recibió 3.5. Para quitar los decimales usa `Piso`.» |
 | `Direccion(x)` de una variable | «`x` es una variable y no está en esta memoria. Reserva un bloque para tener su dirección.» |
 
@@ -264,7 +287,7 @@ CLRS no declara los tipos de las variables, así que un verificador completo, co
 | Gestor | `src/runtime/memory/`, autocontenido. Como la biblioteca de pruebas, su fuente se copia en el programa, y sólo si la incluye. |
 | Reglas de valores | [`ValueRules.js`](../../src/language/ValueRules.js) no cambia, porque su fuente va en todos los programas. La biblioteca la amplía con la clase «puntero» sólo en los suyos. |
 | Clases de valor | [`ValueTypes.js`](../../src/semantic/ValueTypes.js) gana «puntero». Así se sabe dónde `+`, `-` y `==` necesitan un trato especial. |
-| Gramática | `*` delante de un acceso, `.campo` y la declaración de una estructura. Nodos nuevos en el AST; `A[i][j]` conserva el suyo, que usan 27 archivos. |
+| Gramática | `*` delante de un acceso, `.campo` y la declaración de una estructura. Nodos nuevos en el AST; `A[i][j]` conserva el suyo, que usan 27 archivos. Las estructuras van en `ProgramNode.structures`, fuera de las instrucciones, como los `incluir`: el diagrama, el depurador, la cobertura y la complejidad no las encuentran. |
 | Ubicación de cada llamada | Como en la biblioteca de pruebas, el emisor llama a cada función con `.call(ubicación, …)`. El gestor la guarda para decir dónde se reservó y dónde se liberó. |
 | Operaciones con punteros | En un programa con memoria, `-`, `==` y las comparaciones que podrían ser entre punteros llaman a su regla. Las que seguro son de números se emiten como siempre. |
 | Funciones que reciben un lugar | `Direccion` y `Transferir` necesitan saber de dónde sale su argumento, no sólo su valor. Las resuelve el compilador. |
@@ -281,6 +304,9 @@ CLRS no declara los tipos de las variables, así que un verificador completo, co
 | Firmas, ayuda y qué argumento es un tipo | [`MemoryCatalog.js`](../../src/standard-library/memory/MemoryCatalog.js) |
 | Un tipo sólo donde se pide | [`LibraryTypeRules.js`](../../src/semantic/LibraryTypeRules.js) |
 | `*` y `Direccion` donde siempre fallarían | [`PointerRules.js`](../../src/semantic/PointerRules.js) |
+| Los campos que siempre fallarían, y `Desplazamiento` | [`FieldRules.js`](../../src/semantic/FieldRules.js) |
+| Los nombres de las estructuras y el tipo de cada campo | [`SemanticBinder.js`](../../src/semantic/visitors/SemanticBinder.js) |
+| Dónde empieza cada campo y cuánto ocupa la estructura, en el editor y al ejecutar | [`StructureType.js`](../../src/language/StructureType.js) |
 | Las funciones al ejecutar, las reglas con punteros y el aviso de lo que queda sin liberar | [`MemoryRuntime.js`](../../src/runtime/memory/MemoryRuntime.js) |
 | Su inclusión en el JavaScript | [`MemoryFunctionsSource.js`](../../src/compiler/runtime/source/MemoryFunctionsSource.js) |
 
@@ -303,10 +329,16 @@ es consecuencia de él, y el aviso distraería.
   dos, y `PicoMemoria` lo cuenta.
 - **Al guardar un puntero en la memoria**, en los bytes sólo cabe su dirección. El bloque que lo contiene recuerda aparte
   de qué reserva es, y así se sabe si caducó.
+- **Un tipo** tiene partes: los campos de una estructura o, si es simple, él mismo. Cada una tiene valor o no por
+  separado, y copiar o comparar recorre las partes.
+- **Un puntero a un campo** guarda un bloque de un solo elemento dentro del reservado, y caduca con él.
+- **El tipo de un campo se conoce por su nombre**: `x.clave` sólo puede venir de una estructura del programa. Si todos
+  los campos con ese nombre son números, se opera con ellos como con cualquier número, sin preguntar si es un puntero.
 
 [`memory.manager`](../../test/memory.manager.test.js) compara miles de operaciones al azar con un modelo sencillo: mismas
 direcciones, huecos, medidas y contenido. `CLRS_MEMORY_SEED` y `CLRS_MEMORY_COUNT` eligen otras.
-[`memory.pointers`](../../test/memory.pointers.test.js) hace lo mismo con cientos de expresiones y un evaluador independiente.
+[`memory.pointers`](../../test/memory.pointers.test.js) hace lo mismo con cientos de expresiones y un evaluador independiente,
+y [`memory.structures`](../../test/memory.structures.test.js), con bloques de estructuras y un árbol de búsqueda.
 
 ### Lo que demostró el prototipo
 
@@ -343,11 +375,11 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 1 | **Gestor de memoria** (hecho) | Nada visible. Bloques, primer ajuste, división y unión de huecos, tipos, inicialización y punteros. Se contrasta con operaciones al azar frente a un modelo sencillo. |
 | 2 | **Biblioteca y bloques** (hecho) | `incluir "clrs.lib.mem"`, los tipos, las tres reservas, `Redimensionar`, `Liberar`, `Tamano`, `Alineacion`, `datos[i]`, la medición y el aviso de fugas. Ejecutar y exportar. |
 | 3 | **Punteros y zonas** (hecho) | `*`, `Direccion`, la aritmética, las comparaciones, los bloques de `Puntero` y las cinco funciones de zonas. |
-| 4 | **Estructuras** | Declararlas, `x.campo`, `Desplazamiento` y usarlas entre archivos. Listas y árboles manuales. |
+| 4 | **Estructuras** (hecho) | Declararlas, `x.campo`, `Desplazamiento` y usarlas entre archivos. Listas y árboles manuales. |
 | 5 | **Propiedad** | `ReservarConPropiedad`, `Transferir`, `Clonar` y la liberación automática, también de listas. |
 | 6 | **Préstamos** | `Prestar`, `PrestarMutable` y `FinalizarPrestamo`. |
 | 7 | **Propiedad compartida** | Las cinco funciones y el aviso de ciclos. |
-| 8 | **Editor** | Avisos de la sección 9, sugerencias tras el punto, ayuda con el equivalente en C o Rust, renombrar campos y estructuras, colores, formato y snippets. |
+| 8 | **Editor** | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, ayuda con el equivalente en C o Rust, renombrar campos, colores, formato y snippets. |
 | 9 | **Depurador y pruebas** | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso. |
 | 10 | **Diagrama** | Dibujar y editar `*p = 5` y `x.clave = 10`. Las estructuras no se ejecutan y no se dibujan. |
 | 11 | **Complejidad** | El costo de las 27 funciones y ninguna cota falsa por escribir a través de un puntero. Un recorrido de lista sin longitud conocida queda sin determinar, y lo dice. |

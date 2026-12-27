@@ -50,7 +50,7 @@ Los literales de arreglo utilizan corchetes y separan sus elementos mediante com
 
 ### Precedencia de los operadores
 
-De mayor a menor: `*` delante de un puntero, `^` (asocia por la derecha y admite un exponente con signo), los signos `-` y `+`, `*` `/` `%`, `+` `-`, las comparaciones (no se encadenan), `no`, `y`, `o`. El AST la refleja con su forma, y quien escribe código a partir de él debe conservarla: `JavaScriptExpressionVisitor` pone entre paréntesis lo que JavaScript leería de otra manera, como `no a == b`, `- -a`, `-a ^ 2` y `F(a) ^ 2`.
+De mayor a menor: los índices y los campos (`x.datos[0].clave`), `*` delante de un puntero, `^` (asocia por la derecha y admite un exponente con signo), los signos `-` y `+`, `*` `/` `%`, `+` `-`, las comparaciones (no se encadenan), `no`, `y`, `o`. El AST la refleja con su forma, y quien escribe código a partir de él debe conservarla: `JavaScriptExpressionVisitor` pone entre paréntesis lo que JavaScript leería de otra manera, como `no a == b`, `- -a`, `-a ^ 2` y `F(a) ^ 2`.
 
 `==` y `!=` son opuestos y estrictos. Frente al literal `NULO` incluyen `undefined`, que es lo que da una posición sin valor o una función sin retorno. `test/expression.semantics.test.js` compara cientos de expresiones al azar con un evaluador independiente, en el programa y en las condiciones del depurador.
 
@@ -60,11 +60,19 @@ La regla es `para id = expr (hasta | bajahasta) expr [paso expr]`. Las cuatro fo
 
 `ForNode` guarda el ciclo desazucarado: `initializer` (`i = inicio`), `condition` (`i <= límite` o `i >= límite`) e `increment` (`i = i + paso` o `i = i - paso`, con el literal 1 si no hay cláusula). `explicitStep` indica si el usuario escribió `paso`. La expresión del paso vive sólo en `increment.right.right`, para que los recorridos genéricos del AST no la visiten dos veces; se obtiene con `forLoopStep(nodo)` (`src/ast/statements/ForNode.js`), que también funciona con copias planas del AST. `isDescendingForLoop` indica la dirección y `evaluateLiteralStep` evalúa un paso escrito como literal, con signos y paréntesis.
 
+### Estructuras y campos
+
+Son de `clrs.lib.mem`; sus reglas están en [su diseño](../memory/library-3.0.md#estructuras). La gramática las lee siempre, y el análisis semántico avisa con `CLRS_LIBRARY_NOT_INCLUDED` si el archivo no ve la biblioteca.
+
+- **Declaración.** Un nombre solo en su línea con algo debajo empieza una estructura (`startsStructure`); no lleva palabra reservada porque ninguna instrucción empieza así. `StructureDeclarationNode` vive en `ProgramNode.structures`, fuera de `statements`, igual que las inclusiones: quien recorre lo que se ejecuta no la encuentra.
+- **Uso.** `FieldAccessNode` guarda lo que va antes del punto (`object`), el campo y los índices que lo siguen: `pila.datos[0]` es un solo nodo. El nombre del campo es un `FieldNameNode` y no un `IdentifierNode`, para que nadie lo confunda con una variable.
+- **`y` y `o`.** Son operadores, salvo con un punto delante o con `:` detrás. El lexer los entrega entonces como identificadores, así que el resto del proyecto no los distingue de otro nombre.
+
 ### Inclusión de archivos
 
 Esta sección trata los archivos; las bibliotecas comparten la cabecera y se describen [al final](#inclusión-de-bibliotecas).
 
-La regla del programa es `program ::= { incluir "ruta" } { sentencia }`: la cabecera sólo admite inclusiones. Un `incluir` en otro lugar es un error de sintaxis con un mensaje propio. `incluir` es una palabra reservada.
+La regla del programa es `program ::= { incluir "ruta" } { estructura | sentencia }`: la cabecera sólo admite inclusiones. Un `incluir` en otro lugar es un error de sintaxis con un mensaje propio. `incluir` es una palabra reservada.
 
 `IncludeNode` guarda la ruta como literal de cadena en `path`. Vive en `ProgramNode.includes`, fuera de `statements`, así que los visitantes de sentencias no lo ven; un programa sin cabecera tiene `includes = []`. `includePathProblem` (`src/ast/core/IncludeNode.js`) decide si la forma de la ruta es válida sin consultar el disco, y el análisis semántico produce `CLRS_INCLUDE_INVALID_PATH` si no lo es.
 
@@ -84,7 +92,7 @@ Los archivos se enlazan por su AST, no por su texto. Cada ubicación conserva su
 
 - **Identidad:** dos escrituras de una ruta que llegan al mismo archivo son el mismo archivo. Repetirlo en una cabecera es un error; llegar a él por dos caminos, no.
 - **Visibilidad:** `visibleFrom(sourceId)` contiene el archivo y todo lo que incluye, de forma transitiva. `SemanticBinder` filtra con ella los nombres globales, así que un archivo nunca ve al que lo incluye.
-- **Choques:** si dos archivos que no se ven declaran la misma función o variable global, `CLRS_INCLUDE_COLLISION` se ubica en el `incluir` que los reúne. Redeclarar una función visible es `CLRS_DUPLICATE_FUNCTION`; asignar una variable visible la reasigna.
+- **Choques:** si dos archivos que no se ven declaran la misma función, estructura o variable global, `CLRS_INCLUDE_COLLISION` se ubica en el `incluir` que los reúne. Redeclarar una función visible es `CLRS_DUPLICATE_FUNCTION`; asignar una variable visible la reasigna.
 - **Errores de enlace:** si el enlace falla, no se informan los errores semánticos, que podrían ser su consecuencia. El modelo se construye de todos modos para que el editor pueda navegar.
 
 `test/fixtures/include-corpus.v1.json` describe programas de varios archivos con su salida o sus diagnósticos. `test/include.corpus.test.js` comprueba que la compilación, la ejecución y el editor coincidan en cada uno.
@@ -118,6 +126,7 @@ El análisis semántico recorre el programa una sola vez. Los cuerpos de las fun
 |---|---|
 | `SemanticBinder` | Recorrido único en orden de evaluación: declara o reasigna variables, abre los ámbitos de bloque y resuelve usos, llamadas y referencias. |
 | `ValueTypes` e `IndexingRules` | Las clases de valor que puede tener cada expresión, y los usos de `nombre[índice]` que fallarían siempre. |
+| `LibraryTypeRules`, `PointerRules` y `FieldRules` | Los usos de tipos, punteros y campos de la [biblioteca de memoria](../memory/library-3.0.md) que fallarían siempre. |
 | `SemanticAnalyzer` | Construye el contexto con `bindSemanticContext`, agrega la semántica GUI y produce `SemanticModel`. |
 | `SemanticNavigationIndex` | Índice para símbolos, definiciones, referencias y rename. |
 

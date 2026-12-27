@@ -22,6 +22,23 @@ import {
     includeProblem
 } from "../IncludeValidation.js";
 import {
+    isLibraryType,
+    LibraryModule,
+    MemoryTypeName
+} from "../../standard-library/LibraryNames.js";
+import {
+    TypeArgument
+} from "../../standard-library/memory/MemoryCatalog.js";
+import {
+    getStandardLibraryContract
+} from "../../standard-library/StandardLibraryContracts.js";
+import {
+    findSimilarName
+} from "../../text/SimilarName.js";
+import {
+    foldText
+} from "../../text/TextSearch.js";
+import {
     SemanticScopeType
 } from "../SemanticScope.js";
 import {
@@ -50,6 +67,10 @@ import {
  *
  * Las funciones de las bibliotecas se ven igual que las de un archivo: solo
  * desde los archivos que incluyen la suya, directa o indirectamente.
+ *
+ * Una estructura se ve en todo el programa, como una función. Nada más puede
+ * llamarse igual en los archivos que la ven: `Nodo = Reservar(Nodo)` leería la
+ * variable donde se quiso escribir la estructura.
  */
 export class SemanticBinder extends ASTVisitor {
 
@@ -97,6 +118,8 @@ export class SemanticBinder extends ASTVisitor {
                 this.visitUnary,
             [NodeTypes.DEREFERENCE]:
                 this.visitDereference,
+            [NodeTypes.FIELD_ACCESS]:
+                this.visitFieldAccess,
             [NodeTypes.GROUP_EXPRESSION]:
                 this.visitGroup,
             [NodeTypes.ARRAY_EXPRESSION]:
@@ -300,6 +323,11 @@ export class SemanticBinder extends ASTVisitor {
                 this.isVisible(symbol, unit)
             );
 
+        // De una variable que se llama como una estructura ya se avisó.
+        if (later != null && this.visibleStructure(name, unit) != null) {
+            return;
+        }
+
         if (later != null) {
             this.context.report(
                 SemanticError.usedBeforeAssignment(
@@ -361,7 +389,7 @@ export class SemanticBinder extends ASTVisitor {
                 pending.isIndexedWrite
                     ? SemanticError.arrayNotInitialized(node)
                     : library == null
-                        ? SemanticError.undefinedIdentifier(node)
+                        ? this.explainUndefined(pending)
                         : SemanticError.libraryNotIncluded(node, library)
             );
             return;
@@ -388,6 +416,116 @@ export class SemanticBinder extends ASTVisitor {
         return null;
     }
 
+    /** Un nombre que no existe, según lo que se esperaba en su lugar. */
+    explainUndefined({ node, unit, field, isType }) {
+        const structures = [...this.context.structuresFrom(unit)];
+
+        return isType
+            ? SemanticError.undefinedStructure(node, findSimilarName(node.name, [
+                ...structures.map(([symbol]) => symbol.name),
+                ...Object.values(MemoryTypeName)
+            ]))
+            : SemanticError.undefinedIdentifier(node, {
+                structure: structures.find(([, { fields }]) =>
+                    fields.some(item => item.field.name === field))?.[0].name
+            });
+    }
+
+    // Estructuras -----------------------------------------------------------
+
+    declareStructures(structures) {
+        for (const structure of structures) {
+            this.withUnit(structure, () => this.declareStructure(structure));
+        }
+
+        for (const structure of structures) {
+            this.withUnit(structure, () => this.bindFields(structure));
+        }
+    }
+
+    declareStructure(node) {
+        const { identifier } = node;
+        const { name } = identifier;
+        const existing = this.context.currentScope.resolveOwn(name);
+        const builtin = this.context.environmentScope.resolveOwn(name);
+
+        this.mark(node);
+        this.mark(identifier);
+
+        if (
+            existing != null &&
+            !this.checkCollision(existing, SemanticSymbolKind.STRUCTURE, identifier)
+        ) {
+            this.context.report(
+                SemanticError.duplicateStructure(
+                    identifier,
+                    this.previousDeclaration(existing, SemanticSymbolKind.STRUCTURE, identifier)
+                )
+            );
+        } else if (builtin?.library != null && this.isVisible(builtin)) {
+            this.context.report(
+                SemanticError.structureNameTaken(identifier, builtin.library)
+            );
+        }
+
+        const symbol = this.context.define(name, SemanticSymbolKind.STRUCTURE, identifier);
+
+        this.context.bind(identifier, symbol);
+        this.context.bind(node, symbol);
+
+        if (!this.context.structures.has(symbol)) {
+            this.context.structures.set(symbol, node);
+        }
+    }
+
+    /** El tipo de cada campo es de la biblioteca: sin ella no hay estructuras. */
+    bindFields({ identifier, fields }) {
+        if (!this.context.librariesFrom(this.unit).has(LibraryModule.MEMORY)) {
+            this.context.report(SemanticError.structureNotIncluded(identifier));
+            return;
+        }
+
+        const names = new Set();
+
+        for (const { field, valueType } of fields) {
+            const type = this.context.environmentScope.resolveOwn(valueType.name);
+
+            this.mark(field);
+            this.mark(valueType);
+
+            if (names.has(field.name)) {
+                this.context.report(SemanticError.duplicateField(field, identifier.name));
+            }
+
+            names.add(field.name);
+
+            if (type != null && isLibraryType(valueType.name)) {
+                this.context.bind(valueType, type, true);
+            } else {
+                this.context.report(SemanticError.fieldTypeExpected(valueType, field.name, {
+                    isStructure: this.visibleStructure(valueType.name) != null,
+                    similar: Object.values(MemoryTypeName).find(name => foldText(name) === foldText(valueType.name))
+                }));
+            }
+        }
+    }
+
+    /** La estructura con ese nombre que ve un archivo, o null. */
+    visibleStructure(name, unit = this.unit) {
+        const symbol = this.context.globalScope.resolveOwn(name);
+
+        return symbol?.hasKind(SemanticSymbolKind.STRUCTURE) && this.isVisible(symbol, unit)
+            ? symbol
+            : null;
+    }
+
+    /** Una función, una variable o un parámetro no puede llamarse como una estructura. */
+    checkStructureName(identifier, kind) {
+        if (this.visibleStructure(identifier.name, unitOf(identifier)) != null) {
+            this.context.report(SemanticError.nameIsStructure(identifier, kind));
+        }
+    }
+
     // Declaraciones ---------------------------------------------------------
 
     visitStatements(statements) {
@@ -412,6 +550,8 @@ export class SemanticBinder extends ASTVisitor {
             const existing =
                 this.context.currentScope.resolveOwn(name);
 
+            this.checkStructureName(statement.identifier, SemanticSymbolKind.FUNCTION);
+
             if (
                 existing != null &&
                 !this.checkCollision(
@@ -424,7 +564,7 @@ export class SemanticBinder extends ASTVisitor {
                 this.context.report(
                     SemanticError.duplicateFunction(
                         statement.identifier,
-                        this.previousDeclaration(existing, statement.identifier)
+                        this.previousDeclaration(existing, SemanticSymbolKind.FUNCTION, statement.identifier)
                     )
                 );
             }
@@ -444,10 +584,10 @@ export class SemanticBinder extends ASTVisitor {
         }
     }
 
-    /** Declaración anterior de una función cuando está en otro archivo. */
-    previousDeclaration(existing, identifier) {
+    /** Declaración anterior de una función o una estructura cuando está en otro archivo. */
+    previousDeclaration(existing, kind, identifier) {
         const previous = existing.declarations.find(
-            item => item.kind === SemanticSymbolKind.FUNCTION
+            item => item.kind === kind
         );
         const unit = unitOf(previous?.node);
 
@@ -505,6 +645,7 @@ export class SemanticBinder extends ASTVisitor {
             names.add(name);
             this.mark(parameter);
             this.mark(parameter.identifier);
+            this.checkStructureName(parameter.identifier, SemanticSymbolKind.PARAMETER);
 
             const symbol = this.context.define(
                 name,
@@ -544,6 +685,8 @@ export class SemanticBinder extends ASTVisitor {
                     identifier
                 );
             }
+
+            this.checkStructureName(identifier, SemanticSymbolKind.VARIABLE);
         }
 
         if (visible != null) {
@@ -593,7 +736,11 @@ export class SemanticBinder extends ASTVisitor {
 
     // Lecturas ----------------------------------------------------------------
 
-    resolveRead(identifier, { extraNodes = [], isIndexedWrite = false } = {}) {
+    /**
+     * `field`: el campo que se usa de lo que nombra, como en `nodo.clave`.
+     * `isType`: está donde una función pide un tipo.
+     */
+    resolveRead(identifier, { extraNodes = [], isIndexedWrite = false, field = null, isType = false } = {}) {
         this.mark(identifier);
 
         const symbol = this.findVisible(identifier.name);
@@ -608,6 +755,8 @@ export class SemanticBinder extends ASTVisitor {
             unit: this.unit,
             extraNodes,
             isIndexedWrite,
+            field,
+            isType,
             scope: this.context.currentScope,
             chain: this.context.currentScope.chainToBoundary
         });
@@ -628,7 +777,8 @@ export class SemanticBinder extends ASTVisitor {
         this.validateIncludes(node.includes ?? []);
         this.runRegion(
             this.context.globalScope,
-            node.statements ?? []
+            node.statements ?? [],
+            () => this.declareStructures(node.structures ?? [])
         );
     }
 
@@ -691,8 +841,8 @@ export class SemanticBinder extends ASTVisitor {
             return;
         }
 
-        // `*p = valor` lee `p`: no la declara ni la reasigna.
-        if (node.left?.type === NodeTypes.DEREFERENCE) {
+        // `*p = valor` y `p.campo = valor` leen `p`: no la declaran ni la reasignan.
+        if (node.left?.type === NodeTypes.DEREFERENCE || node.left?.type === NodeTypes.FIELD_ACCESS) {
             this.visit(node.left);
             this.visit(node.right);
             return;
@@ -832,9 +982,20 @@ export class SemanticBinder extends ASTVisitor {
     }
 
     visitFunctionCall(node) {
+        const [first, ...rest] = node.arguments ?? [];
+        const isType = first?.type === NodeTypes.IDENTIFIER &&
+            getStandardLibraryContract(node.identifier.name)?.parameters?.[0]?.type === TypeArgument.REQUIRED;
+
         this.mark(node);
         this.visit(node.identifier);
-        this.visitMany(node.arguments ?? []);
+
+        if (isType) {
+            this.resolveRead(first, { isType });
+        } else if (first != null) {
+            this.visit(first);
+        }
+
+        this.visitMany(rest);
     }
 
     visitAccess(node) {
@@ -857,6 +1018,19 @@ export class SemanticBinder extends ASTVisitor {
     visitDereference(node) {
         this.mark(node);
         this.visit(node.pointer);
+    }
+
+    visitFieldAccess(node) {
+        this.mark(node);
+        this.mark(node.field);
+
+        if (node.object.type === NodeTypes.IDENTIFIER) {
+            this.resolveRead(node.object, { field: node.field.name });
+        } else {
+            this.visit(node.object);
+        }
+
+        this.visitMany(node.indexes);
     }
 
     visitGroup(node) {

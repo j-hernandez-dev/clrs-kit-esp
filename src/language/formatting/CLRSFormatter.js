@@ -486,6 +486,22 @@ function collectLineDepths(ast) {
         );
     }
 
+    for (const structure of ast.structures ?? []) {
+        markLine(
+            depths,
+            structure.location?.startLine,
+            0
+        );
+
+        for (const field of structure.fields) {
+            markLine(
+                depths,
+                field.location?.startLine,
+                1
+            );
+        }
+    }
+
     for (const statement of ast.statements) {
         visitStatement(
             statement,

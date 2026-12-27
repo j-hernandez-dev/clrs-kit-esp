@@ -498,7 +498,8 @@ function byLocation(left, right) {
 
 /**
  * El programa completo: las instrucciones de cada archivo en orden de
- * ejecución. Conserva la cabecera y la ubicación del archivo analizado.
+ * ejecución, y sus estructuras. Conserva la cabecera y la ubicación del archivo
+ * analizado.
  */
 function combinePrograms(root, units) {
     if (root?.ast == null) {
@@ -508,6 +509,7 @@ function combinePrograms(root, units) {
     return ASTFactory.program(
         units.flatMap(unit => unit.ast?.statements ?? []),
         root.ast.location,
-        root.ast.includes
+        root.ast.includes,
+        units.flatMap(unit => unit.ast?.structures ?? [])
     );
 }

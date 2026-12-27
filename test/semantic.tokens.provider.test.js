@@ -52,8 +52,8 @@ test("codifica tipos y modificadores según la leyenda de VS Code", () => {
     assert.deepEqual(
         provider.legend.tokenTypes,
         [
-            "function", "variable", "parameter", "type",
-            "keyword", "class", "operator", "property", "enumMember", "string"
+            "function", "variable", "parameter", "type", "struct", "property",
+            "keyword", "class", "operator", "enumMember", "string"
         ]
     );
     assert.deepEqual(
@@ -81,8 +81,20 @@ test("codifica tipos y modificadores según la leyenda de VS Code", () => {
         }).entries,
         [
             [0, 0, 4, 1, 1],
-            [1, 3, 11, 4, 0],
-            [1, 15, 6, 8, 0]
+            [1, 3, 11, 6, 0],
+            [1, 15, 6, 9, 0]
+        ]
+    );
+    // Una estructura y su campo comparten la leyenda con los requisitos.
+    assert.deepEqual(
+        provider.provideDocumentSemanticTokens({
+            ...createDocument("Nodo\n    y: Real64"),
+            uri: { toString: () => "file:///nodo.clrs" }
+        }).entries,
+        [
+            [0, 0, 4, 4, 1],
+            [1, 4, 1, 5, 1],
+            [1, 7, 6, 3, 4]
         ]
     );
 

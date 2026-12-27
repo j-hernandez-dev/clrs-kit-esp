@@ -1,9 +1,14 @@
 // lexer.js
 
-import { Lexer } from "chevrotain";
+import { createTokenInstance, Lexer } from "chevrotain";
 import { TOKEN_VOCABULARY } from "./TokenVocabulary.js";
 import {
+  And,
+  Colon,
+  Dot,
+  Identifier,
   NewLine,
+  Or,
   StrayBlockCommentEnd,
   UnterminatedBlockComment,
   UnterminatedString
@@ -68,7 +73,7 @@ export function tokenizeWithComments(sourceCode) {
   }
 
   return {
-    tokens: lexingResult.tokens,
+    tokens: readFieldNames(lexingResult.tokens),
     blockComments: Object.freeze([
       ...(lexingResult.groups.comments ?? [])
     ])
@@ -86,9 +91,25 @@ export function scanTokens(sourceCode) {
   const isComment = ({ tokenType }) => tokenType === UnterminatedBlockComment;
 
   return {
-    tokens: tokens.filter(token => token.tokenType !== NewLine && !isComment(token)),
+    tokens: readFieldNames(tokens).filter(token => token.tokenType !== NewLine && !isComment(token)),
     comments: [...(groups.comments ?? []), ...tokens.filter(isComment)]
   };
+}
+
+/**
+ * «y» y «o» son palabras del lenguaje, pero también buenos nombres para un campo.
+ * Con un punto delante, como en `p.y`, o con dos puntos detrás, como en
+ * `y: Real64`, sólo pueden ser eso.
+ */
+function readFieldNames(tokens) {
+  return tokens.map((token, index) =>
+    (token.tokenType === And || token.tokenType === Or) &&
+      (tokens[index - 1]?.tokenType === Dot || tokens[index + 1]?.tokenType === Colon)
+      ? createTokenInstance(
+        Identifier, token.image, token.startOffset, token.endOffset,
+        token.startLine, token.endLine, token.startColumn, token.endColumn
+      )
+      : token);
 }
 
 /** Tokens que existen sólo para explicar un comentario o una cadena sin pareja. */

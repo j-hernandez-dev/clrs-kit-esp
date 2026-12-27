@@ -16,6 +16,7 @@
  *   floorName: string,
  *   rules: ReturnType<typeof import("../../language/ValueRules.js").createValueRules>,
  *   createTypes: typeof import("./MemoryTypes.js").createMemoryTypes,
+ *   createStructure: typeof import("../../language/StructureType.js").createStructureType,
  *   createSpace: typeof import("./MemorySpace.js").createMemorySpace,
  *   createManager: typeof import("./MemoryManager.js").createMemoryManager,
  *   sourceNames?: ReadonlyArray<string>|null
@@ -23,7 +24,7 @@
  * `rules`: las de cualquier programa. `sourceNames`: los archivos de un programa enlazado.
  */
 export function createMemoryRuntime({
-    names, typeNames, floorName, rules, createTypes, createSpace, createManager, sourceNames = null
+    names, typeNames, floorName, rules, createTypes, createStructure, createSpace, createManager, sourceNames = null
 }) {
     const MAXIMUM_PLACES = 10;
     // Primero la clase: preguntarle a un número por una propiedad es mucho más lento.
@@ -32,6 +33,8 @@ export function createMemoryRuntime({
     const base = { ...rules, describeKind };
 
     const types = createTypes({ names: typeNames, floorName, values: base });
+    /** Los tipos de la biblioteca y las estructuras del programa. */
+    const known = new Set(Object.values(types));
     const memory = createManager({ names, values: base, createSpace, describePlace });
 
     const sourceOf = place => sourceNames?.[place?.sourceIndex] ?? null;
@@ -100,6 +103,36 @@ export function createMemoryRuntime({
         /** `*nombre`; `label` es el texto entero. */
         readPointer: (target, name, label) => memory.read(requirePointer(target, name), 0, name, label),
         writePointer: (target, value, name, label) => { memory.write(requirePointer(target, name), 0, value, name, label); },
+        /** `nombre.campo` */
+        readField: memory.readField,
+        writeField: memory.writeField,
+        /** `Direccion(nombre.campo)` */
+        addressOfField: memory.pointToField,
+        /**
+         * Lo que va antes del punto en `nombre[índice].campo`: en un bloque de estructuras, un
+         * puntero a esa; en un arreglo o un bloque de punteros, el que haya guardado ahí.
+         */
+        elementAt(target, indexes, name) {
+            const last = indexes.length - 1;
+            const row = readRow(target, indexes, last, name);
+            const label = rowName(name, indexes, last);
+
+            return memory.pointsToStructure(row) ? memory.pointTo(row, indexes[last], label) : readItem(row, indexes[last], label);
+        },
+        /** Lo mismo en `(*nombre).campo`; `label` es `*nombre`. */
+        elementBehind(target, name, label) {
+            requirePointer(target, name);
+
+            return memory.pointsToStructure(target) ? memory.pointTo(target, 0, name, label) : memory.read(target, 0, name, label);
+        },
+        /** Una estructura del programa, con el tipo de cada campo. */
+        defineStructure(name, fields) {
+            const type = createStructure(name, fields);
+
+            known.add(type);
+
+            return type;
+        },
         /** `Direccion(nombre[índice]…)` */
         addressOf(target, indexes, name) {
             const last = indexes.length - 1;
@@ -125,7 +158,7 @@ export function createMemoryRuntime({
         /** `<`, `>`, `<=` y `>=` */
         compare(left, operator, right) {
             const arePointers = isPointer(left) && isPointer(right);
-            const [first, second] = arePointers ? [memory.distance(left, right), 0] : [left, right];
+            const [first, second] = arePointers ? [memory.span(left, right), 0] : [left, right];
 
             switch (operator) {
                 case "<": return first < second;
@@ -147,7 +180,7 @@ export function createMemoryRuntime({
 
     // --- Funciones --------------------------------------------------------------------
 
-    const isType = value => Object.values(types).includes(value);
+    const isType = value => known.has(value);
 
     function requireType(value, name) {
         if (!isType(value)) {
@@ -173,6 +206,10 @@ export function createMemoryRuntime({
         },
         // El compilador resuelve sus llamadas: aquí sólo llega si se guarda en una variable.
         [names.ADDRESS]: () => rules.fail(`«${names.ADDRESS}» necesita una posición de un bloque, como en «${names.ADDRESS}(datos[0])».`),
+        // Lo mismo, pero el compilador le entrega la estructura y el nombre del campo.
+        [names.OFFSET]: (_place, [type, field]) => isType(type) && type.fields?.has(field)
+            ? type.fields.get(field).offset
+            : rules.fail(`«${names.OFFSET}» necesita una estructura y uno de sus campos, como en «${names.OFFSET}(Nodo.clave)».`),
         [names.COPY]: (_place, [target, source, count]) => {
             memory.copy(target, source, count);
 

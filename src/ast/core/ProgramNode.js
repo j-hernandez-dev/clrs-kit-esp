@@ -41,7 +41,7 @@ export class ProgramNode extends ASTNode {
      * pertenecientes al programa.
      * @param {any} location
      */
-    constructor(statements = [], location, includes = []) {
+    constructor(statements = [], location, includes = [], structures = []) {
 
         super(NodeTypes.PROGRAM, location);
 
@@ -51,6 +51,13 @@ export class ProgramNode extends ASTNode {
          * @type {import("./IncludeNode.js").IncludeNode[]}
          */
         this.includes = includes;
+
+        /**
+         * Estructuras, en el orden del archivo. No se ejecutan.
+         *
+         * @type {import("../declarations/StructureDeclarationNode.js").StructureDeclarationNode[]}
+         */
+        this.structures = structures;
 
         /**
          * Instrucciones y funciones, en el orden del archivo.

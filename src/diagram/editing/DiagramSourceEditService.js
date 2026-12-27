@@ -6,7 +6,7 @@ import { validateIntent, validateValues, validateVersion } from "./DiagramEditIn
 import { DIAGRAM_NODE_EDIT_OPERATIONS } from "./DiagramEditSchema.js";
 import { requireDeletion, requireNewName, requireWholeDocument, resolveInsertion, resolveStatement } from "./DiagramEditTargets.js";
 import { createFieldsEdit } from "./DiagramFieldEdits.js";
-import { addsFunction, keepsFunctions, updatesFunction } from "./DiagramFunctionEnvelope.js";
+import { addsFunction, keepsFunctions, keepsStructures, updatesFunction } from "./DiagramFunctionEnvelope.js";
 import { createDeletion, createFunction, createInsertion } from "./DiagramStructureEdits.js";
 import { applyEdit, SourceLayout } from "./SourceLayout.js";
 
@@ -51,7 +51,7 @@ export class DiagramSourceEditService {
             const edited = applyEdit(sourceCode, edit);
             const after = this.#parse(edited, wholeDocument, location);
 
-            if (!isExpected(after)) { throw DiagramEditingError.scopeChanged(location); }
+            if (!isExpected(after) || !keepsStructures(ast, after)) { throw DiagramEditingError.scopeChanged(location); }
             this.#requireValidDocument(request, edited, after, location);
         }
 
@@ -98,7 +98,7 @@ function createEdit(layout, capture, intent) {
     if (intent.operation === CREATE_FUNCTION) {
         requireWholeDocument(capture);
         validateValues(figure, values);
-        requireNewName(values.identifier.trim(), ast.statements, included);
+        requireNewName(values.identifier.trim(), ast.statements, { included, structures: ast.structures });
 
         return { edit: createFunction(layout, ast.statements, values), isExpected: after => addsFunction(ast, after, values) };
     }
@@ -132,7 +132,7 @@ function createEdit(layout, capture, intent) {
     const name = values.identifier.trim();
 
     if (name !== statement.identifier.name) {
-        requireNewName(name, siblings, siblings === ast.statements ? included : []);
+        requireNewName(name, siblings, { included: siblings === ast.statements ? included : [], structures: ast.structures });
     }
 
     return { edit, isExpected: after => updatesFunction(ast, after, statement, values), location };

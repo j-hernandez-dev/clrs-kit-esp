@@ -19,6 +19,9 @@ export const SemanticOccurrenceKind =
         REFERENCE: "reference"
     });
 
+/** La clase de un campo en el esquema del documento: no es un símbolo, porque varias estructuras pueden tenerlo. */
+export const STRUCTURE_FIELD_KIND = "field";
+
 const INDEX_STATE = new WeakMap();
 const INDEX_BY_SNAPSHOT = new WeakMap();
 
@@ -469,21 +472,27 @@ function buildScopeSymbols(
                 : null;
         const functionNode =
             functionScope?.node ?? null;
+        const structure =
+            kind === SemanticSymbolKind.STRUCTURE
+                ? semanticModel.structures.get(symbol) ?? null
+                : null;
         const fullLocation =
-            createFunctionLocation(
-                functionNode,
+            createBlockLocation(
+                functionNode ?? structure,
                 definition.location
             ) ??
             definition.location;
         const children =
-            functionScope == null
-                ? []
-                : buildScopeSymbols(
-                    functionScope,
-                    semanticModel,
-                    definitionBySymbol,
-                    inOrder
-                );
+            structure != null
+                ? structure.fields.map(createFieldSymbol)
+                : functionScope == null
+                    ? []
+                    : buildScopeSymbols(
+                        functionScope,
+                        semanticModel,
+                        definitionBySymbol,
+                        inOrder
+                    );
 
         result.push(
             Object.freeze({
@@ -532,17 +541,31 @@ function symbolsWithinBoundary(scope) {
     return symbols;
 }
 
-function createFunctionLocation(
-    functionNode,
+/** `clave: Entero32`, dentro de su estructura. */
+function createFieldSymbol({ field, valueType, location }) {
+    return Object.freeze({
+        name: field.name,
+        detail: valueType.name,
+        kind: STRUCTURE_FIELD_KIND,
+        symbol: null,
+        location: normalizeLocation(location),
+        selectionLocation: normalizeLocation(field.location),
+        children: Object.freeze([])
+    });
+}
+
+/** Desde el nombre de una función o una estructura hasta donde termina su cuerpo. */
+function createBlockLocation(
+    node,
     definitionLocation
 ) {
-    if (functionNode == null) {
+    if (node == null) {
         return null;
     }
 
     const endLocation =
         normalizeLocation(
-            functionNode.location
+            node.location
         );
 
     if (endLocation == null) {
@@ -592,6 +615,8 @@ function createSymbolDetail(
             return "parámetro";
         case SemanticSymbolKind.VARIABLE:
             return "variable implícita";
+        case SemanticSymbolKind.STRUCTURE:
+            return "estructura";
         default:
             return "";
     }

@@ -10,6 +10,7 @@ import { GroupExpressionNode } from "../expressions/GroupExpressionNode.js";
 import { AccessNode } from "../expressions/AccessNode.js";
 import { UnaryNode } from "../expressions/UnaryNode.js";
 import { DereferenceNode } from "../expressions/DereferenceNode.js";
+import { FieldAccessNode, FieldNameNode } from "../expressions/FieldAccessNode.js";
 import { ArrayExpressionNode } from "../expressions/ArrayExpressionNode.js";
 
 import { ProgramNode } from "../core/ProgramNode.js";
@@ -26,6 +27,7 @@ import { WriteNode } from "../statements/WriteNode.js";
 
 import { FunctionDeclarationNode } from "../declarations/FunctionDeclarationNode.js";
 import { ParameterNode } from "../declarations/ParameterNode.js";
+import { StructureDeclarationNode, StructureFieldNode } from "../declarations/StructureDeclarationNode.js";
 
 
 export class ASTFactory {
@@ -38,8 +40,8 @@ export class ASTFactory {
      * @param {any[]} statements
      * @param {any} location
      */
-    static program(statements = [], location, includes = []) {
-        return new ProgramNode(statements, location, includes);
+    static program(statements = [], location, includes = [], structures = []) {
+        return new ProgramNode(statements, location, includes, structures);
     }
 
     /**
@@ -155,6 +157,24 @@ export class ASTFactory {
      */
     static access(identifier, indexes = [], location) {
         return new AccessNode(identifier, indexes, location);
+    }
+
+    /**
+     * @param {any} object
+     * @param {any} field
+     * @param {any[]} indexes
+     * @param {any} location
+     */
+    static fieldAccess(object, field, indexes = [], location) {
+        return new FieldAccessNode(object, field, indexes, location);
+    }
+
+    /**
+     * @param {string} name
+     * @param {any} location
+     */
+    static fieldName(name, location) {
+        return new FieldNameNode(name, location);
     }
 
     // =========================
@@ -282,5 +302,23 @@ export class ASTFactory {
      */
     static parameter(identifier, dimensions = [], location) {
         return new ParameterNode(identifier, dimensions, location);
+    }
+
+    /**
+     * @param {any} identifier
+     * @param {any[]} fields
+     * @param {any} location
+     */
+    static structureDeclaration(identifier, fields, location) {
+        return new StructureDeclarationNode(identifier, fields, location);
+    }
+
+    /**
+     * @param {any} field
+     * @param {any} valueType
+     * @param {any} location
+     */
+    static structureField(field, valueType, location) {
+        return new StructureFieldNode(field, valueType, location);
     }
 }

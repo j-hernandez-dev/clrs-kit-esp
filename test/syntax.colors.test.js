@@ -13,16 +13,18 @@ import { createRandom, pick } from "./support/RandomPrograms.js";
 const KEYWORDS = /^(?:si|sino|mientras|para|hasta|bajahasta|paso|incluir|retornar|escribir|leer)$/u;
 const PIECES = [
     "si", "sino", "sino si", "mientras", "para", "hasta", "bajahasta", "paso", "retornar", "escribir", "leer", "y", "o", "no", "VERDAD", "FALSO", "NULO",
-    "a", "yo", "no_es", "total_2", "Longitud", "Principal", "Doble", "AfirmarIgual", "Reservar", "Entero32", "0", "12", "3.14", "1e5", "2.5E-3", "7e+2",
+    "a", "yo", "no_es", "total_2", "Longitud", "Principal", "Doble", "AfirmarIgual", "Reservar", "Entero32", ".clave", ".y", ".Longitud", "0", "12", "3.14", "1e5", "2.5E-3", "7e+2",
     "\"\"", "\"hola\"", "\"C:\\\\\"", "\"dijo \\\"no\\\"\"", "\"a\\nb\\\\n\"", "\"// y /* no */\"", "/* si 1 */", "/** dos\n * líneas */", "// y \"nada\"\n",
     "=", "==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "^", "%", "(", ")", "[", "]", ","
 ];
 
 /**
  * El nombre que corresponde a una pieza; `next` es la siguiente, para distinguir una llamada.
- * `endsArgument`: después hay una coma o un paréntesis que cierra.
+ * `endsArgument`: después hay una coma o un paréntesis que cierra. `isField`: antes hay un punto.
  */
-function expectedScope({ image, tokenType: { name } }, next, endsArgument) {
+function expectedScope({ image, tokenType: { name } }, next, { endsArgument, isField }) {
+    if (isField) { return "variable.other.property."; }
+    if (image === ".") { return "punctuation.accessor."; }
     if (KEYWORDS.test(image)) { return "keyword.control."; }
     if (/^(?:y|o|no)$/u.test(image)) { return "keyword.operator.logical."; }
     if (/^(?:VERDAD|FALSO)$/u.test(image)) { return "constant.language.boolean."; }
@@ -53,7 +55,10 @@ function assertColors(source, tokens) {
         // La gramática mira en la misma línea si después hay un paréntesis.
         const next = /^[^\S\n]*\(/u.test(source.slice(startOffset + image.length)) ? { image: "(" } : tokens[index + 1]?.image === "(" ? null : tokens[index + 1];
 
-        assert.ok(covers(startOffset, startOffset + image.length, expectedScope(token, next, /^[^\S\n]*[,)]/u.test(source.slice(startOffset + image.length)))),
+        assert.ok(covers(startOffset, startOffset + image.length, expectedScope(token, next, {
+            endsArgument: /^[^\S\n]*[,)]/u.test(source.slice(startOffset + image.length)),
+            isField: tokens[index - 1]?.image === "."
+        })),
             `«${image}» es ${describe(startOffset, startOffset + image.length)} en:\n${source}`);
     });
 
@@ -96,6 +101,19 @@ test("también en programas completos, con toda clase de formato", () => {
 
         assertColors(source, readTokens(source));
     }
+});
+
+test("los campos de una estructura tienen su color, también los que se llaman como un operador", () => {
+    const source = "Nodo\n    y : Real64  // si\n    o: Puntero\nz = (*p).y y p . o";
+    const scopes = readScopes(source);
+    const at = (text, from = 0) => scopes[source.indexOf(text, from)].at(-1);
+
+    assert.deepEqual([at("y :"), at(":"), at("Real64"), at("// si"), at("o: "), at("Puntero")], [
+        "variable.other.property.clrs", "punctuation.separator.type.clrs", "support.type.clrs",
+        "comment.line.double-slash.clrs", "variable.other.property.clrs", "support.type.clrs"
+    ]);
+    assert.deepEqual([at("y y"), at("y p"), at("o", source.length - 1)],
+        ["variable.other.property.clrs", "keyword.operator.logical.clrs", "variable.other.property.clrs"]);
 });
 
 test("unas comillas sin cerrar o una secuencia de escape no cambian el color de lo que sigue", () => {

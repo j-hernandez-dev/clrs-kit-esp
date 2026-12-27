@@ -578,6 +578,7 @@
         "BuscarEnMemoria",
         "CompararMemoria",
         "CopiarMemoria",
+        "Desplazamiento",
         "Direccion",
         "Liberar",
         "MemoriaEnUso",
