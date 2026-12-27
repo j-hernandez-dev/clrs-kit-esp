@@ -43,7 +43,8 @@ El simulador de la computadora es otro módulo. Éste sólo deja preparado lo qu
 | 13 | El registro de cada lectura y escritura es del simulador. |
 | 14 | La memoria se comporta igual en el kit, en un proyecto exportado y en su ejecutable, incluido el aviso de fugas. |
 | 15 | Un bloque con propiedad no se guarda en un arreglo normal, que no tiene un final definido donde liberarlo. Sí en un campo o en un bloque de `Puntero`. |
-| 16 | En el diagrama, una estructura es la figura «Tipo de dato»: el símbolo de clase de UML, con su nombre y sus miembros, en el flujo global. Se crea con un botón propio, que `clrs.lib.mem` habilita ([sección 10](#las-estructuras-en-el-diagrama)). |
+| 16 | En el diagrama, una estructura es la figura «Tipo de dato»: el símbolo de clase de UML, con su nombre, sus campos y sus métodos, en el flujo global. Se crea con un botón propio, que `clrs.lib.mem` habilita ([sección 10](#las-estructuras-en-el-diagrama)). |
+| 17 | Una estructura se compone de campos y, si se quiere, de métodos: `Persona.CumplirAnios()`, con `este` dentro, y `p.CumplirAnios()` para llamarlo ([sección 2](#métodos)). |
 
 ## 2. Qué añade al lenguaje
 
@@ -98,6 +99,89 @@ Si falta algo, el mensaje dice qué puede ser:
 | `Entero32 clave` | El nombre va antes de su tipo: `clave: Entero32`. |
 | `siguiente: Nodo` | Un campo no puede ser otra estructura. Se guarda un puntero a ella: `siguiente: Puntero`. |
 | `A.longitud` | La longitud se obtiene con una función: `Longitud(A)`. |
+
+### Métodos
+
+Acordado para el [bloque 8](#12-bloques); todavía no está hecho.
+
+Una estructura se compone de **campos** y, si se quiere, de **métodos**: funciones que trabajan con una estructura
+concreta, como en Go. Se declaran fuera de ella, con su nombre delante:
+
+```clrs-es
+Persona
+    edad: Entero32
+    altura: Real32
+
+Persona.CumplirAnios()
+    este.edad = este.edad + 1
+
+Persona.EsMayorDeEdad()
+    retornar este.edad >= 18
+
+Principal()
+    p = Reservar(Persona)
+    p.edad = 17
+    p.CumplirAnios()
+    escribir p.EsMayorDeEdad()
+    Liberar(p)
+```
+
+`p.CumplirAnios()` hace lo mismo que `CumplirAnios(p)` con una función normal. Lo que se gana es que dos estructuras
+pueden tener un método con el mismo nombre, y que se ve a qué pertenece cada función.
+
+**`este`** es el puntero a la estructura con la que se llamó. No se escribe entre los parámetros. Sólo es especial dentro
+de un método, donde no se puede asignar; fuera sigue siendo un nombre cualquiera.
+
+| Escritura | Significado |
+| --- | --- |
+| `p.F(1)`, `x.siguiente.F()`, `nodos[2].F()` | Llamar a un método de cualquier cosa que lleve a una estructura |
+| `este.F()` | Otro método de la misma, también él mismo |
+| `Crear().F()`, `p.F().clave`, `p.F().G()` | Encadenar con lo que devuelve otra función |
+
+- **Se elige al ejecutar.** Un puntero sabe a qué estructura apunta, así que `p.Mostrar()` encuentra el suyo aunque otra
+  estructura tenga uno igual.
+- Va en el nivel principal del **mismo archivo que su estructura**. Se puede usar desde los que lo incluyen.
+- No se puede llamar como un campo de su estructura. Sí como una función, propia o de una biblioteca.
+- Sólo se llama, o [se conecta a un evento](#métodos-en-los-eventos): no se guarda en una variable, no se pasa a otra
+  función del programa y no se escribe `Persona.F(p)`.
+- No cambia lo que ocupa la estructura.
+- Sin `clrs.lib.mem` no hay métodos, como no hay estructuras.
+
+| Error | Qué dice |
+| --- | --- |
+| `p` vale `NULO` | Que no apunta a ninguna estructura. En Go el método se ejecutaría; aquí se detiene antes. |
+| La estructura no tiene ese método | Cuáles tiene. El editor lo marca si no lo tiene ninguna. |
+| `Persona.F()` si `Persona` no existe | Que primero hay que declararla. |
+| `este` fuera de un método, si no hay ninguna variable así | Que sólo existe dentro de uno. |
+| `este = p` | Que `este` no se cambia. |
+
+**Con propiedad**, llamar a un método no entrega el bloque: `p.CumplirAnios()` no necesita `Transferir`, y `p` sigue
+siendo su dueño. `este` llega al bloque con el mismo permiso que quien llama: todo desde el dueño o desde un préstamo de
+escritura, y sólo leer desde uno de lectura. Dentro no se puede transferir, liberar ni guardar en otro sitio. Con memoria
+manual es un puntero como los demás.
+
+#### Métodos en los eventos
+
+`Conectar` recibe también un método, escrito ahí mismo y sin paréntesis:
+
+```clrs-es
+contador = Reservar(Contador)
+contador.total = 0
+Conectar("mas", "clic", contador.Aumentar)
+```
+
+- **Para qué sirve:** hoy, lo que un evento necesita recordar va en variables globales. Así va en una estructura, y dos
+  botones pueden usar el mismo método con dos contadores distintos.
+- **Qué recibe:** lo mismo que una función, `Contador.Aumentar(id)`, y además `este`.
+- **Con qué estructura:** la que hay en `contador` al conectar. Si después `contador` apunta a otra, el botón sigue con la
+  primera.
+- **Sólo ahí.** `Conectar` ya exige hoy el nombre de una función y no acepta una variable, así que la regla no cambia. Lo
+  mismo `AfirmarError(cuenta.Retirar, [500])`, en las pruebas. En los demás sitios un método sólo se llama.
+
+El riesgo es que el evento llega después, cuando la estructura puede no existir. Con memoria manual ocurre si ya se liberó, y
+el error dice en qué línea. Con propiedad es fácil de provocar: `Principal` termina al mostrar la ventana, y con ella el
+bloque de una variable suya. El editor lo avisa al conectar, con la solución: que la variable sea del programa y no de
+la función.
 
 ### Operaciones con punteros
 
@@ -267,7 +351,7 @@ Los mensajes sólo proponen funciones que ya existen: el bloque 6 añadirá `Pre
 
 Queda un caso sin cubrir. Si un error ocurre a mitad de una instrucción, como en `F(Crear(1), A[-1])`, lo que ya se había
 creado y nadie guardaba no se libera. El programa termina ahí, así que sólo lo notaría una prueba que atrapa el error con
-`AfirmarError` y después mide la memoria: se verá en el bloque 9.
+`AfirmarError` y después mide la memoria: se verá en el bloque 10.
 
 ## 7. Préstamos
 
@@ -279,6 +363,7 @@ creado y nadie guardaba no se libera. El programa termina ahí, así que sólo l
 
 - Un préstamo termina con el ámbito de su variable o con `FinalizarPrestamo`. No termina en su último uso,
   como en Rust: sería más difícil de explicar y de seguir en el depurador.
+- En un [método](#métodos), `este` usa el bloque con el permiso de quien llama, sin contar como otro préstamo.
 - Se puede pasar a otra función, también en una llamada recursiva, y sigue siendo el mismo préstamo.
 - Uno de escritura no se copia en otra variable.
 - `Prestar(NULO)` es `NULO`, y así se recorre una lista:
@@ -323,7 +408,7 @@ CLRS no declara los tipos de las variables, así que un verificador completo, co
 | Ubicación de cada llamada | Como en la biblioteca de pruebas, el emisor llama a cada función con `.call(ubicación, …)`. El gestor la guarda para decir dónde se reservó y dónde se liberó. |
 | Operaciones con punteros | En un programa con memoria, `-`, `==` y las comparaciones que podrían ser entre punteros llaman a su regla. Las que seguro son de números se emiten como siempre. |
 | Funciones que reciben un lugar | `Direccion` y `Transferir` necesitan saber de dónde sale su argumento, no sólo su valor. Las resuelve el compilador. |
-| Complejidad | [`PointerIsolation.js`](../../src/complex/PointerIsolation.js) cambia cada operación con punteros por una de costo desconocido, para no afirmar nada falso hasta el bloque 11. Lo mismo con lo que libera al terminar una función que recibe la propiedad de un bloque. |
+| Complejidad | [`PointerIsolation.js`](../../src/complex/PointerIsolation.js) cambia cada operación con punteros por una de costo desconocido, para no afirmar nada falso hasta el bloque 12. Lo mismo con lo que libera al terminar una función que recibe la propiedad de un bloque. |
 | Liberación automática | [`try … finally`](../language/compilation.md#liberación-automática) en los bloques de código donde una variable puede ser dueña, y en ningún otro. Qué puede serlo lo dice un análisis de todo el programa, así que las demás funciones no cambian ni son más lentas. |
 
 **Compromiso:** un programa que no incluye `clrs.lib.mem` genera exactamente el mismo JavaScript que hoy.
@@ -350,7 +435,8 @@ es consecuencia de él, y el aviso distraería.
 
 ### Las estructuras en el diagrama
 
-Acordado para el bloque 10; todavía no está hecho. Hasta entonces el diagrama no dibuja las estructuras.
+Acordado para el [bloque 11](#12-bloques); todavía no está hecho. Hasta entonces el diagrama no dibuja las estructuras. Los
+[métodos](#métodos) llegan antes, en el bloque 8.
 
 **Botón.** En la barra del diagrama, justo a la derecha de «Crear un subproceso / función», con su icono en el banco
 común. No está en el menú que se abre al pulsar una flecha: una estructura, como una función, es una declaración.
@@ -363,19 +449,56 @@ común. No está en el menú que se abre al pulsar una flecha: una estructura, c
 | Se quita la inclusión | Vuelve a deshabilitarse |
 | El diagrama es sólo de una parte del programa | Deshabilitado, igual que el de crear un subproceso |
 
-**Formulario.** El mismo al crear y al editar la figura, con el título «Tipo de dato · estructura» y dos campos
-obligatorios:
+**Formulario.** El mismo al crear y al editar la figura, con el título «Tipo de dato · estructura»:
 
 | Campo | Qué se escribe | Ejemplo de ayuda |
 | --- | --- | --- |
 | Estructura | Su nombre, en una línea, como «Variable» en un proceso | `Nodo` |
-| Miembros | Sus campos, uno por línea, en un cuadro de varias líneas como «Expresión» en un proceso | `clave: Entero32` y, debajo, `siguiente: Puntero` |
+| Campos | Uno por línea, en un cuadro de varias líneas como «Expresión» en un proceso | `clave: Entero32` y, debajo, `siguiente: Puntero` |
+| Métodos | Opcional. Una lista desplegable para elegir una función del archivo | «Ninguno» |
 
-Los ejemplos sólo orientan: los campos empiezan vacíos. En el código se escribe el nombre y, debajo con sangría, cada
-miembro. Una estructura nueva va después de las inclusiones y de las estructuras que ya haya, antes de la primera
+«Estructura» y «Campos» son obligatorios. Los ejemplos sólo orientan: esos dos empiezan vacíos. En el código se escribe el
+nombre y, debajo con sangría, cada campo. Una estructura nueva va después de las inclusiones y de las estructuras que ya haya, antes de la primera
 instrucción o función: así es lo primero del flujo global.
 
-**Dibujo.** El símbolo de clase de UML, con dos compartimentos separados por una línea:
+**Enlazar métodos.** «Métodos» empieza con una lista en «Ninguno»:
+
+- Al abrirla se ven las funciones del archivo que no son de ninguna estructura.
+- Al elegir una aparece debajo otra lista igual, sin las que ya se eligieron. Volver a «Ninguno» quita esa lista.
+- Al editar una estructura, sus métodos ya salen elegidos.
+- No se ofrecen las funciones de las bibliotecas, las de otros archivos, las que están dentro de otra ni `Principal`. Si no
+  queda ninguna, sólo está «Ninguno».
+
+Al aceptar, cada función elegida pasa a ser un método sin moverse de su sitio: cambia su firma. Al quitarla de la lista, o al
+eliminar la figura, vuelve a ser una función normal.
+
+| Función | Método | De vuelta |
+| --- | --- | --- |
+| `Saludar()` | `Persona.Saludar()` | `Saludar()` |
+| `CumplirAnios(persona)` | `Persona.CumplirAnios()` | `CumplirAnios(persona)` |
+| `Sumar(persona, n)` | `Persona.Sumar(n)` | `Sumar(persona, n)` |
+
+Al volver a ser función desaparecen el prefijo y `este`. Si el método lo usaba, su lugar lo toma un parámetro con el nombre de
+la estructura en minúscula, también dentro: `este.edad` pasa a ser `persona.edad`. Si ese nombre ya se usa en la función, se
+le añade un número. Quitar `este` sin poner nada dejaría instrucciones que no se pueden ejecutar.
+
+Al enlazar ocurre lo contrario: si el primer parámetro se llama así, pasa a ser `este`. Con otro nombre, la función sólo gana
+el prefijo. El formulario enseña debajo de cada lista cómo queda la firma.
+
+Las llamadas cambian con la firma, en la misma edición: `CumplirAnios(p)` pasa a ser `p.CumplirAnios()`, y al revés. El
+formulario dice cuántas llamadas tiene la función elegida. Algunas no se pueden traducir, y antes de aceptar dice cuáles son y
+en qué líneas:
+
+- `Saludar()`, si la función no recibe la estructura: como método necesita una delante.
+- `p.Mostrar()` al desenlazar, si otra estructura tiene un `Mostrar`: no se sabe de cuál es.
+
+Una función que se usa sin llamarla, como en `Conectar("b", "clic", Saludar)`, no se puede enlazar. Tampoco se puede
+desenlazar un método si ya hay una función con su nombre. En los dos casos, el formulario explica el motivo.
+
+Al eliminar la figura, lo que use la estructura, como `Reservar(Persona)`, queda señalado como error en el código, igual que
+hoy al eliminar una función que se llama desde otra.
+
+**Dibujo.** El símbolo de clase de UML, con compartimentos separados por una línea:
 
 ```text
 ┌────────────────────┐
@@ -383,13 +506,21 @@ instrucción o función: así es lo primero del flujo global.
 ├────────────────────┤
 │ clave: Entero32    │
 │ siguiente: Puntero │
+├────────────────────┤
+│ EsUltimo()         │
+│ Enlazar(nodo)      │
 └────────────────────┘
 ```
 
 - Arriba, únicamente el nombre de la estructura, centrado.
-- Abajo, los miembros alineados a la izquierda, uno por línea, en el orden en que se declaran y con el formato
+- En medio, los campos alineados a la izquierda, uno por línea, en el orden en que se declaran y con el formato
   `nombre: Tipo`.
+- Abajo, los métodos, igual de alineados y en su orden, con sus parámetros: `Enlazar(nodo)`. Sin ninguno, este
+  compartimento no se dibuja.
 - Sin modificadores de acceso (`+`, `-`, `#`, `/`), sin viñetas y sin ningún otro adorno.
+
+Cada método tiene además su propio diagrama, como cualquier función, con su nombre completo en el inicio:
+`Nodo.EsUltimo()`. Llamarlo es la figura de subproceso.
 
 **Lugar y recorrido.** La figura forma parte del flujo global, en el lugar donde está declarada y unida por flechas a
 lo que tiene antes y después. El recorrido paso a paso pasa por ella como por cualquier otra figura de ese flujo: es un
@@ -400,10 +531,13 @@ declara en el nivel principal.
 
 - `keepsStructures` rechaza hoy cualquier edición que cambie una estructura. Tendrá que admitir la que se pide y
   seguir protegiendo las demás.
-- Los campos de los formularios no admiten saltos de línea, y `Entrar` acepta el formulario. En «Miembros» hacen
+- Los campos de los formularios no admiten saltos de línea, y `Entrar` acepta el formulario. En «Campos» hacen
   falta las líneas, así que ahí `Entrar` pasa a la siguiente.
 - Las estructuras están en `ProgramNode.structures`, fuera de las instrucciones: el diagrama tiene que colocarlas
   por su posición en el archivo.
+- Una función se reconoce por su nombre: las identidades, la vista por funciones y el recorrido tienen que distinguir
+  `Persona.Mostrar` de `Nodo.Mostrar`.
+- Enlazar cambia varios sitios del archivo a la vez, y se tiene que deshacer de una vez. Hoy cada edición toca uno solo.
 - Declarar una estructura no ejecuta nada, así que hoy no deja rastro en el recorrido. Habrá que añadir su paso sin
   cambiar el JavaScript de los programas que no usan la biblioteca.
 
@@ -480,13 +614,17 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 5 | **Propiedad** (hecho) | `ReservarConPropiedad`, `Transferir`, `Clonar` y la liberación automática, también de listas. |
 | 6 | **Préstamos** | `Prestar`, `PrestarMutable` y `FinalizarPrestamo`. |
 | 7 | **Propiedad compartida** | Las cinco funciones y el aviso de ciclos. |
-| 8 | **Editor** | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, ayuda con el equivalente en C o Rust, renombrar campos, colores, formato y snippets. |
-| 9 | **Depurador y pruebas** | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso, también la que deja a medias un error que atrapa `AfirmarError`. |
-| 10 | **Diagrama** | Dibujar y editar `*p = 5` y `x.clave = 10`. Crear, dibujar y editar estructuras con la figura [«Tipo de dato»](#las-estructuras-en-el-diagrama). |
-| 11 | **Complejidad** | El costo de las 27 funciones y ninguna cota falsa por escribir a través de un puntero. Un recorrido de lista sin longitud conocida queda sin determinar, y lo dice. |
-| 12 | **Cierre** | Ejemplos, instrucciones de Copilot, documentación, rendimiento y revisión completa. |
+| 8 | **Métodos** | `Persona.CumplirAnios()`, `este` y `p.CumplirAnios()`, también con propiedad, préstamos, entre archivos y en los eventos de `clrs.lib.gui`. |
+| 9 | **Editor** | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, con sus métodos, ayuda con el equivalente en C o Rust, renombrar campos y métodos, colores, formato y snippets. |
+| 10 | **Depurador y pruebas** | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso, también la que deja a medias un error que atrapa `AfirmarError`. |
+| 11 | **Diagrama** | Dibujar y editar `*p = 5` y `x.clave = 10`. Crear, dibujar y editar estructuras con la figura [«Tipo de dato»](#las-estructuras-en-el-diagrama), y enlazar sus métodos. |
+| 12 | **Complejidad** | El costo de las 27 funciones y el de los métodos, contando todos los que se pueden elegir si varios se llaman igual, y ninguna cota falsa por escribir a través de un puntero. Un recorrido de lista sin longitud conocida queda sin determinar, y lo dice. |
+| 13 | **Cierre** | Ejemplos, instrucciones de Copilot, documentación, rendimiento y revisión completa. |
 
-Los bloques 2 a 7 incluyen ya los errores, los colores y la ayuda básica de lo que añaden; el 8 completa lo
+Los métodos van después de los préstamos y la propiedad compartida, porque `este` depende de ellos, y antes del editor, el
+depurador, el diagrama y la complejidad, que así los tratan una sola vez.
+
+Los bloques 2 a 8 incluyen ya los errores, los colores y la ayuda básica de lo que añaden; el 9 completa lo
 que necesita verlo todo junto. El 4 y el 5 son los más grandes: uno toca la gramática y el otro, cómo se
 genera cada bloque de código.
 
