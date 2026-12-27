@@ -11,6 +11,7 @@ import {
     ENTRY_FUNCTION_NAME,
     LibraryModule,
     isLibraryModule,
+    isLibraryType,
     libraryModuleOf
 } from "../../standard-library/LibraryNames.js";
 
@@ -185,6 +186,7 @@ function createShadowingDiagnostics(graph, semanticModel) {
         .map(vertex => {
             const { name, selectionLocation } = vertex;
             const library = libraryModuleOf(name);
+            const hidden = isLibraryType(name) ? "el tipo" : "la función";
             const file = graph.isLocal(selectionLocation)
                 ? null
                 : linkage.sourceName(selectionLocation.sourceId);
@@ -194,9 +196,9 @@ function createShadowingDiagnostics(graph, semanticModel) {
                     SemanticCallDiagnosticCode
                         .LIBRARY_FUNCTION_SHADOWED,
                 message: file == null
-                    ? `La función «${name}» oculta la función del mismo nombre de «${library}». ` +
+                    ? `La función «${name}» oculta ${hidden} del mismo nombre de «${library}». ` +
                         `En este archivo y en los que lo incluyan, las llamadas a «${name}» usan tu función.`
-                    : `La función «${name}» de «${file}» oculta la función del mismo nombre de «${library}». ` +
+                    : `La función «${name}» de «${file}» oculta ${hidden} del mismo nombre de «${library}». ` +
                         `En este archivo, las llamadas a «${name}» usan la de «${file}».`,
                 severity:
                     LanguageDiagnosticSeverity

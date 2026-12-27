@@ -35,7 +35,7 @@ export class SemanticModel {
             : this.linkage.librariesFrom(sourceId ?? this.linkage.rootId);
     }
 
-    /** Funciones de una biblioteca que usa el programa. */
+    /** Los nombres de una biblioteca que usa el programa: funciones y, en la de memoria, tipos. */
     usedFunctions(library) {
         return new Set(
             this.references

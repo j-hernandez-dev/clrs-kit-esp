@@ -244,6 +244,7 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - Messages about exporting say what happened instead of starting with `Error interno`. Without Node.js they say which versions work, and no longer mention the GUI library in a console program. Canceling an export is no longer shown as an error.
 - Removed two internal commands that did nothing, `CLRS.generateCodeDiagram` and `CLRS.copyCostExpression`.
 - In the Marketplace, the extension is now listed under **Programming Languages**, **Debuggers**, **Testing** and **Education**. It was in **Language Packs**, the category for translations of the interface.
+- **New memory library (3.0.0), in progress:** `incluir "clrs.lib.mem"` lets a program reserve, use and release memory as in C, with eleven sized types such as `Entero32`. `Reservar`, `ReservarEnCero`, `ReservarAlineado`, `Redimensionar` and `Liberar` manage blocks, which are used like arrays. Using a released block, releasing it twice, going out of bounds, reading an element without a value or storing one that does not fit stops the program with an explanation and the lines involved. A program that ends with unreleased blocks says where each one was reserved, also when exported. Normal variables and arrays do not change.
 
 ## [2.2.0] - 2026-12-19
 

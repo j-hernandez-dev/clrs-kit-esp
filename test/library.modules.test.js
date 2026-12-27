@@ -15,7 +15,9 @@ import {
 import { linkProgram } from "../src/language/linking/ProgramLinker.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { includeProblem } from "../src/semantic/IncludeValidation.js";
-import { GuiFunctionName, LIBRARY_MODULE_NAMES, StandardFunctionName, TestingFunctionName } from "../src/standard-library/LibraryNames.js";
+import {
+    GuiFunctionName, LIBRARY_MODULE_NAMES, MemoryFunctionName, MemoryTypeName, StandardFunctionName, TestingFunctionName
+} from "../src/standard-library/LibraryNames.js";
 import { CLRSDebugSources } from "../extension/debug/CLRSDebugSources.js";
 import { createServices, createSession } from "./support/DiagramHostHarness.js";
 
@@ -53,7 +55,7 @@ function run(code) {
 // Nombres ----------------------------------------------------------------------------
 
 test("un nombre de biblioteca nunca se confunde con la ruta de un archivo", () => {
-    assert.deepEqual(LIBRARY_MODULE_NAMES, ["clrs.lib.std", "clrs.lib.gui", "clrs.lib.tst"]);
+    assert.deepEqual(LIBRARY_MODULE_NAMES, ["clrs.lib.std", "clrs.lib.gui", "clrs.lib.tst", "clrs.lib.mem"]);
 
     for (const name of LIBRARY_MODULE_NAMES) {
         assert.equal(isLibraryPath(name), true);
@@ -69,8 +71,8 @@ test("un nombre de biblioteca nunca se confunde con la ruta de un archivo", () =
     assert.equal(includeProblem("biblioteca.clrs"), "prefix");
 });
 
-test("las funciones de las bibliotecas no comparten nombres", () => {
-    const names = [StandardFunctionName, GuiFunctionName, TestingFunctionName].flatMap(Object.values);
+test("las funciones y los tipos de las bibliotecas no comparten nombres", () => {
+    const names = [StandardFunctionName, GuiFunctionName, TestingFunctionName, MemoryFunctionName, MemoryTypeName].flatMap(Object.values);
 
     assert.equal(new Set(names).size, names.length);
 });
@@ -115,7 +117,7 @@ test("una biblioteca que no existe se informa con las disponibles", () => {
         assert.deepEqual(diagnostics[0].location, { startLine: 1, startColumn: 9, endLine: 1, endColumn: 27 });
         assert.equal(
             diagnostics[0].message,
-            "No existe la biblioteca «clrs.lib.estandar». Las disponibles son «clrs.lib.std», «clrs.lib.gui» y «clrs.lib.tst»; " +
+            "No existe la biblioteca «clrs.lib.estandar». Las disponibles son «clrs.lib.std», «clrs.lib.gui», «clrs.lib.tst» y «clrs.lib.mem»; " +
             "para incluir un archivo, escribe su ruta desde «./»."
         );
     }

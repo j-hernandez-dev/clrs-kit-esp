@@ -39,6 +39,9 @@ export function describeLibraryFunction(help) {
 
 /** Lo mismo, con la biblioteca a la que pertenece y si el archivo la incluye. */
 export function describeLibraryOrigin(help, isIncluded) {
-    return `${describeLibraryFunction(help)}\n\nBiblioteca: \`${libraryModuleOf(help.name)}\`` +
-        (isIncluded ? "." : ", que este archivo no incluye.");
+    return `${describeLibraryFunction(help)}\n\n${describeLibrary(help.name, isIncluded)}`;
+}
+
+export function describeLibrary(name, isIncluded) {
+    return `Biblioteca: \`${libraryModuleOf(name)}\`${isIncluded ? "." : ", que este archivo no incluye."}`;
 }

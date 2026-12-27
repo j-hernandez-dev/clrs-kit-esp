@@ -13,7 +13,7 @@ usuarios y otros programas:
 |---|---|
 | Extensión | Identificador, comandos, menús, activación, snippets, lenguaje, depurador e inicio guiado. |
 | Lenguaje | Palabras reservadas, literales, operadores, globales admitidos y un diagnóstico de cada fase. |
-| Bibliotecas | Funciones de `clrs.lib.std`, `clrs.lib.gui` y `clrs.lib.tst`, y la versión de `node-gtk`. |
+| Bibliotecas | Funciones de cada biblioteca, tipos de `clrs.lib.mem` y la versión de `node-gtk`. |
 | Pruebas | Sufijo de los archivos, prefijos de las funciones, resultados, avisos y límites de tiempo. |
 | Requisitos | Etiquetas y dónde se usa cada una. |
 | Diagrama | Operaciones de edición y campos de cada figura. |

@@ -137,7 +137,7 @@ test("los límites son los del bloque, contados desde el puntero", () => {
     failsWith(() => memory.move(block, 0.5, "p"), "«p» avanza un número entero de elementos, y recibió 0.5.");
     failsWith(() => memory.read(block, 1.5, "datos"), "El índice de «datos» debe ser un número entero, y es 1.5.");
     failsWith(() => memory.read(block, "1", "datos"), "El índice de «datos» debe ser un número entero, y es una cadena. Conviértela con «ANumero».");
-    failsWith(() => memory.read(null, 0, "datos"), "«datos» vale NULO y no apunta a nada.");
+    failsWith(() => memory.read(null, 0, "datos"), "«datos» vale NULO y no apunta a nada. Antes hay que reservar un bloque, o crear un arreglo con «[]».");
     assert.equal(memory.reserve(types.INTEGER_32, 1).toString(), "0x1030");
 });
 

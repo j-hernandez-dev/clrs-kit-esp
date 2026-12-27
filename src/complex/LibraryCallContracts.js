@@ -150,6 +150,9 @@ export function libraryCallContract(call, facts) {
     if (libraryModuleOf(name) === LibraryModule.TESTING) {
         return exact(Cost.unknown(`Biblioteca de pruebas: el trabajo de ${name} no se mide, porque no es parte del algoritmo.`));
     }
+    if (libraryModuleOf(name) === LibraryModule.MEMORY) {
+        return exact(Cost.unknown(`Biblioteca de memoria: el trabajo de ${name} todavía no se mide.`));
+    }
     if (model == null) return null;
     if (model === Model.CONSTANT) return exact(C);
     if (name === S.READ_FILE) {

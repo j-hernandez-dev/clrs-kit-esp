@@ -21,6 +21,7 @@ import {
 } from "./visitors/SemanticBinder.js";
 import { analyzeGuiSemantics } from "./gui/GuiSemanticAnalysis.js";
 import { checkIndexing } from "./IndexingRules.js";
+import { checkLibraryTypes } from "./LibraryTypeRules.js";
 import { ValueTypes } from "./ValueTypes.js";
 
 /**
@@ -78,8 +79,11 @@ export class SemanticAnalyzer {
             );
 
         context.gui = analyzeGuiSemantics(ast, context);
-        context.valueTypes = new ValueTypes(ast, node => context.symbolByNode.get(node) ?? null);
+        const getSymbol = node => context.symbolByNode.get(node) ?? null;
+
+        context.valueTypes = new ValueTypes(ast, getSymbol);
         checkIndexing(context.valueTypes, error => context.report(error));
+        checkLibraryTypes(ast, getSymbol, error => context.report(error));
 
         const inOrder = programOrder(context.linkage);
 

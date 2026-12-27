@@ -211,15 +211,21 @@ export const MemoryTypeName = Object.freeze({
 export const MemoryFunctionName = Object.freeze({
     RESERVE: "Reservar",
     RESERVE_ZEROED: "ReservarEnCero",
+    RESERVE_ALIGNED: "ReservarAlineado",
     RESIZE: "Redimensionar",
-    RELEASE: "Liberar"
+    RELEASE: "Liberar",
+    SIZE: "Tamano",
+    ALIGNMENT: "Alineacion",
+    IN_USE: "MemoriaEnUso",
+    PEAK: "PicoMemoria"
 });
 
 /** Bibliotecas que un programa puede incluir: `incluir "clrs.lib.std"`. */
 export const LibraryModule = Object.freeze({
     STANDARD: "clrs.lib.std",
     GUI: "clrs.lib.gui",
-    TESTING: "clrs.lib.tst"
+    TESTING: "clrs.lib.tst",
+    MEMORY: "clrs.lib.mem"
 });
 
 export const LIBRARY_MODULE_NAMES = Object.freeze(Object.values(LibraryModule));
@@ -228,15 +234,22 @@ export function isLibraryModule(name) {
     return LIBRARY_MODULE_NAMES.includes(name);
 }
 
-const MODULE_BY_FUNCTION = new Map([
+const MODULE_BY_NAME = new Map([
     ...Object.values(StandardFunctionName).map(name => [name, LibraryModule.STANDARD]),
     ...Object.values(GuiFunctionName).map(name => [name, LibraryModule.GUI]),
-    ...Object.values(TestingFunctionName).map(name => [name, LibraryModule.TESTING])
+    ...Object.values(TestingFunctionName).map(name => [name, LibraryModule.TESTING]),
+    ...[...Object.values(MemoryFunctionName), ...Object.values(MemoryTypeName)].map(name => [name, LibraryModule.MEMORY])
 ]);
+const TYPE_NAMES = new Set(Object.values(MemoryTypeName));
 
-/** Biblioteca a la que pertenece una función, o null si no es de ninguna. */
-export function libraryModuleOf(functionName) {
-    return MODULE_BY_FUNCTION.get(functionName) ?? null;
+/** Biblioteca a la que pertenece una función o un tipo, o null si no es de ninguna. */
+export function libraryModuleOf(name) {
+    return MODULE_BY_NAME.get(name) ?? null;
+}
+
+/** Los tipos no son funciones: sólo se escriben donde una función los pide. */
+export function isLibraryType(name) {
+    return TYPE_NAMES.has(name);
 }
 
 /**

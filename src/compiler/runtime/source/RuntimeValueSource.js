@@ -1,11 +1,18 @@
 // Las reglas de los valores: índices, textos y salida.
 import { createValueRules } from "../../../language/ValueRules.js";
 
-/** El programa, el depurador y las pruebas usan las mismas; ver `createValueRules`. */
-export function buildRuntimeValues(programKey) {
+/**
+ * El programa, el depurador y las pruebas usan las mismas; ver `createValueRules`.
+ *
+ * @param {string} programKey
+ * @param {ReturnType<typeof import("./MemoryFunctionsSource.js").buildMemoryFunctions>|null} [memory]
+ */
+export function buildRuntimeValues(programKey, memory = null) {
     const names = ["add", "isIndex", "readCell", "readItem", "toText", "writeCell", "writeItem"];
 
-    return `const values_${programKey} = (${createValueRules.toString()})();
+    const rules = `(${createValueRules.toString()})()`;
+
+    return `${memory?.isUsed ? memory.createRuntime(rules) : ""}const values_${programKey} = ${memory?.isUsed ? `memory_${programKey}.values` : rules};
 const { ${names.map(name => `${name}: ${name}_${programKey}`).join(", ")} } = values_${programKey};
 
 /** El valor que devuelve una función; lo que siga en la línea ya es de quien la llamó. */

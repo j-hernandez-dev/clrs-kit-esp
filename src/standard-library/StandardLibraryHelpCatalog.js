@@ -3,6 +3,7 @@ import {
     getStandardLibraryDefinition
 } from "./StandardLibraryCatalog.js";
 import { GUI_EDITOR_HELP } from "./gui/GuiEditorCatalog.js";
+import { MEMORY_EDITOR_HELP } from "./memory/MemoryCatalog.js";
 import { TESTING_EDITOR_HELP } from "./testing/TestingFunctionCatalog.js";
 import { LibraryModule, StandardFunctionName as S } from "./LibraryNames.js";
 
@@ -10,7 +11,8 @@ import { LibraryModule, StandardFunctionName as S } from "./LibraryNames.js";
 export const LIBRARY_MODULE_LABEL = Object.freeze({
     [LibraryModule.STANDARD]: "Biblioteca estándar",
     [LibraryModule.GUI]: "Biblioteca de interfaz gráfica",
-    [LibraryModule.TESTING]: "Biblioteca de pruebas"
+    [LibraryModule.TESTING]: "Biblioteca de pruebas",
+    [LibraryModule.MEMORY]: "Biblioteca de memoria"
 });
 
 /** Qué contiene cada una. */
@@ -23,7 +25,10 @@ export const LIBRARY_MODULE_HELP = Object.freeze({
         "Al ejecutar un programa que la incluye se prepara GTK, aunque no use sus funciones.",
     [LibraryModule.TESTING]:
         `${LIBRARY_MODULE_LABEL[LibraryModule.TESTING]}: afirmaciones sobre resultados y errores, ` +
-        "y entrada y salida preparadas para probar un programa completo."
+        "y entrada y salida preparadas para probar un programa completo.",
+    [LibraryModule.MEMORY]:
+        `${LIBRARY_MODULE_LABEL[LibraryModule.MEMORY]}: reservar, usar y liberar bloques de memoria, ` +
+        "como en C, con errores que explican qué pasó."
 });
 
 const RAW_HELP = Object.freeze({
@@ -306,7 +311,7 @@ export const CLRS_STANDARD_LIBRARY_HELP =
                         })
                     ];
                 })
-        ), ...GUI_EDITOR_HELP, ...TESTING_EDITOR_HELP }
+        ), ...GUI_EDITOR_HELP, ...TESTING_EDITOR_HELP, ...MEMORY_EDITOR_HELP }
     );
 
 export function getStandardLibraryHelp(

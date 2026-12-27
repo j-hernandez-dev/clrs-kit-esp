@@ -87,6 +87,19 @@ test("GUI pkg: la variante usa exclusivamente el loader del bootstrap", () => {
     assert.doesNotMatch(result.stderr, /CLRS_GUI_DEP_RESOLUTION_FAILED/u);
 });
 
+test("GUI pkg: un programa gráfico con memoria funciona igual como proyecto y como ejecutable", () => {
+    const source = guiSource.replace("\n", '\nincluir "clrs.lib.mem"\n') +
+        '\n    datos = Reservar(Entero32, 3)\n    datos[0] = 7\n    escribir datos[0], MemoriaEnUso()';
+    const bootstrap = `globalThis.${GUI_BINDING_LOAD_PROTOCOL.packagedLoaderProperty} = async () => ({ packaged: true });\n`;
+    const packaged = generate(source, { gui: { moduleUrl: "node-gtk", factorySource: packagedRuntime.toString() } });
+
+    for (const result of [execute(generate(source, normalContext)), executePackable(createPackable(packaged), bootstrap)]) {
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(result.stdout, /^7 12\r?$/mu);
+        assert.match(result.stderr, /Quedó memoria sin liberar: 1 bloque, 12 bytes\.\r?\n {2}Línea 6:/u);
+    }
+});
+
 test("GUI pkg: la variante rechaza ejecución sin bootstrap", () => {
     const source = generate(guiSource, normalContext);
     const result = executePackable(createPackable(source));

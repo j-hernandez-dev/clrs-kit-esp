@@ -2,6 +2,7 @@ import { Identifier } from "../../lexer/tokens/Index.js";
 import { JAVASCRIPT_GLOBAL_SYMBOLS } from "../../semantic/StandardSymbols.js";
 import {
     GuiFunctionName as G,
+    isLibraryType,
     LIBRARY_MODULE_NAMES,
     TestingFunctionName as T,
     isLibraryModule,
@@ -12,17 +13,20 @@ import {
     getStandardLibraryHelp,
     LIBRARY_MODULE_HELP
 } from "../../standard-library/StandardLibraryHelpCatalog.js";
+import { MEMORY_TYPE_HELP, TypeArgument } from "../../standard-library/memory/MemoryCatalog.js";
+import { getStandardLibraryContract } from "../../standard-library/StandardLibraryContracts.js";
 import { SourceText } from "../CommentLines.js";
 import { scanIncludeHeader } from "../linking/IncludeHeader.js";
 import { createIncludeAddition } from "../linking/IncludeHeaderEdits.js";
 import { DocumentReader } from "./DocumentReader.js";
 import { LANGUAGE_WORDS } from "./LanguageWords.js";
-import { describeLibraryFunction, describeLibraryOrigin, describeReturnType } from "./LibraryHelpText.js";
+import { describeLibrary, describeLibraryFunction, describeLibraryOrigin, describeReturnType } from "./LibraryHelpText.js";
 import { NameKind } from "./SourceReading.js";
 
 export const LanguageCompletionKind = Object.freeze({
     ...NameKind,
-    KEYWORD: "keyword"
+    KEYWORD: "keyword",
+    TYPE: "type"
 });
 
 /** Orden de las sugerencias: primero lo más cercano al cursor. */
@@ -73,11 +77,19 @@ export class LanguageIntelligenceService {
 
         const word = reading.wordAt(position);
         const includeEdits = planLibraryIncludes(sourceCode, position, libraries);
+        const types = typeArgumentAt(reading, position) == null ? []
+            : Object.keys(MEMORY_TYPE_HELP).map(name => describeTypeCompletion(name, includeEdits));
+
+        if (typeArgumentAt(reading, position) === TypeArgument.REQUIRED) {
+            return sortCompletions(types);
+        }
+
         const completions = new Map();
 
         // Un nombre del programa oculta el de la biblioteca.
         for (const completion of [
             ...names,
+            ...types,
             ...Object.values(CLRS_STANDARD_LIBRARY_HELP).map(help => describeLibraryCompletion(help, includeEdits)),
             ...WORD_COMPLETIONS
         ]) {
@@ -114,6 +126,11 @@ export class LanguageIntelligenceService {
 
         if (help != null) {
             return hover(help.signature, describeLibraryOrigin(help, libraries.has(libraryModuleOf(help.name))));
+        }
+
+        if (isLibraryType(word.image)) {
+            return hover(`tipo ${word.image}`,
+                `${MEMORY_TYPE_HELP[word.image]}\n\n${describeLibrary(word.image, libraries.has(libraryModuleOf(word.image)))}`);
         }
 
         if (LANGUAGE_WORDS.has(word.image)) {
@@ -214,6 +231,31 @@ function expectsFunction(reading, position) {
     const call = reading.callAt(position);
 
     return call != null && FUNCTION_PARAMETERS.get(call.callee.image) === call.position && reading.find(call.callee) == null;
+}
+
+/** Si el argumento que se escribe debe o puede ser un tipo: ver `TypeArgument`. */
+function typeArgumentAt(reading, position) {
+    const call = reading.callAt(position);
+
+    return call != null && call.position === 0 && reading.find(call.callee) == null
+        ? getStandardLibraryContract(call.callee.image)?.parameters?.[0]?.type ?? null
+        : null;
+}
+
+function describeTypeCompletion(name, includeEdits) {
+    const library = libraryModuleOf(name);
+    const includeEdit = includeEdits.get(library);
+
+    return Object.freeze({
+        label: name,
+        kind: LanguageCompletionKind.TYPE,
+        detail: "tipo",
+        documentation: MEMORY_TYPE_HELP[name],
+        parameters: Object.freeze([]),
+        priority: Priority.LOCAL,
+        library,
+        ...(includeEdit == null ? {} : { includeEdit })
+    });
 }
 
 function insertedAsReference(completion) {

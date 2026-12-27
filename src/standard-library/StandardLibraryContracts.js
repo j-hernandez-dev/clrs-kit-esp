@@ -1,6 +1,7 @@
 import { CLRS_STANDARD_LIBRARY } from "./StandardLibraryCatalog.js";
 import { GUI_FUNCTION_DEFINITIONS } from "./gui/GuiFunctionCatalog.js";
 import { TESTING_FUNCTION_DEFINITIONS } from "./testing/TestingFunctionCatalog.js";
+import { MEMORY_FUNCTION_DEFINITIONS } from "./memory/MemoryCatalog.js";
 import { getGuiOwnEntry } from "./gui/GuiContract.js";
 
 /**
@@ -10,7 +11,8 @@ import { getGuiOwnEntry } from "./gui/GuiContract.js";
 export const CLRS_STANDARD_LIBRARY_CONTRACTS = Object.freeze({
     ...CLRS_STANDARD_LIBRARY,
     ...GUI_FUNCTION_DEFINITIONS,
-    ...TESTING_FUNCTION_DEFINITIONS
+    ...TESTING_FUNCTION_DEFINITIONS,
+    ...MEMORY_FUNCTION_DEFINITIONS
 });
 
 export const CLRS_STANDARD_LIBRARY_CONTRACT_NAMES = Object.freeze(

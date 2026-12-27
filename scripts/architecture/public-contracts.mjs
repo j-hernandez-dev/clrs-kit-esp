@@ -17,7 +17,7 @@ import { KEYWORDS, LITERALS, OPERATORS, PUNCTUATION } from "../../src/lexer/toke
 import { REQUIREMENT_LABELS } from "../../src/requirements/RequirementLabels.js";
 import { ExecutionTraceStatus } from "../../src/runtime/ExecutionTraceProtocol.js";
 import { JAVASCRIPT_GLOBAL_SYMBOLS } from "../../src/semantic/StandardSymbols.js";
-import { LIBRARY_MODULE_NAMES, libraryModuleOf } from "../../src/standard-library/LibraryNames.js";
+import { LIBRARY_MODULE_NAMES, libraryModuleOf, MemoryTypeName } from "../../src/standard-library/LibraryNames.js";
 import { CLRS_STANDARD_LIBRARY_CONTRACT_NAMES } from "../../src/standard-library/StandardLibraryContracts.js";
 import { GUI_CONTRACT, NODE_GTK_RUNTIME_DEPENDENCY } from "../../src/standard-library/gui/GuiContract.js";
 import { CASES_PREFIX, TEST_FILE_SUFFIX, TEST_PREFIX } from "../../src/standard-library/testing/TestConventions.js";
@@ -67,6 +67,7 @@ export async function collectPublicContracts(root) {
                 library,
                 CLRS_STANDARD_LIBRARY_CONTRACT_NAMES.filter(name => libraryModuleOf(name) === library).sort()
             ])),
+            memoryTypes: Object.values(MemoryTypeName),
             recognizedJavaScriptGlobals: [...JAVASCRIPT_GLOBAL_SYMBOLS].sort(),
             guiContractVersion: GUI_CONTRACT.schemaVersion,
             guiDependency: {

@@ -133,6 +133,7 @@ export class JavaScriptGenerator {
             sources: options.sources,
             standardFunctions: semanticModel.usedFunctions(LibraryModule.STANDARD),
             testingFunctions: semanticModel.usedFunctions(LibraryModule.TESTING),
+            memoryNames: semanticModel.usedFunctions(LibraryModule.MEMORY),
             isTestProgram: options.isTestProgram === true,
             coveragePointCount: options.coverage?.points.length ?? 0
         });

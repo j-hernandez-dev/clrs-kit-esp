@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { findCommentRanges } from "../src/language/SourceComments.js";
 import { tokenizeSource } from "../src/language/LanguageFrontend.js";
-import { ENTRY_FUNCTION_NAME, libraryModuleOf } from "../src/standard-library/LibraryNames.js";
+import { ENTRY_FUNCTION_NAME, isLibraryType, libraryModuleOf } from "../src/standard-library/LibraryNames.js";
 import { createFormattedProgram } from "./support/FormattedPrograms.js";
 import { readScopes } from "./support/GrammarScopes.js";
 import { createRandom, pick } from "./support/RandomPrograms.js";
@@ -13,13 +13,16 @@ import { createRandom, pick } from "./support/RandomPrograms.js";
 const KEYWORDS = /^(?:si|sino|mientras|para|hasta|bajahasta|paso|incluir|retornar|escribir|leer)$/u;
 const PIECES = [
     "si", "sino", "sino si", "mientras", "para", "hasta", "bajahasta", "paso", "retornar", "escribir", "leer", "y", "o", "no", "VERDAD", "FALSO", "NULO",
-    "a", "yo", "no_es", "total_2", "Longitud", "Principal", "Doble", "AfirmarIgual", "0", "12", "3.14", "1e5", "2.5E-3", "7e+2",
+    "a", "yo", "no_es", "total_2", "Longitud", "Principal", "Doble", "AfirmarIgual", "Reservar", "Entero32", "0", "12", "3.14", "1e5", "2.5E-3", "7e+2",
     "\"\"", "\"hola\"", "\"C:\\\\\"", "\"dijo \\\"no\\\"\"", "\"a\\nb\\\\n\"", "\"// y /* no */\"", "/* si 1 */", "/** dos\n * líneas */", "// y \"nada\"\n",
     "=", "==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "^", "%", "(", ")", "[", "]", ","
 ];
 
-/** El nombre que corresponde a una pieza; `next` es la siguiente, para distinguir una llamada. */
-function expectedScope({ image, tokenType: { name } }, next) {
+/**
+ * El nombre que corresponde a una pieza; `next` es la siguiente, para distinguir una llamada.
+ * `endsArgument`: después hay una coma o un paréntesis que cierra.
+ */
+function expectedScope({ image, tokenType: { name } }, next, endsArgument) {
     if (KEYWORDS.test(image)) { return "keyword.control."; }
     if (/^(?:y|o|no)$/u.test(image)) { return "keyword.operator.logical."; }
     if (/^(?:VERDAD|FALSO)$/u.test(image)) { return "constant.language.boolean."; }
@@ -27,9 +30,11 @@ function expectedScope({ image, tokenType: { name } }, next) {
     if (name === "StringLiteral") { return "string.quoted.double."; }
     if (name === "NumberLiteral" || name === "ScientificLiteral") { return "constant.numeric."; }
     if (name === "Identifier") {
+        // Un tipo sólo se escribe como argumento.
+        if (isLibraryType(image) && endsArgument) { return "support.type."; }
         if (next?.image !== "(") { return "variable.other."; }
 
-        return libraryModuleOf(image) != null ? "support.function."
+        return libraryModuleOf(image) != null && !isLibraryType(image) ? "support.function."
             : image === ENTRY_FUNCTION_NAME ? "entity.name.function.main." : "entity.name.function.";
     }
     if (image === "=") { return "keyword.operator.assignment."; }
@@ -48,7 +53,7 @@ function assertColors(source, tokens) {
         // La gramática mira en la misma línea si después hay un paréntesis.
         const next = /^[^\S\n]*\(/u.test(source.slice(startOffset + image.length)) ? { image: "(" } : tokens[index + 1]?.image === "(" ? null : tokens[index + 1];
 
-        assert.ok(covers(startOffset, startOffset + image.length, expectedScope(token, next)),
+        assert.ok(covers(startOffset, startOffset + image.length, expectedScope(token, next, /^[^\S\n]*[,)]/u.test(source.slice(startOffset + image.length)))),
             `«${image}» es ${describe(startOffset, startOffset + image.length)} en:\n${source}`);
     });
 

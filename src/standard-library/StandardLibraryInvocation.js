@@ -1,5 +1,5 @@
 import { CLRS_STANDARD_LIBRARY_NAMES } from "./StandardLibraryCatalog.js";
-import { StandardFunctionName as S, TestingFunctionName as T } from "./LibraryNames.js";
+import { MemoryFunctionName as M, StandardFunctionName as S, TestingFunctionName as T } from "./LibraryNames.js";
 
 const FILE_FUNCTIONS = [
     S.READ_FILE, S.FILE_EXISTS, S.FILE_SIZE, S.CREATE_FILE,
@@ -23,7 +23,7 @@ export const PURE_STANDARD_FUNCTIONS = Object.freeze(
     CLRS_STANDARD_LIBRARY_NAMES.filter(name => !WITH_EFFECTS.has(name))
 );
 export const SYNCHRONOUS_STANDARD_FUNCTIONS = Object.freeze(
-    [...CLRS_STANDARD_LIBRARY_NAMES, ...Object.values(T)].filter(name => !ASYNC_IMPLEMENTATIONS.has(name))
+    [...CLRS_STANDARD_LIBRARY_NAMES, ...Object.values(T), ...Object.values(M)].filter(name => !ASYNC_IMPLEMENTATIONS.has(name))
 );
 
 export function canInvokeStandardSynchronously(name) {

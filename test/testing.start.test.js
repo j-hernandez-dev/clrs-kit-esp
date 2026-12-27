@@ -190,13 +190,13 @@ test("los ejemplos de la guía y de Copilot se ejecutan", async () => {
         "/p/orden.clrs": "incluir \"clrs.lib.std\"\nOrdenarPorInsercion(A)\n    para i = 1 hasta Longitud(A) - 1\n        clave = A[i]\n        j = i - 1\n" +
             "        mientras j >= 0 y A[j] > clave\n            A[j + 1] = A[j]\n            j = j - 1\n        A[j + 1] = clave\n    retornar A\n"
     };
-    const guide = examplesOf(read("README.md"), "<a id=\"biblioteca-pruebas\"></a>", "<a id=\"analisis-algoritmico\"></a>", "clrs-es");
+    const guide = examplesOf(read("README.md"), "<a id=\"biblioteca-pruebas\"></a>", "<a id=\"biblioteca-memoria\"></a>", "clrs-es");
     const programs = guide.filter(code => /^Principal\(\)/mu.test(code) && !code.includes("clrs.lib.tst"));
     const tests = guide.filter(code => /^Probar/mu.test(code));
 
     assert.equal(programs.length, 1);
     assert.ok(tests.length >= 4, `sólo ${tests.length} ejemplos`);
-    for (const code of [...tests, ...examplesOf(read("copilot/clrs.instructions.md"), "## Biblioteca de pruebas", "## Corrección de errores", "clrs")]) {
+    for (const code of [...tests, ...examplesOf(read("copilot/clrs.instructions.md"), "## Biblioteca de pruebas", "## Biblioteca de memoria", "clrs")]) {
         const results = await run(code, { ...files, "/p/suma.clrs": programs[0] });
 
         assert.ok(results.length > 0 && results.every(([, status]) => status === "passed"), `${JSON.stringify(results)}\n${code}`);
@@ -217,7 +217,7 @@ test("nada de lo que se ofrece para empezar menciona ya los archivos anteriores"
     }
     // La guía sólo los nombra para explicar cómo pasar sus casos.
     const readme = read("README.md");
-    const migration = readme.slice(readme.indexOf("## **Pasar de"), readme.indexOf("<a id=\"analisis-algoritmico\"></a>"));
+    const migration = readme.slice(readme.indexOf("## **Pasar de"), readme.indexOf("<a id=\"biblioteca-memoria\"></a>"));
     assert.doesNotMatch(readme.replace(migration, ""), /clrs-tests|expectedOutput/iu);
     assert.match(migration, /expectedOutput[^]*AfirmarIgual/u);
 });

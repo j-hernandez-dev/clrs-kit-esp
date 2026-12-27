@@ -1,10 +1,11 @@
 import { Identifier } from "../../lexer/tokens/Index.js";
 import { JAVASCRIPT_GLOBAL_SYMBOLS } from "../../semantic/StandardSymbols.js";
+import { isLibraryType } from "../../standard-library/LibraryNames.js";
 import { getStandardLibraryHelp } from "../../standard-library/StandardLibraryHelpCatalog.js";
 import { DocumentReader } from "./DocumentReader.js";
 import { NameKind } from "./SourceReading.js";
 
-export const SemanticTokenType = NameKind;
+export const SemanticTokenType = Object.freeze({ ...NameKind, TYPE: "type" });
 export const SemanticTokenModifier = Object.freeze({
     DECLARATION: "declaration",
     MODIFICATION: "modification",
@@ -54,6 +55,7 @@ function describeToken(reading, token) {
     }
 
     const type = getStandardLibraryHelp(token.image) != null ? SemanticTokenType.FUNCTION
+        : isLibraryType(token.image) ? SemanticTokenType.TYPE
         : JAVASCRIPT_GLOBALS.has(token.image) ? SemanticTokenType.VARIABLE : null;
 
     return type == null ? null : createToken(token, type, [SemanticTokenModifier.DEFAULT_LIBRARY]);

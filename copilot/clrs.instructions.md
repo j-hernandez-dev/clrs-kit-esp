@@ -250,8 +250,8 @@ Principal()
     escribir Longitud([4, 8, 15])
 ```
 
-- Sólo existen tres: `clrs.lib.std` (funciones estándar), `clrs.lib.gui`
-  (interfaz gráfica) y `clrs.lib.tst` (pruebas). No inventes otras, como `clrs.lib.matematicas` o
+- Sólo existen cuatro: `clrs.lib.std` (funciones estándar), `clrs.lib.gui`
+  (interfaz gráfica), `clrs.lib.tst` (pruebas) y `clrs.lib.mem` (memoria). No inventes otras, como `clrs.lib.matematicas` o
   `clrs.lib.estandar`, ni las escribas con `./` o `.clrs`.
 - Todas las funciones de biblioteca la necesitan, también `Longitud`. Sin ella,
   la llamada es un error: corrígelo agregando la línea a la cabecera, sin
@@ -529,6 +529,44 @@ CasosOrdenar()
         ["vacío", [], []],
         ["invertido", [3, 2, 1], [1, 2, 3]]
     ]
+```
+
+## Biblioteca de memoria
+
+Requiere `incluir "clrs.lib.mem"`. Úsala sólo si se pide gestionar memoria: las
+variables y los arreglos normales no la necesitan. Existen exactamente estas 9
+funciones:
+
+- Bloques: `Reservar(tipo, cantidad)`, `ReservarEnCero(tipo, cantidad)`,
+  `ReservarAlineado(tipo, cantidad, alineacion)`,
+  `Redimensionar(bloque, cantidad)`, `Liberar(bloque)`.
+- Consultas: `Tamano(algo)`, `Alineacion(tipo)`, `MemoriaEnUso()`,
+  `PicoMemoria()`.
+
+Los tipos son `Entero8`, `Entero16`, `Entero32`, `Natural8`, `Natural16`,
+`Natural32`, `Real32`, `Real64`, `Logico`, `Caracter` y `Puntero`. Sólo se
+escriben como argumento de esas funciones: no se guardan en variables.
+
+- Un bloque se usa como un arreglo: `datos[0] = 5`. No tiene `Longitud`: guarda
+  la cantidad en una variable.
+- `Reservar` no da valor a los elementos: asígnalos antes de leerlos, o usa
+  `ReservarEnCero`.
+- Guarda lo que devuelve `Redimensionar`: el puntero anterior deja de servir.
+- Libera cada bloque una sola vez y no lo uses después.
+- No existen `&`, `->`, `struct`, `new` ni declaraciones de tipo.
+
+```clrs
+incluir "clrs.lib.mem"
+
+Principal()
+    n = 4
+    datos = Reservar(Entero32, n)
+
+    para i = 0 hasta n - 1
+        datos[i] = i * i
+
+    escribir datos[n - 1]
+    Liberar(datos)
 ```
 
 ## Corrección de errores

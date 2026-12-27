@@ -22,16 +22,19 @@ ${names.length === 0 ? "" : `import { ${names.join(", ")} } from 'fs/promises';
 
 /**
  * @param {string} programKey
- * @param {{ sourceNames?: ReadonlyArray<string>|null, testing?: boolean }} [options]
+ * @param {{ sourceNames?: ReadonlyArray<string>|null, testing?: boolean, memory?: boolean }} [options]
  * Nombres relativos de los archivos de un programa enlazado, por índice.
- * `testing`: el programa usa la biblioteca de pruebas.
+ * `testing`: el programa usa la biblioteca de pruebas. `memory`: la de memoria, y si al terminar
+ * bien queda algo sin liberar, lo avisa por la salida de errores.
  */
-export function buildRuntimeEnd(programKey, { sourceNames = null, testing = false } = {}) {
+export function buildRuntimeEnd(programKey, { sourceNames = null, testing = false, memory = false } = {}) {
     const multiFile = Array.isArray(sourceNames) && sourceNames.length > 1;
 
     return `
 finishRuntimeTrace_${programKey}("correct");
-await exitProgram_${programKey}(0);
+${memory ? `const unreleased_${programKey} = memory_${programKey}.describeUnreleased();
+if (unreleased_${programKey} !== null) { console.error("\\n" + unreleased_${programKey}); }
+` : ""}await exitProgram_${programKey}(0);
 } catch (error) {
 ${testing ? `// Omitir la prueba termina el programa sin un error.
 if (error?.clrsTest?.status === "skipped") {

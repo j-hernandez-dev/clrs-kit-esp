@@ -1,6 +1,6 @@
 # Biblioteca de memoria `clrs.lib.mem`
 
-**Estado:** hecho el [bloque 1](#12-bloques), el gestor de memoria. Los programas todavía no pueden usarlo.
+**Estado:** hechos los [bloques 1 y 2](#12-bloques): los programas ya reservan, usan y liberan bloques.
 
 Un programa que incluye esta biblioteca reserva, usa y libera memoria como en C, y puede hacerlo también
 con las reglas de propiedad y préstamo de Rust. La meta es que un error de memoria **se entienda**: el
@@ -171,13 +171,13 @@ comprueba que no queda nada sin liberar.
 | Liberar desde el medio | «`Liberar` necesita el comienzo del bloque, y `p` apunta a su elemento 3.» |
 | Salirse del bloque | «El índice 10 está fuera del bloque `datos`, que tiene 5 elementos: del 0 al 4.» |
 | Leer sin inicializar | «`datos[2]` no tiene ningún valor todavía. `ReservarEnCero` da un bloque lleno de ceros.» |
-| Usar `NULO` | «`x` vale `NULO` y no apunta a nada.» |
+| Usar `NULO` | «`x` vale `NULO` y no apunta a nada. Antes hay que reservar un bloque, o crear un arreglo con `[]`.» |
 | Un valor que no cabe | «`Entero32` guarda enteros de -2 147 483 648 a 2 147 483 647, y recibió 3.5. Para quitar los decimales usa `Piso`.» |
 | `Direccion(x)` de una variable | «`x` es una variable y no está en esta memoria. Reserva un bloque para tener su dirección.» |
 
 En C, casi todos son un comportamiento indefinido: el programa puede parecer que funciona.
 
-Los bloques sin liberar al terminar se avisan en cualquier ejecución, por la salida de errores para no mezclarse
+Si el programa termina bien, los bloques sin liberar se avisan en cualquier ejecución, por la salida de errores para no mezclarse
 con lo que escribe el programa, y sin cambiar el código de salida: cuántos son, cuántos bytes
 ocupan y la línea donde se reservó cada uno. Los que se reservan en la misma línea se agrupan.
 
@@ -261,10 +261,24 @@ CLRS no declara los tipos de las variables, así que un verificador completo, co
 | Reglas de valores | [`ValueRules.js`](../../src/language/ValueRules.js) no cambia, porque su fuente va en todos los programas. La biblioteca la amplía con la clase «puntero» sólo en los suyos. |
 | Clases de valor | [`ValueTypes.js`](../../src/semantic/ValueTypes.js) gana «puntero». Así se sabe dónde `+`, `-` y `==` necesitan un trato especial. |
 | Gramática | `*` delante de un acceso, `.campo` y la declaración de una estructura. Nodos nuevos en el AST; `A[i][j]` conserva el suyo, que usan 27 archivos. |
+| Ubicación de cada llamada | Como en la biblioteca de pruebas, el emisor llama a cada función con `.call(ubicación, …)`. El gestor la guarda para decir dónde se reservó y dónde se liberó. |
 | Funciones que reciben un lugar | `Direccion` y `Transferir` necesitan saber de dónde sale su argumento, no sólo su valor. Las resuelve el compilador. |
 | Liberación automática | `try … finally` en los bloques de código donde una variable puede ser dueña, y en ningún otro. |
 
 **Compromiso:** un programa que no incluye `clrs.lib.mem` genera exactamente el mismo JavaScript que hoy.
+
+### Dónde está cada parte
+
+| Parte | Archivo |
+| --- | --- |
+| Nombres de funciones y tipos | `MemoryFunctionName` y `MemoryTypeName`, en [`LibraryNames.js`](../../src/standard-library/LibraryNames.js) |
+| Firmas, ayuda y qué argumento es un tipo | [`MemoryCatalog.js`](../../src/standard-library/memory/MemoryCatalog.js) |
+| Un tipo sólo donde se pide | [`LibraryTypeRules.js`](../../src/semantic/LibraryTypeRules.js) |
+| Las funciones al ejecutar, las reglas con punteros y el aviso de lo que queda sin liberar | [`MemoryRuntime.js`](../../src/runtime/memory/MemoryRuntime.js) |
+| Su inclusión en el JavaScript | [`MemoryFunctionsSource.js`](../../src/compiler/runtime/source/MemoryFunctionsSource.js) |
+
+El aviso de lo que queda sin liberar sólo sale si el programa termina bien. Después de un error, lo que falte por liberar
+es consecuencia de él, y el aviso distraería.
 
 ### El gestor
 
@@ -319,7 +333,7 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | N.º | Bloque | Qué se podrá hacer al terminar |
 | ---: | --- | --- |
 | 1 | **Gestor de memoria** (hecho) | Nada visible. Bloques, primer ajuste, división y unión de huecos, tipos, inicialización y punteros. Se contrasta con operaciones al azar frente a un modelo sencillo. |
-| 2 | **Biblioteca y bloques** | `incluir "clrs.lib.mem"`, los tipos, las tres reservas, `Redimensionar`, `Liberar`, `Tamano`, `Alineacion`, `datos[i]`, la medición y el aviso de fugas. Ejecutar y exportar. |
+| 2 | **Biblioteca y bloques** (hecho) | `incluir "clrs.lib.mem"`, los tipos, las tres reservas, `Redimensionar`, `Liberar`, `Tamano`, `Alineacion`, `datos[i]`, la medición y el aviso de fugas. Ejecutar y exportar. |
 | 3 | **Punteros y zonas** | `*`, `Direccion`, la aritmética, las comparaciones, los bloques de `Puntero` y las cinco funciones de zonas. |
 | 4 | **Estructuras** | Declararlas, `x.campo`, `Desplazamiento` y usarlas entre archivos. Listas y árboles manuales. |
 | 5 | **Propiedad** | `ReservarConPropiedad`, `Transferir`, `Clonar` y la liberación automática, también de listas. |

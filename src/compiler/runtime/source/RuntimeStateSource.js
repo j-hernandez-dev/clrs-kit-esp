@@ -65,7 +65,8 @@ const runtimeStateChildLimit_${programKey} = 100;
 `;
 }
 
-export function buildRuntimeState(programKey) {
+/** `memory`: el programa puede tener punteros, que se muestran por su dirección. */
+export function buildRuntimeState(programKey, { memory = false } = {}) {
     return `function registerRuntimeGlobals_${programKey}(provider) {
     if (runtimeControlPath_${programKey} == null) {
         return;
@@ -308,7 +309,8 @@ function serializeRuntimeValue_${programKey}(
         boolean: "booleano",
         bigint: "entero grande",
         function: "función",
-        symbol: "símbolo"
+        symbol: "símbolo"${memory ? `,
+        pointer: "puntero"` : ""}
     }[values_${programKey}.kindOf(value)];
 
     if (scalarType != null) {

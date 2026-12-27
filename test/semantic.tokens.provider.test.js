@@ -52,7 +52,7 @@ test("codifica tipos y modificadores según la leyenda de VS Code", () => {
     assert.deepEqual(
         provider.legend.tokenTypes,
         [
-            "function", "variable", "parameter",
+            "function", "variable", "parameter", "type",
             "keyword", "class", "operator", "property", "enumMember", "string"
         ]
     );
@@ -81,8 +81,8 @@ test("codifica tipos y modificadores según la leyenda de VS Code", () => {
         }).entries,
         [
             [0, 0, 4, 1, 1],
-            [1, 3, 11, 3, 0],
-            [1, 15, 6, 7, 0]
+            [1, 3, 11, 4, 0],
+            [1, 15, 6, 8, 0]
         ]
     );
 

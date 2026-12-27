@@ -1,4 +1,4 @@
-import { LIBRARY_MODULE_NAMES } from "../standard-library/LibraryNames.js";
+import { isLibraryType, LIBRARY_MODULE_NAMES, MemoryFunctionName, MemoryTypeName } from "../standard-library/LibraryNames.js";
 import { LanguageError } from "./LanguageError.js";
 
 const STEP_LITERAL_DESCRIPTIONS = Object.freeze({
@@ -165,8 +165,9 @@ export class SemanticError extends LanguageError {
      * @param {string} library
      */
     static libraryNotIncluded(node, library) {
+        const isType = isLibraryType(node.name);
         const error = new SemanticError(
-            `La función «${node.name}» es de «${library}». Para usarla, agrega «incluir "${library}"» al inicio del archivo.`,
+            `${isType ? "El tipo" : "La función"} «${node.name}» es de «${library}». Para ${isType ? "usarlo" : "usarla"}, agrega «incluir "${library}"» al inicio del archivo.`,
             node,
             {
                 code:
@@ -183,6 +184,32 @@ export class SemanticError extends LanguageError {
         };
 
         return error;
+    }
+
+    /** Una función pide un tipo y recibe otra cosa, o nada. */
+    static typeExpected(node, functionName) {
+        return new SemanticError(
+            `«${functionName}» necesita un tipo en su primer argumento, como en «${functionName}(${MemoryTypeName.INTEGER_32}` +
+            `${functionName === MemoryFunctionName.ALIGNMENT ? "" : ", 10"})».`,
+            node,
+            {
+                code:
+                    "CLRS_TYPE_EXPECTED"
+            }
+        );
+    }
+
+    /** Un tipo donde sólo cabe un valor. */
+    static typeMisused(node) {
+        return new SemanticError(
+            `«${node.name}» es un tipo, no un valor. Sólo se escribe donde una función lo pide, ` +
+            `como en «${MemoryFunctionName.RESERVE}(${node.name}, 10)».`,
+            node,
+            {
+                code:
+                    "CLRS_TYPE_MISUSED"
+            }
+        );
     }
 
     /**

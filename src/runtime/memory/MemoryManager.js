@@ -83,7 +83,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     /** El bloque al que apunta una variable del programa, sin liberar. */
     function requireTarget(target, name) {
         if (target == null) {
-            fail(`«${name}» vale NULO y no apunta a nada.`);
+            fail(`«${name}» vale NULO y no apunta a nada. Antes hay que reservar un bloque, o crear un arreglo con «[]».`);
         }
         if (target.block.release !== null) {
             fail(explainReleased(target.block, name));
@@ -328,7 +328,12 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         move,
         read,
         write,
-        isPointer,
+        /** Los bytes que se pidieron para un bloque. */
+        sizeOf(pointer, name) {
+            const { count, type } = requireBlock(pointer, name);
+
+            return count * type.size;
+        },
         /** Los bloques sin liberar. */
         blocks: () => [...live],
         /** `inUse` y `peak` cuentan los bytes pedidos, no los que ocupa el redondeo. */

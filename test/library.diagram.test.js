@@ -23,7 +23,8 @@ const MAIN = "C:/p/main.clrs";
 const STD = "incluir \"clrs.lib.std\"\n";
 const GUI = "incluir \"clrs.lib.gui\"\n";
 const TST = "incluir \"clrs.lib.tst\"\n";
-const [STANDARD, GRAPHICS, TESTING] = LIBRARY_MODULE_NAMES;
+const MEM = "incluir \"clrs.lib.mem\"\n";
+const [STANDARD, GRAPHICS, TESTING, MEMORY] = LIBRARY_MODULE_NAMES;
 
 const project = (text, files = {}, options = {}) =>
     new DiagramDocumentProjection(createServices(files)).read(createSession(MAIN, text, options)).includes;
@@ -106,18 +107,19 @@ test("se puede agregar una biblioteca, también en un documento sin guardar", as
 
 test("solo se ofrecen las bibliotecas que faltan; con todas, se pide el archivo", async () => {
     let picks = 0;
-    const context = await createPicker(STD, [{ library: GRAPHICS }, { library: TESTING }], {
+    const context = await createPicker(STD, [{ library: GRAPHICS }, { library: TESTING }, { library: MEMORY }], {
         files: { "C:/p/util.clrs": "" },
         async pickIncludeFile() { picks += 1; return "C:\\p\\util.clrs"; }
     });
 
     await context.add();
     await context.add();
-    assert.deepEqual(context.offered, [[GRAPHICS, TESTING], [TESTING]]);
     await context.add();
-    assert.equal(context.offered.length, 2);
+    assert.deepEqual(context.offered, [[GRAPHICS, TESTING, MEMORY], [TESTING, MEMORY], [MEMORY]]);
+    await context.add();
+    assert.equal(context.offered.length, 3);
     assert.equal(picks, 1);
-    assert.equal(context.session.getSource(), `${STD}${GUI}${TST}incluir "./util.clrs"\n`);
+    assert.equal(context.session.getSource(), `${STD}${GUI}${TST}${MEM}incluir "./util.clrs"\n`);
 });
 
 test("cancelar no cambia nada y un archivo sigue necesitando un documento guardado", async () => {
@@ -182,6 +184,7 @@ test("el selector de VS Code explica cada biblioteca y ofrece elegir un archivo"
         [STANDARD, LIBRARY_MODULE_HELP[STANDARD]],
         [GRAPHICS, LIBRARY_MODULE_HELP[GRAPHICS]],
         [TESTING, LIBRARY_MODULE_HELP[TESTING]],
+        [MEMORY, LIBRARY_MODULE_HELP[MEMORY]],
         ["Elegir un archivo…", undefined]
     ]);
 });

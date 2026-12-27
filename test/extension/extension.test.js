@@ -2214,7 +2214,17 @@ suite("CLRS Kit Extension Host", () => {
         const { items } = await vscode.commands.executeCommand(
             "vscode.executeCompletionItemProvider", path.uri, new vscode.Position(0, "incluir \"".length));
         assert.deepEqual(items.map(item => item.label).filter(label => String(label).startsWith("clrs.lib.")).sort(),
-            ["clrs.lib.gui", "clrs.lib.std", "clrs.lib.tst"]);
+            ["clrs.lib.gui", "clrs.lib.mem", "clrs.lib.std", "clrs.lib.tst"]);
+        await close();
+
+        // Donde va un tipo sólo se sugieren tipos.
+        const typed = await open("incluir \"clrs.lib.mem\"\np = Reservar(");
+        const types = await vscode.commands.executeCommand(
+            "vscode.executeCompletionItemProvider", typed.uri, new vscode.Position(1, "p = Reservar(".length));
+        const offered = types.items.filter(({ kind }) => kind === vscode.CompletionItemKind.Struct).map(({ label }) => label);
+
+        assert.equal(offered.length, 11);
+        assert.ok(offered.includes("Entero32"));
         await close();
 
         const unused = await open("incluir \"clrs.lib.gui\"\nescribir 1");

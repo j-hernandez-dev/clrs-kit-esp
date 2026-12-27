@@ -177,6 +177,14 @@
         {
           "name": "support.function.clrs",
           "match": "\\b(AfirmarIgual|AfirmarDistinto|AfirmarVerdadero|AfirmarFalso|AfirmarAproximado|AfirmarContiene|AfirmarError|FallarPrueba|OmitirPrueba|PrepararEntrada|ObtenerSalida)\\b(?=\\s*\\()"
+        },
+        {
+          "name": "support.function.clrs",
+          "match": "\\b(Reservar|ReservarEnCero|ReservarAlineado|Redimensionar|Liberar|Tamano|Alineacion|MemoriaEnUso|PicoMemoria)\\b(?=\\s*\\()"
+        },
+        {
+          "name": "support.type.clrs",
+          "match": "\\b(Entero8|Entero16|Entero32|Natural8|Natural16|Natural32|Real32|Real64|Logico|Caracter|Puntero)\\b(?=\\s*[,)])"
         }
       ]
     },

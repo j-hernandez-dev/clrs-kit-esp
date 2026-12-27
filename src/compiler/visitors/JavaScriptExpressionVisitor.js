@@ -18,6 +18,9 @@ const OPERATOR_MAP = Object.freeze({
     "^": "**"
 });
 
+/** Bibliotecas cuyas funciones necesitan saber desde dónde se las llama, para sus mensajes. */
+const LOCATED_LIBRARIES = [LibraryModule.TESTING, LibraryModule.MEMORY];
+
 /** Expresiones que JavaScript lee como una sola pieza junto a cualquier operador. */
 const SINGLE_PIECES = new Set([
     NodeTypes.IDENTIFIER,
@@ -267,8 +270,8 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             expression.identifier
         );
 
-        // Las funciones de `clrs.lib.tst` reciben la ubicación de su llamada.
-        const call = this.locations != null && this.callsLibrary(expression, LibraryModule.TESTING)
+        // Las de pruebas y las de memoria reciben la ubicación de su llamada.
+        const call = this.locations != null && LOCATED_LIBRARIES.some(library => this.callsLibrary(expression, library))
             ? `${target}.call(${[this.locations.literal(expression.location), args].filter(Boolean).join(", ")})`
             : `${target}(${args})`;
 

@@ -1,7 +1,7 @@
 import { NodeTypes as N } from "../ast/core/NodeTypes.js";
 import { StandardLibraryReturnType } from "../standard-library/StandardLibraryCatalog.js";
 import { getStandardLibraryContract } from "../standard-library/StandardLibraryContracts.js";
-import { StandardFunctionName as S } from "../standard-library/LibraryNames.js";
+import { isLibraryType, StandardFunctionName as S } from "../standard-library/LibraryNames.js";
 import { walkAST } from "../ast/visitors/walkAST.js";
 import { SemanticScopeType } from "./SemanticScope.js";
 import { SemanticSymbolKind as Kind } from "./SemanticSymbol.js";
@@ -208,7 +208,8 @@ export class ValueTypes {
         }
 
         if (symbol.hasKind(Kind.BUILTIN)) {
-            return symbol.library == null ? UNKNOWN : FUNCTION;
+            // Un tipo no es un valor: ver `checkLibraryTypes`.
+            return symbol.library == null || isLibraryType(symbol.name) ? UNKNOWN : FUNCTION;
         }
 
         if (symbol.hasKind(Kind.FUNCTION)) {

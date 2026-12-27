@@ -67,11 +67,12 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 6. [Biblioteca estándar](#biblioteca-estandar)
 7. [Biblioteca de interfaces gráficas](#biblioteca-gui)
 8. [Biblioteca de pruebas](#biblioteca-pruebas)
-9. [Análisis algorítmico](#analisis-algoritmico)
-10. [Análisis de costo](#analisis-costo)
-11. [Análisis de complejidad](#analisis-complejidad)
-12. [Generador de diagramas de flujo](#diagramas-flujo)
-13. [Especificación de requisitos](#especificacion-requisitos)
+9. [Biblioteca de memoria](#biblioteca-memoria)
+10. [Análisis algorítmico](#analisis-algoritmico)
+11. [Análisis de costo](#analisis-costo)
+12. [Análisis de complejidad](#analisis-complejidad)
+13. [Generador de diagramas de flujo](#diagramas-flujo)
+14. [Especificación de requisitos](#especificacion-requisitos)
 
 ---
 
@@ -708,13 +709,14 @@ se ejecuta automáticamente como punto de inicio del programa.
 
 ## **Inclusión de bibliotecas**
 
-Las funciones integradas de CLRS están en tres bibliotecas. Para usarlas, el programa incluye las que necesita:
+Las funciones integradas de CLRS están en cuatro bibliotecas. Para usarlas, el programa incluye las que necesita:
 
 | Biblioteca | Contenido |
 | ---------- | --------- |
 | `"clrs.lib.std"` | [Biblioteca estándar](#biblioteca-estandar): matemáticas, cadenas, arreglos, archivos y tipos. |
 | `"clrs.lib.gui"` | [Biblioteca de interfaces gráficas](#biblioteca-gui): ventanas, controles y cuadros de diálogo. |
 | `"clrs.lib.tst"` | [Biblioteca de pruebas](#biblioteca-pruebas): afirmaciones, y entrada y salida preparadas. |
+| `"clrs.lib.mem"` | [Biblioteca de memoria](#biblioteca-memoria): reservar, usar y liberar bloques, como en C. |
 
 ```clrs-es
 incluir "clrs.lib.std"
@@ -2176,6 +2178,98 @@ ProbarSumaDosPositivos()
 | `timeoutMs` | 5 segundos por caso, sin configuración |
 
 Los demás comparadores no tienen un equivalente directo: compara el valor que retorna la función en vez del texto que escribe. Si el programa no tiene `Principal`, mueve ahí su código.
+
+---
+
+<a id="biblioteca-memoria"></a>
+
+# **🧠 Biblioteca de memoria CLRS**
+
+La biblioteca de memoria permite reservar, usar y liberar memoria como en C. La diferencia es que un error no pasa inadvertido: el programa se detiene y explica qué ocurrió y en qué líneas. Para usarla, [incluye la biblioteca](#inclusion-bibliotecas) al inicio del archivo:
+
+```clrs-es
+incluir "clrs.lib.mem"
+```
+
+`Reservar` recibe un tipo y una cantidad, y devuelve un **puntero** al bloque. El bloque se usa como un arreglo y se libera cuando ya no se necesita:
+
+```clrs-es
+incluir "clrs.lib.mem"
+
+Principal()
+    datos = Reservar(Entero32, 3)
+    datos[0] = 150
+    datos[1] = 200
+    escribir datos[0] + datos[1]
+    escribir "Bytes en uso:", MemoriaEnUso()
+    Liberar(datos)
+    escribir "Bytes en uso:", MemoriaEnUso()
+```
+
+```text
+350
+Bytes en uso: 12
+Bytes en uso: 0
+```
+
+Las variables y los arreglos normales no cambian: CLRS sigue gestionando su memoria por ti.
+
+## **Tipos de la memoria**
+
+Un bloque guarda elementos de un solo tipo, que decide cuántos bytes ocupa cada uno:
+
+| Tipo | Bytes | Admite |
+| ---- | ----- | ------ |
+| `Entero8`, `Entero16`, `Entero32` | 1, 2 y 4 | Enteros con signo. |
+| `Natural8`, `Natural16`, `Natural32` | 1, 2 y 4 | Enteros desde cero. |
+| `Real32`, `Real64` | 4 y 8 | Números con decimales. `Real32` conserva unas 7 cifras. |
+| `Logico` | 1 | `VERDAD` o `FALSO`. |
+| `Caracter` | 4 | Una letra o un símbolo. |
+| `Puntero` | 8 | Un puntero a otro bloque, o `NULO`. |
+
+Un tipo sólo se escribe donde una función lo pide. Un valor que no cabe en su tipo es un error:
+
+```text
+«Entero32» guarda enteros de -2 147 483 648 a 2 147 483 647, y recibió 3.5. Para quitar los decimales usa «Piso».
+```
+
+## **Funciones de memoria**
+
+| Función | Descripción | En C |
+| ------- | ----------- | ---- |
+| `Reservar(tipo, cantidad)` | Reserva un bloque. Sin `cantidad`, de un elemento. Devuelve `NULO` si no hay memoria. | `malloc` |
+| `ReservarEnCero(tipo, cantidad)` | Lo mismo, con todos sus elementos en cero, `FALSO` o `NULO`. | `calloc` |
+| `ReservarAlineado(tipo, cantidad, alineacion)` | Lo mismo, en una dirección múltiplo de `alineacion`. | `aligned_alloc` |
+| `Redimensionar(bloque, cantidad)` | Cambia el tamaño y devuelve otro puntero. Los anteriores dejan de servir. | `realloc` |
+| `Liberar(bloque)` | Libera el bloque. | `free` |
+| `Tamano(algo)` | Bytes de un tipo o de un bloque. | `sizeof` |
+| `Alineacion(tipo)` | De qué número debe ser múltiplo su dirección. | `alignof` |
+| `MemoriaEnUso()` | Bytes reservados y sin liberar. | - |
+| `PicoMemoria()` | Máximo de bytes sin liberar a la vez. | - |
+
+La memoria crece según la necesita el programa, hasta 1 GiB.
+
+## **Errores de memoria**
+
+En C, estos errores pueden parecer que funcionan o hacer fallar el programa en otro sitio. Aquí se detienen donde ocurren:
+
+* **Usar un bloque liberado**, aunque otro bloque ocupe ya su lugar.
+* **Liberarlo dos veces.**
+* **Salirse del bloque.**
+* **Leer un elemento sin valor.** `Reservar` no pone ninguno; `ReservarEnCero`, sí.
+* **Usar `NULO`** como si fuera un bloque.
+
+```text
+«datos» apunta a un bloque que se liberó en la línea 7. Se había reservado en la línea 4.
+```
+
+Si el programa termina bien y quedan bloques sin liberar, lo avisa con la línea donde se reservó cada uno. No cambia el resultado del programa, y ocurre igual al exportarlo:
+
+```text
+⚠ Quedó memoria sin liberar: 1 bloque, 12 bytes.
+  Línea 4: 1 bloque, 12 bytes
+  «Liberar» libera un bloque cuando ya no se necesita.
+```
 
 ---
 

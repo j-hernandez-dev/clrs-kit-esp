@@ -8,6 +8,7 @@ import {
     NODE_GTK_RUNTIME_DEPENDENCY, GUI_ERROR_MESSAGES, GuiContractError
 } from "../src/standard-library/index.js";
 import { GUI_FUNCTION_DEFINITIONS } from "../src/standard-library/gui/GuiFunctionCatalog.js";
+import { MEMORY_FUNCTION_DEFINITIONS } from "../src/standard-library/memory/MemoryCatalog.js";
 import { GUI_WIDGET_PROPERTIES, GUI_WIDGET_EVENTS } from "../src/standard-library/gui/GuiComponentCatalog.js";
 import {
     assertGuiIdentifier, assertGuiNewIdentifier, assertGuiArgumentDomains,
@@ -140,7 +141,8 @@ const fails = (code, fn) => assert.throws(fn, error => error instanceof GuiContr
 test("GUI: catálogo común conserva la proyección ejecutable y declara los contratos GUI", () => {
     assert.equal(Object.keys(GUI_COMPONENTS).length, 44);
     assert.equal(Object.keys(GUI_FUNCTION_DEFINITIONS).length, 82);
-    assert.equal(CLRS_STANDARD_LIBRARY_CONTRACT_NAMES.length, CLRS_STANDARD_LIBRARY_NAMES.length + 82 + Object.keys(TESTING_FUNCTION_DEFINITIONS).length);
+    assert.equal(CLRS_STANDARD_LIBRARY_CONTRACT_NAMES.length, CLRS_STANDARD_LIBRARY_NAMES.length + 82 +
+        Object.keys(TESTING_FUNCTION_DEFINITIONS).length + Object.keys(MEMORY_FUNCTION_DEFINITIONS).length);
     for (const name of CLRS_STANDARD_LIBRARY_NAMES) {
         assert.equal(CLRS_STANDARD_LIBRARY_CONTRACTS[name], CLRS_STANDARD_LIBRARY[name]);
     }
