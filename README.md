@@ -716,7 +716,7 @@ Las funciones integradas de CLRS están en cuatro bibliotecas. Para usarlas, el 
 | `"clrs.lib.std"` | [Biblioteca estándar](#biblioteca-estandar): matemáticas, cadenas, arreglos, archivos y tipos. |
 | `"clrs.lib.gui"` | [Biblioteca de interfaces gráficas](#biblioteca-gui): ventanas, controles y cuadros de diálogo. |
 | `"clrs.lib.tst"` | [Biblioteca de pruebas](#biblioteca-pruebas): afirmaciones, y entrada y salida preparadas. |
-| `"clrs.lib.mem"` | [Biblioteca de memoria](#biblioteca-memoria): reservar, usar y liberar memoria como en C, con punteros y estructuras. |
+| `"clrs.lib.mem"` | [Biblioteca de memoria](#biblioteca-memoria): reservar, usar y liberar memoria como en C, con punteros y estructuras, o con un dueño que la libera solo, como en Rust. |
 
 ```clrs-es
 incluir "clrs.lib.std"
@@ -2185,7 +2185,7 @@ Los demás comparadores no tienen un equivalente directo: compara el valor que r
 
 # **🧠 Biblioteca de memoria CLRS**
 
-La biblioteca de memoria permite reservar, usar y liberar memoria como en C. La diferencia es que un error no pasa inadvertido: el programa se detiene y explica qué ocurrió y en qué líneas. Para usarla, [incluye la biblioteca](#inclusion-bibliotecas) al inicio del archivo:
+La biblioteca de memoria permite reservar, usar y liberar memoria como en C, o dejar que se libere sola con las reglas de [propiedad](#memoria-propiedad) de Rust. La diferencia con C es que un error no pasa inadvertido: el programa se detiene y explica qué ocurrió y en qué líneas. Para usarla, [incluye la biblioteca](#inclusion-bibliotecas) al inicio del archivo:
 
 ```clrs-es
 incluir "clrs.lib.mem"
@@ -2346,6 +2346,63 @@ Principal()
 
 Los campos se colocan en el orden en que se escriben, como en C. Cada uno empieza en un múltiplo de su tamaño, así que puede quedar espacio sin usar entre ellos: un `Nodo` ocupa 16 bytes, no 12. `Tamano(Nodo)` y `Desplazamiento(Nodo.siguiente)` lo muestran.
 
+<a id="memoria-propiedad"></a>
+
+## **Propiedad**
+
+`Liberar` es fácil de olvidar y de repetir. Un bloque con **propiedad**, como en Rust, se libera solo: tiene un único dueño y termina con él. El dueño es el sitio donde se guarda, que puede ser una variable, un campo o una posición de un bloque de `Puntero`:
+
+```clrs-es
+incluir "clrs.lib.mem"
+
+Nodo
+    clave: Entero32
+    siguiente: Puntero
+
+Anteponer(lista, clave)
+    x = ReservarConPropiedad(Nodo)
+    x.clave = clave
+    x.siguiente = Transferir(lista)
+    retornar x
+
+Probar()
+    lista = NULO
+
+    para i = 1 hasta 3
+        lista = Anteponer(Transferir(lista), i * 10)
+
+    copia = Clonar(lista)
+    lista = Transferir(lista.siguiente)
+    escribir lista.clave, copia.clave
+    escribir "Bytes en uso:", MemoriaEnUso()
+
+Principal()
+    Probar()
+    escribir "Bytes en uso:", MemoriaEnUso()
+```
+
+```text
+20 30
+Bytes en uso: 80
+Bytes en uso: 0
+```
+
+| Función | Descripción | En Rust |
+| ------- | ----------- | ------- |
+| `ReservarConPropiedad(tipo, cantidad)` | Reserva un bloque que se libera solo. Si no hay memoria, el programa se detiene. | `Box` |
+| `Transferir(bloque)` | Pasa la propiedad. La variable ya no se puede usar hasta que recibe otro valor; un campo o una posición queda en `NULO`. | Movimiento |
+| `Clonar(bloque)` | Crea otro bloque igual, también con todo lo que posee. | `clone` |
+
+* El bloque se libera al terminar el bloque de código donde se creó su variable, aunque sea con `retornar` o con un error. También cuando la variable o el campo recibe otro valor, o antes, con `Liberar`.
+* Con `b = a` o `Guardar(a)` el bloque tendría dos dueños, así que es un error. Se elige entre `Transferir(a)` y `Clonar(a)`.
+* `retornar a` entrega el bloque a quien llamó, sin escribir `Transferir`.
+* Un bloque libera con él todo lo que posee. En el ejemplo, cada nodo es dueño del siguiente: soltar el primero libera la lista entera.
+* Lo que devuelve una función y nadie guarda se libera al terminar la instrucción.
+* Se usa con índices y campos, como `a[0]` y `x.clave`. `Direccion` y `p + 1` son de la memoria manual, porque ese puntero podría usarse después de que el bloque se libere.
+* Un arreglo normal no puede ser dueño de un bloque.
+
+Un programa puede usar los dos tipos de memoria a la vez, pero cada bloque es siempre de uno solo.
+
 ## **Errores de memoria**
 
 En C, estos errores pueden parecer que funcionan o hacer fallar el programa en otro sitio. Aquí se detienen donde ocurren:
@@ -2357,6 +2414,7 @@ En C, estos errores pueden parecer que funcionan o hacer fallar el programa en o
 * **Usar `NULO`** como si fuera un bloque o una estructura.
 * **Usar un campo que la estructura no tiene.**
 * **Usar `*` con algo que no es un puntero**, o medir y ordenar punteros de bloques distintos.
+* **Dejar un bloque con dos dueños**, o usar una variable que ya transfirió el suyo.
 
 ```text
 «datos» apunta a un bloque que se liberó en la línea 7. Se había reservado en la línea 4.

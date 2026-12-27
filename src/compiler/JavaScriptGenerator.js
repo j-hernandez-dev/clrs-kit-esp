@@ -2,6 +2,7 @@ import { NodeTypes } from "../ast/core/NodeTypes.js";
 import { TranspilerError } from "../errors/TranspilerError.js";
 import { normalizeGenerationContext } from "./GenerationContext.js";
 import { buildProgramRuntime } from "./runtime/ProgramRuntimeSource.js";
+import { OwnershipInstrumentation } from "./runtime/OwnershipInstrumentation.js";
 import { TestCoverageInstrumentation } from "./runtime/TestCoverageInstrumentation.js";
 import { buildTestProgramCall } from "./runtime/source/RuntimeFramingSource.js";
 import {
@@ -17,6 +18,7 @@ import {
     JavaScriptIdentifierResolver
 } from "./JavaScriptIdentifierResolver.js";
 import { LibraryModule } from "../standard-library/LibraryNames.js";
+import { OwnerFlow } from "../semantic/OwnerFlow.js";
 import { findSynchronousFunctions } from "../semantic/SynchronousFunctions.js";
 import { assembleGuiJavaScript } from "./gui/GuiJavaScriptAssembly.js";
 
@@ -93,6 +95,12 @@ export class JavaScriptGenerator {
         this.expressionVisitor.synchronousFunctions = findProgramSynchronousFunctions(ast, semanticModel);
         const previousMemory = this.expressionVisitor.usesMemory;
         this.expressionVisitor.usesMemory = semanticModel.usesMemory;
+        const restoreOwnership = this.statementVisitor.setOwnership?.(new OwnershipInstrumentation({
+            programKey: generationContext.programKey,
+            program: ast,
+            flow: semanticModel.usesMemory ? new OwnerFlow(ast, semanticModel) : null,
+            getSymbol: node => semanticModel.getSymbol(node)
+        }));
         const previousSettles = this.expressionVisitor.settlesGuiCalls;
         this.expressionVisitor.settlesGuiCalls = options.isTestProgram === true;
         const restoreLocations = this.expressionVisitor.setLocations?.(this.statementVisitor.runtimeLocations ?? null);
@@ -105,6 +113,7 @@ export class JavaScriptGenerator {
             this.expressionVisitor.synchronousFunctions = previousSynchronous;
             this.expressionVisitor.settlesGuiCalls = previousSettles;
             this.expressionVisitor.usesMemory = previousMemory;
+            restoreOwnership?.();
             this.statementVisitor.callsEntryFunction = previousEntry;
             restoreLocations?.();
             this.statementVisitor

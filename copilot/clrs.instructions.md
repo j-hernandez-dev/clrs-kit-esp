@@ -534,7 +534,7 @@ CasosOrdenar()
 ## Biblioteca de memoria
 
 Requiere `incluir "clrs.lib.mem"`. Úsala sólo si se pide gestionar memoria: las
-variables y los arreglos normales no la necesitan. Existen exactamente estas 16
+variables y los arreglos normales no la necesitan. Existen exactamente estas 19
 funciones:
 
 - Bloques: `Reservar(tipo, cantidad)`, `ReservarEnCero(tipo, cantidad)`,
@@ -546,6 +546,8 @@ funciones:
   `RellenarMemoria(destino, valor, cantidad)`,
   `CompararMemoria(a, b, cantidad)`,
   `BuscarEnMemoria(origen, valor, cantidad)`.
+- Propiedad: `ReservarConPropiedad(tipo, cantidad)`, `Transferir(bloque)`,
+  `Clonar(bloque)`.
 - Consultas: `Tamano(algo)`, `Alineacion(tipo)`,
   `Desplazamiento(Nodo.campo)`, `MemoriaEnUso()`, `PicoMemoria()`.
 
@@ -570,6 +572,20 @@ variables.
   `x.siguiente.clave`. En un bloque de varias, `nodos[2].clave`.
 - Un campo no puede ser otra estructura ni un arreglo: guarda un `Puntero`.
 - No existen `&`, `->`, `struct`, `new` ni variables con tipo.
+
+Un bloque de `ReservarConPropiedad` tiene un solo dueño, la variable, el campo o
+la posición donde se guarda, y se libera solo con él. Úsalo sólo si se pide
+propiedad o memoria que se libere sola:
+
+- No escribas `b = a` ni `F(a)`: usa `Transferir(a)`, y después no uses `a`, o
+  `Clonar(a)`. `retornar a` ya entrega el bloque.
+- `Transferir` recibe una variable, un campo o una posición, nunca una llamada:
+  `lista = Anteponer(Transferir(lista), 5)`.
+- Al recibir otro valor, el dueño libera lo que tenía. Para recorrer una lista y
+  liberarla a la vez: `lista = Transferir(lista.siguiente)`.
+- No lo guardes en un arreglo normal ni uses con él `Direccion`, `p + 1` ni
+  `para p = a`: usa índices.
+- No hace falta `Liberar`.
 
 ```clrs
 incluir "clrs.lib.mem"
@@ -596,6 +612,12 @@ Anteponer(cabeza, clave)
     x = Reservar(Nodo)
     x.clave = clave
     x.siguiente = cabeza
+    retornar x
+
+AnteponerConPropiedad(cabeza, clave)
+    x = ReservarConPropiedad(Nodo)
+    x.clave = clave
+    x.siguiente = Transferir(cabeza)
     retornar x
 ```
 

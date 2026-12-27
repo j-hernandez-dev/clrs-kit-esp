@@ -1,5 +1,5 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
-import { LibraryModule, MemoryFunctionName } from "../../standard-library/LibraryNames.js";
+import { LibraryModule, MemoryFunctionName as M, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import { isSynchronousLibraryFunction } from "../../semantic/SynchronousFunctions.js";
 import { ValueType } from "../../semantic/ValueTypes.js";
 import { DEFAULT_GENERATION_CONTEXT } from "../GenerationContext.js";
@@ -13,6 +13,7 @@ import {
 import {
     normalizeJavaScriptIdentifierResolver
 } from "../JavaScriptIdentifierResolver.js";
+import { OwnershipInstrumentation } from "../runtime/OwnershipInstrumentation.js";
 
 const OPERATOR_MAP = Object.freeze({
     "==": "===",
@@ -22,6 +23,9 @@ const OPERATOR_MAP = Object.freeze({
 
 /** Bibliotecas cuyas funciones necesitan saber desde dónde se las llama, para sus mensajes. */
 const LOCATED_LIBRARIES = [LibraryModule.TESTING, LibraryModule.MEMORY];
+
+/** Las funciones que guardan un valor en un arreglo, y cuál de sus argumentos es. */
+const ARRAY_VALUES = new Map([[S.APPEND, 1], [S.INSERT, 2]]);
 
 /** Expresiones que JavaScript lee como una sola pieza junto a cualquier operador. */
 const SINGLE_PIECES = new Set([
@@ -163,6 +167,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         this.gui = null;
         /** Si el programa puede tener punteros, que no se operan ni se comparan como un número. */
         this.usesMemory = false;
+        this.ownership = new OwnershipInstrumentation();
         this.locations = null;
         // Al probar un programa gráfico: ver `assembleGuiJavaScript`.
         this.settlesGuiCalls = false;
@@ -315,12 +320,67 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         return `${name}_${this.programKey}`;
     }
 
+    /** Quien ya no tiene su bloque no se puede usar, tampoco para compararlo con `NULO`. */
     emitIdentifier(expression) {
-        return this.identifierResolver
-            .resolve(expression);
+        const name = this.identifierResolver.resolve(expression);
+
+        return this.ownership.isTransferred(expression)
+            ? `${this.helper("present")}(${name}, ${quoteExpression(expression)})`
+            : name;
     }
 
+    /** Lo que se usa como puntero: si no sirve, lo explica la operación. */
+    emitPointer(node) {
+        return node.type === NodeTypes.IDENTIFIER ? this.identifierResolver.resolve(node) : this.visit(node);
+    }
+
+    /**
+     * Un valor que se guarda en alguna parte: en una variable, en un sitio de la memoria, en un
+     * parámetro o en lo que devuelve una función. Un bloque con propiedad no se copia así: sólo
+     * vale el que no tiene dueño todavía, como el que da una llamada.
+     *
+     * @param {any} node
+     * @param {{ target?: string, isReturned?: boolean }} [options]
+     * `target`: la variable en cuya posición se guarda. `isReturned`: una variable de la función
+     * termina ahí, así que entrega lo que tiene.
+     */
+    emitStored(node, options = {}) {
+        if (!this.ownership.mayOwn(node)) { return this.visit(node); }
+
+        switch (node.type) {
+            case NodeTypes.FUNCTION_CALL:
+                return this.emitCall(node);
+            case NodeTypes.GROUP_EXPRESSION:
+                return `(${this.emitStored(node.expression, options)})`;
+            case NodeTypes.LOGICAL_EXPRESSION: {
+                // Con «o» puede quedar cualquiera de los dos; con «y», un bloque sólo si es el segundo.
+                const left = node.operator === "||" ? this.emitStored(node.left, options) : this.visit(node.left);
+
+                return `${left} ${node.operator} ${this.emitStored(node.right, options)}`;
+            }
+            default: {
+                const isLeaving = options.isReturned === true && node.type === NodeTypes.IDENTIFIER && this.ownership.isLocal(node);
+                const last = isLeaving ? this.emitLocation(node) : options.target;
+
+                return `${this.helper(isLeaving ? "handOver" : "unowned")}(` +
+                    `${[this.emitPointer(node), quoteExpression(node), last].filter(Boolean).join(", ")})`;
+            }
+        }
+    }
+
+    /** Dónde está un nodo, como valor. */
+    emitLocation({ location }) {
+        return this.locations?.literal(location) ?? "null";
+    }
+
+    /** Una llamada cuyo resultado se usa y no se guarda. */
     emitFunctionCall(expression) {
+        const call = this.emitCall(expression);
+
+        return this.ownership.mayOwn(expression) ? this.ownership.keep(call) : call;
+    }
+
+    emitCall(expression) {
         if (!expression.identifier) {
             throw new TranspilerError(
                 "The function call does not have an identifier",
@@ -328,17 +388,18 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             );
         }
 
-        if (expression.identifier.name === MemoryFunctionName.ADDRESS && this.callsLibrary(expression, LibraryModule.MEMORY)) {
-            return this.emitAddress(expression.arguments[0]);
-        }
+        // Las que necesitan saber de dónde sale su argumento, no sólo su valor.
+        const placeFunction = this.callsLibrary(expression, LibraryModule.MEMORY) ? expression.identifier.name : null;
+
+        if (placeFunction === M.ADDRESS) { return this.emitAddress(expression.arguments[0]); }
+        if (placeFunction === M.TRANSFER) { return this.emitTransfer(expression); }
 
         const callback = this.gui?.callbacks.get(expression);
-        const takesField = expression.identifier.name === MemoryFunctionName.OFFSET && this.callsLibrary(expression, LibraryModule.MEMORY);
         const args = (expression.arguments ?? []).map((argument, index) => {
             // `Desplazamiento(Nodo.clave)` recibe la estructura y el nombre del campo.
-            const emitted = takesField
+            const emitted = placeFunction === M.OFFSET
                 ? `${this.visit(argument.object)}, ${JSON.stringify(argument.field.name)}`
-                : this.visit(argument);
+                : this.emitArgument(expression, index);
             return callback && index === 2
                 ? `$clrs$gui$callback(${emitted}, ${callback.synchronous}, ${JSON.stringify(callback.location)})`
                 : emitted;
@@ -360,6 +421,31 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         return this.settlesGuiCalls && this.callsLibrary(expression, LibraryModule.GUI)
             ? `await $clrs$gui$settled(${call})`
             : `await ${call}`;
+    }
+
+    /** Una función del programa recibe el valor; una de biblioteca sólo lo usa, salvo si lo guarda en un arreglo. */
+    emitArgument(call, index) {
+        const argument = call.arguments[index];
+
+        if (ARRAY_VALUES.get(call.identifier.name) === index && this.callsLibrary(call, LibraryModule.STANDARD)) {
+            return this.emitElement(argument);
+        }
+
+        return this.ownership.isReceived(call, index) ? this.emitStored(argument) : this.visit(argument);
+    }
+
+    /** Un valor que se guarda en un arreglo normal, que no puede ser dueño de un bloque. */
+    emitElement(node) {
+        return this.ownership.mayOwn(node) ? `${this.helper("outsideArray")}(${this.visit(node)})` : this.visit(node);
+    }
+
+    /** Donde comienza un `para`: si avanza un puntero, no puede ser el dueño de un bloque. */
+    emitLoopStart(node) {
+        return this.ownership.mayOwn(node) ? this.emitUnshared(node) : this.visit(node);
+    }
+
+    emitUnshared(node) {
+        return `${this.helper("unshared")}(${this.emitPointer(node)}, ${quoteExpression(unwrapGroup(node))})`;
     }
 
     neverWaits(expression) {
@@ -393,7 +479,8 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
 
     emitArrayExpression(expression) {
         const elements =
-            this.visitMany(expression.elements ?? [])
+            (expression.elements ?? [])
+                .map(element => this.emitElement(element))
                 .join(", ");
 
         return `[${elements}]`;
@@ -409,7 +496,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
     /** Guardar en `nombre[índice]`, en `*puntero` o en `nodo.campo`. */
     emitPlaceWrite(target, value) {
         if (target.type === NodeTypes.DEREFERENCE) {
-            return `${this.helper("writePointer")}(${this.visit(target.pointer)}, ${value}, ${describePointer(target)})`;
+            return `${this.helper("writePointer")}(${this.emitPointer(target.pointer)}, ${value}, ${describePointer(target)})`;
         }
 
         return target.type === NodeTypes.FIELD_ACCESS && target.indexes.length === 0
@@ -418,7 +505,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
     }
 
     emitDereference(expression) {
-        return `${this.helper("readPointer")}(${this.visit(expression.pointer)}, ${describePointer(expression)})`;
+        return `${this.helper("readPointer")}(${this.emitPointer(expression.pointer)}, ${describePointer(expression)})`;
     }
 
     /** `nodo.campo`, o `nodo.campo[índice]`: ahí el campo es un puntero a otro bloque. */
@@ -441,12 +528,12 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         const node = unwrapGroup(object);
 
         if (node.type === NodeTypes.DEREFERENCE) {
-            return `${this.helper("elementBehind")}(${this.visit(node.pointer)}, ${describePointer(node)})`;
+            return `${this.helper("elementBehind")}(${this.emitPointer(node.pointer)}, ${describePointer(node)})`;
         }
 
         return node.type === NodeTypes.ACCESS || (node.type === NodeTypes.FIELD_ACCESS && node.indexes.length > 0)
             ? this.emitPosition("elementAt", node)
-            : this.visit(node);
+            : this.emitPointer(node);
     }
 
     /** Una función que recibe la posición, y no su valor. */
@@ -459,12 +546,28 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
     /** `Direccion(datos[2])` recibe la posición, no su valor; la de `*p` es `p`. */
     emitAddress(place) {
         if (place.type === NodeTypes.DEREFERENCE) {
-            return this.visit(place.pointer);
+            return this.ownership.mayOwn(place.pointer) ? this.emitUnshared(place.pointer) : this.visit(place.pointer);
         }
 
         return place.type === NodeTypes.FIELD_ACCESS && place.indexes.length === 0
             ? `${this.helper("addressOfField")}(${this.describeField(place)}, ${quoteExpression(place.object)})`
             : this.emitPosition("addressOf", place);
+    }
+
+    /** `Transferir` deja sin bloque la variable, o el sitio, de donde lo toma. */
+    emitTransfer(call) {
+        const [place] = call.arguments;
+
+        if (place.type === NodeTypes.DEREFERENCE) {
+            return `${this.helper("transferPointer")}(${this.emitPointer(place.pointer)}, ${describePointer(place)})`;
+        }
+        if (place.type === NodeTypes.FIELD_ACCESS && place.indexes.length === 0) {
+            return `${this.helper("transferField")}(${this.describeField(place)}, ${quoteExpression(place.object)})`;
+        }
+
+        return place.type === NodeTypes.IDENTIFIER
+            ? `${this.helper("transfer")}(${this.emitPointer(place)}, ${quoteExpression(place)}, ${this.emitLocation(call)})`
+            : this.emitPosition("transferItem", place);
     }
 
     emitIndexedWrite(expression, value) {

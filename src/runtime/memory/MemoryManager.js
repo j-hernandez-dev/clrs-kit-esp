@@ -10,20 +10,31 @@
  * Todo lo que un programa lee o escribe pasa por `locate` o, si es el campo de una
  * estructura, por `locateField`.
  *
+ * Un bloque con propiedad tiene un solo dueño, que es quien guarda su puntero: una
+ * variable u otro bloque. Cada dueño es un `Pointer` distinto, así que al pasar la
+ * propiedad se distingue el que la perdió. Los demás bloques nunca se liberan solos.
+ *
  * @param {{
  *   names: Record<string, string>,
  *   values: ReturnType<typeof import("../../language/ValueRules.js").createValueRules>,
  *   createSpace: typeof import("./MemorySpace.js").createMemorySpace,
  *   describePlace: (place: any) => string,
+ *   group: (number: number) => string,
  *   limit?: number
  * }} options
  * `names`: nombres públicos de las funciones, para los mensajes.
+ * `group`: un número con sus cifras separadas de tres en tres.
  * `describePlace`: dónde ocurrió algo, como «la línea 4». Recibe lo mismo que
  * `reserve`, `resize` y `release`, que sólo lo guardan.
  */
-export function createMemoryManager({ names, values, createSpace, describePlace, limit = 2 ** 30 }) {
+export function createMemoryManager({ names, values, createSpace, describePlace, group, limit = 2 ** 30 }) {
     // Un bit por byte: si ahí empieza un elemento que ya tiene valor.
     const BITS = 8;
+    const POINTER_SIZE = 8;
+    /** Por qué un puntero dejó de servir. */
+    const Cause = Object.freeze({ RELEASED: "released", ENDED: "ended", RESIZED: "resized", MOVED: "moved" });
+    /** Quién tiene un bloque, si no es otro bloque. */
+    const VARIABLE = Object.freeze({ holder: null });
     let view = new DataView(new ArrayBuffer(0));
     let written = new Uint8Array(0);
     let inUse = 0;
@@ -46,8 +57,8 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
         get address() { return this.block.address + this.index * this.block.type.size; }
 
-        /** Como se escribe en CLRS. */
-        toString() { return `0x${this.address.toString(16)}`; }
+        /** Como se escribe en CLRS. Una variable que transfirió su bloque sólo la enseña el depurador. */
+        toString() { return this.block.release?.cause === Cause.MOVED ? "transferido" : `0x${this.address.toString(16)}`; }
 
         /** Una operación que no es de punteros, como `p * 2`: JavaScript operaría con su texto. */
         [Symbol.toPrimitive](hint) {
@@ -62,22 +73,25 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
      * como un bloque de un solo elemento, y caduca con el suyo.
      */
     class Field {
-        constructor(owner, position, { name, type, offset }) {
-            this.owner = owner;
+        constructor(whole, position, { name, type, offset }) {
+            this.whole = whole;
             this.name = name;
             this.type = type;
             this.count = 1;
-            this.address = owner.address + position * owner.type.size + offset;
+            this.isOwned = false;
+            this.address = whole.address + position * whole.type.size + offset;
         }
 
-        get release() { return this.owner.release; }
+        get release() { return this.whole.release; }
 
-        get place() { return this.owner.place; }
+        get place() { return this.whole.place; }
     }
 
     const isPointer = value => value instanceof Pointer;
     /** El bloque que se reservó, también si se apunta a un campo. */
-    const ownerOf = block => block.owner ?? block;
+    const wholeOf = block => block.whole ?? block;
+    /** Un puntero que tiene la propiedad de su bloque. */
+    const isOwner = value => isPointer(value) && value.block.isOwned;
 
     function fail(message) { values.fail(message); }
 
@@ -108,13 +122,52 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
     /** El nombre de lo que apunta, si se escribió uno. */
     const subject = name => name === null ? "El puntero" : `«${name}»`;
+    /** Cómo se liberó un bloque: lo pidió el programa o se quedó sin dueño. */
+    const describeRelease = ({ cause, place }) =>
+        cause === Cause.ENDED ? "solo, cuando su dueño terminó o recibió otro valor" : `en ${describePlace(place)}`;
 
+    /** Por qué un puntero ya no sirve. */
     function explainReleased({ release, place }, name) {
-        return release.isResize
-            ? `${subject(name)} apunta al bloque de antes de «${names.RESIZE}», en ${describePlace(release.place)}. ` +
-                "Usa el puntero que devolvió esa llamada."
-            : `${subject(name)} apunta a un bloque que se liberó en ${describePlace(release.place)}. ` +
-                `Se había reservado en ${describePlace(place)}.`;
+        switch (release.cause) {
+            case Cause.RESIZED:
+                return `${subject(name)} apunta al bloque de antes de «${names.RESIZE}», en ${describePlace(release.place)}. ` +
+                    "Usa el puntero que devolvió esa llamada.";
+            case Cause.MOVED:
+                return `${subject(name)} ya no tiene su bloque: se transfirió en ${describePlace(release.place)}.`;
+            default:
+                return `${subject(name)} apunta a un bloque que se liberó ${describeRelease(release)}. ` +
+                    `Se había reservado en ${describePlace(place)}.`;
+        }
+    }
+
+    /** Lo mismo, para la función que recibió el puntero. */
+    function explainReceived({ release, place }) {
+        switch (release.cause) {
+            case Cause.RESIZED:
+                return `Este bloque es el de antes de «${names.RESIZE}», en ${describePlace(release.place)}. ` +
+                    "Usa el puntero que devolvió esa llamada.";
+            case Cause.MOVED:
+                return `Este bloque se transfirió en ${describePlace(release.place)} y ahora tiene otro dueño.`;
+            default:
+                return `Este bloque ya se liberó ${describeRelease(release)}. Se había reservado en ${describePlace(place)}.`;
+        }
+    }
+
+    function rejectFull(bytes, name) {
+        fail(`No hay memoria para los ${group(bytes)} bytes que pide «${name}»: ` +
+            `el programa ya usa ${group(inUse)}, y puede llegar a ${group(limit)}.`);
+    }
+
+    /**
+     * Un bloque con propiedad se libera solo, y un puntero suelto a un elemento se quedaría
+     * apuntando a él.
+     *
+     * @param {string|null} name la variable, si se sabe
+     * @param {string} [instead] lo que se puede escribir en su lugar
+     */
+    function rejectLoosePointer(name, instead = `Usa sus índices, como en «${name ?? "datos"}[1]»`) {
+        fail(`${name === null ? "Un bloque con propiedad" : `«${name}» tiene la propiedad de su bloque, y`} ` +
+            `no da punteros a sus elementos, que podrían usarse después de liberarlo. ${instead}.`);
     }
 
     /** El bloque al que apunta una variable del programa, sin liberar. */
@@ -139,7 +192,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         }
 
         if (target.index === 0) {
-            fail(block.owner === null
+            fail(block.whole === null
                 ? `El índice ${index} está fuera del bloque «${name}», que tiene ${countElements(block.count)}.`
                 : `«${name}» apunta sólo al campo «${block.name}»: no llega a los demás.`);
         }
@@ -148,7 +201,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
     /** Un puntero que no está en ningún elemento de su bloque. */
     function rejectOutside({ block, index }, name, label) {
-        fail(block.owner === null
+        fail(block.whole === null
             ? `«${label}» está fuera del bloque, que tiene ${countElements(block.count)}. ` +
                 `«${name}» apunta ${index === block.count ? "justo después del último" : `a su elemento ${index}`}.`
             : `«${label}» está fuera del campo «${block.name}». «${name}» apunta justo después de él.`);
@@ -212,14 +265,8 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
         const { block, index } = pointer;
 
-        if (block.release !== null) {
-            fail(block.release.isResize
-                ? `Este bloque es el de antes de «${names.RESIZE}», en ${describePlace(block.release.place)}. ` +
-                    "Usa el puntero que devolvió esa llamada."
-                : `Este bloque ya se liberó en ${describePlace(block.release.place)}. ` +
-                    `Se había reservado en ${describePlace(block.place)}.`);
-        }
-        if (block.owner !== null) {
+        if (block.release !== null) { fail(explainReceived(block)); }
+        if (block.whole !== null) {
             fail(`«${name}» necesita el comienzo del bloque, y recibió un puntero a su campo «${block.name}».`);
         }
         if (index !== 0) {
@@ -231,21 +278,49 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
     // --- Bloques --------------------------------------------------------------------
 
-    function addBlock(address, size, type, count, alignment, place) {
-        const block = { address, size, type, count, alignment, place, release: null, pointers: null, owner: null };
+    /**
+     * `whole`: el bloque que se reservó, si éste es sólo un campo suyo. `pointers`: los que
+     * contiene, por su posición, y `mayOwn`, si alguno fue dueño de otro bloque. `holder`: de
+     * uno con propiedad, quién lo tiene, o null mientras nadie lo guarda.
+     */
+    const describeBlock = ({ address, size, type, count, alignment, place, isOwned }, release = null) => ({
+        address, size, type, count, alignment, place, release, pointers: null, whole: null, isOwned, holder: null, mayOwn: false
+    });
+
+    function addBlock(options) {
+        const block = describeBlock(options);
 
         live.add(block);
-        inUse += count * type.size;
+        inUse += block.count * block.type.size;
         peak = Math.max(peak, inUse);
 
         return block;
     }
 
-    function removeBlock(block, place, isResize) {
-        block.release = { place, isResize };
+    function endBlock(block, cause, place) {
+        block.release = { cause, place };
         block.pointers = null;
         live.delete(block);
         inUse -= block.count * block.type.size;
+    }
+
+    /** Los punteros de un bloque que son dueños de otro, con su posición. */
+    function forEachOwner({ pointers, mayOwn }, visit) {
+        if (mayOwn) {
+            pointers.forEach((pointer, slot) => { if (isOwner(pointer)) { visit(pointer, slot); } });
+        }
+    }
+
+    /** Libera un bloque y todo lo que posee. No es recursiva: una lista larga agotaría la pila. */
+    function releaseAll(first, cause, place = null) {
+        const pending = [first];
+
+        // La lista crece mientras se recorre.
+        for (const block of pending) {
+            forEachOwner(block, ({ block: inner }) => { if (inner.release === null) { pending.push(inner); } });
+            endBlock(block, cause, place);
+            space.release(block.address, block.size);
+        }
     }
 
     /** Marca unos bytes como escritos o sin escribir. Empiezan y terminan en un múltiplo de 8. */
@@ -256,11 +331,11 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     /**
      * @param {import("./MemoryTypes.js").MemoryType} type
      * @param {number} count
-     * @param {{ place?: any, isZeroed?: boolean, alignment?: number, name?: string }} [options]
-     * `name`: la función que lo pide, para los mensajes.
-     * @returns {Pointer|null} null si no hay memoria
+     * @param {{ place?: any, isZeroed?: boolean, alignment?: number, isOwned?: boolean, name?: string }} [options]
+     * `isOwned`: con propiedad. `name`: la función que lo pide, para los mensajes.
+     * @returns {Pointer|null} null si no hay memoria; con propiedad, es un error
      */
-    function reserve(type, count, { place = null, isZeroed = false, alignment = 16, name = names.RESERVE } = {}) {
+    function reserve(type, count, { place = null, isZeroed = false, alignment = 16, isOwned = false, name = names.RESERVE } = {}) {
         requireCount(count, name);
         if (!Number.isInteger(alignment) || alignment < 1 || !Number.isInteger(Math.log2(alignment))) {
             fail(`La alineación debe ser una potencia de dos, como 16 o 64, y es ${values.write(alignment)}.`);
@@ -271,13 +346,13 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         const multiple = Math.max(16, alignment);
         const address = size > limit ? null : space.reserve(size, multiple);
 
-        if (address === null) { return null; }
+        if (address === null) { return isOwned ? rejectFull(count * type.size, name) : null; }
 
         // Lo que hubiera ahí sigue en los bytes, como en C, pero no se puede leer.
         mark(address, size, isZeroed);
         if (isZeroed) { new Uint8Array(view.buffer, address, size).fill(0); }
 
-        const block = addBlock(address, size, type, count, multiple, place);
+        const block = addBlock({ address, size, type, count, alignment: multiple, place, isOwned });
 
         if (isZeroed) { clearRest(block); }
 
@@ -285,54 +360,61 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     }
 
     function release(pointer, { place = null, name = names.RELEASE } = {}) {
-        if (pointer == null) { return; }
-
-        const block = requireBlock(pointer, name);
-
-        removeBlock(block, place, false);
-        space.release(block.address, block.size);
+        if (pointer != null) { releaseAll(requireBlock(pointer, name), Cause.RELEASED, place); }
     }
 
     /**
      * Crece o encoge donde está si puede; si no, se muda. Los punteros anteriores
      * dejan de valer en los dos casos, para que un programa no dependa de la suerte.
      *
-     * @returns {Pointer|null} null si no hay memoria; el bloque sigue como estaba
+     * @returns {Pointer|null} null si no hay memoria, y el bloque sigue como estaba; con
+     * propiedad, es un error
      */
     function resize(pointer, count, { place = null, name = names.RESIZE } = {}) {
         const block = requireBlock(pointer, name);
 
         requireCount(count, name);
 
-        const { type, alignment } = block;
+        const { type, alignment, isOwned, pointers, mayOwn } = block;
         const size = space.roundUp(count * type.size);
-
-        if (size > limit) { return null; }
-
         const kept = Math.min(size, block.size);
-        const stays = space.resize(block.address, block.size, size);
-        const address = stays ? block.address : space.reserve(size, alignment);
+        const stays = size <= limit && space.resize(block.address, block.size, size);
+        const address = stays ? block.address : size > limit ? null : space.reserve(size, alignment);
 
-        if (address === null) { return null; }
-
-        const { pointers } = block;
+        if (address === null) { return isOwned ? rejectFull(count * type.size, name) : null; }
 
         // Al mudarse, el bloque viejo y el nuevo existen a la vez, y cuenta para el máximo.
-        if (stays) { removeBlock(block, place, true); }
+        if (stays) { endBlock(block, Cause.RESIZED, place); }
 
-        const next = addBlock(address, size, type, count, alignment, place);
+        const next = addBlock({ address, size, type, count, alignment, place, isOwned });
 
         if (!stays) {
             new Uint8Array(view.buffer).copyWithin(address, block.address, block.address + kept);
             written.copyWithin(address / BITS, block.address / BITS, (block.address + kept) / BITS);
-            removeBlock(block, place, true);
+            endBlock(block, Cause.RESIZED, place);
             space.release(block.address, block.size);
         }
         mark(address + kept, size - kept, false);
         clearRest(next);
-        next.pointers = pointers;
+        inherit(next, { pointers, mayOwn });
 
         return new Pointer(next, 0);
+    }
+
+    /** Los punteros de un bloque pasan al que ocupa su lugar. Lo que poseían los que ya no caben se libera. */
+    function inherit(next, { pointers, mayOwn }) {
+        const end = next.count * next.type.size;
+
+        next.pointers = pointers;
+        next.mayOwn = mayOwn;
+        forEachOwner(next, (pointer, slot) => {
+            if (slot * POINTER_SIZE < end) {
+                pointer.block.holder = next;
+            } else {
+                next.pointers[slot] = null;
+                drop(pointer);
+            }
+        });
     }
 
     /** El redondeo a 16 deja bytes tras el último elemento, que no tienen valor. */
@@ -375,7 +457,8 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
             fail("Un puntero avanza un número entero de elementos, y recibió " +
                 `${typeof count === "number" ? values.write(count) : values.describeKind(count)}.`);
         }
-        if (!isLoop && (index < 0 || index > block.count) && block.owner !== null) {
+        if (block.isOwned) { rejectLoosePointer(name, name === null ? undefined : `Usa sus índices, como en «${name}[${index}]»`); }
+        if (!isLoop && (index < 0 || index > block.count) && block.whole !== null) {
             fail(`El puntero apunta sólo al campo «${block.name}»: no llega a los demás.`);
         }
         if (!isLoop && (index < 0 || index > block.count)) {
@@ -399,14 +482,19 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         const address = block.address + position * type.size;
 
         if (type.fields !== null) { rejectWhole(type, label ?? `${name}[${index}]`); }
-        if (!hasValue(address)) { rejectEmpty(label ?? `${name}[${index}]`); }
+        if (!hasValue(address)) { rejectEmpty(block, label ?? `${name}[${index}]`); }
 
         return load(block, type, address);
     }
 
-    function rejectEmpty(label, detail = "") {
-        fail(`«${label}» no tiene ningún valor todavía.${detail} «${names.RESERVE_ZEROED}» da un bloque lleno de ceros.`);
+    function rejectEmpty(block, label, detail = "") {
+        fail(`«${label}» no tiene ningún valor todavía.${detail} ${adviseValue(block)}`);
     }
+
+    /** Qué hacer con lo que no tiene valor. Con propiedad no hay una reserva que lo ponga. */
+    const adviseValue = block => wholeOf(block).isOwned
+        ? "Asígnale uno antes de leerlo."
+        : `«${names.RESERVE_ZEROED}» da un bloque lleno de ceros.`;
 
     const hasValue = address => (written[address >> 3] & (1 << (address & 7))) !== 0;
 
@@ -414,10 +502,13 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     function load(block, type, address) {
         if (!type.isPointer) { return type.read(view, address); }
 
-        const owner = ownerOf(block);
+        const whole = wholeOf(block);
 
-        return owner.pointers?.[(address - owner.address) / type.size] ?? null;
+        return whole.pointers?.[slotOf(whole, address)] ?? null;
     }
+
+    /** Qué posición ocupa un puntero entre los que caben en su bloque. */
+    const slotOf = (whole, address) => (address - whole.address) / POINTER_SIZE;
 
     /** `nombre[índice] = valor`, o `*nombre = valor` */
     function write(target, index, value, name, label) {
@@ -436,20 +527,33 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         if (problem !== null) { fail(problem); }
     }
 
-    /** Guarda un valor que ya se comprobó. */
+    /** Guarda un valor que ya se comprobó. Si ahí había un dueño, lo que poseía se libera. */
     function store(block, type, address, value) {
-        if (type.isPointer) { recordPointer(block, type, address, value); }
+        const replaced = type.isPointer ? recordPointer(block, address, value) : null;
 
         type.write(view, address, type.isPointer ? value?.address ?? 0 : value);
         written[address >> 3] |= 1 << (address & 7);
+        if (replaced !== null) { drop(replaced); }
     }
 
-    /** A qué reserva pertenece el puntero de una dirección. */
-    function recordPointer(block, type, address, value) {
-        const owner = ownerOf(block);
+    /**
+     * A qué reserva pertenece el puntero de una dirección.
+     *
+     * @returns {Pointer|null} el dueño que había ahí y ya no está en ningún sitio
+     */
+    function recordPointer(block, address, value) {
+        const whole = wholeOf(block);
+        const slot = slotOf(whole, address);
+        const previous = whole.pointers?.[slot];
 
-        owner.pointers ??= [];
-        owner.pointers[(address - owner.address) / type.size] = value ?? null;
+        if (isOwner(value)) {
+            hold(value, whole);
+            whole.mayOwn = true;
+        }
+        whole.pointers ??= [];
+        whole.pointers[slot] = value ?? null;
+
+        return isOwner(previous) ? previous : null;
     }
 
     // --- Campos --------------------------------------------------------------------------
@@ -476,7 +580,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         const address = fieldAddress(target, part);
 
         if (!hasValue(address)) {
-            rejectEmpty(`${name}.${field}`, target.block.count === 1 ? "" : ` Es del elemento ${target.index} de su bloque.`);
+            rejectEmpty(target.block, `${name}.${field}`, target.block.count === 1 ? "" : ` Es del elemento ${target.index} de su bloque.`);
         }
 
         return load(target.block, part.type, address);
@@ -494,6 +598,8 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     function pointToField(target, field, name) {
         const part = locateField(target, field, name);
 
+        if (target.block.isOwned) { rejectLoosePointer(name, `Usa «${name}.${field}» directamente`); }
+
         return new Pointer(new Field(target.block, target.index, part), 0);
     }
 
@@ -503,15 +609,150 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     /** Si apunta a un bloque de estructuras: sus elementos no son valores, sino sitios con campos. */
     const pointsToStructure = value => isPointer(value) && value.block.type.fields !== null;
 
+    // --- Propiedad ---------------------------------------------------------------------
+
+    const chooseHow = `«${names.TRANSFER}» pasa la propiedad y «${names.CLONE}» crea otro bloque igual.`;
+
+    /** Alguien guarda un bloque y pasa a ser su dueño. `holder`: ver `describeBlock`. */
+    function hold({ block }, holder = VARIABLE) {
+        if (block.holder !== null) { fail(`Este bloque ya tiene un dueño, y no puede tener dos. ${chooseHow}`); }
+
+        // Sin otros bloques dentro, sólo podría guardarse directamente en sí mismo.
+        for (let outer = holder; outer !== null; outer = block.mayOwn ? outer.holder : null) {
+            if (outer === block) { fail("Este bloque quedaría dentro de sí mismo, y nada podría liberarlo."); }
+        }
+        block.holder = holder;
+    }
+
+    /** Termina un dueño: su bloque se libera, si no se había liberado ni es ya de otro. */
+    function drop({ block }) {
+        if (block.release === null) { releaseAll(block, Cause.ENDED); }
+    }
+
+    function requireOwner(pointer, name) {
+        if (!isPointer(pointer)) {
+            fail(`«${name}» es ${values.describeKind(pointer)} y no tiene ningún bloque que transferir.`);
+        }
+        if (!pointer.block.isOwned) {
+            fail(`«${name}» apunta a un bloque de la memoria manual, que no tiene dueño: ` +
+                `el puntero se copia con «=», y el bloque se libera con «${names.RELEASE}».`);
+        }
+        requireTarget(pointer, name);
+    }
+
+    /** `Transferir(nombre)`: la variable deja de servir, y el bloque espera a que alguien lo guarde. */
+    function transfer(pointer, name, place) {
+        if (pointer == null) { return null; }
+        requireOwner(pointer, name);
+
+        const { block } = pointer;
+
+        pointer.block = describeBlock(block, { cause: Cause.MOVED, place });
+        block.holder = null;
+
+        return new Pointer(block, 0);
+    }
+
+    /** Lo mismo, de un sitio de la memoria, que queda en NULO. */
+    function takeFrom(block, type, address, label) {
+        if (!hasValue(address)) { rejectEmpty(block, label); }
+
+        const pointer = load(block, type, address);
+
+        if (pointer === null) { return null; }
+        requireOwner(pointer, label);
+        recordPointer(block, address, null);
+        type.write(view, address, 0);
+        pointer.block.holder = null;
+
+        return pointer;
+    }
+
+    /** `Transferir(nombre[índice])`, o `Transferir(*nombre)` si se da `label`. */
+    function transferItem(target, index, name, label = `${name}[${index}]`) {
+        const position = locate(target, index, name, label);
+        const { block } = target;
+        const { type } = block;
+
+        if (type.fields !== null) { rejectWhole(type, label); }
+
+        return takeFrom(block, type, block.address + position * type.size, label);
+    }
+
+    /** `Transferir(nombre.campo)` */
+    function transferField(target, field, name) {
+        const part = locateField(target, field, name);
+
+        return takeFrom(target.block, part.type, fieldAddress(target, part), `${name}.${field}`);
+    }
+
+    /** Otro bloque con lo mismo. Lo que posee también se clona; tampoco es recursiva. */
+    function clone(pointer, place) {
+        if (pointer == null) { return null; }
+
+        const block = requireBlock(pointer, names.CLONE);
+
+        if (!block.isOwned) {
+            fail(`«${names.CLONE}» copia bloques con propiedad, y éste es de la memoria manual. ` +
+                `Reserva otro y usa «${names.COPY}».`);
+        }
+
+        const first = duplicate(block, place);
+
+        try {
+            cloneOwned(block, first, place);
+        } catch (error) {
+            // Lo que se llegó a copiar no es de nadie.
+            releaseAll(first, Cause.ENDED);
+            throw error;
+        }
+
+        return new Pointer(first, 0);
+    }
+
+    /** Los bloques que posee un bloque, y los de éstos, en la copia que ya se hizo de él. */
+    function cloneOwned(block, copy, place) {
+        const pending = [[block, copy]];
+
+        for (const [source, copied] of pending) {
+            const { type } = source.type.parts.find(part => part.type.isPointer) ?? {};
+
+            source.pointers?.forEach((inner, slot) => {
+                const address = copied.address + slot * POINTER_SIZE;
+
+                if (!isOwner(inner)) {
+                    recordPointer(copied, address, inner);
+                } else if (inner.block.release !== null) {
+                    fail(`«${names.CLONE}» copia también lo que posee el bloque, y una parte ya se liberó ${describeRelease(inner.block.release)}.`);
+                } else {
+                    const next = duplicate(inner.block, place);
+
+                    store(copied, type, address, new Pointer(next, 0));
+                    pending.push([inner.block, next]);
+                }
+            });
+        }
+    }
+
+    /** Un bloque nuevo con los mismos bytes. */
+    function duplicate({ address, size, type, count, alignment }, place) {
+        const { block } = reserve(type, count, { place, alignment, isOwned: true, name: names.CLONE });
+
+        new Uint8Array(view.buffer).copyWithin(block.address, address, address + size);
+        written.copyWithin(block.address / BITS, address / BITS, (address + size) / BITS);
+
+        return block;
+    }
+
     // --- Dos punteros ------------------------------------------------------------------
 
     /** El mismo sitio del mismo bloque: una estructura y su primer campo empiezan juntos. */
-    const isSame = (left, right) => ownerOf(left.block) === ownerOf(right.block) && left.address === right.address;
+    const isSame = (left, right) => wholeOf(left.block) === wholeOf(right.block) && left.address === right.address;
 
     /** Los bytes que hay entre dos punteros del mismo bloque: su signo los ordena. */
     function span(left, right) {
         for (const pointer of [left, right]) { requireTarget(pointer, null); }
-        if (ownerOf(left.block) !== ownerOf(right.block)) {
+        if (wholeOf(left.block) !== wholeOf(right.block)) {
             fail("Los dos punteros son de bloques distintos: sólo se puede medir u ordenar dentro del mismo.");
         }
 
@@ -521,7 +762,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     /** Los elementos que hay entre dos punteros del mismo bloque. */
     function distance(left, right) {
         const bytes = span(left, right);
-        const isSameField = left.block.owner !== null && right.block.owner !== null && left.block.address === right.block.address;
+        const isSameField = left.block.whole !== null && right.block.whole !== null && left.block.address === right.block.address;
 
         if (left.block !== right.block && !isSameField) {
             fail("Los dos punteros no recorren los mismos elementos: al menos uno apunta a un campo.");
@@ -557,6 +798,18 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         }
     }
 
+    /** Con una copia, lo que posee la zona tendría dos dueños. */
+    function rejectOwners({ block, index, address }, count, name) {
+        for (let step = 0; step < (wholeOf(block).mayOwn ? count : 0); step += 1) {
+            for (const { name: field, type, offset } of block.type.parts) {
+                if (type.isPointer && isOwner(load(block, type, address + step * block.type.size + offset))) {
+                    fail(`«${name}» no copia ${field === null ? "" : `el campo «${field}» d`}el elemento ${index + step}, ` +
+                        `que es dueño de su bloque: tendría dos dueños. ${chooseHow}`);
+                }
+            }
+        }
+    }
+
     /**
      * Copia elementos, también los que no tienen valor: siguen sin tenerlo.
      *
@@ -572,13 +825,15 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         const size = count * type.size;
         const [start, begin] = [target.address, source.address];
 
-        if (!allowsOverlap && ownerOf(to) === ownerOf(from) && Math.abs(start - begin) < size) {
+        if (!allowsOverlap && wholeOf(to) === wholeOf(from) && Math.abs(start - begin) < size) {
             fail(`«${name}» no puede copiar entre dos zonas que se pisan. «${names.MOVE}» sí puede.`);
         }
+        rejectOwners(source, count, name);
 
         new Uint8Array(view.buffer).copyWithin(start, begin, begin + size);
         // Dentro del mismo bloque, el orden evita leer lo que ya se escribió.
         const isForward = start <= begin;
+        const replaced = [];
 
         for (let step = 0; step < count; step += 1) {
             const element = (isForward ? step : count - 1 - step) * type.size;
@@ -587,10 +842,15 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
                 const [at, origin] = [start + element + offset, begin + element + offset];
                 const bit = 1 << (at & 7);
 
-                if (kind.isPointer) { recordPointer(to, kind, at, load(from, kind, origin)); }
+                if (kind.isPointer) {
+                    const previous = recordPointer(to, at, load(from, kind, origin));
+
+                    if (previous !== null) { replaced.push(previous); }
+                }
                 if (hasValue(origin)) { written[at >> 3] |= bit; } else { written[at >> 3] &= ~bit; }
             }
         }
+        replaced.forEach(drop);
     }
 
     function fill(target, value, count) {
@@ -599,6 +859,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
         requireSimple(block, names.FILL);
         requireValue(type, value);
+        if (isOwner(value)) { fail(`«${names.FILL}» guarda lo mismo en varios elementos, y un bloque sólo tiene un dueño.`); }
         for (let step = 0; step < count; step += 1) { store(block, type, target.address + step * type.size, value); }
     }
 
@@ -620,7 +881,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
             const position = `${pointer.index + step} de su bloque`;
 
             fail(`«${name}» llegó a ${field === null ? `un elemento sin valor: el ${position}` : `un campo sin valor: «${field}», del elemento ${position}`}. ` +
-                `«${names.RESERVE_ZEROED}» da un bloque lleno de ceros.`);
+                adviseValue(pointer.block));
         }
 
         return load(pointer.block, type, address);
@@ -647,6 +908,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
         requireSimple(block, names.FIND);
         requireValue(block.type, value);
+        if (block.isOwned) { rejectLoosePointer(null); }
         for (let step = 0; step < count; step += 1) {
             if (order(loadPart(source, step, block.type.parts[0], names.FIND), value ?? null) === 0) {
                 return new Pointer(block, source.index + step);
@@ -668,6 +930,17 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         pointToField,
         pointTo,
         pointsToStructure,
+        isOwner,
+        hold,
+        drop,
+        transfer,
+        transferItem,
+        transferField,
+        clone,
+        rejectLoosePointer,
+        requireTarget,
+        /** Si una variable dejó de tener su bloque con `Transferir`. */
+        isMoved: ({ block }) => block.release?.cause === Cause.MOVED,
         isSame,
         span,
         distance,

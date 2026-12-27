@@ -91,6 +91,28 @@ export const MEMORY_FUNCTION_DEFINITIONS = Object.freeze({
         OR_NULL
     ),
     ...defineFunction(
+        M.RESERVE_OWNED, [TYPE, COUNT], POINTER,
+        "Reserva un bloque con un dueño: la variable, el campo o la posición donde se guarda. Se libera solo cuando su dueño " +
+        "termina o recibe otro valor. Sus elementos no tienen valor hasta que se les asigna uno. Si no hay memoria, el programa " +
+        "se detiene. En Rust: `Box`.\n\n" +
+        `Ejemplo: \`a = ${M.RESERVE_OWNED}(${T.INTEGER_32}, 100)\`. Con \`b = a\` tendría dos dueños y es un error: ` +
+        `se elige entre \`b = ${M.TRANSFER}(a)\` y \`b = ${M.CLONE}(a)\`.`,
+        { returnLabel: T.POINTER }
+    ),
+    ...defineFunction(
+        M.TRANSFER, [defineParameter("bloque", "La variable, el campo o la posición que tiene la propiedad.")], POINTER,
+        "Pasa la propiedad de un bloque a quien recibe el resultado. Después, la variable ya no se puede usar hasta que se le " +
+        "asigna otro valor; un campo o una posición queda en `NULO`. Con `NULO` devuelve `NULO`. En Rust: un movimiento.\n\n" +
+        `Ejemplo: \`Guardar(${M.TRANSFER}(a))\`.`,
+        OR_NULL
+    ),
+    ...defineFunction(
+        M.CLONE, [defineParameter("bloque", "Un bloque con propiedad.")], POINTER,
+        "Crea otro bloque con propiedad y el mismo contenido. También clona lo que el bloque posee, como el resto de una lista. " +
+        "Con `NULO` devuelve `NULO`. En Rust: `clone`.",
+        OR_NULL
+    ),
+    ...defineFunction(
         M.IN_USE, [], NUMBER,
         "Los bytes reservados y sin liberar en ese momento."
     ),

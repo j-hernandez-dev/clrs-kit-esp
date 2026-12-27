@@ -223,6 +223,9 @@ export const MemoryFunctionName = Object.freeze({
     FILL: "RellenarMemoria",
     COMPARE: "CompararMemoria",
     FIND: "BuscarEnMemoria",
+    RESERVE_OWNED: "ReservarConPropiedad",
+    TRANSFER: "Transferir",
+    CLONE: "Clonar",
     IN_USE: "MemoriaEnUso",
     PEAK: "PicoMemoria"
 });

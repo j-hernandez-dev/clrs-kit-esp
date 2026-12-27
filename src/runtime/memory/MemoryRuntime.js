@@ -19,23 +19,27 @@
  *   createStructure: typeof import("../../language/StructureType.js").createStructureType,
  *   createSpace: typeof import("./MemorySpace.js").createMemorySpace,
  *   createManager: typeof import("./MemoryManager.js").createMemoryManager,
+ *   createOwners: typeof import("./MemoryOwners.js").createMemoryOwners,
  *   sourceNames?: ReadonlyArray<string>|null
  * }} options
  * `rules`: las de cualquier programa. `sourceNames`: los archivos de un programa enlazado.
  */
 export function createMemoryRuntime({
-    names, typeNames, floorName, rules, createTypes, createStructure, createSpace, createManager, sourceNames = null
+    names, typeNames, floorName, rules, createTypes, createStructure, createSpace, createManager, createOwners, sourceNames = null
 }) {
     const MAXIMUM_PLACES = 10;
     // Primero la clase: preguntarle a un número por una propiedad es mucho más lento.
     const isPointer = value => typeof value === "object" && value !== null && value.isMemoryPointer === true;
     const describeKind = value => isPointer(value) ? "un puntero" : rules.describeKind(value);
     const base = { ...rules, describeKind };
+    /** Un número grande, con sus cifras de tres en tres. */
+    const group = number => String(number).replace(/\B(?=(\d{3})+$)/gu, " ");
 
-    const types = createTypes({ names: typeNames, floorName, values: base });
+    const types = createTypes({ names: typeNames, floorName, values: base, group });
     /** Los tipos de la biblioteca y las estructuras del programa. */
     const known = new Set(Object.values(types));
-    const memory = createManager({ names, values: base, createSpace, describePlace });
+    const memory = createManager({ names, values: base, createSpace, describePlace, group });
+    const owners = createOwners({ names, typeNames, values: base, memory });
 
     const sourceOf = place => sourceNames?.[place?.sourceIndex] ?? null;
 
@@ -59,7 +63,7 @@ export function createMemoryRuntime({
         if (isMemory(target)) {
             memory.write(target, index, value, name);
         } else {
-            rules.writeItem(target, index, value, name);
+            rules.writeItem(target, index, owners.outsideArray(value), name);
         }
     }
 
@@ -92,6 +96,7 @@ export function createMemoryRuntime({
 
     const values = {
         ...base,
+        ...owners,
         kindOf: value => isPointer(value) ? "pointer" : rules.kindOf(value),
         readItem,
         writeItem,
@@ -145,6 +150,21 @@ export function createMemoryRuntime({
 
             return memory.move(row, indexes[last], label);
         },
+        /** `Transferir(nombre[índice]…)` */
+        transferItem(target, indexes, name) {
+            const last = indexes.length - 1;
+            const row = readRow(target, indexes, last, name);
+            const label = rowName(name, indexes, last);
+
+            // En un arreglo no hay dueños: lo explica como si fuera una variable.
+            return isMemory(row)
+                ? memory.transferItem(row, indexes[last], label)
+                : memory.transfer(rules.readItem(row, indexes[last], label), rowName(name, indexes, last + 1), null);
+        },
+        /** `Transferir(*nombre)` */
+        transferPointer: (target, name, label) => memory.transferItem(requirePointer(target, name), 0, name, label),
+        /** `Transferir(nombre.campo)` */
+        transferField: memory.transferField,
         add: (left, right) => isPointer(left) && typeof right !== "string" && !isPointer(right) ? memory.move(left, right)
             : isPointer(right) && typeof left !== "string" && !isPointer(left) ? memory.move(right, left)
                 : isPointer(left) && isPointer(right) ? rules.fail("Dos punteros no se pueden sumar. Restarlos da los elementos que hay entre ellos.")
@@ -196,6 +216,8 @@ export function createMemoryRuntime({
     const functions = {
         [names.RESERVE]: reserveWith(names.RESERVE),
         [names.RESERVE_ZEROED]: reserveWith(names.RESERVE_ZEROED, { isZeroed: true }),
+        [names.RESERVE_OWNED]: reserveWith(names.RESERVE_OWNED, { isOwned: true }),
+        [names.CLONE]: (place, [pointer]) => memory.clone(pointer, place),
         [names.RESERVE_ALIGNED]: (place, args) =>
             reserveWith(names.RESERVE_ALIGNED, { alignment: args[2] ?? null })(place, args),
         [names.RESIZE]: (place, [pointer, count]) => memory.resize(pointer, count, { place }),
@@ -206,6 +228,8 @@ export function createMemoryRuntime({
         },
         // El compilador resuelve sus llamadas: aquí sólo llega si se guarda en una variable.
         [names.ADDRESS]: () => rules.fail(`«${names.ADDRESS}» necesita una posición de un bloque, como en «${names.ADDRESS}(datos[0])».`),
+        [names.TRANSFER]: () => rules.fail(`«${names.TRANSFER}» necesita la variable, el campo o la posición que tiene el bloque, ` +
+            `como en «${names.TRANSFER}(datos)».`),
         // Lo mismo, pero el compilador le entrega la estructura y el nombre del campo.
         [names.OFFSET]: (_place, [type, field]) => isType(type) && type.fields?.has(field)
             ? type.fields.get(field).offset
@@ -243,8 +267,13 @@ export function createMemoryRuntime({
 
     const count = (amount, one, many) => amount === 1 ? `1 ${one}` : `${amount} ${many}`;
 
-    /** El aviso al terminar, o null si no queda nada. Agrupa lo que se reservó en la misma línea. */
+    /**
+     * El aviso al terminar, o null si no queda nada. Agrupa lo que se reservó en la misma línea.
+     * Lo que tienen las variables del programa se libera antes.
+     */
     function describeUnreleased() {
+        owners.globalOwners.close();
+
         const blocks = memory.blocks();
 
         if (blocks.length === 0) { return null; }

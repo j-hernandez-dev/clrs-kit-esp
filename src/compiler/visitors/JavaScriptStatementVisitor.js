@@ -13,6 +13,7 @@ import { TestCoverageInstrumentation } from "../runtime/TestCoverageInstrumentat
 import {
     RuntimeStateInstrumentation
 } from "../runtime/RuntimeStateInstrumentation.js";
+import { OwnershipInstrumentation } from "../runtime/OwnershipInstrumentation.js";
 import {
     normalizeJavaScriptIdentifierResolver
 } from "../JavaScriptIdentifierResolver.js";
@@ -56,6 +57,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             new RuntimeLocationInstrumentation({ programKey });
         // Sin nada que medir, no emite nada.
         this.testCoverage = new TestCoverageInstrumentation({ programKey });
+        this.ownership = new OwnershipInstrumentation({ programKey });
         this.runtimeState =
             options.runtimeState ??
             new RuntimeStateInstrumentation({ programKey });
@@ -125,6 +127,23 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         return () => { this.testCoverage = previous; };
     }
 
+    /**
+     * Libera los bloques con propiedad; ver `OwnershipInstrumentation`.
+     *
+     * @returns {() => void} restaura la anterior
+     */
+    setOwnership(ownership) {
+        const previous = this.ownership;
+
+        this.ownership = ownership;
+        this.expressionVisitor.ownership = ownership;
+
+        return () => {
+            this.ownership = previous;
+            this.expressionVisitor.ownership = previous;
+        };
+    }
+
     /** Tabla de archivos de un programa enlazado para la instrumentación. */
     setSources(sources) {
         const restore = [this.runtimeLocations, this.runtimeState]
@@ -187,17 +206,20 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             );
         }
 
-        const value =
-            this.expressionVisitor.visit(statement.right);
-        const isPlace = isMemoryPlace(statement.left);
+        const { left, right } = statement;
+        // En `nombre[índice]`, la variable dice si es un arreglo normal: no puede ser dueño de un bloque.
+        const value = this.expressionVisitor.emitStored(right, {
+            target: left.type === NodeTypes.ACCESS && left.indexes.length === 1 ? this.identifierResolver.resolve(left.identifier) : undefined
+        });
 
         return (
             this.markStatement(
                 statement.location
             ) +
-            (isPlace
-                ? this.expressionVisitor.emitPlaceWrite(statement.left, value)
-                : `${this.declarationKeyword(statement.left)}${this.expressionVisitor.visit(statement.left)} = ${value}`) +
+            (isMemoryPlace(left)
+                ? this.ownership.settle(this.expressionVisitor.emitPlaceWrite(left, value))
+                : `${this.declarationKeyword(left)}${this.identifierResolver.resolve(left)} = ` +
+                    this.ownership.settle(this.ownership.assign(left, value))) +
             ";\n"
         );
     }
@@ -253,8 +275,8 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         instruction +=
             this.indentInstruction(
                 this.buildBlock(
-                    statement.body
-                        ?.statements
+                    statement.body,
+                    statement
                 ) +
                 (statement.body?.statements.at(-1)?.type === NodeTypes.RETURN_STATEMENT
                     ? ""
@@ -280,7 +302,10 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
                     statement.location,
                     { debug: false }
                 ) +
-                `${this.expressionVisitor.awaitCalls ? "await " : ""}${identifier}();\n`;
+                `${this.ownership.discard(
+                    `${this.expressionVisitor.awaitCalls ? "await " : ""}${identifier}()`,
+                    this.ownership.returnsOwner(statement)
+                )};\n`;
         }
 
         return instruction;
@@ -291,7 +316,12 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             this.markStatement(
                 statement.location
             ) +
-            this.expressionVisitor.visit(statement) +
+            this.ownership.settle(
+                this.ownership.discard(
+                    this.expressionVisitor.emitCall(statement),
+                    this.ownership.mayOwn(statement)
+                )
+            ) +
             ";\n"
         );
     }
@@ -306,7 +336,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             this.markStatement(
                 statement.location
             ) +
-            `writeLine_${this.generationContext.programKey}(${values});\n`
+            `${this.ownership.settle(`writeLine_${this.generationContext.programKey}(${values})`)};\n`
         );
     }
 
@@ -315,23 +345,28 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
 
         return this.markStatement(statement.location) +
             (statement.identifiers ?? []).map(target => isMemoryPlace(target)
-                ? `${this.expressionVisitor.emitPlaceWrite(target, value)};\n`
-                : `${this.expressionVisitor.visit(target)} = ${value};\n`).join("");
+                ? `${this.ownership.settle(this.expressionVisitor.emitPlaceWrite(target, value))};\n`
+                : `${this.identifierResolver.resolve(target)} = ${this.ownership.assign(target, value)};\n`).join("");
+    }
+
+    /** Una expresión de la cabecera de una instrucción, que termina cuando ya se sabe su valor. */
+    emitHeader(expression) {
+        return this.ownership.settle(this.expressionVisitor.visit(expression));
     }
 
     ifStatement(statement) {
         const condition =
-            this.expressionVisitor.visit(
+            this.emitHeader(
                 statement.condition
             );
         const thenBlock =
             this.buildBlock(
-                statement.thenBlock?.statements
+                statement.thenBlock
             );
         const elseIfBranches =
             statement.elseIfBranches ?? [];
-        const elseBlock =
-            statement.elseBlock?.statements;
+        const { elseBlock } =
+            statement;
 
         const trackedCondition =
             this.runtimeLocations.wrap(
@@ -351,12 +386,12 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         instruction += elseIfBranches
             .map(branch => {
                 const branchCondition =
-                    this.expressionVisitor.visit(
+                    this.emitHeader(
                         branch.condition
                     );
                 const body =
                     this.buildBlock(
-                        branch.block?.statements
+                        branch.block
                     );
                 const trackedBranchCondition =
                     this.runtimeLocations.wrap(
@@ -377,7 +412,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             })
             .join("");
 
-        if (elseBlock) {
+        if (elseBlock?.statements) {
             instruction +=
                 `else {\n${this.buildBlock(elseBlock)}\n}\n`;
         }
@@ -388,9 +423,20 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
     /**
      * Emite un bloque. Si declara variables, las registra para el depurador al
      * entrar y las retira al salir; una salida anticipada con `retornar`
-     * descarta el marco completo.
+     * descarta el marco completo. Si alguna puede tener la propiedad de un bloque
+     * de memoria, al terminar lo libera.
+     *
+     * @param {any} block
+     * @param {any} [declaration] la función de la que es el cuerpo: sus parámetros
+     * son del mismo ámbito que sus variables
      */
-    buildBlock(statements = []) {
+    buildBlock(block, declaration = null) {
+        const statements = block?.statements ?? [];
+
+        this.ownership.open(declaration ?? block);
+
+        const received = (declaration?.parameters ?? []).map(({ identifier }) =>
+            this.ownership.receive(identifier, this.identifierResolver.resolve(identifier)));
         const enter =
             this.runtimeState.enterBlock(statements);
         const instructions =
@@ -401,13 +447,20 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             instructions.push(this.runtimeState.leaveBlock());
         }
 
-        return instructions
+        const owners = this.ownership.close();
+        const body = [...received, ...instructions]
             .map(instruction =>
                 this.indentInstruction(
                     instruction
                 )
             )
             .join("");
+
+        return owners === null
+            ? body
+            : this.indentInstruction(
+                `${this.ownership.declare(owners)}try {\n${body}} finally {\n\t${owners}.close();\n}\n`
+            );
     }
 
     indentInstruction(instruction) {
@@ -423,12 +476,12 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
 
     whileStatement(statement) {
         const condition =
-            this.expressionVisitor.visit(
+            this.emitHeader(
                 statement.condition
             );
         const body =
             this.buildBlock(
-                statement.body?.statements
+                statement.body
             );
 
         const trackedCondition =
@@ -457,27 +510,32 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         const incrementOperator =
             statement.increment?.right?.operator;
         const start =
-            this.expressionVisitor.visit(
-                statement.initializer?.right
+            this.ownership.settle(
+                this.ownership.assign(
+                    statement.initializer?.left,
+                    this.expressionVisitor.emitLoopStart(
+                        statement.initializer?.right
+                    )
+                )
             );
+        // Un ciclo puede recorrer un bloque con un puntero: `para p = datos hasta datos + 4`.
+        const onPointer = this.expressionVisitor.mayBePointer(statement.initializer?.right);
         const end =
             this.expressionVisitor.visit(
                 statement.condition?.right
             );
+        const comparison = this.ownership.settle(onPointer
+            ? `${this.expressionVisitor.helper("compare")}(${variable}, "${conditionOperator}", ${end})`
+            : `${variable} ${conditionOperator} ${end}`);
         const incrementValue =
             this.forStepValue(statement);
+        const advance = this.ownership.settle(onPointer
+            ? `${this.expressionVisitor.helper("advance")}(${variable}, ${incrementOperator}${incrementValue})`
+            : `${variable} ${incrementOperator} ${incrementValue}`);
         const body =
             this.buildBlock(
-                statement.body?.statements
+                statement.body
             );
-        // Un ciclo puede recorrer un bloque con un puntero: `para p = datos hasta datos + 4`.
-        const onPointer = this.expressionVisitor.mayBePointer(statement.initializer?.right);
-        const comparison = onPointer
-            ? `${this.expressionVisitor.helper("compare")}(${variable}, "${conditionOperator}", ${end})`
-            : `${variable} ${conditionOperator} ${end}`;
-        const advance = onPointer
-            ? `${this.expressionVisitor.helper("advance")}(${variable}, ${incrementOperator}${incrementValue})`
-            : `${variable} ${incrementOperator} ${incrementValue}`;
         const ownsVariable =
             this.ownsLoopVariable(statement) === true;
         const keyword = {
@@ -579,8 +637,9 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
 
     returnStatement(statement) {
         const expression =
-            this.expressionVisitor.visit(
-                statement.expression
+            this.expressionVisitor.emitStored(
+                statement.expression,
+                { isReturned: true }
             );
 
         return (

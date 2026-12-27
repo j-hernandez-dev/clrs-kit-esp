@@ -1,6 +1,6 @@
 # Biblioteca de memoria `clrs.lib.mem`
 
-**Estado:** hechos los [bloques 1 a 4](#12-bloques): los programas ya usan bloques, punteros y estructuras.
+**Estado:** hechos los [bloques 1 a 5](#12-bloques): los programas ya usan bloques, punteros, estructuras y propiedad.
 
 Un programa que incluye esta biblioteca reserva, usa y libera memoria como en C, y puede hacerlo también
 con las reglas de propiedad y préstamo de Rust. La meta es que un error de memoria **se entienda**: el
@@ -165,8 +165,8 @@ hacen que `memcmp` dé distintas dos que son iguales. Rellenar y buscar trabajan
 | Función | Rust | Qué hace |
 | --- | --- | --- |
 | `ReservarConPropiedad(tipo, cantidad)` | `Box` | Un bloque con un dueño, que se libera solo. |
-| `Transferir(a)` | movimiento | Pasa la propiedad. `a` deja de servir; si es un campo, queda en `NULO`. |
-| `Clonar(a)` | `clone` | Otro bloque con el mismo contenido, también lo que posee. |
+| `Transferir(bloque)` | movimiento | Pasa la propiedad. La variable deja de servir; un campo o una posición queda en `NULO`. |
+| `Clonar(bloque)` | `clone` | Otro bloque con el mismo contenido, también lo que posee. |
 | `Prestar(a)` | `&` | Un préstamo de lectura. Puede haber varios. |
 | `PrestarMutable(a)` | `&mut` | Un préstamo de escritura, que es exclusivo. |
 | `FinalizarPrestamo(p)` | fin del préstamo | Lo termina antes que su ámbito. |
@@ -225,7 +225,10 @@ ocupan y la línea donde se reservó cada uno. Los que se reservan en la misma l
   terminar el ámbito de su variable: el final del bloque de código, un `retornar` o un error.
 - **`Liberar(a)`** lo hace antes.
 - **Asignar otro valor** a la variable o al campo libera lo que tenía.
-- **`retornar a`** entrega la propiedad a quien llamó, sin escribir `Transferir`: `a` termina ahí.
+- **`retornar a`** entrega la propiedad a quien llamó, sin escribir `Transferir`: `a` termina ahí. Con una variable de
+  fuera de la función o un campo, que no terminan, hay que elegir.
+- **Lo que devuelve una función no tiene dueño todavía**: lo será quien lo guarde. Si nadie lo guarda, como en `Crear()`
+  o `Crear().clave`, se libera al terminar la instrucción.
 - **Al pasar un bloque a una función** hay que elegir, igual que con `b = a`:
 
   ```clrs-es
@@ -235,8 +238,36 @@ ocupan y la línea donde se reservó cada uno. Los que se reservan en la misma l
   ```
 
 - **Un campo puede ser dueño.** Con `x.siguiente = Transferir(y)`, liberar `x` libera toda la lista. No es
-  recursivo, así que una lista larga no agota la pila.
-- **`Direccion` y la aritmética** son de la memoria manual. En un bloque con propiedad proponen `Prestar`.
+  recursivo, así que una lista larga no agota la pila. También puede serlo un campo de un bloque manual: se libera
+  cuando el programa libera ése.
+- **`Direccion` y la aritmética** son de la memoria manual. En un bloque con propiedad proponen usar sus índices y,
+  cuando exista, `Prestar`. Lo mismo un `para` que avanza un puntero y `BuscarEnMemoria`, que lo devuelve.
+
+Qué hace cada función con un bloque que tiene dueño:
+
+| Función | Qué hace |
+| --- | --- |
+| `Transferir(a)` | `a` no se puede usar, ni comparar con `NULO`, hasta que recibe otro valor. Si `a` ya vale `NULO`, da `NULO` y sigue sirviendo. |
+| `Clonar(a)` | Copia también lo que posee. De un puntero a la memoria manual copia sólo la dirección. |
+| `Redimensionar(a, n)` | Lo que devuelve es el nuevo dueño: `a = Redimensionar(a, n)`. Lo que poseían los elementos que ya no caben se libera. Sin memoria, el programa se detiene. |
+| `CopiarMemoria`, `MoverMemoria` | No copian un elemento que es dueño: tendría dos. En el destino, lo que se sobrescribe se libera. |
+| `RellenarMemoria` | Libera lo que tenía cada elemento. No acepta un bloque con dueño como valor. |
+| `Tamano`, `CompararMemoria`, `escribir` y las comparaciones | Sólo lo miran: no hay que elegir nada. |
+
+| Error | Qué dice el programa |
+| --- | --- |
+| `b = a`, `F(a)`, `x.siguiente = a` | «`a` tiene la propiedad de su bloque, y un bloque sólo tiene un dueño. `Transferir(a)` pasa la propiedad y `Clonar(a)` crea otro bloque igual.» |
+| Usar `a` después | «`a` ya no tiene su bloque: se transfirió en la línea 7.» |
+| Guardarlo en un arreglo | «Un arreglo no puede ser dueño de un bloque, porque no tiene un final donde liberarlo. Guárdalo en una variable, en un campo o en un bloque de `Puntero`.» |
+| Meter un nodo dentro de sí mismo | «Este bloque quedaría dentro de sí mismo, y nada podría liberarlo.» |
+| `Transferir(p)` o `Clonar(p)` de uno manual | Que no tiene dueño, y cómo se copia y se libera. |
+| Quedarse sin memoria | Cuánto pidió, cuánto usa ya el programa y cuánto puede usar. |
+
+Los mensajes sólo proponen funciones que ya existen: el bloque 6 añadirá `Prestar` y `PrestarMutable`.
+
+Queda un caso sin cubrir. Si un error ocurre a mitad de una instrucción, como en `F(Crear(1), A[-1])`, lo que ya se había
+creado y nadie guardaba no se libera. El programa termina ahí, así que sólo lo notaría una prueba que atrapa el error con
+`AfirmarError` y después mide la memoria: se verá en el bloque 9.
 
 ## 7. Préstamos
 
@@ -292,8 +323,8 @@ CLRS no declara los tipos de las variables, así que un verificador completo, co
 | Ubicación de cada llamada | Como en la biblioteca de pruebas, el emisor llama a cada función con `.call(ubicación, …)`. El gestor la guarda para decir dónde se reservó y dónde se liberó. |
 | Operaciones con punteros | En un programa con memoria, `-`, `==` y las comparaciones que podrían ser entre punteros llaman a su regla. Las que seguro son de números se emiten como siempre. |
 | Funciones que reciben un lugar | `Direccion` y `Transferir` necesitan saber de dónde sale su argumento, no sólo su valor. Las resuelve el compilador. |
-| Complejidad | [`PointerIsolation.js`](../../src/complex/PointerIsolation.js) cambia cada operación con punteros por una de costo desconocido, para no afirmar nada falso hasta el bloque 11. |
-| Liberación automática | `try … finally` en los bloques de código donde una variable puede ser dueña, y en ningún otro. |
+| Complejidad | [`PointerIsolation.js`](../../src/complex/PointerIsolation.js) cambia cada operación con punteros por una de costo desconocido, para no afirmar nada falso hasta el bloque 11. Lo mismo con lo que libera al terminar una función que recibe la propiedad de un bloque. |
+| Liberación automática | [`try … finally`](../language/compilation.md#liberación-automática) en los bloques de código donde una variable puede ser dueña, y en ningún otro. Qué puede serlo lo dice un análisis de todo el programa, así que las demás funciones no cambian ni son más lentas. |
 
 **Compromiso:** un programa que no incluye `clrs.lib.mem` genera exactamente el mismo JavaScript que hoy.
 
@@ -304,10 +335,13 @@ CLRS no declara los tipos de las variables, así que un verificador completo, co
 | Nombres de funciones y tipos | `MemoryFunctionName` y `MemoryTypeName`, en [`LibraryNames.js`](../../src/standard-library/LibraryNames.js) |
 | Firmas, ayuda y qué argumento es un tipo | [`MemoryCatalog.js`](../../src/standard-library/memory/MemoryCatalog.js) |
 | Un tipo sólo donde se pide | [`LibraryTypeRules.js`](../../src/semantic/LibraryTypeRules.js) |
-| `*` y `Direccion` donde siempre fallarían | [`PointerRules.js`](../../src/semantic/PointerRules.js) |
+| `*`, `Direccion` y `Transferir` donde siempre fallarían | [`PointerRules.js`](../../src/semantic/PointerRules.js) |
 | Los campos que siempre fallarían, y `Desplazamiento` | [`FieldRules.js`](../../src/semantic/FieldRules.js) |
 | Los nombres de las estructuras y el tipo de cada campo | [`SemanticBinder.js`](../../src/semantic/visitors/SemanticBinder.js) |
 | Dónde empieza cada campo y cuánto ocupa la estructura, en el editor y al ejecutar | [`StructureType.js`](../../src/language/StructureType.js) |
+| Qué puede tener la propiedad de un bloque | [`OwnerFlow.js`](../../src/semantic/OwnerFlow.js) |
+| Dónde se libera cada uno en el JavaScript | [`OwnershipInstrumentation.js`](../../src/compiler/runtime/OwnershipInstrumentation.js) |
+| Las variables dueñas al ejecutar | [`MemoryOwners.js`](../../src/runtime/memory/MemoryOwners.js) |
 | Las funciones al ejecutar, las reglas con punteros y el aviso de lo que queda sin liberar | [`MemoryRuntime.js`](../../src/runtime/memory/MemoryRuntime.js) |
 | Su inclusión en el JavaScript | [`MemoryFunctionsSource.js`](../../src/compiler/runtime/source/MemoryFunctionsSource.js) |
 
@@ -379,7 +413,7 @@ declara en el nivel principal.
 | --- | --- |
 | [`MemoryTypes.js`](../../src/runtime/memory/MemoryTypes.js) | Cuánto ocupa cada tipo, qué admite y cómo se guarda en bytes |
 | [`MemorySpace.js`](../../src/runtime/memory/MemorySpace.js) | Qué direcciones están libres: el primer ajuste, dividir y unir huecos, y crecer |
-| [`MemoryManager.js`](../../src/runtime/memory/MemoryManager.js) | Los bloques, los punteros, qué tiene valor y qué dice cada error |
+| [`MemoryManager.js`](../../src/runtime/memory/MemoryManager.js) | Los bloques, los punteros, qué tiene valor, quién es dueño de cada bloque y qué dice cada error |
 
 - **Un puntero** guarda su bloque y una posición en él. Su dirección se calcula al pedirla.
 - **Las direcciones** empiezan en `0x1000`; la 0 es `NULO`. Cada bloque empieza y mide un múltiplo de 16, como en
@@ -392,13 +426,20 @@ declara en el nivel principal.
 - **Un tipo** tiene partes: los campos de una estructura o, si es simple, él mismo. Cada una tiene valor o no por
   separado, y copiar o comparar recorre las partes.
 - **Un puntero a un campo** guarda un bloque de un solo elemento dentro del reservado, y caduca con él.
+- **Cada dueño es un puntero distinto.** Al transferir una variable se crea otro, y el suyo recuerda dónde se transfirió.
+  Por eso no hace falta comprobar nada más en cada lectura: el anterior falla como el de un bloque liberado.
+- **Un bloque sabe quién lo tiene**: una variable u otro bloque. Así se reconoce al que quedaría dentro de sí mismo.
+- **Leer y escribir cuesta lo mismo con propiedad.** Crear y soltar listas con medio millón de nodos en total tarda 0,5 s;
+  con `Reservar` y `Liberar`, 0,37 s.
 - **El tipo de un campo se conoce por su nombre**: `x.clave` sólo puede venir de una estructura del programa. Si todos
   los campos con ese nombre son números, se opera con ellos como con cualquier número, sin preguntar si es un puntero.
 
 [`memory.manager`](../../test/memory.manager.test.js) compara miles de operaciones al azar con un modelo sencillo: mismas
 direcciones, huecos, medidas y contenido. `CLRS_MEMORY_SEED` y `CLRS_MEMORY_COUNT` eligen otras.
 [`memory.pointers`](../../test/memory.pointers.test.js) hace lo mismo con cientos de expresiones y un evaluador independiente,
-y [`memory.structures`](../../test/memory.structures.test.js), con bloques de estructuras y un árbol de búsqueda.
+[`memory.structures`](../../test/memory.structures.test.js), con bloques de estructuras y un árbol de búsqueda, y
+[`memory.ownership`](../../test/memory.ownership.test.js), con programas enteros frente a un modelo que no libera nada: ahí
+un bloque existe mientras se llega a él desde alguna variable, y `MemoriaEnUso` debe coincidir en cada momento.
 
 ### Lo que demostró el prototipo
 
@@ -436,11 +477,11 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 2 | **Biblioteca y bloques** (hecho) | `incluir "clrs.lib.mem"`, los tipos, las tres reservas, `Redimensionar`, `Liberar`, `Tamano`, `Alineacion`, `datos[i]`, la medición y el aviso de fugas. Ejecutar y exportar. |
 | 3 | **Punteros y zonas** (hecho) | `*`, `Direccion`, la aritmética, las comparaciones, los bloques de `Puntero` y las cinco funciones de zonas. |
 | 4 | **Estructuras** (hecho) | Declararlas, `x.campo`, `Desplazamiento` y usarlas entre archivos. Listas y árboles manuales. |
-| 5 | **Propiedad** | `ReservarConPropiedad`, `Transferir`, `Clonar` y la liberación automática, también de listas. |
+| 5 | **Propiedad** (hecho) | `ReservarConPropiedad`, `Transferir`, `Clonar` y la liberación automática, también de listas. |
 | 6 | **Préstamos** | `Prestar`, `PrestarMutable` y `FinalizarPrestamo`. |
 | 7 | **Propiedad compartida** | Las cinco funciones y el aviso de ciclos. |
 | 8 | **Editor** | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, ayuda con el equivalente en C o Rust, renombrar campos, colores, formato y snippets. |
-| 9 | **Depurador y pruebas** | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso. |
+| 9 | **Depurador y pruebas** | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso, también la que deja a medias un error que atrapa `AfirmarError`. |
 | 10 | **Diagrama** | Dibujar y editar `*p = 5` y `x.clave = 10`. Crear, dibujar y editar estructuras con la figura [«Tipo de dato»](#las-estructuras-en-el-diagrama). |
 | 11 | **Complejidad** | El costo de las 27 funciones y ninguna cota falsa por escribir a través de un puntero. Un recorrido de lista sin longitud conocida queda sin determinar, y lo dice. |
 | 12 | **Cierre** | Ejemplos, instrucciones de Copilot, documentación, rendimiento y revisión completa. |

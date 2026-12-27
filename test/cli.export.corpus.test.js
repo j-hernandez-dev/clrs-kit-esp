@@ -62,7 +62,8 @@ for (const scenario of corpus.cases) {
                 encoding: "utf8", windowsHide: true
             });
             assert.equal(syntax.status, 0, syntax.stderr);
-            assert.doesNotMatch(createJavaScriptProjectOutputLines(result.outputPath, result).join("\n"),
+            // Sin la carpeta temporal: su nombre termina en letras al azar, que pueden ser «Gtk».
+            assert.doesNotMatch(createJavaScriptProjectOutputLines(result.outputPath, result).join("\n").replaceAll(root, ""),
                 /GTK|node-gtk|runtime gráfico|bootstrap|packable/iu);
         }
 

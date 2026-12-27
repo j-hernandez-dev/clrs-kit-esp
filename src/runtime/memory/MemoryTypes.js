@@ -29,15 +29,16 @@
  * @param {{
  *   names: Record<string, string>,
  *   floorName: string,
- *   values: ReturnType<typeof import("../../language/ValueRules.js").createValueRules>
+ *   values: ReturnType<typeof import("../../language/ValueRules.js").createValueRules>,
+ *   group: (number: number) => string
  * }} options
  * `names`: nombres públicos de los tipos. `floorName`: el de la función que quita los decimales.
+ * `group`: un número con sus cifras separadas de tres en tres.
  * @returns {Readonly<Record<string, MemoryType>>} con las mismas claves que `names`
  */
-export function createMemoryTypes({ names, floorName, values }) {
+export function createMemoryTypes({ names, floorName, values, group }) {
     const LARGEST_REAL32 = 3.4028234663852886e38;
 
-    const group = number => String(number).replace(/\B(?=(\d{3})+$)/gu, " ");
     /** El valor si dice algo, como 3.5; si no, su clase: «una cadena». */
     const describe = value => typeof value === "number" || typeof value === "boolean" || value == null
         ? values.write(value)

@@ -576,6 +576,7 @@
       "clrs.lib.mem": [
         "Alineacion",
         "BuscarEnMemoria",
+        "Clonar",
         "CompararMemoria",
         "CopiarMemoria",
         "Desplazamiento",
@@ -588,8 +589,10 @@
         "RellenarMemoria",
         "Reservar",
         "ReservarAlineado",
+        "ReservarConPropiedad",
         "ReservarEnCero",
-        "Tamano"
+        "Tamano",
+        "Transferir"
       ]
     },
     "memoryTypes": [

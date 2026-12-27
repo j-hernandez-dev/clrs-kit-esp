@@ -26,7 +26,7 @@ import { SymbolicValueResolver } from "./iteration/SymbolicValueResolver.js";
 import { isEntryCopy, separateEntryValues } from "./ParameterEntryValues.js";
 import { measuredParameters } from "./recurrence/LevelToll.js";
 import { RecurrenceInputAnalysisService } from "./recurrence/RecurrenceInputAnalysisService.js";
-import { isolatePointers } from "./PointerIsolation.js";
+import { exposeReleases, isolatePointers } from "./PointerIsolation.js";
 import { ReportNode } from "./ReportNode.js";
 import {
     bindOracle,
@@ -145,7 +145,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
     analyzeProgram(ast, semanticModel) {
         // Una función del usuario con nombre de biblioteca gana en CLRS: el
         // motor la analiza con su cuerpo y nunca con la regla incorporada.
-        ast = isolatePointers(isolateFunctionNames(ast, semanticModel), semanticModel);
+        ast = isolatePointers(isolateFunctionNames(exposeReleases(ast, semanticModel), semanticModel), semanticModel);
 
         this.guiCostAnalysis = analyzeGuiCosts(
             ast,

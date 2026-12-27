@@ -1,7 +1,8 @@
 import { NodeTypes as T } from "../ast/core/NodeTypes.js";
 import { walkAST } from "../ast/visitors/walkAST.js";
+import { OwnerFlow } from "../semantic/OwnerFlow.js";
 import { LibraryModule } from "../standard-library/LibraryNames.js";
-import { POINTER_ACCESS } from "./LibraryCallContracts.js";
+import { AUTOMATIC_RELEASE, POINTER_ACCESS } from "./LibraryCallContracts.js";
 import { unwrapGroup } from "./ir/SemanticExpression.js";
 
 /**
@@ -25,12 +26,7 @@ export function isolatePointers(ast, semanticModel = null) {
     const call = (node, ...values) => {
         found = true;
 
-        return {
-            type: T.FUNCTION_CALL,
-            identifier: { type: T.IDENTIFIER, name: POINTER_ACCESS, location: node.location },
-            arguments: values.map(value => rebuild(value)).filter(value => value != null),
-            location: node.location
-        };
+        return unknownWork(POINTER_ACCESS, node, values.map(value => rebuild(value)).filter(value => value != null));
     };
     let owner = null;
 
@@ -62,6 +58,54 @@ export function isolatePointers(ast, semanticModel = null) {
     const isolated = rebuild(ast);
 
     return found ? isolated : ast;
+}
+
+const unknownWork = (name, { location }, values = []) => ({
+    type: T.FUNCTION_CALL,
+    identifier: { type: T.IDENTIFIER, name, location },
+    arguments: values,
+    location
+});
+
+/**
+ * Lo que se libera sin escribirlo tampoco se debe callar. Una función que recibe la propiedad
+ * de un bloque lo libera al terminar, y con él, por ejemplo, el resto de una lista: se añade al
+ * comienzo como una llamada a `AUTOMATIC_RELEASE`. Las demás variables dueñas reciben su bloque
+ * de una operación cuyo costo ya se desconoce.
+ *
+ * Los nodos que no cambian son los mismos: el modelo semántico los sigue reconociendo.
+ *
+ * @param {any} ast Programa.
+ * @param {import("../semantic/SemanticModel.js").SemanticModel|null} [semanticModel]
+ */
+export function exposeReleases(ast, semanticModel = null) {
+    if (semanticModel?.usesMemory !== true) { return ast; }
+
+    const flow = new OwnerFlow(ast, semanticModel);
+
+    function rebuild(node) {
+        if (node == null || typeof node !== "object") { return node; }
+
+        const copy = Array.isArray(node) ? [...node] : Object.assign(Object.create(Object.getPrototypeOf(node)), node);
+        let changed = false;
+
+        for (const key of Object.keys(node)) {
+            if (key !== "location") {
+                copy[key] = rebuild(node[key]);
+                changed ||= copy[key] !== node[key];
+            }
+        }
+
+        const owner = node.type === T.FUNCTION_DECLARATION ? node.parameters.find(({ identifier }) => flow.isOwner(identifier)) : undefined;
+
+        if (owner !== undefined) {
+            copy.body = { ...copy.body, statements: [unknownWork(AUTOMATIC_RELEASE, owner), ...copy.body.statements] };
+        }
+
+        return changed || owner !== undefined ? copy : node;
+    }
+
+    return rebuild(ast);
 }
 
 /** `*p` o `p.campo`: lo que contiene no está en ninguna variable. */

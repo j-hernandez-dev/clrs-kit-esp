@@ -212,7 +212,7 @@
         },
         {
           "name": "support.function.clrs",
-          "match": "\\b(Reservar|ReservarEnCero|ReservarAlineado|Redimensionar|Liberar|Direccion|Tamano|Alineacion|Desplazamiento|CopiarMemoria|MoverMemoria|RellenarMemoria|CompararMemoria|BuscarEnMemoria|MemoriaEnUso|PicoMemoria)\\b(?=\\s*\\()"
+          "match": "\\b(Reservar|ReservarEnCero|ReservarAlineado|Redimensionar|Liberar|Direccion|Tamano|Alineacion|Desplazamiento|CopiarMemoria|MoverMemoria|RellenarMemoria|CompararMemoria|BuscarEnMemoria|ReservarConPropiedad|Transferir|Clonar|MemoriaEnUso|PicoMemoria)\\b(?=\\s*\\()"
         },
         {
           "name": "support.type.clrs",

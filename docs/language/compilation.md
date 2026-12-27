@@ -183,6 +183,26 @@ El incremento de un `para` suma (`hasta`) o resta (`bajahasta`) su paso (`forSte
 
 Las funciones de la biblioteca comprueban su primer argumento y explican qué necesitan. El depurador evalúa esas mismas funciones, no una copia: lleva las que no cambian nada (`PURE_STANDARD_FUNCTIONS`).
 
+### Liberación automática
+
+Un bloque de memoria con [propiedad](../memory/library-3.0.md#6-propiedad) se libera cuando termina la variable que lo tiene. [`OwnershipInstrumentation`](../../src/compiler/runtime/OwnershipInstrumentation.js) lo emite sólo donde [`OwnerFlow`](../../src/semantic/OwnerFlow.js) dice que puede haber uno:
+
+```js
+const $clrs$owners1 = openOwners_clrs();
+try {
+    let $clrs$1$v$61 = $clrs$owners1.set("a", ReservarConPropiedad.call(…));
+    …
+} finally {
+    $clrs$owners1.close();
+}
+```
+
+- Cada bloque de código con variables que pueden ser dueñas abre su ámbito. Los nombres son distintos porque un bloque interior puede cambiar una variable de otro que lo contiene. Las variables del nivel principal usan `globalOwners`, que termina con el programa.
+- `b = a` se emite como `set("b", unowned(a, "a"))`: `unowned` detiene el programa si `a` tiene la propiedad de su bloque. Una llamada no lo necesita, porque lo que devuelve no tiene dueño todavía.
+- Lo que da una llamada y no se guarda, como en `Crear().clave`, se anota con `keep` y se libera con `settle` al terminar la instrucción.
+
+Un programa sin propiedad, y las funciones que no pueden tenerla, se emiten como siempre.
+
 ### Funciones que esperan
 
 `leer`, los archivos y los diálogos suspenden el programa; lo demás no. [`findSynchronousFunctions`](../../src/semantic/SynchronousFunctions.js) reúne las funciones que nunca esperan, también a través de las que llaman, y sólo las demás se emiten con `async` y `await`. Una llamada a algo que se desconoce, como un parámetro, espera por si acaso. Los programas gráficos conservan las esperas, salvo en las respuestas que GTK exige en el acto.

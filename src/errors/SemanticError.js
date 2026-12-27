@@ -243,6 +243,33 @@ export class SemanticError extends LanguageError {
         );
     }
 
+    /** `Transferir` de algo que no puede ser dueño. `functionName`: la función cuyo resultado recibió, si es uno. */
+    static ownerExpected(node, functionName) {
+        return new SemanticError(
+            functionName == null
+                ? `«${MemoryFunctionName.TRANSFER}» necesita la variable, el campo o la posición que tiene el bloque, ` +
+                    `como en «${MemoryFunctionName.TRANSFER}(datos)».`
+                : `Lo que devuelve «${functionName}» todavía no tiene dueño: se guarda o se pasa sin «${MemoryFunctionName.TRANSFER}».`,
+            node,
+            {
+                code:
+                    "CLRS_OWNER_EXPECTED"
+            }
+        );
+    }
+
+    /** `Transferir(x)` de algo que nunca es un puntero. */
+    static valueNotOwned(node, text, kinds) {
+        return new SemanticError(
+            `«${text}» es ${kinds} y no tiene ningún bloque que transferir.`,
+            node,
+            {
+                code:
+                    "CLRS_OWNER_EXPECTED"
+            }
+        );
+    }
+
     /** Un tipo o una estructura donde sólo cabe un valor. */
     static typeMisused(node, { isStructure = false } = {}) {
         return new SemanticError(

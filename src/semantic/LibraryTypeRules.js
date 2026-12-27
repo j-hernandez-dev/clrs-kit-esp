@@ -51,7 +51,8 @@ function expectsType(node, parent, getSymbol) {
     }
 }
 
-const isFromLibrary = symbol => symbol?.library != null && symbol.declarations.length === 0;
+/** Un nombre de una biblioteca, y no uno del programa que se llama igual. */
+export const isFromLibrary = symbol => symbol?.library != null && symbol.declarations.length === 0;
 
 /** Si un identificador es esa función de una biblioteca, y no una del programa que se llama igual. */
 export function namesLibrary(identifier, getSymbol, name) {

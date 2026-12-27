@@ -20,6 +20,8 @@ function scaledLibraryCost(model, size) {
 export const LENGTH_VALUE = "dato de longitud";
 /** Con lo que `isolatePointers` sustituye cada operación con punteros. No es un nombre de CLRS. */
 export const POINTER_ACCESS = "*";
+/** Lo que libera una función al terminar, que no está escrito en ninguna línea: ver `exposeReleases`. */
+export const AUTOMATIC_RELEASE = "liberación automática";
 const exact = cost => ({ low: cost, high: cost });
 const unknown = name => Cost.unknown("Biblioteca: no se demostró el tamaño del argumento de " + name + ".");
 const UNKNOWN_ROWS = Cost.unknown("Biblioteca: no se demostró cuántos elementos tienen los arreglos que contiene el argumento de " + S.COPY + ".");
@@ -154,6 +156,9 @@ export function libraryCallContract(call, facts) {
     }
     if (name === POINTER_ACCESS) {
         return exact(Cost.unknown("Biblioteca de memoria: todavía no se estudia lo que cambia un puntero."));
+    }
+    if (name === AUTOMATIC_RELEASE) {
+        return exact(Cost.unknown("Biblioteca de memoria: todavía no se mide lo que se libera solo al terminar una función."));
     }
     if (libraryModuleOf(name) === LibraryModule.MEMORY) {
         return exact(Cost.unknown(`Biblioteca de memoria: el trabajo de ${name} todavía no se mide.`));

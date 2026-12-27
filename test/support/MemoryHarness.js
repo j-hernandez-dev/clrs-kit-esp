@@ -2,6 +2,7 @@ import vm from "node:vm";
 
 import { createValueRules } from "../../src/language/ValueRules.js";
 import { createMemoryManager } from "../../src/runtime/memory/MemoryManager.js";
+import { createMemoryOwners } from "../../src/runtime/memory/MemoryOwners.js";
 import { createMemorySpace } from "../../src/runtime/memory/MemorySpace.js";
 import { createMemoryTypes } from "../../src/runtime/memory/MemoryTypes.js";
 import {
@@ -10,16 +11,18 @@ import {
 
 /** Los lugares son números de línea. */
 const describePlace = line => `la línea ${line}`;
+const group = number => String(number).replace(/\B(?=(\d{3})+$)/gu, " ");
 
-/** Una memoria vacía y sus tipos, como los tendrá un programa. */
+/** Una memoria vacía, sus tipos y las variables que son dueñas, como los tendrá un programa. */
 export function createMemory({ limit } = {}) {
     const values = createValueRules();
-    const types = createMemoryTypes({ names: MemoryTypeName, floorName: StandardFunctionName.FLOOR, values });
+    const types = createMemoryTypes({ names: MemoryTypeName, floorName: StandardFunctionName.FLOOR, values, group });
     const memory = createMemoryManager({
-        names: MemoryFunctionName, values, createSpace: createMemorySpace, describePlace, limit
+        names: MemoryFunctionName, values, createSpace: createMemorySpace, describePlace, group, limit
     });
+    const owners = createMemoryOwners({ names: MemoryFunctionName, typeNames: MemoryTypeName, values, memory });
 
-    return { memory, types };
+    return { memory, types, owners };
 }
 
 /**
@@ -29,10 +32,11 @@ export function createMemory({ limit } = {}) {
 export function createMemoryFromSource() {
     return vm.runInNewContext(`
         const values = (${createValueRules})();
-        const types = (${createMemoryTypes})({ names, floorName, values });
+        const types = (${createMemoryTypes})({ names, floorName, values, group: String });
         const memory = (${createMemoryManager})({
-            names: functions, values, createSpace: ${createMemorySpace}, describePlace: line => "la línea " + line
+            names: functions, values, createSpace: ${createMemorySpace}, describePlace: line => "la línea " + line, group: String
         });
-        ({ memory, types });
+        const owners = (${createMemoryOwners})({ names: functions, typeNames: names, values, memory });
+        ({ memory, types, owners });
     `, { names: MemoryTypeName, functions: MemoryFunctionName, floorName: StandardFunctionName.FLOOR });
 }
