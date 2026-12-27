@@ -470,6 +470,7 @@
     "package:list": "vsce ls",
     "test:webview:chromium": "node scripts/architecture/verify-webview-render.mjs",
     "test:webview:report": "node scripts/architecture/verify-report-view.mjs",
+    "test:webview:requirements": "node scripts/architecture/verify-requirements-view.mjs",
     "test:webview:editing": "node scripts/diagram/verify-editing.mjs",
     "test:webview:navigation": "node scripts/diagram/verify-navigation.mjs",
     "test:webview:playback": "node scripts/diagram/verify-playback.mjs",

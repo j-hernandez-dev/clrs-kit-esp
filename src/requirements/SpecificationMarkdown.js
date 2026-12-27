@@ -128,6 +128,9 @@ function escapeInline(text, start, end) {
                 return /[a-z/!?]/iu.test(after(index));
             case "&":
                 return /^&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);/iu.test(text.slice(index));
+            // Con un enlace detrás sería una imagen, y el texto no se vería.
+            case "!":
+                return after(index) === "[";
             // «A[1](n)» parecería un enlace.
             case "]":
                 return after(index) === "(";

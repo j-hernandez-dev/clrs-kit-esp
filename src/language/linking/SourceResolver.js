@@ -13,6 +13,9 @@ import { normalizeSourcePath } from "./SourcePaths.js";
  * cuando el sistema no las distingue.
  * @property {(sourceId: string) => string} read
  * Devuelve el texto del archivo; lanza un error si no puede leerlo.
+ * @property {(sourceId: string, stamp: string|null) => Promise<{ text: string, stamp: string|null }|null>} [readIfChanged]
+ * El texto y una marca de esa versión, o null si sigue siendo la de `stamp`. Es
+ * para leer muchos archivos sin detener lo demás; el enlazador no lo usa.
  * @property {(directory: string) => Promise<{ files: string[], directories: string[] }>} [listDirectory]
  * Contenido directo de una carpeta normalizada, que termina en «/» como las
  * que devuelve. No sigue enlaces simbólicos, y una carpeta que no se puede

@@ -24,7 +24,7 @@ interna. El manual orientado a usuarios permanece en
 | Composición y ciclo de vida de las capacidades | [architecture/extension-composition.md](architecture/extension-composition.md) |
 | Lexer, parser, AST, semántica y sintaxis | [language/frontend.md](language/frontend.md) |
 | Compilación, transpilación, artefactos y ejecución | [language/compilation.md](language/compilation.md) |
-| Exportación CLI compilable (auditoría y contrato 2.0.3) | [language/cli-executable-export.md](language/cli-executable-export.md) |
+| Exportación de programas de consola | [language/cli-executable-export.md](language/cli-executable-export.md) |
 | Uso de la exportación JavaScript y builds CLI/GUI | [gui/javascript-export.md](gui/javascript-export.md) |
 | Exportación GUI a ejecutable portable (contrato arquitectónico) | [gui/portable-executable-export.md](gui/portable-executable-export.md) |
 | Códigos, fases y presentación de diagnósticos | [language/diagnostics.md](language/diagnostics.md) |

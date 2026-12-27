@@ -123,6 +123,14 @@ test("los signos que Markdown interpretaría se conservan como texto", () => {
     assert.deepEqual(write("a | b"), { paragraph: "a | b", cell: "a \\| b" });
 });
 
+test("una dirección con «!» delante sigue siendo un enlace y no una imagen", () => {
+    const markdown = createSpecificationMarkdown({ title: "P", requirements: [{
+        id: "RF-001", name: "A", description: [{ kind: "paragraph", text: "Mira ![el dibujo](https://a.b/c.png)" }], tables: [], links: []
+    }] });
+
+    assert.match(markdown, /Mira \\!\[el dibujo\]\(https:/u);
+});
+
 test("un párrafo que empieza como otra cosa sigue siendo un párrafo", () => {
     for (const [text, expected] of [
         ["# no es un título", "\\# no es un título"], ["> 5 elementos", "\\> 5 elementos"], ["- 3 grados", "\\- 3 grados"],

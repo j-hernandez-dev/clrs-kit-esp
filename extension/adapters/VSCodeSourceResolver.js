@@ -43,6 +43,14 @@ export class VSCodeSourceResolver {
             : document.getText();
     }
 
+    async readIfChanged(sourceId, stamp) {
+        const document = this.findOpenDocument(sourceId);
+
+        return document == null
+            ? this.diskResolver.readIfChanged(sourceId, stamp)
+            : { text: document.getText(), stamp: null };
+    }
+
     listDirectory(directory) {
         return this.diskResolver.listDirectory(directory);
     }

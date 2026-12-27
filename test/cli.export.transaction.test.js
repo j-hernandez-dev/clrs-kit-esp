@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
+import { GenerateJavaScriptUseCase } from "../src/application/usecases/GenerateJavaScriptUseCase.js";
 import { CompilationArtifact } from "../src/compiler/CompilationArtifact.js";
 import { CliJavaScriptProjectExporter } from "../src/compiler/export/CliJavaScriptProjectExporter.js";
 import { validCliJavaScriptProjectLock } from "../src/compiler/export/CliJavaScriptProjectValidator.js";
@@ -137,6 +138,60 @@ test("exportación CLI: una cancelación entre respaldo y commit restaura el pro
     assert.equal(await fs.readFile(first.outputPath, "utf8"), "anterior\n");
     assert.equal(await fs.readFile(previousNotes, "utf8"), "datos anteriores");
     assert.deepEqual(await fs.readdir(path.dirname(target)), ["programa"]);
+});
+
+test("exportación: la copia de lo anterior guarda lo que se escribió, sin las dependencias", async t => {
+    const sourcePath = path.join(await workspace(t), "Copia.clrs");
+    const exporter = new CliJavaScriptProjectExporter({ lockGenerator: deterministicLock });
+    const { projectDirectory } = await exporter.export(artifact(sourcePath, "uno"));
+
+    await fs.mkdir(path.join(projectDirectory, "node_modules", "a"), { recursive: true });
+    await fs.writeFile(path.join(projectDirectory, "node_modules", "a", "index.js"), "");
+    await fs.mkdir(path.join(projectDirectory, "datos"));
+    await fs.writeFile(path.join(projectDirectory, "datos", "mios.txt"), "conservar");
+
+    const { backupPath } = await exporter.export(artifact(sourcePath, "dos"));
+
+    assert.deepEqual((await fs.readdir(backupPath)).sort(), ["copia.js", "datos", "package-lock.json", "package.json"]);
+    assert.equal(await fs.readFile(path.join(backupPath, "datos", "mios.txt"), "utf8"), "conservar");
+});
+
+test("exportación: espera si algo usa la carpeta un momento, y si no la suelta lo dice", async t => {
+    const sourcePath = path.join(await workspace(t), "Ocupado.clrs");
+    let failures = 0;
+    const busy = { ...fs, rename: (from, to) => failures-- > 0
+        ? Promise.reject(Object.assign(new Error("ocupado"), { code: "EPERM" })) : fs.rename(from, to) };
+    const exporter = new CliJavaScriptProjectExporter({ fs: busy, lockGenerator: deterministicLock });
+    const { projectDirectory } = await exporter.export(artifact(sourcePath, "uno"));
+    const read = () => fs.readFile(path.join(projectDirectory, "ocupado.js"), "utf8");
+
+    failures = 2;
+    if (process.platform === "win32") {
+        await exporter.export(artifact(sourcePath, "dos"));
+        assert.equal(await read(), "dos");
+        failures = Infinity;
+        await assert.rejects(exporter.export(artifact(sourcePath, "tres")),
+            ({ code, publicMessage }) => code === "CLRS_JS_EXPORT_TARGET_BUSY" && /Cierra las terminales/u.test(publicMessage));
+        assert.equal(await read(), "dos");
+    } else {
+        // Sólo Windows lo impide mientras se usa: en los demás es otro problema.
+        await assert.rejects(exporter.export(artifact(sourcePath, "dos")), { code: "CLRS_JS_EXPORT_PUBLISH_FAILED" });
+    }
+});
+
+test("exportación: un programa puede llamarse como una pieza de la biblioteca gráfica", async t => {
+    const sourcePath = path.join(await workspace(t), "node-gtk.clrs");
+    const exporter = new CliJavaScriptProjectExporter({ lockGenerator: deterministicLock });
+
+    assert.equal((await exporter.export(artifact(sourcePath, "uno"))).outputFileName, "node-gtk.js");
+});
+
+test("un archivo de pruebas no se exporta: como programa no ejecutaría ninguna", async () => {
+    const useCase = new GenerateJavaScriptUseCase({ compilationService: { tryCompileSource: () => assert.fail("No se compila.") } });
+    const result = await useCase.execute({ sourceCode: "", sourcePath: path.join("p", "orden.prueba.clrs") });
+
+    assert.equal(result.ok, false);
+    assert.match(result.error?.publicMessage ?? result.errors[0].publicMessage, /«orden\.prueba\.clrs» es un archivo de pruebas/u);
 });
 
 test("exportación: el destino siempre deriva de la identidad de la fuente y recibe sólo archivos propios", async t => {

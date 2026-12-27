@@ -8,7 +8,7 @@
 
 Este documento define el resultado observable para quien exporta un programa.
 El perfil CLI y su evidencia se detallan en
-[Exportación CLI compilable](../language/cli-executable-export.md). El diseño
+[Exportación de programas de consola](../language/cli-executable-export.md). El diseño
 del loader, bootstrap y runtime gráfico se detalla en
 [Exportación GUI a ejecutable portable](portable-executable-export.md).
 
@@ -343,8 +343,14 @@ identidad y rutas validadas
 
 Un fallo o una cancelación elimina staging y lock sin publicar una unidad
 parcial. Si ya existe una exportación válida, se mueve a un respaldo y se
-restaura si falla la publicación. Los cambios del usuario en el respaldo no se
-borran automáticamente.
+restaura si falla la publicación. El respaldo queda junto al proyecto, en
+`app/.<programa>.backup-<id>`, con todo lo que se hubiera escrito en él menos
+`node_modules`, que `npm ci` vuelve a crear. No se borra solo.
+
+En Windows no se puede mover una carpeta mientras algo la usa. Se espera hasta
+cinco segundos, porque un antivirus o el editor la sueltan enseguida; si sigue
+ocupada, por ejemplo por una terminal abierta en ella, el error lo dice y el
+proyecto anterior no cambia.
 
 Los artefactos generados no deben contener rutas al workspace, `.runtime/`,
 `extensionRoot`, credenciales, `NODE_PATH` ni una instalación global o privada

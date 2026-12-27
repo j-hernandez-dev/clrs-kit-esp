@@ -1931,6 +1931,8 @@ Windows:      npm run build:win
 Linux/macOS:  npm run build:unix
 ```
 
+Si vuelves a generar el código, el proyecto anterior se conserva en `app/`, en una carpeta que empieza por `.<programa>.backup-`, sin `node_modules`. Cierra antes las terminales abiertas en el proyecto. Los archivos `.prueba.clrs` no se exportan.
+
 La distribución se genera en `dist/`. Los proyectos exportados funcionan sin VS Code ni la extensión, y los ejecutables CLI ya construidos no requieren Node.js. Los recursos externos, como imágenes, deben distribuirse junto con el programa cuando éste los utilice.
 
 La validación nativa se realizó en Windows x64 con Node 24 y GTK 4.22.4. Las demás configuraciones cuentan con pruebas automatizadas de compatibilidad y regresión, pero no están certificadas nativamente.

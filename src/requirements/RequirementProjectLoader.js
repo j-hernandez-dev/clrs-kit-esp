@@ -8,6 +8,8 @@ import { RequirementSourceCache } from "./RequirementSource.js";
  * general. Se recorre por niveles, así que faltarían las más profundas.
  */
 const MAX_DIRECTORIES = 5000;
+// Abrir todos los archivos a la vez agotaría los que admite el sistema.
+const FILES_AT_ONCE = 64;
 
 /**
  * Carga el proyecto de un documento:
@@ -77,7 +79,7 @@ class ProjectReader {
         for (;;) {
             const { files } = await this.#list(directory);
 
-            if (declarationsOf(this.#readAll(files)).length > 0) {
+            if (declarationsOf(await this.#readAll(files)).length > 0) {
                 return directory;
             }
 
@@ -102,8 +104,12 @@ class ProjectReader {
             remaining -= directories.length;
             level = [];
 
-            for (const listing of await Promise.all(directories.map(directory => this.#list(directory)))) {
-                const found = this.#readAll(listing.files);
+            const listings = await Promise.all(directories.map(directory => this.#list(directory)));
+
+            await this.#readAll(listings.flatMap(listing => listing.files));
+
+            for (const listing of listings) {
+                const found = await this.#readAll(listing.files);
                 const declared = declarationsOf(found);
 
                 if (listing.directory === root) {
@@ -143,31 +149,28 @@ class ProjectReader {
         return { directory, files: sources.sort(), directories: [...directories].sort() };
     }
 
-    #readAll(sourceIds) {
-        return sourceIds.map(sourceId => this.#read(sourceId)).filter(file => file != null);
-    }
+    async #readAll(sourceIds) {
+        const pending = sourceIds.filter(sourceId => !this.#files.has(sourceId));
 
-    #read(sourceId) {
-        if (!this.#files.has(sourceId)) {
-            this.#files.set(sourceId, this.#load(sourceId));
+        for (let index = 0; index < pending.length; index += FILES_AT_ONCE) {
+            await Promise.all(pending.slice(index, index + FILES_AT_ONCE)
+                .map(async sourceId => this.#files.set(sourceId, await this.#load(sourceId))));
         }
 
-        return this.#files.get(sourceId);
+        return sourceIds.map(sourceId => this.#files.get(sourceId)).filter(file => file != null);
     }
 
-    #load(sourceId) {
-        let text = this.#documentSource;
-
-        if (sourceId !== this.#documentId || text == null) {
-            try {
-                text = this.#resolver.read(sourceId);
-            } catch {
-                this.#unreadable.add(sourceId);
-                return null;
-            }
+    async #load(sourceId) {
+        if (sourceId === this.#documentId && this.#documentSource != null) {
+            return { sourceId, source: this.#sources.read(sourceId, this.#documentSource) };
         }
 
-        return { sourceId, source: this.#sources.read(sourceId, text) };
+        try {
+            return { sourceId, source: await this.#sources.load(sourceId, this.#resolver) };
+        } catch {
+            this.#unreadable.add(sourceId);
+            return null;
+        }
     }
 }
 

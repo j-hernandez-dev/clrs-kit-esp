@@ -12,7 +12,7 @@ empaquetado está en el
 [contrato de ejecutable portable](../gui/portable-executable-export.md).
 La separación prevista entre perfiles CLI y GUI, incluido el estado previo a
 su implementación, está fijada en la
-[auditoría de exportación CLI compilable](cli-executable-export.md).
+[exportación de programas de consola](cli-executable-export.md).
 
 ## Compilación, transpilación y ejecución
 

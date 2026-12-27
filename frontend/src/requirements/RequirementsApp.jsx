@@ -27,7 +27,7 @@ export default function RequirementsApp() {
     const filters = filtered.project === message?.project ? filtered.filters : NO_FILTERS;
     const selection = specification && filterSpecification(specification, filters);
     const shown = selection?.requirements ?? [];
-    const { containerRef, currentKey, showSection, showStart } = useCurrentSection(shown.map(({ key }) => key));
+    const { containerRef, currentKey, showSection, keepSection } = useCurrentSection(shown.map(({ key }) => key));
 
     useEffect(() => requirementsBridge.connect(received =>
         received.type === "export-pdf" ? setPdfRequest(received) : setMessage(received)), []);
@@ -50,14 +50,8 @@ export default function RequirementsApp() {
         return <ErrorState view="requirements" messages={[{ message: ERROR_REASONS[message.reason] }]} />;
     }
 
-    const changeFilters = next => {
-        flushSync(() => setFiltered({ project: message.project, filters: next }));
-
-        // Si la ficha que se leía ya no está, se empieza por la primera.
-        if (!filterSpecification(specification, next).requirements.some(({ key }) => key === currentKey)) {
-            showStart();
-        }
-    };
+    const changeFilters = next =>
+        keepSection(() => flushSync(() => setFiltered({ project: message.project, filters: next })));
     /** Una dependencia puede estar oculta por los filtros: se quitan para mostrarla. */
     const showRequirement = key => {
         if (!shown.some(requirement => requirement.key === key)) {

@@ -33,7 +33,8 @@ export function validCliJavaScriptProjectLock(lock, manifest) {
     if (buildDependency !== portable.dependency.version || !validVersionForRange(pkg?.version, buildDependency)
         || pkg?.dev !== true) { return false; }
 
-    if (FORBIDDEN_GUI_TEXT.test(JSON.stringify(lock))) { return false; }
+    // El nombre del programa sí puede contenerlo: es de quien lo escribió.
+    if (FORBIDDEN_GUI_TEXT.test(JSON.stringify({ ...lock.packages, "": null }))) { return false; }
     return validNpmLockGraph(lock.packages, { roots: root.devDependencies, developmentOnly: true,
         rejectPackage: name => FORBIDDEN_GUI_TEXT.test(name) });
 }

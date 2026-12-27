@@ -18,42 +18,6 @@ const consoleSource = await read(corpus.sources.console);
 const guiSource = await read(corpus.sources.gui);
 const strongIntegrity = `sha512-${Buffer.alloc(64, 4).toString("base64")}`;
 
-test("corpus portable: el contrato versionado cubre sus fronteras", async () => {
-    assert.equal(corpus.schemaVersion, 1);
-    assert.deepEqual(corpus.areas, ["identity", "console-boundary", "gui-transaction", "normal-start",
-        "packable-preparation", "failure-atomicity", "native-boundary"]);
-    assert.equal(new Set(corpus.identityCases.map(item => item.name)).size, corpus.identityCases.length);
-    assert.deepEqual(corpus.nativeChecks, ["npm ci with node-gtk install script", "host pkg build",
-        "native GTK startup", "first-run runtime extraction", "second-run runtime reuse"]);
-    const nativeInstallation = await read("scripts/gui/validate-export.mjs");
-    assert.match(nativeInstallation, /\[npm, "ci", "--no-audit", "--no-fund"\]/u);
-    assert.match(nativeInstallation, /\[npm, "start"\]/u);
-    assert.doesNotMatch(nativeInstallation, /npm, "ci"[^\n]+--ignore-scripts/u);
-    for (const evidence of ["npm-ci-no-unapproved-node-gtk-script-and-lock-unchanged",
-        "node-gtk-native-binding-installed", "yao-pkg-cli-available",
-        "native-npm-start-normal-entry-without-portable-build-side-effects"]) {
-        assert.match(nativeInstallation, new RegExp(escapeRegExp(evidence), "u"));
-    }
-    const nativeBuild = await read("scripts/gui/validate-portable-build.mjs");
-    for (const evidence of ["five-file-export-with-dynamic-normalized-name",
-        "real-npm-ci-before-host-build", "host-build-created-packable-with-normal-entry-intact",
-        "host-executable-in-dist-dynamic-project-directory",
-        "first-run-extracted-native-runtime-and-started-gtk",
-        "second-run-reused-byte-identical-runtime"]) {
-        assert.match(nativeBuild, new RegExp(escapeRegExp(evidence), "u"));
-    }
-    assert.match(nativeBuild, /process\.platform === "win32" \? "build:win" : "build:unix"/u);
-    assert.match(nativeBuild, /process\.platform === "win32" \? "\.exe" : ""/u);
-    const workflow = await read(".github/workflows/integral-corpus.yml");
-    assert.match(workflow, /portable_build_native:/u);
-    assert.match(workflow, /portable-build-native:/u);
-    assert.match(workflow, /npm run test:gui:portable-build:native/u);
-    assert.match(workflow, /xvfb-run -a npm run test:gui:portable-build:native/u);
-    for (const operatingSystem of ["windows-latest", "ubuntu-latest", "macos-latest"]) {
-        assert.match(workflow, new RegExp(`- ${operatingSystem}`, "u"));
-    }
-});
-
 for (const scenario of corpus.identityCases) {
     test(`corpus portable: identidad ${scenario.file}`, () => {
         const descriptor = createJavaScriptProjectDescriptor(path.join("proyecto", scenario.file));

@@ -7,6 +7,7 @@ import {
 import {
     requirePort
 } from "../ports/ApplicationPorts.js";
+import { isTestFile } from "../../standard-library/testing/TestConventions.js";
 
 export class GenerateJavaScriptUseCase {
 
@@ -35,6 +36,13 @@ export class GenerateJavaScriptUseCase {
                     "GenerateJavaScriptUseCase requiere código y ruta de origen."
                 )
             );
+        }
+
+        // Como programa no ejecuta ninguna: terminaría bien aunque todas fallaran.
+        if (isTestFile(sourcePath)) {
+            return applicationFailure(ApplicationError.invalidRequest(
+                `«${sourcePath.split(/[\\/]/u).at(-1)}» es un archivo de pruebas, y un proyecto exportado no las ejecuta. ` +
+                "Genera el código JavaScript desde el programa que prueba."));
         }
 
         return this.compilationService

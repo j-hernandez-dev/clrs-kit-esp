@@ -152,8 +152,10 @@ puede enviar a una Webview.
   tiene.
 
 Los archivos se leen con el [`SourceResolver`](frontend.md#inclusión-de-archivos)
-del enlazador, cuyo método `listDirectory` recorre las carpetas. En el editor,
-los documentos abiertos se leen de su buffer.
+del enlazador, cuyo método `listDirectory` recorre las carpetas. `readIfChanged`
+los lee sin detener la extensión, y del disco sólo los que cambiaron desde la carga
+anterior, por su fecha y su tamaño. En el editor, los documentos abiertos se leen de su
+buffer.
 
 Se recorren hasta 5000 carpetas, por niveles; si hay más, `isPartial` es
 verdadero. `unreadable` nombra los archivos que no se pudieron leer.
@@ -175,6 +177,12 @@ verdadero. `unreadable` nombra los archivos que no se pudieron leer.
 
 `warnings` reúne los avisos de todos los archivos. Sus ubicaciones llevan
 `sourceId`, y `related` señala la otra declaración cuando la hay.
+
+[`requirements.contrast`](../../test/requirements.contrast.test.js) escribe requisitos al azar con
+cualquier formato y exige leer lo mismo que se escribió, y que aceptar cualquier
+sugerencia del editor no los estropee. `CLRS_REQUIREMENT_SEED` explora otros.
+[`test:webview:requirements`](../development/testing.md#vistas-en-un-navegador) recorre la ventana en un
+navegador.
 
 ## Editor
 
@@ -305,8 +313,8 @@ hay y cuántos requisitos quedan, y **Limpiar** los quita sin borrar la búsqued
 - Un criterio que no separa nada no se ofrece; la cobertura, siempre. El número
   de cada valor cuenta todo el proyecto.
 - Un valor elegido que desaparece del código sigue en la lista, para quitarlo.
-- Al filtrar se conserva la ficha que se leía; si queda oculta, se vuelve al
-  principio. Ir a una dependencia oculta quita la búsqueda y los filtros.
+- Al filtrar, y al quitar los filtros, se conserva la ficha que se leía; si queda
+  oculta, se vuelve al principio. Ir a una dependencia oculta quita la búsqueda y los filtros.
 - No se guardan. La vista los conserva mientras está abierta y los descarta si
   cambia el número `project` de la publicación, que identifica al proyecto.
 - Los avisos son de todo el proyecto y no se filtran.

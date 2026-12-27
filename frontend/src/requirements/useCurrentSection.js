@@ -12,9 +12,9 @@ const READING_LINE = 80;
 export function useCurrentSection(keys) {
     const containerRef = useRef(null);
     const [currentKey, setCurrentKey] = useState(null);
-    // Desplazar hasta una ficha también emite `scroll`: manda la elegida,
-    // aunque esté tan al final que no llegue arriba.
-    const isShowing = useRef(false);
+    // Desplazar hasta una ficha también emite `scroll`: mientras no se mueva de
+    // ahí manda la elegida, aunque esté tan al final que no llegue arriba.
+    const shownAt = useRef(null);
     const signature = keys.join("\n");
 
     const readCurrent = useCallback(() => {
@@ -48,9 +48,8 @@ export function useCurrentSection(keys) {
         }
 
         const onScroll = () => {
-            if (isShowing.current) {
-                isShowing.current = false;
-            } else {
+            if (container.scrollTop !== shownAt.current) {
+                shownAt.current = null;
                 readCurrent();
             }
         };
@@ -77,10 +76,8 @@ export function useCurrentSection(keys) {
             return;
         }
 
-        const before = container.scrollTop;
-
         section.scrollIntoView({ block: "start" });
-        isShowing.current = container.scrollTop !== before;
+        shownAt.current = container.scrollTop;
         setCurrentKey(key);
 
         if (focus) {
@@ -88,9 +85,28 @@ export function useCurrentSection(keys) {
         }
     }, []);
 
-    const showStart = useCallback(() => containerRef.current?.scrollTo({ top: 0 }), []);
+    /** Cambia lo que se muestra sin perder la ficha que se leía; si ya no está, empieza por la primera. */
+    const keepSection = useCallback(change => {
+        const container = containerRef.current;
+        const findTop = () => findSections(container)
+            .find(section => section.dataset.section === currentKey)?.getBoundingClientRect().top ?? null;
+        const before = findTop();
 
-    return { containerRef, currentKey, showSection, showStart };
+        change();
+
+        const after = findTop();
+
+        if (after == null) {
+            container?.scrollTo({ top: 0 });
+        } else if (before - container.getBoundingClientRect().top <= READING_LINE) {
+            container.scrollTop += after - before;
+            shownAt.current = container.scrollTop;
+        } else if (after !== before) {
+            showSection(currentKey);
+        }
+    }, [currentKey, showSection]);
+
+    return { containerRef, currentKey, showSection, keepSection };
 }
 
 function findSections(container) {

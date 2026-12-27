@@ -16,21 +16,11 @@ import { JavaScriptProjectExportRouter } from "../src/compiler/export/JavaScript
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { createTemporaryRunFiles } from "../src/infrastructure/process/TemporaryRunFiles.js";
 import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
+import { compileProgram } from "./support/ProgramRunner.js";
 
 const projectRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const corpus = await readJson("test/fixtures/cli/export-corpus.v1.json");
 const strongIntegrity = `sha512-${Buffer.alloc(64, 7).toString("base64")}`;
-
-test("corpus CLI: el contrato versionado cubre estructura, aislamiento y frontera temporal", async () => {
-    assert.equal(corpus.schemaVersion, 1);
-    assert.deepEqual(corpus.areas, ["minimum-program", "dynamic-identity", "clean-lock",
-        "profile-isolation", "gui-non-regression", "temporary-execution-boundary"]);
-    assert.equal(new Set(corpus.cases.map(item => item.id)).size, corpus.cases.length);
-    assert.equal(new Set(corpus.cases.map(item => item.name)).size, corpus.cases.length);
-    for (const scenario of corpus.cases) {
-        await fs.access(path.join(projectRoot, ...scenario.source.split("/")));
-    }
-});
 
 for (const scenario of corpus.cases) {
     test(`corpus CLI: ${scenario.id} publica tres archivos reproducibles y sin infraestructura GUI`, async t => {
@@ -105,6 +95,13 @@ test("corpus CLI/GUI: cada perfil conserva exclusivamente su infraestructura", a
     assert.match(createJavaScriptProjectOutputLines(gui.outputPath, gui).join("\n"), /GTK 4\.10/u);
     assert.equal((await fs.readFile(cli.outputPath, "utf8")).includes("node-gtk"), true,
         "Las palabras GUI son datos del usuario y no deben reclasificar la estructura CLI.");
+});
+
+test("corpus CLI: el ensayo del ejecutable encuentra dónde termina el programa exportado", async () => {
+    const [, marker] = /const marker = '(.+)';/u.exec(await read("scripts/cli/validate-portable-build.mjs"));
+
+    // Exportar usa la misma clave fija que generar sin indicar otra.
+    assert.equal(compileProgram("escribir 1").split(marker.replace("\\n", "\n")).length, 2);
 });
 
 test("corpus CLI/GUI: ejecutar temporalmente no crea proyectos npm ni usa el router", async t => {

@@ -3,7 +3,7 @@ import {
     realpathSync,
     statSync
 } from "node:fs";
-import { readdir } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { removeByteOrderMark } from "./ByteOrderMark.js";
 
 /**
@@ -65,6 +65,13 @@ export class NodeSourceResolver {
 
     read(sourceId) {
         return removeByteOrderMark(this.readFile(sourceId, "utf8"));
+    }
+
+    async readIfChanged(sourceId, stamp = null) {
+        const { mtimeMs, ctimeMs, size } = await stat(sourceId);
+        const current = `${mtimeMs}:${ctimeMs}:${size}`;
+
+        return current === stamp ? null : { text: removeByteOrderMark(await readFile(sourceId, "utf8")), stamp: current };
     }
 
     async listDirectory(directory) {

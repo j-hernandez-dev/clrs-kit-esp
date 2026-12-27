@@ -41,14 +41,6 @@ export const GUI_ERROR_MESSAGES = freezeGuiContract({
     CLRS_GUI_DEP_GTK_RESOURCES_UNAVAILABLE: "No fue posible localizar los recursos de configuración requeridos por GTK.",
     CLRS_GUI_DEP_LOCK_TIMEOUT: "Se agotó la espera para preparar la biblioteca gráfica.",
     CLRS_GUI_DEP_CANCELLED: "La preparación de la biblioteca gráfica fue cancelada.",
-    CLRS_JS_EXPORT_INVALID_TARGET: "El destino de exportación no es válido.",
-    CLRS_JS_EXPORT_WRITE_FAILED: "No se pudieron preparar los archivos de exportación.",
-    CLRS_JS_EXPORT_NPM_NOT_FOUND: "No se encontró npm para generar el archivo de dependencias.",
-    CLRS_JS_EXPORT_LOCK_FAILED: "No se pudo generar el archivo de dependencias de la exportación.",
-    CLRS_JS_EXPORT_LOCK_INVALID: "El archivo de dependencias generado no cumple el contrato de exportación.",
-    CLRS_JS_EXPORT_PUBLISH_FAILED: "No se pudo completar la escritura del proyecto exportado.",
-    CLRS_JS_EXPORT_CANCELLED: "La exportación fue cancelada.",
-    CLRS_JS_EXPORT_PRIVATE_PATH_LEAK: "La exportación contiene una ruta privada de CLRS y no puede publicarse."
 });
 
 export class GuiContractError extends Error {

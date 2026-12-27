@@ -95,7 +95,7 @@ No agrega funciones ni cambia el comportamiento documentado.
 | 8 | Informe, PDF y piezas que comparten las vistas | Hecho |
 | 9 | Diagramador: edición y su controlador | Hecho |
 | 10 | Depurador y pruebas: sesiones, trazas y panel | Hecho |
-| 11 | Requisitos y exportación de proyectos | Pendiente |
+| 11 | Requisitos y exportación de proyectos | Hecho |
 | 12 | Extensión: arranque, comandos, permisos, residuos y documentación | Pendiente |
 
 ### Bloque 1
@@ -350,3 +350,23 @@ No agrega funciones ni cambia el comportamiento documentado.
   programas al azar: coincidieron unas 1700 sesiones. Sustituye a dos recorridos escritos a mano; la tercera repetía
   otra. La de los procesos de un programa gráfico fallaba a veces en Linux: comprobaba que habían terminado antes de
   que el sistema los retirara.
+
+### Bloque 11
+
+- **Los requisitos se leen bien.** Se escribieron 60 000 al azar, con toda clase de formato, y ninguno se leyó
+  distinto. Tampoco se estropeó ninguno al aceptar más de 110 000 sugerencias del editor. En los comentarios dañados, nada
+  desaparece sin el aviso documentado.
+- **La ventana perdía la ficha que se leía.** Al vaciar la búsqueda, la lista la seguía marcando pero el documento
+  volvía al principio. Lo enseñó una captura de la [nueva comprobación en un navegador](../development/testing.md#vistas-en-un-navegador).
+- **Cada pausa al escribir releía todo el proyecto**, y detenía la extensión mientras tanto: 0,6 s con 1500
+  archivos. Ahora sólo lee lo que cambió, sin detener nada: 0,04 s.
+- **Exportar fallaba si algo usaba la carpeta un instante**, como un antivirus. Ahora
+  [espera](../gui/javascript-export.md#10-transacción-cancelación-y-seguridad), y si es una terminal abierta en ella lo dice.
+- **Decisiones de quien usa el kit.** Un archivo de pruebas no se exporta: creaba un proyecto que no ejecutaba ninguna. La
+  copia de la exportación anterior ya no guarda `node_modules`.
+- **Casos raros.** Un programa llamado `node-gtk` no se podía exportar. En el Markdown, una dirección con `!` delante
+  era una imagen, y su texto no se veía.
+- **Residuos.** Los mensajes de la exportación estaban repetidos en la biblioteca gráfica, sin uso, y viajaban en cada
+  programa. El documento de la exportación de consola era el diario de la 2.0.3: pasa de 644 líneas a 79.
+- **Pruebas.** Salen 13 y entran 8. Once buscaban frases en documentos, en guiones o en su propio JSON, y dos
+  repetían otras. Las del cerrojo dejan el archivo de la biblioteca gráfica.

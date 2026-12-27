@@ -228,6 +228,13 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - `launch.json` accepts a relative path, and variables such as `${input:program}`, in `program`. A new `launch.json` uses `${file}`, not the path of the open file.
 - In the debugger, an array with more than 100 elements shows how many are missing at its beginning, not in a second group.
 - When a file has no tests, the message says how a test must be named. `Probarla` or `Probar_0` used to get a message saying that no function starts with **Probar**.
+- The requirements window keeps the requirement you were reading when you clear the search or the filters. It used to go back to the start of the document.
+- Requirement warnings and the requirements window no longer read every file of the project again each time you stop typing. In a project of 1,500 files, that blocked the extension for more than half a second.
+- **Generate JavaScript code** waits when another program is using the folder of the exported project for a moment, such as an antivirus. It used to fail. If a terminal is open in that folder, the message now says so.
+- The copy of the previous export no longer includes `node_modules`, which `npm ci` creates again.
+- A test file can no longer be exported as a JavaScript project. The project did not run any test, and finished without errors.
+- Fixed exporting a program whose name contains `node-gtk`.
+- Fixed a link with `!` before it becoming an image, without its text, when requirements are exported to Markdown.
 
 
 ## [2.2.0] - 2026-12-19

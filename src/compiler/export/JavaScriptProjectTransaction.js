@@ -4,8 +4,11 @@ import path from "node:path";
 
 import { acquireExclusiveFileLock } from "../../infrastructure/process/ExclusiveFileLock.js";
 import { inspectManagedPath, ManagedPathError } from "../../infrastructure/process/ManagedPaths.js";
+import { isBusyDirectoryError, renameDirectory } from "../../infrastructure/process/RenameDirectory.js";
 import { createJavaScriptProjectIdentity } from "./JavaScriptProjectDescriptor.js";
 import { JavaScriptExportError, checkExportCancellation } from "./JavaScriptExportError.js";
+
+const RENAME_WAIT_MS = 5000;
 
 /** Sólo esta capa crea destinos, toma el cerrojo y publica ambos perfiles. */
 export class JavaScriptProjectTransaction {
@@ -18,6 +21,7 @@ export class JavaScriptProjectTransaction {
     async publish({ artifact, descriptor, files, writeStage, validateStage, signal }) {
         requireTransactionRequest({ artifact, descriptor, files, writeStage, validateStage });
         const assertActive = () => checkExportCancellation(signal);
+        const rename = (from, to) => renameDirectory(from, to, { waitMs: RENAME_WAIT_MS, assertActive, fileSystem: this.fs });
         assertActive();
         let parent, target, stage, stageInfo, backup, release;
         let phase = "WRITE_FAILED";
@@ -85,7 +89,7 @@ export class JavaScriptProjectTransaction {
                 const candidate = path.join(parent, `.${descriptor.name}.backup-${randomUUID()}`);
                 if (await assertSafe(candidate)) { throw new ManagedPathError("Ya existe el destino de respaldo."); }
                 assertActive();
-                await this.fs.rename(target, candidate);
+                await rename(target, candidate);
                 backup = candidate;
             }
             try {
@@ -94,14 +98,15 @@ export class JavaScriptProjectTransaction {
                 await inspectStage();
                 if (await assertSafe(target)) { throw new ManagedPathError("El destino cambió durante la publicación."); }
                 assertActive();
-                await this.fs.rename(stage, target);
+                await rename(stage, target);
                 stage = null;
             } catch (cause) {
                 if (backup) {
                     try {
                         await assertSafe(backup, { kind: "directory", allowMissing: false });
                         if (await assertSafe(target)) { throw new ManagedPathError("El destino cambió antes de restaurar."); }
-                        await this.fs.rename(backup, target);
+                        // Aunque se haya cancelado, el proyecto anterior vuelve a su sitio.
+                        await renameDirectory(backup, target, { waitMs: RENAME_WAIT_MS, fileSystem: this.fs });
                         backup = undefined;
                     } catch (restoreError) {
                         // No borrar el respaldo si el SO impide restaurar.
@@ -112,6 +117,8 @@ export class JavaScriptProjectTransaction {
                 throw cause;
             }
 
+            if (backup) { await this.#removeDependencies(backup); }
+
             return Object.freeze({ ...artifact, kind: "node-project", projectDirectory: descriptor.projectDirectory,
                 outputDirectory: descriptor.projectDirectory, outputFileName: descriptor.entryFile, outputPath: descriptor.entryPath,
                 files: Object.freeze(files.map(file => path.join(descriptor.projectDirectory, file))),
@@ -120,7 +127,8 @@ export class JavaScriptProjectTransaction {
             if (cause instanceof JavaScriptExportError || cause?.code === "CLRS_GUI_DEP_NODE_UNSUPPORTED") { throw cause; }
             if (cause instanceof ManagedPathError) { throw new JavaScriptExportError("INVALID_TARGET", cause); }
             assertActive();
-            throw new JavaScriptExportError(phase, cause);
+            throw new JavaScriptExportError(
+                phase === "PUBLISH_FAILED" && isBusyDirectoryError(cause) ? "TARGET_BUSY" : phase, cause);
         } finally {
             // Un fallo al retirar un temporal no convierte un commit válido en
             // una exportación fallida ni sustituye el diagnóstico original.
@@ -135,6 +143,13 @@ export class JavaScriptProjectTransaction {
             } catch (error) { this.reportCleanupError(error); }
             try { await release?.(); } catch (error) { this.reportCleanupError(error); }
         }
+    }
+
+    /** La copia guarda lo que se escribió. Las dependencias ocupan mucho, y `npm ci` las vuelve a instalar. */
+    async #removeDependencies(backup) {
+        try {
+            await this.fs.rm(path.join(backup, "node_modules"), { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+        } catch (error) { this.reportCleanupError(error); }
     }
 
     reportCleanupError(error) {

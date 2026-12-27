@@ -8,6 +8,7 @@ import { VSCodeSourceResolver } from "../extension/adapters/VSCodeSourceResolver
 import { NodeSourceResolver } from "../src/infrastructure/sources/NodeSourceResolver.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { loadRequirementProject } from "../src/requirements/RequirementProjectLoader.js";
+import { RequirementProjectService } from "../src/requirements/RequirementProjectService.js";
 
 const requirement = (id, extra = "") => `/*\n#id ${id}\n#requisito Nombre ${id}\n#descripcion Texto.\n${extra}*/\n`;
 const project = title => `/* #proyecto ${title} */\n`;
@@ -311,4 +312,41 @@ test("un documento cerrado se lee del disco, y su proyecto sobrevive si se borra
     // Sin proyecto no queda nada que mostrar.
     assert.deepEqual(idsOf(await load({ "b.clrs": requirement("RF-003") }, "b.clrs", closed)), ["RF-003"]);
     await assert.rejects(load({ "b.clrs": requirement("RF-003") }, "c.clrs", closed));
+});
+
+test("del disco sólo se vuelve a leer lo que cambió, y manda lo que hay en el editor", async context => {
+    const directory = mkdtempSync(path.join(os.tmpdir(), "clrs-relectura-"));
+    context.after(() => rmSync(directory, { recursive: true, force: true }));
+
+    const file = path.join(directory, "a.clrs");
+    let readCount = 0;
+    const disk = new NodeSourceResolver();
+    const documents = [];
+    const resolver = new VSCodeSourceResolver({ vscodeApi: { workspace: { textDocuments: documents } }, diskResolver: disk });
+    const service = new RequirementProjectService({ sourceResolver: {
+        canonicalize: name => resolver.canonicalize(name), read: name => resolver.read(name), listDirectory: name => resolver.listDirectory(name),
+        async readIfChanged(name, stamp) {
+            const read = await resolver.readIfChanged(name, stamp);
+
+            readCount += read == null ? 0 : 1;
+            return read;
+        }
+    } });
+    const loadNames = async () => (await service.load({
+        sourceCode: "/* #proyecto P */", documentName: "p.clrs", sourcePath: path.join(directory, "p.clrs")
+    })).requirements.map(({ name }) => name);
+    const write = name => writeFileSync(file, requirement("RF-001").replace(/#requisito .*/u, `#requisito ${name}`));
+
+    writeFileSync(path.join(directory, "p.clrs"), "/* #proyecto P */");
+    write("Uno");
+    assert.deepEqual([await loadNames(), await loadNames(), readCount], [["Uno"], ["Uno"], 1]);
+
+    write("Dos y más");
+    assert.deepEqual([await loadNames(), readCount], [["Dos y más"], 2]);
+
+    documents.push({ uri: { scheme: "file", fsPath: file }, getText: () => requirement("RF-001").replace(/#requisito .*/u, "#requisito Sin guardar") });
+    assert.deepEqual(await loadNames(), ["Sin guardar"]);
+    // Al cerrarlo sin guardar vuelve lo del disco, aunque el archivo no haya cambiado.
+    documents.pop();
+    assert.deepEqual(await loadNames(), ["Dos y más"]);
 });
