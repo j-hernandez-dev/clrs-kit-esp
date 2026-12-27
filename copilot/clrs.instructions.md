@@ -534,7 +534,7 @@ CasosOrdenar()
 ## Biblioteca de memoria
 
 Requiere `incluir "clrs.lib.mem"`. Úsala sólo si se pide gestionar memoria: las
-variables y los arreglos normales no la necesitan. Existen exactamente estas 19
+variables y los arreglos normales no la necesitan. Existen exactamente estas 22
 funciones:
 
 - Bloques: `Reservar(tipo, cantidad)`, `ReservarEnCero(tipo, cantidad)`,
@@ -548,6 +548,8 @@ funciones:
   `BuscarEnMemoria(origen, valor, cantidad)`.
 - Propiedad: `ReservarConPropiedad(tipo, cantidad)`, `Transferir(bloque)`,
   `Clonar(bloque)`.
+- Préstamos: `Prestar(bloque)`, `PrestarMutable(bloque)`,
+  `FinalizarPrestamo(prestamo)`.
 - Consultas: `Tamano(algo)`, `Alineacion(tipo)`,
   `Desplazamiento(Nodo.campo)`, `MemoriaEnUso()`, `PicoMemoria()`.
 
@@ -578,8 +580,9 @@ una variable, o un campo o una posición de otro bloque con propiedad. Se libera
 solo con él. Úsalo sólo si se pide
 propiedad o memoria que se libere sola:
 
-- No escribas `b = a` ni `F(a)`: usa `Transferir(a)`, y después no uses `a`, o
-  `Clonar(a)`. `retornar a` ya entrega el bloque.
+- No escribas `b = a` ni `F(a)`: usa `F(Prestar(a))` si sólo lo lee,
+  `F(PrestarMutable(a))` si lo cambia, `Transferir(a)` si se lo queda, y después
+  no uses `a`, o `Clonar(a)`. `retornar a` ya entrega el bloque.
 - `Transferir` recibe una variable, un campo o una posición, nunca una llamada:
   `lista = Anteponer(Transferir(lista), 5)`.
 - Al recibir otro valor, el dueño libera lo que tenía. Para recorrer una lista y
@@ -587,6 +590,12 @@ propiedad o memoria que se libere sola:
 - No lo guardes en un arreglo normal ni en un bloque de `Reservar`, ni uses con él `Direccion`, `p + 1` ni
   `para p = a`: usa índices.
 - No hace falta `Liberar`.
+- Un préstamo termina con su variable. Mientras dura uno de lectura nadie cambia
+  el bloque, y mientras dura uno de escritura nadie más lo usa. Si el dueño lo
+  necesita antes, usa `FinalizarPrestamo(p)`.
+- Para recorrer una lista sin perderla: `actual = Prestar(actual.siguiente)`.
+- No guardes un préstamo en un campo ni en un arreglo, ni devuelvas uno de una
+  variable de la propia función.
 
 ```clrs
 incluir "clrs.lib.mem"

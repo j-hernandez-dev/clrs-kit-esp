@@ -45,6 +45,10 @@ export class OwnershipInstrumentation {
         return this.flow?.isReceived(call, index) === true;
     }
 
+    usesOwners(declaration) {
+        return this.flow?.usesOwners(declaration) === true;
+    }
+
     returnsOwner(declaration) {
         return this.flow?.returnsOwner(declaration) === true;
     }

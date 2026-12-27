@@ -10,7 +10,7 @@ import { createValueRules } from "../../../language/ValueRules.js";
 export function buildRuntimeValues(programKey, memory = null) {
     const names = ["add", "isIndex", "readCell", "readItem", "toText", "writeCell", "writeItem",
         ...(memory?.isUsed ? ["addressOf", "addressOfField", "advance", "compare", "defineStructure", "discard", "elementAt", "elementBehind",
-            "globalOwners", "handOver", "isEqual", "openOwners", "outsideArray", "present", "readField", "readPointer", "subtract", "transfer",
+            "globalOwners", "handOver", "isEqual", "openOwners", "outsideArray", "passed", "present", "readField", "readPointer", "subtract", "transfer",
             "transferField", "transferItem", "transferPointer", "unowned", "unshared", "writeField", "writePointer"] : [])];
 
     const rules = `(${createValueRules.toString()})()`;

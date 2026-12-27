@@ -49,6 +49,8 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             expressionVisitor;
         // Al probar un archivo, su función principal sólo se ejecuta si se la llama.
         this.callsEntryFunction = true;
+        // Si la función que se emite vuelve a la ubicación de quien llamó en su `finally`.
+        this.returnsAtEnd = false;
         this.generationContext = normalizeGenerationContext(options.generationContext);
         this.expressionVisitor.programKey = this.generationContext.programKey;
         const { programKey } = this.generationContext;
@@ -268,6 +270,10 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
                 this.runtimeState
                     .enterFrame(statement)
             );
+        // Al terminar sus variables puede haber un error, y es de esta función: sólo después se
+        // vuelve a la ubicación de quien llamó. Un error que sale de ella guarda antes la suya.
+        const previousReturn = this.returnsAtEnd;
+        this.returnsAtEnd = this.ownership.usesOwners(statement);
         instruction += "\ttry {\n";
         instruction +=
             this.indentInstruction(
@@ -279,10 +285,14 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
                     ? ""
                     : this.indentInstruction(this.emitReturn("null")))
             );
-        if (this.expressionVisitor.gui?.usage.requiresGui) {
+        if (this.returnsAtEnd || this.expressionVisitor.gui?.usage.requiresGui) {
             instruction += `\t} catch ($clrs$gui$error) {\n\t\tthrow locateRuntimeError_${this.generationContext.programKey}($clrs$gui$error);\n`;
         }
         instruction += "\t} finally {\n";
+        if (this.returnsAtEnd) {
+            instruction += `\t\t${this.emitRestore("null")};\n`;
+        }
+        this.returnsAtEnd = previousReturn;
         instruction +=
             this.indentInstruction(
                 this.indentInstruction(
@@ -456,7 +466,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         return owners === null
             ? body
             : this.indentInstruction(
-                `${this.ownership.declare(owners)}try {\n${body}} finally {\n\t${owners}.close();\n}\n`
+                `${this.ownership.declare(owners)}try {\n${body}} catch ($clrs$error) {\n\tthrow ${owners}.abandon($clrs$error);\n} finally {\n\t${owners}.close();\n}\n`
             );
     }
 
@@ -649,7 +659,11 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
 
     /** Al volver, la ubicación es otra vez la de quien llamó. */
     emitReturn(value) {
-        return `return returnTo_${this.generationContext.programKey}(${CALLER_LOCATION}, ${value});\n`;
+        return `return ${this.returnsAtEnd ? value : this.emitRestore(value)};\n`;
+    }
+
+    emitRestore(value) {
+        return `returnTo_${this.generationContext.programKey}(${CALLER_LOCATION}, ${value})`;
     }
 
     markStatement(location, options = {}) {

@@ -2394,7 +2394,7 @@ Bytes en uso: 0
 | `Clonar(bloque)` | Crea otro bloque igual, también con todo lo que posee. | `clone` |
 
 * El bloque se libera al terminar el bloque de código donde se creó su variable, aunque sea con `retornar` o con un error. También cuando la variable o el campo recibe otro valor, o antes, con `Liberar`.
-* Con `b = a` o `Guardar(a)` el bloque tendría dos dueños, así que es un error. Se elige entre `Transferir(a)` y `Clonar(a)`.
+* Con `b = a` o `Guardar(a)` el bloque tendría dos dueños, así que es un error. Se elige entre `Transferir(a)`, `Clonar(a)` y [prestarlo](#memoria-prestamos).
 * `retornar a` entrega el bloque a quien llamó, sin escribir `Transferir`.
 * Un bloque libera con él todo lo que posee. En el ejemplo, cada nodo es dueño del siguiente: soltar el primero libera la lista entera.
 * Lo que devuelve una función y nadie guarda se libera al terminar la instrucción.
@@ -2402,6 +2402,62 @@ Bytes en uso: 0
 * Un arreglo normal y un bloque de la memoria manual no pueden ser dueños de otro bloque, porque nada asegura cuándo terminan. Al revés sí se puede: un bloque con propiedad puede guardar un puntero a uno manual, que se sigue liberando con `Liberar`.
 
 Un programa puede usar los dos tipos de memoria a la vez, pero cada bloque es siempre de uno solo.
+
+<a id="memoria-prestamos"></a>
+
+## **Préstamos**
+
+Un **préstamo** deja usar un bloque sin quitárselo a su dueño. Sirve para pasarlo a una función o para recorrer una lista:
+
+```clrs-es
+incluir "clrs.lib.mem"
+
+Nodo
+    clave: Entero32
+    siguiente: Puntero
+
+AgregarNodo(lista, clave)
+    actual = PrestarMutable(lista)
+
+    mientras actual.siguiente != NULO
+        actual = PrestarMutable(actual.siguiente)
+
+    actual.siguiente = ReservarConPropiedad(Nodo)
+    actual.siguiente.clave = clave
+    actual.siguiente.siguiente = NULO
+
+MostrarLista(lista)
+    mientras lista != NULO
+        escribir lista.clave
+        lista = Prestar(lista.siguiente)
+
+Principal()
+    lista = ReservarConPropiedad(Nodo)
+    lista.clave = 10
+    lista.siguiente = NULO
+    AgregarNodo(PrestarMutable(lista), 20)
+    AgregarNodo(PrestarMutable(lista), 30)
+    MostrarLista(Prestar(lista))
+    lista.clave = 5
+```
+
+```text
+10
+20
+30
+```
+
+| Función | Descripción | En Rust |
+| ------- | ----------- | ------- |
+| `Prestar(bloque)` | Un préstamo para leer. Puede haber varios a la vez. | `&` |
+| `PrestarMutable(bloque)` | Un préstamo para leer y cambiar. Es el único mientras dura. | `&mut` |
+| `FinalizarPrestamo(prestamo)` | Termina un préstamo antes que su variable. | Termina solo |
+
+* Mientras un bloque está prestado para leer, nadie lo puede cambiar. Mientras está prestado para escribir, nadie más lo puede usar, tampoco su dueño. Con él se presta todo lo que posee.
+* Un préstamo termina con su variable, cuando ella recibe otro valor o con `FinalizarPrestamo`.
+* El dueño no puede terminar, transferirse ni recibir otro valor mientras algo suyo siga prestado. Por eso una función no puede devolver un préstamo de una variable suya, pero sí uno de lo que recibió prestado.
+* Un préstamo sólo se guarda en una variable, no en un campo ni en un arreglo.
+* `q = p` crea otro préstamo de lectura. Uno de escritura no se copia: `PrestarMutable(p)` lo presta a su vez, y mientras tanto `p` espera.
 
 ## **Errores de memoria**
 
@@ -2415,6 +2471,7 @@ En C, estos errores pueden parecer que funcionan o hacer fallar el programa en o
 * **Usar un campo que la estructura no tiene.**
 * **Usar `*` con algo que no es un puntero**, o medir y ordenar punteros de bloques distintos.
 * **Dejar un bloque con dos dueños**, o usar una variable que ya transfirió el suyo.
+* **Cambiar un bloque mientras está prestado**, o que su dueño termine antes que el préstamo.
 
 ```text
 «datos» apunta a un bloque que se liberó en la línea 7. Se había reservado en la línea 4.

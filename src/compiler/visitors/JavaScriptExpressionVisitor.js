@@ -340,7 +340,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
      * vale el que no tiene dueño todavía, como el que da una llamada.
      *
      * @param {any} node
-     * @param {{ target?: string, isReturned?: boolean }} [options]
+     * @param {{ target?: string, isReturned?: boolean, isArgument?: boolean }} [options]
      * `target`: ver `emitHolder`. `isReturned`: una variable de la función
      * termina ahí, así que entrega lo que tiene.
      */
@@ -362,24 +362,30 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
                 const isLeaving = options.isReturned === true && node.type === NodeTypes.IDENTIFIER && this.ownership.isLocal(node);
                 const last = isLeaving ? this.emitLocation(node) : options.target;
 
-                return `${this.helper(isLeaving ? "handOver" : "unowned")}(` +
+                const helper = isLeaving ? "handOver" : options.isArgument === true ? "passed" : "unowned";
+
+                return `${this.helper(helper)}(` +
                     `${[this.emitPointer(node), quoteExpression(node), last].filter(Boolean).join(", ")})`;
             }
         }
     }
 
     /**
-     * La variable de `nombre[índice]`, `nombre.campo` o `*nombre`, si no hay nada más entre medias.
-     * Un arreglo normal y un bloque manual no pueden ser dueños de lo que se guarde ahí.
+     * La variable de `nombre[índice]`, `nombre.campo` o `*nombre`, o `null` si hay algo más entre
+     * medias. Un arreglo normal y un bloque manual no pueden ser dueños de lo que se guarde ahí.
+     *
+     * @returns {string|undefined} undefined si se guarda en una variable
      */
     emitHolder(place) {
+        if (!isMemoryPlace(place)) { return undefined; }
+
         const holder = {
             [NodeTypes.ACCESS]: ({ identifier, indexes }) => indexes.length === 1 ? identifier : null,
             [NodeTypes.FIELD_ACCESS]: ({ object, indexes }) => indexes.length === 0 ? object : null,
             [NodeTypes.DEREFERENCE]: ({ pointer }) => pointer
-        }[place.type]?.(place);
+        }[place.type](place);
 
-        return holder?.type === NodeTypes.IDENTIFIER ? this.identifierResolver.resolve(holder) : undefined;
+        return holder?.type === NodeTypes.IDENTIFIER ? this.identifierResolver.resolve(holder) : "null";
     }
 
     /** Dónde está un nodo, como valor. */
@@ -445,7 +451,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             return this.emitElement(argument);
         }
 
-        return this.ownership.isReceived(call, index) ? this.emitStored(argument) : this.visit(argument);
+        return this.ownership.isReceived(call, index) ? this.emitStored(argument, { isArgument: true }) : this.visit(argument);
     }
 
     /** Un valor que se guarda en un arreglo normal, que no puede ser dueño de un bloque. */

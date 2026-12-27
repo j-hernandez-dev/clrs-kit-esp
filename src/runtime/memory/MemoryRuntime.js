@@ -18,6 +18,7 @@
  *   createTypes: typeof import("./MemoryTypes.js").createMemoryTypes,
  *   createStructure: typeof import("../../language/StructureType.js").createStructureType,
  *   createSpace: typeof import("./MemorySpace.js").createMemorySpace,
+ *   createLoans: typeof import("./MemoryLoans.js").createMemoryLoans,
  *   createManager: typeof import("./MemoryManager.js").createMemoryManager,
  *   createOwners: typeof import("./MemoryOwners.js").createMemoryOwners,
  *   sourceNames?: ReadonlyArray<string>|null
@@ -25,7 +26,7 @@
  * `rules`: las de cualquier programa. `sourceNames`: los archivos de un programa enlazado.
  */
 export function createMemoryRuntime({
-    names, typeNames, floorName, rules, createTypes, createStructure, createSpace, createManager, createOwners, sourceNames = null
+    names, typeNames, floorName, rules, createTypes, createStructure, createSpace, createLoans, createManager, createOwners, sourceNames = null
 }) {
     const MAXIMUM_PLACES = 10;
     // Primero la clase: preguntarle a un número por una propiedad es mucho más lento.
@@ -38,7 +39,7 @@ export function createMemoryRuntime({
     const types = createTypes({ names: typeNames, floorName, values: base, group });
     /** Los tipos de la biblioteca y las estructuras del programa. */
     const known = new Set(Object.values(types));
-    const memory = createManager({ names, values: base, createSpace, describePlace, group });
+    const memory = createManager({ names, values: base, createSpace, createLoans, describePlace, group });
     const owners = createOwners({ names, values: base, memory });
 
     const sourceOf = place => sourceNames?.[place?.sourceIndex] ?? null;
@@ -218,6 +219,13 @@ export function createMemoryRuntime({
         [names.RESERVE_ZEROED]: reserveWith(names.RESERVE_ZEROED, { isZeroed: true }),
         [names.RESERVE_OWNED]: reserveWith(names.RESERVE_OWNED, { isOwned: true }),
         [names.CLONE]: (place, [pointer]) => memory.clone(pointer, place),
+        [names.LEND]: (place, [pointer]) => memory.lend(pointer, false, place),
+        [names.LEND_MUTABLE]: (place, [pointer]) => memory.lend(pointer, true, place),
+        [names.END_LOAN]: (place, [pointer]) => {
+            memory.finishLoan(pointer, place);
+
+            return null;
+        },
         [names.RESERVE_ALIGNED]: (place, args) =>
             reserveWith(names.RESERVE_ALIGNED, { alignment: args[2] ?? null })(place, args),
         [names.RESIZE]: (place, [pointer, count]) => memory.resize(pointer, count, { place }),
@@ -272,7 +280,7 @@ export function createMemoryRuntime({
      * Lo que tienen las variables del programa se libera antes.
      */
     function describeUnreleased() {
-        owners.globalOwners.close();
+        owners.globalOwners.abandon();
 
         const blocks = memory.blocks();
 

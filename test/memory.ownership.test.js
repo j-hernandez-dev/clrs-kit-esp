@@ -50,8 +50,8 @@ async function expectErrors(cases) {
     });
 }
 
-const chooseHow = name => `«${name}» tiene la propiedad de su bloque, y un bloque sólo tiene un dueño. ` +
-    `«Transferir(${name})» pasa la propiedad y «Clonar(${name})» crea otro bloque igual.`;
+const chooseHow = (name, { isStored = false } = {}) => `«${name}» tiene la propiedad de su bloque, y un bloque sólo tiene un dueño. ` +
+    `«Transferir(${name})» pasa la propiedad${isStored ? "" : `, «Prestar(${name})» deja usarlo`} y «Clonar(${name})» crea otro bloque igual.`;
 const loosePointer = (name, instead) => `«${name}» tiene la propiedad de su bloque, y no da punteros a sus elementos, ` +
     `que podrían usarse después de liberarlo. ${instead}.`;
 const ANY_LOOSE_POINTER = "Un bloque con propiedad no da punteros a sus elementos, que podrían usarse después de liberarlo. Usa sus índices, como en «datos[1]».";
@@ -227,9 +227,10 @@ test("un bloque con dueño no se copia: en cada sitio donde se guardaría hay qu
     [["a = Crear(1)", "b = (a)"], chooseHow("a")],
     [["a = Crear(1)", "b = NULO o a"], chooseHow("a")],
     [["a = Crear(1)", "Guardar(a)"], chooseHow("a")],
-    [["a = Crear(1)", "b = Crear(2)", "b.siguiente = a"], chooseHow("a")],
+    [["a = Crear(1)", "b = Crear(2)", "b.siguiente = a"], chooseHow("a", { isStored: true })],
+    [["a = Crear(1)", "b = Crear(2)", "b.siguiente = Crear(3)", "b.siguiente.siguiente = a"], chooseHow("a", { isStored: true })],
     [["a = Crear(1)", "a.siguiente = Crear(2)", "b = a.siguiente"], chooseHow("a.siguiente")],
-    [["a = Crear(1)", "n = ReservarConPropiedad(Puntero)", "n[0] = a"], chooseHow("a")],
+    [["a = Crear(1)", "n = ReservarConPropiedad(Puntero)", "n[0] = a"], chooseHow("a", { isStored: true })],
     [["n = ReservarConPropiedad(Puntero)", "n[0] = Crear(1)", "Guardar(n[0])"], chooseHow("n[0]")],
     [["x = ReservarConPropiedad(Puntero)", "*x = Crear(1)", "b = *x"], chooseHow("*x")],
     [["a = Crear(1)", "a.siguiente = ReservarConPropiedad(Puntero)", "a.siguiente[0] = Crear(2)", "b = a.siguiente[0]"], chooseHow("a.siguiente[0]")],

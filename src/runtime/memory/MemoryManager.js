@@ -19,6 +19,7 @@
  *   names: Record<string, string>,
  *   values: ReturnType<typeof import("../../language/ValueRules.js").createValueRules>,
  *   createSpace: typeof import("./MemorySpace.js").createMemorySpace,
+ *   createLoans: typeof import("./MemoryLoans.js").createMemoryLoans,
  *   describePlace: (place: any) => string,
  *   group: (number: number) => string,
  *   limit?: number
@@ -28,14 +29,14 @@
  * `describePlace`: dónde ocurrió algo, como «la línea 4». Recibe lo mismo que
  * `reserve`, `resize` y `release`, que sólo lo guardan.
  */
-export function createMemoryManager({ names, values, createSpace, describePlace, group, limit = 2 ** 30 }) {
+export function createMemoryManager({ names, values, createSpace, createLoans, describePlace, group, limit = 2 ** 30 }) {
     // Un bit por byte: si ahí empieza un elemento que ya tiene valor.
     const BITS = 8;
     const POINTER_SIZE = 8;
     /** Por qué un puntero dejó de servir. */
     const Cause = Object.freeze({ RELEASED: "released", ENDED: "ended", RESIZED: "resized", MOVED: "moved" });
     /** Quién tiene un bloque, si no es otro bloque. */
-    const VARIABLE = Object.freeze({ holder: null, isOwned: true });
+    const VARIABLE = Object.freeze({ holder: null, isOwned: true, readers: 0, writer: null });
     let view = new DataView(new ArrayBuffer(0));
     let written = new Uint8Array(0);
     let inUse = 0;
@@ -44,13 +45,16 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     const live = new Set();
 
     const space = createSpace({ limit, enlarge });
+    const loans = createLoans({ names, fail, describePlace });
 
     enlarge(space.measure().acquired);
 
     class Pointer {
-        constructor(block, index) {
+        /** `loan`: el préstamo con el que se llega al bloque, o null si es del dueño o de la memoria manual. */
+        constructor(block, index, loan = null) {
             this.block = block;
             this.index = index;
+            this.loan = loan;
         }
 
         /** Lo distingue de cualquier otro objeto, también desde otra función autocontenida. */
@@ -58,8 +62,11 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
         get address() { return this.block.address + this.index * this.block.type.size; }
 
-        /** Como se escribe en CLRS. Una variable que transfirió su bloque sólo la enseña el depurador. */
-        toString() { return this.block.release?.cause === Cause.MOVED ? "transferido" : `0x${this.address.toString(16)}`; }
+        /** Como se escribe en CLRS. Lo que ya no sirve sólo lo enseña el depurador. */
+        toString() {
+            return this.block.release?.cause === Cause.MOVED ? "transferido"
+                : this.loan !== null && this.loan.end !== null ? "préstamo terminado" : `0x${this.address.toString(16)}`;
+        }
 
         /** Una operación que no es de punteros, como `p * 2`: JavaScript operaría con su texto. */
         [Symbol.toPrimitive](hint) {
@@ -92,7 +99,9 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     /** El bloque que se reservó, también si se apunta a un campo. */
     const wholeOf = block => block.whole ?? block;
     /** Un puntero que tiene la propiedad de su bloque. */
-    const isOwner = value => isPointer(value) && value.block.isOwned;
+    const isOwner = value => isPointer(value) && value.block.isOwned && value.loan === null;
+    /** Un préstamo, o lo que se alcanza con él. */
+    const isBorrowed = value => isPointer(value) && value.loan !== null;
 
     function fail(message) { values.fail(message); }
 
@@ -163,11 +172,12 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
      * Un bloque con propiedad se libera solo, y un puntero suelto a un elemento se quedaría
      * apuntando a él.
      *
+     * @param {any} pointer
      * @param {string|null} name la variable, si se sabe
      * @param {string} [instead] lo que se puede escribir en su lugar
      */
-    function rejectLoosePointer(name, instead = `Usa sus índices, como en «${name ?? "datos"}[1]»`) {
-        fail(`${name === null ? "Un bloque con propiedad" : `«${name}» tiene la propiedad de su bloque, y`} ` +
+    function rejectLoosePointer(pointer, name, instead = `Usa sus índices, como en «${name ?? "datos"}[1]»`) {
+        fail(`${name === null ? "Un bloque con propiedad" : `«${name}» ${isBorrowed(pointer) ? "es un préstamo" : "tiene la propiedad de su bloque"}, y`} ` +
             `no da punteros a sus elementos, que podrían usarse después de liberarlo. ${instead}.`);
     }
 
@@ -176,6 +186,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         if (target == null) {
             fail(`«${name}» vale NULO y no apunta a nada. Antes hay que reservar un bloque, o crear un arreglo con «[]».`);
         }
+        loans.requireActive(target, name);
         if (target.block.release !== null) {
             fail(explainReleased(target.block, name));
         }
@@ -266,6 +277,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
         const { block, index } = pointer;
 
+        loans.requireActive(pointer, null);
         if (block.release !== null) { fail(explainReceived(block)); }
         if (block.whole !== null) {
             fail(`«${name}» necesita el comienzo del bloque, y recibió un puntero a su campo «${block.name}».`);
@@ -282,10 +294,12 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     /**
      * `whole`: el bloque que se reservó, si éste es sólo un campo suyo. `pointers`: los que
      * contiene, por su posición, y `mayOwn`, si alguno fue dueño de otro bloque. `holder`: de
-     * uno con propiedad, quién lo tiene, o null mientras nadie lo guarda.
+     * uno con propiedad, quién lo tiene, o null mientras nadie lo guarda. `readers` y `writer`:
+     * sus préstamos activos, ver `createMemoryLoans`.
      */
     const describeBlock = ({ address, size, type, count, alignment, place, isOwned }, release = null) => ({
-        address, size, type, count, alignment, place, release, pointers: null, whole: null, isOwned, holder: null, mayOwn: false
+        address, size, type, count, alignment, place, release, pointers: null, whole: null, isOwned, holder: null, mayOwn: false,
+        readers: 0, writer: null
     });
 
     function addBlock(options) {
@@ -361,7 +375,29 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     }
 
     function release(pointer, { place = null, name = names.RELEASE } = {}) {
-        if (pointer != null) { releaseAll(requireBlock(pointer, name), Cause.RELEASED, place); }
+        if (pointer != null) { releaseAll(requireWholeBlock(pointer, name), Cause.RELEASED, place); }
+    }
+
+    /** El bloque que una función va a terminar: con propiedad, sólo puede su dueño y sin nada prestado. */
+    function requireWholeBlock(pointer, name) {
+        const block = requireBlock(pointer, name);
+
+        if (isBorrowed(pointer)) {
+            fail(`«${name}» necesita el dueño del bloque, y recibió un préstamo.` +
+                (name === names.RELEASE ? ` «${names.END_LOAN}» lo termina sin liberar el bloque.` : ""));
+        }
+        if (block.isOwned) {
+            loans.guard(pointer, true, null);
+            requireNotLent(block, null);
+        }
+
+        return block;
+    }
+
+    function requireNotLent(block, name) {
+        const loan = loans.findLoan(block);
+
+        if (loan !== null) { loans.rejectConflict(loan, name, { isPart: loan.block !== block }); }
     }
 
     /**
@@ -372,7 +408,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
      * propiedad, es un error
      */
     function resize(pointer, count, { place = null, name = names.RESIZE } = {}) {
-        const block = requireBlock(pointer, name);
+        const block = requireWholeBlock(pointer, name);
 
         requireCount(count, name);
 
@@ -458,7 +494,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
             fail("Un puntero avanza un número entero de elementos, y recibió " +
                 `${typeof count === "number" ? values.write(count) : values.describeKind(count)}.`);
         }
-        if (block.isOwned) { rejectLoosePointer(name, name === null ? undefined : `Usa sus índices, como en «${name}[${index}]»`); }
+        if (block.isOwned) { rejectLoosePointer(target, name, name === null ? undefined : `Usa sus índices, como en «${name}[${index}]»`); }
         if (!isLoop && (index < 0 || index > block.count) && block.whole !== null) {
             fail(`El puntero apunta sólo al campo «${block.name}»: no llega a los demás.`);
         }
@@ -482,11 +518,15 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         const { type } = block;
         const address = block.address + position * type.size;
 
+        if (block.isOwned) { loans.guard(target, false, name); }
         if (type.fields !== null) { rejectWhole(type, label ?? `${name}[${index}]`); }
         if (!hasValue(address)) { rejectEmpty(block, label ?? `${name}[${index}]`); }
 
-        return load(block, type, address);
+        return borrow(target, load(block, type, address));
     }
+
+    /** Lo que se alcanza con un préstamo llega prestado: ni se puede guardar ni permite más que él. */
+    const borrow = (target, value) => target.loan !== null && isOwner(value) ? new Pointer(value.block, 0, target.loan) : value;
 
     function rejectEmpty(block, label, detail = "") {
         fail(`«${label}» no tiene ningún valor todavía.${detail} ${adviseValue(block)}`);
@@ -517,6 +557,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         const { block } = target;
         const { type } = block;
 
+        if (block.isOwned) { loans.guard(target, true, name); }
         if (type.fields !== null) { rejectWhole(type, label ?? `${name}[${index}]`); }
         requireValue(type, value);
         store(block, type, block.address + position * type.size, value);
@@ -547,6 +588,8 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         const slot = slotOf(whole, address);
         const previous = whole.pointers?.[slot];
 
+        if (isBorrowed(value)) { rejectStoredLoan(); }
+        if (isOwner(previous)) { requireNotLent(previous.block, null); }
         if (isOwner(value)) {
             hold(value, whole);
             whole.mayOwn = true;
@@ -580,17 +623,19 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         const part = locateField(target, field, name);
         const address = fieldAddress(target, part);
 
+        if (target.block.isOwned) { loans.guard(target, false, name); }
         if (!hasValue(address)) {
             rejectEmpty(target.block, `${name}.${field}`, target.block.count === 1 ? "" : ` Es del elemento ${target.index} de su bloque.`);
         }
 
-        return load(target.block, part.type, address);
+        return borrow(target, load(target.block, part.type, address));
     }
 
     /** `nombre.campo = valor` */
     function writeField(target, field, value, name) {
         const part = locateField(target, field, name);
 
+        if (target.block.isOwned) { loans.guard(target, true, name); }
         requireValue(part.type, value);
         store(target.block, part.type, fieldAddress(target, part), value);
     }
@@ -599,13 +644,19 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     function pointToField(target, field, name) {
         const part = locateField(target, field, name);
 
-        if (target.block.isOwned) { rejectLoosePointer(name, `Usa «${name}.${field}» directamente`); }
+        if (target.block.isOwned) { rejectLoosePointer(target, name, `Usa «${name}.${field}» directamente`); }
 
         return new Pointer(new Field(target.block, target.index, part), 0);
     }
 
     /** Un puntero a un elemento, que debe existir: el de `nombre[índice]` en `nombre[índice].campo`. */
-    const pointTo = (target, index, name, label) => new Pointer(target.block, locate(target, index, name, label));
+    function pointTo(target, index, name, label) {
+        const position = locate(target, index, name, label);
+
+        loans.requireActive(target, name);
+
+        return new Pointer(target.block, position, target.loan);
+    }
 
     /** Si apunta a un bloque de estructuras: sus elementos no son valores, sino sitios con campos. */
     const pointsToStructure = value => isPointer(value) && value.block.type.fields !== null;
@@ -631,6 +682,10 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
             "Guárdalo en una variable, o en un campo o una posición de un bloque con propiedad.");
     }
 
+    function rejectStoredLoan() {
+        fail("Un préstamo sólo se guarda en una variable: en otro sitio podría durar más que el dueño del bloque. " + chooseHow);
+    }
+
     /** Termina un dueño: su bloque se libera, si no se había liberado ni es ya de otro. */
     function drop({ block }) {
         if (block.release === null) { releaseAll(block, Cause.ENDED); }
@@ -640,11 +695,13 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         if (!isPointer(pointer)) {
             fail(`«${name}» es ${values.describeKind(pointer)} y no tiene ningún bloque que transferir.`);
         }
+        if (isBorrowed(pointer)) { fail(`«${name}» es un préstamo: sólo el dueño del bloque puede pasar la propiedad.`); }
         if (!pointer.block.isOwned) {
             fail(`«${name}» apunta a un bloque de la memoria manual, que no tiene dueño: ` +
                 `el puntero se copia con «=», y el bloque se libera con «${names.RELEASE}».`);
         }
         requireTarget(pointer, name);
+        requireNotLent(pointer.block, name);
     }
 
     /** `Transferir(nombre)`: la variable deja de servir, y el bloque espera a que alguien lo guarde. */
@@ -652,6 +709,10 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         if (pointer == null) { return null; }
         requireOwner(pointer, name);
 
+        return moveOut(pointer, place);
+    }
+
+    function moveOut(pointer, place) {
         const { block } = pointer;
 
         pointer.block = describeBlock(block, { cause: Cause.MOVED, place });
@@ -681,6 +742,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         const { block } = target;
         const { type } = block;
 
+        if (block.isOwned) { loans.guard(target, true, name); }
         if (type.fields !== null) { rejectWhole(type, label); }
 
         return takeFrom(block, type, block.address + position * type.size, label);
@@ -689,6 +751,8 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     /** `Transferir(nombre.campo)` */
     function transferField(target, field, name) {
         const part = locateField(target, field, name);
+
+        if (target.block.isOwned) { loans.guard(target, true, name); }
 
         return takeFrom(target.block, part.type, fieldAddress(target, part), `${name}.${field}`);
     }
@@ -703,6 +767,8 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
             fail(`«${names.CLONE}» copia bloques con propiedad, y éste es de la memoria manual. ` +
                 `Reserva otro y usa «${names.COPY}».`);
         }
+        // Copiarlo es leer también todo lo que posee.
+        loans.end(loans.begin(pointer, false, place), place);
 
         const first = duplicate(block, place);
 
@@ -751,6 +817,51 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         return block;
     }
 
+    // --- Préstamos ---------------------------------------------------------------------
+
+    /** `Prestar(pointer)` o `PrestarMutable(pointer)`; también de otro préstamo o de lo que posee el bloque. */
+    function lend(pointer, isMutable, place) {
+        if (pointer == null) { return null; }
+
+        const name = isMutable ? names.LEND_MUTABLE : names.LEND;
+        const block = requireBlock(pointer, name);
+
+        if (!block.isOwned) {
+            fail(`«${name}» necesita un bloque con propiedad, y éste es de la memoria manual: su puntero se copia con «=».`);
+        }
+
+        const lent = new Pointer(block, 0, loans.begin(pointer, isMutable, place));
+
+        lent.loan.pointer = lent;
+
+        return lent;
+    }
+
+    /** Termina el préstamo que guarda un puntero, si es suyo y sigue activo. */
+    function endLoan(pointer) {
+        const { loan } = pointer;
+
+        if (loan.pointer === pointer && loan.end === null) { loans.end(loan, null); }
+    }
+
+    /** El mismo préstamo en manos de otro: quien lo tenía ya no lo termina. */
+    function passLoan({ block, loan }) {
+        loan.pointer = new Pointer(block, 0, loan);
+
+        return loan.pointer;
+    }
+
+    /** `FinalizarPrestamo(pointer)` */
+    function finishLoan(pointer, place) {
+        if (pointer == null) { return; }
+        if (!isPointer(pointer)) { fail(`«${names.END_LOAN}» necesita un préstamo, y recibió ${values.describeKind(pointer)}.`); }
+        if (pointer.loan?.pointer !== pointer) {
+            fail(`«${names.END_LOAN}» necesita la variable que guarda el préstamo, como en «${names.END_LOAN}(p)».`);
+        }
+        loans.requireActive(pointer, null);
+        loans.end(pointer.loan, place);
+    }
+
     // --- Dos punteros ------------------------------------------------------------------
 
     /** El mismo sitio del mismo bloque: una estructura y su primer campo empiezan juntos. */
@@ -781,7 +892,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     // --- Zonas -------------------------------------------------------------------------
 
     /** Una parte de un bloque: `count` elementos desde donde apunta. */
-    function requireZone(pointer, count, name) {
+    function requireZone(pointer, count, name, isWritten = false) {
         if (!isPointer(pointer)) {
             fail(`«${name}» necesita un puntero, y recibió ${values.describeKind(pointer)}.`);
         }
@@ -792,6 +903,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
         const block = requireTarget(pointer, null);
 
+        if (block.isOwned) { loans.guard(pointer, isWritten, null); }
         if (pointer.index + count > block.count) {
             fail(`«${name}» llegaría al elemento ${pointer.index + count - 1} de un bloque que tiene ${countElements(block.count)}.`);
         }
@@ -823,7 +935,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
      * @param {{ allowsOverlap?: boolean, name?: string }} [options]
      */
     function copy(target, source, count, { allowsOverlap = false, name = names.COPY } = {}) {
-        const to = requireZone(target, count, name);
+        const to = requireZone(target, count, name, true);
         const from = requireZone(source, count, name);
 
         requireSameType(to, from, name);
@@ -861,7 +973,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     }
 
     function fill(target, value, count) {
-        const block = requireZone(target, count, names.FILL);
+        const block = requireZone(target, count, names.FILL, true);
         const { type } = block;
 
         requireSimple(block, names.FILL);
@@ -915,7 +1027,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
 
         requireSimple(block, names.FIND);
         requireValue(block.type, value);
-        if (block.isOwned) { rejectLoosePointer(null); }
+        if (block.isOwned) { rejectLoosePointer(source, null); }
         for (let step = 0; step < count; step += 1) {
             if (order(loadPart(source, step, block.type.parts[0], names.FIND), value ?? null) === 0) {
                 return new Pointer(block, source.index + step);
@@ -938,6 +1050,19 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         pointTo,
         pointsToStructure,
         isOwner,
+        isBorrowed,
+        lend,
+        endLoan,
+        passLoan,
+        finishLoan,
+        moveOut,
+        rejectStoredLoan,
+        /** Desde dónde sigue prestado un bloque o, si es `isPart`, algo que posee; o null. */
+        describeLoan({ block }) {
+            const loan = block.release === null ? loans.findLoan(block) : null;
+
+            return loan === null ? null : { place: describePlace(loan.place), isPart: loan.block !== block };
+        },
         isManual: value => isPointer(value) && !value.block.isOwned,
         rejectManualHolder,
         hold,

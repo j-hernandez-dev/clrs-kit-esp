@@ -5,12 +5,13 @@ import { LibraryModule, MemoryFunctionName as M } from "../standard-library/Libr
 import { namesLibrary } from "./LibraryTypeRules.js";
 import { describeKinds, ValueType } from "./ValueTypes.js";
 
+const LOANS = [M.LEND, M.LEND_MUTABLE, M.END_LOAN];
 /** Lo que nombra un sitio de la memoria. */
 const POSITIONS = [N.ACCESS, N.DEREFERENCE, N.FIELD_ACCESS];
 
 /**
- * Busca los usos de `*`, de `Direccion` y de `Transferir` que fallarían siempre. Lo
- * demás se comprueba al ejecutar.
+ * Busca los usos de `*`, de `Direccion`, de `Transferir` y de los préstamos que
+ * fallarían siempre. Lo demás se comprueba al ejecutar.
  *
  * @param {import("./ValueTypes.js").ValueTypes} types
  * @param {{
@@ -42,6 +43,8 @@ export function checkPointers(types, { librariesFrom, report }) {
             const error = explainTransfer(call, types);
 
             if (error !== null) { report(error); }
+        } else if (place !== undefined && LOANS.some(name => namesLibrary(call.identifier, types.getSymbol, name)) && !mayBeBlock(place, types)) {
+            report(SemanticError.valueNotLent(place, describeExpression(place), describeKinds(types.typeOf(place))));
         }
     }
 }
@@ -54,10 +57,14 @@ function explainTransfer(call, types) {
         return SemanticError.ownerExpected(place ?? call, place?.type === N.FUNCTION_CALL ? place.identifier.name : null);
     }
 
-    const type = types.typeOf(place);
-
-    // De `NULO` no hay nada que transferir, pero no es un error.
-    return type === 0 || (type & ValueType.NULL) !== 0 || types.mayBePointer(type, true)
+    return mayBeBlock(place, types)
         ? null
-        : SemanticError.valueNotOwned(place, describeExpression(place), describeKinds(type));
+        : SemanticError.valueNotOwned(place, describeExpression(place), describeKinds(types.typeOf(place)));
+}
+
+/** De `NULO` no hay nada que transferir ni que prestar, pero no es un error. */
+function mayBeBlock(node, types) {
+    const type = types.typeOf(node);
+
+    return type === 0 || (type & ValueType.NULL) !== 0 || types.mayBePointer(type, true);
 }

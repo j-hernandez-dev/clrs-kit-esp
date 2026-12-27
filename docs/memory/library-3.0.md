@@ -1,6 +1,6 @@
 # Biblioteca de memoria `clrs.lib.mem`
 
-**Estado:** hechos los [bloques 1 a 5](#12-bloques): los programas ya usan bloques, punteros, estructuras y propiedad.
+**Estado:** hechos los [bloques 1 a 6](#12-bloques): los programas ya usan bloques, punteros, estructuras, propiedad y préstamos.
 
 Un programa que incluye esta biblioteca reserva, usa y libera memoria como en C, y puede hacerlo también
 con las reglas de propiedad y préstamo de Rust. La meta es que un error de memoria **se entienda**: el
@@ -261,9 +261,9 @@ hacen que `memcmp` dé distintas dos que son iguales. Rellenar y buscar trabajan
 | `ReservarConPropiedad(tipo, cantidad)` | `Box` | Un bloque con un dueño, que se libera solo. |
 | `Transferir(bloque)` | movimiento | Pasa la propiedad. La variable deja de servir; un campo o una posición queda en `NULO`. |
 | `Clonar(bloque)` | `clone` | Otro bloque con el mismo contenido, también lo que posee. |
-| `Prestar(a)` | `&` | Un préstamo de lectura. Puede haber varios. |
-| `PrestarMutable(a)` | `&mut` | Un préstamo de escritura, que es exclusivo. |
-| `FinalizarPrestamo(p)` | fin del préstamo | Lo termina antes que su ámbito. |
+| `Prestar(bloque)` | `&` | Un préstamo de lectura. Puede haber varios. |
+| `PrestarMutable(bloque)` | `&mut` | Un préstamo de escritura, que es exclusivo. |
+| `FinalizarPrestamo(prestamo)` | fin del préstamo | Lo termina antes que su ámbito. |
 | `ReservarCompartido(tipo, cantidad)` | `Rc` | Un bloque con varios dueños. |
 | `Compartir(a)` | `Rc::clone` | Añade un dueño. |
 | `ContarReferencias(a)` | `strong_count` | Cuántos dueños tiene. |
@@ -335,8 +335,9 @@ ocupan y la línea donde se reservó cada uno. Los que se reservan en la misma l
   recursivo, así que una lista larga no agota la pila.
 - **Un bloque manual no puede ser dueño.** Si el programa olvidara liberarlo, tampoco se liberaría lo que tuviera, y dejaría
   de ser cierto que se libera solo. Al revés sí: un bloque con propiedad puede guardar un puntero manual, y no lo libera.
-- **`Direccion` y la aritmética** son de la memoria manual. En un bloque con propiedad proponen usar sus índices y,
-  cuando exista, `Prestar`. Lo mismo un `para` que avanza un puntero y `BuscarEnMemoria`, que lo devuelve.
+- **`Direccion` y la aritmética** son de la memoria manual. En un bloque con propiedad proponen usar sus índices.
+  Lo mismo un `para` que avanza un puntero y `BuscarEnMemoria`, que lo devuelve. Con un préstamo tampoco se puede: en Rust,
+  una referencia no se avanza.
 
 Qué hace cada función con un bloque que tiene dueño:
 
@@ -351,7 +352,7 @@ Qué hace cada función con un bloque que tiene dueño:
 
 | Error | Qué dice el programa |
 | --- | --- |
-| `b = a`, `F(a)`, `x.siguiente = a` | «`a` tiene la propiedad de su bloque, y un bloque sólo tiene un dueño. `Transferir(a)` pasa la propiedad y `Clonar(a)` crea otro bloque igual.» |
+| `b = a`, `F(a)`, `x.siguiente = a` | «`a` tiene la propiedad de su bloque, y un bloque sólo tiene un dueño. `Transferir(a)` pasa la propiedad, `Prestar(a)` deja usarlo y `Clonar(a)` crea otro bloque igual.» |
 | Usar `a` después | «`a` ya no tiene su bloque: se transfirió en la línea 7.» |
 | Guardarlo en un arreglo | «Un arreglo no puede ser dueño de un bloque, porque no tiene un final donde liberarlo. Guárdalo en una variable, o en un campo o una posición de un bloque con propiedad.» |
 | Guardarlo en un bloque manual | «Un bloque de la memoria manual no puede ser dueño de otro, porque sólo termina si el programa lo libera. Guárdalo en una variable, o en un campo o una posición de un bloque con propiedad.» |
@@ -359,10 +360,8 @@ Qué hace cada función con un bloque que tiene dueño:
 | `Transferir(p)` o `Clonar(p)` de uno manual | Que no tiene dueño, y cómo se copia y se libera. |
 | Quedarse sin memoria | Cuánto pidió, cuánto usa ya el programa y cuánto puede usar. |
 
-Los mensajes sólo proponen funciones que ya existen: el bloque 6 añadirá `Prestar` y `PrestarMutable`.
-
 Queda un caso sin cubrir. Si un error ocurre a mitad de una instrucción, como en `F(Crear(1), A[-1])`, lo que ya se había
-creado y nadie guardaba no se libera. El programa termina ahí, así que sólo lo notaría una prueba que atrapa el error con
+creado y nadie guardaba no se libera, ni termina lo que se había prestado. El programa termina ahí, así que sólo lo notaría una prueba que atrapa el error con
 `AfirmarError` y después mide la memoria: se verá en el bloque 10.
 
 ## 7. Préstamos
@@ -382,8 +381,13 @@ creado y nadie guardaba no se libera. El programa termina ahí, así que sólo l
 - **Un préstamo sólo está en una variable o en un parámetro.** No se guarda en un campo, en una posición ni en un arreglo:
   Rust pide escribir cuánto dura, y eso queda [fuera del alcance](#13-fuera-del-alcance).
 - En un [método](#métodos), `este` cuenta como un préstamo mientras se ejecuta, con el permiso de quien llama.
-- Se puede pasar a otra función, también en una llamada recursiva, y sigue siendo el mismo préstamo.
-- Uno de escritura no se copia en otra variable.
+- **Se presta también todo lo que posee el bloque.** Lo que se alcanza con uno de lectura, como `p.siguiente`, tampoco se
+  puede cambiar. El bloque que lo contiene sí, salvo para quitarlo de ahí.
+- **Al pasarlo a una función** se escribe tal cual, `F(p)`: se presta a su vez, y ese préstamo termina con ella. También en
+  una llamada recursiva. Una función puede devolver uno de lo que recibió prestado, como el nodo que encontró.
+- **`q = p` crea otro préstamo**, si es de lectura. Uno de escritura no se copia: `PrestarMutable(p)` lo presta a su vez, y
+  `p` espera a que termine.
+- **`retornar a`** entrega el bloque aunque la función todavía lo tenga prestado: sus préstamos terminan ahí también.
 - `Prestar(NULO)` es `NULO`, y así se recorre una lista:
 
   ```clrs-es
@@ -392,6 +396,15 @@ creado y nadie guardaba no se libera. El programa termina ahí, así que sólo l
       escribir actual.clave
       actual = Prestar(actual.siguiente)
   ```
+
+| Error | Qué dice el programa |
+| --- | --- |
+| Cambiar lo que se está leyendo | «`a` está prestado para leer desde la línea 8. Mientras dure ese préstamo no se puede cambiar, transferir ni liberar.» |
+| Usar lo que se está cambiando | «`a` está prestado para escribir desde la línea 8. Mientras dure ese préstamo no se puede usar de otra forma.» |
+| Cambiar con uno de lectura | «`p` es un préstamo de lectura, que no permite cambiar el bloque. Para eso está `PrestarMutable`.» |
+| El dueño termina antes | «`a` termina aquí, y su bloque sigue prestado desde la línea 8. Un préstamo no puede durar más que el dueño.» |
+| Guardarlo en un campo o un arreglo | «Un préstamo sólo se guarda en una variable: en otro sitio podría durar más que el dueño del bloque.» |
+| Usarlo después de terminarlo | «`p` es un préstamo que terminó en la línea 9.» |
 
 ## 8. Propiedad compartida
 
@@ -438,13 +451,14 @@ CLRS no declara los tipos de las variables, así que un verificador completo, co
 | Nombres de funciones y tipos | `MemoryFunctionName` y `MemoryTypeName`, en [`LibraryNames.js`](../../src/standard-library/LibraryNames.js) |
 | Firmas, ayuda y qué argumento es un tipo | [`MemoryCatalog.js`](../../src/standard-library/memory/MemoryCatalog.js) |
 | Un tipo sólo donde se pide | [`LibraryTypeRules.js`](../../src/semantic/LibraryTypeRules.js) |
-| `*`, `Direccion` y `Transferir` donde siempre fallarían | [`PointerRules.js`](../../src/semantic/PointerRules.js) |
+| `*`, `Direccion`, `Transferir` y los préstamos donde siempre fallarían | [`PointerRules.js`](../../src/semantic/PointerRules.js) |
 | Los campos que siempre fallarían, y `Desplazamiento` | [`FieldRules.js`](../../src/semantic/FieldRules.js) |
 | Los nombres de las estructuras y el tipo de cada campo | [`SemanticBinder.js`](../../src/semantic/visitors/SemanticBinder.js) |
 | Dónde empieza cada campo y cuánto ocupa la estructura, en el editor y al ejecutar | [`StructureType.js`](../../src/language/StructureType.js) |
 | Qué puede tener la propiedad de un bloque | [`OwnerFlow.js`](../../src/semantic/OwnerFlow.js) |
 | Dónde se libera cada uno en el JavaScript | [`OwnershipInstrumentation.js`](../../src/compiler/runtime/OwnershipInstrumentation.js) |
-| Las variables dueñas al ejecutar | [`MemoryOwners.js`](../../src/runtime/memory/MemoryOwners.js) |
+| Las variables dueñas y las que tienen un préstamo, al ejecutar | [`MemoryOwners.js`](../../src/runtime/memory/MemoryOwners.js) |
+| Qué impide cada préstamo | [`MemoryLoans.js`](../../src/runtime/memory/MemoryLoans.js) |
 | Las funciones al ejecutar, las reglas con punteros y el aviso de lo que queda sin liberar | [`MemoryRuntime.js`](../../src/runtime/memory/MemoryRuntime.js) |
 | Su inclusión en el JavaScript | [`MemoryFunctionsSource.js`](../../src/compiler/runtime/source/MemoryFunctionsSource.js) |
 
@@ -581,8 +595,10 @@ declara en el nivel principal.
 - **Cada dueño es un puntero distinto.** Al transferir una variable se crea otro, y el suyo recuerda dónde se transfirió.
   Por eso no hace falta comprobar nada más en cada lectura: el anterior falla como el de un bloque liberado.
 - **Un bloque sabe quién lo tiene**: una variable u otro bloque. Así se reconoce al que quedaría dentro de sí mismo.
-- **Leer y escribir cuesta lo mismo con propiedad.** Crear y soltar listas con medio millón de nodos en total tarda 0,5 s;
-  con `Reservar` y `Liberar`, 0,37 s.
+- **Leer y escribir cuesta lo mismo con propiedad.** Crear y soltar listas con medio millón de nodos en total tarda 0,6 s;
+  con `Reservar` y `Liberar`, 0,4 s. Recorrer un millón de nodos prestando cada uno tarda 0,25 s más que con punteros.
+- **Un préstamo es un puntero que recuerda de qué préstamo viene.** Cada bloque cuenta cuántos lo leen y quién lo escribe.
+  Al cambiarlo se miran también los bloques que lo contienen; al terminar su dueño, lo que posee.
 - **El tipo de un campo se conoce por su nombre**: `x.clave` sólo puede venir de una estructura del programa. Si todos
   los campos con ese nombre son números, se opera con ellos como con cualquier número, sin preguntar si es un puntero.
 
@@ -630,7 +646,7 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 3 | **Punteros y zonas** (hecho) | `*`, `Direccion`, la aritmética, las comparaciones, los bloques de `Puntero` y las cinco funciones de zonas. |
 | 4 | **Estructuras** (hecho) | Declararlas, `x.campo`, `Desplazamiento` y usarlas entre archivos. Listas y árboles manuales. |
 | 5 | **Propiedad** (hecho) | `ReservarConPropiedad`, `Transferir`, `Clonar` y la liberación automática, también de listas. |
-| 6 | **Préstamos** | `Prestar`, `PrestarMutable` y `FinalizarPrestamo`. |
+| 6 | **Préstamos** (hecho) | `Prestar`, `PrestarMutable` y `FinalizarPrestamo`. |
 | 7 | **Propiedad compartida** | Las cinco funciones y el aviso de ciclos. |
 | 8 | **Métodos** | `Persona.CumplirAnios()`, `este` y `p.CumplirAnios()`, también con propiedad, préstamos y entre archivos. |
 | 9 | **Editor** | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, con sus métodos, ayuda con el equivalente en C o Rust, renombrar campos y métodos, colores, formato y snippets. |

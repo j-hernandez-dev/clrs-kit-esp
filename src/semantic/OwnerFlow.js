@@ -8,7 +8,7 @@ import { isOnlyFunction } from "./SynchronousFunctions.js";
 const POSITIONS = Symbol("posiciones");
 
 /**
- * Qué puede tener la propiedad de un bloque de memoria: variables, parámetros, campos,
+ * Qué puede tener la propiedad de un bloque de memoria, o un préstamo de él: variables, parámetros, campos,
  * posiciones y lo que devuelve cada función.
  *
  * Reúne todo lo que llega a cada sitio, sin seguir el orden en que ocurre: lo que no está
@@ -18,7 +18,7 @@ const POSITIONS = Symbol("posiciones");
 export class OwnerFlow {
     /** Símbolos, nombres de campos, `POSITIONS` y, por su declaración, las funciones que devuelven un bloque. */
     #owners = new Set();
-    /** Las variables que alguna vez se transfieren. */
+    /** Las variables que alguna vez se transfieren, o cuyo préstamo se termina antes de tiempo. */
     #transferred = new Set();
     /** La declaración de cada función, por su símbolo. */
     #functions = new Map();
@@ -65,9 +65,20 @@ export class OwnerFlow {
         return this.#owners.has(this.#symbolOf(identifier));
     }
 
-    /** Si además puede haber perdido su bloque con `Transferir`. */
+    /** Si además puede haber dejado de servir, con `Transferir` o con `FinalizarPrestamo`. */
     isTransferred(identifier) {
         return this.isOwner(identifier) && this.#transferred.has(this.#symbolOf(identifier));
+    }
+
+    /** Si una función tiene algo que terminar: usa un dueño o llama a quien puede dar uno. */
+    usesOwners(declaration) {
+        let found = false;
+
+        walkAST(declaration, node => {
+            found ||= (node.type === N.IDENTIFIER && this.isOwner(node)) || (node.type === N.FUNCTION_CALL && this.mayOwn(node));
+        });
+
+        return found;
     }
 
     /** Si una función del programa puede devolver un bloque con propiedad. */
@@ -120,6 +131,8 @@ export class OwnerFlow {
                 return true;
             case M.TRANSFER:
             case M.CLONE:
+            case M.LEND:
+            case M.LEND_MUTABLE:
             case M.RESIZE:
                 return this.mayOwn(call.arguments[0]);
             default:
@@ -161,7 +174,7 @@ export class OwnerFlow {
         for (const call of calls) {
             const [first] = call.arguments;
 
-            if (namesLibrary(call.identifier, getSymbol, M.TRANSFER) && first?.type === N.IDENTIFIER) {
+            if ([M.TRANSFER, M.END_LOAN].some(name => namesLibrary(call.identifier, getSymbol, name)) && first?.type === N.IDENTIFIER) {
                 this.#transferred.add(getSymbol(first));
             }
 

@@ -1,6 +1,7 @@
 import vm from "node:vm";
 
 import { createValueRules } from "../../src/language/ValueRules.js";
+import { createMemoryLoans } from "../../src/runtime/memory/MemoryLoans.js";
 import { createMemoryManager } from "../../src/runtime/memory/MemoryManager.js";
 import { createMemoryOwners } from "../../src/runtime/memory/MemoryOwners.js";
 import { createMemorySpace } from "../../src/runtime/memory/MemorySpace.js";
@@ -18,7 +19,7 @@ export function createMemory({ limit } = {}) {
     const values = createValueRules();
     const types = createMemoryTypes({ names: MemoryTypeName, floorName: StandardFunctionName.FLOOR, values, group });
     const memory = createMemoryManager({
-        names: MemoryFunctionName, values, createSpace: createMemorySpace, describePlace, group, limit
+        names: MemoryFunctionName, values, createSpace: createMemorySpace, createLoans: createMemoryLoans, describePlace, group, limit
     });
     const owners = createMemoryOwners({ names: MemoryFunctionName, values, memory });
 
@@ -34,7 +35,7 @@ export function createMemoryFromSource() {
         const values = (${createValueRules})();
         const types = (${createMemoryTypes})({ names, floorName, values, group: String });
         const memory = (${createMemoryManager})({
-            names: functions, values, createSpace: ${createMemorySpace}, describePlace: line => "la línea " + line, group: String
+            names: functions, values, createSpace: ${createMemorySpace}, createLoans: ${createMemoryLoans}, describePlace: line => "la línea " + line, group: String
         });
         const owners = (${createMemoryOwners})({ names: functions, values, memory });
         ({ memory, types, owners });

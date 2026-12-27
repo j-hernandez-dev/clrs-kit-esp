@@ -270,6 +270,18 @@ export class SemanticError extends LanguageError {
         );
     }
 
+    /** `Prestar(x)` de algo que nunca es un puntero. */
+    static valueNotLent(node, text, kinds) {
+        return new SemanticError(
+            `«${text}» es ${kinds}, y sólo se prestan los bloques con propiedad.`,
+            node,
+            {
+                code:
+                    "CLRS_OWNER_EXPECTED"
+            }
+        );
+    }
+
     /** Un tipo o una estructura donde sólo cabe un valor. */
     static typeMisused(node, { isStructure = false } = {}) {
         return new SemanticError(

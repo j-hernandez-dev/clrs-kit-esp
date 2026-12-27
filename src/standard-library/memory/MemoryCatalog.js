@@ -11,6 +11,7 @@ const TYPE = defineParameter("tipo", `Qué guarda cada elemento, como \`${T.INTE
     { type: TypeArgument.REQUIRED });
 const COUNT = defineParameter("cantidad", "Cuántos elementos, no cuántos bytes. Sin ella, uno.");
 const BLOCK = defineParameter("bloque", "El puntero que devolvió la reserva.");
+const LENT = defineParameter("bloque", "Un bloque con propiedad, algo que posee u otro préstamo.");
 const OR_NULL = { returnLabel: "Puntero o NULO" };
 const AMOUNT = defineParameter("cantidad", "Cuántos elementos, no cuántos bytes.");
 const TARGET = defineParameter("destino", "Un puntero al primer elemento que se escribe.");
@@ -96,7 +97,7 @@ export const MEMORY_FUNCTION_DEFINITIONS = Object.freeze({
         "termina o recibe otro valor. Sus elementos no tienen valor hasta que se les asigna uno. Si no hay memoria, el programa " +
         "se detiene. En Rust: `Box`.\n\n" +
         `Ejemplo: \`a = ${M.RESERVE_OWNED}(${T.INTEGER_32}, 100)\`. Con \`b = a\` tendría dos dueños y es un error: ` +
-        `se elige entre \`b = ${M.TRANSFER}(a)\` y \`b = ${M.CLONE}(a)\`.`,
+        `se elige entre \`b = ${M.TRANSFER}(a)\`, \`b = ${M.LEND}(a)\` y \`b = ${M.CLONE}(a)\`.`,
         { returnLabel: T.POINTER }
     ),
     ...defineFunction(
@@ -111,6 +112,25 @@ export const MEMORY_FUNCTION_DEFINITIONS = Object.freeze({
         "Crea otro bloque con propiedad y el mismo contenido. También clona lo que el bloque posee, como el resto de una lista. " +
         "Con `NULO` devuelve `NULO`. En Rust: `clone`.",
         OR_NULL
+    ),
+    ...defineFunction(
+        M.LEND, [LENT], POINTER,
+        "Presta un bloque para leerlo, sin que cambie de dueño. Puede haber varios a la vez, y mientras duran nadie puede cambiarlo. " +
+        "Termina con la variable que lo guarda. Con `NULO` devuelve `NULO`. En Rust: `&`.\n\n" +
+        `Ejemplo: \`MostrarLista(${M.LEND}(a))\`. Para recorrer una lista: \`actual = ${M.LEND}(actual.siguiente)\`.`,
+        OR_NULL
+    ),
+    ...defineFunction(
+        M.LEND_MUTABLE, [LENT], POINTER,
+        "Presta un bloque para leerlo y cambiarlo. Es el único mientras dura: ni siquiera su dueño puede usarlo. Termina con la " +
+        "variable que lo guarda. Con `NULO` devuelve `NULO`. En Rust: `&mut`.\n\n" +
+        `Ejemplo: \`OrdenarLista(${M.LEND_MUTABLE}(a))\`.`,
+        OR_NULL
+    ),
+    ...defineFunction(
+        M.END_LOAN, [defineParameter("prestamo", "La variable que guarda el préstamo.")], VOID,
+        "Termina un préstamo antes que su variable, para que el dueño pueda volver a usar el bloque. Con `NULO` no hace nada. " +
+        "En Rust termina solo, después de su último uso."
     ),
     ...defineFunction(
         M.IN_USE, [], NUMBER,

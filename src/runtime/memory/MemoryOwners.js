@@ -1,6 +1,6 @@
 /**
- * La propiedad durante la ejecución: qué variables son dueñas de un bloque, cuándo se
- * libera y qué usos lo copiarían sin querer.
+ * La propiedad durante la ejecución: qué variables son dueñas de un bloque o lo tienen
+ * prestado, cuándo se libera o termina el préstamo, y qué usos lo copiarían sin querer.
  *
  * Es autocontenida: ver `createMemoryTypes`.
  *
@@ -15,82 +15,154 @@
  * }} options
  */
 export function createMemoryOwners({ names, values, memory }) {
-    const { isOwner } = memory;
+    const { isOwner, isBorrowed } = memory;
 
-    /** Las variables de un bloque de código que pueden tener un bloque de memoria. */
+    /** Las variables de un bloque de código que pueden tener un bloque de memoria o un préstamo. */
     class OwnerScope {
         #values = new Map();
         /** Lo que dio una función y se usó sin guardarlo, como en `Crear().clave`. */
         #loose = [];
 
-        /** Una variable cambia de valor: si tenía otro bloque, se libera. */
+        /** Una variable cambia de valor: si tenía otro bloque, se libera, y si era un préstamo, termina. */
         set(name, value) {
             const previous = this.#values.get(name);
+            const loan = findLoan(previous);
 
+            if (loan !== null) { rejectLent(`«${name}» recibe otro valor, y`, "su bloque", loan); }
             if (isOwner(value)) { memory.hold(value); }
             this.#values.set(name, value);
-            discard(previous);
+            end(previous);
 
             return value;
         }
 
         keep(value) {
-            if (isOwner(value)) { this.#loose.push(value); }
+            if (isOwner(value) || isBorrowed(value)) { this.#loose.push(value); }
 
             return value;
         }
 
         /** Terminó una instrucción, y nadie guardó lo que quedaba suelto. */
         settle(value) {
-            this.#loose.splice(0).forEach(discard);
+            if (this.#loose.length > 0) { finish(this.#loose.splice(0).map(item => [null, item])); }
 
             return value;
         }
 
-        /** Terminó el bloque de código, aunque sea con `retornar` o con un error. Primero, lo último que se guardó. */
+        /** Terminó el bloque de código, también con `retornar`. Primero, lo último que se guardó. */
         close() {
-            this.settle();
-            [...this.#values.values()].reverse().forEach(discard);
+            const values = [...this.#values].reverse();
+
             this.#values.clear();
+            this.settle();
+            finish(values);
+        }
+
+        /** Lo mismo cuando termina por un error: ése es el que se explica. */
+        abandon(error) {
+            const values = [...this.#values.values()].reverse();
+
+            this.#values.clear();
+            [...this.#loose.splice(0), ...values].forEach(end);
+
+            return error;
         }
     }
 
-    /** Un valor que nadie guarda ya. Si es un dueño que dejó de serlo, no hace nada. */
+    /** Termina varios valores a la vez. Un préstamo no impide que termine su dueño si lo hacen juntos. */
+    function finish(entries) {
+        for (const [, value] of entries) { if (isBorrowed(value)) { end(value); } }
+
+        let problem = null;
+
+        for (const [name, value] of entries) {
+            const loan = findLoan(value);
+
+            if (loan !== null) {
+                problem ??= name === null
+                    ? ["Este bloque termina con la instrucción, porque nadie lo guarda, y", "", loan]
+                    : [`«${name}» termina aquí, y`, "su bloque", loan];
+            }
+            end(value);
+        }
+
+        // Después de liberarlo todo: el programa no sigue.
+        if (problem !== null) { rejectLent(...problem); }
+    }
+
+    /** Qué sigue prestado de lo que tiene un dueño, o null. */
+    const findLoan = value => isOwner(value) ? memory.describeLoan(value) : null;
+
+    /**
+     * @param {string} event qué le pasa al dueño
+     * @param {string} subject cómo se llama a su bloque
+     */
+    function rejectLent(event, subject, { place, isPart }) {
+        values.fail(`${[event, isPart ? "algo que posee" : subject].filter(Boolean).join(" ")} sigue prestado desde ${place}. ` +
+            "Un préstamo no puede durar más que el dueño.");
+    }
+
+    /** Un valor que nadie guarda ya. Si dejó de ser dueño, o el préstamo ya terminó, no hace nada. */
+    function end(value) {
+        if (isOwner(value)) { memory.drop(value); } else if (isBorrowed(value)) { memory.endLoan(value); }
+    }
+
+    /** Lo que devuelve una llamada que es toda la instrucción. */
     function discard(value) {
-        if (isOwner(value)) { memory.drop(value); }
+        if (!isFree(value)) { finish([[null, value]]); }
 
         return value;
     }
 
-    /** Una variable que ya transfirió su bloque no se puede usar, tampoco para compararla. */
+    /** Una variable que ya transfirió su bloque, o terminó su préstamo, no se puede usar, tampoco para compararla. */
     function present(value, name) {
-        if (isOwner(value) && memory.isMoved(value)) { memory.requireTarget(value, name); }
+        if ((isOwner(value) && memory.isMoved(value)) || isBorrowed(value)) { memory.requireTarget(value, name); }
 
         return value;
     }
+
+    /** Un valor que no es dueño ni un préstamo se copia sin más. */
+    const isFree = value => !isOwner(value) && !isBorrowed(value);
 
     /**
      * Lo que se lee de un sitio para guardarlo en otro: `b = a`.
      *
-     * @param {any} [target] la variable en cuya posición, o en cuyo campo, se guardaría. Si no
-     * puede ser dueña de nada, transferir o clonar tampoco serviría
+     * @param {any} [target] la variable en cuya posición, o en cuyo campo, se guardaría, o null si
+     * no es de una sola. Si no puede ser dueña de nada, transferir o clonar tampoco serviría. Sin
+     * él, se guarda en una variable
      */
     function unowned(value, name, target) {
-        if (!isOwner(value)) { return value; }
+        if (isFree(value)) { return value; }
         if (Array.isArray(target)) { return outsideArray(value); }
         if (memory.isManual(target)) { memory.rejectManualHolder(); }
         memory.requireTarget(value, name);
+        if (!isLoan(value)) {
+            return values.fail(`«${name}» tiene la propiedad de su bloque, y un bloque sólo tiene un dueño. ` +
+                `«${names.TRANSFER}(${name})» pasa la propiedad${target === undefined ? `, «${names.LEND}(${name})» deja usarlo` : ""} ` +
+                `y «${names.CLONE}(${name})» crea otro bloque igual.`);
+        }
+        if (target !== undefined) { return memory.rejectStoredLoan(); }
 
-        return values.fail(`«${name}» tiene la propiedad de su bloque, y un bloque sólo tiene un dueño. ` +
-            `«${names.TRANSFER}(${name})» pasa la propiedad y «${names.CLONE}(${name})» crea otro bloque igual.`);
+        return value.loan.isMutable
+            ? values.fail(`«${name}» es un préstamo de escritura, y sólo puede haber uno. «${names.LEND_MUTABLE}(${name})» lo presta a su vez, ` +
+                `y mientras tanto «${name}» espera.`)
+            : memory.lend(value, false, value.loan.place);
     }
+
+    /** Si es el préstamo que guarda una variable, y no algo que se alcanza con él, como `p.siguiente`. */
+    const isLoan = value => value.loan?.pointer === value;
+
+    /** Un argumento de una función del programa. Un préstamo se presta a su vez, y termina con la función. */
+    const passed = (value, name) => isBorrowed(value) && isLoan(value)
+        ? memory.lend(present(value, name), value.loan.isMutable, value.loan.place)
+        : unowned(value, name);
 
     /** Lo que se guarda en un arreglo normal. */
     function outsideArray(value) {
-        return isOwner(value)
-            ? values.fail("Un arreglo no puede ser dueño de un bloque, porque no tiene un final donde liberarlo. " +
-                "Guárdalo en una variable, o en un campo o una posición de un bloque con propiedad.")
-            : value;
+        return isFree(value) ? value
+            : isBorrowed(value) ? memory.rejectStoredLoan()
+                : values.fail("Un arreglo no puede ser dueño de un bloque, porque no tiene un final donde liberarlo. " +
+                    "Guárdalo en una variable, o en un campo o una posición de un bloque con propiedad.");
     }
 
     return {
@@ -100,12 +172,21 @@ export function createMemoryOwners({ names, values, memory }) {
         discard,
         present,
         unowned,
+        passed,
         outsideArray,
         /** Un puntero que avanza, como el de un `para`, es de la memoria manual. */
-        unshared: (value, name) => isOwner(value) ? memory.rejectLoosePointer(name) : value,
+        unshared: (value, name) => isFree(value) ? value : memory.rejectLoosePointer(value, name),
         /** `Transferir(variable)` */
         transfer: memory.transfer,
-        /** `retornar variable`: pasa a quien llamó lo que tenga, sea o no un bloque con propiedad. */
-        handOver: (value, name, place) => isOwner(value) ? memory.transfer(value, name, place) : value
+        /**
+         * `retornar variable`: pasa a quien llamó lo que tenga. Los préstamos de su bloque son de
+         * variables que terminan también ahí, así que no lo impiden.
+         */
+        handOver(value, name, place) {
+            if (isFree(value)) { return value; }
+            memory.requireTarget(value, name);
+
+            return isBorrowed(value) ? memory.passLoan(value) : memory.moveOut(value, place);
+        }
     };
 }

@@ -1,4 +1,5 @@
 import { createStructureType } from "../../../language/StructureType.js";
+import { createMemoryLoans } from "../../../runtime/memory/MemoryLoans.js";
 import { createMemoryManager } from "../../../runtime/memory/MemoryManager.js";
 import { createMemoryOwners } from "../../../runtime/memory/MemoryOwners.js";
 import { createMemoryRuntime } from "../../../runtime/memory/MemoryRuntime.js";
@@ -40,6 +41,7 @@ export function buildMemoryFunctions(programKey, names = [], { isUsed = false, s
     createTypes: ${createMemoryTypes.toString()},
     createStructure: ${createStructureType.toString()},
     createSpace: ${createMemorySpace.toString()},
+    createLoans: ${createMemoryLoans.toString()},
     createManager: ${createMemoryManager.toString()},
     createOwners: ${createMemoryOwners.toString()},
     sourceNames: ${JSON.stringify(sourceNames)}

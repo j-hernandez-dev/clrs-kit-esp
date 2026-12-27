@@ -208,13 +208,14 @@ test("el ejemplo y los mensajes del README son los reales", async () => {
     const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8").replaceAll("\r\n", "\n");
     const section = /\n<a id="biblioteca-memoria"><\/a>\n([^]*?)\n---\n/u.exec(readme)[1];
     const blocks = [...section.matchAll(/```(\S+)\n([^]*?)\n```/gu)].map(([, language, text]) => ({ language, text }));
-    const [, example, pointers, list, owned] = blocks.filter(({ language }) => language === "clrs-es").map(({ text }) => text);
-    const [output, misfit, swapped, keys, released, stale, notice] = blocks.filter(({ language }) => language === "text").map(({ text }) => text.split("\n"));
-    const [normal, swap, linked, owners, leaked, used, wrong] = await Promise.all([
+    const [, example, pointers, list, owned, borrowed] = blocks.filter(({ language }) => language === "clrs-es").map(({ text }) => text);
+    const [output, misfit, swapped, keys, released, shown, stale, notice] = blocks.filter(({ language }) => language === "text").map(({ text }) => text.split("\n"));
+    const [normal, swap, linked, owners, lent, leaked, used, wrong] = await Promise.all([
         run(example),
         run(pointers),
         run(list),
         run(owned),
+        run(borrowed),
         run(example.replace("    Liberar(datos)\n", "")),
         run(`${example}\n    escribir datos[0]`.replace("Liberar(datos)\n    escribir \"Bytes en uso:\", MemoriaEnUso()", "Liberar(datos)")
             .replace("    escribir \"Bytes en uso:\", MemoriaEnUso()\n    Liberar", "    Liberar")),
@@ -225,6 +226,7 @@ test("el ejemplo y los mensajes del README son los reales", async () => {
     assert.deepEqual([swap.output, swap.errors], [swapped, []]);
     assert.deepEqual([linked.output, linked.errors], [keys, []]);
     assert.deepEqual([owners.output, owners.errors], [released, []]);
+    assert.deepEqual([lent.output, lent.errors], [shown, []]);
     assert.deepEqual(leaked.errors, notice);
     assert.deepEqual([used.errors[1].trim(), wrong.errors[1].trim()], [stale[0].replace("7", "8"), misfit[0]]);
 });

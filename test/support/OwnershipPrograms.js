@@ -1,10 +1,11 @@
 import { pick } from "./RandomPrograms.js";
 
 /**
- * Programas al azar con bloques que tienen un dueño, y lo que deben escribir.
+ * Programas al azar con bloques que tienen un dueño y se prestan, y lo que deben escribir.
  *
  * El modelo no libera nada: un bloque existe mientras se llega a él desde alguna variable, como
- * en JavaScript. Si el programa libera de más o de menos, `MemoriaEnUso` no coincide.
+ * en JavaScript. Si el programa libera de más o de menos, `MemoriaEnUso` no coincide. Los
+ * préstamos son una lista, y cada acceso la recorre entera buscando uno que lo impida.
  *
  * Cada instrucción se prueba antes en una copia del estado, para que casi todas sean correctas.
  */
@@ -20,8 +21,19 @@ const FAILURES = [
     ["released", /ya se liberó|bloque que se liberó/u],
     ["cycle", /dentro de sí mismo/u],
     ["choose", /sólo tiene un dueño/u],
+    ["ended", /es un préstamo que terminó/u],
+    ["outlived", /no puede durar más que el dueño/u],
+    ["readonly", /de lectura, que no permite cambiar/u],
+    ["lent", /Mientras dure ese préstamo/u],
+    ["exclusive", /préstamo de escritura, y sólo puede haber uno/u],
+    ["stored", /Un préstamo sólo se guarda en una variable/u],
+    ["notOwner", /necesita el dueño del bloque|sólo el dueño del bloque puede/u],
+    ["notLoan", /necesita la variable que guarda el préstamo/u],
     ["null", /vale NULO|recibió NULO/u]
 ];
+
+/** Los que salen solos a menudo: de los demás se conservan más. */
+const FREQUENT = new Set(["moved", "null", "released", "choose", "notLoan"]);
 
 class Failure extends Error {
     constructor(kind) {
@@ -38,9 +50,10 @@ export const describeFailure = message => FAILURES.find(([, pattern]) => pattern
 
 /**
  * Las variables de cada bloque de código abierto. `pending`: lo que ya se evaluó y nadie guarda
- * todavía. `loose`: lo que dio una llamada y sólo se usa en esa instrucción.
+ * todavía. `loose`: lo que dio una llamada y sólo se usa en esa instrucción. `loans`: los
+ * préstamos que no han terminado.
  */
-const createState = () => ({ globals: {}, frames: [], pending: [], loose: [], lost: [], output: [] });
+const createState = () => ({ globals: {}, frames: [], pending: [], loose: [], lost: [], loans: [], output: [] });
 
 /** `transfers`: cuántas variables lo han transferido. El puntero de cada una deja de servir. */
 const createBlock = (kind, key, slots) => ({ kind, key, slots, isReleased: false, transfers: 0 });
@@ -48,7 +61,7 @@ const sizeOf = ({ kind, slots }) => kind === "node" ? 24 : slots.length * 8;
 
 /** Un bloque y todo lo que posee, sin lo que ya se liberó. */
 function* ownedBy(block) {
-    if (block === null || block.isReleased) { return; }
+    if (block === null || isLoan(block) || block.isReleased) { return; }
     yield block;
     for (const inner of block.slots) { yield* ownedBy(inner); }
 }
@@ -64,13 +77,74 @@ const bytesInUse = state => [...findBlocks(state)].reduce((bytes, block) => byte
 
 const findVariable = ({ globals, frames }, name) => (frames.at(-1)?.findLast(scope => name in scope) ?? globals)[name];
 
-/** Lo que hay en un sitio. Detrás de cada paso tiene que haber un bloque de esa clase. */
-function read(state, { name, path }) {
+const isLoan = value => value?.kind === "loan";
+const isEnded = (state, loan) => !state.loans.includes(loan);
+
+/** De qué préstamos salió uno, él incluido. */
+function originsOf(loan) {
+    const origins = [];
+
+    for (let item = loan; item !== null; item = item.parent) { origins.push(item); }
+
+    return origins;
+}
+
+/** Los préstamos activos que no son con los que se llega a un bloque. */
+const othersThan = (state, loan) => state.loans.filter(item => !originsOf(loan).includes(item));
+const isPartOf = (block, container) => [...ownedBy(container)].includes(block);
+
+/** Comprueba que se pueda leer, o cambiar, un bloque al que se llega con un préstamo, o como dueño si es null. */
+function requireAccess(state, block, loan, isWrite) {
+    if (isWrite && loan?.isMutable === false) { fail("readonly"); }
+    if (othersThan(state, loan).some(other => isWrite ? isPartOf(block, other.block) : other.isMutable && other.block === block)) { fail("lent"); }
+}
+
+/** Un bloque sólo termina o cambia de dueño si no hay nada prestado de él ni de lo que posee. */
+const isLent = (state, block) => state.loans.some(loan => isPartOf(loan.block, block));
+
+/** El bloque al que llega un valor, y con qué préstamo. */
+function follow(state, value) {
+    if (isLoan(value) && isEnded(state, value)) { fail("ended"); }
+
+    return isLoan(value) ? { block: value.block, loan: value } : { block: value, loan: null };
+}
+
+/** Lo que hay en un sitio. Detrás de cada paso tiene que haber un bloque de esa clase que se pueda leer. */
+function reach(state, { name, path }) {
     const variable = findVariable(state, name);
 
     if (variable.isMoved) { fail("moved"); }
 
-    return path.reduce((block, step) => requireBlock(block, step).slots[step.slot], variable.value);
+    return path.reduce((found, step) => walk(state, found, step), follow(state, variable.value));
+}
+
+function walk(state, { block, loan }, step) {
+    requireBlock(block, step);
+    requireAccess(state, block, loan, false);
+
+    return { block: block.slots[step.slot], loan };
+}
+
+const read = (state, place) => reach(state, place).block;
+
+function lend(state, { block, loan }, isMutable) {
+    if (block.isReleased) { fail("released"); }
+    requireAccess(state, block, loan, isMutable);
+    if (othersThan(state, loan).some(other => (isMutable || other.isMutable) && isPartOf(other.block, block))) { fail("lent"); }
+
+    const lent = { kind: "loan", block, isMutable, parent: loan?.isMutable === false ? loan.parent : loan };
+
+    state.loans.push(lent);
+
+    return lent;
+}
+
+const endLoan = (state, loan) => { state.loans = state.loans.filter(item => item !== loan); };
+
+/** Terminan varios valores a la vez: primero los préstamos. */
+function finish(state, values) {
+    values.filter(isLoan).forEach(loan => endLoan(state, loan));
+    if (values.some(value => value !== null && !isLoan(value) && !value.isReleased && isLent(state, value))) { fail("outlived"); }
 }
 
 function requireBlock(block, { kind, slot }) {
@@ -99,18 +173,39 @@ const create = (kind, key) => ({
 const transfer = place => ({
     text: `Transferir(${textOf(place)})`,
     run(state) {
-        const value = read(state, place);
+        const isVariable = place.path.length === 0;
+
+        if (isVariable && isLoan(findVariable(state, place.name).value)) { fail("notOwner"); }
+
+        const parent = isVariable ? null : reach(state, parentOf(place));
+
+        if (parent !== null) {
+            requireBlock(parent.block, place.path.at(-1));
+            requireAccess(state, parent.block, parent.loan, true);
+        }
+
+        const value = isVariable ? read(state, place) : parent.block.slots[place.path.at(-1).slot];
 
         if (value === null) { return null; }
         if (value.isReleased) { fail("released"); }
-        if (place.path.length === 0) {
+        if (isLent(state, value)) { fail("lent"); }
+        if (isVariable) {
             Object.assign(findVariable(state, place.name), { value: null, isMoved: true });
             value.transfers += 1;
         } else {
-            read(state, parentOf(place)).slots[place.path.at(-1).slot] = null;
+            parent.block.slots[place.path.at(-1).slot] = null;
         }
 
         return value;
+    }
+});
+
+const borrow = (place, isMutable) => ({
+    text: `${isMutable ? "PrestarMutable" : "Prestar"}(${textOf(place)})`,
+    run(state) {
+        const found = reach(state, place);
+
+        return found.block === null ? null : lend(state, found, isMutable);
     }
 });
 
@@ -124,18 +219,30 @@ const clone = place => ({
             return createBlock(block.kind, block.key, block.slots.map(copy));
         };
 
-        return copy(read(state, place));
+        const found = reach(state, place);
+
+        // Leerlo todo es como pedirlo prestado un momento.
+        if (found.block !== null) { endLoan(state, lend(state, found, false)); }
+
+        return copy(found.block);
     }
 });
 
-/** Un sitio sin más: sólo vale si no hay nada, porque un bloque no se copia así. */
+/** Un sitio sin más: sólo vale si no hay nada o es un préstamo, porque un bloque no se copia así. */
 const copyOf = place => ({
     place,
     text: textOf(place),
-    run(state) {
-        const value = read(state, place);
+    run(state, { isArgument = false, isStored = false } = {}) {
+        const { block, loan } = reach(state, place);
 
-        return value === null ? null : fail(value.isReleased ? "released" : "choose");
+        if (block === null) { return null; }
+        if (block.isReleased) { fail("released"); }
+        if (loan === null || place.path.length > 0) { fail("choose"); }
+        if (isStored) { fail("stored"); }
+        // Una función recibe también uno de escritura, prestado a su vez.
+        if (loan.isMutable && !isArgument) { fail("exclusive"); }
+
+        return lend(state, { block, loan }, loan.isMutable);
     }
 });
 
@@ -144,19 +251,28 @@ const call = (target, values) => ({
     run(state) {
         const start = state.pending.length;
 
-        for (const value of values) { state.pending.push(value.run(state)); }
+        for (const value of values) { state.pending.push(value.run(state, { isArgument: true })); }
 
         const received = state.pending.splice(start);
 
         state.frames.push([Object.fromEntries(target.parameters.map((name, index) => [name, { value: received[index], isMoved: false }]))]);
 
-        const result = runAll(target.body, state);
+        const result = runAll(target.body, state) ?? { value: null };
 
+        state.pending.push(result.value);
+        while (state.frames.at(-1).length > 0) { closeScope(state); }
         state.frames.pop();
 
-        return result?.value ?? null;
+        return state.pending.pop();
     }
 });
+
+/** Terminan las variables del bloque de código más interior. */
+function closeScope(state) {
+    const values = Object.values(state.frames.at(-1).pop()).map(({ value }) => value).reverse();
+
+    finish(state, values);
+}
 
 // Instrucciones --------------------------------------------------------------------------------------
 
@@ -165,7 +281,7 @@ function runAll(statements, state) {
     for (const statement of statements) {
         const result = statement.run(state);
 
-        state.loose = [];
+        finish(state, state.loose.splice(0));
         if (result !== undefined) { return result; }
     }
 
@@ -178,10 +294,17 @@ const linesOf = statements => statements.flatMap(({ lines }) => lines);
 const assign = (name, value) => ({
     lines: [`${name} = ${value.text}`],
     run(state) {
-        const result = value.run(state);
         const scopes = state.frames.at(-1) ?? [state.globals];
 
-        (scopes.findLast(scope => name in scope) ?? scopes.at(-1))[name] = { value: result, isMoved: false };
+        state.pending.push(value.run(state));
+
+        const scope = scopes.findLast(item => name in item) ?? scopes.at(-1);
+        const previous = scope[name]?.value ?? null;
+
+        // El préstamo anterior termina, pero el dueño anterior no puede hacerlo si está prestado.
+        if (!isLoan(previous)) { finish(state, [previous]); }
+        scope[name] = { value: state.pending.pop(), isMoved: false };
+        if (isLoan(previous)) { finish(state, [previous]); }
     }
 });
 
@@ -193,20 +316,31 @@ const write = (place, value) => ({
         // JavaScript busca el bloque antes de calcular el valor, que puede dejarlo sin dueño. Las
         // filas de `a.uno[0][1]` las recorre después.
         const start = last.kind === "pair" ? path.findLastIndex(({ kind }) => kind !== "pair") + 1 : path.length - 1;
-        const found = start === 0 ? null : read(state, { name, path: path.slice(0, start) });
-        const transfers = found?.transfers;
+        const early = start === 0 ? null : reach(state, { name, path: path.slice(0, start) });
+        const transfers = early?.block?.transfers;
 
-        state.pending.push(value.run(state));
+        state.pending.push(value.run(state, { isStored: true }));
 
-        let block = start === 0 ? read(state, { name, path: [] }) : found;
+        let found = early ?? reach(state, { name, path: [] });
 
-        if (start > 0 && block !== null) {
-            if (block.transfers !== transfers) { fail("moved"); }
-            if (!findBlocks(state).has(block)) { fail("released"); }
+        if (early !== null && early.block !== null) {
+            if (early.loan !== null && isEnded(state, early.loan)) { fail("ended"); }
+            if (early.loan === null && early.block.transfers !== transfers) { fail("moved"); }
+            if (!findBlocks(state).has(early.block)) { fail("released"); }
         }
-        for (const step of path.slice(start, -1)) { block = requireBlock(block, step).slots[step.slot]; }
+        for (const step of path.slice(start, -1)) { found = walk(state, found, step); }
+
+        const { block, loan } = found;
+        const stored = state.pending.at(-1);
+
         requireBlock(block, last);
-        if ([...ownedBy(state.pending.at(-1))].includes(block)) { fail("cycle"); }
+        requireAccess(state, block, loan, true);
+
+        const previous = block.slots[last.slot];
+
+        if (isLoan(stored)) { fail("stored"); }
+        if (previous !== null && !previous.isReleased && isLent(state, previous)) { fail("lent"); }
+        if ([...ownedBy(stored)].includes(block)) { fail("cycle"); }
         block.slots[last.slot] = state.pending.pop();
     }
 });
@@ -215,24 +349,49 @@ const write = (place, value) => ({
 const shrink = place => ({
     lines: [`${textOf(place)} = Redimensionar(${textOf(place)}, 1)`],
     run(state) {
-        const { slots } = requireBlock(read(state, place), STEPS[2]);
+        const block = requireOwner(state, place);
 
-        slots.length = 1;
+        requireBlock(block, STEPS[2]);
+        if (place.path.length > 0) {
+            const parent = reach(state, parentOf(place));
+
+            requireAccess(state, parent.block, parent.loan, true);
+        }
+        block.slots.length = 1;
     }
 });
+
+/** Lo que una función va a terminar: sólo con su dueño, y sin nada prestado de él. */
+function requireOwner(state, place) {
+    const { block, loan } = reach(state, place);
+
+    if (block === null) { return null; }
+    if (block.isReleased) { fail("released"); }
+    if (loan !== null) { fail("notOwner"); }
+    requireAccess(state, block, null, true);
+    if (isLent(state, block)) { fail("lent"); }
+
+    return block;
+}
 
 const release = place => ({
     lines: [`Liberar(${textOf(place)})`],
     run(state) {
-        const value = read(state, place);
+        for (const block of [...ownedBy(requireOwner(state, place))]) { block.isReleased = true; }
+    }
+});
 
-        if (value?.isReleased) { fail("released"); }
-        for (const block of [...ownedBy(value)]) { block.isReleased = true; }
+const endEarly = name => ({
+    lines: [`FinalizarPrestamo(${name})`],
+    run(state) {
+        const { block, loan } = reach(state, { name, path: [] });
+
+        if (loan !== null) { endLoan(state, loan); } else if (block !== null) { fail("notLoan"); }
     }
 });
 
 /** Nadie guarda lo que devuelve. */
-const callAlone = value => ({ lines: [value.text], run(state) { value.run(state); } });
+const callAlone = value => ({ lines: [value.text], run(state) { finish(state, [value.run(state)]); } });
 
 /** Lo que devuelve una llamada, usado sin guardarlo. */
 const useLoose = value => ({
@@ -256,7 +415,12 @@ const show = places => ({
 
 const showKey = place => ({
     lines: [`escribir ${textOf(place)}.clave`],
-    run(state) { state.output.push(String(requireBlock(read(state, place), STEPS[0]).key)); }
+    run(state) {
+        const found = reach(state, place);
+
+        walk(state, found, STEPS[0]);
+        state.output.push(String(found.block.key));
+    }
 });
 
 /** Un bloque de código con sus propias variables. */
@@ -267,8 +431,10 @@ function runBlock(statements, state) {
 
     const result = runAll(statements, state);
 
-    // Con `retornar` termina la función entera.
-    if (result === undefined) { scopes.pop(); }
+    // Con `retornar`, su valor todavía no es de nadie mientras terminan las variables.
+    if (result !== undefined) { state.pending.push(result.value); }
+    closeScope(state);
+    if (result !== undefined) { state.pending.pop(); }
 
     return result;
 }
@@ -294,9 +460,20 @@ const repeat = (name, count, body) => ({
 /** Una variable de la función entrega lo que tiene; una global, no. */
 const giveBack = (value, globalName) => ({
     lines: [`retornar ${value.text}`],
-    run: state => ({
-        value: (value.place?.path.length === 0 && value.place.name !== globalName ? transfer(value.place) : value).run(state)
-    })
+    run(state) {
+        const isLocal = value.place?.path.length === 0 && value.place.name !== globalName;
+
+        if (!isLocal) { return { value: value.run(state) }; }
+
+        const variable = findVariable(state, value.place.name);
+        const { block, loan } = reach(state, value.place);
+
+        // Los préstamos de lo que entrega terminan con la función, y no lo impiden.
+        if (block?.isReleased) { fail("released"); }
+        Object.assign(variable, { value: null, isMoved: block !== null });
+
+        return { value: loan ?? block };
+    }
 });
 
 // Generación -----------------------------------------------------------------------------------------
@@ -400,7 +577,7 @@ class CaseGenerator {
             const statement = this.#statement(context, 0);
             const failure = tryStatement(statement, structuredClone(this.state));
 
-            if (failure === null || failure === "cycle" || (failure !== "kind" && this.#chance(0.02))) {
+            if (failure === null || (failure !== "kind" && this.#chance(FREQUENT.has(failure) ? 0.02 : 0.2))) {
                 body.push(statement);
                 tryStatement(statement, this.state);
             } else {
@@ -409,11 +586,14 @@ class CaseGenerator {
             if (failure !== null && body.at(-1) === statement) {
                 // Un error termina las variables, no lo que se estaba calculando.
                 this.state.lost.push(...this.state.pending.filter(value => value !== null));
+                this.state.loose.concat(this.state.frames.flat().flatMap(scope => Object.values(scope).map(({ value }) => value)))
+                    .filter(isLoan).forEach(loan => endLoan(this.state, loan));
                 Object.assign(this.state, { frames: [], pending: [], loose: [] });
 
                 return { body, failure };
             }
         }
+        closeScope(this.state);
         this.state.frames = [];
 
         return { body, failure: null };
@@ -460,7 +640,8 @@ class CaseGenerator {
     #value(context) {
         const kind = this.random();
 
-        if (kind < 0.3) { return create(this.#chance(0.7) ? "node" : "pair", this.#integer(90)); }
+        if (kind < 0.25) { return create(this.#chance(0.7) ? "node" : "pair", this.#integer(90)); }
+        if (kind < 0.45) { return borrow(this.#place(context), this.#chance(0.4)); }
         if (kind < 0.62) { return this.#transfer(context); }
         if (kind < 0.72) { return clone(this.#place(context)); }
         if (kind < 0.78) { return copyOf(this.#place(context)); }
@@ -481,7 +662,8 @@ class CaseGenerator {
         if (kind < 0.3) { return this.#assignment(context); }
         if (kind < 0.53) { return this.#guarded(context, this.#place(context, 1), place => write(place, this.#chance(0.1) ? nothing : this.#value(context))); }
         if (kind < 0.55 && context.isMain) { return this.#shrink(context); }
-        if (kind < 0.6) { return this.#guarded(context, this.#place(context), release); }
+        if (kind < 0.58) { return this.#guarded(context, this.#place(context), release); }
+        if (kind < 0.61) { return endEarly(pick(this.random, this.#visible(context))); }
         if (kind < 0.66) { return this.#guarded(context, this.#place(context), place => show([place])); }
         if (kind < 0.72) { return this.#guarded(context, this.#place(context), showKey, 1); }
         if (kind < 0.76) { return useLoose(this.#chance(0.5) ? this.#loose(context) : create("node", 1)); }
@@ -496,6 +678,8 @@ class CaseGenerator {
 
     /** Una llamada: lo demás ya está guardado en algún sitio. */
     #loose(context) {
+        if (this.#chance(0.3)) { return borrow(this.#place(context), this.#chance(0.5)); }
+
         return this.#chance(0.5) ? clone(this.#place(context)) : this.#transfer(context);
     }
 
