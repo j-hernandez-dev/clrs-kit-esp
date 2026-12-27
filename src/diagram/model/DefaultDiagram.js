@@ -72,8 +72,3 @@ export function createDefaultDiagram() {
         subgraphs: []
     };
 }
-
-const DEFAULT_DIAGRAM =
-    createDefaultDiagram();
-
-export default DEFAULT_DIAGRAM;

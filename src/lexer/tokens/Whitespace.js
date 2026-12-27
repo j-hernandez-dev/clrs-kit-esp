@@ -9,7 +9,7 @@ import { createToken, Lexer } from "chevrotain";
  * Espacios, tabulaciones y saltos de línea.
  * Se ignoran durante el análisis léxico.
  */
-export const WhiteSpace = createToken({
+const WhiteSpace = createToken({
   name: "WhiteSpace",
   pattern: /[ \t]+/,
   group: Lexer.SKIPPED

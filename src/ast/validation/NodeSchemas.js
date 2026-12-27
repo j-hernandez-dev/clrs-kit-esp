@@ -1,6 +1,6 @@
 import { NodeTypes } from "../core/NodeTypes.js";
 
-export const LITERAL_NODE_TYPES = Object.freeze([
+const LITERAL_NODE_TYPES = Object.freeze([
     NodeTypes.NUMBER_LITERAL,
     NodeTypes.SCIENTIFIC_LITERAL,
     NodeTypes.STRING_LITERAL,
@@ -8,7 +8,7 @@ export const LITERAL_NODE_TYPES = Object.freeze([
     NodeTypes.NULL_LITERAL
 ]);
 
-export const EXPRESSION_NODE_TYPES = Object.freeze([
+const EXPRESSION_NODE_TYPES = Object.freeze([
     NodeTypes.IDENTIFIER,
     ...LITERAL_NODE_TYPES,
     NodeTypes.LOGICAL_EXPRESSION,
@@ -21,12 +21,12 @@ export const EXPRESSION_NODE_TYPES = Object.freeze([
     NodeTypes.UNARY
 ]);
 
-export const ASSIGNABLE_NODE_TYPES = Object.freeze([
+const ASSIGNABLE_NODE_TYPES = Object.freeze([
     NodeTypes.IDENTIFIER,
     NodeTypes.ACCESS
 ]);
 
-export const EXECUTABLE_NODE_TYPES = Object.freeze([
+const EXECUTABLE_NODE_TYPES = Object.freeze([
     NodeTypes.ASSIGNMENT,
     NodeTypes.IF_STATEMENT,
     NodeTypes.WHILE_STATEMENT,
@@ -38,7 +38,7 @@ export const EXECUTABLE_NODE_TYPES = Object.freeze([
     NodeTypes.FUNCTION_DECLARATION
 ]);
 
-export const VALIDATED_NODE_TYPES = Object.freeze([
+const VALIDATED_NODE_TYPES = Object.freeze([
     NodeTypes.PROGRAM,
     NodeTypes.BLOCK,
     NodeTypes.INCLUDE,

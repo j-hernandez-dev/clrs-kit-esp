@@ -204,7 +204,6 @@ test("revelar una función incluida abre su archivo y deja el informe en su docu
 test("las lentes de costo solo marcan las funciones del documento", () => {
     const snapshot = analyze();
     const provider = new CLRSCodeLensProvider({
-        analyzeCostUseCase: { execute: () => ({ ok: false }) },
         documentAnalysisService: { analyzeDocument: () => snapshot },
         vscodeApi: {
             EventEmitter: class {

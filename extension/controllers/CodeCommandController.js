@@ -7,6 +7,8 @@ import {
 import { isTestFile } from "../../src/api/shared/standard-library.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 
+const EXPORT_CANCELLED = "CLRS_JS_EXPORT_CANCELLED";
+
 export class CodeCommandController {
 
     constructor(options) {
@@ -16,10 +18,9 @@ export class CodeCommandController {
             "codeHost",
             [
                 "getActiveDocument",
-                "getWorkspaceRoot",
                 "runCli",
                 "stopExecution",
-                "writeClipboard",
+                "withExportProgress",
                 "showGeneratedPath"
             ]
         );
@@ -49,14 +50,9 @@ export class CodeCommandController {
             );
     }
 
-    async runProgram(extensionPath) {
-        const document =
-            this.host.getActiveDocument();
-
-        return this.runDocument(
-            extensionPath,
-            document
-        );
+    /** @param {any} [uri] el documento del botón que se pulsó */
+    async runProgram(extensionPath, uri = null) {
+        return this.runDocument(extensionPath, this.host.getActiveDocument(uri));
     }
 
     async runDocument(
@@ -105,8 +101,7 @@ export class CodeCommandController {
         this.presenter.info(
             isTestFile(document.filePath)
                 ? "Ejecutando pruebas."
-                : "Ejecutando código.",
-            3000
+                : "Ejecutando código."
         );
 
         return applicationSuccess({
@@ -116,60 +111,37 @@ export class CodeCommandController {
         });
     }
 
-    async generateJavaScript() {
+    /** @param {any} [uri] el documento del botón que se pulsó */
+    async generateJavaScript(uri = null) {
         const denied = this.capabilities.check(WorkspaceCapability.WRITE_FILES);
         if (denied) { return this.presentFailure(denied); }
 
-        const document =
-            this.host.getActiveDocument();
+        const document = this.host.getActiveDocument(uri);
 
-        if (!document) {
-            return this.presentFailure(
-                ApplicationError
-                    .noActiveDocument()
-            );
+        if (!document) { return this.presentFailure(ApplicationError.noActiveDocument()); }
+        if (document.isUntitled) {
+            return this.presentFailure(ApplicationError.invalidRequest(
+                "Guarda el programa antes de generar su código JavaScript: el proyecto se crea en su misma carpeta."));
         }
 
-        const workspaceRoot =
-            this.host.getWorkspaceRoot(
-                document.filePath
-            );
-
-        if (!workspaceRoot) {
-            return this.presentFailure(
-                ApplicationError
-                    .noActiveDocument()
-            );
-        }
-
-        this.presenter.info(
-            "Generando código."
-        );
-
-        // Preserva la carpeta del documento para evitar colisiones entre
-        // archivos homónimos de subcarpetas o workspaces múltiples.
         const sourcePath = document.filePath;
         const sourceCode = document.getText();
-        const generate = signal => {
+        const result = await this.host.withExportProgress(signal => {
             const exportDenied = this.capabilities.check(WorkspaceCapability.WRITE_FILES);
+
             return exportDenied
                 ? applicationFailure(exportDenied)
-                : this.generateJavaScriptUseCase.execute({ sourceCode, sourcePath, ...(signal ? { signal } : {}) });
-        };
-        const result = this.host.withExportProgress
-            ? await this.host.withExportProgress(generate) : await generate();
+                : this.generateJavaScriptUseCase.execute({ sourceCode, sourcePath, signal });
+        });
 
-        if (!result.ok) {
+        if (result.ok) {
+            this.host.showGeneratedPath(result.value.outputPath, result.value);
+        } else if (result.errors[0]?.code === EXPORT_CANCELLED) {
+            // Lo pidió quien exporta: no es un error.
+            this.presenter.info(result.errors[0].publicMessage);
+        } else {
             this.presenter.present(result);
-            return result;
         }
-
-        // El host conserva el artefacto y presenta requisitos específicos
-        // cuando identifica un proyecto persistente CLI o GUI.
-        this.host.showGeneratedPath(
-            result.value.outputPath,
-            result.value
-        );
 
         return result;
     }
@@ -181,24 +153,11 @@ export class CodeCommandController {
         this.presenter.info(
             stopped
                 ? "Ejecución de código CLRS detenida."
-                : "No hay ninguna ejecución de código CLRS activa.",
-            3000
+                : "No hay ninguna ejecución de código CLRS activa."
         );
 
         return applicationSuccess({
             stopped
-        });
-    }
-
-    async copyCostExpression(text) {
-        await this.host.writeClipboard(text);
-        this.presenter.info(
-            "Expresión copiada al portapapeles",
-            3000
-        );
-
-        return applicationSuccess({
-            text
         });
     }
 
@@ -213,8 +172,7 @@ export class CodeCommandController {
         this.presenter.info(
             viewState.showCost
                 ? "Mostrando costo algorítmico."
-                : "Ocultando costo algorítmico.",
-            3000
+                : "Ocultando costo algorítmico."
         );
         codeLensProvider.refresh();
         updateDecorations();

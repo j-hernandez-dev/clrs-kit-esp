@@ -2,7 +2,7 @@ import { EMPTY_NODE_STATE, composeNodeState } from "./DiagramVisualState.js";
 import { presentArrowheads } from "./DiagramArrowheads.js";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
-export const STATE_GROUP_CLASS = "clrs-diagram-state";
+const STATE_GROUP_CLASS = "clrs-diagram-state";
 export const NODE_SHAPES_SELECTOR = ":scope > :is(rect, polygon, path, circle, ellipse)";
 
 // Los símbolos de la leyenda (! ✓ ◐ ○ ?) para no depender sólo del color. Son

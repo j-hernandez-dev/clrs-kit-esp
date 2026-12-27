@@ -29,9 +29,7 @@ test("el decorador dibuja una vez cada línea del programa, también fuera de la
         "        k = k / 2"
     ];
     const decorator = new CLRSCostDecorator({
-        analyzeCostUseCase: {
-            execute: ({ sourceCode }) => ({ ok: true, value: new CompilationService().analyzeSource(sourceCode) })
-        },
+        documentAnalysisService: analysisOf(document => new CompilationService().analyzeSource(document.getText())),
         vscodeApi: fake.api, viewState: { showCost: true }, languageId: "clrs-es"
     });
     const editor = createEditor(source);
@@ -45,9 +43,7 @@ test("el decorador dibuja una vez cada línea del programa, también fuera de la
         [8, " ⟶ Θ(n^2)"], [9, " ⟶ Θ(n)"], [10, " ⟶ c"],
         [12, " ⟶ Θ(log k)"], [13, " ⟶ Θ(log k)"], [14, " ⟶ c"]
     ]);
-    // Todas empiezan en la misma columna: la de la línea más larga.
-    const column = Math.max(...source.map(line => line.length));
-    assert.ok(editor.decorations.every(({ range }) => range.start.character === column));
+    assert.ok(editor.decorations.every(({ range: { start } }) => start.character === source[start.line].length));
     // El costo de un ciclo cuenta lo que hay dentro.
     assert.match(editor.decorations[8].hoverMessage.value, /: `c \+ .*max\(0, n\)\(2c \+ .*max\(0, n\)/u);
 
@@ -63,17 +59,13 @@ test("el decorador limpia los resultados cuando el análisis está oculto", () =
     let executions = 0;
     const decorator =
         new CLRSCostDecorator({
-            analyzeCostUseCase: {
-                execute() {
-                    executions += 1;
-                    return {
-                        ok: true,
-                        value: {
-                            statementsCost: []
-                        }
-                    };
-                }
-            },
+            documentAnalysisService: analysisOf(() => {
+                executions += 1;
+
+                return {
+                    statementsCost: []
+                };
+            }),
             vscodeApi: fake.api,
             viewState,
             languageId: "clrs-es"
@@ -123,12 +115,11 @@ test("el costo de los editores visibles sigue a sus cambios, a los archivos incl
     fake.api.workspace = { onDidChangeTextDocument: listen("change") };
 
     const decorator = new CLRSCostDecorator({
-        analyzeCostUseCase: { execute() {} },
         documentAnalysisService: {
             analyzeDocument(document) {
                 analyzed.push(document);
 
-                return { getCostAnalysisResult: () => ({ ok: true, value: cost }) };
+                return { getDocumentCostAnalysisResult: () => ({ ok: true, value: cost }) };
             },
             onDidInvalidate: listen("invalidate")
         },
@@ -174,28 +165,24 @@ test("el CodeLens comparte la visibilidad del costo algorítmico", () => {
     let executions = 0;
     const provider =
         new CLRSCodeLensProvider({
-            analyzeCostUseCase: {
-                execute() {
-                    executions += 1;
-                    return {
-                        ok: true,
-                        value: {
-                            statementsCost: [{
-                                type:
-                                    "FunctionDeclaration",
-                                location: {
-                                    startLine: 1,
-                                    endLine: 1
-                                },
-                                functionCostSummary: {
-                                    name: "TPrincipal"
-                                },
-                                instructions: []
-                            }]
-                        }
-                    };
-                }
-            },
+            documentAnalysisService: analysisOf(() => {
+                executions += 1;
+
+                return {
+                    statementsCost: [{
+                        type:
+                            "FunctionDeclaration",
+                        location: {
+                            startLine: 1,
+                            endLine: 1
+                        },
+                        functionCostSummary: {
+                            name: "TPrincipal"
+                        },
+                        instructions: []
+                    }]
+                };
+            }),
             vscodeApi: fake.api,
             viewState,
             languageId: "clrs-es"
@@ -252,6 +239,14 @@ function createEditor(lines) {
             this.decorations =
                 decorations;
         }
+    };
+}
+
+/** Un análisis que da el costo que calcula `read` para cada documento. */
+function analysisOf(read) {
+    return {
+        analyzeDocument: document => ({ getDocumentCostAnalysisResult: () => ({ ok: true, value: read(document) }) }),
+        onDidInvalidate: () => ({ dispose() {} })
     };
 }
 

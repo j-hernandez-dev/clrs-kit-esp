@@ -16,7 +16,7 @@ const packages = {
 
 test("acepta APIs nombradas, dependencias del área, paquetes aprobados y recursos locales", async t => {
     const { graph, violations } = await scenario(t, {
-        "extension/extension.js": 'import "vscode"; import "../src/api/host/execution.js";',
+        "extension/extension.js": 'import "vscode"; import "../src/api/host/execution.js"; import "../src/api/shared/language.js";',
         "src/api/host/execution.js": 'export { run } from "../../compiler/Runner.js";',
         "src/compiler/Runner.js": 'import "node:child_process"; export const run = () => null;',
         "src/api/shared/language.js": 'export { parse } from "../../language/Parse.js";',
@@ -25,7 +25,7 @@ test("acepta APIs nombradas, dependencias del área, paquetes aprobados y recurs
         "src/language/Parse.js": 'import "../lexer/Scan.js"; export const parse = () => null;',
         "src/lexer/Scan.js": 'import "chevrotain";',
         "frontend/src/main.jsx": [
-            'import { parse } from "../../src/api/shared/language.js";',
+            'import { names } from "../../src/api/shared/standard-library.js";',
             'import "react/jsx-runtime";',
             'import "katex/dist/katex.min.css";',
             'import "./style.css";',
@@ -138,17 +138,20 @@ test("la API que comparte trazas no puede arrastrar el runtime GTK al navegador"
     expectViolation(violations, "runtime-direction", "src/runtime/Trace.js");
 });
 
-test("la vista de diagramas no puede volver a importar el parser ni el planificador del Host", async t => {
+test("ninguna vista puede importar el parser, ni la del diagrama el planificador del Host", async t => {
     const { violations } = await scenario(t, {
+        "frontend/src/report/Report.jsx": 'import "../../../src/api/shared/language.js";',
+        "src/api/shared/language.js": 'export { parse } from "../../language/Parse.js";',
         "frontend/src/DiagramRoot.jsx": 'import "./Render.js";',
         "frontend/src/Render.js": 'import "../../src/api/shared/visualization.js";',
         "src/api/shared/visualization.js": 'export { diagram } from "../../diagram/model/Model.js";',
         "src/diagram/model/Model.js": 'import "../editing/Planner.js"; import "../../language/Parse.js"; export const diagram = {};',
         "src/diagram/editing/Planner.js": 'export {};',
-        "src/language/Parse.js": 'export {};'
+        "src/language/Parse.js": 'export const parse = () => null;'
     });
     expectViolation(violations, "browser-diagram-edit", "src/diagram/model/Model.js");
-    expectViolation(violations, "diagram-view-parser", "src/diagram/model/Model.js");
+    expectViolation(violations, "view-parser", "src/diagram/model/Model.js");
+    expectViolation(violations, "view-parser", "src/api/shared/language.js");
     expectViolation(violations, "diagram-model-purity", "src/diagram/model/Model.js");
 });
 

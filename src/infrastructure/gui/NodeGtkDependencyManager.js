@@ -12,7 +12,6 @@ import { NpmProcessAdapter } from "./NpmProcessAdapter.js";
 import { PRIVATE_GUI_MANIFEST, readPrivateGuiLock } from "./PrivateGuiProject.js";
 import { ValidatedInstallation } from "./ValidatedInstallation.js";
 
-export { PRIVATE_GUI_MANIFEST, validPrivateGuiLock } from "./PrivateGuiProject.js";
 const flights = new Map();
 const nativeSystemFailures = new Set(["CLRS_GUI_DEP_GTK_NOT_FOUND", "CLRS_GUI_DEP_GTK_TOO_OLD", "CLRS_GUI_DEP_GTK_RESOURCES_UNAVAILABLE"]);
 

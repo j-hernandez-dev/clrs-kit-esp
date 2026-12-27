@@ -2,6 +2,7 @@ import {
     requireObject,
     requirePort
 } from "../../src/api/shared/application.js";
+import { targetUri } from "./CommandTarget.js";
 
 export function registerDebugCommands(
     options = {}
@@ -24,7 +25,7 @@ export function registerDebugCommands(
     lifecycle.add(
         vscode.commands.registerCommand(
             "CLRS.debugCode",
-            () => controller.startDebugging()
+            target => controller.startDebugging(targetUri(target))
         )
     );
     lifecycle.add(

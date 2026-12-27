@@ -8,7 +8,8 @@ import {
 import {
     createDiagramNodeDeleteIntent, createDiagramNodeEditIntent, createDiagramNodeEditorDraft, updateDiagramNodeEditorDraft
 } from "../frontend/src/editor/DiagramNodeEditorModel.js";
-import { DiagramService } from "../frontend/src/services/DiagramService.js";
+import { tryParseSource } from "../src/language/LanguageFrontend.js";
+import { readDiagram } from "./support/DiagramReading.js";
 import { getDiagramEntities } from "../src/diagram/model/DiagramEditableIdentity.js";
 import { DIAGRAM_EXAMPLES } from "./support/DiagramExamples.js";
 import { EditorDouble, openDiagrammer } from "./support/EditorDouble.js";
@@ -223,13 +224,12 @@ test("si VS Code no aplica la edición, no se culpa al documento", async () => {
 
 test("«Guardar como» sigue en el mismo panel, con el archivo nuevo", async () => {
     const other = "C:/p/copia.clrs";
-    const { editor, view } = await open(PROGRAM, { host: { async saveDocument(document) {
-        editor.disk[other] = document.getSource();
-        document.updateDocument(document.document);
-        Object.assign(document, { document: editor.open(other), documentUri: editor.open(other).uri.toString(), filePath: other, fileName: "copia.clrs" });
+    const editor = new EditorDouble({});
 
-        return true;
-    } } });
+    editor.showUntitled("Untitled-1", PROGRAM);
+    editor.saveAs = other;
+    const view = openDiagrammer(editor);
+    await view.settle();
     const previous = view.store.getState().bindingId;
 
     view.bridge.requestDocumentSave();
@@ -330,10 +330,10 @@ test("pase lo que pase con el archivo, la vista acaba enseñando su texto y toda
             assert.ok(request == null || view.results.has(request) || state.bindingId !== bindingId, `Sin respuesta. ${context}`);
             if (session.document.isClosed) { continue; }
 
-            const drawn = new DiagramService().buildFromSource(session.getSource());
+            const source = session.getSource();
 
             assert.equal(state.version, session.version, context);
-            if (drawn.ok) { assert.deepEqual(labelsOf(state.model), labelsOf(drawn.value.diagram), context); }
+            if (tryParseSource(source).ok) { assert.deepEqual(labelsOf(state.model), labelsOf(readDiagram(source)), context); }
             else { assert.equal(state.status, "error", context); }
         }
 

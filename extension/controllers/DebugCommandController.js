@@ -31,12 +31,12 @@ export class DebugCommandController {
         this.debugName = options.debugName;
     }
 
-    async startDebugging() {
+    /** @param {any} [uri] el documento del botón que se pulsó */
+    async startDebugging(uri = null) {
         const denied = this.capabilities.check(WorkspaceCapability.DEBUG_PROGRAM);
         if (denied) { return this.presentFailure(denied); }
 
-        const document =
-            this.host.getActiveDocument();
+        const document = this.host.getActiveDocument(uri);
 
         if (!document) {
             return this.presentFailure(

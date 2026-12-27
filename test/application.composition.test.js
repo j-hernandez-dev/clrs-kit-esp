@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
     applicationSuccess
@@ -29,33 +30,19 @@ import {
     DiagramModelStatus
 } from "../frontend/src/state/DiagramModelStore.js";
 
-test("la raíz de VS Code protege los puertos hasta recibir confianza y no lee datos de BROKER.95", async t => {
+const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+
+test("la raíz de VS Code protege los puertos hasta recibir confianza", async t => {
     const fixture = createFakeVSCode();
     const workspace = fixture.api.workspace;
     workspace.isTrusted = false;
 
-    const globalState = createFakeGlobalState();
-    const originalGet = globalState.get;
-    const accesses = [];
-    globalState.get = key => {
-        accesses.push(key);
-        return originalGet(key);
-    };
-    let secretsRead = 0;
-    const secrets = createFakeSecrets();
-    const originalReadSecret = secrets.get;
-    secrets.get = key => {
-        secretsRead += 1;
-        return originalReadSecret(key);
-    };
     const application = createExtensionApplication({
         vscodeApi: fixture.api,
         context: {
             extensionPath: "/extension",
             extensionUri: fixture.api.Uri.file("/extension"),
-            subscriptions: [],
-            globalState,
-            secrets
+            subscriptions: []
         },
         developerLogger: silentLogger(),
         testRuntimePreparation: { async prepare() { return "gui-ready"; } },
@@ -63,11 +50,7 @@ test("la raíz de VS Code protege los puertos hasta recibir confianza y no lee d
     });
     t.after(() => application.dispose());
 
-    assert.equal(application.broker95, undefined);
     await application.testing.ready;
-    assert.deepEqual(accesses, []);
-    assert.equal(globalState.values.size, 0);
-    assert.equal(secretsRead, 0);
 
     const denial = { code: "CLRS_WORKSPACE_TRUST_REQUIRED" };
     const { testExecutor } = application.testing.runController.runTestsUseCase;
@@ -92,10 +75,6 @@ test("la raíz de VS Code protege los puertos hasta recibir confianza y no lee d
     await application.testing.ready;
     assert.equal(await testExecutor.runtimePreparation.prepare({}), "gui-ready");
     assert.equal(await testExecutor.sessionProcess.run({}), "program-ran");
-    // Los datos guardados por BROKER.95 en la 2.x se conservan intactos: la 3.0.0 no los lee ni los escribe.
-    assert.deepEqual(accesses, []);
-    assert.equal(globalState.values.size, 0);
-    assert.equal(secretsRead, 0);
 });
 
 test("la raíz CLI comparte dependencias y aplica su configuración", async () => {
@@ -170,16 +149,11 @@ test("la raíz CLI comparte dependencias y aplica su configuración", async () =
 
 test("la raíz de VS Code registra, comparte y libera toda la aplicación", async () => {
     const fake = createFakeVSCode();
-    const globalState =
-        createFakeGlobalState();
-    const secrets = createFakeSecrets();
     const context = {
         extensionPath: "/extension",
         extensionUri: {
             path: "/extension"
         },
-        globalState,
-        secrets,
         subscriptions: []
     };
     const webviewLoads = [];
@@ -204,229 +178,41 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
             }
         });
 
+    // Ni un comando sin acción ni una acción que nadie pueda pedir. Sólo la explicación
+    // de un error es interna: la abre la bombilla del editor.
     assert.deepEqual(
         [...fake.commandHandlers.keys()].sort(),
-        [
-            "CLRS.runCode",
-            "CLRS.stopCode",
-            "CLRS.copyCostExpression",
-            "CLRS.toggleCost",
-            "CLRS.toggleInlayHints",
-            "CLRS.generateCodeDiagram",
-            "CLRS.generateCode",
-            "CLRS.toggleDiagram",
-            "CLRS.showComplexityReport",
-            "CLRS.showRequirements",
-            "CLRS.debugCode",
-            "CLRS.formatDocument",
-            "CLRS.explainCorrection",
-            "CLRS.openWalkthrough",
-            "CLRS.createFirstProgram",
-            "CLRS.createTestFile",
-            "CLRS.createExampleProject",
-            "CLRS.createGuiProject",
-            "CLRS.openContextualStart",
-            "CLRS.installCopilotCliSupport"
-        ].sort()
+        [...manifest.contributes.commands.map(({ command }) => command), "CLRS.explainCorrection"].sort()
     );
     assert.deepEqual(webviewLoads, []);
     assert.equal(fake.webviewPanels.length, 0);
-    assert.equal(
-        application
-            .providers
-            .codeLens
-            .analyzeCostUseCase,
-        application.useCases.analyzeCost
-    );
-    assert.equal(
-        application
-            .providers
-            .codeLens
-            .documentAnalysisService,
-        application
-            .documentAnalysisService
-    );
-    assert.equal(
-        application.registrations
-            .gettingStarted
-            .walkthroughId,
-        "clrsGettingStarted"
-    );
-    assert.equal(
-        application.registrations
-            .contextualStart.commandId,
-        "CLRS.openContextualStart"
-    );
-    assert.equal(
-        application.registrations
-            .copilot.commandId,
-        "CLRS.installCopilotCliSupport"
-    );
-    assert.equal(
-        application
-            .providers
-            .costDecorator
-            .analyzeCostUseCase,
-        application.useCases.analyzeCost
-    );
-    assert.equal(
-        application
-            .providers
-            .costDecorator
-            .documentAnalysisService,
-        application
-            .documentAnalysisService
-    );
-    assert.equal(
-        application
-            .providers
-            .codeActions
-            .correctionPlanner,
-        application.correctionPlanner
-    );
-    assert.equal(
-        application
-            .providers
-            .codeActions
-            .explanationPlanner,
-        application
-            .correctionExplanationPlanner
-    );
-    assert.equal(
-        application
-            .providers
-            .staticDiagnostics
-            .diagnosticsService,
-        application
-            .diagnosticsService
-    );
-    assert.equal(
-        application
-            .providers
-            .staticDiagnostics
-            .documentAnalysisService,
-        application
-            .documentAnalysisService
-    );
-    assert.deepEqual(
-        application
-            .providers
-            .staticDiagnostics
-            .derivedDiagnosticsServices,
-        [application.callGraphDiagnosticsService, application.testDiagnosticsService]
-    );
-    assert.equal(
-        application
-            .providers
-            .symbolNavigation
-            .documentAnalysisService,
-        application
-            .documentAnalysisService
-    );
-    assert.equal(
-        application
-            .providers
-            .intelligence
-            .documentAnalysisService,
-        application
-            .documentAnalysisService
-    );
-    assert.equal(
-        application
-            .providers
-            .intelligence
-            .intelligenceService,
-        application
-            .languageIntelligenceService
-    );
-    assert.equal(
-        application
-            .providers
-            .semanticTokens
-            .documentAnalysisService,
-        application
-            .documentAnalysisService
-    );
-    assert.equal(
-        application
-            .providers
-            .semanticTokens
-            .semanticTokenService,
-        application.semanticTokenService
-    );
-    assert.equal(
-        application
-            .providers
-            .rename
-            .documentAnalysisService,
-        application
-            .documentAnalysisService
-    );
-    assert.equal(
-        application
-            .providers
-            .rename
-            .renameService,
-        application.renameService
-    );
-    assert.equal(
-        application.viewState.showCost,
-        false
-    );
-    assert.equal(
-        application.config
-            .diagnosticsDebounceMs,
-        300
-    );
-    assert.equal(
-        application.hosts.code
-            .terminalName,
-        "CLRS test"
-    );
-    assert.equal(
-        application.hosts.code
-            .sessions.traceService,
-        application.executionTraceService
-    );
-    assert.equal(
-        application.controllers.diagram
-            .execution.executionTraceService,
-        application.executionTraceService
-    );
-    assert.equal(
-        application.controllers
-            .complexityReport
-            .documentAnalysisService,
-        application.documentAnalysisService
-    );
-    assert.equal(
-        application.registrations
-            .complexityReport
-            .controller,
-        application.controllers
-            .complexityReport
-    );
-    assert.equal(
-        application
-            .providers
-            .debugAdapterFactory
-            .executionTraceService,
-        application.debugExecutionTraceService
-    );
-    assert.notEqual(
-        application.executionTraceService,
-        application.debugExecutionTraceService
-    );
-    assert.equal(
-        application.debugExecutionTraceService
-            .traceIdPrefix,
-        "debug-execution"
-    );
-    assert.equal(
-        application.hosts.debugCode
-            .sessions.traceService,
-        application.debugExecutionTraceService
-    );
+
+    // Un documento se analiza una sola vez, lo pida quien lo pida.
+    const { providers, controllers, hosts, registrations, documentAnalysisService } = application;
+    const consumers = [
+        "codeLens", "costDecorator", "staticDiagnostics", "symbolNavigation", "callHierarchy", "intelligence",
+        "semanticTokens", "rename", "formatting", "codeActions"
+    ].map(name => providers[name]);
+
+    for (const consumer of [...consumers, controllers.complexityReport]) {
+        assert.equal(consumer.documentAnalysisService, documentAnalysisService, consumer.constructor.name);
+    }
+    assert.deepEqual(providers.staticDiagnostics.derivedDiagnosticsServices,
+        [application.callGraphDiagnosticsService, application.testDiagnosticsService]);
+
+    assert.deepEqual([registrations.gettingStarted.walkthroughId, registrations.contextualStart.commandId, registrations.copilot.commandId],
+        ["clrsGettingStarted", "CLRS.openContextualStart", "CLRS.installCopilotCliSupport"]);
+    // La configuración que se indica se une a la de siempre.
+    assert.deepEqual([application.viewState.showCost, application.config.diagnosticsDebounceMs, hosts.code.terminalName],
+        [false, 300, "CLRS test"]);
+
+    // Depurar no mezcla su traza con la de ▶, que es la que sigue el diagrama.
+    assert.notEqual(application.executionTraceService, application.debugExecutionTraceService);
+    assert.equal(application.debugExecutionTraceService.traceIdPrefix, "debug-execution");
+    assert.deepEqual([hosts.code.sessions.traceService, controllers.diagram.execution.executionTraceService].map(service =>
+        service === application.executionTraceService), [true, true]);
+    assert.deepEqual([hosts.debugCode.sessions.traceService, providers.debugAdapterFactory.executionTraceService].map(service =>
+        service === application.debugExecutionTraceService), [true, true]);
     await application.testing.ready;
     // Sin pruebas en el espacio de trabajo no se ocupa el panel.
     assert.equal(fake.testControllers.length, 0);
@@ -445,22 +231,9 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
     // El diagrama muestra lo que miden las pruebas.
     assert.equal(application.controllers.diagram.execution.testCoverageStore, coverageStore);
     assert.equal(
-        application
-            .registrations
-            .debugging
-            .controller,
-        application.controllers.debug
-    );
-    assert.equal(
         context.subscriptions[0],
         application
     );
-    assert.equal(application.broker95, undefined);
-    assert.equal(application.controllers.broker, undefined);
-    assert.equal(application.registrations.broker, undefined);
-    assert.equal("brokerIntegration" in application.testing, false);
-    assert.equal(globalState.values.size, 0);
-    assert.equal(secrets.values.size, 0);
     assert.deepEqual(webviewLoads, []);
 
     application.dispose();
@@ -495,9 +268,7 @@ test("el costo que muestra el editor usa la versión de biblioteca que ve cada a
         context: {
             extensionPath: "/extension",
             extensionUri: fake.api.Uri.file("/extension"),
-            subscriptions: [],
-            globalState: createFakeGlobalState(),
-            secrets: createFakeSecrets()
+            subscriptions: []
         },
         developerLogger: silentLogger(),
         sourceResolver: new MemorySourceResolver({
@@ -535,9 +306,7 @@ test("un fallo de registro DAP libera la capacidad incompleta y las previas sin 
     const context = {
         extensionPath: "/extension",
         extensionUri: { path: "/extension" },
-        subscriptions: [],
-        globalState: createFakeGlobalState(),
-        secrets: createFakeSecrets()
+        subscriptions: []
     };
 
     assert.throws(() => createExtensionApplication({
@@ -561,59 +330,23 @@ test("un fallo de registro DAP libera la capacidad incompleta y las previas sin 
 });
 
 
-test("la raíz webview sólo usa un analizador local cuando se inyecta explícitamente", () => {
+test("la vista del diagrama se cierra una sola vez y nunca analiza el programa", () => {
     let disconnectCount = 0;
     const bridge = {
-        connect() {
-            return () => {};
-        },
-        navigateToLocation() {
-            return true;
-        },
-        requestDiagramEdit() {
-            return "diagram-edit-1";
-        },
-        requestDocumentSave() {
-            return true;
-        },
-        disconnect() {
-            disconnectCount += 1;
-        }
+        connect: () => () => {},
+        navigateToLocation: () => true,
+        requestDiagramEdit: () => "diagram-edit-1",
+        disconnect() { disconnectCount += 1; }
     };
-    const application =
-        createWebviewApplication({
-            bridge,
-            diagramService: { buildFromSource: () => ({ ok: true, value: { diagram: { nodes: [], edges: [], subgraphs: [] }, empty: false } }) },
-            config: {
-                initialSourceCode:
-                    "dato = 1"
-            }
-        });
-    const state =
-        application.store
-            .setSource("dato = 1");
+    const application = createWebviewApplication({ bridge });
 
-    assert.equal(
-        application.store
-            .generateDiagramUseCase,
-        application
-            .generateDiagramUseCase
-    );
-    assert.equal(
-        state.status,
-        DiagramModelStatus.READY
-    );
-    assert.equal(
-        application.config
-            .initialSourceCode,
-        "dato = 1"
-    );
+    assert.equal(application.store.getState().status, DiagramModelStatus.IDLE);
+    assert.equal(application.store.getState().model, null);
 
     application.dispose();
     application.dispose();
 
     assert.equal(disconnectCount, 1);
-    assert.equal(createWebviewApplication({ bridge }).generateDiagramUseCase, null);
 });
 
 test("una composición incompleta falla con error estructurado", () => {
@@ -649,41 +382,6 @@ function silentLogger() {
     return {
         log() {},
         error() {}
-    };
-}
-
-function createFakeGlobalState() {
-    const values = new Map();
-
-    return {
-        values,
-        get(key) {
-            return values.get(key);
-        },
-        async update(key, value) {
-            if (value === undefined) {
-                values.delete(key);
-            } else {
-                values.set(key, value);
-            }
-        }
-    };
-}
-
-function createFakeSecrets() {
-    const values = new Map();
-
-    return {
-        values,
-        async get(key) {
-            return values.get(key);
-        },
-        async store(key, value) {
-            values.set(key, value);
-        },
-        async delete(key) {
-            values.delete(key);
-        }
     };
 }
 
@@ -867,6 +565,9 @@ function createFakeVSCode() {
                     return disposable();
                 },
                 registerDefinitionProvider() {
+                    return disposable();
+                },
+                registerDocumentLinkProvider() {
                     return disposable();
                 },
                 registerReferenceProvider() {

@@ -1,5 +1,6 @@
 import { requireObject, requirePort } from "../../src/api/shared/application.js";
 import { presentCostLines } from "../../src/api/host/analysis.js";
+import { readDocumentCost } from "./DocumentCost.js";
 
 /** Cada cambio exige analizar el programa: se espera a que se deje de escribir. */
 const UPDATE_DELAY = 180;
@@ -13,10 +14,8 @@ export class CLRSCostDecorator {
     #timer = null;
 
     constructor(options = {}) {
-        this.analyzeCostUseCase = requirePort(options.analyzeCostUseCase, "analyzeCostUseCase", ["execute"]);
-        this.documentAnalysisService = options.documentAnalysisService == null
-            ? null
-            : requirePort(options.documentAnalysisService, "documentAnalysisService", ["analyzeDocument"]);
+        this.documentAnalysisService = requirePort(
+            options.documentAnalysisService, "documentAnalysisService", ["analyzeDocument", "onDidInvalidate"]);
         this.vscode = requireObject(options.vscodeApi, "vscodeApi");
         this.viewState = requireObject(options.viewState, "viewState");
         this.languageId = options.languageId;
@@ -39,8 +38,8 @@ export class CLRSCostDecorator {
         this.#subscriptions = [
             window.onDidChangeVisibleTextEditors(() => this.refresh()),
             workspace.onDidChangeTextDocument(({ document }) => this.#schedule([document.uri.toString()])),
-            this.documentAnalysisService?.onDidInvalidate?.(uris => this.#schedule(uris))
-        ].filter(subscription => subscription != null);
+            this.documentAnalysisService.onDidInvalidate(uris => this.#schedule(uris))
+        ];
         this.refresh();
     }
 
@@ -75,49 +74,22 @@ export class CLRSCostDecorator {
             return;
         }
 
-        const result = this.viewState.showCost ? this.getCostAnalysisResult(document) : null;
+        const cost = this.viewState.showCost ? readDocumentCost(this.documentAnalysisService, document) : null;
 
-        if (!result?.ok) {
+        if (cost == null) {
             editor.setDecorations(this.decoration, []);
             return;
         }
 
-        // Alineado a la derecha de la línea más larga.
-        let column = 0;
-
-        for (let line = 0; line < document.lineCount; line += 1) {
-            column = Math.max(column, document.lineAt(line).text.length);
-        }
-
         // El texto y la explicación salen de la misma presentación que el
         // informe de complejidad (`presentCostLines`).
-        editor.setDecorations(
-            this.decoration,
-            presentCostLines(result.value).map(line => this.createDecoration(line, column))
-        );
+        editor.setDecorations(this.decoration, presentCostLines(cost).map(line => this.createDecoration(document, line)));
     }
 
-    getCostAnalysisResult(document) {
-        if (this.documentAnalysisService == null) {
-            return this.analyzeCostUseCase.execute({
-                sourceCode: document.getText(),
-                sourcePath: document.uri?.scheme === "file" ? document.uri.fsPath : null
-            });
-        }
+    /** Al final de su línea. */
+    createDecoration(document, { line, text, hover }) {
+        const column = document.lineAt(line).text.length;
 
-        try {
-            // Solo las líneas de este documento, no las de sus incluidos.
-            const snapshot = this.documentAnalysisService.analyzeDocument(document);
-
-            return typeof snapshot.getDocumentCostAnalysisResult === "function"
-                ? snapshot.getDocumentCostAnalysisResult()
-                : snapshot.getCostAnalysisResult();
-        } catch (error) {
-            return { ok: false, value: null, errors: [error] };
-        }
-    }
-
-    createDecoration({ line, text, hover }, column) {
         return {
             range: new this.vscode.Range(line, column, line, column),
             renderOptions: { after: { contentText: ` ⟶ ${text}` } },

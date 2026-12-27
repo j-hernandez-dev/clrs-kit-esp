@@ -2,12 +2,20 @@ import { NodeTypes as T } from "../ast/core/NodeTypes.js";
 import { decodeLanguageStringLiteral } from "../language/StringLiteralSemantics.js";
 import { StandardLibraryCost as Model, getStandardLibraryDefinition } from "../standard-library/StandardLibraryCatalog.js";
 import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.js";
-import { scaledLibraryCost } from "./LibrarySubstitution.js";
 import { unwrapGroup } from "./ir/SemanticExpression.js";
 import { LibraryModule, StandardFunctionName as S, libraryModuleOf } from "../standard-library/LibraryNames.js";
 import { COST_UNIT } from "./algebra/CostUnit.js";
 
 const C = COST_UNIT;
+
+function scaledLibraryCost(model, size) {
+    if (model === Model.CONSTANT) return C;
+    if (size.kind === "constant" && size.value <= 1) return C;
+    if (model === Model.N_LOG_N) return Cost.group(Cost.product([size, Cost.logarithm(size)]));
+    if (model === Model.TWO_N) return Cost.group(Cost.product([Cost.constant(2), size]));
+    return size;
+}
+
 // Marcador algebraico, no es una llamada ni una conversión numérica de CLRS.
 export const LENGTH_VALUE = "dato de longitud";
 const exact = cost => ({ low: cost, high: cost });

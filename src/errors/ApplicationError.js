@@ -52,7 +52,7 @@ export class ApplicationError extends LanguageError {
 
     static noActiveDocument() {
         return new ApplicationError(
-            "No hay un proyecto abierto.",
+            "No hay un programa CLRS abierto. Abre su archivo y vuelve a intentarlo.",
             {
                 code:
                     "CLRS_NO_ACTIVE_DOCUMENT"

@@ -430,17 +430,8 @@ test("diagnósticos, costos y navegación comparten el mismo snapshot", async ()
                 };
             }
         });
-    const unavailableLegacyAnalysis = {
-        execute() {
-            throw new Error(
-                "No debe usarse la ruta antigua."
-            );
-        }
-    };
     const codeLens =
         new CLRSCodeLensProvider({
-            analyzeCostUseCase:
-                unavailableLegacyAnalysis,
             documentAnalysisService:
                 service,
             vscodeApi: fake.api,
@@ -451,8 +442,6 @@ test("diagnósticos, costos y navegación comparten el mismo snapshot", async ()
         });
     const decorator =
         new CLRSCostDecorator({
-            analyzeCostUseCase:
-                unavailableLegacyAnalysis,
             documentAnalysisService:
                 service,
             vscodeApi: fake.api,

@@ -77,9 +77,9 @@ export class ComplexityReportController {
         }) ?? null;
     }
 
-    openReport(context, selection = null) {
-        const document =
-            this.host.getActiveDocument();
+    /** @param {{ functionId?: string|null, uri?: any }} [target] la función que se muestra y el documento del botón pulsado */
+    openReport(context, { functionId = null, uri = null } = {}) {
+        const document = this.host.getActiveDocument(uri);
 
         if (!document) {
             if (this.panel && this.document) {
@@ -99,9 +99,7 @@ export class ComplexityReportController {
             );
         }
 
-        this.selectedFunctionId =
-            selection?.functionId ??
-            this.selectedFunctionId;
+        this.selectedFunctionId = functionId ?? this.selectedFunctionId;
 
         if (
             this.panel != null &&

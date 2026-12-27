@@ -1,18 +1,10 @@
 # Compilación y ejecución
 
-Para GUI, el modelo semántico añade una preparación privada antes de la
-ejecución. El addon nativo se valida y carga en procesos Node separados.
-El comando **Generar código JavaScript** crea `app/<nombre-del-programa>/`:
-publica un proyecto npm CLI de tres archivos o un proyecto GUI de cinco
-archivos, en ambos casos con lock generado por npm. Sólo GUI incorpora helpers
-de build packable y runtime gráfico.
-Las autoridades de estos recorridos son el [pipeline GUI](../gui/runtime-pipeline.md)
-y la [exportación autónoma](../gui/javascript-export.md); el diseño de
-empaquetado está en el
-[contrato de ejecutable portable](../gui/portable-executable-export.md).
-La separación prevista entre perfiles CLI y GUI, incluido el estado previo a
-su implementación, está fijada en la
-[exportación de programas de consola](cli-executable-export.md).
+Cómo un programa CLRS se convierte en JavaScript y se ejecuta. Un programa gráfico prepara antes
+su propio GTK, como describe el [pipeline GUI](../gui/runtime-pipeline.md). El proyecto que crea
+**Generar código JavaScript** se explica en la [guía de la exportación](../gui/javascript-export.md),
+con el detalle de los [programas de consola](cli-executable-export.md) y de los
+[gráficos](../gui/portable-executable-export.md).
 
 ## Compilación, transpilación y ejecución
 
@@ -62,23 +54,6 @@ valida que el directorio y sus archivos pertenezcan al lanzamiento.
 `compileSource` con `temporary: true` para inspeccionar un artefacto sin
 ejecutarlo debe liberarlo con `releaseTemporaryFiles()`.
 
-Una exportación CLI publica el entry normal, `package.json` y
-`package-lock.json`. Tras `npm ci`, `npm start` ejecuta directamente el mismo
-JavaScript; la instalación incorpora la herramienta local de build, no GTK ni
-helpers packable. El ensayo opt-in `npm run test:cli:install:native` comprueba
-este recorrido en un proyecto trasladado fuera de su origen. Los scripts host
-construyen `dist/<programa>.exe` en Windows o `dist/<programa>` en Linux/macOS.
-`npm run test:cli:build:native` ejecuta el binario aislado y valida su interfaz
-de consola sin introducir wrappers ni cross-compilation.
-
-Una exportación GUI publica el entry normal, `prepare-packable.cjs`,
-`bootstrap.cjs`, `package.json` y `package-lock.json`. La operación sólo genera
-metadatos del lock: no instala módulos, no ejecuta scripts nativos y no crea
-`dist/`. Tras `npm ci`, `npm start` usa directamente el entry normal. Los
-scripts `build:win` y `build:unix` derivan una variante packable sin modificar
-ese entry y reservan `dist/<programa>/` para el ejecutable construido en el
-host.
-
 `JavaScriptExpressionVisitor` transpila recursivamente cada `ArrayExpression` a un literal JavaScript equivalente. Esto permite usar arreglos vacíos, valores anidados y expresiones en asignaciones, argumentos, retornos y llamadas de biblioteca sin introducir una ruta de ejecución especial. Cada evaluación materializa las colecciones internas como arreglos independientes y conserva la instrumentación de ubicación, estado y cobertura del código CLRS original.
 
 El Webview consume el modelo de diagrama del Host; no necesita una fachada propia de parsing. Las nuevas capacidades deben usar `LanguageFrontend` y `CompilationService`.
@@ -117,7 +92,7 @@ Hola, CLRS
 ⌛︎Tiempo: 180 ms
 ```
 
-`ESCRIBIR` conserva su contenido, sin prefijos ni colores añadidos. `LEER`
+`escribir` conserva su contenido, sin prefijos ni colores añadidos. `leer`
 utiliza la entrada estándar existente. Los símbolos de resultado son `✓`
 para éxito, `✕` para error y `■` para cancelación; `!` representa advertencias.
 Los colores sólo se aplican a mensajes de CLRS en TTY. `NO_COLOR` elimina el

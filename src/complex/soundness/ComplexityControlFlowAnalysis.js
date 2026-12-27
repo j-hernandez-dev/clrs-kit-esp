@@ -52,7 +52,6 @@ export class ComplexityControlFlowAnalysis {
         this.stateBeforeByNode = new WeakMap();
         this.stateAfterByNode = new WeakMap();
         this.contextBeforeByNode = new WeakMap();
-        this.contextAfterByNode = new WeakMap();
         this.loopEntryStateByNode = new WeakMap();
         this.callSiteByNode = new WeakMap();
 
@@ -73,8 +72,6 @@ export class ComplexityControlFlowAnalysis {
                         .stateAfterByNode.get(node);
                     const beforeContext = analysis
                         .contextBeforeByNode.get(node);
-                    const afterContext = analysis
-                        .contextAfterByNode.get(node);
 
                     if (before != null) {
                         this.stateBeforeByNode.set(
@@ -92,12 +89,6 @@ export class ComplexityControlFlowAnalysis {
                         this.contextBeforeByNode.set(
                             node,
                             beforeContext
-                        );
-                    }
-                    if (afterContext != null) {
-                        this.contextAfterByNode.set(
-                            node,
-                            afterContext
                         );
                     }
                 }
@@ -154,11 +145,6 @@ export class ComplexityControlFlowAnalysis {
 
     getContextBefore(node) {
         return this.contextBeforeByNode
-            .get(node) ?? null;
-    }
-
-    getContextAfter(node) {
-        return this.contextAfterByNode
             .get(node) ?? null;
     }
 

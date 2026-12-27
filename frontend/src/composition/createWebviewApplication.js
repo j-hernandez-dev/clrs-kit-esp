@@ -1,13 +1,7 @@
 import { createDiagramRenderSession } from "../renderer/DiagramRenderJob.js";
 import {
-    GenerateDiagramUseCase
-} from "../../../src/api/shared/visualization.js";
-import {
     requirePort
 } from "../../../src/api/shared/application.js";
-import {
-    createWebviewConfiguration
-} from "../config/WebviewConfiguration.js";
 import {
     WebviewBridge
 } from "../extension/Bridge.js";
@@ -16,27 +10,14 @@ import {
 } from "../state/DiagramModelStore.js";
 
 /**
- * Raíz de composición de la aplicación React/webview.
+ * Raíz de composición de la vista del diagrama. El modelo siempre llega del Host.
  */
 export function createWebviewApplication(
     options = {}
 ) {
-    const config =
-        createWebviewConfiguration(
-            options.config
-        );
-    // El parser local se inyecta sólo al usar el visor fuera del Extension Host.
-    const diagramService = options.diagramService ?? null;
-    const generateDiagramUseCase =
-        options.generateDiagramUseCase ??
-        (diagramService != null ? new GenerateDiagramUseCase({
-            diagramService
-        }) : null);
     const store =
         options.store ??
-        new DiagramModelStore({
-            generateDiagramUseCase
-        });
+        new DiagramModelStore();
     // El visor de producción inyecta el motor. El modelo también se usa sin DOM.
     const rendering = options.renderer ? createDiagramRenderSession(options.renderer) : null;
     const bridge =
@@ -56,10 +37,6 @@ export function createWebviewApplication(
             "rejectProjection"
         ]
     );
-
-    if (config.initialSourceCode !== "") {
-        requirePort(store, "localDiagramPreview", ["setSource"]).setSource(config.initialSourceCode);
-    }
     requirePort(
         bridge,
         "webviewBridge",
@@ -74,9 +51,6 @@ export function createWebviewApplication(
     let disposed = false;
 
     return Object.freeze({
-        config,
-        diagramService,
-        generateDiagramUseCase,
         store,
         bridge,
         rendering,

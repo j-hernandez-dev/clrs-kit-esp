@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { validCliJavaScriptProjectLock,
-    validCliJavaScriptProjectSnapshot } from "../src/compiler/export/CliJavaScriptProjectValidator.js";
+import { validCliJavaScriptProjectLock } from "../src/compiler/export/CliJavaScriptProjectValidator.js";
 import { createCliJavaScriptProjectDescriptor } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
 import { NPM_PACKAGE_LOCK_FLAGS, NpmPackageLockAdapter } from "../src/compiler/export/NpmPackageLockAdapter.js";
 
@@ -70,20 +69,6 @@ test("lock CLI estricto: exige dependencias alcanzables y prohíbe paquetes hué
         change(lock);
         assert.equal(validCliJavaScriptProjectLock(lock, descriptor.manifest), false);
     }
-});
-
-test("proyecto CLI estricto: liga byte a byte JS y manifest con el lock validado", () => {
-    const descriptor = createCliJavaScriptProjectDescriptor("Herramienta.clrs");
-    const generatedCode = "console.log('CLRS');\n";
-    const manifestText = JSON.stringify(descriptor.manifest, null, 2) + "\n";
-    const lockText = JSON.stringify(canonicalLock(descriptor.manifest), null, 2) + "\n";
-    const snapshot = { descriptor, generatedCode, entryText: generatedCode, manifestText, lockText };
-    assert.equal(validCliJavaScriptProjectSnapshot(snapshot), true);
-    assert.equal(validCliJavaScriptProjectSnapshot({ ...snapshot, entryText: generatedCode + "// cambio" }), false);
-    assert.equal(validCliJavaScriptProjectSnapshot({ ...snapshot,
-        manifestText: JSON.stringify(descriptor.manifest) }), false);
-    assert.equal(validCliJavaScriptProjectSnapshot({ ...snapshot, lockText: "{}" }), false);
-    assert.equal(validCliJavaScriptProjectSnapshot({ ...snapshot, lockText: "no-json" }), false);
 });
 
 test("generador de lock: usa el staging como cwd sin --prefix, sin instalación ni scripts", async () => {

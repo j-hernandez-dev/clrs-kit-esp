@@ -41,7 +41,7 @@ export function createTestingCapability(host, { compilationService, testDebugger
         coverageReporter: new TestCoverageReporter({ vscodeApi: vscode, coverageStore }),
         resultStore,
         vscodeApi: vscode, tree, workspace, testDebugger, capabilities, developerLogger,
-        runTestsUseCase: options.runTestsUseCase ?? new RunTestsUseCase({
+        runTestsUseCase: new RunTestsUseCase({
             compilationService,
             testExecutor: new TestExecutor({
                 generator: compilationService.generator,

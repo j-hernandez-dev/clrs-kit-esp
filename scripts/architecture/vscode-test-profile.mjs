@@ -33,6 +33,8 @@ export function createVSCodeTestProfile(settings = {}) {
         writeFileSync(path.join(userData, "User", "settings.json"), JSON.stringify({
             "chat.disableAIFeatures": true,
             "files.autoSave": "off",
+            // El diálogo del sistema no se puede contestar desde una prueba.
+            "files.simpleDialog.enable": true,
             "telemetry.telemetryLevel": "off",
             "window.closeWhenEmpty": false,
             "workbench.startupEditor": "none",

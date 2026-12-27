@@ -32,8 +32,8 @@ Los ejemplos de código del README, de las plantillas y de Copilot deben incluir
 1. Implementar lógica independiente de VS Code en `src/language/` o el dominio correspondiente.
 2. Reutilizar `DocumentAnalysisService`.
 3. Crear un adaptador en `extension/providers/`.
-4. Registrar en `extension/commands/`.
-5. Componer en `createExtensionApplication`.
+4. Registrarlo en `extension/commands/` y, si es un comando, en `contributes.commands`. Un comando de un botón recibe su documento con `targetUri`.
+5. Componerlo en la [capacidad](../architecture/extension-composition.md) que le corresponde.
 6. Agregar pruebas unitarias y de Extension Host.
 
 ### Cambiar un Webview
@@ -63,7 +63,7 @@ Para usarlo:
 | Comandos y menús en `package.json` | `"icon": { "light": "./resources/icons/light/save.svg", "dark": "./resources/icons/dark/save.svg" }` |
 | Vistas y paneles desde el Host | Un `Uri` a esos mismos archivos `light` y `dark`. |
 
-En comandos y vistas nativas conviene seguir usando un Codicon (`$(play)`) cuando ya existe uno adecuado: VS Code lo adapta a cada tema.
+En comandos y vistas nativas conviene seguir usando un Codicon (`$(play)`) cuando ya existe uno adecuado: VS Code lo adapta a cada tema. Hoy ninguno necesita un archivo del banco, así que `light` y `dark` no se publican. El primero que lo use debe agregar su carpeta a `files`, en `package.json`; `test/platform.regression.test.js` lo avisa.
 
 ---
 

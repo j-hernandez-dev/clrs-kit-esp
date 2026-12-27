@@ -19,21 +19,14 @@ export class VSCodeComplexityReportHost {
         this.titlePrefix =
             options.complexityReportTitlePrefix;
         this.capabilities = options.capabilities;
+        this.documentResolver = options.documentResolver;
     }
 
-    getActiveDocument() {
-        const editor =
-            this.vscode.window
-                .activeTextEditor;
+    /** @param {any} [uri] el documento del botón que se pulsó */
+    getActiveDocument(uri = null) {
+        const editor = this.documentResolver.getTextEditor(uri);
 
-        if (!editor) {
-            return null;
-        }
-
-        return new ComplexityReportDocumentSession(
-            this.vscode,
-            editor
-        );
+        return editor == null ? null : new ComplexityReportDocumentSession(this.vscode, editor);
     }
 
     createPanel(context, document) {

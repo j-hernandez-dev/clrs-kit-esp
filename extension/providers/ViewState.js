@@ -8,6 +8,3 @@ export function createViewState(
         showInlayHints
     };
 }
-
-export const ViewState =
-    createViewState();

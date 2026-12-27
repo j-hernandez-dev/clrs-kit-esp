@@ -36,7 +36,7 @@ test("los fragmentos generales usan Principal y nombres de función en PascalCas
     assert.match(core["Llamada Funcion"].body[0], /^\$\{1:Nombre\}\(/u);
 });
 
-test("la gramática reconoce exactamente la biblioteca y realza la función principal", () => {
+test("la gramática reconoce exactamente la biblioteca", () => {
     const grammar = json("extension/syntaxes/clrs.tmLanguage.json");
     const listed = pattern => pattern.match.match(/\\b\(([^)]*)\)/u)[1].split("|").sort();
     const [gui, standard, testing] = grammar.repository.stdlib.patterns;
@@ -44,7 +44,6 @@ test("la gramática reconoce exactamente la biblioteca y realza la función prin
     assert.deepEqual(listed(standard), Object.values(StandardFunctionName).sort());
     assert.deepEqual(listed(gui), Object.values(GuiFunctionName).sort());
     assert.deepEqual(listed(testing), Object.values(TestingFunctionName).sort());
-    assert.equal(grammar.repository.functions.patterns[0].begin, `\\b(${ENTRY_FUNCTION_NAME})(\\s*)(\\()`);
     assert.ok(new RegExp(standard.match, "u").test("Longitud(A)"));
     assert.equal(new RegExp(standard.match, "u").test("LONG(A)"), false);
 });

@@ -1,230 +1,180 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import test from "node:test";
+
+import { VSCodeClrsDocumentResolver } from "../extension/adapters/VSCodeClrsDocumentResolver.js";
+import { VSCodeCodeHost } from "../extension/adapters/VSCodeCodeHost.js";
+import { VSCodeDebugHost } from "../extension/adapters/VSCodeDebugHost.js";
+import { registerCodeCommands } from "../extension/commands/CodeCommands.js";
+import { registerComplexityReportCommands } from "../extension/commands/ComplexityReportCommands.js";
+import { registerDebugCommands } from "../extension/commands/DebugCommands.js";
+import { registerDiagramCommands } from "../extension/commands/DiagramCommands.js";
+import { registerRequirementCommands } from "../extension/commands/RequirementCommands.js";
+import { CodeCommandController } from "../extension/controllers/CodeCommandController.js";
+import { DebugCommandController } from "../extension/controllers/DebugCommandController.js";
+import { EditorDouble } from "./support/EditorDouble.js";
 import { trustedTestCapabilities } from "./support/trusted-workspace.js";
 
-import test from "node:test";
-import assert from "node:assert/strict";
+/** A qué programa se refiere cada orden, según dónde esté el foco y qué botón se pulse. */
 
-import {
-    VSCodeClrsDocumentResolver
-} from "../extension/adapters/VSCodeClrsDocumentResolver.js";
-import {
-    VSCodeCodeHost
-} from "../extension/adapters/VSCodeCodeHost.js";
-import {
-    CodeCommandController
-} from "../extension/controllers/CodeCommandController.js";
+const FILES = { "C:/p/uno.clrs": "escribir 1\n", "C:/p/dos.clrs": "escribir 2\n", "C:/p/notas.md": "# Notas\n" };
 
-test("conserva el último editor CLRS cuando el Walkthrough ocupa el editor", () => {
-    const listeners = [];
-    const document = {
-        languageId: "clrs-es",
-        isClosed: false
-    };
-    const editor = { document };
-    const vscode = {
-        window: {
-            activeTextEditor: editor,
-            onDidChangeActiveTextEditor(listener) {
-                listeners.push(listener);
-                return disposable();
-            }
-        },
-        workspace: {
-            onDidCloseTextDocument() {
-                return disposable();
-            }
-        }
-    };
-    const resolver =
-        new VSCodeClrsDocumentResolver(
-            vscode,
-            "clrs-es"
-        );
+function start(files = FILES) {
+    const editor = new EditorDouble(files);
+    const resolver = new VSCodeClrsDocumentResolver(editor.vscode, "clrs-es");
 
-    vscode.window.activeTextEditor = undefined;
-    listeners[0](undefined);
-
-    assert.equal(resolver.getEditor(), editor);
-    assert.equal(
-        resolver.getDocument(),
-        document
-    );
-
-    resolver.dispose();
-});
-
-test("no recupera un documento CLRS si hay otro lenguaje activo", () => {
-    const listeners = [];
-    const vscode = {
-        window: {
-            activeTextEditor: {
-                document: {
-                    languageId: "clrs-es",
-                    isClosed: false
-                }
-            },
-            onDidChangeActiveTextEditor(listener) {
-                listeners.push(listener);
-                return disposable();
-            }
-        },
-        workspace: {
-            onDidCloseTextDocument() {
-                return disposable();
-            }
-        }
-    };
-    const resolver =
-        new VSCodeClrsDocumentResolver(
-            vscode,
-            "clrs-es"
-        );
-    const javascriptEditor = {
-        document: {
-            languageId: "javascript",
-            isClosed: false
-        }
-    };
-
-    vscode.window.activeTextEditor =
-        javascriptEditor;
-    listeners[0](javascriptEditor);
-
-    assert.equal(resolver.getEditor(), null);
-
-    resolver.dispose();
-});
-
-test("actualiza la ruta después de guardar un documento Untitled", async () => {
-    const listeners = [];
-    const savedDocument = {
-        languageId: "clrs-es",
-        isClosed: false,
-        isUntitled: false,
-        version: 2,
-        uri: {
-            fsPath: "C:\\proyecto\\programa.clrs"
-        },
-        getText: () => "Principal()",
-        save: async () => true
-    };
-    const vscode = {
-        window: {
-            activeTextEditor: null,
-            terminals: [],
-            onDidChangeActiveTextEditor(listener) {
-                listeners.push(listener);
-                return disposable();
-            },
-            async showTextDocument(document) {
-                const editor = { document };
-
-                this.activeTextEditor = editor;
-                listeners[0](editor);
-                return editor;
-            }
-        },
-        workspace: {
-            onDidCloseTextDocument() {
-                return disposable();
-            }
-        }
-    };
-    const untitledDocument = {
-        languageId: "clrs-es",
-        isClosed: false,
-        isUntitled: true,
-        version: 1,
-        uri: { fsPath: "Untitled-1" },
-        getText: () => "Principal()",
-        async save() {
-            const editor = {
-                document: savedDocument
-            };
-
-            vscode.window.activeTextEditor =
-                editor;
-            listeners[0](editor);
-            return true;
-        }
-    };
-    const initialEditor = {
-        document: untitledDocument
-    };
-
-    vscode.window.activeTextEditor =
-        initialEditor;
-    const resolver =
-        new VSCodeClrsDocumentResolver(
-            vscode,
-            "clrs-es"
-        );
-    vscode.window.activeTextEditor = undefined;
-    listeners[0](undefined);
-    const host = new VSCodeCodeHost(
-        vscode,
-        {
-            terminalName: "CLRS",
-            outputChannelName: "CLRS"
-        },
-        { documentResolver: resolver }
-    );
-    const document = host.getActiveDocument();
-
-    await document.save();
-
-    assert.equal(
-        document.filePath,
-        "C:\\proyecto\\programa.clrs"
-    );
-    assert.equal(document.version, 2);
-
-    host.dispose();
-    resolver.dispose();
-});
-
-test("cancelar Guardar como no ejecuta una ruta Untitled", async () => {
-    let executions = 0;
-    const controller =
-        new CodeCommandController({
-            capabilities: trustedTestCapabilities,
-            host: {
-                getActiveDocument() {
-                    return {
-                        filePath: "Untitled-1",
-                        version: 1,
-                        save: async () => false
-                    };
-                },
-                getWorkspaceRoot: () => null,
-                runCli() {
-                    executions += 1;
-                },
-                stopExecution: () => false,
-                writeClipboard: async () => {},
-                showGeneratedPath() {}
-            },
-            presenter: {
-                present() {},
-                info() {}
-            },
-            generateJavaScriptUseCase: {
-                execute: async () => ({ ok: true })
-            },
-            path: {
-                join: (...parts) =>
-                    parts.join("/"),
-                basename: value => value
-            }
-        });
-
-    const result = await controller
-        .runProgram("C:\\extension");
-
-    assert.equal(result.ok, true);
-    assert.equal(result.value.cancelled, true);
-    assert.equal(executions, 0);
-});
-
-function disposable() {
-    return { dispose() {} };
+    return { editor, resolver, inUse: uri => resolver.getDocument(uri)?.uri.fsPath ?? null };
 }
+
+test("el programa en uso sigue siéndolo desde el inicio guiado, una ventana de CLRS o el panel Salida", () => {
+    const { editor, inUse } = start();
+
+    assert.equal(inUse(), null);
+    editor.show("C:/p/uno.clrs");
+    assert.equal(inUse(), "C:/p/uno.clrs");
+    editor.focusView();
+    assert.equal(inUse(), "C:/p/uno.clrs");
+    // Ahí quedan las órdenes de npm al exportar, y es normal copiarlas.
+    editor.focusOutput();
+    assert.equal(inUse(), "C:/p/uno.clrs");
+});
+
+test("pasar a otro archivo o cerrar el programa lo hace olvidar", () => {
+    const { editor, resolver, inUse } = start();
+
+    editor.show("C:/p/uno.clrs");
+    editor.show("C:/p/notas.md");
+    assert.equal(inUse(), null);
+    editor.focusView();
+    assert.equal(inUse(), null);
+
+    editor.show("C:/p/dos.clrs");
+    editor.focusView();
+    editor.close("C:/p/dos.clrs");
+    assert.equal(inUse(), null);
+
+    resolver.dispose();
+    editor.show("C:/p/uno.clrs");
+    editor.focusView();
+    assert.equal(inUse(), null, "Ya no escucha al editor.");
+});
+
+test("un botón se refiere al programa de su editor, aunque el activo sea otro", () => {
+    const { editor, inUse } = start();
+    const { uri } = editor.show("C:/p/uno.clrs").document;
+
+    editor.show("C:/p/dos.clrs");
+    assert.equal(inUse(), "C:/p/dos.clrs");
+    assert.equal(inUse(uri), "C:/p/uno.clrs");
+    // Windows no distingue mayúsculas en una ruta; el botón puede traer otra forma de la misma.
+    assert.equal(inUse({ ...uri, fsPath: "c:\\P\\Uno.clrs" }), "C:/p/uno.clrs");
+    // Nunca se toma otro programa en su lugar.
+    editor.close("C:/p/uno.clrs");
+    assert.equal(inUse(uri), null);
+});
+
+test("un archivo con otra extensión se puede ejecutar, pero no lo que muestra el panel Salida", () => {
+    const { editor, resolver } = start();
+    const readable = uri => resolver.getTextEditor(uri)?.document.uri.fsPath ?? null;
+
+    editor.show("C:/p/notas.md");
+    assert.equal(readable(), "C:/p/notas.md");
+    editor.focusOutput();
+    assert.equal(readable(), null);
+    editor.show("C:/p/uno.clrs");
+    editor.focusOutput();
+    assert.equal(readable(), "C:/p/uno.clrs");
+});
+
+// Un programa nuevo -----------------------------------------------------------------------------------------
+
+/** Las órdenes de ejecutar y depurar, con sus anfitriones reales y sin terminal. */
+function createCommands(editor, resolver) {
+    const started = [], failures = [];
+    const presenter = { info() {}, present: result => failures.push(...result.errors.map(({ message }) => message)) };
+    const host = new VSCodeCodeHost(editor.vscode, { terminalName: "CLRS", outputChannelName: "CLRS" }, {
+        documentResolver: resolver, capabilities: trustedTestCapabilities
+    });
+    const debugHost = new VSCodeDebugHost(editor.vscode, resolver);
+
+    host.runCli = (_, sourcePath, { documentVersion }) => started.push([sourcePath, documentVersion]);
+    host.withExportProgress = run => run();
+    debugHost.getWorkspaceFolder = () => undefined;
+    debugHost.startDebugging = async (_, { program }) => started.push([program]);
+
+    const code = new CodeCommandController({
+        capabilities: trustedTestCapabilities, host, presenter, path,
+        generateJavaScriptUseCase: { execute: async () => assert.fail("No hay dónde crear el proyecto.") }
+    });
+    const debug = new DebugCommandController({
+        capabilities: trustedTestCapabilities, host: debugHost, presenter, debugTests: async () => {}, debugType: "clrs", debugName: "Depurar"
+    });
+
+    return { started, failures, run: () => code.runProgram("/extension"), debug: () => debug.startDebugging(), generate: () => code.generateJavaScript() };
+}
+
+for (const command of ["run", "debug"]) {
+    test(`un programa nuevo se guarda, sigue abierto y es el que se ${command === "run" ? "ejecuta" : "depura"}`, async () => {
+        const { editor, resolver, inUse } = start();
+        const commands = createCommands(editor, resolver);
+
+        editor.show("C:/p/dos.clrs");
+        editor.showUntitled("Untitled-1", "escribir 3\n");
+        // Desde el inicio guiado no hay un editor activo.
+        editor.focusView();
+
+        assert.equal((await commands[command]()).value.cancelled, true);
+        assert.deepEqual([commands.started, inUse()], [[], "Untitled-1"], "Cancelar «Guardar como» no hace nada.");
+
+        editor.saveAs = "C:/p/nuevo.clrs";
+        assert.equal((await commands[command]()).ok, true);
+        assert.equal(commands.started[0][0], "C:/p/nuevo.clrs");
+        assert.equal(editor.disk["C:/p/nuevo.clrs"], "escribir 3\n");
+        assert.deepEqual([inUse(), editor.vscode.window.activeTextEditor.document.uri.fsPath], ["C:/p/nuevo.clrs", "C:/p/nuevo.clrs"]);
+        assert.deepEqual(commands.failures, []);
+    });
+}
+
+test("sin un programa se pide abrirlo, y uno nuevo se guarda antes de exportarlo", async () => {
+    const { editor, resolver } = start();
+    const { run, debug, generate, failures } = createCommands(editor, resolver);
+
+    await run();
+    await debug();
+    await generate();
+    editor.showUntitled("Untitled-1", "escribir 3\n");
+    await generate();
+    assert.deepEqual(failures.map(message => /^(?:No hay un programa CLRS abierto|Abre un archivo CLRS|Guarda el programa)/u.exec(message)?.[0]), [
+        "No hay un programa CLRS abierto", "Abre un archivo CLRS", "No hay un programa CLRS abierto", "Guarda el programa"
+    ]);
+});
+
+test("los botones del editor pasan su documento a cada orden; la paleta, ninguno", () => {
+    const uri = { scheme: "file", fsPath: "C:/p/uno.clrs", toString: () => "file:///C:/p/uno.clrs" };
+    const handlers = new Map(), received = {};
+    const vscodeApi = {
+        commands: { registerCommand: (name, run) => { handlers.set(name, run); return { dispose() {} }; } },
+        languages: { registerCodeLensProvider: () => ({ dispose() {} }) },
+        debug: { registerDebugConfigurationProvider: () => ({ dispose() {} }), registerDebugAdapterDescriptorFactory: () => ({ dispose() {} }) }
+    };
+    const lifecycle = { add() {} };
+    const note = name => (...values) => { received[name] = values.at(-1); };
+    const provider = { refresh() {}, provideCodeLenses() {}, start() {} };
+
+    registerCodeCommands({}, { vscodeApi, lifecycle, viewState: {}, config: {}, codeLensProvider: provider, costDecorator: provider, controller: {
+        runProgram: note("CLRS.runCode"), generateJavaScript: note("CLRS.generateCode"), stopProgram() {}, toggleCost() {}
+    } });
+    registerDebugCommands({ vscodeApi, lifecycle, controller: { startDebugging: note("CLRS.debugCode") } });
+    registerDiagramCommands({}, { vscodeApi, lifecycle, controller: { toggleDiagram: note("CLRS.toggleDiagram") } });
+    registerRequirementCommands({ vscodeApi, lifecycle, controller: { open: note("CLRS.showRequirements") } });
+    registerComplexityReportCommands({}, { vscodeApi, lifecycle, controller: { openReport: note("CLRS.showComplexityReport") } });
+
+    const actions = ["CLRS.runCode", "CLRS.generateCode", "CLRS.debugCode", "CLRS.toggleDiagram", "CLRS.showRequirements"];
+    const call = (name, argument) => { handlers.get(name)(argument); return received[name]; };
+
+    assert.deepEqual(actions.map(name => call(name, uri)), actions.map(() => uri));
+    assert.deepEqual(actions.map(name => call(name, undefined)), actions.map(() => null));
+    // El informe también se abre sobre una función.
+    assert.deepEqual(call("CLRS.showComplexityReport", uri), { functionId: null, uri });
+    assert.deepEqual(call("CLRS.showComplexityReport", { functionId: "TF" }), { functionId: "TF", uri: null });
+});

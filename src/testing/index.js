@@ -7,4 +7,4 @@ export { TestSessionProcess } from "./TestSessionProcess.js";
 export { readTestProgram } from "./TestProgramReader.js";
 export { readTestSteps } from "./TestSteps.js";
 export { getTestTagCompletions, getTestTagHover, getTestTagTokens } from "./TestTagIntelligence.js";
-export { readTestTags } from "./TestTags.js";
+

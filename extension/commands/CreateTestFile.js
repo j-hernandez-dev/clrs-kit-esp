@@ -12,14 +12,15 @@ const EXCLUDED = `{**/{node_modules,.git,.clrs}/**,**/*${TEST_FILE_SUFFIX}}`;
 /**
  * Crea `nombre.prueba.clrs` junto al programa que se va a probar y lo abre.
  *
- * El programa es el del editor o, si no hay ninguno, uno del espacio de
+ * El programa es el que está en uso o, si no hay ninguno, uno del espacio de
  * trabajo. Nunca reemplaza un archivo: si ya existe, sólo lo abre.
  *
+ * @param {{ vscode: any, languageId: string, capabilities: any, document: any }} request
+ *   `document` es el del botón que se pulsó o el que está en uso, si lo hay
  * @returns {Promise<{ status: string, uri?: any }>}
  */
-export async function createTestFile({ vscode, languageId, capabilities }) {
-    const document = vscode.window.activeTextEditor?.document;
-    const isProgram = document?.languageId === languageId && !isTestFile(document.uri.path);
+export async function createTestFile({ vscode, languageId, capabilities, document }) {
+    const isProgram = document != null && !isTestFile(document.uri.path);
 
     if (isProgram && document.uri.scheme !== "file") {
         // Las pruebas incluyen el programa por su ruta, y todavía no tiene.

@@ -17,7 +17,7 @@ import {
     EMPTY_FUNCTION_BODY_COMMENT
 } from "../language/EmptyFunctionBody.js";
 
-export const DEFAULT_TAB_WIDTH = 4;
+const DEFAULT_TAB_WIDTH = 4;
 
 /**
  * Agrega tokens INDENT y DEDENT.

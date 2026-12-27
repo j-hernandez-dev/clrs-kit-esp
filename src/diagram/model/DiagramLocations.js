@@ -120,60 +120,6 @@ export function shiftSourceLocation(
     };
 }
 
-export function localizeSourceLocation(
-    location,
-    sourceOrigin
-) {
-    if (location?.startLine == null) {
-        return null;
-    }
-
-    const originLine =
-        positiveInteger(
-            sourceOrigin?.startLine
-        ) ?? 1;
-    const originColumn =
-        positiveInteger(
-            sourceOrigin?.startColumn
-        ) ?? 1;
-    const startLine =
-        location.startLine - originLine + 1;
-    const endLine =
-        (location.endLine ??
-            location.startLine) -
-        originLine + 1;
-    const startColumn = localizeColumn(
-        location.startLine,
-        location.startColumn,
-        originLine,
-        originColumn
-    );
-    const endColumn = localizeColumn(
-        location.endLine ??
-            location.startLine,
-        location.endColumn ??
-            location.startColumn,
-        originLine,
-        originColumn
-    );
-
-    if (
-        startLine < 1 ||
-        endLine < startLine ||
-        startColumn < 1 ||
-        endColumn < 1
-    ) {
-        return null;
-    }
-
-    return {
-        startLine,
-        startColumn,
-        endLine,
-        endColumn
-    };
-}
-
 function normalizePosition(location) {
     const line =
         positiveInteger(
@@ -292,20 +238,6 @@ function shiftColumn(
 
     return localLine === 1
         ? column + originColumn - 1
-        : column;
-}
-
-function localizeColumn(
-    absoluteLine,
-    absoluteColumn,
-    originLine,
-    originColumn
-) {
-    const column =
-        positiveInteger(absoluteColumn) ?? 1;
-
-    return absoluteLine === originLine
-        ? column - originColumn + 1
         : column;
 }
 

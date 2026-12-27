@@ -31,17 +31,6 @@ export function createJavaScriptProjectIdentity(sourcePath) {
         bootstrapPath: path.join(projectDirectory, bootstrapFile) });
 }
 
-/** Nombres públicos estables, legibles y seguros en cmd.exe y shells POSIX. */
-export function createJavaScriptOutputDescriptor(sourcePath) {
-    const { directoryName, entryFile } = createJavaScriptProjectIdentity(sourcePath);
-    return Object.freeze({ directoryName, entryFile });
-}
-
-/** Descriptor npm de la variante GUI exportada. */
-export function createJavaScriptProjectDescriptor(sourcePath) {
-    return createPortableJavaScriptProjectDescriptor(sourcePath);
-}
-
 /** Descriptor canónico del perfil CLI, sin nombres ni rutas de infraestructura GUI. */
 export function createCliJavaScriptProjectDescriptor(sourcePath) {
     const identity = createJavaScriptProjectIdentity(sourcePath);
@@ -62,7 +51,7 @@ export function createCliJavaScriptProjectDescriptor(sourcePath) {
 }
 
 /** Manifest npm mínimo para ejecutar y empaquetar directamente un programa CLI. */
-export function createCliJavaScriptProjectManifest(identity) {
+function createCliJavaScriptProjectManifest(identity) {
     const base = createBaseManifest(identity?.name);
     return deepFreeze({
         name: base.name, version: base.version, private: base.private, type: base.type,
@@ -73,18 +62,13 @@ export function createCliJavaScriptProjectManifest(identity) {
     });
 }
 
-export function validCliJavaScriptProjectManifest(manifest, identity) {
-    try { return JSON.stringify(manifest) === JSON.stringify(createCliJavaScriptProjectManifest(identity)); }
-    catch { return false; }
-}
-
 /** Descriptor de la publicación GUI portable completa. */
 export function createPortableJavaScriptProjectDescriptor(sourcePath) {
     const identity = createJavaScriptProjectIdentity(sourcePath);
     return Object.freeze({ ...identity, manifest: createPortableJavaScriptProjectManifest(identity) });
 }
 
-export function createPortableJavaScriptProjectManifest(identity) {
+function createPortableJavaScriptProjectManifest(identity) {
     const base = createBaseManifest(identity?.name);
     return deepFreeze({
         name: base.name, version: base.version, private: base.private, type: base.type,
@@ -96,11 +80,6 @@ export function createPortableJavaScriptProjectManifest(identity) {
         devDependencies: { [portable.dependency.name]: portable.dependency.version },
         pkg: { assets: [...portable.assets, identity.packableFile] }
     });
-}
-
-export function validPortableJavaScriptProjectManifest(manifest, identity) {
-    try { return JSON.stringify(manifest) === JSON.stringify(createPortableJavaScriptProjectManifest(identity)); }
-    catch { return false; }
 }
 
 function createBaseManifest(name) {

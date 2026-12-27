@@ -7,6 +7,7 @@ import {
     CLRS_CLI_PROJECT,
     CLRS_GUI_PROJECT
 } from "../getting-started/CLRSExampleProject.js";
+import { targetUri } from "./CommandTarget.js";
 import { createTestFile } from "./CreateTestFile.js";
 import {
     createWorkspaceCapabilities,
@@ -58,6 +59,7 @@ export function registerGettingStartedCommands(
         options.languageId ??
         "clrs-es";
     const capabilities = options.capabilities ?? createWorkspaceCapabilities(vscode.workspace);
+    const documentResolver = requirePort(options.documentResolver, "clrsDocumentResolver", ["getDocument"]);
     lifecycle.add(
         vscode.commands.registerCommand(
             CLRS_GETTING_STARTED_COMMANDS
@@ -87,10 +89,11 @@ export function registerGettingStartedCommands(
         vscode.commands.registerCommand(
             CLRS_GETTING_STARTED_COMMANDS
                 .CREATE_TEST_FILE,
-            () => createTestFile({
+            target => createTestFile({
                 vscode,
                 languageId,
-                capabilities
+                capabilities,
+                document: documentResolver.getDocument(targetUri(target))
             })
         )
     );
@@ -145,7 +148,7 @@ async function createProject({
             canSelectMany: false,
             openLabel: "Usar esta carpeta",
             title:
-                `Selecciona una carpeta vacía para ${project.name.toLowerCase()}`
+                `Selecciona una carpeta vacía para el ${project.name.replace("Proyecto", "proyecto")}`
         });
 
     if (!Array.isArray(selection) ||

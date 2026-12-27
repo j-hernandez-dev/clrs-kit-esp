@@ -89,8 +89,9 @@ export class DiagramCommandController {
         return this.includes.trail;
     }
 
-    async toggleDiagram(context) {
-        const document = this.host.getActiveDocument();
+    /** @param {any} [uri] el documento del botón que se pulsó */
+    async toggleDiagram(context, uri = null) {
+        const document = this.host.getActiveDocument(uri);
 
         if (document == null && this.binding == null) {
             return this.presentFailure(ApplicationError.noActiveDocument());

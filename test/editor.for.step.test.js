@@ -9,7 +9,7 @@ import { LanguageIntelligenceService } from "../src/language/intelligence/Langua
 import { RenameService } from "../src/language/refactoring/RenameService.js";
 import { CLRSFormatter } from "../src/language/formatting/CLRSFormatter.js";
 import { CLRSCorrectionPlanner } from "../src/language/corrections/index.js";
-import { DiagramService } from "../frontend/src/services/DiagramService.js";
+import { readDiagram } from "./support/DiagramReading.js";
 import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
 import { getDiagramEntities } from "../src/diagram/model/DiagramEditableIdentity.js";
 import {
@@ -65,11 +65,7 @@ function quickFixes(source) {
 }
 
 function forNode(source, figure) {
-    const result = new DiagramService().buildFromSource(source);
-
-    assert.equal(result.ok, true);
-
-    return getDiagramEntities(result.value.diagram).find(entity =>
+    return getDiagramEntities(readDiagram(source)).find(entity =>
         entity.identity?.entityType === "node" &&
         entity.identity?.figure === figure
     );
@@ -147,19 +143,6 @@ test("el formateador separa la cláusula paso y conserva un signo unario", () =>
         "    escribir j",
         ""
     ].join("\n"));
-});
-
-test("la gramática TextMate resalta paso junto con hasta y bajahasta", () => {
-    const grammar = json("extension/syntaxes/clrs.tmLanguage.json");
-    const direction = grammar.repository.keywords.patterns
-        .find(rule => rule.name === "keyword.control.loop.direction.clrs");
-    const pattern = new RegExp(direction.match, "u");
-
-    for (const word of ["hasta", "bajahasta", "paso"]) {
-        assert.ok(pattern.test(`x ${word} y`), word);
-    }
-    assert.equal(pattern.test("pasos"), false);
-    assert.equal(pattern.test("bajando"), false);
 });
 
 test("hay un fragmento por cada una de las cuatro formas y todos compilan", () => {

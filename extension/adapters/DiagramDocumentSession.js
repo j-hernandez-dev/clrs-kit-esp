@@ -1,5 +1,6 @@
 import path from "node:path";
 import { sourcePathKey } from "../../src/api/host/language.js";
+import { saveDocument } from "./EditorDocument.js";
 
 /**
  * Un documento de VS Code y, si se eligió, la parte que se dibuja.
@@ -197,16 +198,9 @@ export class DiagramDocumentSession {
     async save() {
         const initial = this.document;
 
-        if (!initial.isUntitled) { return initial.save(); }
+        const saved = await saveDocument(this.vscode, initial);
 
-        // workspace.save devuelve la URI realmente guardada por VS Code.
-        // El editor activo puede haber cambiado durante el diálogo de Guardar como.
-        const uri = await this.vscode.workspace.save(initial.uri);
-
-        if (!uri || uri.scheme !== "file") { return false; }
-
-        const saved = await this.vscode.workspace.openTextDocument(uri);
-
+        if (saved == null || saved === initial) { return saved != null; }
         if (saved.languageId !== initial.languageId || saved.isUntitled || saved.isClosed) { return false; }
 
         this.#setDocument(saved);

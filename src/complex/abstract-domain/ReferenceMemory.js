@@ -62,7 +62,7 @@ function indexOf(node) {
  * Estado persistente por punto del CFG. Las claves de texto son enlaces de
  * variables; las claves objeto, celdas de regiones, nunca nombres de usuario.
  */
-export class ReferenceMemory {
+class ReferenceMemory {
     /**
      * @param {any[]} parameters
      * @param {WeakSet<any>} repeated sitios que se ejecutan más de una vez

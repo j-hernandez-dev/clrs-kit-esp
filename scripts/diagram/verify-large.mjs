@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 import { reportPanels, runPanels } from "./panel-session.mjs";
 import { diagramStressCorpus } from "../../test/fixtures/diagram-stress-corpus.v1.js";
-import { DiagramService } from "../../frontend/src/services/DiagramService.js";
+import { readDiagram } from "../../test/support/DiagramReading.js";
 import { getDiagramNodes, isEditableDiagramEntity } from "../../src/api/shared/visualization.js";
 import { createCoveragePoint } from "../../src/runtime/CoveragePoint.js";
 import { createTestCoverage } from "../../src/testing/index.js";
@@ -17,7 +17,7 @@ const { positionals: [browser], values } = parseArgs({ allowPositionals: true, o
 const SHARDS = 3;
 const SOURCE = diagramStressCorpus.find(({ id }) => id === "program-3000").source;
 const LINES = SOURCE.split("\n");
-const readModel = source => new DiagramService().buildFromSource(source).value.diagram;
+const readModel = source => readDiagram(source);
 const model = readModel(SOURCE);
 const nodes = getDiagramNodes(model);
 const scopes = [model, ...model.subgraphs];

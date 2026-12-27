@@ -19,10 +19,6 @@ import {
     canonicalizeCostExpression
 } from "../src/complex/algebra/CostExpressionCanonicalizer.js";
 import {
-    costSubstitution,
-    substitution
-} from "../src/complex/LibrarySubstitution.js";
-import {
     CostAnalysisVisitor
 } from "../src/complex/CostAnalysisVisitor.js";
 import {
@@ -280,30 +276,6 @@ test("la forma canónica estructural no expande productos sobre sumas", () => {
             )
         ),
         "(n + 1)c"
-    );
-});
-
-test("las sustituciones de biblioteca ofrecen modelo y fachada textual", () => {
-    const medianCost =
-        costSubstitution("Mediana");
-
-    assert.equal(
-        medianCost.kind,
-        CostExpressionKind.GROUP
-    );
-    assert.equal(
-        formatCostExpression(
-            medianCost
-        ),
-        "(n log n)"
-    );
-    assert.equal(
-        substitution("Mediana"),
-        "(n log n)"
-    );
-    assert.equal(
-        costSubstitution("DESCONOCIDA"),
-        null
     );
 });
 

@@ -124,7 +124,8 @@ test("ejecuta la acción elegida para el contexto activo", async () => {
 
     registerContextualStartCommands({
         vscodeApi: fixture.vscode,
-        lifecycle: fixture.lifecycle
+        lifecycle: fixture.lifecycle,
+        documentResolver: fixture.documentResolver
     });
     const result = await fixture.handlers.get(
         CLRS_CONTEXTUAL_START_COMMAND
@@ -159,7 +160,8 @@ test("abre el programa encontrado sin ejecutar una acción distinta", async () =
 
     registerContextualStartCommands({
         vscodeApi: fixture.vscode,
-        lifecycle: fixture.lifecycle
+        lifecycle: fixture.lifecycle,
+        documentResolver: fixture.documentResolver
     });
     const result = await fixture.handlers.get(
         CLRS_CONTEXTUAL_START_COMMAND
@@ -186,7 +188,8 @@ test("la cancelación no ejecuta comandos ni abre documentos", async () => {
 
     registerContextualStartCommands({
         vscodeApi: fixture.vscode,
-        lifecycle: fixture.lifecycle
+        lifecycle: fixture.lifecycle,
+        documentResolver: fixture.documentResolver
     });
     const result = await fixture.handlers.get(
         CLRS_CONTEXTUAL_START_COMMAND
@@ -240,13 +243,6 @@ function createFixture(options = {}) {
             }
         },
         window: {
-            activeTextEditor:
-                options.activeDocument == null
-                    ? null
-                    : {
-                        document:
-                            options.activeDocument
-                    },
             async showQuickPick(
                 actions,
                 quickPick
@@ -270,6 +266,7 @@ function createFixture(options = {}) {
     return {
         vscode,
         lifecycle,
+        documentResolver: { getDocument: () => options.activeDocument ?? null },
         handlers,
         executions,
         shown,

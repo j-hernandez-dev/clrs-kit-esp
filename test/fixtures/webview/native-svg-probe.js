@@ -5,7 +5,7 @@ import {
     bindDiagramInteractions, highlightDiagramCoverage, highlightDiagramExecution, highlightDiagramLocation, highlightDiagramSearch
 } from "../../../frontend/src/interaction/DiagramDomInteraction.js";
 import { getAvailableThemes, getTheme } from "../../../frontend/src/themes/ThemeManager.js";
-import { DiagramService } from "../../../frontend/src/services/DiagramService.js";
+import { readDiagram } from "../../support/DiagramReading.js";
 import { diagramPerformanceCorpus } from "../diagram-performance-corpus.v1.js";
 
 function checkDrawing(view, scene, layout, figures) {
@@ -188,8 +188,7 @@ export async function checkNativeSvg(container, model, selected) {
         }
         const focusedSvg = await session.exportSvg(ticket);
 
-        const service = new DiagramService();
-        const example = id => service.buildFromSource(diagramPerformanceCorpus.find(c => c.id === id).source).value.diagram;
+        const example = id => readDiagram(diagramPerformanceCorpus.find(c => c.id === id).source);
         const catalog = example("catalog");
         let runs = 0;
         const themes = getAvailableThemes();
@@ -199,8 +198,8 @@ export async function checkNativeSvg(container, model, selected) {
                 await session.start({ ...options, model: catalog, direction, connectionStyle, themeConfig }).ready;
             }
         }
-        const chain = service.buildFromSource("si a\n    x = 1\nsino si b\n    x = 2\nsino si c\n    x = 3\n" +
-            "sino\n    x = 4\nmientras x\n    x = FALSO").value.diagram;
+        const chain = readDiagram("si a\n    x = 1\nsino si b\n    x = 2\nsino si c\n    x = 3\n" +
+            "sino\n    x = 4\nmientras x\n    x = FALSO");
         let hits = 0;
         for (const connectionStyle of ["curved", "straight", "orthogonal"]) {
             const drawn = await session.start({ ...options, model: chain, connectionStyle }).ready;

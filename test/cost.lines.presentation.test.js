@@ -411,10 +411,8 @@ function decorate(source) {
     const report = analyze(source);
     const decorations = [];
     const decorator = new CLRSCostDecorator({
-        analyzeCostUseCase: {
-            execute() {
-                return { ok: true, value: report };
-            }
+        documentAnalysisService: {
+            analyzeDocument: () => ({ getDocumentCostAnalysisResult: () => ({ ok: true, value: report }) }), onDidInvalidate() {}
         },
         vscodeApi: {
             Range: class {

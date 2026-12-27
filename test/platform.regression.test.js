@@ -88,30 +88,16 @@ test("el VSIX contiene todo lo que usa el manifiesto y nada que no se haya pedid
     assert.equal({ ...manifest.dependencies, ...manifest.devDependencies }["node-gtk"], undefined);
 });
 
-test("el inicio guiado usa recursos remotos independientes del separador local", async () => {
-    const media = await Promise.all(
-        [
-            "create-program.md",
-            "run-program.md",
-            "open-diagram.md",
-            "debug-program.md",
-            "create-tests.md"
-        ].map(file =>
-            source(
-                `extension/getting-started/media/${file}`
-            )
-        )
-    );
+test("el inicio guiado lleva sus ilustraciones y no las pide a ningún servidor", async () => {
+    const { files, contributes: { walkthroughs: [{ steps }] } } = JSON.parse(await source("package.json"));
 
-    for (const markdown of media) {
-        assert.match(
-            markdown,
-            /https:\/\/raw\.githubusercontent\.com\//u
-        );
-        assert.doesNotMatch(
-            markdown,
-            /\\/u
-        );
+    for (const { id, media: { markdown } } of steps) {
+        const [, image] = /^!\[[^\]]+\]\(([^)\s]+\.svg)\)\s*$/u.exec(await source(markdown)) ?? [];
+        const file = path.posix.join(path.posix.dirname(markdown), image ?? "");
+
+        assert.ok(image != null && !image.includes(":"), id);
+        assert.ok(existsSync(path.join(projectRoot, file)), `No existe ${file}`);
+        assert.ok(files.includes(`${path.posix.dirname(file)}/*.svg`), `No se publica ${file}`);
     }
 });
 

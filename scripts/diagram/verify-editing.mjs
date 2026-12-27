@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 import { getDiagramEdges, getDiagramNodes, isEditableDiagramEntity } from "../../src/api/shared/visualization.js";
 import { DiagramSourceEditService } from "../../src/diagram/editing/DiagramSourceEditService.js";
-import { DiagramService } from "../../frontend/src/services/DiagramService.js";
+import { readDiagram } from "../../test/support/DiagramReading.js";
 import {
     createDiagramNodeDeleteIntent, createDiagramNodeEditIntent, createDiagramNodeEditorDraft, updateDiagramNodeEditorDraft
 } from "../../frontend/src/editor/DiagramNodeEditorModel.js";
@@ -54,7 +54,7 @@ Principal()
     AUX(dato)
 `;
 
-const build = source => new DiagramService().buildFromSource(source).value.diagram;
+const build = source => readDiagram(source);
 const model = build(SOURCE);
 const nodes = getDiagramNodes(model).filter(isEditableDiagramEntity);
 const edges = getDiagramEdges(model).filter(isEditableDiagramEntity);

@@ -16,15 +16,6 @@ import {
     ConsolePresenter
 } from "../src/application/presenters/ConsolePresenter.js";
 import {
-    WebviewPresenter
-} from "../src/application/presenters/WebviewPresenter.js";
-import {
-    AnalyzeCostUseCase
-} from "../src/application/usecases/AnalyzeCostUseCase.js";
-import {
-    GenerateDiagramUseCase
-} from "../src/application/usecases/GenerateDiagramUseCase.js";
-import {
     GenerateJavaScriptUseCase
 } from "../src/application/usecases/GenerateJavaScriptUseCase.js";
 import {
@@ -45,9 +36,6 @@ import {
 import {
     DiagramCommandController
 } from "../extension/controllers/DiagramCommandController.js";
-import {
-    DiagramService
-} from "../frontend/src/services/DiagramService.js";
 
 const sourceCode = [
     "Principal()",
@@ -55,7 +43,7 @@ const sourceCode = [
     "    escribir dato"
 ].join("\n");
 
-test("los cuatro casos de uso comparten el mismo contrato integral", async () => {
+test("los casos de uso comparten el mismo contrato integral", async () => {
     const writtenArtifacts = [];
     const compilationService =
         new CompilationService({
@@ -93,15 +81,6 @@ test("los cuatro casos de uso comparten el mismo contrato integral", async () =>
     const run = new RunProgramUseCase({
         compilationService
     });
-    const analyze =
-        new AnalyzeCostUseCase({
-            compilationService
-        });
-    const diagram =
-        new GenerateDiagramUseCase({
-            diagramService:
-                new DiagramService()
-        });
     const request = {
         sourceCode,
         sourcePath: "integral.clrs"
@@ -111,10 +90,6 @@ test("los cuatro casos de uso comparten el mismo contrato integral", async () =>
         await generate.execute(request);
     const executed =
         await run.execute(request);
-    const analyzed =
-        analyze.execute(request);
-    const diagrammed =
-        diagram.execute(request);
 
     assert.equal(generated.ok, true);
     assert.match(
@@ -125,20 +100,6 @@ test("los cuatro casos de uso comparten el mismo contrato integral", async () =>
     assert.equal(
         executed.value.execution.exitCode,
         0
-    );
-    assert.equal(analyzed.ok, true);
-    assert.equal(
-        analyzed.value.statementsCost.length,
-        1
-    );
-    assert.equal(diagrammed.ok, true);
-    assert.ok(
-        diagrammed.value.diagram
-            .subgraphs.some(
-                item =>
-                    item.id ===
-                    "function_Principal"
-            )
     );
     assert.equal(
         writtenArtifacts.length,
@@ -165,13 +126,6 @@ test("los casos de uso propagan el mismo error sintáctico", async () => {
         }).execute(invalidRequest),
         await new RunProgramUseCase({
             compilationService
-        }).execute(invalidRequest),
-        new AnalyzeCostUseCase({
-            compilationService
-        }).execute(invalidRequest),
-        new GenerateDiagramUseCase({
-            diagramService:
-                new DiagramService()
         }).execute(invalidRequest)
     ];
 
@@ -234,7 +188,7 @@ test("CliController traduce archivo, resultado y código de salida", async () =>
     assert.equal(presented.length, 2);
 });
 
-test("CodeCommandController coordina terminal, generación y portapapeles", async () => {
+test("CodeCommandController coordina la terminal y la generación", async () => {
     const actions = [];
     const document = {
         filePath:
@@ -251,8 +205,7 @@ test("CodeCommandController coordina terminal, generación y portapapeles", asyn
     const host = {
         getActiveDocument: () =>
             document,
-        getWorkspaceRoot: () =>
-            "workspace",
+        withExportProgress: run => run(new AbortController().signal),
         runCli(interpreter, source, options) {
             actions.push([
                 "run",
@@ -263,12 +216,6 @@ test("CodeCommandController coordina terminal, generación y portapapeles", asyn
         },
         stopExecution() {
             return true;
-        },
-        async writeClipboard(text) {
-            actions.push([
-                "clipboard",
-                text
-            ]);
         },
         showGeneratedPath(outputPath, artifact) {
             actions.push([
@@ -316,15 +263,11 @@ test("CodeCommandController coordina terminal, generación y portapapeles", asyn
     const generateResult =
         await controller
             .generateJavaScript();
-    const copyResult =
-        await controller
-            .copyCostExpression("n");
     const stopResult =
         controller.stopProgram();
 
     assert.equal(runResult.ok, true);
     assert.equal(generateResult.ok, true);
-    assert.equal(copyResult.ok, true);
     assert.equal(stopResult.ok, true);
     assert.equal(
         stopResult.value.stopped,
@@ -351,15 +294,9 @@ test("CodeCommandController coordina terminal, generación y portapapeles", asyn
         document.filePath
     );
     assert.deepEqual(
-        actions[3],
-        ["clipboard", "n"]
-    );
-    assert.deepEqual(
         messages,
         [
             "Ejecutando código.",
-            "Generando código.",
-            "Expresión copiada al portapapeles",
             "Ejecución de código CLRS detenida."
         ]
     );
@@ -383,7 +320,7 @@ test("CodeCommandController ejecuta un documento enlazado sin depender del edito
             capabilities: trustedTestCapabilities,
             host: {
                 getActiveDocument: () => null,
-                getWorkspaceRoot: () => null,
+                withExportProgress: run => run(),
                 runCli(
                     interpreter,
                     source,
@@ -398,7 +335,6 @@ test("CodeCommandController ejecuta un documento enlazado sin depender del edito
                 stopExecution() {
                     return false;
                 },
-                async writeClipboard() {},
                 showGeneratedPath() {}
             },
             presenter: {
@@ -1202,7 +1138,7 @@ test("DiagramCommandController publica y descarta cobertura según la versión e
     controller.dispose();
 });
 
-test("los presentadores traducen resultados sin conocer casos de uso", () => {
+test("la consola presenta un fallo y devuelve su código de salida", () => {
     const consoleMessages = [];
     const consolePresenter =
         new ConsolePresenter({
@@ -1219,14 +1155,6 @@ test("los presentadores traducen resultados sin conocer casos de uso", () => {
                 }
             }
         });
-    const posted = [];
-    const webviewPresenter =
-        new WebviewPresenter({
-            postMessage(message) {
-                posted.push(message);
-                return true;
-            }
-        });
     const failure =
         applicationFailure(
             ApplicationError
@@ -1239,23 +1167,10 @@ test("los presentadores traducen resultados sin conocer casos de uso", () => {
         consolePresenter.present(failure),
         1
     );
-    webviewPresenter.present(
-        failure,
-        "analysis-result"
-    );
 
     assert.match(
         consoleMessages[0],
         /Solicitud inválida/
-    );
-    assert.equal(
-        posted[0].type,
-        "analysis-result"
-    );
-    assert.equal(posted[0].ok, false);
-    assert.equal(
-        posted[0].errors[0].phase,
-        "application"
     );
 });
 

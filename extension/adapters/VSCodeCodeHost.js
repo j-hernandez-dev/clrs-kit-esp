@@ -1,5 +1,6 @@
 import { createTerminalEnvironment } from "../../src/api/host/execution.js";
 
+import { EditorDocument } from "./EditorDocument.js";
 import { VSCodeExecutionSessions } from "./VSCodeExecutionSessions.js";
 import { createJavaScriptProjectOutputLines } from "../presentation/JavaScriptProjectOutput.js";
 import {
@@ -23,72 +24,18 @@ export class VSCodeCodeHost {
         this.outputChannelName =
             options.outputChannelName;
         this.outputChannel = null;
-        this.documentResolver =
-            dependencies.documentResolver ??
-            null;
+        this.documentResolver = dependencies.documentResolver;
         this.sessions = new VSCodeExecutionSessions(dependencies);
         this.terminalCloseSubscription = this.vscode.window.onDidCloseTerminal?.(
             terminal => this.sessions.terminalClosed(terminal)
         );
     }
 
-    getActiveDocument() {
-        const initialDocument =
-            this.documentResolver
-                ?.getDocument?.() ??
-            this.vscode.window
-                .activeTextEditor?.document;
+    /** @param {any} [uri] el documento del botón que se pulsó */
+    getActiveDocument(uri = null) {
+        const editor = this.documentResolver.getTextEditor(uri);
 
-        if (!initialDocument) {
-            return null;
-        }
-
-        const resolveDocument = () =>
-            this.documentResolver
-                ?.getDocument?.() ??
-            initialDocument;
-
-        return {
-            get filePath() {
-                const document =
-                    resolveDocument();
-
-                return document.uri.fsPath ??
-                    document.fileName;
-            },
-            get version() {
-                return resolveDocument()
-                    .version;
-            },
-            getText: () =>
-                resolveDocument().getText(),
-            save: async () => {
-                if (initialDocument.isUntitled) {
-                    await this.vscode.window
-                        .showTextDocument(
-                            initialDocument,
-                            {
-                                preview: false,
-                                preserveFocus: false
-                            }
-                        );
-                }
-
-                return initialDocument.save();
-            }
-        };
-    }
-
-    getWorkspaceRoot(filePath) {
-        if (typeof filePath === "string" && this.vscode.Uri?.file &&
-            typeof this.vscode.workspace.getWorkspaceFolder === "function") {
-            return this.vscode.workspace
-                .getWorkspaceFolder(this.vscode.Uri.file(filePath))
-                ?.uri.fsPath ?? null;
-        }
-        return this.vscode.workspace
-            .workspaceFolders?.[0]
-            ?.uri.fsPath ?? null;
+        return editor == null ? null : new EditorDocument(this.vscode, editor.document);
     }
 
     runCli(interpreterPath, sourcePath, options = {}) {
@@ -144,14 +91,9 @@ export class VSCodeCodeHost {
         };
     }
 
-    async writeClipboard(text) {
-        await this.vscode.env
-            .clipboard.writeText(text);
-    }
-
     async withExportProgress(operation) {
         return this.vscode.window.withProgress({ location: this.vscode.ProgressLocation.Notification,
-            title: "Generando proyecto JavaScript y resolviendo su lockfile npm", cancellable: true }, async (_progress, token) => {
+            title: "Generando el proyecto JavaScript", cancellable: true }, async (_progress, token) => {
             const controller = new AbortController();
             const subscription = token.onCancellationRequested(() => controller.abort());
             if (token.isCancellationRequested) { controller.abort(); }

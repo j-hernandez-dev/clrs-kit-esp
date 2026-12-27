@@ -35,7 +35,7 @@ const { LINE, TEXT, LIST } = RequirementValueForm;
  * Títulos que propone el autocompletado. Son sólo sugerencias: un título es
  * texto libre, se muestra como se escribe y ninguno tiene un trato especial.
  */
-export const SUGGESTED_SECTIONS = Object.freeze(["Gestión", "Especificación", "Trazabilidad", "Verificación"]);
+const SUGGESTED_SECTIONS = Object.freeze(["Gestión", "Especificación", "Trazabilidad", "Verificación"]);
 
 /** Resultados que se sugieren en `#verifica`. */
 const VERIFICATION_RESULTS = Object.freeze(["Aprobada", "Fallida"]);

@@ -60,12 +60,4 @@ export class UnknownComplexityModel {
                     category
         );
     }
-
-    byScenario(scenario) {
-        return this.all().filter(
-            reason =>
-                reason.scenario === scenario ||
-                reason.scenario === "both"
-        );
-    }
 }

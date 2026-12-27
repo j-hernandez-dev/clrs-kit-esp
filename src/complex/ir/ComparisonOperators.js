@@ -1,5 +1,5 @@
 /** Comparaciones del lenguaje. */
-export const COMPARISONS = Object.freeze(["<", "<=", ">", ">=", "==", "!="]);
+const COMPARISONS = Object.freeze(["<", "<=", ">", ">=", "==", "!="]);
 
 /** La que vale cuando ésta no: `no (a < b)` es `a >= b`. */
 export const NEGATED_COMPARISON = Object.freeze({

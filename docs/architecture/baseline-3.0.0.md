@@ -1,8 +1,8 @@
 # Línea base de la 3.0.0
 
-Punto de partida de la revisión por módulos previa a la 3.0.0: qué contratos no
-deben cambiar, cuánto tarda hoy cada parte y qué se revisa en cada bloque. La
-[línea base de la 2.0.4](baseline-2.0.4.md) se conserva como historia.
+Revisión por módulos previa a la 3.0.0: qué contratos no deben cambiar, cuánto
+tardaba y cuánto tarda cada parte, y qué se encontró en cada bloque. La página anterior, de la
+2.0.4, está en la [etiqueta de la 2.2.0](https://github.com/j-hernandez-dev/clrs-kit-esp/blob/v2.2.0/docs/architecture/baseline-2.0.4.md).
 
 ## Contratos públicos
 
@@ -38,43 +38,45 @@ mismo programa de 100 algoritmos clásicos (923 líneas), sin red, navegador ni 
 los builds ya hechos y tarda medio minuto. Los valores dependen del equipo: sirven
 para comparar un antes y un después, no como límite.
 
-Windows x64, Intel Core Ultra 7 155H, Node 24.16.0
-([datos completos](baselines/3.0.0.evidence.json)):
+Windows x64, Intel Core Ultra 7 155H, Node 24.16.0. Es la mediana, antes y después de la
+revisión ([datos completos](baselines/3.0.0.evidence.json) de la segunda):
 
-| Módulo | Qué se mide | p50 (ms) | p95 (ms) |
+| Módulo | Qué se mide | Antes (ms) | Después (ms) |
 |---|---|---:|---:|
-| Lenguaje | Leer el programa | 32,1 | 38,9 |
-| Lenguaje | Análisis semántico | 6,3 | 27,8 |
-| Lenguaje | Diagnósticos completos | 32,0 | 44,9 |
-| Editor | Autocompletar | 4,1 | 6,9 |
-| Editor | Ayuda al señalar | 1,6 | 14,7 |
-| Editor | Colores semánticos | 2,1 | 13,5 |
-| Editor | Cambiar un nombre | 1,4 | 9,6 |
-| Editor | Formato | 2,0 | 7,8 |
-| Compilador | Generar JavaScript | 8,4 | 17,3 |
-| Ejecución | Programa mínimo, de principio a fin | 238,0 | 246,5 |
-| GUI | Programa con todos los componentes, sin GTK | 210,6 | 216,4 |
-| Complejidad | Costos de 20 funciones | 591,5 | 618,2 |
-| Informe | Construir el de 20 funciones | 5,4 | 5,6 |
-| Informe | Cabeceras de costo del editor | 9,7 | 19,1 |
-| Diagramador | Construir el modelo | 6,4 | 16,6 |
-| Diagramador | Preparar el envío a la vista | 5,8 | 9,5 |
-| Pruebas | Archivo con 100 pruebas | 289,9 | 296,8 |
-| Requisitos | Reunir un proyecto de tres archivos | 1,2 | 1,9 |
-| Requisitos | Escribir el Markdown | 0,2 | 0,5 |
+| Lenguaje | Leer el programa | 32,1 | 14,1 |
+| Lenguaje | Análisis semántico | 6,3 | 2,8 |
+| Lenguaje | Diagnósticos completos | 32,0 | 13,3 |
+| Editor | Autocompletar | 4,1 | 2,1 |
+| Editor | Ayuda al señalar | 1,6 | 1,2 |
+| Editor | Colores semánticos | 2,1 | 2,0 |
+| Editor | Cambiar un nombre | 1,4 | 1,4 |
+| Editor | Formato | 1,9 | 2,0 |
+| Compilador | Generar JavaScript | 8,4 | 7,0 |
+| Ejecución | Programa mínimo, de principio a fin | 238,0 | 237,0 |
+| GUI | Programa con todos los componentes, sin GTK | 210,6 | 116,3 |
+| Complejidad | Costos de 20 funciones | 591,5 | 165,9 |
+| Informe | Construir el de 20 funciones | 5,4 | 5,0 |
+| Informe | Cabeceras de costo del editor | 9,7 | 11,2 |
+| Diagramador | Construir el modelo | 6,4 | 7,5 |
+| Diagramador | Preparar el envío a la vista | 5,8 | 6,9 |
+| Pruebas | Archivo con 100 pruebas | 289,9 | 285,4 |
+| Requisitos | Reunir un proyecto de tres archivos | 1,2 | 1,0 |
+| Requisitos | Escribir el Markdown | 0,2 | 0,2 |
 
 El cálculo de costos era la única parte lenta, unos 30 ms por función, y ocupaba además
-el 40 % de la CPU de las pruebas unitarias. El [bloque 7](#bloque-7) lo reduce a la cuarta parte.
+el 40 % de la CPU de las pruebas unitarias: lo reduce el [bloque 7](#bloque-7). La tabla mide un
+programa que se lee por primera vez. Lo que mejoró al escribir, ejecutar, depurar o abrir una
+ventana está en su bloque.
 
 | Publicado | 2.0.4 | Hoy |
 |---|---:|---:|
-| VSIX | 10,16 MB | 3,15 MB |
-| Extension Host | 4,21 MB | 2,96 MB |
-| CLI | 1,30 MB | 0,98 MB |
-| Vistas | 11,54 MB | 2,48 MB |
+| VSIX | 10,16 MB | 3,13 MB |
+| Extension Host | 4,21 MB | 3,00 MB |
+| CLI | 1,30 MB | 1,00 MB |
+| Vistas | 11,54 MB | 2,30 MB |
 
-Instalada en un perfil limpio, la extensión se activa en 17 ms. Un programa gráfico
-mínimo se convierte en 473 kB de JavaScript, porque incluye la biblioteca entera.
+VS Code carga la extensión en una décima de segundo y la activa en unos 25 ms. Un programa gráfico
+mínimo se convierte en 491 kB de JavaScript, porque incluye la biblioteca entera.
 
 ## Revisión por módulos
 
@@ -96,7 +98,7 @@ No agrega funciones ni cambia el comportamiento documentado.
 | 9 | Diagramador: edición y su controlador | Hecho |
 | 10 | Depurador y pruebas: sesiones, trazas y panel | Hecho |
 | 11 | Requisitos y exportación de proyectos | Hecho |
-| 12 | Extensión: arranque, comandos, permisos, residuos y documentación | Pendiente |
+| 12 | Extensión: arranque, comandos, permisos, residuos y documentación | Hecho |
 
 ### Bloque 1
 
@@ -370,3 +372,27 @@ No agrega funciones ni cambia el comportamiento documentado.
   programa. El documento de la exportación de consola era el diario de la 2.0.3: pasa de 644 líneas a 79.
 - **Pruebas.** Salen 13 y entran 8. Once buscaban frases en documentos, en guiones o en su propio JSON, y dos
   repetían otras. Las del cerrojo dejan el archivo de la biblioteca gráfica.
+
+### Bloque 12
+
+- **Un programa nuevo no se podía ejecutar.** Es el primer paso del inicio guiado: VS Code pedía dónde
+  guardarlo, cerraba su editor y CLRS buscaba `Untitled-1`. La prueba pasaba porque su doble del editor no se portaba
+  como VS Code. Ahora [imita lo que se comprobó en él](../development/testing.md#pruebas-dentro-de-vs-code).
+- **Los comandos actúan sobre el programa que se ve.** Con el cursor en el panel **Salida**, donde quedan las
+  instrucciones al exportar, los botones decían que no había un proyecto abierto. Con dos programas a la vista, podían abrir el
+  otro. Desde el inicio guiado, el informe y las pruebas no encontraban el programa. Ahora lo decide
+  [una sola pieza](extension-composition.md#el-programa-en-uso).
+- **Los colores siguen al lenguaje.** `y`, `o` y `no` nunca se colorearon como operadores, y una cadena terminada en
+  `\\` cambiaba el color del resto de la línea. Un [contraste](../../test/syntax.colors.test.js) escribe piezas al azar y compara el
+  color con lo que lee el lexer.
+- **Exportar** ya no exige una carpeta abierta, algo que el README no pedía, y sus errores dicen qué pasó. El inicio
+  guiado lleva sus ilustraciones: se pedían a GitHub.
+- **Arranque.** No hay nada que valga la pena quitar. La lista de activación pasa de 22 entradas a dos, porque VS Code
+  deduce las demás.
+- **Arquitectura.** La [composición](extension-composition.md) pasa de 1296 líneas a unas 620.
+- **Residuos.** El código baja unas 2500 líneas, casi todas sin uso: cinco índices que nadie importaba, un modo de la vista
+  del diagrama que analizaba el programa ella misma y varias funciones que sólo usaban las pruebas. Una
+  [regla](module-boundaries.md#dirección-de-las-dependencias) impide ahora que una vista vuelva a leer el código. Las guías
+  dejan de contar los bloques ya terminados.
+- **Pruebas.** Salen 25 y entran 9. Doce probaban código que el producto no usaba, ocho vigilaban que no volviera lo que se
+  retiró hace tiempo, cuatro buscaban reglas sueltas de los colores y una repetía otra.

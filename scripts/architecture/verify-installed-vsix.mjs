@@ -52,12 +52,11 @@ try {
     // Todo lo que se instala, no sólo lo que se sabe que falta o sobra.
     const contents = async folder => (await readdir(path.join(installed, folder))).sort();
     assert.deepEqual((await contents(".")).filter(name => name !== ".vsixmanifest"), [
-        "LICENSE.txt", "changelog.md", "copilot", "extension", "extension-dist", "frontend", "package.json", "readme.md", "resources"
+        "LICENSE.txt", "changelog.md", "copilot", "extension", "extension-dist", "frontend", "package.json", "readme.md"
     ]);
     assert.deepEqual(await contents("extension"), ["getting-started", "images", "language-config", "snippets", "syntaxes"]);
     assert.deepEqual(await contents("extension-dist"), ["clrs-cli.js", "extension.js"]);
     assert.deepEqual(await contents("frontend"), ["dist"]);
-    assert.deepEqual(await contents("resources/icons"), ["dark", "light"]);
 
     const program = path.join(profile.root, "programa.clrs");
     await writeFile(program, 'Principal()\n    escribir "CLRS_VSIX_SMOKE_OK"\n');

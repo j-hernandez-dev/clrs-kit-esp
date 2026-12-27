@@ -4,7 +4,7 @@ import { mkdtemp, cp, lstat, rm, readdir, readFile, writeFile } from "node:fs/pr
 import path from "node:path";
 import os from "node:os";
 import { CompilationService } from "../../src/compiler/services/CompilationService.js";
-import { JavaScriptProjectExporter } from "../../src/compiler/export/JavaScriptProjectExporter.js";
+import { GuiJavaScriptProjectExporter } from "../../src/compiler/export/GuiJavaScriptProjectExporter.js";
 import { NpmPackageLockAdapter } from "../../src/compiler/export/NpmPackageLockAdapter.js";
 import { GuiProcessAdapter } from "../../src/infrastructure/gui/GuiProcessAdapter.js";
 import { findNpmCli } from "../../src/infrastructure/gui/NodeRuntimeInspector.js";
@@ -44,7 +44,7 @@ async function regularFile(target, label) {
 }
 try {
     const lockGenerator = new NpmPackageLockAdapter({ nodeCommand: process.execPath });
-    const service = new CompilationService({ projectExporter: new JavaScriptProjectExporter({ lockGenerator }),
+    const service = new CompilationService({ projectExporter: new GuiJavaScriptProjectExporter({ lockGenerator }),
         runtimePreparation: { prepare() { throw new Error("Exportación intentó preparar GUI privada"); } } });
     const artifact = await service.compileSource(source, path.join(origin, "Programa autónomo.clrs"), { exportProject: true });
     assert.equal((await readdir(artifact.projectDirectory)).length, 5);

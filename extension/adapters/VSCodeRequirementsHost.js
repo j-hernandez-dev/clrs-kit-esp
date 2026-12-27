@@ -29,9 +29,12 @@ export class VSCodeRequirementsHost {
         this.titlePrefix = titlePrefix;
     }
 
-    /** @returns {RequirementSession|null} */
-    getActiveSession() {
-        const editor = this.documentResolver.getEditor();
+    /**
+     * @param {any} [uri] el documento del botón que se pulsó
+     * @returns {RequirementSession|null}
+     */
+    getActiveSession(uri = null) {
+        const editor = this.documentResolver.getEditor(uri);
 
         return editor == null ? null : { uri: editor.document.uri, viewColumn: editor.viewColumn, text: null };
     }

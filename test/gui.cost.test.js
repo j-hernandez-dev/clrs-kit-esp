@@ -7,7 +7,6 @@ import { formatOrder } from "../src/complex/asymptotic/AsymptoticOrder.js";
 import { GUI_FUNCTION_DEFINITIONS } from "../src/standard-library/gui/GuiFunctionCatalog.js";
 import { GUI_COMPONENTS } from "../src/standard-library/gui/GuiComponentCatalog.js";
 import { analyzeGuiCosts } from "../src/complex/gui/GuiCostAnalysis.js";
-import { costSubstitution } from "../src/complex/LibrarySubstitution.js";
 import { CostExpressionFactory as Cost } from "../src/complex/algebra/CostExpressionFactory.js";
 import { AsymptoticClassifier } from "../src/complex/asymptotic/AsymptoticClassifier.js";
 import { AsymptoticSizeNormalizer } from "../src/complex/asymptotic/AsymptoticSizeNormalizer.js";
@@ -15,21 +14,17 @@ import { guiPropertyCost, GUI_VOLUME_MEASURE } from "../src/standard-library/gui
 import { GUI_DATA_VALUE } from "../src/complex/gui/GuiCostMeasures.js";
 import { simplifyCostExpression } from "../src/complex/algebra/CostExpressionSimplifier.js";
 import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
-import { getStandardLibraryContractHelp } from "../src/standard-library/index.js";
 
 const analyze = source => new CostAnalysisVisitor().costAnalysis(parseSource(source).ast);
 const notation = (report, index = 0) => formatOrder(report.statementsCost[index].scenarioAsymptoticAnalysis.worst.order);
 const single = (body, params = "") => analyze(`PRUEBA(${params})\n${body.split("\n").map(line => "    " + line).join("\n")}`);
 
 test("GUI costos: un modelo canónico por función y ninguna dependencia nativa", () => {
-    for (const [name, definition] of Object.entries(GUI_FUNCTION_DEFINITIONS)) {
+    for (const definition of Object.values(GUI_FUNCTION_DEFINITIONS)) {
         assert.equal(definition.costStatus, "modeled");
         assert.ok(Object.isFrozen(definition.cost));
         assert.ok(definition.cost.formula && definition.cost.detail);
-        assert.ok(costSubstitution(name), name);
     }
-    assert.equal(costSubstitution("VIDEO"), null);
-    assert.equal(costSubstitution("VOLUMEN_GUI"), null);
     const volumeFactories = new Set(["Ventana", "VentanaAplicacion", "Etiqueta", "Boton", "Casilla", "BotonRadio",
         "BotonAlternable", "Enlace", "ListaDesplegable", "Tabla", "DialogoAlerta",
         "Grupo", "Expandible", "Encabezado", "AyudaEmergente", "Insignia", "CuadroCombinado", "Dialogo", "Menu", "MenuContextual", "MigasPan"]);
@@ -227,7 +222,6 @@ test("GUI costos: temas, ayuda y retorno GUI opaco mantienen el contrato", () =>
     assert.equal(notation(single('EstablecerModoTema("oscuro")')), "O(1)");
     assert.equal(notation(single('ObtenerTema()')), "O(?)");
     for (const definition of Object.values(GUI_FUNCTION_DEFINITIONS)) {
-        assert.equal(getStandardLibraryContractHelp(definition.name).cost, definition.cost);
         assert.equal(definition.symbolicEffect.kind, "opaque");
     }
     const runtime = getGuiRuntimeFactorySource();

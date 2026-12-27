@@ -18,7 +18,7 @@ import { mapCostParts } from "./CostExpressionParts.js";
  * histórica. Normaliza operadores conmutativos y asociativos, pero evita
  * distribuir productos sobre sumas para no provocar crecimiento exponencial.
  */
-export class CostExpressionCanonicalizer {
+class CostExpressionCanonicalizer {
 
     canonicalize = memoizeByIdentity(expression => {
         requireCostExpression(expression);

@@ -206,7 +206,7 @@ test("▶ dice que ejecuta pruebas", async () => {
         capabilities: { check: () => null },
         host: {
             getActiveDocument: () => ({ filePath, version: 1, save: async () => true }),
-            getWorkspaceRoot() {}, runCli() {}, stopExecution() {}, writeClipboard() {}, showGeneratedPath() {}
+            runCli() {}, stopExecution() {}, withExportProgress() {}, showGeneratedPath() {}
         },
         presenter: { present() {}, info: text => messages.push(text) },
         generateJavaScriptUseCase: { execute() {} }, path

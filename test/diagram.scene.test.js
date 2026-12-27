@@ -1,19 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createDefaultDiagram } from "../src/api/shared/visualization.js";
+import { createDefaultDiagram } from "../src/diagram/model/DefaultDiagram.js";
 import { createDiagramModelPacket, restoreDiagramModel } from "../src/diagram/model/DiagramModelPacket.js";
 import { createDiagramScene } from "../frontend/src/scene/DiagramScene.js";
-import { DiagramService } from "../frontend/src/services/DiagramService.js";
+import { readDiagram } from "./support/DiagramReading.js";
 import { focusDiagram, getDiagramScopes } from "../frontend/src/navigation/DiagramNavigation.js";
 import { createDiagramRenderSession } from "../frontend/src/renderer/DiagramRenderJob.js";
 import { diagramPerformanceCorpus } from "./fixtures/diagram-performance-corpus.v1.js";
 
-function project(source, options) {
-    const result = new DiagramService().buildFromSource(source, options);
-    assert.equal(result.ok, true);
-    return result.value.diagram;
-}
+const project = readDiagram;
 
 function mutablePacket(model = createDefaultDiagram()) {
     return structuredClone(createDiagramModelPacket(model));

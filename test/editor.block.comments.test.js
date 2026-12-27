@@ -6,7 +6,6 @@ import { REQUIREMENT_LABELS, RequirementValueForm } from "../src/requirements/Re
 
 const read = file => JSON.parse(readFileSync(new URL("../" + file, import.meta.url), "utf8"));
 const configuration = read("extension/language-config/language-configuration.json");
-const grammar = read("extension/syntaxes/clrs.tmLanguage.json");
 
 /**
  * Evalúa las reglas como `OnEnterSupport` de VS Code: gana la primera regla
@@ -112,27 +111,4 @@ test("Enter no altera código, comentarios cerrados ni comentarios de línea", (
     // Sólo continúa un comentario de línea al partirlo.
     assert.equal(pressEnter(["    // nota"]).at(-1), "    ");
     assert.equal(pressEnter(["    // una"], " nota").at(-1), "    // ");
-});
-
-test("la gramática colorea comentarios de bloque en todo el código", () => {
-    const [line, block, stray] = grammar.repository.comments.patterns;
-
-    assert.equal(line.name, "comment.line.double-slash.clrs");
-    assert.equal(block.name, "comment.block.clrs");
-    assert.equal(block.patterns, undefined, "Un comentario de bloque no contiene otros patrones.");
-    assert.ok(new RegExp(block.begin).test("/*"));
-    assert.ok(new RegExp(block.end).test("*/"));
-    assert.equal(new RegExp(block.end).test("* /"), false);
-    assert.equal(stray.name, "invalid.illegal.comment-end.clrs");
-    assert.equal(new RegExp(stray.match).exec("a */ b")?.[0], "*/");
-
-    // Los comentarios se reconocen antes que las cadenas y los operadores.
-    assert.equal(grammar.patterns[0].include, "#comments");
-    const nested = [
-        ...grammar.repository.functions.patterns,
-        grammar.repository.variables.patterns.find(rule => rule.name === "meta.indexer.clrs")
-    ];
-    for (const rule of nested) {
-        assert.equal(rule.patterns[0].include, "#comments", rule.name);
-    }
 });

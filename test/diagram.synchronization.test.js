@@ -30,7 +30,6 @@ import {
 } from "../frontend/src/editor/DiagramNodeEditorModel.js";
 import {
     findDiagramNodeAtLocation,
-    localizeSourceLocation,
     shiftSourceLocation
 } from "../src/diagram/model/DiagramLocations.js";
 import {
@@ -372,16 +371,6 @@ test("traslada únicamente la primera columna de un fragmento seleccionado", () 
             }
         ),
         location(7, 5, 8, 9)
-    );
-    assert.deepEqual(
-        localizeSourceLocation(
-            location(7, 5, 8, 9),
-            {
-                startLine: 7,
-                startColumn: 5
-            }
-        ),
-        location(1, 1, 2, 9)
     );
 });
 

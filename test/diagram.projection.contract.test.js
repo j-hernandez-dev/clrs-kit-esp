@@ -10,6 +10,7 @@ import { DiagramModelProjector } from "../src/diagram/model/DiagramModelProjecto
 import { getDiagramNodes } from "../src/diagram/model/DiagramLocations.js";
 import { getDiagramEdges } from "../src/diagram/model/DiagramEditableIdentity.js";
 import { createVisualizationMessage, decodeVisualizationMessage } from "../src/api/shared/webview.js";
+import { DiagramGenerationError } from "../src/errors/DiagramGenerationError.js";
 import { DiagramModelStore } from "../frontend/src/state/DiagramModelStore.js";
 import { createDiagramNodeEditorDraft, updateDiagramNodeEditorDraft, createDiagramNodeEditIntent } from "../frontend/src/editor/DiagramNodeEditorModel.js";
 import { createDiagramInsertionDraft } from "../frontend/src/editor/DiagramInsertionEditorModel.js";
@@ -123,6 +124,15 @@ test("la revisión vacía admite insertar desde Inicio a Fin con una identidad r
     assert.equal(plan.edits[0].startOffset, 0);
     assert.equal(plan.edits[0].expectedText, "");
     assert.ok(parseSource(plan.edits[0].newText).ast.statements.length > 0);
+});
+
+test("un fallo al construir el dibujo llega a la vista como un error del diagrama", () => {
+    const failure = DiagramGenerationError.unsupportedNode({ type: "Desconocido", location: null });
+    const projection = new DiagramDocumentProjection({ modelProjector: { build() { throw failure; } } });
+    const { model, presentation } = projection.read(documentSession("dato = 1"));
+    assert.equal(model, null);
+    assert.equal(presentation.status, "error");
+    assert.deepEqual(presentation.errors.map(({ code, phase }) => [code, phase]), [[failure.code, "diagram"]]);
 });
 
 test("el contrato descarta IDs o aristas que no pertenezcan al modelo", () => {

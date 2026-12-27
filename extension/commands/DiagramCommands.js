@@ -1,40 +1,13 @@
-import {
-    requireObject,
-    requirePort
-} from "../../src/api/shared/application.js";
+import { requireObject, requirePort } from "../../src/api/shared/application.js";
+import { targetUri } from "./CommandTarget.js";
 
-export function registerDiagramCommands(
-    context,
-    options = {}
-) {
-    const vscode =
-        requireObject(
-            options.vscodeApi,
-            "vscodeApi"
-        );
-    const controller =
-        requirePort(
-            options.controller,
-            "diagramCommandController",
-            ["toggleDiagram"]
-        );
-    const lifecycle =
-        requirePort(
-            options.lifecycle,
-            "extensionLifecycle",
-            ["add"]
-        );
+/** Registra el comando que abre el diagrama. */
+export function registerDiagramCommands(context, options = {}) {
+    const { commands } = requireObject(options.vscodeApi, "vscodeApi");
+    const controller = requirePort(options.controller, "diagramCommandController", ["toggleDiagram"]);
+    const lifecycle = requirePort(options.lifecycle, "extensionLifecycle", ["add"]);
 
-    lifecycle.add(
-        vscode.commands.registerCommand(
-            "CLRS.toggleDiagram",
-            () =>
-                controller
-                    .toggleDiagram(context)
-        )
-    );
+    lifecycle.add(commands.registerCommand("CLRS.toggleDiagram", target => controller.toggleDiagram(context, targetUri(target))));
 
-    return {
-        controller
-    };
+    return { controller };
 }

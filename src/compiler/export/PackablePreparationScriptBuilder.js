@@ -94,15 +94,6 @@ if (require.main === module) {
 `;
 }
 
-export function assertPackablePlatform(platform) {
-    if (!PACKABLE_SUPPORTED_PLATFORMS.includes(platform)) {
-        const error = new Error(`La plataforma ${platform} no está contemplada para este build.`);
-        error.code = "CLRS_GUI_PACKABLE_UNSUPPORTED_PLATFORM";
-        throw error;
-    }
-    return platform;
-}
-
 function validateIdentity(identity) {
     const values = { sourceFile: identity?.entryFile, packableFile: identity?.packableFile };
     for (const [field, value] of Object.entries(values)) {

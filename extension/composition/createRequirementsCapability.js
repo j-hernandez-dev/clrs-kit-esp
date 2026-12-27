@@ -12,7 +12,7 @@ import { CLRSRequirementIntelligenceProvider } from "../providers/RequirementInt
  * Requisitos escritos en comentarios: reúne los del proyecto, publica sus
  * avisos, ayuda a escribirlos y los muestra en una ventana.
  */
-export function createRequirementsCapability(host, { sourceResolver, clrsDocumentResolver }, options = {}) {
+export function createRequirementsCapability(host, { sourceResolver, clrsDocumentResolver }) {
     const { vscode, context, config, capabilities, product, presenter, performanceMonitor, developerLogger } = host;
     const { languageId } = config;
     const lifecycle = host.createScope();
@@ -45,8 +45,8 @@ export function createRequirementsCapability(host, { sourceResolver, clrsDocumen
 
     const requirementsHost = new VSCodeRequirementsHost({
         vscodeApi: vscode,
-        loadWebviewHtml: options.loadRequirementsHtml ?? ((webview, extensionUri, mode) =>
-            loadWebviewHtml(webview, extensionUri, vscode, { mode, performanceMonitor })),
+        loadWebviewHtml: (webview, extensionUri, mode) =>
+            loadWebviewHtml(webview, extensionUri, vscode, { mode, performanceMonitor }),
         documentResolver: clrsDocumentResolver,
         capabilities,
         viewType: config.requirementsViewType,

@@ -6,7 +6,7 @@ import {
     parseSource,
     tokenizeSource,
     tryParseSource
-} from "../src/api/shared/language.js";
+} from "../src/language/LanguageFrontend.js";
 import {
     formatLanguageError,
     formatLocation

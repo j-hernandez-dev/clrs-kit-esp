@@ -13,7 +13,7 @@ workspace restringido.
 
 ### Webviews
 
-Los dos paneles deshabilitan los URI de comandos y no declaran port mapping.
+Las tres vistas deshabilitan los URI de comandos y no declaran port mapping.
 Sus recursos locales se limitan a `frontend/dist`. La CSP de denegación por
 defecto se declara antes de los recursos e impide frames, workers, objetos,
 formularios y media. Scripts, hojas de estilo y fuentes se cargan únicamente

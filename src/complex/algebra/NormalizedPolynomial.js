@@ -16,7 +16,7 @@ const EPSILON = 1e-10;
  * un logaritmo o una llamada: la normalización sólo aplica leyes de anillo y
  * no presupone la semántica del átomo.
  */
-export class NormalizedPolynomial {
+class NormalizedPolynomial {
 
     constructor(terms = []) {
         const combined = combineTerms(terms);

@@ -1,6 +1,6 @@
 // Píxeles CSS antes del zoom. Los contornos describen el eje del trazo:
 // engrosarlo al seleccionar o ejecutar una figura no cambia su tamaño.
-export const FIGURE_PADDING = 8;
+const FIGURE_PADDING = 8;
 const BAR_INSET = 8;
 const MERGE_RADIUS = 4;
 const NO_BARS = Object.freeze([]);

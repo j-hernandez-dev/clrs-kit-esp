@@ -153,7 +153,6 @@ Corresponden a las versiones 1.9 y 2.0, con 24 componentes y los nombres de ento
 | Depuración con GTK real | [debug.win32-x64.node24.json](../../test/fixtures/gui/debug.win32-x64.node24.json) |
 | Detección y reparación de schemas dañados | [schema-repair.win32-x64.node24.json](../../test/fixtures/gui/schema-repair.win32-x64.node24.json) |
 | Requisitos e implementación | [contract-traceability.v1.json](../../test/fixtures/gui/contract-traceability.v1.json) |
-| Cierre de la 1.9.0 y contenido de su VSIX | [release-1.9.0.json](../../test/fixtures/gui/release-1.9.0.json) |
 
 La publicación sigue el procedimiento general de
 [Build, VSIX y publicación](../development/release.md). node-gtk no forma parte del

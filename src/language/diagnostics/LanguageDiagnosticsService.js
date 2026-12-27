@@ -9,7 +9,7 @@ import { linkProgram } from "../linking/ProgramLinker.js";
 import { analyzeLinkedSemantics } from "../linking/LinkedSemantics.js";
 import { createLanguageDiagnostics } from "./LanguageDiagnostic.js";
 
-export { createLanguageDiagnostics, LanguageDiagnosticSeverity } from "./LanguageDiagnostic.js";
+export { LanguageDiagnosticSeverity } from "./LanguageDiagnostic.js";
 
 const NO_DEPENDENCIES = Object.freeze([]);
 

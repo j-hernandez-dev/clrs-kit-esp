@@ -10,8 +10,6 @@ import {
     normalizeStopReason
 } from "./ExecutionTraceProtocol.js";
 
-export { ExecutionTraceStatus } from "./ExecutionTraceProtocol.js";
-
 export class ExecutionTraceService {
 
     constructor(options = {}) {

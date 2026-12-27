@@ -156,5 +156,10 @@ Las funciones de `clrs.lib.std`, `clrs.lib.gui` y `clrs.lib.tst` se pueden usar 
 | Snippets | `extension/snippets/*.code-snippets` |
 | Contribuciones | `package.json` |
 
+La gramática da a cada pieza el mismo color en cualquier sitio: salvo los comentarios de bloque y las
+cadenas, ninguna regla depende de lo que la rodea. `y`, `o` y `no` van con las palabras del lenguaje,
+antes que los nombres. [`syntax.colors`](../../test/syntax.colors.test.js) escribe piezas al azar y
+exige que su color corresponda a lo que lee el lexer.
+
 ---
 

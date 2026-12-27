@@ -109,11 +109,6 @@ test("registra Copilot Chat para el languageId real y el mismo recurso canónico
         }]
     );
     assert.ok(
-        manifest.activationEvents.includes(
-            `onCommand:${CLRS_INSTALL_COPILOT_CLI_COMMAND}`
-        )
-    );
-    assert.ok(
         manifest.contributes.commands.some(
             item =>
                 item.command ===

@@ -375,22 +375,6 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         }
     }
 
-    getReferenceName(expression) {
-        switch (expression?.type) {
-            case NodeTypes.IDENTIFIER:
-                return expression.name;
-
-            case NodeTypes.ACCESS:
-                return expression.identifier.name;
-
-            default:
-                throw new TranspilerError(
-                    "Invalid assignment/read target.",
-                    expression?.location ?? null
-                );
-        }
-    }
-
     setIdentifierResolver(resolver) {
         const previous =
             this.identifierResolver;

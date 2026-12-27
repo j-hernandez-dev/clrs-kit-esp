@@ -43,7 +43,7 @@ export function analyzeLinkedSemantics(linked, { semanticAnalyzer = new Semantic
  * @param {import("./ProgramLinker.js").LinkedProgram} linked
  * @param {ReadonlyArray<import("../../errors/LanguageError.js").LanguageError>} errors
  */
-export function surfaceLinkedErrors(linked, errors) {
+function surfaceLinkedErrors(linked, errors) {
     const surfaced = [];
     const byEntry = new Map();
 

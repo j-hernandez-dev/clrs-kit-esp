@@ -9,10 +9,6 @@ import {
     getDiagramIdentity
 } from "../../../src/api/shared/visualization.js";
 
-export {
-    DIAGRAM_NODE_EDIT_OPERATIONS
-};
-
 const FIGURE_DEFINITIONS = freezeDeep({
     [DIAGRAM_EDITABLE_FIGURES.RETURN]: {
         title: "Terminal · retorno",

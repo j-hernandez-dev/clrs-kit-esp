@@ -202,58 +202,6 @@ test("GUI spinner: dispose elimina timers y limpia una línea visible", () => {
     );
 });
 
-test("progreso: sólo calcula porcentaje con bytes recibidos y total fiables", () => {
-    const writes = [];
-    const stream = {
-        isTTY: true,
-        columns: 32,
-        write(message) {
-            writes.push(message);
-        }
-    };
-    const ui = new TerminalUI({
-        stream,
-        environment: {},
-        ansiEnabled: false
-    });
-    const formatted = ui.progress(63, 100);
-
-    assert.match(formatted, / 63%$/u);
-    assert.match(formatted, /╸/u);
-    assert.equal(
-        ui.updateProgress(63, 100),
-        true
-    );
-    assert.equal(
-        writes[0],
-        CLEAR_LINE + formatted
-    );
-    assert.equal(ui.progress(10), null);
-    assert.equal(
-        ui.updateProgress(10),
-        false
-    );
-    assert.equal(writes.length, 1);
-});
-
-test("progreso: una salida redirigida nunca recibe controles de línea", () => {
-    const writes = [];
-    const ui = terminalUI(
-        writes,
-        { isTTY: false }
-    );
-
-    assert.equal(
-        ui.updateProgress(50, 100),
-        false
-    );
-    assert.deepEqual(writes, []);
-    assert.match(
-        ui.progress(50, 100),
-        / 50%$/u
-    );
-});
-
 for (const terminalState of [
     {
         state: "READY",

@@ -16,7 +16,7 @@ const ROLE_CODES = Object.freeze({
  * Resolvedor neutro utilizado por las fachadas de bajo nivel de los visitors.
  * Permite inspeccionar nodos aislados sin exigir un modelo semántico completo.
  */
-export const IDENTITY_JAVASCRIPT_IDENTIFIER_RESOLVER =
+const IDENTITY_JAVASCRIPT_IDENTIFIER_RESOLVER =
     Object.freeze({
         resolve(identifier) {
             return publicIdentifierName(identifier);

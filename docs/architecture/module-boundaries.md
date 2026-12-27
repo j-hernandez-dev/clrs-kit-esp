@@ -12,7 +12,7 @@ el código del repositorio; no son una API pública del paquete npm o del VSIX.
 | Composición | `application.js`: validación de puertos y resultados. | — |
 | Textos | `text.js`: comparación y búsqueda sin mayúsculas ni acentos. | — |
 | Iconos | `icons.js`: figuras del banco de iconos, generadas desde `resources/icons/source`. | — |
-| Lenguaje | `language.js`, `syntax.js`, `diagnostics.js`: parseo, literales, AST y errores. | `language.js`: análisis documental, diagnósticos, inteligencia, navegación, formato y correcciones. |
+| Lenguaje | `language.js`, `syntax.js`, `diagnostics.js`: parseo, literales, tipos de nodo y errores. | `language.js`: análisis documental, diagnósticos, inteligencia, navegación, formato y correcciones. |
 | Biblioteca estándar | `standard-library.js`: catálogo declarativo de CLI y GUI. | Las implementaciones pertenecen a ejecución; no se reexportan a través del catálogo. |
 | Complejidad | El navegador recibe el informe por el bridge y lo presenta. | `analysis.js`: análisis de costo y construcción del informe. |
 | Ejecución | `visualization.js`: normalización del evento de ejecución para la vista. | `execution.js`: compilación, exportación, traza, runtime GUI y medición. |
@@ -86,8 +86,8 @@ a través de una dependencia intermedia.
 
 En `src/diagram/`, el modelo y la proyección de trazas no dependen del parser,
 del planificador ni del runtime. El navegador no puede importar la captura o
-el planificador. La entrada de producción del diagrama tampoco alcanza el
-parser, aunque las herramientas de prueba puedan inyectar una vista local.
+el planificador. Ninguna vista alcanza el lexer ni el parser: muestran lo que
+envía la extensión, sin analizar el programa.
 
 Se examina el código fuente versionado y el nuevo código que Git no ignora.
 La regla de exclusión para salidas de cobertura está anclada a los directorios

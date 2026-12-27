@@ -10,8 +10,7 @@ import { CliJavaScriptProjectExporter } from "../src/compiler/export/CliJavaScri
 import { validCliJavaScriptProjectLock } from "../src/compiler/export/CliJavaScriptProjectValidator.js";
 import { JavaScriptExportError } from "../src/compiler/export/JavaScriptExportError.js";
 import { JavaScriptProjectTransaction } from "../src/compiler/export/JavaScriptProjectTransaction.js";
-import { createCliJavaScriptProjectDescriptor,
-    validCliJavaScriptProjectManifest } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
+import { createCliJavaScriptProjectDescriptor } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
 
 const strongIntegrity = `sha512-${Buffer.alloc(64, 2).toString("base64")}`;
 
@@ -42,7 +41,7 @@ test("exportación CLI: publica atómicamente JS, manifest y lock como una sola 
     assert.equal(await fs.readFile(result.outputPath, "utf8"), input.generatedCode);
     const manifest = JSON.parse(await fs.readFile(path.join(result.projectDirectory, "package.json"), "utf8"));
     const lock = JSON.parse(await fs.readFile(path.join(result.projectDirectory, "package-lock.json"), "utf8"));
-    assert.equal(validCliJavaScriptProjectManifest(manifest, descriptor), true);
+    assert.deepEqual(manifest, structuredClone(descriptor.manifest));
     assert.equal(validCliJavaScriptProjectLock(lock, manifest), true);
     assert.equal(Object.isFrozen(result), true);
     assert.equal(Object.isFrozen(result.files), true);

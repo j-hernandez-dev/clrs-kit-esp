@@ -10,7 +10,7 @@ Las funciones GUI tienen modelos canónicos de trabajo directo. La espera humana
 el renderizado y la frecuencia de eventos no se convierten en costos constantes
 de la sesión completa. Estado nativo o tamaños no demostrados conservan su
 incertidumbre. Las fórmulas, medidas y límites se mantienen en el
-[modelo de costos GUI](../../test/fixtures/gui/cost-model.md).
+[costo de las funciones gráficas](gui-cost-model.md).
 
 ## Complejidad algorítmica
 
@@ -20,7 +20,7 @@ El módulo `src/complex/` no es un único clasificador: construye y transforma e
 |---|---|
 | Costos exactos y llamadas en expresiones | `CostAnalysisVisitor` (recorrido del programa), `cost-tree/` (nodos de funciones, condicionales y ciclos), `CostCallExpressions`, `algebra/` |
 | [Valores que cambian](#valores-que-cambian-y-nombres-internos) | `ParameterEntryValues` (valor de entrada de un parámetro que se reasigna), `FunctionNameIsolation` (funciones con un nombre que el motor usa para otra cosa), `algebra/InternalNameMark`, `CostUnit`, `MeasureName`, `CostName` e `InternalCall` (nombres propios del motor), `iteration/LoopExitValue` |
-| [Contratos paramétricos de biblioteca](precision-contract.md#contratos-paramétricos-de-la-biblioteca-estándar--bloque-10) | `LibraryCallContracts`, `LibrarySubstitution` y `iteration/MeasureStability`: trabajo por sitio de llamada, argumentos reales y longitudes conservadas o invalidadas. |
+| [Contratos paramétricos de biblioteca](precision-contract.md#contratos-paramétricos-de-la-biblioteca-estándar--bloque-10) | `LibraryCallContracts` y `iteration/MeasureStability`: trabajo por sitio de llamada, argumentos reales y longitudes conservadas o invalidadas. |
 | [Evaluación y cortocircuito](precision-contract.md#evaluación-semántica-de-expresiones-y-cortocircuito--bloque-9) | `ir/ExpressionEvaluation`: orden de los operandos y argumentos, llamadas obligatorias, condicionales u omitidas y sus efectos en las cotas por escenario. |
 | [Representación intermedia](precision-contract.md#representación-intermedia-y-normalización-semántica--bloque-6) | `ir/SemanticExpression` y `ir/FunctionIR`: condiciones equivalentes, temporales de uso único y ciclos de conteo. Las pruebas usan esta vista; los costos y las ubicaciones se obtienen del AST original. |
 | Flujo de control y estado abstracto | `soundness/FunctionControlFlowPaths`, `control-flow/`, `abstract-domain/` |

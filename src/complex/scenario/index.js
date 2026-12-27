@@ -1,14 +1,9 @@
 export {
     createScenarioCost,
     createUniformScenarioCost,
-    isScenarioCost,
     ScenarioCostConfidence,
     sumScenarioCosts
 } from "./ScenarioCost.js";
-
-export {
-    attachScenarioCost
-} from "./ScenarioCostSupport.js";
 
 export {
     ScenarioCostModel

@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import {
     createVisualizationMessage, decodeVisualizationMessage, WebviewDirection, WebviewMode, WebviewProtocolError,
     MAX_DIAGRAM_SVG_UNITS, MAX_REPORT_PDF_UNITS
-} from "../src/api/shared/webview.js";
+} from "../src/webview/VisualizationProtocol.js";
 import { createVSCodeWebviewPanel } from "../extension/adapters/VSCodeWebviewPanel.js";
 import { DiagramDocumentSession } from "../extension/adapters/DiagramDocumentSession.js";
 import { VSCodeDiagramHost } from "../extension/adapters/VSCodeDiagramHost.js";
@@ -163,7 +163,7 @@ test("una ejecución solicitada por un panel que se cierra mientras guarda nunca
     const saving = Promise.withResolvers();
     let active = true, launches = 0;
     const controller = new CodeCommandController({ capabilities: trustedTestCapabilities, path: { join: (...parts) => parts.join("/") },
-        host: { getActiveDocument() {}, getWorkspaceRoot() {}, runCli() { launches += 1; }, stopExecution() {}, writeClipboard() {}, showGeneratedPath() {} },
+        host: { getActiveDocument() {}, runCli() { launches += 1; }, stopExecution() {}, withExportProgress() {}, showGeneratedPath() {} },
         presenter: { present() {}, info() {} }, generateJavaScriptUseCase: { execute() {} } });
     const pending = controller.runDocument("extension", { filePath: "programa.clrs", save: () => saving.promise }, { isCurrent: () => active });
     active = false;

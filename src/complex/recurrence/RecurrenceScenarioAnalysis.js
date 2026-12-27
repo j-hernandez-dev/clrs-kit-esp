@@ -16,8 +16,6 @@ import {
     pathBoundaryKind
 } from "./RecursionBoundary.js";
 
-export { classifyPathScale, hasEffectiveMeasureGuard, RecurrencePathScale } from "./RecurrencePathScaleAnalysis.js";
-
 export const RecurrenceBestStrategy =
     Object.freeze({
         SAME_RECURRENCE:

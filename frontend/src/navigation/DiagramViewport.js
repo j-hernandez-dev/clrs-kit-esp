@@ -1,4 +1,4 @@
-export const DEFAULT_MINIMUM_READABLE_REAL_ZOOM = 0.72;
+const DEFAULT_MINIMUM_READABLE_REAL_ZOOM = 0.72;
 
 // Respecto al ajuste completo, como los expresa la biblioteca.
 export const MINIMUM_ZOOM = 0.05;

@@ -4,9 +4,7 @@ import { readFile } from "node:fs/promises";
 import {
     CLRS_STANDARD_LIBRARY, CLRS_STANDARD_LIBRARY_NAMES, getStandardLibraryDefinition,
     CLRS_STANDARD_LIBRARY_CONTRACTS, CLRS_STANDARD_LIBRARY_CONTRACT_NAMES,
-    getStandardLibraryContract, getStandardLibraryCapability,
-    getStandardLibraryContractHelp, CLRS_STANDARD_LIBRARY_CONTRACT_HELP,
-    GUI_COMPONENTS, GUI_CONTRACT, GUI_DOMAINS as D, GUI_ENUMS,
+    getStandardLibraryContract, GUI_COMPONENTS, GUI_CONTRACT, GUI_DOMAINS as D, GUI_ENUMS,
     NODE_GTK_RUNTIME_DEPENDENCY, GUI_ERROR_MESSAGES, GuiContractError
 } from "../src/standard-library/index.js";
 import { GUI_FUNCTION_DEFINITIONS } from "../src/standard-library/gui/GuiFunctionCatalog.js";
@@ -143,21 +141,18 @@ test("GUI: catálogo común conserva la proyección ejecutable y declara los con
     assert.equal(Object.keys(GUI_COMPONENTS).length, 44);
     assert.equal(Object.keys(GUI_FUNCTION_DEFINITIONS).length, 82);
     assert.equal(CLRS_STANDARD_LIBRARY_CONTRACT_NAMES.length, CLRS_STANDARD_LIBRARY_NAMES.length + 82 + Object.keys(TESTING_FUNCTION_DEFINITIONS).length);
-    assert.deepEqual(Object.keys(CLRS_STANDARD_LIBRARY_CONTRACT_HELP), CLRS_STANDARD_LIBRARY_CONTRACT_NAMES);
     for (const name of CLRS_STANDARD_LIBRARY_NAMES) {
         assert.equal(CLRS_STANDARD_LIBRARY_CONTRACTS[name], CLRS_STANDARD_LIBRARY[name]);
     }
     for (const [name, definition] of Object.entries(GUI_FUNCTION_DEFINITIONS)) {
         assert.equal(getStandardLibraryDefinition(name), null, "no pertenece a la biblioteca estándar");
         assert.equal(getStandardLibraryContract(name), definition);
-        assert.equal(getStandardLibraryCapability(name), "gui");
+        assert.equal(definition.capability, "gui");
         assert.equal(definition.requiresGui, true);
         assert.equal(definition.availability, "semantic-and-codegen");
         assert.ok(definition.cost.kind, "Cada función declara un modelo de costo GUI");
         assert.equal(definition.costStatus, "modeled");
         assert.equal(definition.symbolicEffect.kind, "opaque");
-        assert.equal(getStandardLibraryContractHelp(name).parameterDetails, definition.parameters);
-        assert.equal(getStandardLibraryContractHelp(name).returns, definition.returns);
         assert.match(definition.documentation, /[a-záéíóúñ]/u);
         assert.match(name, /^[A-Z][A-Za-z0-9]*$/u);
         for (const code of definition.errors) { assert.ok(GUI_ERROR_MESSAGES[code], `${name}: ${code}`); }
@@ -211,7 +206,6 @@ test("GUI: propiedades, eventos y acciones coinciden con las fichas normativas",
 test("GUI: capacidades no se infieren de nombres GTK, prototipos ni prefijos de IDs", () => {
     for (const name of ["constructor", "__proto__", "toString", "hasOwnProperty", {}, null]) {
         assert.equal(getStandardLibraryContract(name), null);
-        assert.equal(getStandardLibraryContractHelp(name), null);
         fails("CLRS_GUI_PROPERTY_NOT_FOUND", () => requireGuiProperty("Button", name));
         fails("CLRS_GUI_EVENT_NOT_FOUND", () => requireGuiEvent("Button", name));
         fails("CLRS_GUI_ACTION_NOT_SUPPORTED", () => requireGuiAction("Button", name));
@@ -497,7 +491,7 @@ test("GUI: tema global, dependencias fijadas y contratos profundamente inmutable
         }
     };
     [GUI_CONTRACT, GUI_COMPONENTS, GUI_FUNCTION_DEFINITIONS, GUI_ENUMS, D,
-        NODE_GTK_RUNTIME_DEPENDENCY, GUI_ERROR_MESSAGES, CLRS_STANDARD_LIBRARY_CONTRACT_HELP].forEach(visit);
+        NODE_GTK_RUNTIME_DEPENDENCY, GUI_ERROR_MESSAGES].forEach(visit);
 });
 
 test("GUI: códigos estables en español y pruebas incluidas sin instalar GTK", async () => {

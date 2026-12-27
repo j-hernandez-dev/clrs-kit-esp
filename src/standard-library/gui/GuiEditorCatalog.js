@@ -3,7 +3,7 @@ import { GUI_COMPONENTS } from "./GuiComponentCatalog.js";
 import { freezeGuiContract } from "./GuiContract.js";
 
 // Proyección de datos: sin cargar el runtime ni duplicar firmas, propiedades o eventos.
-export function describeGuiDomain(domain) {
+function describeGuiDomain(domain) {
     if (domain.oneOf) { return [...new Set(domain.oneOf.map(describeGuiDomain))].join(" o "); }
     if (domain.enum) { return domain.enum.map(value => JSON.stringify(value)).join(", "); }
     if (domain.type === "array") { return "Arreglo" + (domain.items ? " de " + describeGuiDomain(domain.items) : ""); }

@@ -12,7 +12,7 @@ la documentación no dependan de rutas externas.
 | [javascript-export.md](javascript-export.md) | Contrato operativo de `app/`, proyecto de cinco archivos, `npm start` y builds host. |
 | [library-3.0.md](library-3.0.md) | Diseño acordado de la biblioteca 3.0.0, decisiones y comportamiento de GTK que resuelve. |
 | [acceptance.md](acceptance.md) | Programas de aceptación, matriz mínima, plataformas comprobadas y pendientes. |
-| [portable-executable-export.md](portable-executable-export.md) | Arquitectura, implementación, pruebas y evidencias del ejecutable portable. |
+| [portable-executable-export.md](portable-executable-export.md) | Cómo se adapta el programa y cómo arranca GTK dentro del ejecutable, y sus pruebas. |
 
 Las evidencias ejecutables permanecen en
 [`test/fixtures/gui/`](../../test/fixtures/gui/). No amplían el contrato público

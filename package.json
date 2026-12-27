@@ -9,33 +9,16 @@
     "vscode": "^1.125.0"
   },
   "categories": [
-    "Language Packs"
+    "Programming Languages",
+    "Debuggers",
+    "Testing",
+    "Education"
   ],
   "repository": {
     "type": "git",
     "url": "https://github.com/j-hernandez-dev/clrs-kit-esp.git"
   },
   "activationEvents": [
-    "onLanguage:clrs-es",
-    "onCommand:CLRS.runCode",
-    "onCommand:CLRS.stopCode",
-    "onCommand:CLRS.copyCostExpression",
-    "onCommand:CLRS.toggleCost",
-    "onCommand:CLRS.toggleInlayHints",
-    "onCommand:CLRS.showComplexityReport",
-    "onCommand:CLRS.showRequirements",
-    "onCommand:CLRS.generateCodeDiagram",
-    "onCommand:CLRS.generateCode",
-    "onCommand:CLRS.toggleDiagram",
-    "onCommand:CLRS.debugCode",
-    "onCommand:CLRS.formatDocument",
-    "onCommand:CLRS.openWalkthrough",
-    "onCommand:CLRS.createFirstProgram",
-    "onCommand:CLRS.createTestFile",
-    "onCommand:CLRS.createExampleProject",
-    "onCommand:CLRS.createGuiProject",
-    "onCommand:CLRS.openContextualStart",
-    "onCommand:CLRS.installCopilotCliSupport",
     "workspaceContains:**/*.prueba.clrs",
     "onDebug:clrs"
   ],
@@ -51,9 +34,7 @@
     "extension/language-config",
     "extension/snippets",
     "extension/syntaxes",
-    "frontend/dist",
-    "resources/icons/dark",
-    "resources/icons/light"
+    "frontend/dist"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -132,7 +113,7 @@
           {
             "id": "createTests",
             "title": "Comprueba el comportamiento",
-            "description": "[Crear archivo de pruebas CLRS](command:CLRS.createTestFile) prepara `programa.prueba.clrs` junto a tu programa. Una prueba es una función que afirma lo que esperas. [Ejecuta el archivo](command:CLRS.runCode) como cualquier programa o [abre el panel Pruebas](command:workbench.view.testing.focus) para depurarlas y medir su cobertura.",
+            "description": "[Crear archivo de pruebas CLRS](command:CLRS.createTestFile) prepara ``programa.prueba.clrs`` junto a tu programa. Una prueba es una función que afirma lo que esperas. [Ejecuta el archivo](command:CLRS.runCode) como cualquier programa o [abre el panel Pruebas](command:workbench.view.testing.focus) para depurarlas y medir su cobertura.",
             "completionEvents": [
               "onCommand:CLRS.createTestFile"
             ],
@@ -520,7 +501,12 @@
     "chevrotain": "^12.0.0",
     "sax": "1.6.1"
   },
-  "keywords": [],
+  "keywords": [
+    "clrs",
+    "pseudocódigo",
+    "algoritmos",
+    "complejidad"
+  ],
   "author": "",
   "license": "GPL-3.0-only",
   "type": "module"

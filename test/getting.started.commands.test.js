@@ -22,7 +22,8 @@ test("registra el inicio guiado y abre el primer programa sin guardarlo", async 
         registerGettingStartedCommands({
             vscodeApi: fixture.vscode,
             lifecycle: fixture.lifecycle,
-            languageId: "clrs-es"
+            languageId: "clrs-es",
+            documentResolver: { getDocument: () => null }
         });
 
     assert.equal(
@@ -134,6 +135,11 @@ test("el manifiesto publica cinco pasos nativos accionables", () => {
                     )
         )
     );
+
+    // VS Code muestra una sola comilla invertida tal cual: el código va entre dos.
+    for (const { id, description } of walkthrough.steps) {
+        assert.doesNotMatch(description, /(?<!`)`(?!`)/u, id);
+    }
 
     const contributed = new Set(
         manifest.contributes.commands.map(
@@ -254,12 +260,6 @@ test("deja sólo como comando el inicio, los costos y los Inlay Hints", () => {
     ]) {
         assert.ok(contributed.has(command), command);
         assert.ok(!inMenus.has(command), command);
-        assert.ok(
-            manifest.activationEvents.includes(
-                `onCommand:${command}`
-            ),
-            command
-        );
     }
 
     // El SVG se exporta desde el diagramador, no con un comando.

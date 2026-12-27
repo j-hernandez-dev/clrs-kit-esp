@@ -4,8 +4,7 @@ import { spawnSync } from "node:child_process";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
-import { GUI_BINDING_LOAD_PROTOCOL, GuiPackableSourceError,
-    createPackableGuiJavaScript } from "../src/compiler/gui/GuiBindingLoadSource.js";
+import { GUI_BINDING_LOAD_PROTOCOL, transformPackableGuiJavaScript } from "../src/compiler/gui/GuiBindingLoadSource.js";
 
 function fakeRuntime() {
     return {
@@ -49,6 +48,9 @@ await new AsyncFunction("require", ${JSON.stringify(source)})(require);
 `);
 }
 
+/** Lo mismo que hace `prepare-packable.cjs` en el proyecto exportado. */
+const createPackable = source => transformPackableGuiJavaScript(source, GUI_BINDING_LOAD_PROTOCOL);
+
 const guiSource = 'incluir "clrs.lib.gui"\nPrincipal()\n    Ventana("v", "Prueba")\n    Mostrar("v")';
 const normalContext = { gui: {
     moduleUrl: new URL("./fixtures/gui/binding-stub.mjs", import.meta.url).href,
@@ -73,7 +75,7 @@ test("GUI pkg: el JavaScript normal expone una sola región v1 y conserva su eje
 test("GUI pkg: la variante usa exclusivamente el loader del bootstrap", () => {
     const source = generate(guiSource, { gui: { moduleUrl: "node-gtk", factorySource: packagedRuntime.toString() } });
     const before = source;
-    const packable = createPackableGuiJavaScript(source);
+    const packable = createPackable(source);
     assert.equal(source, before);
     assert.equal(packable.split(`globalThis.${GUI_BINDING_LOAD_PROTOCOL.packagedLoaderProperty}`).length - 1, 1);
     assert.doesNotMatch(packable, /import\.meta\.resolve|^\s*import\s+.*from/mu);
@@ -87,7 +89,7 @@ test("GUI pkg: la variante usa exclusivamente el loader del bootstrap", () => {
 
 test("GUI pkg: la variante rechaza ejecución sin bootstrap", () => {
     const source = generate(guiSource, normalContext);
-    const result = executePackable(createPackableGuiJavaScript(source));
+    const result = executePackable(createPackable(source));
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /CLRS_GUI_PACKAGED_LOADER_MISSING/u);
 });
@@ -95,9 +97,9 @@ test("GUI pkg: la variante rechaza ejecución sin bootstrap", () => {
 test("GUI pkg: la adaptación es determinista y no confunde literales del usuario con el protocolo", () => {
     const literal = `${GUI_BINDING_LOAD_PROTOCOL.startMarker} ${GUI_BINDING_LOAD_PROTOCOL.packagedLoaderProperty}`;
     const source = generate(`${guiSource}\n    escribir ${JSON.stringify(literal)}`, normalContext);
-    assert.equal(createPackableGuiJavaScript(source), createPackableGuiJavaScript(source));
+    assert.equal(createPackable(source), createPackable(source));
     const crlf = source.replaceAll("\n", "\r\n");
-    const crlfPackable = createPackableGuiJavaScript(crlf);
+    const crlfPackable = createPackable(crlf);
     assert.equal(crlfPackable.includes("\r\n"), true);
     assert.doesNotMatch(crlfPackable.replaceAll("\r\n", ""), /\n/u);
 });
@@ -110,11 +112,11 @@ test("GUI pkg: rechaza regiones ausentes, duplicadas, bindings duplicados y fuen
             `${GUI_BINDING_LOAD_PROTOCOL.endMarker}\n${GUI_BINDING_LOAD_PROTOCOL.endMarker}`), "CLRS_GUI_PACKABLE_INVALID_REGION"],
         [source.replace(GUI_BINDING_LOAD_PROTOCOL.bindingDeclaration,
             `${GUI_BINDING_LOAD_PROTOCOL.bindingDeclaration}\n${GUI_BINDING_LOAD_PROTOCOL.bindingDeclaration}`), "CLRS_GUI_PACKABLE_INVALID_BINDING"],
-        [createPackableGuiJavaScript(source), "CLRS_GUI_PACKABLE_ALREADY_ADAPTED"]
+        [createPackable(source), "CLRS_GUI_PACKABLE_ALREADY_ADAPTED"]
     ];
     for (const [candidate, code] of cases) {
-        assert.throws(() => createPackableGuiJavaScript(candidate), error =>
-            error instanceof GuiPackableSourceError && error.code === code);
+        assert.throws(() => createPackable(candidate), error =>
+            error.name === "GuiPackableSourceError" && error.code === code);
     }
-    assert.throws(() => createPackableGuiJavaScript(null), { code: "CLRS_GUI_PACKABLE_INVALID_SOURCE" });
+    assert.throws(() => createPackable(null), { code: "CLRS_GUI_PACKABLE_INVALID_SOURCE" });
 });

@@ -2,9 +2,9 @@ import { DIAGRAM_EDGE_RELATIONS as REL, isDiagramLoopHead } from "../../../src/a
 import { DIRECTIONS } from "../config/Directions.js";
 import { createConnectionPath } from "./ConnectionPath.js";
 
-export const FLOW_MARGIN = 20;
-export const LANE_GAP = 40;
-export const LAYER_GAP = 56;
+const FLOW_MARGIN = 20;
+const LANE_GAP = 40;
+const LAYER_GAP = 56;
 const HALF_GAP = LANE_GAP / 2;
 const TURN = 16;
 const TRACK_GAP = 8;
@@ -13,7 +13,7 @@ const LABEL_GAP = 8;
 // Desde un carril más lejano, la diagonal hasta una unión parece horizontal.
 const FLAT_REACH = 4 * (2 * TURN + ARROW);
 // Aire de la placa de un rótulo alrededor de su texto.
-export const LABEL_PADDING = Object.freeze({ width: 12, height: 4 });
+const LABEL_PADDING = Object.freeze({ width: 12, height: 4 });
 
 // El eje de avance es la profundidad; el otro eje separa las alternativas.
 // No rotar el texto ni las dimensiones de las figuras al cambiar de orientación.

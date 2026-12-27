@@ -1,31 +1,33 @@
 # Convenciones e invariantes
 
-## Convenciones e invariantes
+## Código
 
-### Código
-
-- JavaScript ESM con `import`/`export`.
-- JSDoc donde ayuda a describir fronteras públicas.
+- JavaScript ESM con `import` y `export`, y JSDoc donde ayuda a describir una frontera.
 - Objetos de dominio congelados con `Object.freeze`.
-- Errores con códigos estables y mensajes públicos en español.
-- Composición e infraestructura pueden registrar detalles técnicos en inglés.
-- Las dependencias requeridas se validan al construir el servicio.
-- Los `index.js` definen superficies públicas de cada dominio.
+- Errores con códigos estables y mensajes públicos en español. Los detalles para desarrollo pueden
+  ir en inglés.
+- Sólo se exporta lo que usa otro archivo, también en los `index.js` y en las entradas de `src/api/`.
+- Una pieza se puede sustituir desde fuera sólo si alguna prueba lo necesita.
 
-### Arquitectura
+## Arquitectura
 
-- No importar `vscode` desde `src/`.
-- No acceder a filesystem, red, secretos o procesos desde un Webview.
-- No duplicar el parser ni la sesión documental.
-- No usar el LLM como fuente de verdad.
-- No persistir estado derivable cuando puede recalcularse de forma segura.
-- No transformar silenciosamente snapshots antiguos: la política actual es esquema vigente o cuarentena.
+- No importar `vscode` desde `src/`. En la extensión, sólo `extension/extension.js` lo importa.
+- No acceder a archivos, red o procesos desde un Webview.
+- No duplicar el parser ni el análisis de un documento.
+- No guardar un estado que se puede volver a calcular.
 - No presentar una cota asintótica como `Θ` sin una demostración suficiente.
 - No acoplar el diagrama al ciclo de vida DAP.
 - La terminal, el panel de pruebas y la depuración ejecutan las pruebas con el mismo `RunTestsUseCase`.
 - No guardar texto ni resultados en los `TestItem`: el archivo se lee de nuevo al ejecutar.
-- No reintroducir `<-`; asignación es `=` e igualdad es `==`.
+- Un comando pregunta a `VSCodeClrsDocumentResolver` cuál es el programa en uso, y nunca a
+  `activeTextEditor`: ahí puede estar el panel Salida o no haber nada.
+- No reintroducir `<-`: la asignación es `=` y la igualdad, `==`.
 
+## Pruebas
 
----
-
+- Un error se reproduce con una prueba antes de corregirlo.
+- Un doble de VS Code sólo imita lo que se comprobó en el editor real. Uno que supone de más da por
+  bueno lo que no funciona.
+- Una regla que debe cumplirse siempre se comprueba con entradas al azar contra otra fuente: el lexer,
+  un modelo aparte o la ejecución del programa. La semilla permite repetirlas.
+- No se comprueban frases de documentos ni la forma del código.

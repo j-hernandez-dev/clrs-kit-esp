@@ -28,12 +28,14 @@ export function registerContextualStartCommands(
     );
     const languageId =
         options.languageId ?? "clrs-es";
+    const documentResolver = requirePort(options.documentResolver, "clrsDocumentResolver", ["getDocument"]);
     const registration =
         vscode.commands.registerCommand(
             CLRS_CONTEXTUAL_START_COMMAND,
             () => openContextualStart({
                 vscode,
-                languageId
+                languageId,
+                activeDocument: documentResolver.getDocument()
             })
         );
 
@@ -47,7 +49,8 @@ export function registerContextualStartCommands(
 
 async function openContextualStart({
     vscode,
-    languageId
+    languageId,
+    activeDocument
 }) {
     const [programUris, testUris] =
         await Promise.all([
@@ -64,10 +67,7 @@ async function openContextualStart({
         ]);
     const contextualStart =
         resolveCLRSContextualStart({
-            activeDocument:
-                vscode.window
-                    .activeTextEditor
-                    ?.document ?? null,
+            activeDocument,
             programUris,
             testUris,
             languageId

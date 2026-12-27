@@ -5,16 +5,10 @@ import { GUI_FUNCTION_DEFINITIONS } from "../standard-library/gui/GuiFunctionCat
 import { TESTING_FUNCTION_DEFINITIONS } from "../standard-library/testing/TestingFunctionCatalog.js";
 
 /** Reconocidos por semántica; su ejecución exige contexto/runtime GUI preparado. */
-export const CLRS_GUI_STANDARD_SYMBOLS = Object.freeze(Object.keys(GUI_FUNCTION_DEFINITIONS));
+const CLRS_GUI_STANDARD_SYMBOLS = Object.freeze(Object.keys(GUI_FUNCTION_DEFINITIONS));
 
 /** Las de `clrs.lib.tst`. */
-export const CLRS_TESTING_SYMBOLS = Object.freeze(Object.keys(TESTING_FUNCTION_DEFINITIONS));
-
-/**
- * Funciones estándar del lenguaje; sus implementaciones se ensamblan aparte.
- */
-export const CLRS_STANDARD_SYMBOLS =
-    CLRS_STANDARD_LIBRARY_NAMES;
+const CLRS_TESTING_SYMBOLS = Object.freeze(Object.keys(TESTING_FUNCTION_DEFINITIONS));
 
 /**
  * Globales disponibles en el entorno JavaScript/Node.js de ejecución.
@@ -93,7 +87,7 @@ export const JAVASCRIPT_GLOBAL_SYMBOLS = Object.freeze([
 export const DEFAULT_GLOBAL_SYMBOLS =
     Object.freeze([
         ...new Set([
-            ...CLRS_STANDARD_SYMBOLS,
+            ...CLRS_STANDARD_LIBRARY_NAMES,
             ...CLRS_GUI_STANDARD_SYMBOLS,
             ...CLRS_TESTING_SYMBOLS,
             ...JAVASCRIPT_GLOBAL_SYMBOLS

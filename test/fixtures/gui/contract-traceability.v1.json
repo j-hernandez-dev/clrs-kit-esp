@@ -124,7 +124,7 @@
       "implementation": "src/testing/TestRuntimePreparation.js",
       "testFile": "test/gui.testing.test.js",
       "test": "GUI pruebas: runtime productivo, callbacks, cobertura y aislamiento por caso",
-      "scope": "Generación y procesos Node reales con binding GTK doble. Aprovisionamiento compartido, timeout/cancelación y evidencia conservadora; no certifica apariencia ni interacción humana. Detalle: test/fixtures/gui/testing-evidence.md."
+      "scope": "Generación y procesos Node reales con binding GTK doble. Aprovisionamiento compartido, timeout/cancelación y evidencia conservadora; no certifica apariencia ni interacción humana."
     },
     {
       "id": "GUI-18", "source": "docs/gui/javascript-export.md", "sections": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"],
@@ -135,7 +135,7 @@
       "test": "GUI exportación: Generar código JavaScript decide proyecto o archivo y propaga cancelación",
       "evidence": "test/fixtures/gui/export.win32-x64.node24.json",
       "evidenceCheck": "native-npm-start-normal-entry-without-portable-build-side-effects",
-      "scope": "Incluye proyecto trasladado, npm ci, binding node-gtk, CLI pkg, npm start normal y GTK real en Windows x64. No certifica el build o ejecutable portable, otras plataformas/ABI, GTK exactamente 4.10, apariencia ni interacción manual. Detalle: test/fixtures/gui/export-evidence.md."
+      "scope": "Incluye proyecto trasladado, npm ci, binding node-gtk, CLI pkg, npm start normal y GTK real en Windows x64. No certifica el build o ejecutable portable, otras plataformas/ABI, GTK exactamente 4.10, apariencia ni interacción manual."
     },
     {
       "id": "GUI-19", "source": "docs/gui/api-catalog.md", "sections": ["24", "26"],
@@ -198,7 +198,7 @@
       "implementation": "src/complex/gui/GuiCostAnalysis.js",
       "testFile": "test/gui.cost.test.js",
       "test": "GUI costos: recurrencias conservan costo directo y volumen independiente",
-      "scope": "Todas las funciones y componentes. Análisis estático sin cargar GTK; no es un benchmark nativo ni una cota de la sesión interactiva completa. Detalle: test/fixtures/gui/cost-model.md."
+      "scope": "Todas las funciones y componentes. Análisis estático sin cargar GTK; no es un benchmark nativo ni una cota de la sesión interactiva completa. Detalle: docs/analysis/gui-cost-model.md."
     }
   ]
 }

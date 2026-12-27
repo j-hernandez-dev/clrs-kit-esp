@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 
 import { tryParseSource } from "../src/language/LanguageFrontend.js";
 import { tokenize } from "../src/lexer/Lexer.js";
@@ -50,10 +49,6 @@ test("una cadena termina en su línea y admite comillas escapadas", () => {
         assert.equal(error.code, "CLRS_LEXICAL_ERROR", source);
         assert.deepEqual(error.diagnostics.map(({ location }) => location.startLine), source.includes('b"') ? [1, 2] : [1], source);
     }
-
-    // El resaltado del editor tampoco pasa de la línea.
-    const grammar = JSON.parse(readFileSync(new URL("../extension/syntaxes/clrs.tmLanguage.json", import.meta.url), "utf8"));
-    assert.equal(new RegExp(grammar.repository.strings.patterns[0].end, "u").exec("sin cerrar").index, 10);
 });
 
 test("una cadena de varios megabytes no agota la pila", () => {

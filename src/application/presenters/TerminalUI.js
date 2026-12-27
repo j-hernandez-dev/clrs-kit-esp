@@ -10,7 +10,7 @@ const CLEAR_LINE = "\r\u001b[2K";
 const ANSI_PATTERN =
     /\u001b\[[0-?]*[ -/]*[@-~]/gu;
 
-export const TERMINAL_SYMBOLS =
+const TERMINAL_SYMBOLS =
     Object.freeze({
         identity: "●",
         activity: "▶",
@@ -45,7 +45,7 @@ export function supportsAnsi(
     );
 }
 
-export function supportsLiveUpdates(
+function supportsLiveUpdates(
     stream = process.stdout
 ) {
     return isTTY(stream);
@@ -180,86 +180,6 @@ export class TerminalUI {
         return this.secondary(
             `${TERMINAL_SYMBOLS.time}Tiempo: ${rounded} ms`
         );
-    }
-
-    progress(
-        receivedBytes,
-        totalBytes
-    ) {
-        const received =
-            Number(receivedBytes);
-        const total = Number(totalBytes);
-
-        if (
-            !Number.isFinite(received) ||
-            !Number.isFinite(total) ||
-            received < 0 ||
-            total <= 0
-        ) {
-            return null;
-        }
-
-        const ratio = Math.min(
-            1,
-            received / total
-        );
-        const percentage = Math.floor(
-            ratio * 100
-        );
-        const columns = Number.isFinite(
-            Number(this.stream?.columns)
-        )
-            ? Number(this.stream.columns)
-            : 80;
-        const width = Math.min(
-            40,
-            Math.max(1, columns - 8)
-        );
-        const occupied = Math.floor(
-            ratio * width
-        );
-        const hasHead =
-            occupied > 0 &&
-            occupied < width;
-        const completedWidth = hasHead
-            ? occupied - 1
-            : occupied;
-        const completed =
-            "━".repeat(completedWidth);
-        const head = hasHead ? "╸" : "";
-        const pending = "─".repeat(
-            width - completedWidth -
-            head.length
-        );
-
-        return (
-            "  " +
-            this.paint(
-                completed + head,
-                "cyan"
-            ) +
-            this.secondary(pending) +
-            " " +
-            String(percentage).padStart(
-                3,
-                " "
-            ) +
-            "%"
-        );
-    }
-
-    updateProgress(
-        receivedBytes,
-        totalBytes
-    ) {
-        const progress = this.progress(
-            receivedBytes,
-            totalBytes
-        );
-
-        return progress == null
-            ? false
-            : this.updateLine(progress);
     }
 
     updateLine(message) {

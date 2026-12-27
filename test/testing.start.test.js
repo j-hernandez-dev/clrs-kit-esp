@@ -50,7 +50,7 @@ async function run(sourceCode, files = {}) {
 const uriOf = (fsPath, scheme = "file") => ({ scheme, path: fsPath, fsPath, toString: () => `${scheme}://${fsPath}` });
 
 /** Un VS Code con esos archivos en `/p`, que recuerda lo que se muestra. */
-function createVSCode(files, { active = null, isTrusted = true, choose = () => undefined } = {}) {
+function createVSCode(files, { isTrusted = true, choose = () => undefined } = {}) {
     const seen = { shown: [], messages: [], choices: null };
     const contents = new Map(Object.entries(files).map(([name, text]) => [`/p/${name}`, text]));
     const message = async text => { seen.messages.push(text); };
@@ -72,7 +72,6 @@ function createVSCode(files, { active = null, isTrusted = true, choose = () => u
             openTextDocument: async source => source.content == null ? { uri: source, text: contents.get(source.path) } : { text: source.content, ...source }
         },
         window: {
-            activeTextEditor: active == null ? undefined : { document: active },
             showTextDocument: async document => { seen.shown.push(document); },
             showInformationMessage: message, showWarningMessage: message,
             showQuickPick: async (items, options) => { seen.choices = { items, options }; return choose(items); }
@@ -82,7 +81,9 @@ function createVSCode(files, { active = null, isTrusted = true, choose = () => u
 
 async function create(files, options) {
     const { seen, contents, vscode } = createVSCode(files, options);
-    const result = await createTestFile({ vscode, languageId: "clrs-es", capabilities: createWorkspaceCapabilities(vscode.workspace) });
+    const result = await createTestFile({
+        vscode, languageId: "clrs-es", capabilities: createWorkspaceCapabilities(vscode.workspace), document: options?.active ?? null
+    });
 
     return { ...seen, contents, status: result.status, created: result.uri?.path ?? null };
 }

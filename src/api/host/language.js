@@ -2,7 +2,7 @@
 export { highlightFunctionSource } from "../../language/SourceHighlighting.js";
 export { DocumentAnalysisService } from "../../language/analysis/DocumentAnalysisService.js";
 export { isDocumentAnalysisCancelled } from "../../language/analysis/DocumentAnalysisCancellation.js";
-export { LanguageAnalysis } from "../../language/analysis/LanguageAnalysis.js";
+
 export {
     CLRSCorrectionExplanationPlanner,
     CLRSCorrectionPlanner

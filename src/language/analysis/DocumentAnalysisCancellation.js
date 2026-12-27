@@ -1,6 +1,6 @@
 import { ApplicationError } from "../../errors/ApplicationError.js";
 
-export const DOCUMENT_ANALYSIS_CANCELLED = "CLRS_DOCUMENT_ANALYSIS_CANCELLED";
+const DOCUMENT_ANALYSIS_CANCELLED = "CLRS_DOCUMENT_ANALYSIS_CANCELLED";
 
 export function isDocumentAnalysisCancelled(error) {
     return error?.code === DOCUMENT_ANALYSIS_CANCELLED;

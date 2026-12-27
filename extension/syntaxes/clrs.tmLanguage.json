@@ -1,8 +1,6 @@
 {
   "name": "CLRS Español",
   "scopeName": "source.clrs-es",
-  "foldingStartMarker": "(\\bsi\\b|\\bpara\\b|\\bmientras\\b|\\w+\\s*\\()",
-  "foldingStopMarker": "^\\s*(sino\\s+si|sino|fin)\\b",
   "patterns": [
     {
       "include": "#comments"
@@ -27,9 +25,6 @@
     },
     {
       "include": "#functions"
-    },
-    {
-      "include": "#calls"
     },
     {
       "include": "#variables"
@@ -88,7 +83,10 @@
           "patterns": [
             {
               "name": "constant.character.escape.clrs",
-              "match": "\\\\[nt\"rb]"
+              "match": "(?<!\\\\)\\\\[nt\"rb]"
+            },
+            {
+              "match": "\\\\."
             }
           ]
         }
@@ -98,7 +96,7 @@
       "patterns": [
         {
           "name": "constant.numeric.clrs",
-          "match": "\\b\\d+(\\.\\d+)?\\b"
+          "match": "\\b\\d+(\\.\\d+)?([eE][+-]?\\d+)?\\b"
         }
       ]
     },
@@ -143,6 +141,10 @@
         {
           "name": "keyword.control.import.clrs",
           "match": "\\bincluir\\b"
+        },
+        {
+          "name": "keyword.operator.logical.clrs",
+          "match": "\\b(y|o|no)\\b"
         }
       ]
     },
@@ -159,10 +161,6 @@
         {
           "name": "keyword.operator.arithmetic.clrs",
           "match": "(\\+|-|\\*|/|\\^|%)"
-        },
-        {
-          "name": "keyword.operator.logical.clrs",
-          "match": "\\b(y|o|no)\\b"
         }
       ]
     },
@@ -185,106 +183,12 @@
     "functions": {
       "patterns": [
         {
-          "name": "meta.function.main.clrs",
-          "begin": "\\b(Principal)(\\s*)(\\()",
-          "beginCaptures": {
-            "1": {
-              "name": "entity.name.function.main.clrs"
-            },
-            "3": {
-              "name": "punctuation.section.parens.begin.clrs"
-            }
-          },
-          "end": "\\)",
-          "endCaptures": {
-            "0": {
-              "name": "punctuation.section.parens.end.clrs"
-            }
-          },
-          "patterns": [
-            {
-              "include": "#comments"
-            },
-            {
-              "include": "#strings"
-            },
-            {
-              "include": "#numbers"
-            },
-            {
-              "include": "#booleans"
-            },
-            {
-              "include": "#null"
-            },
-            {
-              "include": "#stdlib"
-            },
-            {
-              "include": "#functions"
-            },
-            {
-              "include": "#variables"
-            },
-            {
-              "include": "#operators"
-            },
-            {
-              "name": "punctuation.separator.comma.clrs",
-              "match": ","
-            }
-          ]
+          "name": "entity.name.function.main.clrs",
+          "match": "\\bPrincipal\\b(?=\\s*\\()"
         },
         {
-          "name": "meta.function.clrs",
-          "begin": "\\b([A-Za-z_][A-Za-z0-9_]*)(\\s*)(\\()",
-          "beginCaptures": {
-            "1": {
-              "name": "entity.name.function.clrs"
-            },
-            "3": {
-              "name": "punctuation.section.parens.begin.clrs"
-            }
-          },
-          "end": "\\)",
-          "endCaptures": {
-            "0": {
-              "name": "punctuation.section.parens.end.clrs"
-            }
-          },
-          "patterns": [
-            {
-              "include": "#comments"
-            },
-            {
-              "include": "#strings"
-            },
-            {
-              "include": "#numbers"
-            },
-            {
-              "include": "#booleans"
-            },
-            {
-              "include": "#null"
-            },
-            {
-              "include": "#stdlib"
-            },
-            {
-              "include": "#functions"
-            },
-            {
-              "include": "#variables"
-            },
-            {
-              "include": "#operators"
-            },
-            {
-              "name": "punctuation.separator.comma.clrs",
-              "match": ","
-            }
-          ]
+          "name": "entity.name.function.clrs",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b(?=\\s*\\()"
         }
       ]
     },
@@ -293,50 +197,6 @@
         {
           "name": "variable.other.assignment.clrs",
           "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*=(?!=))"
-        },
-        {
-          "name": "meta.indexer.clrs",
-          "begin": "\\[",
-          "beginCaptures": {
-            "0": {
-              "name": "punctuation.section.brackets.begin.clrs"
-            }
-          },
-          "end": "\\]",
-          "endCaptures": {
-            "0": {
-              "name": "punctuation.section.brackets.end.clrs"
-            }
-          },
-          "patterns": [
-            {
-              "include": "#comments"
-            },
-            {
-              "include": "#numbers"
-            },
-            {
-              "include": "#strings"
-            },
-            {
-              "include": "#booleans"
-            },
-            {
-              "include": "#null"
-            },
-            {
-              "include": "#stdlib"
-            },
-            {
-              "include": "#functions"
-            },
-            {
-              "include": "#variables"
-            },
-            {
-              "include": "#operators"
-            }
-          ]
         },
         {
           "name": "variable.other.array.clrs",

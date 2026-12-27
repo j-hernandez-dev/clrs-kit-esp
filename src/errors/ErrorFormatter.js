@@ -21,6 +21,8 @@ const PHASE_TITLES = Object.freeze({
     runtime: "Error de ejecución",
     cost: "Error de análisis",
     diagram: "Error de diagrama",
+    io: "Error de exportación",
+    "runtime-dependency": "Error del entorno gráfico",
     application: "Error de aplicación"
 });
 
@@ -289,7 +291,7 @@ export function shouldLogDeveloperError(error) {
     );
 }
 
-export function getErrorTitle(
+function getErrorTitle(
     error,
     fallbackTitle = null
 ) {

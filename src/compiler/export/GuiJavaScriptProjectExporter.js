@@ -1,5 +1,5 @@
 import * as fs from "node:fs/promises";
-import { createJavaScriptProjectDescriptor, validJavaScriptProjectLock } from "./JavaScriptProjectDescriptor.js";
+import { createPortableJavaScriptProjectDescriptor, validJavaScriptProjectLock } from "./JavaScriptProjectDescriptor.js";
 import { createPackablePreparationScript } from "./PackablePreparationScriptBuilder.js";
 import { createBootstrapScript } from "./BootstrapScriptBuilder.js";
 import { JavaScriptExportError, checkExportCancellation } from "./JavaScriptExportError.js";
@@ -24,7 +24,7 @@ export class GuiJavaScriptProjectExporter {
             || artifact.guiBindingSpecifier !== "node-gtk") {
             throw new JavaScriptExportError("PRIVATE_PATH_LEAK");
         }
-        const descriptor = createJavaScriptProjectDescriptor(artifact.sourcePath);
+        const descriptor = createPortableJavaScriptProjectDescriptor(artifact.sourcePath);
         const files = [descriptor.entryFile, descriptor.preparePackableFile, descriptor.bootstrapFile,
             "package.json", "package-lock.json"];
         return this.transaction.publish({ artifact, descriptor, files, signal,

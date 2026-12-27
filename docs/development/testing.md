@@ -54,6 +54,10 @@ vistas. `.vscode-test.mjs` usa el VS Code instalado si lo encuentra, o descarga
 la versión estable; `VSCODE_EXECUTABLE_PATH` elige otro. Cada ejecución copia sus
 archivos a un espacio de trabajo temporal, con un perfil desechable.
 
+Las unitarias usan en su lugar `test/support/EditorDouble.js`, que imita lo que se vio en
+VS Code: por ejemplo, que `document.save()` cierra el editor de un programa nuevo. Si una
+prueba necesita otro comportamiento del editor, primero hay que comprobar cómo es de verdad.
+
 ## Ensayos opcionales
 
 Se piden expresamente porque necesitan un navegador, red, GTK o varios minutos.

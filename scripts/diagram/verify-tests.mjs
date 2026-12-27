@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 import { describeExecutionStep } from "../../frontend/src/execution/ExecutionTraceState.js";
-import { DiagramService } from "../../frontend/src/services/DiagramService.js";
+import { readDiagram } from "../../test/support/DiagramReading.js";
 import { readTestSteps, TestExecutor, TestSessionProcess } from "../../src/api/host/testing.js";
 import {
     createDiagramPlaybackTrace, findDiagramExecutionNode, getDiagramNodes, projectDiagramExecutionEdges
@@ -41,7 +41,7 @@ ProbarSuma()
     AfirmarIgual(6, total)
 `;
 const PASSING = SOURCE.replace("3, 7", "3, 6");
-const model = new DiagramService().buildFromSource(SOURCE).value.diagram;
+const model = readDiagram(SOURCE);
 const identify = label => {
     const node = getDiagramNodes(model).find(item => item.label === label);
     assert.ok(node, "Falta " + label);

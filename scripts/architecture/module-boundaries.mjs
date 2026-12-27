@@ -36,7 +36,7 @@ export function checkModuleBoundaries(graph, { rootPackages, frontendPackages })
     const violations = [];
     const modules = new Map(graph.modules.map(module => [module.file, module]));
     const browserPaths = tracePaths(modules, file => inside(file, FRONTEND) || inside(file, SHARED_API));
-    const diagramViewPaths = tracePaths(modules, file => file === FRONTEND + "/DiagramRoot.jsx");
+    const viewPaths = tracePaths(modules, file => inside(file, FRONTEND));
     const diagramProjectionPaths = tracePaths(modules, file => inside(file, "src/diagram/model") || inside(file, "src/diagram/execution"));
     const costReportPaths = tracePaths(modules, file => inside(file, COST_REPORT));
     const languagePaths = tracePaths(modules, file => LANGUAGE_CORE.has(areaOf(file)) ||
@@ -114,9 +114,9 @@ export function checkModuleBoundaries(graph, { rootPackages, frontendPackages })
                 if (browser && diagramAuthority) {
                     report("browser-diagram-edit", "Las capturas y los planes de edición pertenecen al Host.", true);
                 }
-                if (diagramViewPaths.has(file) && languageParser) {
-                    report("diagram-view-parser", "La vista consume la proyección del Host sin volver a analizar la fuente. Ruta: " +
-                        dependencyPath(diagramViewPaths, file) + " → " + target + ".");
+                if (viewPaths.has(file) && languageParser) {
+                    report("view-parser", "La vista muestra lo que envía el Host, sin analizar el programa. Ruta: " +
+                        dependencyPath(viewPaths, file) + " → " + target + ".");
                 }
                 if (diagramProjectionPaths.has(file) && (diagramAuthority || languageParser || EXECUTION_AREAS.some(area => inside(target, area)))) {
                     report("diagram-model-purity", "El modelo y la proyección de trazas no dependen del parser, la edición ni la ejecución. Ruta: " +

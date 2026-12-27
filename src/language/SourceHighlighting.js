@@ -2,7 +2,7 @@ import { tokenizeSource } from "./LanguageFrontend.js";
 import { findCommentRanges } from "./SourceComments.js";
 
 /** Clases de texto de un fragmento resaltado. */
-export const SourceTextKind = Object.freeze({
+const SourceTextKind = Object.freeze({
     PLAIN: "plain",
     KEYWORD: "keyword",
     FUNCTION: "function",

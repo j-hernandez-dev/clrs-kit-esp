@@ -7,7 +7,7 @@
 | El cambio visual no aparece en el VSIX | Ejecutar `npm run build:webview` y comprobar que `frontend/dist` cambió. |
 | Un Webview queda en blanco | Revisar consola del Webview, CSP, hashes de assets y `loadWebviewHtml`. |
 | La extensión no activa | Ejecutar `npm run build:extension` y `npm run test:extension`; revisar la fuente `extension/extension.js` y la entrada publicada `extension-dist/extension.js`. |
-| Un comando no aparece | Verificar `package.json`, activación, registro y `editor/title`. |
+| Un comando no aparece | Verificar que `package.json` lo contribuya y que se registre: `test/application.composition.test.js` compara las dos listas. |
 | Diagnósticos duplicados o lentos | Confirmar que el consumidor usa `DocumentAnalysisService`. |
 | Un error de runtime señala JavaScript | Revisar instrumentación de ubicación y generación del artefacto. |
 | Un análisis termina en `O(?)` | Consultar razón, condiciones, proveniencia y corpus antes de ampliar el clasificador. |

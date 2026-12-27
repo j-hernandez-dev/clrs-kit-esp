@@ -6,7 +6,7 @@ import { createDiagramTypography } from "../../../frontend/src/renderer/DiagramT
 import { createDiagramFigureGeometry } from "../../../frontend/src/scene/DiagramFigureGeometry.js";
 import { intersectFigureOutline } from "../../../frontend/src/scene/DiagramOutline.js";
 import { NODE_SHAPES } from "../../../frontend/src/scene/DiagramScene.js";
-import { DiagramService } from "../../../frontend/src/services/DiagramService.js";
+import { readDiagram } from "../../support/DiagramReading.js";
 import { createNativeSvgRenderer } from "../../../frontend/src/renderer/NativeSvgRenderer.js";
 import { createDiagramRenderSession } from "../../../frontend/src/renderer/DiagramRenderJob.js";
 import { createVSCodeTheme } from "../../../frontend/src/themes/presets/VSCodeTheme.js";
@@ -141,8 +141,7 @@ async function checkTypography(container) {
 }
 
 async function run() {
-    const model = new DiagramService().buildFromSource(source);
-    if (!model.ok) { throw new Error("No se construyó el modelo CLRS."); }
+    const model = readDiagram(source);
     const theme = createVSCodeTheme();
     const container = document.querySelector("#diagram");
     const typography = await checkTypography(container);
@@ -217,7 +216,7 @@ async function run() {
             } };
         }
     });
-    const options = { container, model: model.value.diagram, themeConfig: { type: "custom", theme } };
+    const options = { container, model, themeConfig: { type: "custom", theme } };
     const first = session.start({ ...options, direction: "LR", documentVersion: 2 });
     const render = session.start({ ...options, direction: "TB", documentVersion: 3 });
     if (await first.ready !== null) { throw new Error("Se publicó una revisión sustituida."); }
@@ -225,26 +224,26 @@ async function run() {
     if (!rendered) { throw new Error("No se dibujó el programa."); }
     const labels = [...container.querySelectorAll(".node > text")].map(label => label.textContent);
     const paths = container.querySelectorAll("path.diagram-edge[marker-end]").length;
-    for (const scope of [model.value.diagram, ...model.value.diagram.subgraphs]) {
+    for (const scope of [model, ...model.subgraphs]) {
         if (scope.nodes.some(node => !rendered.findNode(node.id)) ||
             scope.edges.some(edge => !rendered.findEdge(edge.identity.modelId))) {
             throw new Error("La vista no conserva las identidades del modelo.");
         }
     }
-    const selected = focusDiagram(model.value.diagram, "function_Principal");
+    const selected = focusDiagram(model, "function_Principal");
     const focusedView = await session.start({ ...options, model: selected, direction: "TB", documentVersion: 4 }).ready;
     const full = layout.groups.find(group => group.id === "function_Principal");
     if (!focusedView || !full || isolated?.id !== full.id || isolated.x !== 0 || isolated.y !== 0 ||
         isolated.width !== full.width || isolated.height !== full.height ||
         selected.subgraphs[0].nodes.some(node => !focusedView.findNode(node.id)) ||
-        model.value.diagram.subgraphs.some(g => g.id !== full.id && g.nodes.some(n => focusedView.findNode(n.id)))) {
+        model.subgraphs.some(g => g.id !== full.id && g.nodes.some(n => focusedView.findNode(n.id)))) {
         throw new Error("Aislar Principal alteró su marco o mezcló otros ámbitos.");
     }
     session.dispose();
     if (container.querySelector("svg")) { throw new Error("La sesión no liberó el diagrama."); }
 
     const edges = layout.groups.reduce((sum, group) => sum + group.edges.length, 0);
-    const native = await checkNativeSvg(container, model.value.diagram, selected);
+    const native = await checkNativeSvg(container, model, selected);
     return { native, typography, labels, literal, paths, edges, scopes: layout.groups.length };
 }
 

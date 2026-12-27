@@ -53,7 +53,7 @@ export function applicationFailure(
 }
 
 /** @param {unknown} error */
-export function normalizeApplicationError(
+function normalizeApplicationError(
     error
 ) {
     if (error instanceof LanguageError) {
@@ -71,50 +71,4 @@ export function normalizeApplicationError(
                 "Ocurrió un error interno en la aplicación."
         }
     );
-}
-
-/**
- * @template T
- * @param {() => T} operation
- * @param {object} [metadata]
- * @returns {Promise<ApplicationSuccess<Awaited<T>> | ApplicationFailure>}
- */
-export async function tryApplicationOperation(
-    operation,
-    metadata = {}
-) {
-    try {
-        return applicationSuccess(
-            await operation(),
-            metadata
-        );
-    } catch (error) {
-        return applicationFailure(
-            error,
-            metadata
-        );
-    }
-}
-
-/**
- * @template T
- * @param {() => T} operation
- * @param {object} [metadata]
- * @returns {ApplicationSuccess<T> | ApplicationFailure}
- */
-export function tryApplicationOperationSync(
-    operation,
-    metadata = {}
-) {
-    try {
-        return applicationSuccess(
-            operation(),
-            metadata
-        );
-    } catch (error) {
-        return applicationFailure(
-            error,
-            metadata
-        );
-    }
 }

@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
 
 import { NodeTypes } from "../src/ast/core/NodeTypes.js";
 import { validateAST } from "../src/ast/validation/ASTValidator.js";
@@ -77,7 +76,4 @@ test("NULO: diagramador y características del editor muestran la grafía públi
     assert.equal(completion?.detail, "palabra del lenguaje");
     const semanticTokens = new SemanticTokenService().getDocumentTokens({ sourceCode: "dato = NULO" });
     assert.equal(semanticTokens.some(token => token.text === "NULO"), false);
-    const grammar = JSON.parse(await readFile(new URL("../extension/syntaxes/clrs.tmLanguage.json", import.meta.url)));
-    assert.ok(grammar.patterns.some(pattern => pattern.include === "#null"));
-    assert.equal(grammar.repository.null.patterns[0].match, "\\bNULO\\b");
 });

@@ -8,8 +8,6 @@ import {
     scheduleDocumentAnalysis
 } from "./DocumentAnalysisCancellation.js";
 
-export { DocumentAnalysisSnapshot } from "./DocumentAnalysisSnapshot.js";
-
 const DEFAULT_MAXIMUM_SNAPSHOTS = 16;
 
 /**
@@ -403,7 +401,7 @@ function sameKeys(left, right) {
     return left.size === right.size && [...left.keys()].every(key => right.has(key));
 }
 
-export function getDocumentKey(document) {
+function getDocumentKey(document) {
     const uri = document?.uri;
     return requireKey(typeof uri === "string" ? uri : uri?.toString?.());
 }

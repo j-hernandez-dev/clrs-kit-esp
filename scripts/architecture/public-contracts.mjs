@@ -15,7 +15,7 @@ import {
 import { LanguageDiagnosticsService } from "../../src/language/diagnostics/LanguageDiagnosticsService.js";
 import { KEYWORDS, LITERALS, OPERATORS, PUNCTUATION } from "../../src/lexer/tokens/Index.js";
 import { REQUIREMENT_LABELS } from "../../src/requirements/RequirementLabels.js";
-import { ExecutionTraceStatus } from "../../src/runtime/ExecutionTraceService.js";
+import { ExecutionTraceStatus } from "../../src/runtime/ExecutionTraceProtocol.js";
 import { JAVASCRIPT_GLOBAL_SYMBOLS } from "../../src/semantic/StandardSymbols.js";
 import { LIBRARY_MODULE_NAMES, libraryModuleOf } from "../../src/standard-library/LibraryNames.js";
 import { CLRS_STANDARD_LIBRARY_CONTRACT_NAMES } from "../../src/standard-library/StandardLibraryContracts.js";

@@ -124,7 +124,7 @@ export class JavaScriptProjectTransaction {
                 files: Object.freeze(files.map(file => path.join(descriptor.projectDirectory, file))),
                 backupPath: backup ? path.join(descriptor.exportRoot, path.basename(backup)) : undefined });
         } catch (cause) {
-            if (cause instanceof JavaScriptExportError || cause?.code === "CLRS_GUI_DEP_NODE_UNSUPPORTED") { throw cause; }
+            if (cause instanceof JavaScriptExportError) { throw cause; }
             if (cause instanceof ManagedPathError) { throw new JavaScriptExportError("INVALID_TARGET", cause); }
             assertActive();
             throw new JavaScriptExportError(

@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url";
 import { CompilationArtifact } from "../src/compiler/CompilationArtifact.js";
 import { CliJavaScriptProjectExporter } from "../src/compiler/export/CliJavaScriptProjectExporter.js";
 import { JavaScriptExportError } from "../src/compiler/export/JavaScriptExportError.js";
-import { createJavaScriptProjectDescriptor } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
-import { JavaScriptProjectExporter } from "../src/compiler/export/JavaScriptProjectExporter.js";
+import { createPortableJavaScriptProjectDescriptor } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
+import { GuiJavaScriptProjectExporter } from "../src/compiler/export/GuiJavaScriptProjectExporter.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 
 const projectRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -20,9 +20,9 @@ const strongIntegrity = `sha512-${Buffer.alloc(64, 4).toString("base64")}`;
 
 for (const scenario of corpus.identityCases) {
     test(`corpus portable: identidad ${scenario.file}`, () => {
-        const descriptor = createJavaScriptProjectDescriptor(path.join("proyecto", scenario.file));
+        const descriptor = createPortableJavaScriptProjectDescriptor(path.join("proyecto", scenario.file));
         assertIdentity(descriptor, scenario.name);
-        assert.deepEqual(createJavaScriptProjectDescriptor(path.join("proyecto", scenario.file)), descriptor);
+        assert.deepEqual(createPortableJavaScriptProjectDescriptor(path.join("proyecto", scenario.file)), descriptor);
     });
 }
 
@@ -54,7 +54,7 @@ test("corpus portable: varios proyectos GUI publican cinco archivos coherentes y
     for (const scenario of corpus.identityCases.slice(0, 3)) {
         const artifact = await exportGui(guiSource, path.join(root, scenario.file));
         results.push(artifact);
-        const descriptor = createJavaScriptProjectDescriptor(path.join(root, scenario.file));
+        const descriptor = createPortableJavaScriptProjectDescriptor(path.join(root, scenario.file));
         assertIdentity(descriptor, scenario.name);
         assert.deepEqual((await fs.readdir(artifact.projectDirectory)).sort(), corpus.guiFiles
             .map(file => file.replace("<program>", scenario.name)).sort());
@@ -113,7 +113,7 @@ test("corpus portable: npm start queda ligado al JavaScript normal", async t => 
 test("corpus portable: el preparador es reproducible y nunca modifica el entry normal", async t => {
     const root = await temporaryWorkspace(t);
     const artifact = await exportGui(guiSource, path.join(root, "Preparación Ágil.clrs"));
-    const descriptor = createJavaScriptProjectDescriptor(path.join(root, "Preparación Ágil.clrs"));
+    const descriptor = createPortableJavaScriptProjectDescriptor(path.join(root, "Preparación Ágil.clrs"));
     const sourceBefore = await fs.readFile(artifact.outputPath, "utf8");
     assert.doesNotMatch(sourceBefore, /__CLRS_PACKAGED_NODE_GTK_LOADER__/u);
     let previous;
@@ -186,7 +186,7 @@ const deterministicLock = { async generate({ cwd }) {
 
 function createService(options = {}) {
     return new CompilationService({
-        projectExporter: new JavaScriptProjectExporter({ lockGenerator: deterministicLock, ...options }),
+        projectExporter: new GuiJavaScriptProjectExporter({ lockGenerator: deterministicLock, ...options }),
         runtimePreparation: { prepare() { assert.fail("La exportación no prepara el runtime privado."); } }
     });
 }

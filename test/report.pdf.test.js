@@ -11,7 +11,7 @@ import { complexityReportBuilder } from "../src/api/host/analysis.js";
 import { highlightFunctionSource } from "../src/api/host/language.js";
 import {
     createVisualizationMessage, MAX_REPORT_PDF_UNITS, WebviewDirection, WebviewMode, WebviewProtocolError
-} from "../src/api/shared/webview.js";
+} from "../src/webview/VisualizationProtocol.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { FONTS, ICON, parsePdf, readTexts } from "./fixtures/pdf/PdfReader.js";

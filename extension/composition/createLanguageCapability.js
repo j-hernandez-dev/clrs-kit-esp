@@ -1,4 +1,3 @@
-import { requirePort } from "../../src/api/shared/application.js";
 import {
     LanguageDiagnosticsService,
     SemanticCallDiagnosticsService,
@@ -12,8 +11,9 @@ import {
 } from "../../src/api/host/language.js";
 import { TestDiagnosticsService } from "../../src/api/host/testing.js";
 import { VSCodeClrsDocumentResolver } from "../adapters/VSCodeClrsDocumentResolver.js";
-import { VSCodeSourceResolver } from "../adapters/VSCodeSourceResolver.js";
 import { IncludeDependencyMonitor } from "../adapters/IncludeDependencyMonitor.js";
+import { trackDisposable } from "../application/DisposableStore.js";
+import { registerIncludePaths } from "../commands/IncludePaths.js";
 import { registerLanguageNavigation } from "../commands/LanguageNavigation.js";
 import { registerLanguageRefactoring } from "../commands/LanguageRefactoring.js";
 import { registerLanguageFormatting } from "../commands/LanguageFormatting.js";
@@ -31,520 +31,89 @@ import { CLRSRenameProvider } from "../providers/RenameProvider.js";
 import { CLRSDocumentFormattingProvider } from "../providers/FormattingProvider.js";
 import { CLRSCodeActionProvider } from "../providers/CodeActionProvider.js";
 import { CLRSIncludePathProvider } from "../providers/IncludePathProvider.js";
-import { trackDisposable } from "../application/DisposableStore.js";
 import { createViewState } from "../providers/ViewState.js";
 
-export function createLanguageCapability(host, { compilationService, analyzeCostUseCase }, options) {
+/** Lo que el editor ofrece sobre un programa: avisos, navegación, ayuda, formato, correcciones y costo. */
+export function createLanguageCapability(host, { compilationService, sourceResolver }) {
     const { vscode, config, performanceMonitor, developerLogger, presenter } = host;
+    const { languageId } = config;
     const lifecycle = host.createScope();
-    // Los archivos incluidos se leen del buffer abierto o del disco.
-    const sourceResolver =
-        options.sourceResolver ??
-        new VSCodeSourceResolver({ vscodeApi: vscode });
-    const diagnosticsService =
-        options.diagnosticsService ??
-        new LanguageDiagnosticsService({
-            languageAnalysis: compilationService.languageAnalysis,
-            sourceResolver
-        });
-    const callGraphDiagnosticsService =
-        options
-            .callGraphDiagnosticsService ??
-        new SemanticCallDiagnosticsService();
+    const own = resource => trackDisposable(lifecycle, resource);
 
-    const testDiagnosticsService =
-        options.testDiagnosticsService ??
-        new TestDiagnosticsService();
+    // Todos los proveedores comparten el mismo análisis de cada documento.
+    const diagnosticsService = new LanguageDiagnosticsService({
+        languageAnalysis: compilationService.languageAnalysis, sourceResolver
+    });
+    const documentAnalysisService = own(new DocumentAnalysisService({
+        languageDiagnosticsService: diagnosticsService,
+        analyzeCost: (ast, { semanticModel }) => compilationService.analyzeCostAST(ast, semanticModel),
+        maximumSnapshots: config.maximumAnalysisSnapshots,
+        performanceMonitor
+    }));
 
-    requirePort(
-        callGraphDiagnosticsService,
-        "callGraphDiagnosticsService",
-        ["diagnose"]
-    );
+    own(new IncludeDependencyMonitor({ vscodeApi: vscode, documentAnalysisService }).start());
 
-    const documentAnalysisService =
-        options.documentAnalysisService ??
-        new DocumentAnalysisService({
-            languageDiagnosticsService:
-                diagnosticsService,
-            analyzeCost:
-                (ast, snapshot) =>
-                    compilationService
-                        .analyzeCostAST(
-                            ast,
-                            snapshot.semanticModel
-                        ),
-            maximumSnapshots:
-                config
-                    .maximumAnalysisSnapshots,
-            performanceMonitor
-        });
+    const callGraphDiagnosticsService = new SemanticCallDiagnosticsService();
+    const testDiagnosticsService = new TestDiagnosticsService();
+    const languageIntelligenceService = new LanguageIntelligenceService({ sourceResolver });
+    const semanticTokenService = new SemanticTokenService({ sourceResolver });
+    const renameService = new RenameService();
+    const formatter = new CLRSFormatter();
+    const correctionPlanner = new CLRSCorrectionPlanner();
+    const correctionExplanationPlanner = new CLRSCorrectionExplanationPlanner();
 
-    requirePort(
-        documentAnalysisService,
-        "documentAnalysisService",
-        [
-            "analyzeDocument",
-            "invalidateDocument",
-            "dispose"
-        ]
-    );
+    const viewState = createViewState(config.initialShowCost);
+    const clrsDocumentResolver = own(new VSCodeClrsDocumentResolver(vscode, languageId));
+    const shared = { vscodeApi: vscode, documentAnalysisService, languageId, developerLogger };
+    const providers = {
+        codeLens: own(new CLRSCodeLensProvider({ ...shared, viewState })),
+        costDecorator: own(new CLRSCostDecorator({ ...shared, viewState })),
+        staticDiagnostics: own(new CLRSStaticDiagnosticsProvider({
+            ...shared, diagnosticsService, debounceMs: config.diagnosticsDebounceMs,
+            derivedDiagnosticsServices: [callGraphDiagnosticsService, testDiagnosticsService]
+        })),
+        symbolNavigation: own(new CLRSSymbolNavigationProvider(shared)),
+        callHierarchy: own(new CLRSCallHierarchyProvider(shared)),
+        intelligence: own(new CLRSLanguageIntelligenceProvider({
+            ...shared, intelligenceService: languageIntelligenceService, viewState
+        })),
+        semanticTokens: own(new CLRSSemanticTokensProvider({ ...shared, semanticTokenService })),
+        rename: own(new CLRSRenameProvider({ ...shared, renameService })),
+        formatting: own(new CLRSDocumentFormattingProvider({ ...shared, formatter })),
+        codeActions: own(new CLRSCodeActionProvider({
+            ...shared, correctionPlanner, explanationPlanner: correctionExplanationPlanner
+        })),
+        includePaths: own(new CLRSIncludePathProvider({ vscodeApi: vscode, sourceResolver, languageId, developerLogger }))
+    };
 
-    lifecycle.add(
-        documentAnalysisService
-    );
-
-    if (typeof documentAnalysisService.onDidChangeDependencies === "function") {
-        lifecycle.add(
-            new IncludeDependencyMonitor({
-                vscodeApi: vscode,
-                documentAnalysisService
-            }).start()
-        );
-    }
-
-    const viewState =
-        options.viewState ??
-        createViewState(
-            config.initialShowCost
-        );
-    const clrsDocumentResolver =
-        options.clrsDocumentResolver ??
-        new VSCodeClrsDocumentResolver(
-            vscode,
-            config.languageId
-        );
-
-    lifecycle.add(clrsDocumentResolver);
-
-    const codeLensProvider =
-        options.codeLensProvider ??
-        new CLRSCodeLensProvider({
-            analyzeCostUseCase,
-            documentAnalysisService,
-            vscodeApi: vscode,
-            viewState,
-            languageId:
-                config.languageId
-        });
-
-    lifecycle.add(codeLensProvider);
-
-    const costDecorator =
-        options.costDecorator ??
-        new CLRSCostDecorator({
-            analyzeCostUseCase,
-            documentAnalysisService,
-            vscodeApi: vscode,
-            viewState,
-            languageId:
-                config.languageId
-        });
-
-    lifecycle.add(costDecorator);
-
-    const staticDiagnosticsProvider =
-        options
-            .staticDiagnosticsProvider ??
-        new CLRSStaticDiagnosticsProvider({
-            vscodeApi: vscode,
-            diagnosticsService,
-            documentAnalysisService,
-            derivedDiagnosticsServices:
-                [callGraphDiagnosticsService, testDiagnosticsService],
-            languageId:
-                config.languageId,
-            debounceMs:
-                config
-                    .diagnosticsDebounceMs,
-            developerLogger:
-                options.developerLogger ??
-                console
-        });
-
-    requirePort(
-        staticDiagnosticsProvider,
-        "staticDiagnosticsProvider",
-        [
-            "start",
-            "refresh",
-            "dispose"
-        ]
-    );
-
-    lifecycle.add(
-        staticDiagnosticsProvider
-    );
-    staticDiagnosticsProvider.start();
-
-    const symbolNavigationProvider =
-        options
-            .symbolNavigationProvider ??
-        new CLRSSymbolNavigationProvider({
-            vscodeApi: vscode,
-            documentAnalysisService,
-            languageId:
-                config.languageId,
-            developerLogger:
-                options.developerLogger ??
-                console
-        });
-
-    requirePort(
-        symbolNavigationProvider,
-        "symbolNavigationProvider",
-        [
-            "provideDocumentSymbols",
-            "provideDefinition",
-            "provideReferences",
-            "dispose"
-        ]
-    );
-
-    lifecycle.add(
-        symbolNavigationProvider
-    );
-
-    const callHierarchyProvider =
-        options.callHierarchyProvider ??
-        new CLRSCallHierarchyProvider({
-            vscodeApi: vscode,
-            documentAnalysisService,
-            languageId:
-                config.languageId,
-            developerLogger:
-                options.developerLogger ??
-                console
-        });
-
-    requirePort(
-        callHierarchyProvider,
-        "callHierarchyProvider",
-        [
-            "prepareCallHierarchy",
-            "provideCallHierarchyIncomingCalls",
-            "provideCallHierarchyOutgoingCalls",
-            "dispose"
-        ]
-    );
-
-    lifecycle.add(
-        callHierarchyProvider
-    );
-
-    const languageIntelligenceService =
-        options
-            .languageIntelligenceService ??
-        new LanguageIntelligenceService({ sourceResolver });
-
-    requirePort(
-        languageIntelligenceService,
-        "languageIntelligenceService",
-        [
-            "getCompletions",
-            "getHover",
-            "getSignatureHelp",
-            "getInlayHints"
-        ]
-    );
-
-    const languageIntelligenceProvider =
-        options
-            .languageIntelligenceProvider ??
-        new CLRSLanguageIntelligenceProvider({
-            vscodeApi: vscode,
-            documentAnalysisService,
-            intelligenceService:
-                languageIntelligenceService,
-            viewState,
-            languageId:
-                config.languageId,
-            developerLogger:
-                options.developerLogger ??
-                console
-        });
-
-    requirePort(
-        languageIntelligenceProvider,
-        "languageIntelligenceProvider",
-        [
-            "provideCompletionItems",
-            "provideHover",
-            "provideSignatureHelp",
-            "provideInlayHints",
-            "refreshInlayHints",
-            "dispose"
-        ]
-    );
-
-    lifecycle.add(
-        languageIntelligenceProvider
-    );
+    providers.staticDiagnostics.start();
     // Los nombres de los parámetros pueden venir de un archivo incluido que cambió.
-    if (typeof documentAnalysisService.onDidInvalidate === "function") {
-        lifecycle.add(documentAnalysisService.onDidInvalidate(
-            () => languageIntelligenceProvider.refreshInlayHints()
-        ));
-    }
+    own(documentAnalysisService.onDidInvalidate(() => providers.intelligence.refreshInlayHints()));
 
-    const semanticTokenService =
-        options.semanticTokenService ??
-        new SemanticTokenService({ sourceResolver });
-
-    requirePort(
-        semanticTokenService,
-        "semanticTokenService",
-        ["getDocumentTokens"]
-    );
-
-    const semanticTokensProvider =
-        options.semanticTokensProvider ??
-        new CLRSSemanticTokensProvider({
-            vscodeApi: vscode,
-            documentAnalysisService,
-            semanticTokenService,
-            languageId:
-                config.languageId,
-            developerLogger:
-                options.developerLogger ??
-                console
-        });
-
-    requirePort(
-        semanticTokensProvider,
-        "semanticTokensProvider",
-        [
-            "provideDocumentSemanticTokens",
-            "dispose"
-        ]
-    );
-
-    lifecycle.add(
-        semanticTokensProvider
-    );
-
-    const renameService =
-        options.renameService ??
-        new RenameService();
-
-    requirePort(
-        renameService,
-        "renameService",
-        [
-            "prepareRename",
-            "planRename"
-        ]
-    );
-
-    const renameProvider =
-        options.renameProvider ??
-        new CLRSRenameProvider({
-            vscodeApi: vscode,
-            documentAnalysisService,
-            renameService,
-            languageId:
-                config.languageId,
-            developerLogger:
-                options.developerLogger ??
-                console
-        });
-
-    requirePort(
-        renameProvider,
-        "renameProvider",
-        [
-            "prepareRename",
-            "provideRenameEdits",
-            "dispose"
-        ]
-    );
-
-    lifecycle.add(renameProvider);
-
-    const formatter =
-        options.formatter ??
-        new CLRSFormatter();
-
-    requirePort(
-        formatter,
-        "formatter",
-        ["format"]
-    );
-
-    const formattingProvider =
-        options.formattingProvider ??
-        new CLRSDocumentFormattingProvider({
-            vscodeApi: vscode,
-            documentAnalysisService,
-            formatter,
-            languageId:
-                config.languageId,
-            developerLogger:
-                options.developerLogger ??
-                console
-        });
-
-    requirePort(
-        formattingProvider,
-        "formattingProvider",
-        [
-            "provideDocumentFormattingEdits",
-            "dispose"
-        ]
-    );
-
-    lifecycle.add(formattingProvider);
-
-    const correctionPlanner =
-        options.correctionPlanner ??
-        new CLRSCorrectionPlanner();
-
-    requirePort(
-        correctionPlanner,
-        "correctionPlanner",
-        ["planInequivocalCorrections"]
-    );
-
-    const correctionExplanationPlanner =
-        options
-            .correctionExplanationPlanner ??
-        new CLRSCorrectionExplanationPlanner();
-
-    requirePort(
-        correctionExplanationPlanner,
-        "correctionExplanationPlanner",
-        ["planExplanatoryCorrections"]
-    );
-
-    const codeActionProvider =
-        options.codeActionProvider ??
-        new CLRSCodeActionProvider({
-            vscodeApi: vscode,
-            documentAnalysisService,
-            correctionPlanner,
-            explanationPlanner:
-                correctionExplanationPlanner,
-            languageId:
-                config.languageId,
-            developerLogger
-        });
-
-    requirePort(
-        codeActionProvider,
-        "codeActionProvider",
-        [
-            "provideCodeActions",
-            "presentExplanation",
-            "dispose"
-        ]
-    );
-
-    lifecycle.add(codeActionProvider);
-
-    const navigationRegistration =
-        registerLanguageNavigation({
-            vscodeApi: vscode,
-            provider:
-                symbolNavigationProvider,
-            callHierarchyProvider,
-            lifecycle,
-            languageId:
-                config.languageId
-        });
-    // Enlace y autocompletado de las rutas de `incluir`.
-    const includePathProvider =
-        options.includePathProvider ??
-        new CLRSIncludePathProvider({
-            vscodeApi: vscode,
-            sourceResolver,
-            languageId: config.languageId,
-            developerLogger: options.developerLogger ?? console
-        });
-
-    lifecycle.add(includePathProvider);
-
-    const includeSelector = { language: config.languageId };
-
-    if (typeof vscode.languages.registerDocumentLinkProvider === "function") {
-        trackDisposable(lifecycle, vscode.languages.registerDocumentLinkProvider(includeSelector, includePathProvider));
-    }
-
-    if (typeof vscode.languages.registerCompletionItemProvider === "function") {
-        trackDisposable(lifecycle, vscode.languages.registerCompletionItemProvider(
-            includeSelector,
-            { provideCompletionItems: (document, position) => includePathProvider.provideCompletionItems(document, position) },
-            "\"",
-            "/"
-        ));
-    }
-
-    const intelligenceRegistration =
-        registerLanguageIntelligence({
-            vscodeApi: vscode,
-            provider:
-                languageIntelligenceProvider,
-            viewState,
-            presenter,
-            lifecycle,
-            languageId:
-                config.languageId
-        });
-    const semanticTokensRegistration =
-        registerSemanticTokens({
-            vscodeApi: vscode,
-            provider:
-                semanticTokensProvider,
-            lifecycle,
-            languageId:
-                config.languageId
-        });
-    const refactoringRegistration =
-        registerLanguageRefactoring({
-            vscodeApi: vscode,
-            provider: renameProvider,
-            lifecycle,
-            languageId:
-                config.languageId
-        });
-    const formattingRegistration =
-        registerLanguageFormatting({
-            vscodeApi: vscode,
-            provider:
-                formattingProvider,
-            lifecycle,
-            languageId:
-                config.languageId
-        });
-    const correctionsRegistration =
-        registerLanguageCorrections({
-            vscodeApi: vscode,
-            provider:
-                codeActionProvider,
-            lifecycle,
-            languageId:
-                config.languageId
-        });
+    const target = { vscodeApi: vscode, lifecycle, languageId };
+    const registrations = {
+        navigation: registerLanguageNavigation({
+            ...target, provider: providers.symbolNavigation, callHierarchyProvider: providers.callHierarchy
+        }),
+        includePaths: registerIncludePaths({ ...target, provider: providers.includePaths }),
+        intelligence: registerLanguageIntelligence({ ...target, provider: providers.intelligence, viewState, presenter }),
+        semanticTokens: registerSemanticTokens({ ...target, provider: providers.semanticTokens }),
+        refactoring: registerLanguageRefactoring({ ...target, provider: providers.rename }),
+        formatting: registerLanguageFormatting({ ...target, provider: providers.formatting }),
+        corrections: registerLanguageCorrections({ ...target, provider: providers.codeActions })
+    };
 
     return {
         documentAnalysisService,
         clrsDocumentResolver,
         viewState,
-        costPresentation: { viewState, codeLensProvider, costDecorator },
+        costPresentation: { viewState, codeLensProvider: providers.codeLens, costDecorator: providers.costDecorator },
         services: {
             diagnosticsService, callGraphDiagnosticsService, testDiagnosticsService, documentAnalysisService,
             languageIntelligenceService, semanticTokenService, renameService, formatter,
             correctionPlanner, correctionExplanationPlanner
         },
-        providers: {
-            codeLens: codeLensProvider, costDecorator, staticDiagnostics: staticDiagnosticsProvider,
-            symbolNavigation: symbolNavigationProvider, callHierarchy: callHierarchyProvider,
-            intelligence: languageIntelligenceProvider, semanticTokens: semanticTokensProvider,
-            rename: renameProvider, formatting: formattingProvider, codeActions: codeActionProvider
-        },
-        registrations: {
-            navigation: navigationRegistration, intelligence: intelligenceRegistration,
-            semanticTokens: semanticTokensRegistration, refactoring: refactoringRegistration,
-            formatting: formattingRegistration, corrections: correctionsRegistration
-        }
+        providers,
+        registrations
     };
 }

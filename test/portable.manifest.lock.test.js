@@ -4,7 +4,7 @@ import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createPortableJavaScriptProjectDescriptor,
-    validJavaScriptProjectLock, validPortableJavaScriptProjectManifest } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
+    validJavaScriptProjectLock } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
 import { NpmPackageLockAdapter } from "../src/compiler/export/NpmPackageLockAdapter.js";
 import { PORTABLE_PACKAGING_CONTRACT, createPortableBuildScripts } from "../src/compiler/export/PortablePackagingContract.js";
 
@@ -37,7 +37,6 @@ test("manifest portable: identidad, scripts, bin, dependencias y assets son can√
         assert.deepEqual(manifest.devDependencies, { "@yao-pkg/pkg": "^6.22.0" });
         assert.deepEqual(manifest.pkg,
             { assets: ["node_modules/node-gtk/lib/binding/**/*", descriptor.packableFile] });
-        assert.equal(validPortableJavaScriptProjectManifest(manifest, descriptor), true);
         assert.equal(Object.isFrozen(manifest), true);
         assert.equal(Object.isFrozen(manifest.scripts), true);
         assert.doesNotMatch(JSON.stringify(manifest), /corregir-|puntoventa|AppData|Program Files/iu);
@@ -45,23 +44,6 @@ test("manifest portable: identidad, scripts, bin, dependencias y assets son can√
     assert.deepEqual(PORTABLE_PACKAGING_CONTRACT.supportedPlatforms, ["win32", "linux", "darwin"]);
     assert.throws(() => createPortableBuildScripts({ portableName: "../programa",
         entryFile: "programa.js", preparePackableFile: "prepare-packable.cjs" }), TypeError);
-});
-
-test("manifest portable: la validaci√≥n detecta cualquier divergencia del contrato", () => {
-    const descriptor = createPortableJavaScriptProjectDescriptor("Inventario.clrs");
-    const changes = [
-        manifest => { manifest.bin = "./inventario.js"; },
-        manifest => { manifest.scripts.start = "node ./inventario.packable.js"; },
-        manifest => { manifest.scripts["build:win"] = manifest.scripts["build:win"].replace("prepare-packable", "corregir-inventario"); },
-        manifest => { manifest.devDependencies["@yao-pkg/pkg"] = "latest"; },
-        manifest => { manifest.pkg.assets = []; },
-        manifest => { manifest.allowScripts = { "node-gtk": true }; }
-    ];
-    for (const change of changes) {
-        const manifest = structuredClone(descriptor.manifest);
-        change(manifest);
-        assert.equal(validPortableJavaScriptProjectManifest(manifest, descriptor), false);
-    }
 });
 
 test("lock portable: valida dependencias de ejecuci√≥n y desarrollo resueltas por npm", () => {
@@ -99,7 +81,7 @@ test("lock portable: npm recibe el manifest completo antes de resolver s√≥lo met
     });
     await adapter.generate({ cwd: root });
     assert.equal(calls.length, 1);
-    assert.equal(validPortableJavaScriptProjectManifest(calls[0].manifest, descriptor), true);
+    assert.deepEqual(calls[0].manifest, structuredClone(descriptor.manifest));
     for (const flag of ["--package-lock-only", "--ignore-scripts", "--include=dev", "--no-audit", "--no-fund"]) {
         assert.ok(calls[0].args.includes(flag));
     }

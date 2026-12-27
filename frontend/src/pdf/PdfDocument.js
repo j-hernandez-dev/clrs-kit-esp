@@ -179,7 +179,7 @@ export class PdfDocument {
 }
 
 /** Texto en UTF-16, como lo admite cualquier cadena de un PDF. */
-export function textString(value) {
+function textString(value) {
     return `<FEFF${utf16(String(value ?? ""))}>`;
 }
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import { createVisualizationMessage } from "../src/api/shared/webview.js";
-import { DEFAULT_EXTENSION_CONFIGURATION } from "../extension/config/ExtensionConfiguration.js";
+import { createExtensionConfiguration } from "../extension/config/ExtensionConfiguration.js";
 import assert from "node:assert/strict";
 
 import {
@@ -240,7 +240,7 @@ test("el host revela el informe en su grupo actual", () => {
                 complexityReportViewType:
                     "clrsComplexityReport",
                 complexityReportTitlePrefix:
-                    DEFAULT_EXTENSION_CONFIGURATION.complexityReportTitlePrefix
+                    createExtensionConfiguration().complexityReportTitlePrefix
             }
         );
     const panel = host.createPanel(

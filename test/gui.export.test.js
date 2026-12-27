@@ -9,12 +9,13 @@ import { spawnSync } from "node:child_process";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { CompilationArtifact } from "../src/compiler/CompilationArtifact.js";
 import { CliJavaScriptProjectExporter } from "../src/compiler/export/CliJavaScriptProjectExporter.js";
-import { JavaScriptProjectExporter } from "../src/compiler/export/JavaScriptProjectExporter.js";
+import { GuiJavaScriptProjectExporter } from "../src/compiler/export/GuiJavaScriptProjectExporter.js";
 import { JavaScriptProjectExportRouter } from "../src/compiler/export/JavaScriptProjectExportRouter.js";
 import { NpmPackageLockAdapter } from "../src/compiler/export/NpmPackageLockAdapter.js";
-import { JAVASCRIPT_EXPORT_ROOT_DIRECTORY, createJavaScriptProjectDescriptor,
+import { JAVASCRIPT_EXPORT_ROOT_DIRECTORY, createPortableJavaScriptProjectDescriptor,
     createJavaScriptProjectIdentity, validJavaScriptProjectLock } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
 import { JavaScriptExportError } from "../src/compiler/export/JavaScriptExportError.js";
+import { formatLanguageError } from "../src/errors/ErrorFormatter.js";
 import { GuiDependencyError } from "../src/infrastructure/gui/GuiDependencyError.js";
 import { getGuiRuntimeFactorySource } from "../src/runtime/gui/GuiRuntimeSource.js";
 import { VSCodeCodeHost } from "../extension/adapters/VSCodeCodeHost.js";
@@ -50,15 +51,15 @@ async function workspace(t) {
 const source = 'incluir "clrs.lib.gui"\nCAMBIO(id, texto)\n    escribir texto\nPrincipal()\n    Ventana("v", "Prueba")\n    CampoEntrada("e")\n    Conectar("e", "cambio", CAMBIO)\n    Establecer("e", "texto", "hola")\n    EstablecerModoTema("oscuro")\n    escribir ObtenerModoTema()\n    Cerrar("v")';
 const makeService = options => new CompilationService({ projectExporter: new JavaScriptProjectExportRouter({
     cliExporter: new CliJavaScriptProjectExporter({ lockGenerator, ...options }),
-    guiExporter: new JavaScriptProjectExporter({ lockGenerator, ...options }) }),
+    guiExporter: new GuiJavaScriptProjectExporter({ lockGenerator, ...options }) }),
     runtimePreparation: { prepare() { assert.fail("Exportar no provisiona GTK"); } } });
 const exportGui = (service, sourceCode, sourcePath, options = {}) =>
     service.compileSource(sourceCode, sourcePath, { ...options, exportProject: true });
 
 test("GUI exportación: manifest determinista, seguro y versión canónica", () => {
     for (const base of ["programa", "Mi Programa", "áé 漢字", "CON", "npm", "a&calc", "a%PATH%", "A", "a"]) {
-        const descriptor = createJavaScriptProjectDescriptor(base + ".clrs");
-        assert.deepEqual(descriptor, createJavaScriptProjectDescriptor(base + ".clrs"));
+        const descriptor = createPortableJavaScriptProjectDescriptor(base + ".clrs");
+        assert.deepEqual(descriptor, createPortableJavaScriptProjectDescriptor(base + ".clrs"));
         assert.match(descriptor.entryFile, /^[a-z0-9][a-z0-9_-]*\.js$/u);
         assert.equal(descriptor.entryFile, `${descriptor.directoryName}.js`);
         assert.equal(descriptor.name, descriptor.directoryName);
@@ -202,14 +203,18 @@ test("GUI exportación: lock inválido, npm fallido y cancelación preservan des
     }
 });
 
-test("GUI exportación: conserva el diagnóstico de Node no compatible", async t => {
-    const root = await workspace(t), sourcePath = path.join(root, "programa.clrs");
-    const service = makeService({ lockGenerator: { async generate() {
-        throw new GuiDependencyError("CLRS_GUI_DEP_NODE_UNSUPPORTED");
-    } } });
-    const result = await service.tryCompileSource(source, sourcePath, { exportProject: true });
-    assert.equal(result.ok, false);
-    assert.equal(result.errors[0].code, "CLRS_GUI_DEP_NODE_UNSUPPORTED");
+test("exportar sin un Node.js admitido dice cuál hace falta, también en un programa de consola", async t => {
+    const root = await workspace(t);
+    const service = makeService({ lockGenerator: new NpmPackageLockAdapter({ inspector: {
+        async inspect() { throw new GuiDependencyError("CLRS_GUI_DEP_NODE_UNSUPPORTED"); }
+    } }) });
+
+    for (const text of [source, "escribir 1\n"]) {
+        const { errors: [error] } = await service.tryCompileSource(text, path.join(root, "programa.clrs"), { exportProject: true });
+
+        assert.equal(error.code, "CLRS_JS_EXPORT_NODE_NOT_FOUND");
+        assert.match(formatLanguageError(error), /^\[Error de exportación\] Para generar .* Node\.js 22, 24 o 26, con npm\./u);
+    }
 });
 
 test("GUI exportación: reemplazo conserva copia anterior y revierte publicación fallida", async t => {
@@ -246,12 +251,12 @@ test("GUI exportación: rechaza enlaces y artefactos ligados al binding privado"
     await fs.symlink(elsewhere, path.join(root, "app"), process.platform === "win32" ? "junction" : "dir");
     await assert.rejects(exportGui(makeService(), source, path.join(root, "programa.clrs")), error => error.code === "CLRS_JS_EXPORT_INVALID_TARGET");
     assert.deepEqual(await fs.readdir(elsewhere), []);
-    await assert.rejects(new JavaScriptProjectExporter().export({ requiredCapabilities: ["gui"], guiBindingSpecifier: "file:///private/index.js" }),
+    await assert.rejects(new GuiJavaScriptProjectExporter().export({ requiredCapabilities: ["gui"], guiBindingSpecifier: "file:///private/index.js" }),
         error => error.code === "CLRS_JS_EXPORT_PRIVATE_PATH_LEAK");
 });
 
 test("GUI exportación: valida versiones y rechaza locks locales o con credenciales", () => {
-    const manifest = createJavaScriptProjectDescriptor("programa.clrs").manifest;
+    const manifest = createPortableJavaScriptProjectDescriptor("programa.clrs").manifest;
     assert.ok(validJavaScriptProjectLock(lockDouble(manifest), manifest));
     for (const patch of [{ version: "4.1.2" }, { resolved: "file:///private/package.tgz" }, { resolved: "https://secret:token@example.com/a.tgz" },
         { resolved: "https://registry.example/a.tgz?access_token=secret" }, { resolved: "https://registry.example/a.tgz#secret" },
@@ -262,7 +267,7 @@ test("GUI exportación: valida versiones y rechaza locks locales o con credencia
 });
 
 test("GUI exportación: el lock exige grafo cerrado y rechaza transportes en la variante v2", () => {
-    const manifest = createJavaScriptProjectDescriptor("programa.clrs").manifest;
+    const manifest = createPortableJavaScriptProjectDescriptor("programa.clrs").manifest;
     const original = lockDouble(manifest);
     const gtk = original.packages["node_modules/node-gtk"];
     const child = { version: "1.0.0", resolved: "https://registry.example/dependencia.tgz", integrity: gtk.integrity };
@@ -289,7 +294,7 @@ test("GUI exportación: npm sólo resuelve metadatos y no filtra credenciales", 
     assert.ok(calls[0][1].includes("--package-lock-only")); assert.ok(calls[0][1].includes("--ignore-scripts"));
     assert.equal(calls[0][0], process.execPath); assert.equal(calls[0][2].cwd, "/project");
     adapter.findCli = async () => { throw new Error("https://secret:token@example.com"); };
-    await assert.rejects(adapter.generate({ cwd: "/project" }), error => error.code === "CLRS_JS_EXPORT_NPM_NOT_FOUND" && !error.publicMessage.includes("secret"));
+    await assert.rejects(adapter.generate({ cwd: "/project" }), error => error.code === "CLRS_JS_EXPORT_NODE_NOT_FOUND" && !error.publicMessage.includes("secret"));
 });
 
 test("GUI exportación: el perfil CLI atraviesa el router y publica sólo su proyecto mínimo", async t => {
@@ -334,11 +339,13 @@ test("GUI exportación: paquete ausente se diagnostica a stderr sin VS Code", as
 test("GUI exportación: Generar código JavaScript decide proyecto o archivo y propaga cancelación", async t => {
     const root = await workspace(t), service = makeService();
     let text = source, shown, progressCalls = 0;
+    const notices = [];
     const abort = new AbortController();
     const host = { getActiveDocument: () => ({ filePath: path.join(root, "programa.clrs"), getText: () => text }),
-        getWorkspaceRoot: documentPath => { assert.equal(documentPath, path.join(root, "programa.clrs")); return root; }, runCli() { assert.fail("Exportar no ejecuta el programa"); }, stopExecution() {}, writeClipboard() {},
+        runCli() { assert.fail("Exportar no ejecuta el programa"); }, stopExecution() {},
         showGeneratedPath(...args) { shown = args; }, async withExportProgress(operation) { progressCalls++; return operation(abort.signal); } };
-    const controller = new CodeCommandController({ capabilities: trustedTestCapabilities, host, path, presenter: { info() {}, present() {} },
+    const controller = new CodeCommandController({ capabilities: trustedTestCapabilities, host, path,
+        presenter: { info: message => notices.push(message), present() { assert.fail("Cancelar no es un error."); } },
         generateJavaScriptUseCase: new GenerateJavaScriptUseCase({ compilationService: service }) });
     assert.equal((await controller.generateJavaScript()).ok, true);
     assert.equal(shown[1].kind, "node-project");
@@ -352,6 +359,7 @@ test("GUI exportación: Generar código JavaScript decide proyecto o archivo y p
     const cancelled = await controller.generateJavaScript();
     assert.equal(cancelled.errors[0].code, "CLRS_JS_EXPORT_CANCELLED");
     assert.equal(shown, null); assert.equal(progressCalls, 3);
+    assert.deepEqual(notices, ["Exportación cancelada. No se creó ni se cambió ningún proyecto."]);
 });
 
 test("GUI exportación: progreso cancelable y salida VS Code no requieren una webview", async () => {

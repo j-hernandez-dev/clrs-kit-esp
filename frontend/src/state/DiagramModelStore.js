@@ -1,6 +1,3 @@
-import {
-    requirePort
-} from "../../../src/api/shared/application.js";
 import { restoreDiagramModel } from "../../../src/api/shared/visualization.js";
 
 export const DiagramModelStatus =
@@ -16,14 +13,7 @@ export const DiagramModelStatus =
  */
 export class DiagramModelStore {
 
-    constructor(options = {}) {
-        this.generateDiagramUseCase = options.generateDiagramUseCase == null ? null
-            : requirePort(
-                options
-                    .generateDiagramUseCase,
-                "generateDiagramUseCase",
-                ["execute"]
-            );
+    constructor() {
         this.listeners = new Set();
         // Sin él no hay nada que enseñar, ni al esperar al Host ni con un error:
         // un programa vacío parecería el suyo.
@@ -36,10 +26,8 @@ export class DiagramModelStore {
             version: null,
             wholeDocument: true,
             semanticDiagnostics: [],
-            sourceCode: "",
             sourceOrigin: null,
             model: null,
-            ast: null,
             errors: []
         });
     }
@@ -90,71 +78,6 @@ export class DiagramModelStore {
         this.updateState({ fromHost: false, status: DiagramModelStatus.ERROR, version: documentVersion,
             bindingId: this.nextBindingId, wholeDocument: false, sourceOrigin: null, model: this.lastValidModel, semanticDiagnostics: [],
             errors: [{ code: "CLRS_DIAGRAM_SOURCE_UNAVAILABLE", message: error }] });
-        return this.state;
-    }
-
-    setSource(
-        sourceCode,
-        options = {}
-    ) {
-        const generator = requirePort(this.generateDiagramUseCase, "localDiagramPreview", ["execute"]);
-        const sourceOrigin =
-            options.sourceOrigin ?? null;
-
-        this.updateState({
-            ...this.state,
-            status:
-                DiagramModelStatus.LOADING,
-            sourceCode,
-            sourceOrigin,
-            errors: []
-        });
-
-        const result =
-            generator.execute({
-                    sourceCode,
-                    sourceOrigin
-                });
-
-        if (!result.ok) {
-            this.updateState({
-                status:
-                    DiagramModelStatus.ERROR,
-                sourceCode,
-                sourceOrigin,
-                version: null,
-                wholeDocument: true,
-                semanticDiagnostics: [],
-                model: this.lastValidModel,
-                ast: null,
-                errors: result.errors
-            });
-
-            return this.state;
-        }
-
-        const {
-            ast,
-            diagram,
-            empty
-        } = result.value;
-
-        this.lastValidModel = diagram;
-        this.updateState({
-            status:
-                empty
-                    ? DiagramModelStatus.IDLE
-                    : DiagramModelStatus.READY,
-            sourceCode,
-            sourceOrigin,
-            version: null,
-            wholeDocument: true,
-            semanticDiagnostics: [],
-            model: diagram,
-            ast,
-            errors: []
-        });
-
         return this.state;
     }
 

@@ -84,7 +84,7 @@ export function assertGuiNewIdentifier(id, sessionIds) {
     return id;
 }
 
-export function requireGuiComponentDefinition(type) {
+function requireGuiComponentDefinition(type) {
     const component = getGuiComponentDefinition(type);
     if (!component) {
         throw new GuiContractError("CLRS_GUI_WRONG_COMPONENT_TYPE");

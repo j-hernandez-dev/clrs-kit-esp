@@ -1,142 +1,39 @@
-import {
-    ApplicationError
-} from "../../src/api/shared/application.js";
+import { ApplicationError } from "../../src/api/shared/application.js";
 
-export const DEFAULT_EXTENSION_CONFIGURATION =
-    Object.freeze({
-        languageId: "clrs-es",
-        cliEntryRelativePath:
-            "extension-dist/clrs-cli.js",
-        terminalName: "CLRS",
-        outputChannelName: "CLRS",
-        diagramViewType: "clrsDiagram",
-        diagramTitlePrefix:
-            "Diagrama de flujo",
-        diagramInitialSourceDelay: 500,
-        complexityReportViewType:
-            "clrsComplexityReport",
-        complexityReportTitlePrefix:
-            "Análisis de complejidad",
-        complexityReportUpdateDelay: 180,
-        requirementsViewType:
-            "clrsRequirements",
-        requirementsTitlePrefix:
-            "Especificación de requisitos",
-        requirementsUpdateDelay: 300,
-        debugType: "clrs",
-        debugName:
-            "Depurar programa CLRS",
-        diagnosticsDebounceMs: 300,
-        maximumAnalysisSnapshots: 16,
-        initialShowCost: false
-    });
+const isText = value => typeof value === "string" && value.length > 0;
+const isDelay = value => Number.isFinite(value) && value >= 0;
+const isCount = value => Number.isInteger(value) && value > 0;
+const isFlag = value => typeof value === "boolean";
 
-export function createExtensionConfiguration(
-    overrides = {}
-) {
-    const config = {
-        ...DEFAULT_EXTENSION_CONFIGURATION,
-        ...overrides
-    };
+/** El valor de cada ajuste interno, qué se admite y cómo se dice. Ninguno lo cambia el usuario. */
+const SETTINGS = Object.freeze({
+    languageId: ["clrs-es", isText, "a non-empty string"],
+    cliEntryRelativePath: ["extension-dist/clrs-cli.js", isText, "a non-empty string"],
+    terminalName: ["CLRS", isText, "a non-empty string"],
+    outputChannelName: ["CLRS", isText, "a non-empty string"],
+    diagramViewType: ["clrsDiagram", isText, "a non-empty string"],
+    diagramTitlePrefix: ["Diagrama de flujo", isText, "a non-empty string"],
+    diagramInitialSourceDelay: [500, isDelay, "a number greater than or equal to zero"],
+    complexityReportViewType: ["clrsComplexityReport", isText, "a non-empty string"],
+    complexityReportTitlePrefix: ["Análisis de complejidad", isText, "a non-empty string"],
+    complexityReportUpdateDelay: [180, isDelay, "a number greater than or equal to zero"],
+    requirementsViewType: ["clrsRequirements", isText, "a non-empty string"],
+    requirementsTitlePrefix: ["Especificación de requisitos", isText, "a non-empty string"],
+    requirementsUpdateDelay: [300, isDelay, "a number greater than or equal to zero"],
+    debugType: ["clrs", isText, "a non-empty string"],
+    debugName: ["Depurar programa CLRS", isText, "a non-empty string"],
+    diagnosticsDebounceMs: [300, isDelay, "a number greater than or equal to zero"],
+    maximumAnalysisSnapshots: [16, isCount, "a positive integer"],
+    initialShowCost: [false, isFlag, "a boolean"]
+});
 
-    for (
-        const key
-        of [
-            "languageId",
-            "cliEntryRelativePath",
-            "terminalName",
-            "outputChannelName",
-            "diagramViewType",
-            "diagramTitlePrefix",
-            "complexityReportViewType",
-            "complexityReportTitlePrefix",
-            "requirementsViewType",
-            "requirementsTitlePrefix",
-            "debugType",
-            "debugName"
-        ]
-    ) {
-        if (
-            typeof config[key] !== "string" ||
-            config[key].length === 0
-        ) {
-                throw ApplicationError
-                .configuration(
-                    `config.${key}`,
-                    "a non-empty string"
-                );
-        }
-    }
+/** @param {Record<string, unknown>} [overrides] sólo lo que cambia una prueba */
+export function createExtensionConfiguration(overrides = {}) {
+    return Object.freeze(Object.fromEntries(Object.entries(SETTINGS).map(([name, [value, isValid, expected]]) => {
+        const chosen = overrides[name] ?? value;
 
-    if (
-        !Number.isFinite(
-            config.diagramInitialSourceDelay
-        ) ||
-        config.diagramInitialSourceDelay < 0
-    ) {
-        throw ApplicationError.configuration(
-            "config.diagramInitialSourceDelay",
-            "a number greater than or equal to zero"
-        );
-    }
+        if (!isValid(chosen)) { throw ApplicationError.configuration(`config.${name}`, expected); }
 
-    if (
-        !Number.isFinite(
-            config.diagnosticsDebounceMs
-        ) ||
-        config.diagnosticsDebounceMs < 0
-    ) {
-        throw ApplicationError.configuration(
-            "config.diagnosticsDebounceMs",
-            "a number greater than or equal to zero"
-        );
-    }
-
-    if (
-        !Number.isInteger(
-            config.maximumAnalysisSnapshots
-        ) ||
-        config.maximumAnalysisSnapshots <= 0
-    ) {
-        throw ApplicationError.configuration(
-            "config.maximumAnalysisSnapshots",
-            "a positive integer"
-        );
-    }
-
-    if (
-        !Number.isFinite(
-            config.complexityReportUpdateDelay
-        ) ||
-        config.complexityReportUpdateDelay < 0
-    ) {
-        throw ApplicationError.configuration(
-            "config.complexityReportUpdateDelay",
-            "a number greater than or equal to zero"
-        );
-    }
-
-    if (
-        !Number.isFinite(
-            config.requirementsUpdateDelay
-        ) ||
-        config.requirementsUpdateDelay < 0
-    ) {
-        throw ApplicationError.configuration(
-            "config.requirementsUpdateDelay",
-            "a number greater than or equal to zero"
-        );
-    }
-
-    if (
-        typeof config.initialShowCost !==
-        "boolean"
-    ) {
-        throw ApplicationError.configuration(
-            "config.initialShowCost",
-            "a boolean"
-        );
-    }
-
-    return Object.freeze(config);
+        return [name, chosen];
+    })));
 }

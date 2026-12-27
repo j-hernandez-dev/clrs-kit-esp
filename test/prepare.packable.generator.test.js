@@ -9,7 +9,7 @@ import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
 import { JavaScriptGenerator } from "../src/compiler/JavaScriptGenerator.js";
 import { GUI_BINDING_LOAD_PROTOCOL } from "../src/compiler/gui/GuiBindingLoadSource.js";
 import { createJavaScriptProjectIdentity } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
-import { PACKABLE_SUPPORTED_PLATFORMS, assertPackablePlatform,
+import { PACKABLE_SUPPORTED_PLATFORMS,
     createPackablePreparationScript } from "../src/compiler/export/PackablePreparationScriptBuilder.js";
 
 function generatedGuiSource() {
@@ -43,8 +43,6 @@ test("prepare-packable: identidad deriva nombres y la fábrica produce CJS deter
     assert.doesNotMatch(first, /puntoventa|punto-venta/u);
     assert.match(createPackablePreparationScript(sales), /punto-venta\.packable\.js/u);
     assert.deepEqual(PACKABLE_SUPPORTED_PLATFORMS, ["win32", "linux", "darwin"]);
-    for (const platform of PACKABLE_SUPPORTED_PLATFORMS) { assert.equal(assertPackablePlatform(platform), platform); }
-    assert.throws(() => assertPackablePlatform("aix"), { code: "CLRS_GUI_PACKABLE_UNSUPPORTED_PLATFORM" });
 });
 
 test("prepare-packable: genera siempre una variante nueva sin modificar el JavaScript fuente", async t => {

@@ -19,24 +19,25 @@ interna. El manual orientado a usuarios permanece en
 |---|---|
 | Arquitectura, repositorio, activación y composición | [architecture/overview.md](architecture/overview.md) |
 | Contratos públicos, mediciones y revisión por módulos de la 3.0.0 | [architecture/baseline-3.0.0.md](architecture/baseline-3.0.0.md) |
-| Línea base histórica de la 2.0.4 | [architecture/baseline-2.0.4.md](architecture/baseline-2.0.4.md) |
 | APIs internas y límites entre módulos | [architecture/module-boundaries.md](architecture/module-boundaries.md) |
 | Composición y ciclo de vida de las capacidades | [architecture/extension-composition.md](architecture/extension-composition.md) |
 | Lexer, parser, AST, semántica y sintaxis | [language/frontend.md](language/frontend.md) |
 | Compilación, transpilación, artefactos y ejecución | [language/compilation.md](language/compilation.md) |
 | Exportación de programas de consola | [language/cli-executable-export.md](language/cli-executable-export.md) |
 | Uso de la exportación JavaScript y builds CLI/GUI | [gui/javascript-export.md](gui/javascript-export.md) |
-| Exportación GUI a ejecutable portable (contrato arquitectónico) | [gui/portable-executable-export.md](gui/portable-executable-export.md) |
+| Exportación de programas gráficos y su ejecutable | [gui/portable-executable-export.md](gui/portable-executable-export.md) |
 | Códigos, fases y presentación de diagnósticos | [language/diagnostics.md](language/diagnostics.md) |
 | Requisitos en comentarios: sintaxis, proyecto, ayuda del editor, ventana, exportaciones y avisos | [language/requirements.md](language/requirements.md) |
 | Proveedores de VS Code, formato y sesión documental | [editor/services.md](editor/services.md) |
 | Contexto de lenguaje para Copilot Chat y Copilot CLI | [editor/copilot.md](editor/copilot.md) |
 | Modelo de costos y análisis asintótico | [analysis/complexity.md](analysis/complexity.md) |
+| Precisión del análisis: qué se demuestra y cómo se comprueba | [analysis/precision-contract.md](analysis/precision-contract.md) |
+| Costo de las funciones gráficas | [analysis/gui-cost-model.md](analysis/gui-cost-model.md) |
 | Diagramas de flujo y sincronización con el editor | [visualization/flow-diagrams.md](visualization/flow-diagrams.md) |
 | Motor del diagrama: distribución, dibujo SVG, límites y criterios de aceptación | [visualization/diagram-engine.md](visualization/diagram-engine.md) |
 | Rendimiento del diagrama y cómo medirlo | [visualization/diagram-performance.md](visualization/diagram-performance.md) |
 | Sesiones de depuración DAP | [tooling/debugger.md](tooling/debugger.md) |
-| Biblioteca de pruebas `clrs.lib.tst`: diseño, ejecución, panel, depuración y cobertura | [testing/library-3.0.md](testing/library-3.0.md) |
+| Biblioteca de pruebas `clrs.lib.tst`: decisiones, ejecución, panel, depuración y cobertura | [testing/library-3.0.md](testing/library-3.0.md) |
 | Integración técnica del inicio guiado y contextual | [extension/getting-started.md](extension/getting-started.md) |
 | Frontend React, Webviews y bridge | [webviews/frontend.md](webviews/frontend.md) |
 | Persistencia de datos | [platform/persistence.md](platform/persistence.md) |
@@ -57,12 +58,8 @@ Los contratos normativos de la biblioteca de interfaces gráficas viven en
 exportación; los documentos de otros ámbitos deben enlazarlos en lugar de
 duplicar sus reglas.
 
-Las evidencias técnicas asociadas continúan junto a sus pruebas para mantener
-la trazabilidad ejecutable:
-
-- [cost-model.md](../test/fixtures/gui/cost-model.md)
-- [testing-evidence.md](../test/fixtures/gui/testing-evidence.md)
-- [export-evidence.md](../test/fixtures/gui/export-evidence.md)
+Los archivos de sus pruebas y la evidencia de los ensayos con GTK real están en
+[test/fixtures/gui/](../test/fixtures/gui/README.md).
 
 ## Criterio editorial
 

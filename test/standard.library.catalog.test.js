@@ -3,9 +3,6 @@ import assert from "node:assert/strict";
 
 import { buildStandardFunctions } from "../src/compiler/runtime/source/StandardFunctionsSource.js";
 import {
-    costSubstitution
-} from "../src/complex/LibrarySubstitution.js";
-import {
     AsymptoticClassifier
 } from "../src/complex/asymptotic/AsymptoticClassifier.js";
 import {
@@ -18,16 +15,16 @@ import {
     CLRS_STANDARD_LIBRARY,
     CLRS_STANDARD_LIBRARY_NAMES,
     CLRS_STANDARD_LIBRARY_HELP,
-    GUI_FUNCTION_DEFINITIONS,
+    StandardLibraryCost,
     StandardLibraryReturnType,
     StandardLibrarySymbolicEffect,
     getStandardLibraryContract,
     getStandardLibraryDefinition,
     getStandardLibraryHelp
-} from "../src/api/shared/standard-library.js";
+} from "../src/standard-library/index.js";
 import {
-    CLRS_STANDARD_SYMBOLS
-} from "../src/semantic/StandardSymbols.js";
+    GUI_FUNCTION_DEFINITIONS
+} from "../src/standard-library/gui/GuiFunctionCatalog.js";
 
 const N = Cost.symbol("n");
 
@@ -40,10 +37,6 @@ test("la fachada comparte metadatos estándar y GUI sin acoplarlos al runtime", 
 });
 
 test("el catálogo comparte nombres, costos y funciones del runtime", () => {
-    assert.deepEqual(
-        CLRS_STANDARD_SYMBOLS,
-        CLRS_STANDARD_LIBRARY_NAMES
-    );
     assert.equal(
         Object.isFrozen(
             CLRS_STANDARD_LIBRARY
@@ -69,7 +62,7 @@ test("el catálogo comparte nombres, costos y funciones del runtime", () => {
             true
         );
         assert.ok(
-            costSubstitution(name),
+            Object.values(StandardLibraryCost).includes(definition.cost),
             `Falta el costo de ${name}.`
         );
         assert.match(

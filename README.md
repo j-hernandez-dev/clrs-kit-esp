@@ -93,7 +93,7 @@ Recursos opcionales que podrían mejorar tu experiencia con esta extensión.
 | Formatear documento CLRS | Normaliza la indentación y los espacios del documento activo. |
 | Abrir inicio guiado CLRS | Abre el recorrido nativo por las herramientas principales. |
 | Abrir inicio contextual de CLRS | Sugiere las siguientes acciones según los archivos y el editor actual. |
-| Crear programa CLRS | Abre una plantilla inicial sin guardarla automáticamente. |
+| Crear programa CLRS | Abre una plantilla inicial sin guardarla. Al ejecutarla, VS Code pide dónde. |
 | Crear archivo de pruebas CLRS | Crea un archivo `.prueba.clrs` junto al programa, o lo abre si ya existe. |
 | Crear proyecto CLRS de CLI | Genera un programa de CLI y sus pruebas. |
 | Crear proyecto CLRS de GUI | Genera un programa de GUI y sus pruebas. |
@@ -906,6 +906,8 @@ Todas las funciones de la biblioteca, tanto la estándar como la de interfaces g
 | `CrearArchivo(ruta)` | Crea un archivo vacío. | - |
 | `EscribirArchivo(ruta, contenido)` | Escribe contenido al final del archivo. | - |
 | `EliminarArchivo(ruta)` | Elimina un archivo si existe. | - |
+
+Una ruta relativa, como `"datos.txt"`, parte de la carpeta de la terminal: normalmente, la que está abierta en VS Code, aunque el programa esté en una subcarpeta.
 
 ## **Matemáticas**
 
@@ -1915,14 +1917,14 @@ La GUI requiere Node.js 22, 24 o 26 y GTK 4.10 o superior. Al ejecutar por prime
 
 En Windows, la distribución compatible de `node-gtk` incluye los recursos de GTK. En Linux y macOS, GTK debe estar disponible en el sistema; CLRS comprueba su disponibilidad, pero no instala paquetes del sistema. Los programas que no incluyen `"clrs.lib.gui"` no utilizan GTK.
 
-**Generar código JavaScript** crea el proyecto en `app/<nombre-del-programa>/`. Los proyectos CLI incluyen `<programa>.js`, `package.json` y `package-lock.json`; los proyectos GUI añaden `prepare-packable.cjs` y `bootstrap.cjs`. Los nombres se normalizan automáticamente.
+**Generar código JavaScript** crea el proyecto en `app/<nombre-del-programa>/`, junto al programa, que debe estar guardado. Los proyectos CLI incluyen `<programa>.js`, `package.json` y `package-lock.json`; los proyectos GUI añaden `prepare-packable.cjs` y `bootstrap.cjs`. Los nombres se normalizan automáticamente.
 
 Para preparar y ejecutar el proyecto:
 
 ```powershell
 npm ci
 npm start
-````
+```
 
 Para construir un ejecutable:
 

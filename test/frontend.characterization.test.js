@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 
 import { NodeTypes } from "../src/ast/core/NodeTypes.js";
 import { parser } from "../src/parser/Parser.js";
@@ -8,7 +7,7 @@ import {
     parseSource,
     tokenizeSource,
     tryParseSource
-} from "../src/api/shared/language.js";
+} from "../src/language/LanguageFrontend.js";
 import {
     FrontendInputError,
     IndentationError,
@@ -157,35 +156,6 @@ test("la sangría de continuación no crea bloques dentro de paréntesis o corch
         statements[1].left.type,
         "Access"
     );
-});
-
-test("TextMate resalta = como asignación y == como comparación", () => {
-    const grammar = JSON.parse(
-        readFileSync(
-            new URL(
-                "../extension/syntaxes/clrs.tmLanguage.json",
-                import.meta.url
-            ),
-            "utf8"
-        )
-    );
-    const operatorPatterns =
-        grammar.repository.operators.patterns;
-    const assignment = new RegExp(
-        operatorPatterns.find(pattern =>
-            pattern.name.includes("assignment")
-        ).match
-    );
-    const comparison = new RegExp(
-        operatorPatterns.find(pattern =>
-            pattern.name.includes("comparison")
-        ).match
-    );
-
-    assert.equal(assignment.test("="), true);
-    assert.equal(assignment.test("=="), false);
-    assert.equal(comparison.test("=="), true);
-    assert.equal(comparison.test("="), false);
 });
 
 test("funciones y control de flujo conservan su forma y ubicación", () => {

@@ -8,7 +8,7 @@ import { createToken, Lexer } from "chevrotain";
  * =========================
  * // comentario
  */
-export const LineComment = createToken({
+const LineComment = createToken({
   name: "LineComment",
   pattern: /\/\/[^\n\r]*/,
   label: "lineaComentario",
@@ -27,7 +27,7 @@ export const LineComment = createToken({
  * No llegan al parser: el grupo los separa para que el análisis de sangría
  * sepa dónde termina un comentario de varias líneas.
  */
-export const BlockComment = createToken({
+const BlockComment = createToken({
   name: "BlockComment",
   pattern: /\/\*[\s\S]*?\*\//,
   label: "bloqueComentario",

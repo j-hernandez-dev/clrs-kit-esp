@@ -5,7 +5,7 @@ import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { CompilationService } from "../../src/compiler/services/CompilationService.js";
-import { JavaScriptProjectExporter } from "../../src/compiler/export/JavaScriptProjectExporter.js";
+import { GuiJavaScriptProjectExporter } from "../../src/compiler/export/GuiJavaScriptProjectExporter.js";
 import { NpmPackageLockAdapter } from "../../src/compiler/export/NpmPackageLockAdapter.js";
 import { GuiProcessAdapter } from "../../src/infrastructure/gui/GuiProcessAdapter.js";
 import { findNpmCli } from "../../src/infrastructure/gui/NodeRuntimeInspector.js";
@@ -69,7 +69,7 @@ async function treeDigest(root) {
 try {
     assert.ok(["win32", "linux", "darwin"].includes(process.platform), "Plataforma host no contemplada.");
     const service = new CompilationService({
-        projectExporter: new JavaScriptProjectExporter({
+        projectExporter: new GuiJavaScriptProjectExporter({
             lockGenerator: new NpmPackageLockAdapter({ nodeCommand: process.execPath })
         }),
         runtimePreparation: { prepare() { assert.fail("El build exportado no usa el runtime privado de CLRS."); } }

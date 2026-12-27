@@ -1,4 +1,4 @@
-# Bloque 10 — Modelo de costos GUI
+# Costo de las funciones gráficas
 
 ## Alcance
 
@@ -125,15 +125,10 @@ incluso en casos que una persona podría resolver manualmente.
 
 ## Verificación
 
-`npm run test:gui:cost` ejecuta 16 pruebas enfocadas, incluidas también en
-`npm run test:unit`. Cubren todos los descriptores, factories y
-propiedades; constantes/volúmenes; modelos dinámicos; nombres homónimos y
-prototipos; ramas, ciclos, recurrencias, reenvíos y mutaciones; instantáneas de
-eventos; callbacks separados; ayuda y ausencia del analizador en JS generado.
+```powershell
+node --test "test/gui.cost*.test.js"
+```
 
-Son pruebas del análisis estático: **no requieren GTK y no son mediciones de
-rendimiento nativo**. Se reutiliza además el corpus de regresión de lenguaje,
-generación, DAP, diagramador, runtime y exportación. Las validaciones nativas de
-bloques anteriores conservan su evidencia y límites; no se certifican nuevas
-plataformas ni se modifica el aprovisionamiento. No se cambia versión ni se
-genera VSIX en este bloque.
+Cubre todos los descriptores, factories y propiedades, constantes y volúmenes, modelos dinámicos,
+nombres homónimos, ramas, ciclos, recurrencias, mutaciones, eventos y callbacks separados. Es un
+análisis estático: no necesita GTK ni mide su velocidad.

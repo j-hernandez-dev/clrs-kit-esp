@@ -1,13 +1,13 @@
 import { createPassCache } from "./PassCache.js";
 
 // Cajas de texto en píxeles CSS, antes del zoom y de la geometría de las figuras.
-export const LABEL_WRAP_WIDTH = 640;
-export const MINIMUM_LABEL_COLUMNS = 12;
+const LABEL_WRAP_WIDTH = 640;
+const MINIMUM_LABEL_COLUMNS = 12;
 const UNIFORM_TYPES = new Set(["process", "call", "start", "return", "preparation", "read", "write"]);
 const MAX_ENTRIES = 1024;
 const MAX_CHARACTERS = 65536;
 
-export function hasMinimumLabelWidth(type) {
+function hasMinimumLabelWidth(type) {
     return UNIFORM_TYPES.has(type);
 }
 

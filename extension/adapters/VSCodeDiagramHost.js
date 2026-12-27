@@ -16,11 +16,12 @@ export class VSCodeDiagramHost {
         this.loadWebviewHtml = loadWebviewHtml;
         this.viewType = options.diagramViewType;
         this.titlePrefix = options.diagramTitlePrefix;
-        this.documentResolver = options.documentResolver ?? null;
+        this.documentResolver = options.documentResolver;
     }
 
-    getActiveDocument() {
-        const editor = this.documentResolver?.getEditor?.() ?? this.vscode.window.activeTextEditor;
+    /** @param {any} [uri] el documento del botón que se pulsó */
+    getActiveDocument(uri = null) {
+        const editor = this.documentResolver.getTextEditor(uri);
 
         return editor ? new DiagramDocumentSession(this.vscode, editor) : null;
     }

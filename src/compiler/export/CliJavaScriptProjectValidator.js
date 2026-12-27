@@ -1,24 +1,7 @@
 import { PORTABLE_PACKAGING_CONTRACT as portable } from "./PortablePackagingContract.js";
-import { validCliJavaScriptProjectManifest } from "./JavaScriptProjectDescriptor.js";
-
 import { isRecord, validVersionForRange, validNpmLockGraph } from "../../infrastructure/npm/NpmLockGraph.js";
 
 const FORBIDDEN_GUI_TEXT = /node-gtk|bootstrap\.cjs|prepare-packable\.cjs|\.packable\.js|gtk-binding/iu;
-
-/** Valida el snapshot CLI completo sin depender del sistema de archivos. */
-export function validCliJavaScriptProjectSnapshot({ descriptor, generatedCode,
-    entryText, manifestText, lockText } = {}) {
-    if (!descriptor || typeof generatedCode !== "string" || entryText !== generatedCode
-        || typeof manifestText !== "string" || typeof lockText !== "string") { return false; }
-    const canonicalManifest = JSON.stringify(descriptor.manifest, null, 2) + "\n";
-    if (manifestText !== canonicalManifest) { return false; }
-    try {
-        const manifest = JSON.parse(manifestText);
-        const lock = JSON.parse(lockText);
-        return validCliJavaScriptProjectManifest(manifest, descriptor)
-            && validCliJavaScriptProjectLock(lock, manifest);
-    } catch { return false; }
-}
 
 /** Lock npm v3 reproducible del perfil CLI, cerrado sobre el grafo de pkg. */
 export function validCliJavaScriptProjectLock(lock, manifest) {

@@ -2,36 +2,14 @@ import { registerGettingStartedCommands } from "../commands/GettingStartedComman
 import { registerContextualStartCommands } from "../commands/ContextualStartCommands.js";
 import { registerCopilotCommands } from "../commands/CopilotCommands.js";
 
-export function createOnboardingCapability(host) {
-    const { vscode, context, config, capabilities } = host;
+export function createOnboardingCapability(host, { clrsDocumentResolver }) {
+    const { vscode, context, config: { languageId }, capabilities } = host;
     const lifecycle = host.createScope();
-    const gettingStartedRegistration =
-        registerGettingStartedCommands({
-            vscodeApi: vscode,
-            lifecycle,
-            capabilities,
-            languageId:
-                config.languageId
-        });
-    const contextualStartRegistration =
-        registerContextualStartCommands({
-            vscodeApi: vscode,
-            lifecycle,
-            languageId:
-                config.languageId
-        });
-    const copilotRegistration =
-        registerCopilotCommands({
-            vscodeApi: vscode,
-            lifecycle,
-            capabilities,
-            extensionPath:
-                context.extensionPath
-        });
+    const shared = { vscodeApi: vscode, lifecycle, languageId, documentResolver: clrsDocumentResolver };
 
     return {
-        gettingStarted: gettingStartedRegistration,
-        contextualStart: contextualStartRegistration,
-        copilot: copilotRegistration
+        gettingStarted: registerGettingStartedCommands({ ...shared, capabilities }),
+        contextualStart: registerContextualStartCommands(shared),
+        copilot: registerCopilotCommands({ vscodeApi: vscode, lifecycle, capabilities, extensionPath: context.extensionPath })
     };
 }

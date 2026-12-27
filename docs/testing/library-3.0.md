@@ -1,9 +1,8 @@
-# Biblioteca de pruebas `clrs.lib.tst` — diseño para 3.0.0
+# Biblioteca de pruebas `clrs.lib.tst`
 
-> **Estado:** decisiones tomadas el 24 de diciembre de 2026 y los doce bloques, hechos. Las
-> pruebas de un archivo `.prueba.clrs` se escriben con ayuda del editor, se ejecutan con ▶, desde
-> la terminal o desde el panel de pruebas, se depuran, miden su cobertura y se recorren paso a paso
-> en el diagrama. El marco anterior ya no existe.
+Las pruebas de un archivo `.prueba.clrs` se escriben con ayuda del editor, se ejecutan con ▶, desde
+la terminal o desde el panel de pruebas, se depuran, miden su cobertura y se recorren paso a paso en
+el diagrama.
 
 La meta es que una prueba sea **una función normal de CLRS**: se escribe con lo que
 el estudiante ya sabe, se ejecuta como cualquier programa y también desde el panel
@@ -419,8 +418,7 @@ Como con Mermaid: se construyó el nuevo, se cambió y al final se borró el ant
 | Marcas de cobertura en todos los programas | Eliminadas: sólo se mide al probar |
 | Entrada, semilla y resultado de una prueba depurada, por variables de entorno | Eliminados |
 
-`test/testing.retirement.test.js` impide que vuelvan. El proceso aislado conserva sus límites y
-su entorno reducido.
+El proceso aislado conserva sus límites y su entorno reducido.
 
 Los `.clrs-tests.json` existentes dejan de funcionar en 3.0.0. El README muestra cómo pasar
 un caso:
@@ -442,27 +440,7 @@ ProbarSumaDosPositivos()
 Un programa sin `Principal`, con todo su código fuera de funciones, tendría que
 pasarlo antes a `Principal`. Es el único caso que exige tocar el programa.
 
-## 11. Bloques
-
-| N.º | Bloque | Resultado |
-| ---: | --- | --- |
-| 1 | La biblioteca en el lenguaje | `clrs.lib.tst` se reconoce, se autocompleta y se documenta |
-| 2 | Las once funciones | Comparan, explican la diferencia y capturan entrada, salida y errores |
-| 3 | Reconocer las pruebas | Archivos, nombres, casos, etiquetas y avisos en Problemas |
-| 4 | El ejecutor | Un proceso por archivo, casos aislados y ciclos infinitos controlados |
-| 5 | ▶ y terminal | Resumen y código de salida |
-| 6 | Panel de pruebas | Árbol, ejecución y resultados en el editor |
-| 7 | Depurar una prueba | Pausas y variables en un caso |
-| 8 | Cobertura | Archivos incluidos, y su reflejo en el diagrama |
-| 9 | El cambio | Plantillas, comando, fragmentos, guía, Copilot y ejemplos |
-| 10 | Retirar el marco anterior | Sin rastros, con una prueba que impide que vuelvan |
-| 11 | Cierre | Recorrido completo en VS Code real y todas las comprobaciones |
-| 12 | Pasos en el diagrama | La lista de pruebas en la barra y la reproducción de cada una |
-
-Los más delicados son el 4 y el 8,
-porque cambian la ejecución y la instrumentación.
-
-## 12. Fuera del alcance
+## 11. Fuera del alcance
 
 - Afirmaciones sobre la complejidad y cualquier otra unión con los demás módulos.
 - Simulaciones de funciones y comparación con copias guardadas.

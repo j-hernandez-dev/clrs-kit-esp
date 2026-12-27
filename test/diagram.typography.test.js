@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createDefaultDiagram } from "../src/api/shared/visualization.js";
-import { DiagramService } from "../frontend/src/services/DiagramService.js";
+import { createDefaultDiagram } from "../src/diagram/model/DefaultDiagram.js";
+import { readDiagram } from "./support/DiagramReading.js";
 import { createDiagramScene } from "../frontend/src/scene/DiagramScene.js";
 import { createDiagramLabelMeasurer } from "../frontend/src/scene/DiagramLabelMetrics.js";
 import { createDiagramRenderSession } from "../frontend/src/renderer/DiagramRenderJob.js";
@@ -85,9 +85,8 @@ test("la tabla cubre el corpus visible de ejecución y rendimiento, es inmutable
     const execution = JSON.parse(readFileSync(new URL("./fixtures/diagram-execution-corpus.v1.json", import.meta.url), "utf8"));
     const sources = [...diagramPerformanceCorpus.map(c => c.source), ...execution.cases.map(c => c.source.join("\n"))];
     const measure = createDiagramLabelMeasurer({ font, measureText: mono });
-    const service = new DiagramService();
     for (const source of sources) {
-        const scene = createDiagramScene(service.buildFromSource(source).value.diagram);
+        const scene = createDiagramScene(readDiagram(source));
         const result = measure(scene);
         assert.deepEqual(structuredClone(result), result);
         assert.ok(Object.isFrozen(result) && Object.isFrozen(result.byId) && Object.isFrozen(result.font));

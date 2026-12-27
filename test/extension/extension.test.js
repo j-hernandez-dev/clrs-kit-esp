@@ -9,25 +9,6 @@ import { createDiagramNodeEditIntent, createDiagramNodeEditorDraft, updateDiagra
 
 const extensionId =
     "j-hernandez-dev.clrs-kit-esp";
-const expectedCommands = [
-    "CLRS.runCode",
-    "CLRS.stopCode",
-    "CLRS.copyCostExpression",
-    "CLRS.toggleCost",
-    "CLRS.toggleInlayHints",
-    "CLRS.generateCodeDiagram",
-    "CLRS.generateCode",
-    "CLRS.toggleDiagram",
-    "CLRS.showComplexityReport",
-    "CLRS.showRequirements",
-    "CLRS.debugCode",
-    "CLRS.openWalkthrough",
-    "CLRS.createFirstProgram",
-    "CLRS.createTestFile",
-    "CLRS.createExampleProject",
-    "CLRS.createGuiProject",
-    "CLRS.openContextualStart"
-];
 
 suite("CLRS Kit Extension Host", () => {
     let extension;
@@ -134,8 +115,8 @@ suite("CLRS Kit Extension Host", () => {
                 .getCommands(true);
 
         for (
-            const command
-            of expectedCommands
+            const { command }
+            of extension.packageJSON.contributes.commands
         ) {
             assert.ok(
                 commands.includes(command),
@@ -157,16 +138,6 @@ suite("CLRS Kit Extension Host", () => {
                     "CLRS.toggleCost"
                 );
         }
-    });
-
-    test("no registra comandos de BROKER.95", async () => {
-        const commands =
-            await vscode.commands.getCommands(true);
-
-        assert.deepEqual(
-            commands.filter(command => /broker/iu.test(command)),
-            []
-        );
     });
 
     test("crea las plantillas del inicio guiado como documentos sin guardar", async () => {
@@ -193,6 +164,57 @@ suite("CLRS Kit Extension Host", () => {
             .executeCommand(
                 "workbench.action.closeActiveEditor"
             );
+    });
+
+    test("un programa nuevo se guarda, sigue abierto y es el que se ejecuta", async () => {
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(sourceUri), { preview: false });
+        await vscode.commands.executeCommand("CLRS.createFirstProgram");
+
+        const running = vscode.commands.executeCommand("CLRS.runCode");
+        let result = null;
+
+        void running.then(value => { result = value; });
+        // Acepta el nombre que propone «Guardar como», en la carpeta abierta.
+        await waitUntil(async () => {
+            await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
+
+            return result != null;
+        }, "El programa no se guardó.");
+
+        const { document } = vscode.window.activeTextEditor;
+
+        try {
+            assert.equal(result.ok, true);
+            assert.equal(document.isUntitled, false);
+            assert.equal(result.value.sourcePath, document.uri.fsPath);
+            assert.match(document.getText(), /¡Hola mundo!/u);
+            await waitUntil(() => application.executionTraceService.getSnapshot()?.status === "correct", "El programa no terminó.");
+        } finally {
+            await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+            await vscode.workspace.fs.delete(document.uri);
+        }
+    });
+
+    test("con el foco en el panel Salida o en el inicio guiado, el programa en uso es el mismo", async () => {
+        const channel = vscode.window.createOutputChannel("CLRS de prueba");
+        const inUse = () => application.hosts.code.getActiveDocument()?.filePath ?? null;
+
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(sourceUri), { preview: false });
+        try {
+            channel.appendLine("npm ci");
+            channel.show(false);
+            await waitUntil(() => vscode.window.activeTextEditor?.document.uri.scheme === "output", "El panel Salida no recibió el foco.");
+            assert.equal(inUse(), sourceUri.fsPath);
+
+            await vscode.commands.executeCommand("CLRS.openWalkthrough");
+            // VS Code puede seguir dando el panel como editor activo aunque el foco ya no esté ahí.
+            await waitUntil(() => vscode.window.tabGroups.activeTabGroup.activeTab?.input === undefined, "No se abrió el inicio guiado.");
+            assert.equal(inUse(), sourceUri.fsPath);
+        } finally {
+            channel.dispose();
+            await vscode.commands.executeCommand("workbench.action.closePanel");
+            await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+        }
     });
 
     test("lista las pruebas del espacio de trabajo al activarse", async () => {
@@ -2620,7 +2642,7 @@ suite("CLRS Kit Extension Host", () => {
         const result =
             await vscode.commands
                 .executeCommand(
-                    "CLRS.generateCode"
+                    "CLRS.showRequirements"
                 );
 
         assert.equal(result.ok, false);

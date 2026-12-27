@@ -20,7 +20,3 @@ export const CLRS_STANDARD_LIBRARY_CONTRACT_NAMES = Object.freeze(
 export function getStandardLibraryContract(name) {
     return getGuiOwnEntry(CLRS_STANDARD_LIBRARY_CONTRACTS, name);
 }
-
-export function getStandardLibraryCapability(name) {
-    return getStandardLibraryContract(name)?.capability ?? null;
-}

@@ -22,7 +22,7 @@ import { LanguageDiagnosticsService } from "../src/language/diagnostics/Language
 import { LanguageIntelligenceService } from "../src/language/intelligence/LanguageIntelligenceService.js";
 import { RenameService } from "../src/language/refactoring/RenameService.js";
 import { CLRSFormatter } from "../src/language/formatting/CLRSFormatter.js";
-import { DiagramService } from "../frontend/src/services/DiagramService.js";
+import { readDiagram } from "./support/DiagramReading.js";
 import { getDiagramEntities } from "../src/diagram/model/DiagramEditableIdentity.js";
 
 /**
@@ -99,11 +99,7 @@ function run(source) {
 }
 
 function diagramNodes(source) {
-    const result = new DiagramService().buildFromSource(source);
-
-    assert.equal(result.ok, true);
-
-    return getDiagramEntities(result.value.diagram)
+    return getDiagramEntities(readDiagram(source))
         .filter(entity => entity.identity?.entityType === "node")
         .map(entity => entity.identity.figure);
 }
@@ -407,16 +403,6 @@ test("incluir no puede usarse como nuevo nombre al renombrar", () => {
         }),
         error => error.code === "CLRS_RENAME_RESERVED_IDENTIFIER"
     );
-});
-
-test("la gramática TextMate resalta incluir como palabra de importación", () => {
-    const grammar = json("extension/syntaxes/clrs.tmLanguage.json");
-    const rule = grammar.repository.keywords.patterns
-        .find(item => item.name === "keyword.control.import.clrs");
-    const pattern = new RegExp(rule.match, "u");
-
-    assert.ok(pattern.test("incluir \"./a.clrs\""));
-    assert.equal(pattern.test("incluirlo"), false);
 });
 
 test("el fragmento incluir produce una cabecera válida", () => {

@@ -72,11 +72,8 @@ test("cada archivo y cada comando que se nombran existen", () => {
         .flatMap(describe => Object.keys(describe(path.resolve("Programa.clrs")).manifest.scripts));
     const texts = { "package.json": Object.values(scripts).join("\n"), workflow };
 
-    // La página de la 2.0.4 cuenta cómo era entonces.
     for (const file of ["README.md", ...list("docs", ".md")]) {
-        if (file !== "docs/architecture/baseline-2.0.4.md") {
-            texts[file] = read(file);
-        }
+        texts[file] = read(file);
     }
 
     const missing = Object.entries(texts).flatMap(([file, text]) => {

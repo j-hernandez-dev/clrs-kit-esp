@@ -84,6 +84,5 @@ test("GUI editor: snippets y gramática publican exactamente las funciones canó
     const pattern = new RegExp(GUI_TEXTMATE_PATTERN);
     for (const name of Object.keys(GUI_FUNCTION_DEFINITIONS)) { assert.ok(pattern.test(name + "(")); assert.ok(!pattern.test("X" + name + "(")); }
     assert.equal(pattern.test("VIDEO("), false);
-    for (const rule of grammar.repository.functions.patterns) { assert.ok(rule.patterns.some(p => p.include === "#stdlib")); }
     assert.ok(read("package.json").contributes.snippets.some(s => s.path.endsWith("clrs-gui.code-snippets")));
 });

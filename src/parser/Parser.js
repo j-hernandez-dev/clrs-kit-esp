@@ -63,7 +63,7 @@ import { registerElseRules } from "./control/if/ElseClause.js";
 import { registerWhileRules } from "./control/WhileRules.js";
 import { registerForRules } from "./control/ForRules.js";
 
-export class ClrsParser extends CstParser {
+class ClrsParser extends CstParser {
   /**
    * Ejecuta la regla raíz y devuelve una copia de los errores producidos.
    *

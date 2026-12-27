@@ -26,7 +26,7 @@ import { getRecurrenceCallMetadata, withRecurrenceCallMetadata } from "./Recurre
  * Simplificador deliberadamente conservador. Sólo aplica identidades
  * algebraicas válidas sin inferir todavía crecimiento asintótico.
  */
-export class CostExpressionSimplifier {
+class CostExpressionSimplifier {
 
     simplify = memoizeByIdentity(expression => {
         requireCostExpression(expression);

@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
 
-import { createCliJavaScriptProjectDescriptor, createPortableJavaScriptProjectDescriptor,
-    validCliJavaScriptProjectManifest } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
+import { createCliJavaScriptProjectDescriptor, createPortableJavaScriptProjectDescriptor } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
 import { validCliJavaScriptProjectLock } from "../src/compiler/export/CliJavaScriptProjectValidator.js";
 import { PORTABLE_PACKAGING_CONTRACT, createCliBuildScripts,
     createPortableNodeEngineRange } from "../src/compiler/export/PortablePackagingContract.js";
@@ -56,7 +55,6 @@ test("manifest CLI: define ejecución y build directo desde el único JavaScript
         engines: { node: expectedEngine },
         devDependencies: { "@yao-pkg/pkg": "^6.22.0" }
     });
-    assert.equal(validCliJavaScriptProjectManifest(manifest, descriptor), true);
     assert.equal(Object.isFrozen(manifest.scripts), true);
     assert.equal(Object.isFrozen(manifest.engines), true);
     assert.equal(Object.isFrozen(manifest.devDependencies), true);
@@ -74,30 +72,6 @@ test("manifest CLI: omite por contrato toda infraestructura exclusiva de GUI", (
         assert.equal(Object.hasOwn(descriptor, property), false);
     }
     assert.doesNotMatch(serialized, /node-gtk|bootstrap\.cjs|prepare-packable\.cjs|\.packable\.js|gtk|binding/iu);
-});
-
-test("manifest CLI: el validador estricto rechaza residuos y divergencias", () => {
-    const descriptor = createCliJavaScriptProjectDescriptor("Inventario.clrs");
-    const changes = [
-        manifest => { manifest.bin = "./bootstrap.cjs"; },
-        manifest => { manifest.scripts.start = "node ./app.js"; },
-        manifest => { manifest.scripts["build:win"] = "pkg . --targets node22-win-x64 --output ./dist/inventario.exe"; },
-        manifest => { manifest.scripts["build:unix"] = "pkg . --targets host --output ./dist/inventario/inventario"; },
-        manifest => { manifest.engines.node = ">=22"; },
-        manifest => { manifest.devDependencies["@yao-pkg/pkg"] = "latest"; },
-        manifest => { manifest.dependencies = { "node-gtk": "4.1.1" }; },
-        manifest => { manifest.allowScripts = { "node-gtk@4.1.1": true }; },
-        manifest => { manifest.pkg = { assets: ["node_modules/node-gtk/lib/binding/**/*"] }; }
-    ];
-
-    for (const change of changes) {
-        const manifest = structuredClone(descriptor.manifest);
-        change(manifest);
-        assert.equal(validCliJavaScriptProjectManifest(manifest, descriptor), false);
-    }
-    assert.equal(validCliJavaScriptProjectManifest(null, descriptor), false);
-    assert.equal(validCliJavaScriptProjectManifest(descriptor.manifest, { ...descriptor,
-        entryFile: "otro.js" }), false);
 });
 
 test("manifest CLI: pkg, host, dist y Node proceden de autoridades compartidas", () => {

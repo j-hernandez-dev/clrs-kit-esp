@@ -16,7 +16,7 @@ const HOST_PORTS = {
         "registerDefinitionProvider", "registerReferenceProvider", "registerCallHierarchyProvider",
         "registerCompletionItemProvider", "registerHoverProvider", "registerSignatureHelpProvider",
         "registerInlayHintsProvider", "registerDocumentSemanticTokensProvider", "registerRenameProvider",
-        "registerDocumentFormattingEditProvider", "registerCodeActionsProvider"
+        "registerDocumentFormattingEditProvider", "registerCodeActionsProvider", "registerDocumentLinkProvider"
     ],
     window: [
         "showInformationMessage", "showErrorMessage", "createWebviewPanel", "createTextEditorDecorationType",
@@ -44,12 +44,11 @@ export function createHostEnvironment(options) {
     requirePort(context.subscriptions, "extensionContext.subscriptions", ["push"]);
 
     const config = createExtensionConfiguration(options.config);
-    const lifecycle = requirePort(options.lifecycle ?? new DisposableStore(), "extensionLifecycle", ["add", "dispose"]);
+    const lifecycle = new DisposableStore();
     const developerLogger = options.developerLogger ?? console;
-    const performanceMonitor = requirePort(options.performanceMonitor ?? new RuntimePerformanceMonitor(),
-        "performanceMonitor", ["now", "record", "measure", "getSnapshot", "dispose"]);
+    const performanceMonitor = new RuntimePerformanceMonitor();
     const manifest = context.extension?.packageJSON;
-    const presenter = options.presenter ?? new VSCodeNotificationPresenter(vscode.window, { developerLogger });
+    const presenter = new VSCodeNotificationPresenter(vscode.window, { developerLogger });
 
     const host = Object.freeze({
         vscode,

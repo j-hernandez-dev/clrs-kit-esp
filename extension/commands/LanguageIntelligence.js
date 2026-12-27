@@ -59,8 +59,7 @@ export function registerLanguageIntelligence(
                 presenter.info(
                     viewState.showInlayHints
                         ? "Mostrando indicaciones (Inlay Hints)."
-                        : "Ocultando indicaciones (Inlay Hints).",
-                    3000
+                        : "Ocultando indicaciones (Inlay Hints)."
                 );
 
                 return applicationSuccess({

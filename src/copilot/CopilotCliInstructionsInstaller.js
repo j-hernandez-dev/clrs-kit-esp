@@ -6,7 +6,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 
-export const COPILOT_INSTRUCTIONS_FILE =
+const COPILOT_INSTRUCTIONS_FILE =
     "clrs.instructions.md";
 export const COPILOT_CLRS_APPLY_TO =
     "**/*.clrs";

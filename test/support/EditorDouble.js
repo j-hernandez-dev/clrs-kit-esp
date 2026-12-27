@@ -1,4 +1,5 @@
 import { DiagramCommandController } from "../../extension/controllers/DiagramCommandController.js";
+import { VSCodeClrsDocumentResolver } from "../../extension/adapters/VSCodeClrsDocumentResolver.js";
 import { VSCodeDiagramHost } from "../../extension/adapters/VSCodeDiagramHost.js";
 import { WebviewBridge } from "../../frontend/src/extension/Bridge.js";
 import { DiagramModelStore } from "../../frontend/src/state/DiagramModelStore.js";
@@ -9,9 +10,13 @@ import { MemorySourceResolver } from "../../src/language/linking/SourceResolver.
 /**
  * Los documentos de VS Code, en memoria: con sus versiones y sus avisos. Al volver
  * a abrir un archivo cerrado se crea otro documento, que empieza a contar desde 1.
+ *
+ * `saveAs` es el nombre que se elige en «Guardar como», o null si se cancela.
  */
 export class EditorDouble {
-    #events = Object.fromEntries(["open", "change", "close", "select"].map(name => [name, new Set()]));
+    #events = Object.fromEntries(["open", "change", "close", "select", "activate"].map(name => [name, new Set()]));
+
+    saveAs = null;
 
     /** @param {Record<string, string>} files por su ruta */
     constructor(files) {
@@ -31,9 +36,26 @@ export class EditorDouble {
         };
 
         this.editors.set(path, editor);
-        this.vscode.window.activeTextEditor = editor;
+        this.#activate(editor);
 
         return editor;
+    }
+
+    /** Un documento nuevo, que todavía no tiene archivo. */
+    showUntitled(name, text) {
+        this.documents.set(name, new DocumentDouble(name, text, () => this.#saveUntitled(name) != null));
+
+        return this.show(name);
+    }
+
+    /** El foco pasa a donde no hay un editor: el inicio guiado o una ventana de CLRS. */
+    focusView() {
+        this.#activate(undefined);
+    }
+
+    /** El foco pasa al panel Salida, que también es un editor de texto, pero sin columna. */
+    focusOutput() {
+        this.#activate({ document: { languageId: "Log", uri: { scheme: "output", fsPath: "salida", toString: () => "output:salida" } } });
     }
 
     open(path) {
@@ -75,6 +97,24 @@ export class EditorDouble {
         this.#fire("close", document);
     }
 
+    #activate(editor) {
+        this.vscode.window.activeTextEditor = editor;
+        this.#fire("activate", editor);
+    }
+
+    /** Escribe el archivo elegido y cierra el documento sin nombre, con su editor. */
+    #saveUntitled(name) {
+        const path = this.saveAs;
+
+        if (path == null) { return null; }
+
+        this.disk[path] = this.documents.get(name).text;
+        this.close(name);
+        this.focusView();
+
+        return path;
+    }
+
     #fire(name, value) {
         for (const listener of [...this.#events[name]]) { listener(value); }
     }
@@ -113,6 +153,7 @@ export class EditorDouble {
                 activeTextEditor: null,
                 get visibleTextEditors() { return [...editors.values()]; },
                 onDidChangeTextEditorSelection: this.#on("select"),
+                onDidChangeActiveTextEditor: this.#on("activate"),
                 showTextDocument: async document => {
                     await null;
                     if (document.isClosed) { throw new Error("El documento está cerrado."); }
@@ -129,6 +170,13 @@ export class EditorDouble {
                     await null;
 
                     return this.open(uri.fsPath);
+                },
+                // Al contrario que `document.save()`, deja a la vista el archivo nuevo.
+                save: async uri => {
+                    await null;
+                    const path = this.#saveUntitled(uri.fsPath);
+
+                    return path == null ? undefined : this.show(path).document.uri;
                 },
                 applyEdit: async ({ edits }) => {
                     await null;
@@ -149,16 +197,17 @@ export class EditorDouble {
 class DocumentDouble {
     version = 1;
     isClosed = false;
-    isUntitled = false;
-    languageId = "clrs-es";
 
-    constructor(path, text) {
-        this.uri = createUri(path);
+    /** @param {(() => boolean)|null} [saveUntitled] si todavía no tiene archivo */
+    constructor(path, text, saveUntitled = null) {
+        this.isUntitled = saveUntitled != null;
+        this.uri = this.isUntitled ? { scheme: "untitled", fsPath: path, toString: () => `untitled:${path}` } : createUri(path);
+        this.languageId = this.isUntitled || path.endsWith(".clrs") ? "clrs-es" : "plaintext";
         this.text = text;
+        this.save = async () => saveUntitled?.() ?? true;
     }
 
     getText() { return this.text; }
-    save() { return true; }
     validateRange(range) { return range; }
 
     positionAt(offset) {
@@ -190,7 +239,9 @@ export function openDiagrammer(editor, options = {}) {
         canonicalize: path => new MemorySourceResolver(read(), { caseInsensitive: true }).canonicalize(path),
         read: path => new MemorySourceResolver(read(), { caseInsensitive: true }).read(path)
     };
-    const host = Object.assign(new VSCodeDiagramHost(editor.vscode, () => "", { capabilities: trusted, diagramTitlePrefix: "Diagrama" }), options.host);
+    const host = Object.assign(new VSCodeDiagramHost(editor.vscode, () => "", {
+        capabilities: trusted, diagramTitlePrefix: "Diagrama", documentResolver: new VSCodeClrsDocumentResolver(editor.vscode, "clrs-es")
+    }), options.host);
     const failures = [], infos = [], results = new Map(), pending = [];
     const store = new DiagramModelStore();
     const view = { store, trail: [], includes: [], results, failures, infos, panels: 0, title: null };

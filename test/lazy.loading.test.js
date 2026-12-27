@@ -25,7 +25,6 @@ test("las bibliotecas visuales permanecen fuera de la entrada común", async () 
         assert.match(main, new RegExp(`\\(\\) => import\\("[^"]*${view}\\.jsx"\\)`, "u"));
         assert.doesNotMatch(main, new RegExp(`import ${view}`, "u"));
     }
-    assert.doesNotMatch(main, /broker/iu);
     assert.doesNotMatch(
         formula,
         /import\s+katex\s+from/u

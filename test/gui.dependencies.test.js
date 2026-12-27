@@ -6,8 +6,8 @@ import os from "node:os";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { NodeGtkDependencyManager, PRIVATE_GUI_MANIFEST, validPrivateGuiLock }
-    from "../src/infrastructure/gui/NodeGtkDependencyManager.js";
+import { NodeGtkDependencyManager } from "../src/infrastructure/gui/NodeGtkDependencyManager.js";
+import { PRIVATE_GUI_MANIFEST, validPrivateGuiLock } from "../src/infrastructure/gui/PrivateGuiProject.js";
 import { GuiDependencyError } from "../src/infrastructure/gui/GuiDependencyError.js";
 import { PrivateRuntimeLayout } from "../src/infrastructure/gui/PrivateRuntimeLayout.js";
 import { acquirePrivateRuntimeLock } from "../src/infrastructure/gui/PrivateRuntimeLock.js";

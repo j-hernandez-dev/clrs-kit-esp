@@ -16,7 +16,6 @@ import { parseSource } from "../src/language/LanguageFrontend.js";
 import { IncludeError } from "../src/errors/IncludeError.js";
 import { FrontendInputError } from "../src/errors/FrontendErrors.js";
 import { formatLanguageError, formatTerminalError } from "../src/errors/ErrorFormatter.js";
-import { AnalyzeCostUseCase } from "../src/application/usecases/AnalyzeCostUseCase.js";
 
 /**
  * Bloque 5 de `incluir`: un programa enlazado se compila en un solo
@@ -291,12 +290,7 @@ test("incluir en un archivo sin ruta pide guardarlo primero", () => {
 // Costo --------------------------------------------------------------------------------
 
 test("el análisis de costo de un archivo con cabecera usa el programa enlazado", () => {
-    const report = service().analyzeSource(FILES["/p/main.clrs"], "/p/main.clrs");
-    const result = new AnalyzeCostUseCase({ compilationService: service() })
-        .execute({ sourceCode: FILES["/p/main.clrs"], sourcePath: "/p/main.clrs" });
-
-    assert.ok(report != null);
-    assert.equal(result.ok, true);
+    assert.ok(service().analyzeSource(FILES["/p/main.clrs"], "/p/main.clrs") != null);
 });
 
 test("createRuntimeSources nunca deja una ruta absoluta en el código", () => {

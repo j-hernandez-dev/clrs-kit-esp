@@ -10,7 +10,7 @@ Este documento define el resultado observable para quien exporta un programa.
 El perfil CLI y su evidencia se detallan en
 [Exportación de programas de consola](../language/cli-executable-export.md). El diseño
 del loader, bootstrap y runtime gráfico se detalla en
-[Exportación GUI a ejecutable portable](portable-executable-export.md).
+[Exportación de programas gráficos](portable-executable-export.md).
 
 ## 1. Dos recorridos independientes
 
@@ -46,6 +46,9 @@ derivada del nombre del documento y se escriben en:
 ```text
 app/<programa>/
 ```
+
+`app` se crea junto al programa, que debe estar guardado. No hace falta tener abierta una
+carpeta en VS Code.
 
 La normalización elimina acentos, convierte a minúsculas, sustituye caracteres
 no portables por guiones, evita nombres reservados de Windows y proporciona un

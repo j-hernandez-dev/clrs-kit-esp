@@ -7,7 +7,12 @@ import { createVisualizationCapability } from "./createVisualizationCapability.j
 import { createOnboardingCapability } from "./createOnboardingCapability.js";
 import { VSCodeSourceResolver } from "../adapters/VSCodeSourceResolver.js";
 
-/** Conecta las capacidades; cada una posee sus registros y recursos. */
+/**
+ * Conecta las capacidades; cada una posee sus registros y recursos.
+ *
+ * Además de la API de VS Code y el contexto, `options` admite lo que una prueba no
+ * puede usar de verdad: los archivos, las páginas de las vistas y los procesos.
+ */
 export function createExtensionApplication(options = {}) {
     const { host, subscriptions } = createHostEnvironment(options);
     const { config, lifecycle, presenter, performanceMonitor, developerLogger } = host;
@@ -17,12 +22,12 @@ export function createExtensionApplication(options = {}) {
         // El análisis y la generación leen los archivos incluidos igual: del
         // buffer abierto si lo hay, si no del disco.
         const sourceResolver = options.sourceResolver ?? new VSCodeSourceResolver({ vscodeApi: host.vscode });
-        const compilation = createCompilationServices({ ...options, sourceResolver });
-        const language = createLanguageCapability(host, compilation, { ...options, sourceResolver });
+        const compilation = createCompilationServices({ sourceResolver });
+        const language = createLanguageCapability(host, { ...compilation, sourceResolver });
         const requirements = createRequirementsCapability(host, {
             sourceResolver,
             clrsDocumentResolver: language.clrsDocumentResolver
-        }, options);
+        });
         const execution = createExecutionCapability(host, {
             compilation,
             sourceResolver,
@@ -43,9 +48,10 @@ export function createExtensionApplication(options = {}) {
             resultStore: testing.resultStore,
             executionTraceService: execution.executionTraceService,
             executeDocument: execution.executeDocument,
-            stopDocument: execution.stopDocument
-        }, { ...options, sourceResolver });
-        const onboarding = createOnboardingCapability(host);
+            stopDocument: execution.stopDocument,
+            sourceResolver
+        }, options);
+        const onboarding = createOnboardingCapability(host, { clrsDocumentResolver: language.clrsDocumentResolver });
 
         const application = Object.freeze({
             config,
@@ -57,8 +63,7 @@ export function createExtensionApplication(options = {}) {
             debugExecutionTraceService: execution.debugExecutionTraceService,
             testing: testing.publicView(),
             useCases: Object.freeze({
-                generateJavaScript: compilation.generateJavaScriptUseCase,
-                analyzeCost: compilation.analyzeCostUseCase
+                generateJavaScript: compilation.generateJavaScriptUseCase
             }),
             presenter,
             viewState: language.viewState,

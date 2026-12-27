@@ -214,7 +214,6 @@ function solveDataFlow(
     const stateBeforeByNode = new WeakMap();
     const stateAfterByNode = new WeakMap();
     const contextBeforeByNode = new WeakMap();
-    const contextAfterByNode = new WeakMap();
     const loopEntryStateByNode = new WeakMap();
     const callSites = [];
     const reachable = [];
@@ -234,11 +233,6 @@ function solveDataFlow(
         const beforeContext =
             new RelationalContext(
                 before,
-                resolverOptions
-            );
-        const afterContext =
-            new RelationalContext(
-                after ?? before,
                 resolverOptions
             );
 
@@ -276,10 +270,6 @@ function solveDataFlow(
                 node,
                 beforeContext
             );
-            contextAfterByNode.set(
-                node,
-                afterContext
-            );
 
             if (!seenReachable.has(node)) {
                 seenReachable.add(node);
@@ -310,7 +300,6 @@ function solveDataFlow(
         stateBeforeByNode,
         stateAfterByNode,
         contextBeforeByNode,
-        contextAfterByNode,
         loopEntryStateByNode,
         callSites:
             Object.freeze(callSites),

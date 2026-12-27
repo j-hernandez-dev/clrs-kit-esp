@@ -18,6 +18,7 @@ test("crea los proyectos CLI y GUI con programa.clrs y sin README", async () => 
             command:
                 CLRS_GETTING_STARTED_COMMANDS
                     .CREATE_CLI_PROJECT,
+            title: "Selecciona una carpeta vacía para el proyecto CLRS de CLI",
             program: CLRS_CLI_PROGRAM_SOURCE,
             tests: CLRS_CLI_TEST_SOURCE
         },
@@ -25,6 +26,7 @@ test("crea los proyectos CLI y GUI con programa.clrs y sin README", async () => 
             command:
                 CLRS_GETTING_STARTED_COMMANDS
                     .CREATE_GUI_PROJECT,
+            title: "Selecciona una carpeta vacía para el proyecto CLRS de GUI",
             program: CLRS_GUI_PROGRAM_SOURCE,
             tests: CLRS_GUI_TEST_SOURCE
         }
@@ -37,7 +39,8 @@ test("crea los proyectos CLI y GUI con programa.clrs y sin README", async () => 
 
         registerGettingStartedCommands({
             vscodeApi: fixture.vscode,
-            lifecycle: fixture.lifecycle
+            lifecycle: fixture.lifecycle,
+            documentResolver: { getDocument: () => null }
         });
 
         const result = await fixture.handlers.get(
@@ -45,6 +48,7 @@ test("crea los proyectos CLI y GUI con programa.clrs y sin README", async () => 
         )();
 
         assert.equal(result.status, "created");
+        assert.deepEqual(fixture.titles, [scenario.title]);
         assert.equal(result.files.length, 2);
         assert.deepEqual(
             [...fixture.files.entries()],
@@ -78,7 +82,8 @@ test("no sobrescribe una carpeta ocupada y respeta la cancelación", async () =>
 
     registerGettingStartedCommands({
         vscodeApi: occupied.vscode,
-        lifecycle: occupied.lifecycle
+        lifecycle: occupied.lifecycle,
+        documentResolver: { getDocument: () => null }
     });
 
     const occupiedResult =
@@ -100,7 +105,8 @@ test("no sobrescribe una carpeta ocupada y respeta la cancelación", async () =>
 
     registerGettingStartedCommands({
         vscodeApi: cancelled.vscode,
-        lifecycle: cancelled.lifecycle
+        lifecycle: cancelled.lifecycle,
+        documentResolver: { getDocument: () => null }
     });
 
     const cancelledResult =
@@ -122,6 +128,7 @@ function createFixture(options = {}) {
     const files = new Map();
     const shown = [];
     const warnings = [];
+    const titles = [];
     const executions = [];
     const lifecycle = {
         add() {}
@@ -178,7 +185,8 @@ function createFixture(options = {}) {
             }
         },
         window: {
-            async showOpenDialog() {
+            async showOpenDialog({ title }) {
+                titles.push(title);
                 return Object.hasOwn(
                     options,
                     "selection"
@@ -212,6 +220,7 @@ function createFixture(options = {}) {
         files,
         shown,
         warnings,
+        titles,
         executions
     };
 }

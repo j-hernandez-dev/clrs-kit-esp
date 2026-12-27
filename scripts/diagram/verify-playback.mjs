@@ -9,7 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { describeExecutionStep } from "../../frontend/src/execution/ExecutionTraceState.js";
 import { focusDiagram } from "../../frontend/src/navigation/DiagramNavigation.js";
-import { DiagramService } from "../../frontend/src/services/DiagramService.js";
+import { readDiagram } from "../../test/support/DiagramReading.js";
 import {
     createDiagramPlaybackTrace, findDiagramExecutionNode, isEditableDiagramEntity, projectDiagramExecutionEdges
 } from "../../src/api/shared/visualization.js";
@@ -47,7 +47,7 @@ Principal()
     Mostrar(A, fila)
     escribir "Listo"
 `;
-const model = new DiagramService().buildFromSource(SOURCE).value.diagram;
+const model = readDiagram(SOURCE);
 const STATUS = { running: "Ejecutando", correct: "Correcto", error: "Error", cancelled: "Interrumpido" };
 const FORWARD = ["Paso siguiente", "Último paso"], BACKWARD = ["Primer paso", "Paso anterior"];
 

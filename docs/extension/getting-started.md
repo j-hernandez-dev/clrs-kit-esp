@@ -1,12 +1,14 @@
 # Inicio guiado y contextual
 
-## Inicio guiado y contextual
-
 La experiencia de incorporación utiliza superficies nativas de VS Code y no introduce un Webview adicional.
 
 ### Walkthrough
 
-`package.json` contribuye `clrsGettingStarted` mediante `contributes.walkthroughs`. Sus cinco pasos enlazan comandos existentes para crear un programa, ejecutar, abrir el diagrama, depurar y crear sus pruebas. Cada paso declara un `completionEvent` basado en el comando correspondiente y utiliza contenido Markdown local. Las ilustraciones se resuelven desde `raw.githubusercontent.com`: los SVG de programa, terminal, prueba, depuración y diagrama no se duplican dentro del VSIX. El recorrido no conserva estado persistente propio.
+`package.json` contribuye `clrsGettingStarted` mediante `contributes.walkthroughs`. Sus cinco pasos enlazan comandos existentes para crear un programa, ejecutar, abrir el diagrama, depurar y crear sus pruebas. Cada paso declara un `completionEvent` basado en el comando correspondiente. Sus ilustraciones son los SVG de `extension/images/screenshots/start/`, que van dentro del VSIX: se ven sin conexión y son las de la versión instalada. El recorrido no conserva estado persistente propio.
+
+Mientras el recorrido ocupa el editor no hay un programa activo, así que los pasos usan [el último que se abrió](../architecture/extension-composition.md#el-programa-en-uso). En las descripciones, VS Code muestra como código lo que va entre dos comillas invertidas.
+
+Las versiones hasta la 2.2.0 piden esas mismas ilustraciones a la rama `main` de GitHub, y también `start-broker95.png`. Por eso no se mueven ni se borran mientras alguien las use.
 
 `GettingStartedCommands` registra las acciones auxiliares:
 
@@ -18,9 +20,9 @@ La experiencia de incorporación utiliza superficies nativas de VS Code y no int
 | `CLRS.createExampleProject` | **Crear proyecto CLRS de CLI** escribe `programa.clrs` y sus pruebas en una carpeta vacía seleccionada explícitamente. |
 | `CLRS.createGuiProject` | **Crear proyecto CLRS de GUI** escribe `programa.clrs` con la interfaz gráfica inicial y sus pruebas en una carpeta vacía seleccionada explícitamente. |
 
-El programa inicial queda sin guardar para que el usuario decida su ubicación. Las pruebas, en cambio, incluyen el programa por su ruta, así que se escriben junto a él (`extension/commands/CreateTestFile.js`):
+El programa inicial queda sin guardar para que el usuario decida su ubicación. Al ejecutarlo o depurarlo, VS Code pide su nombre y deja abierto el archivo guardado. Las pruebas, en cambio, incluyen el programa por su ruta, así que se escriben junto a él (`extension/commands/CreateTestFile.js`):
 
-- El programa es el del editor activo. Sin uno, se toma el único del espacio de trabajo o se pregunta cuál.
+- El programa es el que está en uso. Sin uno, se toma el único del espacio de trabajo o se pregunta cuál.
 - Si el archivo de pruebas ya existe, sólo se abre. Nunca se reemplaza.
 - Un programa sin guardar no se puede incluir: se pide guardarlo antes.
 - Sin ningún programa, se abre un ejemplo completo sin guardar.
@@ -32,7 +34,7 @@ La definición fuente vive en `extension/getting-started/CLRSExampleProject.js`.
 
 ### Inicio contextual
 
-`CLRS.openContextualStart` consulta como máximo un programa y un archivo de pruebas del workspace, además del documento activo. `resolveCLRSContextualStart` clasifica cinco estados inmutables:
+`CLRS.openContextualStart` consulta como máximo un programa y un archivo de pruebas del workspace, además del programa en uso. `resolveCLRSContextualStart` clasifica cinco estados inmutables:
 
 | Estado | Acciones principales |
 |---|---|

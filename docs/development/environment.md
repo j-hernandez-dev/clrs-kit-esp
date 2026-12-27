@@ -1,67 +1,47 @@
 # Entorno y dependencias
 
-La ejecución GUI utiliza Node 22, 24 o 26, node-gtk 4.1.1 y GTK >= 4.10.
-La dependencia npm se administra de forma privada y no se añade al manifest
-raíz. Los requisitos nativos y la política por plataforma se detallan en
-[runtime GUI](../gui/runtime-pipeline.md); los límites de validación están en
-[aceptación GUI](../gui/acceptance.md).
-
-Los proyectos exportados declaran sus propias herramientas y no dependen del
-`node_modules` de la extensión. Tanto CLI como GUI requieren un Node compatible
-para `npm ci`, `npm start` y el build. CLI instala `@yao-pkg/pkg` sólo como
-dependencia de desarrollo y no requiere GTK. GUI declara además
-`node-gtk@4.1.1`; en Linux y macOS siguen siendo necesarias las bibliotecas GTK
-del sistema. El ejecutable CLI ya construido incorpora Node y no requiere que
-el usuario final lo instale.
-
-### Raíz
-
-| Tipo | Paquete | Propósito |
-|---|---|---|
-| Producción | `chevrotain` | Lexer y parser. |
-| Producción | `sax` | Analizador XML estricto del Extension Host para validar el SVG antes de guardarlo. |
-| Desarrollo | `@vscode/test-cli`, `@vscode/test-electron` | Integración real con VS Code. |
-| Desarrollo | `@vscode/vsce` | Inspección y empaquetado VSIX. |
-| Desarrollo | `esbuild` | Bundling reproducible del Extension Host y del CLI de producción. |
-| Desarrollo | `eslint` | Análisis estático del repositorio. |
-| Tipos | `@types/vscode`, `@types/node`, `@types/mocha` | Contratos de APIs usados desde JavaScript/JSDoc. |
-
-### Frontend
-
-El frontend posee `package.json` y lockfile independientes. Sus dependencias no deben moverse a la raíz salvo que también sean requeridas por el Extension Host.
-
-No se utiliza SDK oficial para los proveedores LLM: los adaptadores traducen el puerto neutral a HTTP/fetch, SSE o NDJSON.
-
----
-
-## Preparación del entorno
-
-### Requisitos
+## Requisitos
 
 - Visual Studio Code compatible con `^1.125.0`.
-- Node.js moderno; Node.js 22 LTS es la referencia recomendada por los tipos del proyecto.
-- npm.
-
-### Instalación limpia
+- Node.js 22, 24 o 26, con npm. Los tipos del proyecto siguen a Node 22.
+- Para los ensayos con interfaz gráfica real, lo que indica
+  [aceptación GUI](../gui/acceptance.md).
 
 ```powershell
 npm ci
 npm --prefix frontend ci
 ```
 
-### Ejecutar la extensión en desarrollo
+## Ejecutar la extensión en desarrollo
 
 1. Abre la raíz del repositorio en VS Code.
-2. Construye el Extension Host, el CLI y el frontend:
+2. Compila la extensión, el CLI y las vistas con `npm run build`.
+3. Pulsa `F5` para abrir una ventana **Extension Development Host**.
+4. Abre en ella un archivo `.clrs`.
 
-   ```powershell
-   npm run build
-   ```
+La compilación no inicia ningún servidor: escribe `extension-dist/extension.js`,
+`extension-dist/clrs-cli.js` y los archivos de `frontend/dist/`.
 
-3. Inicia una ventana **Extension Development Host** mediante `F5`.
-4. Abre un archivo `.clrs` del workspace de prueba o crea uno nuevo.
+## Dependencias
 
-El build no es un servidor externo: genera `extension-dist/extension.js`, `extension-dist/clrs-cli.js` y los archivos estáticos de `frontend/dist/`.
+| Tipo | Paquete | Propósito |
+|---|---|---|
+| Producción | `chevrotain` | Lexer y parser. |
+| Producción | `sax` | Lector XML estricto que valida el SVG antes de guardarlo. |
+| Desarrollo | `@vscode/test-cli`, `@vscode/test-electron` | Pruebas dentro de VS Code. |
+| Desarrollo | `@vscode/vsce` | Empaquetado del VSIX. |
+| Desarrollo | `esbuild` | Compilación de la extensión y del CLI. |
+| Desarrollo | `typescript` | Comprobación de los tipos declarados en JSDoc. |
+| Desarrollo | `eslint`, `@eslint/js`, `globals` | Estilo. |
+| Tipos | `@types/vscode`, `@types/node`, `@types/mocha` | Las API que se usan desde JavaScript. |
+
+El frontend tiene su propio `package.json` y su lock. Sus dependencias sólo pasan a la raíz si
+también las usa la extensión.
+
+`node-gtk` no es una dependencia del proyecto. CLRS lo instala aparte la primera vez que se ejecuta
+un programa gráfico, como explica el [pipeline GUI](../gui/runtime-pipeline.md). Un proyecto exportado
+declara sus [propias dependencias](../gui/javascript-export.md#6-manifests-y-lockfiles).
 
 ---
 
+El comportamiento esperado se comprueba con las [pruebas del repositorio](testing.md).

@@ -1,8 +1,7 @@
 # Biblioteca GUI 3.0.0 — diseño acordado
 
-Este documento fija el destino de `clrs.lib.gui` para la versión 3.0.0 y se
-implementó por bloques, todos terminados. Los 44 componentes están disponibles y
-cada uno tiene su ficha en [api-catalog.md](api-catalog.md). Lo comprobado y lo
+Este documento reúne las decisiones de `clrs.lib.gui` para la versión 3.0.0. Cada
+uno de sus 44 componentes tiene su ficha en [api-catalog.md](api-catalog.md). Lo comprobado y lo
 pendiente está en [acceptance.md](acceptance.md).
 
 La meta es docente: el estudiante elige el componente por su función, consulta o
@@ -146,33 +145,11 @@ del foco o de la ventana activa se comprobó en ventanas reales:
 | En Windows, la rueda sobre un `Popover` así llega a su ventana, y también un toque sin mover antes el puntero. | El componente los recibe en la ventana y los aplica a la lista. |
 | GTK descarta un desplazamiento pedido mientras calcula medidas. | La opción elegida se pone a la vista justo después. |
 
-## 5. Bloques
-
-| Bloque | Entrega | Componentes |
-| ---: | --- | ---: |
-| 1 | Preparación interna, sin cambios públicos | 24 |
-| 2 | Siete renombres, intervalos y posiciones | 24 |
-| 3 | Cursor, radio e interruptor | 26 |
-| 4 | Grupo, expandible, separador, encabezado, ayuda e insignia | 32 |
-| 5 | Selector de hora y cuadro combinado | 34 |
-| 6 | Pestañas, acordeón y diálogo | 37 |
-| 7 | Menú, barra de menú y menú contextual | 40 |
-| 8 | Migas de pan, barra de herramientas y barra de desplazamiento | 43 |
-| 9 | Lista jerárquica | 44 |
-| 10 | Validación integral | 44 |
-
-Cada bloque entrega contrato, runtime, editor, costos, ejemplos, documentación,
-CHANGELOG y pruebas positivas y negativas.
-
-### 5.1 Validación por bloque
+## 5. Qué demuestra cada nivel de prueba
 
 | Nivel | Qué demuestra | Dónde |
 | --- | --- | --- |
 | Contrato y dobles | Firmas, dominios, eventos, errores y limpieza | `test/gui.*.test.js` |
 | GTK real | Métodos y señales del binding | `scripts/gui/validate-*.mjs` |
-| Ventana real | Teclado, foco, menús y cierre, desde el bloque 3 | Windows, con programas `.clrs` |
+| Ventana real | Teclado, foco, menús y cierre | Windows, con programas `.clrs` |
 | Distribución | Mismo comportamiento al ejecutar, depurar y exportar | `library-inventory.clrs` en los ensayos de [aceptación](acceptance.md) |
-
-El bloque 10 añadió cuatro programas de aceptación, la matriz mínima y el
-inventario exportado y ejecutable. Linux, macOS y GTK 4.10 quedan **pendientes**: el
-entorno de desarrollo sólo permite comprobar Windows con GTK 4.22.

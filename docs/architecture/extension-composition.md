@@ -15,19 +15,33 @@ sus identificadores y su orden visual.
 | [Ejecución](../../extension/composition/createExecutionCapability.js) | Servicios de compilación, comandos de código, terminales y trazas, configuración y adaptadores DAP. Registra el CodeLens de costo y los eventos que actualizan sus decoraciones. | Documento activo y presentación del costo del editor. |
 | [Testing](../../extension/composition/createTestingCapability.js) | El árbol de los archivos `.prueba.clrs`, los perfiles Ejecutar, Depurar y Cobertura, y la última cobertura y los últimos resultados de cada archivo. La preparación GUI y el proceso de pruebas pasan por la política del Host. | Servicio de compilación, depurador de pruebas y la traza de ▶, por la que llegan sus resultados. |
 | [Visualización](../../extension/composition/createVisualizationCapability.js) | Comandos y sesiones del diagrama y del informe de complejidad. | Análisis y documento, cobertura y resultados de Testing, y puertos de ejecución y traza. |
-| [Inicio y Copilot](../../extension/composition/createOnboardingCapability.js) | Registros del inicio guiado y contextual, plantillas, proyectos e instalación de instrucciones de Copilot CLI. | Configuración y política de confianza del Host. |
+| [Inicio y Copilot](../../extension/composition/createOnboardingCapability.js) | Registros del inicio guiado y contextual, plantillas, proyectos e instalación de instrucciones de Copilot CLI. | Programa en uso del editor. |
 
 [createHostEnvironment.js](../../extension/composition/createHostEnvironment.js)
 valida los puertos nativos e inyecta configuración, confianza, presentación,
 medición y un contexto público que contiene las rutas de la extensión. CLRS Kit
-no usa `globalState` ni `SecretStorage`. La capacidad de Testing permite
-registrar fuentes externas de casos; decide cómo suscribirlas y proyectarlas
-sin conocer a quien las aporta.
+no usa `globalState` ni `SecretStorage`.
 
 El único import directo de `vscode` permanece en `extension/extension.js`.
-Los adaptadores reciben la API por inyección. Las fábricas permiten cambiar
-puertos en las pruebas, sin importar VS Code ni ejecutar Node o GTK durante la
-composición de una prueba unitaria.
+Los adaptadores reciben la API por inyección. Una prueba compone la extensión
+completa con un doble de VS Code y sólo sustituye lo que no puede usar de verdad:
+los archivos, las páginas de las vistas y los procesos.
+
+## El programa en uso
+
+Todo comando actúa sobre un documento, y
+[VSCodeClrsDocumentResolver](../../extension/adapters/VSCodeClrsDocumentResolver.js) decide cuál:
+
+1. El del botón que se pulsó. VS Code lo pasa al comando, y puede no ser el activo si hay varios
+   grupos de editores.
+2. El del editor activo.
+3. El último que se usó, si el foco está donde no hay un programa: el inicio guiado, una ventana de
+   CLRS o el panel **Salida**, que para VS Code también es un editor de texto. Al pasar a otro
+   archivo se olvida.
+
+Ejecutar, exportar y abrir el diagrama o el informe admiten además un archivo activo con otra
+extensión. [EditorDocument](../../extension/adapters/EditorDocument.js) lo guarda antes de
+ejecutarlo: un documento nuevo pide su nombre, sigue abierto y es el que se ejecuta.
 
 ## Activación y cierre
 
@@ -37,11 +51,9 @@ composición de una prueba unitaria.
    si un registro posterior falla.
 2. Al terminar, la raíz publica un único descartable en
    `context.subscriptions`. La UI del editor y sus comandos quedan disponibles;
-   abrir un panel es lo que dispara la carga de su HTML. React mantiene las
-   entradas del diagrama y del informe como cargas diferidas.
-3. La Testing API crea su controlador al encontrar la primera prueba.
-   Nada de esto inicia un programa CLRS
-   por el hecho de activar.
+   abrir un panel es lo que carga su HTML, y cada vista descarga sólo su parte.
+3. El panel Pruebas aparece al encontrar la primera prueba. Activar la
+   extensión nunca inicia un programa.
 4. La desactivación libera los ámbitos en orden inverso. Primero se retiran
    los registros y recursos que consumen otros módulos. Después se retiran
    proveedores, trazas y servicios compartidos. Las tareas pendientes del

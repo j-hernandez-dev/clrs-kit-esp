@@ -13,14 +13,8 @@ export class VSCodeNotificationPresenter {
             console;
     }
 
-    info(message, timeout = undefined) {
-        return this.window
-            .showInformationMessage(
-                message,
-                ...(timeout === undefined
-                    ? []
-                    : [timeout])
-            );
+    info(message) {
+        return this.window.showInformationMessage(message);
     }
 
     error(error, fallbackTitle = null) {
@@ -37,16 +31,7 @@ export class VSCodeNotificationPresenter {
     }
 
     present(result, options = {}) {
-        if (result.ok) {
-            if (options.successMessage) {
-                this.info(
-                    options.successMessage,
-                    options.timeout
-                );
-            }
-
-            return result;
-        }
+        if (result.ok) { return result; }
 
         for (const error of result.errors) {
             this.error(

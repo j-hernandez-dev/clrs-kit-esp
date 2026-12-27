@@ -1,7 +1,7 @@
 import { DEFAULT_DIRECTION, DIRECTIONS } from "../config/Directions.js";
 import { CONNECTION_STYLES, DEFAULT_CONNECTION_STYLE } from "../config/ConnectionStyles.js";
 
-export const DIAGRAM_SCENE_VERSION = 1;
+const DIAGRAM_SCENE_VERSION = 1;
 
 // El tipo semántico sigue distinguiendo, por ejemplo, lectura de escritura.
 // La forma no depende del texto, del tema ni de los delimitadores de un motor.

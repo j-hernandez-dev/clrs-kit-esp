@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DiagramService } from "../frontend/src/services/DiagramService.js";
+import { readDiagram } from "./support/DiagramReading.js";
 import { focusDiagram } from "../frontend/src/navigation/DiagramNavigation.js";
 import { createDiagramScene, NODE_SHAPES } from "../frontend/src/scene/DiagramScene.js";
 import { createDiagramLabelMeasurer } from "../frontend/src/scene/DiagramLabelMetrics.js";
@@ -11,7 +11,7 @@ import { diagramPerformanceCorpus } from "./fixtures/diagram-performance-corpus.
 
 const font = { fontFamily: "monospace", fontWeight: "400", fontSize: 14, lineHeight: 21 };
 const measure = createDiagramLabelMeasurer({ font, measureText: text => ({ width: text.length * 8 }) });
-const project = source => new DiagramService().buildFromSource(source).value.diagram;
+const project = source => readDiagram(source);
 
 function single(shape, width = 96, height = 21) {
     const node = { id: "N1", shape, label: { id: "label:node:N1" } };

@@ -7,24 +7,18 @@ import { createDiagramModelPacket, restoreDiagramModel } from "../src/diagram/mo
 
 const fromDiagramHost = message => ({ data: createVisualizationMessage("diagram", "host_to_webview", message) });
 const modelProjection = (source, semanticDiagnostics = []) => ({ status: "ready",
-    model: createDiagramModelPacket(new DiagramService().buildFromSource(source).value.diagram), errors: [], semanticDiagnostics });
+    model: createDiagramModelPacket(readDiagram(source)), errors: [], semanticDiagnostics });
 const wireEditIntent = (intent, expectedDocumentVersion) => decodeVisualizationMessage("diagram", "webview_to_host",
     JSON.parse(JSON.stringify(createVisualizationMessage("diagram", "webview_to_host", {
         type: "diagram-edit", requestId: "edit-test-1", expectedDocumentVersion, intent
     })))).intent;
 
 import {
-    createDefaultDiagram
-} from "../src/diagram/model/DefaultDiagram.js";
-import {
-    createWebviewApplication
-} from "../frontend/src/composition/createWebviewApplication.js";
-import {
     WebviewBridge
 } from "../frontend/src/extension/Bridge.js";
 import {
-    DiagramService
-} from "../frontend/src/services/DiagramService.js";
+    readDiagram
+} from "./support/DiagramReading.js";
 import {
     DiagramSourceEditService
 } from "../src/diagram/editing/DiagramSourceEditService.js";
@@ -50,127 +44,6 @@ import {
 import {
     getDiagramEntities
 } from "../src/diagram/model/DiagramEditableIdentity.js";
-import {
-    DiagramModelStatus
-} from "../frontend/src/state/DiagramModelStore.js";
-import {
-    DiagramGenerationError
-} from "../src/errors/DiagramGenerationError.js";
-import {
-    ParserError
-} from "../src/errors/FrontendErrors.js";
-
-test("DiagramService distingue fuente vacía y programa válido", () => {
-    const service = new DiagramService();
-    const empty =
-        service.buildFromSource("   ");
-    const valid =
-        service.buildFromSource(
-            "dato = 1"
-        );
-
-    assert.equal(empty.ok, true);
-    assert.equal(empty.value.empty, true);
-    assert.equal(empty.value.ast, null);
-    assert.deepEqual(
-        empty.value.diagram,
-        createDefaultDiagram()
-    );
-
-    assert.equal(valid.ok, true);
-    assert.equal(valid.value.empty, false);
-    assert.equal(
-        valid.value.ast.type,
-        "Program"
-    );
-    assert.equal(
-        valid.value.diagram.nodes[1].label,
-        "dato = 1"
-    );
-});
-
-test("DiagramService traslada las ubicaciones de un fragmento al documento original", () => {
-    const result =
-        new DiagramService()
-            .buildFromSource(
-                "dato = 1\nescribir dato",
-                {
-                    sourceOrigin: {
-                        startLine: 8,
-                        startColumn: 5
-                    }
-                }
-            );
-
-    assert.equal(result.ok, true);
-    assert.deepEqual(
-        result.value.diagram.nodes[1]
-            .location,
-        {
-            startLine: 8,
-            startColumn: 5,
-            endLine: 8,
-            endColumn: 12
-        }
-    );
-    assert.deepEqual(
-        result.value.diagram.nodes[2]
-            .location,
-        {
-            startLine: 9,
-            startColumn: 1,
-            endLine: 9,
-            endColumn: 13
-        }
-    );
-});
-
-test("DiagramService conserva errores del frontend", () => {
-    const result =
-        new DiagramService()
-            .buildFromSource("si");
-
-    assert.equal(result.ok, false);
-    assert.equal(result.value, null);
-    assert.ok(
-        result.errors[0]
-        instanceof ParserError
-    );
-    assert.equal(
-        result.errors[0].phase,
-        "parser"
-    );
-});
-
-test("DiagramService normaliza fallos de generación", () => {
-    const expectedError =
-        DiagramGenerationError
-            .unsupportedNode({
-                type: "Desconocido",
-                location: null
-            });
-    const service = new DiagramService({
-        diagramVisitorFactory: () => ({
-            build() {
-                throw expectedError;
-            }
-        })
-    });
-    const result =
-        service.buildFromSource(
-            "dato = 1"
-        );
-
-    assert.equal(result.ok, false);
-    assert.equal(
-        result.errors[0],
-        expectedError
-    );
-    assert.equal(
-        result.errors[0].phase,
-        "diagram"
-    );
-});
 
 test("el servicio rechaza versiones obsoletas, inyección multilínea y resultados inválidos", () => {
     const source = [
@@ -499,69 +372,6 @@ test("la creación de funciones rechaza duplicados y diagramas parciales", () =>
         error =>
             error.code ===
                 "CLRS_DIAGRAM_EDIT_FUNCTION_SCOPE"
-    );
-});
-
-test("DiagramModelStore conserva el último modelo válido", () => {
-    const store =
-        createWebviewApplication({ diagramService: new DiagramService() }).store;
-    const statuses = [];
-    const unsubscribe = store.subscribe(
-        state => {
-            statuses.push(state.status);
-        }
-    );
-
-    const ready =
-        store.setSource("dato = 1");
-    const validModel = ready.model;
-    const failed =
-        store.setSource("si");
-
-    unsubscribe();
-
-    assert.equal(
-        ready.status,
-        DiagramModelStatus.READY
-    );
-    assert.equal(
-        failed.status,
-        DiagramModelStatus.ERROR
-    );
-    assert.equal(
-        failed.model,
-        validModel
-    );
-    assert.equal(
-        failed.errors[0].phase,
-        "parser"
-    );
-    assert.deepEqual(
-        statuses,
-        [
-            "loading",
-            "ready",
-            "loading",
-            "error"
-        ]
-    );
-});
-
-test("DiagramModelStore vuelve al estado inicial con fuente vacía", () => {
-    const store =
-        createWebviewApplication({ diagramService: new DiagramService() }).store;
-
-    store.setSource("dato = 1");
-    const state = store.setSource("");
-
-    assert.equal(
-        state.status,
-        DiagramModelStatus.IDLE
-    );
-    assert.equal(state.ast, null);
-    assert.deepEqual(
-        state.model,
-        createDefaultDiagram()
     );
 });
 
@@ -926,13 +736,8 @@ function editableNode(source, figure) {
 }
 
 function editableNodes(source, figure) {
-    const result = new DiagramService()
-        .buildFromSource(source);
-
-    assert.equal(result.ok, true);
-
     return getDiagramEntities(
-        result.value.diagram
+        readDiagram(source)
     ).filter(entity =>
         entity.identity?.entityType ===
             "node" &&
@@ -941,13 +746,8 @@ function editableNodes(source, figure) {
 }
 
 function editableEdge(source, predicate) {
-    const result = new DiagramService()
-        .buildFromSource(source);
-
-    assert.equal(result.ok, true);
-
     const edge = getDiagramEntities(
-        result.value.diagram
+        readDiagram(source)
     ).find(entity =>
         entity.identity?.entityType ===
             "edge" &&

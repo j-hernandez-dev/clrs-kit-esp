@@ -1,18 +1,8 @@
 export {
     ControlFlowBlockKind,
-    ControlFlowEdgeKind,
-    ControlFlowGraph
+    ControlFlowEdgeKind
 } from "./ControlFlowGraph.js";
-export {
-    ControlFlowGraphBuilder
-} from "./ControlFlowGraphBuilder.js";
+
 export {
     ControlFlowDataFlowAnalysis
 } from "./ControlFlowDataFlowAnalysis.js";
-export {
-    RelationalContext
-} from "./RelationalContext.js";
-export {
-    SSAEnvironment,
-    SSAVersionAllocator
-} from "./SSAEnvironment.js";

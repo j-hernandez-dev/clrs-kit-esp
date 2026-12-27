@@ -24,7 +24,7 @@ import {
 } from "../frontend/src/editor/DiagramNodeEditorModel.js";
 import { getDiagramEntities } from "../src/diagram/model/DiagramEditableIdentity.js";
 import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
-import { DiagramService } from "../frontend/src/services/DiagramService.js";
+import { readDiagram } from "./support/DiagramReading.js";
 import { DiagramDocumentProjection } from "../src/diagram/document/DiagramDocumentProjection.js";
 import { createDiagramModelPacket, restoreDiagramModel } from "../src/diagram/model/DiagramModelPacket.js";
 
@@ -225,9 +225,7 @@ test("la ayuda de firmas ignora paréntesis y comas dentro de comentarios de blo
 // --- Edición desde el diagrama -----------------------------------------------
 
 function buildDiagram(source) {
-    const result = new DiagramService().buildFromSource(source);
-    assert.equal(result.ok, true);
-    return restoreDiagramModel(JSON.parse(JSON.stringify(createDiagramModelPacket(result.value.diagram))));
+    return restoreDiagramModel(JSON.parse(JSON.stringify(createDiagramModelPacket(readDiagram(source)))));
 }
 
 function findEntity(source, predicate) {

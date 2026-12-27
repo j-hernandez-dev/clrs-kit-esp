@@ -9,9 +9,8 @@ import { fileURLToPath } from "node:url";
 import { createJavaScriptProjectOutputLines } from "../extension/presentation/JavaScriptProjectOutput.js";
 import { CliJavaScriptProjectExporter } from "../src/compiler/export/CliJavaScriptProjectExporter.js";
 import { validCliJavaScriptProjectLock } from "../src/compiler/export/CliJavaScriptProjectValidator.js";
-import { createCliJavaScriptProjectDescriptor, createJavaScriptProjectDescriptor,
-    validCliJavaScriptProjectManifest } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
-import { JavaScriptProjectExporter } from "../src/compiler/export/JavaScriptProjectExporter.js";
+import { createCliJavaScriptProjectDescriptor, createPortableJavaScriptProjectDescriptor } from "../src/compiler/export/JavaScriptProjectDescriptor.js";
+import { GuiJavaScriptProjectExporter } from "../src/compiler/export/GuiJavaScriptProjectExporter.js";
 import { JavaScriptProjectExportRouter } from "../src/compiler/export/JavaScriptProjectExportRouter.js";
 import { CompilationService } from "../src/compiler/services/CompilationService.js";
 import { createTemporaryRunFiles } from "../src/infrastructure/process/TemporaryRunFiles.js";
@@ -40,7 +39,7 @@ for (const scenario of corpus.cases) {
             const manifestText = await fs.readFile(path.join(result.projectDirectory, "package.json"), "utf8");
             const lockText = await fs.readFile(path.join(result.projectDirectory, "package-lock.json"), "utf8");
             const manifest = JSON.parse(manifestText), lock = JSON.parse(lockText);
-            assert.equal(validCliJavaScriptProjectManifest(manifest, descriptor), true);
+            assert.deepEqual(manifest, structuredClone(descriptor.manifest));
             assert.equal(validCliJavaScriptProjectLock(lock, manifest), true);
             assert.equal(manifest.bin, `./${scenario.name}.js`);
             assert.equal(manifest.scripts.start, `node ./${scenario.name}.js`);
@@ -78,7 +77,7 @@ test("corpus CLI/GUI: cada perfil conserva exclusivamente su infraestructura", a
     const gui = await exportProject(await read(corpus.guiSource), path.join(root, "Interfaz.clrs"));
     const cliManifest = await readJson(path.join(cli.projectDirectory, "package.json"));
     const guiManifest = await readJson(path.join(gui.projectDirectory, "package.json"));
-    const guiDescriptor = createJavaScriptProjectDescriptor(gui.sourcePath);
+    const guiDescriptor = createPortableJavaScriptProjectDescriptor(gui.sourcePath);
 
     assert.equal(cli.exportProfile, "cli");
     assert.equal(gui.exportProfile, "gui");
@@ -145,7 +144,7 @@ test("corpus CLI/GUI: ejecutar temporalmente no crea proyectos npm ni usa el rou
 function createService() {
     return new CompilationService({ projectExporter: new JavaScriptProjectExportRouter({
         cliExporter: new CliJavaScriptProjectExporter({ lockGenerator: deterministicLock }),
-        guiExporter: new JavaScriptProjectExporter({ lockGenerator: deterministicLock })
+        guiExporter: new GuiJavaScriptProjectExporter({ lockGenerator: deterministicLock })
     }), runtimePreparation: { prepare() { assert.fail("Exportar no prepara el runtime privado."); } } });
 }
 

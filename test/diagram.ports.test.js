@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DiagramService } from "../frontend/src/services/DiagramService.js";
+import { readDiagram } from "./support/DiagramReading.js";
 import { focusDiagram } from "../frontend/src/navigation/DiagramNavigation.js";
 import { createDiagramScene } from "../frontend/src/scene/DiagramScene.js";
 import { createDiagramLabelMeasurer } from "../frontend/src/scene/DiagramLabelMetrics.js";
@@ -13,7 +13,7 @@ const measure = createDiagramLabelMeasurer({
     font: { fontFamily: "monospace", fontWeight: "400", fontSize: 14, lineHeight: 21 },
     measureText: text => ({ width: text.length * 8 })
 });
-const project = source => new DiagramService().buildFromSource(source).value.diagram;
+const project = source => readDiagram(source);
 
 function prepare(scene) {
     const figures = createDiagramFigureGeometry(scene, measure(scene));

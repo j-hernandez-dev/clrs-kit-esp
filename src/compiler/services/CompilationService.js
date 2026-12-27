@@ -3,8 +3,6 @@ import {
 } from "../../complex/CostAnalysisVisitor.js";
 import { ProgramCompilationService } from "./ProgramCompilationService.js";
 
-export { ProgramCompilationService } from "./ProgramCompilationService.js";
-
 /**
  * Coordina frontend, generación, persistencia, ejecución y costo.
  */

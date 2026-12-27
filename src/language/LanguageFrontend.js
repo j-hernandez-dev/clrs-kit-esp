@@ -198,7 +198,7 @@ function validSourceIdOrNull(options) {
  * @param {any} error
  * @returns {any}
  */
-export function normalizeFrontendError(error) {
+function normalizeFrontendError(error) {
     if (error instanceof FrontendError) {
         return error;
     }

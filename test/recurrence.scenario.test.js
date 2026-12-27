@@ -5,9 +5,11 @@ import {
     CostAnalysisVisitor
 } from "../src/complex/CostAnalysisVisitor.js";
 import {
-    RecurrenceBestStrategy,
     RecurrencePathScale
-} from "../src/complex/recurrence/index.js";
+} from "../src/complex/recurrence/RecurrencePathScaleAnalysis.js";
+import {
+    RecurrenceBestStrategy
+} from "../src/complex/recurrence/RecurrenceScenarioAnalysis.js";
 import {
     ComplexityReportBuilder
 } from "../src/complex/report/ComplexityReportBuilder.js";

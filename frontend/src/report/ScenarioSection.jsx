@@ -317,7 +317,7 @@ export function StatusBadge({ status }) {
     );
 }
 
-export function ResultBadge({ conclusion }) {
+function ResultBadge({ conclusion }) {
     const { kind, conditional, label } = conclusion;
 
     return (

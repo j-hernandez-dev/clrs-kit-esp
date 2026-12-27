@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createDefaultDiagram } from "../src/api/shared/visualization.js";
+import { createDefaultDiagram } from "../src/diagram/model/DefaultDiagram.js";
 import { createDiagramModelPacket } from "../src/diagram/model/DiagramModelPacket.js";
 import { createVisualizationMessage, MAX_DIAGRAM_SVG_UNITS } from "../src/api/shared/webview.js";
 import { createWebviewApplication } from "../frontend/src/composition/createWebviewApplication.js";

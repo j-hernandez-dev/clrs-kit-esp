@@ -5,7 +5,7 @@ import { fitsWebviewData, isWebviewRecord, isWebviewText } from "./WebviewData.j
 
 export const WebviewMode = Object.freeze({ DIAGRAM: "diagram", REPORT: "complexity-report", REQUIREMENTS: "requirements" });
 export const WebviewDirection = Object.freeze({ REQUEST: "webview_to_host", RESPONSE: "host_to_webview" });
-export const VISUALIZATION_PROTOCOL_VERSION = 1;
+const VISUALIZATION_PROTOCOL_VERSION = 1;
 export const MAX_DIAGRAM_SOURCE_UNITS = 512 * 1024;
 export const MAX_DIAGRAM_SVG_UNITS = 8 * 1024 * 1024;
 // En base64.

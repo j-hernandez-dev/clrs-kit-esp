@@ -57,9 +57,13 @@ export class RequirementsController {
         this.developerLogger = developerLogger;
     }
 
-    /** Desde la propia ventana no hay un documento activo: se conserva el suyo. */
-    async open(context) {
-        const session = this.host.getActiveSession() ?? this.#session;
+    /**
+     * Desde la propia ventana no hay un documento activo: se conserva el suyo.
+     *
+     * @param {any} [uri] el documento del botón que se pulsó
+     */
+    async open(context, uri = null) {
+        const session = this.host.getActiveSession(uri) ?? this.#session;
 
         if (session == null) {
             return this.#presentFailure(ApplicationError.noActiveDocument());

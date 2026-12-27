@@ -47,40 +47,11 @@ ${END_MARKER}`;
 }
 
 /**
- * Deriva la variante de construcción sin modificar el source normal. La
- * variante pertenece exclusivamente al bootstrap: no conserva operaciones ESM
- * incompatibles con el contexto vm de pkg.
+ * Deriva la variante de construcción sin modificar el código normal. Sólo la usa el
+ * bootstrap: no conserva operaciones ESM incompatibles con el contexto vm de pkg.
+ *
+ * No tiene dependencias, porque su texto se copia dentro de `prepare-packable.cjs`.
  */
-export function createPackableGuiJavaScript(source) {
-    try {
-        return transformPackableGuiJavaScript(source, GUI_BINDING_LOAD_PROTOCOL);
-    } catch (cause) {
-        if (cause?.name === "GuiPackableSourceError" && typeof cause.reason === "string") {
-            throw new GuiPackableSourceError(cause.reason, cause);
-        }
-        throw cause;
-    }
-}
-
-export class GuiPackableSourceError extends Error {
-    constructor(reason, cause) {
-        const messages = {
-            INVALID_SOURCE: "La fuente GUI que se preparará debe ser texto.",
-            INVALID_PROTOCOL: "El protocolo de adaptación GUI no es válido.",
-            ALREADY_ADAPTED: "La fuente GUI ya contiene el loader empaquetado.",
-            INVALID_REGION: "La fuente GUI no contiene exactamente una región de carga compatible.",
-            INVALID_BINDING: "La fuente GUI no contiene una única declaración canónica del binding.",
-            INVALID_RESULT: "La adaptación GUI produjo una variante empaquetable inválida."
-        };
-        super(messages[reason]);
-        this.name = "GuiPackableSourceError";
-        this.code = `CLRS_GUI_PACKABLE_${reason}`;
-        this.reason = reason;
-        if (cause) { this.cause = cause; }
-    }
-}
-
-/** Núcleo autocontenido: se serializa sin dependencias dentro de prepare-packable.cjs. */
 export function transformPackableGuiJavaScript(source, protocol) {
     const messages = {
         INVALID_SOURCE: "La fuente GUI que se preparará debe ser texto.",

@@ -1,6 +1,5 @@
 import { GuiProcessAdapter } from "../../infrastructure/gui/GuiProcessAdapter.js";
 import { findNpmCli, NodeRuntimeInspector } from "../../infrastructure/gui/NodeRuntimeInspector.js";
-import { GuiDependencyError } from "../../infrastructure/gui/GuiDependencyError.js";
 import { JavaScriptExportError, checkExportCancellation } from "./JavaScriptExportError.js";
 
 export const NPM_PACKAGE_LOCK_FLAGS = Object.freeze([
@@ -33,8 +32,7 @@ export class NpmPackageLockAdapter {
             cli = await this.findCli(runtime, this.process.environment);
         } catch (cause) {
             checkExportCancellation(signal);
-            if (cause instanceof GuiDependencyError && cause.code === "CLRS_GUI_DEP_NODE_UNSUPPORTED") { throw cause; }
-            throw new JavaScriptExportError("NPM_NOT_FOUND", cause);
+            throw new JavaScriptExportError("NODE_NOT_FOUND", cause);
         }
         try {
             // El manifiesto del staging fija la raíz mediante cwd. En Windows,

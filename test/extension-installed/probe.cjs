@@ -19,7 +19,6 @@ exports.run = async () => {
     for (const command of ["CLRS.runCode", "CLRS.generateCode", "CLRS.debugCode", "CLRS.toggleDiagram"]) {
         assert.ok(commands.includes(command), `Falta el comando registrado ${command}.`);
     }
-    assert.equal(commands.includes("CLRS.playBroker95"), false, "El VSIX 3.0.0 no debe registrar BROKER.95.");
     const symbols = await vscode.commands.executeCommand("vscode.executeDocumentSymbolProvider", document.uri);
     assert.ok(symbols?.some(symbol => symbol.name.includes("Principal")));
 

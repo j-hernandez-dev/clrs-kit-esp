@@ -2,7 +2,7 @@
 // Ninguna de estas operaciones debe volver a dibujar el diagrama.
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
-import { DiagramService } from "../../frontend/src/services/DiagramService.js";
+import { readDiagram } from "../../test/support/DiagramReading.js";
 import { getDiagramNodes } from "../../src/api/shared/visualization.js";
 import { reportPanels, runPanels } from "./panel-session.mjs";
 
@@ -27,7 +27,7 @@ Principal()
     escribir "Total: ", total
     escribir "Listo"
 `;
-const nodes = getDiagramNodes(new DiagramService().buildFromSource(SOURCE).value.diagram);
+const nodes = getDiagramNodes(readDiagram(SOURCE));
 const id = label => {
     const found = nodes.find(node => node.label === label);
     assert.ok(found, "Falta " + label);

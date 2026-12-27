@@ -1,7 +1,4 @@
 import {
-    requirePort
-} from "../../../src/api/shared/application.js";
-import {
     createVisualizationMessage, decodeVisualizationMessage, MAX_DIAGRAM_SVG_UNITS, WebviewDirection, WebviewMode
 } from "../../../src/api/shared/webview.js";
 import { isWebviewHostEvent } from "./WebviewHostEvents.js";
@@ -400,18 +397,4 @@ export class WebviewBridge {
             error
         );
     }
-}
-
-/**
- * Fachada histórica. Devuelve ahora una función de limpieza.
- */
-export function initializeBridge(options = {}) {
-    const bridge =
-        requirePort(
-            options.bridge,
-            "webviewBridge",
-            ["connect"]
-        );
-
-    return bridge.connect(options);
 }

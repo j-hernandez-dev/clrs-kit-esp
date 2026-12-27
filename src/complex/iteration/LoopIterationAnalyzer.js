@@ -826,6 +826,3 @@ function withEntryGuard(analysis, entryGuard) {
             entryGuard
         });
 }
-
-// Las utilidades siguen disponibles desde el punto de entrada anterior.
-export { collectIdentifierNames, collectWrittenNames } from "./LoopControlVariables.js";

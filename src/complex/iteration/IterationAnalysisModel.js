@@ -76,11 +76,6 @@ export class IterationAnalysisModel {
             ?.transition ?? null;
     }
 
-    getTrajectory(node) {
-        return this.get(node)
-            ?.trajectory ?? null;
-    }
-
     getInvariants(node) {
         return this.get(node)
             ?.invariants ?? null;

@@ -47,9 +47,8 @@ test("ejecutar no guarda en modo restringido y revalida antes de lanzar después
         presenter: { present() {}, info() {} },
         host: {
             getActiveDocument: () => document,
-            getWorkspaceRoot() {},
             stopExecution() {},
-            writeClipboard() {},
+            withExportProgress() {},
             showGeneratedPath() {},
             runCli() { launches += 1; }
         },
