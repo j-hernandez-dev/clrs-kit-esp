@@ -573,8 +573,9 @@ variables.
 - Un campo no puede ser otra estructura ni un arreglo: guarda un `Puntero`.
 - No existen `&`, `->`, `struct`, `new` ni variables con tipo.
 
-Un bloque de `ReservarConPropiedad` tiene un solo dueño, la variable, el campo o
-la posición donde se guarda, y se libera solo con él. Úsalo sólo si se pide
+Un bloque de `ReservarConPropiedad` tiene un solo dueño, que es donde se guarda:
+una variable, o un campo o una posición de otro bloque con propiedad. Se libera
+solo con él. Úsalo sólo si se pide
 propiedad o memoria que se libere sola:
 
 - No escribas `b = a` ni `F(a)`: usa `Transferir(a)`, y después no uses `a`, o
@@ -583,7 +584,7 @@ propiedad o memoria que se libere sola:
   `lista = Anteponer(Transferir(lista), 5)`.
 - Al recibir otro valor, el dueño libera lo que tenía. Para recorrer una lista y
   liberarla a la vez: `lista = Transferir(lista.siguiente)`.
-- No lo guardes en un arreglo normal ni uses con él `Direccion`, `p + 1` ni
+- No lo guardes en un arreglo normal ni en un bloque de `Reservar`, ni uses con él `Direccion`, `p + 1` ni
   `para p = a`: usa índices.
 - No hace falta `Liberar`.
 

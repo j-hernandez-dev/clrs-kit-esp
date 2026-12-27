@@ -92,7 +92,7 @@ export const MEMORY_FUNCTION_DEFINITIONS = Object.freeze({
     ),
     ...defineFunction(
         M.RESERVE_OWNED, [TYPE, COUNT], POINTER,
-        "Reserva un bloque con un dueño: la variable, el campo o la posición donde se guarda. Se libera solo cuando su dueño " +
+        "Reserva un bloque con un dueño: la variable donde se guarda, o un campo o una posición de otro bloque con propiedad. Se libera solo cuando su dueño " +
         "termina o recibe otro valor. Sus elementos no tienen valor hasta que se les asigna uno. Si no hay memoria, el programa " +
         "se detiene. En Rust: `Box`.\n\n" +
         `Ejemplo: \`a = ${M.RESERVE_OWNED}(${T.INTEGER_32}, 100)\`. Con \`b = a\` tendría dos dueños y es un error: ` +

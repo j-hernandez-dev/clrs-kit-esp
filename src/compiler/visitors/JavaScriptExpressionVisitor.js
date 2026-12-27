@@ -341,7 +341,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
      *
      * @param {any} node
      * @param {{ target?: string, isReturned?: boolean }} [options]
-     * `target`: la variable en cuya posición se guarda. `isReturned`: una variable de la función
+     * `target`: ver `emitHolder`. `isReturned`: una variable de la función
      * termina ahí, así que entrega lo que tiene.
      */
     emitStored(node, options = {}) {
@@ -366,6 +366,20 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
                     `${[this.emitPointer(node), quoteExpression(node), last].filter(Boolean).join(", ")})`;
             }
         }
+    }
+
+    /**
+     * La variable de `nombre[índice]`, `nombre.campo` o `*nombre`, si no hay nada más entre medias.
+     * Un arreglo normal y un bloque manual no pueden ser dueños de lo que se guarde ahí.
+     */
+    emitHolder(place) {
+        const holder = {
+            [NodeTypes.ACCESS]: ({ identifier, indexes }) => indexes.length === 1 ? identifier : null,
+            [NodeTypes.FIELD_ACCESS]: ({ object, indexes }) => indexes.length === 0 ? object : null,
+            [NodeTypes.DEREFERENCE]: ({ pointer }) => pointer
+        }[place.type]?.(place);
+
+        return holder?.type === NodeTypes.IDENTIFIER ? this.identifierResolver.resolve(holder) : undefined;
     }
 
     /** Dónde está un nodo, como valor. */

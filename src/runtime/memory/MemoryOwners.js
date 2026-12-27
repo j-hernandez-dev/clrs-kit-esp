@@ -10,12 +10,11 @@
  *
  * @param {{
  *   names: Record<string, string>,
- *   typeNames: Record<string, string>,
  *   values: ReturnType<typeof import("../../language/ValueRules.js").createValueRules>,
  *   memory: ReturnType<typeof import("./MemoryManager.js").createMemoryManager>
  * }} options
  */
-export function createMemoryOwners({ names, typeNames, values, memory }) {
+export function createMemoryOwners({ names, values, memory }) {
     const { isOwner } = memory;
 
     /** Las variables de un bloque de código que pueden tener un bloque de memoria. */
@@ -73,11 +72,13 @@ export function createMemoryOwners({ names, typeNames, values, memory }) {
     /**
      * Lo que se lee de un sitio para guardarlo en otro: `b = a`.
      *
-     * @param {any} [target] la variable en cuya posición se guardaría
+     * @param {any} [target] la variable en cuya posición, o en cuyo campo, se guardaría. Si no
+     * puede ser dueña de nada, transferir o clonar tampoco serviría
      */
     function unowned(value, name, target) {
         if (!isOwner(value)) { return value; }
         if (Array.isArray(target)) { return outsideArray(value); }
+        if (memory.isManual(target)) { memory.rejectManualHolder(); }
         memory.requireTarget(value, name);
 
         return values.fail(`«${name}» tiene la propiedad de su bloque, y un bloque sólo tiene un dueño. ` +
@@ -88,7 +89,7 @@ export function createMemoryOwners({ names, typeNames, values, memory }) {
     function outsideArray(value) {
         return isOwner(value)
             ? values.fail("Un arreglo no puede ser dueño de un bloque, porque no tiene un final donde liberarlo. " +
-                `Guárdalo en una variable, en un campo o en un bloque de «${typeNames.POINTER}».`)
+                "Guárdalo en una variable, o en un campo o una posición de un bloque con propiedad.")
             : value;
     }
 

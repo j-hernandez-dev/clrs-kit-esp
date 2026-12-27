@@ -39,7 +39,7 @@ export function createMemoryRuntime({
     /** Los tipos de la biblioteca y las estructuras del programa. */
     const known = new Set(Object.values(types));
     const memory = createManager({ names, values: base, createSpace, describePlace, group });
-    const owners = createOwners({ names, typeNames, values: base, memory });
+    const owners = createOwners({ names, values: base, memory });
 
     const sourceOf = place => sourceNames?.[place?.sourceIndex] ?? null;
 

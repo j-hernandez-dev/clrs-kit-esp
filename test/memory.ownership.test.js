@@ -55,8 +55,9 @@ const chooseHow = name => `«${name}» tiene la propiedad de su bloque, y un blo
 const loosePointer = (name, instead) => `«${name}» tiene la propiedad de su bloque, y no da punteros a sus elementos, ` +
     `que podrían usarse después de liberarlo. ${instead}.`;
 const ANY_LOOSE_POINTER = "Un bloque con propiedad no da punteros a sus elementos, que podrían usarse después de liberarlo. Usa sus índices, como en «datos[1]».";
-const IN_ARRAY = "Un arreglo no puede ser dueño de un bloque, porque no tiene un final donde liberarlo. " +
-    "Guárdalo en una variable, en un campo o en un bloque de «Puntero».";
+const WHERE = "Guárdalo en una variable, o en un campo o una posición de un bloque con propiedad.";
+const IN_ARRAY = `Un arreglo no puede ser dueño de un bloque, porque no tiene un final donde liberarlo. ${WHERE}`;
+const IN_MANUAL = `Un bloque de la memoria manual no puede ser dueño de otro, porque sólo termina si el programa lo libera. ${WHERE}`;
 
 // Cuándo se libera ----------------------------------------------------------------------------------
 
@@ -149,10 +150,10 @@ test("un campo o una posición también es dueño, y con él se libera todo lo q
     [["n = ReservarConPropiedad(Puntero, 3)", "n[0] = Crear(1)", "n[2] = Transferir(n[0])", "escribir n[0], n[2].clave, MemoriaEnUso()",
         "RellenarMemoria(n, NULO, 3)", "escribir MemoriaEnUso()"], ["NULO 1 40", "24"]],
     [["n = ReservarConPropiedad(Nodo, 2)", "n[1].siguiente = Crear(5)", "b = Transferir(n[1].siguiente)", "escribir n[1].siguiente, b.clave"], ["NULO 5"]],
-    // Un bloque manual puede tener bloques con dueño: se libera a mano, y ellos con él.
-    [["x = Reservar(Nodo)", "x.siguiente = Crear(1)", "p = Direccion(x.siguiente)", "*p = Crear(2)", "escribir (*p).clave, p[0].clave, MemoriaEnUso()",
-        "b = Transferir(*p)", "escribir b.clave, x.siguiente", "*p = Transferir(b)", "c = Transferir(p[0])", "x.siguiente = Transferir(c)", "Liberar(x)", "escribir MemoriaEnUso()"],
-    ["2 2 32", "2 NULO", "0"]],
+    [["n = ReservarConPropiedad(Puntero)", "*n = Crear(1)", "*n = Crear(2)", "escribir (*n).clave, MemoriaEnUso()", "b = Transferir(*n)", "escribir *n, b.clave"],
+        ["2 24", "NULO 2"]],
+    // Un bloque con dueño puede señalar a uno manual, pero no lo libera.
+    [["m = Reservar(Nodo)", "a = Crear(1)", "a.siguiente = m", "a = NULO", "escribir MemoriaEnUso()", "Liberar(m)"], ["16"]],
     // Copiar encima de un dueño lo cambia, así que se libera lo que tenía.
     [["a = Crear(1)", "b = Crear(2)", "b.siguiente = Crear(3)", "CopiarMemoria(b, a, 1)", "escribir b.clave, b.siguiente, MemoriaEnUso()"], ["1 NULO 32"]]
 ]));
@@ -230,11 +231,8 @@ test("un bloque con dueño no se copia: en cada sitio donde se guardaría hay qu
     [["a = Crear(1)", "a.siguiente = Crear(2)", "b = a.siguiente"], chooseHow("a.siguiente")],
     [["a = Crear(1)", "n = ReservarConPropiedad(Puntero)", "n[0] = a"], chooseHow("a")],
     [["n = ReservarConPropiedad(Puntero)", "n[0] = Crear(1)", "Guardar(n[0])"], chooseHow("n[0]")],
-    [["x = Reservar(Puntero)", "*x = Crear(1)", "b = *x"], chooseHow("*x")],
-    [["a = Crear(1)", "a.siguiente = Reservar(Puntero)", "a.siguiente[0] = Crear(2)", "b = a.siguiente[0]"], chooseHow("a.siguiente[0]")],
-    // Un campo también se cambia, o se lee, con un puntero a él.
-    [["x = Reservar(Nodo)", "p = Direccion(x.siguiente)", "*p = Crear(1)", "b = x.siguiente"], chooseHow("x.siguiente")],
-    [["x = Reservar(Nodo)", "x.siguiente = Crear(1)", "p = Direccion(x.siguiente)", "b = p[0]"], chooseHow("p[0]")],
+    [["x = ReservarConPropiedad(Puntero)", "*x = Crear(1)", "b = *x"], chooseHow("*x")],
+    [["a = Crear(1)", "a.siguiente = ReservarConPropiedad(Puntero)", "a.siguiente[0] = Crear(2)", "b = a.siguiente[0]"], chooseHow("a.siguiente[0]")],
     [["a = Crear(1)", "F()", "    retornar a", "b = F()"], chooseHow("a"), 3],
     [["f = Guardar", "a = Crear(1)", "f(a)"], chooseHow("a")]
 ]));
@@ -284,6 +282,19 @@ test("un arreglo normal no puede ser dueño de un bloque", () => expectErrors([
     [["A = []", "a = Crear(1)", "Insertar(A, 0, a)"], IN_ARRAY]
 ]));
 
+test("un bloque manual tampoco puede ser dueño de otro", () => expectErrors([
+    [["x = Reservar(Nodo)", "x.siguiente = Crear(1)"], IN_MANUAL],
+    [["n = ReservarEnCero(Puntero, 2)", "n[1] = Crear(1)"], IN_MANUAL],
+    [["n = Reservar(Puntero)", "*n = Crear(1)"], IN_MANUAL],
+    [["x = Reservar(Nodo)", "p = Direccion(x.siguiente)", "*p = Crear(1)"], IN_MANUAL],
+    [["a = Crear(1)", "a.siguiente = Reservar(Puntero)", "a.siguiente[0] = Crear(2)"], IN_MANUAL],
+    // Con una variable lo dice a la primera, sin proponer antes que la transfiera.
+    [["x = Reservar(Nodo)", "a = Crear(1)", "x.siguiente = a"], IN_MANUAL],
+    [["n = Reservar(Puntero)", "a = Crear(1)", "n[0] = a"], IN_MANUAL],
+    [["n = Reservar(Puntero)", "a = Crear(1)", "*n = a"], IN_MANUAL],
+    [["x = Reservar(Nodo)", "a = Crear(1)", "x.siguiente = Transferir(a)"], IN_MANUAL]
+]));
+
 test("cada error de propiedad dice qué pasó", () => expectErrors([
     [["a = Crear(1)", "a.siguiente = Crear(2)", "a.siguiente.siguiente = Transferir(a)"], "Este bloque quedaría dentro de sí mismo, y nada podría liberarlo."],
     [["a = Crear(1)", "a.siguiente = Crear(2)", "a.siguiente.siguiente = Transferir(a.siguiente)"], "Este bloque quedaría dentro de sí mismo, y nada podría liberarlo."],
@@ -315,8 +326,8 @@ test("las variables del programa terminan con él, también las de otro archivo"
     const [linked, moved, manual, read, given] = await Promise.all([
         run(`incluir "./lista.clrs"\n${main("comun.siguiente = NULO", "escribir comun.clave, MemoriaEnUso()")}comun = Crear(60)\nescribir comun.clave, MemoriaEnUso()\n`, { files }),
         run(`incluir "./lista.clrs"\n${main("a = Transferir(comun)", "escribir a.siguiente.clave", "escribir comun.clave")}`, { files }),
-        // Lo que tiene un bloque manual sin liberar tampoco se libera.
-        run(`${HEADER}x = Reservar(Nodo)\nx.siguiente = Crear(1)\ny1 = Crear(2)\n`),
+        // Sólo se avisa de lo manual: lo demás se libera solo.
+        run(`${HEADER}x = Reservar(Nodo)\ny1 = Crear(2)\ny1.siguiente = x\n`),
         // `leer` también cambia una variable, aunque sea de fuera de la función.
         run(`${HEADER}a = Crear(1)\nLeer()\n    leer a\nLeer()\nescribir a, MemoriaEnUso()\n`, { input: "7\n" }),
         run(`${HEADER}${main("a = Crear(1)", "retornar a")}`)
@@ -325,9 +336,8 @@ test("las variables del programa terminan con él, también las de otro archivo"
     assert.deepEqual([linked.output, linked.errors], [["50 16", "60 16"], []]);
     assert.deepEqual([moved.output, moved.errors[1].trim()], [["51"], "«comun» ya no tiene su bloque: se transfirió en la línea 3."]);
     assert.deepEqual(manual.errors, [
-        "⚠ Quedó memoria sin liberar: 2 bloques, 32 bytes.",
+        "⚠ Quedó memoria sin liberar: 1 bloque, 16 bytes.",
         `  Línea ${FIRST_LINE}: 1 bloque, 16 bytes`,
-        "  Línea 7: 1 bloque, 16 bytes",
         "  «Liberar» libera un bloque cuando ya no se necesita."
     ]);
     assert.deepEqual([read.output, read.errors], [["> 7 0"], []]);
@@ -379,7 +389,7 @@ Manual(n)
     const owned = functionsOf(others + FUNCTIONS + main("a = Crear(1)", "n = a.clave", "si n > 0", "    m = n", "    escribir Ordenacion([3, 1], 2), m",
         "Manual(2)", "Guardar(Transferir(a))", "escribir Crear(1).clave", "escribir 5"));
     const positions = functionsOf(`${MEM}F(n)\n    A = [1, 2]\n    a = A[0]\n    b = n[0]\n    retornar a\n` +
-        main("n = Reservar(Puntero)", "n[0] = ReservarConPropiedad(Entero32)", "F(n)"));
+        main("n = ReservarConPropiedad(Puntero)", "n[0] = ReservarConPropiedad(Entero32)", "F(Transferir(n))"));
     const setsOf = (name, functions = owned) => [...functions[name].matchAll(/\.set\("(\w+)"/gu)].map(match => match[1]);
 
     // Una función sin dueños es la misma, aunque el resto del programa los tenga.
@@ -392,7 +402,7 @@ Manual(n)
     // Sólo termina algo la instrucción que deja algo suelto.
     assert.equal(owned.Principal.match(/\.settle\(/gu).length, 1);
     // Lo que sale de un arreglo normal nunca es un dueño; lo que sale de un bloque, quizá.
-    assert.deepEqual(setsOf("F", positions), ["b"]);
+    assert.deepEqual(setsOf("F", positions), ["n", "b"]);
 });
 
 test("una función guardada en una variable también recibe y devuelve la propiedad", () => expectOutput([

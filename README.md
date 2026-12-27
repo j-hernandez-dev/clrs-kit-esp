@@ -2350,7 +2350,7 @@ Los campos se colocan en el orden en que se escriben, como en C. Cada uno empiez
 
 ## **Propiedad**
 
-`Liberar` es fácil de olvidar y de repetir. Un bloque con **propiedad**, como en Rust, se libera solo: tiene un único dueño y termina con él. El dueño es el sitio donde se guarda, que puede ser una variable, un campo o una posición de un bloque de `Puntero`:
+`Liberar` es fácil de olvidar y de repetir. Un bloque con **propiedad**, como en Rust, se libera solo: tiene un único dueño y termina con él. El dueño es el sitio donde se guarda, que puede ser una variable, o un campo o una posición de otro bloque con propiedad:
 
 ```clrs-es
 incluir "clrs.lib.mem"
@@ -2399,7 +2399,7 @@ Bytes en uso: 0
 * Un bloque libera con él todo lo que posee. En el ejemplo, cada nodo es dueño del siguiente: soltar el primero libera la lista entera.
 * Lo que devuelve una función y nadie guarda se libera al terminar la instrucción.
 * Se usa con índices y campos, como `a[0]` y `x.clave`. `Direccion` y `p + 1` son de la memoria manual, porque ese puntero podría usarse después de que el bloque se libere.
-* Un arreglo normal no puede ser dueño de un bloque.
+* Un arreglo normal y un bloque de la memoria manual no pueden ser dueños de otro bloque, porque nada asegura cuándo terminan. Al revés sí se puede: un bloque con propiedad puede guardar un puntero a uno manual, que se sigue liberando con `Liberar`.
 
 Un programa puede usar los dos tipos de memoria a la vez, pero cada bloque es siempre de uno solo.
 

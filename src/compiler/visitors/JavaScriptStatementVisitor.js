@@ -207,10 +207,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         }
 
         const { left, right } = statement;
-        // En `nombre[índice]`, la variable dice si es un arreglo normal: no puede ser dueño de un bloque.
-        const value = this.expressionVisitor.emitStored(right, {
-            target: left.type === NodeTypes.ACCESS && left.indexes.length === 1 ? this.identifierResolver.resolve(left.identifier) : undefined
-        });
+        const value = this.expressionVisitor.emitStored(right, { target: this.expressionVisitor.emitHolder(left) });
 
         return (
             this.markStatement(

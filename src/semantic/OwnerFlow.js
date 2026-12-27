@@ -24,8 +24,6 @@ export class OwnerFlow {
     #functions = new Map();
     /** Las que se guardan en una variable o se pasan a otra: no se sabe quién las llama. */
     #detached = new Set();
-    /** `Direccion(nodo.campo)`: una posición puede ser también un campo. */
-    #pointsToFields = false;
 
     /**
      * @param {any} ast
@@ -50,11 +48,11 @@ export class OwnerFlow {
             case N.IDENTIFIER:
                 return this.isOwner(node);
             case N.ACCESS:
-                return this.#ownsPositions() && this.#mayBeMemory(node);
+                return this.#owners.has(POSITIONS) && this.#mayBeMemory(node);
             case N.DEREFERENCE:
-                return this.#ownsPositions();
+                return this.#owners.has(POSITIONS);
             case N.FIELD_ACCESS:
-                return node.indexes.length > 0 ? this.#ownsPositions() : this.#ownsField(node.field.name);
+                return this.#owners.has(node.indexes.length > 0 ? POSITIONS : node.field.name);
             case N.FUNCTION_CALL:
                 return this.#givesOwner(node);
             default:
@@ -86,15 +84,6 @@ export class OwnerFlow {
 
     #symbolOf(node) {
         return this.model.getSymbol(node);
-    }
-
-    #ownsField(name) {
-        return this.#owners.has(name) || (this.#pointsToFields && this.#owners.has(POSITIONS));
-    }
-
-    #ownsPositions() {
-        return this.#owners.has(POSITIONS) ||
-            (this.#pointsToFields && [...this.#owners].some(owner => typeof owner === "string"));
     }
 
     /** `nombre[índice]` no es de un arreglo normal, que no puede ser dueño. */
@@ -174,8 +163,6 @@ export class OwnerFlow {
 
             if (namesLibrary(call.identifier, getSymbol, M.TRANSFER) && first?.type === N.IDENTIFIER) {
                 this.#transferred.add(getSymbol(first));
-            } else if (namesLibrary(call.identifier, getSymbol, M.ADDRESS) && first?.type === N.FIELD_ACCESS) {
-                this.#pointsToFields = true;
             }
 
             for (const { parameters } of this.#calledBy(call) ?? []) {

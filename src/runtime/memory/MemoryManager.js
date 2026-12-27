@@ -11,8 +11,9 @@
  * estructura, por `locateField`.
  *
  * Un bloque con propiedad tiene un solo dueño, que es quien guarda su puntero: una
- * variable u otro bloque. Cada dueño es un `Pointer` distinto, así que al pasar la
- * propiedad se distingue el que la perdió. Los demás bloques nunca se liberan solos.
+ * variable u otro bloque con propiedad. Cada dueño es un `Pointer` distinto, así que al
+ * pasar la propiedad se distingue el que la perdió. Los bloques manuales nunca se liberan
+ * solos, y por eso no pueden ser dueños de otro.
  *
  * @param {{
  *   names: Record<string, string>,
@@ -34,7 +35,7 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     /** Por qué un puntero dejó de servir. */
     const Cause = Object.freeze({ RELEASED: "released", ENDED: "ended", RESIZED: "resized", MOVED: "moved" });
     /** Quién tiene un bloque, si no es otro bloque. */
-    const VARIABLE = Object.freeze({ holder: null });
+    const VARIABLE = Object.freeze({ holder: null, isOwned: true });
     let view = new DataView(new ArrayBuffer(0));
     let written = new Uint8Array(0);
     let inUse = 0;
@@ -616,12 +617,18 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
     /** Alguien guarda un bloque y pasa a ser su dueño. `holder`: ver `describeBlock`. */
     function hold({ block }, holder = VARIABLE) {
         if (block.holder !== null) { fail(`Este bloque ya tiene un dueño, y no puede tener dos. ${chooseHow}`); }
+        if (!holder.isOwned) { rejectManualHolder(); }
 
         // Sin otros bloques dentro, sólo podría guardarse directamente en sí mismo.
         for (let outer = holder; outer !== null; outer = block.mayOwn ? outer.holder : null) {
             if (outer === block) { fail("Este bloque quedaría dentro de sí mismo, y nada podría liberarlo."); }
         }
         block.holder = holder;
+    }
+
+    function rejectManualHolder() {
+        fail("Un bloque de la memoria manual no puede ser dueño de otro, porque sólo termina si el programa lo libera. " +
+            "Guárdalo en una variable, o en un campo o una posición de un bloque con propiedad.");
     }
 
     /** Termina un dueño: su bloque se libera, si no se había liberado ni es ya de otro. */
@@ -931,6 +938,8 @@ export function createMemoryManager({ names, values, createSpace, describePlace,
         pointTo,
         pointsToStructure,
         isOwner,
+        isManual: value => isPointer(value) && !value.block.isOwned,
+        rejectManualHolder,
         hold,
         drop,
         transfer,

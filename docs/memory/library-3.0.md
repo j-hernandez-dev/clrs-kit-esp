@@ -34,7 +34,7 @@ El simulador de la computadora es otro módulo. Éste sólo deja preparado lo qu
 | 4 | Una estructura se escribe con su nombre y sus campos con tipo, sin palabra reservada. |
 | 5 | `*`, las estructuras, el punto y los tipos sólo existen con `incluir "clrs.lib.mem"`. |
 | 6 | Un valor que no cabe en su tipo es un error, no se recorta. |
-| 7 | La memoria manual y la propiedad conviven en un programa, pero cada bloque es de una sola clase. |
+| 7 | La memoria manual y la propiedad conviven en un programa, pero cada bloque es de una sola clase. Uno manual no puede ser dueño de otro: nada asegura cuándo termina. |
 | 8 | `b = a` con un bloque con propiedad es un error que pide elegir: transferir, prestar o clonar. |
 | 9 | Liberar un nodo libera también los que posee. |
 | 10 | El gestor usa siempre el primer hueco donde cabe. |
@@ -42,9 +42,26 @@ El simulador de la computadora es otro módulo. Éste sólo deja preparado lo qu
 | 12 | La memoria empieza en 64 KiB y crece según se necesita, con un límite de protección de 1 GiB ([sección 5](#cuánta-memoria-hay)). Cambiar el límite y cualquier otro ajuste son del simulador. |
 | 13 | El registro de cada lectura y escritura es del simulador. |
 | 14 | La memoria se comporta igual en el kit, en un proyecto exportado y en su ejecutable, incluido el aviso de fugas. |
-| 15 | Un bloque con propiedad no se guarda en un arreglo normal, que no tiene un final definido donde liberarlo. Sí en un campo o en un bloque de `Puntero`. |
+| 15 | Un bloque con propiedad no se guarda en un arreglo normal, que no tiene un final definido donde liberarlo. Sí en un campo o una posición de otro bloque con propiedad. |
 | 16 | En el diagrama, una estructura es la figura «Tipo de dato»: el símbolo de clase de UML, con su nombre, sus campos y sus métodos, en el flujo global. Se crea con un botón propio, que `clrs.lib.mem` habilita ([sección 10](#las-estructuras-en-el-diagrama)). |
 | 17 | Una estructura se compone de campos y, si se quiere, de métodos: `Persona.CumplirAnios()`, con `este` dentro, y `p.CumplirAnios()` para llamarlo ([sección 2](#métodos)). |
+
+### De dónde sale cada regla
+
+La gestión manual es de C; la propiedad y los préstamos, de Rust; los métodos, de Go. **Cada mecanismo sigue las reglas de su
+lenguaje.** Sólo se adapta si CLRS lo obliga o si así se entiende mejor el error, y lo que depende de algo que no hay
+aquí, como el recolector de basura de Go, no entra.
+
+| Origen | Qué se adapta | Por qué |
+| --- | --- | --- |
+| C | Un uso indebido es un error, y no un comportamiento indefinido | Para que se entienda |
+| Rust | Las reglas se comprueban al ejecutar | CLRS no declara los tipos de las variables |
+| Rust | `Transferir` se escribe; allí, `b = a` ya transfiere | Para que se vea dónde pasa la propiedad |
+| Rust | Un préstamo dura lo que su variable, y no hasta su último uso | Es más fácil de seguir |
+| Rust | Un préstamo no se guarda en un campo ni en un arreglo | Allí hay que escribir cuánto dura |
+| Rust | Un arreglo normal no puede ser dueño | En CLRS, varias variables comparten el mismo arreglo |
+| Go | Un método va en el mismo archivo que su estructura; allí, en el mismo paquete | CLRS no tiene paquetes |
+| Go | Un método sobre `NULO` es un error | Se explica donde ocurre |
 
 ## 2. Qué añade al lenguaje
 
@@ -142,8 +159,8 @@ de un método, donde no se puede asignar; fuera sigue siendo un nombre cualquier
   estructura tenga uno igual.
 - Va en el nivel principal del **mismo archivo que su estructura**. Se puede usar desde los que lo incluyen.
 - No se puede llamar como un campo de su estructura. Sí como una función, propia o de una biblioteca.
-- Sólo se llama, o [se conecta a un evento](#métodos-en-los-eventos): no se guarda en una variable, no se pasa a otra
-  función del programa y no se escribe `Persona.F(p)`.
+- [Sólo se llama](#por-qué-un-método-sólo-se-llama): no se guarda en una variable, no se pasa a otra función y no se escribe
+  `Persona.F(p)`.
 - No cambia lo que ocupa la estructura.
 - Sin `clrs.lib.mem` no hay métodos, como no hay estructuras.
 
@@ -157,31 +174,24 @@ de un método, donde no se puede asignar; fuera sigue siendo un nombre cualquier
 
 **Con propiedad**, llamar a un método no entrega el bloque: `p.CumplirAnios()` no necesita `Transferir`, y `p` sigue
 siendo su dueño. `este` llega al bloque con el mismo permiso que quien llama: todo desde el dueño o desde un préstamo de
-escritura, y sólo leer desde uno de lectura. Dentro no se puede transferir, liberar ni guardar en otro sitio. Con memoria
+escritura, y sólo leer desde uno de lectura. Cuenta como un [préstamo](#7-préstamos) hasta que el método termina, así que
+mientras tanto nadie puede liberar, transferir ni cambiar a su dueño. `este` tampoco se guarda en otro sitio. Con memoria
 manual es un puntero como los demás.
 
-#### Métodos en los eventos
+#### Por qué un método sólo se llama
 
-`Conectar` recibe también un método, escrito ahí mismo y sin paréntesis:
+`p.Saludar` sin paréntesis no es un valor: no se guarda, no se pasa a otra función ni se conecta a un evento. Go lo permite
+porque su recolector de basura mantiene viva a `p`. Aquí no hay recolector, y esa función podría llamarse cuando la
+estructura ya no existe. Rust tampoco lo admite.
+
+Lo mismo se hace con una función normal que llama al método. Para un evento, la estructura es de una variable del programa:
 
 ```clrs-es
-contador = Reservar(Contador)
-contador.total = 0
-Conectar("mas", "clic", contador.Aumentar)
+Aumentar(id)
+    contador.Aumentar()
+
+Conectar("mas", "clic", Aumentar)
 ```
-
-- **Para qué sirve:** hoy, lo que un evento necesita recordar va en variables globales. Así va en una estructura, y dos
-  botones pueden usar el mismo método con dos contadores distintos.
-- **Qué recibe:** lo mismo que una función, `Contador.Aumentar(id)`, y además `este`.
-- **Con qué estructura:** la que hay en `contador` al conectar. Si después `contador` apunta a otra, el botón sigue con la
-  primera.
-- **Sólo ahí.** `Conectar` ya exige hoy el nombre de una función y no acepta una variable, así que la regla no cambia. Lo
-  mismo `AfirmarError(cuenta.Retirar, [500])`, en las pruebas. En los demás sitios un método sólo se llama.
-
-El riesgo es que el evento llega después, cuando la estructura puede no existir. Con memoria manual ocurre si ya se liberó, y
-el error dice en qué línea. Con propiedad es fácil de provocar: `Principal` termina al mostrar la ventana, y con ella el
-bloque de una variable suya. El editor lo avisa al conectar, con la solución: que la variable sea del programa y no de
-la función.
 
 ### Operaciones con punteros
 
@@ -305,7 +315,7 @@ ocupan y la línea donde se reservó cada uno. Los que se reservan en la misma l
 
 ## 6. Propiedad
 
-- **El dueño es una variable, un campo o un elemento de un bloque de `Puntero`.** El bloque se libera al
+- **El dueño es una variable, o un campo o una posición de otro bloque con propiedad.** El bloque se libera al
   terminar el ámbito de su variable: el final del bloque de código, un `retornar` o un error.
 - **`Liberar(a)`** lo hace antes.
 - **Asignar otro valor** a la variable o al campo libera lo que tenía.
@@ -322,8 +332,9 @@ ocupan y la línea donde se reservó cada uno. Los que se reservan en la misma l
   ```
 
 - **Un campo puede ser dueño.** Con `x.siguiente = Transferir(y)`, liberar `x` libera toda la lista. No es
-  recursivo, así que una lista larga no agota la pila. También puede serlo un campo de un bloque manual: se libera
-  cuando el programa libera ése.
+  recursivo, así que una lista larga no agota la pila.
+- **Un bloque manual no puede ser dueño.** Si el programa olvidara liberarlo, tampoco se liberaría lo que tuviera, y dejaría
+  de ser cierto que se libera solo. Al revés sí: un bloque con propiedad puede guardar un puntero manual, y no lo libera.
 - **`Direccion` y la aritmética** son de la memoria manual. En un bloque con propiedad proponen usar sus índices y,
   cuando exista, `Prestar`. Lo mismo un `para` que avanza un puntero y `BuscarEnMemoria`, que lo devuelve.
 
@@ -342,7 +353,8 @@ Qué hace cada función con un bloque que tiene dueño:
 | --- | --- |
 | `b = a`, `F(a)`, `x.siguiente = a` | «`a` tiene la propiedad de su bloque, y un bloque sólo tiene un dueño. `Transferir(a)` pasa la propiedad y `Clonar(a)` crea otro bloque igual.» |
 | Usar `a` después | «`a` ya no tiene su bloque: se transfirió en la línea 7.» |
-| Guardarlo en un arreglo | «Un arreglo no puede ser dueño de un bloque, porque no tiene un final donde liberarlo. Guárdalo en una variable, en un campo o en un bloque de `Puntero`.» |
+| Guardarlo en un arreglo | «Un arreglo no puede ser dueño de un bloque, porque no tiene un final donde liberarlo. Guárdalo en una variable, o en un campo o una posición de un bloque con propiedad.» |
+| Guardarlo en un bloque manual | «Un bloque de la memoria manual no puede ser dueño de otro, porque sólo termina si el programa lo libera. Guárdalo en una variable, o en un campo o una posición de un bloque con propiedad.» |
 | Meter un nodo dentro de sí mismo | «Este bloque quedaría dentro de sí mismo, y nada podría liberarlo.» |
 | `Transferir(p)` o `Clonar(p)` de uno manual | Que no tiene dueño, y cómo se copia y se libera. |
 | Quedarse sin memoria | Cuánto pidió, cuánto usa ya el programa y cuánto puede usar. |
@@ -363,7 +375,13 @@ creado y nadie guardaba no se libera. El programa termina ahí, así que sólo l
 
 - Un préstamo termina con el ámbito de su variable o con `FinalizarPrestamo`. No termina en su último uso,
   como en Rust: sería más difícil de explicar y de seguir en el depurador.
-- En un [método](#métodos), `este` usa el bloque con el permiso de quien llama, sin contar como otro préstamo.
+- **El dueño no puede terminar antes que sus préstamos.** Es un error en ese momento, y no después, al usar el préstamo: al
+  acabar su bloque de código, al recibir otro valor, al transferirlo o al liberarlo. También si lo prestado es algo que
+  posee, como un nodo de su lista. Así, una función no puede devolver un préstamo de una variable suya. Si el bloque de
+  código termina por otro error, se muestra ése.
+- **Un préstamo sólo está en una variable o en un parámetro.** No se guarda en un campo, en una posición ni en un arreglo:
+  Rust pide escribir cuánto dura, y eso queda [fuera del alcance](#13-fuera-del-alcance).
+- En un [método](#métodos), `este` cuenta como un préstamo mientras se ejecuta, con el permiso de quien llama.
 - Se puede pasar a otra función, también en una llamada recursiva, y sigue siendo el mismo préstamo.
 - Uno de escritura no se copia en otra variable.
 - `Prestar(NULO)` es `NULO`, y así se recorre una lista:
@@ -614,7 +632,7 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 5 | **Propiedad** (hecho) | `ReservarConPropiedad`, `Transferir`, `Clonar` y la liberación automática, también de listas. |
 | 6 | **Préstamos** | `Prestar`, `PrestarMutable` y `FinalizarPrestamo`. |
 | 7 | **Propiedad compartida** | Las cinco funciones y el aviso de ciclos. |
-| 8 | **Métodos** | `Persona.CumplirAnios()`, `este` y `p.CumplirAnios()`, también con propiedad, préstamos, entre archivos y en los eventos de `clrs.lib.gui`. |
+| 8 | **Métodos** | `Persona.CumplirAnios()`, `este` y `p.CumplirAnios()`, también con propiedad, préstamos y entre archivos. |
 | 9 | **Editor** | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, con sus métodos, ayuda con el equivalente en C o Rust, renombrar campos y métodos, colores, formato y snippets. |
 | 10 | **Depurador y pruebas** | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso, también la que deja a medias un error que atrapa `AfirmarError`. |
 | 11 | **Diagrama** | Dibujar y editar `*p = 5` y `x.clave = 10`. Crear, dibujar y editar estructuras con la figura [«Tipo de dato»](#las-estructuras-en-el-diagrama), y enlazar sus métodos. |

@@ -20,7 +20,7 @@ export function createMemory({ limit } = {}) {
     const memory = createMemoryManager({
         names: MemoryFunctionName, values, createSpace: createMemorySpace, describePlace, group, limit
     });
-    const owners = createMemoryOwners({ names: MemoryFunctionName, typeNames: MemoryTypeName, values, memory });
+    const owners = createMemoryOwners({ names: MemoryFunctionName, values, memory });
 
     return { memory, types, owners };
 }
@@ -36,7 +36,7 @@ export function createMemoryFromSource() {
         const memory = (${createMemoryManager})({
             names: functions, values, createSpace: ${createMemorySpace}, describePlace: line => "la línea " + line, group: String
         });
-        const owners = (${createMemoryOwners})({ names: functions, typeNames: names, values, memory });
+        const owners = (${createMemoryOwners})({ names: functions, values, memory });
         ({ memory, types, owners });
     `, { names: MemoryTypeName, functions: MemoryFunctionName, floorName: StandardFunctionName.FLOOR });
 }
