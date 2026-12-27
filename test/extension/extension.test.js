@@ -2113,7 +2113,7 @@ suite("CLRS Kit Extension Host", () => {
     });
 
     test("un programa con incluir se analiza, se navega y se actualiza con su archivo incluido", async () => {
-        const program = await createMultiFileProgram();
+        const program = await createMultiFileProgram({ isWatched: true });
         try {
             const main = await vscode.workspace.openTextDocument(program.mainUri);
             await vscode.window.showTextDocument(main);
@@ -2735,13 +2735,36 @@ let multiFilePrograms = 0;
  * Cada programa tiene su carpeta. VS Code avisa tarde de que un archivo se
  * borró y retira sus breakpoints: con la misma ruta perdería los del siguiente.
  */
-async function createMultiFileProgram() {
+/**
+ * Crea una carpeta y espera a que VS Code la vigile. En Linux, su vigilante no revisa lo que ya
+ * hay dentro de una carpeta nueva: si se crean dos seguidas, puede no enterarse nunca de lo que
+ * pase en la segunda.
+ */
+async function createWatchedDirectory(uri) {
+    const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.workspace.workspaceFolders[0], "**"));
+    let isWatched = false;
+    const subscription = watcher.onDidCreate(created => { isWatched ||= created.toString() === uri.toString(); });
+
+    try {
+        await vscode.workspace.fs.createDirectory(uri);
+        await waitUntil(() => isWatched, `VS Code no avisó de la carpeta nueva ${uri.fsPath}.`);
+    } finally {
+        subscription.dispose();
+        watcher.dispose();
+    }
+}
+
+/** @param {{ isWatched?: boolean }} [options] `isWatched`: la prueba depende de los cambios en el disco. */
+async function createMultiFileProgram({ isWatched = false } = {}) {
     const root = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, `varios-archivos-${++multiFilePrograms}`);
     const mainUri = vscode.Uri.joinPath(root, "main.clrs");
     const utilUri = vscode.Uri.joinPath(root, "lib", "util.clrs");
     const write = (uri, lines) => vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(`${lines.join("\n")}\n`));
 
-    await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(root, "lib"));
+    const createDirectory = isWatched ? createWatchedDirectory : uri => vscode.workspace.fs.createDirectory(uri);
+
+    await createDirectory(root);
+    await createDirectory(vscode.Uri.joinPath(root, "lib"));
     await write(utilUri, ["Duplicar(x)", "    retornar x * 2"]);
     await write(mainUri, ["incluir \"./lib/util.clrs\"", "", "Principal()", "    valor = Duplicar(21)", "    escribir valor"]);
 
@@ -2808,8 +2831,12 @@ async function waitForDiagnostics(
         );
     }
 
+    const found = vscode.languages
+        .getDiagnostics(uri)
+        .map(({ code, message }) => `${code}: ${message}`);
+
     assert.fail(
-        "Los diagnósticos no alcanzaron el estado esperado."
+        `Los diagnósticos no alcanzaron el estado esperado. Los que hay: ${found.join(" | ") || "ninguno"}.`
     );
 }
 
