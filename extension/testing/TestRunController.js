@@ -2,6 +2,7 @@ import path from "node:path";
 
 import { requireObject, requirePort } from "../../src/api/shared/application.js";
 import { formatDeveloperError } from "../../src/api/shared/diagnostics.js";
+import { NO_TESTS_MESSAGE } from "../../src/api/shared/standard-library.js";
 import { TerminalUI, TestResultsPresenter } from "../../src/api/host/execution.js";
 import { createVSCodeLocation } from "../adapters/VSCodeLocations.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
@@ -59,8 +60,8 @@ export class TestRunController {
         return this;
     }
 
-    /** Depura todas las pruebas de un archivo guardado, como el botón del panel. */
-    async debugFile(filePath) {
+    /** Depura todas las pruebas de un archivo guardado, como el botón del panel. O sólo las ejecuta. */
+    async debugFile(filePath, { isDebugging = true } = {}) {
         const { window, Uri, TestRunRequest } = this.vscode;
         const uri = Uri.file(filePath);
 
@@ -71,11 +72,11 @@ export class TestRunController {
         const file = this.tree.getFile(uri);
 
         if (file == null) {
-            void window.showInformationMessage("Este archivo no tiene pruebas: ninguna de sus funciones empieza con «Probar».");
+            void window.showInformationMessage(NO_TESTS_MESSAGE);
             return;
         }
         // Dura lo que dure la depuración.
-        void this.run(new TestRunRequest([file.item], undefined, this.debugProfile), undefined, { isDebugging: true });
+        void this.run(new TestRunRequest([file.item], undefined, isDebugging ? this.debugProfile : this.profile), undefined, { isDebugging });
     }
 
     async run(request, token, { isDebugging = false, measuresCoverage = false } = {}) {

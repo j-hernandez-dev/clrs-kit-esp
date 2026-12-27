@@ -183,7 +183,8 @@ await $clrs$runTest({
         // Volver a leer el canal configura la pausa inicial desde aquí.
         runtimeDebugEntryConfigured_${programKey} = false;
         runtimeControlSequence_${programKey} = 0;
-        readRuntimeControl_${programKey}();
+        runtimeControlReadAt_${programKey} = -Infinity;
+        if (runtimeControlPath_${programKey} != null) { readRuntimeControl_${programKey}(); }
     },
     settle: async () => { ${isGui ? "await $clrs$gui$session.settle();" : ""} }
 });

@@ -218,6 +218,16 @@ All notable changes to the "clrs-kit-esp" extension will be documented in this f
 - Fixed the flow diagram of a part of a function, which did not open when you selected complete lines or a condition with a `sino`. The selection can also start at the first letter. You can edit the code from that diagram, and an edit that would leave errors in the rest of the file is not applied.
 - The flow diagram keeps working after you close the tab of its file. Using it opens the file again, and shows what the file has now if it changed. Its buttons used to do nothing, and an edit never finished. Saving a new file for the first time keeps the same panel.
 - When an edit cannot be applied, the form of the flow diagram names the field, says why and returns to it. **Enter** accepts from every field, and text pasted in several lines becomes a single one.
+- Debugging is much faster. A loop of 20,000 turns took more than 25 seconds under the debugger, and now takes half a second.
+- A `para` stops once per turn in the debugger, when it checks its limit. It used to stop twice, so stepping seemed to do nothing, a breakpoint on it stopped twice and its hit count doubled. A condition such as `i == 3` now works on that line.
+- A breakpoint on a line without an instruction, such as a comment, a `sino`, the header of a function or a line inside an array, moves to the instruction where the program will stop. It used to look active and never stop.
+- Fixed the debugger losing an order that came right after another one, such as **Pause** after **Continue**, or a breakpoint changed right after a step. The session was left waiting forever.
+- Fixed logpoints and hit counts ignoring a line where the program had already stopped for another reason, such as the first one.
+- **Run Without Debugging** runs the program without stopping. It used to debug it. In a test file it runs the tests.
+- A breakpoint condition that calls a function of your program with the name of a library function is now rejected. It used to call the one of the library.
+- `launch.json` accepts a relative path, and variables such as `${input:program}`, in `program`. A new `launch.json` uses `${file}`, not the path of the open file.
+- In the debugger, an array with more than 100 elements shows how many are missing at its beginning, not in a second group.
+- When a file has no tests, the message says how a test must be named. `Probarla` or `Probar_0` used to get a message saying that no function starts with **Probar**.
 
 
 ## [2.2.0] - 2026-12-19

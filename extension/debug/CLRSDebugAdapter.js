@@ -1,197 +1,49 @@
 import path from "node:path";
-import {
-    CLRSDebugStateStore
-} from "./CLRSDebugStateStore.js";
-import {
-    BreakpointExpressionCompiler
-} from "./BreakpointExpressionCompiler.js";
 import { WORKSPACE_TRUST_REQUIRED } from "../security/WorkspaceCapabilities.js";
+import { BreakpointExpressionCompiler } from "./BreakpointExpressionCompiler.js";
+import { CLRSBreakpoints } from "./CLRSBreakpoints.js";
 import { CLRSDebugExecutionSession } from "./CLRSDebugExecutionSession.js";
 import { CLRSDebugSources } from "./CLRSDebugSources.js";
+import { CLRSDebugStateStore } from "./CLRSDebugStateStore.js";
 
+const THREAD_ID = 1;
+const CAPABILITIES = Object.freeze({
+    supportsConfigurationDoneRequest: true,
+    supportsTerminateRequest: true,
+    supportTerminateDebuggee: true,
+    supportsRestartRequest: false,
+    supportsStepBack: false,
+    supportsSetVariable: false,
+    supportsEvaluateForHovers: false,
+    supportsConditionalBreakpoints: true,
+    supportsHitConditionalBreakpoints: true,
+    supportsLogPoints: true
+});
+// Las órdenes de avanzar, con el nombre que les da el control del programa.
+const RESUME = Object.freeze({ continue: "continue", next: "stepOver", stepIn: "stepIn", stepOut: "stepOut" });
+
+/** Atiende a VS Code con el protocolo DAP: una instancia por cada lanzamiento. */
 export class CLRSDebugAdapter {
+    #sequence = 1;
+    #sources = null;
 
     constructor(options) {
-        this.messageEmitter =
-            options.messageEmitter;
-        this.onDidSendMessage =
-            this.messageEmitter.event;
+        this.messageEmitter = options.messageEmitter;
+        this.onDidSendMessage = this.messageEmitter.event;
         this.execution = new CLRSDebugExecutionSession({
             traceService: options.executionTraceService,
             launch: options.launchProgram,
             onEvent: event => this.handleTraceEvent(event)
         });
-        this.logger =
-            options.logger ?? console;
-        this.onDispose =
-            options.onDispose ?? (() => {});
-        this.stateStore =
-            options.stateStore ??
-            new CLRSDebugStateStore();
-        this.breakpointCompiler =
-            options.breakpointCompiler ??
-            new BreakpointExpressionCompiler();
-        this.sequence = 1;
+        this.logger = options.logger ?? console;
+        this.onDispose = options.onDispose ?? (() => {});
+        this.createDebugSources = options.createDebugSources ?? (program => new CLRSDebugSources(program));
+        this.stateStore = new CLRSDebugStateStore();
+        this.breakpoints = new CLRSBreakpoints(new BreakpointExpressionCompiler());
         this.launchConfiguration = null;
-        this.breakpoints = [];
-        // Breakpoints del runtime por archivo del programa.
-        this.breakpointsBySource = new Map();
-        this.createDebugSources =
-            options.createDebugSources ??
-            (program => new CLRSDebugSources(program));
-        this.debugSources = null;
-        this.breakpointIds = new Map();
-        this.nextBreakpointId = 1;
-        this.currentLocation = null;
         this.stopped = false;
         this.terminated = false;
-        this.initializedSent = false;
         this.disposed = false;
-    }
-
-    handleMessage(message) {
-        if (
-            this.disposed ||
-            message?.type !== "request"
-        ) {
-            return;
-        }
-
-        try {
-            this.handleRequest(message);
-        } catch (error) {
-            this.logger.error?.(
-                "CLRS debug adapter request failed:",
-                error
-            );
-            this.sendErrorResponse(
-                message,
-                "La sesión de depuración encontró un error interno."
-            );
-            this.sendTerminated();
-        }
-    }
-
-    handleRequest(request) {
-        switch (request.command) {
-            case "initialize":
-                this.sendResponse(
-                    request,
-                    {
-                        supportsConfigurationDoneRequest:
-                            true,
-                        supportsTerminateRequest:
-                            true,
-                        supportTerminateDebuggee:
-                            true,
-                        supportsRestartRequest:
-                            false,
-                        supportsStepBack:
-                            false,
-                        supportsSetVariable:
-                            false,
-                        supportsEvaluateForHovers:
-                            false,
-                        supportsConditionalBreakpoints:
-                            true,
-                        supportsHitConditionalBreakpoints:
-                            true,
-                        supportsLogPoints:
-                            true
-                    }
-                );
-                return;
-
-            case "launch":
-                this.launchConfiguration = {
-                    ...request.arguments
-                };
-                this.debugSources = null;
-                this.sendResponse(request);
-                this.sendInitialized();
-                return;
-
-            case "configurationDone":
-                this.startProgram(request);
-                return;
-
-            case "setBreakpoints":
-                this.setBreakpoints(request);
-                return;
-
-            case "setExceptionBreakpoints":
-                this.sendResponse(
-                    request,
-                    { breakpoints: [] }
-                );
-                return;
-
-            case "threads":
-                this.sendThreads(request);
-                return;
-
-            case "stackTrace":
-                this.sendStackTrace(request);
-                return;
-
-            case "scopes":
-                this.sendScopes(request);
-                return;
-
-            case "variables":
-                this.sendVariables(request);
-                return;
-
-            case "continue":
-                this.resumeExecution(
-                    request,
-                    "continue"
-                );
-                return;
-
-            case "next":
-                this.resumeExecution(
-                    request,
-                    "stepOver"
-                );
-                return;
-
-            case "stepIn":
-                this.resumeExecution(
-                    request,
-                    "stepIn"
-                );
-                return;
-
-            case "stepOut":
-                this.resumeExecution(
-                    request,
-                    "stepOut"
-                );
-                return;
-
-            case "pause":
-                this.pauseExecution(request);
-                return;
-
-            case "terminate":
-                this.terminateExecution(
-                    request
-                );
-                return;
-
-            case "disconnect":
-                this.terminateExecution(
-                    request
-                );
-                return;
-
-            default:
-                this.sendErrorResponse(
-                    request,
-                    `La operación «${request.command}» todavía no está disponible en el depurador CLRS.`
-                );
-        }
     }
 
     /** La sesión la abrió el panel de pruebas de `clrs.lib.tst`. */
@@ -199,579 +51,234 @@ export class CLRSDebugAdapter {
         return this.launchConfiguration?.__clrsTests != null;
     }
 
+    /** «Ejecutar sin depurar»: el programa corre sin detenerse en ningún sitio. */
+    get isDebugging() {
+        return this.launchConfiguration?.noDebug !== true;
+    }
+
     /** Archivos del programa iniciado, calculados una vez por lanzamiento. */
-    getDebugSources() {
-        this.debugSources ??= this.createDebugSources(
-            this.launchConfiguration?.program,
-            { isTestRun: this.isTestRun }
-        );
+    get sources() {
+        const { program } = this.launchConfiguration ?? {};
 
-        return this.debugSources;
+        if (typeof program !== "string") { return null; }
+
+        return this.#sources ??= this.createDebugSources(program, { isTestRun: this.isTestRun });
     }
 
-    setBreakpoints(request) {
-        const sourcePath =
-            request.arguments
-                ?.source?.path ??
-            this.launchConfiguration
-                ?.program;
-        // El programa o uno de los archivos que incluye.
-        const target =
-            typeof this.launchConfiguration?.program === "string"
-                ? this.getDebugSources().lookup(sourcePath)
-                : null;
-        const sourceMatches = target != null;
-        const requestedBreakpoints =
-            (
-                request.arguments
-                    ?.breakpoints ?? []
-            );
-        const runtimeBreakpoints = [];
-        const breakpoints =
-            requestedBreakpoints
-            .map(breakpoint => {
-                const validLine =
-                    Number.isInteger(
-                        breakpoint.line
-                    ) &&
-                    breakpoint.line > 0;
-                const locationVerified =
-                    sourceMatches &&
-                    validLine;
-                const id =
-                    this.getBreakpointId(
-                        sourcePath,
-                        breakpoint.line,
-                        breakpoint.column
-                    );
-                const compiled =
-                    locationVerified
-                        ? this.breakpointCompiler
-                            .compileBreakpoint(
-                                breakpoint
-                            )
-                        : null;
-                const verified =
-                    locationVerified &&
-                    compiled?.ok === true;
+    handleMessage(message) {
+        if (this.disposed || message?.type !== "request") { return; }
 
-                if (verified) {
-                    runtimeBreakpoints.push({
-                        id,
-                        ...(target.sourceIndex == null
-                            ? {}
-                            : { sourceIndex: target.sourceIndex }),
-                        line: breakpoint.line,
-                        column:
-                            positiveInteger(
-                                breakpoint.column
-                            ),
-                        condition:
-                            compiled.value
-                                .condition,
-                        hitCondition:
-                            compiled.value
-                                .hitCondition,
-                        logSegments:
-                            compiled.value
-                                .logSegments
-                    });
-                }
+        try {
+            this.#handleRequest(message, message.arguments ?? {});
+        } catch (error) {
+            this.logger.error?.("CLRS debug adapter request failed:", error);
+            this.#refuse(message, "La sesión de depuración encontró un error interno.");
+            this.#sendTerminated();
+        }
+    }
 
-                return {
-                    id,
-                    verified,
-                    line: breakpoint.line,
-                    column:
-                        breakpoint.column,
-                    ...(
-                        verified
-                            ? {}
-                            : {
-                                message:
-                                    sourceMatches
-                                        ? validLine
-                                            ? compiled.error
-                                            : "El punto de interrupción no tiene una línea válida."
-                                        : "El archivo no forma parte del programa iniciado."
-                            }
-                    )
-                };
-            });
+    #handleRequest(request, args) {
+        switch (request.command) {
+            case "initialize":
+                return this.#respond(request, CAPABILITIES);
+            case "launch":
+                this.launchConfiguration = { ...args };
+                this.#respond(request);
+                return this.#sendEvent("initialized");
+            case "setBreakpoints":
+                return this.#setBreakpoints(request, args);
+            case "setExceptionBreakpoints":
+                return this.#respond(request, { breakpoints: [] });
+            case "configurationDone":
+                return this.#start(request);
+            case "threads":
+                return this.#respond(request, { threads: this.terminated ? [] : [{ id: THREAD_ID, name: "Programa CLRS" }] });
+            case "stackTrace":
+                return this.#sendStackTrace(request, args);
+            case "scopes":
+                return this.#respond(request, { scopes: this.stateStore.getScopes(args.frameId) });
+            case "variables":
+                return this.#respond(request, { variables: this.#readVariables(args) });
+            case "continue":
+            case "next":
+            case "stepIn":
+            case "stepOut":
+                return this.#resume(request);
+            case "pause":
+                return this.#pause(request);
+            case "terminate":
+            case "disconnect":
+                return this.#terminate(request);
+            default:
+                return this.#refuse(request, `La operación «${request.command}» todavía no está disponible en el depurador CLRS.`);
+        }
+    }
 
-        // VS Code puede reenviar los breakpoints persistidos de todos los
-        // documentos abiertos al iniciar una sesión. Este adaptador controla
-        // un único programa, por lo que una solicitud de otra fuente sólo se
-        // responde como no verificada y nunca debe borrar la configuración
-        // válida del archivo que se está ejecutando.
-        if (sourceMatches) {
-            this.breakpointsBySource.set(
-                normalizePath(sourcePath),
-                runtimeBreakpoints
-            );
-            this.breakpoints =
-                [...this.breakpointsBySource.values()].flat();
-            this.execution.control
-                ?.setBreakpoints(
-                    this.breakpoints
-                );
+    #setBreakpoints(request, { source, breakpoints: requested = [] }) {
+        const { breakpoints, isChanged } = this.breakpoints.replace(
+            source?.path ?? this.launchConfiguration?.program, requested, this.sources);
+
+        if (isChanged && this.isDebugging) { this.execution.control?.setBreakpoints(this.breakpoints.active); }
+        this.#respond(request, { breakpoints });
+    }
+
+    #sendStackTrace(request, { startFrame = 0, levels = 0 }) {
+        const frames = this.stateStore.getStackFrames();
+
+        this.#respond(request, {
+            stackFrames: frames.slice(startFrame, levels > 0 ? startFrame + levels : undefined), totalFrames: frames.length
+        });
+    }
+
+    #readVariables({ variablesReference, filter, start = 0, count = 0 }) {
+        return this.stateStore.getVariables(variablesReference, filter).slice(start, count > 0 ? start + count : undefined);
+    }
+
+    #resume(request) {
+        const { control } = this.execution;
+
+        if (control == null) { return this.#refuse(request, "El proceso CLRS todavía no está disponible para continuar."); }
+
+        // Con varias pulsaciones seguidas, el programa puede estar avanzando ya.
+        if (this.stopped) {
+            this.stopped = false;
+            control[RESUME[request.command]]();
         }
 
-        this.sendResponse(
-            request,
-            { breakpoints }
-        );
+        this.#respond(request, request.command === "continue" ? { allThreadsContinued: true } : undefined);
+        this.#sendEvent("continued", { threadId: THREAD_ID, allThreadsContinued: true });
     }
 
-    getBreakpointId(
-        sourcePath,
-        line,
-        column
-    ) {
-        const key = [
-            normalizePath(sourcePath),
-            Number.isInteger(line)
-                ? line
-                : "invalid",
-            Number.isInteger(column)
-                ? column
-                : 0
-        ].join(":");
-        let id = this.breakpointIds
-            .get(key);
+    #pause(request) {
+        const { control } = this.execution;
 
-        if (id == null) {
-            id = this.nextBreakpointId++;
-            this.breakpointIds.set(key, id);
-        }
+        if (control == null) { return this.#refuse(request, "El proceso CLRS todavía no está disponible para pausarse."); }
 
-        return id;
+        control.pause();
+        this.#respond(request);
     }
 
-    sendThreads(request) {
-        this.sendResponse(
-            request,
-            {
-                threads: this.terminated
-                    ? []
-                    : [{
-                        id: 1,
-                        name: "Programa CLRS"
-                    }]
-            }
-        );
-    }
+    #terminate(request) {
+        const isWaitingForEnd = this.execution.terminate();
 
-    sendStackTrace(request) {
-        const allFrames =
-            this.stateStore
-                .getStackFrames();
-        const startFrame =
-            nonNegativeInteger(
-                request.arguments
-                    ?.startFrame
-            ) ?? 0;
-        const levels =
-            nonNegativeInteger(
-                request.arguments?.levels
-            );
-        const stackFrames =
-            levels == null || levels === 0
-                ? allFrames.slice(startFrame)
-                : allFrames.slice(
-                    startFrame,
-                    startFrame + levels
-                );
-
-        this.sendResponse(
-            request,
-            {
-                stackFrames,
-                totalFrames:
-                    allFrames.length
-            }
-        );
-    }
-
-    sendScopes(request) {
-        this.sendResponse(
-            request,
-            {
-                scopes:
-                    this.stateStore
-                        .getScopes(
-                            request.arguments
-                                ?.frameId
-                        )
-            }
-        );
-    }
-
-    sendVariables(request) {
-        const variables =
-            this.stateStore
-                .getVariables(
-                    request.arguments
-                        ?.variablesReference
-                );
-        const start =
-            nonNegativeInteger(
-                request.arguments?.start
-            ) ?? 0;
-        const count =
-            nonNegativeInteger(
-                request.arguments?.count
-            );
-
-        this.sendResponse(
-            request,
-            {
-                variables:
-                    count == null || count === 0
-                        ? variables.slice(start)
-                        : variables.slice(
-                            start,
-                            start + count
-                        )
-            }
-        );
-    }
-
-    resumeExecution(request, command) {
-        if (!this.execution.control) {
-            this.sendErrorResponse(
-                request,
-                "El proceso CLRS todavía no está disponible para continuar."
-            );
-            return;
-        }
-
-        const method = {
-            continue: "continue",
-            stepIn: "stepIn",
-            stepOver: "stepOver",
-            stepOut: "stepOut"
-        }[command];
-
-        if (
-            method == null ||
-            typeof this.execution.control[
-                method
-            ] !== "function"
-        ) {
-            this.sendErrorResponse(
-                request,
-                "El proceso CLRS no admite esta operación de avance."
-            );
-            return;
-        }
-
-        this.execution.control[method]();
-
-        this.stopped = false;
-        this.sendResponse(
-            request,
-            request.command === "continue"
-                ? {
-                    allThreadsContinued: true
-                }
-                : undefined
-        );
-        this.sendEvent(
-            "continued",
-            {
-                threadId: 1,
-                allThreadsContinued: true
-            }
-        );
-    }
-
-    pauseExecution(request) {
-        if (!this.execution.control) {
-            this.sendErrorResponse(
-                request,
-                "El proceso CLRS todavía no está disponible para pausarse."
-            );
-            return;
-        }
-
-        this.execution.control.pause();
-        this.sendResponse(request);
-    }
-
-    terminateExecution(request) {
-        const waitingForEnd = this.execution.terminate();
-        this.sendResponse(request);
-
+        this.#respond(request);
         // VS Code también se desconecta cuando el programa ya terminó solo.
-        if (!this.terminated) {
-            this.sendOutput(
-                "Deteniendo la ejecución CLRS.\n"
-            );
-        }
-
-        if (!waitingForEnd) {
-            this.sendTerminated();
-        }
+        if (!this.terminated) { this.#sendOutput("Deteniendo la ejecución CLRS."); }
+        if (!isWaitingForEnd) { this.#sendTerminated(); }
     }
 
-    startProgram(request) {
-        if (
-            typeof this.launchConfiguration
-                ?.program !== "string"
-        ) {
-            this.sendErrorResponse(
-                request,
-                "La configuración de depuración no contiene un programa CLRS."
-            );
-            this.sendTerminated();
+    #start(request) {
+        if (typeof this.launchConfiguration?.program !== "string") {
+            this.#refuse(request, "La configuración de depuración no contiene un programa CLRS.");
+            this.#sendTerminated();
             return;
         }
-
-        this.stateStore.reset();
 
         try {
             this.execution.start({
                 ...this.launchConfiguration,
                 // Una prueba se detiene al empezar sólo si no pararía en ninguna otra parte.
                 // Los puntos de interrupción de otros programas no cuentan.
-                ...(this.isTestRun ? { stopOnEntry: this.breakpoints.length === 0 } : {}),
-                __clrsBreakpoints: this.breakpoints.map(cloneBreakpoint)
+                stopOnEntry: this.isDebugging &&
+                    (this.isTestRun ? !this.breakpoints.canStop : this.launchConfiguration.stopOnEntry),
+                __clrsBreakpoints: this.isDebugging ? this.breakpoints.active : []
             });
-
-            this.sendResponse(request);
-            this.sendOutput(
-                this.isTestRun
-                    ? "Depurando las pruebas. Aquí aparece lo que escriben.\n"
-                    : "Depurador CLRS iniciado. La entrada y salida permanecen en la terminal integrada.\n"
-            );
+            this.#respond(request);
+            this.#sendOutput(this.isTestRun
+                ? "Depurando las pruebas. Aquí aparece lo que escriben."
+                : this.isDebugging
+                    ? "Depurador CLRS iniciado. La entrada y salida permanecen en la terminal integrada."
+                    : "Programa CLRS iniciado sin depurar. La entrada y salida permanecen en la terminal integrada.");
         } catch (error) {
-            const restricted = error?.code === WORKSPACE_TRUST_REQUIRED;
-            if (!restricted) {
-                this.logger.error?.("CLRS debug launch failed:", error);
-            }
-            this.sendErrorResponse(
-                request,
-                restricted ? error.message : "No fue posible iniciar el programa CLRS."
-            );
-            this.sendTerminated();
+            const isRestricted = error?.code === WORKSPACE_TRUST_REQUIRED;
+
+            if (!isRestricted) { this.logger.error?.("CLRS debug launch failed:", error); }
+            this.#refuse(request, isRestricted ? error.message : "No fue posible iniciar el programa CLRS.");
+            this.#sendTerminated();
         }
     }
 
     handleTraceEvent(event) {
-        if (event.type === "step") {
-            this.currentLocation =
-                event.step?.location ??
-                this.currentLocation;
-            return;
-        }
-
-        if (event.type === "stopped") {
-            this.currentLocation =
-                event.location;
-            this.stateStore.update(
-                event.state,
-                this.launchConfiguration
-                    ?.program,
-                event.location,
-                this.getDebugSources()
-            );
-            this.stopped = true;
-            this.sendEvent(
-                "stopped",
-                {
+        switch (event.type) {
+            case "stopped":
+                this.stopped = true;
+                this.stateStore.update(event.state, this.launchConfiguration?.program, event.location, this.sources);
+                this.#sendEvent("stopped", {
                     reason: event.reason,
-                    description:
-                        stopDescription(
-                            event.reason,
-                            this.isTestRun
-                        ),
-                    threadId: 1,
+                    description: describeStop(event.reason, this.isTestRun),
+                    threadId: THREAD_ID,
                     allThreadsStopped: true,
-                    ...(
-                        event.breakpointIds
-                            ?.length > 0
-                            ? {
-                                hitBreakpointIds:
-                                    [...event.breakpointIds]
-                            }
-                            : {}
-                    ),
-                    ...(
-                        event.text
-                            ? { text: event.text }
-                            : {}
-                    )
-                }
-            );
-            return;
+                    ...(event.breakpointIds?.length > 0 ? { hitBreakpointIds: [...event.breakpointIds] } : {}),
+                    ...(event.text ? { text: event.text } : {})
+                });
+                break;
+            case "output":
+                this.#sendEvent("output", {
+                    category: event.category ?? "console",
+                    output: String(event.output ?? ""),
+                    source: this.#describeSource(event.location),
+                    ...(event.location?.startLine == null
+                        ? {}
+                        : { line: event.location.startLine, column: event.location.startColumn ?? 1 })
+                });
+                break;
+            case "end":
+                this.#sendOutput(...describeEnd(event.status, {
+                    isTestRun: this.isTestRun, wasRequested: this.execution.terminationRequested
+                }));
+                this.#sendTerminated();
         }
-
-        if (event.type === "output") {
-            this.sendEvent(
-                "output",
-                {
-                    category:
-                        event.category ??
-                        "console",
-                    output:
-                        String(
-                            event.output ?? ""
-                        ),
-                    source: this.createSource(event.location),
-                    ...(
-                        event.location
-                            ?.startLine != null
-                            ? {
-                                line:
-                                    event.location
-                                        .startLine,
-                                column:
-                                    event.location
-                                        .startColumn ?? 1
-                            }
-                            : {}
-                    )
-                }
-            );
-            return;
-        }
-
-        if (event.type === "continued") {
-            this.stopped = false;
-            return;
-        }
-
-        if (event.type !== "end") {
-            return;
-        }
-
-        const status = event.status;
-
-        if (status === "correct") {
-            this.sendOutput(
-                this.isTestRun
-                    ? "Las pruebas pasaron.\n"
-                    : "La ejecución CLRS terminó correctamente.\n"
-            );
-        } else if (status === "cancelled") {
-            this.sendOutput(
-                this.execution.terminationRequested
-                    ? "La ejecución CLRS fue detenida.\n"
-                    : "La ejecución CLRS fue cancelada.\n"
-            );
-        } else {
-            this.sendOutput(
-                this.isTestRun
-                    ? "Alguna prueba no pasó. El panel de pruebas dice por qué.\n"
-                    : "La ejecución CLRS terminó con errores. Consulta la terminal para ver el diagnóstico.\n",
-                "stderr"
-            );
-        }
-
-        this.sendTerminated();
-    }
-
-    /** El archivo de una ubicación del runtime: el programa o un incluido. */
-    createSource(location) {
-        const sourcePath =
-            typeof this.launchConfiguration?.program === "string"
-                ? this.getDebugSources().pathOf(location?.sourceIndex)
-                : this.launchConfiguration?.program;
-
-        return {
-            name: path.basename(sourcePath ?? ""),
-            path: sourcePath,
-            sourceReference: 0
-        };
-    }
-
-    sendResponse(request, body = undefined) {
-        this.send({
-            type: "response",
-            request_seq: request.seq,
-            success: true,
-            command: request.command,
-            ...(body === undefined
-                ? {}
-                : { body })
-        });
-    }
-
-    sendErrorResponse(request, message) {
-        this.send({
-            type: "response",
-            request_seq: request.seq,
-            success: false,
-            command: request.command,
-            message
-        });
-    }
-
-    sendOutput(
-        output,
-        category = "console"
-    ) {
-        this.sendEvent(
-            "output",
-            { category, output }
-        );
-    }
-
-    sendInitialized() {
-        if (this.initializedSent) {
-            return;
-        }
-
-        this.initializedSent = true;
-        this.sendEvent("initialized");
-    }
-
-    sendTerminated() {
-        if (this.terminated) {
-            return;
-        }
-
-        this.terminated = true;
-        this.sendEvent("terminated");
-        this.execution.release();
-    }
-
-    sendEvent(event, body = undefined) {
-        this.send({
-            type: "event",
-            event,
-            ...(body === undefined
-                ? {}
-                : { body })
-        });
-    }
-
-    send(message) {
-        this.messageEmitter.fire({
-            seq: this.sequence++,
-            ...message
-        });
     }
 
     dispose() {
-        if (this.disposed) {
-            return;
-        }
+        if (this.disposed) { return; }
 
         this.disposed = true;
         this.execution.dispose();
         this.messageEmitter.dispose?.();
         this.onDispose(this);
     }
+
+    /** El archivo de una ubicación del runtime: el programa o un incluido. */
+    #describeSource(location) {
+        const sourcePath = this.sources?.pathOf(location?.sourceIndex) ?? "";
+
+        return { name: path.basename(sourcePath), path: sourcePath, sourceReference: 0 };
+    }
+
+    #sendOutput(text, category = "console") {
+        this.#sendEvent("output", { category, output: `${text}\n` });
+    }
+
+    #sendTerminated() {
+        if (this.terminated) { return; }
+
+        this.terminated = true;
+        this.#sendEvent("terminated");
+        this.execution.release();
+    }
+
+    #respond({ seq, command }, body = undefined) {
+        this.#send({ type: "response", request_seq: seq, success: true, command, ...(body === undefined ? {} : { body }) });
+    }
+
+    #refuse({ seq, command }, message) {
+        this.#send({ type: "response", request_seq: seq, success: false, command, message });
+    }
+
+    #sendEvent(event, body = undefined) {
+        this.#send({ type: "event", event, ...(body === undefined ? {} : { body }) });
+    }
+
+    #send(message) {
+        this.messageEmitter.fire({ seq: this.#sequence++, ...message });
+    }
 }
 
-function stopDescription(reason, isTestRun) {
+function describeStop(reason, isTestRun) {
     switch (reason) {
         case "entry":
-            return isTestRun
-                ? "Detenido al empezar la prueba."
-                : "Detenido al entrar al programa.";
+            return isTestRun ? "Detenido al empezar la prueba." : "Detenido al entrar al programa.";
         case "breakpoint":
             return "Detenido en un punto de interrupción.";
         case "step":
@@ -781,32 +288,16 @@ function stopDescription(reason, isTestRun) {
     }
 }
 
-function normalizePath(value) {
-    if (!value) {
-        return "";
+/** @returns {[text: string, category?: string]} */
+function describeEnd(status, { isTestRun, wasRequested }) {
+    if (status === "correct") {
+        return [isTestRun ? "Las pruebas pasaron." : "La ejecución CLRS terminó correctamente."];
+    }
+    if (status === "cancelled") {
+        return [wasRequested ? "La ejecución CLRS fue detenida." : "La ejecución CLRS fue cancelada."];
     }
 
-    const normalized = path.resolve(value);
-
-    return process.platform === "win32"
-        ? normalized.toLocaleLowerCase("en")
-        : normalized;
-}
-
-function cloneBreakpoint(breakpoint) {
-    return JSON.parse(
-        JSON.stringify(breakpoint)
-    );
-}
-
-function positiveInteger(value) {
-    return Number.isInteger(value) && value > 0
-        ? value
-        : null;
-}
-
-function nonNegativeInteger(value) {
-    return Number.isInteger(value) && value >= 0
-        ? value
-        : null;
+    return [isTestRun
+        ? "Alguna prueba no pasó. El panel de pruebas dice por qué."
+        : "La ejecución CLRS terminó con errores. Consulta la terminal para ver el diagnóstico.", "stderr"];
 }

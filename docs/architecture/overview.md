@@ -96,7 +96,7 @@ clrs-kit-esp-gpt/
 | `commands/` | Registro de comandos y proveedores nativos. |
 | `composition/` | Construcción completa de la aplicación. |
 | `controllers/` | Orquestación de cada capacidad visible. |
-| `debug/` | Adaptador DAP y compilación de breakpoints. |
+| `debug/` | [Depurador](../tooling/debugger.md): adaptador DAP, puntos de interrupción, archivos y variables. |
 | `getting-started/` | Definiciones inmutables del proyecto inicial y resolución del inicio contextual. |
 | `providers/` | CodeLens, decoraciones, símbolos, inteligencia, tokens y rename. |
 | `testing/` | Panel de pruebas: árbol, perfiles Ejecutar, Depurar y Cobertura, y lo que muestra el diagrama. |

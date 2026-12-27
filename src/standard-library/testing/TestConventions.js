@@ -12,6 +12,9 @@ export const CASES_PREFIX = "Casos";
 // Después del prefijo empieza otra palabra: «Probarla» no es una prueba.
 const TEST_NAME = new RegExp(`^${TEST_PREFIX}(?=[A-Z0-9])`, "u");
 const CASES_NAME = new RegExp(`^${CASES_PREFIX}(?=[A-Z0-9])`, "u");
+export const NO_TESTS_MESSAGE = `Este archivo no tiene pruebas. Cada una es una función cuyo nombre empieza con «${TEST_PREFIX}» ` +
+    `seguido de una mayúscula o un número, como «${TEST_PREFIX}Ordenar».`;
+
 // Las palabras de una sola letra que unen a otras: «MenorOIgual».
 const LINKING_LETTER = /^[AEOUY]$/u;
 

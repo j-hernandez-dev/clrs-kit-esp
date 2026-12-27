@@ -133,9 +133,9 @@ class TestDebugSession {
         };
     }
 
-    /** El caso siguiente es otro proceso: no debe repetir la última orden del anterior. */
+    /** El caso siguiente es otro proceso: no debe repetir las órdenes del anterior. */
     endCase() {
-        this.#record?.controlSession.write("configure");
+        this.#record?.controlSession.clearOrders();
     }
 
     /** Muestra en la consola de depuración lo que escribe la prueba. */

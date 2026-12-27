@@ -1,393 +1,167 @@
-import {
-    NodeTypes
-} from "../../src/api/shared/syntax.js";
-import {
-    parseSource,
-    decodeLanguageStringLiteral
-} from "../../src/api/shared/language.js";
+import { NodeTypes } from "../../src/api/shared/syntax.js";
+import { decodeLanguageStringLiteral, parseSource } from "../../src/api/shared/language.js";
 import { PURE_STANDARD_FUNCTIONS } from "../../src/api/shared/standard-library.js";
 
-const DEBUG_BINDING =
-    "__CLRS_DEBUG_EXPRESSION__";
+const DEBUG_BINDING = "__CLRS_DEBUG_EXPRESSION__";
+const SAFE_FUNCTIONS = new Set(PURE_STANDARD_FUNCTIONS);
+const HIT_CONDITION = /^(?:(>=|<=|>|<|===|==|=|%)\s*)?(\d+)$/u;
 
-const SAFE_STANDARD_FUNCTIONS =
-    new Set(PURE_STANDARD_FUNCTIONS);
-
+/**
+ * Convierte la condición, el conteo y el mensaje de un punto de interrupción en
+ * los datos que evalúa el programa: ver `buildRuntimeDebugExpressions`.
+ */
 export class BreakpointExpressionCompiler {
 
-    compileBreakpoint(breakpoint) {
+    /**
+     * @param {{ condition?: string, hitCondition?: string, logMessage?: string }} breakpoint
+     * @param {{ ownFunctions?: ReadonlySet<string>|null }} [options]
+     * `ownFunctions`: las que declara el programa. No se pueden llamar, tampoco si
+     * se llaman igual que una de la biblioteca: serían la función equivocada.
+     * @returns {{ ok: true, value: any }|{ ok: false, error: string }}
+     */
+    compileBreakpoint({ condition, hitCondition, logMessage } = {}, { ownFunctions = null } = {}) {
+        const compile = (source, label) => compileExpression(source, { label, ownFunctions });
+
         try {
             return {
                 ok: true,
                 value: {
-                    condition:
-                        this.compileOptionalExpression(
-                            breakpoint?.condition,
-                            "La condición"
-                        ),
-                    hitCondition:
-                        compileHitCondition(
-                            breakpoint?.hitCondition
-                        ),
-                    logSegments:
-                        this.compileLogMessage(
-                            breakpoint?.logMessage
-                        )
+                    condition: isBlank(condition) ? null : compile(condition, "La condición"),
+                    hitCondition: isBlank(hitCondition) ? null : compileHitCondition(hitCondition),
+                    logSegments: logMessage ? compileLogMessage(logMessage, compile) : null
                 }
             };
         } catch (error) {
-            return {
-                ok: false,
-                value: null,
-                error:
-                    publicErrorMessage(error)
-            };
+            return { ok: false, error: describe(error) };
         }
-    }
-
-    compileOptionalExpression(
-        source,
-        label = "La expresión"
-    ) {
-        if (
-            source == null ||
-            String(source).trim() === ""
-        ) {
-            return null;
-        }
-
-        return this.compileExpression(
-            String(source),
-            label
-        );
-    }
-
-    compileExpression(
-        source,
-        label = "La expresión"
-    ) {
-        let expression;
-
-        try {
-            expression = parseSource(
-                `${DEBUG_BINDING} = ${source}`
-            ).ast.statements[0]?.right;
-        } catch (error) {
-            throw new Error(
-                `${label} no es una expresión CLRS válida: ` +
-                publicErrorMessage(error)
-            );
-        }
-
-        if (!expression) {
-            throw new Error(
-                `${label} no contiene una expresión.`
-            );
-        }
-
-        return normalizeExpression(
-            expression,
-            label
-        );
-    }
-
-    compileLogMessage(source) {
-        if (
-            source == null ||
-            String(source) === ""
-        ) {
-            return null;
-        }
-
-        const message = String(source);
-        const segments = [];
-        let text = "";
-        let index = 0;
-
-        const flushText = () => {
-            if (text === "") {
-                return;
-            }
-
-            segments.push({
-                type: "text",
-                value: text
-            });
-            text = "";
-        };
-
-        while (index < message.length) {
-            const character = message[index];
-            const next = message[index + 1];
-
-            if (
-                character === "{" &&
-                next === "{"
-            ) {
-                text += "{";
-                index += 2;
-                continue;
-            }
-
-            if (
-                character === "}" &&
-                next === "}"
-            ) {
-                text += "}";
-                index += 2;
-                continue;
-            }
-
-            if (character !== "{") {
-                if (character === "}") {
-                    throw new Error(
-                        "El logpoint contiene una llave de cierre sin apertura. Usa «}}» para escribir una llave literal."
-                    );
-                }
-
-                text += character;
-                index += 1;
-                continue;
-            }
-
-            flushText();
-            const closing = findClosingBrace(
-                message,
-                index + 1
-            );
-
-            if (closing < 0) {
-                throw new Error(
-                    "El logpoint contiene una expresión sin llave de cierre. Usa «{{» para escribir una llave literal."
-                );
-            }
-
-            const expressionSource =
-                message
-                    .slice(index + 1, closing)
-                    .trim();
-
-            if (expressionSource === "") {
-                throw new Error(
-                    "El logpoint contiene una expresión vacía."
-                );
-            }
-
-            segments.push({
-                type: "expression",
-                expression:
-                    this.compileExpression(
-                        expressionSource,
-                        "La expresión del logpoint"
-                    )
-            });
-            index = closing + 1;
-        }
-
-        flushText();
-        return segments;
     }
 }
 
-function normalizeExpression(node, label) {
-    switch (node?.type) {
+function compileExpression(source, context) {
+    let statements;
+
+    try {
+        ({ statements } = parseSource(`${DEBUG_BINDING} = ${source}`).ast);
+    } catch (error) {
+        throw new Error(`${context.label} no es una expresión CLRS válida: ${describe(error)}`);
+    }
+
+    if (statements.length !== 1) { throw new Error(`${context.label} debe ser una sola expresión.`); }
+
+    return normalizeExpression(statements[0].right, context);
+}
+
+/** El texto y las expresiones entre llaves. Dos llaves seguidas son una llave literal. */
+function compileLogMessage(message, compile) {
+    const segments = [];
+    let text = "";
+    const flushText = () => {
+        if (text !== "") { segments.push({ type: "text", value: text }); }
+        text = "";
+    };
+
+    for (let index = 0; index < message.length; index += 1) {
+        const character = message[index];
+
+        if (character !== "{" && character !== "}") {
+            text += character;
+        } else if (message[index + 1] === character) {
+            text += character;
+            index += 1;
+        } else if (character === "}") {
+            throw new Error("El logpoint contiene una llave de cierre sin apertura. Usa «}}» para escribir una llave literal.");
+        } else {
+            const closing = findClosingBrace(message, index + 1);
+
+            if (closing < 0) {
+                throw new Error("El logpoint contiene una expresión sin llave de cierre. Usa «{{» para escribir una llave literal.");
+            }
+
+            const source = message.slice(index + 1, closing).trim();
+
+            if (source === "") { throw new Error("El logpoint contiene una expresión vacía."); }
+
+            flushText();
+            segments.push({ type: "expression", expression: compile(source, "La expresión del logpoint") });
+            index = closing;
+        }
+    }
+
+    flushText();
+
+    return segments;
+}
+
+function normalizeExpression(node, context) {
+    const normalize = child => normalizeExpression(child, context);
+    const { type } = node ?? {};
+
+    switch (type) {
         case NodeTypes.NUMBER_LITERAL:
         case NodeTypes.SCIENTIFIC_LITERAL:
         case NodeTypes.BOOLEAN_LITERAL:
         case NodeTypes.NULL_LITERAL:
-            return {
-                type: node.type,
-                value: node.value
-            };
-
+            return { type, value: node.value };
         case NodeTypes.STRING_LITERAL:
-            return {
-                type: node.type,
-                value:
-                    decodeLanguageStringLiteral(
-                        node.value
-                    )
-            };
-
+            return { type, value: decodeLanguageStringLiteral(node.value) };
         case NodeTypes.ARRAY_EXPRESSION:
-            return {
-                type: node.type,
-                elements:
-                    (node.elements ?? [])
-                        .map(element =>
-                            normalizeExpression(
-                                element,
-                                label
-                            )
-                        )
-            };
-
+            return { type, elements: (node.elements ?? []).map(normalize) };
         case NodeTypes.IDENTIFIER:
-            return {
-                type: node.type,
-                name: node.name
-            };
-
+            return { type, name: node.name };
         case NodeTypes.ACCESS:
-            return {
-                type: node.type,
-                name: node.identifier?.name,
-                indexes:
-                    (node.indexes ?? [])
-                        .map(index =>
-                            normalizeExpression(
-                                index,
-                                label
-                            )
-                        )
-            };
-
+            return { type, name: node.identifier?.name, indexes: (node.indexes ?? []).map(normalize) };
         case NodeTypes.GROUP_EXPRESSION:
-            return {
-                type: node.type,
-                expression:
-                    normalizeExpression(
-                        node.expression,
-                        label
-                    )
-            };
-
+            return { type, expression: normalize(node.expression) };
         case NodeTypes.LOGICAL_NOT:
         case NodeTypes.UNARY:
-            return {
-                type: node.type,
-                operator: node.operator,
-                operand:
-                    normalizeExpression(
-                        node.operand,
-                        label
-                    )
-            };
-
+            return { type, operator: node.operator, operand: normalize(node.operand) };
         case NodeTypes.BINARY_EXPRESSION:
         case NodeTypes.LOGICAL_EXPRESSION:
-            return {
-                type: node.type,
-                operator: node.operator,
-                left:
-                    normalizeExpression(
-                        node.left,
-                        label
-                    ),
-                right:
-                    normalizeExpression(
-                        node.right,
-                        label
-                    )
-            };
-
+            return { type, operator: node.operator, left: normalize(node.left), right: normalize(node.right) };
         case NodeTypes.FUNCTION_CALL: {
-            const name =
-                node.identifier?.name;
+            const name = node.identifier?.name ?? "desconocida";
 
-            if (!SAFE_STANDARD_FUNCTIONS.has(name)) {
-                throw new Error(
-                    `${label} sólo puede llamar funciones estándar sin efectos secundarios; «${name ?? "desconocida"}» no está permitida.`
-                );
+            if (context.ownFunctions?.has(name)) {
+                throw new Error(`${context.label} no puede llamar a «${name}», porque es una función de tu programa: ejecutarla podría cambiarlo.`);
+            }
+            if (!SAFE_FUNCTIONS.has(name)) {
+                throw new Error(`${context.label} sólo puede llamar funciones estándar sin efectos secundarios; «${name}» no está permitida.`);
             }
 
-            return {
-                type: node.type,
-                name,
-                arguments:
-                    (node.arguments ?? [])
-                        .map(argument =>
-                            normalizeExpression(
-                                argument,
-                                label
-                            )
-                        )
-            };
+            return { type, name, arguments: (node.arguments ?? []).map(normalize) };
         }
-
         default:
-            throw new Error(
-                `${label} contiene una construcción que el depurador no puede evaluar.`
-            );
+            throw new Error(`${context.label} contiene una construcción que el depurador no puede evaluar.`);
     }
 }
 
 function compileHitCondition(source) {
-    if (
-        source == null ||
-        String(source).trim() === ""
-    ) {
-        return null;
+    const [, operator = "=", digits] = HIT_CONDITION.exec(String(source).trim()) ?? [];
+
+    if (digits == null) {
+        throw new Error("El conteo de impactos debe usar N, = N, > N, >= N, < N, <= N o % N.");
     }
 
-    const normalized =
-        String(source).trim();
-    const match = normalized.match(
-        /^(?:(>=|<=|>|<|===|==|=|%)\s*)?(\d+)$/
-    );
+    const value = Number(digits);
 
-    if (!match) {
-        throw new Error(
-            "El conteo de impactos debe usar N, = N, > N, >= N, < N, <= N o % N."
-        );
-    }
+    if (!Number.isSafeInteger(value)) { throw new Error("El conteo de impactos está fuera del rango admitido."); }
+    if (operator === "%" && value === 0) { throw new Error("El divisor del conteo de impactos debe ser mayor que cero."); }
 
-    const value = Number(match[2]);
-    const operator = match[1] ?? "=";
-
-    if (!Number.isSafeInteger(value)) {
-        throw new Error(
-            "El conteo de impactos está fuera del rango admitido."
-        );
-    }
-
-    if (operator === "%" && value === 0) {
-        throw new Error(
-            "El divisor del conteo de impactos debe ser mayor que cero."
-        );
-    }
-
-    return {
-        operator,
-        value
-    };
+    return { operator, value };
 }
 
+/** La llave que cierra una expresión, sin contar las de sus cadenas. */
 function findClosingBrace(source, start) {
-    let quote = null;
-    let escaped = false;
+    const string = /"(?:[^"\\]|\\.)*"/uy;
 
-    for (
-        let index = start;
-        index < source.length;
-        index += 1
-    ) {
-        const character = source[index];
+    for (let index = start; index < source.length; index += 1) {
+        string.lastIndex = index;
 
-        if (escaped) {
-            escaped = false;
-            continue;
-        }
+        const length = string.exec(source)?.[0].length;
 
-        if (
-            quote != null &&
-            character === "\\"
-        ) {
-            escaped = true;
-            continue;
-        }
-
-        if (character === '"') {
-            quote = quote == null
-                ? character
-                : null;
-            continue;
-        }
-
-        if (
-            quote == null &&
-            character === "}"
-        ) {
+        if (length != null) {
+            index += length - 1;
+        } else if (source[index] === "}") {
             return index;
         }
     }
@@ -395,13 +169,10 @@ function findClosingBrace(source, start) {
     return -1;
 }
 
-function publicErrorMessage(error) {
-    const message =
-        error?.publicMessage ??
-        error?.message ??
-        String(error);
+function isBlank(value) {
+    return value == null || String(value).trim() === "";
+}
 
-    return String(message)
-        .replace(/\s+/g, " ")
-        .trim();
+function describe(error) {
+    return String(error?.publicMessage ?? error?.message ?? error).replace(/\s+/gu, " ").trim();
 }

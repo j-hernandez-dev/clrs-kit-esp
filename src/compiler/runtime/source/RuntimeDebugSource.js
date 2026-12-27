@@ -1,51 +1,58 @@
-// Protocolo local de control, puntos de ruptura y avance del proceso hijo.
-import { PURE_STANDARD_FUNCTIONS } from "../../../standard-library/StandardLibraryInvocation.js";
-import { buildStandardFunctions } from "./StandardFunctionsSource.js";
+// Protocolo local de control, puntos de interrupción y avance del proceso hijo.
+import { buildRuntimeDebugExpressions } from "./RuntimeDebugExpressionSource.js";
 
+/**
+ * El editor escribe en un archivo los puntos de interrupción y las órdenes, con
+ * un número que crece: ver `ExecutionControlFileSession`. Todas las órdenes que
+ * no se atendieron siguen ahí, así que dos seguidas no se pisan.
+ */
 export function buildRuntimeControl(programKey) {
     return `function readRuntimeControl_${programKey}() {
-    if (runtimeControlPath_${programKey} == null) {
-        return null;
+    // Leer el archivo en cada instrucción tardaría mucho más que ejecutarla.
+    const now = performance.now();
+
+    if (now - runtimeControlReadAt_${programKey} < 10) {
+        return;
     }
 
+    runtimeControlReadAt_${programKey} = now;
+
+    let state;
+
     try {
-        const state = JSON.parse(
-            readFileSync(
-                runtimeControlPath_${programKey},
-                "utf8"
-            )
-        );
-
-        if (
-            !Number.isInteger(state?.sequence) ||
-            state.sequence <= runtimeControlSequence_${programKey}
-        ) {
-            return null;
-        }
-
-        runtimeControlSequence_${programKey} = state.sequence;
-        const nextBreakpoints =
-            normalizeRuntimeDebugBreakpoints_${programKey}(
-                state.breakpoints
-            );
-
-        synchronizeRuntimeDebugHitCounts_${programKey}(
-            runtimeDebugBreakpoints_${programKey},
-            nextBreakpoints
-        );
-        runtimeDebugBreakpoints_${programKey} =
-            nextBreakpoints;
-
-        if (!runtimeDebugEntryConfigured_${programKey}) {
-            runtimeDebugEntryConfigured_${programKey} = true;
-            runtimeDebugEntryPending_${programKey} =
-                state.stopOnEntry === true;
-        }
-
-        return state.command;
+        state = JSON.parse(readFileSync(runtimeControlPath_${programKey}, "utf8"));
     } catch {
-        // Una escritura concurrente se volverá a leer en el siguiente punto.
-        return null;
+        // Una escritura a medias se vuelve a leer en el siguiente punto.
+        return;
+    }
+
+    if (state.sequence <= runtimeControlSequence_${programKey}) {
+        return;
+    }
+
+    runtimeControlSequence_${programKey} = state.sequence;
+
+    for (const { sequence, command } of state.orders) {
+        if (sequence > runtimeDebugOrderSequence_${programKey}) {
+            runtimeDebugOrderSequence_${programKey} = sequence;
+            runtimeDebugOrders_${programKey}.push(command);
+        }
+    }
+
+    // Un punto que no cambió conserva cuántas veces se alcanzó.
+    const known = new Set(runtimeDebugBreakpoints_${programKey}.map(breakpoint => JSON.stringify(breakpoint)));
+
+    for (const breakpoint of state.breakpoints) {
+        if (!known.has(JSON.stringify(breakpoint))) {
+            runtimeDebugHitCounts_${programKey}.delete(breakpoint.id);
+        }
+    }
+
+    runtimeDebugBreakpoints_${programKey} = state.breakpoints;
+
+    if (!runtimeDebugEntryConfigured_${programKey}) {
+        runtimeDebugEntryConfigured_${programKey} = true;
+        runtimeDebugEntryPending_${programKey} = state.stopOnEntry === true;
     }
 }
 
@@ -61,336 +68,9 @@ function terminateRuntimeDebug_${programKey}() {
 `;
 }
 
-/**
- * En un programa de varios archivos, cada breakpoint indica además su
- * archivo (`sourceIndex`, ausente en el archivo principal) y solo se detiene
- * en las ubicaciones de ese archivo. Un programa de un solo archivo conserva
- * el depurador original.
- */
+/** `multiFile`: el programa tiene varios archivos, y cada punto es de uno. Con uno solo no se menciona. */
 export function buildRuntimeDebugger(programKey, { multiFile = false } = {}) {
-    return `function normalizeRuntimeDebugBreakpoints_${programKey}(value) {
-    if (!Array.isArray(value)) {
-        return [];
-    }
-
-    const result = [];
-    const identifiers = new Set();
-
-    for (const candidate of value) {
-        const legacyLine = Number.isInteger(candidate)
-            ? candidate
-            : null;
-        const line = legacyLine ?? candidate?.line;
-
-        if (!Number.isInteger(line) || line <= 0) {
-            continue;
-        }
-
-        const id = Number.isInteger(candidate?.id) && candidate.id > 0
-            ? candidate.id
-            : line;
-
-        if (identifiers.has(id)) {
-            continue;
-        }
-
-        identifiers.add(id);
-        result.push({
-            id,
-            line,
-            column: Number.isInteger(candidate?.column)
-                ? candidate.column
-                : null,
-            condition: candidate?.condition ?? null,
-            hitCondition: candidate?.hitCondition ?? null,
-            logSegments: Array.isArray(candidate?.logSegments)
-                ? candidate.logSegments
-                : null${multiFile ? `,
-            sourceIndex: Number.isInteger(candidate?.sourceIndex) && candidate.sourceIndex >= 0
-                ? candidate.sourceIndex
-                : null` : ""}
-        });
-    }
-
-    return result;
-}
-
-function synchronizeRuntimeDebugHitCounts_${programKey}(
-    previousBreakpoints,
-    nextBreakpoints
-) {
-    const previousFingerprints = new Map(
-        previousBreakpoints.map(breakpoint => [
-            breakpoint.id,
-            runtimeDebugBreakpointFingerprint_${programKey}(
-                breakpoint
-            )
-        ])
-    );
-    const nextIdentifiers = new Set();
-
-    for (const breakpoint of nextBreakpoints) {
-        nextIdentifiers.add(breakpoint.id);
-        const previousFingerprint =
-            previousFingerprints.get(breakpoint.id);
-        const nextFingerprint =
-            runtimeDebugBreakpointFingerprint_${programKey}(
-                breakpoint
-            );
-
-        if (
-            previousFingerprint != null &&
-            previousFingerprint !== nextFingerprint
-        ) {
-            runtimeDebugHitCounts_${programKey}
-                .delete(breakpoint.id);
-        }
-    }
-
-    for (const identifier of runtimeDebugHitCounts_${programKey}.keys()) {
-        if (!nextIdentifiers.has(identifier)) {
-            runtimeDebugHitCounts_${programKey}
-                .delete(identifier);
-        }
-    }
-}
-
-function runtimeDebugBreakpointFingerprint_${programKey}(
-    breakpoint
-) {
-    return JSON.stringify({
-        line: breakpoint.line,
-        column: breakpoint.column,
-        condition: breakpoint.condition,
-        hitCondition: breakpoint.hitCondition,
-        logSegments: breakpoint.logSegments${multiFile ? `,
-        sourceIndex: breakpoint.sourceIndex` : ""}
-    });
-}
-
-function currentRuntimeDebugBindings_${programKey}() {
-    const bindings = {
-        ...readRuntimeGlobalBindings_${programKey}()
-    };
-
-    const frame = getRuntimeFrames_${programKey}().at(-1);
-
-    if (frame) {
-        Object.assign(
-            bindings,
-            readRuntimeBindings_${programKey}(
-                frame.provider
-            ),
-            readRuntimeBlockBindings_${programKey}(
-                frame.blocks
-            ).bindings
-        );
-    }
-
-    return bindings;
-}
-
-function evaluateRuntimeDebugExpression_${programKey}(
-    expression,
-    bindings
-) {
-    switch (expression?.type) {
-        case "NumberLiteral":
-        case "ScientificLiteral":
-            return Number(expression.value);
-
-        case "StringLiteral":
-            return String(expression.value);
-
-        case "ArrayExpression":
-            return (expression.elements ?? [])
-                .map(element =>
-                    evaluateRuntimeDebugExpression_${programKey}(
-                        element,
-                        bindings
-                    )
-                );
-
-        case "BooleanLiteral":
-            return expression.value === true ||
-                expression.value === "TRUE";
-
-        case "NullLiteral":
-            return null;
-
-        case "Identifier":
-            if (
-                Object.prototype.hasOwnProperty.call(
-                    bindings,
-                    expression.name
-                )
-            ) {
-                return bindings[expression.name];
-            }
-
-            throw new Error(
-                "El identificador «" + expression.name +
-                "» no está disponible en este ámbito."
-            );
-
-        case "Access":
-            return readCell_${programKey}(
-                evaluateRuntimeDebugExpression_${programKey}(
-                    {
-                        type: "Identifier",
-                        name: expression.name
-                    },
-                    bindings
-                ),
-                (expression.indexes ?? []).map(index =>
-                    evaluateRuntimeDebugExpression_${programKey}(
-                        index,
-                        bindings
-                    )
-                ),
-                expression.name
-            );
-
-        case "GroupExpression":
-            return evaluateRuntimeDebugExpression_${programKey}(
-                expression.expression,
-                bindings
-            );
-
-        case "LogicalNot":
-        case "UnaryExpression": {
-            const operand =
-                evaluateRuntimeDebugExpression_${programKey}(
-                    expression.operand,
-                    bindings
-                );
-
-            switch (expression.operator) {
-                case "!":
-                case "Not":
-                    return !operand;
-                case "+":
-                    return +operand;
-                case "-":
-                    return -operand;
-                default:
-                    throw new Error(
-                        "El operador unario «" + expression.operator +
-                        "» no está disponible en el depurador."
-                    );
-            }
-        }
-
-        case "LogicalExpression": {
-            const left =
-                evaluateRuntimeDebugExpression_${programKey}(
-                    expression.left,
-                    bindings
-                );
-
-            if (expression.operator === "&&") {
-                return left &&
-                    evaluateRuntimeDebugExpression_${programKey}(
-                        expression.right,
-                        bindings
-                    );
-            }
-
-            if (expression.operator === "||") {
-                return left ||
-                    evaluateRuntimeDebugExpression_${programKey}(
-                        expression.right,
-                        bindings
-                    );
-            }
-
-            throw new Error(
-                "El operador lógico «" + expression.operator +
-                "» no está disponible en el depurador."
-            );
-        }
-
-        case "BinaryExpression": {
-            const left =
-                evaluateRuntimeDebugExpression_${programKey}(
-                    expression.left,
-                    bindings
-                );
-            const right =
-                evaluateRuntimeDebugExpression_${programKey}(
-                    expression.right,
-                    bindings
-                );
-            const withNull =
-                isRuntimeNullLiteral_${programKey}(expression.left) ||
-                isRuntimeNullLiteral_${programKey}(expression.right);
-
-            switch (expression.operator) {
-                case "+": return add_${programKey}(left, right);
-                case "-": return left - right;
-                case "*": return left * right;
-                case "/": return left / right;
-                case "%": return left % right;
-                case "^": return left ** right;
-                // Como en el programa, comparar con NULO incluye lo que no tiene valor.
-                case "==": return withNull ? left == right : left === right;
-                case "!=": return withNull ? left != right : left !== right;
-                case "<": return left < right;
-                case "<=": return left <= right;
-                case ">": return left > right;
-                case ">=": return left >= right;
-                default:
-                    throw new Error(
-                        "El operador «" + expression.operator +
-                        "» no está disponible en el depurador."
-                    );
-            }
-        }
-
-        case "FunctionCall":
-            return callRuntimeDebugFunction_${programKey}(
-                expression.name,
-                (expression.arguments ?? []).map(argument =>
-                    evaluateRuntimeDebugExpression_${programKey}(
-                        argument,
-                        bindings
-                    )
-                )
-            );
-
-        default:
-            throw new Error(
-                "La expresión contiene una construcción no admitida."
-            );
-    }
-}
-
-function isRuntimeNullLiteral_${programKey}(expression) {
-    return expression.type === "GroupExpression"
-        ? isRuntimeNullLiteral_${programKey}(expression.expression)
-        : expression.type === "NullLiteral";
-}
-
-function callRuntimeDebugFunction_${programKey}(name, args) {
-    const library = runtimeDebugLibrary_${programKey}();
-
-    if (!Object.hasOwn(library, name)) {
-        throw new Error(
-            "La función «" + name +
-            "» no está disponible en expresiones de depuración."
-        );
-    }
-
-    return library[name](...args);
-}
-
-// Las del programa son sólo las que usa; aquí están todas las que no cambian nada.
-function runtimeDebugLibrary_${programKey}() {
-${indent(buildStandardFunctions(PURE_STANDARD_FUNCTIONS, `values_${programKey}`).source)}
-    return { ${PURE_STANDARD_FUNCTIONS.join(", ")} };
-}
-
-function matchesRuntimeHitCondition_${programKey}(
+    return `${buildRuntimeDebugExpressions(programKey)}function matchesRuntimeHitCondition_${programKey}(
     condition,
     count
 ) {
@@ -411,111 +91,52 @@ function matchesRuntimeHitCondition_${programKey}(
     }
 }
 
-function renderRuntimeLogpoint_${programKey}(
-    segments,
-    bindings
-) {
-    return segments.map(segment => {
-        if (segment?.type === "text") {
-            return String(segment.value ?? "");
-        }
-
-        if (segment?.type !== "expression") {
-            return "";
-        }
-
-        try {
-            return toText_${programKey}(
-                evaluateRuntimeDebugExpression_${programKey}(
-                    segment.expression,
-                    bindings
-                )
-            );
-        } catch (error) {
-            return "<error: " + String(error?.message ?? error) + ">";
-        }
-    }).join("");
-}
-
+/** Cuenta los puntos de esta línea, escribe los mensajes de registro y dice en cuáles hay que detenerse. */
 function inspectRuntimeDebugBreakpoints_${programKey}(location) {
-    const matching = runtimeDebugBreakpoints_${programKey}
-        .filter(breakpoint => breakpoint.line === location.startLine${multiFile ? ` &&
-            breakpoint.sourceIndex === (location.sourceIndex ?? null)` : ""});
-    const result = {
-        breakpointIds: [],
-        text: null
-    };
+    const matching = runtimeDebugBreakpoints_${programKey}.filter(breakpoint => breakpoint.line === location.startLine${multiFile
+        ? " &&\n        breakpoint.sourceIndex === location.sourceIndex" : ""});
+    const breakpointIds = [];
+    let text = null;
 
     if (matching.length === 0) {
-        return result;
+        return { breakpointIds, text };
     }
 
     const bindings = currentRuntimeDebugBindings_${programKey}();
+    const output = (breakpoint, category, message) => writeRuntimeTrace_${programKey}({
+        type: "output", category, output: message + "\\n", location, breakpointId: breakpoint.id
+    });
 
     for (const breakpoint of matching) {
-        if (breakpoint.condition != null) {
-            try {
-                if (!evaluateRuntimeDebugExpression_${programKey}(
-                    breakpoint.condition,
-                    bindings
-                )) {
-                    continue;
-                }
-            } catch (error) {
-                const message =
-                    "No se pudo evaluar la condición del breakpoint " +
-                    String(breakpoint.id) + ": " +
-                    String(error?.message ?? error);
-
-                writeRuntimeTrace_${programKey}({
-                    type: "output",
-                    category: "stderr",
-                    output: message + "\\n",
-                    location,
-                    breakpointId: breakpoint.id
-                });
-                result.breakpointIds.push(breakpoint.id);
-                result.text = message;
+        try {
+            if (breakpoint.condition != null &&
+                !evaluateRuntimeDebugExpression_${programKey}(breakpoint.condition, bindings)) {
                 continue;
             }
-        }
-
-        const hits =
-            (runtimeDebugHitCounts_${programKey}.get(
-                breakpoint.id
-            ) ?? 0) + 1;
-
-        runtimeDebugHitCounts_${programKey}.set(
-            breakpoint.id,
-            hits
-        );
-
-        if (!matchesRuntimeHitCondition_${programKey}(
-            breakpoint.hitCondition,
-            hits
-        )) {
+        } catch (error) {
+            text = "No se pudo evaluar la condición del punto de interrupción de la línea " +
+                breakpoint.line + ": " + String(error?.message ?? error);
+            output(breakpoint, "stderr", text);
+            breakpointIds.push(breakpoint.id);
             continue;
         }
 
-        if (Array.isArray(breakpoint.logSegments)) {
-            writeRuntimeTrace_${programKey}({
-                type: "output",
-                category: "console",
-                output:
-                    renderRuntimeLogpoint_${programKey}(
-                        breakpoint.logSegments,
-                        bindings
-                    ) + "\\n",
-                location,
-                breakpointId: breakpoint.id
-            });
+        const hits = (runtimeDebugHitCounts_${programKey}.get(breakpoint.id) ?? 0) + 1;
+
+        runtimeDebugHitCounts_${programKey}.set(breakpoint.id, hits);
+
+        if (!matchesRuntimeHitCondition_${programKey}(breakpoint.hitCondition, hits)) {
             continue;
         }
 
-        result.breakpointIds.push(breakpoint.id);
+        if (breakpoint.logSegments == null) {
+            breakpointIds.push(breakpoint.id);
+        } else {
+            output(breakpoint, "console", renderRuntimeLogpoint_${programKey}(breakpoint.logSegments, bindings));
+        }
     }
 
-    return result;
+    return { breakpointIds, text };
 }
 
 function createRuntimeStepPlan_${programKey}(mode) {
@@ -565,32 +186,19 @@ function shouldStopRuntimeStep_${programKey}() {
     return false;
 }
 
-function waitForRuntimeDebug_${programKey}(
-    reason,
-    location,
-    details = {}
-) {
+function waitForRuntimeDebug_${programKey}(reason, location, { breakpointIds, text }) {
     const stopped = {
         type: "stopped",
         reason,
         location,
         state: captureRuntimeState_${programKey}(),
-        ...(details.breakpointIds?.length > 0
-            ? { breakpointIds: details.breakpointIds }
-            : {}),
-        ...(details.text
-            ? { text: details.text }
-            : {})
+        ...(breakpointIds.length > 0 ? { breakpointIds } : {}),
+        ...(text == null ? {} : { text })
     };
     let isAnnounced = writeRuntimeTrace_${programKey}(stopped);
 
     while (true) {
-        Atomics.wait(
-            runtimeDebugWaitArray_${programKey},
-            0,
-            0,
-            25
-        );
+        Atomics.wait(runtimeDebugWaitArray_${programKey}, 0, 0, 25);
 
         // Otro proceso puede tener el archivo ocupado un momento. Sin este
         // aviso, el editor no sabría que el programa está detenido.
@@ -598,110 +206,60 @@ function waitForRuntimeDebug_${programKey}(
             isAnnounced = writeRuntimeTrace_${programKey}(stopped);
         }
 
-        const command =
-            readRuntimeControl_${programKey}();
+        readRuntimeControl_${programKey}();
 
-        if (command === "terminate") {
-            terminateRuntimeDebug_${programKey}();
-        }
+        while (runtimeDebugOrders_${programKey}.length > 0) {
+            const command = runtimeDebugOrders_${programKey}.shift();
 
-        if (
-            command === "continue" ||
-            command === "next" ||
-            command === "stepIn" ||
-            command === "stepOver" ||
-            command === "stepOut"
-        ) {
-            const mode = command === "next"
-                ? "stepOver"
-                : command;
+            if (command === "terminate") { terminateRuntimeDebug_${programKey}(); }
+            // Ya está detenido: otra pausa no cambia nada.
+            if (command === "pause") { continue; }
 
-            runtimeDebugMode_${programKey} = mode;
-            runtimeDebugStepPlan_${programKey} =
-                mode === "continue"
-                    ? null
-                    : createRuntimeStepPlan_${programKey}(mode);
-            writeRuntimeTrace_${programKey}({
-                type: "continued"
-            });
+            runtimeDebugStepPlan_${programKey} = command === "continue"
+                ? null
+                : createRuntimeStepPlan_${programKey}(command);
+            writeRuntimeTrace_${programKey}({ type: "continued" });
             return;
         }
     }
 }
 
+/** \`idle\`: un programa gráfico que espera eventos, sin ninguna instrucción en curso. */
 function handleRuntimeDebug_${programKey}(location, idle = false) {
     if (runtimeGuiCancellation_${programKey}) { throw runtimeGuiCancellation_${programKey}; }
-    if (runtimeControlPath_${programKey} == null) {
-        return;
+    if (runtimeControlPath_${programKey} == null) { return; }
+
+    let isPaused = false;
+
+    readRuntimeControl_${programKey}();
+
+    // Las órdenes de avanzar son para un programa detenido: aquí sobran.
+    for (const command of runtimeDebugOrders_${programKey}.splice(0)) {
+        if (command === "terminate") { terminateRuntimeDebug_${programKey}(); }
+        if (command === "pause") { isPaused = true; }
     }
 
-    const command =
-        readRuntimeControl_${programKey}();
-
-    if (command === "terminate") {
-        terminateRuntimeDebug_${programKey}();
-    }
-
-    if (command === "pause") {
-        runtimeDebugMode_${programKey} = "pause";
-    } else if (
-        command === "continue" ||
-        command === "next" ||
-        command === "stepIn" ||
-        command === "stepOver" ||
-        command === "stepOut"
-    ) {
-        const mode = command === "next"
-            ? "stepOver"
-            : command;
-
-        runtimeDebugMode_${programKey} = mode;
-        runtimeDebugStepPlan_${programKey} =
-            mode === "continue"
-                ? null
-                : createRuntimeStepPlan_${programKey}(mode);
-    }
-
+    // Se cuentan siempre: un mensaje de registro no depende de por qué se detenga el programa.
+    const found = idle ? { breakpointIds: [], text: null } : inspectRuntimeDebugBreakpoints_${programKey}(location);
     let reason = null;
-    let details = {};
 
     if (runtimeDebugEntryPending_${programKey} && !idle) {
         runtimeDebugEntryPending_${programKey} = false;
         reason = "entry";
-    } else if (runtimeDebugMode_${programKey} === "pause") {
+    } else if (isPaused) {
         reason = "pause";
-    } else if (!idle) {
-        const breakpointResult =
-            inspectRuntimeDebugBreakpoints_${programKey}(
-                location
-            );
-
-        if (breakpointResult.breakpointIds.length > 0) {
-            reason = "breakpoint";
-            details = breakpointResult;
-        } else if (shouldStopRuntimeStep_${programKey}()) {
-            reason = "step";
-        }
-    } else if (getRuntimeFrames_${programKey}().length === 0 &&
-        runtimeDebugStepPlan_${programKey}?.originDepth > 0 && shouldStopRuntimeStep_${programKey}()) {
+    } else if (found.breakpointIds.length > 0) {
+        reason = "breakpoint";
+    } else if ((!idle || (getRuntimeFrames_${programKey}().length === 0 && runtimeDebugStepPlan_${programKey}?.originDepth > 0)) &&
+        shouldStopRuntimeStep_${programKey}()) {
         reason = "step";
     }
 
-    if (reason != null) {
-        if (idle) { details.text = "Esperando eventos GUI; no hay una nueva instrucción CLRS en ejecución."; }
-        runtimeDebugMode_${programKey} = "stopped";
-        runtimeDebugStepPlan_${programKey} = null;
-        waitForRuntimeDebug_${programKey}(
-            reason,
-            location,
-            details
-        );
-    }
+    if (reason == null) { return; }
+    if (idle) { found.text = "Esperando eventos GUI; no hay una nueva instrucción CLRS en ejecución."; }
+    runtimeDebugStepPlan_${programKey} = null;
+    waitForRuntimeDebug_${programKey}(reason, location, found);
 }
 
 `;
-}
-
-function indent(source) {
-    return source.replace(/^(?=.)/gmu, "    ");
 }

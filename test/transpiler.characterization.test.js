@@ -128,9 +128,9 @@ test("caracteriza condicionales, ciclos y retornos", () => {
     );
     assert.equal(
         generator.statementVisitor.visit(statements[2]),
-        `setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(8, 14, 8, 14);\n` +
+        `setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(8, 14, 8, 14, false);\n` +
         `for (var i = 0; (setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(8, 22, 8, 22), i <= 2); ` +
-        `i = (setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(8, 22, 8, 22), i + 1)) {\n` +
+        `i = (setRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(8, 22, 8, 22, false), i + 1)) {\n` +
         `\tsetRuntimeLocation_${DEFAULT_GENERATION_CONTEXT.programKey}(9, 9, 9, 18);\n` +
         `\twriteLine_${DEFAULT_GENERATION_CONTEXT.programKey}(i);\n` +
         "\n}\n"

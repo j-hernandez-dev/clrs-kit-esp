@@ -29,7 +29,7 @@ export function createExtensionApplication(options = {}) {
             clrsDocumentResolver: language.clrsDocumentResolver,
             costPresentation: language.costPresentation,
             // El panel se crea después, porque usa el depurador.
-            debugTests: filePath => testing.debugFile(filePath)
+            debugTests: (filePath, options) => testing.debugFile(filePath, options)
         }, options);
         const testing = createTestingCapability(host, {
             compilationService: compilation.compilationService,

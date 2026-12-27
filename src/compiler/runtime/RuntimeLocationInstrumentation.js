@@ -54,8 +54,8 @@ export class RuntimeLocationInstrumentation {
      * Actualiza la ubicación cada vez que una expresión vuelve a evaluarse.
      * Es especialmente útil en condiciones e incrementos de ciclos.
      */
-    wrap(expression, location) {
-        const call = this.call(location);
+    wrap(expression, location, options = {}) {
+        const call = this.call(location, options);
 
         return call === ""
             ? expression

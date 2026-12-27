@@ -1,5 +1,7 @@
 import path from "node:path";
 
+const INDEX = /^\d+$/u;
+
 export class CLRSDebugStateStore {
 
     constructor() {
@@ -173,19 +175,9 @@ export class CLRSDebugStateStore {
                     ),
                     variablesReference:
                         childReference,
-                    ...(
-                        variable.indexed === true
-                            ? {
-                                indexedVariables:
-                                    children.length
-                            }
-                            : children.length > 0
-                                ? {
-                                    namedVariables:
-                                        children.length
-                                }
-                                : {}
-                    )
+                    // De un arreglo grande sólo llega el principio, y un último
+                    // elemento, sin índice, dice cuántos faltan.
+                    ...countChildren(children, variable.indexed === true)
                 };
             });
 
@@ -208,11 +200,13 @@ export class CLRSDebugStateStore {
         ];
     }
 
-    getVariables(reference) {
-        return [
-            ...(this.variablesByReference
-                .get(reference) ?? [])
-        ];
+    /** @param {"indexed"|"named"} [filter] sólo los elementos de un arreglo, o sólo lo demás */
+    getVariables(reference, filter) {
+        const variables = this.variablesByReference.get(reference) ?? [];
+
+        return filter == null
+            ? [...variables]
+            : variables.filter(({ name }) => INDEX.test(name) === (filter === "indexed"));
     }
 
     reset() {
@@ -223,6 +217,16 @@ export class CLRSDebugStateStore {
         this.nextFrameId = 1;
         this.nextVariableReference = 1;
     }
+}
+
+function countChildren(children, isIndexed) {
+    const indexedVariables = isIndexed ? children.filter(({ name }) => INDEX.test(name)).length : 0;
+    const namedVariables = children.length - indexedVariables;
+
+    return {
+        ...(isIndexed ? { indexedVariables } : {}),
+        ...(namedVariables > 0 ? { namedVariables } : {})
+    };
 }
 
 function normalizeVariables(variables) {

@@ -22,7 +22,7 @@ function readable(lines) {
         .map(line => line
             .replace(/\$clrs\$[0-9a-z]+\$[a-z]\$([0-9a-f]+)/gu, (_, hex) =>
                 hex.match(/../gu).map(code => String.fromCodePoint(parseInt(code, 16))).join(""))
-            .replace(/\(setRuntimeLocation_[^,]+(?:, [^,)]+){3}\), /gu, "(")
+            .replace(/\(setRuntimeLocation_[^,]+(?:, [^,)]+){3,4}\), /gu, "(")
             .replace(/_[0-9a-z]+\(/gu, "(")
             .trim())
         .filter(Boolean)

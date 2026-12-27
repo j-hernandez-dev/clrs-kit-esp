@@ -1,7 +1,7 @@
 import { NodeTypes } from "../ast/core/NodeTypes.js";
 import { ENTRY_FUNCTION_NAME, LibraryModule, TestingFunctionName as T } from "../standard-library/LibraryNames.js";
 import {
-    isCasesFunction, isTestFile, isTestFunction, TEST_FILE_SUFFIX, testFunctionOf
+    isCasesFunction, isTestFile, isTestFunction, NO_TESTS_MESSAGE, TEST_FILE_SUFFIX, testFunctionOf
 } from "../standard-library/testing/TestConventions.js";
 import { readTestProgram } from "./TestProgramReader.js";
 
@@ -57,8 +57,7 @@ function diagnoseTestFile({ tests, cases, tagProblems }, { ast, linked, semantic
     const byName = new Map(tests.map(test => [test.name, test]));
 
     return [
-        ...(tests.length > 0 ? [] : [notice(TestDiagnosticCode.EMPTY_FILE, "information", FIRST_LINE,
-            "Este archivo no tiene pruebas. Cada una es una función cuyo nombre empieza con «Probar», como «ProbarOrdenar».")]),
+        ...(tests.length > 0 ? [] : [notice(TestDiagnosticCode.EMPTY_FILE, "information", FIRST_LINE, NO_TESTS_MESSAGE)]),
         ...tests
             .filter(test => !checking.has(test.name))
             .map(test => notice(TestDiagnosticCode.WITHOUT_ASSERTIONS, "warning", test.nameLocation,

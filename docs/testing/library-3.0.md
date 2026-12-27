@@ -222,7 +222,8 @@ carpeta de la terminal, igual que en un programa.
 - **Depurar** usa una sola sesión para lo elegido, aunque sean varios casos, con un proceso para
   cada uno. No tiene límite de tiempo.
   - Se detiene en los puntos de interrupción, también en los archivos incluidos y en la función que
-    da los casos. Si ninguno es de estos archivos, se detiene en la primera línea de cada prueba.
+    da los casos. Si ninguno es de estos archivos, o sólo escriben un mensaje, se detiene en la primera
+    línea de cada prueba.
   - Lo que escribe la prueba aparece en la consola de depuración, y el resultado, en el panel.
   - No guarda ningún archivo. VS Code lo haría antes de empezar y, con un documento sin título
     delante, pediría dónde guardarlo.

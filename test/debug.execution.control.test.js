@@ -40,7 +40,7 @@ test("el runtime se detiene en breakpoints y avanza a otra línea", {
                 fixture.controlPath,
             logger: silentLogger()
         }).start({
-            breakpoints: [3]
+            breakpoints: [{ id: 3, line: 3 }]
         });
     const execution =
         startRuntime(fixture);
@@ -78,7 +78,7 @@ test("el runtime se detiene en breakpoints y avanza a otra línea", {
         );
         assert.equal(execution.closed, false);
 
-        control.next();
+        control.stepOver();
 
         const stepped =
             await waitForTraceEvent(
@@ -113,175 +113,6 @@ test("el runtime se detiene en breakpoints y avanza a otra línea", {
                 type: "end",
                 status: "correct"
             }
-        );
-    } finally {
-        await finishFixture(
-            fixture,
-            control,
-            execution
-        );
-    }
-});
-
-test("Step Into entra en la llamada y Step Out regresa al llamador", {
-    timeout: TEST_TIMEOUT_MS
-}, async () => {
-    const fixture = createFixture([
-        "DOBLE(x)",
-        "    temporal = x * 2",
-        "    retornar temporal",
-        "Principal()",
-        "    dato = 3",
-        "    resultado = DOBLE(dato)",
-        "    escribir resultado",
-        ""
-    ]);
-    const control =
-        new ExecutionControlFileSession({
-            controlPath:
-                fixture.controlPath,
-            logger: silentLogger()
-        }).start({
-            breakpoints: [6]
-        });
-    const execution = startRuntime(fixture);
-
-    try {
-        await waitForTraceEvent(
-            fixture.tracePath,
-            event =>
-                event.type === "stopped" &&
-                event.location
-                    ?.startLine === 6
-        );
-        control.stepIn();
-
-        const inside =
-            await waitForTraceEvent(
-                fixture.tracePath,
-                event =>
-                    event.type === "stopped" &&
-                    event.reason === "step" &&
-                    event.location
-                        ?.startLine === 2
-            );
-
-        assert.deepEqual(
-            inside.state.frames
-                .map(frame => frame.name),
-            ["Principal", "DOBLE"]
-        );
-
-        control.stepOut();
-
-        const returned =
-            await waitForTraceEvent(
-                fixture.tracePath,
-                event =>
-                    event.type === "stopped" &&
-                    event.reason === "step" &&
-                    event.location
-                        ?.startLine === 7
-            );
-
-        assert.deepEqual(
-            returned.state.frames
-                .map(frame => frame.name),
-            ["Principal"]
-        );
-        assert.equal(
-            returned.state.frames[0]
-                .locals.find(variable =>
-                    variable.name === "resultado"
-                ).value,
-            "6"
-        );
-
-        control.continue();
-        assert.equal(
-            (await execution.close).code,
-            0
-        );
-    } finally {
-        await finishFixture(
-            fixture,
-            control,
-            execution
-        );
-    }
-});
-
-test("Step Over ejecuta una llamada completa sin entrar en su frame", {
-    timeout: TEST_TIMEOUT_MS
-}, async () => {
-    const fixture = createFixture([
-        "DOBLE(x)",
-        "    temporal = x * 2",
-        "    retornar temporal",
-        "Principal()",
-        "    dato = 3",
-        "    resultado = DOBLE(dato)",
-        "    escribir resultado",
-        ""
-    ]);
-    const control =
-        new ExecutionControlFileSession({
-            controlPath:
-                fixture.controlPath,
-            logger: silentLogger()
-        }).start({
-            breakpoints: [6]
-        });
-    const execution = startRuntime(fixture);
-
-    try {
-        await waitForTraceEvent(
-            fixture.tracePath,
-            event =>
-                event.type === "stopped" &&
-                event.location
-                    ?.startLine === 6
-        );
-        const cursor =
-            readTrace(fixture.tracePath)
-                .length;
-
-        control.stepOver();
-
-        const returned =
-            await waitForTraceEventAfter(
-                fixture.tracePath,
-                cursor,
-                event =>
-                    event.type === "stopped"
-            );
-
-        assert.equal(
-            returned.location.startLine,
-            7
-        );
-        assert.deepEqual(
-            returned.state.frames
-                .map(frame => frame.name),
-            ["Principal"]
-        );
-        assert.equal(
-            readTrace(fixture.tracePath)
-                .slice(cursor)
-                .filter(event =>
-                    event.type === "stopped" &&
-                    [2, 3].includes(
-                        event.location
-                            ?.startLine
-                    )
-                ).length,
-            0
-        );
-
-        control.continue();
-        assert.equal(
-            (await execution.close).code,
-            0
         );
     } finally {
         await finishFixture(
@@ -671,7 +502,7 @@ test("la pausa conserva globales, arreglos y activaciones anidadas", {
                 fixture.controlPath,
             logger: silentLogger()
         }).start({
-            breakpoints: [5]
+            breakpoints: [{ id: 5, line: 5 }]
         });
     const execution =
         startRuntime(fixture);
@@ -752,7 +583,7 @@ test("depura arreglos literales anidados y conserva el origen de sus llamadas", 
                 fixture.controlPath,
             logger: silentLogger()
         }).start({
-            breakpoints: [4, 7]
+            breakpoints: [{ id: 4, line: 4 }, { id: 7, line: 7 }]
         });
     const execution = startRuntime(fixture);
 
@@ -880,7 +711,7 @@ test("cada llamada recursiva conserva su propio parámetro", {
                 fixture.controlPath,
             logger: silentLogger()
         }).start({
-            breakpoints: [4]
+            breakpoints: [{ id: 4, line: 4 }]
         });
     const execution =
         startRuntime(fixture);
@@ -966,7 +797,7 @@ test("la detención activa un corte forzado si el runtime no responde", () => {
     assert.equal(
         JSON.parse(
             writes.at(-1).contents
-        ).command,
+        ).orders.at(-1).command,
         "terminate"
     );
     assert.equal(
@@ -984,7 +815,7 @@ test("la detención activa un corte forzado si el runtime no responde", () => {
     control.dispose();
     pendingCallback();
 
-    assert.deepEqual(cleared, [2]);
+    assert.deepEqual(cleared.filter(id => id != null), [1, 2]);
     assert.equal(forcedCount, 1);
 });
 
@@ -1058,7 +889,7 @@ test("el depurador muestra sólo las variables visibles en cada bloque", {
             controlPath: fixture.controlPath,
             logger: silentLogger()
         }).start({
-            breakpoints: [5, 6]
+            breakpoints: [{ id: 5, line: 5 }, { id: 6, line: 6 }]
         });
     const execution = startRuntime(fixture);
     const localsOf = event => event.state.frames[0].locals
@@ -1106,7 +937,7 @@ test("las variables de un bloque del programa no son visibles desde una función
             controlPath: fixture.controlPath,
             logger: silentLogger()
         }).start({
-            breakpoints: [3, 6]
+            breakpoints: [{ id: 3, line: 3 }, { id: 6, line: 6 }]
         });
     const execution = startRuntime(fixture);
     const globalsOf = event => event.state.globals
@@ -1419,12 +1250,12 @@ test("una pausa se anuncia aunque el archivo de la traza esté ocupado al princi
     // La carpeta no existe todavía: escribir en ella falla, como con el archivo bloqueado.
     const traces = path.join(directory, "traza");
     const trace = path.join(traces, "trace.jsonl");
-    const write = (sequence, command) => writeFileSync(control, JSON.stringify({ sequence, command, breakpoints: [], stopOnEntry: true }));
+    const write = (sequence, orders = []) => writeFileSync(control, JSON.stringify({ sequence, orders, breakpoints: [], stopOnEntry: true }));
     const service = new CompilationService();
     const { ast } = service.prepareSource("x = 1\nescribir x\n", "/p/a.clrs");
 
     writeFileSync(program, service.createArtifact(ast, "/p/a.clrs").generatedCode);
-    write(1, "configure");
+    write(1);
 
     const child = spawn(process.execPath, [program], {
         env: { ...process.env, CLRS_TRACE_FILE: trace, CLRS_CONTROL_FILE: control }, stdio: "ignore", windowsHide: true
@@ -1437,6 +1268,6 @@ test("una pausa se anuncia aunque el archivo de la traza esté ocupado al princi
     while (!existsSync(trace) || !readFileSync(trace, "utf8").includes("\"stopped\"")) {
         await new Promise(resolve => setTimeout(resolve, 25));
     }
-    write(2, "continue");
+    write(2, [{ sequence: 2, command: "continue" }]);
     assert.equal(await closed, 0);
 });

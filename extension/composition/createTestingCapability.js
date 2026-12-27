@@ -62,7 +62,7 @@ export function createTestingCapability(host, { compilationService, testDebugger
     return {
         coverageStore,
         resultStore,
-        debugFile: filePath => runController.debugFile(filePath),
+        debugFile: (filePath, options) => runController.debugFile(filePath, options),
         publicView() {
             return Object.freeze({ tree, runController, coverageStore, resultStore, ready });
         }

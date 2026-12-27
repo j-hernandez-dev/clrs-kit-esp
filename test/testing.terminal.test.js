@@ -95,7 +95,7 @@ test("el resumen dice si todo salió bien", () => {
         [[failed, failed], {}, "✕ 2 fallaron", false],
         [[passed], { isCancelled: true }, "■ Cancelado: 1 pasó", false],
         [[], { isCancelled: true }, "■ Cancelado", false],
-        [[], {}, "! Este archivo no tiene pruebas: ninguna de sus funciones empieza con «Probar».", false]
+        [[], {}, "! Este archivo no tiene pruebas. Cada una es una función cuyo nombre empieza con «Probar» seguido de una mayúscula o un número, como «ProbarOrdenar».", false]
     ]) {
         const actual = present(results, options);
         assert.deepEqual([actual.conclusion, actual.isCorrect], [conclusion, isCorrect]);

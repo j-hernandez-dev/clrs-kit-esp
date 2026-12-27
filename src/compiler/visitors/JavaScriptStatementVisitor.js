@@ -487,13 +487,17 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
             this.runtimeLocations.wrap(
                 `${variable} ${incrementOperator} ${incrementValue}`,
                 statement.increment?.location ??
-                    statement.location
+                    statement.location,
+                { debug: false }
             );
 
+        // Cada vuelta es una sola parada, en la condición: ahí la variable ya
+        // tiene su valor, y un punto de interrupción puede preguntar por él.
         return (
             this.markStatement(
                 statement.initializer?.location ??
-                    statement.location
+                    statement.location,
+                { debug: false }
             ) +
             (ownsVariable
                 ? this.runtimeState.enterLoop(statement.initializer.left)
@@ -573,9 +577,9 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
         return `return returnTo_${this.generationContext.programKey}(${CALLER_LOCATION}, ${value});\n`;
     }
 
-    markStatement(location) {
+    markStatement(location, options = {}) {
         return (
-            this.runtimeLocations.mark(location) +
+            this.runtimeLocations.mark(location, options) +
             this.testCoverage
                 .markStatement(location)
         );

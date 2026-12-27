@@ -1,4 +1,5 @@
 import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { access } from "node:fs/promises";
@@ -153,6 +154,10 @@ test("GUI pruebas: incluir la biblioteca sin usarla prepara GTK y termina", asyn
     assert.equal(prepared.length, 1);
 });
 
+function isListed(pid) {
+    try { return process.kill(pid, 0); } catch { return false; }
+}
+
 test("GUI pruebas: cancelar alcanza a los procesos que abrió el programa y espera su cierre", async () => {
     const controller = new AbortController();
     let descendant = null;
@@ -171,7 +176,9 @@ export const loadTestProgram = null;`
 
         assert.equal(status, "cancelled");
         assert.ok(Number.isInteger(descendant));
-        assert.throws(() => process.kill(descendant, 0), { code: "ESRCH" });
+        // En Linux, uno que ya terminó sigue en la lista hasta que el sistema lo retira.
+        for (let attempt = 0; attempt < 100 && isListed(descendant); attempt += 1) { await delay(50); }
+        assert.equal(isListed(descendant), false);
     } finally {
         if (descendant != null) { try { process.kill(descendant, "SIGKILL"); } catch { /* Ya terminó. */ } }
     }

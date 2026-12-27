@@ -3,6 +3,9 @@ import { requireFunction, requirePort } from "../../src/api/shared/application.j
 import { isTestFile } from "../../src/api/shared/standard-library.js";
 import { WorkspaceCapability } from "../security/WorkspaceCapabilities.js";
 
+const ACTIVE_FILE = "${file}";
+
+/** Completa y valida lo que escribe una persona en `launch.json`, o lo que falta si no hay ninguno. */
 export class CLRSDebugConfigurationProvider {
 
     constructor(options) {
@@ -14,98 +17,70 @@ export class CLRSDebugConfigurationProvider {
         this.debugName = options.debugName;
     }
 
+    /** Lo que VS Code escribe al crear `launch.json`: sirve para cualquier archivo. */
     provideDebugConfigurations() {
-        if (this.capabilities.check(WorkspaceCapability.DEBUG_PROGRAM)) { return []; }
-
-        const document =
-            this.host.getActiveDocument();
-
-        return document
-            ? [this.createConfiguration(document)]
-            : [];
-    }
-
-    resolveDebugConfiguration(
-        folder,
-        configuration
-    ) {
-        return this.resolve(configuration);
-    }
-
-    resolveDebugConfigurationWithSubstitutedVariables(
-        folder,
-        configuration
-    ) {
-        return this.resolve(configuration);
-    }
-
-    createConfiguration(document) {
-        return {
+        return this.capabilities.check(WorkspaceCapability.DEBUG_PROGRAM) ? [] : [{
             type: this.debugType,
             request: "launch",
             name: this.debugName,
-            program: document.filePath,
-            stopOnEntry: true,
-            __clrsDocumentVersion:
-                document.version
-        };
+            program: ACTIVE_FILE,
+            stopOnEntry: true
+        }];
     }
 
-    resolve(configuration = {}) {
+    /** VS Code todavía no sustituyó las variables: «${workspaceFolder}/a.clrs» aún no es una ruta. */
+    resolveDebugConfiguration(folder, configuration) {
+        const { program } = configuration ?? {};
+
+        return typeof program === "string" && program !== ACTIVE_FILE && program.includes("${")
+            ? { ...configuration, type: this.debugType }
+            : this.resolve(folder, configuration);
+    }
+
+    resolveDebugConfigurationWithSubstitutedVariables(folder, configuration) {
+        return this.resolve(folder, configuration);
+    }
+
+    resolve(folder, configuration = {}) {
         const denied = this.capabilities.check(WorkspaceCapability.DEBUG_PROGRAM);
+
         if (denied) {
             this.presenter.error(denied.message);
             return undefined;
         }
 
-        const activeDocument =
-            this.host.getActiveDocument();
-        const program =
-            !configuration.program ||
-            configuration.program === "${file}"
-                ? activeDocument?.filePath
-                : configuration.program;
+        const document = this.host.getActiveDocument();
+        const program = !configuration.program || configuration.program === ACTIVE_FILE
+            ? document?.filePath
+            : this.#locate(folder, configuration.program);
 
-        if (
-            typeof program !== "string" ||
-            path.extname(program)
-                .toLocaleLowerCase("en") !==
-                ".clrs"
-        ) {
-            this.presenter.error(
-                "Selecciona un archivo CLRS válido antes de iniciar la depuración."
-            );
+        if (typeof program !== "string" || path.extname(program).toLowerCase() !== ".clrs") {
+            this.presenter.error("Selecciona un archivo CLRS válido antes de iniciar la depuración.");
             return undefined;
         }
 
         // F5 en un archivo de pruebas las depura: como programa no haría nada.
         if (isTestFile(program) && configuration.__clrsTests == null) {
-            void this.debugTests(program);
+            void this.debugTests(program, { isDebugging: configuration.noDebug !== true });
             return undefined;
         }
 
         return {
             ...configuration,
             type: this.debugType,
-            request:
-                configuration.request ??
-                "launch",
-            name:
-                configuration.name ??
-                this.debugName,
+            request: configuration.request ?? "launch",
+            name: configuration.name ?? this.debugName,
             program,
-            stopOnEntry:
-                configuration
-                    .stopOnEntry ?? true,
-            __clrsDocumentVersion:
-                configuration
-                    .__clrsDocumentVersion ??
-                (
-                    activeDocument
-                        ?.filePath === program
-                        ? activeDocument.version
-                        : null
-                )
+            stopOnEntry: configuration.stopOnEntry ?? true,
+            __clrsDocumentVersion: configuration.__clrsDocumentVersion ??
+                (document?.filePath === program ? document.version : null)
         };
+    }
+
+    /** Una ruta relativa parte de la carpeta abierta, como en los demás archivos de VS Code. */
+    #locate(folder, program) {
+        const root = folder?.uri?.fsPath;
+
+        return typeof program === "string" && root != null && !path.isAbsolute(program) ? path.join(root, program) : program;
     }
 }

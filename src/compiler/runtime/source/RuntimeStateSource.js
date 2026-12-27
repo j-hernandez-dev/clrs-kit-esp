@@ -25,9 +25,12 @@ const runtimeTraceLimit_${programKey} = 10000;
 let runtimeTraceCount_${programKey} = 0;
 let runtimeTraceTruncated_${programKey} = false;
 let runtimeControlSequence_${programKey} = 0;
+let runtimeControlReadAt_${programKey} = -Infinity;
+// Las órdenes del editor que faltan por atender, y la última que se recibió.
+const runtimeDebugOrders_${programKey} = [];
+let runtimeDebugOrderSequence_${programKey} = 0;
 let runtimeDebugBreakpoints_${programKey} = [];
 const runtimeDebugHitCounts_${programKey} = new Map();
-let runtimeDebugMode_${programKey} = "continue";
 let runtimeDebugStepPlan_${programKey} = null;
 let runtimeDebugEntryPending_${programKey} = false;
 let runtimeDebugEntryConfigured_${programKey} = false;

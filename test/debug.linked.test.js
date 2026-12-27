@@ -273,7 +273,7 @@ test("el depurador de un programa de un solo archivo no cambia", () => {
     assert.doesNotMatch(buildProgramRuntime(undefined).library, /breakpoint\.sourceIndex/u);
     assert.match(
         buildProgramRuntime(undefined, { sources: { names: ["lib.clrs", "main.clrs"] } }).library,
-        /breakpoint\.sourceIndex === \(location\.sourceIndex \?\? null\)/u
+        /breakpoint\.sourceIndex === location\.sourceIndex/u
     );
 });
 
@@ -399,7 +399,7 @@ test("los breakpoints de un archivo incluido llegan al runtime con su archivo", 
         [false, "El archivo no forma parte del programa iniciado."]
     ]);
     assert.deepEqual(
-        adapter.breakpoints.map(item => [item.line, item.sourceIndex ?? null, item.condition != null]),
+        adapter.breakpoints.active.map(item => [item.line, item.sourceIndex ?? null, item.condition != null]),
         [[2, null, false], [2, 0, false], [3, 0, true]]
     );
 
@@ -408,7 +408,7 @@ test("los breakpoints de un archivo incluido llegan al runtime con su archivo", 
         seq: 5, type: "request", command: "setBreakpoints",
         arguments: { source: { path: INCLUDED }, breakpoints: [] }
     });
-    assert.deepEqual(adapter.breakpoints.map(item => item.line), [2]);
+    assert.deepEqual(adapter.breakpoints.active.map(item => item.line), [2]);
 });
 
 test("la pila muestra el archivo de cada marco", () => {

@@ -2516,6 +2516,38 @@ suite("CLRS Kit Extension Host", () => {
         }
     });
 
+    test("un punto en un encabezado pasa a su primera instrucción, y sin depurar no detiene nada", async () => {
+        application ??= await extension.activate();
+        const program = await createMultiFileProgram();
+        const breakpoint = new vscode.SourceBreakpoint(new vscode.Location(program.mainUri, new vscode.Position(2, 0)));
+        let launch;
+        let running = false;
+        try {
+            const main = await vscode.workspace.openTextDocument(program.mainUri);
+            await vscode.window.showTextDocument(main);
+            vscode.debug.addBreakpoints([breakpoint]);
+
+            launch = await launchCLRSSession(program.mainUri, main.version, false, "DAP sin depurar", { noDebug: true });
+            running = true;
+            await withTimeout(launch.ended, 10_000, "«Ejecutar sin depurar» se detuvo.");
+            running = false;
+            launch.dispose();
+
+            launch = await launchCLRSSession(program.mainUri, main.version, false, "DAP con un encabezado");
+            running = true;
+            await waitForStackLine(launch.session, 4);
+            assert.equal((await launch.session.getDebugProtocolBreakpoint(breakpoint)).line, 4);
+            await launch.session.customRequest("continue", { threadId: 1 });
+            await withTimeout(launch.ended, 10_000, "No terminó la sesión.");
+            running = false;
+        } finally {
+            vscode.debug.removeBreakpoints([breakpoint]);
+            if (running) { await vscode.debug.stopDebugging(launch.session); }
+            launch?.dispose();
+            await program.dispose();
+        }
+    });
+
     test("un breakpoint en un archivo incluido detiene la sesión en ese archivo", async () => {
         application ??= await extension.activate();
         const program = await createMultiFileProgram();
@@ -2615,7 +2647,6 @@ suite("CLRS Kit Extension Host", () => {
     });
 });
 
-/** Un programa de dos archivos en la copia temporal del workspace. */
 /**
  * Depura desde el panel con un punto de interrupción y continúa en cada parada.
  * Devuelve el primer nivel de la pila de cada una.
@@ -2667,6 +2698,8 @@ async function debugTests(runController, items, location, count) {
 let multiFilePrograms = 0;
 
 /**
+ * Un programa de dos archivos en la copia temporal del workspace.
+ *
  * Cada programa tiene su carpeta. VS Code avisa tarde de que un archivo se
  * borró y retira sus breakpoints: con la misma ruta perdería los del siguiente.
  */
@@ -2752,7 +2785,8 @@ async function launchCLRSSession(
     uri,
     documentVersion,
     stopOnEntry,
-    name = "Prueba DAP avanzada"
+    name = "Prueba DAP avanzada",
+    options = undefined
 ) {
     const runId =
         `clrs-extension-test-${nextDebugRunId++}`;
@@ -2776,7 +2810,8 @@ async function launchCLRSSession(
                         documentVersion,
                     __launchId: runId,
                     stopOnEntry
-                }
+                },
+                options
             );
 
     if (!launched) {

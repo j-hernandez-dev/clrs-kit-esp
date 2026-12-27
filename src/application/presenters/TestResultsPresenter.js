@@ -1,3 +1,4 @@
+import { NO_TESTS_MESSAGE } from "../../standard-library/testing/TestConventions.js";
 import { TerminalUI } from "./TerminalUI.js";
 
 const INDENT = "    ";
@@ -77,7 +78,7 @@ export class TestResultsPresenter {
         const conclusion = isCancelled
             ? this.ui.cancellation(`Cancelado${summary === "" ? "" : `: ${summary}`}`)
             : results.length === 0
-                ? this.ui.warning("Este archivo no tiene pruebas: ninguna de sus funciones empieza con «Probar».")
+                ? this.ui.warning(NO_TESTS_MESSAGE)
                 : isCorrect ? this.ui.success(summary) : this.ui.error(summary);
 
         this.logger.log(["", this.ui.separator(), conclusion, this.ui.time(durationMs), ""].join("\n"));

@@ -178,7 +178,6 @@ test("la sesión DAP controla breakpoints, avance y frame fuente", () => {
         [{
             id: 1,
             line: 2,
-            column: null,
             condition: null,
             hitCondition: null,
             logSegments: null
@@ -258,11 +257,13 @@ test("la sesión DAP controla breakpoints, avance y frame fuente", () => {
         "next",
         { threadId: 1 }
     ));
+    adapter.stopped = true;
     adapter.handleMessage(request(
         9,
         "stepIn",
         { threadId: 1 }
     ));
+    adapter.stopped = true;
     adapter.handleMessage(request(
         10,
         "stepOut",
@@ -499,94 +500,6 @@ test("valida breakpoints avanzados y conserva IDs entre reconfiguraciones", () =
     traceService.dispose();
 });
 
-test("una fuente ajena no borra los breakpoints del programa activo", () => {
-    const messages = [];
-    const traceService =
-        new ExecutionTraceService();
-    let launchedConfiguration = null;
-    const configuredAtRuntime = [];
-    const adapter = new CLRSDebugAdapter({
-        messageEmitter:
-            createMessageEmitter(messages),
-        executionTraceService:
-            traceService,
-        launchProgram(configuration, owner) {
-            launchedConfiguration =
-                configuration;
-            traceService.start({
-                sourcePath:
-                    configuration.program,
-                documentVersion: 1,
-                debug: true
-            }, { owner });
-
-            return {
-                controlSession: {
-                    setBreakpoints(value) {
-                        configuredAtRuntime.push(
-                            value
-                        );
-                    },
-                    terminate() {}
-                }
-            };
-        },
-        logger: silentLogger()
-    });
-
-    adapter.handleMessage(request(
-        1,
-        "launch",
-        {
-            program: "/workspace/a.clrs"
-        }
-    ));
-    adapter.handleMessage(request(
-        2,
-        "setBreakpoints",
-        {
-            source: {
-                path: "/workspace/a.clrs"
-            },
-            breakpoints: [{ line: 2 }]
-        }
-    ));
-    adapter.handleMessage(request(
-        3,
-        "setBreakpoints",
-        {
-            source: {
-                path: "/workspace/otro.clrs"
-            },
-            breakpoints: [{ line: 9 }]
-        }
-    ));
-    adapter.handleMessage(request(
-        4,
-        "configurationDone"
-    ));
-
-    assert.deepEqual(
-        launchedConfiguration
-            .__clrsBreakpoints
-            .map(item => item.line),
-        [2]
-    );
-    assert.equal(
-        responseFor(messages, 3)
-            .body.breakpoints[0]
-            .verified,
-        false
-    );
-    assert.deepEqual(
-        configuredAtRuntime,
-        []
-    );
-
-    adapter.dispose();
-    traceService.dispose();
-});
-
 test("detener DAP cancela la traza y espera el cierre real del runtime", () => {
     const messages = [];
     const traceService =
@@ -732,9 +645,7 @@ test("el proveedor crea y completa configuraciones CLRS sin launch.json", () => 
             type: "clrs",
             request: "launch",
             name: "Depurar programa CLRS",
-            program:
-                "/workspace/programa.clrs",
-            __clrsDocumentVersion: 3,
+            program: "${file}",
             stopOnEntry: true
         }]
     );

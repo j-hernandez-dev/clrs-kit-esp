@@ -24,16 +24,37 @@ El tipo de depuración contribuido es `clrs`. La configuración inicial equivale
 | Componente | Responsabilidad |
 |---|---|
 | `CLRSDebugAdapter` | Implementa solicitudes, respuestas y eventos DAP. |
+| `CLRSBreakpoints` | Guarda los puntos de interrupción por archivo: los que ve VS Code y los que recibe el programa. |
+| `CLRSDebugSources` | Los archivos del programa, sus funciones y las líneas en las que se puede detener (`DebugStatements.js`). |
 | `CLRSDebugExecutionSession` | Vincula un adaptador con el control y la traza de su propio lanzamiento. |
 | `CLRSDebugAdapterFactory` | Crea una sesión por lanzamiento. |
 | `CLRSDebugConfigurationProvider` | Completa y valida configuración. |
 | `CLRSDebugStateStore` | Pila, ámbitos, variables y referencias expandibles. |
 | `BreakpointExpressionCompiler` | Condiciones, hit counts, triggers y logpoints. |
-| `ExecutionControlFileSession` | Canal de control con el proceso instrumentado. |
+| `ExecutionControlFileSession` | Canal de control con el proceso instrumentado: los puntos y las órdenes. |
+| `RuntimeDebugSource.js`, `RuntimeDebugExpressionSource.js` | La parte que va dentro del programa: atiende las órdenes, decide dónde detenerse y evalúa condiciones y mensajes. |
 | `VSCodeCodeHost` y `VSCodeExecutionSessions` | El primero inicia la terminal; el segundo posee sus archivos, control, lector y limpieza por sesión. |
 | `ExecutionTraceProtocol` y `ExecutionTraceService` | El protocolo lee y valida los eventos JSONL. El servicio conserva y publica el estado por identificador de traza. |
 
-Se admiten pausa inicial, continue, Step Into, Step Over, Step Out, cancelación, breakpoints básicos, condicionales, por impacto, disparados y logpoints. Las ubicaciones visibles siempre deben volver a líneas CLRS.
+Se admiten pausa inicial, continue, Step Into, Step Over, Step Out, cancelación, breakpoints básicos, condicionales, por impacto, disparados y logpoints. Las ubicaciones visibles siempre deben volver a líneas CLRS. **Ejecutar sin depurar** (`noDebug`) inicia el mismo programa sin detenerse en ningún sitio; en un archivo de pruebas, las ejecuta.
+
+`program` admite las variables de VS Code y una ruta relativa a la carpeta abierta. Sin `launch.json`, se depura el archivo activo.
+
+### Dónde se detiene
+
+- Cada instrucción es una parada, antes de ejecutarla. Una decisión y un `mientras` se detienen al comprobar su condición.
+- Un `para` se detiene una vez por vuelta, al comprobar su límite: la variable ya tiene el valor de esa vuelta, así que `i == 3` sirve como condición de un punto en su línea. Preparar y actualizar la variable no son otras paradas, como en el [diagrama](../visualization/flow-diagrams.md#contrato-de-recorrido-visual).
+- Un punto puesto donde no hay ninguna instrucción (un comentario, un `sino`, un encabezado de función o el interior de un arreglo de varias líneas) pasa a la instrucción que ocupa esa línea o a la siguiente. VS Code lo muestra ya movido. Si después no hay ninguna, no se verifica y se dice.
+- Los impactos y los mensajes de registro cuentan todas las veces que se llega a la línea, también si el programa se detiene en ella por otro motivo.
+- Mientras el programa espera un dato con `leer`, una pausa se aplica al recibirlo.
+
+[`debug.stepping.contrast`](../../test/debug.stepping.contrast.test.js) da órdenes al azar a programas al azar y compara cada parada con las instrucciones que ejecutan sin depurador. `CLRS_DEBUG_SEED` explora otras.
+
+### El canal de control
+
+El editor escribe un archivo con los puntos de interrupción y las órdenes, y el programa lo lee como mucho cada 10 ms: hacerlo en cada instrucción volvía el programa decenas de veces más lento. Cada orden lleva un número, y el archivo conserva las que el programa quizá no ha leído: dos seguidas, como continuar y pausar, se atienden en su orden. Una escritura que falla porque otro proceso ocupa el archivo se repite. El adaptador sólo ordena avanzar a un programa detenido.
+
+### Sesiones
 
 Pueden coexistir varias sesiones DAP, incluso del mismo archivo CLRS.
 La ruta identifica el programa para los breakpoints, no el lanzamiento.
@@ -55,7 +76,7 @@ Si el programa [incluye otros archivos](../language/frontend.md#inclusión-de-ar
 
 Con ámbito de bloque, cada bloque que declara variables las registra al entrar (`enterRuntimeBlock`) con una lectura creada dentro del propio bloque y las retira al salir; el marco de una función sólo lee sus parámetros. La variable de control de un `para` se lee desde la condición en cada vuelta. Una variable todavía no declarada devuelve un centinela y se omite, también mientras se calcula su primer valor, por lo que el panel Variables, las condiciones de breakpoint y los logpoints sólo ven lo visible en la línea pausada. Las variables de bloques del programa aparecen junto a las globales únicamente mientras la ejecución está fuera de toda función.
 
-Las expresiones DAP comparten el mismo frontend, por lo que condiciones de breakpoint y logpoints admiten literales de arreglo. Siguen las mismas [reglas de los valores](../language/compilation.md#valores-y-arreglos) que el programa: un índice que no es válido da el mismo error, `+` une textos igual y las funciones de biblioteca son las mismas. Una posición sin valor aparece como `NULO`. `CLRSDebugStateStore` conserva referencias expandibles para arreglos anidados y publica sus índices como hijos, mientras la traza mantiene las ubicaciones CLRS de llamadas y sentencias contenidas en la inicialización.
+Las expresiones DAP comparten el mismo frontend, por lo que condiciones de breakpoint y logpoints admiten literales de arreglo. Pueden llamar a las funciones de biblioteca que no cambian nada, pero no a las del programa: si una sustituye a otra de la biblioteca, la condición se rechaza en vez de usar la equivocada. Siguen las mismas [reglas de los valores](../language/compilation.md#valores-y-arreglos) que el programa: un índice que no es válido da el mismo error, `+` une textos igual y las funciones de biblioteca son las mismas. Una posición sin valor aparece como `NULO`. `CLRSDebugStateStore` conserva referencias expandibles para arreglos anidados y publica sus índices como hijos. De un arreglo largo llegan los 100 primeros y cuántos faltan. La traza mantiene las ubicaciones CLRS de llamadas y sentencias contenidas en la inicialización.
 
 ---
 

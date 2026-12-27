@@ -94,7 +94,7 @@ No agrega funciones ni cambia el comportamiento documentado.
 | 7 | Complejidad: velocidad y división de sus archivos más grandes | Hecho |
 | 8 | Informe, PDF y piezas que comparten las vistas | Hecho |
 | 9 | Diagramador: edición y su controlador | Hecho |
-| 10 | Depurador y pruebas: sesiones, trazas y panel | Pendiente |
+| 10 | Depurador y pruebas: sesiones, trazas y panel | Hecho |
 | 11 | Requisitos y exportación de proyectos | Pendiente |
 | 12 | Extensión: arranque, comandos, permisos, residuos y documentación | Pendiente |
 
@@ -325,3 +325,28 @@ No agrega funciones ni cambia el comportamiento documentado.
   veinticuatro eran ejemplos de ediciones que cubren el
   [contraste](../../test/diagram.edit.contrast.test.js) y los [textos exactos](../../test/diagram.edit.text.test.js);
   cinco miraban que existieran otras pruebas; seis, el texto de los estilos; y una, código que nadie usaba.
+
+### Bloque 10
+
+- **Depurar era sesenta veces más lento de lo necesario.** El programa leía el archivo de control en cada
+  instrucción. Un ciclo de 20 000 vueltas tardaba 26 s sin ningún punto de interrupción; ahora, 0,5 s.
+- **Órdenes que se perdían.** El archivo sólo guardaba la última: continuar y pausar, o avanzar y cambiar un punto,
+  dejaban la sesión esperando para siempre. Ahora guarda [las que faltan por leer](../tooling/debugger.md#el-canal-de-control).
+- **Un `para` se detenía dos veces por vuelta**, y el conteo de impactos salía doble. Con una condición como `i == 3`,
+  la primera parada daba un error, porque la variable no existía todavía.
+- **Puntos que nunca detenían nada.** En un comentario, un `sino` o un encabezado se veían activos. Ahora
+  [pasan a la instrucción](../tooling/debugger.md#dónde-se-detiene) donde se detendrá el programa.
+- **Mensajes de registro mudos.** Si el programa se detenía en una línea por otro motivo, como en la primera, su
+  mensaje no se escribía y la visita no se contaba.
+- **Condiciones con la función equivocada.** Con una `Longitud` propia, la condición usaba la de la biblioteca.
+- **Configuración.** «Ejecutar sin depurar» depuraba. Una ruta relativa partía de la carpeta de VS Code, y una con
+  variables en un archivo de pruebas se buscaba sin sustituirlas. `launch.json` se creaba con la ruta y la
+  versión del archivo abierto.
+- **Las pruebas de los usuarios** no tenían errores de ejecución: se probaron casos raros, y 500 pruebas tardan un
+  cuarto de segundo. Sólo cambia el mensaje de un archivo sin ninguna, que con `Probarla` decía algo falso.
+- **Arquitectura.** El adaptador pasa de 812 líneas a unas 300: los puntos de interrupción y las líneas donde se
+  detiene el programa tienen su propia pieza. La parte que viaja con el programa separa el control de las expresiones.
+- **Pruebas.** Entran 13 y salen 3. Un [contraste](../../test/debug.stepping.contrast.test.js) da órdenes al azar a
+  programas al azar: coincidieron unas 1700 sesiones. Sustituye a dos recorridos escritos a mano; la tercera repetía
+  otra. La de los procesos de un programa gráfico fallaba a veces en Linux: comprobaba que habían terminado antes de
+  que el sistema los retirara.

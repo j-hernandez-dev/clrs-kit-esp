@@ -33,7 +33,7 @@ const evaluateInDebugger = new Function(
 
 /** Lo que vale una expresión en un breakpoint, con las variables de esa línea. */
 function debug(text, bindings) {
-    return evaluateInDebugger(new BreakpointExpressionCompiler().compileExpression(text), bindings);
+    return evaluateInDebugger(new BreakpointExpressionCompiler().compileBreakpoint({ condition: text }).value.condition, bindings);
 }
 
 function assertValues(cases, setup = []) {

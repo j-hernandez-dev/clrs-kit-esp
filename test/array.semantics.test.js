@@ -92,7 +92,7 @@ test("el programa, las pruebas y el depurador dan el mismo resultado y el mismo 
         `${buildRuntimeValues("clrs")}\n${buildRuntimeDebugger("clrs")}\nreturn { evaluate: evaluateRuntimeDebugExpression_clrs, toText: toText_clrs };`)();
     const compiler = new BreakpointExpressionCompiler();
     const debug = text => {
-        try { return evaluate.toText(evaluate.evaluate(compiler.compileExpression(text), bindings)); } catch (error) { return error.message; }
+        try { return evaluate.toText(evaluate.evaluate(compiler.compileBreakpoint({ condition: text }).value.condition, bindings)); } catch (error) { return error.message; }
     };
     const expressions = [
         "A[0]", "A[1]", "A[1][1]", "A[2][3]", "A[9]", "s[0]", "s[9]", "A[9] == NULO", "\"A = \" + A", "\"\" + VERDAD + NULO", "Copiar(A)",
