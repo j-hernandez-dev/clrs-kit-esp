@@ -27,6 +27,7 @@ indica el módulo:
 | Editor | `language.*`, `editor.*`, `rename.*`, `call.*` |
 | Compilación y ejecución | `transpiler.*`, `compilation.*`, `terminal.*`, `cli.*`, `portable.*` |
 | Biblioteca GUI | `gui.*` |
+| Biblioteca de memoria | `memory.*` |
 | Complejidad | `npm run test:complexity` |
 | Diagramador | `diagram.*` |
 | Depurador y pruebas de los usuarios | `debug.*`, `testing.*` |

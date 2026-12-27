@@ -1,0 +1,347 @@
+# Biblioteca de memoria `clrs.lib.mem`
+
+**Estado:** hecho el [bloque 1](#12-bloques), el gestor de memoria. Los programas todavía no pueden usarlo.
+
+Un programa que incluye esta biblioteca reserva, usa y libera memoria como en C, y puede hacerlo también
+con las reglas de propiedad y préstamo de Rust. La meta es que un error de memoria **se entienda**: el
+programa se detiene, dice qué pasó y en qué líneas se reservó y se liberó el bloque.
+
+```clrs-es
+incluir "clrs.lib.mem"
+
+Nodo
+    clave: Entero32
+    siguiente: Puntero
+
+Principal()
+    x = Reservar(Nodo)
+    x.clave = 10
+    x.siguiente = NULO
+    escribir x.clave
+    Liberar(x)
+```
+
+El simulador de la computadora es otro módulo. Éste sólo deja preparado lo que aquél necesitará
+([sección 11](#11-qué-queda-preparado-para-el-visor)).
+
+## 1. Decisiones
+
+| N.º | Decisión |
+| ---: | --- |
+| 1 | Todo en JavaScript, sobre un `ArrayBuffer`. Ni Rust ni WebAssembly. |
+| 2 | En esta memoria sólo viven los bloques reservados. Las variables y los arreglos normales no cambian. |
+| 3 | `*p` lee y escribe donde apunta `p`. No hay `&`: la dirección la da `Direccion(datos[0])`. |
+| 4 | Una estructura se escribe con su nombre y sus campos con tipo, sin palabra reservada. |
+| 5 | `*`, las estructuras, el punto y los tipos sólo existen con `incluir "clrs.lib.mem"`. |
+| 6 | Un valor que no cabe en su tipo es un error, no se recorta. |
+| 7 | La memoria manual y la propiedad conviven en un programa, pero cada bloque es de una sola clase. |
+| 8 | `b = a` con un bloque con propiedad es un error que pide elegir: transferir, prestar o clonar. |
+| 9 | Liberar un nodo libera también los que posee. |
+| 10 | El gestor usa siempre el primer hueco donde cabe. |
+| 11 | Un campo se puede llamar `y` u `o`, aunque sean palabras del lenguaje. Sólo un campo: con `:` detrás o un punto delante no hay duda. |
+| 12 | La memoria empieza en 64 KiB y crece según se necesita, con un límite de protección de 1 GiB ([sección 5](#cuánta-memoria-hay)). Cambiar el límite y cualquier otro ajuste son del simulador. |
+| 13 | El registro de cada lectura y escritura es del simulador. |
+| 14 | La memoria se comporta igual en el kit, en un proyecto exportado y en su ejecutable, incluido el aviso de fugas. |
+| 15 | Un bloque con propiedad no se guarda en un arreglo normal, que no tiene un final definido donde liberarlo. Sí en un campo o en un bloque de `Puntero`. |
+
+## 2. Qué añade al lenguaje
+
+### `*`
+
+| Escritura | Significado |
+| --- | --- |
+| `*p`, `*p = 5` | Leer o escribir el elemento al que apunta |
+| `*(p + 1)` | El siguiente; igual que `p[1]` |
+| `*p + 1` | El valor más uno |
+| `*p ^ 2` | El valor al cuadrado: `*` se aplica antes que la potencia |
+| `**q` | Puntero a puntero |
+| `*p[0]`, `*x.siguiente` | Lo que señala el puntero guardado ahí, como en C |
+
+No hay declaraciones como `Entero32 *p`: `*` sólo sirve para acceder. Hoy es un error que una línea empiece
+por `*`, y también `2 * *p`, así que ningún programa válido cambia de significado.
+
+### Estructuras
+
+- Un nombre solo en su línea y, debajo con sangría, al menos un campo `nombre: Tipo`.
+- Van en el nivel principal del archivo. Como las funciones, se pueden usar antes de su declaración y desde
+  los archivos que lo incluyen.
+- No pueden llamarse como una función, una variable global o un tipo.
+- Un campo es de un tipo básico o `Puntero`. Un campo que sea otra estructura o un arreglo queda para
+  más adelante.
+- `x.clave` accede a través del puntero, como en el libro, sin distinguir `.` y `->`. En un bloque de varias,
+  `x[2].clave`. Se pueden encadenar: `x.siguiente.clave`.
+- Una estructura se usa campo a campo. Para copiarla entera está `CopiarMemoria`.
+
+Si falta algo, el mensaje dice qué puede ser:
+
+| Escrito | Mensaje |
+| --- | --- |
+| `Insertar` y debajo `x = 5` | Si es una función, faltan los paréntesis: `Insertar()`. |
+| `Nodo` y debajo `clave` | Falta el tipo del campo, por ejemplo `clave: Entero32`. |
+| `Nodo` y nada debajo | Añade sus campos, o los paréntesis si es una función. |
+
+### Operaciones con punteros
+
+| Operación | Resultado |
+| --- | --- |
+| `p + n`, `p - n` | Avanza o retrocede `n` **elementos**, no bytes |
+| `p - q` | Elementos entre los dos, si son del mismo bloque |
+| `p == q`, `p != q` | Si apuntan a la misma posición del mismo bloque |
+| `p < q` y las demás | Orden dentro del mismo bloque |
+
+Un puntero puede quedar justo después del último elemento, como en C, pero no leerse ahí. `escribir p`
+muestra su dirección, como `0x1000`.
+
+## 3. Tipos
+
+| Tipo | Bytes | Admite |
+| --- | ---: | --- |
+| `Entero8`, `Entero16`, `Entero32` | 1, 2, 4 | Enteros con signo |
+| `Natural8`, `Natural16`, `Natural32` | 1, 2, 4 | Enteros desde cero |
+| `Real32`, `Real64` | 4, 8 | Números con decimales. `Real32` guarda unas 7 cifras: `0.1` se lee como `0.10000000149011612`. |
+| `Logico` | 1 | `VERDAD` o `FALSO` |
+| `Caracter` | 4 | Una letra o un símbolo, también `ñ` o `😀`, como `char` en Rust |
+| `Puntero` | 8 | Un puntero a cualquier cosa, o `NULO` |
+
+Los bytes se guardan en el orden de casi todos los equipos actuales, el menos significativo primero, sin
+depender del que ejecuta el programa. No hay enteros de 64 bits: los números de CLRS sólo son exactos
+hasta 2⁵³.
+
+Un tipo o una estructura sólo se escribe donde una función pide un tipo o en un campo. No se guarda en
+una variable.
+
+## 4. Funciones
+
+### Inspiradas en C (14)
+
+| Función | C | Qué hace |
+| --- | --- | --- |
+| `Reservar(tipo, cantidad)` | `malloc` | Un bloque sin inicializar, o `NULO` si no hay memoria. Sin `cantidad`, un elemento. |
+| `ReservarEnCero(tipo, cantidad)` | `calloc` | Lo mismo, con todo en cero, `FALSO` o `NULO`. |
+| `ReservarAlineado(tipo, cantidad, alineacion)` | `aligned_alloc` | Empieza en una dirección múltiplo de `alineacion`, que es una potencia de dos. |
+| `Redimensionar(bloque, cantidad)` | `realloc` | Un puntero al bloque con su nuevo tamaño. Los punteros anteriores dejan de valer aunque no se mueva. Si no cabe, da `NULO` y el original sigue igual. |
+| `Liberar(bloque)` | `free` | Libera el bloque. Con `NULO` no hace nada. |
+| `Direccion(posicion)` | `&` | Un puntero a `datos[i]`, `x.campo` o `*p`. |
+| `Tamano(algo)` | `sizeof` | Los bytes de un tipo, una estructura o un bloque. |
+| `Alineacion(tipo)` | `alignof` | De qué número debe ser múltiplo su dirección. |
+| `Desplazamiento(Nodo.campo)` | `offsetof` | En qué byte empieza el campo. |
+| `CopiarMemoria(destino, origen, cantidad)` | `memcpy` | Copia elementos. Si las zonas se pisan, es un error que propone `MoverMemoria`. |
+| `MoverMemoria(destino, origen, cantidad)` | `memmove` | Copia aunque se pisen. |
+| `RellenarMemoria(destino, valor, cantidad)` | `memset` | Pone el mismo valor en cada elemento. |
+| `CompararMemoria(a, b, cantidad)` | `memcmp` | 0 si son iguales; -1 o 1 según cuál es menor en la primera diferencia. |
+| `BuscarEnMemoria(origen, valor, cantidad)` | `memchr` | Un puntero al primer elemento igual, o `NULO`. |
+
+Las cinco últimas cuentan **elementos**, no bytes, y las dos zonas deben ser del mismo tipo. Es la única
+diferencia con C: allí, rellenar enteros con el byte 1 da 16 843 009 en cada uno.
+
+### Inspiradas en Rust (11)
+
+| Función | Rust | Qué hace |
+| --- | --- | --- |
+| `ReservarConPropiedad(tipo, cantidad)` | `Box` | Un bloque con un dueño, que se libera solo. |
+| `Transferir(a)` | movimiento | Pasa la propiedad. `a` deja de servir; si es un campo, queda en `NULO`. |
+| `Clonar(a)` | `clone` | Otro bloque con el mismo contenido, también lo que posee. |
+| `Prestar(a)` | `&` | Un préstamo de lectura. Puede haber varios. |
+| `PrestarMutable(a)` | `&mut` | Un préstamo de escritura, que es exclusivo. |
+| `FinalizarPrestamo(p)` | fin del préstamo | Lo termina antes que su ámbito. |
+| `ReservarCompartido(tipo, cantidad)` | `Rc` | Un bloque con varios dueños. |
+| `Compartir(a)` | `Rc::clone` | Añade un dueño. |
+| `ContarReferencias(a)` | `strong_count` | Cuántos dueños tiene. |
+| `ReferenciaDebil(a)` | `Weak` | Apunta al bloque sin ser dueño. |
+| `EstaVigente(p)` | `upgrade` | Si el bloque al que apunta todavía existe. |
+
+### Medición (2)
+
+| Función | Qué hace |
+| --- | --- |
+| `MemoriaEnUso()` | Los bytes pedidos y sin liberar en ese momento. |
+| `PicoMemoria()` | El máximo que se llegó a usar. |
+
+Con ellas se comparan estrategias sin esperar al visor. Al procesar ocho bloques de 1 MiB, guardarlos
+todos da un pico de 8 MiB, y liberar cada uno, de 1 MiB. En una prueba, `AfirmarIgual(0, MemoriaEnUso())`
+comprueba que no queda nada sin liberar.
+
+## 5. Memoria manual
+
+| Error | Qué dice el programa |
+| --- | --- |
+| Usar un bloque liberado | «`p` apunta a un bloque que se liberó en la línea 9. Se había reservado en la línea 4.» |
+| Lo mismo, si la dirección ya es de otro bloque | Lo mismo. Cada puntero recuerda su reserva, no sólo la dirección. |
+| Liberar dos veces | «Este bloque ya se liberó en la línea 9.» |
+| Liberar desde el medio | «`Liberar` necesita el comienzo del bloque, y `p` apunta a su elemento 3.» |
+| Salirse del bloque | «El índice 10 está fuera del bloque `datos`, que tiene 5 elementos: del 0 al 4.» |
+| Leer sin inicializar | «`datos[2]` no tiene ningún valor todavía. `ReservarEnCero` da un bloque lleno de ceros.» |
+| Usar `NULO` | «`x` vale `NULO` y no apunta a nada.» |
+| Un valor que no cabe | «`Entero32` guarda enteros de -2 147 483 648 a 2 147 483 647, y recibió 3.5. Para quitar los decimales usa `Piso`.» |
+| `Direccion(x)` de una variable | «`x` es una variable y no está en esta memoria. Reserva un bloque para tener su dirección.» |
+
+En C, casi todos son un comportamiento indefinido: el programa puede parecer que funciona.
+
+Los bloques sin liberar al terminar se avisan en cualquier ejecución, por la salida de errores para no mezclarse
+con lo que escribe el programa, y sin cambiar el código de salida: cuántos son, cuántos bytes
+ocupan y la línea donde se reservó cada uno. Los que se reservan en la misma línea se agrupan.
+
+### Cuánta memoria hay
+
+- Empieza en 64 KiB y se duplica cuando hace falta. Lo liberado se reutiliza.
+- **El límite es de 1 GiB**, y no se reserva: un programa que usa 400 bytes ocupa 64 KiB. Es una protección:
+  esta memoria queda fuera del tope que Node.js pone a los arreglos, y un ciclo que reserva sin fin podría
+  ocupar toda la RAM del equipo.
+- Al llegar a él, o si el equipo no puede dar más, `Reservar` da `NULO`, como `malloc`. Las reservas con
+  propiedad detienen el programa y lo explican.
+- Es igual en el kit, en un proyecto exportado y en su ejecutable.
+
+## 6. Propiedad
+
+- **El dueño es una variable, un campo o un elemento de un bloque de `Puntero`.** El bloque se libera al
+  terminar el ámbito de su variable: el final del bloque de código, un `retornar` o un error.
+- **`Liberar(a)`** lo hace antes.
+- **Asignar otro valor** a la variable o al campo libera lo que tenía.
+- **`retornar a`** entrega la propiedad a quien llamó, sin escribir `Transferir`: `a` termina ahí.
+- **Al pasar un bloque a una función** hay que elegir, igual que con `b = a`:
+
+  ```clrs-es
+  Mostrar(Prestar(a))
+  Ordenar(PrestarMutable(a))
+  Guardar(Transferir(a))
+  ```
+
+- **Un campo puede ser dueño.** Con `x.siguiente = Transferir(y)`, liberar `x` libera toda la lista. No es
+  recursivo, así que una lista larga no agota la pila.
+- **`Direccion` y la aritmética** son de la memoria manual. En un bloque con propiedad proponen `Prestar`.
+
+## 7. Préstamos
+
+| Préstamos activos | `Prestar` | `PrestarMutable` | El dueño lee | El dueño escribe, transfiere o libera |
+| --- | --- | --- | --- | --- |
+| Ninguno | Sí | Sí | Sí | Sí |
+| Uno o más de lectura | Sí | No | Sí | No |
+| Uno de escritura | No | No | No | No |
+
+- Un préstamo termina con el ámbito de su variable o con `FinalizarPrestamo`. No termina en su último uso,
+  como en Rust: sería más difícil de explicar y de seguir en el depurador.
+- Se puede pasar a otra función, también en una llamada recursiva, y sigue siendo el mismo préstamo.
+- Uno de escritura no se copia en otra variable.
+- `Prestar(NULO)` es `NULO`, y así se recorre una lista:
+
+  ```clrs-es
+  actual = Prestar(cabeza)
+  mientras actual != NULO
+      escribir actual.clave
+      actual = Prestar(actual.siguiente)
+  ```
+
+## 8. Propiedad compartida
+
+- Cada dueño se crea con `Compartir`. El bloque se libera cuando desaparece el último.
+- Todos los dueños pueden leer y escribir, como `Rc` con `RefCell`.
+- Dos nodos que se comparten entre sí nunca llegan a cero. El aviso de fugas lo distingue y propone
+  `ReferenciaDebil`.
+- Una referencia débil se usa como un puntero. Si el bloque ya no existe, es un error; `EstaVigente` lo dice
+  antes. El ejemplo es un árbol donde cada hijo apunta a su padre.
+
+## 9. Qué avisa el editor
+
+La regla es la de los arreglos: el editor marca **lo que siempre fallará** y el programa detecta lo demás.
+CLRS no declara los tipos de las variables, así que un verificador completo, como el de Rust, no es posible.
+
+- Usar `a` después de `Transferir(a)` o de `Liberar(a)`, si todos los caminos llevan ahí.
+- `b = a` y `F(a)` con un bloque con propiedad.
+- Un campo que no existe en ninguna estructura, o que no tiene la de esa variable cuando se sabe cuál es.
+- Un índice fijo fuera de un bloque de tamaño fijo, o un valor fijo que no cabe.
+- Devolver un préstamo de un bloque que termina en esa función.
+- Una reserva que no se guarda en ningún sitio.
+- `*`, una estructura o un tipo sin incluir la biblioteca, con la corrección que la añade.
+
+## 10. Cómo encaja en el proyecto
+
+| Parte | Qué se hace |
+| --- | --- |
+| Gestor | `src/runtime/memory/`, autocontenido. Como la biblioteca de pruebas, su fuente se copia en el programa, y sólo si la incluye. |
+| Reglas de valores | [`ValueRules.js`](../../src/language/ValueRules.js) no cambia, porque su fuente va en todos los programas. La biblioteca la amplía con la clase «puntero» sólo en los suyos. |
+| Clases de valor | [`ValueTypes.js`](../../src/semantic/ValueTypes.js) gana «puntero». Así se sabe dónde `+`, `-` y `==` necesitan un trato especial. |
+| Gramática | `*` delante de un acceso, `.campo` y la declaración de una estructura. Nodos nuevos en el AST; `A[i][j]` conserva el suyo, que usan 27 archivos. |
+| Funciones que reciben un lugar | `Direccion` y `Transferir` necesitan saber de dónde sale su argumento, no sólo su valor. Las resuelve el compilador. |
+| Liberación automática | `try … finally` en los bloques de código donde una variable puede ser dueña, y en ningún otro. |
+
+**Compromiso:** un programa que no incluye `clrs.lib.mem` genera exactamente el mismo JavaScript que hoy.
+
+### El gestor
+
+| Pieza | Qué decide |
+| --- | --- |
+| [`MemoryTypes.js`](../../src/runtime/memory/MemoryTypes.js) | Cuánto ocupa cada tipo, qué admite y cómo se guarda en bytes |
+| [`MemorySpace.js`](../../src/runtime/memory/MemorySpace.js) | Qué direcciones están libres: el primer ajuste, dividir y unir huecos, y crecer |
+| [`MemoryManager.js`](../../src/runtime/memory/MemoryManager.js) | Los bloques, los punteros, qué tiene valor y qué dice cada error |
+
+- **Un puntero** guarda su bloque y una posición en él. Su dirección se calcula al pedirla.
+- **Las direcciones** empiezan en `0x1000`; la 0 es `NULO`. Cada bloque empieza y mide un múltiplo de 16, como en
+  un equipo de 64 bits. `MemoriaEnUso` cuenta lo pedido, sin ese redondeo.
+- **Lo liberado no se borra**, como en C, pero un bit por byte recuerda qué tiene valor en el bloque actual.
+- **Al redimensionar**, un bloque crece o encoge donde está si puede. Si tiene que mudarse, durante la copia existen los
+  dos, y `PicoMemoria` lo cuenta.
+- **Al guardar un puntero en la memoria**, en los bytes sólo cabe su dirección. El bloque que lo contiene recuerda aparte
+  de qué reserva es, y así se sabe si caducó.
+
+[`memory.manager`](../../test/memory.manager.test.js) compara miles de operaciones al azar con un modelo sencillo: mismas
+direcciones, huecos, medidas y contenido. `CLRS_MEMORY_SEED` y `CLRS_MEMORY_COUNT` eligen otras.
+
+### Lo que demostró el prototipo
+
+Unas cien líneas, sin conservar en el proyecto:
+
+| Prueba | Resultado |
+| --- | --- |
+| Un puntero caducado cuando otro bloque ocupa la misma dirección | Se detecta |
+| Lo mismo, si el puntero estaba guardado dentro de la memoria | Se detecta, con una tabla que recuerda de qué reserva salió |
+| Un millón de escrituras y uno de lecturas, con todas las comprobaciones | 72 ms; en un arreglo normal, 57 ms |
+| Reservar y liberar 100 000 nodos | 42 ms |
+| Hacer crecer la memoria | Conviene duplicarla y copiarla: el `ArrayBuffer` que crece solo hace cada acceso unas 15 veces más lento |
+| Nombres de las 27 funciones y los 11 tipos | Ninguno choca con las otras bibliotecas |
+| Reservar 10 000 veces con 10 000 huecos demasiado pequeños | 470 ms: el primer ajuste es lento con mucha fragmentación, y es algo que se puede enseñar |
+
+## 11. Qué queda preparado para el visor
+
+- Toda reserva, lectura, escritura y liberación pasa por un único lugar del gestor.
+- Las direcciones, la alineación y el relleno son los de un equipo real de 64 bits, y se repiten en cada
+  ejecución.
+- La política de asignación es una pieza separada, para poder añadir otras.
+- El gestor conoce cuatro medidas: el límite, lo que ha adquirido, lo que está en uso y lo que puede reutilizar.
+  Los programas sólo consultan lo que está en uso y su máximo; las demás las mostrará el simulador.
+
+La capacidad, los demás ajustes, el registro de operaciones, la pila, las variables normales y la caché son del
+simulador.
+
+## 12. Bloques
+
+Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGELOG al día.
+
+| N.º | Bloque | Qué se podrá hacer al terminar |
+| ---: | --- | --- |
+| 1 | **Gestor de memoria** (hecho) | Nada visible. Bloques, primer ajuste, división y unión de huecos, tipos, inicialización y punteros. Se contrasta con operaciones al azar frente a un modelo sencillo. |
+| 2 | **Biblioteca y bloques** | `incluir "clrs.lib.mem"`, los tipos, las tres reservas, `Redimensionar`, `Liberar`, `Tamano`, `Alineacion`, `datos[i]`, la medición y el aviso de fugas. Ejecutar y exportar. |
+| 3 | **Punteros y zonas** | `*`, `Direccion`, la aritmética, las comparaciones, los bloques de `Puntero` y las cinco funciones de zonas. |
+| 4 | **Estructuras** | Declararlas, `x.campo`, `Desplazamiento` y usarlas entre archivos. Listas y árboles manuales. |
+| 5 | **Propiedad** | `ReservarConPropiedad`, `Transferir`, `Clonar` y la liberación automática, también de listas. |
+| 6 | **Préstamos** | `Prestar`, `PrestarMutable` y `FinalizarPrestamo`. |
+| 7 | **Propiedad compartida** | Las cinco funciones y el aviso de ciclos. |
+| 8 | **Editor** | Avisos de la sección 9, sugerencias tras el punto, ayuda con el equivalente en C o Rust, renombrar campos y estructuras, colores, formato y snippets. |
+| 9 | **Depurador y pruebas** | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso. |
+| 10 | **Diagrama** | Dibujar y editar `*p = 5` y `x.clave = 10`. Las estructuras no se ejecutan y no se dibujan. |
+| 11 | **Complejidad** | El costo de las 27 funciones y ninguna cota falsa por escribir a través de un puntero. Un recorrido de lista sin longitud conocida queda sin determinar, y lo dice. |
+| 12 | **Cierre** | Ejemplos, instrucciones de Copilot, documentación, rendimiento y revisión completa. |
+
+Los bloques 2 a 7 incluyen ya los errores, los colores y la ayuda básica de lo que añaden; el 8 completa lo
+que necesita verlo todo junto. El 4 y el 5 son los más grandes: uno toca la gramática y el otro, cómo se
+genera cada bloque de código.
+
+## 13. Fuera del alcance
+
+| Mecanismo | Motivo |
+| --- | --- |
+| Pila, variables normales y caché | Son del visor |
+| Elegir la política de asignación o la capacidad, y registrar las operaciones | Son del simulador |
+| Estructuras sin gestionar memoria | Es un cambio general del lenguaje, con su propio módulo |
+| Enteros de 64 bits, uniones, campos de bits | Poco valor para empezar |
+| Hilos | CLRS no tiene concurrencia |
+| `Option`, tiempos de vida escritos | Ya existe `NULO`; lo segundo necesita declarar tipos |

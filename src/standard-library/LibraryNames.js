@@ -192,6 +192,29 @@ export const TestingFunctionName = Object.freeze({
     GET_OUTPUT: "ObtenerSalida"
 });
 
+/** Los tipos de `clrs.lib.mem`. */
+export const MemoryTypeName = Object.freeze({
+    INTEGER_8: "Entero8",
+    INTEGER_16: "Entero16",
+    INTEGER_32: "Entero32",
+    NATURAL_8: "Natural8",
+    NATURAL_16: "Natural16",
+    NATURAL_32: "Natural32",
+    REAL_32: "Real32",
+    REAL_64: "Real64",
+    BOOLEAN: "Logico",
+    CHARACTER: "Caracter",
+    POINTER: "Puntero"
+});
+
+/** Las funciones de `clrs.lib.mem`. */
+export const MemoryFunctionName = Object.freeze({
+    RESERVE: "Reservar",
+    RESERVE_ZEROED: "ReservarEnCero",
+    RESIZE: "Redimensionar",
+    RELEASE: "Liberar"
+});
+
 /** Bibliotecas que un programa puede incluir: `incluir "clrs.lib.std"`. */
 export const LibraryModule = Object.freeze({
     STANDARD: "clrs.lib.std",
