@@ -3,8 +3,10 @@ import { ASTVisitor } from "../ast/visitors/ASTVisitor.js";
 import { ComplexAnalysisError } from "../errors/ComplexAnalysisError.js";
 import { sharingExpressions } from "./algebra/CostExpression.js";
 import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.js";
+import { simplifyCostExpression } from "./algebra/CostExpressionSimplifier.js";
 import { costNameOf } from "./algebra/CostName.js";
 import { COST_UNIT } from "./algebra/CostUnit.js";
+import { isMethodChoice } from "./algebra/InternalNameMark.js";
 import { AsymptoticAnalysisService } from "./asymptotic/AsymptoticAnalysisService.js";
 import { BlockCostNode } from "./BlockCostNode.js";
 import { analyzeReferences } from "./control-flow/ReferenceAnalysis.js";
@@ -19,14 +21,18 @@ import { shapeContracts } from "./function-semantics/ResultShape.js";
 import { arrayEffects, lengthPreservingFunctions } from "./function-semantics/SizeEffects.js";
 import { isolateFunctionNames } from "./FunctionNameIsolation.js";
 import { analyzeGuiCosts } from "./gui/GuiCostAnalysis.js";
+import { IterationAnalysisKind } from "./iteration/IterationAnalysis.js";
 import { IterationAnalysisService } from "./iteration/IterationAnalysisService.js";
+import { createUnknownIteration } from "./iteration/IterationResults.js";
 import { MeasureStability } from "./iteration/MeasureStability.js";
 import { structuralMeasures } from "./iteration/StructuralMeasures.js";
 import { SymbolicValueResolver } from "./iteration/SymbolicValueResolver.js";
 import { isEntryCopy, separateEntryValues } from "./ParameterEntryValues.js";
 import { measuredParameters } from "./recurrence/LevelToll.js";
 import { RecurrenceInputAnalysisService } from "./recurrence/RecurrenceInputAnalysisService.js";
-import { exposeReleases, isolatePointers } from "./PointerIsolation.js";
+import { explainLoop } from "./memory/MemoryExplanations.js";
+import { MemoryName } from "./memory/MemoryNames.js";
+import { describeMemory } from "./memory/MemoryProgram.js";
 import { ReportNode } from "./ReportNode.js";
 import {
     bindOracle,
@@ -143,9 +149,10 @@ export class CostAnalysisVisitor extends ASTVisitor {
     }
 
     analyzeProgram(ast, semanticModel) {
+        ast = describeMemory(ast, semanticModel);
         // Una función del usuario con nombre de biblioteca gana en CLRS: el
         // motor la analiza con su cuerpo y nunca con la regla incorporada.
-        ast = isolatePointers(isolateFunctionNames(exposeReleases(ast, semanticModel), semanticModel), semanticModel);
+        ast = isolateFunctionNames(ast, semanticModel);
 
         this.guiCostAnalysis = analyzeGuiCosts(
             ast,
@@ -188,7 +195,17 @@ export class CostAnalysisVisitor extends ASTVisitor {
         const shapes = shapeContracts(ast, this.readOnlyCalls, this.functionSemanticSummaryAnalysis);
         this.readOnlyFunctions = shapes.readOnly;
         this.structuralMeasures = structuralMeasures(ast, shapes.readOnly, shapes.shapes);
-        this.measures = new MeasureStability(this.functions, this.references, [], new Map(), this.structuralMeasures);
+        // Lo que vale un argumento justo antes de la llamada, en función de la entrada.
+        this.valueOf = (argument, call) => simplifyCostExpression(
+            (this.controlFlowAnalysis?.createResolverBefore(call) ?? this.callArgumentResolver).resolve(argument)
+        );
+        /** @type {import("./memory/MemoryExplanations.js").DefinitionsOf} */
+        this.definitionsOf = (name, node) => {
+            const state = this.controlFlowAnalysis?.getLoopEntryState(node) ?? this.controlFlowAnalysis?.getStateBefore(node);
+
+            return (state?.get(name)?.definitions ?? []).filter(({ type }) => type === NodeTypes.ASSIGNMENT);
+        };
+        this.measures = new MeasureStability(this.functions, this.references, [], new Map(), this.structuralMeasures, this.valueOf);
         this.arrayEffects = arrayEffects(ast, this.references);
         this.returnRanges = new Map((this.functionSemanticSummaryAnalysis?.all?.() ?? [])
             .filter(summary => summary.returnRange)
@@ -224,8 +241,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
                 });
 
         this.inputs = functionInputs(this.functions, this.controlFlowAnalysis, name =>
-            measuredParameters(this.recurrenceInputAnalysis.getFunction(costNameOf(name))?.measure)
-        );
+            measuredParameters(this.recurrenceInputAnalysis.getFunction(costNameOf(name))?.measure),
+        this.references);
         this.iterationCorrections = new Map();
         this.stateSpaces = new WeakMap();
         // Costo de cada llamada del programa, con sus argumentos resueltos.
@@ -257,6 +274,14 @@ export class CostAnalysisVisitor extends ASTVisitor {
         this.unknownComplexityAnalyzer
             .analyze(report);
 
+        // La función que elige entre varios métodos no es del programa: sólo la muestra quien la llama.
+        const [choices, own] = [true, false].map(isChoice => nodes.filter(node =>
+            isMethodChoice(node.functionName ?? "") === isChoice
+        ));
+
+        attach(report, "methodChoices", choices);
+        report.statementsCost = own;
+
         return report;
     }
 
@@ -272,7 +297,7 @@ export class CostAnalysisVisitor extends ASTVisitor {
             knownTruth: node => this.knownTruth(node),
             guiCostAnalysis: this.guiCostAnalysis,
             recurrenceInputAnalysis: this.recurrenceInputAnalysis,
-            callArgumentResolver: this.callArgumentResolver
+            callArgumentResolver: this.callArgumentResolver, definitionsOf: this.definitionsOf
         });
 
         for (const { node, expression } of terms) {
@@ -308,22 +333,29 @@ export class CostAnalysisVisitor extends ASTVisitor {
     }
 
     writeStatement(statement) {
-        return this.instructionNode(statement, statement.expressions ?? []);
+        return this.instructionNode(statement, [statement.expressions ?? [], statement.released]);
     }
 
     readStatement(statement) {
-        return this.instructionNode(statement, statement.identifiers);
+        return this.instructionNode(statement, [statement.identifiers, statement.released]);
     }
 
     returnStatement(statement) {
-        return this.instructionNode(statement, statement.expression);
+        return this.instructionNode(statement, [statement.expression, statement.released]);
     }
 
     functionCall(statement) {
-        return this.costNode(
+        const node = this.costNode(
             statement,
             this.buildInstructionExpression(statement, this.factContext, null)
         );
+
+        // Lo que se libera al terminar un bloque de código no está escrito en ninguna línea.
+        if (statement.identifier.name === MemoryName.RELEASE) {
+            attach(node, "implicit", true);
+        }
+
+        return node;
     }
 
     functionsDeclaration(statement) {
@@ -345,7 +377,9 @@ export class CostAnalysisVisitor extends ASTVisitor {
     /** Análisis de un ciclo ya recorrido, con lo que su cuerpo dejó demostrado. */
     finishLoop(statement, analysis) {
         const stable = this.measures.finish(analysis);
-        const corrected = this.stateSpaces.get(statement)?.analysis ?? stable;
+        const counted = this.stateSpaces.get(statement)?.analysis ?? stable;
+        const reason = counted?.kind === IterationAnalysisKind.UNKNOWN ? explainLoop(statement, this.definitionsOf) : null;
+        const corrected = reason === null ? counted : createUnknownIteration(statement, reason.code, reason.message, counted.variable);
 
         if (corrected !== analysis) {
             this.iterationCorrections.set(statement, corrected);
@@ -365,7 +399,8 @@ export class CostAnalysisVisitor extends ASTVisitor {
 
                 this.measures.record(statement, this.factEnvironment, this.factContext);
 
-                const node = isEntryCopy(statement) ? null : this.visit(statement);
+                // Lo que añade el propio análisis no es trabajo del programa.
+                const node = isEntryCopy(statement) || statement.isImplicit ? null : this.visit(statement);
 
                 this.advanceFacts(statement);
 

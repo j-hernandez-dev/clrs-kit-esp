@@ -325,7 +325,7 @@ test("sin punteros no cambia ninguna operación, y con ellos sólo las que podr�
     assert.doesNotMatch(code, /subtract_|compare_|isEqual_/u);
 });
 
-test("la complejidad no afirma nada de una función que usa punteros", () => {
+test("la complejidad no afirma nada de un ciclo cuyo límite cambia con un puntero", () => {
     const orders = source => complexityReportBuilder.build(new CostAnalysisVisitor().costAnalysis(parseSource(MEM + source).ast))
         .functions.map(({ name, best, worst }) => [name, best.conclusion?.notation, worst.conclusion?.notation]);
 
@@ -333,7 +333,7 @@ test("la complejidad no afirma nada de una función que usa punteros", () => {
         // `q` es otro nombre del bloque de `A`: escribir en él cambia el límite del ciclo.
         "G(A, n)\n    A[1] = 5\n    q = A + 1\n    q[0] = n\n    para i = 1 hasta A[1]\n        escribir i\n" +
         "H(n)\n    para i = 1 hasta n - 1\n        escribir i\n"), [
-        ["F", "No determinado", "No determinado"],
+        ["F", "Θ(n)", "Θ(n)"],
         ["G", "No determinado", "No determinado"],
         ["H", "Θ(n)", "Θ(n)"]
     ]);

@@ -145,6 +145,12 @@ export class ValueTypes {
         return this.#shared.has(symbol) || (type & (UNKNOWN | POINTER)) !== 0 ? UNKNOWN : (this.#types.get(this.#items.get(symbol)) ?? 0) | NULL;
     }
 
+    /** Lo mismo para el arreglo que da una expresión. */
+    typeOfContents(node) {
+        return node.type === N.GROUP_EXPRESSION ? this.typeOfContents(node.expression)
+            : node.type === N.IDENTIFIER ? this.typeOfItems(node) : this.#typeOfElements(node);
+    }
+
     #collect(node, owner, parent) {
         switch (node.type) {
             case N.ASSIGNMENT:

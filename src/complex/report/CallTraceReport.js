@@ -1,6 +1,6 @@
 import { functionOfCost } from "../algebra/CostName.js";
 import { formatCostExpression } from "../algebra/CostExpressionFormatter.js";
-import { withoutInternalMark } from "../algebra/InternalNameMark.js";
+import { presentedFunctionName, withoutInternalMark } from "../algebra/InternalNameMark.js";
 import { formatOrder } from "../asymptotic/AsymptoticOrder.js";
 import { formatCostExpressionLatex } from "./CostExpressionLatexFormatter.js";
 
@@ -27,8 +27,8 @@ function describeStep(step) {
 
     return {
         id: step.id,
-        functionName: functionOfCost(step.callee),
-        caller: isCall ? functionOfCost(step.caller) : null,
+        functionName: presentedFunctionName(functionOfCost(step.callee)),
+        caller: isCall ? presentedFunctionName(functionOfCost(step.caller)) : null,
         location: step.location,
         result: { status: step.status, notation: step.notation },
         // La función analizada recibe sus propios parámetros.

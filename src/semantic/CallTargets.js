@@ -1,0 +1,64 @@
+import { NodeTypes as N } from "../ast/core/NodeTypes.js";
+import { walkAST } from "../ast/visitors/walkAST.js";
+import { isFromLibrary } from "./LibraryTypeRules.js";
+import { isOnlyFunction } from "./SynchronousFunctions.js";
+
+/** A qué funciones del programa puede llevar cada llamada. */
+export class CallTargets {
+    /** La declaración de cada función, por su símbolo. */
+    #functions = new Map();
+    /** Las que se guardan en una variable o se pasan a otra: no se sabe quién las llama. */
+    #detached = new Set();
+
+    /**
+     * @param {any} ast
+     * @param {import("./SemanticModel.js").SemanticModel} model
+     */
+    constructor(ast, model) {
+        this.model = model;
+
+        const values = new Set();
+
+        walkAST(ast, (node, _owner, parent) => {
+            if (node.type === N.FUNCTION_DECLARATION) {
+                this.#functions.set(model.getSymbol(node.identifier), node);
+            } else if (node.type === N.IDENTIFIER && parent?.identifier !== node) {
+                values.add(model.getSymbol(node));
+            }
+        });
+
+        for (const symbol of values) {
+            if (this.#functions.has(symbol)) { this.#detached.add(this.#functions.get(symbol)); }
+        }
+    }
+
+    /** Todas las declaraciones del programa. */
+    get declarations() { return [...this.#functions.values()]; }
+
+    /** La función que nombra un identificador, o undefined. */
+    named(identifier) {
+        return this.#functions.get(this.model.getSymbol(identifier));
+    }
+
+    /**
+     * Una función, todas las que se guardan en alguna variable o todos los métodos con ese
+     * nombre. Si es de una biblioteca, null.
+     *
+     * @param {any} call una llamada a una función o a un método
+     */
+    of({ type, identifier, method }) {
+        if (type === N.METHOD_CALL) {
+            return this.model.methodsNamed(method.name).map(symbol => this.#functions.get(symbol)).filter(item => item !== undefined);
+        }
+
+        const symbol = this.model.getSymbol(identifier);
+
+        if (isFromLibrary(symbol)) { return null; }
+
+        const declaration = this.#functions.get(symbol);
+
+        return declaration !== undefined && isOnlyFunction(symbol)
+            ? [declaration]
+            : [...this.#detached, declaration].filter(item => item !== undefined);
+    }
+}

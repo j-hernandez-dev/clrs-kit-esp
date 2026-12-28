@@ -3,6 +3,7 @@ import { CostExpressionKind } from "../algebra/CostExpression.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import { mapCostParts } from "../algebra/CostExpressionParts.js";
 import { memoizeByIdentity } from "../algebra/IdentityMemo.js";
+import { explainValues } from "../memory/MemoryExplanations.js";
 import { createAsymptoticAnalysis } from "./AsymptoticAnalysis.js";
 import { asymptoticOrderVariables, createUnknownOrder } from "./AsymptoticOrder.js";
 import { freeSymbols } from "./SummationClosedForm.js";
@@ -154,12 +155,16 @@ function unresolvedOrderSymbols(
         )
         .sort();
 
-    return unresolved.length === 0
-        ? order
-        : createUnknownOrder(
-            "CLRS_ASYMPTOTIC_INTERNAL_SYMBOL_UNRESOLVED",
-            `El orden conserva símbolos locales sin una relación demostrada con las entradas: ${unresolved.join(", ")}.`
-        );
+    if (unresolved.length === 0) {
+        return order;
+    }
+
+    const { code, message } = explainValues(unresolved) ?? {
+        code: "CLRS_ASYMPTOTIC_INTERNAL_SYMBOL_UNRESOLVED",
+        message: `El orden conserva símbolos locales sin una relación demostrada con las entradas: ${unresolved.join(", ")}.`
+    };
+
+    return createUnknownOrder(code, message);
 }
 
 /**

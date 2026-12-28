@@ -5,6 +5,8 @@ import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.j
 import { unwrapGroup } from "./ir/SemanticExpression.js";
 import { LibraryModule, StandardFunctionName as S, libraryModuleOf } from "../standard-library/LibraryNames.js";
 import { COST_UNIT } from "./algebra/CostUnit.js";
+import { memoryCallContract } from "./memory/MemoryCallContracts.js";
+import { isMemoryCall } from "./memory/MemoryNames.js";
 
 const C = COST_UNIT;
 
@@ -18,12 +20,6 @@ function scaledLibraryCost(model, size) {
 
 // Marcador algebraico, no es una llamada ni una conversión numérica de CLRS.
 export const LENGTH_VALUE = "dato de longitud";
-/** Con lo que `isolatePointers` sustituye cada operación con punteros. No es un nombre de CLRS. */
-export const POINTER_ACCESS = "*";
-/** Lo que libera una función al terminar, que no está escrito en ninguna línea: ver `exposeReleases`. */
-export const AUTOMATIC_RELEASE = "liberación automática";
-/** La llamada a un método: a cuál se sabe al ejecutar. */
-export const METHOD_CALL = ".";
 const exact = cost => ({ low: cost, high: cost });
 const unknown = name => Cost.unknown("Biblioteca: no se demostró el tamaño del argumento de " + name + ".");
 const UNKNOWN_ROWS = Cost.unknown("Biblioteca: no se demostró cuántos elementos tienen los arreglos que contiene el argumento de " + S.COPY + ".");
@@ -145,9 +141,10 @@ function sliceCost(call, size, facts) {
  * @param {{
  *   length: (name: string) => any, number: (node: any) => number|null,
  *   holdsArrays: (call: any) => boolean, structuralSizes?: WeakMap<any, { low: any, high: any }>,
- *   [key: string]: any
+ *   valueOf: (argument: any, call: any) => any, [key: string]: any
  * }} facts
  * `holdsArrays`: si puede haber arreglos dentro del primer argumento.
+ * `valueOf`: lo que vale un argumento, en función de la entrada.
  * `structuralSizes`: los elementos de todos los niveles de un arreglo, si se conocen.
  */
 export function libraryCallContract(call, facts) {
@@ -156,18 +153,7 @@ export function libraryCallContract(call, facts) {
     if (libraryModuleOf(name) === LibraryModule.TESTING) {
         return exact(Cost.unknown(`Biblioteca de pruebas: el trabajo de ${name} no se mide, porque no es parte del algoritmo.`));
     }
-    if (name === POINTER_ACCESS) {
-        return exact(Cost.unknown("Biblioteca de memoria: todavía no se estudia lo que cambia un puntero."));
-    }
-    if (name === METHOD_CALL) {
-        return exact(Cost.unknown("Biblioteca de memoria: todavía no se mide la llamada a un método, que depende de la estructura."));
-    }
-    if (name === AUTOMATIC_RELEASE) {
-        return exact(Cost.unknown("Biblioteca de memoria: todavía no se mide lo que se libera solo al terminar una función."));
-    }
-    if (libraryModuleOf(name) === LibraryModule.MEMORY) {
-        return exact(Cost.unknown(`Biblioteca de memoria: el trabajo de ${name} todavía no se mide.`));
-    }
+    if (isMemoryCall(name)) return memoryCallContract(call, facts);
     if (model == null) return null;
     if (model === Model.CONSTANT) return exact(C);
     if (name === S.READ_FILE) {

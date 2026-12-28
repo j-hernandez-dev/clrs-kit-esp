@@ -35,6 +35,7 @@ export function bindOracle(oracle, context) {
         id: oracle.id,
         label: oracle.label,
         lookup: oracle.lookup,
+        hasSameContents: oracle.hasSameContents,
         evaluate: condition => oracle.evaluate(condition, context)
     });
 }

@@ -19,9 +19,10 @@ import { RuntimeLocationInstrumentation } from "../../src/compiler/runtime/Runti
 import { RuntimeStateInstrumentation } from "../../src/compiler/runtime/RuntimeStateInstrumentation.js";
 import { JavaScriptExpressionVisitor } from "../../src/compiler/visitors/JavaScriptExpressionVisitor.js";
 import { JavaScriptStatementVisitor } from "../../src/compiler/visitors/JavaScriptStatementVisitor.js";
-import { instrumentLibrary, wrapOperation } from "./EmpiricalLibraryMeter.js";
+import { instrumentLibrary, instrumentMemory, wrapOperation } from "./EmpiricalLibraryMeter.js";
 import { parseSource } from "../../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
+import { LibraryModule } from "../../src/standard-library/LibraryNames.js";
 import { withLibraries } from "./LibraryPrograms.js";
 export { checkGrowth, DEFAULT_GROWTH_TOLERANCE } from "./EmpiricalGrowth.js";
 
@@ -46,6 +47,18 @@ class BoundedFrames extends RuntimeStateInstrumentation {
     }
 }
 
+/** Avisa de cada llamada a la función que marca dónde empieza y dónde termina lo que se mide. */
+class MarkedFrames extends RuntimeStateInstrumentation {
+    constructor(marker) {
+        super();
+        this.marker = marker;
+    }
+
+    enterFrame(declaration) {
+        return (declaration.identifier.name === this.marker ? "__clrsMeter.mark();\n" : "") + super.enterFrame(declaration);
+    }
+}
+
 export class StepBudgetExceeded extends Error {
     constructor(budget) {
         super(`Se agotó el presupuesto de ${budget} pasos.`);
@@ -60,9 +73,11 @@ export class StepBudgetExceeded extends Error {
  *
  * @param {string | string[]} source
  * @param {string} functionName
- * @param {{maxDepth?: number}} options
+ * @param {{maxDepth?: number, marker?: string}} options
+ * `marker`: una función del programa. Sólo cuenta lo que ocurre entre sus dos primeras llamadas:
+ * así se prepara, por ejemplo, una lista sin que forme parte de lo medido.
  */
-export async function compileMeasuredFunction(source, functionName, { maxDepth } = {}) {
+export async function compileMeasuredFunction(source, functionName, { maxDepth, marker } = {}) {
     if (maxDepth != null && (!Number.isSafeInteger(maxDepth) || maxDepth < 1)) {
         throw new RangeError("La profundidad debe ser un entero positivo.");
     }
@@ -83,24 +98,27 @@ export async function compileMeasuredFunction(source, functionName, { maxDepth }
     const generator = new JavaScriptGenerator({
         expressionVisitor,
         statementVisitor: new JavaScriptStatementVisitor(expressionVisitor, {
-            runtimeState: maxDepth == null ? undefined : new BoundedFrames(),
+            runtimeState: marker != null ? new MarkedFrames(marker) : maxDepth == null ? undefined : new BoundedFrames(),
             runtimeLocations: new RuntimeLocationInstrumentation({ markerName: STEP_HOOK })
         })
     });
     const userCode = generator.emitProgram(ast, { semanticModel, generationContext });
     const emittedName = new JavaScriptIdentifierResolver(semanticModel)
         .resolve(declaration.identifier);
-    const { library } = buildProgramRuntime(generationContext);
+    const { usesMemory } = semanticModel;
+    const { library } = buildProgramRuntime(generationContext, {
+        usesMemory, memoryNames: semanticModel.usedFunctions(LibraryModule.MEMORY)
+    });
     // La biblioteca termina abriendo el try del programa. El marcador se
     // inyecta desde el visitor: no se sustituyen coincidencias en literales.
-    const body = instrumentLibrary(library) + "\n" + userCode +
+    const body = instrumentLibrary(usesMemory ? instrumentMemory(library) : library) + "\n" + userCode +
         `\nreturn ${emittedName};\n} catch (error) { throw error; }\n`;
     const sandbox = createSandbox();
     const factory = new AsyncFunction(...Object.keys(sandbox), "__clrsMeter", STEP_HOOK, body);
 
     return Object.freeze({
         functionName,
-        program: Object.freeze({ id: ++compiledPrograms, source: text, functionName, maxDepth }),
+        program: Object.freeze({ id: ++compiledPrograms, source: text, functionName, maxDepth, marker }),
         async invoke(args, { budget = DEFAULT_STEP_BUDGET, onWrite } = {}) {
             if (!Number.isSafeInteger(budget) || budget <= 0) {
                 throw new RangeError("El presupuesto de pasos debe ser un entero positivo.");
@@ -109,6 +127,8 @@ export async function compileMeasuredFunction(source, functionName, { maxDepth }
             // contadores pueden compartir estado entre tamaños o escenarios.
             let locationSteps = 0;
             let librarySteps = 0;
+            /** Lo que se contó hasta cada marca. */
+            const marks = [];
             const location = () => {
                 locationSteps += 1;
                 if (locationSteps + librarySteps > budget) {
@@ -132,9 +152,15 @@ export async function compileMeasuredFunction(source, functionName, { maxDepth }
                         throw new DepthBudgetExceeded();
                     }
                 },
-                leave() { depth -= 1; }
+                leave() { depth -= 1; },
+                mark() { marks.push([locationSteps, librarySteps]); }
             };
-            const counts = () => ({ steps: locationSteps + librarySteps, locationSteps, librarySteps });
+            const counts = () => {
+                const [from, to] = marker == null ? [[0, 0], [locationSteps, librarySteps]] : marks;
+                const [locations, operations] = [0, 1].map(index => (to ?? [locationSteps, librarySteps])[index] - (from?.[index] ?? 0));
+
+                return { steps: locations + operations, locationSteps: locations, librarySteps: operations };
+            };
 
             try {
                 const context = onWrite ? createSandbox(onWrite) : sandbox;
@@ -143,6 +169,7 @@ export async function compileMeasuredFunction(source, functionName, { maxDepth }
                 // parte del trabajo de la función bajo prueba.
                 locationSteps = 0;
                 librarySteps = 0;
+                marks.length = 0;
                 const value = await target(...args);
                 return { status: "returned", ...counts(), value };
             } catch (error) {

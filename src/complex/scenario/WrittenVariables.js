@@ -92,6 +92,20 @@ export function changedSymbols(node, parameterArrays, readOnlyCalls, references 
 }
 
 /**
+ * Arreglos en los que se lee algo distinto después de una instrucción o de una llamada: también el que contiene
+ * la fila que cambia, y los que se guardan dentro del que recibe una función.
+ */
+export function changedContents(node, references) {
+    const targets = node.type === NodeTypes.ASSIGNMENT ? [node.left] : node.type === NodeTypes.READ_STATEMENT ? node.identifiers : [];
+    const given = node.type === NodeTypes.FUNCTION_CALL ? node.arguments : [];
+
+    return new Set([
+        ...targets.filter(({ type }) => type === NodeTypes.ACCESS).flatMap(target => [...references.readersOf(target)]),
+        ...given.flatMap(argument => [...references.readersOf(argument, { isArgument: true })])
+    ]);
+}
+
+/**
  * Arreglos cuyos elementos puede cambiar un fragmento: destinos de
  * asignaciones y lecturas, y arreglos pasados a otra función.
  */

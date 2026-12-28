@@ -1,11 +1,15 @@
 import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
-import { ANY, SAME_CONTAINER, analyzeReferenceFlow } from "../abstract-domain/ReferenceMemory.js";
+import { ANY, BLOCK_WRITERS, SAME_CONTAINER, analyzeReferenceFlow } from "../abstract-domain/ReferenceMemory.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
+import { isMemoryArray } from "../memory/MemoryNames.js";
+import { arrayRanks } from "./ArrayRanks.js";
 import { ControlFlowGraphBuilder } from "./ControlFlowGraphBuilder.js";
 
 /** El código de fuera de las funciones, como si fuera una más. */
 const PROGRAM = "<global>";
+/** Escribir con un puntero cambia lo que hay en un bloque, pero no cuánto mide ningún arreglo. */
+const isBlockWrite = node => node.type === T.FUNCTION_CALL && BLOCK_WRITERS.has(node.identifier.name);
 
 /**
  * Identidades por sitio, no por ortografía. Una función se analiza en su
@@ -17,6 +21,7 @@ export function analyzeReferences(ast, controlFlow = null) {
     const globals = [];
     const summaries = new Map();
     const sites = new WeakMap();
+    const rankOf = arrayRanks(ast);
     /** Las instrucciones y llamadas de cada función que pueden cambiar un arreglo. */
     const mutations = new Map();
 
@@ -48,23 +53,23 @@ export function analyzeReferences(ast, controlFlow = null) {
                 if (node.type === T.FUNCTION_CALL) {
                     const callee = functions.get(node.identifier.name);
                     if (callee && depth < 32) analyze(callee, depth + 1);
-                    if (callee || SAME_CONTAINER.has(node.identifier.name)) changing.push(node);
+                    if (callee || SAME_CONTAINER.has(node.identifier.name) || BLOCK_WRITERS.has(node.identifier.name)) changing.push(node);
                 }
             }
         }
         const isProgram = fn.identifier.name === PROGRAM;
         const outer = isProgram ? [] : [...names].filter(item =>
-            !own.has(item) && !functions.has(item) && !getStandardLibraryDefinition(item));
+            !own.has(item) && !functions.has(item) && !getStandardLibraryDefinition(item) && !isMemoryArray(item));
 
         mutations.set(name, changing);
-        const result = analyzeReferenceFlow(graph, summaries, { globals: outer, isProgram });
-        const parameters = (fn.parameters ?? []).filter(item => item.dimensions?.length)
+        const result = analyzeReferenceFlow(graph, summaries, { globals: outer, isProgram, rankOf: item => rankOf(fn, item) });
+        const parameters = (fn.parameters ?? []).filter(item => rankOf(fn, item.identifier.name) > 0)
             .map(item => item.identifier.name);
         const fallback = { names: new Set([...names, ...parameters]), parameters: new Set(parameters) };
         summaries.set(name, result?.returns ?? null);
         for (const block of graph.blocks) {
             const state = result?.incoming.get(block.id);
-            const point = state ? { memory: result.memory, state } : { fallback };
+            const point = state ? { memory: result.memory, state, valuesByName: result.valuesByName } : { fallback };
             for (const node of block.astNodes) sites.set(node, point);
         }
     }
@@ -97,8 +102,8 @@ export function analyzeReferences(ast, controlFlow = null) {
      * Los arreglos globales y los parámetros que cambia cada función, también por medio
      * de las que llama. Es un punto fijo creciente: el orden del archivo no importa.
      */
-    let changes = null;
-    function summarizeChanges() {
+    const changes = new Map();
+    function summarizeChanges(counts) {
         const summary = new Map([...functions.keys()].map(name => [name, { globals: new Set(), positions: new Set() }]));
         const changed = (name, { globals: outer, parameters }) => {
             const own = summary.get(name);
@@ -113,7 +118,7 @@ export function analyzeReferences(ast, controlFlow = null) {
         for (let isStable = false; !isStable;) {
             isStable = true;
             for (const name of functions.keys()) {
-                for (const node of mutations.get(name) ?? []) {
+                for (const node of (mutations.get(name) ?? []).filter(counts)) {
                     const callee = node.type === T.FUNCTION_CALL ? summary.get(node.identifier.name) : null;
                     const refs = callee
                         ? [{ globals: callee.globals, parameters: new Set() },
@@ -127,12 +132,20 @@ export function analyzeReferences(ast, controlFlow = null) {
         return summary;
     }
 
-    /** Las variables que en esta llamada pueden ser un arreglo global que cambia la función. */
-    function changedBy(call) {
+    function changesOf(name, isLength) {
+        if (!functions.has(name)) return {};
+        if (!changes.has(isLength)) changes.set(isLength, summarizeChanges(node => !isLength || !isBlockWrite(node)));
+        return changes.get(isLength).get(name);
+    }
+
+    /**
+     * Las variables que en esta llamada pueden ser un arreglo global que cambia la función.
+     * `isLength`: sólo si puede cambiar cuánto mide.
+     */
+    function changedBy(call, { isLength = false } = {}) {
         const names = new Set();
         const point = sites.get(call);
-        const { globals: outer = [] } = functions.has(call.identifier.name)
-            ? (changes ??= summarizeChanges()).get(call.identifier.name) : {};
+        const { globals: outer = [] } = changesOf(call.identifier.name, isLength);
         for (const name of outer) {
             const known = name !== ANY && point?.memory;
             const found = known ? point.memory.describeReferences(point.state, point.memory.global(point.state, name)).names
@@ -146,6 +159,17 @@ export function analyzeReferences(ast, controlFlow = null) {
         changedBy,
         argument: (node, path) => describe(node, false, path),
         receiver: target => describe(target, true),
+        /**
+         * Los nombres con los que la función lee, antes o después, lo que cambia una escritura
+         * en ese sitio o, si es un argumento, la llamada que lo recibe.
+         */
+        readersOf(node, { isArgument = false } = {}) {
+            const point = sites.get(node);
+            if (!point?.memory) return point?.fallback.names ?? new Set();
+            const state = new Map(point.state);
+            const refs = point.memory.value(state, node, summaries, !isArgument);
+            return point.memory.readers(isArgument ? point.memory.reachable(state, refs) : refs, point.valuesByName);
+        },
         relation(site, left, right) {
             const point = sites.get(site);
             return point?.memory?.relation(point.state, left, right, summaries) ?? "may";
@@ -153,7 +177,7 @@ export function analyzeReferences(ast, controlFlow = null) {
         /** ¿Puede haber arreglos dentro del que recibe esta llamada como primer argumento? */
         holdsArrays(call) {
             const point = sites.get(call);
-            return point?.memory?.holdsArrays(point.state, call.arguments[0], summaries) ?? true;
+            return call.copied?.holdsArrays !== false && (point?.memory?.holdsArrays(point.state, call.arguments[0], summaries) ?? true);
         }
     });
 }

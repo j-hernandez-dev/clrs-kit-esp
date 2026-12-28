@@ -61,6 +61,24 @@ export function wrapOperation(name, fn, tick) {
     };
 }
 
+/** Dónde trabaja el gestor de memoria con cada elemento, o con cada bloque que libera. */
+const MEMORY_HOOKS = [
+    ["function endBlock(block, cause, place) {", "__clrsMeter.tick(1);"],
+    ["if (isZeroed) {", "__clrsMeter.tick(count);"],
+    ["for (let step = 0; step < count; step += 1) {", "__clrsMeter.tick(1);"],
+    ["if (!stays) {", "__clrsMeter.tick(Math.min(count, block.count));"],
+    ["function duplicate({ address, size, type, count, alignment, isShared }, place) {", "__clrsMeter.tick(count);"]
+];
+
+export function instrumentMemory(library) {
+    return MEMORY_HOOKS.reduce((source, [place, measure]) => {
+        if (!source.includes(place)) {
+            throw new Error("Cambió el gestor de memoria; revisar la instrumentación del oráculo.");
+        }
+        return source.replaceAll(place, `${place} ${measure}`);
+    }, library);
+}
+
 // El motor JS elige el algoritmo de ordenación. Contar las comparaciones
 // efectivas, sin presuponer n log n ni modificar Array.prototype.
 export function instrumentLibrary(library) {

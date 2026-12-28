@@ -24,8 +24,8 @@ test("cataloga todas las causas de O(?) sin incluir errores de API", () => {
             )
         );
 
-    assert.equal(definitions.length, 51);
-    assert.equal(codes.size, 51);
+    assert.equal(definitions.length, 57);
+    assert.equal(codes.size, 57);
     assert.ok(codes.has("CLRS_ASYMPTOTIC_ROW_AGGREGATION_UNRESOLVED"));
     assert.equal(
         codes.has(

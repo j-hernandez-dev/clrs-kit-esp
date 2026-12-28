@@ -1,10 +1,10 @@
 import { CostExpressionKind } from "./CostExpression.js";
 import { CostExpressionFactory as Cost } from "./CostExpressionFactory.js";
-import { costParts, mapCostParts } from "./CostExpressionParts.js";
+import { costParts, mapCostParts, someCostPart } from "./CostExpressionParts.js";
 import { freshIndex } from "./CostExpressionSymbols.js";
 import { describeExitId, isExitValue } from "./ExitValue.js";
 import { memoizeByIdentity } from "./IdentityMemo.js";
-import { turnVariable, withoutInternalMark } from "./InternalNameMark.js";
+import { calledFunctionName, isUnknownValueName, originOf, turnVariable, withoutInternalMark } from "./InternalNameMark.js";
 
 /**
  * Cómo se escribe lo que sólo existe en el análisis, para que una fórmula se lea
@@ -13,7 +13,9 @@ import { turnVariable, withoutInternalMark } from "./InternalNameMark.js";
  * - la vuelta de un ciclo sobre `i` es `i'`;
  * - un valor acotado (ver `ExitValue.js`) es `⟨PARTICION⟩` si lo devolvió una
  *   llamada e `⟨i⟩` si es el de una variable al salir de un ciclo. Dos momentos del
- *   mismo nombre llevan cada uno su línea: `⟨i⟩_5` y `⟨i⟩_9`.
+ *   mismo nombre llevan cada uno su línea: `⟨i⟩_5` y `⟨i⟩_9`;
+ * - lo mismo dos valores desconocidos que se leerían igual: `⟨Aleatorio⟩_3` y
+ *   `⟨Aleatorio⟩_4` no tienen por qué ser el mismo número.
  *
  * Las expresiones que se muestran juntas se pasan juntas: así cada nombre dice lo
  * mismo en todas.
@@ -21,7 +23,8 @@ import { turnVariable, withoutInternalMark } from "./InternalNameMark.js";
  * @param {...(object|null|undefined)} expressions
  * @returns {ReadableNames}
  *
- * @typedef {{ text: string, name: string, returned: boolean, line: number, low: object, high: object }} BoundedValue
+ * @typedef {{ text: string, name: string, returned: boolean, line: number, low?: object, high?: object }} BoundedValue
+ *   `low` y `high`: entre qué valores está, si se conocen.
  * @typedef {{
  *   read: (expression: object) => object,
  *   turns: readonly { text: string, variable: string }[],
@@ -36,7 +39,7 @@ export function readableNames(...expressions) {
         return UNCHANGED;
     }
 
-    const values = boundedValues(shown);
+    const values = [...boundedValues(shown), ...repeatedValues(shown, internal)];
     const names = new Map(values.map(value => [value.id, value.text]));
     /** @type {{ text: string, variable: string }[]} */
     const turns = [];
@@ -62,8 +65,12 @@ export function readableNames(...expressions) {
             return text == null ? expression : Cost.symbol(text);
         }
 
+        if (names.has(expression.name)) {
+            return Cost.symbol(names.get(expression.name));
+        }
+
         if (expression.kind === CostExpressionKind.SYMBOL) {
-            return names.has(expression.name) ? Cost.symbol(names.get(expression.name)) : expression;
+            return expression;
         }
 
         const mapped = mapCostParts(expression, read);
@@ -82,7 +89,7 @@ const NO_NAMES = new Set();
 const UNCHANGED = Object.freeze({ read: expression => expression, turns: [], values: [] });
 
 /**
- * Identificadores de valores acotados y vueltas de ciclo. No se debe modificar.
+ * Identificadores de valores acotados o desconocidos y vueltas de ciclo. No se debe modificar.
  *
  * @type {(expression: object) => ReadonlySet<string>}
  */
@@ -90,7 +97,7 @@ const internalNames = memoizeByIdentity(expression => {
     const own = isExitValue(expression) ? expression.args[0].name : expression.name ?? expression.index;
     const names = costParts(expression).map(internalNames).filter(({ size }) => size > 0);
 
-    if (typeof own === "string" && (isExitValue(expression) || turnVariable(own) != null)) {
+    if (typeof own === "string" && (isExitValue(expression) || turnVariable(own) != null || isUnknownValueName(own))) {
         names.push(new Set([own]));
     }
 
@@ -114,8 +121,22 @@ function boundedValues(expressions) {
 
     expressions.forEach(visit);
 
-    const values = [...found.values()];
+    return withMoments([...found.values()]);
+}
 
+/** Los valores desconocidos cuyo nombre se repite con otro valor. */
+function repeatedValues(expressions, internal) {
+    const values = [...internal].filter(isUnknownValueName).map(id => ({ id, name: withoutInternalMark(calledFunctionName(id)), ...originOf(id) }));
+    const isRepeated = value => values.some(other => other !== value && other.name === value.name);
+
+    return withMoments(values.filter(isRepeated).map(value => ({
+        ...value, returned: expressions.some(expression =>
+            someCostPart(expression, part => part.kind === CostExpressionKind.CALL && part.name === value.id))
+    })));
+}
+
+/** Dos momentos de un mismo nombre se distinguen por su línea. */
+function withMoments(values) {
     return values.map(({ column, ...value }) => {
         const moments = values.filter(other => other.name === value.name);
         const inLine = moments.filter(other => other.line === value.line);

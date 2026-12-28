@@ -2,7 +2,7 @@ import { StandardFunctionName as S } from "../../standard-library/LibraryNames.j
 import { CostExpressionKind as Kind, requireCostExpression } from "./CostExpression.js";
 import { displayExponent, displayNumber, signedTerms, withSign } from "./CostExpressionNotation.js";
 import { InternalCall } from "./InternalCall.js";
-import { withoutInternalMark } from "./InternalNameMark.js";
+import { mentionsUnknownValue, withoutInternalMark } from "./InternalNameMark.js";
 import { readableNames } from "./ReadableNames.js";
 
 /**
@@ -19,7 +19,7 @@ export function formatCostExpression(expression, names = null) {
         const text = format(expression);
 
         // Casi ninguna usa nombres del analizador, y su propio texto lo dice.
-        if (!ANALYSIS_NAME.test(text)) {
+        if (!ANALYSIS_NAME.test(text) && !mentionsUnknownValue(text)) {
             return withoutInternalMark(text);
         }
     }

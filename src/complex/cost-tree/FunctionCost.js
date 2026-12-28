@@ -19,7 +19,7 @@ import {
     parametersThatLoseWork,
     scaleDecidedParameters
 } from "../scenario/WitnessTransfer.js";
-import { assignedVariables } from "../scenario/WrittenVariables.js";
+import { assignedVariables, changedContents } from "../scenario/WrittenVariables.js";
 import { attachExecutionBounds } from "./CostNodeMetadata.js";
 import { normalizeEarlyReturns } from "./EarlyReturns.js";
 import { analyzeFunctionInputs } from "../scenario/FunctionInputs.js";
@@ -76,7 +76,7 @@ function enterFunction(visitor, statement) {
         statement, functions, createInputWitnessOracles(statement, inputs), visitor.stateSpaces
     );
     visitor.measures = new MeasureStability(
-        functions, references, containerParameters(statement), inputs.stableRows, structuralMeasures
+        functions, references, containerParameters(statement), inputs.stableRows, structuralMeasures, visitor.valueOf
     );
     visitor.factEnvironment = createFactEnvironment({ ...factOptions, measures: inputs.measures });
     visitor.loopTruth = loopGuardResolver(
@@ -176,7 +176,7 @@ function functionNode(visitor, statement) {
             functions,
             item => item.type === NodeTypes.FUNCTION_CALL && visitor.readOnlyFunctions.has(item.identifier.name)
                 ? new Set()
-                : visitor.factEnvironment.writtenIn(item),
+                : new Set([...visitor.factEnvironment.writtenIn(item), ...changedContents(item, visitor.references)]),
             call => visitor.callCosts.get(call) ?? null
         ),
         callSites,

@@ -349,9 +349,8 @@ export class AsymptoticClassifier {
                 );
             case CostExpressionKind.UNKNOWN:
                 return createUnknownOrder(
-                    "CLRS_ASYMPTOTIC_UNKNOWN_COST",
-                    typeof expression.reason === "string" && expression.reason.startsWith("GUI:")
-                        ? expression.reason : "La expresión de costo contiene una cantidad desconocida."
+                    expression.code ?? "CLRS_ASYMPTOTIC_UNKNOWN_COST",
+                    expression.reason ?? "La expresión de costo contiene una cantidad desconocida."
                 );
             case CostExpressionKind.RAW:
             default:

@@ -98,11 +98,11 @@ function ownCostIgnoresData(node) {
     return keys("low").size <= 1 && keys("high").size <= 1;
 }
 
-/** Parámetros del auxiliar que son datos: los demás sólo fijan tamaños. */
+/** Parámetros del auxiliar que son datos: los demás sólo fijan tamaños, o no deciden nada. */
 function dataPositions({ parameters, inputs }) {
     return parameters
         .map((name, index) => ({ name, index }))
-        .filter(({ name }) => !inputs.sizeParameters.has(name));
+        .filter(({ name }) => !inputs.sizeParameters.has(name) && !inputs.unusedParameters.has(name));
 }
 
 function passesInputs(site, callee, caller) {

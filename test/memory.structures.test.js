@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { complexityReportBuilder } from "../src/complex/report/ComplexityReportBuilder.js";
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
-import { isolatePointers } from "../src/complex/PointerIsolation.js";
+import { describeMemory } from "../src/complex/memory/MemoryProgram.js";
 import { findDebugStatements } from "../src/compiler/runtime/DebugStatements.js";
 import { DiagramExpressionVisitor } from "../src/diagram/model/DiagramExpressionVisitor.js";
 import { DiagramSourceEditService } from "../src/diagram/editing/DiagramSourceEditService.js";
@@ -12,6 +12,7 @@ import { LanguageDiagnosticsService } from "../src/language/diagnostics/Language
 import { CLRSFormatter } from "../src/language/formatting/CLRSFormatter.js";
 import { LanguageIntelligenceService } from "../src/language/intelligence/LanguageIntelligenceService.js";
 import { SemanticTokenService } from "../src/language/intelligence/SemanticTokenService.js";
+import { walkAST } from "../src/ast/visitors/walkAST.js";
 import { parseSource, tryParseSource } from "../src/language/LanguageFrontend.js";
 import { MemorySourceResolver } from "../src/language/linking/SourceResolver.js";
 import { RenameService } from "../src/language/refactoring/RenameService.js";
@@ -744,20 +745,21 @@ test("sin campos el JavaScript no cambia, y un campo numérico se opera como un 
     assert.match(own, /const \$clrs\$0\$s\$4e6f646f = defineStructure_\w+\("Nodo", \[\["clave", Entero32\], \["siguiente", Puntero\]\]\);/u);
 });
 
-test("la complejidad no afirma nada de una función que usa campos, y sí de las demás", () => {
+test("la complejidad sólo depende de los campos que influyen en ella", () => {
     const source = `${MEM}${NODE}F(x)\n    mientras x != NULO\n        x = x.siguiente\nG(x, A)\n    leer x.clave\n    para i = 1 hasta A[0]\n        escribir i\nH(n)\n    para i = 1 hasta n\n        escribir i\nK(x, n)\n    x.clave = 5\n    para i = 1 hasta n\n        escribir i\n`;
     const { functions } = complexityReportBuilder.build(new CostAnalysisVisitor().costAnalysis(parseSource(source).ast));
 
     assert.deepEqual(functions.map(({ name, best, worst }) => [name, best.conclusion?.notation, worst.conclusion?.notation]), [
-        ["F", "No determinado", "No determinado"], ["G", "No determinado", "No determinado"],
-        ["H", "Θ(n)", "Θ(n)"], ["K", "No determinado", "No determinado"]
+        ["F", "No determinado", "No determinado"], ["G", "Θ(1)", "No determinado"],
+        ["H", "Θ(n)", "Θ(n)"], ["K", "Θ(n)", "Θ(n)"]
     ]);
 
-    // Lo que se calcula para llegar al campo también cuenta.
-    const [{ right }] = isolatePointers(parseSource(`${MEM}z = F(1).a[G(2)].b`).ast).statements;
-    const calls = node => node.type === "FunctionCall" ? [node.identifier.name, ...node.arguments.flatMap(calls)] : [];
+    // Lo que se calcula para llegar al campo también cuenta, una vez.
+    const program = describeMemory(parseSource(`${MEM}Nodo\n    a: Puntero\n    b: Entero32\nF(n)\n    retornar n\nG(n)\n    retornar n\nz = F(1).a[G(2)].b`).ast);
+    const calls = [];
 
-    assert.deepEqual(calls(right), ["*", "*", "F", "G"]);
+    walkAST(program.statements.at(-1), ({ type, identifier }) => { if (type === "FunctionCall") { calls.push(identifier.name); } });
+    assert.deepEqual(calls, ["F", "G"]);
 });
 
 test("el diagrama muestra los campos y la estructura, y ninguna otra edición la cambia", () => {

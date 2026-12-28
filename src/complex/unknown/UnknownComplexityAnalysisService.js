@@ -13,6 +13,7 @@ import {
 import {
     UnknownComplexityModel
 } from "./UnknownComplexityModel.js";
+import { explainRecursion } from "../memory/MemoryExplanations.js";
 
 export class UnknownComplexityAnalysisService {
 
@@ -89,6 +90,11 @@ export class UnknownComplexityAnalysisService {
 
         const recurrence =
             node.recurrenceAnalysis;
+        const linked = explainRecursion(node);
+
+        if (linked != null) {
+            primary.push(this.addReason(node, records, { ...linked, scenario: "both" }));
+        }
 
         if (
             recurrence?.status ===
@@ -195,9 +201,9 @@ export class UnknownComplexityAnalysisService {
     ) {
         const reason =
             createUnknownComplexityReason({
-                ...data,
                 nodeType: node.type,
-                location: node.location
+                location: node.location,
+                ...data
             });
         const duplicate =
             records.some(record =>

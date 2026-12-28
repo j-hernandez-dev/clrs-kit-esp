@@ -26,6 +26,9 @@ export function createOracle(id, label, facts, values) {
             }
             return null;
         },
+        // Si dos de esos arreglos tienen lo mismo.
+        hasSameContents: ([left, right]) => values != null && !values.order && !values.family &&
+            [left, right].every(array => facts.lookupArrays.has(array?.name)),
         evaluate: (condition, context = FactContext.empty()) =>
             evaluateCondition(condition, facts, values, context),
         // Sin suponer que los parámetros crecen: sólo que no son negativos.

@@ -1,4 +1,5 @@
 import { functionOfCost } from "../algebra/CostName.js";
+import { isMethodChoice } from "../algebra/InternalNameMark.js";
 
 /**
  * Las funciones que llama una función y las que la llaman, una relación por cada
@@ -11,7 +12,7 @@ export function describeCallGraph(graph, vertex) {
         return null;
     }
 
-    const calls = new Map([...graph.outgoing(vertex.name), ...graph.incoming(vertex.name)].map(call => [call.id, call]));
+    const calls = new Map([...outgoingCalls(graph, vertex.name), ...incomingCalls(graph, vertex.name)].map(call => [call.id, call]));
     const edges = new Map();
 
     for (const { id, caller, callee } of calls.values()) {
@@ -43,4 +44,19 @@ export function describeCallGraph(graph, vertex) {
         }),
         edges: [...edges.values()]
     };
+}
+
+const isChoice = costName => isMethodChoice(functionOfCost(costName));
+
+/** Si no se sabe a qué método se llama, se llama a todos los que puede ser. */
+function outgoingCalls(graph, name) {
+    return graph.outgoing(name).flatMap(call => isChoice(call.callee)
+        ? graph.outgoing(call.callee).map(({ callee }) => ({ ...call, id: `${call.id}:${callee}`, callee }))
+        : [call]);
+}
+
+function incomingCalls(graph, name) {
+    return graph.incoming(name).flatMap(call => isChoice(call.caller)
+        ? graph.incoming(call.caller).map(({ id, caller }) => ({ ...call, id: `${id}:${name}`, caller }))
+        : [call]);
 }

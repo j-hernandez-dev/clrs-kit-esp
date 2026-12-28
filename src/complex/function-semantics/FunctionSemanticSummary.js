@@ -1,6 +1,7 @@
 import {
     requireCostExpression
 } from "../algebra/CostExpression.js";
+import { calledFunctionName } from "../algebra/InternalNameMark.js";
 
 const FunctionSemanticSummaryStatus =
     Object.freeze({
@@ -98,7 +99,7 @@ function normalizeReturn(item) {
 function collectCallNames(expression) {
     if (expression?.kind === "call") {
         return [
-            expression.name,
+            calledFunctionName(expression.name),
             ...expression.args.flatMap(
                 collectCallNames
             )

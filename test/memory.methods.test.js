@@ -492,10 +492,9 @@ test("el formato, el diagrama y la complejidad admiten los métodos", () => {
     assert.equal(edit("Persona.Cumplir(n)", { parameters: "n, m" }), PROGRAM.replace("Cumplir(n)", "Cumplir(n, m)"));
     assert.equal(edit("p.Ver()", null), PROGRAM.replace("    p.Ver()\n", ""));
 
-    // A qué método se llama se sabe al ejecutar: todavía no se afirma nada.
     assert.deepEqual(functions.map(({ name, worst }) => [name, worst.conclusion.notation]),
-        [["Persona.Cumplir", "No determinado"], ["Persona.Ver", "No determinado"], ["Principal", "No determinado"]]);
-    assert.match(functions[2].worst.original.text, /la llamada a un método, que depende de la estructura/u);
+        [["Persona.Cumplir", "Θ(1)"], ["Persona.Ver", "Θ(1)"], ["Principal", "Θ(1)"]]);
+    assert.match(functions[2].worst.original.text, /TPersona\.Cumplir\(p, 2\)/u);
 });
 
 test("un programa sin métodos se genera igual, y uno con ellos no vigila lo que nadie posee", () => {

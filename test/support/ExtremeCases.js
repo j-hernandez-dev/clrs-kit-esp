@@ -58,6 +58,19 @@ export const ARRAY_INPUTS = Object.freeze({
     }])
 });
 
+/** Entradas de `F(M[][], n, x)`: dos filas de `n` columnas. */
+export const MATRIX_INPUTS = Object.freeze({
+    sizes: Object.freeze([12, 24, 48, 96]),
+    dimensions: ["n"],
+    series: Object.freeze([{
+        name: "matrices",
+        variables: size => ({ n: size }),
+        inputs: size => Object.values(ARRAYS).flatMap(array =>
+            Object.values(VALUES).map(value => [[array(size), array(size)], size, value(size)])
+        )
+    }])
+});
+
 /** Entradas de `F(n)`: valores cercanos, por los redondeos y la paridad. */
 export const SIZE_INPUTS = Object.freeze({
     sizes: Object.freeze([20, 60, 180, 540]),
@@ -121,11 +134,18 @@ const TOLERANCE = Math.log(1.6);
 /**
  * @param {string} source Programa con una función `F`.
  * @param {typeof ARRAY_INPUTS|typeof PAIR_INPUTS} plan
- * @param {{ budget?: number }} [options]
+ * @param {{ budget?: number, driver?: string, marker?: string, names?: Record<string, string> }} [options]
+ * `driver`: la función que recibe las entradas y llama a `F`, si no es ella misma. Entonces se mide lo
+ * que ocurre entre las dos llamadas a `marker`. `names`: qué medida del plan es cada una que tiene otro nombre
+ * en las conclusiones, como `v.cantidad`.
  * @returns {Promise<{ text: string, checked: number, findings: string[] }>}
  */
-export async function contrastExtremes(source, plan, { budget = 400000 } = {}) {
-    const { text: conclusion, bounds, node } = analyzeSource(source).F;
+export async function contrastExtremes(source, plan, { budget = 400000, driver = "F", marker, names = {} } = {}) {
+    const { text: conclusion, bounds: concluded, node } = analyzeSource(source).F;
+    const renamed = claim => ({
+        ...claim, notation: Object.entries(names).reduce((notation, [own, measure]) => notation.replaceAll(own, measure), claim.notation)
+    });
+    const bounds = { best: renamed(concluded.best), worst: renamed(concluded.worst) };
     const text = withoutCodes(conclusion);
     const { valueParameters } = node.inputData.inputs;
     const compared = plan.dimensions.toReversed().find(name => valueParameters.has(name));
@@ -140,7 +160,7 @@ export async function contrastExtremes(source, plan, { budget = 400000 } = {}) {
         return { text, checked, findings };
     }
 
-    const compiled = await compileMeasuredFunction(source, "F");
+    const compiled = await compileMeasuredFunction(source, driver, { marker });
 
     for (const { name: serie, variables, inputs, sizes = plan.sizes } of series) {
         const points = [];

@@ -1,7 +1,8 @@
 import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
-import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { MemoryFunctionName as M, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { givesNewBlock, givesSameBlock, isMemoryCall, MemoryName } from "../memory/MemoryNames.js";
 
 // Una región identifica el parámetro de entrada, el sitio de creación o
 // una celda de una matriz. null = sin referencia; TOP = referencia incierta.
@@ -16,6 +17,10 @@ const MAX_ALTERNATIVES = 24;
 const MAX_DEPTH = 6;
 /** Devuelven el mismo arreglo que reciben, y lo cambian. */
 export const SAME_CONTAINER = new Set([S.APPEND, S.INSERT, S.REMOVE, S.SORT, S.REVERSE]);
+/** Dan un puntero a otra posición de un bloque. */
+const INSIDE_BLOCK = new Set([M.ADDRESS, M.FIND]);
+/** Cambian lo que hay en el bloque de su primer argumento. */
+export const BLOCK_WRITERS = new Set([M.COPY, M.MOVE, M.FILL, M.TRANSFER, MemoryName.WRITE]);
 
 function union(a, b) {
     if (a === b || a.has(TOP)) return a;
@@ -52,6 +57,21 @@ function overlaps(a, b) {
     return false;
 }
 
+/** El arreglo de entrada, o el que se creó, y las posiciones que llevan a una región suya. */
+function pathOf(region) {
+    const path = [];
+    let root = region;
+    for (; root.owner; root = root.owner) path.unshift(root.index);
+    return { root, path };
+}
+
+/** Dentro del mismo arreglo, una región es la otra o está dentro de ella. */
+function isRelated(a, b) {
+    const [left, right] = [pathOf(a), pathOf(b)];
+    return left.root === right.root && left.path.every((index, depth) =>
+        depth >= right.path.length || index === right.path[depth] || index === ANY || right.path[depth] === ANY);
+}
+
 function indexOf(node) {
     const index = unwrapGroup(node);
     return index?.type === T.NUMBER_LITERAL && Number.isSafeInteger(index.value)
@@ -66,11 +86,12 @@ class ReferenceMemory {
     /**
      * @param {any[]} parameters
      * @param {WeakSet<any>} repeated sitios que se ejecutan más de una vez
-     * @param {{ globals?: Iterable<string>, isProgram?: boolean }} [scope]
+     * @param {{ globals?: Iterable<string>, isProgram?: boolean, rankOf?: (name: string) => number }} [scope]
      * `globals`: las variables globales que usa una función. `isProgram`: es el código
-     * de fuera de las funciones, donde esas variables son las propias.
+     * de fuera de las funciones, donde esas variables son las propias. `rankOf`: los niveles
+     * de arreglos que se ven en un parámetro, aunque declare menos corchetes.
      */
-    constructor(parameters, repeated, { globals = [], isProgram = false } = {}) {
+    constructor(parameters, repeated, { globals = [], isProgram = false, rankOf = () => 0 } = {}) {
         this.isProgram = isProgram;
         this.globals = new Map();
         this.repeated = repeated;
@@ -79,7 +100,7 @@ class ReferenceMemory {
         this.inputs = new Map();
         this.entry = new Map();
         for (const [position, parameter] of parameters.entries()) {
-            const dimensions = parameter.dimensions?.length ?? 0;
+            const dimensions = Math.max(parameter.dimensions?.length ?? 0, rankOf(parameter.identifier.name));
             // Sin [] un argumento puede seguir siendo un arreglo en el runtime.
             // El parámetro se conserva para sustituirlo al volver al llamador;
             // no prueba por sí mismo identidad de dos valores escalares.
@@ -104,9 +125,10 @@ class ReferenceMemory {
         return this.isProgram ? state.get(name) ?? NONE : new Set([this.globalRegion(name)]);
     }
 
-    allocate(node) {
+    /** `isBlock`: es un bloque de memoria, al que se llega con punteros, y no un arreglo. */
+    allocate(node, { isBlock = false } = {}) {
         if (!this.regions.has(node)) {
-            this.regions.set(node, { site: node, unique: !this.repeated.has(node) });
+            this.regions.set(node, { site: node, unique: !this.repeated.has(node), isBlock });
         }
         return this.regions.get(node);
     }
@@ -125,9 +147,15 @@ class ReferenceMemory {
         return owner.cells.get(index);
     }
 
-    /** Lo que hay en una celda que nadie escribió: la fila de una matriz de entrada o de su copia. */
+    /**
+     * Lo que hay en una celda que nadie escribió: la fila de una matriz de entrada o de su copia. Si la copia
+     * pudo recibir punteros, quizá la misma que en el original.
+     */
     initial(key) {
-        return typeof key !== "string" && (key.owner.implicit || key.owner.dimensions > 1) ? new Set([key]) : NONE;
+        if (typeof key === "string") return NONE;
+        const own = key.owner.implicit || key.owner.dimensions > 1 ? new Set([key]) : NONE;
+        const shared = key.owner.sharedWith ? this.cell(key.owner.sharedWith, key.index) : null;
+        return shared === null ? own : shared === TOP ? UNKNOWN : union(own, this.initial(shared));
     }
 
     join(previous, incoming) {
@@ -175,7 +203,8 @@ class ReferenceMemory {
     /**
      * Copiar crea un arreglo nuevo por cada uno que contiene su argumento, a cualquier
      * nivel: ninguno se comparte con el original, y los que coincidían ahí coinciden
-     * también en la copia.
+     * también en la copia. Un puntero, en cambio, sigue llevando al mismo bloque
+     * (`copied`, ver `MemoryProgram`).
      */
     copy(state, source, node) {
         const copies = new Map();
@@ -190,7 +219,9 @@ class ReferenceMemory {
 
                 copies.set(region, copy);
                 for (const [index, values] of cells) {
-                    this.store(state, new Set([copy]), index, copyAll(values));
+                    const own = copyAll(values);
+
+                    this.store(state, new Set([copy]), index, node.copied?.holdsPointers ? union(own, values) : own);
                 }
             }
 
@@ -223,6 +254,7 @@ class ReferenceMemory {
                 site: node, family: source.family && node, implicit: source.implicit,
                 // Un parámetro sin `[]` que se copia es un arreglo.
                 dimensions: source.dimensions === 0 ? 1 : source.dimensions,
+                sharedWith: node.copied?.holdsPointers ? source : null,
                 unique: source.unique && !this.repeated.has(node)
             });
         }
@@ -235,7 +267,7 @@ class ReferenceMemory {
         const local = new Map(state);
         const cells = this.read(local, this.value(local, node, summaries), ANY);
 
-        return [...cells].some(region => region != null && region.dimensions !== 0);
+        return [...cells].some(region => region != null && region.dimensions !== 0 && !region.isBlock);
     }
 
     value(state, source, summaries, receiver = false) {
@@ -244,7 +276,13 @@ class ReferenceMemory {
         switch (node?.type) {
             case T.IDENTIFIER:
                 return state.get(node.name) ?? NONE;
+            case T.BINARY_EXPRESSION:
+                // Con `p + 1` se llega al bloque de `p`, pero no a la misma posición.
+                return node.movesPointer && [node.left, node.right]
+                    .some(side => [...this.value(state, side, summaries)].some(Boolean)) ? UNKNOWN : NONE;
             case T.ACCESS: {
+                // Lo que se lee con un puntero puede ser otro a cualquier bloque.
+                if (node.identifier.name === MemoryName.CONTENTS) return UNKNOWN;
                 let values = state.get(node.identifier.name) ?? NONE;
                 const indexes = receiver ? node.indexes.slice(0, -1) : node.indexes;
                 for (const item of indexes) {
@@ -264,7 +302,9 @@ class ReferenceMemory {
                 const name = node.identifier.name;
                 const argument = i => this.value(state, node.arguments[i], summaries);
                 if (name === S.COPY) return this.copy(state, argument(0), node);
-                if (SAME_CONTAINER.has(name)) return argument(0);
+                if (SAME_CONTAINER.has(name) || givesSameBlock(name) || name === M.RESIZE) return argument(0);
+                if (givesNewBlock(name)) return new Set([this.allocate(node, { isBlock: true })]);
+                if (isMemoryCall(name)) return INSIDE_BLOCK.has(name) ? UNKNOWN : NONE;
                 const returns = summaries.get(name);
                 if (!returns) {
                     const builtin = getStandardLibraryDefinition(name);
@@ -330,6 +370,36 @@ class ReferenceMemory {
         }
         const globals = new Set([...refs].map(ref => ref === TOP ? ANY : rootOf(ref)?.global).filter(name => name != null));
         return { names, definite, parameters, rows, globals };
+    }
+
+    /**
+     * Lo que se alcanza desde un valor: también los arreglos guardados dentro. Escribir
+     * en una posición sólo cambia el arreglo que la tiene.
+     */
+    reachable(state, refs) {
+        const found = new Set(refs);
+        for (const region of found) {
+            for (const slot of region?.cells?.values() ?? []) {
+                for (const inner of state.get(slot) ?? []) found.add(inner);
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Los nombres con los que, en algún momento de la función, se lee alguna de esas
+     * regiones. Dos datos de entrada se toman como arreglos distintos: así se eligen para
+     * una entrada testigo.
+     */
+    readers(refs, valuesByName) {
+        const names = new Set();
+        const isOpen = values => values.has(TOP);
+        for (const [name, values] of valuesByName) {
+            if (isOpen(refs) || isOpen(values) || [...values].some(a => a && [...refs].some(b => b && isRelated(a, b)))) {
+                names.add(name);
+            }
+        }
+        return names;
     }
 
     relation(state, left, right, summaries) {
@@ -411,7 +481,14 @@ export function analyzeReferenceFlow(graph, summaries, scope) {
     if (!returns.size || graph.predecessors(graph.exit).some(edge =>
         edge.kind !== "return" && incoming.has(edge.from)
     )) returns = union(returns, NONE);
-    return { memory, incoming, returns };
+
+    const valuesByName = new Map();
+    for (const state of incoming.values()) {
+        for (const [name, values] of state) {
+            if (typeof name === "string") valuesByName.set(name, union(valuesByName.get(name) ?? NONE, values));
+        }
+    }
+    return { memory, incoming, returns, valuesByName };
 }
 
 // Un literal dentro de un ciclo puede crear instancias diferentes en dos

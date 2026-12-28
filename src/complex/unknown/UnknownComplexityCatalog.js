@@ -1,3 +1,5 @@
+import { MemoryReason } from "../memory/MemoryExplanations.js";
+
 const UnknownComplexityPhase =
     Object.freeze({
         ITERATION: "iteration",
@@ -35,7 +37,9 @@ export const UnknownComplexityCategory =
         ALGEBRAIC_LIMIT:
             "algebraic-limit",
         PROVISIONAL_ANALYSIS:
-            "provisional-analysis"
+            "provisional-analysis",
+        /** Depende de lo que hay en la memoria, y el programa no lo dice. */
+        MEMORY: "memory"
     });
 
 const P = UnknownComplexityPhase;
@@ -95,7 +99,14 @@ const DEFINITIONS = [
     entry("CLRS_RECURRENCE_CHARACTERISTIC_UNSUPPORTED", P.RECURRENCE_SOLVING, C.NUMERIC_SOLVER_LIMIT),
     entry("CLRS_RECURRENCE_SYSTEM_COEFFICIENT_UNSUPPORTED", P.RECURRENCE_SOLVING, C.UNSUPPORTED_SHAPE),
     entry("CLRS_RECURRENCE_SYSTEM_NUMERIC_LIMIT", P.RECURRENCE_SOLVING, C.NUMERIC_SOLVER_LIMIT),
-    entry("CLRS_SCENARIO_RECURSIVE_BEST_UNPROVEN", P.SCENARIO_ANALYSIS, C.PROVISIONAL_ANALYSIS)
+    entry("CLRS_SCENARIO_RECURSIVE_BEST_UNPROVEN", P.SCENARIO_ANALYSIS, C.PROVISIONAL_ANALYSIS),
+
+    entry(MemoryReason.LINKED_LOOP, P.ITERATION, C.MEMORY),
+    entry(MemoryReason.MEMORY_LOOP, P.ITERATION, C.MEMORY),
+    entry(MemoryReason.MEMORY_VALUE, P.SYMBOLIC_RESOLUTION, C.MEMORY),
+    entry(MemoryReason.LINKED_RECURSION, P.RECURRENCE_EXTRACTION, C.MEMORY),
+    entry(MemoryReason.RELEASED, P.SYMBOLIC_RESOLUTION, C.MEMORY),
+    entry(MemoryReason.COUNT, P.SYMBOLIC_RESOLUTION, C.MEMORY)
 ];
 
 const CATALOG =

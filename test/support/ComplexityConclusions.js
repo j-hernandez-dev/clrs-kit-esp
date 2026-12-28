@@ -13,9 +13,8 @@ import { withoutInternalMark } from "../../src/complex/algebra/InternalNameMark.
 export function analyzeSource(source) {
     const { ast } = parseSource(withLibraries(Array.isArray(source) ? source.join("\n") : source));
 
-    new SemanticAnalyzer().analyze(ast);
-
-    const report = new CostAnalysisVisitor().costAnalysis(ast);
+    const semanticModel = new SemanticAnalyzer().analyze(ast);
+    const report = new CostAnalysisVisitor().costAnalysis(ast, { semanticModel });
 
     return Object.fromEntries(report.statementsCost
         .map(node => [report.functionCallGraph?.getVertex(node)?.sourceName, node])

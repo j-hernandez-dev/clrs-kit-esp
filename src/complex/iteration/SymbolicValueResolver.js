@@ -21,12 +21,16 @@ import {
     withAbstractExpression
 } from "../abstract-domain/index.js";
 import {
-    getStandardLibraryDefinition
+    getStandardLibraryDefinition,
+    StandardLibrarySymbolicEffect
 } from "../../standard-library/StandardLibraryCatalog.js";
 import {
     SymbolicEnvironment
 } from "./SymbolicEnvironment.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { calledValueName, programPoint } from "../algebra/InternalNameMark.js";
+import { givesSameBlock } from "../memory/MemoryNames.js";
+import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { scaleAffine, subtractAffine, symbolAffine } from "../algebra/AffineForm.js";
 import { toAffine } from "../scenario/AffineReading.js";
 import { FLIPPED_COMPARISON, isComparison, NEGATED_COMPARISON } from "../ir/ComparisonOperators.js";
@@ -112,10 +116,17 @@ export class SymbolicValueResolver {
     }
 
     defineUnknown(name, point) {
-        this.environment.defineUnknown(name, point);
+        return this.environment.defineUnknown(name, point);
     }
 
     assign(name, astExpression) {
+        const source = unwrapGroup(astExpression);
+
+        // Un bloque de memoria se conoce por la variable que lo guarda.
+        if (source?.givesPointer === true && !givesSameBlock(source.identifier.name)) {
+            return this.defineUnknown(name, programPoint(source));
+        }
+
         const value = this.resolveAbstract(
             astExpression
         );
@@ -405,6 +416,9 @@ export class SymbolicValueResolver {
     }
 
     resolveCallAbstract(node) {
+        if (givesSameBlock(node.identifier.name)) {
+            return this.resolveAbstract(node.arguments[0]);
+        }
         if (node.identifier.name === S.LENGTH) {
             const size = this.structuralLengths?.get(node.arguments[0]);
             if (size?.kind === "constant") return constantAbstractValue(size.value);
@@ -416,12 +430,6 @@ export class SymbolicValueResolver {
             .map(argument =>
                 this.resolveAbstract(argument)
             );
-        const expression = Cost.call(
-            node.identifier.name,
-            args.map(argument =>
-                argument.expression
-            )
-        );
         const definition =
             getStandardLibraryDefinition(
                 node.identifier.name
@@ -446,10 +454,20 @@ export class SymbolicValueResolver {
             }
         }
 
+        const isOpaque = [undefined, StandardLibrarySymbolicEffect.OPAQUE]
+            .includes(definition?.symbolicEffect.kind);
+
         return applyAbstractFunctionEffect(
             definition?.symbolicEffect,
             args,
-            expression
+            Cost.call(
+                isOpaque
+                    ? calledValueName(node.identifier.name, programPoint(node))
+                    : node.identifier.name,
+                args.map(argument =>
+                    argument.expression
+                )
+            )
         );
     }
 

@@ -471,10 +471,17 @@ la última dimensión escrita y `argument(expresión)` para un argumento.
   Un sitio de creación repetido en un ciclo no certifica identidad de sus
   instancias. El retorno interrumpe la propagación por ese camino.
 - Las celdas distinguen índices constantes y escrituras a índice variable.
-  En `M[i][j]` se modifica la fila, no necesariamente la longitud de `M`.
+  En `M[i][j]` se modifica la fila, no necesariamente la longitud de `M`. Su
+  contenido sí cambia, también si se escribe con otro nombre de la fila, como
+  `q = M[0]`.
+- Los corchetes que declara un parámetro no bastan: el lenguaje no los
+  comprueba, y `F(M[])` puede leer `M[i][j]`. Los [niveles de cada arreglo](../../src/complex/control-flow/ArrayRanks.js)
+  se deducen de cómo se usa, también en las funciones que lo reciben o que
+  devuelven una de sus filas.
   Los literales crean contenedores. `Copiar` crea uno por cada arreglo que
   contiene su argumento, a cualquier nivel: ninguna fila se comparte con el
-  original, y las que coincidían en él coinciden en la copia. `Agregar`,
+  original, y las que coincidían en él coinciden en la copia. Un puntero de
+  `clrs.lib.mem` sí sigue llevando al mismo bloque. `Agregar`,
   `Eliminar`, `Insertar`, `Ordenar` e `Invertir` devuelven el contenedor recibido.
 - Un arreglo global que usa una función puede ser el mismo que recibe por
   un parámetro. Escribir en una de sus posiciones cambia ese arreglo, no uno
@@ -1978,17 +1985,25 @@ quedó en el [catálogo de solidez](../../test/fixtures/complexity-soundness-cat
 | Los últimos niveles con los primeros | una recursión que recorre `m` sólo `si k == 1` | Θ(n·m) | O(n·m) |
 | Un valor desconocido con uno grande | `G(A[0], n)` con un ciclo de `a` a 5 | Θ(1) | ? |
 | Un segmento vacío con uno largo | `G(n + m, m)` con dos ciclos de `a` a `b` | Θ(n²) | Θ(1) |
+| Lo que devuelven dos llamadas con los mismos datos | `a = Suma(A)`, `A[0] = A[0] + Longitud(A)`, `b = Suma(A)` y un ciclo de `a` a `b` que recorre `A` | Θ(n) | ? |
+| Un arreglo con uno solo de sus nombres | `q = A`, llenar `q` y buscar en `A`, mejor caso | Θ(n) | O(n²) |
+| Una matriz con los corchetes que declara | `F(M[], n, x)`, `q = M[0]`, llenar `q` y buscar en `M[0]`, mejor caso | Θ(n) | O(n²) |
+| Un índice con un valor sin efectos | `B[CRECER(A)] = 0`, mejor caso | Θ(1) | O(n) |
 
 La ejecución contradecía las conclusiones de 55 de 603 programas al azar con el
 analizador anterior (semillas 1–200 de cada familia, 1–120 en la de parámetros).
 Con el actual no contradice ninguna de las semillas probadas de esas familias,
 varios miles. Es un muestreo: no demuestra que no queden otras.
 
-De hecho quedaban. Las seis últimas filas aparecieron después, al añadir dos
+De hecho quedaban. Las seis siguientes aparecieron después, al añadir dos
 familias (trabajo en las primeras vueltas o en los últimos niveles, y auxiliares
 con toda clase de argumentos) y medidas que no son proporcionales entre sí. En la
 primera, la ejecución contradecía a la versión publicada antes en 64 de los 200
 primeros programas; ahora en ninguno.
+
+Las cuatro últimas filas se encontraron al analizar [los programas con
+punteros](complexity.md#programas-con-punteros), y no dependen de ellos: un bloque
+con dos nombres es lo mismo que un arreglo con dos nombres.
 
 Los catálogos conservan sus resultados: 77 de 83 referencias y 30 de 30
 variantes con Θ en ambos escenarios.

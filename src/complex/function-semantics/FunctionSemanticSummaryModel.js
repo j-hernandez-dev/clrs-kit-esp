@@ -3,7 +3,8 @@ import {
     createAbstractValue,
     evaluateAbstractCostExpression,
     joinAbstractValues,
-    requireAbstractValue
+    requireAbstractValue,
+    unknownAbstractValue
 } from "../abstract-domain/index.js";
 import {
     addAffine,
@@ -22,6 +23,7 @@ import {
 import { StandardFunctionName as S, lengthSymbolTarget } from "../../standard-library/LibraryNames.js";
 import { constantAffine } from "../algebra/AffineForm.js";
 import { exitValueExpression, returnedValueId } from "../algebra/ExitValue.js";
+import { calledFunctionName, calledValueName, isUnknownValueName, programPoint } from "../algebra/InternalNameMark.js";
 
 /**
  * Instancia resúmenes semánticos con los valores abstractos reales de cada
@@ -67,7 +69,7 @@ export class FunctionSemanticSummaryModel {
 
     resolveCall(name, args, options = {}) {
         const facts = FactContext.empty().withInequalities((options.constraints ?? []).flatMap(item => constraintFacts(item)));
-        return this.resolve(name, args, new Set(), facts) ??
+        return this.resolve(name, args, new Set(), facts, programPoint(options.node)) ??
             this.resolveRange(name, args, options);
     }
 
@@ -142,7 +144,8 @@ export class FunctionSemanticSummaryModel {
         });
     }
 
-    resolve(name, args, active, facts = FactContext.empty()) {
+    /** `point`: el punto del programa de la llamada. */
+    resolve(name, args, active, facts, point) {
         const summary = this.get(name);
 
         if (
@@ -181,7 +184,8 @@ export class FunctionSemanticSummaryModel {
                         callArgs,
                         callExpression,
                         nextActive,
-                        facts
+                        facts,
+                        point
                     )
                 }
             )
@@ -203,7 +207,7 @@ export class FunctionSemanticSummaryModel {
         return joinAbstractValues(
             returned,
             Cost.call(
-                name,
+                calledValueName(name, point),
                 args.map(argument =>
                     argument.expression
                 )
@@ -216,7 +220,8 @@ export class FunctionSemanticSummaryModel {
         args,
         expression,
         active,
-        facts
+        facts,
+        point
     ) {
         const definition =
             getStandardLibraryDefinition(name);
@@ -229,7 +234,12 @@ export class FunctionSemanticSummaryModel {
             );
         }
 
-        return this.resolve(name, args, active, facts);
+        const resolved = this.resolve(calledFunctionName(name), args, active, facts, point);
+
+        // Lo que no se sabe calcular dentro de la función llega distinto por cada llamada.
+        return resolved ?? (isUnknownValueName(name)
+            ? unknownAbstractValue(Cost.call(calledValueName(name, point), expression.args))
+            : null);
     }
 
     isUsable(summary, active = new Set()) {

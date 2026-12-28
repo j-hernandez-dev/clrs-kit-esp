@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseSource } from "../src/language/LanguageFrontend.js";
+import { arrayRanks } from "../src/complex/control-flow/ArrayRanks.js";
 import { analyzeReferences } from "../src/complex/control-flow/ReferenceAnalysis.js";
 import { arrayEffects } from "../src/complex/function-semantics/SizeEffects.js";
 import { analyzeCoverageCase } from "./support/ComplexityAnalysis.js";
@@ -75,6 +76,36 @@ test("una escritura de fila afecta a su región y no a la longitud exterior", ()
     assert.equal(relation("A", "C"), "must");
     assert.equal(relation("A", "D"), "may");
     assert.equal(relation("R", "D"), "may");
+});
+
+test("los niveles de un arreglo se ven en su uso, aunque declare menos corchetes", () => {
+    const { ast } = parseSource(`T = [[1], [2]]
+F(M[], B, C, D, E, k, x)
+    q = M[0]
+    escribir q[k], T[0][0]
+    fila = FILA(B)
+    escribir fila[0]
+    Agregar(C, [k])
+    N = Copiar(D)
+    RECORRER(N[k])
+    caja = [E]
+    escribir caja[0][k]
+    z = x
+FILA(P)
+    retornar P[1]
+RECORRER(P)
+    escribir Longitud(P)
+CICLO(X[])
+    X[0] = X
+`);
+    const functions = new Map(ast.statements.filter(({ body }) => body != null).map(node => [node.identifier.name, node]));
+    const rankOf = arrayRanks(ast);
+    const ranks = (name, names) => names.map(item => rankOf(functions.get(name), item));
+
+    assert.deepEqual(ranks("F", ["M", "B", "C", "D", "E", "k", "x", "q", "fila", "N", "T"]), [2, 2, 2, 2, 1, 0, 0, 1, 1, 2, 2]);
+    assert.deepEqual([...ranks("FILA", ["P"]), ...ranks("RECORRER", ["P"])], [2, 1]);
+    // Un arreglo dentro de sí mismo no tiene un nivel máximo.
+    assert.equal(ranks("CICLO", ["X"])[0], 4);
 });
 
 test("los retornos se instancian con los argumentos del llamador sin confundir ámbitos", () => {

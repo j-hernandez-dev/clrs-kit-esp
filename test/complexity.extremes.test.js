@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { complexitySoundnessCatalog } from "./fixtures/complexity-soundness-catalog.js";
-import { ARRAY_INPUTS, contrastExtremes, PAIR_INPUTS, SIZE_INPUTS } from "./support/ExtremeCases.js";
+import { ARRAY_INPUTS, contrastExtremes, MATRIX_INPUTS, PAIR_INPUTS, SIZE_INPUTS } from "./support/ExtremeCases.js";
 import {
     generateArgumentProgram,
     generateArrayCallProgram,
     generateFinalLevelProgram,
     generateLevelProgram,
+    generateSharedArrayProgram,
     generateSizeCallProgram
 } from "./support/RandomCallPrograms.js";
 
@@ -15,7 +16,7 @@ import {
 // alguna los alcance. Para explorar más semillas, usa
 // `node scripts/complexity/differential-random-programs.mjs --family extremos`.
 
-const PLANS = { n: SIZE_INPUTS, nm: PAIR_INPUTS, array: ARRAY_INPUTS };
+const PLANS = { n: SIZE_INPUTS, nm: PAIR_INPUTS, array: ARRAY_INPUTS, matrix: MATRIX_INPUTS };
 
 for (const [family, programs] of Map.groupBy(complexitySoundnessCatalog, item => item.family)) {
     test(family, async t => {
@@ -36,6 +37,10 @@ for (const { title, count, generate, plan } of [
     {
         title: "programas al azar con auxiliares que comparten un arreglo",
         count: 40, generate: generateArrayCallProgram, plan: ARRAY_INPUTS
+    },
+    {
+        title: "programas al azar que escriben en un arreglo con un nombre y lo leen con otro",
+        count: 50, generate: generateSharedArrayProgram, plan: ARRAY_INPUTS
     },
     {
         title: "programas al azar que cambian sus parámetros y llaman a recursiones de dos medidas",

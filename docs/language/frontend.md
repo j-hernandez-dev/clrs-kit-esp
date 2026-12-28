@@ -129,6 +129,7 @@ El análisis semántico recorre el programa una sola vez. Los cuerpos de las fun
 | `ValueTypes` e `IndexingRules` | Las clases de valor que puede tener cada expresión, y los usos de `nombre[índice]` que fallarían siempre. |
 | `LibraryTypeRules`, `PointerRules` y `FieldRules` | Los usos de tipos, punteros y campos de la [biblioteca de memoria](../memory/library-3.0.md) que fallarían siempre. |
 | `OwnerFlow` | Qué variables, campos y funciones pueden tener la [propiedad](../memory/library-3.0.md#6-propiedad) de un bloque de memoria. Lo usan el compilador y el análisis de costo, no el editor. |
+| `CallTargets`, `PointedStructures` | A qué funciones del programa puede llevar cada llamada, y a qué estructuras cada puntero. Sólo los usa el [análisis de costo](../analysis/complexity.md#programas-con-punteros). |
 | `SemanticAnalyzer` | Construye el contexto con `bindSemanticContext`, agrega la semántica GUI y produce `SemanticModel`. |
 | `SemanticNavigationIndex` | Índice para símbolos, definiciones, referencias y rename. |
 

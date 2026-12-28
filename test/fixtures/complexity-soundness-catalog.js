@@ -5,7 +5,7 @@
  * comprueba la que se espera ahora y la contrasta con la ejecución. `?` es «no
  * determinado»: el analizador no sabe demostrar esa cota y lo dice.
  *
- * `input` indica qué recibe `F`: `n`, `nm` (dos números) o `array` (`A` y `x`).
+ * `input` indica qué recibe `F`: `n`, `nm` (dos números), `array` (`A` y `x`) o `matrix` (`M`, sus columnas y `x`).
  */
 
 const HASTA = `
@@ -135,6 +135,124 @@ F(n)
         para j = 1 hasta s
             c = c + 1
     para s = 1 hasta n
+        c = c + 1
+    retornar c`]
+    ],
+    "lo que da una función puede cambiar de una llamada a otra": [
+        ["una suma antes y otra después de escribir en el arreglo", "array", "?", `
+F(A[], x)
+    c = 0
+    a = Suma(A)
+    A[0] = A[0] + Longitud(A)
+    b = Suma(A)
+    para i = a hasta b
+        para j = 1 hasta Longitud(A)
+            c = c + 1
+    retornar c`],
+        ["lo mismo con una función del programa", "array", "?", `
+TOTAL(A[])
+    s = 0
+    para i = 0 hasta Longitud(A) - 1
+        s = s + A[i]
+    retornar s
+
+F(A[], x)
+    c = 0
+    a = TOTAL(A)
+    A[0] = A[0] + Longitud(A)
+    b = TOTAL(A)
+    para i = a hasta b
+        para j = 1 hasta Longitud(A)
+            c = c + 1
+    retornar c`]
+    ],
+    "un arreglo puede tener varios nombres": [
+        ["se llena con uno y se busca con otro", "array", "O(n^2)", `
+F(A[], x)
+    q = A
+    para i = 0 hasta Longitud(A) - 1
+        q[i] = x + 1
+    para i = 0 hasta Longitud(A) - 1
+        para j = 0 hasta Longitud(A) - 1
+            si A[j] == x
+                retornar i
+    retornar -1`],
+        ["se llega a él por una posición de otro", "array", "O(n^2)", `
+F(A[], x)
+    B = [A]
+    para i = 0 hasta Longitud(A) - 1
+        B[0][i] = x + 1
+    para i = 0 hasta Longitud(A) - 1
+        para j = 0 hasta Longitud(A) - 1
+            si A[j] == x
+                retornar i
+    retornar -1`],
+        ["lo llena una función que recibe el otro nombre", "array", "O(n^2)", `
+LLENAR(X[], v)
+    para i = 0 hasta Longitud(X) - 1
+        X[i] = v
+    retornar 0
+
+F(A[], x)
+    q = A
+    LLENAR(q, x + 1)
+    para i = 0 hasta Longitud(A) - 1
+        para j = 0 hasta Longitud(A) - 1
+            si A[j] == x
+                retornar i
+    retornar -1`],
+        // El lenguaje no comprueba los corchetes que se declaran.
+        ["es la fila de una matriz que se declaró con un solo corchete", "matrix", "O(n^2)", `
+F(M[], n, x)
+    q = M[0]
+    para i = 0 hasta n - 1
+        q[i] = x + 1
+    para i = 1 hasta n
+        para j = 0 hasta n - 1
+            si M[0][j] == x
+                retornar i
+    retornar -1`],
+        ["la fila la da una función", "matrix", "O(n^2)", `
+FILA(P[])
+    retornar P[0]
+
+F(M[][], n, x)
+    q = FILA(M)
+    para i = 0 hasta n - 1
+        q[i] = x + 1
+    para i = 1 hasta n
+        para j = 0 hasta n - 1
+            si M[0][j] == x
+                retornar i
+    retornar -1`],
+        ["la matriz se pasa a otra función después de cambiar una fila", "matrix", "O(n^2)", `
+BUSCAR(P[][], n, x)
+    para i = 1 hasta n
+        para j = 0 hasta n - 1
+            si P[0][j] == x
+                retornar i
+    retornar -1
+
+F(M[][], n, x)
+    q = M[0]
+    para i = 0 hasta n - 1
+        q[i] = x + 1
+    retornar BUSCAR(M, n, x)`]
+    ],
+    "lo que se calcula dentro de un índice también tiene efectos": [
+        ["una llamada que alarga el arreglo", "array", "O(n)", `
+CRECER(X[])
+    Agregar(X, 1)
+    retornar 0
+
+F(A[], x)
+    c = 0
+    n = Longitud(A)
+    B = [0]
+    B[CRECER(A)] = 0
+    si Longitud(A) == n
+        retornar c
+    para i = 1 hasta n
         c = c + 1
     retornar c`]
     ],

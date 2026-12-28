@@ -114,10 +114,10 @@ export class DocumentAnalysisSnapshot {
     }
 }
 
+/** También lo que no es enumerable, como los motivos de lo que no se pudo determinar. */
 function localizeCostTree(tree, rootSourceId) {
-    const local = Object.create(Object.getPrototypeOf(tree));
+    const local = Object.create(Object.getPrototypeOf(tree), Object.getOwnPropertyDescriptors(tree));
 
-    Object.assign(local, tree);
     local.statementsCost = (tree.statementsCost ?? []).filter(node =>
         node?.location?.sourceId == null ||
         node.location.sourceId === rootSourceId

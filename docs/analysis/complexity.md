@@ -24,7 +24,8 @@ El módulo `src/complex/` no es un único clasificador: construye y transforma e
 | [Evaluación y cortocircuito](precision-contract.md#evaluación-semántica-de-expresiones-y-cortocircuito--bloque-9) | `ir/ExpressionEvaluation`: orden de los operandos y argumentos, llamadas obligatorias, condicionales u omitidas y sus efectos en las cotas por escenario. |
 | [Representación intermedia](precision-contract.md#representación-intermedia-y-normalización-semántica--bloque-6) | `ir/SemanticExpression` y `ir/FunctionIR`: condiciones equivalentes, temporales de uso único y ciclos de conteo. Las pruebas usan esta vista; los costos y las ubicaciones se obtienen del AST original. |
 | Flujo de control y estado abstracto | `soundness/FunctionControlFlowPaths`, `control-flow/`, `abstract-domain/` |
-| [Memoria y alias](precision-contract.md#memoria-abstracta-y-análisis-de-alias--bloque-7) | `abstract-domain/ReferenceMemory`, `control-flow/ReferenceAnalysis`: referencias por sitio, filas y copias superficiales, retornos y obligaciones de escritura a través de parámetros. |
+| [Memoria y alias](precision-contract.md#memoria-abstracta-y-análisis-de-alias--bloque-7) | `abstract-domain/ReferenceMemory`, `control-flow/ReferenceAnalysis` y `ArrayRanks`: referencias por sitio, filas y copias, niveles de cada arreglo según su uso, retornos y obligaciones de escritura a través de parámetros. |
+| [Punteros y estructuras](#programas-con-punteros) | `memory/`: `MemoryProgram` escribe la memoria de `clrs.lib.mem` con variables, arreglos y funciones; `FieldVariables` decide qué campos se comportan como variables, y `ReleaseFlow`, qué se libera; `MemoryCallContracts` da el costo de cada función, y `MemoryExplanations`, por qué no se conoce uno. A qué estructuras y métodos lleva un puntero lo dicen `PointedStructures` y `CallTargets`, en `src/semantic`. |
 | [Efectos y estabilidad de medidas](precision-contract.md#efectos-de-mutación-y-estabilidad-de-medidas--bloque-8) | `iteration/MeasureStability`: diferencia longitudes actuales y capturas escalares, invalida hechos por mutación y calcula el máximo estable para escrituras en índices fijos. |
 | [Dominio relacional](precision-contract.md#dominio-abstracto-relacional-avanzado--bloque-11) | `abstract-domain/Octagon`: combina cotas de sumas y diferencias, proyecta variables y conserva relaciones comunes al unir caminos del CFG y de los escenarios. |
 | [Invariantes de ciclo](precision-contract.md#inferencia-de-invariantes-de-ciclo--bloque-12) | `scenario/LoopInvariants` y `FactTransfer`: proponen y verifican relaciones en la entrada y en cada vuelta que continúa. El CFG conserva las cotas estables al ensanchar. |
@@ -87,6 +88,8 @@ Un orden se escribe con valores de entrada. Confundir uno de ellos con el valor 
 
 - **Parámetro que la función reasigna** ([`ParameterEntryValues.js`](../../src/complex/ParameterEntryValues.js)). En `m = n; mientras n > 1 …: n = Piso(n / 2)`, `m` vale el `n` de entrada, no el actual. Antes de analizar, el parámetro se separa de la variable que se modifica con una copia sin costo. El informe los muestra con el mismo nombre.
 - **Valor desconocido** (`unknownValueName`). Lo que sale de una rama, de una vuelta o de `leer` recibe un nombre por punto del programa. Dos valores desconocidos de `i` en dos momentos no se cancelan ni se comparan entre sí. Tampoco se supone que sean grandes ni positivos: después de varios `n = n - 1`, un ciclo de `n` a 10 da cada vez más vueltas.
+- **Lo que devuelve una llamada** (`calledValueName`). Dos veces `Aleatorio(1, n)` no es dos veces el mismo número, ni lo es `Suma(A)` antes y después de escribir en `A`. Si el motor no conoce el valor, lleva el punto del programa donde se llamó. En una fórmula se distinguen por su línea: `⟨Aleatorio⟩_4`.
+- **Dato de la memoria** (`readValueName`). Lo que se lee con un puntero y no se conoce se nombra como está escrito, `v.cantidad` o `*p`, para poder decir de qué depende un costo (ver [Programas con punteros](#programas-con-punteros)).
 - **Valor al salir de un ciclo** ([`LoopExitValue.js`](../../src/complex/iteration/LoopExitValue.js)). Es exacto sólo si el avance lo demuestra (de uno en uno hasta la cota). Si no, es `salida(variable, desde, hasta)`: una potencia de dos que pasa de `n` queda entre `n` y `2n`. [`ExitValue.js`](../../src/complex/algebra/ExitValue.js) los crea y los reconoce, igual que el valor que devuelve una llamada.
 - **Vuelta de un ciclo** (`turnName`). El índice de una sumatoria sobre las vueltas de un ciclo no es la variable del ciclo. La presentación la escribe `i'` (ver [Cómo se escribe un costo](#cómo-se-escribe-un-costo)).
 - **Nombres del analizador.** La constante de costo `c` y la medida `n` de una recurrencia llevan una marca invisible. Un programa puede tener una variable `c` o un parámetro `n` que no sea la medida.
@@ -418,6 +421,42 @@ Un literal de arreglo pertenece a la expresión que lo contiene y no crea por s�
 
 En un recorrido completo de una matriz, la complejidad distingue el número de filas del total de celdas. Por ejemplo, si se recorre cada fila hasta `Longitud(M[i]) - 1` y se hace trabajo constante por celda, el orden es Θ(n + m), donde n cuenta filas y m suma sus longitudes. La forma cuadrada no se deduce de `M[][]`. La medida interna `celdas` se explica en el informe; no es una función de la biblioteca. El ancho de una fila se escribe `Longitud(M[i])`.
 
+### Programas con punteros
+
+El motor razona con variables, arreglos y funciones. Si un programa incluye `clrs.lib.mem`, [`MemoryProgram.js`](../../src/complex/memory/MemoryProgram.js) lo escribe antes con ellos. No añade ningún costo, y las líneas y el árbol del documento son los mismos.
+
+| En el programa | Para el motor |
+|---|---|
+| `este.cantidad`, mientras nadie más pueda cambiarlo | Una variable: es una medida, el límite de un ciclo o un arreglo. Si una función la necesita, la recibe aparte y se ve en su firma: `F(v, v.cantidad)`. |
+| `personas[i].edad` | Una posición del arreglo de todas las edades, `personas[].edad`. Así representa el libro los objetos: con un arreglo por atributo. |
+| Cualquier otro `*p` o `x.campo` | Un dato que no se conoce, como `A[i]`. |
+| Escribir con un puntero | Una llamada sin costo que puede cambiar lo que hay en cualquier bloque, pero nunca cuánto mide un arreglo ni cuánto vale un número. |
+| `p.Metodo()` | Una función que recibe también `este`. Si puede llevar a varias, otra que elige una: cuesta entre lo que la más barata y lo que la más cara. |
+| Lo que se libera | Nada, si lo reservó la misma llamada: ya se contó al reservarlo. Si viene de fuera y posee otros bloques, un costo desconocido. |
+
+Cada fila supone algo que se comprueba, y ante la duda no se afirma nada:
+
+- **Un campo es una variable** ([`FieldVariables.js`](../../src/complex/memory/FieldVariables.js)) si el puntero que lleva a él recibe un solo valor, nadie toma la dirección de ese campo ni copia estructuras enteras, ninguna función a la que se llama lo escribe, y la que lo hace aquí usa siempre el mismo puntero. Otro puntero puede llevar a la misma estructura. Sólo se siguen los campos de los que depende un costo.
+- **Las posiciones de un bloque de punteros** pueden pasar a llevar a otra estructura: con `M[i] = w`, `RellenarMemoria` o `Insertar`, los campos de todas ellas dejan de conocerse. `x.campo` y `x[0].campo` son el mismo dato, así que nunca se usan como dos.
+- **Los nombres de un mismo bloque** se siguen igual que los de un arreglo: `q = p + 1`, `Prestar(p)` o `Direccion(p[0])` llevan al mismo, y escribir con uno cambia lo que se lee con los demás. `Copiar` un arreglo de punteros copia los punteros, no los bloques.
+- **Lo que se libera** ([`ReleaseFlow.js`](../../src/complex/memory/ReleaseFlow.js)) se sigue función a función: de dónde salió lo que tiene cada variable y qué campos ya no poseen nada. Sacar el primer nodo de una lista es un paso, porque se ve que ya no lleva a los demás.
+- **A qué estructura lleva un puntero** ([`PointedStructures.js`](../../src/semantic/PointedStructures.js)) se deduce de todo lo que se le asigna en el programa. Si algo no se sabe, se cuentan todos los métodos con ese nombre.
+
+Basta con incluir la biblioteca, aunque no se use nada de ella: lo que recibe una función puede ser un puntero, y `p + 1`, otro al mismo bloque.
+
+Cuando un costo depende de la memoria, la causa lo dice con las palabras del programa, y las que son su consecuencia no se muestran:
+
+| Causa | Cuándo |
+|---|---|
+| `CLRS_ITERATION_LINKED_STRUCTURE`, `CLRS_RECURRENCE_LINKED_STRUCTURE` | Un ciclo o una recursión pasan de un nodo a otro con `x.siguiente`. |
+| `CLRS_ITERATION_MEMORY_VALUE`, `CLRS_ASYMPTOTIC_MEMORY_VALUE` | Un ciclo, o la función a la que se llama, dependen de un dato que otro puntero u otra función pueden cambiar, también si pasa antes por una variable. |
+| `CLRS_MEMORY_BLOCKS_UNRESOLVED` | Se libera o se copia un bloque que posee otros. |
+| `CLRS_MEMORY_COUNT_UNRESOLVED` | No se conoce con cuántos elementos trabaja `RellenarMemoria` u otra función. |
+
+Lo que sigue sin conocerse: cuántos nodos tiene una lista, y lo que vale un campo después de que otra función lo escriba, como `v.cantidad` tras `v = Crear(n)`.
+
+[`memory.complexity`](../../test/memory.complexity.test.js) tiene un caso por cada regla: al quitar cualquiera, alguno falla. [`memory.extremes`](../../test/memory.extremes.test.js) contrasta programas al azar con su ejecución.
+
 ### Semántica entera y no terminación
 
 `Piso` y `Redondear` producen enteros. La aproximación real de una actualización (`i · 0.5`) no distingue `Piso(i / 2)`, que alcanza 0, de `Redondear(i / 2)`, que se detiene en el punto fijo 1. Por eso las actualizaciones redondeadas se deciden con aritmética entera exacta en [`IntegerProgression.js`](../../src/complex/iteration/IntegerProgression.js):
@@ -524,7 +563,7 @@ El informe se vuelve a hacer al cambiar el documento o un archivo que incluye, y
 
 El análisis trabaja sobre el AST combinado del [programa enlazado](../language/frontend.md#inclusión-de-archivos), de modo que una llamada a una función incluida usa su costo real, igual que si estuviera en el mismo archivo.
 
-- **Costo en línea:** `getDocumentCostAnalysisResult()` conserva sólo las instrucciones del archivo abierto. `CodeLensProvider` y `DecoratorProvider` usan esa vista; sin ella, las líneas de otro archivo se dibujarían sobre las del abierto.
+- **Costo en línea:** `getDocumentCostAnalysisResult()` conserva sólo las instrucciones del archivo abierto, con todo lo que explica sus costos. `CodeLensProvider` y `DecoratorProvider` usan esa vista; sin ella, las líneas de otro archivo se dibujarían sobre las del abierto.
 - **Informe:** presenta las funciones de todo el programa. `file` contiene el nombre relativo del archivo de cada función, o `null` si está en el documento, y **Ir** abre el que corresponda.
 
 ### Banco de referencia y oráculos de validación
@@ -602,11 +641,13 @@ Con las variables elegidas en ramas aparecieron tres defectos más, anteriores a
 **Los dos sentidos de cada Θ.** Las pruebas anteriores comprueban que ninguna entrada cueste más que el techo ni menos que el piso. [`ExtremeCases.js`](../../test/support/ExtremeCases.js) busca además la entrada más cara y la más barata de cada tamaño: el peor caso debe alcanzarse y debe existir un mejor caso tan barato como se afirma. [`complexity.extremes`](../../test/complexity.extremes.test.js) lo aplica a dos grupos de programas:
 
 - el [catálogo de solidez](../../test/fixtures/complexity-soundness-catalog.js), con programas pequeños que llegaron a tener una conclusión falsa, agrupados por la razón;
-- programas al azar de [`RandomCallPrograms.js`](../../test/support/RandomCallPrograms.js): auxiliares que comparten un arreglo o reciben toda clase de argumentos, parámetros que se reasignan, recursiones, directas o mutuas, que cambian sus datos de nivel a nivel, y trabajo que sólo existe en las primeras vueltas o en los últimos niveles.
+- programas al azar de [`RandomCallPrograms.js`](../../test/support/RandomCallPrograms.js): auxiliares que comparten un arreglo o reciben toda clase de argumentos, segundos nombres de un arreglo, parámetros que se reasignan, recursiones, directas o mutuas, que cambian sus datos de nivel a nivel, y trabajo que sólo existe en las primeras vueltas o en los últimos niveles.
+
+[`memory.extremes`](../../test/memory.extremes.test.js) hace lo mismo con las seis familias de [`RandomMemoryPrograms.js`](../../test/support/RandomMemoryPrograms.js): punteros y campos que se cambian por un camino y se usan por otro, bloques que se liberan solos, métodos que se llaman igual, posiciones que pasan a llevar a otra estructura, funciones que trabajan con varios elementos y recursiones por un bloque. `Probar` prepara la memoria, y sólo se mide lo que hace `F`.
 
 Con dos medidas se prueban también `m = n²/2` y `n = m²/2`. Si siempre fueran proporcionales, `n + m` crecería como `n` y no se notaría la diferencia.
 
-`npm run report:complexity-differential -- --family extremos --count 500` explora más semillas. Con el analizador anterior a la revisión de la 3.0.0, la ejecución contradecía las conclusiones de 55 de los 603 programas al azar que las tenían.
+`npm run report:complexity-differential -- --family extremos --count 500` explora más semillas, y `--family memoria`, las de la memoria. Con el analizador anterior a la revisión de la 3.0.0, la ejecución contradecía las conclusiones de 55 de los 603 programas al azar que las tenían.
 
 Un hallazgo es un aviso, no una demostración. Con tamaños pequeños aún pesan los términos menores, y la entrada más barata puede no estar entre las que se prueban: de 3400 programas nuevos salieron cuatro avisos y los cuatro eran falsos. Antes de cambiar una conclusión hay que medir el programa con tamaños mayores y ver si el cociente entre los pasos y el orden se estabiliza.
 
@@ -632,6 +673,7 @@ Fuera del catálogo quedan límites generales, documentados en sus secciones:
 - bases disjuntas que requieren probar alcanzabilidad más allá de una barrera de enteros consecutivos;
 - los casos extremos de una recursión que cambia sus datos de un nivel a otro;
 - la construcción del montículo (`HUNDIR(A, i, n)` con `i` variable), cuyo costo es un cociente que el clasificador no acota;
-- listas sin prueba del rango de los vecinos ni marcas inicializadas explícitas y búsqueda en profundidad recursiva sin una medida de casillas pendientes.
+- listas sin prueba del rango de los vecinos ni marcas inicializadas explícitas y búsqueda en profundidad recursiva sin una medida de casillas pendientes;
+- cuántos nodos tiene una estructura enlazada y qué deja en sus campos una función que la crea o la cambia (ver [Programas con punteros](#programas-con-punteros)).
 
 ---

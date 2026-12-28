@@ -8,10 +8,9 @@ import { substituteCostExpression } from "../algebra/CostExpressionSubstitution.
 import { namesWrittenByLoop } from "../iteration/LoopControlVariables.js";
 import { functionOfCost, isCostName } from "../algebra/CostName.js";
 import { costParts } from "../algebra/CostExpressionParts.js";
-import {
-    getStandardLibraryDefinition,
-    StandardLibraryCost
-} from "../../standard-library/StandardLibraryCatalog.js";
+import { StandardLibraryCost } from "../../standard-library/StandardLibraryCatalog.js";
+import { getStandardLibraryContract } from "../../standard-library/StandardLibraryContracts.js";
+import { isMemoryCall } from "../memory/MemoryNames.js";
 
 // Transforma evidencia de trayectoria en costo; la falta de una cota no se convierte en trabajo constante.
 export function aggregateLoopIterations(
@@ -153,15 +152,21 @@ function dependsOn(expression, name, semanticSummaries) {
  * de la biblioteca, cuesta lo mismo con cualquier argumento. Una recursión, no.
  */
 function hasConstantCost(name, semanticSummaries, callers = []) {
-    const library = getStandardLibraryDefinition(name);
+    const library = getStandardLibraryContract(name);
 
-    if (library != null) {
+    if (library?.cost != null) {
         return library.cost === StandardLibraryCost.CONSTANT;
+    }
+
+    // Escribir con un puntero no es trabajo aparte, y lo que se libera no depende de un argumento.
+    if (isMemoryCall(name)) {
+        return true;
     }
 
     const summary = semanticSummaries?.get(name);
 
-    return summary?.transparent === true &&
+    return summary != null &&
+        !summary.effectKinds.some(kind => kind === "loop" || kind.startsWith("unsupported:")) &&
         !callers.includes(name) &&
         summary.dependencies.every(callee =>
             hasConstantCost(callee, semanticSummaries, [...callers, name])

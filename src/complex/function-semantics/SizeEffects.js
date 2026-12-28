@@ -19,6 +19,7 @@ import { assignedVariables } from "../scenario/WrittenVariables.js";
 import { factSymbols } from "../scenario/Facts.js";
 import { affineForm, affineKey, subtractAffine, symbolAffine } from "../algebra/AffineForm.js";
 import { walkEvaluated } from "../ir/ExpressionEvaluation.js";
+import { isMemoryCall } from "../memory/MemoryNames.js";
 
 /**
  * Funciones que no cambian la longitud de los arreglos que reciben.
@@ -286,7 +287,7 @@ function summarizeWith(node, effects, requires, returnRanges, references) {
                 // sólo cambia la longitud del receptor, nunca la del valor.
                 const name = call.identifier.name;
                 const resize = resizesFirstArgument(name);
-                if (!resize && getStandardLibraryDefinition(name)) continue;
+                if (!resize && getStandardLibraryDefinition(name) || isMemoryCall(name)) continue;
                 for (const argument of resize ? call.arguments.slice(0, 1) : call.arguments) {
                     const refs = references.argument(argument);
                     recordRows(refs);
@@ -505,7 +506,7 @@ export function lengthPreservingFunctions(ast) {
             const calls = arrayCalls(functions.get(name));
 
             if (calls.some(callee =>
-                !READ_ONLY.has(callee) && !preserving.has(callee)
+                !READ_ONLY.has(callee) && !preserving.has(callee) && !isMemoryCall(callee)
             )) {
                 preserving.delete(name);
                 changed = true;

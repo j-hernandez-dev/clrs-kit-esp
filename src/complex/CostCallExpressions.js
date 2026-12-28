@@ -1,11 +1,14 @@
 import { CostExpressionFactory as Cost } from "./algebra/CostExpressionFactory.js";
 import { substituteCostExpression } from "./algebra/CostExpressionSubstitution.js";
 import { expressionSymbols } from "./algebra/CostExpressionSymbols.js";
-import { programPoint, unknownValueName } from "./algebra/InternalNameMark.js";
+import { CostExpressionKind } from "./algebra/CostExpression.js";
+import { calledFunctionName, programPoint, readValueName, unknownValueName } from "./algebra/InternalNameMark.js";
 import { evaluatedCalls } from "./ir/ExpressionEvaluation.js";
 import { LENGTH_VALUE } from "./LibraryCallContracts.js";
 import { StandardFunctionName as S } from "../standard-library/LibraryNames.js";
 import { costNameOf } from "./algebra/CostName.js";
+import { readBehind } from "./memory/MemoryExplanations.js";
+import { MemoryName } from "./memory/MemoryNames.js";
 import { withRecurrenceCallMetadata } from "./algebra/RecurrenceCallMetadata.js";
 
 function buildCallCostExpression(statement, context) {
@@ -43,6 +46,14 @@ function buildCallArguments(
 
     const sizes = context.argumentSizes?.get(statement);
     return argumentsList.map((argument, index) => {
+        // No se sabe cuánto vale lo que se lee con un puntero, pero la función recibe un solo valor.
+        const readValue = () => {
+            const text = readBehind(argument, statement, context.definitionsOf);
+
+            return text === null ? null : Cost.symbol(readValueName(text, programPoint(argument)));
+        };
+
+        if (argument.identifier?.name === MemoryName.CONTENTS) { return readValue(); }
         const resolved = resolvedArguments?.[index] ?? context.callArgumentResolver.resolve(argument);
         const gui = context.guiCostAnalysis?.argumentValue?.(statement, index, resolved);
         if (gui && gui !== resolved) return gui;
@@ -53,10 +64,10 @@ function buildCallArguments(
                 : Cost.call(LENGTH_VALUE, [size]);
         }
         if (size && (size.kind === "constant" || resolved.kind === "unknown" ||
-            (resolved.kind === "call" && [S.COPY, S.REVERSE, S.SORT, S.SUBSTRING].includes(resolved.name)))) {
+            (resolved.kind === "call" && [S.COPY, S.REVERSE, S.SORT, S.SUBSTRING].includes(calledFunctionName(resolved.name))))) {
             return Cost.call(LENGTH_VALUE, [size]);
         }
-        return resolved;
+        return resolved.kind === CostExpressionKind.UNKNOWN ? readValue() ?? resolved : resolved;
     });
 }
 
@@ -73,12 +84,15 @@ function withUnknownValues(expression, point) {
 }
 
 export function callTerms(statement, context) {
-    return evaluatedCalls(statement, context.knownTruth).map(({ node, guards }) => ({
-        node,
-        expression: buildCallCostExpression(node, context),
-        contract: context.library?.get(node),
-        guards
-    }));
+    return evaluatedCalls(statement, context.knownTruth)
+        // Escribir con un puntero no cuesta más que asignar una variable.
+        .filter(({ node }) => node.identifier.name !== MemoryName.WRITE)
+        .map(({ node, guards }) => ({
+            node,
+            expression: buildCallCostExpression(node, context),
+            contract: context.library?.get(node),
+            guards
+        }));
 }
 
 // El oráculo sin testigo acota todas las entradas. Cada testigo conserva

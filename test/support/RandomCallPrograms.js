@@ -168,6 +168,116 @@ export function generateArrayCallProgram(seed) {
     return writer.finish("F(A[], x)", seed);
 }
 
+const SHARED_ARRAY_HELPERS = Object.freeze({
+    MISMO: ["MISMO(X[])", "    retornar X"],
+    ELEGIR: ["ELEGIR(X[], Y[], k)", "    si k > 0", "        retornar X", "    retornar Y"],
+    LLENAR: ["LLENAR(X[], v)", "    para i = 0 hasta Longitud(X) - 1", "        X[i] = v", "    retornar 0"],
+    PONER: ["PONER(X[], v)", "    X[0] = v", "    retornar 0"],
+    DENTRO: ["DENTRO(M[][], v)", "    M[0][0] = v", "    retornar 0"],
+    HALLAR: [
+        "HALLAR(X[], v)", "    para i = 0 hasta Longitud(X) - 1", "        si X[i] == v", "            retornar i", "    retornar -1"
+    ]
+});
+
+/** `F(A[], x)` que escribe en el arreglo con un nombre y lo lee con otro. */
+export function generateSharedArrayProgram(seed) {
+    const writer = programWriter(seed, SHARED_ARRAY_HELPERS);
+    const { pick, chance, fresh } = writer;
+    const write = (depth, text) => writer.write(depth, writer.use(text));
+    /** Con qué se llega al arreglo, o a una copia suya, y los arreglos que lo contienen. */
+    const names = ["A"];
+    const boxes = [];
+    const last = "Longitud(A) - 1";
+    const value = () => pick(["x", "x", "x + 1", "0", "A[0]", `${pick(names)}[0]`]);
+    const rename = depth => {
+        const name = fresh("q");
+
+        write(depth, `${name} = ${pick([
+            pick(names), pick(names), `Copiar(${pick(names)})`, `MISMO(${pick(names)})`,
+            `ELEGIR(${pick(names)}, ${pick(names)}, x)`, boxes.length > 0 ? `${pick(boxes)}[0]` : pick(names)
+        ])}`);
+        names.push(name);
+    };
+    const change = depth => pick([
+        () => write(depth, `${pick(names)}[${pick(["0", last])}] = ${value()}`),
+        () => {
+            const index = fresh("i");
+
+            write(depth, `para ${index} = 0 hasta ${last}`);
+            write(depth + 1, `${pick(names)}[${index}] = ${value()}`);
+        },
+        () => write(depth, `c = c + ${pick(["LLENAR", "PONER"])}(${pick(names)}, ${value()})`),
+        () => {
+            const box = fresh("b");
+
+            write(depth, `${box} = [${pick(names)}, ${pick(names)}]`);
+            boxes.push(box);
+        },
+        () => {
+            if (boxes.length === 0) {
+                rename(depth);
+            } else {
+                write(depth, pick([
+                    `${pick(boxes)}[${pick(["0", "1"])}][0] = ${value()}`, `c = c + DENTRO(${pick(boxes)}, ${value()})`
+                ]));
+            }
+        },
+        () => rename(depth)
+    ])();
+    const search = (depth, name, operator, wanted) => {
+        const [turn, index] = [fresh("i"), fresh("i")];
+
+        pick([
+            ...Array(3).fill(() => {
+                write(depth, `para ${turn} = 0 hasta ${last}`);
+                write(depth + 1, `para ${index} = 0 hasta ${last}`);
+                write(depth + 2, `si ${name}[${pick([index, index, "0"])}] ${operator} ${wanted}`);
+                write(depth + 3, "retornar c");
+            }),
+            () => {
+                write(depth, `para ${index} = 0 hasta ${last}`);
+                write(depth + 1, `si ${name}[${pick([index, "0"])}] ${operator} ${wanted}`);
+                write(depth + 2, "retornar c");
+            },
+            () => write(depth, `c = c + HALLAR(${name}, ${wanted})`),
+            () => {
+                write(depth, `si ${name}[0] ${operator} ${wanted}`);
+                write(depth + 1, `para ${index} = 1 hasta ${last}`);
+                write(depth + 2, "c = c + 1");
+            }
+        ])();
+    };
+
+    rename(1);
+
+    for (let count = pick([0, 1, 1, 2]); count > 0; count--) {
+        change(1);
+    }
+    // Lo que más engaña: todo el arreglo recibe con un nombre un valor, y con otro se busca uno distinto.
+    if (chance(0.7)) {
+        const [one, other] = [pick(names), pick(names)];
+        const [operator, filled] = pick([["==", "x + 1"], ["==", "x + 1"], ["!=", "x"], ["<", "x + 1"]]);
+
+        if (chance(0.3)) {
+            write(1, `c = c + LLENAR(${one}, ${filled})`);
+        } else {
+            const index = fresh("i");
+
+            write(1, `para ${index} = ${pick(["0", "0", "1"])} hasta ${last}`);
+            write(2, `${one}[${index}] = ${filled}`);
+        }
+        if (chance(0.3)) {
+            change(1);
+        }
+
+        search(1, other, operator, "x");
+    } else {
+        search(1, pick(names), pick(["==", "!=", ">"]), pick(["x", "x", "A[0]", `${pick(names)}[0]`]));
+    }
+
+    return writer.finish("F(A[], x)", seed);
+}
+
 /** `F(n, m)` con ciclos que cambian sus parámetros y recursiones de dos. */
 export function generateSizeCallProgram(seed) {
     const writer = programWriter(seed, SIZE_HELPERS);
@@ -524,7 +634,14 @@ export function generateArgumentProgram(seed) {
         : [`    retornar ${call}`])]);
 }
 
-function programWriter(seed, helpers) {
+/**
+ * Escribe un programa a partir de una semilla.
+ *
+ * @param {number} seed
+ * @param {Record<string, ReadonlyArray<string>>} helpers las funciones auxiliares que puede necesitar
+ * @param {Record<string, string>} [dependencies] cuál necesita a otra
+ */
+export function programWriter(seed, helpers, dependencies = DEPENDENCIES) {
     let state = Math.imul(seed, 2654435761) >>> 0 || 1;
     const random = () => {
         state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -549,7 +666,7 @@ function programWriter(seed, helpers) {
         use(text) {
             for (const name of Object.keys(helpers)) {
                 if (text.includes(`${name}(`)) {
-                    used.add(DEPENDENCIES[name]).add(name);
+                    used.add(dependencies[name]).add(name);
                 }
             }
 

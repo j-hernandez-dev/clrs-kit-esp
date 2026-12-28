@@ -2,6 +2,7 @@ import { NodeTypes as T } from "../../ast/core/NodeTypes.js";
 import { evaluatedEntries } from "../ir/ExpressionEvaluation.js";
 import { unwrapGroup } from "../ir/SemanticExpression.js";
 import { StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { calledFunctionName } from "../algebra/InternalNameMark.js";
 
 // Conservar la longitud no basta para conservar una matriz: A[0] = B
 // no alarga A pero puede cambiar el ancho de una fila. Exigir que no
@@ -22,8 +23,9 @@ function forwarded(expr, parameters, known) {
     if (expr.kind === "group") return forwarded(expr.expression, parameters, known);
     if (expr.kind === "symbol") return parameters.indexOf(expr.name);
     if (expr.kind !== "call") return -1;
-    const source = expr.name === S.COPY ? 0 : known.get(expr.name)?.source;
-    if (source == null || known.get(expr.name)?.index != null) return -1;
+    const name = calledFunctionName(expr.name);
+    const source = name === S.COPY ? 0 : known.get(name)?.source;
+    if (source == null || known.get(name)?.index != null) return -1;
     return forwarded(expr.args[source], parameters, known);
 }
 

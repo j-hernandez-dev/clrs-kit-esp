@@ -113,8 +113,9 @@ export class CostExpressionFactory {
         });
     }
 
-    static unknown(reason = null) {
-        return create(Kind.UNKNOWN, { reason });
+    /** `code`: el motivo en el catálogo de `unknown/`, si es uno concreto. */
+    static unknown(reason = null, code = null) {
+        return create(Kind.UNKNOWN, { reason, code });
     }
 
     static raw(value) {

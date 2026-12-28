@@ -3,8 +3,8 @@ import { unwrapGroup } from "../ast/expressions/GroupExpressionNode.js";
 import { receivedParameters } from "../ast/declarations/MethodHeaderNode.js";
 import { walkAST } from "../ast/visitors/walkAST.js";
 import { LibraryModule, MemoryFunctionName as M } from "../standard-library/LibraryNames.js";
-import { isFromLibrary, namesLibrary } from "./LibraryTypeRules.js";
-import { isOnlyFunction } from "./SynchronousFunctions.js";
+import { CallTargets } from "./CallTargets.js";
+import { namesLibrary } from "./LibraryTypeRules.js";
 
 const CALLS = new Set([N.FUNCTION_CALL, N.METHOD_CALL]);
 /** Las posiciones de todos los bloques de punteros: no se distingue de cuál es cada una. */
@@ -25,22 +25,25 @@ export class OwnerFlow {
     #hasWeakReferences = false;
     /** Las variables que alguna vez se transfieren, o cuyo préstamo se termina antes de tiempo. */
     #transferred = new Set();
-    /** La declaración de cada función, por su símbolo. Vacío si nada puede ser dueño. */
-    #functions = new Map();
-    /** Las que se guardan en una variable o se pasan a otra: no se sabe quién las llama. */
-    #detached = new Set();
+    /** @type {CallTargets|null} Ninguno si nada puede ser dueño. */
+    #targets = null;
+    #countsLoans;
 
     /**
      * @param {any} ast
      * @param {import("./SemanticModel.js").SemanticModel} model
+     * @param {{ countsLoans?: boolean }} [options]
+     * `countsLoans`: si también cuenta quien sólo tiene un préstamo, que no libera nada.
      */
-    constructor(ast, model) {
+    constructor(ast, model, { countsLoans = true } = {}) {
         this.model = model;
+        this.#countsLoans = countsLoans;
 
         const used = model.usedFunctions(LibraryModule.MEMORY);
 
         this.#hasWeakReferences = used.has(M.WEAKEN);
         if (used.has(M.RESERVE_OWNED) || used.has(M.RESERVE_SHARED)) {
+            this.#targets = new CallTargets(ast, model);
             this.#solve(this.#collect(ast));
         }
     }
@@ -79,6 +82,16 @@ export class OwnerFlow {
         return this.isOwner(identifier) && this.#transferred.has(this.#symbolOf(identifier));
     }
 
+    /** Los campos que pueden tener la propiedad de otro bloque. */
+    get owningFields() {
+        return new Set([...this.#owners].filter(item => typeof item === "string"));
+    }
+
+    /** Si puede tenerla una posición de un bloque de punteros. */
+    get hasOwningPositions() {
+        return this.#owners.has(POSITIONS);
+    }
+
     /** Si una función tiene algo que terminar: usa un dueño o llama a quien puede dar uno. */
     usesOwners(declaration) {
         let found = false;
@@ -102,6 +115,11 @@ export class OwnerFlow {
         return functions === null ? false : functions.length === 0 || functions.some(({ parameters }) => index < parameters.length);
     }
 
+    /** Las funciones del programa a las que puede llamar; ver `CallTargets`. Sin dueños no hace falta saberlo. */
+    #calledBy(call) {
+        return this.#targets === null ? [] : this.#targets.of(call);
+    }
+
     #symbolOf(node) {
         return this.model.getSymbol(node);
     }
@@ -111,26 +129,6 @@ export class OwnerFlow {
         const types = this.model.valueTypes;
 
         return indexes.length > 1 || types == null || types.mayBePointer(types.typeOf(identifier), true);
-    }
-
-    /**
-     * Las funciones del programa a las que puede llamar: una, todas las que se guardan en
-     * alguna variable o todos los métodos con ese nombre. Si es de una biblioteca, null.
-     */
-    #calledBy({ type, identifier, method }) {
-        if (type === N.METHOD_CALL) {
-            return this.model.methodsNamed(method.name).map(symbol => this.#functions.get(symbol)).filter(item => item !== undefined);
-        }
-
-        const symbol = this.#symbolOf(identifier);
-
-        if (isFromLibrary(symbol)) { return null; }
-
-        const declaration = this.#functions.get(symbol);
-
-        return declaration !== undefined && isOnlyFunction(symbol)
-            ? [declaration]
-            : [...this.#detached, declaration].filter(item => item !== undefined);
     }
 
     #givesOwner(call) {
@@ -143,11 +141,13 @@ export class OwnerFlow {
             case M.RESERVE_OWNED:
             case M.RESERVE_SHARED:
                 return true;
-            case M.SHARE:
-            case M.CLONE:
             case M.LEND:
             case M.LEND_MUTABLE:
-                return this.#hasWeakReferences || this.mayOwn(call.arguments[0]);
+                return this.#countsLoans && (this.#hasWeakReferences || this.mayOwn(call.arguments[0]));
+            case M.SHARE:
+            case M.CLONE:
+                // De un préstamo también sale otro dueño.
+                return this.#hasWeakReferences || !this.#countsLoans || this.mayOwn(call.arguments[0]);
             case M.TRANSFER:
             case M.RESIZE:
                 return this.mayOwn(call.arguments[0]);
@@ -160,14 +160,10 @@ export class OwnerFlow {
     #collect(ast) {
         const flows = [];
         const calls = [];
-        const values = new Set();
         const getSymbol = node => this.#symbolOf(node);
 
         walkAST(ast, (node, owner, parent) => {
             switch (node.type) {
-                case N.FUNCTION_DECLARATION:
-                    this.#functions.set(getSymbol(node.identifier), node);
-                    break;
                 case N.ASSIGNMENT:
                     // Un `para` avanza con números o con punteros de la memoria manual.
                     if (parent?.type !== N.FOR_STATEMENT) { flows.push({ target: this.#targetOf(node.left), value: node.right }); }
@@ -178,15 +174,8 @@ export class OwnerFlow {
                 case N.FUNCTION_CALL:
                 case N.METHOD_CALL:
                     calls.push(node);
-                    break;
-                case N.IDENTIFIER:
-                    if (parent?.identifier !== node) { values.add(getSymbol(node)); }
             }
         });
-
-        for (const symbol of values) {
-            if (this.#functions.has(symbol)) { this.#detached.add(this.#functions.get(symbol)); }
-        }
 
         for (const call of calls) {
             const isMethod = call.type === N.METHOD_CALL;
@@ -199,8 +188,12 @@ export class OwnerFlow {
             const values = isMethod ? [pointerTo(call.object), ...call.arguments] : call.arguments;
 
             for (const declaration of this.#calledBy(call) ?? []) {
-                receivedParameters(declaration).forEach(({ identifier }, index) =>
-                    flows.push({ target: getSymbol(identifier), value: values[index], isReceiver: isMethod && index === 0 }));
+                receivedParameters(declaration).forEach(({ identifier }, index) => {
+                    const isReceiver = isMethod && index === 0;
+
+                    // A un método no se le entrega el bloque.
+                    if (!isReceiver || this.#countsLoans) { flows.push({ target: getSymbol(identifier), value: values[index], isReceiver }); }
+                });
             }
         }
 

@@ -2588,6 +2588,69 @@ Si el programa termina bien y quedan bloques sin liberar, lo avisa con la línea
   «Liberar» libera un bloque cuando ya no se necesita.
 ```
 
+<a id="memoria-costo"></a>
+
+## **Cuánto cuesta**
+
+El [análisis de costo](#analisis-costo) entiende los punteros, los campos y los métodos. Leer o escribir con un puntero cuesta lo mismo que hacerlo en un arreglo, y cada función cuesta según los elementos con los que trabaja:
+
+| Función | Costo |
+| ------- | ----- |
+| `ReservarEnCero`, `CopiarMemoria`, `MoverMemoria`, `RellenarMemoria` | Θ(cantidad) |
+| `CompararMemoria` | O(cantidad): termina en la primera diferencia. |
+| `BuscarEnMemoria` | Θ(1) │ Θ(cantidad), según dónde esté el valor. |
+| `Redimensionar` | O(cantidad): si el bloque crece donde está, no hay que copiarlo. |
+| `Clonar` | Lo que mide el bloque, más lo que miden los que posee. |
+| `Liberar` | Θ(1), más los bloques que posee. |
+| Las demás | Θ(1) |
+
+Un campo es una medida, como un parámetro, mientras nadie más pueda cambiarlo. Con esta lista, `Anteponer` es Θ(1) e `Imprimir`, Θ(este.cantidad):
+
+```clrs-es
+incluir "clrs.lib.mem"
+
+Nodo
+    clave: Entero32
+    siguiente: Puntero
+
+Lista
+    cabeza: Puntero
+    cantidad: Entero32
+
+Lista.Anteponer(clave)
+    x = Reservar(Nodo)
+    x.clave = clave
+    x.siguiente = este.cabeza
+    este.cabeza = x
+    este.cantidad = este.cantidad + 1
+
+Lista.Imprimir()
+    x = este.cabeza
+
+    para i = 1 hasta este.cantidad
+        escribir x.clave
+        x = x.siguiente
+
+Lista.Buscar(clave)
+    x = este.cabeza
+
+    mientras x != NULO y x.clave != clave
+        x = x.siguiente
+
+    retornar x
+```
+
+`Buscar` queda **No determinado**, porque nada en el programa relaciona los nodos con `cantidad`. El informe lo dice en la línea del ciclo:
+
+```text
+El ciclo pasa de un nodo a otro con «x.siguiente», y el programa no dice cuántos hay.
+```
+
+* Si algo pudo cambiar un campo por otro camino, como un segundo puntero, `Direccion(v.cantidad)` o una función, el analizador ya no afirma nada de él, y dice de cuál depende el costo.
+* Escribir con un puntero también cambia lo que se lee con los demás nombres del bloque. Después de `q = datos` y de llenar `q`, el analizador no supone que en `datos` siga lo que había.
+* `p.Imprimir()` cuenta todos los métodos `Imprimir` que se pueden elegir. Si el programa dice a qué estructura lleva `p`, sólo el suyo.
+* Liberar lo que reservó la propia función no añade nada: ya se contó al reservarlo. De un bloque que recibe y que posee otros no se sabe cuántos son, así que `lista.cabeza = NULO` queda **No determinado** si con ella se libera una lista entera.
+
 ---
 
 <a id="analisis-algoritmico"></a>
@@ -2667,7 +2730,7 @@ Fib(n)                                  ⟶ Θ(1.618034^n)
 - `Ω` u `O` en lugar de `Θ` indican que sólo se demostró un piso o un techo.
 - Las condiciones de un resultado condicionado aparecen entre corchetes: `Θ(log k) [k > 1]`.
 - `?` seguido de un código breve indica un costo que no pudo determinarse (por ejemplo, `? ITERATION_BOUND_MUTATED`).
-- `⟨Particion⟩` es el valor que devolvió una llamada a `Particion`, y `⟨i⟩`, el de la variable `i` al salir de un ciclo.
+- `⟨Particion⟩` es el valor que devolvió una llamada a `Particion`, y `⟨i⟩`, el de la variable `i` al salir de un ciclo. Si en la fórmula hay más de uno, cada uno lleva su línea: `⟨Aleatorio⟩_4` y `⟨Aleatorio⟩_5` no tienen por qué ser el mismo número.
 - `i'` numera las vueltas del ciclo de `i`, desde 0, cuando el índice no avanza de uno en uno.
 - `⌊x⌋` y `⌈x⌉` redondean `x` hacia abajo y hacia arriba.
 - En una función recursiva, el `n` del orden es la medida de la recursión: lo que falta del arreglo (`Longitud(A) - i`), el tamaño del intervalo (`r - p + 1`) o el parámetro que disminuye. El hover lo indica.
@@ -2791,6 +2854,7 @@ Esto puede ocurrir, por ejemplo, cuando:
 * la actualización depende de una condición;
 * el paso no puede determinarse;
 * no puede demostrarse la terminación;
+* se recorre una lista o un árbol con [punteros](#memoria-costo) y el programa no dice cuántos nodos tiene;
 * intervienen funciones cuyo efecto no puede analizarse.
 
 El analizador evita asumir automáticamente que un ciclo realiza `n` iteraciones cuando no existe evidencia suficiente.
@@ -2818,7 +2882,7 @@ Los parámetros que no participan en la complejidad no afectan innecesariamente 
 
 Si el mejor o el peor caso de la función llamada sólo tiene una cota (O u Ω), quien la llama la hereda, salvo que su propio trabajo decida el orden.
 
-Los casos extremos de una función se trasladan a quien la llama si recibe sus datos sin cambios. Si antes los modificó, puede que ese caso ya no se dé. Por ejemplo, después de `A[0] = x`, una búsqueda de `x` en `A` termina enseguida: el analizador muestra O(n) en lugar de Θ(n).
+Los casos extremos de una función se trasladan a quien la llama si recibe sus datos sin cambios. Si antes los modificó, puede que ese caso ya no se dé. Por ejemplo, después de `A[0] = x`, una búsqueda de `x` en `A` termina enseguida: el analizador muestra O(n) en lugar de Θ(n). También cuentan los cambios hechos con otro nombre del mismo arreglo, como después de `B = A` o de `fila = M[0]`.
 
 Las funciones de los [archivos incluidos](#inclusion-archivos) también se analizan, así que una llamada a una de ellas tiene su costo real. El costo en línea sólo aparece junto al código del archivo abierto.
 

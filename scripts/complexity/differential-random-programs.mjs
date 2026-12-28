@@ -2,7 +2,7 @@
 //
 // Uso:
 //   node scripts/complexity/differential-random-programs.mjs [--count 200] [--seed 1]
-//       [--family ciclos|recursion|extremos|todas]
+//       [--family ciclos|recursion|extremos|memoria|todas]
 //
 // Genera programas con semillas consecutivas, compara lo que afirma el
 // analizador con la ejecución real y muestra cada contradicción con su
@@ -13,15 +13,19 @@
 // - `extremos`: además, alguna entrada los alcanza. Programas con auxiliares,
 //   parámetros reasignados, recursiones que cambian sus datos de nivel a nivel y
 //   trabajo que sólo existe en las primeras vueltas o en los últimos niveles
-//   (test/support/ExtremeCases.js y RandomCallPrograms.js).
+//   (test/support/ExtremeCases.js y RandomCallPrograms.js);
+// - `memoria`: lo mismo, con punteros, estructuras, métodos y bloques que se
+//   liberan solos (test/support/RandomMemoryPrograms.js).
 import { ARRAY_INPUTS, contrastExtremes, PAIR_INPUTS } from "../../test/support/ExtremeCases.js";
 import {
     generateArgumentProgram,
     generateArrayCallProgram,
     generateFinalLevelProgram,
     generateLevelProgram,
+    generateSharedArrayProgram,
     generateSizeCallProgram
 } from "../../test/support/RandomCallPrograms.js";
+import { contrastMemoryProgram, MEMORY_FAMILIES } from "../../test/support/RandomMemoryPrograms.js";
 import {
     checkRandomProgram,
     generateRandomProgram,
@@ -37,12 +41,14 @@ const FAMILIES = {
     ],
     extremos: [
         ["auxiliares sobre un arreglo", generateArrayCallProgram, extremes(ARRAY_INPUTS)],
+        ["segundos nombres de un arreglo", generateSharedArrayProgram, extremes(ARRAY_INPUTS)],
         ["parámetros que cambian", generateSizeCallProgram, extremes(PAIR_INPUTS)],
         ["niveles sobre un arreglo", seed => generateLevelProgram(seed, "array"), extremes(ARRAY_INPUTS)],
         ["niveles con dos medidas", seed => generateLevelProgram(seed, "sizes"), extremes(PAIR_INPUTS)],
         ["primeras vueltas y últimos niveles", generateFinalLevelProgram, extremes(PAIR_INPUTS)],
         ["argumentos de toda clase", generateArgumentProgram, extremes(PAIR_INPUTS)]
-    ]
+    ],
+    memoria: MEMORY_FAMILIES.map(family => [family.name, family.generate, program => contrastMemoryProgram(family, program)])
 };
 
 const count = Number(option("--count") ?? 200);

@@ -1,8 +1,10 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
-import { lengthSymbol, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { lengthSymbol, MemoryFunctionName as M, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import { getStandardLibraryDefinition } from "../../standard-library/StandardLibraryCatalog.js";
 import { isComparison } from "../ir/ComparisonOperators.js";
-import { skipsRight, walkEvaluated } from "../ir/ExpressionEvaluation.js";
+import { evaluatedEntries, skipsRight, walkEvaluated } from "../ir/ExpressionEvaluation.js";
+import { countArgument } from "../memory/MemoryCallContracts.js";
+import { isMemoryCall, MemoryName } from "../memory/MemoryNames.js";
 import { createFunctionIR } from "../ir/FunctionIR.js";
 import { isIdentifier, unwrapGroup } from "../ir/SemanticExpression.js";
 import { isEntryCopy } from "../ParameterEntryValues.js";
@@ -11,7 +13,8 @@ import { growingMeasures } from "./LowerBounds.js";
 /** Papel de cada parámetro de una función: tamaño, arreglo de datos, valor buscado, bandera… */
 
 export const READ_ONLY_CALL_NAMES = Object.freeze([
-    S.LENGTH, S.INDEX_OF, S.CONTAINS, S.SUM, S.COPY, S.MEAN, S.VARIANCE, S.MEDIAN, S.JOIN
+    S.LENGTH, S.INDEX_OF, S.CONTAINS, S.SUM, S.COPY, S.MEAN, S.VARIANCE, S.MEDIAN, S.JOIN,
+    M.SIZE, M.ALIGNMENT, M.OFFSET, M.COMPARE, M.FIND, M.COUNT_OWNERS, M.IS_ALIVE, M.IN_USE, M.PEAK
 ]);
 
 const READ_ONLY_CALLS = new Set(READ_ONLY_CALL_NAMES);
@@ -27,7 +30,7 @@ function isCopyOfArray(node) {
 // Un argumento que sólo llega a parámetros de valor (p. ej. un selector)
 // no se convierte en tamaño por cruzar una llamada. Las aristas recursivas
 // o sin resumen conservan la clasificación prudente anterior.
-export function functionInputs(functions, controlFlow, measuredBy = () => []) {
+export function functionInputs(functions, controlFlow, measuredBy = () => [], references = null) {
     const facts = new Map();
     const positions = new Map();
     const movers = new Map();
@@ -41,7 +44,9 @@ export function functionInputs(functions, controlFlow, measuredBy = () => []) {
             if (callee) visit(callee, depth + 1);
         }
         active.delete(node);
-        const inputs = analyzeFunctionInputs(node, flow?.ir, positions, movers, measuredBy(node.identifier.name));
+        const inputs = analyzeFunctionInputs(node, flow?.ir, {
+            valueArguments: positions, elementMovers: movers, measured: measuredBy(node.identifier.name), references
+        });
         facts.set(node, inputs);
         movers.set(node.identifier.name, new Set(node.parameters.flatMap((parameter, index) =>
             inputs.poolArrays.has(parameter.identifier.name) ? [index] : []
@@ -64,16 +69,19 @@ export function functionInputs(functions, controlFlow, measuredBy = () => []) {
  * `elementMovers`: de cada función ya analizada, en qué posiciones recibe
  * arreglos cuyos elementos sólo cambia de sitio. Un arreglo constante lo sigue
  * siendo después de esa llamada. `measured`: parámetros que forman la medida de
- * su recursión.
+ * su recursión. `references`: con qué otros nombres se llega a cada arreglo.
  */
 export function analyzeFunctionInputs(
     functionNode,
     ir = createFunctionIR(functionNode),
-    valueArguments = null,
-    elementMovers = null,
-    measured = []
+    { valueArguments = null, elementMovers = null, measured = [], references = null } = {}
 ) {
     const parameters = functionNode?.parameters ?? [];
+    // Escribir en un arreglo cambia lo que se lee con cualquiera de sus nombres.
+    const namesOf = (node, options) => new Set([
+        ...(targetName(node) == null ? [] : [targetName(node)]),
+        ...(references?.readersOf(node, options) ?? [])
+    ]);
     const arrayParameters = new Set();
     const scalarParameters = new Set();
 
@@ -122,9 +130,7 @@ export function analyzeFunctionInputs(
 
         if (node.type === NodeTypes.READ_STATEMENT) {
             for (const target of node.identifiers ?? node.targets ?? []) {
-                const name = targetName(target);
-
-                if (name != null) {
+                for (const name of target.type === NodeTypes.ACCESS ? namesOf(target) : [targetName(target)]) {
                     readTargets.add(name);
                 }
             }
@@ -138,18 +144,27 @@ export function analyzeFunctionInputs(
             !READ_ONLY_CALLS.has(node.identifier?.name)
         ) {
             rememberUses(node.arguments);
+            // Lo que cambia por otro camino que sus argumentos: un arreglo global o un bloque de memoria.
+            for (const name of references?.changedBy(node) ?? []) {
+                calledArrays.add(name);
+                refilledArrays.add(name);
+            }
             (node.arguments ?? []).forEach((argument, index) => {
-                if (
-                    argument?.type === NodeTypes.IDENTIFIER &&
-                    !isPassThrough(functionNode, node, index)
-                ) {
-                    calledArrays.add(argument.name);
+                if (isPassThrough(functionNode, node, index)) {
+                    return;
+                }
 
-                    if (
-                        !MOVING_CALLS.has(node.identifier.name) &&
-                        !elementMovers?.get(node.identifier.name)?.has(index)
-                    ) {
-                        refilledArrays.add(argument.name);
+                const received = argument.type === NodeTypes.IDENTIFIER || references != null
+                    ? namesOf(argument, { isArgument: true })
+                    : [];
+                const isMover = MOVING_CALLS.has(node.identifier.name) ||
+                    elementMovers?.get(node.identifier.name)?.has(index);
+
+                for (const name of received) {
+                    calledArrays.add(name);
+
+                    if (!isMover) {
+                        refilledArrays.add(name);
                     }
                 }
             });
@@ -247,9 +262,18 @@ export function analyzeFunctionInputs(
                 continue;
             }
 
+            if (target.type === NodeTypes.ACCESS) {
+                const affected = isPoolValue(assignment.right, poolArrays, poolVariables)
+                    ? []
+                    : [...namesOf(target)].filter(item => poolArrays.has(item));
+
+                affected.forEach(item => poolArrays.delete(item));
+                changed ||= affected.length > 0;
+                continue;
+            }
+
             const copied = isCopyOfArray(assignment.right) ? assignment.right.arguments[0].name : null;
             const isArrayTarget =
-                target.type === NodeTypes.ACCESS ||
                 copied != null ||
                 assignment.right?.type === NodeTypes.ARRAY_EXPRESSION;
             const set = isArrayTarget ? poolArrays : poolVariables;
@@ -258,9 +282,9 @@ export function analyzeFunctionInputs(
                 continue;
             }
 
-            const valid = copied != null && target.type !== NodeTypes.ACCESS
+            const valid = copied != null
                 ? poolArrays.has(copied)
-                : isArrayTarget && target.type !== NodeTypes.ACCESS
+                : isArrayTarget
                 ? (assignment.right.elements ?? []).every(element =>
                     isPoolValue(element, poolArrays, poolVariables)
                 )
@@ -336,7 +360,20 @@ export function analyzeFunctionInputs(
             stableRows.set(name, statement.right);
         }
     }
+    // Un puntero que sólo sirve para llegar a la memoria no decide nada por sí mismo.
+    const decisive = new Set();
+    const rememberDecisive = node => {
+        if (node == null || typeof node !== "object") return;
+        if (node.type === NodeTypes.IDENTIFIER) decisive.add(node.name);
+        if ([MemoryName.CONTENTS, MemoryName.STORED].includes(node.identifier?.name)) {
+            return node.indexes.filter(index => index.type !== NodeTypes.IDENTIFIER).forEach(rememberDecisive);
+        }
+        for (const [key, value] of evaluatedEntries(node)) if (key !== "location") rememberDecisive(value);
+    };
+    rememberDecisive(statements);
+
     return Object.freeze({
+        unusedParameters: new Set([...scalarParameters].filter(name => !decisive.has(name))),
         measures: growingMeasures(name => isInputMeasure(name, { sizeParameters, arrayParameters })),
         arrayParameters,
         stableRows,
@@ -599,7 +636,9 @@ function sizeRelevantNames(statements, assignments, valueArguments, functionNode
             add(node.increment?.right);
         }
 
-        if (
+        if (node.type === NodeTypes.FUNCTION_CALL && isMemoryCall(node.identifier.name)) {
+            add(countArgument(node));
+        } else if (
             node.type === NodeTypes.FUNCTION_CALL &&
             getStandardLibraryDefinition(node.identifier?.name) == null
         ) {

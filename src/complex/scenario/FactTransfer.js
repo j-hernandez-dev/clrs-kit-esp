@@ -14,6 +14,7 @@ import { changedSymbols, resizedArrays, writtenArrays } from "./WrittenVariables
 import { factKey, factSymbols, INDEX_SYMBOL, isIdentityRegion } from "./Facts.js";
 import { toAffine } from "./AffineReading.js";
 import { memoizeByIdentity } from "../algebra/IdentityMemo.js";
+import { isMemoryCall } from "../memory/MemoryNames.js";
 
 /**
  * Propagación de hechos en orden de ejecución.
@@ -69,11 +70,9 @@ export function createFactEnvironment({
     // Llamadas que pueden escribir elementos pero no cambian longitudes. Las
     // funciones con efectos conocidos (`arrayEffects`) se deciden en cada
     // llamada con `resizedBy`.
-    const nonResizingCalls = new Set([
-        ...readOnlyCalls,
-        ...lengthPreservingCalls,
-        ...(arrayEffects?.keys() ?? [])
-    ]);
+    const nonResizingCalls = {
+        has: name => readOnlyCalls.has(name) || lengthPreservingCalls.has(name) || arrayEffects?.has(name) === true || isMemoryCall(name)
+    };
     const environment = {
         measures,
 
@@ -125,7 +124,7 @@ export function createFactEnvironment({
                 }
 
                 // No hay una obligación que acote lo que escribe en un arreglo global.
-                const outer = effect == null ? null : references?.changedBy(call);
+                const outer = effect == null ? null : references?.changedBy(call, { isLength: true });
                 if (outer?.size) effects.push({ call, position: -1, names: outer, definite: new Set() });
 
                 for (const { position, indexes } of effect?.rows ?? []) {
@@ -220,19 +219,16 @@ export function createFactEnvironment({
                                 .kill([...grownNames(context, target, refs, aliases)].map(lengthSymbol));
                         }
                     }
-                    return withReturnRange(
-                        next,
-                        statement,
-                        context
-                    )
-                        .kill([
-                            ...resizedLengths(statement.right),
-                            ...[...environment.resizedBy(statement.right, context)]
-                                .map(lengthSymbol)
-                        ])
-                        .withoutRegionsOf(
-                            environment.writtenIn(statement.right)
-                        );
+                    // Un índice también se calcula: `B[F(A)] = 0` tiene los efectos de `F(A)`.
+                    return [statement.right, ...(statement.left.indexes ?? [])].reduce(
+                        (state, part) => state
+                            .kill([
+                                ...resizedLengths(part),
+                                ...[...environment.resizedBy(part, context)].map(lengthSymbol)
+                            ])
+                            .withoutRegionsOf(environment.writtenIn(part)),
+                        withReturnRange(next, statement, context)
+                    );
                 }
                 case NodeTypes.IF_STATEMENT:
                     return joinContexts(

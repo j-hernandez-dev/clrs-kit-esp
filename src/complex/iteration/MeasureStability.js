@@ -234,8 +234,9 @@ export function containerParameters(functionNode) {
  * Cada ciclo recibe los efectos de todas las ramas y ciclos que contiene.
  */
 export class MeasureStability {
-    constructor(functions, references, arrays = [], stableRows = new Map(), structuralMeasures) {
+    constructor(functions, references, arrays = [], stableRows = new Map(), structuralMeasures, valueOf = () => Cost.unknown()) {
         this.structuralMeasures = structuralMeasures;
+        this.valueOf = valueOf;
         this.functions = functions;
         this.references = references;
         this.stack = [];
@@ -282,6 +283,7 @@ export class MeasureStability {
             structuralLengths: this.structuralMeasures?.lengths,
             structuralSizes: this.structuralMeasures?.sizes,
             holdsArrays: call => this.references.holdsArrays(call),
+            valueOf: this.valueOf,
             rows: name => this.stableRows.get(name),
             length: name => isUnstable(name) ? null : lengths.get(name)?.cost ?? null,
             number: source => {

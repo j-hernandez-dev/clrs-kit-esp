@@ -1,4 +1,4 @@
-import { stripInternalMarks } from "../algebra/InternalNameMark.js";
+import { presentedFunctionName, stripInternalMarks } from "../algebra/InternalNameMark.js";
 import { CostExpressionKind, sharingExpressions } from "../algebra/CostExpression.js";
 import { CostExpressionFactory as Cost } from "../algebra/CostExpressionFactory.js";
 import {
@@ -58,7 +58,7 @@ const LOOP_TYPES = new Set([
 export function presentCostLines(costReport) {
     const lines = [];
     const functions = new Map(
-        (costReport?.statementsCost ?? [])
+        [...costReport?.statementsCost ?? [], ...costReport?.methodChoices ?? []]
             .filter(node =>
                 node.type === "FunctionDeclaration" &&
                 node.functionCostSummary?.name != null
@@ -472,7 +472,7 @@ function calledFunctions(node, functions) {
 
         return bounds == null
             ? []
-            : [{ costName: name, name: functionOfCost(name), bounds }];
+            : [{ costName: name, name: presentedFunctionName(functionOfCost(name)), bounds }];
     });
 }
 

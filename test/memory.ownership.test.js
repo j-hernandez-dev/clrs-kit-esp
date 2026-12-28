@@ -455,8 +455,9 @@ test("el editor señala lo que nunca se puede transferir", () => {
         ["«ReservarConPropiedad» necesita un tipo en su primer argumento, como en «ReservarConPropiedad(Entero32, 10)»."]);
 });
 
-test("la complejidad no afirma nada de una función que libera lo que recibe", () => {
-    const source = `${HEADER}Consumir(x)\n    escribir 1\nContar(n)\n    para i = 1 hasta n\n        escribir i\n${main("Consumir(Crear(1))", "Contar(5)")}`;
+test("la complejidad no afirma nada de una función que libera una lista que recibe", () => {
+    const source = `${HEADER}Consumir(x)\n    escribir 1\nContar(n)\n    para i = 1 hasta n\n        escribir i\n` +
+        main("a = Crear(1)", "a.siguiente = Crear(2)", "Consumir(Transferir(a))", "Contar(5)");
 
     for (const text of [source, source.replaceAll("ReservarConPropiedad", "ReservarCompartido")]) {
         const { ast } = parseSource(text);
@@ -465,7 +466,7 @@ test("la complejidad no afirma nada de una función que libera lo que recibe", (
         const find = name => functions.find(item => item.name === name);
 
         assert.equal(find("Consumir").worst.conclusion.notation, "No determinado");
-        assert.match(find("Consumir").worst.original.text, /lo que se libera solo al terminar una función/u);
+        assert.match(find("Consumir").worst.reasons[0].message, /Al terminar, «x» libera su bloque y todo lo que posee/u);
         assert.equal(find("Contar").worst.conclusion.notation, "Θ(n)");
     }
 });

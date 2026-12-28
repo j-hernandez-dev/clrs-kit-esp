@@ -1,6 +1,6 @@
 # Biblioteca de memoria `clrs.lib.mem`
 
-**Estado:** hechos los [bloques 1 a 11](#12-bloques): los programas ya usan bloques, punteros, estructuras con sus métodos, propiedad, también compartida, y préstamos, y el editor, el depurador, las pruebas y el diagrama los entienden.
+**Estado:** hechos los [bloques 1 a 12](#12-bloques): los programas ya usan bloques, punteros, estructuras con sus métodos, propiedad, también compartida, y préstamos, y el editor, el depurador, las pruebas, el diagrama y el análisis de complejidad los entienden.
 
 Un programa que incluye esta biblioteca reserva, usa y libera memoria como en C, y puede hacerlo también
 con las reglas de propiedad y préstamo de Rust. La meta es que un error de memoria **se entienda**: el
@@ -500,7 +500,7 @@ de cada instrucción avisada, y ninguna llega a escribirse.
 | Ubicación de cada llamada | Como en la biblioteca de pruebas, el emisor llama a cada función con `.call(ubicación, …)`. El gestor la guarda para decir dónde se reservó y dónde se liberó. |
 | Operaciones con punteros | En un programa con memoria, `-`, `==` y las comparaciones que podrían ser entre punteros llaman a su regla. Las que seguro son de números se emiten como siempre. |
 | Funciones que reciben un lugar | `Direccion` y `Transferir` necesitan saber de dónde sale su argumento, no sólo su valor. Las resuelve el compilador. |
-| Complejidad | [`PointerIsolation.js`](../../src/complex/PointerIsolation.js) cambia cada operación con punteros por una de costo desconocido, para no afirmar nada falso hasta el bloque 12. Lo mismo con lo que libera al terminar una función que recibe la propiedad de un bloque. |
+| Complejidad | [`MemoryProgram.js`](../../src/complex/memory/MemoryProgram.js) escribe la memoria con lo que el analizador ya conoce: variables, arreglos y funciones. Un campo que nadie más cambia es una medida, y lo que no se conoce lo dice con las palabras del programa ([cómo funciona](../analysis/complexity.md#programas-con-punteros)). |
 | Liberación automática | [`try … finally`](../language/compilation.md#liberación-automática) en los bloques de código donde una variable puede ser dueña, y en ningún otro. Qué puede serlo lo dice un análisis de todo el programa, así que las demás funciones no cambian ni son más lentas. |
 
 **Compromiso:** un programa que no incluye `clrs.lib.mem` genera exactamente el mismo JavaScript que hoy.
@@ -526,6 +526,8 @@ de cada instrucción avisada, y ninguna llega a escribirse.
 | Qué impide cada préstamo | [`MemoryLoans.js`](../../src/runtime/memory/MemoryLoans.js) |
 | Las funciones al ejecutar, las reglas con punteros y el aviso de lo que queda sin liberar | [`MemoryRuntime.js`](../../src/runtime/memory/MemoryRuntime.js) |
 | Su inclusión en el JavaScript | [`MemoryFunctionsSource.js`](../../src/compiler/runtime/source/MemoryFunctionsSource.js) |
+| A qué funciones puede llevar una llamada y a qué estructuras un puntero | [`CallTargets.js`](../../src/semantic/CallTargets.js) y [`PointedStructures.js`](../../src/semantic/PointedStructures.js) |
+| Cuánto cuesta cada función, y por qué no se conoce un costo | [`MemoryCallContracts.js`](../../src/complex/memory/MemoryCallContracts.js) y [`MemoryExplanations.js`](../../src/complex/memory/MemoryExplanations.js) |
 
 El aviso de lo que queda sin liberar sólo sale si el programa termina bien. Después de un error, lo que falte por liberar
 es consecuencia de él, y el aviso distraería.
@@ -746,7 +748,8 @@ direcciones, huecos, medidas y contenido. `CLRS_MEMORY_SEED` y `CLRS_MEMORY_COUN
 [`memory.structures`](../../test/memory.structures.test.js), con bloques de estructuras y un árbol de búsqueda, y
 [`memory.ownership`](../../test/memory.ownership.test.js), con programas enteros frente a un modelo que no libera nada: ahí
 un bloque existe mientras lo tenga alguna variable u otro bloque que también exista, y `MemoriaEnUso` debe coincidir en
-cada momento.
+cada momento. [`memory.extremes`](../../test/memory.extremes.test.js) ejecuta programas de seis familias y comprueba que cuestan
+lo que afirma el análisis.
 
 ### Lo que demostró el prototipo
 
@@ -791,7 +794,7 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 9 | **Editor** (hecho) | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, con sus métodos, ayuda de cada nombre, renombrar campos y métodos, colores, formato y snippets. |
 | 10 | **Depurador y pruebas** (hecho) | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso, también la que deja a medias un error que atrapa `AfirmarError`. |
 | 11 | **Diagrama** (hecho) | Dibujar y editar `*p = 5` y `x.clave = 10`. Crear, dibujar y editar estructuras con la figura [«Tipo de dato»](#las-estructuras-en-el-diagrama), y enlazar sus métodos. |
-| 12 | **Complejidad** | El costo de las 27 funciones y el de los métodos, contando todos los que se pueden elegir si varios se llaman igual, y ninguna cota falsa por escribir a través de un puntero. Un recorrido de lista sin longitud conocida queda sin determinar, y lo dice. |
+| 12 | **Complejidad** (hecho) | El costo de las 27 funciones y el de los métodos, contando todos los que se pueden elegir si varios se llaman igual, y ninguna cota falsa por escribir a través de un puntero. Un recorrido de lista sin longitud conocida queda sin determinar, y lo dice. |
 | 13 | **Cierre** | Ejemplos, instrucciones de Copilot, documentación, rendimiento y revisión completa. |
 
 Los métodos van después de los préstamos y la propiedad compartida, porque `este` depende de ellos, y antes del editor, el

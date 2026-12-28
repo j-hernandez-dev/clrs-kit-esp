@@ -10,7 +10,9 @@
  *
  * Un valor desconocido de una variable lleva además el punto del programa donde
  * lo recibe (ver `unknownValueName`), y la vuelta de un ciclo, su variable (ver
- * `turnName`).
+ * `turnName`). Lo que se lee con un puntero lleva dos marcas (ver `readValueName`),
+ * y la función que elige entre los métodos con un nombre, un punto (ver
+ * `methodChoiceName`).
  *
  * La presentación la quita: el usuario siempre ve el nombre que escribió.
  */
@@ -23,6 +25,8 @@ const MARKS = new RegExp(`${INTERNAL_NAME_MARK}|${POINT_MARK}\\d+${POINT_MARK}|#
 /** Casi ningún texto lleva marcas: esto lo descarta sin sustituir nada. */
 const MARKED = new RegExp(`[${INTERNAL_NAME_MARK}${POINT_MARK}#]`, "u");
 const UNKNOWN_VALUE = new RegExp(`${POINT_MARK}\\d+${POINT_MARK}$`, "u");
+const POINTS = new RegExp(`${POINT_MARK}\\d+${POINT_MARK}`, "gu");
+const LAST_POINT = new RegExp(`${POINT_MARK}(\\d+)${POINT_MARK}$`, "u");
 
 /** El texto como lo ve el usuario. La vuelta de un ciclo sobre `i` es `i'`. */
 export function withoutInternalMark(text) {
@@ -43,6 +47,60 @@ export function withoutInternalMark(text) {
 export function unknownValueName(name, point) {
     return withoutInternalMark(name) + POINT_MARK + point + POINT_MARK;
 }
+
+/**
+ * Lo mismo para el valor que da una llamada: dos veces `Aleatorio(1, 6)` no es dos veces
+ * el mismo número. Conserva a qué función se llama y, si el valor viene de dentro de
+ * otra, los puntos por los que pasó.
+ */
+export function calledValueName(name, point) {
+    return name + POINT_MARK + point + POINT_MARK;
+}
+
+/** La función a la que se llamó, o la variable, sin el punto donde nace su valor. */
+export function calledFunctionName(name) {
+    return name.replace(POINTS, "");
+}
+
+const READ_VALUE = INTERNAL_NAME_MARK.repeat(2);
+
+/**
+ * Lo mismo para un dato de la memoria, que sólo se conoce por cómo se lee en el
+ * programa: `v.cantidad`, `*p`.
+ */
+export function readValueName(text, point) {
+    return READ_VALUE + unknownValueName(text, point);
+}
+
+export function isReadValueName(name) {
+    return name.startsWith(READ_VALUE);
+}
+
+const CHOICE = `${INTERNAL_NAME_MARK}.`;
+
+/** La función que llama a uno de los métodos con ese nombre, sin que se sepa a cuál. No es del programa. */
+export function methodChoiceName(method) {
+    return CHOICE + method;
+}
+
+export function isMethodChoice(name) {
+    return name.startsWith(CHOICE);
+}
+
+/** Cómo se presenta el nombre de una función. */
+export function presentedFunctionName(name) {
+    return isMethodChoice(name) ? `${name.slice(CHOICE.length)}, según la estructura` : name;
+}
+
+/** Dónde nace un valor desconocido, en la función que lo usa. */
+export function originOf(name) {
+    const position = Math.floor(Number(LAST_POINT.exec(name)?.[1] ?? 0) / 10);
+
+    return { line: Math.floor(position / 10000), column: position % 10000 };
+}
+
+/** Si un texto nombra algún valor desconocido. */
+export const mentionsUnknownValue = text => text.includes(POINT_MARK);
 
 export function isUnknownValueName(name) {
     return UNKNOWN_VALUE.test(name);

@@ -39,7 +39,7 @@ function analyze(text = MAIN, files = { "/p/lib.clrs": LIB }) {
         languageDiagnosticsService: new LanguageDiagnosticsService({
             sourceResolver: new MemorySourceResolver(files)
         }),
-        analyzeCost: ast => compilation.analyzeCostAST(ast)
+        analyzeCost: (ast, snapshot) => compilation.analyzeCostAST(ast, snapshot.semanticModel)
     });
     const snapshot = service.analyzeDocument({ uri: "file:///p/main.clrs", version: 1, getText: () => text });
 
@@ -103,6 +103,56 @@ test("el visualizador de costos solo dibuja las líneas del documento", () => {
         fullLines.slice(-localLines.length).map(line => [line.line, line.text])
     );
     assert.equal(snapshot.getDocumentCostAnalysisResult(), snapshot.getDocumentCostAnalysisResult());
+});
+
+test("con varios archivos, cada línea también explica por qué no se conoce su costo", () => {
+    const lines = presentCostLines(analyze(`incluir "./lib.clrs"
+Contar(A)
+    para i = 1 hasta A[0]
+        escribir i
+`).getDocumentCostAnalysisResult().value);
+
+    assert.deepEqual(lines.map(({ line, text }) => [line, text]),
+        [[1, "? ITERATION_VALUE_UNRESOLVED"], [2, "? ITERATION_VALUE_UNRESOLVED"], [3, "c"]]);
+    for (const { hover } of lines.slice(0, 2)) {
+        assert.match(hover, /No se pudieron resolver los valores inicial y límite del ciclo\./u);
+    }
+});
+
+test("la estructura y sus métodos pueden estar en otro archivo", () => {
+    const text = `incluir "./vector.clrs"
+Pila
+    tope: Entero32
+Pila.Mostrar()
+    escribir este.tope
+F(p)
+    p.Mostrar()
+G(v, u)
+    u.cantidad = 5
+    v.Mostrar()
+H(v)
+    para i = 1 hasta v.cantidad
+        escribir i
+`;
+    const snapshot = analyze(text, {
+        "/p/vector.clrs": `incluir "clrs.lib.mem"
+Vector
+    cantidad: Entero32
+Vector.Mostrar()
+    para i = 1 hasta este.cantidad
+        escribir i
+`
+    });
+    const report = buildReport(snapshot);
+    const lines = presentCostLines(snapshot.getDocumentCostAnalysisResult().value);
+    const hoverOf = code => lines.find(({ line }) => text.split("\n")[line].trim() === code).hover;
+
+    assert.deepEqual(report.functions.map(({ name, file, worst }) => [name, file, worst.conclusion.notation]), [
+        ["Vector.Mostrar", "vector.clrs", "Θ(este.cantidad)"], ["Pila.Mostrar", null, "Θ(1)"],
+        ["F", null, "O(p.cantidad)"], ["G", null, "No determinado"], ["H", null, "Θ(v.cantidad)"]
+    ]);
+    assert.match(hoverOf("p.Mostrar()"), /`Mostrar, según la estructura`/u);
+    assert.match(hoverOf("G(v, u)"), /El costo depende de «v\.cantidad», un dato de la memoria que otro puntero u otra función pueden cambiar\./u);
 });
 
 test("sin cabecera, el costo del documento es el mismo resultado", () => {

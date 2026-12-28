@@ -13,12 +13,13 @@ export function nameNotes(names, code = text => text) {
             `${code(text)} numera las vueltas del ciclo de ${code(variable)}, desde 0.`
         ),
         ...names.values.map(({ text, name, returned, line, low, high }) => {
-            const [from, to] = [low, high].map(end => code(formatInlineCost(end, names)));
+            const isKnown = low != null && high != null;
+            const [from, to] = isKnown ? [low, high].map(end => code(formatInlineCost(end, names))) : [];
 
             return `${code(text)} es el valor ${returned
                 ? `que devolvió ${code(name)} en la línea ${line}`
-                : `de ${code(name)} al salir del ciclo de la línea ${line}`
-            }: ${from === to ? from : `entre ${from} y ${to}`}.`;
+                : `de ${code(name)} ${isKnown ? "al salir del ciclo de" : "desde"} la línea ${line}`
+            }${!isKnown ? "" : from === to ? `: ${from}` : `: entre ${from} y ${to}`}.`;
         })
     ];
 }
