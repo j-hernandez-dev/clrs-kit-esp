@@ -198,7 +198,9 @@ test("la raíz de VS Code registra, comparte y libera toda la aplicación", asyn
         assert.equal(consumer.documentAnalysisService, documentAnalysisService, consumer.constructor.name);
     }
     assert.deepEqual(providers.staticDiagnostics.derivedDiagnosticsServices,
-        [application.callGraphDiagnosticsService, application.testDiagnosticsService]);
+        [application.callGraphDiagnosticsService, application.testDiagnosticsService, application.memoryDiagnosticsService]);
+    // Las correcciones de los avisos de memoria también se ofrecen.
+    assert.deepEqual(providers.codeActions.derivedDiagnosticsServices, [application.memoryDiagnosticsService]);
 
     assert.deepEqual([registrations.gettingStarted.walkthroughId, registrations.contextualStart.commandId, registrations.copilot.commandId],
         ["clrsGettingStarted", "CLRS.openContextualStart", "CLRS.installCopilotCliSupport"]);

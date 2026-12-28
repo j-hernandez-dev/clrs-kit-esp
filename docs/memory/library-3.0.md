@@ -1,6 +1,6 @@
 # Biblioteca de memoria `clrs.lib.mem`
 
-**Estado:** hechos los [bloques 1 a 8](#12-bloques): los programas ya usan bloques, punteros, estructuras con sus métodos, propiedad, también compartida, y préstamos.
+**Estado:** hechos los [bloques 1 a 9](#12-bloques): los programas ya usan bloques, punteros, estructuras con sus métodos, propiedad, también compartida, y préstamos, y el editor los entiende.
 
 Un programa que incluye esta biblioteca reserva, usa y libera memoria como en C, y puede hacerlo también
 con las reglas de propiedad y préstamo de Rust. La meta es que un error de memoria **se entienda**: el
@@ -455,13 +455,27 @@ hijo.padre = ReferenciaDebil(padre)
 La regla es la de los arreglos: el editor marca **lo que siempre fallará** y el programa detecta lo demás.
 CLRS no declara los tipos de las variables, así que un verificador completo, como el de Rust, no es posible.
 
-- Usar `a` después de `Transferir(a)` o de `Liberar(a)`, si todos los caminos llevan ahí.
-- `b = a` y `F(a)` con un bloque con propiedad.
-- Un campo que no existe en ninguna estructura, o que no tiene la de esa variable cuando se sabe cuál es.
+Son **errores**, y el programa no se ejecuta:
+
+- Un campo o un método que no existe en ninguna estructura.
+- `*`, una estructura, un método o un tipo sin incluir la biblioteca, con la corrección que la añade.
+
+Son **avisos**, porque dependen de seguir qué tiene cada variable. El programa se puede ejecutar para ver qué pasa, que es
+justo lo que se quiere aprender, y lo que después enseñará el simulador:
+
+- Usar `a` después de `Transferir(a)`, de `Liberar(a)` o de `Redimensionar(a, n)`, si todos los caminos llevan ahí. También
+  por medio de otra variable que apunta al mismo bloque.
+- `b = a` y `F(a)` con un bloque con propiedad. Su corrección ofrece `Transferir`, `Prestar`, `Clonar` o `Compartir`.
+- Un campo o un método que no tiene la estructura de esa variable, cuando se sabe cuál es.
 - Un índice fijo fuera de un bloque de tamaño fijo, o un valor fijo que no cabe.
+- Usar una variable que ahí vale `NULO`, y cambiar algo con un préstamo de lectura.
 - Devolver un préstamo de un bloque que termina en esa función.
-- Una reserva que no se guarda en ningún sitio.
-- `*`, una estructura o un tipo sin incluir la biblioteca, con la corrección que la añade.
+- Una reserva que no se guarda en ningún sitio, o el resultado de `Redimensionar`.
+
+Un aviso sólo se da si se cumple por todos los caminos. De lo que recibe una función, de lo que hay en un campo y de lo que
+cambia otra función no se supone nada; lo que devuelve cada una sí se conoce. Una función que una prueba pasa a `AfirmarError`
+no se revisa. [`memory.editor`](../../test/memory.editor.test.js) lo comprueba con programas al azar: pone una marca después
+de cada instrucción avisada, y ninguna llega a escribirse.
 
 ## 10. Cómo encaja en el proyecto
 
@@ -490,6 +504,9 @@ CLRS no declara los tipos de las variables, así que un verificador completo, co
 | Los campos y los métodos que siempre fallarían, y `Desplazamiento` | [`FieldRules.js`](../../src/semantic/FieldRules.js) |
 | Los nombres de las estructuras y de sus métodos, `este` y el tipo de cada campo | [`SemanticBinder.js`](../../src/semantic/visitors/SemanticBinder.js) |
 | Dónde empieza cada campo y cuánto ocupa la estructura, en el editor y al ejecutar | [`StructureType.js`](../../src/language/StructureType.js) |
+| Qué tiene cada variable en cada punto, para los avisos | [`MemoryFlow.js`](../../src/semantic/MemoryFlow.js) y [`MemoryFacts.js`](../../src/semantic/MemoryFacts.js) |
+| Qué dice cada aviso | [`MemoryDiagnosticsService.js`](../../src/language/diagnostics/MemoryDiagnosticsService.js) |
+| A qué estructura apunta lo que se está escribiendo | [`StructureReading.js`](../../src/language/intelligence/StructureReading.js) |
 | Qué puede tener la propiedad de un bloque | [`OwnerFlow.js`](../../src/semantic/OwnerFlow.js) |
 | Dónde se libera cada uno en el JavaScript | [`OwnershipInstrumentation.js`](../../src/compiler/runtime/OwnershipInstrumentation.js) |
 | Las variables dueñas y las que tienen un préstamo, al ejecutar | [`MemoryOwners.js`](../../src/runtime/memory/MemoryOwners.js) |
@@ -612,7 +629,7 @@ declara en el nivel principal.
 
 | Pieza | Qué decide |
 | --- | --- |
-| [`MemoryTypes.js`](../../src/runtime/memory/MemoryTypes.js) | Cuánto ocupa cada tipo, qué admite y cómo se guarda en bytes |
+| [`MemoryTypes.js`](../../src/language/MemoryTypes.js) | Cuánto ocupa cada tipo, qué admite y cómo se guarda en bytes. El editor usa las mismas reglas |
 | [`MemorySpace.js`](../../src/runtime/memory/MemorySpace.js) | Qué direcciones están libres: el primer ajuste, dividir y unir huecos, y crecer |
 | [`MemoryManager.js`](../../src/runtime/memory/MemoryManager.js) | Los bloques, los punteros, qué tiene valor, quién es dueño de cada bloque y qué dice cada error |
 
@@ -691,7 +708,7 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 6 | **Préstamos** (hecho) | `Prestar`, `PrestarMutable` y `FinalizarPrestamo`. |
 | 7 | **Propiedad compartida** (hecho) | Las cinco funciones y el aviso de ciclos. |
 | 8 | **Métodos** (hecho) | `Persona.CumplirAnios()`, `este` y `p.CumplirAnios()`, también con propiedad, préstamos y entre archivos. |
-| 9 | **Editor** | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, con sus métodos, ayuda con el equivalente en C o Rust, renombrar campos y métodos, colores, formato y snippets. |
+| 9 | **Editor** (hecho) | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, con sus métodos, ayuda con el equivalente en C o Rust, renombrar campos y métodos, colores, formato y snippets. |
 | 10 | **Depurador y pruebas** | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso, también la que deja a medias un error que atrapa `AfirmarError`. |
 | 11 | **Diagrama** | Dibujar y editar `*p = 5` y `x.clave = 10`. Crear, dibujar y editar estructuras con la figura [«Tipo de dato»](#las-estructuras-en-el-diagrama), y enlazar sus métodos. |
 | 12 | **Complejidad** | El costo de las 27 funciones y el de los métodos, contando todos los que se pueden elegir si varios se llaman igual, y ninguna cota falsa por escribir a través de un puntero. Un recorrido de lista sin longitud conocida queda sin determinar, y lo dice. |

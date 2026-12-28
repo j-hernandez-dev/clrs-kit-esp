@@ -112,6 +112,10 @@
           }
         },
         {
+          "name": "variable.language.clrs",
+          "match": "\\beste\\b(?=\\s*\\.)"
+        },
+        {
           "match": "(\\.)\\s*([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()",
           "captures": {
             "1": {

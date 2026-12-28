@@ -8,6 +8,7 @@ import { createVSCodeDiagnostic } from "../extension/providers/StaticDiagnostics
 import { DocumentAnalysisService } from "../src/language/analysis/DocumentAnalysisService.js";
 import { CLRSCorrectionExplanationPlanner, CLRSCorrectionPlanner } from "../src/language/corrections/index.js";
 import { LanguageDiagnosticsService } from "../src/language/diagnostics/LanguageDiagnosticsService.js";
+import { MemoryDiagnosticsService } from "../src/language/diagnostics/MemoryDiagnosticsService.js";
 import {
     SemanticCallDiagnosticCode, SemanticCallDiagnosticsService
 } from "../src/language/diagnostics/SemanticCallDiagnosticsService.js";
@@ -113,16 +114,27 @@ const analysisService = () => new DocumentAnalysisService({
 const analyze = (sourceCode, sourcePath = MAIN) =>
     analysisService().analyzeDocument({ uri: MAIN, version: 1, getText: () => sourceCode, sourcePath });
 
-function codeActions(document, range) {
+function codeActions(document, range, derivedDiagnosticsServices = []) {
     return new CLRSCodeActionProvider({
         vscodeApi: vscode,
         documentAnalysisService: analysisService(),
         correctionPlanner: new CLRSCorrectionPlanner(),
         explanationPlanner: new CLRSCorrectionExplanationPlanner(),
+        derivedDiagnosticsServices,
         languageId: "clrs-es",
         developerLogger
     }).provideCodeActions(document, range, { diagnostics: [{ code: "CLRS_LIBRARY_NOT_INCLUDED" }] });
 }
+
+test("la bombilla ofrece las correcciones de un aviso de memoria", () => {
+    const document = openDocument("incluir \"clrs.lib.mem\"\na = ReservarConPropiedad(Entero32)\nb = |a\n");
+    const actions = codeActions(document, { start: document.cursor, end: document.cursor }, [new MemoryDiagnosticsService()]);
+
+    assert.deepEqual(actions.map(({ title, isPreferred }) => [title, isPreferred]),
+        [["Usar «Transferir(a)»", false], ["Usar «Prestar(a)»", false], ["Usar «Clonar(a)»", false]]);
+    // Sin el servicio, el análisis del documento no tiene nada que corregir.
+    assert.deepEqual(codeActions(document, { start: document.cursor, end: document.cursor }), []);
+});
 
 const intelligence = () => new CLRSLanguageIntelligenceProvider({
     vscodeApi: vscode,

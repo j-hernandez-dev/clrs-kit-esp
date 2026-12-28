@@ -421,6 +421,10 @@
       {
         "language": "clrs-es",
         "path": "./extension/snippets/clrs-testing.code-snippets"
+      },
+      {
+        "language": "clrs-es",
+        "path": "./extension/snippets/clrs-memory.code-snippets"
       }
     ]
   },

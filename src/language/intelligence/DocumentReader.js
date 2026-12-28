@@ -33,7 +33,7 @@ export class DocumentReader {
 
         const files = this.#includedFiles(sourceCode, snapshot);
         const document = Object.freeze({
-            reading: new SourceReading(sourceCode, this.#namesOf(files)),
+            reading: new SourceReading(sourceCode, this.#namesOf(files), files.map(file => this.#readFile(file).reading)),
             libraries: includedLibraries([{ sourceCode }, ...files])
         });
 
@@ -48,7 +48,7 @@ export class DocumentReader {
     #namesOf(files) {
         const names = new Map();
 
-        for (const name of files.flatMap(file => this.#globalsOf(file))) {
+        for (const name of files.flatMap(file => this.#readFile(file).globals)) {
             if (!names.has(name.name)) {
                 names.set(name.name, name);
             }
@@ -73,15 +73,14 @@ export class DocumentReader {
         }).slice(1).reverse();
     }
 
-    #globalsOf({ id, name, sourceCode }) {
+    /** La lectura de un archivo incluido, y sus nombres globales. */
+    #readFile({ id, name, sourceCode }) {
         let file = this.#included.get(id);
 
         if (file?.sourceCode !== sourceCode || file.name !== name) {
-            file = {
-                name,
-                sourceCode,
-                globals: new SourceReading(sourceCode).globals.map(global => placeInFile(global, name))
-            };
+            const reading = new SourceReading(sourceCode);
+
+            file = { name, sourceCode, reading, globals: reading.globals.map(global => placeInFile(global, name)) };
         }
 
         // El último usado queda al final: se descarta el que lleva más tiempo sin usarse.
@@ -92,7 +91,7 @@ export class DocumentReader {
             this.#included.delete(this.#included.keys().next().value);
         }
 
-        return file.globals;
+        return file;
     }
 }
 

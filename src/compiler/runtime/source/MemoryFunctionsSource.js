@@ -4,7 +4,7 @@ import { createMemoryManager } from "../../../runtime/memory/MemoryManager.js";
 import { createMemoryOwners } from "../../../runtime/memory/MemoryOwners.js";
 import { createMemoryRuntime } from "../../../runtime/memory/MemoryRuntime.js";
 import { createMemorySpace } from "../../../runtime/memory/MemorySpace.js";
-import { createMemoryTypes } from "../../../runtime/memory/MemoryTypes.js";
+import { createMemoryTypes } from "../../../language/MemoryTypes.js";
 import {
     isLibraryType, MemoryFunctionName, MemoryTypeName, StandardFunctionName
 } from "../../../standard-library/LibraryNames.js";

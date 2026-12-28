@@ -1,3 +1,4 @@
+import { RECEIVER_NAME } from "../../ast/declarations/MethodHeaderNode.js";
 import { Identifier } from "../../lexer/tokens/Index.js";
 import { JAVASCRIPT_GLOBAL_SYMBOLS } from "../../semantic/StandardSymbols.js";
 import {
@@ -72,7 +73,10 @@ export class LanguageIntelligenceService {
         const current = reading.wordAt(position);
 
         if (members !== null) {
-            const completions = describeMemberCompletions(members);
+            const completions = sortCompletions([
+                ...describeMemberCompletions(members.likely, Priority.LOCAL),
+                ...describeMemberCompletions(members.others, Priority.OUTER)
+            ]);
 
             // La llamada ya tiene sus paréntesis: sólo cambia el nombre.
             return current != null && reading.hasArguments(current) ? completions.map(insertedAsReference) : completions;
@@ -142,13 +146,14 @@ export class LanguageIntelligenceService {
         if (word.tokenType === Identifier && reading.isMemberName(word)) {
             const members = reading.membersFor(word);
 
-            return members.length === 0 ? null : hover(describeMemberSignature(members), describeMembers(members));
+            return members.length === 0 ? null
+                : hover(describeMemberSignature(members), `${describeMembers(members)}\n\n${describeOrigin(members)}`);
         }
 
         const name = word.tokenType === Identifier ? reading.find(word) : null;
 
         if (name?.kind === NameKind.STRUCTURE) {
-            return hover(describeStructureSignature(name), `${describeName(name)} ${describePlace(name)}`);
+            return hover(describeStructureSignature(name), `${describeName(name)} ${describePlace(name)}\n\nEn C: \`struct ${name.name}\`.`);
         }
 
         if (name != null) {
@@ -294,8 +299,15 @@ function describeMembers(members) {
             `- \`${describeMember(member)}\` de ${describe(member)}`).join("\n")}`;
 }
 
+/** Cómo se escribe en el lenguaje de donde viene. */
+function describeOrigin([first]) {
+    return first.kind === NameKind.METHOD
+        ? `En Go: \`func (${RECEIVER_NAME} *${first.owner.name}) ${signatureOf(first)}\`.`
+        : `En C: \`x->${first.name}\`.`;
+}
+
 /** Un mismo nombre puede ser el campo, o el método, de varias estructuras. */
-function describeMemberCompletions(all) {
+function describeMemberCompletions(all, priority) {
     const names = new Map();
 
     for (const member of all) {
@@ -304,7 +316,7 @@ function describeMemberCompletions(all) {
         names.set(key, [...names.get(key) ?? [], member]);
     }
 
-    return sortCompletions([...names.values()].map(members => {
+    return [...names.values()].map(members => {
         const [first] = members;
         const owners = [...new Set(members.map(({ owner }) => owner.name))].join(", ");
         const isMethod = first.kind === NameKind.METHOD;
@@ -315,9 +327,9 @@ function describeMemberCompletions(all) {
             detail: isMethod ? `${describeMemberSignature(members)} — método de ${owners}` : `campo de ${owners}`,
             documentation: describeMembers(members),
             parameters: Object.freeze([...commonParameters(members)]),
-            priority: Priority.LOCAL
+            priority
         });
-    }));
+    });
 }
 
 /** Los parámetros que tienen en el mismo sitio todos los métodos con un nombre: cuál es se sabe al ejecutar. */

@@ -655,10 +655,11 @@ test("la ayuda describe la estructura, el campo y de quién es", () => {
     };
 
     for (const [line, column] of [[2, 2], [9, 19]]) {
-        assert.deepEqual(hover(line, column), ["Nodo\n    clave: Entero32\n    siguiente: Puntero", "Estructura. Cada una ocupa 16 bytes. Definición: línea 2."]);
+        assert.deepEqual(hover(line, column), ["Nodo\n    clave: Entero32\n    siguiente: Puntero", "Estructura. Cada una ocupa 16 bytes. Definición: línea 2.\n\nEn C: `struct Nodo`."]);
     }
-    assert.deepEqual(hover(11, 8), ["siguiente: Puntero", "Campo de Nodo. Definición: línea 4."]);
-    assert.deepEqual(hover(10, 8), ["clave", "Campo de 2 estructuras:\n\n- `clave: Entero32` de Nodo. Definición: línea 3.\n- `clave: Real64` de Punto. Definición: línea 6."]);
+    assert.deepEqual(hover(11, 8), ["siguiente: Puntero", "Campo de Nodo. Definición: línea 4.\n\nEn C: `x->siguiente`."]);
+    // De dos estructuras con ese campo, la que tiene esa variable.
+    assert.deepEqual(hover(10, 8), ["clave: Entero32", "Campo de Nodo. Definición: línea 3.\n\nEn C: `x->clave`."]);
     assert.deepEqual(hover(10, 16), ["parámetro clave", "Parámetro de F. Definición: línea 8."]);
     // Un campo que no existe no es la variable ni la función con ese nombre.
     assert.equal(hover(11, 35), null);

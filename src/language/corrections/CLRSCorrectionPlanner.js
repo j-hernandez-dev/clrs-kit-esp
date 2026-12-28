@@ -12,7 +12,8 @@ import {
 const CONDITIONAL_WORDS = new Set([Else, If, While]);
 
 /**
- * Planifica las correcciones que no requieren adivinar la intención del usuario.
+ * Planifica las correcciones que no requieren adivinar la intención del usuario. Si hay
+ * varias formas de corregir algo, son varios planes, y ninguno es el preferido.
  * No depende de VS Code y nunca modifica el documento.
  *
  * Una edición reemplaza la ubicación `location` o, si inserta texto, el rango
@@ -30,12 +31,14 @@ export class CLRSCorrectionPlanner {
 
         return withoutRepeatedPlans(requestedDiagnostics(request)
             .filter(({ location }) => Number.isFinite(location?.startLine))
-            .map(diagnostic =>
+            .flatMap(diagnostic =>
                 planMissingLibrary(diagnostic, sourceCode) ??
                 planMissingArray(diagnostic, sourceCode) ??
+                planSimilarName(diagnostic) ??
+                planOwnershipChoices(diagnostic) ??
+                planStoredResult(diagnostic, sourceCode) ??
                 this.#planPositiveStep(diagnostic, sourceCode) ??
-                this.#planEquality(diagnostic, sourceCode))
-            .filter(plan => plan != null));
+                this.#planEquality(diagnostic, sourceCode) ?? []));
     }
 
     /** `si a = 3` → `si a == 3`, en todas las comparaciones de esa condición. */
@@ -140,6 +143,54 @@ function planMissingArray(diagnostic, sourceCode) {
         });
 }
 
+/** El nombre de un campo o de un método que se parece al que se escribió. */
+function planSimilarName(diagnostic) {
+    const { data, location } = diagnostic;
+
+    return data?.kind !== "similar-name"
+        ? null
+        : describePlan({
+            id: "use-similar-name",
+            title: `Cambiar por «${data.similar}»`,
+            diagnostic,
+            target: location,
+            edits: [{ location: locationOf(location), newText: data.similar }]
+        });
+}
+
+/** `b = a` con un bloque que tiene dueño: cada forma de decir qué pasa con él. */
+function planOwnershipChoices(diagnostic) {
+    const { data, location } = diagnostic;
+
+    return data?.kind !== "memory-copy"
+        ? null
+        : data.functions.map(name => describePlan({
+            id: `use-${name.toLowerCase()}`,
+            title: `Usar «${name}(${data.name})»`,
+            diagnostic,
+            target: location,
+            edits: [{ location: locationOf(location), newText: `${name}(${data.name})` }],
+            isPreferred: false
+        }));
+}
+
+/** `Redimensionar(p, 4)` → `p = Redimensionar(p, 4)` */
+function planStoredResult(diagnostic, sourceCode) {
+    const { data, location } = diagnostic;
+
+    if (data?.kind !== "memory-unstored") { return null; }
+
+    const offset = new SourceText(sourceCode).offsetAt({ line: location.startLine, column: location.startColumn });
+
+    return describePlan({
+        id: "store-result",
+        title: `Guardar el resultado en «${data.name}»`,
+        diagnostic,
+        target: location,
+        edits: [{ startOffset: offset, endOffset: offset, newText: `${data.name} = ` }]
+    });
+}
+
 function statementAt(sourceCode, { startLine }) {
     return readStatements(sourceCode).statements.findLast(({ tokens }) =>
         tokens[0].startLine <= startLine && startLine <= tokens.at(-1).endLine) ?? null;
@@ -162,12 +213,12 @@ function spanOf(first, last) {
     return locationOf({ ...locationOf(first), endLine: last.endLine, endColumn: last.endColumn });
 }
 
-function describePlan({ id, title, diagnostic, target, edits }) {
+function describePlan({ id, title, diagnostic, target, edits, isPreferred = true }) {
     return Object.freeze({
         id: `${id}:${target.startLine}:${target.startColumn}`,
         correctionId: id,
         title,
-        preferred: true,
+        preferred: isPreferred,
         diagnosticCode: diagnosticCodeValue(diagnostic.code),
         diagnosticLocation: locationOf(diagnostic.location),
         targetLocation: locationOf(target),

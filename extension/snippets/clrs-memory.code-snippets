@@ -1,0 +1,82 @@
+{
+    "Estructura": {
+        "prefix": "estructura",
+        "body": [
+            "${1:Nodo}",
+            "\t${2:clave}: ${3|Entero32,Entero8,Entero16,Natural8,Natural16,Natural32,Real32,Real64,Logico,Caracter,Puntero|}",
+            "\t${4:siguiente}: Puntero"
+        ],
+        "description": "Una estructura de la memoria, con sus campos."
+    },
+
+    "Método": {
+        "prefix": "metodo",
+        "body": [
+            "${1:Nodo}.${2:Mostrar}(${3})",
+            "\t${4:escribir este.${5:clave}}"
+        ],
+        "description": "Una función de una estructura: «este» es aquella con la que se la llama."
+    },
+
+    "Recorrer Lista": {
+        "prefix": "recorrerlista",
+        "body": [
+            "${1:actual} = ${2:lista}",
+            "",
+            "mientras ${1:actual} != NULO",
+            "\t${3:escribir ${1:actual}.${4:clave}}",
+            "\t${1:actual} = ${1:actual}.${5:siguiente}"
+        ],
+        "description": "Recorre una lista enlazada de la memoria manual."
+    },
+
+    "Recorrer Lista Prestada": {
+        "prefix": "recorrerprestada",
+        "body": [
+            "${1:actual} = Prestar(${2:lista})",
+            "",
+            "mientras ${1:actual} != NULO",
+            "\t${3:escribir ${1:actual}.${4:clave}}",
+            "\t${1:actual} = Prestar(${1:actual}.${5:siguiente})"
+        ],
+        "description": "Recorre una lista con propiedad sin quitársela a su dueño."
+    },
+
+    "Lista Enlazada": {
+        "prefix": "listaenlazada",
+        "body": [
+            "${1:Nodo}",
+            "\tclave: ${2:Entero32}",
+            "\tsiguiente: Puntero",
+            "",
+            "Anteponer(lista, clave)",
+            "\tx = Reservar(${1:Nodo})",
+            "\tx.clave = clave",
+            "\tx.siguiente = lista",
+            "\tretornar x",
+            "",
+            "LiberarLista(lista)",
+            "\tmientras lista != NULO",
+            "\t\tsiguiente = lista.siguiente",
+            "\t\tLiberar(lista)",
+            "\t\tlista = siguiente"
+        ],
+        "description": "Una lista enlazada con memoria manual: su nodo, cómo añadirle uno y cómo liberarla."
+    },
+
+    "Lista con Propiedad": {
+        "prefix": "listapropiedad",
+        "body": [
+            "${1:Nodo}",
+            "\tclave: ${2:Entero32}",
+            "\tsiguiente: Puntero",
+            "",
+            "Anteponer(lista, clave)",
+            "\tx = ReservarConPropiedad(${1:Nodo})",
+            "\tx.clave = clave",
+            "\tx.siguiente = Transferir(lista)",
+            "\tretornar x"
+        ],
+        "description": "Una lista enlazada que se libera sola. Se usa como en «lista = Anteponer(Transferir(lista), 5)»."
+    }
+}

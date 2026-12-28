@@ -75,7 +75,8 @@ export class SemanticNavigationIndex {
             definitionBySymbol:
                 state.definitionBySymbol,
             occurrencesBySymbol:
-                state.occurrencesBySymbol
+                state.occurrencesBySymbol,
+            fields: collectFields(semanticModel)
         });
 
         Object.freeze(this);
@@ -111,16 +112,29 @@ export class SemanticNavigationIndex {
             : this.getDefinition(symbol);
     }
 
-    /** Todas las que pueden ser: la llamada a un método se refiere a los de cualquier estructura. */
+    /**
+     * Todas las que pueden ser: un campo, o la llamada a un método, se refiere a los de
+     * cualquier estructura con ese nombre.
+     */
     getDefinitionsAt(position) {
         const found = this.findOccurrence(position);
 
         return Object.freeze(
-            this.localOccurrences
-                .filter(({ node }) => node === found?.node)
-                .map(({ symbol }) => this.getDefinition(symbol))
-                .filter(definition => definition != null)
+            found == null
+                ? this.#fieldsAt(position).filter(({ kind }) => kind === SemanticOccurrenceKind.DEFINITION)
+                : this.localOccurrences
+                    .filter(({ node }) => node === found.node)
+                    .map(({ symbol }) => this.getDefinition(symbol))
+                    .filter(definition => definition != null)
         );
+    }
+
+    /** Los campos que se llaman como el de una posición: dónde se declaran y dónde se usan. */
+    #fieldsAt(position) {
+        const { fields } = INDEX_STATE.get(this);
+        const name = findAtCursor(fields.filter(({ location }) => this.rootSourceId == null || location.sourceId === this.rootSourceId), position)?.name;
+
+        return fields.filter(field => field.name === name);
     }
 
     getReferences(
@@ -155,7 +169,8 @@ export class SemanticNavigationIndex {
             this.findSymbol(position);
 
         return symbol == null
-            ? Object.freeze([])
+            ? Object.freeze(this.#fieldsAt(position).filter(({ kind }) =>
+                options.includeDefinition === true || kind !== SemanticOccurrenceKind.DEFINITION))
             : this.getReferences(
                 symbol,
                 options
@@ -345,6 +360,18 @@ function buildIndex(semanticModel) {
                 inOrder
             )
     };
+}
+
+/** Los campos no son símbolos, porque varias estructuras pueden tener uno que se llame igual. */
+function collectFields(semanticModel) {
+    const describe = kind => ({ name, location }) => Object.freeze({ name, kind, location: normalizeLocation(location) });
+    const declared = [...semanticModel?.structures?.values() ?? []].flatMap(({ fields }) => fields.map(({ field }) => field));
+    const used = (semanticModel?.valueTypes?.fieldAccesses ?? []).map(({ node }) => node.field);
+
+    return [
+        ...declared.map(describe(SemanticOccurrenceKind.DEFINITION)),
+        ...used.map(describe(SemanticOccurrenceKind.REFERENCE))
+    ];
 }
 
 function collectSymbols(semanticModel) {

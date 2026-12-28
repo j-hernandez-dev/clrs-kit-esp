@@ -419,16 +419,19 @@ test("tras el punto se sugieren los métodos, y los de `este` son los de su estr
     const call = lineWith("    p.Cumplir(2, 3)");
 
     assert.deepEqual(labels(lineWith("    este."), 10), ["method Cumplir(n)", "field edad()", "method Ver()"]);
-    // De varios con el mismo nombre se escriben los parámetros que tienen todos.
-    assert.deepEqual(labels(lineWith("    p."), 7), ["method Cumplir(n)", "field edad()", "method Ver()", "field x()"]);
+    // Los de la estructura que tiene esa variable. Sin saberlo, de varios con el mismo nombre se
+    // escriben los parámetros que tienen todos.
+    assert.deepEqual(labels(lineWith("    p."), 7), ["method Cumplir(n)", "field edad()", "method Ver()"]);
+    assert.deepEqual(service.getCompletions({ sourceCode: `${DOCUMENT}F(z)\n    z.`, position: { line: DOCUMENT.split("\n").length + 1, column: 7 } })
+        .map(({ label, parameters }) => `${label}(${parameters.join(", ")})`), ["Cumplir(n)", "edad()", "Ver()", "x()"]);
     assert.equal(service.getCompletions(at(call, 9))[0].insertAsReference, true);
 
     const hover = (line, column) => service.getHover(at(line, column));
 
-    assert.deepEqual([hover(2, 11).signature, hover(2, 11).documentation], ["Persona.Cumplir(n)", "Método de Persona. Definición: línea 2."]);
+    assert.deepEqual([hover(2, 11).signature, hover(2, 11).documentation], ["Persona.Cumplir(n)", "Método de Persona. Definición: línea 2.\n\nEn Go: `func (este *Persona) Cumplir(n)`."]);
     assert.match(hover(2, 3).documentation, /^Estructura\./u);
     assert.equal(hover(3, 6).documentation, "La estructura con la que se llamó a este método de Persona. Definición: línea 2.");
-    assert.match(hover(call, 9).documentation, /^Método de 2 estructuras:[^]*`Cumplir\(n\)` de Persona[^]*`Cumplir\(n, m\)` de Punto/u);
+    assert.equal(hover(call, 9).signature, "Persona.Cumplir(n)");
     // De dos iguales vale el primero; el segundo es un error.
     assert.match(service.getHover({ sourceCode: `${PERSON}Persona.F()\n    p.F()\nPersona.F()\n    p.F()\n`, position: { line: 5, column: 7 } }).documentation, /^Método de Persona/u);
     // No recibe un tipo por llamarse como una función que sí lo recibe.
@@ -464,9 +467,9 @@ test("el esquema, la navegación y los requisitos usan el nombre completo", () =
     assert.deepEqual(index.getReferencesAt(at(7, 10)).map(({ location }) => location.startLine), [6, 12]);
     assert.equal(createTargetLocator(PROGRAM)(PROGRAM.indexOf("    este.Ver()")).functionName, "Persona.Cumplir");
 
-    // La estructura se renombra también en sus métodos; ellos y `este`, todavía no.
+    // La estructura se renombra también en sus métodos; `este` es siempre `este`.
     assert.deepEqual(rename(at(4, 2)).edits.map(({ location }) => location.startLine), [2, 4, 7, 10]);
-    for (const position of [at(4, 11), at(6, 11), at(5, 6)]) { assert.throws(() => rename(position), /No hay un símbolo que pueda renombrarse/u); }
+    assert.throws(() => rename(at(5, 6)), /No hay un símbolo que pueda renombrarse/u);
 });
 
 test("el formato, el diagrama y la complejidad admiten los métodos", () => {

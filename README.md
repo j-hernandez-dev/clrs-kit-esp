@@ -2571,6 +2571,10 @@ En C, estos errores pueden parecer que funcionan o hacer fallar el programa en o
 «datos» apunta a un bloque que se liberó en la línea 7. Se había reservado en la línea 4.
 ```
 
+El editor avisa de los que siempre ocurrirían, antes de ejecutar: usar un bloque después de liberarlo o transferirlo, copiar uno que tiene dueño, un índice fijo fuera del bloque, un valor que no cabe o una reserva que nadie guarda. Son avisos, no errores: el programa se puede ejecutar para ver qué pasa. Cuando hay una corrección, la bombilla del editor la escribe; por ejemplo, para `b = a` ofrece `Transferir(a)`, `Prestar(a)` y `Clonar(a)`.
+
+Tras un punto, el editor sugiere los campos y los métodos de la estructura a la que apunta esa variable, y **Cambiar nombre** (<kbd>F2</kbd>) los renombra en todo el archivo. Los fragmentos `estructura`, `metodo`, `listaenlazada`, `listapropiedad`, `recorrerlista` y `recorrerprestada` escriben lo más habitual.
+
 Si el programa termina bien y quedan bloques sin liberar, lo avisa con la línea donde se reservó cada uno. No cambia el resultado del programa, y ocurre igual al exportarlo:
 
 ```text

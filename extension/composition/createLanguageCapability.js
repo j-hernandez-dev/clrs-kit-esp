@@ -1,5 +1,6 @@
 import {
     LanguageDiagnosticsService,
+    MemoryDiagnosticsService,
     SemanticCallDiagnosticsService,
     DocumentAnalysisService,
     LanguageIntelligenceService,
@@ -55,9 +56,10 @@ export function createLanguageCapability(host, { compilationService, sourceResol
 
     const callGraphDiagnosticsService = new SemanticCallDiagnosticsService();
     const testDiagnosticsService = new TestDiagnosticsService();
+    const memoryDiagnosticsService = new MemoryDiagnosticsService();
     const languageIntelligenceService = new LanguageIntelligenceService({ sourceResolver });
     const semanticTokenService = new SemanticTokenService({ sourceResolver });
-    const renameService = new RenameService();
+    const renameService = new RenameService({ sourceResolver });
     const formatter = new CLRSFormatter();
     const correctionPlanner = new CLRSCorrectionPlanner();
     const correctionExplanationPlanner = new CLRSCorrectionExplanationPlanner();
@@ -70,7 +72,7 @@ export function createLanguageCapability(host, { compilationService, sourceResol
         costDecorator: own(new CLRSCostDecorator({ ...shared, viewState })),
         staticDiagnostics: own(new CLRSStaticDiagnosticsProvider({
             ...shared, diagnosticsService, debounceMs: config.diagnosticsDebounceMs,
-            derivedDiagnosticsServices: [callGraphDiagnosticsService, testDiagnosticsService]
+            derivedDiagnosticsServices: [callGraphDiagnosticsService, testDiagnosticsService, memoryDiagnosticsService]
         })),
         symbolNavigation: own(new CLRSSymbolNavigationProvider(shared)),
         callHierarchy: own(new CLRSCallHierarchyProvider(shared)),
@@ -81,7 +83,8 @@ export function createLanguageCapability(host, { compilationService, sourceResol
         rename: own(new CLRSRenameProvider({ ...shared, renameService })),
         formatting: own(new CLRSDocumentFormattingProvider({ ...shared, formatter })),
         codeActions: own(new CLRSCodeActionProvider({
-            ...shared, correctionPlanner, explanationPlanner: correctionExplanationPlanner
+            ...shared, correctionPlanner, explanationPlanner: correctionExplanationPlanner,
+            derivedDiagnosticsServices: [memoryDiagnosticsService]
         })),
         includePaths: own(new CLRSIncludePathProvider({ vscodeApi: vscode, sourceResolver, languageId, developerLogger }))
     };
@@ -109,7 +112,7 @@ export function createLanguageCapability(host, { compilationService, sourceResol
         viewState,
         costPresentation: { viewState, codeLensProvider: providers.codeLens, costDecorator: providers.costDecorator },
         services: {
-            diagnosticsService, callGraphDiagnosticsService, testDiagnosticsService, documentAnalysisService,
+            diagnosticsService, callGraphDiagnosticsService, testDiagnosticsService, memoryDiagnosticsService, documentAnalysisService,
             languageIntelligenceService, semanticTokenService, renameService, formatter,
             correctionPlanner, correctionExplanationPlanner
         },

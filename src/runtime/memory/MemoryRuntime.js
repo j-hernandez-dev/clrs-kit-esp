@@ -15,7 +15,7 @@
  *   typeNames: Record<string, string>,
  *   floorName: string,
  *   rules: ReturnType<typeof import("../../language/ValueRules.js").createValueRules>,
- *   createTypes: typeof import("./MemoryTypes.js").createMemoryTypes,
+ *   createTypes: typeof import("../../language/MemoryTypes.js").createMemoryTypes,
  *   createStructure: typeof import("../../language/StructureType.js").createStructureType,
  *   createSpace: typeof import("./MemorySpace.js").createMemorySpace,
  *   createLoans: typeof import("./MemoryLoans.js").createMemoryLoans,

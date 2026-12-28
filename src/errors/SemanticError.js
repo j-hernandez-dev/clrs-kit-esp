@@ -319,8 +319,8 @@ export class SemanticError extends LanguageError {
 
     /** `Reservar(Nodo)` sin que exista `Nodo`. */
     static undefinedStructure(node, similar = null) {
-        return structureError(node, "CLRS_UNDEFINED_STRUCTURE",
-            `No hay ningún tipo ni ninguna estructura «${node.name}».` + suggestion(similar));
+        return withSimilarName(similar, structureError(node, "CLRS_UNDEFINED_STRUCTURE",
+            `No hay ningún tipo ni ninguna estructura «${node.name}».` + suggestion(similar)));
     }
 
     /**
@@ -366,9 +366,9 @@ export class SemanticError extends LanguageError {
 
     /** `structure`: la única donde podría estar, o null si vale cualquiera. */
     static unknownField(node, similar = null, structure = null) {
-        return structureError(node, "CLRS_UNKNOWN_FIELD",
+        return withSimilarName(similar, structureError(node, "CLRS_UNKNOWN_FIELD",
             `${structure === null ? "Ninguna estructura" : `La estructura «${structure}» no`} tiene el campo «${node.name}».` +
-            suggestion(similar));
+            suggestion(similar)));
     }
 
     /** Un campo de una estructura que está en un archivo que éste no ve. */
@@ -417,8 +417,8 @@ export class SemanticError extends LanguageError {
 
     /** `node`: el nombre que va antes del punto. */
     static methodWithoutStructure(node, method, similar) {
-        return structureError(node, "CLRS_UNDEFINED_STRUCTURE",
-            `«${method}» sería un método de «${node.name}», pero no hay ninguna estructura que se llame así.` + suggestion(similar));
+        return withSimilarName(similar, structureError(node, "CLRS_UNDEFINED_STRUCTURE",
+            `«${method}» sería un método de «${node.name}», pero no hay ninguna estructura que se llame así.` + suggestion(similar)));
     }
 
     static nestedMethod(node) {
@@ -461,9 +461,9 @@ export class SemanticError extends LanguageError {
 
     /** `functionName`: la función del programa que se llama igual, si hay una. */
     static unknownMethod(node, { similar = null, call = null } = {}) {
-        return structureError(node, "CLRS_UNKNOWN_METHOD",
+        return withSimilarName(call === null ? similar : null, structureError(node, "CLRS_UNKNOWN_METHOD",
             `Ninguna estructura tiene el método «${node.name}».` +
-            (call === null ? suggestion(similar) : ` Hay una función que se llama así: «${call}».`));
+            (call === null ? suggestion(similar) : ` Hay una función que se llama así: «${call}».`)));
     }
 
     /** Un método de una estructura que está en un archivo que éste no ve. */
@@ -831,6 +831,13 @@ const NAMED_KINDS = Object.freeze({ function: "La función", variable: "La varia
 
 function structureError(node, code, message) {
     return new SemanticError(message, node, { code });
+}
+
+/** Lo que propone «¿Quisiste escribir…?» también se puede cambiar con una corrección. */
+function withSimilarName(similar, error) {
+    if (similar !== null) { error.diagnostics[0].data = { kind: "similar-name", similar }; }
+
+    return error;
 }
 
 /** Falta incluir la biblioteca de memoria; `purpose` dice para qué. */

@@ -43,6 +43,21 @@ export class LanguageRefactoringError extends ApplicationError {
         );
     }
 
+    /** Un campo o un método que tienen varias estructuras. `line`: donde no se sabe de cuál es. */
+    static ambiguousMember(name, structures, line, location = null) {
+        const quoted = structures.map(structure => `«${structure}»`);
+
+        return new LanguageRefactoringError(
+            `No se puede renombrar «${name}»: en la línea ${line} no se sabe si es de ` +
+            `${quoted.slice(0, -1).join(", ")} o de ${quoted.at(-1)}.`,
+            {
+                code:
+                    "CLRS_RENAME_AMBIGUOUS_MEMBER",
+                location
+            }
+        );
+    }
+
     static builtin(name, location = null) {
         return new LanguageRefactoringError(
             `El símbolo predefinido «${name}» no puede renombrarse.`,

@@ -1,6 +1,8 @@
 import {
     LanguageRefactoringError
 } from "../../errors/LanguageRefactoringError.js";
+import { DocumentReader } from "../intelligence/DocumentReader.js";
+import { findMember, findMemberUses, requireFreeMemberName } from "./MemberRename.js";
 import {
     scanTokens
 } from "../../lexer/Lexer.js";
@@ -19,7 +21,19 @@ import {
  */
 export class RenameService {
 
+    constructor({ sourceResolver = null, reader = new DocumentReader(sourceResolver) } = {}) {
+        this.reader = reader;
+    }
+
     prepareRename(request = {}) {
+        const found = this.#findMember(request);
+
+        if (found !== null) {
+            const { startLine, startColumn, endLine, endColumn } = found.word;
+
+            return Object.freeze({ name: found.member.name, location: Object.freeze({ startLine, startColumn, endLine, endColumn }) });
+        }
+
         const context =
             resolveRenameContext(
                 request
@@ -35,6 +49,10 @@ export class RenameService {
     }
 
     planRename(request = {}) {
+        const found = this.#findMember(request);
+
+        if (found !== null) { return planMemberRename(found, request.newName); }
+
         const context =
             resolveRenameContext(
                 request
@@ -100,6 +118,26 @@ export class RenameService {
             createNotice(context, newName)
         );
     }
+
+    /** El campo o el método de esa posición, o null. */
+    #findMember({ snapshot, position }) {
+        return snapshot?.ok === true && snapshot.semanticModel != null
+            ? findMember(this.reader.read({ sourceCode: snapshot.sourceCode, snapshot }).reading, normalizePosition(position))
+            : null;
+    }
+}
+
+function planMemberRename(found, newName) {
+    const { name } = found.member;
+    const { startLine, startColumn, endLine, endColumn } = found.word;
+    const location = { startLine, startColumn, endLine, endColumn };
+
+    validateNewName(newName, location, { isMember: true });
+    if (newName === name) { return createPlan(name, newName, []); }
+    requireFreeMemberName(found, newName, location);
+
+    return createPlan(name, newName, findMemberUses(found).map(use => Object.freeze({ location: use, newText: newName })),
+        describeOtherFiles(name, newName));
 }
 
 /**
@@ -111,9 +149,11 @@ function createNotice(context, newName) {
         return null;
     }
 
-    return `Se renombró «${context.symbol.name}» a «${newName}» en este archivo. ` +
-        "Si otros archivos lo incluyen, actualiza allí sus usos.";
+    return describeOtherFiles(context.symbol.name, newName);
 }
+
+const describeOtherFiles = (oldName, newName) => `Se renombró «${oldName}» a «${newName}» en este archivo. ` +
+    "Si otros archivos lo incluyen, actualiza allí sus usos.";
 
 function isLocal(index, location) {
     return (
@@ -146,8 +186,8 @@ function resolveRenameContext(request) {
             )
         );
 
-    // A qué estructura es cada llamada a un método se sabe al ejecutar; `este` es siempre `este`.
-    if (occurrence == null || occurrence.symbol.method != null || occurrence.symbol.isReceiver) {
+    // `este` es siempre `este`.
+    if (occurrence == null || occurrence.symbol.isReceiver) {
         throw LanguageRefactoringError
             .symbolRequired();
     }
@@ -184,9 +224,11 @@ function resolveRenameContext(request) {
     };
 }
 
+/** `isMember`: un campo o un método también se puede llamar `y` u `o`. */
 function validateNewName(
     newName,
-    location
+    location,
+    { isMember = false } = {}
 ) {
     const name = String(newName ?? "");
 
@@ -195,7 +237,7 @@ function validateNewName(
             .invalidIdentifier(name, location);
     }
 
-    if (scanTokens(name).tokens[0].tokenType !== Identifier) {
+    if (scanTokens(isMember ? `a.${name}` : name).tokens.at(-1).tokenType !== Identifier) {
         throw LanguageRefactoringError
             .reservedIdentifier(name, location);
     }

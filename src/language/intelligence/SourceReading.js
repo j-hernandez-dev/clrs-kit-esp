@@ -4,6 +4,7 @@ import {
     Dot, Else, For, Identifier, If, LParen, NumberLiteral, StringLiteral, UnterminatedBlockComment, UnterminatedString, While
 } from "../../lexer/tokens/Index.js";
 import { isAssignment, isField, isMethodHeader, readCalls, readParameters, readStatements } from "./SourceStatements.js";
+import { StructureReading } from "./StructureReading.js";
 
 export const NameKind = Object.freeze({
     FUNCTION: "function",
@@ -21,6 +22,7 @@ export const NameKind = Object.freeze({
  * @property {string[]} parameters los de una función o un método, con sus `[]`
  * @property {string} [label] un parámetro con sus `[]`
  * @property {SourceName} [owner] la función de un parámetro, o la estructura de un campo o un método
+ * @property {SourceName[]} [parameterNames] los de una función o un método, como nombres; en un método, también `este`
  * @property {boolean} [isReceiver] si es `este`, que no se escribe entre los parámetros
  * @property {SourceName[]} [fields] los de una estructura
  * @property {SourceName[]} [methods] los de una estructura
@@ -42,14 +44,17 @@ export class SourceReading {
     #lines;
     #comments;
     #program;
+    #structureReading = null;
 
     /**
      * @param {string} sourceCode
      * @param {Iterable<SourceName>} [included] los nombres de los archivos que incluye
+     * @param {readonly SourceReading[]} [files] la lectura de esos archivos
      */
-    constructor(sourceCode, included = []) {
+    constructor(sourceCode, included = [], files = []) {
         const { lines, tokens, comments, statements } = readStatements(sourceCode);
 
+        this.files = files;
         this.tokens = tokens;
         this.statements = statements;
         this.#lines = lines;
@@ -129,11 +134,11 @@ export class SourceReading {
 
     /** Si un símbolo es el nombre de un campo o de un método: lo que sigue a un punto o empieza una línea de una estructura. */
     isMemberName(token) {
-        return this.#dotBefore(token) !== null || this.#statementOf(token).field?.token === token;
+        return this.dotBefore(token) !== null || this.#statementOf(token).field?.token === token;
     }
 
     /** El punto que va delante de un símbolo en su instrucción, o null. */
-    #dotBefore(token) {
+    dotBefore(token) {
         const dot = this.#tokenBefore(token);
 
         return dot?.tokenType === Dot && this.#statementOf(dot) === this.#statementOf(token) ? dot : null;
@@ -142,6 +147,9 @@ export class SourceReading {
     /**
      * Los campos y los métodos que se pueden escribir en una posición, o null si no va detrás de
      * un punto. Detrás del de un número van sus decimales: ninguno.
+     *
+     * @returns {{ likely: SourceName[], others: SourceName[] }|null} `likely`: los de las estructuras
+     * a las que apunta lo que hay delante. `others`: los demás, si no se sabe con seguridad
      */
     membersAt(position) {
         const word = this.wordAt(position);
@@ -154,19 +162,33 @@ export class SourceReading {
         }
 
         const owner = this.#tokenBefore(dot);
-        const name = owner?.tokenType === Identifier ? this.find(owner) : null;
+        const name = owner?.tokenType === Identifier && !this.isMemberName(owner) ? this.find(owner) : null;
 
-        return owner?.tokenType === NumberLiteral ? []
-            // Detrás de su nombre no hay ninguna estructura con la que llamar a un método.
-            : name?.kind === NameKind.STRUCTURE ? name.fields
-                : this.#structuresOf(name).flatMap(({ fields, methods }) => [...fields, ...methods]);
+        if (owner?.tokenType === NumberLiteral) { return { likely: [], others: [] }; }
+        // Detrás de su nombre no hay ninguna estructura con la que llamar a un método.
+        if (name?.kind === NameKind.STRUCTURE) { return { likely: name.fields, others: [] }; }
+
+        const { likely, others } = this.structuresBefore(dot);
+        const listMembers = structures => structures.flatMap(({ fields, methods }) => [...fields, ...methods]);
+
+        return { likely: listMembers(likely), others: listMembers(others) };
     }
 
-    /** Las estructuras a las que puede apuntar un nombre: `este`, a la suya, y los demás, a cualquiera. */
-    #structuresOf(name) {
-        const own = name?.isReceiver ? this.structures.filter(structure => structure === name.owner.owner) : [];
+    /**
+     * Las estructuras a las que puede apuntar lo que hay delante de un punto. Si no se sabe nada,
+     * son todas.
+     *
+     * @returns {{ likely: SourceName[], others: SourceName[] }} como en `membersAt`
+     */
+    structuresBefore(dot) {
+        this.#structureReading ??= new StructureReading([this, ...this.files]);
 
-        return own.length > 0 ? own : this.structures;
+        const { tokens, isComplete } = this.#structureReading.before(this, dot);
+        const all = this.structures;
+        const likely = all.filter(({ token }) => tokens.has(token));
+
+        return likely.length === 0 ? { likely: all, others: [] }
+            : { likely, others: isComplete ? [] : all.filter(structure => !likely.includes(structure)) };
     }
 
     /** Si lo que se escribe en una posición es el tipo de un campo. */
@@ -193,12 +215,19 @@ export class SourceReading {
             return [declares];
         }
 
-        const dot = this.#dotBefore(token);
-        const owner = dot === null ? null : this.#tokenBefore(dot);
-        const structures = this.#structuresOf(owner?.tokenType === Identifier ? this.find(owner) : null);
-
-        return structures.flatMap(({ fields, methods }) => this.hasArguments(token) ? methods : fields)
+        const dot = this.dotBefore(token);
+        const { likely, others } = dot === null ? { likely: this.structures, others: [] } : this.structuresBefore(dot);
+        const named = structures => structures.flatMap(({ fields, methods }) => this.hasArguments(token) ? methods : fields)
             .filter(({ name }) => name === token.image);
+        const found = named(likely);
+
+        // Si no es de ninguna de ésas, al menos se explica el que hay con ese nombre.
+        return found.length > 0 && others.length === 0 ? found : [...found, ...named(others.length === 0 ? this.structures : others)];
+    }
+
+    /** La instrucción a la que pertenece un símbolo. */
+    statementOf(token) {
+        return this.#statementOf(token);
     }
 
     /** Si un símbolo es el nombre al que su instrucción da un valor. */
@@ -537,6 +566,7 @@ function functionBody(header, parameters, indent) {
         ...parameters.map(({ token, label }) => describe(token, label))
     ]);
 
+    owner.parameterNames = [...body.names.values()];
     body.owner = owner;
     return body;
 }

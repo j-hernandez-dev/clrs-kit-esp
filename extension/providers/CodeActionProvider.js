@@ -13,11 +13,17 @@ export class CLRSCodeActionProvider extends DocumentProvider {
             options.correctionPlanner, "correctionPlanner", ["planInequivocalCorrections"]);
         this.explanationPlanner = requirePort(
             options.explanationPlanner, "correctionExplanationPlanner", ["planExplanatoryCorrections"]);
+        // Los avisos que también tienen corrección no están en el análisis del documento.
+        this.derivedDiagnosticsServices = (options.derivedDiagnosticsServices ?? [])
+            .map(service => requirePort(service, "derivedDiagnosticsService", ["diagnose"]));
     }
 
     provideCodeActions(document, range, context, cancellationToken) {
-        return cancellationToken?.isCancellationRequested ? [] : this.respond(document, [], ({ diagnostics }) => {
-            const request = { sourceCode: document.getText(), diagnostics };
+        return cancellationToken?.isCancellationRequested ? [] : this.respond(document, [], snapshot => {
+            const request = {
+                sourceCode: document.getText(),
+                diagnostics: [...snapshot.diagnostics, ...this.derivedDiagnosticsServices.flatMap(service => service.diagnose(snapshot))]
+            };
             const isRelevant = plan => range == null ||
                 [plan.targetLocation, plan.diagnosticLocation].some(location => intersects(location, range));
 

@@ -1,9 +1,11 @@
+import { MemoryTypeName, StandardFunctionName } from "../standard-library/LibraryNames.js";
+import { VALUE_RULES } from "./ValueRules.js";
+
 /**
  * Los tipos de `clrs.lib.mem`: cuánto ocupa cada uno, qué admite y cómo se guarda.
  *
- * Es autocontenida, como todo lo de esta carpeta: su fuente se incluye en el
- * JavaScript de los programas que usan la biblioteca y no puede usar nada de este
- * módulo.
+ * Es autocontenida, como `createValueRules`: su fuente se incluye en el JavaScript de
+ * los programas que usan la biblioteca y no puede usar nada de este módulo.
  *
  * Los bytes van en orden *little-endian* en cualquier equipo. Un tipo ocupa lo mismo
  * que su alineación, así que un elemento bien colocado nunca se reparte entre dos.
@@ -29,7 +31,7 @@
  * @param {{
  *   names: Record<string, string>,
  *   floorName: string,
- *   values: ReturnType<typeof import("../../language/ValueRules.js").createValueRules>,
+ *   values: ReturnType<typeof import("./ValueRules.js").createValueRules>,
  *   group: (number: number) => string
  * }} options
  * `names`: nombres públicos de los tipos. `floorName`: el de la función que quita los decimales.
@@ -136,3 +138,19 @@ export function createMemoryTypes({ names, floorName, values, group }) {
         })
     });
 }
+
+const TYPES = createMemoryTypes({
+    names: MemoryTypeName,
+    floorName: StandardFunctionName.FLOOR,
+    values: VALUE_RULES,
+    group: number => String(number).replace(/\B(?=(\d{3})+$)/gu, " ")
+});
+
+/**
+ * Por qué no se puede guardar un valor en un tipo, con las palabras del programa, o null si cabe.
+ *
+ * @param {string} name el nombre del tipo
+ * @param {unknown} value
+ * @returns {string|null}
+ */
+export const explainMemoryValue = (name, value) => Object.values(TYPES).find(type => type.name === name).explain(value);

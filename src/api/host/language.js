@@ -8,6 +8,7 @@ export {
     CLRSCorrectionPlanner
 } from "../../language/corrections/index.js";
 export { LanguageDiagnosticsService } from "../../language/diagnostics/LanguageDiagnosticsService.js";
+export { MemoryDiagnosticsService } from "../../language/diagnostics/MemoryDiagnosticsService.js";
 export { SemanticCallDiagnosticsService } from "../../language/diagnostics/SemanticCallDiagnosticsService.js";
 export { CLRSFormatter } from "../../language/formatting/CLRSFormatter.js";
 export {

@@ -415,7 +415,7 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
     };
 
     /**
-     * @param {import("./MemoryTypes.js").MemoryType} type
+     * @param {import("../../language/MemoryTypes.js").MemoryType} type
      * @param {number} count
      * @param {{
      *   place?: any, isZeroed?: boolean, alignment?: number, isOwned?: boolean, isShared?: boolean, name?: string
