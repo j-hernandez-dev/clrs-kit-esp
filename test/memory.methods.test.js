@@ -287,7 +287,7 @@ test("lo que sólo puede hacer el dueño no se hace con `este`", async () => {
 test("un método sin punteros en la memoria usa un bloque sin copiarlo, y lo deja como estaba", () => {
     const { memory, types, owners } = createMemory();
     const scope = owners.openOwners();
-    const owner = scope.set("a", memory.reserve(types.INTEGER_32, 2, { isOwned: true, place: 1 }));
+    const owner = scope.set("a", memory.reserve(types.INTEGER_32, 2, { isOwned: true }, 1));
     const outer = memory.receive(owner, "a", 2);
     const inner = memory.receive(outer, "este", 3);
 

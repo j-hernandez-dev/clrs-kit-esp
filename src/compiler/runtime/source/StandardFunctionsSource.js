@@ -16,11 +16,16 @@ const math = (name, parameters, expression) => ({
 const checked = (name, parameters, accepts, body, options = {}) => {
     const [first] = /^\w+/u.exec(parameters);
 
-    return { ...options, name, source: rules => `${options.isAsync ? "async " : ""}function ${name}(${parameters}) {
+    return { ...options, name, source: (rules, hasPointers) => `${options.isAsync ? "async " : ""}function ${name}(${parameters}) {
     if (${accepts.isMissing(first)}) { ${rules}.rejectArgument(${first}, ${JSON.stringify(accepts.kinds)}, "${name}"); }
-${typeof body === "function" ? body(rules) : body}
+${typeof body === "function" ? body(rules, hasPointers) : body}
 }` };
 };
+
+/** Buscar un puntero en un arreglo: como con «==», es el mismo si apunta al mismo sitio. */
+const findPointer = (method, rules, hasPointers) => hasPointers
+    ? `    if (valor?.isMemoryPointer === true) { return arreglo.${method}(item => ${rules}.isEqual(item, valor)); }\n`
+    : "";
 
 /** Las de archivos esperan al disco y dicen qué archivo falló. */
 const file = (name, parameters, imports, body) => checked(name, parameters, TEXT, rules => `
@@ -36,7 +41,8 @@ ${typeof body === "function" ? body(rules) : body}
  *
  * `uses`: otras funciones de la biblioteca a las que llama la implementación.
  * `imports`: nombres de `fs/promises` que necesita.
- * `source`: recibe el nombre de las reglas de los valores (`createValueRules`).
+ * `source`: recibe el nombre de las reglas de los valores (`createValueRules`) y si el
+ * programa puede tener punteros.
  */
 const SECTIONS = Object.freeze([
     {
@@ -132,10 +138,10 @@ const SECTIONS = Object.freeze([
             checked(S.REMOVE, "arreglo, indice", LIST, "    arreglo.splice(indice, 1);\n    return arreglo;"),
             checked(S.INSERT, "arreglo, indice, valor", LIST, "    arreglo.splice(indice, 0, valor);\n    return arreglo;"),
             // Una posición sin valor es NULO, y JavaScript la distingue de `null`.
-            checked(S.INDEX_OF, "arreglo, valor", SEQUENCE, rules => `    if (typeof arreglo === "string") { return arreglo.indexOf(${rules}.toText(valor)); }
-    return valor == null ? arreglo.findIndex(item => item == null) : arreglo.indexOf(valor);`),
-            checked(S.CONTAINS, "arreglo, valor", SEQUENCE, rules => `    if (typeof arreglo === "string") { return arreglo.includes(${rules}.toText(valor)); }
-    return arreglo.includes(valor) || (valor == null && arreglo.includes(undefined));`),
+            checked(S.INDEX_OF, "arreglo, valor", SEQUENCE, (rules, hasPointers) => `    if (typeof arreglo === "string") { return arreglo.indexOf(${rules}.toText(valor)); }
+${findPointer("findIndex", rules, hasPointers)}    return valor == null ? arreglo.findIndex(item => item == null) : arreglo.indexOf(valor);`),
+            checked(S.CONTAINS, "arreglo, valor", SEQUENCE, (rules, hasPointers) => `    if (typeof arreglo === "string") { return arreglo.includes(${rules}.toText(valor)); }
+${findPointer("some", rules, hasPointers)}    return arreglo.includes(valor) || (valor == null && arreglo.includes(undefined));`),
             checked(S.SORT, "arreglo", LIST, rules => `    return arreglo.sort((a, b) => typeof a === "number" && typeof b === "number"
         ? a - b
         : ${rules}.toText(a).localeCompare(${rules}.toText(b)));`),
@@ -177,9 +183,10 @@ const FUNCTIONS = new Map(
  *
  * @param {Iterable<string>|null} [names] null: toda la biblioteca.
  * @param {string} [rules] cómo se llaman en el programa las reglas de los valores
+ * @param {{ hasPointers?: boolean }} [options] `hasPointers`: el programa usa la memoria
  * @returns {{ source: string, imports: ReadonlySet<string> }}
  */
-export function buildStandardFunctions(names = null, rules = "values") {
+export function buildStandardFunctions(names = null, rules = "values", { hasPointers = false } = {}) {
     const selected = names == null
         ? new Set(FUNCTIONS.keys())
         : withDependencies(names);
@@ -190,7 +197,7 @@ export function buildStandardFunctions(names = null, rules = "values") {
         const included = functions.filter(item => selected.has(item.name));
 
         if (included.length > 0) {
-            blocks.push(`// ${title}`, ...included.map(item => item.source(rules)));
+            blocks.push(`// ${title}`, ...included.map(item => item.source(rules, hasPointers)));
             included.forEach(item => item.imports?.forEach(name => imports.add(name)));
         }
     }

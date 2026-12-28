@@ -1,0 +1,40 @@
+InsertarNodo(raiz, clave)
+    // clave, izquierdo y derecho
+    nuevo = [clave, NULO, NULO]
+    si raiz == NULO
+        retornar nuevo
+    x = raiz
+    mientras x != nuevo
+        si clave < x[0]
+            si x[1] == NULO
+                x[1] = nuevo
+            x = x[1]
+        sino
+            si x[2] == NULO
+                x[2] = nuevo
+            x = x[2]
+    retornar raiz
+
+Esta(raiz, clave)
+    x = raiz
+    mientras x != NULO y x[0] != clave
+        si clave < x[0]
+            x = x[1]
+        sino
+            x = x[2]
+    retornar x != NULO
+
+Principal()
+    n = 200000
+    raiz = NULO
+    clave = 1
+    para i = 1 hasta n
+        clave = (clave * 48271) % 2147483647
+        raiz = InsertarNodo(raiz, clave)
+    hallados = 0
+    clave = 1
+    para i = 1 hasta n
+        clave = (clave * 48271) % 2147483647
+        si Esta(raiz, clave)
+            hallados = hallados + 1
+    escribir hallados

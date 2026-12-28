@@ -3,12 +3,15 @@
  *
  * Es autocontenida: ver `createMemoryTypes`.
  *
- * Un puntero recuerda su reserva, no sólo una dirección. Por eso se reconoce el que
- * caducó aunque otro bloque ocupe ya el mismo sitio. En los bytes sólo cabe la
- * dirección, así que cada bloque guarda aparte los punteros que contiene.
+ * Reparte el trabajo entre `createMemorySpace` (qué direcciones están libres), `createMemoryBytes`
+ * (qué hay en cada una), `createMemoryBlocks` (qué bloques hay), `createMemoryLoans` (qué está prestado)
+ * y `createMemoryErrors` (cómo se explica un error). Aquí están los punteros y las reglas.
+ *
+ * Un puntero recuerda su reserva, no sólo una dirección. Por eso se reconoce el que caducó aunque
+ * otro bloque ocupe ya el mismo sitio, también si estaba guardado dentro de la memoria: ver `linkTo`.
  *
  * Todo lo que un programa lee o escribe pasa por `locate` o, si es el campo de una
- * estructura, por `locateField`.
+ * estructura, por `locateField` o `hasElement`.
  *
  * Un bloque con propiedad tiene un solo dueño, que es quien guarda su puntero: una
  * variable u otro bloque con propiedad. Cada dueño es un `Pointer` distinto, así que al
@@ -22,62 +25,74 @@
  *   names: Record<string, string>,
  *   values: ReturnType<typeof import("../../language/ValueRules.js").createValueRules>,
  *   createSpace: typeof import("./MemorySpace.js").createMemorySpace,
+ *   createBytes: typeof import("./MemoryBytes.js").createMemoryBytes,
+ *   createBlocks: typeof import("./MemoryBlocks.js").createMemoryBlocks,
  *   createLoans: typeof import("./MemoryLoans.js").createMemoryLoans,
- *   describePlace: (place: any) => string,
+ *   createErrors: typeof import("./MemoryErrors.js").createMemoryErrors,
+ *   describePlace: (place: number|null) => string,
  *   group: (number: number) => string,
  *   limit?: number
  * }} options
  * `names`: nombres públicos de las funciones, para los mensajes.
  * `group`: un número con sus cifras separadas de tres en tres.
  * `describePlace`: dónde ocurrió algo, como «la línea 4». Recibe lo mismo que
- * `reserve`, `resize` y `release`, que sólo lo guardan.
+ * `reserve`, `resize` y `release`, que sólo lo guardan: un número, o null si no se sabe.
  */
-export function createMemoryManager({ names, values, createSpace, createLoans, describePlace, group, limit = 2 ** 30 }) {
-    // Un bit por byte: si ahí empieza un elemento que ya tiene valor.
-    const BITS = 8;
-    const POINTER_SIZE = 8;
+export function createMemoryManager({
+    names, values, createSpace, createBytes, createBlocks, createLoans, createErrors, describePlace, group, limit = 2 ** 30
+}) {
     /** Por qué un puntero dejó de servir. */
     const Cause = Object.freeze({ RELEASED: "released", ENDED: "ended", RESIZED: "resized", MOVED: "moved", LEFT: "left" });
-    /** Quién tiene un bloque, si no es otro bloque. */
-    const VARIABLE = Object.freeze({ holder: null, isOwned: true, readers: 0, writer: null });
-    let view = new DataView(new ArrayBuffer(0));
-    let written = new Uint8Array(0);
+    /** Quién tiene un bloque, si no es otro bloque: ver `createMemoryBlocks`. */
+    const NOBODY = 0;
+    const VARIABLE = -1;
+    // Las clases de enlace: ver `linkTo`. Van en sus últimos bits.
+    const PLAIN = 0;
+    const WEAK = 1;
+    const APART = 2;
+    const KIND = 3;
+    const KIND_BITS = 2;
     let inUse = 0;
     let peak = 0;
-    /** Los bloques sin liberar, en el orden en que se reservaron. */
-    const live = new Set();
+    /** Cuántos bloques compartidos quedan. */
+    let sharedBlocks = 0;
 
-    const space = createSpace({ limit, enlarge });
-    const loans = createLoans({ names, fail, describePlace });
-
-    enlarge(space.measure().acquired);
+    const space = createSpace({ limit });
+    const bytes = createBytes();
+    const blocks = createBlocks();
+    const loans = createLoans({ names, fail, describePlace, blocks });
+    const { hasValue } = bytes;
 
     class Pointer {
         /**
-         * `loan`: el préstamo con el que se llega al bloque, o null si es del dueño o de la memoria
-         * manual. `isWeak`: es una referencia débil. `holder`: de un dueño de un bloque compartido,
-         * quién guarda este puntero; los demás dueños tienen el suyo.
+         * `id`, `serial`: la ficha de su bloque y el número de su reserva. `origin`: cómo se reservó o, si apunta
+         * a un campo, lo que mide el campo. `loan`: el préstamo con el que se llega al bloque, o null si es del
+         * dueño o de la memoria manual. `holder`: de un dueño de un bloque compartido, quién guarda este puntero;
+         * los demás dueños tienen el suyo.
+         *
+         * `detail`: null si está en un elemento de su bloque, que es lo normal. Si no, `OUTSIDE`, un `Field`, un
+         * `Ending` o, en un dueño compartido que está guardado en la memoria, en qué dirección.
          */
-        constructor(block, index, loan = null, isWeak = false) {
-            this.block = block;
-            this.index = index;
+        constructor(id, serial, address, origin, loan = null, holder = NOBODY, detail = null) {
+            this.id = id;
+            this.serial = serial;
+            this.address = address;
+            this.origin = origin;
             this.loan = loan;
-            this.isWeak = isWeak;
-            this.holder = null;
+            this.holder = holder;
+            this.detail = detail;
         }
 
         /** Lo distingue de cualquier otro objeto, también desde otra función autocontenida. */
         get isMemoryPointer() { return true; }
 
-        get address() { return this.block.address + this.index * this.block.type.size; }
-
         /** Como se escribe en CLRS. */
         toString() {
-            const cause = this.block.release?.cause;
+            const cause = hasLeft(this) ? endingOf(this).cause : null;
 
             return cause === Cause.MOVED ? "transferido"
                 : cause === Cause.LEFT ? "ya no es dueño"
-                    : this.loan !== null && this.loan.end !== null ? "préstamo terminado" : `0x${this.address.toString(16)}`;
+                    : this.loan !== null && this.loan.isEnded ? "préstamo terminado" : `0x${this.address.toString(16)}`;
         }
 
         /** Una operación que no es de punteros, como `p * 2`: JavaScript operaría con su texto. */
@@ -93,326 +108,136 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
      * como un bloque de un solo elemento, y caduca con el suyo.
      */
     class Field {
-        constructor(whole, position, { name, type, offset }) {
-            this.whole = whole;
+        constructor(name, address, whole) {
             this.name = name;
-            this.type = type;
-            this.count = 1;
-            this.isOwned = false;
-            this.address = whole.address + position * whole.type.size + offset;
+            this.address = address;
+            /** El origen del bloque. */
+            this.whole = whole;
         }
-
-        get release() { return this.whole.release; }
-
-        get place() { return this.whole.place; }
     }
 
+    /** Un puntero que dejó de ser dueño, aunque su bloque siga existiendo. */
+    class Ending {
+        constructor(cause, place) {
+            this.cause = cause;
+            this.place = place;
+        }
+    }
+
+    /** Un puntero de la memoria manual que no está en ningún elemento, como el que queda al terminar un recorrido. */
+    const OUTSIDE = Object.freeze({ isOutside: true });
+    /** El de un dueño compartido cuyo sitio ocupa ya otro valor. */
+    const REPLACED = Object.freeze(new Ending(Cause.LEFT, null));
+
     const isPointer = value => value instanceof Pointer;
-    /** El bloque que se reservó, también si se apunta a un campo. */
-    const wholeOf = block => block.whole ?? block;
     /** Un puntero que tiene la propiedad de su bloque. */
-    const isOwner = value => isPointer(value) && value.block.isOwned && value.loan === null && !value.isWeak;
+    const isOwner = value => isPointer(value) && value.origin.isOwner && value.loan === null;
     /** Un préstamo, o lo que se alcanza con él. */
     const isBorrowed = value => isPointer(value) && value.loan !== null;
 
     function fail(message) { values.fail(message); }
 
-    /** Un `ArrayBuffer` que crece solo haría mucho más lento cada acceso. */
-    function enlarge(capacity) {
-        try {
-            const bits = new Uint8Array(capacity / BITS);
+    // --- Dónde está un puntero ------------------------------------------------------
 
-            bits.set(written);
-            view = new DataView(view.buffer.transfer(capacity));
-            written = bits;
+    /** Dónde empieza aquello en lo que se mueve un puntero: su bloque o el campo al que apunta. */
+    const startOf = ({ id, detail }) => detail instanceof Field ? detail.address : blocks.addressOf(id);
 
-            return true;
-        } catch (error) {
-            if (error instanceof RangeError) { return false; }
-            throw error;
-        }
+    /** Cuántos elementos tiene. */
+    const lengthOf = ({ id, detail }) => detail instanceof Field ? 1 : blocks.countOf(id);
+
+    /** En qué elemento está, contados desde el primero. */
+    const indexOf = pointer => (pointer.address - startOf(pointer)) / pointer.origin.size;
+
+    /** El campo al que apunta, o null. */
+    const fieldOf = ({ detail }) => detail instanceof Field ? detail.name : null;
+
+    /** Cómo se reservó su bloque. */
+    const wholeOf = ({ origin, detail }) => detail instanceof Field ? detail.whole : origin;
+
+    /** Si un dueño compartido, que se leyó de la memoria, sigue guardado ahí. */
+    const isStored = ({ id, holder, detail: address }) => blocks.isAlive(holder) && address >= blocks.addressOf(holder) &&
+        address < blocks.addressOf(holder) + blocks.sizeOf(holder) &&
+        bytes.linkAt(address) === (id << KIND_BITS | PLAIN) >>> 0;
+
+    /** Si dejó de ser dueño, aunque su bloque siga. */
+    const hasLeft = pointer => pointer.detail instanceof Ending || (typeof pointer.detail === "number" && !isStored(pointer));
+
+    /** Por qué ya no sirve un puntero, como `{ cause, place }`, o null si sirve. Que terminara su préstamo es otra cosa. */
+    function endingOf(pointer) {
+        if (hasLeft(pointer)) { return pointer.detail instanceof Ending ? pointer.detail : REPLACED; }
+
+        return blocks.isCurrent(pointer.id, pointer.serial) ? null : blocks.endingOf(pointer.serial);
     }
 
-    // --- Qué salió mal ------------------------------------------------------------
-
-    const countElements = count => count === 1 ? "1 elemento: el 0" : `${count} elementos: del 0 al ${count - 1}`;
-    const listNames = items => {
-        const quoted = [...items].map(name => `«${name}»`);
-
-        return quoted.length === 1 ? quoted[0] : `${quoted.slice(0, -1).join(", ")} y ${quoted.at(-1)}`;
-    };
-    const listFields = ({ fields }) => listNames(fields.keys());
-
-    /** El nombre de lo que apunta, si se escribió uno. */
-    const subject = name => name === null ? "El puntero" : `«${name}»`;
-    /** Cómo se liberó un bloque: lo pidió el programa o se quedó sin dueño. */
-    const describeRelease = ({ release: { cause, place }, isShared }) => cause !== Cause.ENDED ? `en ${describePlace(place)}`
-        : `solo, cuando su ${isShared ? "último dueño" : "dueño"} terminó o recibió otro valor`;
-    /** Cuándo dejó un puntero de ser dueño de un bloque compartido, que puede seguir existiendo. */
-    const describeLeaving = ({ place }) => place === null ? "cuando terminó o recibió otro valor" : `en ${describePlace(place)}`;
-
-    const adviseWeak = ({ isWeak }) => isWeak ? ` «${names.IS_ALIVE}» lo dice antes de usar una referencia débil.` : "";
-
-    /** Por qué un puntero ya no sirve. */
-    function explainReleased(block, name) {
-        const { release, place } = block;
-
-        switch (release.cause) {
-            case Cause.RESIZED:
-                return `${subject(name)} apunta al bloque de antes de «${names.RESIZE}», en ${describePlace(release.place)}. ` +
-                    "Usa el puntero que devolvió esa llamada.";
-            case Cause.MOVED:
-                return `${subject(name)} ya no tiene su bloque: se transfirió en ${describePlace(release.place)}.`;
-            case Cause.LEFT:
-                return `${subject(name)} dejó de ser dueño de su bloque ${describeLeaving(release)}.`;
-            default:
-                return `${subject(name)} apunta a un bloque que se liberó ${describeRelease(block)}. ` +
-                    `Se había reservado en ${describePlace(place)}.`;
-        }
-    }
-
-    /** Lo mismo, para la función que recibió el puntero. */
-    function explainReceived(block) {
-        const { release, place } = block;
-
-        switch (release.cause) {
-            case Cause.RESIZED:
-                return `Este bloque es el de antes de «${names.RESIZE}», en ${describePlace(release.place)}. ` +
-                    "Usa el puntero que devolvió esa llamada.";
-            case Cause.MOVED:
-                return `Este bloque se transfirió en ${describePlace(release.place)} y ahora tiene otro dueño.`;
-            case Cause.LEFT:
-                return `Este puntero dejó de ser dueño de su bloque ${describeLeaving(release)}.`;
-            default:
-                return `Este bloque ya se liberó ${describeRelease(block)}. Se había reservado en ${describePlace(place)}.`;
-        }
-    }
-
-    /** Lo mismo en pocas palabras, para el depurador, o null si el puntero sirve. */
-    function describeEnd({ block, loan }) {
-        if (loan !== null && loan.end !== null) {
-            return `préstamo terminado${loan.end.place === null ? "" : ` en ${describePlace(loan.end.place)}`}`;
-        }
-
-        switch (block.release?.cause) {
-            case undefined:
-                return null;
-            case Cause.RESIZED:
-                return `bloque anterior a «${names.RESIZE}», en ${describePlace(block.release.place)}`;
-            case Cause.MOVED:
-                return `transferido en ${describePlace(block.release.place)}`;
-            case Cause.LEFT:
-                return `dejó de ser dueño ${describeLeaving(block.release)}`;
-            default:
-                return `liberado ${describeRelease(block)}`;
-        }
-    }
-
-    function rejectFull(bytes, name) {
-        fail(`No hay memoria para los ${group(bytes)} bytes que pide «${name}»: ` +
-            `el programa ya usa ${group(inUse)}, y puede llegar a ${group(limit)}.`);
-    }
-
-    /**
-     * Un bloque con propiedad se libera solo, y un puntero suelto a un elemento se quedaría
-     * apuntando a él.
-     *
-     * @param {any} pointer
-     * @param {string|null} name la variable, si se sabe
-     * @param {string} [instead] lo que se puede escribir en su lugar
-     */
-    function rejectLoosePointer(pointer, name, instead = `Usa sus índices, como en «${name ?? "datos"}[1]»`) {
-        fail(`${name === null ? "Un bloque con propiedad" : `«${name}» ${isBorrowed(pointer) ? "es un préstamo" : pointer.isWeak ? "es una referencia débil" : "tiene la propiedad de su bloque"}, y`} ` +
-            `no da punteros a sus elementos, que podrían usarse después de liberarlo. ${instead}.`);
-    }
-
-    /** El bloque al que apunta una variable del programa, sin liberar. */
-    function requireTarget(target, name) {
-        if (target == null) {
-            fail(`«${name}» vale NULO y no apunta a nada. Antes hay que reservar un bloque, o crear un arreglo con «[]».`);
-        }
-        loans.requireActive(target, name);
-        if (target.block.release !== null) {
-            fail(explainReleased(target.block, name) + adviseWeak(target));
-        }
-
-        return target.block;
-    }
-
-    function rejectAccess(target, index, name, label) {
-        const block = requireTarget(target, name);
-
-        if (!Number.isInteger(index)) {
-            fail(typeof index === "number"
-                ? `El índice de «${name}» debe ser un número entero, y es ${values.write(index)}.`
-                : values.explainIndex(name, index));
-        }
-
-        if (target.index === 0) {
-            fail(block.whole === null
-                ? `El índice ${index} está fuera del bloque «${name}», que tiene ${countElements(block.count)}.`
-                : `«${name}» apunta sólo al campo «${block.name}»: no llega a los demás.`);
-        }
-        rejectOutside(target, name, label ?? `${name}[${index}]`);
-    }
-
-    /** Un puntero que no está en ningún elemento de su bloque. */
-    function rejectOutside({ block, index }, name, label) {
-        fail(block.whole === null
-            ? `«${label}» está fuera del bloque, que tiene ${countElements(block.count)}. ` +
-                `«${name}» apunta ${index === block.count ? "justo después del último" : `a su elemento ${index}`}.`
-            : `«${label}» está fuera del campo «${block.name}». «${name}» apunta justo después de él.`);
-    }
-
-    /** Un elemento de un bloque de estructuras no es un valor que quepa en una variable. */
-    function rejectWhole(type, label) {
-        // El campo de `*p` es `p.campo`, y el de `**q`, `(*q).campo`.
-        const owner = label.replace(/^\*(\*.*)$/u, "($1)").replace(/^\*/u, "");
-
-        fail(`«${label}» es una estructura «${type.name}» entera. Se usa campo a campo, como en «${owner}.${type.parts[0].name}», ` +
-            `y se copia con «${names.COPY}».`);
-    }
-
-    /** `owner`: lo que va antes del punto, como se escribió; puede ser `(*p)`. */
-    function rejectField(target, field, owner) {
-        const name = owner.replace(/^\((.*)\)$/u, "$1");
-
-        if (target == null) {
-            fail(`«${name}» vale NULO: no apunta a ninguna estructura, y no tiene el campo «${field}».`);
-        }
-        if (!isPointer(target)) {
-            fail(`«${name}» es ${values.describeKind(target)} y no tiene campos: sólo los tiene un puntero a una estructura.`);
-        }
-
-        const { type } = requireTarget(target, name);
-
-        if (type.isPointer) {
-            fail(`«${name}» apunta a un puntero, no a una estructura. El campo de aquello a lo que lleva es «(*${owner}).${field}».`);
-        }
-        if (type.fields === null) {
-            fail(`«${name}» apunta a un elemento de «${type.name}», que no tiene campos.`);
-        }
-        if (!type.fields.has(field)) {
-            fail(`«${name}» apunta a una estructura «${type.name}», que no tiene el campo «${field}». Tiene ${listFields(type)}.`);
-        }
-
-        rejectOutside(target, name, `${owner}.${field}`);
-    }
-
-    /** `owner`: lo que va antes del punto, como en `rejectField`. */
-    function rejectMethod(target, method, owner) {
-        const name = owner.replace(/^\((.*)\)$/u, "$1");
-
-        if (target == null) {
-            fail(`«${name}» vale NULO: no apunta a ninguna estructura, y no se puede llamar a «${method}».`);
-        }
-        if (!isPointer(target)) {
-            fail(`«${name}» es ${values.describeKind(target)} y no tiene métodos: sólo los tiene un puntero a una estructura.`);
-        }
-
-        const { type } = requireTarget(target, name);
-
-        if (type.isPointer) {
-            fail(`«${name}» apunta a un puntero, no a una estructura. El método de aquello a lo que lleva es «(*${owner}).${method}()».`);
-        }
-        if (type.fields === null) {
-            fail(`«${name}» apunta a un elemento de «${type.name}», que no tiene métodos.`);
-        }
-        if (!type.methods.has(method)) {
-            fail(`«${name}» apunta a una estructura «${type.name}», que no tiene el método «${method}». ` +
-                (type.methods.size === 0 ? "No tiene ninguno." : `Tiene ${listNames(type.methods.keys())}.`));
-        }
-
-        rejectOutside(target, name, `${owner}.${method}()`);
-    }
-
-    /** Buscar o rellenar con un valor no tiene sentido si cada elemento tiene varios. */
-    function requireSimple({ type }, name) {
-        if (type.fields !== null) {
-            fail(`«${name}» trabaja con un solo valor, y cada «${type.name}» tiene ${listFields(type)}. ` +
-                "Recorre el bloque y usa el campo que necesites.");
-        }
-    }
-
-    function requireCount(count, name) {
-        if (!Number.isInteger(count) || count < 1) {
-            fail(`«${name}» necesita una cantidad entera mayor que cero, y recibió ` +
-                `${typeof count === "number" ? values.write(count) : values.describeKind(count)}.`);
-        }
-    }
-
-    /** El bloque de un puntero a su comienzo, sin liberar. */
-    function requireBlock(pointer, name) {
-        if (!isPointer(pointer)) {
-            fail(`«${name}» necesita un puntero, y recibió ${values.describeKind(pointer)}.`);
-        }
-
-        const { block, index } = pointer;
-
-        loans.requireActive(pointer, null);
-        if (block.release !== null) { fail(explainReceived(block) + adviseWeak(pointer)); }
-        if (block.whole !== null) {
-            fail(`«${name}» necesita el comienzo del bloque, y recibió un puntero a su campo «${block.name}».`);
-        }
-        if (index !== 0) {
-            fail(`«${name}» necesita el comienzo del bloque, y recibió un puntero a su elemento ${index}.`);
-        }
-
-        return block;
-    }
+    const {
+        countElements, describeCount, describeRelease, describeLeaving, describeEnd, adviseValue,
+        rejectFull, rejectLoosePointer, rejectAccess, rejectWhole, rejectField, rejectMethod, rejectEmpty,
+        requireTarget, requireSimple, requireCount, requireBlock
+    } = createErrors({
+        names, values, describePlace, group, Cause, requireActive: loans.requireActive,
+        state: { isPointer, isBorrowed, startOf, lengthOf, indexOf, fieldOf, wholeOf, endingOf }
+    });
 
     // --- Bloques --------------------------------------------------------------------
 
-    /**
-     * `whole`: el bloque que se reservó, si éste es sólo un campo suyo. `pointers`: los que
-     * contiene, por su posición, y `mayOwn`, si alguno fue dueño de otro bloque. `holder`: de
-     * uno con un solo dueño, quién lo tiene, o null mientras nadie lo guarda. `owners`: cuántos
-     * tiene uno compartido, que no está dentro de ninguno. `readers`, `writer` y `methods`: sus
-     * préstamos activos y cuántos métodos suyos están en marcha; ver `createMemoryLoans`.
-     */
-    const describeBlock = ({ address, size, type, count, alignment, place, isOwned, isShared = false }, release = null) => ({
-        address, size, type, count, alignment, place, release, pointers: null, whole: null, isOwned, holder: null, mayOwn: false,
-        readers: 0, writer: null, methods: 0, isShared, owners: isShared ? 1 : 0
-    });
+    function addBlock(origin, address, count) {
+        const id = blocks.add(origin, address, count);
 
-    function addBlock(options) {
-        const block = describeBlock(options);
+        inUse += count * origin.size;
+        if (inUse > peak) { peak = inUse; }
+        if (origin.isShared) { sharedBlocks += 1; }
 
-        live.add(block);
-        inUse += block.count * block.type.size;
-        peak = Math.max(peak, inUse);
-
-        return block;
+        return new Pointer(id, blocks.serialOf(id), address, origin);
     }
 
-    function endBlock(block, cause, place) {
-        block.release = { cause, place };
-        block.pointers = null;
-        live.delete(block);
-        inUse -= block.count * block.type.size;
+    /** Sus bytes siguen ocupados: los deja libres quien lo llama. `ending`: ver `findEnding`. */
+    function endBlock(id, ending) {
+        inUse -= blocks.sizeOf(id);
+        if (blocks.originAt(id).isShared) { sharedBlocks -= 1; }
+        // Tras un error puede terminar aunque tuviera algo prestado.
+        if (blocks.useOf(id) !== null) { blocks.endUse(id); }
+        blocks.end(id, ending);
     }
 
-    /** Los punteros de un bloque que son dueños de otro, con su posición. */
-    function forEachOwner({ pointers, mayOwn }, visit) {
-        if (mayOwn) {
-            pointers.forEach((pointer, slot) => { if (isOwner(pointer)) { visit(pointer, slot); } });
+    /** @returns {number|null} la dirección, o null si no hay memoria. `isZeroed`: ver `occupy`. */
+    function allocate(size, alignment, isZeroed = false) {
+        const address = size > limit ? null : space.reserve(size, alignment);
+
+        if (address !== null && !bytes.occupy(address, size, isZeroed)) {
+            space.release(address, size);
+
+            return null;
         }
+
+        return address;
     }
+
+    /** Lo que ocupa un bloque de verdad. */
+    const sizeOf = id => space.roundUp(blocks.sizeOf(id));
 
     /** Libera un bloque y todo lo que posee. No es recursiva: una lista larga agotaría la pila. */
     function releaseAll(first, cause, place = null) {
-        const pending = [first];
+        const ending = blocks.findEnding(cause, place);
+        /** Los que quedan por liberar: sólo hace falta si alguno contenía punteros. */
+        let pending = null;
 
-        // La lista crece mientras se recorre.
-        for (const block of pending) {
-            forEachOwner(block, pointer => {
-                const { block: inner } = pointer;
+        for (let id = first; id !== undefined; id = pending?.pop()) {
+            const address = blocks.addressOf(id);
+            const size = sizeOf(id);
 
-                if (inner.release === null && (!inner.isShared || leave(pointer))) { pending.push(inner); }
-            });
-            endBlock(block, cause, place);
-            space.release(block.address, block.size);
+            if (blocks.points(id)) {
+                pending ??= [];
+                leaveLinks(id, pending);
+            }
+            endBlock(id, ending);
+            bytes.vacate(address, size);
+            space.release(address, size);
         }
+    }
+
+    /** Los punteros que contiene un bloque dejan de estar guardados. `orphans`: a los que se quedan sin dueño. */
+    function leaveLinks(id, orphans) {
+        forEachLink(id, link => { if (leaveLink(link)) { orphans.push(link >>> KIND_BITS); } });
     }
 
     /**
@@ -421,91 +246,85 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
      * @returns {boolean} si era el último
      */
     function leave(pointer, place = null) {
-        const { block } = pointer;
+        const { id, holder, detail: address } = pointer;
 
-        pointer.block = describeBlock(block, { cause: Cause.LEFT, place });
-        block.owners -= 1;
+        pointer.detail = new Ending(Cause.LEFT, place);
+        // Donde estaba guardado sigue el mismo puntero, que ahora dice cuándo dejó de serlo.
+        if (typeof address === "number") {
+            bytes.storeLink(address, pointer.address, linkTo(holder, pointer));
+            blocks.unlink(id);
+        }
 
-        return block.owners === 0;
+        return blocks.changeOwners(id, -1) === 0;
     }
-
-    /** Marca unos bytes como escritos o sin escribir. Empiezan y terminan en un múltiplo de 8. */
-    const mark = (address, size, isWritten) => {
-        written.fill(isWritten ? 255 : 0, address / BITS, (address + size) / BITS);
-    };
 
     /**
      * @param {import("../../language/MemoryTypes.js").MemoryType} type
      * @param {number} count
-     * @param {{
-     *   place?: any, isZeroed?: boolean, alignment?: number, isOwned?: boolean, isShared?: boolean, name?: string
-     * }} [options]
+     * @param {{ isZeroed?: boolean, alignment?: number, isOwned?: boolean, isShared?: boolean, name?: string }} [options]
      * `isOwned`: con propiedad. `isShared`: además, puede tener varios dueños. `name`: la función que lo pide, para los mensajes.
+     * @param {number|null} [place]
      * @returns {Pointer|null} null si no hay memoria; con propiedad, es un error
      */
-    function reserve(type, count, { place = null, isZeroed = false, alignment = 16, isShared = false, isOwned = isShared, name = names.RESERVE } = {}) {
+    function reserve(type, count, { isZeroed = false, alignment = 16, isShared = false, isOwned = isShared, name = names.RESERVE } = {}, place = null) {
         requireCount(count, name);
-        if (!Number.isInteger(alignment) || alignment < 1 || !Number.isInteger(Math.log2(alignment))) {
+        if (alignment !== 16 && (!Number.isInteger(alignment) || alignment < 1 || !Number.isInteger(Math.log2(alignment)))) {
             fail(`La alineación debe ser una potencia de dos, como 16 o 64, y es ${values.write(alignment)}.`);
         }
 
         const size = space.roundUp(count * type.size);
         // Un bloque ya empieza en un múltiplo de 16.
         const multiple = Math.max(16, alignment);
-        const address = size > limit ? null : space.reserve(size, multiple);
+        const address = allocate(size, multiple, isZeroed);
 
-        if (address === null) { return isOwned ? rejectFull(count * type.size, name) : null; }
+        if (address === null) { return isOwned ? rejectFull(count * type.size, name, { inUse, limit }) : null; }
+        if (isZeroed) { clearRest(address + count * type.size, address + size); }
 
-        // Lo que hubiera ahí sigue en los bytes, como en C, pero no se puede leer.
-        mark(address, size, isZeroed);
-        if (isZeroed) { new Uint8Array(view.buffer, address, size).fill(0); }
-
-        const block = addBlock({ address, size, type, count, alignment: multiple, place, isOwned, isShared });
-
-        if (isZeroed) { clearRest(block); }
-
-        return new Pointer(block, 0);
+        return addBlock(blocks.originOf(type, place, multiple, isOwned, isShared), address, count);
     }
 
-    function release(pointer, { place = null, name = names.RELEASE } = {}) {
+    function release(pointer, place = null) {
         if (pointer != null) {
-            const block = requireWholeBlock(pointer, name);
-
-            if (!block.isShared || leave(pointer, place)) { releaseAll(block, Cause.RELEASED, place); }
+            requireWholeBlock(pointer, names.RELEASE);
+            if (!pointer.origin.isShared || leave(pointer, place)) { releaseAll(pointer.id, Cause.RELEASED, place); }
         }
     }
 
     /** El bloque que una función va a terminar: con propiedad, sólo puede su dueño y sin nada prestado. */
     function requireWholeBlock(pointer, name) {
-        const block = requireBlock(pointer, name);
+        requireBlock(pointer, name);
+
+        const { origin: { isOwned, isShared, isWeak }, holder } = pointer;
 
         if (isBorrowed(pointer)) {
             fail(`«${name}» necesita el dueño del bloque, y recibió un préstamo.` +
                 (name === names.RELEASE && !pointer.loan.isMethod ? ` «${names.END_LOAN}» lo termina sin liberar el bloque.` : ""));
         }
-        if (pointer.isWeak) { fail(`«${name}» necesita un dueño del bloque, y recibió una referencia débil.`); }
-        if (block.isShared) {
+        if (isWeak) { fail(`«${name}» necesita un dueño del bloque, y recibió una referencia débil.`); }
+        if (isShared) {
             // Lo que cambia es el sitio que lo guarda: el bloque puede tener otros dueños.
-            if (pointer.holder !== null) { loans.guard({ block: pointer.holder, loan: null }, true, null); }
-        } else if (block.isOwned) {
+            if (holder > 0) { loans.guardWrite(holder, null, null); }
+        } else if (isOwned) {
             loans.guard(pointer, true, null);
         }
-        requireEnding(pointer, null);
-
-        return block;
+        requireEnding(pointer.id, null);
     }
 
     /** Un dueño no puede terminar si con él se liberaría algo prestado. */
-    function requireEnding(pointer, name) {
-        const loan = findEndingLoan(pointer);
+    function requireEnding(id, name) {
+        const loan = findEndingLoan(id);
 
-        if (loan !== null) { loans.rejectConflict(loan, name, { isPart: loan.block !== pointer.block }); }
+        if (loan !== null) { loans.rejectConflict(loan, name, { isPart: loan.id !== id }); }
     }
 
-    /** Un préstamo que impide que termine un dueño, o null. */
-    function findEndingLoan({ block }) {
-        return !block.isOwned || (block.isShared && block.owners > 1) ? null
-            : loans.findLoan(block) ?? (block.mayOwn && loans.hasShared() ? findDoomedLoan(block) : null);
+    /** Un préstamo que impide que termine un dueño de un bloque, o null. */
+    function findEndingLoan(id) {
+        if (loans.areNone()) { return null; }
+
+        const { isOwned, isShared } = blocks.originAt(id);
+
+        return !isOwned || (isShared && blocks.ownersOf(id) > 1) ? null
+            : loans.findLoan(id) ?? (blocks.owns(id) && loans.hasShared() ? findDoomedLoan(id) : null);
     }
 
     /** Lo mismo entre los bloques compartidos que se quedarían sin dueños, a cualquier profundidad. */
@@ -513,14 +332,15 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         const remaining = new Map();
         const pending = [first];
 
-        for (const block of pending) {
-            const loan = loans.findDirect(block);
+        for (const id of pending) {
+            const loan = loans.findDirect(id);
 
             if (loan !== null) { return loan; }
-            forEachOwner(block, ({ block: inner }) => {
-                if (inner.release !== null) { return; }
-                if (inner.isShared) { remaining.set(inner, (remaining.get(inner) ?? inner.owners) - 1); }
-                if (!inner.isShared || remaining.get(inner) === 0) { pending.push(inner); }
+            forEachOwned(id, inner => {
+                const { isShared } = blocks.originAt(inner);
+
+                if (isShared) { remaining.set(inner, (remaining.get(inner) ?? blocks.ownersOf(inner)) - 1); }
+                if (!isShared || remaining.get(inner) === 0) { pending.push(inner); }
             });
         }
 
@@ -534,72 +354,272 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
      * @returns {Pointer|null} null si no hay memoria, y el bloque sigue como estaba; con
      * propiedad, es un error
      */
-    function resize(pointer, count, { place = null, name = names.RESIZE } = {}) {
-        const block = requireWholeBlock(pointer, name);
+    function resize(pointer, count, place = null) {
+        const name = names.RESIZE;
 
-        if (block.isShared) { fail(`«${name}» no cambia un bloque compartido, porque sus otros dueños se quedarían con el anterior.`); }
+        requireWholeBlock(pointer, name);
+
+        const { id, address: previous, origin: { type, alignment, isOwned, isShared } } = pointer;
+
+        if (isShared) { fail(`«${name}» no cambia un bloque compartido, porque sus otros dueños se quedarían con el anterior.`); }
         requireCount(count, name);
 
-        const { type, alignment, isOwned, pointers, mayOwn } = block;
+        const [owns, points] = [blocks.owns(id), blocks.points(id)];
         const size = space.roundUp(count * type.size);
-        const kept = Math.min(size, block.size);
-        const stays = size <= limit && space.resize(block.address, block.size, size);
-        const address = stays ? block.address : size > limit ? null : space.reserve(size, alignment);
+        const previousSize = sizeOf(id);
+        const kept = Math.min(size, previousSize);
+        // Los punteros que ya no caben. Encoger siempre se puede, así que no hará falta devolverlos.
+        const lost = points && count < blocks.countOf(id) ? listLinks(id, count) : [];
+        const stays = resizeInPlace(previous, previousSize, size);
+        const address = stays ? previous : allocate(size, alignment);
 
-        if (address === null) { return isOwned ? rejectFull(count * type.size, name) : null; }
+        if (address === null) { return isOwned ? rejectFull(count * type.size, name, { inUse, limit }) : null; }
+
+        const ending = blocks.findEnding(Cause.RESIZED, place);
 
         // Al mudarse, el bloque viejo y el nuevo existen a la vez, y cuenta para el máximo.
-        if (stays) { endBlock(block, Cause.RESIZED, place); }
+        if (stays) { endBlock(id, ending); }
 
-        const next = addBlock({ address, size, type, count, alignment, place, isOwned });
+        const next = addBlock(blocks.originOf(type, place, alignment, isOwned, false), address, count);
 
         if (!stays) {
-            new Uint8Array(view.buffer).copyWithin(address, block.address, block.address + kept);
-            written.copyWithin(address / BITS, block.address / BITS, (block.address + kept) / BITS);
-            endBlock(block, Cause.RESIZED, place);
-            space.release(block.address, block.size);
+            bytes.copy(address, previous, kept, 16);
+            endBlock(id, ending);
+            bytes.vacate(previous, previousSize);
+            space.release(previous, previousSize);
         }
-        mark(address + kept, size - kept, false);
-        clearRest(next);
-        inherit(next, { pointers, mayOwn });
+        clearRest(address + count * type.size, address + size);
 
-        return new Pointer(next, 0);
+        // Los punteros que contenía van con sus bytes, y lo que poseía cambia de dueño.
+        if (points) { blocks.setPoints(next.id); }
+        if (owns) {
+            blocks.setOwns(next.id);
+            forEachOwned(next.id, inner => { if (!blocks.originAt(inner).isShared) { blocks.setHolder(inner, next.id); } });
+        }
+        lost.forEach(dropLink);
+
+        return next;
     }
 
-    /** Los punteros de un bloque pasan al que ocupa su lugar. Lo que poseían los que ya no caben se libera. */
-    function inherit(next, { pointers, mayOwn }) {
-        const end = next.count * next.type.size;
+    /** Falso si lo que sigue está ocupado, o si el equipo no tiene más memoria. */
+    function resizeInPlace(address, size, nextSize) {
+        if (nextSize > limit || !space.resize(address, size, nextSize)) { return false; }
+        if (nextSize < size) {
+            bytes.vacate(address + nextSize, size - nextSize);
+        } else if (nextSize > size && !bytes.occupy(address + size, nextSize - size)) {
+            space.resize(address, nextSize, size);
 
-        next.pointers = pointers;
-        next.mayOwn = mayOwn;
-        forEachOwner(next, (pointer, slot) => {
-            if (slot * POINTER_SIZE < end) {
-                setHolder(pointer, next);
-            } else {
-                next.pointers[slot] = null;
-                drop(pointer);
-            }
-        });
+            return false;
+        }
+
+        return true;
     }
 
     /** El redondeo a 16 deja bytes tras el último elemento, que no tienen valor. */
-    function clearRest({ address, size, type, count }) {
-        for (let at = address + count * type.size; at < address + size; at += 1) {
-            written[at >> 3] &= ~(1 << (at & 7));
+    function clearRest(start, end) {
+        for (let address = start; address < end; address += 1) { bytes.setValue(address, false); }
+    }
+
+    // --- Punteros guardados en la memoria ---------------------------------------------
+
+    /**
+     * Un puntero ocupa ocho bytes: la dirección a la que apunta y un enlace, que dice de qué bloque es. El enlace
+     * es la ficha del bloque y, en los dos últimos bits, su clase; 0 es NULO. La ficha no se vuelve a usar mientras
+     * alguno lleve a ella, y por eso basta para saber si el bloque sigue siendo el mismo.
+     *
+     * Los que no caben así, como uno que caducó antes de guardarse, van aparte, y su enlace dice en qué posición.
+     */
+    const apart = [];
+    const freeApart = [];
+
+    function linkTo(container, pointer) {
+        const { id, serial, origin, detail } = pointer;
+
+        blocks.setPoints(container);
+        if (detail === null && blocks.isCurrent(id, serial)) {
+            blocks.link(id);
+
+            return id << KIND_BITS | (origin.isWeak ? WEAK : PLAIN);
         }
+
+        const position = freeApart.pop() ?? apart.length;
+
+        apart[position] = pointer;
+
+        return position << KIND_BITS | APART;
+    }
+
+    /** Otro enlace al mismo sitio, para guardarlo en un bloque. */
+    function copyLink(container, link) {
+        if (link === 0) { return 0; }
+        if ((link & KIND) === APART) { return linkTo(container, apart[link >>> KIND_BITS]); }
+        blocks.setPoints(container);
+        blocks.link(link >>> KIND_BITS);
+
+        return link;
+    }
+
+    /**
+     * Un enlace deja de estar guardado.
+     *
+     * @returns {boolean} si con él se queda sin dueño su bloque, que hay que liberar
+     */
+    function leaveLink(link) {
+        const id = link >>> KIND_BITS;
+
+        if ((link & KIND) === APART) {
+            apart[id] = null;
+            freeApart.push(id);
+
+            return false;
+        }
+
+        const { isOwned, isShared } = blocks.originAt(id);
+        const isLast = (link & KIND) === PLAIN && isOwned && blocks.isAlive(id) && (!isShared || blocks.changeOwners(id, -1) === 0);
+
+        blocks.unlink(id);
+
+        return isLast;
+    }
+
+    /** Lo mismo, y libera su bloque si hace falta. */
+    function dropLink(link) {
+        if (link !== 0 && leaveLink(link)) { releaseAll(link >>> KIND_BITS, Cause.ENDED); }
+    }
+
+    /** El enlace que hay en una dirección, o 0 si es NULO o no tiene valor. */
+    const linkIn = address => Math.max(0, bytes.linkAt(address));
+
+    /** Los de un bloque que no son NULO, desde uno de sus elementos. */
+    function forEachLink(id, visit, first = 0) {
+        const { size, pointers } = blocks.originAt(id);
+        const start = blocks.addressOf(id);
+        const count = blocks.countOf(id);
+
+        for (let position = first; position < count; position += 1) {
+            for (const offset of pointers) {
+                const address = start + position * size + offset;
+                const link = linkIn(address);
+
+                if (link !== 0) { visit(link, address); }
+            }
+        }
+    }
+
+    function listLinks(id, first) {
+        const links = [];
+
+        forEachLink(id, link => { links.push(link); }, first);
+
+        return links;
+    }
+
+    /** Si es de un dueño, aunque su bloque ya se haya liberado. */
+    const isOwnerLink = link => (link & KIND) === APART ? isOwner(apart[link >>> KIND_BITS])
+        : (link & KIND) === PLAIN && link !== 0 && blocks.originAt(link >>> KIND_BITS).isOwned;
+
+    /** Las fichas de los bloques que posee otro y siguen sin liberar. Uno compartido puede salir varias veces. */
+    function forEachOwned(id, visit) {
+        if (blocks.owns(id)) {
+            forEachLink(id, link => {
+                if ((link & KIND) === PLAIN && isOwnerLink(link) && blocks.isAlive(link >>> KIND_BITS)) { visit(link >>> KIND_BITS); }
+            });
+        }
+    }
+
+    /**
+     * El puntero que hay en una dirección, o `undefined` si no tiene valor.
+     *
+     * @param {number} container la ficha del bloque que lo guarda
+     * @param {any} loan el préstamo con el que se llega a él, o null
+     */
+    function loadPointer(container, address, loan) {
+        const link = bytes.linkAt(address);
+
+        if (link <= 0) { return link === 0 ? null : undefined; }
+
+        const id = link >>> KIND_BITS;
+
+        if ((link & KIND) === PLAIN) {
+            const origin = blocks.originAt(id);
+
+            if (!origin.isOwned) { return new Pointer(id, blocks.serialOf(id), bytes.targetAt(address), origin, null, NOBODY, null); }
+        }
+
+        return loadOwned(container, address, loan, link);
+    }
+
+    /**
+     * Lo mismo, si es de un bloque con propiedad o está aparte.
+     *
+     * Lo que se alcanza con un préstamo llega prestado: ni se puede guardar ni permite más que él.
+     * Uno compartido lleva sus propios préstamos, y no depende del que lo contiene.
+     */
+    function loadOwned(container, address, loan, link) {
+        const id = link >>> KIND_BITS;
+
+        if ((link & KIND) === APART) {
+            const { serial, address: target, origin, holder, detail } = apart[id];
+
+            return loan !== null && isOwner(apart[id]) && !origin.isShared
+                ? new Pointer(apart[id].id, serial, target, origin, loan, holder, detail)
+                : apart[id];
+        }
+
+        const known = blocks.originAt(id);
+        const origin = (link & KIND) === WEAK ? known.weak : known;
+
+        return origin.isOwner && origin.isShared
+            ? new Pointer(id, blocks.serialOf(id), bytes.targetAt(address), origin, null, container, address)
+            : new Pointer(id, blocks.serialOf(id), bytes.targetAt(address), origin, origin.isOwner ? loan : null, NOBODY, null);
+    }
+
+    /** Guarda un puntero, o NULO, que ya se comprobó. Si ahí había un dueño, lo que poseía se libera. */
+    function storePointer(container, address, value) {
+        const replaced = linkIn(address);
+
+        if (isBorrowed(value)) { rejectStoredLoan(); }
+        requireReplacing(replaced);
+        if (isOwner(value)) {
+            hold(value, container);
+            blocks.setOwns(container);
+        }
+        if (value == null) { bytes.storeLink(address, 0, 0); } else { bytes.storeLink(address, value.address, linkTo(container, value)); }
+        dropLink(replaced);
+    }
+
+    /** No se puede escribir sobre un dueño si con él se liberaría algo prestado. */
+    function requireReplacing(link) {
+        if ((link & KIND) === PLAIN && isOwnerLink(link) && blocks.isAlive(link >>> KIND_BITS)) { requireEnding(link >>> KIND_BITS, null); }
     }
 
     // --- Lectura y escritura ----------------------------------------------------------
 
-    /** El elemento `index` contado desde el puntero: su posición en el bloque. `label`: ver `read`. */
-    function locate(target, index, name, label) {
-        if (isPointer(target)) {
-            const position = target.index + index;
-            const { block } = target;
+    /** Si es un puntero a un elemento de su bloque, sin nada más que mirar en él. */
+    const isPlain = target => target != null && target.detail === null;
 
-            if (block.release === null && Number.isInteger(index) && position >= 0 && position < block.count) {
-                return position;
-            }
+    /**
+     * La dirección del elemento `index` contado desde el puntero. `label`: ver `read`.
+     *
+     * @param {string} name
+     * @param {string} [label]
+     */
+    function locate(target, index, name, label) {
+        if (isPlain(target) && Number.isInteger(index)) {
+            const address = target.address + index * target.origin.size;
+
+            if (blocks.contains(target.id, target.serial, address)) { return address; }
+        }
+
+        return locateFurther(target, index, name, label);
+    }
+
+    /** Lo mismo desde un puntero que está fuera de su bloque, en un campo o guardado en la memoria. Si no, es un error. */
+    function locateFurther(target, index, name, label) {
+        if (isPointer(target) && Number.isInteger(index) && endingOf(target) === null) {
+            const position = indexOf(target) + index;
+
+            if (position >= 0 && position < lengthOf(target)) { return target.address + index * target.origin.size; }
         }
 
         return rejectAccess(target, index, name, label);
@@ -610,29 +630,49 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
      * después del último elemento, aunque ahí no se lea nada.
      *
      * @param {string|null} [name] la variable que lo guarda, si se sabe
-     * @param {{ isLoop?: boolean }} [options]
-     * `isLoop`: lo avanza un `para`, que siempre da un paso más allá de su límite. Ese puntero
-     * no llega a usarse, y si se usa es un error.
+     * @param {boolean} [isLoop]
+     * Lo avanza un `para`, que siempre da un paso más allá de su límite. Ese puntero no llega
+     * a usarse, y si se usa es un error.
      */
-    function move(target, count, name = null, { isLoop = false } = {}) {
-        const block = requireTarget(target, name);
-        const index = target.index + count;
+    function move(target, count, name = null, isLoop = false) {
+        if (isPlain(target) && Number.isInteger(count) && !target.origin.isOwned) {
+            const { id, serial, origin } = target;
+            const address = target.address + count * origin.size;
+
+            if (blocks.contains(id, serial, address)) { return new Pointer(id, serial, address, origin); }
+        }
+
+        return moveFurther(target, count, name, isLoop);
+    }
+
+    /** Lo mismo hasta quedar fuera del bloque, o desde fuera. */
+    function moveFurther(target, count, name, isLoop) {
+        requireTarget(target, name);
+
+        const { id, serial, origin, detail } = target;
+        const field = fieldOf(target);
+        const length = lengthOf(target);
+        const index = indexOf(target) + count;
 
         if (!Number.isInteger(count)) {
-            fail("Un puntero avanza un número entero de elementos, y recibió " +
-                `${typeof count === "number" ? values.write(count) : values.describeKind(count)}.`);
+            fail(`Un puntero avanza un número entero de elementos, y recibió ${describeCount(count)}.`);
         }
-        if (block.isOwned) { rejectLoosePointer(target, name, name === null ? undefined : `Usa sus índices, como en «${name}[${index}]»`); }
-        if (!isLoop && (index < 0 || index > block.count) && block.whole !== null) {
-            fail(`El puntero apunta sólo al campo «${block.name}»: no llega a los demás.`);
-        }
-        if (!isLoop && (index < 0 || index > block.count)) {
-            fail(`El puntero quedaría en el elemento ${index} de un bloque que tiene ${countElements(block.count)}. ` +
-                "Sólo puede llegar hasta justo después del último.");
+        if (origin.isOwned) { rejectLoosePointer(target, name, name === null ? undefined : `Usa sus índices, como en «${name}[${index}]»`); }
+        if (!isLoop && (index < 0 || index > length)) {
+            fail(field !== null
+                ? `El puntero apunta sólo al campo «${field}»: no llega a los demás.`
+                : `El puntero quedaría en el elemento ${index} de un bloque que tiene ${countElements(length)}. ` +
+                    "Sólo puede llegar hasta justo después del último.");
         }
 
-        return new Pointer(block, index);
+        return new Pointer(id, serial, target.address + count * origin.size, origin, null, NOBODY,
+            field !== null ? detail : index >= 0 && index < length ? null : OUTSIDE);
     }
+
+    /** Lo que hay en una dirección, o `undefined` si no tiene valor. `target`: el puntero con el que se llega a ella. */
+    const load = (target, format, address) => format === "pointer"
+        ? loadPointer(target.id, address, target.loan)
+        : bytes.load(format, address);
 
     /**
      * `nombre[índice]`, o `*nombre` si se da `label`: cómo se escribió, para los mensajes.
@@ -641,59 +681,39 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
      * @param {string} [label]
      */
     function read(target, index, name, label) {
-        const position = locate(target, index, name, label);
-        const { block } = target;
-        const { type } = block;
-        const address = block.address + position * type.size;
+        const address = locate(target, index, name, label);
+        const { format, isOwned } = target.origin;
 
-        if (block.isOwned) { loans.guard(target, false, name); }
-        if (type.fields !== null) { rejectWhole(type, label ?? `${name}[${index}]`); }
-        if (!hasValue(address)) { rejectEmpty(block, label ?? `${name}[${index}]`); }
+        if (isOwned) { loans.guard(target, false, name); }
 
-        return borrow(target, load(block, type, address));
+        const value = format === null ? undefined : load(target, format, address);
+
+        return value !== undefined ? value : rejectRead(target, label ?? `${name}[${index}]`);
     }
 
-    /**
-     * Lo que se alcanza con un préstamo llega prestado: ni se puede guardar ni permite más que él.
-     * Uno compartido lleva sus propios préstamos, y no depende del que lo contiene.
-     */
-    const borrow = (target, value) => target.loan !== null && isOwner(value) && !value.block.isShared
-        ? new Pointer(value.block, 0, target.loan)
-        : value;
-
-    function rejectEmpty(block, label, detail = "") {
-        fail(`«${label}» no tiene ningún valor todavía.${detail} ${adviseValue(block)}`);
+    function rejectRead(target, label) {
+        if (target.origin.format === null) { rejectWhole(target.origin.type, label); }
+        rejectEmpty(target, label);
     }
-
-    /** Qué hacer con lo que no tiene valor. Con propiedad no hay una reserva que lo ponga. */
-    const adviseValue = block => wholeOf(block).isOwned
-        ? "Asígnale uno antes de leerlo."
-        : `«${names.RESERVE_ZEROED}» da un bloque lleno de ceros.`;
-
-    const hasValue = address => (written[address >> 3] & (1 << (address & 7))) !== 0;
-
-    /** Lo que hay en una dirección que tiene valor. */
-    function load(block, type, address) {
-        if (!type.isPointer) { return type.read(view, address); }
-
-        const whole = wholeOf(block);
-
-        return whole.pointers?.[slotOf(whole, address)] ?? null;
-    }
-
-    /** Qué posición ocupa un puntero entre los que caben en su bloque. */
-    const slotOf = (whole, address) => (address - whole.address) / POINTER_SIZE;
 
     /** `nombre[índice] = valor`, o `*nombre = valor` */
     function write(target, index, value, name, label) {
-        const position = locate(target, index, name, label);
-        const { block } = target;
-        const { type } = block;
+        const address = locate(target, index, name, label);
+        const { type, format, isOwned } = target.origin;
 
-        if (block.isOwned) { loans.guard(target, true, name); }
-        if (type.fields !== null) { rejectWhole(type, label ?? `${name}[${index}]`); }
-        requireValue(type, value);
-        store(block, type, block.address + position * type.size, value);
+        if (isOwned) { loans.guard(target, true, name); }
+        if (format === null) { rejectWhole(type, label ?? `${name}[${index}]`); }
+        store(target.id, type, address, value);
+    }
+
+    /** Guarda un valor si el tipo lo admite. `container`: la ficha del bloque. */
+    function store(container, type, address, value) {
+        if (type.isPointer) {
+            requireValue(type, value);
+            storePointer(container, address, value);
+        } else if (!bytes.store(type.format, address, value)) {
+            requireValue(type, value);
+        }
     }
 
     function requireValue(type, value) {
@@ -702,119 +722,147 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         if (problem !== null) { fail(problem); }
     }
 
-    /** Guarda un valor que ya se comprobó. Si ahí había un dueño, lo que poseía se libera. */
-    function store(block, type, address, value) {
-        const replaced = type.isPointer ? recordPointer(block, address, value) : null;
-
-        type.write(view, address, type.isPointer ? value?.address ?? 0 : value);
-        written[address >> 3] |= 1 << (address & 7);
-        if (replaced !== null) { drop(replaced); }
-    }
-
-    /**
-     * A qué reserva pertenece el puntero de una dirección.
-     *
-     * @returns {Pointer|null} el dueño que había ahí y ya no está en ningún sitio
-     */
-    function recordPointer(block, address, value) {
-        const whole = wholeOf(block);
-        const slot = slotOf(whole, address);
-        const previous = whole.pointers?.[slot];
-
-        if (isBorrowed(value)) { rejectStoredLoan(); }
-        if (isOwner(previous)) { requireEnding(previous, null); }
-        if (isOwner(value)) {
-            hold(value, whole);
-            whole.mayOwn = true;
-        }
-        whole.pointers ??= [];
-        whole.pointers[slot] = value ?? null;
-
-        return isOwner(previous) ? previous : null;
-    }
-
     // --- Campos --------------------------------------------------------------------------
 
-    /** Dónde está un campo dentro de la estructura a la que apunta un puntero. */
+    /** Un campo de la estructura a la que apunta un puntero: su tipo y dónde está dentro de ella. */
     function locateField(target, field, name) {
-        if (isPointer(target)) {
-            const { block, index } = target;
-            const part = block.type.fields?.get(field);
+        if (isPlain(target) ? blocks.isCurrent(target.id, target.serial) : isStoredOwner(target)) {
+            const part = findField(target.origin, field);
 
-            if (part !== undefined && block.release === null && index >= 0 && index < block.count) {
-                return part;
-            }
+            if (part !== null) { return part; }
         }
 
         return rejectField(target, field, name);
     }
 
-    const fieldAddress = ({ block, index }, { offset }) => block.address + index * block.type.size + offset;
+    /** Son pocos: mirarlos uno a uno es lo más rápido. */
+    function findField({ fields }, name) {
+        for (let position = 0; position < fields.length; position += 1) {
+            if (fields[position].name === name) { return fields[position]; }
+        }
+
+        return null;
+    }
+
+    /** Un dueño compartido que se leyó de la memoria y sigue ahí: también apunta a un elemento. */
+    const isStoredOwner = target => isPointer(target) && typeof target.detail === "number" && endingOf(target) === null;
 
     /** `nombre.campo` */
     function readField(target, field, name) {
-        const part = locateField(target, field, name);
-        const address = fieldAddress(target, part);
+        const { format, offset } = locateField(target, field, name);
 
-        if (target.block.isOwned) { loans.guard(target, false, name); }
-        if (!hasValue(address)) {
-            rejectEmpty(target.block, `${name}.${field}`, target.block.count === 1 ? "" : ` Es del elemento ${target.index} de su bloque.`);
+        if (target.origin.isOwned) { loans.guard(target, false, name); }
+
+        const value = load(target, format, target.address + offset);
+
+        if (value === undefined) {
+            rejectEmpty(target, `${name}.${field}`, lengthOf(target) === 1 ? "" : ` Es del elemento ${indexOf(target)} de su bloque.`);
         }
 
-        return borrow(target, load(target.block, part.type, address));
+        return value;
     }
 
     /** `nombre.campo = valor` */
     function writeField(target, field, value, name) {
-        const part = locateField(target, field, name);
+        const { type, offset } = locateField(target, field, name);
 
-        if (target.block.isOwned) { loans.guard(target, true, name); }
-        requireValue(part.type, value);
-        store(target.block, part.type, fieldAddress(target, part), value);
+        if (target.origin.isOwned) { loans.guard(target, true, name); }
+        store(target.id, type, target.address + offset, value);
+    }
+
+    // `nombre[índice].campo` se puede hacer en dos pasos, con `pointTo` y luego `readField` o `writeField`. Esto lo hace en
+    // uno en el caso corriente, sin crear un puntero para el elemento: hay programas que lo necesitan millones de veces.
+
+    /** Si apunta a un bloque de estructuras que tiene ese elemento, y con él no hay nada prestado que mirar. */
+    function hasElement(target, index) {
+        if (!isPlain(target) || target.origin.format !== null || !Number.isInteger(index)) { return false; }
+
+        const { id, serial, address, loan, origin: { size, isOwned } } = target;
+
+        return blocks.contains(id, serial, address + index * size) && (!isOwned || (loan === null && loans.areNone()));
+    }
+
+    /** `nombre[índice].campo`, o `undefined` si hay que hacerlo en dos pasos. */
+    function readElementField(target, index, name) {
+        const field = hasElement(target, index) ? findField(target.origin, name) : null;
+
+        return field === null ? undefined : load(target, field.format, target.address + index * target.origin.size + field.offset);
+    }
+
+    /**
+     * `nombre[índice].campo = valor`
+     *
+     * @returns {boolean} falso si hay que hacerlo en dos pasos
+     */
+    function writeElementField(target, index, name, value) {
+        const field = hasElement(target, index) ? findField(target.origin, name) : null;
+
+        if (field !== null) { store(target.id, field.type, target.address + index * target.origin.size + field.offset, value); }
+
+        return field !== null;
+    }
+
+    /** Los punteros a un campo comparten lo que mide; el resto lo dice su `Field`. */
+    const fieldOrigins = new Map();
+
+    function originOfField(type) {
+        const known = fieldOrigins.get(type) ?? blocks.originOf(type, null, type.alignment, false, false);
+
+        fieldOrigins.set(type, known);
+
+        return known;
     }
 
     /** Un puntero a un campo. */
     function pointToField(target, field, name) {
-        const part = locateField(target, field, name);
+        const { type, offset } = locateField(target, field, name);
+        const { id, serial, origin } = target;
+        const address = target.address + offset;
 
-        if (target.block.isOwned) { rejectLoosePointer(target, name, `Usa «${name}.${field}» directamente`); }
+        if (origin.isOwned) { rejectLoosePointer(target, name, `Usa «${name}.${field}» directamente`); }
 
-        return new Pointer(new Field(target.block, target.index, part), 0);
+        return new Pointer(id, serial, address, originOfField(type), null, NOBODY, new Field(field, address, origin));
     }
 
     /** Un puntero a un elemento, que debe existir: el de `nombre[índice]` en `nombre[índice].campo`. */
     function pointTo(target, index, name, label) {
-        const position = locate(target, index, name, label);
+        const address = locate(target, index, name, label);
+        const { id, serial, origin, loan } = target;
 
         loans.requireActive(target, name);
 
-        return new Pointer(target.block, position, target.loan);
+        return new Pointer(id, serial, address, origin.strong, loan);
     }
 
+    /** Lo mismo, si ya se comprobó que existe. */
+    const pointFrom = ({ id, serial, address, origin, loan }, index) => new Pointer(id, serial, address + index * origin.size, origin.strong, loan);
+
     /** Si apunta a un bloque de estructuras: sus elementos no son valores, sino sitios con campos. */
-    const pointsToStructure = value => isPointer(value) && value.block.type.fields !== null;
+    const pointsToStructure = value => isPointer(value) && value.origin.format === null;
 
     // --- Propiedad ---------------------------------------------------------------------
 
     const chooseHow = `«${names.TRANSFER}» pasa la propiedad y «${names.CLONE}» crea otro bloque igual.`;
 
-    /** Alguien guarda un bloque y pasa a ser su dueño. `holder`: ver `describeBlock`. */
+    /** Alguien guarda un bloque y pasa a ser su dueño. `holder`: la ficha de otro bloque, o una variable. */
     function hold(pointer, holder = VARIABLE) {
-        const { block } = pointer;
+        const { id, serial, origin: { isShared } } = pointer;
 
-        if ((block.isShared ? pointer : block).holder !== null) { fail(`Este bloque ya tiene un dueño, y no puede tener dos. ${chooseHow}`); }
-        if (!holder.isOwned) { rejectManualHolder(); }
+        if (!blocks.isCurrent(id, serial) || (isShared ? pointer.holder : blocks.holderOf(id)) !== NOBODY) {
+            fail(`Este bloque ya tiene un dueño, y no puede tener dos. ${chooseHow}`);
+        }
+        if (holder !== VARIABLE && !blocks.originAt(holder).isOwned) { rejectManualHolder(); }
 
         // Sin otros bloques dentro, sólo podría guardarse directamente en sí mismo. Uno compartido sí
         // puede: como en Rust, nunca se queda sin dueños, y lo cuenta el aviso del final.
-        for (let outer = block.isShared ? null : holder; outer !== null; outer = block.mayOwn ? outer.holder : null) {
-            if (outer === block) { fail("Este bloque quedaría dentro de sí mismo, y nada podría liberarlo."); }
+        for (let outer = isShared ? NOBODY : holder; outer > 0; outer = blocks.owns(id) ? blocks.holderOf(outer) : NOBODY) {
+            if (outer === id) { fail("Este bloque quedaría dentro de sí mismo, y nada podría liberarlo."); }
         }
         setHolder(pointer, holder);
     }
 
     function setHolder(pointer, holder) {
-        if (pointer.block.isShared) { pointer.holder = holder; } else { pointer.block.holder = holder; }
+        if (pointer.origin.isShared) { pointer.holder = holder; } else { blocks.setHolder(pointer.id, holder); }
     }
 
     function rejectManualHolder() {
@@ -828,9 +876,7 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
 
     /** Termina un dueño: su bloque se libera, si no se había liberado ni le queda otro. */
     function drop(pointer) {
-        const { block } = pointer;
-
-        if (block.release === null && (!block.isShared || leave(pointer))) { releaseAll(block, Cause.ENDED); }
+        if (endingOf(pointer) === null && (!pointer.origin.isShared || leave(pointer))) { releaseAll(pointer.id, Cause.ENDED); }
     }
 
     function requireOwner(pointer, name) {
@@ -838,18 +884,17 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
             fail(`«${name}» es ${values.describeKind(pointer)} y no tiene ningún bloque que transferir.`);
         }
         if (isBorrowed(pointer)) { fail(`«${name}» es un préstamo: sólo el dueño del bloque puede pasar la propiedad.`); }
-        if (pointer.isWeak) { fail(`«${name}» es una referencia débil, que no tiene la propiedad: se copia con «=».`); }
-        if (!pointer.block.isOwned) {
+        if (pointer.origin.isWeak) { fail(`«${name}» es una referencia débil, que no tiene la propiedad: se copia con «=».`); }
+        if (!pointer.origin.isOwned) {
             fail(`«${name}» apunta a un bloque de la memoria manual, que no tiene dueño: ` +
                 `el puntero se copia con «=», y el bloque se libera con «${names.RELEASE}».`);
         }
         requireTarget(pointer, name);
 
-        const { block } = pointer;
         // Uno compartido no termina al pasar de un dueño a otro.
-        const loan = block.isShared ? null : loans.findLoan(block);
+        const loan = pointer.origin.isShared ? null : loans.findLoan(pointer.id);
 
-        if (loan !== null) { loans.rejectConflict(loan, name, { isPart: loan.block !== block }); }
+        if (loan !== null) { loans.rejectConflict(loan, name, { isPart: loan.id !== pointer.id }); }
     }
 
     /** `Transferir(nombre)`: la variable deja de servir, y el bloque espera a que alguien lo guarde. */
@@ -861,166 +906,212 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
     }
 
     function moveOut(pointer, place) {
-        const { block } = pointer;
+        const { id, serial, address, origin } = pointer;
 
-        setHolder(pointer, null);
-        pointer.block = describeBlock(block, { cause: Cause.MOVED, place });
+        setHolder(pointer, NOBODY);
+        pointer.detail = new Ending(Cause.MOVED, place);
 
-        return new Pointer(block, 0);
+        return new Pointer(id, serial, address, origin);
     }
 
     /** Lo mismo, de un sitio de la memoria, que queda en NULO. */
-    function takeFrom(block, type, address, label) {
-        if (!hasValue(address)) { rejectEmpty(block, label); }
+    function takeFrom(target, { isPointer: hasPointer, format }, address, label) {
+        if (!hasValue(address)) { rejectEmpty(target, label); }
 
-        const pointer = load(block, type, address);
+        const pointer = hasPointer ? loadPointer(target.id, address, null) : bytes.load(format, address);
 
         if (pointer === null) { return null; }
         requireOwner(pointer, label);
-        recordPointer(block, address, null);
-        type.write(view, address, 0);
-        setHolder(pointer, null);
+        requireEnding(pointer.id, null);
+        bytes.storeLink(address, 0, 0);
+        blocks.unlink(pointer.id);
+        pointer.detail = null;
+        setHolder(pointer, NOBODY);
 
         return pointer;
     }
 
     /** `Transferir(nombre[índice])`, o `Transferir(*nombre)` si se da `label`. */
     function transferItem(target, index, name, label = `${name}[${index}]`) {
-        const position = locate(target, index, name, label);
-        const { block } = target;
-        const { type } = block;
+        const address = locate(target, index, name, label);
+        const { type, isOwned } = target.origin;
 
-        if (block.isOwned) { loans.guard(target, true, name); }
+        if (isOwned) { loans.guard(target, true, name); }
         if (type.fields !== null) { rejectWhole(type, label); }
 
-        return takeFrom(block, type, block.address + position * type.size, label);
+        return takeFrom(target, type, address, label);
     }
 
     /** `Transferir(nombre.campo)` */
     function transferField(target, field, name) {
-        const part = locateField(target, field, name);
+        const { type, offset } = locateField(target, field, name);
 
-        if (target.block.isOwned) { loans.guard(target, true, name); }
+        if (target.origin.isOwned) { loans.guard(target, true, name); }
 
-        return takeFrom(target.block, part.type, fieldAddress(target, part), `${name}.${field}`);
+        return takeFrom(target, type, target.address + offset, `${name}.${field}`);
     }
 
     /** Otro bloque con lo mismo. Lo que posee también se clona; tampoco es recursiva. */
     function clone(pointer, place) {
         if (pointer == null) { return null; }
+        requireBlock(pointer, names.CLONE);
 
-        const block = requireBlock(pointer, names.CLONE);
-
-        if (!block.isOwned) {
+        if (!pointer.origin.isOwned) {
             fail(`«${names.CLONE}» copia bloques con propiedad, y éste es de la memoria manual. ` +
                 `Reserva otro y usa «${names.COPY}».`);
         }
         // Copiarlo es leer también todo lo que posee.
         loans.end(loans.begin(pointer, false, place), place);
 
-        const first = duplicate(block, place);
+        const first = duplicate(pointer.id, place);
 
         try {
-            cloneOwned(block, first, place);
+            cloneOwned(pointer.id, first.id, place);
         } catch (error) {
             // Lo que se llegó a copiar no es de nadie.
-            releaseAll(first, Cause.ENDED);
+            releaseAll(first.id, Cause.ENDED);
             throw error;
         }
 
-        return new Pointer(first, 0);
+        return first;
     }
 
     /** Los bloques que posee un bloque, y los de éstos, en la copia que ya se hizo de él. */
-    function cloneOwned(block, copy, place) {
-        const pending = [[block, copy]];
+    function cloneOwned(first, copy, place) {
+        // Cada bloque que falta por mirar y, detrás, su copia. Se atienden por orden.
+        let pending = [first, copy];
 
-        for (const [source, copied] of pending) {
-            const { type } = source.type.parts.find(part => part.type.isPointer) ?? {};
+        for (let next = 0; next < pending.length; next += 2) {
+            const [source, copied] = [pending[next], pending[next + 1]];
 
-            source.pointers?.forEach((inner, slot) => {
-                const address = copied.address + slot * POINTER_SIZE;
+            if (blocks.owns(source)) {
+                const distance = blocks.addressOf(copied) - blocks.addressOf(source);
 
-                if (!isOwner(inner)) {
-                    recordPointer(copied, address, inner);
-                } else if (inner.block.release !== null) {
-                    fail(`«${names.CLONE}» copia también lo que posee el bloque, y una parte ya ` +
-                        `${inner.block.release.cause === Cause.LEFT ? `no es suya: la dejó ${describeLeaving(inner.block.release)}` : `se liberó ${describeRelease(inner.block)}`}.`);
-                } else if (inner.block.isShared) {
-                    store(copied, type, address, share(inner));
-                } else {
-                    const next = duplicate(inner.block, place);
+                forEachLink(source, (link, address) => {
+                    if (isOwnerLink(link)) {
+                        const inner = cloneLink(link, place);
 
-                    store(copied, type, address, new Pointer(next, 0));
-                    pending.push([inner.block, next]);
-                }
-            });
+                        storePointer(copied, address + distance, inner);
+                        if (!inner.origin.isShared) { pending.push(link >>> KIND_BITS, inner.id); }
+                    }
+                });
+            }
+            // Lo que ya se copió no se guarda: una lista larga puede tener millones de bloques.
+            if (next > 1024 && next * 2 > pending.length) {
+                pending = pending.slice(next + 2);
+                next = -2;
+            }
         }
     }
 
-    /** Un bloque nuevo con los mismos bytes. */
-    function duplicate({ address, size, type, count, alignment, isShared }, place) {
-        const { block } = reserve(type, count, { place, alignment, isOwned: true, isShared, name: names.CLONE });
+    /** Lo que se guarda en la copia en lugar de un dueño. */
+    function cloneLink(link, place) {
+        const pointer = (link & KIND) === APART ? apart[link >>> KIND_BITS] : null;
+        const id = link >>> KIND_BITS;
+        const origin = pointer === null ? blocks.originAt(id) : pointer.origin;
+        const ending = pointer !== null ? endingOf(pointer) : blocks.isAlive(id) ? null : blocks.endingOf(blocks.serialOf(id));
 
-        new Uint8Array(view.buffer).copyWithin(block.address, address, address + size);
-        written.copyWithin(block.address / BITS, address / BITS, (address + size) / BITS);
+        if (ending !== null) {
+            fail(`«${names.CLONE}» copia también lo que posee el bloque, y una parte ya ` +
+                `${ending.cause === Cause.LEFT ? `no es suya: la dejó ${describeLeaving(ending)}` : `se liberó ${describeRelease(origin, ending)}`}.`);
+        }
 
-        return block;
+        return origin.isShared ? share(id) : duplicate(id, place);
+    }
+
+    /** Un bloque nuevo con los mismos bytes. Lo que posee queda en NULO: lo clona quien lo llama. */
+    function duplicate(id, place) {
+        const { type, alignment, isShared, size } = blocks.originAt(id);
+        const count = blocks.countOf(id);
+        const next = reserve(type, count, { alignment, isOwned: true, isShared, name: names.CLONE }, place);
+
+        bytes.copy(next.address, blocks.addressOf(id), space.roundUp(count * size), 16);
+        if (blocks.points(id)) {
+            const distance = next.address - blocks.addressOf(id);
+
+            forEachLink(id, (link, address) => {
+                const isOwned = isOwnerLink(link);
+
+                bytes.storeLink(address + distance, isOwned ? 0 : bytes.targetAt(address), isOwned ? 0 : copyLink(next.id, link));
+            });
+        }
+
+        return next;
     }
 
     // --- Propiedad compartida ----------------------------------------------------------
 
     /** Otro dueño del mismo bloque, que todavía no guarda nadie. */
-    function share({ block }) {
-        block.owners += 1;
+    function share(id) {
+        blocks.changeOwners(id, 1);
 
-        return new Pointer(block, 0);
+        return pointToBlock(id);
     }
 
-    /** El bloque compartido al que llega un dueño, un préstamo o una referencia débil. */
-    function requireShared(pointer, name) {
-        const block = requireBlock(pointer, name);
+    /** Un puntero al comienzo de un bloque sin liberar. */
+    const pointToBlock = (id, loan = null) => new Pointer(id, blocks.serialOf(id), blocks.addressOf(id), blocks.originAt(id), loan);
 
-        if (!block.isShared) {
-            fail(`«${name}» necesita un bloque compartido, y éste ${block.isOwned ? "tiene un solo dueño" : "es de la memoria manual"}. ` +
+    /** Un dueño, un préstamo o una referencia débil de un bloque compartido. */
+    function requireShared(pointer, name) {
+        requireBlock(pointer, name);
+
+        const { isOwned, isShared } = pointer.origin;
+
+        if (!isShared) {
+            fail(`«${name}» necesita un bloque compartido, y éste ${isOwned ? "tiene un solo dueño" : "es de la memoria manual"}. ` +
                 `Se reserva con «${names.RESERVE_SHARED}».`);
         }
-
-        return block;
     }
 
     /** `ReferenciaDebil(pointer)` */
-    const weaken = pointer => new Pointer(requireShared(pointer, names.WEAKEN), 0, null, true);
+    function weaken(pointer) {
+        requireShared(pointer, names.WEAKEN);
+
+        const { id, serial, address } = pointer;
+
+        return new Pointer(id, serial, address, blocks.originAt(id).weak);
+    }
 
     /** `ContarReferencias(pointer)`. Una referencia débil puede preguntar por un bloque que ya no existe. */
-    const countOwners = pointer => isPointer(pointer) && pointer.isWeak ? pointer.block.owners : requireShared(pointer, names.COUNT_OWNERS).owners;
+    function countOwners(pointer) {
+        if (isPointer(pointer) && pointer.origin.isWeak) { return endingOf(pointer) === null ? blocks.ownersOf(pointer.id) : 0; }
+        requireShared(pointer, names.COUNT_OWNERS);
+
+        return blocks.ownersOf(pointer.id);
+    }
 
     /** `EstaVigente(pointer)` */
     function isAlive(pointer) {
         if (pointer == null) { return false; }
-        if (!isPointer(pointer) || !pointer.isWeak) {
+        if (!isPointer(pointer) || !pointer.origin.isWeak) {
             fail(`«${names.IS_ALIVE}» necesita una referencia débil, y recibió ${isBorrowed(pointer) ? "un préstamo"
                 : isOwner(pointer) ? "un dueño, que siempre tiene su bloque" : values.describeKind(pointer)}.`);
         }
 
-        return pointer.block.release === null;
+        return endingOf(pointer) === null;
     }
 
     /**
      * De los bloques sin liberar, los compartidos que se poseen entre sí y lo que sólo cuelga de
      * ellos. Se descartan los que tienen algún dueño que no es otro de esos bloques.
+     *
+     * @returns {Set<number>} sus fichas
      */
     function findCycles() {
-        const known = new Map([...live].map(block => [block, 0]));
+        if (sharedBlocks === 0) { return new Set(); }
 
-        for (const block of live) {
-            forEachOwner(block, ({ block: inner }) => { if (inner.release === null) { known.set(inner, known.get(inner) + 1); } });
-        }
+        /** Cuántos de los dueños de cada uno son otros bloques. Los de la memoria manual ni poseen ni tienen dueño. */
+        const known = new Map();
 
-        const pending = [...known].filter(([block, owners]) => block.isShared ? owners < block.owners : block.holder === null).map(([block]) => block);
+        blocks.forEach(id => { if (blocks.originAt(id).isOwned) { known.set(id, 0); } });
+        for (const id of [...known.keys()]) { forEachOwned(id, inner => { known.set(inner, known.get(inner) + 1); }); }
 
-        for (const block of pending) {
-            if (known.delete(block)) { forEachOwner(block, pointer => { pending.push(pointer.block); }); }
+        const pending = [...known]
+            .filter(([id, owners]) => blocks.originAt(id).isShared ? owners < blocks.ownersOf(id) : blocks.holderOf(id) === NOBODY)
+            .map(([id]) => id);
+
+        for (const id of pending) {
+            if (known.delete(id)) { forEachOwned(id, inner => { pending.push(inner); }); }
         }
 
         return new Set(known.keys());
@@ -1033,13 +1124,13 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         if (pointer == null) { return null; }
 
         const name = isMutable ? names.LEND_MUTABLE : names.LEND;
-        const block = requireBlock(pointer, name);
 
-        if (!block.isOwned) {
+        requireBlock(pointer, name);
+        if (!pointer.origin.isOwned) {
             fail(`«${name}» necesita un bloque con propiedad, y éste es de la memoria manual: su puntero se copia con «=».`);
         }
 
-        const lent = new Pointer(block, 0, loans.begin(pointer, isMutable, place));
+        const lent = pointToBlock(pointer.id, loans.begin(pointer, isMutable, place));
 
         lent.loan.pointer = lent;
 
@@ -1048,13 +1139,9 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
 
     /** El tipo de la estructura a la que apunta, que tiene ese método. */
     function requireMethod(target, method, name) {
-        if (isPointer(target)) {
-            const { block, index } = target;
+        const isInside = isPlain(target) ? blocks.isCurrent(target.id, target.serial) : isStoredOwner(target);
 
-            if (block.type.methods?.has(method) && block.release === null && index >= 0 && index < block.count) { return block.type; }
-        }
-
-        return rejectMethod(target, method, name);
+        return isInside && target.origin.type.methods?.has(method) ? target.origin.type : rejectMethod(target, method, name);
     }
 
     /**
@@ -1062,11 +1149,11 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
      * dueño, y hasta que el método termine nadie se lo puede quitar.
      */
     function receive(pointer, name, place) {
-        const { block, index } = pointer;
+        const { id, serial, address, origin } = pointer;
 
-        if (!block.isOwned) { return pointer; }
+        if (!origin.isOwned) { return pointer; }
 
-        const received = new Pointer(block, index, loans.beginMethod(pointer, name, place));
+        const received = new Pointer(id, serial, address, blocks.originAt(id), loans.beginMethod(pointer, name, place));
 
         received.loan.pointer = received;
 
@@ -1077,12 +1164,12 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
     function endLoan(pointer) {
         const { loan } = pointer;
 
-        if (loan.pointer === pointer && loan.end === null) { loans.end(loan, null); }
+        if (loan.pointer === pointer && !loan.isEnded) { loans.end(loan, null); }
     }
 
     /** El mismo préstamo en manos de otro: quien lo tenía ya no lo termina. */
-    function passLoan({ block, loan }) {
-        loan.pointer = new Pointer(block, 0, loan);
+    function passLoan({ id, serial, address, origin, loan }) {
+        loan.pointer = new Pointer(id, serial, address, origin, loan);
 
         return loan.pointer;
     }
@@ -1107,19 +1194,24 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
      * @param {Pointer[]} held los que guardan las variables y las instrucciones sin terminar
      */
     function findLoose(held) {
+        /** Por el número de su reserva: entre dos llamadas, la ficha puede pasar a otro bloque. */
         const owners = new Map();
-        const discount = pointer => {
-            const { block } = pointer;
+        const discount = id => { owners.get(blocks.serialOf(id)).count -= 1; };
 
-            // Uno con un solo dueño ya sabe si está guardado, salvo que lo tenga una instrucción.
-            if (isOwner(pointer) && block.release === null && (block.isShared || block.holder === null)) { owners.set(block, owners.get(block) - 1); }
-        };
+        blocks.forEach(id => {
+            const { isOwned, isShared } = blocks.originAt(id);
 
-        for (const block of live) {
-            if (block.isOwned) { owners.set(block, block.isShared ? block.owners : block.holder === null ? 1 : 0); }
+            if (isOwned) {
+                owners.set(blocks.serialOf(id), { id, count: isShared ? blocks.ownersOf(id) : blocks.holderOf(id) === NOBODY ? 1 : 0 });
+            }
+        });
+        // Uno con un solo dueño ya sabe si está guardado, salvo que lo tenga una instrucción.
+        for (const { id } of [...owners.values()]) { forEachOwned(id, inner => { if (blocks.originAt(inner).isShared) { discount(inner); } }); }
+        for (const pointer of held) {
+            if (isOwner(pointer) && endingOf(pointer) === null && (pointer.origin.isShared || blocks.holderOf(pointer.id) === NOBODY)) {
+                discount(pointer.id);
+            }
         }
-        for (const block of live) { forEachOwner(block, discount); }
-        held.forEach(discount);
 
         return { owners, loans: loans.findLoose(new Set(held)) };
     }
@@ -1129,23 +1221,21 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         for (const loan of started) {
             if (!before.loans.includes(loan)) { loans.end(loan, null); }
         }
-        for (const [block, count] of owners) {
-            const extra = count - (before.owners.get(block) ?? 0);
+        for (const [serial, { id, count }] of owners) {
+            const extra = count - (before.owners.get(serial)?.count ?? 0);
 
-            if (extra > 0) {
-                if (block.isShared) { block.owners -= extra; }
-                if (!block.isShared || block.owners === 0) { releaseAll(block, Cause.ENDED); }
-            }
+            if (extra > 0 && (!blocks.originAt(id).isShared || blocks.changeOwners(id, -extra) === 0)) { releaseAll(id, Cause.ENDED); }
         }
     }
 
     // --- Dos punteros ------------------------------------------------------------------
 
     /** El mismo sitio del mismo bloque: una estructura y su primer campo empiezan juntos. */
-    const isSame = (left, right) => areTogether(left, right) && left.address === right.address;
+    const isSame = (left, right) => left === right || (areTogether(left, right) && left.address === right.address);
 
-    /** Si apuntan al mismo bloque. */
-    const areTogether = (left, right) => wholeOf(left.block) === wholeOf(right.block);
+    /** Si apuntan al mismo bloque. El que dejó de ser dueño ya no apunta a ninguno. */
+    const areTogether = (left, right) => left === right ||
+        (left.id === right.id && left.serial === right.serial && !hasLeft(left) && !hasLeft(right));
 
     /** Los bytes que hay entre dos punteros del mismo bloque: su signo los ordena. */
     function span(left, right) {
@@ -1159,14 +1249,14 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
 
     /** Los elementos que hay entre dos punteros del mismo bloque. */
     function distance(left, right) {
-        const bytes = span(left, right);
-        const isSameField = left.block.whole !== null && right.block.whole !== null && left.block.address === right.block.address;
+        const difference = span(left, right);
 
-        if (left.block !== right.block && !isSameField) {
+        // Los dos recorren el bloque, o los dos apuntan al mismo campo.
+        if ((fieldOf(left) === null) !== (fieldOf(right) === null) || startOf(left) !== startOf(right)) {
             fail("Los dos punteros no recorren los mismos elementos: al menos uno apunta a un campo.");
         }
 
-        return bytes / left.block.type.size;
+        return difference / left.origin.size;
     }
 
     // --- Zonas -------------------------------------------------------------------------
@@ -1177,33 +1267,40 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
             fail(`«${name}» necesita un puntero, y recibió ${values.describeKind(pointer)}.`);
         }
         if (!Number.isInteger(count) || count < 0) {
-            fail(`«${name}» necesita una cantidad entera, desde cero, y recibió ` +
-                `${typeof count === "number" ? values.write(count) : values.describeKind(count)}.`);
+            fail(`«${name}» necesita una cantidad entera, desde cero, y recibió ${describeCount(count)}.`);
         }
+        requireTarget(pointer, null);
+        if (pointer.origin.isOwned) { loans.guard(pointer, isWritten, null); }
 
-        const block = requireTarget(pointer, null);
+        const length = lengthOf(pointer);
+        const first = indexOf(pointer);
 
-        if (block.isOwned) { loans.guard(pointer, isWritten, null); }
-        if (pointer.index + count > block.count) {
-            fail(`«${name}» llegaría al elemento ${pointer.index + count - 1} de un bloque que tiene ${countElements(block.count)}.`);
+        if (first + count > length) {
+            fail(`«${name}» llegaría al elemento ${first + count - 1} de un bloque que tiene ${countElements(length)}.`);
         }
-
-        return block;
+        // Un recorrido hacia atrás deja el puntero antes del primero.
+        if (first < 0 && count > 0) {
+            fail(`«${name}» empezaría en el elemento ${first} de un bloque que tiene ${countElements(length)}.`);
+        }
     }
 
-    function requireSameType(left, right, name) {
-        if (left.type !== right.type) {
-            fail(`«${name}» necesita dos bloques del mismo tipo, y recibió uno de «${left.type.name}» y otro de «${right.type.name}».`);
+    function requireSameType({ origin: { type: left } }, { origin: { type: right } }, name) {
+        if (left !== right) {
+            fail(`«${name}» necesita dos bloques del mismo tipo, y recibió uno de «${left.name}» y otro de «${right.name}».`);
         }
     }
 
     /** Con una copia, lo que posee la zona tendría dos dueños. */
-    function rejectOwners({ block, index, address }, count, name) {
-        for (let step = 0; step < (wholeOf(block).mayOwn ? count : 0); step += 1) {
-            for (const { name: field, type, offset } of block.type.parts) {
-                if (type.isPointer && isOwner(load(block, type, address + step * block.type.size + offset))) {
-                    fail(`«${name}» no copia ${field === null ? "" : `el campo «${field}» d`}el elemento ${index + step}, ` +
-                        `que es dueño de su bloque: tendría dos dueños. ${chooseHow}`);
+    function rejectOwners(pointer, count, name) {
+        const { id, address, origin: { type, size } } = pointer;
+
+        if (blocks.owns(id)) {
+            for (let element = 0; element < count; element += 1) {
+                for (const { name: field, type: { isPointer: hasPointer }, offset } of type.parts) {
+                    if (hasPointer && isOwnerLink(linkIn(address + element * size + offset))) {
+                        fail(`«${name}» no copia ${field === null ? "" : `el campo «${field}» d`}el elemento ${indexOf(pointer) + element}, ` +
+                            `que es dueño de su bloque: tendría dos dueños. ${chooseHow}`);
+                    }
                 }
             }
         }
@@ -1215,51 +1312,59 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
      * @param {{ allowsOverlap?: boolean, name?: string }} [options]
      */
     function copy(target, source, count, { allowsOverlap = false, name = names.COPY } = {}) {
-        const to = requireZone(target, count, name, true);
-        const from = requireZone(source, count, name);
+        requireZone(target, count, name, true);
+        requireZone(source, count, name);
+        requireSameType(target, source, name);
 
-        requireSameType(to, from, name);
+        const { origin: { size, unit, pointers }, address: start } = target;
+        const { address: begin } = source;
 
-        const { type } = to;
-        const size = count * type.size;
-        const [start, begin] = [target.address, source.address];
-
-        if (!allowsOverlap && wholeOf(to) === wholeOf(from) && Math.abs(start - begin) < size) {
+        if (!allowsOverlap && areTogether(target, source) && Math.abs(start - begin) < count * size) {
             fail(`«${name}» no puede copiar entre dos zonas que se pisan. «${names.MOVE}» sí puede.`);
         }
         rejectOwners(source, count, name);
 
-        new Uint8Array(view.buffer).copyWithin(start, begin, begin + size);
+        if (pointers.length === 0) { bytes.copy(start, begin, count * size, unit); } else { copyElements(target, source, count); }
+    }
+
+    /** Lo mismo, si cada elemento tiene algún puntero. */
+    function copyElements({ id, address: start, origin: { type, size } }, { address: begin }, count) {
         // Dentro del mismo bloque, el orden evita leer lo que ya se escribió.
         const isForward = start <= begin;
         const replaced = [];
+        const forEachPart = visit => {
+            for (let done = 0; done < count; done += 1) {
+                const element = (isForward ? done : count - 1 - done) * size;
 
-        for (let step = 0; step < count; step += 1) {
-            const element = (isForward ? step : count - 1 - step) * type.size;
-
-            for (const { type: kind, offset } of type.parts) {
-                const [at, origin] = [start + element + offset, begin + element + offset];
-                const bit = 1 << (at & 7);
-
-                if (kind.isPointer) {
-                    const previous = recordPointer(to, at, load(from, kind, origin));
-
-                    if (previous !== null) { replaced.push(previous); }
-                }
-                if (hasValue(origin)) { written[at >> 3] |= bit; } else { written[at >> 3] &= ~bit; }
+                for (const { type: part, offset } of type.parts) { visit(part, start + element + offset, begin + element + offset); }
             }
-        }
-        replaced.forEach(drop);
+        };
+
+        forEachPart((part, at, from) => { if (!part.isPointer) { bytes.copyBytes(at, from, part.size); } });
+        forEachPart((part, at, from) => {
+            const isWritten = hasValue(from);
+
+            if (part.isPointer) {
+                const previous = linkIn(at);
+
+                requireReplacing(previous);
+                bytes.storeLink(at, bytes.targetAt(from), copyLink(id, linkIn(from)));
+                if (previous !== 0) { replaced.push(previous); }
+            }
+            bytes.setValue(at, isWritten);
+        });
+        replaced.forEach(dropLink);
     }
 
     function fill(target, value, count) {
-        const block = requireZone(target, count, names.FILL, true);
-        const { type } = block;
+        requireZone(target, count, names.FILL, true);
 
-        requireSimple(block, names.FILL);
+        const { id, address, origin: { type, size } } = target;
+
+        requireSimple(target, names.FILL);
         requireValue(type, value);
         if (isOwner(value)) { fail(`«${names.FILL}» guarda lo mismo en varios elementos, y un bloque sólo tiene un dueño.`); }
-        for (let step = 0; step < count; step += 1) { store(block, type, target.address + step * type.size, value); }
+        for (let step = 0; step < count; step += 1) { store(id, type, address + step * size, value); }
     }
 
     /** Un orden entre dos valores del mismo tipo. Dos punteros distintos se ordenan por su dirección. */
@@ -1273,25 +1378,27 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
     }
 
     /** Una parte de un elemento de una zona ya comprobada. */
-    function loadPart(pointer, step, { name: field, type, offset }, name) {
-        const address = pointer.address + step * pointer.block.type.size + offset;
+    function loadPart(pointer, step, { name: field, type: { format }, offset }, name) {
+        const value = load(pointer, format, pointer.address + step * pointer.origin.size + offset);
 
-        if (!hasValue(address)) {
-            const position = `${pointer.index + step} de su bloque`;
+        if (value === undefined) {
+            const position = `${indexOf(pointer) + step} de su bloque`;
 
             fail(`«${name}» llegó a ${field === null ? `un elemento sin valor: el ${position}` : `un campo sin valor: «${field}», del elemento ${position}`}. ` +
-                adviseValue(pointer.block));
+                adviseValue(pointer));
         }
 
-        return load(pointer.block, type, address);
+        return value;
     }
 
     /** Las estructuras se comparan campo a campo, sin mirar los bytes que no se usan. */
     function compare(left, right, count) {
-        requireSameType(requireZone(left, count, names.COMPARE), requireZone(right, count, names.COMPARE), names.COMPARE);
+        requireZone(left, count, names.COMPARE);
+        requireZone(right, count, names.COMPARE);
+        requireSameType(left, right, names.COMPARE);
 
         for (let step = 0; step < count; step += 1) {
-            for (const part of left.block.type.parts) {
+            for (const part of left.origin.type.parts) {
                 const result = order(loadPart(left, step, part, names.COMPARE), loadPart(right, step, part, names.COMPARE));
 
                 if (result !== 0) { return result; }
@@ -1303,18 +1410,35 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
 
     /** El primer elemento con ese valor, o null. */
     function find(source, value, count) {
-        const block = requireZone(source, count, names.FIND);
+        requireZone(source, count, names.FIND);
 
-        requireSimple(block, names.FIND);
-        requireValue(block.type, value);
-        if (block.isOwned) { rejectLoosePointer(source, null); }
+        const { type, isOwned } = source.origin;
+
+        requireSimple(source, names.FIND);
+        requireValue(type, value);
+        if (isOwned) { rejectLoosePointer(source, null); }
         for (let step = 0; step < count; step += 1) {
-            if (order(loadPart(source, step, block.type.parts[0], names.FIND), value ?? null) === 0) {
-                return new Pointer(block, source.index + step);
-            }
+            if (order(loadPart(source, step, type.parts[0], names.FIND), value ?? null) === 0) { return move(source, step); }
         }
 
         return null;
+    }
+
+    // --- Lo que se enseña ----------------------------------------------------------------
+
+    /** Lo que se sabe de un bloque en este momento, para el depurador y el aviso del final. */
+    function describeBlock(id) {
+        const { type, place, isOwned, isShared } = blocks.originAt(id);
+        const { readers, writer } = blocks.useOf(id) ?? { readers: 0, writer: null };
+
+        return {
+            id, address: blocks.addressOf(id), type, count: blocks.countOf(id), place, isOwned, isShared,
+            owners: isShared ? blocks.ownersOf(id) : 0,
+            /** Cómo está prestado: «escribir», «leer» o null. */
+            lent: writer !== null ? "escribir" : readers > 0 ? "leer" : null,
+            // Lo que se ve desde un puntero a su comienzo: ver `describeTarget`.
+            start: blocks.addressOf(id), index: 0, field: null
+        };
     }
 
     return {
@@ -1326,6 +1450,10 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         write,
         readField,
         writeField,
+        hasElement,
+        readElementField,
+        writeElementField,
+        pointFrom,
         pointToField,
         pointTo,
         pointsToStructure,
@@ -1339,9 +1467,9 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         rejectStoredLoan,
         /** Desde dónde sigue prestado un bloque o, si es `isPart`, algo que posee; o null. */
         describeLoan(pointer) {
-            const loan = pointer.block.release === null ? findEndingLoan(pointer) : null;
+            const loan = loans.areNone() || endingOf(pointer) !== null ? null : findEndingLoan(pointer.id);
 
-            return loan === null ? null : { place: describePlace(loan.place), isPart: loan.block !== pointer.block, isMethod: loan.isMethod };
+            return loan === null ? null : { place: describePlace(loan.place), isPart: loan.id !== pointer.id, isMethod: loan.isMethod };
         },
         requireMethod,
         receive,
@@ -1350,7 +1478,7 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         share(pointer) {
             requireShared(pointer, names.SHARE);
 
-            return share(pointer);
+            return share(pointer.id);
         },
         weaken,
         countOwners,
@@ -1358,8 +1486,8 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         findCycles,
         findLoose,
         endLoose,
-        isShared: ({ block }) => block.isShared,
-        isManual: value => isPointer(value) && !value.block.isOwned,
+        isShared: ({ origin: { isShared } }) => isShared,
+        isManual: value => isPointer(value) && !value.origin.isOwned,
         rejectManualHolder,
         hold,
         drop,
@@ -1370,7 +1498,7 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         rejectLoosePointer,
         requireTarget,
         /** Si una variable dejó de tener su bloque con `Transferir`. */
-        isMoved: ({ block }) => block.release?.cause === Cause.MOVED,
+        isMoved: ({ detail }) => detail instanceof Ending && detail.cause === Cause.MOVED,
         isSame,
         areTogether,
         span,
@@ -1381,19 +1509,30 @@ export function createMemoryManager({ names, values, createSpace, createLoans, d
         find,
         /** Los bytes que se pidieron para un bloque. */
         sizeOf(pointer, name) {
-            const { count, type } = requireBlock(pointer, name);
+            requireBlock(pointer, name);
 
-            return count * type.size;
+            return blocks.sizeOf(pointer.id);
         },
-        /** Los bloques sin liberar, en el orden en que se reservaron. */
-        blocks: () => [...live],
+        /** Dónde se reservó el bloque de un puntero. */
+        placeOf: pointer => wholeOf(pointer).place,
+        /** Los últimos bloques sin liberar, en el orden en que se reservaron. */
+        blocks: (last = blocks.count()) => blocks.findNewest(last).map(describeBlock),
+        countBlocks: blocks.count,
+        /**
+         * Lo que queda sin liberar, sin crear nada por cada bloque: pueden ser millones.
+         *
+         * @param {(origin: { place: number|null }, size: number, serial: number, id: number) => void} visit
+         */
+        forEachBlock: visit => { blocks.forEach(id => { visit(blocks.originAt(id), blocks.sizeOf(id), blocks.serialOf(id), id); }); },
         describeEnd,
-        /** Lo que hay en una parte de un elemento, sin comprobar nada; `undefined` si no tiene valor. */
-        peek(block, position, { type, offset }) {
-            const address = block.address + position * block.type.size + offset;
-
-            return hasValue(address) ? load(block, type, address) : undefined;
-        },
+        /** A qué apunta un puntero que sirve: su bloque y en qué elemento está, o el campo, que se mira como un bloque de un elemento. */
+        describeTarget: pointer => ({
+            ...describeBlock(pointer.id), type: pointer.origin.type, count: lengthOf(pointer),
+            start: startOf(pointer), index: indexOf(pointer), field: fieldOf(pointer)
+        }),
+        /** Lo que hay en una parte de un elemento de lo que da `describeTarget`, sin comprobar nada; `undefined` si no tiene valor. */
+        peek: ({ id, start, type: { size } }, position, { type: { format }, offset }) =>
+            load({ id, loan: null }, format, start + position * size + offset),
         /** `inUse` y `peak` cuentan los bytes pedidos, no los que ocupa el redondeo. */
         measure: () => ({ ...space.measure(), inUse, peak }),
         holes: space.holes

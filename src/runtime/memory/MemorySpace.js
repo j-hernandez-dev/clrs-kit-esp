@@ -7,114 +7,241 @@
  * Todas las partes empiezan y miden un múltiplo de 16, como en un equipo de 64 bits.
  * Dos huecos seguidos siempre son uno solo.
  *
- * @param {{ limit: number, enlarge: (capacity: number) => boolean }} options
- * `limit`: bytes que nunca se superan.
- * `enlarge`: pide que la memoria mida `capacity` bytes; falso si el equipo no puede.
+ * Los huecos van por dirección y en grupos. Así, aunque haya muchos, abrir o cerrar uno sólo
+ * mueve los de su grupo, y buscar sitio se salta los grupos donde ninguno es bastante grande.
+ *
+ * @param {{ limit: number }} options `limit`: bytes que nunca se superan.
  */
-export function createMemorySpace({ limit, enlarge }) {
+export function createMemorySpace({ limit }) {
     const UNIT = 16;
+    const GROUP_LIMIT = 256;
     // La dirección 0 es NULO, y los sistemas operativos tampoco dan las primeras.
     const FIRST_ADDRESS = 4096;
     let capacity = 65536;
-    /** Los huecos, por dirección. */
-    const holes = [{ address: FIRST_ADDRESS, size: capacity - FIRST_ADDRESS }];
+    /** Lo que suman los huecos. */
+    let reusable = capacity - FIRST_ADDRESS;
+
+    /**
+     * Unos huecos seguidos. `largest`: ninguno mide más, y puede que todos midan menos. Sólo está
+     * vacío si no hay ningún hueco, y entonces es el único grupo.
+     */
+    class Group {
+        addresses = new Uint32Array(GROUP_LIMIT);
+        sizes = new Uint32Array(GROUP_LIMIT);
+        length = 0;
+        largest = 0;
+
+        /** La posición del primero que empieza en esa dirección o después. */
+        findFrom(address) {
+            const { addresses } = this;
+            let low = 0;
+            let high = this.length;
+
+            while (low < high) {
+                const middle = (low + high) >>> 1;
+
+                if (addresses[middle] < address) { low = middle + 1; } else { high = middle; }
+            }
+
+            return low;
+        }
+
+        change(index, address, size) {
+            this.addresses[index] = address;
+            this.sizes[index] = size;
+            if (size > this.largest) { this.largest = size; }
+        }
+
+        insert(index, address, size) {
+            const { addresses, sizes } = this;
+
+            for (let at = this.length; at > index; at -= 1) {
+                addresses[at] = addresses[at - 1];
+                sizes[at] = sizes[at - 1];
+            }
+            this.length += 1;
+            this.change(index, address, size);
+        }
+
+        remove(index) {
+            const { addresses, sizes } = this;
+
+            this.length -= 1;
+            for (let at = index; at < this.length; at += 1) {
+                addresses[at] = addresses[at + 1];
+                sizes[at] = sizes[at + 1];
+            }
+        }
+
+        /** Pasa la segunda mitad a otro grupo. */
+        split() {
+            const half = this.length >>> 1;
+            const rest = new Group();
+
+            rest.addresses.set(this.addresses.subarray(half, this.length));
+            rest.sizes.set(this.sizes.subarray(half, this.length));
+            rest.length = this.length - half;
+            rest.largest = this.largest;
+            this.length = half;
+
+            return rest;
+        }
+    }
+
+    const groups = [new Group()];
+
+    groups[0].insert(0, FIRST_ADDRESS, reusable);
 
     const alignUp = (address, alignment) => Math.ceil(address / alignment) * alignment;
 
-    /** La política de asignación: el primer hueco donde cabe, o -1. */
-    function firstFit(size, alignment) {
-        for (let index = 0; index < holes.length; index += 1) {
-            const { address, size: available } = holes[index];
+    /** El grupo donde está, o estaría, el hueco que empieza en una dirección. */
+    function findGroup(address) {
+        let low = 0;
+        let high = groups.length - 1;
 
-            if (available >= size && alignUp(address, alignment) + size <= address + available) {
-                return index;
+        while (low < high) {
+            const middle = (low + high + 1) >>> 1;
+
+            if (groups[middle].addresses[0] <= address) { low = middle; } else { high = middle - 1; }
+        }
+
+        return low;
+    }
+
+    function insert(at, index, address, size) {
+        const group = groups[at];
+
+        if (group.length < GROUP_LIMIT) {
+            group.insert(index, address, size);
+
+            return;
+        }
+
+        const rest = group.split();
+
+        groups.splice(at + 1, 0, rest);
+        if (index > group.length) { rest.insert(index - group.length, address, size); } else { group.insert(index, address, size); }
+    }
+
+    function remove(at, index) {
+        groups[at].remove(index);
+        if (groups[at].length === 0 && groups.length > 1) { groups.splice(at, 1); }
+    }
+
+    /** Ocupa una parte de un hueco; lo que sobra a cada lado sigue libre. */
+    function occupy(at, index, address, size) {
+        const group = groups[at];
+        const start = group.addresses[index];
+        const before = address - start;
+        const after = start + group.sizes[index] - (address + size);
+
+        reusable -= size;
+        if (before > 0) {
+            group.change(index, start, before);
+            if (after > 0) { insert(at, index + 1, address + size, after); }
+        } else if (after > 0) {
+            group.change(index, address + size, after);
+        } else {
+            remove(at, index);
+        }
+    }
+
+    /**
+     * La política de asignación: el primer hueco donde cabe.
+     *
+     * @returns {number} la dirección que ocupa, o -1
+     */
+    function takeFirstFit(size, alignment) {
+        for (let at = 0; at < groups.length; at += 1) {
+            const group = groups[at];
+
+            if (group.largest >= size) {
+                const { addresses, sizes, length } = group;
+                let largest = 0;
+
+                for (let index = 0; index < length; index += 1) {
+                    const available = sizes[index];
+
+                    if (available >= size) {
+                        const start = addresses[index];
+                        const address = alignment === UNIT ? start : alignUp(start, alignment);
+
+                        if (address + size <= start + available) {
+                            occupy(at, index, address, size);
+
+                            return address;
+                        }
+                    }
+                    if (available > largest) { largest = available; }
+                }
+                group.largest = largest;
             }
         }
 
         return -1;
     }
 
-    /** El primer hueco que empieza en esa dirección o después. */
-    function findHoleFrom(address) {
-        let low = 0;
-        let high = holes.length;
+    /** Desde dónde está libre el final de la memoria. */
+    function findLastFree() {
+        const { addresses, sizes, length } = groups.at(-1);
 
-        while (low < high) {
-            const middle = (low + high) >>> 1;
-
-            if (holes[middle].address < address) { low = middle + 1; } else { high = middle; }
-        }
-
-        return low;
-    }
-
-    /** Ocupa una parte de un hueco; lo que sobra a cada lado sigue libre. */
-    function occupy(index, address, size) {
-        const hole = holes[index];
-        const after = hole.address + hole.size - (address + size);
-
-        hole.size = address - hole.address;
-        if (hole.size > 0) {
-            if (after > 0) { holes.splice(index + 1, 0, { address: address + size, size: after }); }
-        } else if (after > 0) {
-            hole.address = address + size;
-            hole.size = after;
-        } else {
-            holes.splice(index, 1);
-        }
+        return length > 0 && addresses[length - 1] + sizes[length - 1] === capacity ? addresses[length - 1] : capacity;
     }
 
     /** Hace crecer la memoria hasta que quepa `size` después de lo último ocupado. */
     function grow(size, alignment) {
-        const last = holes.at(-1);
-        const end = last != null && last.address + last.size === capacity ? last.address : capacity;
-        const needed = alignUp(end, alignment) + size;
+        const needed = alignUp(findLastFree(), alignment) + size;
 
         if (needed > limit) { return false; }
 
-        // Al duplicarla, crecer muchas veces cuesta en total lo mismo que copiarla una.
         const previous = capacity;
-        const next = [Math.min(limit, Math.max(capacity * 2, needed)), needed].find(enlarge);
 
-        if (next === undefined) { return false; }
-        capacity = next;
-        release(previous, next - previous);
+        capacity = Math.min(limit, Math.max(capacity * 2, needed));
+        release(previous, capacity - previous);
 
         return true;
     }
 
     /** @returns {number|null} la dirección, o null si no hay memoria */
     function reserve(size, alignment = UNIT) {
-        let index = firstFit(size, alignment);
+        const address = takeFirstFit(size, alignment);
 
-        if (index < 0) {
-            if (!grow(size, alignment)) { return null; }
-            index = firstFit(size, alignment);
-        }
-
-        const address = alignUp(holes[index].address, alignment);
-
-        occupy(index, address, size);
-
-        return address;
+        return address >= 0 ? address : grow(size, alignment) ? takeFirstFit(size, alignment) : null;
     }
 
     function release(address, size) {
-        const index = findHoleFrom(address);
-        const before = holes[index - 1];
-        const after = holes[index];
-        const joinsBefore = before !== undefined && before.address + before.size === address;
-        const joinsAfter = after !== undefined && address + size === after.address;
+        const at = findGroup(address);
+        const group = groups[at];
+        const index = group.findFrom(address);
+        const { addresses, sizes } = group;
+        // El hueco anterior siempre está en este grupo; el siguiente puede ser el primero de otro.
+        const isLast = index === group.length;
+        const following = isLast ? groups[at + 1] : group;
+        const next = isLast ? 0 : index;
+        const joinsBefore = index > 0 && addresses[index - 1] + sizes[index - 1] === address;
+        const joinsAfter = following !== undefined && next < following.length && following.addresses[next] === address + size;
 
+        reusable += size;
         if (joinsBefore) {
-            before.size += size + (joinsAfter ? after.size : 0);
-            if (joinsAfter) { holes.splice(index, 1); }
+            group.change(index - 1, addresses[index - 1], sizes[index - 1] + size + (joinsAfter ? following.sizes[next] : 0));
+            if (joinsAfter) { remove(isLast ? at + 1 : at, next); }
         } else if (joinsAfter) {
-            after.address = address;
-            after.size += size;
+            following.change(next, address, size + following.sizes[next]);
         } else {
-            holes.splice(index, 0, { address, size });
+            insert(at, index, address, size);
         }
+    }
+
+    /** Ocupa justo desde una dirección, si ahí empieza un hueco donde cabe. */
+    function occupyFrom(address, size) {
+        const at = findGroup(address);
+        const { addresses, sizes, length } = groups[at];
+        const index = groups[at].findFrom(address);
+
+        if (index === length || addresses[index] !== address || sizes[index] < size) { return false; }
+        occupy(at, index, address, size);
+
+        return true;
     }
 
     /** Cambia el tamaño de una parte sin moverla. Falso si lo que sigue está ocupado. */
@@ -124,21 +251,11 @@ export function createMemorySpace({ limit, enlarge }) {
 
         if (extra <= 0) {
             if (extra < 0) { release(address + nextSize, -extra); }
+
             return true;
         }
 
-        const fits = hole => hole !== undefined && hole.address === end && hole.size >= extra;
-        const reachesEnd = () => end === capacity ||
-            (holes.at(-1)?.address === end && end + holes.at(-1).size === capacity);
-        let index = findHoleFrom(end);
-
-        if (!fits(holes[index])) {
-            if (!reachesEnd() || !grow(extra, UNIT)) { return false; }
-            index = findHoleFrom(end);
-        }
-        occupy(index, end, extra);
-
-        return true;
+        return occupyFrom(end, extra) || (findLastFree() === end && grow(extra, UNIT) && occupyFrom(end, extra));
     }
 
     return {
@@ -148,7 +265,8 @@ export function createMemorySpace({ limit, enlarge }) {
         /** Lo que ocupa de verdad un bloque de esos bytes. */
         roundUp: size => alignUp(size, UNIT),
         /** `acquired`: lo que mide la memoria; `reusable`: lo que suman los huecos. */
-        measure: () => ({ limit, acquired: capacity, reusable: holes.reduce((sum, hole) => sum + hole.size, 0) }),
-        holes: () => holes.map(hole => ({ ...hole }))
+        measure: () => ({ limit, acquired: capacity, reusable }),
+        holes: () => groups.flatMap(({ addresses, sizes, length }) =>
+            Array.from({ length }, (_, index) => ({ address: addresses[index], size: sizes[index] })))
     };
 }

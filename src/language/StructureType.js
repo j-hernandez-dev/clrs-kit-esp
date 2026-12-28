@@ -12,8 +12,8 @@
  * @param {string} name
  * @param {ReadonlyArray<readonly [name: string, type: T]>} fields al menos uno
  * @param {Readonly<Record<string, Function>>} [methods] sus métodos, que reciben primero `este`
- * @returns el tipo de sus bloques: ver `MemoryType`. No tiene `explain`, `read` ni
- * `write`, porque se usa campo a campo
+ * @returns el tipo de sus bloques: ver `MemoryType`. No tiene `format` ni `explain`,
+ * porque se usa campo a campo
  */
 export function createStructureType(name, fields, methods = {}) {
     const roundUp = (size, multiple) => Math.ceil(size / multiple) * multiple;
@@ -28,7 +28,7 @@ export function createStructureType(name, fields, methods = {}) {
     const alignment = Math.max(...parts.map(({ type }) => type.alignment));
 
     return Object.freeze({
-        name, size: roundUp(end, alignment), alignment, isPointer: false,
+        name, size: roundUp(end, alignment), alignment, isPointer: false, format: null,
         fields: new Map(parts.map(part => [part.name, part])),
         parts: Object.freeze(parts),
         methods: new Map(Object.entries(methods))

@@ -1,0 +1,16 @@
+incluir "clrs.lib.mem"
+
+Fase(n, k)
+    datos = Reservar(Entero32, n)
+    para i = 0 hasta n - 1
+        datos[i] = i * k
+    ultimo = datos[n - 1]
+    Liberar(datos)
+    retornar ultimo
+
+Principal()
+    n = 3000000
+    total = 0
+    para k = 1 hasta 8
+        total = total + Fase(n, k)
+    escribir total

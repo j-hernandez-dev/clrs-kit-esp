@@ -1,6 +1,9 @@
 import { DEFAULT_GENERATION_CONTEXT } from "../GenerationContext.js";
 import { RuntimeSourceTable } from "./RuntimeSourceTable.js";
 
+/** Lo que separa las líneas de un archivo incluido de las del anterior en `line`. Ninguno tiene tantas. */
+export const LINES_PER_FILE = 2 ** 24;
+
 /**
  * Emite puntos de seguimiento que enlazan la ejecución de JavaScript con
  * ubicaciones 1-based del código CLRS. No conserva estado de ejecución: solo
@@ -60,6 +63,16 @@ export class RuntimeLocationInstrumentation {
         return call === ""
             ? expression
             : `(${call}, ${expression})`;
+    }
+
+    /**
+     * La línea como un solo número, que también dice de qué archivo es, para las funciones de la memoria:
+     * se llaman millones de veces y no les hace falta más. Ver `createMemoryRuntime`.
+     */
+    line(location) {
+        const startLine = normalizeLocation(location)?.startLine ?? null;
+
+        return startLine === null ? "null" : String(startLine + ((this.sources.indexOf(location) ?? -1) + 1) * LINES_PER_FILE);
     }
 
     /**

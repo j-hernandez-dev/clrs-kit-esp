@@ -1,0 +1,13 @@
+Principal()
+    n = 1000000
+    lista = NULO
+    para i = 1 hasta n
+        // clave y siguiente
+        lista = [i, lista]
+    total = 0
+    para vuelta = 1 hasta 3
+        x = lista
+        mientras x != NULO
+            total = total + x[0]
+            x = x[1]
+    escribir total

@@ -419,6 +419,46 @@ test("cada error con campos dice qué pasó", async () => {
     });
 });
 
+test("el campo de un elemento se usa sin crear un puntero, y comprueba lo mismo y por el mismo orden", async () => {
+    const declarations = `${NODE}Otra\n    otro: Entero32\nAvisar()\n    escribir "valor"\n    retornar 5\n` +
+        "Soltar(p)\n    Liberar(p)\n    retornar 1\n";
+    const zeros = "x = ReservarEnCero(Nodo, 3)";
+    const owned = "d = ReservarConPropiedad(Nodo, 2)";
+    const own = compile(MEM + declarations + main(zeros, "x[1].clave = x[0].clave + 1", "x[Avisar() - 4].clave = 2"));
+
+    assert.match(own, /writeElementField_\w+\([^;]+, "clave", readElementField_\w+\([^;]+\) \+ 1, "x\[1\]"\);/u);
+    // Una posición que llama a algo se calcula una sola vez: aparece al declararla y al llamarla.
+    assert.equal(own.split(`${Buffer.from("Avisar").toString("hex")}()`).length, 3);
+
+    /** Lo que llega a escribir y el error con el que termina, si lo hay. */
+    const cases = [
+        // La posición se comprueba antes de calcular el valor; el campo y el préstamo, después.
+        [[zeros, "x[3].clave = Avisar()"], [], "El índice 3 está fuera del bloque «x», que tiene 3 elementos: del 0 al 2."],
+        [[zeros, "x[1 / 2].clave = Avisar()"], [], "El índice de «x» debe ser un número entero, y es 0.5."],
+        [[owned, "s = Transferir(d)", "d[1].clave = Avisar()"], [], "«d» ya no tiene su bloque: se transfirió en la línea 15."],
+        [[zeros, "x[1].otro = Avisar()"], ["valor"], "«x[1]» apunta a una estructura «Nodo», que no tiene el campo «otro». Tiene «clave» y «siguiente»."],
+        [[owned, "p = Prestar(d)", "d[1].clave = Avisar()"], ["valor"], "«d[1]» está prestado para leer desde la línea 15. Mientras dure ese préstamo no se puede cambiar, transferir ni liberar."],
+        [[owned, "p = PrestarMutable(d)", "p[1].clave = Avisar()", "escribir p[1].clave, d[1].clave"], ["valor"], "«d[1]» está prestado para escribir desde la línea 15. Mientras dure ese préstamo no se puede usar de otra forma."],
+        // Calcular el valor puede liberar el bloque.
+        [[zeros, "x[1].clave = Soltar(x)"], [], "«x[1]» apunta a un bloque que se liberó en la línea 11. Se había reservado en la línea 14."],
+        // El elemento de una referencia débil ya no lo es: al llegar a él se comprobó que existía.
+        [["s = ReservarCompartido(Nodo, 2)", "r = ReferenciaDebil(s)", "r[1].clave = Soltar(Transferir(s))"], [], "«r[1]» apunta a un bloque que se liberó en la línea 11. Se había reservado en la línea 14."],
+        [["s = ReservarCompartido(Nodo, 2)", "r = ReferenciaDebil(s)", "p = Direccion(r[1].clave)"], [], "«r[1]» tiene la propiedad de su bloque, y no da punteros a sus elementos, que podrían usarse después de liberarlo. Usa «r[1].clave» directamente."],
+        // En un arreglo o un bloque de punteros, el elemento es el puntero que hay guardado.
+        [[zeros, "A = [NULO, x]", "A[1].clave = 7", "escribir x.clave", "A[0].clave = Avisar()"], ["7", "valor"], "«A[0]» vale NULO: no apunta a ninguna estructura, y no tiene el campo «clave»."],
+        [["v = Reservar(Puntero, 2)", "v[0] = Reservar(Nodo)", "v[0].clave = 3", "escribir v[0].clave", "v[1].clave = Avisar()"], ["3"], "«v[1]» no tiene ningún valor todavía. «ReservarEnCero» da un bloque lleno de ceros."],
+        [["v = ReservarEnCero(Entero32, 3)", "v[1].clave = Avisar()"], ["valor"], "«v[1]» es un número y no tiene campos: sólo los tiene un puntero a una estructura."],
+        [["i = 0", zeros, "x[i + 1].clave = i + 8", "x[i].siguiente = x + 1", "escribir x[1].clave, x[i].siguiente.clave, x[2 - i].clave", "Liberar(x)"], ["8 8 0"], undefined]
+    ];
+    const results = await Promise.all(cases.map(([lines]) => run(MEM + declarations + main(...lines))));
+
+    results.forEach(({ output, errors, status }, index) => {
+        const [lines, expected, message] = cases[index];
+
+        assert.deepEqual([output, status === 0 ? undefined : errors[1]?.trim()], [expected, message], lines.join("; "));
+    });
+});
+
 // Memoria --------------------------------------------------------------------------------------------
 
 const KEYS = Object.keys(MemoryTypeName);

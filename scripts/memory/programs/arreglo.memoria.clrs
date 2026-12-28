@@ -1,0 +1,13 @@
+incluir "clrs.lib.mem"
+
+Principal()
+    n = 5000000
+    datos = Reservar(Natural8, n)
+    para i = 0 hasta n - 1
+        datos[i] = i % 200
+    total = 0
+    para vuelta = 1 hasta 3
+        para i = 0 hasta n - 1
+            total = total + datos[i]
+    escribir total
+    Liberar(datos)

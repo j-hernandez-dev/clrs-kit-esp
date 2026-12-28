@@ -1,0 +1,15 @@
+Principal()
+    n = 1000000
+    // clave y siguiente
+    primero = [0, NULO]
+    ultimo = primero
+    total = 0
+    para i = 1 hasta n
+        nuevo = [i, NULO]
+        ultimo[1] = nuevo
+        ultimo = nuevo
+        // Nunca hay más de mil esperando.
+        si i > 1000
+            total = total + primero[0]
+            primero = primero[1]
+    escribir total

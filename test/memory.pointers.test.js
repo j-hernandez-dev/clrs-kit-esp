@@ -204,6 +204,22 @@ test("copiar, mover, rellenar, comparar y buscar cuentan elementos", async () =>
     assert.deepEqual(errors, []);
 });
 
+test("buscar un puntero en un arreglo encuentra el que lleva al mismo sitio, como con «==»", async () => {
+    const { output, errors } = await run(`${MEM}incluir "clrs.lib.std"\nNodo\n    clave: Entero32\n    siguiente: Puntero\n` + main(
+        "d = Reservar(Entero32, 3)", "x = Reservar(Nodo)", "x.siguiente = d + 1", "s = ReservarCompartido(Nodo)", "r = ReferenciaDebil(s)",
+        "A = [NULO, d, x.siguiente, d + 2, 7]",
+        "escribir Contiene(A, d), Contiene(A, d + 1), Contiene(A, x.siguiente), Contiene(A, x), Contiene([r], ReferenciaDebil(s))",
+        "escribir IndiceDe(A, Direccion(d[2])), IndiceDe(A, d + 3), IndiceDe(A, x.siguiente), IndiceDe(A, NULO), IndiceDe(A, 7), Contiene(A, 8)",
+        "Liberar(d)", "e = Reservar(Entero32, 3)",
+        // Otro bloque en la misma dirección no es el mismo sitio.
+        "escribir e, d, Contiene(A, e), Contiene(A, d)",
+        "Liberar(e)", "Liberar(x)"
+    ));
+
+    assert.deepEqual(output, ["VERDAD VERDAD VERDAD FALSO VERDAD", "3 -1 2 0 4 FALSO", "0x1000 0x1000 FALSO VERDAD"]);
+    assert.deepEqual(errors, []);
+});
+
 test("cada error con punteros dice qué pasó", async () => {
     const block = ["d = Reservar(Entero32, 5)", "RellenarMemoria(d, 1, 5)"];
     const cases = [

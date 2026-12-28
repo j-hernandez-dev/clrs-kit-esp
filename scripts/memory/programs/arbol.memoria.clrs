@@ -1,0 +1,54 @@
+incluir "clrs.lib.mem"
+
+Nodo
+    clave: Entero32
+    izquierdo: Puntero
+    derecho: Puntero
+
+InsertarNodo(raiz, clave)
+    nuevo = ReservarEnCero(Nodo)
+    nuevo.clave = clave
+    si raiz == NULO
+        retornar nuevo
+    x = raiz
+    mientras x != nuevo
+        si clave < x.clave
+            si x.izquierdo == NULO
+                x.izquierdo = nuevo
+            x = x.izquierdo
+        sino
+            si x.derecho == NULO
+                x.derecho = nuevo
+            x = x.derecho
+    retornar raiz
+
+Esta(raiz, clave)
+    x = raiz
+    mientras x != NULO y x.clave != clave
+        si clave < x.clave
+            x = x.izquierdo
+        sino
+            x = x.derecho
+    retornar x != NULO
+
+LiberarArbol(x)
+    si x != NULO
+        LiberarArbol(x.izquierdo)
+        LiberarArbol(x.derecho)
+        Liberar(x)
+
+Principal()
+    n = 200000
+    raiz = NULO
+    clave = 1
+    para i = 1 hasta n
+        clave = (clave * 48271) % 2147483647
+        raiz = InsertarNodo(raiz, clave)
+    hallados = 0
+    clave = 1
+    para i = 1 hasta n
+        clave = (clave * 48271) % 2147483647
+        si Esta(raiz, clave)
+            hallados = hallados + 1
+    escribir hallados
+    LiberarArbol(raiz)

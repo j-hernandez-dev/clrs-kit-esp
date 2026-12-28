@@ -13,34 +13,83 @@
  * @param {{
  *   names: Record<string, string>,
  *   fail: (message: string) => void,
- *   describePlace: (place: any) => string
+ *   describePlace: (place: number|null) => string,
+ *   blocks: ReturnType<typeof import("./MemoryBlocks.js").createMemoryBlocks>
  * }} options
  *
+ * @typedef {{ readers: number, writer: Loan|null, methods: number, holder: number }} Use
+ * De un bloque: sus préstamos de lectura, el de escritura y cuántos métodos suyos están en marcha.
+ * `holder`: ver `createMemoryBlocks`, que lo guarda.
+ *
  * @typedef {{
- *   block: any, isMutable: boolean, parent: Loan|null, place: any, end: { place: any }|null, pointer: any, isMethod: boolean
+ *   id: number, serial: number, use: Use, isMutable: boolean, isMethod: boolean, parent: Loan|null, place: number|null,
+ *   isEnded: boolean, endPlace: number|null, pointer: any, previous: Loan|null, next: Loan|null
  * }} Loan
- * `parent`: el préstamo del que salió, si no lo dio el dueño. `end`: dónde terminó. `isMethod`: es
- * el uso de un método, que dura lo que él.
+ * `id`, `serial`: la ficha y la reserva del bloque prestado. `isMethod`: es el uso de un método, que
+ * dura lo que él. `parent`: el préstamo del que salió, si no lo dio el dueño. `endPlace`: dónde terminó.
  * `pointer`: el puntero que lo guarda. Lo que se alcanza con él, como `p.siguiente`, tiene el
- * mismo préstamo y otro puntero.
+ * mismo préstamo y otro puntero. `previous`, `next`: sus vecinos en la lista de los activos.
  */
-export function createMemoryLoans({ names, fail, describePlace }) {
+export function createMemoryLoans({ names, fail, describePlace, blocks }) {
+    /**
+     * Préstamos por el orden en que empezaron. Se entra y se sale tanto que un `Set` dejaría basura que
+     * el recolector tarda en ver: recorrer una lista empieza y termina uno en cada nodo.
+     */
+    class LoanList {
+        size = 0;
+        #first = null;
+        #last = null;
+
+        add(loan) {
+            loan.previous = this.#last;
+            if (this.#last === null) { this.#first = loan; } else { this.#last.next = loan; }
+            this.#last = loan;
+            this.size += 1;
+        }
+
+        delete(loan) {
+            if (loan.previous === null) { this.#first = loan.next; } else { loan.previous.next = loan.next; }
+            if (loan.next === null) { this.#last = loan.previous; } else { loan.next.previous = loan.previous; }
+            loan.previous = null;
+            loan.next = null;
+            this.size -= 1;
+        }
+
+        /** El primero que cumple algo, o null. */
+        find(isIt) {
+            for (let loan = this.#first; loan !== null; loan = loan.next) { if (isIt(loan)) { return loan; } }
+
+            return null;
+        }
+
+        filter(isIt) {
+            const found = [];
+
+            for (let loan = this.#first; loan !== null; loan = loan.next) { if (isIt(loan)) { found.push(loan); } }
+
+            return found;
+        }
+    }
+
     /** Los que no han terminado. */
-    const active = new Set();
+    const active = new LoanList();
     /** Los usos de los métodos en marcha. */
-    const methods = new Set();
+    const methods = new LoanList();
     let mutables = 0;
+
+    const { useOf } = blocks;
+    const areNone = () => active.size === 0 && methods.size === 0;
 
     /** El préstamo del que salió uno, si sigue activo; si no, el anterior que lo esté. */
     function findParent(loan) {
         // Los que terminaron se saltan una sola vez, aunque una lista larga se recorra prestando cada nodo.
-        while (loan.parent !== null && loan.parent.end !== null) { loan.parent = loan.parent.parent; }
+        while (loan.parent !== null && loan.parent.isEnded) { loan.parent = loan.parent.parent; }
 
         return loan.parent;
     }
 
     /** Con qué préstamo llega quien llamó a un método; null, si es el dueño. */
-    const findCaller = loan => loan?.isMethod ? findParent(loan) : loan;
+    const findCaller = loan => loan !== null && loan.isMethod ? findParent(loan) : loan;
 
     function comesFrom(loan, origin) {
         for (let item = loan; item !== null; item = findParent(item)) {
@@ -50,9 +99,11 @@ export function createMemoryLoans({ names, fail, describePlace }) {
         return false;
     }
 
-    /** Si un bloque está dentro de otro, a cualquier profundidad. */
-    function isInside(block, container) {
-        for (let outer = block.holder; outer !== null; outer = outer.holder) {
+    /** Si lo prestado está dentro de un bloque, a cualquier profundidad. */
+    function isInside({ id, serial }, container) {
+        // Tras un error puede quedar activo el de un bloque que ya terminó, y su ficha ser de otro.
+        if (!blocks.isCurrent(id, serial)) { return false; }
+        for (let outer = blocks.holderOf(id); outer > 0; outer = blocks.holderOf(outer)) {
             if (outer === container) { return true; }
         }
 
@@ -60,49 +111,49 @@ export function createMemoryLoans({ names, fail, describePlace }) {
     }
 
     /** Los compartidos no están dentro de ninguno: cada uno lleva la cuenta de sus propios préstamos. */
-    function isWithinShared(block) {
-        for (let outer = block; outer !== null; outer = outer.holder) {
-            if (outer.isShared) { return true; }
+    function isWithinShared({ id, serial }) {
+        if (!blocks.isCurrent(id, serial)) { return false; }
+        for (let outer = id; outer > 0; outer = blocks.holderOf(outer)) {
+            if (blocks.originAt(outer).isShared) { return true; }
         }
 
         return false;
     }
 
     /** Un préstamo activo de algo que posee un bloque. `origin`: con el que se llega a él. */
-    function findInside(block, { origin = null, onlyMutable = false } = {}) {
-        if (!block.mayOwn || (onlyMutable && mutables === 0)) { return null; }
+    function findInside(id, { origin = null, onlyMutable = false } = {}) {
+        if (!blocks.owns(id) || active.size === 0 || (onlyMutable && mutables === 0)) { return null; }
 
         // Aquellos de los que salió éste son de bloques que lo contienen: con mucha recursión son casi todos.
         const outside = new Set();
 
         for (let item = origin; item !== null; item = findParent(item)) { outside.add(item); }
 
-        for (const loan of active) {
-            if (!outside.has(loan) && (loan.isMutable || !onlyMutable) && isInside(loan.block, block)) { return loan; }
-        }
-
-        return null;
+        return active.find(loan => !outside.has(loan) && (loan.isMutable || !onlyMutable) && isInside(loan, id));
     }
 
-    const findReader = block => [...active].find(loan => !loan.isMutable && loan.block === block);
+    const findReader = use => active.find(loan => !loan.isMutable && loan.use === use);
+
     /** Un préstamo de ese bloque o un método suyo en marcha, o null. */
-    const findDirect = block => block.writer ??
-        (block.readers > 0 ? findReader(block) : block.methods > 0 ? [...methods].find(loan => loan.block === block) : null);
+    function findDirect(id) {
+        const use = useOf(id);
+
+        return use === null ? null : use.writer ??
+            (use.readers > 0 ? findReader(use) : use.methods > 0 ? methods.find(loan => loan.use === use) : null);
+    }
 
     /** Lo mismo, de algo que posee un bloque. */
-    function findPart(block) {
-        for (const loan of block.mayOwn ? methods : []) {
-            if (isInside(loan.block, block)) { return loan; }
-        }
-
-        return findInside(block);
-    }
+    const findPart = id => (blocks.owns(id) ? methods.find(loan => isInside(loan, id)) : null) ?? findInside(id);
 
     /** Lo que impide cambiar un bloque: también cuentan los préstamos de los bloques que lo contienen. */
-    function findBlocker(block, loan) {
-        for (let outer = block; outer !== null; outer = outer === loan?.block ? null : outer.holder) {
-            if (outer.readers > 0) { return findReader(outer); }
-            if (outer.writer !== null && outer.writer !== loan) { return outer.writer; }
+    function findBlocker(id, loan) {
+        const last = loan === null ? 0 : loan.id;
+
+        for (let outer = id; outer > 0; outer = outer === last ? 0 : blocks.holderOf(outer)) {
+            const use = useOf(outer);
+
+            if (use !== null && use.readers > 0) { return findReader(use); }
+            if (use !== null && use.writer !== null && use.writer !== loan) { return use.writer; }
         }
 
         return null;
@@ -126,10 +177,10 @@ export function createMemoryLoans({ names, fail, describePlace }) {
             `Mientras dure ese préstamo no se puede ${loan.isMutable ? "usar de otra forma" : "cambiar, transferir ni liberar"}.`);
     }
 
-    function rejectReadOnly({ block, loan }, name) {
+    function rejectReadOnly({ id, loan }, name) {
         const subject = loan.isMethod ? "El método se llamó con un préstamo"
             : name === null ? "Este préstamo es"
-            : loan.block === block ? `${quote(name)} es un préstamo` : `A ${quote(name)} se llega con un préstamo`;
+            : loan.id === id ? `${quote(name)} es un préstamo` : `A ${quote(name)} se llega con un préstamo`;
 
         fail(`${subject} de lectura, que no permite cambiar el bloque. Para eso está «${names.LEND_MUTABLE}».`);
     }
@@ -140,68 +191,94 @@ export function createMemoryLoans({ names, fail, describePlace }) {
      * @param {string|null} name cómo se escribió, si se sabe
      */
     function guard(pointer, isWrite, name) {
-        const { block } = pointer;
-        const loan = findCaller(pointer.loan);
+        const { id, loan } = pointer;
 
-        if (pointer.loan !== null) { requireActive(pointer, name); }
-        if (isWrite && pointer.loan?.isMutable === false) { rejectReadOnly(pointer, name); }
-        if (active.size === 0) { return; }
+        if (loan !== null) {
+            requireActive(pointer, name);
+            if (isWrite && !loan.isMutable) { rejectReadOnly(pointer, name); }
+        }
+        if (active.size > 0) {
+            const caller = findCaller(loan);
 
-        if (isWrite) {
-            const blocker = findBlocker(block, loan);
+            if (isWrite) {
+                guardWrite(id, caller, name);
+            } else {
+                const writer = useOf(id)?.writer ?? null;
 
-            if (blocker !== null) { rejectConflict(blocker, name); }
-        } else if (block.writer !== null && !comesFrom(loan, block.writer)) {
-            rejectConflict(block.writer, name);
+                if (writer !== null && !comesFrom(caller, writer)) { rejectConflict(writer, name); }
+            }
         }
     }
 
+    /** Lo mismo, para cambiar un bloque al que se llega con un préstamo, o como dueño si es null. */
+    function guardWrite(id, loan, name) {
+        const blocker = active.size === 0 ? null : findBlocker(id, loan);
+
+        if (blocker !== null) { rejectConflict(blocker, name); }
+    }
+
     function requireActive({ loan }, name) {
-        if (loan !== null && loan.end !== null) {
-            fail(`${name === null ? "El puntero" : quote(name)} es un préstamo que terminó en ${describePlace(loan.end.place)}.`);
+        if (loan !== null && loan.isEnded) {
+            fail(`${name === null ? "El puntero" : quote(name)} es un préstamo que terminó en ${describePlace(loan.endPlace)}.`);
         }
+    }
+
+    /** @returns {Loan} todavía sin `pointer` */
+    function start({ id, serial }, parent, place, isMutable, isMethod) {
+        // Los que ya terminaron no hacen falta, y recorrer una lista prestando cada nodo los iría encadenando todos.
+        if (parent !== null) { findParent(parent); }
+
+        return {
+            id, serial, use: useOf(id) ?? blocks.startUse(id), isMutable, isMethod, parent, place,
+            isEnded: false, endPlace: null, pointer: null, previous: null, next: null
+        };
     }
 
     return {
         guard,
+        guardWrite,
         requireActive,
         rejectConflict,
         findDirect,
+        /** Si no hay nada prestado ni ningún método en marcha. */
+        areNone,
         /** Si nada impide un préstamo de escritura. */
-        canLend(pointer) {
-            const { block } = pointer;
-            const loan = findCaller(pointer.loan);
+        canLend({ id, loan }) {
+            const caller = findCaller(loan);
 
             // Uno de lectura se lo impide a sí mismo.
-            return findBlocker(block, loan) === null && findInside(block, { origin: loan }) === null;
+            return findBlocker(id, caller) === null && findInside(id, { origin: caller }) === null;
         },
         /** Si hay algo prestado, o en uso por un método, de un bloque compartido o de lo que contiene. */
-        hasShared: () => [...active, ...methods].some(({ block }) => isWithinShared(block)),
+        hasShared: () => (active.find(isWithinShared) ?? methods.find(isWithinShared)) !== null,
         /** Un préstamo de un bloque o de algo que posee: mientras dure, no puede terminar ni cambiar de dueño. */
-        findLoan: block => active.size + methods.size === 0 ? null : findDirect(block) ?? findPart(block),
+        findLoan: id => areNone() ? null : findDirect(id) ?? findPart(id),
 
         /** Los que no han terminado y no guarda ninguna variable. */
-        findLoose: held => [...active, ...methods].filter(({ pointer }) => !held.has(pointer)),
+        findLoose(held) {
+            const isLoose = ({ pointer }) => !held.has(pointer);
+
+            return [...active.filter(isLoose), ...methods.filter(isLoose)];
+        },
 
         /** @returns {Loan} todavía sin `pointer` */
         begin(pointer, isMutable, place) {
-            const { block } = pointer;
             const loan = findCaller(pointer.loan);
 
             guard(pointer, isMutable, null);
 
-            const inside = active.size === 0 ? null : findInside(block, { origin: loan, onlyMutable: !isMutable });
+            const inside = findInside(pointer.id, { origin: loan, onlyMutable: !isMutable });
 
             if (inside !== null) { rejectConflict(inside, null, { isPart: true }); }
 
-            const started = { block, isMutable, parent: loan, place, end: null, pointer: null, isMethod: false };
+            const started = start(pointer, loan, place, isMutable, false);
 
             active.add(started);
             if (isMutable) {
                 mutables += 1;
-                block.writer = started;
+                started.use.writer = started;
             } else {
-                block.readers += 1;
+                started.use.readers += 1;
             }
 
             return started;
@@ -213,42 +290,42 @@ export function createMemoryLoans({ names, fail, describePlace }) {
          * @returns {Loan} todavía sin `pointer`
          */
         beginMethod(pointer, name, place) {
-            const { block, loan } = pointer;
+            const { loan } = pointer;
 
             guard(pointer, false, name);
 
             // Su `parent` nunca es otro método: así una recursión larga no alarga cada acceso.
-            const started = { block, isMutable: loan?.isMutable ?? true, parent: findCaller(loan), place, end: null, pointer: null, isMethod: true };
+            const started = start(pointer, findCaller(loan), place, loan === null || loan.isMutable, true);
 
             methods.add(started);
-            block.methods += 1;
+            started.use.methods += 1;
 
             return started;
         },
 
         end(loan, place) {
-            const { block, isMutable } = loan;
+            const { id, use } = loan;
 
-            loan.end = { place };
+            loan.isEnded = true;
+            loan.endPlace = place;
             if (loan.isMethod) {
                 methods.delete(loan);
-                block.methods -= 1;
+                use.methods -= 1;
+            } else {
+                active.delete(loan);
+                if (loan.isMutable) {
+                    mutables -= 1;
+                    // Vuelve a escribir quien lo había prestado, si sigue activo.
+                    if (use.writer === loan) {
+                        const parent = findParent(loan);
 
-                return;
+                        use.writer = parent !== null && parent.use === use ? parent : null;
+                    }
+                } else {
+                    use.readers -= 1;
+                }
             }
-            active.delete(loan);
-            if (!isMutable) {
-                block.readers -= 1;
-
-                return;
-            }
-            mutables -= 1;
-            // Vuelve a escribir quien lo había prestado, si sigue activo.
-            if (block.writer === loan) {
-                const parent = findParent(loan);
-
-                block.writer = parent?.block === block ? parent : null;
-            }
+            if (use.readers === 0 && use.writer === null && use.methods === 0 && useOf(id) === use) { blocks.endUse(id); }
         }
     };
 }

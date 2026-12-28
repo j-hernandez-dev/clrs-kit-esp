@@ -2,13 +2,13 @@ import { MemoryTypeName, StandardFunctionName } from "../standard-library/Librar
 import { VALUE_RULES } from "./ValueRules.js";
 
 /**
- * Los tipos de `clrs.lib.mem`: cuánto ocupa cada uno, qué admite y cómo se guarda.
+ * Los tipos de `clrs.lib.mem`: cuánto ocupa cada uno y qué admite.
  *
  * Es autocontenida, como `createValueRules`: su fuente se incluye en el JavaScript de
  * los programas que usan la biblioteca y no puede usar nada de este módulo.
  *
  * Los bytes van en orden *little-endian* en cualquier equipo. Un tipo ocupa lo mismo
- * que su alineación, así que un elemento bien colocado nunca se reparte entre dos.
+ * que su alineación. Cómo se guarda cada formato está en `createMemoryBytes`.
  *
  * @typedef {{ name: string|null, type: MemoryType, offset: number }} MemoryPart
  * @typedef {{
@@ -16,17 +16,15 @@ import { VALUE_RULES } from "./ValueRules.js";
  *   size: number,
  *   alignment: number,
  *   isPointer: boolean,
+ *   format: string|null,
  *   fields: ReadonlyMap<string, MemoryPart>|null,
  *   parts: ReadonlyArray<MemoryPart>,
- *   explain: (value: unknown) => string|null,
- *   read: (view: DataView, address: number) => any,
- *   write: (view: DataView, address: number, value: any) => void
+ *   explain: (value: unknown) => string|null
  * }} MemoryType
+ * `format`: cómo se guarda, o null si es una estructura.
  * `fields`: los de una estructura, por su nombre, o null si es un tipo simple.
  * `parts`: lo que guarda un elemento: sus campos o, en un tipo simple, él mismo.
  * `explain`: por qué no se puede guardar ese valor, o null si cabe.
- * Un puntero se lee y se escribe como la dirección a la que apunta; a qué reserva
- * pertenece lo recuerda el gestor.
  *
  * @param {{
  *   names: Record<string, string>,
@@ -54,60 +52,55 @@ export function createMemoryTypes({ names, floorName, values, group }) {
         return Object.freeze(type);
     }
 
-    function integer(key, size, isSigned) {
+    function integer(key, format, size, isSigned) {
         const bits = size * 8;
         const minimum = isSigned ? -(2 ** (bits - 1)) : 0;
         const maximum = 2 ** (isSigned ? bits - 1 : bits) - 1;
-        const suffix = `${isSigned ? "Int" : "Uint"}${bits}`;
-        const [get, set] = [`get${suffix}`, `set${suffix}`];
 
         return define(key, size, {
+            format,
             explain: value => Number.isInteger(value) && value >= minimum && value <= maximum
                 ? null
                 : `«${names[key]}» guarda enteros de ${group(minimum)} a ${group(maximum)}, y recibió ${describe(value)}.` +
                     (typeof value === "number" && Number.isFinite(value) && !Number.isInteger(value)
                         ? ` Para quitar los decimales usa «${floorName}».`
-                        : ""),
-            read: (view, address) => view[get](address, true),
-            write: (view, address, value) => { view[set](address, value, true); }
+                        : "")
         });
     }
 
     return Object.freeze({
-        INTEGER_8: integer("INTEGER_8", 1, true),
-        INTEGER_16: integer("INTEGER_16", 2, true),
-        INTEGER_32: integer("INTEGER_32", 4, true),
-        NATURAL_8: integer("NATURAL_8", 1, false),
-        NATURAL_16: integer("NATURAL_16", 2, false),
-        NATURAL_32: integer("NATURAL_32", 4, false),
+        INTEGER_8: integer("INTEGER_8", "int8", 1, true),
+        INTEGER_16: integer("INTEGER_16", "int16", 2, true),
+        INTEGER_32: integer("INTEGER_32", "int32", 4, true),
+        NATURAL_8: integer("NATURAL_8", "uint8", 1, false),
+        NATURAL_16: integer("NATURAL_16", "uint16", 2, false),
+        NATURAL_32: integer("NATURAL_32", "uint32", 4, false),
 
         REAL_32: define("REAL_32", 4, {
+            format: "float32",
             explain: value => typeof value !== "number"
                 ? `«${names.REAL_32}» guarda números, y recibió ${describe(value)}.`
                 // Un número finito que al redondearse deja de serlo.
                 : Number.isFinite(value) && !Number.isFinite(Math.fround(value))
                     ? `«${names.REAL_32}» guarda números de hasta ${LARGEST_REAL32.toPrecision(3)}, y recibió ${describe(value)}. ` +
                         `«${names.REAL_64}» admite números mayores.`
-                    : null,
-            read: (view, address) => view.getFloat32(address, true),
-            write: (view, address, value) => { view.setFloat32(address, value, true); }
+                    : null
         }),
         REAL_64: define("REAL_64", 8, {
+            format: "float64",
             explain: value => typeof value === "number"
                 ? null
-                : `«${names.REAL_64}» guarda números, y recibió ${describe(value)}.`,
-            read: (view, address) => view.getFloat64(address, true),
-            write: (view, address, value) => { view.setFloat64(address, value, true); }
+                : `«${names.REAL_64}» guarda números, y recibió ${describe(value)}.`
         }),
 
         BOOLEAN: define("BOOLEAN", 1, {
+            format: "boolean",
             explain: value => typeof value === "boolean"
                 ? null
-                : `«${names.BOOLEAN}» guarda VERDAD o FALSO, y recibió ${describe(value)}.`,
-            read: (view, address) => view.getUint8(address) !== 0,
-            write: (view, address, value) => { view.setUint8(address, value ? 1 : 0); }
+                : `«${names.BOOLEAN}» guarda VERDAD o FALSO, y recibió ${describe(value)}.`
         }),
         CHARACTER: define("CHARACTER", 4, {
+            format: "character",
             explain(value) {
                 if (typeof value !== "string") {
                     return `«${names.CHARACTER}» guarda una letra o un símbolo, y recibió ${describe(value)}.`;
@@ -119,22 +112,15 @@ export function createMemoryTypes({ names, floorName, values, group }) {
                     ? null
                     : `«${names.CHARACTER}» guarda una sola letra o un solo símbolo, y recibió una cadena ` +
                         (value === "" ? "vacía." : `con ${group(Array.from(value).length)}.`);
-            },
-            read: (view, address) => String.fromCodePoint(view.getUint32(address, true)),
-            write: (view, address, value) => { view.setUint32(address, value.codePointAt(0), true); }
+            }
         }),
 
         POINTER: define("POINTER", 8, {
             isPointer: true,
+            format: "pointer",
             explain: value => value == null || value.isMemoryPointer === true
                 ? null
-                : `«${names.POINTER}» guarda un puntero o NULO, y recibió ${describe(value)}.`,
-            // Las direcciones caben en la mitad; la otra es cero, como en un equipo de 64 bits.
-            read: (view, address) => view.getUint32(address, true),
-            write(view, address, target) {
-                view.setUint32(address, target, true);
-                view.setUint32(address + 4, 0, true);
-            }
+                : `«${names.POINTER}» guarda un puntero o NULO, y recibió ${describe(value)}.`
         })
     });
 }

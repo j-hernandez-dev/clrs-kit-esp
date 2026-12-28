@@ -1,4 +1,7 @@
 import { createStructureType } from "../../../language/StructureType.js";
+import { createMemoryBlocks } from "../../../runtime/memory/MemoryBlocks.js";
+import { createMemoryBytes } from "../../../runtime/memory/MemoryBytes.js";
+import { createMemoryErrors } from "../../../runtime/memory/MemoryErrors.js";
 import { createMemoryInspection } from "../../../runtime/memory/MemoryInspection.js";
 import { createMemoryLoans } from "../../../runtime/memory/MemoryLoans.js";
 import { createMemoryManager } from "../../../runtime/memory/MemoryManager.js";
@@ -6,6 +9,7 @@ import { createMemoryOwners } from "../../../runtime/memory/MemoryOwners.js";
 import { createMemoryRuntime } from "../../../runtime/memory/MemoryRuntime.js";
 import { createMemorySpace } from "../../../runtime/memory/MemorySpace.js";
 import { createMemoryTypes } from "../../../language/MemoryTypes.js";
+import { LINES_PER_FILE } from "../RuntimeLocationInstrumentation.js";
 import {
     isLibraryType, MemoryFunctionName, MemoryTypeName, StandardFunctionName
 } from "../../../standard-library/LibraryNames.js";
@@ -14,7 +18,7 @@ import {
  * Lo que un programa lleva de `clrs.lib.mem`. Sin usar nada de ella no se emite
  * nada, y el JavaScript es el de siempre: tampoco puede tener punteros.
  *
- * El emisor llama a las funciones como a las de pruebas: ver `buildTestingFunctions`.
+ * El emisor llama a cada función con el lugar de la llamada como `this`: ver `emitPlace`.
  *
  * @param {string} programKey
  * @param {Iterable<string>} [names] las funciones y los tipos que usa
@@ -43,10 +47,15 @@ export function buildMemoryFunctions(programKey, names = [], { isUsed = false, s
     createTypes: ${createMemoryTypes.toString()},
     createStructure: ${createStructureType.toString()},
     createSpace: ${createMemorySpace.toString()},
+    createBytes: ${createMemoryBytes.toString()},
+    createBlocks: ${createMemoryBlocks.toString()},
     createLoans: ${createMemoryLoans.toString()},
+    createErrors: ${createMemoryErrors.toString()},
     createManager: ${createMemoryManager.toString()},
     createOwners: ${createMemoryOwners.toString()},
     createInspection: ${createMemoryInspection.toString()},
+    currentLocation: () => currentRuntimeLocation_${programKey}(),
+    linesPerFile: ${LINES_PER_FILE},
     sourceNames: ${JSON.stringify(sourceNames)},
     canRecover: ${canRecover}
 });
@@ -56,9 +65,7 @@ export function buildMemoryFunctions(programKey, names = [], { isUsed = false, s
 
 ${used.map(name => isLibraryType(name)
         ? `const ${name} = ${memory}.types.${keyOf(name)};`
-        : `function ${name}(...args) {
-    return ${memory}.functions.${name}(this ?? currentRuntimeLocation_${programKey}(), args);
-}`).join("\n")}
+        : `const ${name} = ${memory}.functions.${name};`).join("\n")}
 `
     };
 }

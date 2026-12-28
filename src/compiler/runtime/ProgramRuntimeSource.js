@@ -41,10 +41,10 @@ export function buildProgramRuntime(context, { sources = null, standardFunctions
     const { programKey } = normalizeGenerationContext(context);
     const sourceNames = sources?.names ?? null;
     const multiFile = Array.isArray(sourceNames) && sourceNames.length > 1;
-    const standardLibrary = buildStandardFunctions(standardFunctions, `values_${programKey}`);
     const memory = buildMemoryFunctions(programKey, memoryNames, {
         isUsed: usesMemory, sourceNames: multiFile ? sourceNames : null, canRecover: [...testingFunctions].includes(TestingFunctionName.ASSERT_ERROR)
     });
+    const standardLibrary = buildStandardFunctions(standardFunctions, `values_${programKey}`, { hasPointers: memory.isUsed });
     const testing = buildTestingFunctions(programKey, testingFunctions, { isTestProgram, memory: memory.isUsed });
 
     return {

@@ -13,7 +13,7 @@
  * @param {{
  *   values: { write: (value: unknown) => string },
  *   memory: ReturnType<typeof import("./MemoryManager.js").createMemoryManager>,
- *   describePlace: (place: any) => string,
+ *   describePlace: (place: number|null) => string,
  *   countBytes: (bytes: number) => string
  * }} options
  */
@@ -25,63 +25,65 @@ export function createMemoryInspection({ values, memory, describePlace, countByt
     const information = (name, value) => ({ name, type: "información", value });
 
     /** `Nodo`, `Entero32[5]` o `campo «clave»` */
-    const describeShape = ({ whole, name, type, count }) =>
-        whole !== null ? `campo «${name}»` : count === 1 ? type.name : `${type.name}[${count}]`;
+    const describeShape = ({ field, type, count }) =>
+        field != null ? `campo «${field}»` : count === 1 ? type.name : `${type.name}[${count}]`;
 
     /** Qué puede hacer un puntero con su bloque. En la memoria manual no hay nada que decir. */
-    function describeRole(pointer) {
-        const { block, loan, isWeak } = pointer;
-
+    function describeRole({ loan, origin: { isWeak } }, { isOwned, owners }) {
         if (isWeak) { return " (referencia débil)"; }
         if (loan !== null) { return ` (${loan.isMethod ? "en uso por el método" : "préstamo"}, para ${loan.isMutable ? "escribir" : "leer"})`; }
 
-        return !block.isOwned ? "" : block.owners > 1 ? ` (uno de sus ${block.owners} dueños)` : " (dueño)";
+        return !isOwned ? "" : owners > 1 ? ` (uno de sus ${owners} dueños)` : " (dueño)";
     }
 
     function describeBlock(block) {
         return [
             `${describeShape(block)}, reservado en ${describePlace(block.place)}`,
             ...(block.isShared ? [block.owners === 1 ? "con un dueño" : `con ${block.owners} dueños`] : block.isOwned ? ["con dueño"] : []),
-            ...(block.writer !== null ? ["prestado para escribir"] : block.readers > 0 ? ["prestado para leer"] : [])
+            ...(block.lent !== null ? [`prestado para ${block.lent}`] : [])
         ].join(", ");
     }
 
-    const isInside = ({ block, index }) => index >= 0 && index < block.count;
+    const isInside = ({ index, count }) => index >= 0 && index < count;
 
     /** `0x1010 → Nodo`, o por qué ya no lleva a ningún sitio. */
     function describePointer(pointer) {
-        const { block, index, address } = pointer;
-        const text = `0x${address.toString(16)}`;
+        const text = `0x${pointer.address.toString(16)}`;
         const end = memory.describeEnd(pointer);
 
         if (end !== null) { return `${text} (${end})`; }
 
-        return isInside(pointer)
-            ? `${text} → ${describeShape(block)}${index === 0 ? "" : `, elemento ${index}`}${describeRole(pointer)}`
-            : `${text} (${index === block.count ? "justo después de" : "fuera de"} ${describeShape(block)})`;
+        const target = memory.describeTarget(pointer);
+        const { index, count } = target;
+
+        return isInside(target)
+            ? `${text} → ${describeShape(target)}${index === 0 ? "" : `, elemento ${index}`}${describeRole(pointer, target)}`
+            : `${text} (${index === count ? "justo después de" : "fuera de"} ${describeShape(target)})`;
     }
 
     /** Una parada: `describe` cada puntero que tengan las variables y, al final, `finish`. */
     function inspect() {
         const targets = [];
-        /** Por bloque, la posición de cada elemento desde el que se mira. */
+        /** La posición de cada sitio desde el que se mira: de qué bloque y de qué campo es, y en qué elemento. */
         const known = new Map();
 
-        function targetOf(block, index) {
-            const positions = known.get(block) ?? new Map();
+        function targetOf(target) {
+            const key = `${target.id} ${target.field ?? ""} ${target.start} ${target.index}`;
 
-            if (!positions.has(index)) { positions.set(index, targets.push({ block, index }) - 1); }
-            known.set(block, positions);
+            if (!known.has(key)) { known.set(key, targets.push(target) - 1); }
 
-            return positions.get(index);
+            return known.get(key);
         }
 
         /** @returns {Omit<InspectedVariable, "name">} */
-        const describe = pointer => ({
-            type: "puntero",
-            value: describePointer(pointer),
-            ...(memory.describeEnd(pointer) === null && isInside(pointer) ? { target: targetOf(pointer.block, pointer.index) } : {})
-        });
+        function describe(pointer) {
+            const target = memory.describeEnd(pointer) === null ? memory.describeTarget(pointer) : null;
+
+            return {
+                type: "puntero", value: describePointer(pointer),
+                ...(target !== null && isInside(target) ? { target: targetOf(target) } : {})
+            };
+        }
 
         function describePart(block, position, part) {
             const value = memory.peek(block, position, part);
@@ -95,8 +97,8 @@ export function createMemoryInspection({ values, memory, describePlace, countByt
             block.type.parts.map(part => ({ name: part.name, ...describePart(block, position, part) }));
 
         /** Lo que se escribiría como `p[0]`, `p[1]`…, o `p.campo` si es una sola estructura. */
-        function listContent({ block, index }) {
-            const { type, count } = block;
+        function listContent(block) {
+            const { type, count, index } = block;
             const isStructure = type.fields !== null;
             const rest = count - index;
 
@@ -114,13 +116,12 @@ export function createMemoryInspection({ values, memory, describePlace, countByt
 
         /** Los bloques, en el orden en que se reservaron. Si son muchos, los últimos. */
         function listBlocks() {
-            const blocks = memory.blocks();
-            const hidden = Math.max(0, blocks.length - CHILD_LIMIT);
+            const hidden = Math.max(0, memory.countBlocks() - CHILD_LIMIT);
 
             return [
                 ...(hidden > 0 ? [information("…", `${hidden} bloques anteriores`)] : []),
-                ...blocks.slice(hidden).map(block => ({
-                    name: `0x${block.address.toString(16)}`, type: "bloque", value: describeBlock(block), target: targetOf(block, 0)
+                ...memory.blocks(CHILD_LIMIT).map(block => ({
+                    name: `0x${block.address.toString(16)}`, type: "bloque", value: describeBlock(block), target: targetOf(block)
                 }))
             ];
         }

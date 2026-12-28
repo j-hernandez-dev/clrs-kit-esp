@@ -2651,6 +2651,29 @@ El ciclo pasa de un nodo a otro con «x.siguiente», y el programa no dice cuán
 * `p.Imprimir()` cuenta todos los métodos `Imprimir` que se pueden elegir. Si el programa dice a qué estructura lleva `p`, sólo el suyo.
 * Liberar lo que reservó la propia función no añade nada: ya se contó al reservarlo. De un bloque que recibe y que posee otros no se sabe cuántos son, así que `lista.cabeza = NULO` queda **No determinado** si con ella se libera una lista entera.
 
+<a id="memoria-ocupa"></a>
+
+## **Cuánta memoria ocupa**
+
+En un arreglo normal cada número gasta 8 bytes, y cada fila o cada nodo es otro arreglo. Con esta biblioteca cada elemento ocupa lo que mide su tipo, y `Liberar` devuelve la memoria al sistema en ese momento. Estos programas hacen lo mismo de las dos formas:
+
+| Programa | Con arreglos | Con la biblioteca | Después de liberar |
+| -------- | -----------: | ----------------: | -----------------: |
+| 5 000 000 de números pequeños, en `Natural8` | 261 MB | 57 MB | 54 MB |
+| 1 000 000 de registros con tres campos | 196 MB | 61 MB | 54 MB |
+| Ocho fases, cada una con 3 000 000 de números | 306 MB | 63 MB | 55 MB |
+| Una lista enlazada de 1 000 000 de nodos | 172 MB | 96 MB | 55 MB |
+| Un árbol de búsqueda con 200 000 claves | 92 MB | 66 MB | 58 MB |
+
+Es lo que ocupa el programa entero, y uno que no hace nada ya necesita 44 MB. Para aprovecharlo:
+
+* **Elige el tipo más pequeño que sirva.** Un `Natural8` ocupa 1 byte. Un `Real64` ocupa 8, igual que en un arreglo normal.
+* **Libera en cuanto no lo necesites.** La siguiente reserva usa el mismo sitio: por eso las ocho fases ocupan lo que una.
+* **Mejor un bloque con mil elementos que mil bloques con uno.** Cada bloque ocupa un múltiplo de 16 y gasta otros 24 bytes, que permiten explicar cualquier error.
+* **Guarda muchos punteros en un bloque de `Puntero`,** donde cada uno ocupa 8 bytes. En un arreglo normal gasta unos 90.
+
+Cada acceso se comprueba, así que un programa que usa mucho la memoria puede tardar más que con arreglos. Con pocos datos no se nota ninguna de las dos cosas.
+
 ---
 
 <a id="analisis-algoritmico"></a>

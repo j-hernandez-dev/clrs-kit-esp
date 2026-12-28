@@ -414,7 +414,7 @@ test("la memoria con dueños funciona a partir de su fuente, sin nada de sus mó
     for (const { memory, types, owners } of [createMemory(), createMemoryFromSource()]) {
         const outer = owners.openOwners();
         const inner = owners.openOwners();
-        const reserve = () => memory.reserve(types.POINTER, 2, { isOwned: true, place: 1 });
+        const reserve = () => memory.reserve(types.POINTER, 2, { isOwned: true }, 1);
         const first = inner.set("a", reserve());
 
         memory.write(first, 0, reserve(), "a");

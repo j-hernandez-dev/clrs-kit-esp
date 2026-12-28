@@ -4,6 +4,7 @@ import { isSynchronousLibraryFunction } from "../../semantic/SynchronousFunction
 import { ValueType } from "../../semantic/ValueTypes.js";
 import { DEFAULT_GENERATION_CONTEXT } from "../GenerationContext.js";
 import { ASTVisitor } from "../../ast/visitors/ASTVisitor.js";
+import { walkAST } from "../../ast/visitors/walkAST.js";
 import { unwrapGroup } from "../../ast/expressions/GroupExpressionNode.js";
 import { describeExpression } from "../../ast/utils/ExpressionText.js";
 import { TranspilerError } from "../../errors/TranspilerError.js";
@@ -20,9 +21,6 @@ const OPERATOR_MAP = Object.freeze({
     "!=": "!==",
     "^": "**"
 });
-
-/** Bibliotecas cuyas funciones necesitan saber desde dónde se las llama, para sus mensajes. */
-const LOCATED_LIBRARIES = [LibraryModule.TESTING, LibraryModule.MEMORY];
 
 /** Las funciones que guardan un valor en un arreglo, y cuál de sus argumentos es. */
 const ARRAY_VALUES = new Map([[S.APPEND, 1], [S.INSERT, 2]]);
@@ -41,6 +39,19 @@ const SINGLE_PIECES = new Set([
     NodeTypes.BOOLEAN_LITERAL,
     NodeTypes.NULL_LITERAL
 ]);
+
+/** Lo que se puede calcular dos veces seguidas: da lo mismo, no cambia nada y apenas cuesta. */
+const REPEATABLE = new Set([
+    NodeTypes.IDENTIFIER, NodeTypes.NUMBER_LITERAL, NodeTypes.BINARY_EXPRESSION, NodeTypes.UNARY, NodeTypes.GROUP_EXPRESSION
+]);
+
+function isRepeatable(expression) {
+    let isIt = true;
+
+    walkAST(expression, ({ type }) => { isIt &&= REPEATABLE.has(type); });
+
+    return isIt;
+}
 
 /**
  * Una posición de un arreglo sin valor, o una función que no retorna nada, da
@@ -365,7 +376,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             }
             default: {
                 const isLeaving = options.isReturned === true && node.type === NodeTypes.IDENTIFIER && this.ownership.isLocal(node);
-                const last = isLeaving ? this.emitLocation(node) : options.target;
+                const last = isLeaving ? this.emitPlace(node) : options.target;
 
                 const helper = isLeaving ? "handOver" : options.isArgument === true ? "passed" : "unowned";
 
@@ -393,9 +404,9 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         return holder?.type === NodeTypes.IDENTIFIER ? this.identifierResolver.resolve(holder) : "null";
     }
 
-    /** Dónde está un nodo, como valor. */
-    emitLocation({ location }) {
-        return this.locations?.literal(location) ?? "null";
+    /** El lugar de una llamada, para las funciones de la memoria. */
+    emitPlace({ location }) {
+        return this.locations?.line(location) ?? "null";
     }
 
     /** Una llamada, a una función o a un método, cuyo resultado se usa y no se guarda. */
@@ -435,10 +446,11 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             expression.identifier
         );
 
-        // Las de pruebas y las de memoria reciben la ubicación de su llamada.
-        const call = this.locations != null && LOCATED_LIBRARIES.some(library => this.callsLibrary(expression, library))
-            ? `${target}.call(${[this.locations.literal(expression.location), args].filter(Boolean).join(", ")})`
-            : `${target}(${args})`;
+        // Las de pruebas y las de memoria necesitan saber desde dónde se las llama, para sus mensajes.
+        const origin = this.locations == null ? null
+            : placeFunction !== null ? this.emitPlace(expression)
+                : this.callsLibrary(expression, LibraryModule.TESTING) ? this.locations.literal(expression.location) : null;
+        const call = origin === null ? `${target}(${args})` : `${target}.call(${[origin, args].filter(Boolean).join(", ")})`;
 
         if (!this.awaitCalls || this.neverWaits(expression)) {
             return call;
@@ -453,7 +465,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
     emitMethodCall(expression) {
         const { object, method, arguments: values } = expression;
         const call = `${this.helper("callMethod")}(${[
-            this.emitFieldOwner(object), JSON.stringify(method.name), quoteExpression(object), this.emitLocation(expression),
+            this.emitFieldOwner(object), JSON.stringify(method.name), quoteExpression(object), this.emitPlace(expression),
             ...values.map((_, index) => this.emitArgument(expression, index))
         ].join(", ")})`;
 
@@ -542,9 +554,16 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             return `${this.helper("writePointer")}(${this.emitPointer(target.pointer)}, ${value}, ${describePointer(target)})`;
         }
 
-        return target.type === NodeTypes.FIELD_ACCESS && target.indexes.length === 0
-            ? `${this.helper("writeField")}(${this.describeField(target)}, ${value}, ${quoteExpression(target.object)})`
-            : this.emitIndexedWrite(target, value);
+        if (target.type !== NodeTypes.FIELD_ACCESS || target.indexes.length > 0) { return this.emitIndexedWrite(target, value); }
+
+        const element = this.describeElement(target.object);
+        const label = quoteExpression(target.object);
+
+        // `findElement` comprueba la posición antes de calcular el valor, que puede fallar o cambiarlo todo.
+        return element !== null && element.isRepeatable
+            ? `${this.helper("writeElementField")}(${element.position}, ${this.helper("findElement")}(${element.position}, ${element.name}), ` +
+                `${JSON.stringify(target.field.name)}, ${value}, ${label})`
+            : `${this.helper("writeField")}(${this.describeField(target)}, ${value}, ${label})`;
     }
 
     emitDereference(expression) {
@@ -553,9 +572,28 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
 
     /** `nodo.campo`, o `nodo.campo[índice]`: ahí el campo es un puntero a otro bloque. */
     emitFieldAccess(expression) {
-        return expression.indexes.length > 0
-            ? this.emitAccess(expression)
-            : `${this.helper("readField")}(${this.describeField(expression)}, ${quoteExpression(expression.object)})`;
+        if (expression.indexes.length > 0) { return this.emitAccess(expression); }
+
+        const element = this.describeElement(expression.object);
+        const label = quoteExpression(expression.object);
+
+        return element !== null
+            ? `${this.helper("readElementField")}(${element.position}, ${JSON.stringify(expression.field.name)}, ${element.name}, ${label})`
+            : `${this.helper("readField")}(${this.describeField(expression)}, ${label})`;
+    }
+
+    /**
+     * `nombre[índice]`, delante de un punto y con un solo índice, o null. Sus campos se leen y se escriben sin crear
+     * antes un puntero al elemento, que en un recorrido serían millones.
+     */
+    describeElement(object) {
+        const node = unwrapGroup(object);
+
+        if (![NodeTypes.ACCESS, NodeTypes.FIELD_ACCESS].includes(node.type) || node.indexes.length !== 1) { return null; }
+
+        const { name, target, indexes } = this.describeAccess(node);
+
+        return { name, position: `${target}, ${indexes}`, isRepeatable: node.type === NodeTypes.ACCESS && isRepeatable(node.indexes[0]) };
     }
 
     /** La estructura y el nombre del campo, que reciben todas las funciones de los campos. */
@@ -609,7 +647,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         }
 
         return place.type === NodeTypes.IDENTIFIER
-            ? `${this.helper("transfer")}(${this.emitPointer(place)}, ${quoteExpression(place)}, ${this.emitLocation(call)})`
+            ? `${this.helper("transfer")}(${this.emitPointer(place)}, ${quoteExpression(place)}, ${this.emitPlace(call)})`
             : this.emitPosition("transferItem", place);
     }
 

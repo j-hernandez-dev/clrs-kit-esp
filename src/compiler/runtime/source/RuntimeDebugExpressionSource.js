@@ -274,9 +274,9 @@ function callRuntimeDebugFunction_${programKey}(name, args) {
 
 // Las del programa son sólo las que usa; aquí están todas las que no cambian nada.
 function runtimeDebugLibrary_${programKey}() {
-${indent(buildStandardFunctions(PURE_STANDARD_FUNCTIONS, `values_${programKey}`).source)}
+${indent(buildStandardFunctions(PURE_STANDARD_FUNCTIONS, `values_${programKey}`, { hasPointers: memory }).source)}
     return { ${PURE_STANDARD_FUNCTIONS.join(", ")}${memory ? `,
-        ${PURE_MEMORY_FUNCTIONS.map(name => `${name}: (...args) => memory_${programKey}.functions.${name}(null, args)`).join(`,
+        ${PURE_MEMORY_FUNCTIONS.map(name => `${name}: memory_${programKey}.functions.${name}`).join(`,
         `)}` : ""} };
 }
 

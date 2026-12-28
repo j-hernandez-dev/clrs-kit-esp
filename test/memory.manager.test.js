@@ -79,7 +79,7 @@ test("un valor que no cabe se explica y no cambia lo que había", () => {
 test("un puntero caducado se reconoce aunque otro bloque ocupe su dirección", () => {
     const { memory, types } = createMemory();
     const message = "«p» apunta a un bloque que se liberó en la línea 9. Se había reservado en la línea 4.";
-    const first = memory.reserve(types.INTEGER_32, 100, { place: 4 });
+    const first = memory.reserve(types.INTEGER_32, 100, {}, 4);
     const second = memory.move(first, 1, "datos + 1");
     const box = memory.reserve(types.POINTER, 1);
 
@@ -88,7 +88,7 @@ test("un puntero caducado se reconoce aunque otro bloque ocupe su dirección", (
     assert.equal(memory.read(second, 0, "p"), 150);
     assert.equal(memory.read(memory.read(box, 0, "caja"), 0, "p"), 150);
 
-    memory.release(first, { place: 9 });
+    memory.release(first, 9);
 
     const other = memory.reserve(types.INTEGER_32, 100, { isZeroed: true });
 
@@ -104,7 +104,7 @@ test("un puntero caducado se reconoce aunque otro bloque ocupe su dirección", (
 
 test("liberar exige el comienzo de un bloque sin liberar; NULO no hace nada", () => {
     const { memory, types } = createMemory();
-    const block = memory.reserve(types.INTEGER_32, 5, { place: 4 });
+    const block = memory.reserve(types.INTEGER_32, 5, {}, 4);
 
     failsWith(() => memory.release(memory.move(block, 3, "p")),
         "«Liberar» necesita el comienzo del bloque, y recibió un puntero a su elemento 3.");
@@ -112,7 +112,7 @@ test("liberar exige el comienzo de un bloque sin liberar; NULO no hace nada", ()
 
     memory.release(null);
     assert.equal(memory.blocks().length, 1);
-    memory.release(block, { place: 9 });
+    memory.release(block, 9);
     failsWith(() => memory.release(block), "Este bloque ya se liberó en la línea 9. Se había reservado en la línea 4.");
     assert.equal(memory.blocks().length, 0);
 });
@@ -168,7 +168,7 @@ test("redimensionar conserva los datos y deja de valer el puntero anterior, se m
 
     [1, 2, 3, 4].forEach((value, index) => memory.write(first, index, value, "p"));
 
-    const grown = memory.resize(first, 8, { place: 7 });
+    const grown = memory.resize(first, 8, 7);
 
     assert.equal(grown.address, first.address);
     failsWith(() => memory.read(first, 0, "p"), stale);
@@ -227,14 +227,14 @@ test("la alineación pedida se cumple, y una cantidad o una alineación sin sent
 
 test("cada pieza viaja como texto en el programa: no depende de su módulo", () => {
     const { memory, types } = createMemoryFromSource();
-    const box = memory.reserve(types.POINTER, 2, { place: 1, isZeroed: true });
+    const box = memory.reserve(types.POINTER, 2, { isZeroed: true }, 1);
     const block = memory.reserve(types.CHARACTER, 40000);
 
     memory.write(block, 39999, "ñ", "texto");
     memory.write(box, 1, block, "caja");
     assert.equal(memory.read(memory.read(box, 1, "caja"), 39999, "texto"), "ñ");
     assert.equal(memory.read(box, 0, "caja"), null);
-    memory.release(block, { place: 2 });
+    memory.release(block, 2);
     assert.throws(() => memory.read(memory.read(box, 1, "caja"), 0, "p"), /se liberó en la línea 2/u);
 });
 
@@ -271,6 +271,15 @@ function contrast(random, context) {
     // Muchos pequeños, donde importa el redondeo a 16 bytes, y algunos grandes.
     const orderOf = ({ block, index }, step) => block.items[index + step];
     const amount = () => random() < 0.5 ? Math.ceil(random() * 20) : Math.ceil(random() ** 4 * 6000) + 1;
+    /** Cada lectura da un puntero nuevo, que lleva al mismo sitio y, si caducó, lo explica igual. */
+    const assertValue = (actual, expected) => {
+        if (actual?.isMemoryPointer && expected?.isMemoryPointer) {
+            assert.ok(memory.isSame(actual, expected), context);
+            assert.equal(memory.describeEnd(actual), memory.describeEnd(expected), context);
+        } else {
+            assert.equal(actual, expected, context);
+        }
+    };
 
     /** Copiar, rellenar, buscar y comparar entre dos punteros a bloques del mismo tipo. */
     function contrastZones(target, source) {
@@ -296,7 +305,7 @@ function contrast(random, context) {
                 target.block.items.splice(target.index, count, ...values);
                 values.forEach((item, step) => {
                     if (item === EMPTY) { assert.throws(() => memory.read(target.pointer, step, "p"), /ningún valor/u, context); }
-                    else { assert.equal(memory.read(target.pointer, step, "p"), item, context); }
+                    else { assertValue(memory.read(target.pointer, step, "p"), item); }
                 });
                 break;
             case 1: {
@@ -312,7 +321,8 @@ function contrast(random, context) {
                 const search = () => memory.find(source.pointer, value, count);
 
                 if (found >= 0 && values[found] === EMPTY) { assert.throws(search, /elemento sin valor/u, context); }
-                else { assert.equal(search()?.index ?? null, found < 0 ? null : source.index + found, context); }
+                else if (found < 0) { assert.equal(search(), null, context); }
+                else { assert.equal(memory.distance(search(), source.pointer), found, context); }
                 break;
             }
             default: {
@@ -380,7 +390,7 @@ function contrast(random, context) {
             const expected = entry.block.items[position];
 
             if (expected === EMPTY) { assert.throws(() => memory.read(entry.pointer, index, "p"), /ningún valor todavía/u, context); }
-            else { assert.equal(memory.read(entry.pointer, index, "p"), expected, context); }
+            else { assertValue(memory.read(entry.pointer, index, "p"), expected); }
         }
 
         const stale = pointers.find(({ block }) => block === null);
@@ -403,7 +413,7 @@ function contrast(random, context) {
             const read = () => memory.read(pointer, position - index, "p");
 
             if (item === EMPTY) { assert.throws(read, /ningún valor todavía/u, context); }
-            else { assert.equal(read(), item, context); }
+            else { assertValue(read(), item); }
         }
     }
 

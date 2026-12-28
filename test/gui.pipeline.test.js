@@ -218,10 +218,16 @@ test("GUI bridge: capacidades síncronas estándar no incluyen implementaciones 
     });
 
     for (const name of SYNCHRONOUS_STANDARD_FUNCTIONS) {
-        const match = library.match(new RegExp(`(?:async )?function ${name}\\([^]*?(?=\\n(?:(?:async )?function |// )|$)`, "u"));
+        const match = library.match(new RegExp(`(?:(?:async )?function ${name}\\(|const ${name} = )[^]*?(?=\\n(?:(?:async )?function |// )|$)`, "u"));
         assert.ok(match, name);
         assert.doesNotMatch(match[0], /\bawait\b/u, name);
     }
+
+    // De las de la memoria sólo está ahí su nombre: lo que hacen va en su entorno.
+    const memory = library.slice(library.indexOf("const memory_clrs = "), library.indexOf("const values_clrs = "));
+
+    assert.match(memory, /function createMemoryRuntime/u);
+    assert.doesNotMatch(memory, /\bawait\b/u);
 });
 
 const completeRuntimeContext = { gui: {

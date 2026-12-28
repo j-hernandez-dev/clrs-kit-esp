@@ -256,15 +256,16 @@ ${main("escribir AfirmarError(Fallar, []), ContarReferencias(comun), MemoriaEnUs
 test("los bloques compartidos funcionan a partir de su fuente, sin nada de sus módulos", () => {
     for (const { memory, types, owners } of [createMemory(), createMemoryFromSource()]) {
         const scope = owners.openOwners();
-        const first = scope.set("a", memory.reserve(types.POINTER, 1, { isShared: true, place: 1 }));
+        const first = scope.set("a", memory.reserve(types.POINTER, 1, { isShared: true }, 1));
         const second = scope.set("b", memory.share(first));
         const weak = memory.weaken(first);
 
         assert.throws(() => memory.write(first, 0, second, "a"), /ya tiene un dueño, y no puede tener dos/u);
         memory.write(first, 0, memory.share(second), "a");
         assert.equal(memory.countOwners(weak), 3);
-        memory.release(first, { place: 2 });
+        memory.release(first, 2);
         assert.deepEqual([String(first), String(weak), memory.isAlive(weak)], ["ya no es dueño", String(second), true]);
+        assert.deepEqual([memory.isSame(first, second), memory.isSame(weak, second), memory.isSame(first, first)], [false, true, true]);
         scope.close();
         assert.deepEqual([memory.isAlive(weak), memory.countOwners(weak), memory.findCycles().size], [true, 1, 1]);
 

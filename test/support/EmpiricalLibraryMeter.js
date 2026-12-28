@@ -61,21 +61,23 @@ export function wrapOperation(name, fn, tick) {
     };
 }
 
-/** Dónde trabaja el gestor de memoria con cada elemento, o con cada bloque que libera. */
+/** Dónde trabaja el gestor de memoria con cada elemento, o con cada bloque que libera: qué va antes, la medida y qué va después. */
 const MEMORY_HOOKS = [
-    ["function endBlock(block, cause, place) {", "__clrsMeter.tick(1);"],
-    ["if (isZeroed) {", "__clrsMeter.tick(count);"],
+    ["function endBlock(id, ending) {", "__clrsMeter.tick(1);"],
+    ["if (isZeroed) {", "__clrsMeter.tick(count);", " clearRest("],
+    // Rellenar, comparar y buscar van elemento a elemento; copiar, de una vez.
     ["for (let step = 0; step < count; step += 1) {", "__clrsMeter.tick(1);"],
-    ["if (!stays) {", "__clrsMeter.tick(Math.min(count, block.count));"],
-    ["function duplicate({ address, size, type, count, alignment, isShared }, place) {", "__clrsMeter.tick(count);"]
+    ["rejectOwners(source, count, name);", "__clrsMeter.tick(count);"],
+    ["if (!stays) {", "__clrsMeter.tick(Math.min(count, blocks.countOf(id)));"],
+    ["function duplicate(id, place) {", "__clrsMeter.tick(blocks.countOf(id));"]
 ];
 
 export function instrumentMemory(library) {
-    return MEMORY_HOOKS.reduce((source, [place, measure]) => {
-        if (!source.includes(place)) {
+    return MEMORY_HOOKS.reduce((source, [before, measure, after = ""]) => {
+        if (!source.includes(before + after)) {
             throw new Error("Cambió el gestor de memoria; revisar la instrumentación del oráculo.");
         }
-        return source.replaceAll(place, `${place} ${measure}`);
+        return source.replaceAll(before + after, `${before} ${measure}${after}`);
     }, library);
 }
 

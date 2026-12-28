@@ -23,70 +23,103 @@ export function createMemoryOwners({ names, values, memory, canRecover = false }
 
     /** Las variables de un bloque de código que pueden tener un bloque de memoria o un préstamo. */
     class OwnerScope {
-        #values = new Map();
-        /** Lo que dio una función y se usó sin guardarlo, como en `Crear().clave`. */
-        #loose = [];
+        /**
+         * Sus variables, de la última que se guardó por primera vez a la primera. Se crea un ámbito en cada
+         * vuelta de un bucle y suelen ser una o dos: por eso es una cadena, y no un `Map`.
+         *
+         * @type {Entry|null}
+         */
+        #variables = null;
+        /** Lo que dio una función y se usó sin guardarlo, como en `Crear().clave`, por orden. */
+        #loose = null;
 
         constructor() { if (canRecover) { open.add(this); } }
 
         /** Lo que guarda ahora. */
-        get held() { return [...this.#values.values(), ...this.#loose].filter(value => !isFree(value)); }
+        get held() { return [...listValues(this.#variables).reverse(), ...listValues(this.#loose)].filter(value => !isFree(value)); }
 
         /** Una variable cambia de valor: si tenía otro bloque, se libera, y si era un préstamo, termina. */
         set(name, value) {
-            const previous = this.#values.get(name);
+            let variable = this.#variables;
+
+            while (variable !== null && variable.name !== name) { variable = variable.next; }
+
+            const previous = variable === null ? null : variable.value;
             const loan = findLoan(previous);
 
             if (loan !== null) { rejectLent(`«${name}» recibe otro valor, y`, "su bloque", loan); }
             if (isOwner(value)) { memory.hold(value); }
-            this.#values.set(name, value);
+            if (variable === null) { this.#variables = { name, value, next: this.#variables }; } else { variable.value = value; }
             end(previous);
 
             return value;
         }
 
         keep(value) {
-            if (isOwner(value) || isBorrowed(value)) { this.#loose.push(value); }
+            if (!isFree(value)) {
+                const entry = { name: null, value, next: null };
+                let last = this.#loose;
+
+                while (last !== null && last.next !== null) { last = last.next; }
+                if (last === null) { this.#loose = entry; } else { last.next = entry; }
+            }
 
             return value;
         }
 
         /** Terminó una instrucción, y nadie guardó lo que quedaba suelto. */
         settle(value) {
-            if (this.#loose.length > 0) { finish(this.#loose.splice(0).map(item => [null, item])); }
+            const loose = this.#loose;
+
+            this.#loose = null;
+            finish(loose);
 
             return value;
         }
 
         /** Terminó el bloque de código, también con `retornar`. Primero, lo último que se guardó. */
         close() {
+            const variables = this.#variables;
+
             if (canRecover) { open.delete(this); }
-
-            const values = [...this.#values].reverse();
-
-            this.#values.clear();
+            this.#variables = null;
             this.settle();
-            finish(values);
+            finish(variables);
         }
 
         /** Lo mismo cuando termina por un error: ése es el que se explica. */
         abandon(error) {
-            const values = [...this.#values.values()].reverse();
+            const values = [...listValues(this.#loose), ...listValues(this.#variables)];
 
-            this.#values.clear();
-            [...this.#loose.splice(0), ...values].forEach(end);
+            this.#loose = null;
+            this.#variables = null;
+            values.forEach(end);
 
             return error;
         }
     }
 
+    /**
+     * @typedef {{ name: string|null, value: any, next: Entry|null }} Entry
+     * Lo que guarda una variable, o un valor suelto si `name` es null.
+     */
+
+    function listValues(first) {
+        const items = [];
+
+        for (let entry = first; entry !== null; entry = entry.next) { items.push(entry.value); }
+
+        return items;
+    }
+
     /** Termina varios valores a la vez. Un préstamo no impide que termine su dueño si lo hacen juntos. */
-    function finish(entries) {
-        for (const [, value] of entries) { if (isBorrowed(value)) { end(value); } }
+    function finish(first) {
+        for (let entry = first; entry !== null; entry = entry.next) { if (isBorrowed(entry.value)) { end(entry.value); } }
 
         let problem = null;
 
-        for (const [name, value] of entries) {
+        for (let entry = first; entry !== null; entry = entry.next) {
+            const { name, value } = entry;
             const loan = findLoan(value);
 
             if (loan !== null) {
@@ -123,7 +156,7 @@ export function createMemoryOwners({ names, values, memory, canRecover = false }
 
     /** Lo que devuelve una llamada que es toda la instrucción. */
     function discard(value) {
-        if (!isFree(value)) { finish([[null, value]]); }
+        if (!isFree(value)) { finish({ name: null, value, next: null }); }
 
         return value;
     }

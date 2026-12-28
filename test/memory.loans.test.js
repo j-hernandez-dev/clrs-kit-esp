@@ -226,7 +226,7 @@ ${main("escribir AfirmarError(Fallar, [])", "AfirmarError(FallarSuelto, [])", "c
 test("la memoria con préstamos funciona a partir de su fuente, sin nada de sus módulos", () => {
     for (const { memory, types, owners } of [createMemory(), createMemoryFromSource()]) {
         const scope = owners.openOwners();
-        const owner = scope.set("a", memory.reserve(types.INTEGER_32, 2, { isOwned: true, place: 1 }));
+        const owner = scope.set("a", memory.reserve(types.INTEGER_32, 2, { isOwned: true }, 1));
         const writer = scope.set("p", memory.lend(owner, true, 2));
 
         memory.write(writer, 0, 5, "p");

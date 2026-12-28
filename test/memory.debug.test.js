@@ -369,24 +369,24 @@ test("al terminar lo que nadie guarda, cada bloque queda con los dueños que se 
         // Otra respuesta de un programa gráfico, que sigue en marcha.
         scope = owners.openOwners();
 
-        const kept = [...before.held, ...before.loose].map(value => [value, memory.isBorrowed(value) ? value.loan.end : value.block.release]);
+        const kept = [...before.held, ...before.loose].map(value => [value, memory.describeEnd(value)]);
 
         loose.length = 0;
         for (let count = 0; count < 12; count += 1) { act(); }
         restore();
 
         for (const [value, state] of kept) {
-            assert.equal(memory.isBorrowed(value) ? value.loan.end : value.block.release, state, `semilla ${seed}: se conserva lo de antes`);
+            assert.equal(memory.describeEnd(value), state, `semilla ${seed}: se conserva lo de antes`);
         }
         for (const value of held.slice(before.held.length)) {
-            assert.equal(memory.isBorrowed(value) ? value.loan.end : value.block.release, null, `semilla ${seed}: se conserva lo de la otra respuesta`);
+            assert.equal(memory.describeEnd(value), null, `semilla ${seed}: se conserva lo de la otra respuesta`);
         }
-        for (const value of loose.filter(memory.isBorrowed)) { assert.notEqual(value.loan.end, null, `semilla ${seed}: termina el préstamo`); }
+        for (const value of loose.filter(memory.isBorrowed)) { assert.notEqual(memory.describeEnd(value), null, `semilla ${seed}: termina el préstamo`); }
 
         // Sin nada suelto, cerrar lo que queda deja la memoria vacía.
         for (const value of before.loose) { if (memory.isOwner(value)) { memory.drop(value); } else { memory.endLoan(value); } }
         scope.abandon(null);
         mine.abandon(null);
-        assert.equal(memory.blocks().filter(block => !memory.findCycles().has(block)).length, 0, `semilla ${seed}: no queda nada`);
+        assert.equal(memory.blocks().filter(({ id }) => !memory.findCycles().has(id)).length, 0, `semilla ${seed}: no queda nada`);
     }
 });

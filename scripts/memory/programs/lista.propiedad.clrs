@@ -1,0 +1,21 @@
+incluir "clrs.lib.mem"
+
+Nodo
+    clave: Entero32
+    siguiente: Puntero
+
+Principal()
+    n = 1000000
+    lista = NULO
+    para i = 1 hasta n
+        x = ReservarConPropiedad(Nodo)
+        x.clave = i
+        x.siguiente = Transferir(lista)
+        lista = Transferir(x)
+    total = 0
+    para vuelta = 1 hasta 3
+        p = Prestar(lista)
+        mientras p != NULO
+            total = total + p.clave
+            p = Prestar(p.siguiente)
+    escribir total
