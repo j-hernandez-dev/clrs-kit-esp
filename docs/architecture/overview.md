@@ -76,7 +76,7 @@ clrs-kit-esp-gpt/
 | `parser/` | Gramática Chevrotain dividida por construcciones. |
 | `performance/` | Medición de cada etapa, sin guardar contenido. |
 | `requirements/` | [Requisitos escritos en comentarios](../language/requirements.md): lector, proyecto y enlaces con el código. |
-| `runtime/` | Lo que se copia en el programa generado de las bibliotecas gráfica, de [memoria](../memory/library-3.0.md#el-gestor) y de pruebas, y la traza de una ejecución. |
+| `runtime/` | Lo que se copia en el programa generado de las bibliotecas gráfica, de [memoria](../memory/library-3.0.md#qué-es-y-cómo-funciona) y de pruebas, y la traza de una ejecución. |
 | `semantic/` | Ámbitos, símbolos, bindings, referencias y navegación, y qué tiene cada variable de la memoria en cada punto. |
 | `standard-library/` | Catálogo canónico, ayuda, costo, efectos simbólicos y nombres públicos (`LibraryNames.js`). |
 | `testing/` | Lectura de las pruebas de un archivo, sus avisos y etiquetas, ejecución en su propio proceso y cobertura. |

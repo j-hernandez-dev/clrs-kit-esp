@@ -21,6 +21,9 @@ Principal()
     Liberar(x)
 ```
 
+Por dentro es un **asignador de memoria dinámica con comprobación en tiempo de ejecución**, hecho sobre `ArrayBuffer`:
+[qué es y cómo funciona](#qué-es-y-cómo-funciona).
+
 El simulador de la computadora es otro módulo. Éste sólo deja preparado lo que aquél necesitará
 ([sección 11](#11-qué-queda-preparado-para-el-visor)).
 
@@ -737,7 +740,54 @@ declara en el nivel principal.
 [`diagram.structures`](../../test/diagram.structures.test.js) enlaza y suelta las funciones de programas al azar, con llamadas de
 todas las formas, y los ejecuta: deben escribir lo mismo que antes. `CLRS_METHOD_SEED` y `CLRS_METHOD_COUNT` eligen otros.
 
+### Qué es y cómo funciona
+
+El nombre técnico es **asignador de memoria dinámica con comprobación en tiempo de ejecución** (*memory allocator*). Es de la
+misma clase que `malloc` y `free`: administra un espacio de direcciones, lo reparte en bloques, sabe cuáles están ocupados y
+vuelve a usar los que se liberan. Aquí, además, comprueba cada acceso. En esta documentación se le llama «el gestor».
+
+| Parte | Nombre técnico | Dónde |
+| --- | --- | --- |
+| El espacio donde viven los bloques | *Heap* simulado sobre `ArrayBuffer` | `MemoryBytes` |
+| Cómo se buscan y se recuperan los huecos | Lista de huecos con **primer ajuste** (*first fit*), que se dividen (*splitting*) y se unen (*coalescing*) | `MemorySpace` |
+| Qué se sabe de cada bloque | **Metadatos**, en una tabla aparte y no delante de los datos | `MemoryBlocks` |
+| Revisar cada acceso | **Comprobación de seguridad de memoria** (*memory safety*) | `MemoryManager` |
+| Un solo dueño, que lo libera al terminar | **Propiedad** (*ownership*) | `MemoryOwners` |
+| Varios dueños | **Conteo de referencias** (*reference counting*), con referencias débiles | `MemoryManager` y `MemoryBlocks` |
+| Usarlo sin ser su dueño | **Préstamos** (*borrowing*), comprobados al ejecutar | `MemoryLoans` |
+
+**Al reservar**, con `Reservar(Nodo, 10)`:
+
+1. Se calcula cuánto ocupa, y se redondea a un múltiplo de 16.
+2. Se toma el primer hueco donde cabe. Si sobra algo, sigue siendo un hueco. Si no cabe en ninguno, la memoria crece.
+3. Se piden a JavaScript los segmentos de esas direcciones que todavía no existan.
+4. Se apunta una ficha con su dirección, su tamaño, su dueño y el número de su reserva, y se devuelve un puntero que la recuerda.
+
+**Al leer o escribir**, como en `x.clave`, se comprueba que el puntero sea de una reserva que sigue viva y que el elemento esté
+dentro del bloque; si el bloque tiene dueño, que ningún préstamo lo impida; y al leer, que ya tenga un valor, o al escribir,
+que el valor quepa en su tipo. Si algo falla, el programa se detiene y dice por qué.
+
+**Al liberar**:
+
+1. Se comprueba que el puntero sea el del bloque entero, que no se haya liberado antes y que nadie lo tenga prestado.
+2. Con propiedad se liberan también los bloques que posee. Uno compartido sólo termina con su último dueño.
+3. La ficha recuerda cómo y dónde terminó, para explicar cualquier puntero que quedara.
+4. El espacio vuelve a ser un hueco y se une a los de al lado. Un segmento que queda vacío se le devuelve a JavaScript, salvo
+   unos pocos que se guardan para la siguiente reserva.
+
+**Qué no es:**
+
+- **No es memoria virtual.** Ésa es la del sistema operativo, que con el procesador traduce las direcciones de cada programa a
+  páginas de memoria física. Aquí no hay páginas ni permisos.
+- **No es un recolector de basura.** Nada busca lo que dejó de usarse: un bloque termina con `Liberar` o con su dueño.
+- **No sustituye al de JavaScript.** Los `ArrayBuffer` y los punteros de las variables siguen siendo suyos; lo que cambia es que
+  vigila unos pocos objetos grandes, y no uno por cada nodo.
+- **Se parece a la memoria lineal de WebAssembly**, un espacio de bytes numerados, pero ésta va en segmentos que se pueden
+  devolver, y no es WebAssembly: todo es JavaScript.
+
 ### El gestor
+
+Sus piezas, y las reglas que siguen:
 
 | Pieza | Qué decide |
 | --- | --- |

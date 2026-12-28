@@ -2676,6 +2676,16 @@ El ciclo pasa de un nodo a otro con «x.siguiente», y el programa no dice cuán
 
 <a id="memoria-ocupa"></a>
 
+## **Cómo funciona por dentro**
+
+La biblioteca es un **asignador de memoria dinámica con comprobación en tiempo de ejecución**, como `malloc` y `free` de C, pero hecho en JavaScript sobre `ArrayBuffer` y revisando cada acceso:
+
+* **Al reservar**, busca el primer hueco donde cabe el bloque y apunta en una ficha dónde está, cuánto mide y quién es su dueño.
+* **Al leer o escribir**, comprueba que el bloque siga existiendo, que el elemento esté dentro y que el valor sirva.
+* **Al liberar**, el espacio vuelve a ser un hueco, se une a los de al lado y queda listo para otra reserva.
+
+No es la memoria virtual del sistema operativo, ni un recolector de basura: nada se libera sin `Liberar` o sin que termine su dueño. Sus partes se explican en [Qué es y cómo funciona](docs/memory/library-3.0.md#qué-es-y-cómo-funciona).
+
 ## **Cuánta memoria ocupa**
 
 En un arreglo normal cada número gasta 8 bytes, y cada fila o cada nodo es otro arreglo. Con esta biblioteca cada elemento ocupa lo que mide su tipo, y `Liberar` devuelve la memoria al sistema en ese momento. Estos programas hacen lo mismo de las dos formas:
