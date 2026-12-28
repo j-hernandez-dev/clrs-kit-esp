@@ -202,7 +202,7 @@ export function bindDiagramInteractions({
 
     const describeEnd = id => {
         const node = nodes.get(id);
-        return node?.type === "merge" ? "la unión" : `«${String(node?.label ?? "")}»`;
+        return node?.type === "merge" ? "la unión" : `«${node?.type === "structure" ? node.label.split("\n")[0] : String(node?.label ?? "")}»`;
     };
 
     function showEdge(binding) {
@@ -614,7 +614,7 @@ function getEditableNodeLabel(node) {
     return (
         `Editar figura ${getFigureLabel(
             node.identity?.figure
-        )}: ${String(node.label ?? "")}. ` +
+        )}: ${String(node.label ?? "").replaceAll("\n", ", ")}. ` +
         getLocationLabel(node.location)
     );
 }
@@ -637,7 +637,8 @@ function getFigureLabel(figure) {
         "for-to": "preparación ascendente",
         "for-downto":
             "preparación descendente",
-        "function-call": "subproceso"
+        "function-call": "subproceso",
+        "structure-declaration": "tipo de dato"
     })[figure] ?? "de diagrama";
 }
 
@@ -651,7 +652,7 @@ function describeNodeTitle(node) {
 
 function getAccessibleLabel(node) {
     return (
-        `${String(node.label ?? node.type)}. ` +
+        `${String(node.label ?? node.type).replaceAll("\n", ", ")}. ` +
         getLocationLabel(node.location)
     );
 }

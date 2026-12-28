@@ -9,6 +9,7 @@ import {
 } from "../config/ConnectionStyles.js";
 import Select from "../controls/Select.jsx";
 import Icon from "../icons/Icon.jsx";
+import { LibraryModule } from "../../../src/api/shared/standard-library.js";
 
 export default function PreviewToolbar({
     theme,
@@ -35,7 +36,9 @@ export default function PreviewToolbar({
     onSaveDocument,
     onExportDiagram,
     editPending = false,
-    canCreateFunction = true
+    canCreateFunction = true,
+    onCreateStructure = null,
+    canUseMemory = false
 }) {
     const themes =
         getAvailableThemes();
@@ -256,6 +259,27 @@ export default function PreviewToolbar({
                     onClick={onCreateFunction}
                 >
                     <Icon name="create-subprocess" />
+                </button>
+                <button
+                    className="toolbar-button"
+                    type="button"
+                    disabled={
+                        editPending ||
+                        !canCreateFunction ||
+                        !canUseMemory ||
+                        !onCreateStructure
+                    }
+                    aria-label="Crear un tipo de dato / estructura"
+                    title={
+                        !canCreateFunction
+                            ? "Abre el diagrama del documento completo para crear tipos de dato"
+                            : canUseMemory
+                                ? "Crear un tipo de dato / estructura"
+                                : `Para crear un tipo de dato / estructura, agrega «${LibraryModule.MEMORY}» en el panel Inclusiones`
+                    }
+                    onClick={onCreateStructure}
+                >
+                    <Icon name="create-structure" />
                 </button>
                 <button
                     className="toolbar-button"

@@ -70,7 +70,8 @@ function statementNodes(diagram, containerId, index) {
 }
 
 function quote({ type, label, identity }) {
-    const text = shorten(label);
+    // De una estructura, su nombre: la etiqueta lleva también sus campos.
+    const text = shorten(type === "structure" ? label.split("\n")[0] : label);
 
     if (type === "decision") {
         return `«${identity.role === "loop-decision" ? "mientras" : "si"} ${text}»`;

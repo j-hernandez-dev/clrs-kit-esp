@@ -5,7 +5,7 @@ import {
     useState
 } from "react";
 import { ENTRY_FUNCTION_NAME } from "../../../src/api/shared/standard-library.js";
-import { DIAGRAM_EDITABLE_FIGURES } from "../../../src/api/shared/visualization.js";
+import { DIAGRAM_EDITABLE_FIGURES, DIAGRAM_STRUCTURAL_FIGURES } from "../../../src/api/shared/visualization.js";
 import DiagramCallAssistance, { CALL_SUGGESTIONS } from "./DiagramCallAssistance.jsx";
 import {
     createDiagramNodeDeleteIntent,
@@ -16,10 +16,14 @@ import {
     validateDiagramNodeEditorDraft
 } from "../editor/DiagramNodeEditorModel.js";
 import { rebaseNodeDraft } from "../editor/DiagramEditContinuity.js";
+import { describeStructureMethods } from "../editor/DiagramMethodLinksModel.js";
 import { useFieldReview } from "../hooks/useFieldReview.js";
 import { useDialogRejectionFocus } from "../hooks/useDialogRejectionFocus.js";
 import DiagramFormFields, { INCOMPLETE_FORM } from "./DiagramFormFields.jsx";
+import DiagramMethodLinks, { INVALID_METHODS } from "./DiagramMethodLinks.jsx";
 import DiagramOutdatedNotice from "./DiagramOutdatedNotice.jsx";
+
+const PARTIAL_STRUCTURE = "Para cambiar esta estructura abre el diagrama del documento completo.";
 
 export default function DiagramNodeEditor({
     node,
@@ -27,6 +31,8 @@ export default function DiagramNodeEditor({
     onCancel = null,
     onAccept = null,
     callableFunctions = null,
+    linkableFunctions = null,
+    wholeDocument = true,
     onDelete = null,
     operation = null,
     outdated = false
@@ -48,15 +54,27 @@ export default function DiagramNodeEditor({
         ),
         [node]
     );
+    // Al eliminar una estructura, sus métodos vuelven a ser funciones.
+    const released = useMemo(() => describeStructureMethods({ ...initialDraft, values: { ...initialDraft.values, methods: "" } },
+        initialDraft.values.identifier, linkableFunctions), [initialDraft, linkableFunctions]);
+    const canDelete = released?.isValid ?? true;
+    const releasedMethods = (released?.released ?? []).map(({ signature, notes, problem }) =>
+        problem ?? [`Volverá a ser una función: ${signature}.`, ...notes].join(" "));
     const isCall =
         draft.figure ===
         DIAGRAM_EDITABLE_FIGURES.FUNCTION_CALL;
+    const structure = draft.figure === DIAGRAM_STRUCTURAL_FIGURES.STRUCTURE_DECLARATION ? initialDraft.values.identifier : null;
+    const links = useMemo(() => describeStructureMethods(draft, structure, linkableFunctions), [draft, structure, linkableFunctions]);
+    // Sus métodos y sus llamadas pueden estar en el resto del archivo.
+    const readOnly = draft.readOnly === true || (structure !== null && !wholeDocument);
+    const change = (name, value) => setDraft(current => updateDiagramNodeEditorDraft(current, name, value));
     const firstFieldRef = useRef(null);
     const dialogRef = useRef(null);
     const review = useFieldReview(dialogRef, draft.figure);
     const baseDraftRef = useRef(initialDraft);
     const validation =
         validateDiagramNodeEditorDraft(draft);
+    const isValid = validation.valid && (links?.isValid ?? true);
     const updateOperation =
         operation?.operation === "update-node" ||
         operation?.operation === "delete-node" ||
@@ -114,9 +132,9 @@ export default function DiagramNodeEditor({
         event.preventDefault();
 
         if (
-            draft.readOnly === true ||
+            readOnly ||
             outdated ||
-            !validation.valid ||
+            !isValid ||
             !onAccept
         ) {
             return;
@@ -161,7 +179,7 @@ export default function DiagramNodeEditor({
             <header className="diagram-node-editor-header">
                 <div className="diagram-node-editor-heading">
                     <span className="diagram-node-editor-eyebrow">
-                        {draft.readOnly
+                        {readOnly
                             ? "Consultar figura"
                             : "Editar figura"}
                     </span>
@@ -196,10 +214,11 @@ export default function DiagramNodeEditor({
                         }
                         disabled={
                             !onDelete ||
+                            readOnly ||
                             outdated ||
                             operationPending
                         }
-                        title={describeDeletion(draft, onDelete != null)}
+                        title={structure !== null && readOnly ? PARTIAL_STRUCTURE : describeDeletion(draft, onDelete != null)}
                     >
                         Eliminar
                     </button>
@@ -218,6 +237,7 @@ export default function DiagramNodeEditor({
                         <p>
                             {deletionPreview.message}
                         </p>
+                        {releasedMethods.map(text => <p key={text}>{text}</p>)}
                         {deletionPreview.line != null && (
                             <p className="diagram-deletion-location">
                                 Línea {deletionPreview.line}
@@ -263,6 +283,7 @@ export default function DiagramNodeEditor({
                             onClick={handleConfirmDelete}
                             disabled={
                                 !onDelete ||
+                                !canDelete ||
                                 operationPending
                             }
                             autoFocus
@@ -278,16 +299,26 @@ export default function DiagramNodeEditor({
                 >
                 <div className="diagram-node-editor-fields">
                     <DiagramFormFields
-                        fields={draft.fields}
+                        fields={links ? draft.fields.filter(({ name }) => name !== "methods") : draft.fields}
                         values={draft.values}
                         missingFields={validation.missingFields}
                         review={review}
                         firstFieldRef={firstFieldRef}
                         disabled={operationPending}
-                        readOnly={draft.readOnly}
+                        readOnly={readOnly}
                         suggestions={isCall ? CALL_SUGGESTIONS : undefined}
-                        onChange={(name, value) => setDraft(current => updateDiagramNodeEditorDraft(current, name, value))}
+                        onChange={change}
                     />
+                    {links && (
+                        <DiagramMethodLinks
+                            label="Métodos"
+                            value={draft.values.methods}
+                            links={links}
+                            disabled={operationPending}
+                            readOnly={readOnly}
+                            onChange={value => change("methods", value)}
+                        />
+                    )}
                 </div>
 
                 {isCall && !draft.readOnly && (
@@ -298,12 +329,13 @@ export default function DiagramNodeEditor({
                     />
                 )}
 
-                {draft.readOnly && (
+                {readOnly && (
                     <p
                         className="diagram-node-editor-status"
                         role="status"
                     >
-                        Esta llamada a {ENTRY_FUNCTION_NAME} es implícita y sólo puede consultarse.
+                        {structure !== null ? PARTIAL_STRUCTURE
+                            : `Esta llamada a ${ENTRY_FUNCTION_NAME} es implícita y sólo puede consultarse.`}
                     </p>
                 )}
 
@@ -340,9 +372,9 @@ export default function DiagramNodeEditor({
                         type="submit"
                         className="ui-button ui-button-primary"
                         disabled={
-                            draft.readOnly ||
+                            readOnly ||
                             outdated ||
-                            !validation.valid ||
+                            !isValid ||
                             !onAccept ||
                             operationPending
                         }
@@ -351,6 +383,8 @@ export default function DiagramNodeEditor({
                                 ? `La llamada implícita a ${ENTRY_FUNCTION_NAME} es de solo lectura`
                                 : !validation.valid
                                 ? INCOMPLETE_FORM
+                                : !isValid
+                                ? INVALID_METHODS
                                 : "Aplicar cambios"
                         }
                     >

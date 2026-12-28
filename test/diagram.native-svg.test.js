@@ -33,10 +33,10 @@ const contents = text => text.children.map(span => span.textContent).join("");
 const all = (element, name) => element.children.flatMap(c =>
     c.name === name ? [c] : all(c, name));
 
-test("SVG nativo: las siete figuras, firmas, títulos y ramas respetan las seis configuraciones", () => {
+test("SVG nativo: todas las figuras, firmas, títulos y ramas respetan las seis configuraciones", () => {
     for (const direction of ["TB", "LR"]) {
         for (const connectionStyle of ["curved", "straight", "orthogonal"]) {
-            const input = prepareDrawing(sample("catalog"), { direction, connectionStyle });
+            const input = prepareDrawing(`${sample("catalog")}\nNodo\n    clave: Entero32\n    siguiente: Puntero\nNodo.Ver()\n    retornar 1\n`, { direction, connectionStyle });
             const { scene, layout, figures } = input;
             const { nodes, edges, svgElement } = draw(input);
             const [marker] = all(svgElement, "marker");
@@ -50,7 +50,7 @@ test("SVG nativo: las siete figuras, firmas, títulos y ramas respetan las seis 
                 for (const [j, node] of scope.nodes.entries()) {
                     const { attrs, children } = nodes.get(node.id);
                     const box = frame.nodes[j];
-                    const { outline, bars } = figures.byId[node.id];
+                    const { outline, bars, rules, width } = figures.byId[node.id];
                     shapes.add(node.shape);
                     assert.equal(attrs.transform, `translate(${round(box.x)} ${round(box.y)})`);
                     assert.equal(attrs.class, "node node-" + node.type);
@@ -59,8 +59,13 @@ test("SVG nativo: las siete figuras, firmas, títulos y ramas respetan las seis 
                         assert.equal(children[1].name, "path");
                         assert.equal(children[1].attrs.d.match(/V/gu).length, 2);
                     }
+                    if (rules.length) {
+                        assert.equal(children[1].attrs.d, rules.map(y => `M0 ${round(y)}H${round(width)}`).join(" "));
+                        // El nombre va centrado; los campos y los métodos, desde el borde izquierdo.
+                        assert.deepEqual(children.at(-1).children.map(line => line.attrs["text-anchor"]), [undefined, "start", "start", "start"]);
+                    }
                     if (node.type === "merge") { assert.equal(children.length, 1); }
-                    else { assert.equal(contents(children.at(-1)), node.label.text); }
+                    else { assert.equal(contents(children.at(-1)), node.label.text.replaceAll("\n", "")); }
                 }
                 for (const [j, edge] of scope.edges.entries()) {
                     const { attrs } = edges.get(edge.id);

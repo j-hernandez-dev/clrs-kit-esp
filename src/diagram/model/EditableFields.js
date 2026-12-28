@@ -52,6 +52,33 @@ export function getFieldNodes(figure, statement, part = 0) {
     return FIELD_NODES[figure](statement, part);
 }
 
+/** `Persona.Sumar(n)` sin su estructura: `Sumar(n)`. */
+const describeMethod = (expressionVisitor, { method, parameters }) =>
+    `${method.name.name}(${parameters.map(parameter => expressionVisitor.visit(parameter)).join(", ")})`;
+
+/**
+ * Lo que enseña una estructura: su nombre, sus campos y sus métodos.
+ *
+ * @param {{ visit(node: any): string }} expressionVisitor
+ * @param {any} declaration
+ * @param {readonly any[]} methods las funciones que son métodos suyos, en el orden del archivo
+ * @returns {{ editor: Record<string, string>, sections: string[][] }}
+ * `editor`: los valores del formulario; ver `DIAGRAM_EDIT_FIELD_SCHEMA`. `sections`: las líneas de
+ * cada compartimento de la figura. Sin métodos no hay un tercero.
+ */
+export function describeStructure(expressionVisitor, { identifier, fields }, methods) {
+    const lines = fields.map(({ field, valueType }) => `${field.name}: ${valueType.name}`);
+
+    return {
+        editor: {
+            identifier: identifier.name,
+            fields: lines.join("\n"),
+            methods: methods.map(method => `${method.identifier.name}\n`).join("")
+        },
+        sections: [[identifier.name], lines, methods.map(method => describeMethod(expressionVisitor, method))].filter(section => section.length > 0)
+    };
+}
+
 /**
  * El texto de cada campo.
  *

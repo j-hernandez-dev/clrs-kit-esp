@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-    createDiagramFunctionDraft, createDiagramFunctionIntent, updateDiagramFunctionDraft
-} from "../frontend/src/editor/DiagramFunctionEditorModel.js";
+    createDiagramDeclarationDraft, createDiagramDeclarationIntent, updateDiagramDeclarationDraft
+} from "../frontend/src/editor/DiagramDeclarationEditorModel.js";
 import {
     createDiagramInsertionDraft, selectDiagramInsertionFigure
 } from "../frontend/src/editor/DiagramInsertionEditorModel.js";
@@ -53,7 +53,7 @@ function insert(source, containerId, index, figure = "write", options = undefine
 }
 
 function createFunction(source, identifier = "Nueva") {
-    const intent = createDiagramFunctionIntent(updateDiagramFunctionDraft(createDiagramFunctionDraft(), "identifier", identifier));
+    const intent = createDiagramDeclarationIntent(updateDiagramDeclarationDraft(createDiagramDeclarationDraft(), "identifier", identifier));
 
     return applyIntent(source, openDiagram(source).capture, intent);
 }

@@ -1,9 +1,11 @@
+import { NAME_GAP } from "./DiagramLabelMetrics.js";
+
 // Píxeles CSS antes del zoom. Los contornos describen el eje del trazo:
 // engrosarlo al seleccionar o ejecutar una figura no cambia su tamaño.
 const FIGURE_PADDING = 8;
 const BAR_INSET = 8;
 const MERGE_RADIUS = 4;
-const NO_BARS = Object.freeze([]);
+const NONE = Object.freeze([]);
 const RECTANGLE = Object.freeze({ kind: "rect", radius: 0 });
 
 function polygon(...points) {
@@ -21,6 +23,12 @@ function contour(shape, box, lineHeight) {
     switch (shape) {
         case "rect":
             return { width: w, height: h, outline: RECTANGLE };
+        case "compartments":
+            // El nombre tiene menos margen que el resto, también por arriba.
+            return {
+                width: w, height: h - FIGURE_PADDING + NAME_GAP, outline: RECTANGLE, labelTop: NAME_GAP,
+                rules: Object.freeze((box.dividers ?? NONE).map(y => y + NAME_GAP))
+            };
         case "subroutine":
             return {
                 width: w + 2 * BAR_INSET, height: h, outline: RECTANGLE,
@@ -75,7 +83,8 @@ function contour(shape, box, lineHeight) {
 /**
  * Geometría local de la escena visible. Reutilizable para disposición,
  * conectores y dibujo sin depender del motor, de un tema o del DOM.
- * Las barras son abscisas de segmentos verticales de altura completa.
+ * Las barras son abscisas de segmentos verticales de altura completa, y las reglas,
+ * ordenadas de segmentos horizontales de lado a lado.
  */
 export function createDiagramFigureGeometry(scene, measurements) {
     const lineHeight = measurements.font.lineHeight;
@@ -90,15 +99,15 @@ export function createDiagramFigureGeometry(scene, measurements) {
                 !Number.isFinite(box.height) || box.height < 0) {
                 throw new RangeError("Medidas de etiqueta inválidas para " + id);
             }
-            const { width, height, outline, bars = NO_BARS } = contour(shape, box, lineHeight);
+            const { width, height, outline, bars = NONE, rules = NONE, labelTop = (height - box.height) / 2 } = contour(shape, box, lineHeight);
             if (!Number.isFinite(width) || !Number.isFinite(height)) {
                 throw new RangeError("Dimensiones de figura inválidas para " + id);
             }
             const labelBox = Object.freeze({
-                id: label.id, x: (width - box.width) / 2, y: (height - box.height) / 2,
+                id: label.id, x: (width - box.width) / 2, y: labelTop,
                 width: box.width, height: box.height
             });
-            byId[id] = Object.freeze({ id, shape, width, height, outline, bars, labelBox });
+            byId[id] = Object.freeze({ id, shape, width, height, outline, bars, rules, labelBox });
         }
     }
     return Object.freeze({ byId: Object.freeze(byId) });

@@ -14,7 +14,9 @@ const FIELD_NAMES = Object.freeze({
     step: "Paso",
     identifier: "Identificador",
     arguments: "Argumentos",
-    parameters: "Parámetros"
+    parameters: "Parámetros",
+    fields: "Campos",
+    methods: "Métodos"
 });
 
 export class DiagramEditingError
@@ -135,6 +137,72 @@ export class DiagramEditingError
             {
                 code:
                     "CLRS_DIAGRAM_EDIT_NAME_IS_STRUCTURE"
+            }
+        );
+    }
+
+    static duplicateStructure(identifier) {
+        return new DiagramEditingError(
+            `Ya existe una estructura llamada «${identifier}».`,
+            {
+                code:
+                    "CLRS_DIAGRAM_EDIT_DUPLICATE_STRUCTURE"
+            }
+        );
+    }
+
+    static structureRequiresWholeDocument() {
+        return new DiagramEditingError(
+            "Para crear o cambiar una estructura abre el diagrama del documento completo.",
+            {
+                code:
+                    "CLRS_DIAGRAM_EDIT_STRUCTURE_SCOPE"
+            }
+        );
+    }
+
+    /** El nombre de una estructura no es un identificador. */
+    static invalidStructureName(identifier, location = null) {
+        return new DiagramEditingError(
+            `«${identifier}» no puede ser el nombre de una estructura: usa letras, números y «_», sin empezar por un número.`,
+            {
+                code:
+                    "CLRS_DIAGRAM_EDIT_INVALID_VALUE",
+                location
+            }
+        );
+    }
+
+    static invalidField(line, location = null) {
+        return new DiagramEditingError(
+            `«${line}» no es un campo. Se escribe su nombre, dos puntos y su tipo, como en «clave: Entero32».`,
+            {
+                code:
+                    "CLRS_DIAGRAM_EDIT_INVALID_VALUE",
+                location
+            }
+        );
+    }
+
+    static repeatedField(name, location = null) {
+        return new DiagramEditingError(
+            `Hay dos campos que se llaman «${name}».`,
+            {
+                code:
+                    "CLRS_DIAGRAM_EDIT_INVALID_VALUE",
+                location
+            }
+        );
+    }
+
+    /** Lo que ya explicaba el formulario. */
+    static invalidMethodLink(problem, location = null) {
+        return new DiagramEditingError(
+            problem,
+            {
+                code:
+                    "CLRS_DIAGRAM_EDIT_METHOD_LINK",
+                location
             }
         );
     }

@@ -39,6 +39,8 @@ export function run(source, { files = {}, input = "" } = {}) {
             { encoding: "utf8", timeout: 60000, windowsHide: true, maxBuffer: 1 << 24 },
             (error, stdout, stderr) => resolve({ status: error?.code ?? 0, output: lines(stdout), errors: lines(stderr) }));
 
+        // Un programa que no lee puede terminar antes de recibir la entrada.
+        child.stdin.on("error", () => {});
         child.stdin.end(input);
     });
 }

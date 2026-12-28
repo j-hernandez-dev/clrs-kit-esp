@@ -9,5 +9,6 @@ export { LIBRARY_MODULE_HELP, LIBRARY_MODULE_LABEL } from "../../standard-librar
 export {
     ENTRY_FUNCTION_NAME,
     LIBRARY_MODULE_NAMES,
+    LibraryModule,
     libraryModuleOf
 } from "../../standard-library/LibraryNames.js";

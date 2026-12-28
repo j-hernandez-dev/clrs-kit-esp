@@ -719,7 +719,8 @@
       "update-node",
       "delete-node",
       "insert-node",
-      "create-function"
+      "create-function",
+      "create-structure"
     ],
     "fieldsByFigure": {
       "return": [
@@ -816,6 +817,22 @@
         {
           "name": "parameters",
           "required": false
+        }
+      ],
+      "structure-declaration": [
+        {
+          "name": "identifier",
+          "required": true
+        },
+        {
+          "name": "fields",
+          "required": true,
+          "hasLines": true
+        },
+        {
+          "name": "methods",
+          "required": false,
+          "hasLines": true
         }
       ]
     }

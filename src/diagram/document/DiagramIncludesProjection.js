@@ -1,6 +1,7 @@
 import { isLibraryPath } from "../../ast/core/IncludeNode.js";
 import { scanIncludeHeader } from "../../language/linking/IncludeHeader.js";
-import { ENTRY_FUNCTION_NAME, isLibraryModule, LIBRARY_MODULE_NAMES } from "../../standard-library/LibraryNames.js";
+import { MethodLinking } from "../../language/refactoring/MethodLinking.js";
+import { ENTRY_FUNCTION_NAME, isLibraryModule, LIBRARY_MODULE_NAMES, LibraryModule } from "../../standard-library/LibraryNames.js";
 import { getFunctionScopes } from "../model/ProgramPaths.js";
 
 const DiagramIncludeStatus = Object.freeze({
@@ -22,13 +23,15 @@ const EMPTY = Object.freeze({
     editable: false,
     includes: Object.freeze([]),
     functions: Object.freeze([]),
-    libraries: Object.freeze([])
+    libraries: Object.freeze([]),
+    linkable: Object.freeze([])
 });
 
 /**
  * Lo que el diagramador necesita saber de otros archivos: las inclusiones
  * directas del documento, con su estado, y las funciones y bibliotecas que
  * puede usar. El diagrama nunca dibuja las definiciones de otros archivos.
+ * `linkable`: las funciones propias que pueden ser métodos de una estructura.
  *
  * @param {any|null} snapshot análisis del documento completo; null para un
  * fragmento, que no tiene cabecera propia
@@ -40,6 +43,7 @@ export function projectDiagramIncludes(snapshot, sourceCode) {
     }
 
     const header = scanIncludeHeader(sourceCode);
+    const libraries = projectLibraries(snapshot, header);
 
     return Object.freeze({
         editable: true,
@@ -47,8 +51,16 @@ export function projectDiagramIncludes(snapshot, sourceCode) {
             header.map((_, index) => projectInclude(snapshot, header, index))
         ),
         functions: projectFunctions(snapshot),
-        libraries: projectLibraries(snapshot, header)
+        libraries,
+        linkable: projectLinkable(snapshot, libraries, sourceCode)
     });
+}
+
+/** Sin la biblioteca de memoria no hay estructuras. */
+function projectLinkable({ ast, semanticModel }, libraries, sourceCode) {
+    return ast == null || semanticModel == null || !libraries.includes(LibraryModule.MEMORY)
+        ? EMPTY.linkable
+        : Object.freeze(new MethodLinking({ ast, semanticModel, sourceCode }).describe());
 }
 
 function projectInclude(snapshot, header, index) {

@@ -339,7 +339,7 @@ test("Moderno conserva sus rellenos y sólo oscurece el texto que no se leía", 
     const { nodes } = getTheme("modern").theme;
     assert.deepEqual(Object.fromEntries(Object.entries(nodes).map(([type, style]) => [type, style.fill])), {
         merge: "#64748B", process: "#45A7F9", call: "#90D2D0", start: "#5764AD", return: "#5764AD",
-        decision: "#F6CB31", preparation: "#C5BEE9", read: "#56B698", write: "#D6D40D"
+        decision: "#F6CB31", preparation: "#C5BEE9", read: "#56B698", write: "#D6D40D", structure: "#F2A98C"
     });
     assert.equal(nodes.start.text, "#FFFFFF");
     assert.equal(nodes.decision.text, "#1F2020");

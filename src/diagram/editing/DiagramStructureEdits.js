@@ -136,7 +136,7 @@ function markEmptyFunction(layout, start, end, markerLine) {
 }
 
 /** Dónde empieza una instrucción, contando los comentarios pegados encima. */
-function findFirstLine(layout, statements, statement) {
+export function findFirstLine(layout, statements, statement) {
     const position = statements.indexOf(statement);
     const previousEnd = position > 0 ? layout.endLine(statements[position - 1]) : 0;
 
@@ -144,13 +144,15 @@ function findFirstLine(layout, statements, statement) {
 }
 
 /** Lo que añade un nivel a la sangría en este programa. */
-function findIndentationUnit(layout, statements) {
+export function findIndentationUnit(layout, statements) {
     for (const { statement } of walkStatements(statements)) {
-        for (const [, block] of getChildBlocks(statement)) {
-            if (!block?.statements?.length) { continue; }
+        const firsts = [...getChildBlocks(statement).map(([, block]) => block?.statements?.[0]), statement.type === NodeTypes.STRUCTURE_DECLARATION ? statement.fields[0] : null];
+
+        for (const first of firsts) {
+            if (first == null) { continue; }
 
             const outer = layout.indentation(layout.startLine(statement));
-            const inner = layout.indentation(layout.startLine(block.statements[0]));
+            const inner = layout.indentation(layout.startLine(first));
 
             if (inner.startsWith(outer) && inner.length > outer.length) { return inner.slice(outer.length); }
         }

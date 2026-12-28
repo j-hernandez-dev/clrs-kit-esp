@@ -36,11 +36,11 @@ import {
     validateDiagramInsertionDraft
 } from "../frontend/src/editor/DiagramInsertionEditorModel.js";
 import {
-    createDiagramFunctionDraft,
-    createDiagramFunctionIntent,
-    updateDiagramFunctionDraft,
-    validateDiagramFunctionDraft
-} from "../frontend/src/editor/DiagramFunctionEditorModel.js";
+    createDiagramDeclarationDraft,
+    createDiagramDeclarationIntent,
+    updateDiagramDeclarationDraft,
+    validateDiagramDeclarationDraft
+} from "../frontend/src/editor/DiagramDeclarationEditorModel.js";
 import {
     getDiagramEntities
 } from "../src/diagram/model/DiagramEditableIdentity.js";
@@ -283,9 +283,9 @@ test("la llamada Principal derivada abre una consulta de subproceso de solo lect
 
 test("el editor de funciones genera una intención estructural para la firma", () => {
     const draft =
-        createDiagramFunctionDraft();
+        createDiagramDeclarationDraft();
     const renamed =
-        updateDiagramFunctionDraft(
+        updateDiagramDeclarationDraft(
             draft,
             "identifier",
             "CALCULAR"
@@ -298,9 +298,9 @@ test("el editor de funciones genera una intención estructural para la firma", (
             parameters: ""
         }
     );
-    assert.equal(validateDiagramFunctionDraft(draft).valid, false, "El ejemplo no es un dato.");
+    assert.equal(validateDiagramDeclarationDraft(draft).valid, false, "El ejemplo no es un dato.");
     assert.deepEqual(
-        wireEditIntent(createDiagramFunctionIntent(
+        wireEditIntent(createDiagramDeclarationIntent(
             renamed
         ), 3),
         {
@@ -324,16 +324,16 @@ test("la creación de funciones rechaza duplicados y diagramas parciales", () =>
         "    escribir 1"
     ].join("\n");
     let duplicateDraft =
-        createDiagramFunctionDraft();
+        createDiagramDeclarationDraft();
 
     duplicateDraft =
-        updateDiagramFunctionDraft(
+        updateDiagramDeclarationDraft(
             duplicateDraft,
             "identifier",
             "Principal"
         );
     const duplicateIntent =
-        createDiagramFunctionIntent(
+        createDiagramDeclarationIntent(
             duplicateDraft
         );
     const service =

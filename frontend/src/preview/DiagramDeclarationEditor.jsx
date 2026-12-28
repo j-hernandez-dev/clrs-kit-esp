@@ -1,41 +1,52 @@
 import {
     useEffect,
+    useMemo,
     useRef,
     useState
 } from "react";
 import {
-    createDiagramFunctionDraft,
-    createDiagramFunctionIntent,
-    updateDiagramFunctionDraft,
-    validateDiagramFunctionDraft
-} from "../editor/DiagramFunctionEditorModel.js";
+    createDiagramDeclarationDraft,
+    createDiagramDeclarationIntent,
+    DIAGRAM_DECLARATIONS,
+    updateDiagramDeclarationDraft,
+    validateDiagramDeclarationDraft
+} from "../editor/DiagramDeclarationEditorModel.js";
+import { describeStructureMethods } from "../editor/DiagramMethodLinksModel.js";
 import { useFieldReview } from "../hooks/useFieldReview.js";
 import { useDialogRejectionFocus } from "../hooks/useDialogRejectionFocus.js";
 import DiagramFormFields, { INCOMPLETE_FORM } from "./DiagramFormFields.jsx";
+import DiagramMethodLinks, { INVALID_METHODS } from "./DiagramMethodLinks.jsx";
 import DiagramOutdatedNotice from "./DiagramOutdatedNotice.jsx";
 
-export default function DiagramFunctionEditor({
+/** Crea una función o una estructura; `figure` dice cuál. */
+export default function DiagramDeclarationEditor({
+    figure,
+    linkableFunctions = null,
     onCancel = null,
     onAccept = null,
     operation = null,
     outdated = false
 }) {
+    const { operation: operationName, title, action, pending: pendingText } = DIAGRAM_DECLARATIONS[figure];
     const [draft, setDraft] = useState(
-        createDiagramFunctionDraft
+        () => createDiagramDeclarationDraft(figure)
     );
+    const links = useMemo(() => describeStructureMethods(draft, null, linkableFunctions), [draft, linkableFunctions]);
+    const change = (name, value) => setDraft(current => updateDiagramDeclarationDraft(current, name, value));
     const firstFieldRef = useRef(null);
     const dialogRef = useRef(null);
     const review = useFieldReview(dialogRef, draft.figure);
     useDialogRejectionFocus(dialogRef, operation);
     const validation =
-        validateDiagramFunctionDraft(draft);
+        validateDiagramDeclarationDraft(draft);
+    const isValid = validation.valid && (links?.isValid ?? true);
     const pending =
         operation?.operation ===
-            "create-function" &&
+            operationName &&
         operation.pending === true;
     const error =
         operation?.operation ===
-            "create-function"
+            operationName
             ? operation.error
             : null;
 
@@ -61,7 +72,7 @@ export default function DiagramFunctionEditor({
         event.preventDefault();
 
         if (
-            !validation.valid ||
+            !isValid ||
             pending ||
             !onAccept
         ) {
@@ -69,7 +80,7 @@ export default function DiagramFunctionEditor({
         }
 
         onAccept(
-            createDiagramFunctionIntent(draft)
+            createDiagramDeclarationIntent(draft)
         );
     };
 
@@ -79,16 +90,16 @@ export default function DiagramFunctionEditor({
             className="diagram-node-editor diagram-function-editor"
             role="dialog"
             aria-modal="false"
-            aria-labelledby="diagram-function-editor-title"
+            aria-labelledby="diagram-declaration-editor-title"
             onKeyDown={handleKeyDown}
         >
             <header className="diagram-node-editor-header">
                 <div className="diagram-node-editor-heading">
                     <span className="diagram-node-editor-eyebrow">
-                        Crear subproceso
+                        {action}
                     </span>
-                    <h2 id="diagram-function-editor-title">
-                        Subproceso · función
+                    <h2 id="diagram-declaration-editor-title">
+                        {title}
                     </h2>
                 </div>
             </header>
@@ -99,14 +110,23 @@ export default function DiagramFunctionEditor({
             >
                 <div className="diagram-node-editor-fields">
                     <DiagramFormFields
-                        fields={draft.fields}
+                        fields={links ? draft.fields.filter(({ name }) => name !== "methods") : draft.fields}
                         values={draft.values}
                         missingFields={validation.missingFields}
                         review={review}
                         firstFieldRef={firstFieldRef}
                         disabled={pending}
-                        onChange={(name, value) => setDraft(current => updateDiagramFunctionDraft(current, name, value))}
+                        onChange={change}
                     />
+                    {links && (
+                        <DiagramMethodLinks
+                            label="Métodos"
+                            value={draft.values.methods}
+                            links={links}
+                            disabled={pending}
+                            onChange={value => change("methods", value)}
+                        />
+                    )}
                 </div>
 
                 {outdated && <DiagramOutdatedNotice />}
@@ -116,7 +136,7 @@ export default function DiagramFunctionEditor({
                         className="diagram-node-editor-status"
                         role="status"
                     >
-                        Creando subproceso…
+                        {pendingText}
                     </p>
                 )}
 
@@ -143,13 +163,13 @@ export default function DiagramFunctionEditor({
                         className="ui-button ui-button-primary"
                         disabled={
                             outdated ||
-                            !validation.valid ||
+                            !isValid ||
                             pending ||
                             !onAccept
                         }
-                        title={validation.valid ? undefined : INCOMPLETE_FORM}
+                        title={!validation.valid ? INCOMPLETE_FORM : isValid ? undefined : INVALID_METHODS}
                     >
-                        Crear subproceso
+                        {action}
                     </button>
                 </footer>
             </form>

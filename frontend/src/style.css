@@ -735,6 +735,7 @@ body {
 /* Botones de sólo icono: los de las barras de VS Code. */
 .toolbar-button,
 .execution-button,
+.diagram-form-icon-button,
 .diagram-includes-icon-button {
     box-sizing: border-box;
     display: inline-grid;
@@ -758,6 +759,7 @@ body {
 
 .toolbar-button:hover:not(:disabled),
 .execution-button:hover:not(:disabled),
+.diagram-form-icon-button:hover:not(:disabled),
 .diagram-includes-icon-button:hover {
     background: var(--ui-hover);
     outline: 1px dashed var(--ui-contrast-outline);
@@ -776,12 +778,14 @@ body {
 
 .toolbar-button:focus-visible,
 .execution-button:focus-visible,
+.diagram-form-icon-button:focus-visible,
 .diagram-includes-icon-button:focus-visible {
     outline: 1px solid var(--ui-focus);
     outline-offset: -1px;
 }
 
 .toolbar-button:disabled,
+.diagram-form-icon-button:disabled,
 .execution-button:disabled {
     cursor: default;
     opacity: 0.4;
@@ -1438,6 +1442,43 @@ body {
     color: var(--vscode-errorForeground, #f87171);
     font-size: 12px;
     font-weight: 400;
+}
+
+/* Los métodos de una estructura: una fila por función enlazada y, debajo, el botón que agrega otra. */
+.diagram-method-link {
+    display: grid;
+    gap: 3px;
+}
+
+.diagram-method-link-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.diagram-method-link-row .ui-select {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.diagram-method-link-add {
+    justify-self: center;
+}
+
+.diagram-method-link-notes {
+    color: var(--ui-muted);
+    font-size: 12px;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+
+.diagram-method-link-notes p {
+    margin: 0;
+}
+
+.diagram-method-link-notes code {
+    color: var(--ui-heading);
+    font: var(--ui-code-font-weight) 12px/1.4 var(--ui-code-font);
 }
 
 .diagram-node-editor-validation {

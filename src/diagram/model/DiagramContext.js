@@ -41,6 +41,8 @@ export class DiagramContext {
         this.nodeCounter = 0;
         this.edgeCounter = 0;
         this.functions = new Map();
+        /** Los métodos de cada estructura, por el nombre de ella. */
+        this.methods = new Map();
         this.scopeStack = ["__main__"];
         this.blockStack = [];
         this.statementStack = [];
@@ -60,6 +62,14 @@ export class DiagramContext {
     registerFunction(name, value) {
         const known = this.functions.get(name);
         if (!known || known.subgraphId === value.subgraphId) { this.functions.set(name, value); }
+    }
+
+    registerMethod(structure, declaration) {
+        this.methods.set(structure, [...this.methods.get(structure) ?? [], declaration]);
+    }
+
+    getMethods(structure) {
+        return this.methods.get(structure) ?? [];
     }
 
     getFunction(name) {

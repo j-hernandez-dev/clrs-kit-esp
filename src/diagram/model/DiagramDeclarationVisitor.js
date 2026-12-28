@@ -4,10 +4,10 @@ import { DiagramASTVisitor } from "./DiagramASTVisitor.js";
 import {
     DIAGRAM_EDGE_RELATIONS, DIAGRAM_EDITABLE_FIGURES, DIAGRAM_NODE_ROLES, DIAGRAM_STRUCTURAL_FIGURES
 } from "./DiagramEditableIdentity.js";
-import { describeFields } from "./EditableFields.js";
+import { describeFields, describeStructure } from "./EditableFields.js";
 import { blockFallsThrough, sortSubgraphEdges } from "./DiagramUtilities.js";
 
-/** Cada función, en su propio marco. */
+/** Cada función, en su propio marco, y cada estructura, en el flujo donde está escrita. */
 export class DiagramDeclarationVisitor extends DiagramASTVisitor {
 
     constructor(diagramContext, expressionVisitor, statementDispatcher) {
@@ -16,7 +16,27 @@ export class DiagramDeclarationVisitor extends DiagramASTVisitor {
         this.diagramContext = diagramContext;
         this.expressionVisitor = expressionVisitor;
         this.statementDispatcher = statementDispatcher;
-        this.registerHandlers({ [NodeTypes.FUNCTION_DECLARATION]: this.functionDeclaration });
+        this.registerHandlers({
+            [NodeTypes.FUNCTION_DECLARATION]: this.functionDeclaration,
+            [NodeTypes.STRUCTURE_DECLARATION]: this.structureDeclaration
+        });
+    }
+
+    /** Declararla no ejecuta nada, pero es una figura más del flujo y un paso del recorrido. */
+    structureDeclaration(statement, diagram) {
+        const { editor, sections } = describeStructure(this.expressionVisitor, statement, this.diagramContext.getMethods(statement.identifier.name));
+        const id = this.diagramContext.createNode(diagram, {
+            type: "structure",
+            label: sections.flat().join("\n"),
+            // Cuántas líneas de la etiqueta tiene cada compartimento.
+            sections: sections.map(({ length }) => length),
+            location: statement.location,
+            sourceType: NodeTypes.STRUCTURE_DECLARATION,
+            editableFigure: DIAGRAM_STRUCTURAL_FIGURES.STRUCTURE_DECLARATION,
+            editor
+        });
+
+        return { entry: id, exit: id };
     }
 
     functionDeclaration(statement, diagram) {

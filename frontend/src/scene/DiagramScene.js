@@ -14,16 +14,18 @@ export const NODE_SHAPES = Object.freeze({
     decision: "diamond",
     preparation: "hexagon",
     read: "parallelogram",
-    write: "parallelogram"
+    write: "parallelogram",
+    structure: "compartments"
 });
 
 function check(condition, message) {
     if (!condition) { throw new TypeError("Escena de diagrama: " + message); }
 }
 
-function label(kind, id, text) {
+/** `sections`: cuántas líneas tiene cada compartimento, si la figura se divide en varios. */
+function label(kind, id, text, sections) {
     check(typeof text === "string", "etiqueta inválida en " + id);
-    return Object.freeze({ id: `label:${kind}:${id}`, kind, text });
+    return Object.freeze({ id: `label:${kind}:${id}`, kind, text, ...(sections && { sections: Object.freeze([...sections]) }) });
 }
 
 function register(ids, value, kind) {
@@ -78,7 +80,7 @@ export function createDiagramScene(model, {
                 id: node.id,
                 type: node.type,
                 shape: NODE_SHAPES[node.type],
-                label: label("node", node.id, node.label),
+                label: label("node", node.id, node.label, node.sections),
                 identity,
                 location: metadata(node.location),
                 synthetic: node.synthetic === true,

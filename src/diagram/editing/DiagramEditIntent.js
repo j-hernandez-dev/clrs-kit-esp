@@ -3,7 +3,7 @@ import { findCommentRanges } from "../../language/SourceComments.js";
 import { DIAGRAM_EDITABLE_FIGURES, DIAGRAM_NODE_EDIT_OPERATIONS, DIAGRAM_STRUCTURAL_FIGURES, getDiagramEditFields } from "./DiagramEditSchema.js";
 import { isFollowed, isUnchanged } from "./DiagramFieldEdits.js";
 
-const { UPDATE, DELETE, INSERT, CREATE_FUNCTION } = DIAGRAM_NODE_EDIT_OPERATIONS;
+const { UPDATE, DELETE, INSERT, CREATE_FUNCTION, CREATE_STRUCTURE } = DIAGRAM_NODE_EDIT_OPERATIONS;
 const OPERATIONS = new Set(Object.values(DIAGRAM_NODE_EDIT_OPERATIONS));
 const MAX_FIELD_LENGTH = 4096;
 const NODE_ID = /^N\d+$/u;
@@ -34,6 +34,8 @@ function pointsToTarget({ operation, identityId, figure, nodeId = "", edgeId = "
     switch (operation) {
         case CREATE_FUNCTION:
             return identityId === "document:functions" && figure === DIAGRAM_STRUCTURAL_FIGURES.FUNCTION_DECLARATION;
+        case CREATE_STRUCTURE:
+            return identityId === "document:structures" && figure === DIAGRAM_STRUCTURAL_FIGURES.STRUCTURE_DECLARATION;
         case INSERT:
             return insertion != null && ((EDGE_ID.test(edgeId) && identityId === `edge:${edgeId}`) ||
                 (materialization === "implicit-return" && figure === DIAGRAM_EDITABLE_FIGURES.RETURN &&
@@ -66,14 +68,18 @@ export function validateValues(figure, values, { previous = {}, location = null 
         throw DiagramEditingError.invalidIntent("Los campos no corresponden con la figura.");
     }
 
-    for (const { name, required } of fields) {
+    for (const { name, required, hasLines = false } of fields) {
         const value = values[name];
 
         if (isUnchanged(previous[name], value)) { continue; }
         if (required && value.trim() === "") { throw DiagramEditingError.invalidValue(name, "empty", location); }
-        if (/[\0\r\n]/u.test(value)) { throw DiagramEditingError.invalidValue(name, "lines", location); }
-        if (value.length > MAX_FIELD_LENGTH) { throw DiagramEditingError.invalidValue(name, "length", location); }
-        if (hidesNextCode(value, isFollowed(fields, name, values))) { throw DiagramEditingError.invalidValue(name, "comment", location); }
+
+        for (const line of hasLines ? value.split("\n") : [value]) {
+            if (/[\0\r\n]/u.test(line)) { throw DiagramEditingError.invalidValue(name, "lines", location); }
+            if (line.length > MAX_FIELD_LENGTH) { throw DiagramEditingError.invalidValue(name, "length", location); }
+            // Un campo con varias líneas no tiene nada detrás de cada una.
+            if (hidesNextCode(line, !hasLines && isFollowed(fields, name, values))) { throw DiagramEditingError.invalidValue(name, "comment", location); }
+        }
     }
 }
 

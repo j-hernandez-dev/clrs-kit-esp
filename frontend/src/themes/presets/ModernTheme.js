@@ -15,6 +15,7 @@ export const MODERN_THEME = defineDiagramTheme({
         decision: { fill: "#F6CB31", stroke: "#B6900A", text: "#1F2020" },
         preparation: { fill: "#C5BEE9", stroke: "#958CC8", text: "#1F2020" },
         read: { fill: "#56B698", stroke: "#388D73", text: "#1F2020" },
-        write: { fill: "#D6D40D", stroke: "#9A9706", text: "#1F2020" }
+        write: { fill: "#D6D40D", stroke: "#9A9706", text: "#1F2020" },
+        structure: { fill: "#F2A98C", stroke: "#C26A47", text: "#1F2020" }
     }
 });

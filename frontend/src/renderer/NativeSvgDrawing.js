@@ -66,12 +66,13 @@ function createStyles({ arrow, branch, subgraph, nodes }, tipUrl, portable) {
 // ajusta al sitio que se midió en lugar de salirse de su figura. Es un `text`
 // propio porque Firefox ignora textLength en un `tspan`.
 function label(box, metrics, common, { portable, line, blankLine }) {
-    const x = round(box.x + box.width / 2);
+    const middle = round(box.x + box.width / 2);
     const top = box.y + (box.height - metrics.height) / 2;
-    const content = metrics.lines.map(({ text, baseline, advance }) => {
-        const y = round(top + baseline);
-        return portable && advance > 0 ? svg("text", { x, y, textLength: round(advance) }, { content: text, common: line })
-            : svg(portable ? "text" : "tspan", { x, y }, { content: text, common: blankLine });
+    const content = metrics.lines.map(({ text, baseline, advance, isStart }) => {
+        // Los campos y los métodos de una estructura empiezan todos en el borde izquierdo.
+        const place = { x: isStart ? round(box.x) : middle, y: round(top + baseline), ...(isStart && { "text-anchor": "start" }) };
+        return portable && advance > 0 ? svg("text", { ...place, textLength: round(advance) }, { content: text, common: line })
+            : svg(portable ? "text" : "tspan", place, { content: text, common: blankLine });
     });
     return svg(portable ? "g" : "text", {}, { content, common, key: "label" });
 }
@@ -90,12 +91,15 @@ function outlineOf({ outline, width, height }) {
 }
 
 function figure(node, position, geometry, metrics, key, styles) {
-    const { height, bars, labelBox } = geometry;
+    const { width, height, bars, rules, labelBox } = geometry;
     const { group, text } = styles.nodes[node.type];
     const content = [outlineOf(geometry)];
     if (bars.length) {
         // Un trazo abierto para los dos separadores, sin tapar el fondo.
         content.push(svg("path", { d: bars.map(x => `M${round(x)} 0V${round(height)}`).join(" "), fill: "none" }, { key: "bars" }));
+    }
+    if (rules.length) {
+        content.push(svg("path", { d: rules.map(y => `M0 ${round(y)}H${round(width)}`).join(" "), fill: "none" }, { key: "rules" }));
     }
     if (metrics.lines.length) { content.push(label(labelBox, metrics, text, styles)); }
     return svg("g", { transform: `translate(${round(position.x)} ${round(position.y)})` }, { content, key, common: group });

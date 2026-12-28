@@ -107,6 +107,7 @@ function editIntent(intent) {
         !Object.values(intent.values).every(text => isWebviewText(text, 16 * 1024)))) { return false; }
     switch (intent.operation) {
         case "create-function": return keys(intent, common) && intent.figure === "function-declaration";
+        case "create-structure": return keys(intent, common) && intent.figure === "structure-declaration";
         case "update-node":
         case "delete-node": {
             const deleting = intent.operation === "delete-node";
@@ -200,6 +201,21 @@ function callableFunction(value) {
         nullableIdentifier(value.file, 4096);
 }
 
+/** Una función que puede ser un método; ver `MethodLinking`. @param {unknown} value */
+function linkableFunction(value) {
+    /** @param {unknown} lines */
+    const lineList = lines => Array.isArray(lines) && lines.every(position);
+
+    return isWebviewRecord(value) &&
+        keys(value, ["name", "structure", "method", "parameters", "callLines", "keptLines", "receiver", "obstacles"]) &&
+        identifier(value.name, 1024) && nullableIdentifier(value.structure, 1024) && nullableIdentifier(value.method, 1024) &&
+        Array.isArray(value.parameters) && value.parameters.every(name => identifier(name, 1024)) &&
+        lineList(value.callLines) && lineList(value.keptLines) && nullableIdentifier(value.receiver, 1024) &&
+        Array.isArray(value.obstacles) && value.obstacles.every(obstacle => isWebviewRecord(obstacle) && keys(obstacle, ["kind", "line"]) &&
+            typeof obstacle.kind === "string" && ["value", "receiver", "assigned", "taken"].includes(obstacle.kind) &&
+            (obstacle.line === null || position(obstacle.line)));
+}
+
 /** @type {Map<string, PayloadCheck>} */
 const diagramRequests = new Map([
     ["webview-ready", ready],
@@ -221,11 +237,12 @@ const diagramRequests = new Map([
 const diagramResponses = new Map([
     ["diagram-document", p => keys(p, ["bindingId", "fileName", "trail"]) && index(p.bindingId) &&
         isWebviewText(p.fileName, 4096) && Array.isArray(p.trail) && p.trail.every(trailStep)],
-    ["diagram-includes", p => keys(p, ["documentVersion", "editable", "includes", "functions", "libraries"]) &&
+    ["diagram-includes", p => keys(p, ["documentVersion", "editable", "includes", "functions", "libraries", "linkable"]) &&
         documentVersion(p.documentVersion) && typeof p.editable === "boolean" &&
         Array.isArray(p.includes) && p.includes.every(include) &&
         Array.isArray(p.functions) && p.functions.every(callableFunction) &&
-        Array.isArray(p.libraries) && p.libraries.every(library => identifier(library, 1024))],
+        Array.isArray(p.libraries) && p.libraries.every(library => identifier(library, 1024)) &&
+        Array.isArray(p.linkable) && p.linkable.every(linkableFunction)],
     ["diagram-model", p => keys(p, ["projection", "sourceOrigin", "documentVersion", "wholeDocument", "selection"]) &&
         isDiagramProjection(p.projection) && origin(p.sourceOrigin) && documentVersion(p.documentVersion) &&
         typeof p.wholeDocument === "boolean" && nullableLocation(p.selection)],
@@ -240,7 +257,7 @@ const diagramResponses = new Map([
         (p.trace === undefined || p.trace === null || trace(p.trace))],
     ["diagram-edit-result", p => requestId(p.requestId) && (p.ok === true
         ? keys(p, ["requestId", "ok", "operation"]) && typeof p.operation === "string" &&
-            ["update-node", "delete-node", "insert-node", "create-function"].includes(p.operation)
+            ["update-node", "delete-node", "insert-node", "create-function", "create-structure"].includes(p.operation)
         : p.ok === false && keys(p, ["requestId", "ok", "code", "error"]) && nullableIdentifier(p.code, 128) && isWebviewText(p.error, 4096))],
     ["export-svg", exportTicket],
     ["source-unavailable", p => keys(p, ["documentVersion", "error"]) && documentVersion(p.documentVersion) && isWebviewText(p.error, 4096)]

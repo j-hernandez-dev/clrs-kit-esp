@@ -26,6 +26,10 @@ export const ICONS = Object.freeze({
         ["path",{"d":"M8 4.5V9"}],
         ["circle",{"cx":"8","cy":"11.25","r":"0.75","fill":"currentColor","stroke":"none"}]
     ],
+    "create-structure": [
+        ["path",{"d":"M7.5 13.5H3.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1V8M2.5 6h11M2.5 9.75h6"}],
+        ["path",{"d":"M12 9.5v5M9.5 12h5"}]
+    ],
     "create-subprocess": [
         ["path",{"d":"M8 12.5H2.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1V8M4.5 3.5v9M11.5 3.5v4"}],
         ["path",{"d":"M12 9.5v5M9.5 12h5"}]

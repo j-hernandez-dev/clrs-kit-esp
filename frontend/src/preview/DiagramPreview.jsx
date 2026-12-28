@@ -11,16 +11,16 @@ import ExecutionToolbar from "./ExecutionToolbar.jsx";
 import DiagramNodeEditor from "./DiagramNodeEditor.jsx";
 import DiagramInsertionEditor
     from "./DiagramInsertionEditor.jsx";
-import DiagramFunctionEditor
-    from "./DiagramFunctionEditor.jsx";
+import DiagramDeclarationEditor
+    from "./DiagramDeclarationEditor.jsx";
 import DiagramEditorPresence
     from "./DiagramEditorPresence.jsx";
 import DiagramCoverageLegend
     from "./DiagramCoverageLegend.jsx";
 import DiagramDrawingFailure from "./DiagramDrawingFailure.jsx";
 import {
-    DIAGRAM_FUNCTION_IDENTITY
-} from "../editor/DiagramFunctionEditorModel.js";
+    DIAGRAM_DECLARATIONS
+} from "../editor/DiagramDeclarationEditorModel.js";
 import {
     DEFAULT_THEME_ID,
     getTheme
@@ -47,6 +47,7 @@ import {
 } from "../../../src/api/shared/visualization.js";
 import {
     DIAGRAM_ENTITY_TYPES,
+    DIAGRAM_STRUCTURAL_FIGURES,
     findDiagramEntityByIdentity
 } from "../../../src/api/shared/visualization.js";
 import {
@@ -88,16 +89,19 @@ export default function DiagramPreview({
     onNodeEditIntent = null,
     onNodeDeleteIntent = null,
     onEdgeInsertIntent = null,
-    onCreateFunctionIntent = null,
-    functionEditorOpen = false,
-    onFunctionEditorOpen = null,
-    onFunctionEditorClose = null,
+    onCreateDeclarationIntent = null,
+    // La figura que se está creando desde la barra: una función o una estructura.
+    declarationFigure = null,
+    onDeclarationEditorOpen = null,
+    onDeclarationEditorClose = null,
     onSaveDocument = null,
     onExportDiagram = null,
     onRunCode = null,
     onStopCode = null,
     canCreateFunction = true,
+    canUseMemory = false,
     callableFunctions = null,
+    linkableFunctions = null,
     canvasLeftInset = 0,
     nodeEditOperation = null,
     executionTrace = EMPTY_EXECUTION_TRACE,
@@ -255,7 +259,7 @@ export default function DiagramPreview({
         viewModelRef,
         model: focusedModel,
         selectedEntity,
-        editorOpen: selectedEditableNode !== null || selectedEditableEdge !== null || functionEditorOpen
+        editorOpen: selectedEditableNode !== null || selectedEditableEdge !== null || declarationFigure !== null
     });
     const { readInsets, keepFrame, frameView } = useDiagramFraming({
         containerRef,
@@ -266,11 +270,15 @@ export default function DiagramPreview({
         subject: JSON.stringify([bindingId, scopeId, direction]),
         leftInset: canvasLeftInset
     });
-    const functionOperation =
-        nodeEditOperation?.identityId ===
-            DIAGRAM_FUNCTION_IDENTITY
+    const declarationOperation =
+        declarationFigure !== null && nodeEditOperation?.identityId ===
+            DIAGRAM_DECLARATIONS[declarationFigure].identityId
             ? nodeEditOperation
             : null;
+    const createDeclaration = figure => {
+        onEntitySelect?.(null);
+        onDeclarationEditorOpen?.(figure);
+    };
     const showWholeDiagram = useCallback(() => setScopeId(ALL_DIAGRAM_SCOPE), []);
     // Al abrir los pasos de una prueba con otra función aislada no se vería ninguno.
     // Aislarla después sí se respeta.
@@ -765,10 +773,9 @@ export default function DiagramPreview({
                             visible => !visible
                         )
                     }
-                    onCreateFunction={() => {
-                        onEntitySelect?.(null);
-                        onFunctionEditorOpen?.();
-                    }}
+                    onCreateFunction={() => createDeclaration(DIAGRAM_STRUCTURAL_FIGURES.FUNCTION_DECLARATION)}
+                    onCreateStructure={() => createDeclaration(DIAGRAM_STRUCTURAL_FIGURES.STRUCTURE_DECLARATION)}
+                    canUseMemory={canUseMemory}
                     onSaveDocument={
                         onSaveDocument
                     }
@@ -834,6 +841,8 @@ export default function DiagramPreview({
                         callableFunctions={
                             callableFunctions
                         }
+                        linkableFunctions={linkableFunctions}
+                        wholeDocument={canCreateFunction}
                         onGoTo={onNodeSelect}
                         onCancel={() =>
                             onEntitySelect?.(null)
@@ -879,15 +888,17 @@ export default function DiagramPreview({
             </DiagramEditorPresence>
 
             <DiagramEditorPresence>
-                {functionEditorOpen && (
-                    <DiagramFunctionEditor
-                        key="create-function"
+                {declarationFigure !== null && (
+                    <DiagramDeclarationEditor
+                        key={declarationFigure}
+                        figure={declarationFigure}
+                        linkableFunctions={linkableFunctions}
                         outdated={outdated}
                         onCancel={
-                            onFunctionEditorClose
+                            onDeclarationEditorClose
                         }
-                        onAccept={submitting(onCreateFunctionIntent)}
-                        operation={functionOperation}
+                        onAccept={submitting(onCreateDeclarationIntent)}
+                        operation={declarationOperation}
                     />
                 )}
             </DiagramEditorPresence>

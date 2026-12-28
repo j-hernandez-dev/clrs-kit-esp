@@ -3179,6 +3179,8 @@ Al seleccionar una flecha compatible puedes insertar una nueva asignación, entr
 
 Una decisión o un ciclo nuevos llevan ya una instrucción provisional, como `escribir "Pendiente"`, que puedes cambiar, o eliminar cuando agregues la tuya.
 
+Si el archivo usa la [biblioteca de memoria](#biblioteca-memoria), cada estructura es una figura con su nombre, sus campos y sus métodos. El botón **Crear un tipo de dato / estructura** agrega una. En su formulario también eliges qué funciones son métodos suyos: `CumplirAnios(persona)` pasa a ser `Persona.CumplirAnios()`, y sus llamadas cambian con ella. Antes de aceptar se ve cómo quedará cada firma y qué llamadas habrá que cambiar a mano.
+
 El botón **Crear subproceso** permite agregar una función nueva al documento completo. Antes de aplicar cada cambio se comprueba que el código resultante continúe siendo válido, y las ediciones pueden deshacerse normalmente desde Visual Studio Code.
 
 <a id="diagrama-inclusiones"></a>

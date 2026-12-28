@@ -45,6 +45,20 @@ export function getChildBlocks(statement) {
 }
 
 /**
+ * Lo que hay en el nivel principal de un programa, en el orden del archivo. El árbol
+ * tiene aparte las estructuras, porque no se ejecutan; aquí ocupan su lugar.
+ *
+ * @param {{ statements?: readonly any[], structures?: readonly any[] }} ast
+ * @returns {readonly any[]}
+ */
+export function getProgramStatements({ statements = [], structures = [] }) {
+    if (structures.length === 0) { return statements; }
+
+    return [...statements, ...structures].sort(({ location: left }, { location: right }) =>
+        left.startLine - right.startLine || left.startColumn - right.startColumn);
+}
+
+/**
  * Todas las instrucciones en el orden del texto, con la lista de la que forman
  * parte y su profundidad.
  *
@@ -88,8 +102,8 @@ export function getFunctionScopes(statements) {
 }
 
 /**
- * Lo que se ejecuta fuera de las funciones. `Principal` se llama donde se
- * declara, así que ocupa su lugar entre las demás instrucciones.
+ * Lo que se ejecuta fuera de las funciones, y las estructuras. `Principal` se llama
+ * donde se declara, así que ocupa su lugar entre las demás instrucciones.
  *
  * @param {readonly any[]} statements
  */

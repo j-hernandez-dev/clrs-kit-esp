@@ -66,7 +66,7 @@ La [sesión](../../frontend/src/renderer/DiagramRenderJob.js) es una por panel y
 | Grupo | `id`, `kind`, `title`, `nodes` y `edges`. El flujo simple no tiene marco ni título. |
 | Figura | `id`, `type`, `shape`, `label`, `identity`, `location`, `synthetic` y `reference`. |
 | Flecha | `id`, `source`, `target`, `label` e `identity`, con su relación y su punto de inserción. Dos flechas paralelas son distintas. |
-| Etiqueta | `{ id, kind, text }`, con el texto original, sin escapes ni recortes. |
+| Etiqueta | `{ id, kind, text }`, con el texto original, sin escapes ni recortes. La de una estructura lleva además `sections`: cuántas líneas tiene cada compartimento. |
 
 Una escena incoherente (extremos en otro grupo, identificadores repetidos) se rechaza antes de medir. Si dos funciones
 tienen el mismo nombre, cada declaración recibe [su propio ámbito](../../src/diagram/model/DiagramUtilities.js):
@@ -82,6 +82,8 @@ en un lienzo Canvas 2D, antes del zoom.
 
 - Cada etiqueta tiene `width`, `height` y `lines`, con su línea base y su avance. Un texto se parte a partir de 640 px, por un
   espacio o entre grafemas. No se trunca ninguno.
+- En una etiqueta con compartimentos sólo se centra el primero; las demás líneas empiezan a la izquierda. Cada
+  una deja 8 px hasta la línea que separa los compartimentos; el nombre, 4.
 - Las figuras de instrucción reservan al menos 96 px y el ancho de 12 ceros.
 - Las medidas se comparten entre revisiones: hasta 1024 entradas y 65 536 caracteres.
   [`PassCache`](../../frontend/src/scene/PassCache.js) nunca expulsa lo que usa el dibujo en curso.
@@ -100,6 +102,7 @@ un estado que lo engrosa no mueve nada.
 | Decisión | Rombo de diagonales `w + √(wh)` y `h + √(wh)`, con `w` y `h` del texto con margen. |
 | Preparación | Hexágono con puntas de un cuarto de la menor dimensión. |
 | Entrada y salida | Paralelogramo cuya parte recta contiene todo el texto. |
+| Estructura | Rectángulo con una línea entre el nombre, los campos y los métodos. Tiene 8 px de margen, y 4 encima del nombre, que ocupa menos alto. |
 | Unión | Círculo de radio 4, sin texto. |
 
 ## Puertos
@@ -197,7 +200,7 @@ valida y congela.
 | `arrow` | Flechas y puntas |
 | `branch` | Fondo y texto de Sí y No |
 | `subgraph` | Marco y título de cada ámbito |
-| `nodes[tipo]` | Relleno, contorno, grosor y texto de los nueve tipos |
+| `nodes[tipo]` | Relleno, contorno, grosor y texto de los diez tipos |
 | `--diagram-state-*` | Colores de los estados, como variables CSS del lienzo |
 
 Se exige un contraste de 4,5 para texto y 3 para contornos, flechas y estados, contando la transparencia.
@@ -375,14 +378,14 @@ grafo, su significado, su legibilidad ni el resultado de cada acción.
 
 ### Grafo, etiquetas y conexiones
 
-El [catálogo de formas](../../frontend/src/scene/DiagramScene.js) tiene nueve tipos de nodo.
+El [catálogo de formas](../../frontend/src/scene/DiagramScene.js) tiene diez tipos de nodo.
 No confundirlos con los nueve tipos de sentencia editables: varios usan la misma forma y no toda
 figura es una sentencia.
 
 | ID | Criterio |
 |---|---|
 | GRA-01 | `start`: terminal de Inicio, firma de función y Fin según el modelo; `return`: terminal de retorno. Distinguir origen, cierre natural y salida explícita. Una firma muestra el nombre y sus parámetros. |
-| GRA-02 | `process` rectángulo de asignación, `call` subproceso con doble lateral, `read` y `write` paralelogramos diferenciados por Entrada y Salida. Conservar símbolos y textos del modelo. |
+| GRA-02 | `process` rectángulo de asignación, `call` subproceso con doble lateral, `read` y `write` paralelogramos diferenciados por Entrada y Salida, `structure` rectángulo con compartimentos. Conservar símbolos y textos del modelo. |
 | GRA-03 | `decision` rombo de condición, `preparation` hexágono de `para`, con su comprobación implícita, `merge` unión circular auxiliar. Contornos y puntas se tocan en el borde real, sin penetrar texto ni quedar separados. |
 | GRA-04 | Secuencia y ramas Sí/No de `si`, `sino si` y `sino`: distinguir rama ausente de retorno. Continuar por el sucesor correcto aunque esté en un bloque exterior. No crear fusiones huérfanas cuando todas las ramas retornan. |
 | GRA-05 | `mientras` y `para`: distinguir entrada, cuerpo, retroceso y salida; respetar ciclos anidados, cero iteraciones, `hasta`, `bajahasta` y `paso`. Una salida falsa lleva a la continuación o al cierre del ámbito; un retorno no vuelve al ciclo. |

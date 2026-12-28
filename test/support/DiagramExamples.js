@@ -1,6 +1,6 @@
 import {
-    createDiagramFunctionDraft, createDiagramFunctionIntent, updateDiagramFunctionDraft
-} from "../../frontend/src/editor/DiagramFunctionEditorModel.js";
+    createDiagramDeclarationDraft, createDiagramDeclarationIntent, updateDiagramDeclarationDraft
+} from "../../frontend/src/editor/DiagramDeclarationEditorModel.js";
 import { createDiagramInsertionIntent, updateDiagramInsertionDraft } from "../../frontend/src/editor/DiagramInsertionEditorModel.js";
 
 /** Datos válidos para cada figura: en los formularios empiezan vacíos. */
@@ -25,6 +25,6 @@ export function createExampleInsertionIntent(draft) {
 }
 
 /** Lo mismo para crear una función. */
-export function createExampleFunctionIntent(draft = createDiagramFunctionDraft()) {
-    return createDiagramFunctionIntent(fill(draft, { identifier: "Funcion", parameters: "parametro" }, updateDiagramFunctionDraft));
+export function createExampleFunctionIntent(draft = createDiagramDeclarationDraft()) {
+    return createDiagramDeclarationIntent(fill(draft, { identifier: "Funcion", parameters: "parametro" }, updateDiagramDeclarationDraft));
 }

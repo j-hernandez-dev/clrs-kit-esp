@@ -70,6 +70,8 @@ async function run(source, options = {}) {
             return () => text.replaceAll("\r\n", "\n").trim();
         };
         const [stdout, stderr] = [read(child.stdout), read(child.stderr)];
+        // Un programa que no lee puede terminar antes de recibir la entrada.
+        child.stdin.on("error", () => {});
         child.stdin.end(options.input ?? "");
 
         const status = await new Promise((resolve, reject) => child.once("error", reject).once("close", resolve));

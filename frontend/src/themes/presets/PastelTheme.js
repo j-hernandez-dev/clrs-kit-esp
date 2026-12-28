@@ -14,6 +14,7 @@ export const PASTEL_THEME = defineDiagramTheme({
         decision: { fill: "#FBF0DB", stroke: "#956F31", text: "#000000" },
         preparation: { fill: "#EEEDFA", stroke: "#6152A0", text: "#000000" },
         read: { fill: "#E4F0F9", stroke: "#4D7A1F", text: "#000000" },
-        write: { fill: "#E8F2D4", stroke: "#3B72A8", text: "#000000" }
+        write: { fill: "#E8F2D4", stroke: "#3B72A8", text: "#000000" },
+        structure: { fill: "#FDF6D8", stroke: "#7A6A14", text: "#000000" }
     }
 });

@@ -1,7 +1,7 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { DiagramEditingError } from "../../errors/DiagramEditingError.js";
 import { findDiagramEntityByIdentity } from "../model/DiagramEditableIdentity.js";
-import { findBlock, findStatement, getChildBlocks } from "../model/ProgramPaths.js";
+import { findBlock, findStatement, getChildBlocks, getProgramStatements } from "../model/ProgramPaths.js";
 import { DIAGRAM_DELETE_IMPACTS, DIAGRAM_EDITABLE_FIGURES, DIAGRAM_STRUCTURAL_FIGURES } from "./DiagramEditSchema.js";
 import { isOnlyOfElse, isOnlyReturn } from "./DiagramStructureEdits.js";
 
@@ -36,7 +36,7 @@ export function resolveInsertion({ ast, model, isAligned }, intent) {
 
     requireAlignment(isAligned);
 
-    const block = findBlock(ast.statements, insertion.containerId);
+    const block = findBlock(getProgramStatements(ast), insertion.containerId);
 
     if (block == null || insertion.index > block.statements.length) {
         throw DiagramEditingError.insertionNotFound();
@@ -67,14 +67,15 @@ export function resolveStatement({ ast, model }, intent) {
         throw DiagramEditingError.readOnlyProjection(identity.source.location);
     }
 
-    const target = findStatement(ast.statements, identity.id);
+    const statements = getProgramStatements(ast);
+    const target = findStatement(statements, identity.id);
 
     if (target == null) {
         throw DiagramEditingError.entityNotFound(identity.source.location);
     }
 
     return { ...target, identity, block: identity.figure === DIAGRAM_STRUCTURAL_FIGURES.FUNCTION_DECLARATION
-        ? null : findBlock(ast.statements, identity.containerId) };
+        ? null : findBlock(statements, identity.containerId) };
 }
 
 /** Se elimina exactamente lo que se confirmó, y ningún bloque obligatorio queda vacío. */
@@ -99,8 +100,19 @@ export function requireDeletion({ ast, isAligned }, target, { values, confirmati
     }
 }
 
-export function requireWholeDocument({ wholeDocument }) {
+export function requireWholeDocument({ wholeDocument }, figure = DIAGRAM_STRUCTURAL_FIGURES.FUNCTION_DECLARATION) {
+    if (wholeDocument !== true && figure === DIAGRAM_STRUCTURAL_FIGURES.STRUCTURE_DECLARATION) {
+        throw DiagramEditingError.structureRequiresWholeDocument();
+    }
     if (wholeDocument !== true) { throw DiagramEditingError.functionRequiresWholeDocument(); }
+}
+
+/** Una estructura tampoco puede llamarse como otra ni como una función del nivel principal. */
+export function requireNewStructureName(name, siblings, { included, structures }) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) { throw DiagramEditingError.invalidStructureName(name); }
+    if (structures.some(({ identifier }) => identifier.name === name)) { throw DiagramEditingError.duplicateStructure(name); }
+
+    requireNewName(name, siblings, { included });
 }
 
 /**
@@ -110,7 +122,7 @@ export function requireWholeDocument({ wholeDocument }) {
  * @param {string} name
  * @param {readonly any[]} siblings las instrucciones junto a las que se declara
  * @param {{ included: readonly any[], structures?: readonly any[] }} others
- * `included`: las funciones de los archivos incluidos. `structures`: las del documento.
+ * `included`: las funciones de los archivos incluidos. `structures`: las que ve el documento.
  */
 export function requireNewName(name, siblings, { included, structures = [] }) {
     if (structures.some(({ identifier }) => identifier.name === name)) {
@@ -128,6 +140,7 @@ export function requireNewName(name, siblings, { included, structures = [] }) {
 
 function describeImpact({ statement, part, siblings, block, identity }) {
     if (block == null) { return DIAGRAM_DELETE_IMPACTS.FUNCTION; }
+    if (identity.figure === DIAGRAM_STRUCTURAL_FIGURES.STRUCTURE_DECLARATION) { return DIAGRAM_DELETE_IMPACTS.STRUCTURE; }
     if ((identity.figure === IF && part > 0) || isOnlyOfElse(block, siblings)) { return DIAGRAM_DELETE_IMPACTS.BRANCH; }
 
     return getChildBlocks(statement).length > 0 ? DIAGRAM_DELETE_IMPACTS.CONTROL_BLOCK : DIAGRAM_DELETE_IMPACTS.STATEMENT;

@@ -64,7 +64,9 @@ export function createVSCodeTheme(resolveColor = (name, fallback) => fallback) {
             ...forNodes(["decision", "preparation"], figure(read("input-background", base.inputBackground),
                 read("editorWarning-foreground", focus), read("input-foreground", base.inputForeground))),
             ...forNodes(["read", "write"], figure(read("editorHoverWidget-background", base.hoverBackground),
-                read("textLink-foreground", focus), foreground))
+                read("textLink-foreground", focus), foreground)),
+            structure: figure(read("editorWidget-background", base.widgetBackground),
+                read(["symbolIcon-classForeground", "symbolIcon-structForeground"], focus), foreground)
         }
     });
 }

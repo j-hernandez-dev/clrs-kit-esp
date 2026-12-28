@@ -44,9 +44,11 @@ function clearance({ width, height, outline, bars }, x, y) {
 
 function verify(figure, label) {
     const { width, height, labelBox, outline } = figure;
+    // El nombre de una estructura tiene menos margen por arriba.
+    const top = figure.shape === "compartments" ? 4 : 8;
     assert.ok(Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0);
     close(labelBox.x + labelBox.width / 2, width / 2);
-    close(labelBox.y + labelBox.height / 2, height / 2);
+    if (top === 8) { close(labelBox.y + labelBox.height / 2, height / 2); } else { close(labelBox.y, top); }
     assert.equal(labelBox.width, label.width);
     assert.equal(labelBox.height, label.height);
     if (outline.kind === "circle") {
@@ -56,7 +58,7 @@ function verify(figure, label) {
     }
     for (const x of [labelBox.x, labelBox.x + label.width]) {
         for (const y of [labelBox.y, labelBox.y + label.height]) {
-            assert.ok(clearance(figure, x, y) >= 8 - 1e-7, `Sin margen en ${figure.shape} (${x}, ${y})`);
+            assert.ok(clearance(figure, x, y) >= (y === labelBox.y ? top : 8) - 1e-7, `Sin margen en ${figure.shape} (${x}, ${y})`);
         }
     }
     if (outline.kind === "polygon") {
@@ -129,7 +131,8 @@ test("las esquinas y los márgenes caben incluso con medidas fraccionarias, anch
 
 test("corpus: una figura inmutable por nodo y ninguna por título, flecha o ámbito oculto", () => {
     const execution = JSON.parse(readFileSync(new URL("./fixtures/diagram-execution-corpus.v1.json", import.meta.url), "utf8"));
-    const sources = [...diagramPerformanceCorpus.map(c => c.source), ...execution.cases.map(c => c.source.join("\n"))];
+    const sources = [...diagramPerformanceCorpus.map(c => c.source), ...execution.cases.map(c => c.source.join("\n")),
+        "Nodo\n    clave: Entero32\n    siguiente: Puntero\nNodo.Ver()\n    retornar 1\n"];
     const types = new Set();
     for (const source of sources) {
         const scene = createDiagramScene(project(source));

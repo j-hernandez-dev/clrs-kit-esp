@@ -197,7 +197,7 @@ test("un documento sin guardar explica por qué no se enlaza y un fragmento no s
     assert.equal(unsaved.includes[0].status, "error");
     assert.match(unsaved.includes[0].message, /guarda primero el archivo/u);
     assert.deepEqual(project(services, "escribir 1", { wholeDocument: false }).includes, {
-        editable: false, includes: [], functions: [], libraries: []
+        editable: false, includes: [], functions: [], libraries: [], linkable: []
     });
 });
 
@@ -567,7 +567,12 @@ test("el protocolo rechaza inclusiones y peticiones mal formadas", () => {
     const response = payload => () => createVisualizationMessage("diagram", "host_to_webview", payload);
     const include = { index: 0, path: "./a.clrs", name: "a.clrs", library: false, status: "ok", message: null };
     const base = {
-        type: "diagram-includes", documentVersion: 1, editable: true, includes: [include], functions: [], libraries: ["clrs.lib.std"]
+        type: "diagram-includes", documentVersion: 1, editable: true, includes: [include], functions: [], libraries: ["clrs.lib.std"],
+        linkable: []
+    };
+    const method = {
+        name: "Nodo.Ver", structure: "Nodo", method: "Ver", parameters: ["n", "A[]"], callLines: [3], keptLines: [], receiver: "nodo",
+        obstacles: [{ kind: "taken", line: null }]
     };
 
     assert.doesNotThrow(response(base));
@@ -582,6 +587,10 @@ test("el protocolo rechaza inclusiones y peticiones mal formadas", () => {
     assert.throws(response({ ...base, functions: [{ name: "F", parameters: [1], file: null }] }));
     assert.throws(response({ ...base, libraries: [1] }));
     assert.throws(response({ ...base, libraries: undefined }));
+    assert.doesNotThrow(response({ ...base, linkable: [method] }));
+    assert.throws(response({ ...base, linkable: undefined }));
+    assert.throws(response({ ...base, linkable: [{ ...method, callLines: ["3"] }] }));
+    assert.throws(response({ ...base, linkable: [{ ...method, obstacles: [{ kind: "otro", line: 1 }] }] }));
 });
 
 // Formulario de llamadas ----------------------------------------------------------------------

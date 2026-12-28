@@ -182,6 +182,14 @@ export function applyEdit(source, { startOffset, endOffset, newText }) {
     return source.slice(0, startOffset) + newText + source.slice(endOffset);
 }
 
+/**
+ * Varias ediciones de un mismo texto, separadas y de la última a la primera.
+ *
+ * @param {string} source
+ * @param {readonly SourceEdit[]} edits
+ */
+export const applyEdits = (source, edits) => edits.reduce(applyEdit, source);
+
 function readLines(source, code) {
     const continued = findBlockCommentContinuationLines(source);
     const lines = [];

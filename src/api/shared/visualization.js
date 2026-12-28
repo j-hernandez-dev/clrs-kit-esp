@@ -6,6 +6,7 @@ export {
     DIAGRAM_NODE_EDIT_OPERATIONS,
     DIAGRAM_STRUCTURAL_FIGURES
 } from "../../diagram/editing/DiagramEditSchema.js";
+export { describeMethodLinks, readMethodNames, writeMethodNames } from "../../diagram/model/MethodLinkPreview.js";
 export { normalizeExecutionFlow } from "../../runtime/ExecutionFlowEvent.js";
 export { freezeDeep } from "../../diagram/model/DiagramImmutability.js";
 export { restoreDiagramModel } from "../../diagram/model/DiagramModelPacket.js";

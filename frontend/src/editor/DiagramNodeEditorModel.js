@@ -119,6 +119,32 @@ const FIGURE_DEFINITIONS = freezeDeep({
                 placeholder: "dato, limite"
             }
         ]
+    },
+    [DIAGRAM_STRUCTURAL_FIGURES.STRUCTURE_DECLARATION]: {
+        title: "Tipo de dato · estructura",
+        fields: [
+            {
+                name: "identifier",
+                label: "Estructura",
+                required: true,
+                placeholder: "Nodo"
+            },
+            {
+                name: "fields",
+                label: "Campos",
+                multiline: true,
+                // Cada línea es un campo: Intro pasa a la siguiente.
+                hasLines: true,
+                required: true,
+                placeholder: "clave: Entero32\nsiguiente: Puntero"
+            },
+            // Sus listas: ver `DiagramMethodLinks`.
+            {
+                name: "methods",
+                label: "Métodos",
+                required: false
+            }
+        ]
     }
 });
 
@@ -360,6 +386,11 @@ export function createDiagramNodeDeletionPreview(
             title: "Eliminar subproceso / función",
             message:
                 "Se eliminarán la declaración y todas las instrucciones que contiene."
+        },
+        [DIAGRAM_DELETE_IMPACTS.STRUCTURE]: {
+            title: "Eliminar tipo de dato / estructura",
+            message:
+                "Se eliminará la declaración. Lo que use la estructura quedará señalado en el código."
         }
     };
 
@@ -421,6 +452,10 @@ function deletionImpact(identity) {
                 .FUNCTION_DECLARATION
     ) {
         return DIAGRAM_DELETE_IMPACTS.FUNCTION;
+    }
+
+    if (identity.figure === DIAGRAM_STRUCTURAL_FIGURES.STRUCTURE_DECLARATION) {
+        return DIAGRAM_DELETE_IMPACTS.STRUCTURE;
     }
 
     if (

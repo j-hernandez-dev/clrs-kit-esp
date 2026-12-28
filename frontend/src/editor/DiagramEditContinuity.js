@@ -90,7 +90,7 @@ export function rebaseInsertionDraft(current, next) {
  * al eliminar, la que ocupa su lugar. `before` es la identidad de origen.
  */
 export function findEditFocus(model, intent, before = null) {
-    const { UPDATE, INSERT, DELETE, CREATE_FUNCTION } = DIAGRAM_NODE_EDIT_OPERATIONS;
+    const { UPDATE, INSERT, DELETE, CREATE_FUNCTION, CREATE_STRUCTURE } = DIAGRAM_NODE_EDIT_OPERATIONS;
     const nodes = getDiagramNodes(model).filter(node => node.identity?.editable);
     const at = (containerId, index) => nodes.find(({ identity }) =>
         identity.containerId === containerId && identity.statementIndex === index)?.identity.id;
@@ -99,6 +99,8 @@ export function findEditFocus(model, intent, before = null) {
 
     switch (intent?.operation) {
         case CREATE_FUNCTION: return declaration(intent.values.identifier) ?? null;
+        case CREATE_STRUCTURE: return nodes.find(({ identity }) =>
+            identity.figure === intent.figure && identity.editor.identifier === intent.values.identifier.trim())?.identity.id ?? null;
         case UPDATE:
             return (intent.values?.identifier && before?.id.endsWith("/declaration")
                 ? declaration(intent.values.identifier) : null) ??

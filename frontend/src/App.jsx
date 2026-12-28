@@ -39,13 +39,15 @@ import {
     setIncludesPanelOpen
 } from "./includes/DiagramIncludesModel.js";
 import { listCallableFunctions } from "./editor/DiagramCallCatalog.js";
+import { LibraryModule } from "../../src/api/shared/standard-library.js";
 
 /** Sin datos del host no se conoce qué funciones se pueden llamar. */
 const UNKNOWN_INCLUDES = Object.freeze({
     editable: false,
     includes: Object.freeze([]),
     functions: null,
-    libraries: Object.freeze([])
+    libraries: Object.freeze([]),
+    linkable: null
 });
 const EMPTY_TRAIL = Object.freeze([]);
 /** `session` distingue cada selección del usuario, aunque repita figura. */
@@ -87,8 +89,8 @@ export default function App({
         editOperationRef.current = value;
         setEditOperationState(value);
     }, []);
-    const [functionEditorOpen,
-        setFunctionEditorOpen] = useState(false);
+    // La figura que se está creando desde la barra, o null.
+    const [declarationFigure, setDeclarationFigure] = useState(null);
     const bridge =
         application.bridge;
     const store = application.store;
@@ -132,11 +134,11 @@ export default function App({
         setTestCoverage(null);
         // La lista anterior queda a la vista los instantes que tarda la nueva;
         // el puente no atiende sus botones mientras tanto.
-        setIncludes(current => ({ ...current, functions: null }));
+        setIncludes(current => ({ ...current, functions: null, linkable: null }));
         // Una edición pendiente era del documento anterior.
         setEditOperation(null);
         setSelectedEntityId(null);
-        setFunctionEditorOpen(false);
+        setDeclarationFigure(null);
     }, [store, setEditOperation, setSelectedEntityId]);
     const handleNodeSelect = useCallback(
         node => {
@@ -155,7 +157,7 @@ export default function App({
             }
 
             setEditOperation(null);
-            setFunctionEditorOpen(false);
+            setDeclarationFigure(null);
             setSelectedEntityId(
                 entity?.identity?.id ?? null,
                 diagramState.model
@@ -163,32 +165,33 @@ export default function App({
         },
         [editOperation?.pending, setEditOperation, setSelectedEntityId, diagramState.model]
     );
-    const handleFunctionEditorOpen =
-        useCallback(() => {
+    const handleDeclarationEditorOpen =
+        useCallback(figure => {
             if (editOperation?.pending) {
                 return;
             }
 
             setEditOperation(null);
             setSelectedEntityId(null);
-            setFunctionEditorOpen(true);
+            setDeclarationFigure(figure);
         }, [editOperation?.pending, setEditOperation, setSelectedEntityId]);
-    const handleFunctionEditorClose =
+    const handleDeclarationEditorClose =
         useCallback(() => {
             if (!editOperation?.pending) {
                 setEditOperation(null);
-                setFunctionEditorOpen(false);
+                setDeclarationFigure(null);
             }
         }, [editOperation?.pending, setEditOperation]);
     const editorOpen =
         selectedEntityId != null ||
-        functionEditorOpen;
+        declarationFigure != null;
     const handleIncludes = useCallback(message => {
         setIncludes({
             editable: message.editable,
             includes: message.includes,
             functions: message.editable ? message.functions : null,
-            libraries: message.libraries
+            libraries: message.libraries,
+            linkable: message.editable ? message.linkable : null
         });
         setIncludesPanel(current => receiveIncludes(current, {
             editable: message.editable,
@@ -261,13 +264,7 @@ export default function App({
             }
 
             if (message.ok) {
-                if (
-                    editOperation.operation ===
-                        "create-function"
-                ) {
-                    setFunctionEditorOpen(false);
-                }
-
+                setDeclarationFigure(null);
                 setEditOperation(null);
                 setSelectedEntityId(null);
                 return;
@@ -389,17 +386,17 @@ export default function App({
                 onEdgeInsertIntent={
                     submitDiagramEdit
                 }
-                onCreateFunctionIntent={
+                onCreateDeclarationIntent={
                     submitDiagramEdit
                 }
-                functionEditorOpen={
-                    functionEditorOpen
+                declarationFigure={
+                    declarationFigure
                 }
-                onFunctionEditorOpen={
-                    handleFunctionEditorOpen
+                onDeclarationEditorOpen={
+                    handleDeclarationEditorOpen
                 }
-                onFunctionEditorClose={
-                    handleFunctionEditorClose
+                onDeclarationEditorClose={
+                    handleDeclarationEditorClose
                 }
                 onSaveDocument={() =>
                     bridge.requestDocumentSave()
@@ -415,6 +412,12 @@ export default function App({
                 }
                 canCreateFunction={
                     diagramState.wholeDocument
+                }
+                canUseMemory={
+                    includes.libraries.includes(LibraryModule.MEMORY)
+                }
+                linkableFunctions={
+                    includes.linkable
                 }
                 callableFunctions={
                     callableFunctions

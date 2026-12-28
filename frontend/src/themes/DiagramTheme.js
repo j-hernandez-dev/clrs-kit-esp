@@ -22,7 +22,7 @@ export function forNodes(types, style) {
  * - canvas.background: lienzo. appearance: claro u oscuro según ese fondo.
  * - arrow: flechas y sus puntas. branch: rótulos Sí y No y su fondo.
  * - subgraph: marco y título de cada ámbito.
- * - nodes[tipo]: relleno, contorno y texto de los nueve tipos de figura.
+ * - nodes[tipo]: relleno, contorno y texto de los diez tipos de figura.
  */
 export function defineDiagramTheme({ id, name, canvas, arrow, subgraph, nodes }) {
     const read = (group, path, ...keys) => Object.fromEntries(

@@ -12,8 +12,8 @@ import {
     createDiagramInsertionDraft, createDiagramInsertionIntent, selectDiagramInsertionFigure, updateDiagramInsertionDraft
 } from "../../frontend/src/editor/DiagramInsertionEditorModel.js";
 import {
-    createDiagramFunctionDraft, createDiagramFunctionIntent, updateDiagramFunctionDraft
-} from "../../frontend/src/editor/DiagramFunctionEditorModel.js";
+    createDiagramDeclarationDraft, createDiagramDeclarationIntent, updateDiagramDeclarationDraft
+} from "../../frontend/src/editor/DiagramDeclarationEditorModel.js";
 import { DIAGRAM_EXAMPLES } from "../../test/support/DiagramExamples.js";
 import { applyPlan } from "../../test/support/DiagramHostHarness.js";
 import { reportPanels, runPanels } from "./panel-session.mjs";
@@ -143,7 +143,7 @@ const cases = [
     inserting("en documento vacío", edge(() => true, getDiagramEdges(empty)), "assignment", { target: "x", expression: "1" }, { source: "" }),
     {
         name: "crear función", create: true, values: { identifier: "Doble", parameters: "n" }, action: "Crear subproceso",
-        intent: createDiagramFunctionIntent(fill(createDiagramFunctionDraft(), updateDiagramFunctionDraft, { identifier: "Doble", parameters: "n" }))
+        intent: createDiagramDeclarationIntent(fill(createDiagramDeclarationDraft(), updateDiagramDeclarationDraft, { identifier: "Doble", parameters: "n" }))
     },
     updating("la función interior", node("return", item => item.label === "Retornar n * 2"), { expression: "n * 3" }),
     { ...updating("con Intro en un campo alto", write, { expressions: '"intro"' }), submitWith: "Enter" },

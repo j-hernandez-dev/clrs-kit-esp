@@ -8,7 +8,7 @@ import { DIAGRAM_EDGE_RELATIONS, DIAGRAM_NODE_ROLES } from "./DiagramEditableIde
 import { DiagramExpressionVisitor } from "./DiagramExpressionVisitor.js";
 import { DiagramStatementVisitor } from "./DiagramStatementVisitor.js";
 import { isTerminal, sortSubgraphEdges } from "./DiagramUtilities.js";
-import { getFunctionScopes, getGlobalFlow } from "./ProgramPaths.js";
+import { getFunctionScopes, getGlobalFlow, getProgramStatements } from "./ProgramPaths.js";
 
 /**
  * Coordina la generación de un modelo de diagrama desde el AST.
@@ -41,7 +41,8 @@ export class DiagramVisitor extends DiagramASTVisitor {
             [NodeTypes.IF_STATEMENT]: this.visitControlFlow,
             [NodeTypes.WHILE_STATEMENT]: this.visitControlFlow,
             [NodeTypes.FOR_STATEMENT]: this.visitControlFlow,
-            [NodeTypes.FUNCTION_DECLARATION]: this.visitDeclaration
+            [NodeTypes.FUNCTION_DECLARATION]: this.visitDeclaration,
+            [NodeTypes.STRUCTURE_DECLARATION]: this.visitDeclaration
         });
     }
 
@@ -58,13 +59,16 @@ export class DiagramVisitor extends DiagramASTVisitor {
         this.diagramContext.reset();
 
         const diagram = this.diagramContext.createDiagram();
-        const statements = ast.statements ?? [];
+        const statements = getProgramStatements(ast);
         const functions = getFunctionScopes(statements);
 
-        for (const [{ identifier }, subgraphId] of functions) {
+        for (const [declaration, subgraphId] of functions) {
+            const { identifier, method } = declaration;
+
             if (identifier) {
                 this.diagramContext.registerFunction(identifier.name, { subgraphId });
             }
+            if (method) { this.diagramContext.registerMethod(method.structure.name, declaration); }
         }
 
         for (const [declaration, scopeId] of functions) {

@@ -23,7 +23,9 @@ export const DIAGRAM_EDITABLE_FIGURES =
 export const DIAGRAM_STRUCTURAL_FIGURES =
     Object.freeze({
         FUNCTION_DECLARATION:
-            "function-declaration"
+            "function-declaration",
+        STRUCTURE_DECLARATION:
+            "structure-declaration"
     });
 
 export const DIAGRAM_NODE_EDIT_OPERATIONS =
@@ -31,7 +33,8 @@ export const DIAGRAM_NODE_EDIT_OPERATIONS =
         UPDATE: "update-node",
         DELETE: "delete-node",
         INSERT: "insert-node",
-        CREATE_FUNCTION: "create-function"
+        CREATE_FUNCTION: "create-function",
+        CREATE_STRUCTURE: "create-structure"
     });
 
 export const DIAGRAM_DELETE_IMPACTS =
@@ -39,10 +42,14 @@ export const DIAGRAM_DELETE_IMPACTS =
         STATEMENT: "statement",
         BRANCH: "branch",
         CONTROL_BLOCK: "control-block",
-        FUNCTION: "function"
+        FUNCTION: "function",
+        STRUCTURE: "structure"
     });
 
-/** @typedef {Readonly<{name: string, required: boolean}>} DiagramEditField */
+/**
+ * @typedef {Readonly<{name: string, required: boolean, hasLines?: boolean}>} DiagramEditField
+ *   `hasLines`: admite varias líneas; los demás son parte de una sola.
+ */
 
 /** @type {Readonly<Partial<Record<string, readonly DiagramEditField[]>>>} */
 export const DIAGRAM_EDIT_FIELD_SCHEMA =
@@ -86,6 +93,13 @@ export const DIAGRAM_EDIT_FIELD_SCHEMA =
         [DIAGRAM_STRUCTURAL_FIGURES.FUNCTION_DECLARATION]: [
             field("identifier"),
             field("parameters", false)
+        ],
+        // `methods`: el nombre de cada función enlazada, terminado en un salto. Una línea vacía
+        // es una lista sin función.
+        [DIAGRAM_STRUCTURAL_FIGURES.STRUCTURE_DECLARATION]: [
+            field("identifier"),
+            Object.freeze({ ...field("fields"), hasLines: true }),
+            Object.freeze({ ...field("methods", false), hasLines: true })
         ]
     });
 

@@ -3,7 +3,10 @@ import { createPassCache } from "./PassCache.js";
 // Cajas de texto en píxeles CSS, antes del zoom y de la geometría de las figuras.
 const LABEL_WRAP_WIDTH = 640;
 const MINIMUM_LABEL_COLUMNS = 12;
-const UNIFORM_TYPES = new Set(["process", "call", "start", "return", "preparation", "read", "write"]);
+const UNIFORM_TYPES = new Set(["process", "call", "start", "return", "preparation", "read", "write", "structure"]);
+// Espacio a cada lado de la línea que separa dos compartimentos. El del nombre es más bajo.
+const SECTION_GAP = 8;
+export const NAME_GAP = 4;
 const MAX_ENTRIES = 1024;
 const MAX_CHARACTERS = 65536;
 
@@ -66,7 +69,9 @@ function wrap(text, segmenter, maxWidth, measureText, emit) {
 /**
  * Una instancia por tipografía efectiva. El puerto measureText devuelve
  * métricas de avance y tinta; la escena y el resultado no contienen DOM.
- * Cada línea se centra por su avance en la caja, usando baseline desde arriba.
+ * Cada línea se centra por su avance en la caja, usando baseline desde arriba. En una
+ * etiqueta con compartimentos sólo se centra el primero: las líneas de los demás llevan
+ * `isStart`, y `dividers` son las ordenadas de las líneas que los separan.
  */
 export function createDiagramLabelMeasurer({ font, measureText, maxWidth = LABEL_WRAP_WIDTH }) {
     if (![font.fontSize, font.lineHeight, maxWidth].every(n => Number.isFinite(n) && n > 0)) {
@@ -80,12 +85,15 @@ export function createDiagramLabelMeasurer({ font, measureText, maxWidth = LABEL
     const ascent = reference.fontBoundingBoxAscent ?? reference.actualBoundingBoxAscent ?? typography.fontSize;
     const descent = reference.fontBoundingBoxDescent ?? reference.actualBoundingBoxDescent ?? 0;
 
-    function layout(text) {
-        const cached = cache.get(text);
+    function layout({ text, sections = null }) {
+        const key = sections ? `${sections.join()}\n${text}` : text;
+        const cached = cache.get(key);
         if (cached) { return cached; }
         let width = 0;
         let height = 0;
         const lines = [];
+        const dividers = [];
+        let isStart = false;
         function addLine(part, result = measureText(part)) {
             const ink = centeredWidth(result);
             const top = Math.max(ascent, result.actualBoundingBoxAscent ?? 0);
@@ -93,7 +101,7 @@ export function createDiagramLabelMeasurer({ font, measureText, maxWidth = LABEL
             const step = Math.max(typography.lineHeight, top + bottom);
             if (!Number.isFinite(step)) { throw new RangeError("Altura de texto inválida."); }
             const baseline = height + (step + top - bottom) / 2;
-            lines.push(Object.freeze({ text: part, width: ink, advance: result.width, baseline }));
+            lines.push(Object.freeze({ text: part, width: ink, advance: result.width, baseline, ...(isStart && { isStart }) }));
             width = Math.max(width, ink);
             height += step;
         }
@@ -101,12 +109,19 @@ export function createDiagramLabelMeasurer({ font, measureText, maxWidth = LABEL
         // Una fusión sin texto no reserva una línea. En una etiqueta no
         // vacía sí se respetan los renglones vacíos, incluido el último.
         if (text !== "") {
-            for (const paragraph of text.split(/\r\n?|\n/u)) {
-                wrap(paragraph, segmenter, maxWidth, measureText, addLine);
+            const paragraphs = text.split(/\r\n?|\n/u);
+            for (const count of sections ?? [paragraphs.length]) {
+                if (lines.length) {
+                    const above = isStart ? SECTION_GAP : NAME_GAP;
+                    dividers.push(height + above);
+                    height += above + SECTION_GAP;
+                    isStart = true;
+                }
+                for (const paragraph of paragraphs.splice(0, count)) { wrap(paragraph, segmenter, maxWidth, measureText, addLine); }
             }
         }
-        const box = Object.freeze({ width, height, lines: Object.freeze(lines) });
-        if (text.length <= MAX_CHARACTERS) { cache.set(text, box, text.length); }
+        const box = Object.freeze({ width, height, lines: Object.freeze(lines), ...(sections && { dividers: Object.freeze(dividers) }) });
+        if (text.length <= MAX_CHARACTERS) { cache.set(key, box, key.length); }
         return box;
     }
 
@@ -115,7 +130,7 @@ export function createDiagramLabelMeasurer({ font, measureText, maxWidth = LABEL
         const byId = {};
         function collect(label, type) {
             if (!label) { return; }
-            const box = layout(label.text);
+            const box = layout(label);
             byId[label.id] = hasMinimumLabelWidth(type) && box.width < minimum
                 ? Object.freeze({ ...box, width: minimum })
                 : box;

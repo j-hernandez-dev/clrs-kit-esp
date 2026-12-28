@@ -121,7 +121,8 @@ const ACTIONS = Object.freeze({
     write: label => "Escribiendo " + label.replace(/^Salida /u, ""),
     call: label => "Llamando a " + label,
     decision: label => "Evaluando si " + label,
-    return: label => "Retornando " + label.replace(/^Retornar /u, "")
+    return: label => "Retornando " + label.replace(/^Retornar /u, ""),
+    structure: label => "Declarando " + label.split("\n")[0]
 });
 
 /**

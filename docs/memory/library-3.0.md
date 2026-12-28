@@ -1,6 +1,6 @@
 # Biblioteca de memoria `clrs.lib.mem`
 
-**Estado:** hechos los [bloques 1 a 10](#12-bloques): los programas ya usan bloques, punteros, estructuras con sus métodos, propiedad, también compartida, y préstamos, y el editor, el depurador y las pruebas los entienden.
+**Estado:** hechos los [bloques 1 a 11](#12-bloques): los programas ya usan bloques, punteros, estructuras con sus métodos, propiedad, también compartida, y préstamos, y el editor, el depurador, las pruebas y el diagrama los entienden.
 
 Un programa que incluye esta biblioteca reserva, usa y libera memoria como en C, y puede hacerlo también
 con las reglas de propiedad y préstamo de Rust. La meta es que un error de memoria **se entienda**: el
@@ -561,8 +561,8 @@ depurador que lleva el programa, y compara lo que da cada condición con lo que 
 
 ### Las estructuras en el diagrama
 
-Acordado para el [bloque 11](#12-bloques); todavía no está hecho. Hasta entonces el diagrama no dibuja las estructuras. Sus
-[métodos](#métodos) sí, desde el bloque 8, como cualquier función y con su nombre completo.
+Una estructura es una figura más del diagrama, que se crea, se cambia y se elimina desde él. Asignar con un puntero o a un campo,
+como `*p = 5` o `x.clave = 10`, es la figura de proceso de cualquier asignación.
 
 **Botón.** En la barra del diagrama, justo a la derecha de «Crear un subproceso / función», con su icono en el banco
 común. No está en el menú que se abre al pulsar una flecha: una estructura, como una función, es una declaración.
@@ -584,7 +584,8 @@ común. No está en el menú que se abre al pulsar una flecha: una estructura, c
 | Métodos | Opcional. Una lista desplegable por método, para elegir una función del archivo | Ninguno: empieza sin listas |
 
 «Estructura» y «Campos» son obligatorios. Los ejemplos sólo orientan: esos dos empiezan vacíos. En el código se escribe el
-nombre y, debajo con sangría, cada campo. Una estructura nueva va después de las inclusiones y de las estructuras que ya haya, antes de la primera
+nombre y, debajo con sangría, cada campo. En «Campos», `Entrar` pasa a la línea siguiente y `Ctrl+Entrar` acepta; las líneas vacías no
+cuentan. Al cambiarla sólo se escriben los campos distintos: los demás conservan su línea y su comentario. Una estructura nueva va después de las inclusiones y de las estructuras que ya haya, antes de la primera
 instrucción o función: así es lo primero del flujo global.
 
 **Enlazar métodos.** «Métodos» empieza sin ninguna lista, sólo con un botón **+** en el centro. Quien quiera enlazar funciones
@@ -625,8 +626,8 @@ quita su lista, se deja en «Ninguno» o se elimina la figura, vuelve a ser una 
 | `Sumar(persona, n)` | `Persona.Sumar(n)` | `Sumar(persona, n)` |
 
 Al volver a ser función desaparecen el prefijo y `este`. Si el método lo usaba, su lugar lo toma un parámetro con el nombre de
-la estructura en minúscula, también dentro: `este.edad` pasa a ser `persona.edad`. Si ese nombre ya se usa en la función, se
-le añade un número. Quitar `este` sin poner nada dejaría instrucciones que no se pueden ejecutar.
+la estructura y su primera letra en minúscula, también dentro: `este.edad` pasa a ser `persona.edad`, y de `ListaEnlazada` sale
+`listaEnlazada`. Si ese nombre ya se usa en la función, es de otra estructura o es una palabra del lenguaje, se le añade un número. Quitar `este` sin poner nada dejaría instrucciones que no se pueden ejecutar.
 
 Al enlazar ocurre lo contrario: si el primer parámetro se llama así, pasa a ser `este`. Con otro nombre, la función sólo gana
 el prefijo. El formulario enseña debajo de cada lista cómo queda la firma.
@@ -636,13 +637,25 @@ formulario dice cuántas llamadas tiene la función elegida. Algunas no se puede
 en qué líneas:
 
 - `Saludar()`, si la función no recibe la estructura: como método necesita una delante.
-- `p.Mostrar()` al desenlazar, si otra estructura tiene un `Mostrar`: no se sabe de cuál es.
+- `p.Mostrar()` al desenlazar, si otra estructura tiene un `Mostrar`: no se sabe de cuál es. Con `este.Mostrar()` sí.
+- `v[i].Mostrar()` al desenlazar, si no se sabe qué hay en `v`. En un arreglo o en un bloque de punteros es `Mostrar(v[i])`; en un
+  bloque de estructuras, `Mostrar(Direccion(v[i]))`.
+- `Crear().Saludar()` al desenlazar un método que no usa `este`: quitar `Crear()` cambiaría lo que hace el programa.
+- Una llamada con un comentario en la parte que cambiaría.
 
-Una función que se usa sin llamarla, como en `Conectar("b", "clic", Saludar)`, no se puede enlazar. Tampoco se puede
-desenlazar un método si ya hay una función con su nombre. En los dos casos, el formulario explica el motivo.
+Esas llamadas se quedan como están, y el editor las señala después. Hay funciones que no se pueden enlazar, y el formulario explica
+el motivo:
+
+- Se usa sin llamarla, como en `Conectar("b", "clic", Saludar)`.
+- Da otro valor al parámetro que pasaría a ser `este`, o ya usa el nombre `este`.
+- Se llama como un campo de la estructura o como otro de sus métodos.
+
+Tampoco se puede desenlazar un método si ya hay algo que se llama como él. Un método sigue sus propias
+[reglas](#métodos): con propiedad no recibe el bloque, así que una función que lo libera o lo transfiere deja de poder hacerlo.
 
 Al eliminar la figura, lo que use la estructura, como `Reservar(Persona)`, queda señalado como error en el código, igual que
-hoy al eliminar una función que se llama desde otra.
+al eliminar una función que se llama desde otra. Lo mismo al cambiarle el nombre: **Cambiar nombre** (`F2`) en el editor sí
+cambia todos sus usos.
 
 **Dibujo.** El símbolo de clase de UML, con compartimentos separados por una línea:
 
@@ -673,19 +686,24 @@ lo que tiene antes y después. El recorrido paso a paso pasa por ella como por c
 paso y queda marcada como visitada. Nunca está dentro de una función, un `si` o un ciclo, porque una estructura sólo se
 declara en el nivel principal.
 
-**Qué cambia en el código del diagrama:**
+**Dónde está cada parte:**
 
-- `keepsStructures` rechaza hoy cualquier edición que cambie una estructura. Tendrá que admitir la que se pide y
-  seguir protegiendo las demás.
-- Los campos de los formularios no admiten saltos de línea, y `Entrar` acepta el formulario. En «Campos» hacen
-  falta las líneas, así que ahí `Entrar` pasa a la siguiente.
-- Las estructuras están en `ProgramNode.structures`, fuera de las instrucciones: el diagrama tiene que colocarlas
-  por su posición en el archivo.
-- Una función se reconoce por su nombre: las identidades, la vista por funciones y el recorrido tienen que distinguir
-  `Persona.Mostrar` de `Nodo.Mostrar`.
-- Enlazar cambia varios sitios del archivo a la vez, y se tiene que deshacer de una vez. Hoy cada edición toca uno solo.
-- Declarar una estructura no ejecuta nada, así que hoy no deja rastro en el recorrido. Habrá que añadir su paso sin
-  cambiar el JavaScript de los programas que no usan la biblioteca.
+| Parte | Archivo |
+| --- | --- |
+| Su lugar entre las instrucciones: en el árbol van aparte, en `ProgramNode.structures` | `getProgramStatements`, en [`ProgramPaths.js`](../../src/diagram/model/ProgramPaths.js) |
+| La figura y los valores del formulario | [`DiagramDeclarationVisitor.js`](../../src/diagram/model/DiagramDeclarationVisitor.js) y [`EditableFields.js`](../../src/diagram/model/EditableFields.js) |
+| Firmas, `este` y llamadas al enlazar o soltar | [`MethodLinking.js`](../../src/language/refactoring/MethodLinking.js) |
+| Qué ocurrirá al aceptar y qué lo impide | [`MethodLinkPreview.js`](../../src/diagram/model/MethodLinkPreview.js) |
+| La declaración, y todo lo que cambia a la vez | [`StructureDeclarationEdits.js`](../../src/diagram/editing/StructureDeclarationEdits.js) y [`StructurePlan.js`](../../src/diagram/editing/StructurePlan.js) |
+| Las listas de los métodos | [`DiagramMethodLinks.jsx`](../../frontend/src/preview/DiagramMethodLinks.jsx) |
+
+- **El formulario y el Host usan los mismos datos.** El Host manda qué funciones se pueden enlazar, con sus llamadas y sus
+  problemas; la vista los enseña con `describeMethodLinks`, y el Host vuelve a comprobarlos con la misma función.
+- **Todo es una sola edición.** El plan lleva un cambio por cada sitio, separados, y VS Code los aplica y los deshace juntos.
+- **El JavaScript no cambia.** Declarar una estructura no ejecuta nada: su paso lo da el modelo, como el de `Fin`.
+
+[`diagram.structures`](../../test/diagram.structures.test.js) enlaza y suelta las funciones de programas al azar, con llamadas de
+todas las formas, y los ejecuta: deben escribir lo mismo que antes. `CLRS_METHOD_SEED` y `CLRS_METHOD_COUNT` eligen otros.
 
 ### El gestor
 
@@ -772,7 +790,7 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 8 | **Métodos** (hecho) | `Persona.CumplirAnios()`, `este` y `p.CumplirAnios()`, también con propiedad, préstamos y entre archivos. |
 | 9 | **Editor** (hecho) | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, con sus métodos, ayuda de cada nombre, renombrar campos y métodos, colores, formato y snippets. |
 | 10 | **Depurador y pruebas** (hecho) | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso, también la que deja a medias un error que atrapa `AfirmarError`. |
-| 11 | **Diagrama** | Dibujar y editar `*p = 5` y `x.clave = 10`. Crear, dibujar y editar estructuras con la figura [«Tipo de dato»](#las-estructuras-en-el-diagrama), y enlazar sus métodos. |
+| 11 | **Diagrama** (hecho) | Dibujar y editar `*p = 5` y `x.clave = 10`. Crear, dibujar y editar estructuras con la figura [«Tipo de dato»](#las-estructuras-en-el-diagrama), y enlazar sus métodos. |
 | 12 | **Complejidad** | El costo de las 27 funciones y el de los métodos, contando todos los que se pueden elegir si varios se llaman igual, y ninguna cota falsa por escribir a través de un puntero. Un recorrido de lista sin longitud conocida queda sin determinar, y lo dice. |
 | 13 | **Cierre** | Ejemplos, instrucciones de Copilot, documentación, rendimiento y revisión completa. |
 

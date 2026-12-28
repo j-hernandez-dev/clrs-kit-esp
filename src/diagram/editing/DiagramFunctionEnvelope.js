@@ -50,12 +50,49 @@ export function updatesFunction(before, after, declaration, values) {
     );
 }
 
-/** Ninguna edición del diagrama cambia las estructuras: no las dibuja. */
-export function keepsStructures(before, after) {
-    const describeAll = ({ structures = [] }) => structures.map(({ identifier, fields }) =>
-        JSON.stringify([identifier.name, ...fields.map(({ field, valueType }) => [field.name, valueType.name])]));
+/**
+ * Sólo cambian las firmas de `headers`, que se convirtieron en métodos o dejaron de serlo.
+ *
+ * @param {any} before
+ * @param {any} after
+ * @param {ReadonlyMap<any, { name: string, parameters: string[] }>} headers
+ */
+export function changesHeaders(before, after, headers) {
+    return same(
+        listFunctions(before.statements).map(({ declaration, signature }) => {
+            const header = headers.get(declaration);
 
-    return same(describeAll(before), describeAll(after));
+            return header === undefined ? signature : describe(header.name, header.parameters, JSON.parse(signature)[2]);
+        }),
+        listFunctions(after.statements).map(({ signature }) => signature)
+    );
+}
+
+/** @typedef {{ name: string, fields: readonly { name: string, valueType: string }[] }} WrittenStructure */
+
+const describeStructure = ({ name, fields }) => JSON.stringify([name, ...fields.map(field => [field.name, field.valueType])]);
+const readStructure = ({ identifier, fields }) => describeStructure({
+    name: identifier.name, fields: fields.map(({ field, valueType }) => ({ name: field.name, valueType: valueType.name }))
+});
+
+/**
+ * Las estructuras siguen igual, salvo la que cambia: `declaration` pasa a ser `written`. Sin
+ * declaración es una nueva y, sin lo escrito, la que se elimina.
+ *
+ * @param {any} before
+ * @param {any} after
+ * @param {{ declaration?: any, written?: WrittenStructure|null }} [change]
+ */
+export function keepsStructures(before, after, { declaration = null, written = null } = {}) {
+    const current = (after.structures ?? []).map(readStructure);
+    const position = declaration === null && written !== null ? current.indexOf(describeStructure(written)) : -1;
+
+    if (declaration === null && written !== null && position < 0) { return false; }
+
+    return same(
+        (before.structures ?? []).flatMap(item => item !== declaration ? [readStructure(item)] : written === null ? [] : [describeStructure(written)]),
+        position < 0 ? current : current.toSpliced(position, 1)
+    );
 }
 
 function readSignature({ identifier, parameters }, depth) {

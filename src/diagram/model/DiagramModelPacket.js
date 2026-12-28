@@ -3,10 +3,10 @@ import { attachDiagramIdentity } from "./DiagramEditableIdentity.js";
 import { DIAGRAM_EDIT_FIELD_SCHEMA } from "../editing/DiagramEditSchema.js";
 import { freezeDeep } from "./DiagramImmutability.js";
 
-const NODE_TYPES = new Set(["start", "return", "decision", "merge", "preparation", "process", "call", "read", "write"]);
+const NODE_TYPES = new Set(["start", "return", "decision", "merge", "preparation", "process", "call", "read", "write", "structure"]);
 const NODE_ID = /^N[1-9]\d*$/u;
 const EDGE_ID = /^E[1-9]\d*$/u;
-const NODE_FIELDS = new Set(["id", "type", "label", "reference", "location", "synthetic", "identity"]);
+const NODE_FIELDS = new Set(["id", "type", "label", "sections", "reference", "location", "synthetic", "identity"]);
 const EDGE_FIELDS = new Set(["source", "target", "label", "identity"]);
 const IDENTITY_FIELDS = ["schemaVersion", "id", "modelId", "entityType", "editable"];
 const NODE_IDENTITY_FIELDS = new Set([...IDENTITY_FIELDS, "readOnly", "deletable", "figure", "editor", "materialization", "role",
@@ -25,7 +25,7 @@ export function createDiagramModelPacket(diagram) {
     /** @param {DiagramScope} scope */
     const encode = scope => ({
         nodes: scope.nodes.map(node => ({ id: node.id, type: node.type, label: node.label,
-            ...(node.reference && { reference: node.reference }), ...(node.location && { location: node.location }),
+            ...(node.sections && { sections: node.sections }), ...(node.reference && { reference: node.reference }), ...(node.location && { location: node.location }),
             ...(node.synthetic === true && { synthetic: true }), identity: node.identity })),
         edges: scope.edges.map(edge => ({ source: edge.source, target: edge.target, label: edge.label, identity: edge.identity }))
     });
@@ -54,6 +54,7 @@ export function isDiagramModelPacket(input) {
                 (node.synthetic !== undefined && node.synthetic !== true) || (node.location !== undefined && !validLocation(node.location))) {
                 return false;
             }
+            if (node.type === "structure" ? !validSections(node.sections, node.label) : node.sections !== undefined) { return false; }
             const reference = node.reference;
             if (reference !== undefined) {
                 if (!record(reference) || Object.keys(reference).length !== 3 || reference.type !== "function" ||
@@ -106,6 +107,12 @@ function onlyKeys(value, allowed) { return Object.keys(value).every(key => allow
 function boundedText(value, max) { return typeof value === "string" && value.length <= max; }
 /** @param {unknown} value @param {RegExp} syntax @returns {value is string} */
 function identifier(value, syntax) { return boundedText(value, 32) && syntax.test(value); }
+/** Los compartimentos de una estructura: entre todos tienen las líneas de su etiqueta. @param {unknown} value @param {string} label */
+function validSections(value, label) {
+    return Array.isArray(value) && value.length > 0 && value.length <= 3 &&
+        value.every(count => Number.isSafeInteger(count) && count > 0) &&
+        value.reduce((total, count) => total + count, 0) === label.split("\n").length;
+}
 /** @param {unknown} value */
 function validLocation(value) {
     return record(value) && Object.keys(value).length === 4 && [value.startLine, value.startColumn, value.endLine, value.endColumn]

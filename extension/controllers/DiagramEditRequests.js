@@ -9,6 +9,7 @@ const MAXIMUM_MESSAGE = 4096;
 const SUCCESS = Object.freeze({
     "insert-node": "Figura insertada en el código fuente.",
     "create-function": "Función creada en el código fuente.",
+    "create-structure": "Estructura creada en el código fuente.",
     "delete-node": "Figura eliminada del código fuente.",
     "update-node": "Figura actualizada en el código fuente."
 });

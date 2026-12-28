@@ -1,4 +1,4 @@
-import { createDiagramFunctionDraft, createDiagramFunctionIntent, updateDiagramFunctionDraft } from "../../frontend/src/editor/DiagramFunctionEditorModel.js";
+import { createDiagramDeclarationDraft, createDiagramDeclarationIntent, updateDiagramDeclarationDraft } from "../../frontend/src/editor/DiagramDeclarationEditorModel.js";
 import {
     createDiagramInsertionDraft, createDiagramInsertionIntent, selectDiagramInsertionFigure, updateDiagramInsertionDraft
 } from "../../frontend/src/editor/DiagramInsertionEditorModel.js";
@@ -76,9 +76,9 @@ export function listEdits(model) {
         if (identity.entityType === "edge") { listInsertions(entity, add); } else { listChanges(entity, add); }
     }
 
-    const draft = fill(createDiagramFunctionDraft(), VALUES["function-declaration"], updateDiagramFunctionDraft);
+    const draft = fill(createDiagramDeclarationDraft(), VALUES["function-declaration"], updateDiagramDeclarationDraft);
 
-    add("crear", { id: "el documento" }, createDiagramFunctionIntent(draft), draft.values);
+    add("crear", { id: "el documento" }, createDiagramDeclarationIntent(draft), draft.values);
 
     return edits;
 }

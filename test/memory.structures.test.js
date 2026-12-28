@@ -760,12 +760,12 @@ test("la complejidad no afirma nada de una función que usa campos, y sí de las
     assert.deepEqual(calls(right), ["*", "*", "F", "G"]);
 });
 
-test("el diagrama muestra los campos, no las estructuras, y ninguna edición las cambia", () => {
+test("el diagrama muestra los campos y la estructura, y ninguna otra edición la cambia", () => {
     const sourceCode = `${MEM}${NODE}F(x)\n    (*x).clave = x.siguiente[0].clave\n    leer x.clave\n${main("escribir 1")}`;
     const labels = getDiagramNodes(readDiagram(sourceCode)).map(({ label }) => label);
 
     assert.deepEqual(labels.slice(0, 3), ["F(x)", "(*x).clave = x.siguiente[0].clave", "Entrada x.clave"]);
-    assert.equal(labels.some(label => /Nodo|Entero32/u.test(label)), false);
+    assert.equal(labels.filter(label => /Nodo|Entero32/u.test(label)).length, 1);
 
     const { left } = parseSource("A[1].b.c[2][3].d = 1").ast.statements[0];
 

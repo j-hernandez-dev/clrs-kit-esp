@@ -17,7 +17,8 @@ const STATE_FLOW_KINDS = new Set([
 ]);
 
 const PASS_THROUGH_NODE_TYPES = new Set([
-    "merge"
+    "merge",
+    "structure"
 ]);
 const IMMUTABLE_INDEXES = new WeakMap();
 // La traza en curso de cada modelo. Se olvida al terminar.
@@ -1109,7 +1110,7 @@ function getPresentationKind(node, arrival) {
 }
 
 function isVisualStructuralNode(node) {
-    return [
+    return node.type === "structure" || [
         DIAGRAM_NODE_ROLES.FOR_PREPARATION,
         DIAGRAM_NODE_ROLES.LOOP_DECISION,
         DIAGRAM_NODE_ROLES.GLOBAL_END,
@@ -1160,7 +1161,10 @@ function structuralPath(
         : [];
 }
 
-/** Una unión no es un paso. Un ciclo, sí: si no tiene el suyo, no se pasó por él. */
+/**
+ * Una unión no es un paso. Un ciclo, sí: si no tiene el suyo, no se pasó por él. Una
+ * estructura no ejecuta nada y la traza no la menciona: su paso lo da el modelo.
+ */
 function canTraverseIntermediate(node) {
     return PASS_THROUGH_NODE_TYPES.has(node?.type);
 }
