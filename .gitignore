@@ -54,3 +54,6 @@ temp/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Maquetas y pruebas personales
+/maquetas/
