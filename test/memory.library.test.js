@@ -195,9 +195,9 @@ test("el editor sugiere tipos sólo donde van, los explica y los colorea", () =>
     const hover = column => intelligence.getHover({ sourceCode, snapshot: null, position: { line: 3, column } });
 
     assert.equal(hover(20).signature, "tipo Entero32");
-    assert.match(hover(20).documentation, /4 bytes\. En C: `int32_t`\. En Rust: `i32`\.\n\nBiblioteca: `clrs\.lib\.mem`\.$/u);
+    assert.match(hover(20).documentation, /4 bytes\.\n\nBiblioteca: `clrs\.lib\.mem`\.$/u);
     assert.equal(hover(10).signature, "Reservar(tipo, cantidad)");
-    assert.match(hover(10).documentation, /En C: `malloc`[^]*Devuelve: \*\*Puntero o NULO\*\*/u);
+    assert.match(hover(10).documentation, /^Reserva un bloque de memoria[^]*Devuelve: \*\*Puntero o NULO\*\*/u);
     assert.deepEqual(new SemanticTokenService().getDocumentTokens({ sourceCode }).map(({ name, type }) => [name, type]),
         [["Principal", "function"], ["p", "variable"], ["Reservar", "function"], ["Entero32", "type"]]);
 });

@@ -5,7 +5,6 @@ import { complexityReportBuilder } from "../src/complex/report/ComplexityReportB
 import { CostAnalysisVisitor } from "../src/complex/CostAnalysisVisitor.js";
 import { parseSource } from "../src/language/LanguageFrontend.js";
 import { SemanticAnalyzer } from "../src/semantic/SemanticAnalyzer.js";
-import { MEMORY_EDITOR_HELP } from "../src/standard-library/memory/MemoryCatalog.js";
 import { createMemory, createMemoryFromSource } from "./support/MemoryHarness.js";
 import { compile, diagnose, main, MEM, run } from "./support/MemoryPrograms.js";
 import { createOwnershipProgram, describeFailure } from "./support/OwnershipPrograms.js";
@@ -454,7 +453,6 @@ test("el editor señala lo que nunca se puede transferir", () => {
     }
     assert.deepEqual(messages("x = ReservarConPropiedad(5)").map(([, message]) => message),
         ["«ReservarConPropiedad» necesita un tipo en su primer argumento, como en «ReservarConPropiedad(Entero32, 10)»."]);
-    for (const name of ["ReservarConPropiedad", "Transferir", "Clonar"]) { assert.match(MEMORY_EDITOR_HELP[name].documentation, /En Rust: /u); }
 });
 
 test("la complejidad no afirma nada de una función que libera lo que recibe", () => {

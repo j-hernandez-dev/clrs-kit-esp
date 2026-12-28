@@ -16,7 +16,7 @@ import {
     lengthSymbolTarget
 } from "../src/standard-library/LibraryNames.js";
 import { CLRS_STANDARD_LIBRARY } from "../src/standard-library/StandardLibraryCatalog.js";
-import { CLRS_STANDARD_LIBRARY_HELP } from "../src/standard-library/StandardLibraryHelpCatalog.js";
+import { CLRS_STANDARD_LIBRARY_HELP, LIBRARY_MODULE_HELP } from "../src/standard-library/StandardLibraryHelpCatalog.js";
 import { GUI_FUNCTION_DEFINITIONS } from "../src/standard-library/gui/GuiFunctionCatalog.js";
 import { MEMORY_FUNCTION_DEFINITIONS, MEMORY_TYPE_HELP } from "../src/standard-library/memory/MemoryCatalog.js";
 import { TESTING_FUNCTION_DEFINITIONS } from "../src/standard-library/testing/TestingFunctionCatalog.js";
@@ -43,6 +43,25 @@ test("los catálogos usan exactamente los nombres del módulo central", () => {
     for (const name of all) {
         assert.match(name, /^[A-Za-z_][A-Za-z0-9_]*$/u, `${name} debe ser un identificador CLRS.`);
     }
+});
+
+test("la ayuda de todas las bibliotecas habla sólo de CLRS", () => {
+    // Los equivalentes en otros lenguajes están en la documentación.
+    const LANGUAGE = /(?<![\p{L}\p{N}_])(?:C|C\+\+|Rust|Go|Java|JavaScript|Python|Pascal|malloc|calloc|struct)(?![\p{L}\p{N}_])/u;
+    const folder = path.join(root, "extension/snippets");
+    const snippets = readdirSync(folder).flatMap(file => Object.entries(JSON.parse(readFileSync(path.join(folder, file), "utf8"))));
+    const texts = [
+        ...Object.entries({ ...CLRS_STANDARD_LIBRARY_HELP, ...MEMORY_TYPE_HELP, ...LIBRARY_MODULE_HELP }).map(([name, help]) => [name, JSON.stringify(help)]),
+        ...snippets.map(([name, { description }]) => [name, String(description)])
+    ];
+
+    for (const { library, names } of [
+        { library: "estándar", names: StandardFunctionName }, { library: "gráfica", names: GuiFunctionName },
+        { library: "pruebas", names: TestingFunctionName }, { library: "memoria", names: { ...MemoryFunctionName, ...MemoryTypeName } }
+    ]) {
+        assert.ok(Object.values(names).every(name => texts.some(([known]) => known === name)), `falta la ayuda de la biblioteca: ${library}`);
+    }
+    assert.deepEqual(texts.filter(([, text]) => LANGUAGE.test(text)), []);
 });
 
 test("el símbolo de longitud tiene la forma de su llamada", () => {

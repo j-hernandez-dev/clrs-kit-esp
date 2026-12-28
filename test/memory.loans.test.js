@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { MEMORY_EDITOR_HELP } from "../src/standard-library/memory/MemoryCatalog.js";
 import { createMemory, createMemoryFromSource } from "./support/MemoryHarness.js";
 import { compile, diagnose, main, MEM, run } from "./support/MemoryPrograms.js";
 
@@ -241,13 +240,12 @@ test("la memoria con préstamos funciona a partir de su fuente, sin nada de sus 
     }
 });
 
-test("el editor señala lo que nunca se puede prestar, y explica cada función", () => {
+test("el editor señala lo que nunca se puede prestar", () => {
     const messages = (...lines) => diagnose(HEADER + lines.join("\n")).map(({ code, message }) => [code, message]);
 
     assert.deepEqual(messages("a = Crear(1)", "p = Prestar(a.siguiente)", "q = PrestarMutable(p)", "FinalizarPrestamo(q)", "r = Prestar(NULO)", "s = Prestar(Crear(1))"), []);
     for (const name of ["Prestar", "PrestarMutable", "FinalizarPrestamo"]) {
         assert.deepEqual(messages("n = 5", `${name}(n)`), [["CLRS_OWNER_EXPECTED", "«n» es un número, y sólo se prestan los bloques con propiedad."]]);
-        assert.match(MEMORY_EDITOR_HELP[name].documentation, /En Rust/u);
     }
 });
 

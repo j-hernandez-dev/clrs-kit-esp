@@ -153,6 +153,10 @@ Al renombrar un campo o un método (`MemberRename`) se cambian sólo los usos de
 
 `includeAdditionEdit` (`src/language/linking/IncludeHeaderEdits.js`) decide dónde va la línea para la corrección, el autocompletado y el diagramador. Mientras el documento tiene errores de sintaxis, `includedLibraries` obtiene las bibliotecas visibles de las cabeceras, sin analizar el resto.
 
+### La ayuda de las bibliotecas
+
+La ayuda de una función, un tipo, una estructura, un campo o un método dice qué hace en CLRS, igual en todas las bibliotecas. No nombra otros lenguajes: `Reservar` no menciona `malloc`. Quien viene de C, Rust o Go encuentra los equivalentes en la documentación, junto a la explicación de cada concepto; los de `clrs.lib.mem` están en [su guía](../memory/library-3.0.md#de-dónde-sale-cada-regla) y en el README. [`library.names`](../../test/library.names.test.js) comprueba la ayuda de todas las funciones y los fragmentos.
+
 ### Integración declarativa
 
 | Recurso | Ruta |

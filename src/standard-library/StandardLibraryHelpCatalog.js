@@ -28,7 +28,7 @@ export const LIBRARY_MODULE_HELP = Object.freeze({
         "y entrada y salida preparadas para probar un programa completo.",
     [LibraryModule.MEMORY]:
         `${LIBRARY_MODULE_LABEL[LibraryModule.MEMORY]}: reservar, usar y liberar bloques de memoria, ` +
-        "como en C, con errores que explican qué pasó."
+        "con errores que explican qué pasó."
 });
 
 const RAW_HELP = Object.freeze({

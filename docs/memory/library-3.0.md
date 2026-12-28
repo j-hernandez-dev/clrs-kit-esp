@@ -63,6 +63,18 @@ aquí, como el recolector de basura de Go, no entra.
 | Go | Un método va en el mismo archivo que su estructura; allí, en el mismo paquete | CLRS no tiene paquetes |
 | Go | Un método sobre `NULO` es un error | Se explica donde ocurre |
 
+Los equivalentes están en las tablas de los [tipos](#3-tipos) y de las [funciones](#4-funciones). Los de la sintaxis son éstos:
+
+| Aquí | Allí |
+| --- | --- |
+| `Nodo` y debajo sus campos | En C, `struct Nodo { … };` |
+| `x.clave` | En C, `x->clave` |
+| `*p`, `Direccion(datos[2])` | En C, `*p` y `&datos[2]` |
+| `Cuenta.PuedeRetirar(monto)` | En Go, `func (este *Cuenta) PuedeRetirar(monto int32) bool` |
+
+**Esto sólo va en la documentación.** La [ayuda del editor](../editor/services.md#la-ayuda-de-las-bibliotecas), los avisos y los errores
+explican qué ocurre en CLRS sin nombrar otros lenguajes, igual que en las demás bibliotecas.
+
 ## 2. Qué añade al lenguaje
 
 ### `*`
@@ -215,14 +227,14 @@ ese último puntero puede quedar fuera del bloque, también hacia atrás: sólo 
 
 ## 3. Tipos
 
-| Tipo | Bytes | Admite |
-| --- | ---: | --- |
-| `Entero8`, `Entero16`, `Entero32` | 1, 2, 4 | Enteros con signo |
-| `Natural8`, `Natural16`, `Natural32` | 1, 2, 4 | Enteros desde cero |
-| `Real32`, `Real64` | 4, 8 | Números con decimales. `Real32` guarda unas 7 cifras: `0.1` se lee como `0.10000000149011612`. |
-| `Logico` | 1 | `VERDAD` o `FALSO` |
-| `Caracter` | 4 | Una letra o un símbolo, también `ñ` o `😀`, como `char` en Rust |
-| `Puntero` | 8 | Un puntero a cualquier cosa, o `NULO` |
+| Tipo | Bytes | Admite | C | Rust |
+| --- | ---: | --- | --- | --- |
+| `Entero8`, `Entero16`, `Entero32` | 1, 2, 4 | Enteros con signo | `int8_t`, `int16_t`, `int32_t` | `i8`, `i16`, `i32` |
+| `Natural8`, `Natural16`, `Natural32` | 1, 2, 4 | Enteros desde cero | `uint8_t`, `uint16_t`, `uint32_t` | `u8`, `u16`, `u32` |
+| `Real32`, `Real64` | 4, 8 | Números con decimales. `Real32` guarda unas 7 cifras: `0.1` se lee como `0.10000000149011612`. | `float`, `double` | `f32`, `f64` |
+| `Logico` | 1 | `VERDAD` o `FALSO` | `bool` | `bool` |
+| `Caracter` | 4 | Una letra o un símbolo, también `ñ` o `😀` | `char32_t` | `char` |
+| `Puntero` | 8 | Un puntero a cualquier cosa, o `NULO` | `void *` | `*mut` |
 
 Los bytes se guardan en el orden de casi todos los equipos actuales, el menos significativo primero, sin
 depender del que ejecuta el programa. No hay enteros de 64 bits: los números de CLRS sólo son exactos
@@ -569,22 +581,42 @@ común. No está en el menú que se abre al pulsar una flecha: una estructura, c
 | --- | --- | --- |
 | Estructura | Su nombre, en una línea, como «Variable» en un proceso | `Nodo` |
 | Campos | Uno por línea, en un cuadro de varias líneas como «Expresión» en un proceso | `clave: Entero32` y, debajo, `siguiente: Puntero` |
-| Métodos | Opcional. Una lista desplegable para elegir una función del archivo | «Ninguno» |
+| Métodos | Opcional. Una lista desplegable por método, para elegir una función del archivo | Ninguno: empieza sin listas |
 
 «Estructura» y «Campos» son obligatorios. Los ejemplos sólo orientan: esos dos empiezan vacíos. En el código se escribe el
 nombre y, debajo con sangría, cada campo. Una estructura nueva va después de las inclusiones y de las estructuras que ya haya, antes de la primera
 instrucción o función: así es lo primero del flujo global.
 
-**Enlazar métodos.** «Métodos» empieza con una lista en «Ninguno»:
+**Enlazar métodos.** «Métodos» empieza sin ninguna lista, sólo con un botón **+** en el centro. Quien quiera enlazar funciones
+añade las listas que necesite. Cada una tiene a su derecha una papelera, y el botón **+** queda debajo de la última. Los dos botones
+son iguales a los del panel de inclusiones. Así se ve con dos listas añadidas:
 
-- Al abrirla se ven las funciones del archivo que no son de ninguna estructura.
-- Al elegir una aparece debajo otra lista igual, sin las que ya se eligieron. Volver a «Ninguno» quita esa lista.
-- Al editar una estructura, sus métodos ya salen elegidos.
+```text
+Métodos
+┌──────────────────────────┬───┐
+│ EsUltimo               ▾ │ 🗑 │
+└──────────────────────────┴───┘
+┌──────────────────────────┬───┐
+│ Ninguno                ▾ │ 🗑 │
+└──────────────────────────┴───┘
+               +
+```
+
+- **+** (`Agregar método`) añade una lista al final, en «Ninguno». Se pueden añadir todas las que se quiera. Elegir una función no
+  añade ninguna.
+- **La papelera** (`Quitar método`) quita su lista y desaparece con ella. Al quitar la única que haya queda sólo el
+  botón **+**. No borra la función del código.
+- **Al guardar**, las listas en «Ninguno» no cuentan. Al volver a abrir el formulario sólo están las que tenían una función, seguidas
+  y en el orden en que los métodos aparecen en el archivo, igual que en la figura. Si no hay ningún método, sólo está el
+  botón **+**.
+- **Al abrir una lista** se ven «Ninguno» y las funciones del archivo que no son de ninguna estructura, sin las que ya se eligieron en
+  otra lista. Una función que se suelta, con la papelera o con «Ninguno», se vuelve a ofrecer en las demás.
+- **Hasta que se acepta el formulario** no cambia nada en el código. Al cancelar, todo queda como estaba.
 - No se ofrecen las funciones de las bibliotecas, las de otros archivos, las que están dentro de otra ni `Principal`. Si no
   queda ninguna, sólo está «Ninguno».
 
-Al aceptar, cada función elegida pasa a ser un método sin moverse de su sitio: cambia su firma. Al quitarla de la lista, o al
-eliminar la figura, vuelve a ser una función normal.
+Al aceptar, cada función elegida pasa a ser un método sin moverse de su sitio: cambia su firma. Si era un método y se
+quita su lista, se deja en «Ninguno» o se elimina la figura, vuelve a ser una función normal.
 
 | Función | Método | De vuelta |
 | --- | --- | --- |
@@ -738,7 +770,7 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 6 | **Préstamos** (hecho) | `Prestar`, `PrestarMutable` y `FinalizarPrestamo`. |
 | 7 | **Propiedad compartida** (hecho) | Las cinco funciones y el aviso de ciclos. |
 | 8 | **Métodos** (hecho) | `Persona.CumplirAnios()`, `este` y `p.CumplirAnios()`, también con propiedad, préstamos y entre archivos. |
-| 9 | **Editor** (hecho) | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, con sus métodos, ayuda con el equivalente en C o Rust, renombrar campos y métodos, colores, formato y snippets. |
+| 9 | **Editor** (hecho) | Avisos de la sección 9, sugerencias tras el punto según la estructura de cada variable, con sus métodos, ayuda de cada nombre, renombrar campos y métodos, colores, formato y snippets. |
 | 10 | **Depurador y pruebas** (hecho) | Ver a qué apunta cada puntero y la lista de bloques. `AfirmarIgual` con punteros y memoria nueva en cada caso, también la que deja a medias un error que atrapa `AfirmarError`. |
 | 11 | **Diagrama** | Dibujar y editar `*p = 5` y `x.clave = 10`. Crear, dibujar y editar estructuras con la figura [«Tipo de dato»](#las-estructuras-en-el-diagrama), y enlazar sus métodos. |
 | 12 | **Complejidad** | El costo de las 27 funciones y el de los métodos, contando todos los que se pueden elegir si varios se llaman igual, y ninguna cota falsa por escribir a través de un puntero. Un recorrido de lista sin longitud conocida queda sin determinar, y lo dice. |

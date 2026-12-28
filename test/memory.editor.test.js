@@ -329,9 +329,9 @@ test("la ayuda habla de la estructura de esa variable, y de cómo se escribe en 
         return [signature, documentation];
     };
 
-    assert.deepEqual(hover(12, 8), ["clave: Real64", "Campo de Punto. Definición: línea 5.\n\nEn C: `x->clave`."]);
-    assert.deepEqual(hover(14, 8), ["Nodo.Ver(n)", "Método de Nodo. Definición: línea 6.\n\nEn Go: `func (este *Nodo) Ver(n)`."]);
-    assert.match(hover(11, 18)[1], /En C: `struct Punto`\.$/u);
+    assert.deepEqual(hover(12, 8), ["clave: Real64", "Campo de Punto. Definición: línea 5."]);
+    assert.deepEqual(hover(14, 8), ["Nodo.Ver(n)", "Método de Nodo. Definición: línea 6."]);
+    assert.match(hover(11, 18)[1], /^Estructura\. .*Definición: línea \d+\.$/u);
     // De un parámetro no se sabe.
     assert.match(hover(9, 17)[1], /^Campo de 2 estructuras/u);
 });

@@ -428,7 +428,7 @@ test("tras el punto se sugieren los métodos, y los de `este` son los de su estr
 
     const hover = (line, column) => service.getHover(at(line, column));
 
-    assert.deepEqual([hover(2, 11).signature, hover(2, 11).documentation], ["Persona.Cumplir(n)", "Método de Persona. Definición: línea 2.\n\nEn Go: `func (este *Persona) Cumplir(n)`."]);
+    assert.deepEqual([hover(2, 11).signature, hover(2, 11).documentation], ["Persona.Cumplir(n)", "Método de Persona. Definición: línea 2."]);
     assert.match(hover(2, 3).documentation, /^Estructura\./u);
     assert.equal(hover(3, 6).documentation, "La estructura con la que se llamó a este método de Persona. Definición: línea 2.");
     assert.equal(hover(call, 9).signature, "Persona.Cumplir(n)");

@@ -2218,14 +2218,14 @@ Las variables y los arreglos normales no cambian: CLRS sigue gestionando su memo
 
 Un bloque guarda elementos de un solo tipo, que decide cuántos bytes ocupa cada uno:
 
-| Tipo | Bytes | Admite |
-| ---- | ----- | ------ |
-| `Entero8`, `Entero16`, `Entero32` | 1, 2 y 4 | Enteros con signo. |
-| `Natural8`, `Natural16`, `Natural32` | 1, 2 y 4 | Enteros desde cero. |
-| `Real32`, `Real64` | 4 y 8 | Números con decimales. `Real32` conserva unas 7 cifras. |
-| `Logico` | 1 | `VERDAD` o `FALSO`. |
-| `Caracter` | 4 | Una letra o un símbolo. |
-| `Puntero` | 8 | Un puntero a otro bloque, o `NULO`. |
+| Tipo | Bytes | Admite | En C | En Rust |
+| ---- | ----- | ------ | ---- | ------- |
+| `Entero8`, `Entero16`, `Entero32` | 1, 2 y 4 | Enteros con signo. | `int8_t`, `int16_t`, `int32_t` | `i8`, `i16`, `i32` |
+| `Natural8`, `Natural16`, `Natural32` | 1, 2 y 4 | Enteros desde cero. | `uint8_t`, `uint16_t`, `uint32_t` | `u8`, `u16`, `u32` |
+| `Real32`, `Real64` | 4 y 8 | Números con decimales. `Real32` conserva unas 7 cifras. | `float`, `double` | `f32`, `f64` |
+| `Logico` | 1 | `VERDAD` o `FALSO`. | `bool` | `bool` |
+| `Caracter` | 4 | Una letra o un símbolo. | `char32_t` | `char` |
+| `Puntero` | 8 | Un puntero a otro bloque, o `NULO`. | `void *` | `*mut` |
 
 Un tipo sólo se escribe donde una función lo pide o en el campo de una estructura. Un valor que no cabe en su tipo es un error:
 
@@ -2344,7 +2344,7 @@ Principal()
 * Un campo es de uno de los tipos de la memoria. Para enlazar estructuras se guarda un `Puntero`.
 * Una estructura se usa campo a campo. Para copiarla entera está `CopiarMemoria`.
 
-Los campos se colocan en el orden en que se escriben, como en C. Cada uno empieza en un múltiplo de su tamaño, así que puede quedar espacio sin usar entre ellos: un `Nodo` ocupa 16 bytes, no 12. `Tamano(Nodo)` y `Desplazamiento(Nodo.siguiente)` lo muestran.
+En C, este `Nodo` se declara con `struct Nodo`. Los campos se colocan en el orden en que se escriben, igual que allí. Cada uno empieza en un múltiplo de su tamaño, así que puede quedar espacio sin usar entre ellos: un `Nodo` ocupa 16 bytes, no 12. `Tamano(Nodo)` y `Desplazamiento(Nodo.siguiente)` lo muestran.
 
 <a id="memoria-metodos"></a>
 
@@ -2376,6 +2376,7 @@ Principal()
 150 FALSO
 ```
 
+* En Go, el segundo método empezaría con `func (este *Cuenta) PuedeRetirar(monto int32) bool`. Aquí `este` no se declara: siempre se llama así.
 * `ahorro.Depositar(50)` hace lo mismo que una función `Depositar(ahorro, 50)`. Así se ve a qué pertenece cada función, y dos estructuras pueden tener un método con el mismo nombre: se usa el de la estructura a la que apunta el puntero.
 * Se llama con cualquier cosa que lleve a una estructura, como `nodos[2].Mostrar()`, `x.siguiente.Mostrar()` o `Crear().Mostrar()`.
 * Un método va en el nivel principal del mismo archivo que su estructura, y no puede llamarse como uno de sus campos. Se puede usar desde los archivos que lo incluyen.

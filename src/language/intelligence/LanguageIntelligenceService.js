@@ -1,4 +1,3 @@
-import { RECEIVER_NAME } from "../../ast/declarations/MethodHeaderNode.js";
 import { Identifier } from "../../lexer/tokens/Index.js";
 import { JAVASCRIPT_GLOBAL_SYMBOLS } from "../../semantic/StandardSymbols.js";
 import {
@@ -147,13 +146,13 @@ export class LanguageIntelligenceService {
             const members = reading.membersFor(word);
 
             return members.length === 0 ? null
-                : hover(describeMemberSignature(members), `${describeMembers(members)}\n\n${describeOrigin(members)}`);
+                : hover(describeMemberSignature(members), describeMembers(members));
         }
 
         const name = word.tokenType === Identifier ? reading.find(word) : null;
 
         if (name?.kind === NameKind.STRUCTURE) {
-            return hover(describeStructureSignature(name), `${describeName(name)} ${describePlace(name)}\n\nEn C: \`struct ${name.name}\`.`);
+            return hover(describeStructureSignature(name), `${describeName(name)} ${describePlace(name)}`);
         }
 
         if (name != null) {
@@ -297,13 +296,6 @@ function describeMembers(members) {
         ? `${kind} de ${describe(members[0])}`
         : `${kind} de ${members.length} estructuras:\n\n${members.map(member =>
             `- \`${describeMember(member)}\` de ${describe(member)}`).join("\n")}`;
-}
-
-/** Cómo se escribe en el lenguaje de donde viene. */
-function describeOrigin([first]) {
-    return first.kind === NameKind.METHOD
-        ? `En Go: \`func (${RECEIVER_NAME} *${first.owner.name}) ${signatureOf(first)}\`.`
-        : `En C: \`x->${first.name}\`.`;
 }
 
 /** Un mismo nombre puede ser el campo, o el método, de varias estructuras. */

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { MEMORY_EDITOR_HELP } from "../src/standard-library/memory/MemoryCatalog.js";
 import { createMemory, createMemoryFromSource } from "./support/MemoryHarness.js";
 import { compile, diagnose, main, MEM, run } from "./support/MemoryPrograms.js";
 
@@ -283,9 +282,7 @@ test("el editor señala lo que nunca se comparte, y explica cada función", () =
         ["«ReservarCompartido» necesita un tipo en su primer argumento, como en «ReservarCompartido(Entero32, 10)»."]);
     for (const name of ["Compartir", "ContarReferencias", "ReferenciaDebil", "EstaVigente"]) {
         assert.deepEqual(messages("n = 5", `x = ${name}(n)`), [["CLRS_OWNER_EXPECTED", "«n» es un número, y sólo se comparten los bloques de «ReservarCompartido»."]]);
-        assert.match(MEMORY_EDITOR_HELP[name].documentation, /En Rust: /u);
     }
-    assert.match(MEMORY_EDITOR_HELP.ReservarCompartido.documentation, /En Rust: /u);
 });
 
 test("un programa que sólo tiene bloques compartidos también vigila a sus dueños", () => {
