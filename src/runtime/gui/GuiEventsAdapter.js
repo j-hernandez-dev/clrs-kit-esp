@@ -51,6 +51,8 @@ export function createGuiEventsAdapter({ Gtk, gi, connect, observe, turnOf, read
         connect(record, reference, descriptor) {
             const immediate = descriptor.returnPolicy === "synchronous-boolean";
             if (immediate && !reference.synchronous) { fail("CLRS_GUI_CALLBACK_REQUIRES_SYNC"); }
+            // Puede recibir menos: lo que no declara no le interesa.
+            if (reference.callback.length > descriptor.parameters.length) { fail("CLRS_GUI_CALLBACK_PARAMETERS"); }
             const stops = [];
             let controller;
             let previous;

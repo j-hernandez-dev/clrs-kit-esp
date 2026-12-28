@@ -26,7 +26,7 @@ con `npm run write:release-contracts`, en el mismo commit.
 
 Frente a la 2.0.4 cambian los nombres de las funciones de la biblioteca, que ahora
 se incluyen por archivo; hay 82 funciones gráficas en lugar de 61, una biblioteca
-de pruebas, el paso de los ciclos y los requisitos en comentarios; y desaparecen
+de pruebas y otra de memoria, el paso de los ciclos y los requisitos en comentarios; y desaparecen
 BROKER.95 y los archivos `.clrs-tests.json`. El [CHANGELOG](../../CHANGELOG.md)
 describe cada uno. No cambian el lenguaje de VS Code, sus gramáticas, el depurador,
 los estados de una traza ni los proyectos JavaScript exportados.

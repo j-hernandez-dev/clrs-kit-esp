@@ -127,6 +127,7 @@ El análisis semántico recorre el programa una sola vez. Los cuerpos de las fun
 |---|---|
 | `SemanticBinder` | Recorrido único en orden de evaluación: declara o reasigna variables, abre los ámbitos de bloque y resuelve usos, llamadas y referencias. |
 | `ValueTypes` e `IndexingRules` | Las clases de valor que puede tener cada expresión, y los usos de `nombre[índice]` que fallarían siempre. |
+| `CallRules` | Las llamadas que no dan un [argumento por parámetro](#argumentos). |
 | `LibraryTypeRules`, `PointerRules` y `FieldRules` | Los usos de tipos, punteros y campos de la [biblioteca de memoria](../memory/library-3.0.md) que fallarían siempre. |
 | `OwnerFlow` | Qué variables, campos y funciones pueden tener la [propiedad](../memory/library-3.0.md#6-propiedad) de un bloque de memoria. Lo usan el compilador y el análisis de costo, no el editor. |
 | `CallTargets`, `PointedStructures` | A qué funciones del programa puede llevar cada llamada, y a qué estructuras cada puntero. Sólo los usa el [análisis de costo](../analysis/complexity.md#programas-con-punteros). |
@@ -136,6 +137,15 @@ El análisis semántico recorre el programa una sola vez. Los cuerpos de las fun
 Las variables tienen ámbito de bloque. El programa y cada función son regiones; los cuerpos de `si`, `sino si`, `sino`, `mientras` y `para`, y el propio ciclo `para` para su variable de control, abren ámbitos de bloque (`SemanticScopeType.BLOCK`). Asignar un nombre visible en la misma región lo reasigna; un nombre nuevo se declara en el bloque actual. Leer una variable antes de su primera asignación produce `CLRS_VARIABLE_USED_BEFORE_ASSIGNMENT` y leerla fuera de su bloque, `CLRS_VARIABLE_OUT_OF_SCOPE`; ambos llevan en `data` la variante (`shadowsOuter`, `loopVariable`). Los cuerpos de función se recorren al cerrar su región exterior, de modo que leen el ámbito exterior completo como un cierre; un nombre que una función asigna es local en toda ella. Las funciones no pueden redeclararse con el mismo identificador. El paso de un `para` es una magnitud mayor que cero: un paso literal `0` o negativo produce `CLRS_FOR_STEP_NOT_POSITIVE` y uno que no es número (cadena, lógico, nulo, arreglo), `CLRS_FOR_STEP_NOT_NUMBER`; ambos llevan en `data` el motivo, el valor o literal y la dirección (`descending`). Un paso calculado se comprueba al ejecutar. El recorrido semántico desciende por todos los elementos de un literal de arreglo: las referencias, llamadas, diagnósticos de identificador indefinido, definiciones, rename, tokens semánticos, hover y firmas utilizan el mismo `SemanticModel`, incluso en dimensiones anidadas. El analizador no pretende ser un sistema de tipos estático completo.
 
 Una variable puede cambiar de tipo con una asignación, pero nada se convierte en arreglo por usarlo como si lo fuera. Escribir en una posición (`A[i] = v`, `leer A[i]`) **lee** la variable: no la declara, y dentro de una función cambia el arreglo exterior. Si el arreglo no existe produce `CLRS_ARRAY_NOT_INITIALIZED`, una sola vez por nombre. `ValueTypes` reúne todas las asignaciones de cada nombre, sin seguir el orden en que ocurren, y `checkIndexing` avisa con `CLRS_INVALID_INDEXING` si lo indexado nunca es un arreglo (o una cadena, al leer), o si el índice nunca es un entero desde cero. Lo que depende de un parámetro, de otro archivo o de un cálculo se comprueba al ejecutar. Los mensajes son los mismos en los dos casos, porque salen de [`ValueRules.js`](../../src/language/ValueRules.js). Un objeto de JavaScript, como `process`, conserva sus propias reglas y admite el nombre de una propiedad.
+
+### Argumentos
+
+Una llamada da un argumento por parámetro. [`checkCalls`](../../src/semantic/CallRules.js) revisa las llamadas a funciones propias, incluidas o de biblioteca, y las de `AfirmarError`, cuyos argumentos van en un arreglo; `checkFields` hace lo mismo con los métodos. El error es `CLRS_ARGUMENT_COUNT` y señala los argumentos que sobran o, si faltan, la llamada. `Principal` se llama sola, así que declarar en ella un parámetro es el mismo error.
+
+- El texto sale de [`explainArguments`](../../src/standard-library/CallArguments.js), que usan también el formulario de llamadas del diagrama y las condiciones del depurador.
+- Los parámetros de una función de biblioteca son los de su firma. Uno que se puede omitir lo dice su contrato, con `isOptional`: sólo la `cantidad` de `Reservar` y de las que reservan como ella.
+- Lo que no se sabe al analizar se comprueba al ejecutar, con el mismo mensaje sin los nombres de los parámetros: la función que contiene una variable y, si varias estructuras tienen un método con el mismo nombre, a cuál se llama.
+- Las funciones de JavaScript, como `Number`, no se revisan.
 
 ### Análisis, diagnóstico y catálogo
 

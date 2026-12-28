@@ -118,10 +118,14 @@ test("se avisa de usar lo que ya no se tiene, si es así por todos los caminos",
 
 test("se avisa de lo que nunca puede funcionar", () => {
     const owned = "«a» tiene la propiedad de su bloque, y un bloque sólo tiene un dueño.";
+    const compared = `${HEADER}Nodo.Igual(otro)\n    retornar este.clave == otro.clave\n${main("a = Crear(1)", "escribir a.Igual(a)")}`;
+
+    // También en lo que recibe un método.
+    assert.deepEqual(warningsOf(compared).map(({ code }) => code), ["CLRS_MEMORY_COPY"]);
 
     expectWarnings([
         [["a = Crear(1)", "b = a"], [`${owned} «Transferir(a)» pasa la propiedad, «Prestar(a)» deja usarlo y «Clonar(a)» crea otro bloque igual.`, 2]],
-        [["a = Crear(1)", "Buscar(a, 1)", "a = Crear(2)", "a.Ver(a)"],
+        [["a = Crear(1)", "Buscar(a, 1)", "a = Crear(2)", "Buscar(a, 2)"],
             [`${owned} «Transferir(a)» pasa la propiedad, «Prestar(a)» deja usarlo y «Clonar(a)» crea otro bloque igual.`, 2],
             [`${owned} «Transferir(a)» pasa la propiedad, «Prestar(a)» deja usarlo y «Clonar(a)» crea otro bloque igual.`, 4]],
         [["a = Crear(1)", "b = Crear(2)", "b.siguiente = a"], [`${owned} «Transferir(a)» pasa la propiedad y «Clonar(a)» crea otro bloque igual.`, 3]],

@@ -1,5 +1,6 @@
+import { describeCallable } from "../standard-library/CallArguments.js";
 import {
-    isLibraryType, LIBRARY_MODULE_NAMES, LibraryModule, MemoryFunctionName, MemoryTypeName, StandardFunctionName
+    ENTRY_FUNCTION_NAME, isLibraryType, LIBRARY_MODULE_NAMES, LibraryModule, MemoryFunctionName, MemoryTypeName, StandardFunctionName
 } from "../standard-library/LibraryNames.js";
 import { LanguageError } from "./LanguageError.js";
 
@@ -491,6 +492,19 @@ export class SemanticError extends LanguageError {
             (isStatement ? " Para declarar uno, sus instrucciones van debajo con sangría." : ""));
     }
 
+    /**
+     * `Ver(x)`, si «Ver» es un método.
+     *
+     * @param {any} node
+     * @param {{ structure: string, object: string|null, values: string[] }} call
+     * `object`: el puntero con el que se llamaría, si se sabe. `values`: lo que recibiría.
+     */
+    static methodCalledAsFunction(node, { structure, object, values }) {
+        return structureError(node, "CLRS_INVALID_METHOD",
+            `«${node.name}» es un método de «${structure}», y se llama con un puntero: ` +
+            `«${object ?? variableFor(structure)}.${node.name}(${values.join(", ")})».`);
+    }
+
     /** `x.F()` de algo que nunca es un puntero. */
     static methodOfValue(node, owner, kinds) {
         return structureError(node, "CLRS_INVALID_METHOD",
@@ -709,6 +723,26 @@ export class SemanticError extends LanguageError {
                     "CLRS_RETURN_OUTSIDE_FUNCTION"
             }
         );
+    }
+
+    /** Una llamada con argumentos de más o de menos. `problem`: ver `explainArguments`. */
+    static argumentCount(node, problem) {
+        return new SemanticError(problem, node, { code: "CLRS_ARGUMENT_COUNT" });
+    }
+
+    /** `x.Ver(1, 2, 3)`, si «Ver» es un método de varias estructuras. */
+    static noMethodAccepts(node, callables, received) {
+        const names = callables.map(callable => `«${describeCallable(callable)}»`);
+
+        return SemanticError.argumentCount(node,
+            `Ningún método «${node.method.name}» ${received === 0 ? "se llama sin argumentos" : `recibe ${received} argumento${received === 1 ? "" : "s"}`}: ` +
+            `están ${names.slice(0, -1).join(", ")} y ${names.at(-1)}.`);
+    }
+
+    /** `Principal(n)` */
+    static entryWithParameters(node) {
+        return SemanticError.argumentCount(node,
+            `«${ENTRY_FUNCTION_NAME}» no puede tener parámetros: se llama sola al ejecutar el programa, y nadie les daría un valor.`);
     }
 
     static duplicateParameter(node) {

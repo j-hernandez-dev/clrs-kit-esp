@@ -132,10 +132,9 @@ export class CLRSDebugStateStore {
                 path: program,
                 sourceReference: 0
             },
+            // Sin su final: VS Code dejaría la instrucción seleccionada, y el diagrama sólo dibujaría eso.
             line: location.startLine,
-            column: location.startColumn,
-            endLine: location.endLine,
-            endColumn: location.endColumn
+            column: location.startColumn
         };
 
         this.frames.push(frame);
@@ -241,26 +240,9 @@ function normalizeVariables(variables) {
 }
 
 function normalizeLocation(location) {
-    const startLine =
-        positiveInteger(
-            location?.startLine
-        ) ?? 1;
-    const startColumn =
-        positiveInteger(
-            location?.startColumn
-        ) ?? 1;
-
     return {
-        startLine,
-        startColumn,
-        endLine:
-            positiveInteger(
-                location?.endLine
-            ) ?? startLine,
-        endColumn:
-            positiveInteger(
-                location?.endColumn
-            ) ?? startColumn
+        startLine: positiveInteger(location?.startLine) ?? 1,
+        startColumn: positiveInteger(location?.startColumn) ?? 1
     };
 }
 

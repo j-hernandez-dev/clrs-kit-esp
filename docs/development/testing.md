@@ -43,6 +43,7 @@ Los casos que comparten varias pruebas están en `test/fixtures/`:
 | Archivo | Contenido |
 |---|---|
 | `include-corpus.v1.json` | Programas de varios archivos, guardados en `include/`: diamantes, ciclos, duplicados, rutas no admitidas y choques de nombres. `include.corpus.test.js` exige que la compilación, la ejecución y el editor den el mismo resultado, y ejecuta los ejemplos del README. Un caso nuevo es una carpeta y su entrada en el JSON. |
+| `memory-corpus.v1.json` | Programas completos con [memoria](../memory/library-3.0.md#programas-de-ejemplo), guardados en `memory/`, con lo que escriben y lo que cuesta cada función. `memory.acceptance.test.js` los pasa por el editor, el formato, la ejecución, el diagrama, el depurador y la complejidad. |
 | `requirements/ordenamiento/` | Un proyecto con [requisitos](../language/requirements.md) en tres archivos. `requirements.acceptance.test.js` exige la misma especificación desde cualquiera de ellos y la compara con `especificacion.md`. |
 | `diagram-*-corpus.v1.*` | Recorridos paso a paso, rendimiento y programas de hasta 10 000 figuras del [diagramador](../visualization/diagram-engine.md). |
 | `gui/`, `cli/` | Programas gráficos y proyectos exportados, con la [evidencia de los ensayos nativos](../gui/acceptance.md). |
@@ -78,7 +79,7 @@ npm run test:webview:navigation -- "C:/Program Files (x86)/Microsoft/Edge/Applic
 | `test:webview:chromium` | Medidas de texto, distribución de cada ámbito, zonas de clic, exportación y cambio de tema en seis configuraciones. |
 | `test:webview:report` | El informe con su controlador: fórmulas, curvas, colores del tema, navegación, archivos incluidos y PDF, sin que la CSP bloquee nada. |
 | `test:webview:requirements` | La ventana de requisitos con su controlador: lista, teclado, búsqueda, enlaces, cambios en el código, PDF y Markdown, en paneles anchos y estrechos. |
-| `test:webview:editing` | Selecciona, edita, inserta y elimina con ratón y teclado. El código debe ser idéntico al del servicio de edición. |
+| `test:webview:editing` | Selecciona, edita, inserta y elimina con ratón y teclado, también estructuras y sus métodos. El código debe ser idéntico al del servicio de edición. |
 | `test:webview:navigation` | Ajusta, centra, busca, arrastra, redimensiona y usa el minimapa sin redibujar. |
 | `test:webview:playback` | Reproduce la traza de un programa real y mide la animación y la cadencia. |
 | `test:webview:tests` | Ejecuta pruebas reales y las recorre desde la lista de la barra, también en paneles estrechos. |

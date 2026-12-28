@@ -7,6 +7,7 @@ import { build } from "esbuild";
 
 import { createWebviewContentSecurityPolicy } from "../../extension/commands/webview/WebViewContent.js";
 import { assertStandaloneDiagramSvg } from "../../extension/security/StandaloneDiagramSvg.js";
+import { NODE_SHAPES } from "../../frontend/src/scene/DiagramScene.js";
 
 await withChromium(process.argv[2], async scratch => {
     await build({
@@ -27,15 +28,17 @@ await withChromium(process.argv[2], async scratch => {
     const evidence = JSON.parse(decodeURIComponent(encoded));
     assert.equal(evidence.error, undefined);
     const { initial, enlarged } = evidence.typography;
-    assert.equal(initial.shapes, 7);
-    assert.equal(enlarged.shapes, 7);
+    const shapes = new Set(Object.values(NODE_SHAPES)).size;
+    assert.equal(initial.shapes, shapes);
+    assert.equal(enlarged.shapes, shapes);
     assert.ok(initial.wide > initial.narrow, "El avance depende de los glifos y no de la longitud.");
     assert.ok(enlarged.wide > initial.wide, "Cambiar la fuente actualiza las dimensiones.");
     assert.ok(initial.rows > 1 && enlarged.rows > initial.rows, "El texto largo se redistribuye.");
     assert.ok(evidence.paths > 0, "Se conservaron marcadores y flechas.");
-    assert.equal(evidence.scopes, 4);
+    assert.equal(evidence.scopes, 5);
     assert.equal(evidence.edges, evidence.paths, "La distribución y la vista contienen las mismas conexiones.");
     assert.ok(evidence.labels.some(label => label.includes(evidence.literal)), JSON.stringify(evidence.labels));
+    assert.ok(evidence.labels.includes("Nodoclave: Entero32siguiente: PunteroVer()"), "La estructura, con sus tres compartimentos.");
     const native = evidence.native;
     assert.equal(native.runs, 6);
     assert.ok(native.hits > 300, "Se comprobaron las zonas de clic de los tres estilos: " + native.hits);
@@ -52,5 +55,5 @@ await withChromium(process.argv[2], async scratch => {
     assert.match(native.svg, /A &amp; B &lt;img src=x&gt;.*#60;.*\$\$x\$\$/u);
     assert.match(native.focusedSvg, /Mostrar\(CALCULAR\(1\)\)/u);
     assert.doesNotMatch(native.focusedSvg, /Flujo global|A &amp; B &lt;img/u);
-    console.log("Chromium: distribución de cada ámbito, cancelación y cierre, anclajes en siete contornos, ciclos anidados, ámbitos completo y aislado, y dibujo SVG en 6 configuraciones con exportaciones autónomas válidas.");
+    console.log("Chromium: distribución de cada ámbito, cancelación y cierre, anclajes en todos los contornos, ciclos anidados, ámbitos completo y aislado, y dibujo SVG en 6 configuraciones con exportaciones autónomas válidas.");
 });

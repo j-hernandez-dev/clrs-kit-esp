@@ -20,6 +20,7 @@ import {
     SemanticBinder
 } from "./visitors/SemanticBinder.js";
 import { analyzeGuiSemantics } from "./gui/GuiSemanticAnalysis.js";
+import { checkCalls } from "./CallRules.js";
 import { checkIndexing } from "./IndexingRules.js";
 import { checkLibraryTypes } from "./LibraryTypeRules.js";
 import { checkPointers } from "./PointerRules.js";
@@ -92,11 +93,13 @@ export class SemanticAnalyzer {
             report: error => context.report(error)
         };
 
+        checkCalls(context.valueTypes, scope.report);
         checkPointers(context.valueTypes, scope);
         checkFields(context.valueTypes, {
             ...scope,
             structuresFrom: sourceId => context.structuresFrom(sourceId),
             methodsOf: structure => context.methods.get(structure) ?? new Map(),
+            methodsFrom: (sourceId, name) => context.methodsFrom(sourceId, name),
             findHidden: field => context.findStructureWith(field),
             findHiddenMethod: name => context.findStructureWithMethod(name),
             findFunction: (name, sourceId) => context.hasFunction(name, sourceId)

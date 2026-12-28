@@ -170,6 +170,17 @@ test("los errores que vienen de otro lenguaje o de las matemáticas dicen cómo 
     assert.equal(tryParseSource("x = [1 < 2, 3 < 4]").ok, true);
 });
 
+test("una variable con algo delante de su nombre se explica, y un producto no se confunde con ella", () => {
+    const explain = name => `Una variable se crea sólo con su nombre, sin nada delante: «${name} = …».`;
+
+    for (const [line, name] of [["entero x = 5", "x"], ["Entero32 total = 0", "total"], ["Entero32 *p = Reservar(Entero32, 3)", "p"]]) {
+        assert.deepEqual(syntaxError(line), [explain(name), "1:1"], line);
+    }
+    assert.deepEqual(syntaxError("Nodo", "    clave: Entero32", "Nodo *x = NULO"), [explain("x"), "3:1"]);
+    assert.deepEqual(syntaxError("a * b = 6"), ["Después de «a» se esperaba «(», «[» o «=», pero se encontró «*».", "1:3"]);
+    assert.deepEqual(syntaxError("hola mundo"), ["Después de «hola» se esperaba «(», «[» o «=», pero se encontró «mundo».", "1:6"]);
+});
+
 test("el léxico explica los nombres, las cadenas y lo que no se ve", () => {
     const names = " Los nombres sólo llevan letras sin acento ni «ñ», números y «_».";
     const quotes = " Las cadenas van entre comillas dobles: \"texto\".";
@@ -179,6 +190,13 @@ test("el léxico explica los nombres, las cadenas y lo que no se ve", () => {
     assert.deepEqual(lexicalError("x = 'a'")[0], "Carácter no reconocido: «'»." + quotes);
     assert.deepEqual(lexicalError("x = 1 ≤ 2"), ["Carácter no reconocido: «≤». En CLRS se escribe «<=».", "1:7"]);
     assert.deepEqual(lexicalError("x = a && b"), ["Secuencia no reconocida: «&&». En CLRS se escribe «y».", "1:7"]);
+    assert.deepEqual(lexicalError("si a == 1 & b"), ["Carácter no reconocido: «&». En CLRS se escribe «y».", "1:11"]);
+    // Delante de un valor no une dos condiciones: se quería su dirección.
+    for (const [line, place, column] of [
+        ["p = &datos[1]", "datos[1]", 5], ["p = &x.clave", "x.clave", 5], ["F(1, &x)", "datos[0]", 6], ["escribir &a[i + 1]", "a[i + 1]", 10]
+    ]) {
+        assert.deepEqual(lexicalError(line), [`Carácter no reconocido: «&». La dirección de una posición la da «Direccion(${place})».`, `1:${column}`]);
+    }
     assert.deepEqual(lexicalError("x = 1\u00a0+ 2"), [
         "Hay un carácter invisible que CLRS no reconoce (U+00A0). Bórralo o cámbialo por un espacio normal.", "1:6"
     ]);
@@ -556,7 +574,7 @@ test("el runtime oculta el TypeError nativo y lo conserva en modo de desarrollo"
     const sourceCode = [
         "Principal()",
         "    dato = 1",
-        "    dato()"
+        "    Math(dato)"
     ].join("\n");
     const publicExecution =
         await runCli(sourceCode);
@@ -572,7 +590,7 @@ test("el runtime oculta el TypeError nativo y lo conserva en modo de desarrollo"
     );
     assert.match(
         publicExecution.stderr,
-        /«dato» no es una función, así que no se puede llamar\./
+        /«Math» no es una función, así que no se puede llamar\./
     );
     assert.match(
         publicExecution.stderr,

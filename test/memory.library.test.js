@@ -84,7 +84,7 @@ test("cada error de memoria dice qué pasó y en qué línea", async () => {
         [["d = Reservar(Natural8)", "d[0] = d"], "«Natural8» guarda enteros de 0 a 255, y recibió un puntero.", 4],
         [["p = Reservar(Entero32)", "q = Redimensionar(p, 2)", "escribir p[0]"], "«p» apunta al bloque de antes de «Redimensionar», en la línea 4. Usa el puntero que devolvió esa llamada.", 5],
         [["d = Reservar(Entero32, F())"], "«Reservar» necesita una cantidad entera mayor que cero, y recibió NULO.", 3],
-        [["d = ReservarAlineado(Entero32, 1)"], "La alineación debe ser una potencia de dos, como 16 o 64, y es NULO.", 3],
+        [["d = ReservarAlineado(Entero32, 1, NULO)"], "La alineación debe ser una potencia de dos, como 16 o 64, y es NULO.", 3],
         [["escribir Tamano(5)"], "«Tamano» necesita un tipo o un puntero, y recibió un número.", 3],
         [["crear = Reservar", "escribir crear(5)"], "«Reservar» necesita un tipo, como Entero32, y recibió un número.", 4]
     ];
@@ -96,7 +96,8 @@ test("cada error de memoria dice qué pasó y en qué línea", async () => {
     const expected = [
         ...cases.map(([, message, line]) => [message, line]),
         ["«d» apunta a un bloque que se liberó en la línea 4. Se había reservado en la línea 3 de util.clrs.", 5],
-        ["«Longitud» necesita una cadena o un arreglo, y recibió un puntero.", 4]
+        ["«Longitud» necesita una cadena o un arreglo, y recibió un puntero. Un bloque no es un arreglo: se recorre con sus índices, " +
+            "y cuántos elementos tiene se guarda en una variable.", 4]
     ];
 
     results.forEach(({ status, errors }, index) => {
@@ -128,6 +129,26 @@ test("un programa que no usa la biblioteca genera el mismo JavaScript, y uno que
     assert.doesNotMatch(code, /await Reservar/u);
 });
 
+test("en el ejecutable, cada función también sabe en qué línea se la llamó", async () => {
+    const source = `${MEM}Nodo
+    clave: Entero32
+    siguiente: Puntero
+${main(
+        "a = ReservarCompartido(Nodo)", "a.siguiente = ReservarCompartido(Nodo)", "a.siguiente.siguiente = Compartir(a)",
+        "para i = 1 hasta 3", "    p = Reservar(Entero32, i)",
+        "soltar = Liberar", "soltar(p)"
+    )}`.replace("soltar(p)", "p = Reservar(Real64)\n    soltar(p)\n    escribir p");
+    const [program, executable, failed] = await Promise.all([
+        run(source), run(source, { isExecutable: true }), run(`${source}    escribir p[0]\n`, { isExecutable: true })
+    ]);
+
+    assert.deepEqual(executable, program);
+    assert.deepEqual(executable.errors.filter(line => /Línea/u.test(line)), [
+        "  Línea 10: 3 bloques, 24 bytes", "  Línea 6: 1 bloque, 16 bytes", "  Línea 7: 1 bloque, 16 bytes"
+    ]);
+    assert.equal(failed.errors[1].trim(), "«p» apunta a un bloque que se liberó en la línea 13. Se había reservado en la línea 12.");
+});
+
 // Editor --------------------------------------------------------------------------------------
 
 test("un tipo sólo se escribe donde una función lo pide", () => {
@@ -141,7 +162,7 @@ test("un tipo sólo se escribe donde una función lo pide", () => {
     assert.deepEqual(messages("x = Reservar(Entero8, Real64)"), [misused("Real64", 3, 27)]);
     assert.deepEqual(messages("escribir Entero32[0], Logico(1)"), [misused("Entero32", 3, 14), misused("Logico", 3, 27)]);
     assert.deepEqual(messages("escribir Tamano((Entero32))"), [misused("Entero32", 3, 22)]);
-    for (const [call, column] of [["Reservar(5, 3)", 18], ["Reservar()", 9], ["Reservar(\"Entero32\")", 18]]) {
+    for (const [call, column] of [["Reservar(5, 3)", 18], ["Reservar(\"Entero32\")", 18]]) {
         assert.deepEqual(messages(`x = ${call}`), [["CLRS_TYPE_EXPECTED",
             "«Reservar» necesita un tipo en su primer argumento, como en «Reservar(Entero32, 10)».", 3, column]]);
     }
@@ -209,7 +230,8 @@ test("el ejemplo y los mensajes del README son los reales", async () => {
     const section = /\n<a id="biblioteca-memoria"><\/a>\n([^]*?)\n---\n/u.exec(readme)[1];
     const blocks = [...section.matchAll(/```(\S+)\n([^]*?)\n```/gu)].map(([, language, text]) => ({ language, text }));
     const [, example, pointers, list, methods, owned, borrowed, shared] = blocks.filter(({ language }) => language === "clrs-es").map(({ text }) => text);
-    const [output, misfit, swapped, keys, balance, released, shown, counted, stale, notice] = blocks.filter(({ language }) => language === "text").map(({ text }) => text.split("\n"));
+    const outputs = blocks.filter(({ language }) => language === "text").map(({ text }) => text.split("\n"));
+    const [output, misfit, swapped, keys, balance, released, shown, counted, stale, notice] = outputs;
     const [normal, swap, linked, account, owners, lent, several, leaked, used, wrong] = await Promise.all([
         run(example),
         run(pointers),
@@ -233,4 +255,10 @@ test("el ejemplo y los mensajes del README son los reales", async () => {
     assert.deepEqual([several.output, several.errors], [counted, []]);
     assert.deepEqual(leaked.errors, notice);
     assert.deepEqual([used.errors[1].trim(), wrong.errors[1].trim()], [stale[0].replace("7", "8"), misfit[0]]);
+
+    // El último es uno de los de `memory.acceptance.test.js`, que ya lo ejecuta.
+    const fixture = name => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+
+    assert.equal(`${blocks.findLast(({ language }) => language === "clrs-es").text}\n`, fixture("memory/pila.clrs"));
+    assert.deepEqual(outputs.at(-1), JSON.parse(fixture("memory-corpus.v1.json")).programs.find(({ id }) => id === "pila").output);
 });

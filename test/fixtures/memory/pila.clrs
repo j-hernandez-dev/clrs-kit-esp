@@ -1,0 +1,47 @@
+incluir "clrs.lib.mem"
+
+// Una pila que duplica su capacidad cuando se llena.
+Pila
+    datos: Puntero
+    cantidad: Entero32
+    capacidad: Entero32
+
+CrearPila(capacidad)
+    pila = Reservar(Pila)
+    pila.datos = Reservar(Entero32, capacidad)
+    pila.cantidad = 0
+    pila.capacidad = capacidad
+    retornar pila
+
+Pila.EstaVacia()
+    retornar este.cantidad == 0
+
+Pila.Apilar(valor)
+    si este.cantidad == este.capacidad
+        este.capacidad = este.capacidad * 2
+        este.datos = Redimensionar(este.datos, este.capacidad)
+
+    este.datos[este.cantidad] = valor
+    este.cantidad = este.cantidad + 1
+
+Pila.Desapilar()
+    este.cantidad = este.cantidad - 1
+    retornar este.datos[este.cantidad]
+
+Pila.Destruir()
+    Liberar(este.datos)
+    Liberar(este)
+
+Principal()
+    pila = CrearPila(2)
+
+    para i = 1 hasta 5
+        pila.Apilar(i * 10)
+
+    escribir "Capacidad:", pila.capacidad
+
+    mientras no pila.EstaVacia()
+        escribir pila.Desapilar()
+
+    pila.Destruir()
+    escribir "Bytes en uso:", MemoriaEnUso()

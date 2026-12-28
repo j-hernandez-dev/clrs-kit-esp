@@ -612,8 +612,8 @@ test("el formulario avisa si la función no existe o recibe otra cantidad de arg
     const describe = (name, values) => describeCall(CATALOG, name, values);
 
     assert.deepEqual(describe("Doble", "3"), { kind: "info", message: "Doble(x) — lib/util.clrs" });
-    assert.deepEqual(describe("Doble", "3, 4"), { kind: "warning", message: "«Doble» espera 1 argumento: x. Se escribieron 2." });
-    assert.deepEqual(describe("Propia", "1"), { kind: "warning", message: "«Propia» no recibe argumentos. Se escribió 1." });
+    assert.deepEqual(describe("Doble", "3, 4"), { kind: "warning", message: "«Doble(x)» recibe 1 argumento, y aquí hay 2. Sobra el último." });
+    assert.deepEqual(describe("Propia", "1"), { kind: "warning", message: "«Propia()» no recibe argumentos, y aquí hay 1." });
     assert.equal(describe("Sumar", "[1, 2], Doble(1, 2)").kind, "info");
     assert.match(describe("Nada", "").message, /No hay una función «Nada»/u);
     assert.equal(describeCall(null, "Nada", ""), null, "Sin catálogo no se puede afirmar nada.");

@@ -20,12 +20,23 @@ Revisar, como mínimo:
 
 1. Nombre en `src/standard-library/LibraryNames.js`, que también decide su biblioteca.
 2. Contrato y ayuda en los catálogos de `src/standard-library/`.
-3. Implementación en `StandardFunctionsSource.js`, con las funciones que usa (`uses`) y sus importaciones, o en el runtime GUI.
-4. Costo en el analizador de complejidad.
-5. TextMate, snippets, `copilot/clrs.instructions.md` y las tablas del README.
-6. Pruebas `test/library.*.test.js`, que comprueban que ningún catálogo quede incompleto.
+3. Si un parámetro se puede omitir, `isOptional` en su contrato: una llamada que no lo diga necesita todos.
+4. Implementación en `StandardFunctionsSource.js`, con las funciones que usa (`uses`) y sus importaciones, en el runtime GUI o en `src/runtime/memory/`.
+5. Costo en el analizador de complejidad.
+6. TextMate, snippets, `copilot/clrs.instructions.md` y las tablas del README.
+7. Pruebas `test/library.*.test.js`, que comprueban que ningún catálogo quede incompleto.
 
 Los ejemplos de código del README, de las plantillas y de Copilot deben incluir las bibliotecas que usan: `test/library.documentation.test.js` lo comprueba.
+
+### Cambiar la biblioteca de memoria
+
+[Dónde está cada parte](../memory/library-3.0.md#dónde-está-cada-parte) lo dice su documento. Además:
+
+1. Los archivos de `src/runtime/memory/` y `StructureType.js` se copian como texto en el programa generado: no pueden usar nada de fuera que no reciban.
+2. Una función nueva necesita también su costo (`MemoryCallContracts.js`), lo que sabe de ella el editor (`MemoryFlow.js`) y quién puede ser dueño de lo que da (`OwnerFlow.js`). Si no cambia nada, va en `PURE_MEMORY_FUNCTIONS` para las condiciones del depurador.
+3. Las pruebas comparan programas al azar con un modelo o con su ejecución. Una construcción nueva se añade a sus generadores, en `test/support/`: lo que nunca generan, nunca lo prueban.
+4. `CLRS_MEMORY_SEED` y `CLRS_MEMORY_COUNT` eligen otras semillas, y `node scripts/complexity/differential-random-programs.mjs --family memoria`, otras del análisis de complejidad.
+5. `node scripts/memory/compare-memory-use.mjs` mide si el programa sigue ocupando lo que dice el README.
 
 ### Añadir una capacidad del editor
 

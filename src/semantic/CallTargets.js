@@ -42,13 +42,16 @@ export class CallTargets {
 
     /**
      * Una función, todas las que se guardan en alguna variable o todos los métodos con ese
-     * nombre. Si es de una biblioteca, null.
+     * nombre, si reciben esos argumentos: con otra cantidad el programa se detiene. Si es de una
+     * biblioteca, null.
      *
      * @param {any} call una llamada a una función o a un método
      */
-    of({ type, identifier, method }) {
+    of({ type, identifier, method, arguments: values }) {
+        const accepts = item => item !== undefined && item.parameters.length === values.length;
+
         if (type === N.METHOD_CALL) {
-            return this.model.methodsNamed(method.name).map(symbol => this.#functions.get(symbol)).filter(item => item !== undefined);
+            return this.model.methodsNamed(method.name).map(symbol => this.#functions.get(symbol)).filter(accepts);
         }
 
         const symbol = this.model.getSymbol(identifier);
@@ -59,6 +62,6 @@ export class CallTargets {
 
         return declaration !== undefined && isOnlyFunction(symbol)
             ? [declaration]
-            : [...this.#detached, declaration].filter(item => item !== undefined);
+            : [...this.#detached, declaration].filter(accepts);
     }
 }

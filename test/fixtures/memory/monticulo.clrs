@@ -1,0 +1,51 @@
+incluir "clrs.lib.std"
+incluir "clrs.lib.mem"
+
+// Ordenamiento por montículo, del capítulo 6 del libro, sobre un bloque.
+Intercambiar(a, b)
+    temporal = *a
+    *a = *b
+    *b = temporal
+
+Hundir(datos, i, n)
+    izquierdo = 2 * i + 1
+    derecho = 2 * i + 2
+    mayor = i
+
+    si izquierdo < n y datos[izquierdo] > datos[mayor]
+        mayor = izquierdo
+
+    si derecho < n y datos[derecho] > datos[mayor]
+        mayor = derecho
+
+    si mayor != i
+        Intercambiar(datos + i, datos + mayor)
+        Hundir(datos, mayor, n)
+
+Construir(datos, n)
+    para i = Piso(n / 2) - 1 bajahasta 0
+        Hundir(datos, i, n)
+
+OrdenarPorMonticulo(datos, n)
+    Construir(datos, n)
+
+    para fin = n - 1 bajahasta 1
+        Intercambiar(datos, datos + fin)
+        Hundir(datos, 0, fin)
+
+Principal()
+    valores = [4, 1, 3, 2, 16, 9, 10, 14, 8, 7]
+    n = 10
+    datos = Reservar(Entero16, n)
+
+    para i = 0 hasta n - 1
+        datos[i] = valores[i]
+
+    OrdenarPorMonticulo(datos, n)
+    texto = ""
+
+    para p = datos hasta datos + n - 1
+        texto = texto + *p + " "
+
+    escribir texto
+    Liberar(datos)

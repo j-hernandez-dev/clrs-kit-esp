@@ -1,0 +1,84 @@
+incluir "clrs.lib.std"
+incluir "clrs.lib.mem"
+
+// Tabla de dispersión con encadenamiento, del capítulo 11 del libro.
+Entrada
+    clave: Entero32
+    valor: Real64
+    siguiente: Puntero
+
+Tabla
+    listas: Puntero
+    tamano: Entero32
+
+CrearTabla(tamano)
+    tabla = Reservar(Tabla)
+    tabla.tamano = tamano
+    tabla.listas = ReservarEnCero(Puntero, tamano)
+    retornar tabla
+
+Tabla.Posicion(clave)
+    fraccion = clave * 0.6180339887
+    retornar Piso(este.tamano * (fraccion - Piso(fraccion)))
+
+Tabla.Buscar(clave)
+    actual = este.listas[este.Posicion(clave)]
+
+    mientras actual != NULO
+        si actual.clave == clave
+            retornar actual
+
+        actual = actual.siguiente
+
+    retornar NULO
+
+Tabla.Guardar(clave, valor)
+    entrada = este.Buscar(clave)
+
+    si entrada == NULO
+        posicion = este.Posicion(clave)
+        entrada = Reservar(Entrada)
+        entrada.clave = clave
+        entrada.siguiente = este.listas[posicion]
+        este.listas[posicion] = entrada
+
+    entrada.valor = valor
+
+Tabla.Quitar(clave)
+    enlace = Direccion(este.listas[este.Posicion(clave)])
+
+    mientras *enlace != NULO
+        actual = *enlace
+
+        si actual.clave == clave
+            *enlace = actual.siguiente
+            Liberar(actual)
+            retornar VERDAD
+
+        enlace = Direccion(actual.siguiente)
+
+    retornar FALSO
+
+Tabla.Destruir()
+    para i = 0 hasta este.tamano - 1
+        actual = este.listas[i]
+
+        mientras actual != NULO
+            siguiente = actual.siguiente
+            Liberar(actual)
+            actual = siguiente
+
+    Liberar(este.listas)
+    Liberar(este)
+
+Principal()
+    precios = CrearTabla(8)
+
+    para clave = 100 hasta 120
+        precios.Guardar(clave, clave / 4)
+
+    precios.Guardar(110, 99.5)
+    escribir precios.Buscar(105).valor, precios.Buscar(110).valor
+    escribir precios.Quitar(105), precios.Quitar(105)
+    escribir precios.Buscar(105) == NULO
+    precios.Destruir()

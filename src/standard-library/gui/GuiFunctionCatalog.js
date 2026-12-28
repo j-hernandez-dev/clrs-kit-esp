@@ -49,7 +49,8 @@ Object.assign(functions, {
             arg("funcion", D.functionReference, "Identificador de función CLRS resuelto; no una cadena.")],
         returns: D.void, documentation: "Conecta una función CLRS a un evento. El callback recibe primero el identificador del componente.",
         effects: ["connect-event"], constraints: [{ kind: "event-callback", component: 0, event: 1, callback: 2 }],
-        errors: [...componentErrors, "CLRS_GUI_EVENT_NOT_FOUND", "CLRS_GUI_INVALID_CALLBACK", "CLRS_GUI_CALLBACK_REQUIRES_SYNC"],
+        errors: [...componentErrors, "CLRS_GUI_EVENT_NOT_FOUND", "CLRS_GUI_INVALID_CALLBACK", "CLRS_GUI_CALLBACK_PARAMETERS",
+            "CLRS_GUI_CALLBACK_REQUIRES_SYNC"],
         source: { document: "docs/gui/api-catalog.md", heading: `4.3 ${G.CONNECT}` }
     }
 });

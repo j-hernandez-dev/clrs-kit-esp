@@ -11,6 +11,18 @@ import { GuiFunctionName as G } from "../../standard-library/LibraryNames.js";
 const immediateEvents = new Set(Object.values(GUI_COMPONENTS).flatMap(component =>
     Object.values(component.events).filter(event => event.returnPolicy === "synchronous-boolean").map(event => event.name)));
 
+/** Lo que da cada evento a su función. El mismo nombre puede dar más en un componente que en otro. */
+const eventParameters = new Map();
+for (const { name, parameters } of Object.values(GUI_COMPONENTS).flatMap(component => Object.values(component.events))) {
+    const names = parameters.map(parameter => parameter.name);
+    const known = eventParameters.get(name);
+
+    eventParameters.set(name, {
+        name, count: Math.max(names.length, known?.count ?? 0),
+        names, isAlwaysSame: known === undefined || (known.isAlwaysSame && known.names.join() === names.join())
+    });
+}
+
 export function analyzeGuiSemantics(ast, context) {
     const model = { getSymbol: node => context.symbolByNode.get(node) ?? null,
         methodsNamed: name => context.methodsNamed(name),
@@ -27,14 +39,16 @@ export function analyzeGuiSemantics(ast, context) {
             { code: "CLRS_GUI_FUNCTION_REFERENCE_NOT_ALLOWED" }));
     });
     const callbackCalls = [];
+    const parameterCounts = new Map();
+    walkAST(ast, node => {
+        if (node.type === N.FUNCTION_DECLARATION) { parameterCounts.set(model.getSymbol(node.identifier), node.parameters.length); }
+    });
     const report = (code, message, node) => context.report(new SemanticError(message, node, { code }));
 
     for (const { node, definition } of usage.calls) {
         const args = node.arguments ?? [];
-        if (args.length !== definition.arity) {
-            report("CLRS_GUI_INVALID_ARGUMENT", `${definition.name} requiere ${definition.arity} argumentos.`, node);
-            continue;
-        }
+        // De los que faltan o sobran avisa `checkCalls`, como en cualquier llamada.
+        if (args.length !== definition.arity) { continue; }
         args.forEach((argument, index) => {
             const domain = definition.parameters[index].domain;
             if (domain.role === "resolved-clrs-function") { return; }
@@ -61,7 +75,11 @@ export function analyzeGuiSemantics(ast, context) {
             report("CLRS_GUI_INVALID_CALLBACK", `${G.CONNECT} requiere un identificador de función CLRS, no una cadena, llamada ni variable.`, argument);
             continue;
         }
-        callbackCalls.push({ node, argument, symbol, event: guiConstantValue(args[1]) });
+        const event = guiConstantValue(args[1]);
+        const problem = event.known ? explainCallback(symbol.declarations[0].node, parameterCounts.get(symbol), eventParameters.get(event.value)) : null;
+
+        if (problem !== null) { report("CLRS_GUI_CALLBACK_PARAMETERS", problem, argument); }
+        callbackCalls.push({ node, argument, symbol, event });
     }
 
     const candidates = findSynchronousFunctions(ast, model);
@@ -79,6 +97,17 @@ export function analyzeGuiSemantics(ast, context) {
         }
     }
     return { usage, callbacks, synchronousFunctions };
+}
+
+/**
+ * Por qué una función no sirve para un evento, o null. Puede declarar menos parámetros, si no le interesa
+ * todo lo que da; con más, los últimos no tendrían ningún valor.
+ */
+function explainCallback({ name }, count, given) {
+    if (given === undefined || count <= given.count) { return null; }
+
+    return `«${name}» tiene ${count} parámetros, y el evento «${given.name}» sólo da ${given.count === 1 ? "1 valor" : `${given.count} valores`}` +
+        `${given.isAlwaysSame ? `: ${given.names.join(", ")}` : ""}.`;
 }
 
 export function guiConstantValue(node) {

@@ -5,7 +5,7 @@ import { walkAST } from "../../ast/visitors/walkAST.js";
 import { namesLibrary } from "../../semantic/LibraryTypeRules.js";
 import { MemoryFunctionName as M, MemoryTypeName, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
 import { INTERNAL_NAME_MARK } from "../algebra/InternalNameMark.js";
-import { givesSameBlock } from "./MemoryNames.js";
+import { givesNewBlock, givesSameBlock } from "./MemoryNames.js";
 
 /** `este.lista.cantidad`, y no más: al recorrer una lista con recursión cada llamada añadiría otro. */
 const MAXIMUM_DEPTH = 2;
@@ -32,7 +32,8 @@ export const givenArguments = call => call.type === N.METHOD_CALL ? [call.object
  * ninguna pueda pasar a llevar a otra estructura.
  *
  * Otro puntero puede llevar a la misma estructura. Por eso, si en ese tiempo se asigna el mismo campo
- * de cualquier otra forma, no se supone nada de él.
+ * de cualquier otra forma, no se supone nada de él. Salvo que sea el de un bloque que se acaba de reservar: a él no
+ * lleva nada de lo que ya había, y así una función que crea estructuras no cambia las de quien la llama.
  *
  * Sólo interesan los campos de los que depende el costo: los de una condición, los límites de un ciclo y
  * lo que llega a alguno de ellos, también a través de otra función. Un puntero, sólo si se usa como un
@@ -43,7 +44,7 @@ export const givenArguments = call => call.type === N.METHOD_CALL ? [call.object
 export class FieldVariables {
     /** Lo que hace cada función, por su declaración; el nivel principal, con null. */
     #scopes = new Map();
-    /** Dónde se declara cada variable y cuántas veces se asigna. */
+    /** Dónde se declara cada variable, cuántas veces se asigna y si siempre recibe un bloque recién reservado. */
     #variables = new Map();
     /** Los campos cuya dirección se toma: también se pueden cambiar con `*p`. */
     #addressed = new Set();
@@ -64,6 +65,11 @@ export class FieldVariables {
         this.targets = targets;
         this.structures = structures;
         walkAST(ast, (node, owner, parent) => this.#collect(node, owner, parent));
+        this.#scopes.forEach((scope, owner) => {
+            for (const [field, writers] of scope.written) {
+                if ([...writers.values()].some(place => !this.#isNewBlock(place, owner))) { scope.changed.add(field); }
+            }
+        });
         for (const scope of this.#scopes.values()) { scope.below = this.#collectBelow(scope); }
         this.#solve();
         this.#scopes.forEach(scope => this.#dropRepeated(scope));
@@ -160,8 +166,11 @@ export class FieldVariables {
     #scopeOf(owner) {
         if (!this.#scopes.has(owner)) {
             this.#scopes.set(owner, {
-                /** Con qué se llega a la estructura cada vez que cambia un campo, y en qué campos se guarda algo. */
-                written: new Map(), filled: new Set(), copiesStructures: false,
+                /**
+                 * Con qué se llega a la estructura cada vez que cambia un campo, en cuáles puede cambiar uno que ya
+                 * existía al llamarla, y en qué campos se guarda algo.
+                 */
+                written: new Map(), changed: new Set(), filled: new Set(), copiesStructures: false,
                 /** Si alguna posición puede pasar a llevar a otra estructura. */
                 movesElements: false,
                 called: new Set(), calls: [], assignments: [], below: null,
@@ -185,7 +194,7 @@ export class FieldVariables {
                 break;
             case N.ASSIGNMENT:
                 // La variable de un `para` cambia en cada vuelta.
-                this.#collectWrite(node.left, owner, parent?.type === N.FOR_STATEMENT ? 2 : 1);
+                this.#collectWrite(node.left, owner, parent?.type === N.FOR_STATEMENT ? 2 : 1, this.#givesNewBlock(node.right));
                 scope.movesElements ||= this.#mayMove(pointerBehind(node.left), node.right);
                 scope.assignments.push(node);
                 break;
@@ -211,12 +220,14 @@ export class FieldVariables {
         }
     }
 
-    #collectWrite(target, owner, assignments) {
+    #collectWrite(target, owner, assignments, isNew = false) {
         if (target.type === N.IDENTIFIER) {
             const symbol = this.model.getSymbol(target);
             const known = this.#variables.get(symbol);
 
-            this.#variables.set(symbol, { owner, isParameter: false, ...known, assignments: (known?.assignments ?? 0) + assignments });
+            this.#variables.set(symbol, {
+                owner, isParameter: false, ...known, assignments: (known?.assignments ?? 0) + assignments, isNew: isNew && known?.isNew !== false
+            });
         } else if (target.type === N.FIELD_ACCESS && target.indexes.length === 0) {
             this.#collectFieldWrite(target.field.name, this.#placeOf(target.object), this.#scopeOf(owner));
             this.#scopeOf(owner).filled.add(target.field.name);
@@ -224,7 +235,20 @@ export class FieldVariables {
     }
 
     #collectFieldWrite(field, place, { written }) {
-        written.set(field, (written.get(field) ?? new Set()).add(place === null ? null : this.#keyOf(place)));
+        written.set(field, (written.get(field) ?? new Map()).set(place === null ? null : this.#keyOf(place), place));
+    }
+
+    #givesNewBlock(node) {
+        const source = unwrapGroup(node);
+
+        return source?.type === N.FUNCTION_CALL && this.targets.of(source) === null && givesNewBlock(source.identifier.name);
+    }
+
+    /** `x`, si esa función sólo guarda en ella bloques que acaba de reservar. */
+    #isNewBlock(place, owner) {
+        const variable = place?.path.length === 0 ? this.#variables.get(place.symbol) : undefined;
+
+        return variable !== undefined && variable.owner === owner && !variable.isParameter && variable.isNew;
     }
 
     #collectCall(call, scope) {
@@ -272,10 +296,10 @@ export class FieldVariables {
         const below = { functions: reached, written: new Set(), filled: new Set(), copiesStructures: false, movesElements: false };
 
         for (const declaration of reached) {
-            const { called: next, written, filled, copiesStructures, movesElements } = this.#scopeOf(declaration);
+            const { called: next, changed, filled, copiesStructures, movesElements } = this.#scopeOf(declaration);
 
             next.forEach(item => reached.add(item));
-            written.forEach((_, field) => below.written.add(field));
+            changed.forEach(field => below.written.add(field));
             filled.forEach(field => below.filled.add(field));
             below.copiesStructures ||= copiesStructures;
             below.movesElements ||= movesElements;
@@ -429,13 +453,17 @@ export class FieldVariables {
     /** @param {Place} place */
     #isVariable({ symbol, path }, owner) {
         const { written, below, copiesStructures, movesElements } = this.#scopeOf(owner);
+        // Lo que recibe la función ya existía, y lo que se reserva una sola vez no es ningún otro bloque reservado.
+        const isKnownBlock = this.#variables.get(symbol)?.isParameter || this.#isNewBlock({ symbol, path: [] }, owner);
 
         return this.#isFixed(symbol, owner) && !copiesStructures && !below.copiesStructures && path.every((field, depth) => {
             const base = this.#keyOf({ symbol, path: path.slice(0, depth) });
+            const isOther = writer => depth === 0 && isKnownBlock && this.#isNewBlock(writer, owner);
 
             // El último es un arreglo, y su contenido se conoce con él.
             return field === SIZE || (field === ELEMENT ? depth === path.length - 1 || !movesElements && !below.movesElements
-                : !this.#addressed.has(field) && !below.written.has(field) && [...written.get(field) ?? []].every(writer => writer === base));
+                : !this.#addressed.has(field) && !below.written.has(field) &&
+                    [...written.get(field) ?? []].every(([writer, place]) => writer === base || isOther(place)));
         });
     }
 

@@ -187,9 +187,12 @@ export function createMemoryRuntime({
          * estructura a la que apunte.
          */
         callMethod(target, method, name, place, ...args) {
-            const { methods } = memory.requireMethod(target, method, name);
+            const called = memory.requireMethod(target, method, name).methods.get(method);
 
-            return methods.get(method)(memory.receive(target, name, place), ...args);
+            // El primero de sus parámetros es `este`.
+            if (args.length !== called.length - 1) { rules.fail(rules.explainArguments(rules.functionName(called), called.length - 1, args.length)); }
+
+            return called(memory.receive(target, name, place), ...args);
         },
         /** `Direccion(nombre[índice]…)` */
         addressOf(target, indexes, name) {
@@ -251,7 +254,8 @@ export function createMemoryRuntime({
             try {
                 rules.rejectArgument(value, kinds, name);
             } catch (error) {
-                error.message = error.message.replace(rules.describeKind(value), describeKind(value));
+                error.message = error.message.replace(rules.describeKind(value), describeKind(value)) + (isPointer(value) && kinds.includes("array")
+                    ? " Un bloque no es un arreglo: se recorre con sus índices, y cuántos elementos tiene se guarda en una variable." : "");
                 throw error;
             }
         }
@@ -296,7 +300,7 @@ export function createMemoryRuntime({
             return null;
         },
         [names.RESERVE_ALIGNED](type, count, alignment) {
-            return memory.reserve(requireType(type, names.RESERVE_ALIGNED), arguments.length < 2 ? 1 : count,
+            return memory.reserve(requireType(type, names.RESERVE_ALIGNED), count,
                 { name: names.RESERVE_ALIGNED, alignment: alignment ?? null }, this ?? currentPlace());
         },
         [names.RESIZE](pointer, count) { return memory.resize(pointer, count, this ?? currentPlace()); },

@@ -9,7 +9,7 @@ export const TypeArgument = Object.freeze({ REQUIRED: "required", ACCEPTED: "acc
 
 const TYPE = defineParameter("tipo", `Qué guarda cada elemento, como \`${T.INTEGER_32}\`, o una estructura del programa.`,
     { type: TypeArgument.REQUIRED });
-const COUNT = defineParameter("cantidad", "Cuántos elementos, no cuántos bytes. Sin ella, uno.");
+const COUNT = defineParameter("cantidad", "Cuántos elementos, no cuántos bytes. Sin ella, uno.", { isOptional: true });
 const BLOCK = defineParameter("bloque", "El puntero que devolvió la reserva.");
 const LENT = defineParameter("bloque", "Un bloque con propiedad, algo que posee u otro préstamo.");
 const SHARED = defineParameter("bloque", `Un bloque de \`${M.RESERVE_SHARED}\`, por medio de un dueño, un préstamo o una referencia débil.`);

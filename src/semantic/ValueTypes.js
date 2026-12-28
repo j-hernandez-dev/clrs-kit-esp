@@ -50,6 +50,8 @@ export class ValueTypes {
     dereferences = [];
     /** Los usos de `nodo.campo`, igual. */
     fieldAccesses = [];
+    /** Las funciones que declara el programa, también los métodos. */
+    functions = [];
     /** Las llamadas del programa. */
     calls = [];
     /** Las llamadas a métodos, cada una con el nodo que la contiene. */
@@ -173,6 +175,9 @@ export class ValueTypes {
                 break;
             case N.STRUCTURE_FIELD:
                 this.#fields.set(node.field.name, (this.#fields.get(node.field.name) ?? 0) | (FIELD_TYPES.get(node.valueType.name) ?? NUMBER));
+                break;
+            case N.FUNCTION_DECLARATION:
+                this.functions.push(node);
                 break;
             case N.FUNCTION_CALL:
                 this.calls.push(node);

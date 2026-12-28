@@ -12,7 +12,7 @@ import { createDiagramRenderSession } from "../../../frontend/src/renderer/Diagr
 import { createVSCodeTheme } from "../../../frontend/src/themes/presets/VSCodeTheme.js";
 
 const literal = "A & B <img src=x> %%{init: {'securityLevel':'loose'}}%% #60; $$x$$";
-const source = `CALCULAR(x)\n    si x < 3\n        retornar "${literal}"\n    retornar 0\n\nMostrar(dato)\n    escribir dato\n\nPrincipal()\n    para i = 3 bajahasta 1\n        n = i\n        mientras n > 0\n            n = n - 1\n    Mostrar(CALCULAR(1))`;
+const source = `Nodo\n    clave: Entero32\n    siguiente: Puntero\n\nNodo.Ver()\n    escribir este.clave\n\nCALCULAR(x)\n    si x < 3\n        retornar "${literal}"\n    retornar 0\n\nMostrar(dato)\n    escribir dato\n\nPrincipal()\n    para i = 3 bajahasta 1\n        n = i\n        mientras n > 0\n            n = n - 1\n    Mostrar(CALCULAR(1))`;
 const result = document.createElement("pre");
 result.id = "clrs-render-result";
 document.body.append(result);

@@ -2235,6 +2235,81 @@ suite("CLRS Kit Extension Host", () => {
         await close();
     });
 
+    test("la memoria de un programa se avisa, se corrige, se sugiere, se depura y se dibuja", async () => {
+        application ??= await extension.activate();
+        const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, "con-memoria.clrs");
+        const lines = [
+            "incluir \"clrs.lib.mem\"", "", "Nodo", "    clave: Entero32", "    siguiente: Puntero", "", "Nodo.Mostrar()", "    escribir este.clave", "",
+            "Principal()", "    x = ReservarConPropiedad(Nodo)", "    x.clave = 7", "    x.siguiente = NULO", "    z = x", "    x.Mostrar()", ""
+        ];
+        const breakpoint = new vscode.SourceBreakpoint(new vscode.Location(uri, new vscode.Position(14, 0)));
+        const { hosts: { diagram: host }, controllers: { diagram } } = application;
+        const save = host.saveSvg;
+        let launch;
+
+        await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(lines.join("\n")));
+        try {
+            const document = await vscode.workspace.openTextDocument(uri);
+
+            await vscode.window.showTextDocument(document);
+
+            // El programa se puede ejecutar: es un aviso, y ninguna de sus correcciones se prefiere.
+            const [warning] = await waitForDiagnostics(uri, items => items.some(({ code }) => code === "CLRS_MEMORY_COPY"));
+            const actions = await vscode.commands.executeCommand("vscode.executeCodeActionProvider", uri, warning.range);
+            const lend = actions.find(({ title }) => title === "Usar «Prestar(x)»");
+
+            assert.deepEqual([warning.severity, warning.range.start.line, lend.isPreferred ?? false], [vscode.DiagnosticSeverity.Warning, 13, false]);
+            assert.equal(await vscode.workspace.applyEdit(lend.edit), true);
+            assert.equal(document.lineAt(13).text, "    z = Prestar(x)");
+            await waitForDiagnostics(uri, items => items.length === 0);
+            await document.save();
+
+            const { items } = await vscode.commands.executeCommand("vscode.executeCompletionItemProvider", uri, new vscode.Position(14, "    x.".length));
+
+            assert.deepEqual(items.filter(({ kind }) => [vscode.CompletionItemKind.Field, vscode.CompletionItemKind.Method].includes(kind))
+                .map(({ label }) => label).sort(), ["Mostrar", "clave", "siguiente"]);
+
+            vscode.debug.addBreakpoints([breakpoint]);
+            launch = await launchCLRSSession(uri, document.version, false, "DAP con memoria");
+
+            const frame = await waitForStackLine(launch.session, 15);
+            const locals = await getScopeVariables(launch.session, frame, "Variables locales");
+            const memory = await getScopeVariables(launch.session, frame, "Memoria");
+
+            assert.deepEqual(locals.map(({ name, value }) => `${name} = ${value}`), ["x = 0x1000 → Nodo (dueño)", "z = 0x1000 → Nodo (préstamo, para leer)"]);
+            assert.ok(memory.length >= 3, "Los bytes en uso, el máximo y los bloques.");
+
+            const { variables: fields } = await launch.session.customRequest("variables", { variablesReference: locals[0].variablesReference });
+
+            assert.deepEqual(fields.map(({ name, value }) => `${name} = ${value}`), ["clave = 7", "siguiente = NULO"]);
+            await launch.session.customRequest("continue", { threadId: 1 });
+            await withTimeout(launch.ended, 10_000, "No terminó la sesión con memoria.");
+
+            // Detenerse no deja nada seleccionado: el diagrama es el de todo el programa, con la figura de la estructura.
+            assert.equal(vscode.window.visibleTextEditors.find(({ document: shown }) => shown === document).selection.isEmpty, true);
+
+            const previousReady = webviewReadyCount(application, "diagram");
+            const opened = await vscode.commands.executeCommand("CLRS.toggleDiagram");
+            let svg = null;
+
+            host.saveSvg = async text => { svg = text; return false; };
+            await waitForWebviewReady(application, "diagram", previousReady);
+            await diagram.postDiagramModel();
+            for (let request = 0; svg === null && request < 25; request += 1) {
+                await diagram.handlePanelMessage({ type: "request-export-svg", requestId: `mem-${request}`, documentVersion: document.version }, opened.value.panel);
+                await new Promise(resolve => setTimeout(resolve, 300));
+            }
+            for (const text of ["clave: Entero32", "siguiente: Puntero", "Mostrar()"]) { assert.ok(svg?.includes(text), `Falta «${text}» en la figura.`); }
+        } finally {
+            host.saveSvg = save;
+            diagram.disposePanel();
+            vscode.debug.removeBreakpoints([breakpoint]);
+            launch?.dispose();
+            await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+            await vscode.workspace.fs.delete(uri, { useTrash: false });
+        }
+    });
+
     test("los comentarios de requisitos tienen avisos, sugerencias, ayuda y navegación", async () => {
         application ??= await extension.activate();
         const close = () => vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");

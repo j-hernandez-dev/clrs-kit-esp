@@ -1,0 +1,51 @@
+incluir "clrs.lib.mem"
+
+// Un árbol de carpetas: cada una es dueña de las suyas y conoce a la que la contiene.
+Carpeta
+    numero: Natural16
+    contiene: Puntero
+    hermana: Puntero
+    madre: Puntero
+
+CrearCarpeta(numero)
+    c = ReservarCompartido(Carpeta)
+    c.numero = numero
+    c.contiene = NULO
+    c.hermana = NULO
+    c.madre = NULO
+    retornar c
+
+Meter(madre, hija)
+    hija.madre = ReferenciaDebil(madre)
+    hija.hermana = Transferir(madre.contiene)
+    madre.contiene = Compartir(hija)
+
+Ruta(carpeta)
+    texto = "" + carpeta.numero
+    actual = carpeta.madre
+
+    mientras actual != NULO
+        texto = actual.numero + "/" + texto
+        actual = actual.madre
+
+    retornar texto
+
+Contar(carpeta)
+    si carpeta == NULO
+        retornar 0
+
+    retornar 1 + Contar(Prestar(carpeta.contiene)) + Contar(Prestar(carpeta.hermana))
+
+Principal()
+    raiz = CrearCarpeta(1)
+    fotos = CrearCarpeta(2)
+    viaje = CrearCarpeta(3)
+    Meter(PrestarMutable(raiz), PrestarMutable(fotos))
+    Meter(PrestarMutable(raiz), CrearCarpeta(4))
+    Meter(PrestarMutable(fotos), PrestarMutable(viaje))
+    escribir Ruta(Prestar(viaje)), Contar(Prestar(raiz))
+    escribir "Dueños de viaje:", ContarReferencias(viaje)
+    raiz = NULO
+    escribir "¿Sigue la raíz?", EstaVigente(fotos.madre)
+    escribir "¿Sigue fotos?", EstaVigente(viaje.madre)
+    escribir "Dueños de fotos:", ContarReferencias(fotos)

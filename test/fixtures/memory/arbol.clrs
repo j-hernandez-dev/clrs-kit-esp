@@ -1,0 +1,134 @@
+incluir "clrs.lib.mem"
+
+// Árbol binario de búsqueda, del capítulo 12 del libro.
+Nodo
+    clave: Entero32
+    izquierdo: Puntero
+    derecho: Puntero
+    padre: Puntero
+
+Arbol
+    raiz: Puntero
+    cantidad: Natural32
+
+CrearArbol()
+    arbol = Reservar(Arbol)
+    arbol.raiz = NULO
+    arbol.cantidad = 0
+    retornar arbol
+
+Arbol.Insertar(clave)
+    z = Reservar(Nodo)
+    z.clave = clave
+    z.izquierdo = NULO
+    z.derecho = NULO
+    padre = NULO
+    x = este.raiz
+
+    mientras x != NULO
+        padre = x
+
+        si clave < x.clave
+            x = x.izquierdo
+        sino
+            x = x.derecho
+
+    z.padre = padre
+
+    si padre == NULO
+        este.raiz = z
+    sino si clave < padre.clave
+        padre.izquierdo = z
+    sino
+        padre.derecho = z
+
+    este.cantidad = este.cantidad + 1
+
+Arbol.Buscar(clave)
+    x = este.raiz
+
+    mientras x != NULO y x.clave != clave
+        si clave < x.clave
+            x = x.izquierdo
+        sino
+            x = x.derecho
+
+    retornar x
+
+Minimo(x)
+    mientras x.izquierdo != NULO
+        x = x.izquierdo
+
+    retornar x
+
+Arbol.Trasplantar(u, v)
+    si u.padre == NULO
+        este.raiz = v
+    sino si u == u.padre.izquierdo
+        u.padre.izquierdo = v
+    sino
+        u.padre.derecho = v
+
+    si v != NULO
+        v.padre = u.padre
+
+Arbol.Eliminar(z)
+    si z.izquierdo == NULO
+        este.Trasplantar(z, z.derecho)
+    sino si z.derecho == NULO
+        este.Trasplantar(z, z.izquierdo)
+    sino
+        sucesor = Minimo(z.derecho)
+
+        si sucesor.padre != z
+            este.Trasplantar(sucesor, sucesor.derecho)
+            sucesor.derecho = z.derecho
+            sucesor.derecho.padre = sucesor
+
+        este.Trasplantar(z, sucesor)
+        sucesor.izquierdo = z.izquierdo
+        sucesor.izquierdo.padre = sucesor
+
+    este.cantidad = este.cantidad - 1
+    Liberar(z)
+
+EnOrden(x)
+    si x == NULO
+        retornar ""
+
+    retornar EnOrden(x.izquierdo) + x.clave + " " + EnOrden(x.derecho)
+
+Altura(x)
+    si x == NULO
+        retornar -1
+
+    izquierda = Altura(x.izquierdo)
+    derecha = Altura(x.derecho)
+
+    si izquierda > derecha
+        retornar izquierda + 1
+
+    retornar derecha + 1
+
+LiberarNodos(x)
+    si x != NULO
+        LiberarNodos(x.izquierdo)
+        LiberarNodos(x.derecho)
+        Liberar(x)
+
+Principal()
+    claves = [15, 6, 18, 3, 7, 17, 20, 2, 4, 13, 9]
+    arbol = CrearArbol()
+
+    para i = 0 hasta 10
+        arbol.Insertar(claves[i])
+
+    escribir EnOrden(arbol.raiz)
+    escribir "Altura:", Altura(arbol.raiz)
+    arbol.Eliminar(arbol.Buscar(6))
+    arbol.Eliminar(arbol.Buscar(15))
+    arbol.Eliminar(arbol.Buscar(2))
+    escribir EnOrden(arbol.raiz)
+    escribir "Quedan", arbol.cantidad, "y la raíz es", arbol.raiz.clave
+    LiberarNodos(arbol.raiz)
+    Liberar(arbol)

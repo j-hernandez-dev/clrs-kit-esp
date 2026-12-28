@@ -2,7 +2,7 @@
 // compilado debe dejar el mismo código que calcula el servicio del anfitrión.
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
-import { getDiagramEdges, getDiagramNodes, isEditableDiagramEntity } from "../../src/api/shared/visualization.js";
+import { DIAGRAM_STRUCTURAL_FIGURES, getDiagramEdges, getDiagramNodes, isEditableDiagramEntity } from "../../src/api/shared/visualization.js";
 import { DiagramSourceEditService } from "../../src/diagram/editing/DiagramSourceEditService.js";
 import { readDiagram } from "../../test/support/DiagramReading.js";
 import {
@@ -52,6 +52,18 @@ Principal()
     para j = 2 bajahasta 0 paso 1
         escribir j
     AUX(dato)
+`;
+
+// Un programa que ya usa una estructura que todavía no está escrita.
+const STRUCTURES = `incluir "clrs.lib.mem"
+
+CumplirAnios(persona)
+    persona.edad = persona.edad + 1
+
+Principal()
+    p = ReservarEnCero(Persona)
+    CumplirAnios(p)
+    Liberar(p)
 `;
 
 const build = source => readDiagram(source);
@@ -154,11 +166,11 @@ const cases = [
     { ...updating("sobre una revisión anterior", node("read"), { variables: "otro" }), intent: null, stale: true, error: /./u }
 ].filter(item => !values.only || item.name.includes(values.only));
 
-async function open(panel, { target, create, via }) {
+async function open(panel, { target, create, button = create ? '[aria-label="Crear un subproceso o función"]' : null, via }) {
     const { driver, state, until } = panel;
     const id = JSON.stringify(target);
-    if (create) {
-        await driver.click(await state(`panel.center('[aria-label="Crear un subproceso o función"]')`));
+    if (button) {
+        await driver.click(await state(`panel.center(${JSON.stringify(button)})`));
     } else if (via === "teclado") {
         await state(`panel.entity(${id}).focus()`);
         await driver.press("Enter");
@@ -361,6 +373,48 @@ async function exercise(panel, shard) {
         await driver.click(await state(`panel.middle(panel.button("Cancelar"))`));
         await until(async () => await state("panel.dialog()") === null, "Cancelar no respondió a la primera pulsación.");
         return "correcto";
+    }); }
+
+    if (shard === 0 && (!values.only || "estructuras y sus métodos".includes(values.only))) { await attempt("estructuras y sus métodos", async () => {
+        const button = '[aria-label="Crear un tipo de dato / estructura"]';
+        const { STRUCTURE_DECLARATION } = DIAGRAM_STRUCTURAL_FIGURES;
+        // Hace lo mismo en el panel y en el servicio, y devuelve cómo queda el código.
+        async function change(source, item, method = null) {
+            await open(panel, item);
+            if (method !== null) {
+                await driver.click(await state(`panel.center('[aria-label="Agregar método"]')`));
+                await until(() => state(`Boolean(panel.document.querySelector('[aria-label="Método 1"]'))`), "No se agregó la lista.");
+                await state(`panel.choose("Método 1", ${JSON.stringify(method)})`);
+            }
+            await submit(panel, item);
+            await until(async () => await state("panel.dialog()") === null, async () => JSON.stringify(await state("panel.dialog()")));
+            assert.equal(session.getSource(), expected(source, item.intent));
+            await panel.updated();
+            return session.getSource();
+        }
+        const figure = source => getDiagramNodes(build(source)).find(item => item.identity.figure === STRUCTURE_DECLARATION);
+        const drawn = async () => await state(`panel.texts(".node-structure text")`);
+
+        await panel.write(SOURCE);
+        assert.equal(await state(`panel.document.querySelector('${button}').disabled`), true, "Sin la biblioteca no se puede crear.");
+        await panel.write(STRUCTURES);
+
+        const fields = { identifier: "Persona", fields: "edad: Entero32" };
+        let source = await change(STRUCTURES, {
+            button, values: fields, action: "Crear tipo de dato",
+            intent: createDiagramDeclarationIntent(fill(createDiagramDeclarationDraft(STRUCTURE_DECLARATION), updateDiagramDeclarationDraft, fields))
+        });
+
+        assert.deepEqual(await drawn(), ["Personaedad: Entero32"]);
+
+        source = await change(source, updating("la estructura", figure(source), { fields: "edad: Entero32\nmadre: Puntero" }));
+        const linked = updating("los métodos", figure(source), { methods: "CumplirAnios" });
+        source = await change(source, { ...linked, values: {} }, "CumplirAnios");
+        assert.match(source, /Persona\.CumplirAnios\(\)\n {4}este\.edad = este\.edad \+ 1[^]*\n {4}p\.CumplirAnios\(\)/u);
+        assert.deepEqual(await drawn(), ["Personaedad: Entero32madre: PunteroCumplirAnios()"]);
+
+        // Al eliminarla, su método vuelve a ser una función.
+        return change(source, removing("la estructura", figure(source)));
     }); }
 
     if (shard === 0 && !values.only) { await attempt("una edición dibuja una sola vez", async () => {

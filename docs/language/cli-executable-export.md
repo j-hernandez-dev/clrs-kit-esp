@@ -61,8 +61,14 @@ diferencia, o un archivo de más, impide publicar.
 ## Cómo se comprueba
 
 `node --test "test/cli.*.test.js" test/javascript.export.presentation.test.js` no usa la red ni
-construye ejecutables. El [corpus](../../test/fixtures/cli/export-corpus.v1.json) exporta cuatro
+construye ejecutables. El [corpus](../../test/fixtures/cli/export-corpus.v1.json) exporta cinco
 programas en dos carpetas y exige los mismos bytes.
+
+Al construir el ejecutable, `pkg` convierte el programa de módulo en función, y una función sólo es
+estricta si lo dice ella. En las demás, el número que recibe `Reservar.call(5, …)` llega como un
+objeto distinto en cada llamada, y cada reserva gastaría memoria aparte. Por eso un programa que usa
+`clrs.lib.mem` empieza con `"use strict"`. `memory.library.test.js` y `gui.packable.runtime.test.js`
+ejecutan así los programas, sin construir nada.
 
 Los ensayos reales descargan de npm, así que sólo se ejecutan si se piden:
 

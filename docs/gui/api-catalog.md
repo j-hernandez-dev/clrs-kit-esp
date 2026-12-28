@@ -275,7 +275,7 @@ punteros
 objetos JavaScript
 ```
 
-Los demás argumentos dependen del evento.
+Los demás argumentos dependen del evento. La función puede declarar menos parámetros, si no le interesan todos, pero no más: los que sobran no tendrían ningún valor. Se avisa con `CLRS_GUI_CALLBACK_PARAMETERS`, al escribir si el nombre del evento es una cadena y ningún componente da tantos valores, y si no al conectarla.
 
 ### 4.5 Avisos de estado
 

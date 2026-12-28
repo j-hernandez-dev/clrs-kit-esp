@@ -122,9 +122,9 @@ export class SemanticNavigationIndex {
         return Object.freeze(
             found == null
                 ? this.#fieldsAt(position).filter(({ kind }) => kind === SemanticOccurrenceKind.DEFINITION)
-                : this.localOccurrences
-                    .filter(({ node }) => node === found.node)
-                    .map(({ symbol }) => this.getDefinition(symbol))
+                // La variable de un `para` se crea y se cambia en el mismo sitio.
+                : [...new Set(this.localOccurrences.filter(({ node }) => node === found.node).map(({ symbol }) => symbol))]
+                    .map(symbol => this.getDefinition(symbol))
                     .filter(definition => definition != null)
         );
     }

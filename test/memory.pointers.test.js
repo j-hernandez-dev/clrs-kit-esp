@@ -99,7 +99,7 @@ test("el editor señala un `*` que nunca apunta a nada y una dirección que no l
     assert.deepEqual(messages(MEM + "x = 5\nz = Direccion(x)\nz = Direccion(5)\nz = Direccion()"), [
         [3, 15, "«x» es una variable, y las variables no están en esta memoria. La dirección de un elemento es «Direccion(x[0])»."],
         [4, 15, "«Direccion» necesita una posición de un bloque, como en «Direccion(datos[0])»."],
-        [5, 5, "«Direccion» necesita una posición de un bloque, como en «Direccion(datos[0])»."]
+        [5, 5, "«Direccion(posicion)» recibe 1 argumento, y aquí no hay ninguno. Falta «posicion»."]
     ]);
 });
 

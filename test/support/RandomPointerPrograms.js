@@ -292,3 +292,137 @@ export function generatePointerProgram(seed) {
 
     return { ...program, source: `${HEADER}\n${source}\n${DRIVER}` };
 }
+
+// Bloques recién reservados ----------------------------------------------------------------------------------------
+
+const NEW_HELPERS = Object.freeze({
+    NUEVO: ["NUEVO(k)", "    r = Reservar(Vector)", "    r.cantidad = k", "    r.datos = NULO", "    retornar r"],
+    COPIA: ["COPIA(w)", "    r = Reservar(Vector)", "    r.cantidad = w.cantidad", "    r.datos = w.datos", "    retornar r"],
+    CAMBIA: ["CAMBIA(w, k)", "    w.cantidad = k", "    retornar 0"],
+    // Parecen cambiar sólo un bloque nuevo, y no es así.
+    QUIZA: ["QUIZA(w, k, x)", "    r = Reservar(Vector)", "    si x > 0", "        r = w", "    r.cantidad = k", "    retornar 0"],
+    AMBOS: ["AMBOS(w, k)", "    r = Reservar(Vector)", "    r.cantidad = k", "    w.cantidad = k", "    retornar 0"],
+    GUARDA: ["GUARDA(w, k)", "    r = Reservar(Vector)", "    w.datos = r", "    r.cantidad = k", "    r.datos = NULO", "    retornar r"],
+    BAJA: [
+        "BAJA(w, k)", "    si w.cantidad <= 0 o k <= 0", "        retornar 0", "    r = Reservar(Vector)", "    r.cantidad = w.cantidad - 1", "    r.datos = NULO",
+        "    retornar 1 + BAJA(r, k - 1)"
+    ]
+});
+
+/** `F(v, u, d, n, x)`: el campo de un vector se cambia con un nombre que quizá lleva a otro que se acaba de reservar. */
+export function generateNewBlockProgram(seed) {
+    const writer = programWriter(seed, NEW_HELPERS);
+    const { pick, chance, fresh } = writer;
+    const write = (depth, text) => writer.write(depth, writer.use(text));
+    const vectors = ["v", "u"];
+    const value = () => pick(["1", "1", "0", "n", `${pick(vectors)}.cantidad`]);
+    const newest = () => chance(0.5) ? vectors.at(-1) : pick(vectors);
+    const add = (depth, text) => {
+        const name = fresh("w");
+
+        write(depth, `${name} = ${text}`);
+        vectors.push(name);
+
+        return name;
+    };
+    const step = depth => pick([
+        () => {
+            const amount = chance(0.5) ? "n" : value();
+            const name = add(depth, "Reservar(Vector)");
+
+            write(depth, `${name}.cantidad = ${amount}`);
+            write(depth, `${name}.datos = NULO`);
+
+            if (chance(0.35)) {
+                write(depth, `si ${pick(["x > 0", "n > 5"])}`);
+                write(depth + 1, `${name} = ${pick(vectors)}`);
+            }
+        },
+        () => add(depth, pick([`NUEVO(${value()})`, `COPIA(${pick(vectors)})`, pick(vectors), pick(vectors)])),
+        () => write(depth, `${newest()}.cantidad = ${value()}`),
+        () => write(depth, `${newest()}.cantidad = ${value()}`),
+        () => write(depth, `c = c + ${pick([
+            `CAMBIA(${newest()}, ${value()})`, `QUIZA(${newest()}, ${value()}, x)`, `AMBOS(${newest()}, ${value()})`
+        ])}`),
+        () => add(depth, `GUARDA(${newest()}, ${value()})`),
+        () => {
+            // Los dos llevan al mismo, y al final vale lo último que se escribió.
+            const name = add(depth, "Reservar(Vector)");
+            const [first, second] = chance(0.5) ? [name, add(depth, name)] : [add(depth, name), name];
+
+            write(depth, `${name}.datos = NULO`);
+            write(depth, `${first}.cantidad = ${pick(["1", "n"])}`);
+            write(depth, `${second}.cantidad = ${pick(["1", "n"])}`);
+        },
+        () => {
+            // Se llega también a través de otro.
+            const outer = newest();
+            const inner = add(depth, "Reservar(Vector)");
+
+            write(depth, `${inner}.cantidad = n`);
+            write(depth, `${inner}.datos = NULO`);
+            write(depth, `${outer}.datos = ${inner}`);
+
+            if (chance(0.4)) {
+                write(depth, `${outer}.datos.cantidad = ${pick(["1", "n"])}`);
+            }
+
+            write(depth, `${pick([inner, inner, `${outer}.datos`])}.cantidad = ${pick(["1", "n", value()])}`);
+            vectors.push(`${outer}.datos`);
+        },
+        () => {
+            const [items, index] = [fresh("B"), fresh("i")];
+
+            write(depth, `${items} = [${newest()}, ${pick(vectors)}]`);
+            write(depth, `para ${index} = 0 hasta 1`);
+            write(depth + 1, `${items}[${index}].cantidad = ${value()}`);
+        },
+        () => {
+            const [turn, name] = [fresh("i"), fresh("t")];
+
+            write(depth, `para ${turn} = 1 hasta 3`);
+            write(depth + 1, `${name} = Reservar(Vector)`);
+            write(depth + 1, `${name}.cantidad = ${turn}`);
+            write(depth + 1, `${name}.datos = NULO`);
+        }
+    ])();
+    const count = depth => {
+        const [turn, index, name] = [fresh("i"), fresh("i"), chance(0.5) ? pick(["v", "v", "u"]) : newest()];
+
+        pick([
+            () => {
+                write(depth, `para ${turn} = 1 hasta ${name}.cantidad`);
+                write(depth + 1, `para ${index} = 1 hasta n`);
+                write(depth + 2, "c = c + 1");
+            },
+            () => {
+                write(depth, `para ${turn} = 1 hasta n`);
+                write(depth + 1, `para ${index} = 1 hasta ${name}.cantidad`);
+                write(depth + 2, "c = c + 1");
+
+                if (chance(0.5)) {
+                    const inner = vectors.length;
+
+                    step(depth + 1);
+                    vectors.length = inner;
+                }
+            },
+            () => write(depth, `c = c + BAJA(${name}, n)`)
+        ])();
+    };
+
+    for (let steps = pick([1, 1, 2, 2, 3]); steps > 0; steps--) {
+        step(1);
+    }
+
+    count(1);
+
+    if (chance(0.3)) {
+        step(1);
+        count(1);
+    }
+
+    const { source, ...program } = writer.finish("F(v, u, d, n, x)", seed);
+
+    return { ...program, source: `${HEADER}\n${source}\n${DRIVER}` };
+}

@@ -54,7 +54,8 @@ function infrastructure() {
     const record = type => ({ type, id: "original", native: new Signals(), live: true,
         values: { texto: "Hola", activo: false, valor: type === "TimePicker" ? [9, 5] : 5, opciones: ["Uno", "Dos"], uri: "https://example.invalid", fecha: [2024, 2, 29],
             seleccion: ["DropDown", "ComboBox", "Tabs", "Accordion"].includes(type) ? -1 : [0, 2], datos: [[1, "a"], [false, null]] } });
-    const on = (r, name, sync = true) => adapter.connect(r, createGuiCallbackReference(() => {}, sync), GUI_COMPONENTS[r.type].events[name]);
+    const on = (r, name, sync = true, callback = () => {}) =>
+        adapter.connect(r, createGuiCallbackReference(callback, sync), GUI_COMPONENTS[r.type].events[name]);
     return { adapter, results, failures, connected, record, on };
 }
 
@@ -129,6 +130,17 @@ test("GUI eventos: normaliza puntero, gestos, teclas y bordes sin entregar objet
     assert.deepEqual(results, [["original", 1.5, 2], ["original", 2, 4, 5, 3],
         ["original", "a", 38, ["shift", "control"]], ["original", "abajo"]]);
     assert.deepEqual(failures, []);
+});
+
+test("GUI eventos: una función con más parámetros que los valores del evento no se conecta", () => {
+    // El mismo evento da tres valores en una lista desplegable y dos en las pestañas.
+    for (const [type, isAccepted] of [["DropDown", true], ["Tabs", false]]) {
+        const { record, on, connected } = infrastructure();
+        const connect = () => on(record(type), "seleccion_cambiada", true, (id, index, value) => [id, index, value]);
+
+        if (isAccepted) { connect(); } else { assert.throws(connect, { code: "CLRS_GUI_CALLBACK_PARAMETERS" }); }
+        assert.equal(connected.length > 0, isAccepted);
+    }
 });
 
 test("GUI eventos: los tres eventos inmediatos rechazan callbacks async antes de conectar", () => {

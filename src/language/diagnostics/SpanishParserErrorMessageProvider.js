@@ -144,6 +144,20 @@ function describeFailure({ expected, token, previousToken, ruleName = null }, to
         return describe(...explainStructure(token, names, tokens, position));
     }
 
+    const misread = explainDeclaration(first, tokens);
+
+    if (misread !== null) { return describe(misread, first); }
+
+    const arrow = nameOf(token) === "GreaterThan" ? position - 1 : position;
+    const [dash, head, field] = tokens.slice(arrow, arrow + 3);
+
+    // `x->clave`
+    if (nameOf(dash) === "Minus" && nameOf(head) === "GreaterThan" && dash.endOffset + 1 === head.startOffset && nameOf(field) === "Identifier") {
+        const owner = tokens[arrow - 1];
+
+        return describe(`El campo de una estructura va después de un punto: «${nameOf(owner) === "Identifier" ? owner.image : "x"}.${field.image}».`, dash);
+    }
+
     if (nameOf(first) === "Identifier" && tokens[position - 1] === first) {
         const message = nameOf(token) === "EndOfLine" ? explainLonelyName(first, tokens, position)
             : nameOf(token) === "Colon" ? explainMisplacedField(first, tokens) : null;
@@ -238,6 +252,30 @@ function describeFailure({ expected, token, previousToken, ruleName = null }, to
     );
 }
 
+/** Una instrucción que empieza con el tipo de una variable, o con una palabra antes del nombre de una estructura; si no, null. */
+function explainDeclaration(first, tokens) {
+    const start = tokens.indexOf(first);
+    const [second, third, fourth, fifth] = tokens.slice(start + 1, start + 5);
+    const names = [first, second, third, fourth, fifth].map(nameOf);
+
+    if (names[0] !== "Identifier") { return null; }
+
+    // `Entero32 x = 5` o `Nodo *x = …`. Un producto no recibe un valor.
+    const isPointer = names[1] === "Multiply";
+    const [variable, after] = isPointer ? [third, names[3]] : [second, names[2]];
+
+    if (nameOf(variable) === "Identifier" && after === "Assignment" && (!isPointer || namesType(first, tokens))) {
+        return `Una variable se crea sólo con su nombre, sin nada delante: «${variable.image} = …».`;
+    }
+
+    return names[1] === "Identifier" && names[2] === "EndOfLine" && names[3] === "Indent" && nameOf(tokens[start + 5]) === "Colon"
+        ? `Una estructura se declara sólo con su nombre: «${second.image}».` : null;
+}
+
+/** Un tipo de la memoria, o una estructura de este archivo: su nombre solo en una línea y, debajo, un campo. */
+const namesType = ({ image }, tokens) => isLibraryType(image) || tokens.some((token, index) => token.image === image &&
+    ["EndOfLine", "Indent", "Identifier", "Colon"].every((name, distance) => nameOf(tokens[index + 1 + distance]) === name));
+
 const FIELD_EXAMPLE = `clave: ${MemoryTypeName.INTEGER_32}`;
 
 /** Qué falla dentro de una estructura, y el símbolo que hay que señalar. */
@@ -260,6 +298,14 @@ function explainStructure(token, names, tokens, position) {
             ? `El nombre de un campo va antes de su tipo: «${token.image}: ${field.image}».`
             : "Entre el nombre de un campo y su tipo va «:», como en " +
                 `«${field.image}: ${isLibraryType(token.image) ? token.image : MemoryTypeName.INTEGER_32}».`];
+    }
+
+    if (names.has("Colon") && nameOf(token) === "Assignment" && nameOf(next) === "Identifier" && isLibraryType(next.image)) {
+        return [`Entre el nombre de un campo y su tipo va «:», como en «${field.image}: ${next.image}».`];
+    }
+
+    if (names.has("Colon") && nameOf(token) === "Comma") {
+        return [`Cada campo va en su propia línea, con su tipo, como «${field.image}: ${MemoryTypeName.INTEGER_32}».`];
     }
 
     // Una estructura que empieza con otra cosa es una función sin sus paréntesis.

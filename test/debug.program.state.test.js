@@ -144,6 +144,8 @@ test("el store DAP publica pila, ámbitos y valores expandibles", () => {
         frames.map(frame => frame.line),
         [5, 7, 7]
     );
+    // Con su final, VS Code dejaría la instrucción seleccionada, y el diagrama sólo dibujaría eso.
+    assert.deepEqual(frames.filter(frame => "endLine" in frame || "endColumn" in frame), []);
 
     const scopes =
         store.getScopes(frames[0].id);

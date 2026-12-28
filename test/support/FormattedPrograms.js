@@ -13,14 +13,22 @@ const STEPS = [" paso 2", " paso pasos", " paso (n)"];
 const STRINGS = ["\"hola\"", "\"a // b\"", "\"/* c */\"", "\"dijo \\\"si\\\"\"", "\"a, b\"", "\"\""];
 const NUMBERS = ["1", "2", "7", "0", "3.5", "1.50", "0.10", "1e3", "2.5e-3", "12345678901234567890"];
 const OPERATORS = ["+", "-", "*", "/", "%", "^"];
+const STRUCTURES = {
+    Nodo: ["clave: Entero32", "siguiente: Puntero", "y: Real64"],
+    Punto: ["x: Entero8", "nombre: Caracter"]
+};
+const METHODS = ["Nodo.Ver", "Nodo.Sumar", "Punto.Mover"];
+/** Lo que lleva a la memoria: se lee y también se cambia. */
+const PLACES = ["*x", "*(dato + 1)", "x.clave", "x.siguiente.clave", "A[1].clave", "dato.siguiente[n]", "este.clave", "(*x).clave"];
 const MAXIMUM_NESTING = 5;
 
 /**
  * @param {number} seed
- * @param {{ hasInnerFunctions?: boolean }} [options] funciones declaradas dentro de otras
+ * @param {{ hasInnerFunctions?: boolean, hasStructures?: boolean }} [options] funciones declaradas dentro de otras, y
+ * estructuras con sus métodos
  */
-export function createFormattedProgram(seed, { hasInnerFunctions = false } = {}) {
-    return new FormattedProgram(createRandom(seed), hasInnerFunctions).write();
+export function createFormattedProgram(seed, options = {}) {
+    return new FormattedProgram(createRandom(seed), options).write();
 }
 
 class FormattedProgram {
@@ -28,9 +36,10 @@ class FormattedProgram {
     #notes = 0;
     #remaining = 14;
 
-    constructor(random, hasInnerFunctions) {
+    constructor(random, { hasInnerFunctions = false, hasStructures = false }) {
         this.random = random;
         this.hasInnerFunctions = hasInnerFunctions;
+        this.hasStructures = hasStructures;
         this.unit = this.#pick(["    ", "    ", "  ", "\t"]);
         this.eol = this.#chance(0.35) ? "\r\n" : "\n";
         // Cuánto se comenta: nada, algo o mucho.
@@ -47,10 +56,11 @@ class FormattedProgram {
 
         if (this.#chance(this.noise)) { this.#push(`// ${this.#note()}`); }
         if (this.#chance(0.35)) { this.#push("incluir \"clrs.lib.std\"", ...(this.#chance(0.7) ? [""] : [])); }
+        if (this.hasStructures) { this.#mixStructures(declared); }
         if (hasGlobals && this.#chance(0.6)) { this.#block(0, false); }
 
         for (const name of declared) {
-            this.#declare(name);
+            if (Object.hasOwn(STRUCTURES, name)) { this.#declareStructure(name); } else { this.#declare(name); }
             if (hasGlobals && this.#chance(0.3)) { this.#block(0, false, 2); }
         }
 
@@ -91,6 +101,24 @@ class FormattedProgram {
         if (this.#chance(0.15)) { this.#push(""); }
     }
 
+    /** Van en cualquier orden, entre las funciones. */
+    #mixStructures(declared) {
+        this.#emit(0, "incluir \"clrs.lib.mem\"");
+        for (const name of ["Nodo", ...this.#chance(0.5) ? ["Punto"] : [], ...METHODS.filter(() => this.#chance(0.5))]) {
+            declared.splice(this.#below(declared.length + 1), 0, name);
+        }
+    }
+
+    #declareStructure(name) {
+        if (this.#lines.length > 0 && this.#chance(0.7)) { this.#push(""); }
+        this.#separate(0);
+        this.#emit(0, name);
+        for (const field of STRUCTURES[name].slice(0, 1 + this.#below(STRUCTURES[name].length))) {
+            this.#separate(1);
+            this.#emit(1, field);
+        }
+    }
+
     #declare(name) {
         if (this.#lines.length > 0 && this.#chance(0.7)) { this.#push(""); }
         if (this.#chance(this.noise)) { this.#push(`/* ${this.#note()}`, `   #implementa ${name}`, "*/"); }
@@ -124,6 +152,12 @@ class FormattedProgram {
     }
 
     #statement(depth, isInside) {
+        if (this.hasStructures && this.#chance(0.3)) {
+            const text = this.#pick([`${this.#pick(PLACES)} = ${this.#expression(1)}`, `x.Ver(${this.#expression(0)})`, `leer ${this.#pick(PLACES)}, n`, "A[2].Mover()"]);
+
+            return this.#emit(depth, text);
+        }
+
         const kind = this.#remaining > 0 && depth < MAXIMUM_NESTING ? this.random() : this.random() * 0.55;
         const call = this.functions.length > 0 ? this.#pick(this.functions) : "Externa";
 
@@ -177,6 +211,8 @@ class FormattedProgram {
     }
 
     #expression(depth) {
+        if (this.hasStructures && this.#chance(0.15)) { return this.#pick([...PLACES, "x.Ver(1)", "Reservar(Nodo)"]); }
+
         const kind = this.random();
         const inner = () => this.#expression(depth - 1);
 

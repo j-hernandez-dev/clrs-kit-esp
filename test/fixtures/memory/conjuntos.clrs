@@ -1,0 +1,44 @@
+incluir "clrs.lib.mem"
+
+// Conjuntos disjuntos, del capítulo 21 del libro: unión por rango y compresión de caminos.
+Elemento
+    rango: Entero32
+    padre: Puntero
+
+Representante(x)
+    si x.padre != x
+        x.padre = Representante(x.padre)
+
+    retornar x.padre
+
+Unir(a, b)
+    raizA = Representante(a)
+    raizB = Representante(b)
+
+    si raizA == raizB
+        retornar FALSO
+
+    si raizA.rango > raizB.rango
+        raizB.padre = raizA
+    sino
+        raizA.padre = raizB
+
+        si raizA.rango == raizB.rango
+            raizB.rango = raizB.rango + 1
+
+    retornar VERDAD
+
+Principal()
+    n = 6
+    elementos = Reservar(Elemento, n)
+
+    para i = 0 hasta n - 1
+        elementos[i].rango = 0
+        elementos[i].padre = Direccion(elementos[i])
+
+    escribir Unir(elementos, elementos + 1), Unir(elementos + 2, elementos + 3)
+    escribir Unir(elementos + 1, elementos + 3), Unir(elementos, elementos + 2)
+    escribir "¿Juntos 0 y 3?", Representante(elementos) == Representante(elementos + 3)
+    escribir "¿Juntos 0 y 5?", Representante(elementos) == Representante(elementos + 5)
+    escribir "Representa al 2:", Representante(elementos + 2) - elementos
+    Liberar(elementos)

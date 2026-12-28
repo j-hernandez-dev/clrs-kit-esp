@@ -1,6 +1,6 @@
 import { describeExpression, NodeTypes, unwrapGroup } from "../../src/api/shared/syntax.js";
 import { decodeLanguageStringLiteral, parseSource } from "../../src/api/shared/language.js";
-import { PURE_MEMORY_FUNCTIONS, PURE_STANDARD_FUNCTIONS } from "../../src/api/shared/standard-library.js";
+import { explainArguments, getStandardLibraryHelp, PURE_MEMORY_FUNCTIONS, PURE_STANDARD_FUNCTIONS } from "../../src/api/shared/standard-library.js";
 
 const DEBUG_BINDING = "__CLRS_DEBUG_EXPRESSION__";
 const SAFE_FUNCTIONS = new Set([...PURE_STANDARD_FUNCTIONS, ...PURE_MEMORY_FUNCTIONS]);
@@ -138,7 +138,12 @@ function normalizeExpression(node, context) {
                 throw new Error(`${context.label} sólo puede llamar funciones estándar sin efectos secundarios; «${name}» no está permitida.`);
             }
 
-            return { type, name, arguments: (node.arguments ?? []).map(normalize) };
+            const values = node.arguments ?? [];
+            const problem = explainArguments(getStandardLibraryHelp(name), values.length);
+
+            if (problem !== null) { throw new Error(`${context.label} no se puede evaluar. ${problem}`); }
+
+            return { type, name, arguments: values.map(normalize) };
         }
         default:
             throw new Error(`${context.label} contiene una construcción que el depurador no puede evaluar.`);

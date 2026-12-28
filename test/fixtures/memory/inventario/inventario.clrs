@@ -1,0 +1,63 @@
+incluir "clrs.lib.mem"
+
+// Un inventario con propiedad: es dueño de sus productos, y se libera entero con él.
+Producto
+    codigo: Natural32
+    existencias: Natural32
+    precio: Real64
+    siguiente: Puntero
+
+Inventario
+    primero: Puntero
+    cantidad: Natural32
+
+CrearInventario()
+    inventario = ReservarConPropiedad(Inventario)
+    inventario.primero = NULO
+    inventario.cantidad = 0
+    retornar inventario
+
+Inventario.Agregar(codigo, existencias, precio)
+    producto = ReservarConPropiedad(Producto)
+    producto.codigo = codigo
+    producto.existencias = existencias
+    producto.precio = precio
+    producto.siguiente = Transferir(este.primero)
+    este.primero = Transferir(producto)
+    este.cantidad = este.cantidad + 1
+
+Inventario.Existencias(codigo)
+    producto = Prestar(este.primero)
+
+    mientras producto != NULO
+        si producto.codigo == codigo
+            retornar producto.existencias
+
+        producto = Prestar(producto.siguiente)
+
+    retornar 0
+
+Inventario.Vender(codigo, unidades)
+    producto = PrestarMutable(este.primero)
+
+    mientras producto != NULO
+        si producto.codigo == codigo
+            si producto.existencias < unidades
+                retornar FALSO
+
+            producto.existencias = producto.existencias - unidades
+            retornar VERDAD
+
+        producto = PrestarMutable(producto.siguiente)
+
+    retornar FALSO
+
+Inventario.Valor()
+    total = 0
+    producto = Prestar(este.primero)
+
+    mientras producto != NULO
+        total = total + producto.existencias * producto.precio
+        producto = Prestar(producto.siguiente)
+
+    retornar total

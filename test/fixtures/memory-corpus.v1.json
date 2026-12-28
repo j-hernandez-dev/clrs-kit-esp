@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "suite": "CLRS memory library acceptance corpus",
+  "programs": [
+    {
+      "id": "pila",
+      "name": "Una pila en un bloque que crece",
+      "output": ["Capacidad: 8", "50", "40", "30", "20", "10", "Bytes en uso: 0"],
+      "complexity": {
+        "CrearPila": "Θ(1)", "Pila.EstaVacia": "Θ(1)", "Pila.Apilar": "Θ(1) │ O(este.capacidad)",
+        "Pila.Desapilar": "Θ(1)", "Pila.Destruir": "Θ(1)"
+      }
+    },
+    {
+      "id": "cola",
+      "name": "Una cola circular de caracteres",
+      "output": ["árbol"],
+      "complexity": {
+        "CrearCola": "Θ(1)", "Cola.EstaVacia": "Θ(1)", "Cola.EstaLlena": "Θ(1)", "Cola.Encolar": "Θ(1)",
+        "Cola.Desencolar": "Θ(1)"
+      }
+    },
+    {
+      "id": "lista-doble",
+      "name": "Una lista doblemente enlazada con centinela",
+      "output": ["1 4 9 16 25 ", "4 16 25 ", "VERDAD"],
+      "complexity": {
+        "CrearLista": "Θ(1)", "Insertar": "Θ(1)", "Eliminar": "Θ(1)"
+      }
+    },
+    {
+      "id": "arbol",
+      "name": "Un árbol de búsqueda con todas sus operaciones",
+      "output": ["2 3 4 6 7 9 13 15 17 18 20 ", "Altura: 4", "3 4 7 9 13 17 18 20 ", "Quedan 8 y la raíz es 17"],
+      "complexity": {
+        "CrearArbol": "Θ(1)", "Arbol.Trasplantar": "Θ(1)"
+      }
+    },
+    {
+      "id": "tabla-hash",
+      "name": "Una tabla de dispersión con encadenamiento",
+      "output": ["26.25 99.5", "VERDAD FALSO", "VERDAD"],
+      "complexity": {
+        "CrearTabla": "Θ(tamano)", "Tabla.Posicion": "Θ(1)", "Tabla.Destruir": "Ω(este.tamano) │ ?"
+      }
+    },
+    {
+      "id": "monticulo",
+      "name": "Ordenamiento por montículo",
+      "output": ["1 2 3 4 7 8 9 10 14 16 "],
+      "complexity": {
+        "Intercambiar": "Θ(1)", "Hundir": "O(log n)", "Construir": "O(n log n)",
+        "OrdenarPorMonticulo": "O(n log n)"
+      }
+    },
+    {
+      "id": "rapido",
+      "name": "Ordenamiento rápido con punteros",
+      "output": ["1", "2", "3", "4", "5", "6", "7", "8"],
+      "complexity": {
+        "Intercambiar": "Θ(1)", "Particionar": "Θ(fin - inicio)"
+      }
+    },
+    {
+      "id": "matriz",
+      "name": "El producto de dos matrices",
+      "output": ["1.5 6.5", "3 11", "Bytes de la matriz: 32"],
+      "complexity": {
+        "CrearMatriz": "Θ(columnas filas)", "Matriz.Leer": "Θ(1)", "Matriz.Poner": "Θ(1)",
+        "Matriz.Destruir": "Θ(1)", "Multiplicar": "Θ(a.columnas a.filas b.columnas)"
+      }
+    },
+    {
+      "id": "texto",
+      "name": "Cadenas como bloques de caracteres",
+      "output": ["La coma está en 4", "¿Iguales? VERDAD", "niño......", "¿Iguales? FALSO", "oñin ,aloH"],
+      "complexity": {
+        "DesdeCadena": "Θ(n)", "Mostrar": "Θ(n)", "Girar": "Θ(n)", "Principal": "Θ(1)"
+      }
+    },
+    {
+      "id": "conjuntos",
+      "name": "Conjuntos disjuntos",
+      "output": ["VERDAD VERDAD", "VERDAD FALSO", "¿Juntos 0 y 3? VERDAD", "¿Juntos 0 y 5? FALSO", "Representa al 2: 3"]
+    },
+    {
+      "id": "grafo",
+      "name": "Búsqueda en anchura con listas de adyacencia",
+      "output": ["Alcanzados: 5", "0 a distancia 0", "1 a distancia 1", "2 a distancia 1", "3 a distancia 2", "4 a distancia 3", "5 no se alcanza"],
+      "complexity": {
+        "CrearGrafo": "Θ(cantidad)", "Grafo.Enlazar": "Θ(1)", "Grafo.Unir": "Θ(1)",
+        "Grafo.Destruir": "Ω(este.cantidad) │ ?"
+      }
+    },
+    {
+      "id": "registros",
+      "name": "Cómo se coloca una estructura en la memoria",
+      "output": ["Desordenado: 24 bytes", "0 8", "16 20", "Ordenado: 16 bytes", "0 8", "12 13", "12.5 VERDAD FALSO", "Cien ordenados: 1600", "Cien desordenados: 2400", "Alineado: 0x1640 - un Real64, cada 8"],
+      "complexity": {
+        "Principal": "Θ(1)"
+      }
+    },
+    {
+      "id": "huecos",
+      "name": "Qué hace el gestor con lo que se libera",
+      "output": ["0x1000 0x1040 0x1060", "Grande: 0x1060", "Chico: 0x1000", "En uso: 160 Máximo: 160", "Dos huecos unidos: 0x1000"],
+      "complexity": {
+        "Principal": "Θ(1)"
+      }
+    },
+    {
+      "id": "lista-propiedad",
+      "name": "Una lista que se libera sola",
+      "output": ["5 4 3 2 1 ", "1 2 3 4 5 ", "1 3 4 5 ", "FALSO VERDAD", "El primero es 1", "100 3 4 5 ", "1 3 4 5 ", "Bytes en uso: 128"],
+      "complexity": {
+        "Anteponer": "Θ(1)"
+      }
+    },
+    {
+      "id": "arbol-propiedad",
+      "name": "Un árbol en el que cada nodo es dueño de sus hijos",
+      "output": ["Altura: 3", "Suma: 350", "Después de 40: 50", "Bytes en uso: 168", "Suma de la parte derecha: 210", "Bytes en uso: 72"],
+      "complexity": {
+        "CrearNodo": "Θ(1)"
+      }
+    },
+    {
+      "id": "carpetas",
+      "name": "Un árbol de carpetas con dueños compartidos",
+      "output": ["1/2/3 4", "Dueños de viaje: 2", "¿Sigue la raíz? FALSO", "¿Sigue fotos? VERDAD", "Dueños de fotos: 1"],
+      "complexity": {
+        "CrearCarpeta": "Θ(1)"
+      }
+    },
+    {
+      "id": "tienda",
+      "name": "Un inventario en su propio archivo",
+      "main": "inventario/tienda.clrs",
+      "output": ["Valor: 42.5", "VERDAD FALSO FALSO", "Quedan 3 de 101", "Valor: 37.5"],
+      "complexity": {
+        "CrearInventario": "Θ(1)", "Inventario.Agregar": "Θ(1)"
+      }
+    }
+  ]
+}

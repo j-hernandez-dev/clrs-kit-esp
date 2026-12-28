@@ -36,6 +36,12 @@ function findProgramSynchronousFunctions(ast, semanticModel) {
 }
 
 /**
+ * Va lo primero en un programa con memoria. Un módulo ya es estricto, pero al construir el ejecutable deja de serlo,
+ * y entonces el número que recibe cada función con `Reservar.call(5, …)` llegaría como un objeto distinto cada vez.
+ */
+const STRICT_MODE = "// @ts-nocheck\n\"use strict\";\n";
+
+/**
  * Generador puro de JavaScript. No conoce rutas, archivos ni procesos.
  */
 export class JavaScriptGenerator {
@@ -150,18 +156,13 @@ export class JavaScriptGenerator {
             isTestProgram: options.isTestProgram === true,
             coveragePointCount: options.coverage?.points.length ?? 0
         });
-        if (semanticModel.gui?.usage.requiresGui) {
-            return assembleGuiJavaScript({ dependencies, library, userCode: emittedCode,
+        const program = semanticModel.gui?.usage.requiresGui
+            ? assembleGuiJavaScript({ dependencies, library, userCode: emittedCode,
                 endProgram, gui: semanticModel.gui, runtimeContext: options.runtimeContext, generationContext,
-                isTestProgram: options.isTestProgram === true });
-        }
+                isTestProgram: options.isTestProgram === true })
+            : dependencies + library + emittedCode + endProgram;
 
-        return (
-            dependencies +
-            library +
-            emittedCode +
-            endProgram
-        );
+        return semanticModel.usesMemory ? STRICT_MODE + program : program;
     }
 
     /**

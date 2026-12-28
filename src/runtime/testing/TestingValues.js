@@ -9,7 +9,7 @@
  * cuándo son iguales dos punteros y qué decir de ellos; ver `createMemoryRuntime`.
  */
 export function createTestingValues({
-    kindOf, describeKind, functionName, write: writeValue, isEqual = (left, right) => left === right,
+    kindOf, describeKind, findArgumentProblem, functionName, write: writeValue, isEqual = (left, right) => left === right,
     // @ts-ignore: sólo existen si hay punteros.
     describePointer, explainPointers
 }) {
@@ -180,5 +180,5 @@ export function createTestingValues({
         return index === 0 ? null : `Las cadenas son iguales hasta la posición ${index - 1}.`;
     }
 
-    return { kindOf, describeKind, describe, functionName, itemAt, findDifference, explain };
+    return { kindOf, describeKind, describe, functionName, findArgumentProblem, itemAt, findDifference, explain };
 }

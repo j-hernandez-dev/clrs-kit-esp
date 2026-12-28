@@ -61,9 +61,9 @@ test("los errores de archivos dicen cuál es y qué pasó", async () => {
     assert.deepEqual(missing.lines, ["[\"\"] FALSO 0"]);
 });
 
-test("un argumento que falta y una función que no retorna valen NULO", async () => {
+test("una función que no retorna da NULO", async () => {
     const { lines, error } = await runProgram([
-        "F(a, b)", "    escribir a, b, b == NULO", "x = F(1)", "escribir x, F(2, 3)",
+        "F(a, b)", "    escribir a, b, b == NULO", "x = F(1, NULO)", "escribir x, F(2, 3)",
         "G(a)", "    si a > 0", "        retornar a", "escribir G(1), G(0)"
     ].join("\n"));
 

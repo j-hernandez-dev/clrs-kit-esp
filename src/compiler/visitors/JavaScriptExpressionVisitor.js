@@ -1,5 +1,7 @@
 import { NodeTypes } from "../../ast/core/NodeTypes.js";
 import { LibraryModule, MemoryFunctionName as M, StandardFunctionName as S } from "../../standard-library/LibraryNames.js";
+import { getStandardLibraryHelp } from "../../standard-library/StandardLibraryHelpCatalog.js";
+import { SemanticSymbolKind } from "../../semantic/SemanticSymbol.js";
 import { isSynchronousLibraryFunction } from "../../semantic/SynchronousFunctions.js";
 import { ValueType } from "../../semantic/ValueTypes.js";
 import { DEFAULT_GENERATION_CONTEXT } from "../GenerationContext.js";
@@ -338,6 +340,12 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
     /** Quien ya no tiene su bloque no se puede usar, tampoco para compararlo con `NULO`. */
     emitIdentifier(expression) {
         const name = this.identifierResolver.resolve(expression);
+        const library = this.namesLibraryFunction(expression) ? getStandardLibraryHelp(expression.name) : null;
+
+        // Guardada en una variable o pasada a otra función, lo que admite sólo se sabe por aquí.
+        if (library !== null) {
+            return `${this.helper("asValue")}(${name}, ${library.minimum ?? library.parameters.length}, ${library.parameters.length})`;
+        }
 
         return this.ownership.isTransferred(expression)
             ? `${this.helper("present")}(${name}, ${quoteExpression(expression)})`
@@ -442,9 +450,13 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
                 : emitted;
         }).join(", ");
 
-        const target = this.identifierResolver.resolve(
+        const name = this.identifierResolver.resolve(
             expression.identifier
         );
+        // Qué función contiene una variable sólo se sabe al llamarla.
+        const target = this.isVariable(expression.identifier)
+            ? `${this.helper("called")}(${name}, ${expression.arguments?.length ?? 0}, ${JSON.stringify(expression.identifier.name)})`
+            : name;
 
         // Las de pruebas y las de memoria necesitan saber desde dónde se las llama, para sus mensajes.
         const origin = this.locations == null ? null
@@ -480,7 +492,7 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
             return this.emitElement(argument);
         }
 
-        return this.ownership.isReceived(call, index) ? this.emitStored(argument, { isArgument: true }) : this.visit(argument);
+        return this.ownership.keepsArguments(call) ? this.emitStored(argument, { isArgument: true }) : this.visit(argument);
     }
 
     /** Un valor que se guarda en un arreglo normal, que no puede ser dueño de un bloque. */
@@ -510,6 +522,20 @@ export class JavaScriptExpressionVisitor extends ASTVisitor {
         const symbol = model?.getSymbol(expression.identifier);
 
         return isSynchronousLibraryFunction(symbol) || synchronous.has(symbol);
+    }
+
+    /** Un parámetro, o un nombre que recibe algún valor. */
+    isVariable(identifier) {
+        const symbol = this.identifierResolver.semanticModel?.getSymbol(identifier);
+
+        return symbol != null && (symbol.hasKind(SemanticSymbolKind.VARIABLE) || symbol.hasKind(SemanticSymbolKind.PARAMETER));
+    }
+
+    /** ¿Nombra una función de una biblioteca, y no un tipo ni algo del programa que se llama igual? */
+    namesLibraryFunction(identifier) {
+        const symbol = this.identifierResolver.semanticModel?.getSymbol(identifier);
+
+        return symbol?.library != null && symbol.declarations.length === 0 && getStandardLibraryHelp(identifier.name) !== null;
     }
 
     /** ¿Llama a una función de esa biblioteca, y no a una propia con su nombre? */

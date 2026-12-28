@@ -1,4 +1,5 @@
 import { isLibraryPath } from "../../ast/core/IncludeNode.js";
+import { describeParameter } from "../../standard-library/CallArguments.js";
 import { scanIncludeHeader } from "../../language/linking/IncludeHeader.js";
 import { MethodLinking } from "../../language/refactoring/MethodLinking.js";
 import { ENTRY_FUNCTION_NAME, isLibraryModule, LIBRARY_MODULE_NAMES, LibraryModule } from "../../standard-library/LibraryNames.js";
@@ -155,8 +156,7 @@ function projectFunctions({ linked, ast }) {
 
         functions.push(Object.freeze({
             name: declaration.identifier.name,
-            parameters: Object.freeze((declaration.parameters ?? []).map(({ identifier, dimensions }) =>
-                identifier.name + "[]".repeat(dimensions?.length ?? 0))),
+            parameters: Object.freeze((declaration.parameters ?? []).map(describeParameter)),
             file: isOwn ? null : linked.sourceName(sourceId)
         }));
     }

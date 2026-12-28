@@ -1,0 +1,10 @@
+incluir "./inventario.clrs"
+
+Principal()
+    tienda = CrearInventario()
+    tienda.Agregar(101, 5, 2.5)
+    tienda.Agregar(102, 3, 10)
+    escribir "Valor:", tienda.Valor()
+    escribir tienda.Vender(101, 2), tienda.Vender(102, 9), tienda.Vender(500, 1)
+    escribir "Quedan", tienda.Existencias(101), "de 101"
+    escribir "Valor:", tienda.Valor()

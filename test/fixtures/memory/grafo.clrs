@@ -1,0 +1,86 @@
+incluir "clrs.lib.mem"
+
+// Búsqueda en anchura con listas de adyacencia, del capítulo 22 del libro.
+Arista
+    destino: Entero32
+    siguiente: Puntero
+
+Vertice
+    aristas: Puntero
+    distancia: Entero32
+    visitado: Logico
+
+Grafo
+    vertices: Puntero
+    cantidad: Entero32
+
+CrearGrafo(cantidad)
+    g = Reservar(Grafo)
+    g.vertices = ReservarEnCero(Vertice, cantidad)
+    g.cantidad = cantidad
+    retornar g
+
+Grafo.Enlazar(origen, destino)
+    arista = Reservar(Arista)
+    arista.destino = destino
+    arista.siguiente = este.vertices[origen].aristas
+    este.vertices[origen].aristas = arista
+
+Grafo.Unir(u, v)
+    este.Enlazar(u, v)
+    este.Enlazar(v, u)
+
+Grafo.Recorrer(inicio)
+    cola = Reservar(Entero32, este.cantidad)
+    primero = 0
+    ultimo = 1
+    cola[0] = inicio
+    este.vertices[inicio].visitado = VERDAD
+
+    mientras primero < ultimo
+        u = cola[primero]
+        primero = primero + 1
+        arista = este.vertices[u].aristas
+
+        mientras arista != NULO
+            v = Direccion(este.vertices[arista.destino])
+
+            si no v.visitado
+                v.visitado = VERDAD
+                v.distancia = este.vertices[u].distancia + 1
+                cola[ultimo] = arista.destino
+                ultimo = ultimo + 1
+
+            arista = arista.siguiente
+
+    Liberar(cola)
+    retornar ultimo
+
+Grafo.Destruir()
+    para i = 0 hasta este.cantidad - 1
+        arista = este.vertices[i].aristas
+
+        mientras arista != NULO
+            siguiente = arista.siguiente
+            Liberar(arista)
+            arista = siguiente
+
+    Liberar(este.vertices)
+    Liberar(este)
+
+Principal()
+    g = CrearGrafo(6)
+    g.Unir(0, 1)
+    g.Unir(0, 2)
+    g.Unir(1, 3)
+    g.Unir(2, 3)
+    g.Unir(3, 4)
+    escribir "Alcanzados:", g.Recorrer(0)
+
+    para i = 0 hasta 5
+        si g.vertices[i].visitado
+            escribir i, "a distancia", g.vertices[i].distancia
+        sino
+            escribir i, "no se alcanza"
+
+    g.Destruir()

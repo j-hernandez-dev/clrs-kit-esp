@@ -39,7 +39,7 @@ Propio(n)
 Mirar(p)
     escribir p == NULO
 `;
-const START = ["n = Aleatorio()", "p = Hacer(1)", "q = Reservar(Entero32, 3)", "r = Quiza(1)", "s = Propio(2)", "RellenarMemoria(q, 0, 3)"];
+const START = ["n = Aleatorio(0, 1)", "p = Hacer(1)", "q = Reservar(Entero32, 3)", "r = Quiza(1)", "s = Propio(2)", "RellenarMemoria(q, 0, 3)"];
 const VARIABLES = ["p", "q", "r", "s"];
 const MAXIMUM_DEPTH = 2;
 
@@ -100,7 +100,15 @@ function createStatement(random, depth) {
         ...(depth > MAXIMUM_DEPTH ? [] : [
             () => [`si ${createCondition(random)}`, ...block(), ...(random() < 0.5 ? ["sino", ...block()] : [])],
             () => [`si ${createCondition(random)}`, ...block()],
-            () => [`para i${depth} = 1 hasta ${integer(random, 4)}`, ...block()]
+            () => [
+                `si ${createCondition(random)}`, ...block(), `sino si ${createCondition(random)}`, ...block(),
+                ...(random() < 0.4 ? [`sino si ${createCondition(random)}`, ...block()] : []), ...(random() < 0.5 ? ["sino", ...block()] : [])
+            ],
+            () => [`para i${depth} = 1 hasta ${integer(random, 4)}`, ...block()],
+            () => [
+                `t${depth} = ${integer(random, 4)}`,
+                `mientras t${depth} > 0${random() < 0.5 ? ` y ${createCondition(random)}` : ""}`, ...block(), `    t${depth} = t${depth} - 1`
+            ]
         ])
     ])();
 }

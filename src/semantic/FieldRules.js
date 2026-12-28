@@ -4,6 +4,7 @@ import { describeExpression } from "../ast/utils/ExpressionText.js";
 import { SemanticError } from "../errors/SemanticError.js";
 import { LibraryModule, MemoryFunctionName as M } from "../standard-library/LibraryNames.js";
 import { findSimilarName } from "../text/SimilarName.js";
+import { explainMethodArguments } from "./CallRules.js";
 import { namesLibrary } from "./LibraryTypeRules.js";
 import { isAmbiguousStructure, isStructure } from "./SemanticSymbol.js";
 import { describeKinds, ValueType } from "./ValueTypes.js";
@@ -22,6 +23,7 @@ const LENGTH_FIELDS = new Set(["longitud", "length"]);
  *   librariesFrom: (sourceId: string|null) => ReadonlySet<string>,
  *   structuresFrom: (sourceId: string|null) => ReadonlyMap<any, any>,
  *   methodsOf: (structure: any) => ReadonlyMap<string, any>,
+ *   methodsFrom: (sourceId: string|null, name: string) => readonly any[],
  *   findHidden: (field: string) => { name: string, file: string }|null,
  *   findHiddenMethod: (name: string) => { name: string, file: string }|null,
  *   findFunction: (name: string, sourceId: string|null) => any,
@@ -30,7 +32,7 @@ const LENGTH_FIELDS = new Set(["longitud", "length"]);
  * `findHidden` y `findHiddenMethod`: una estructura con ese campo, o con ese método, en un
  * archivo que quien lo usa no ve. `findFunction`: si un archivo ve una función con ese nombre.
  */
-export function checkFields(types, { librariesFrom, structuresFrom, methodsOf, report, ...search }) {
+export function checkFields(types, { librariesFrom, structuresFrom, methodsOf, methodsFrom, report, ...search }) {
     /** Lo que ve cada archivo: sus estructuras, y los campos y los métodos de todas ellas. */
     const views = new Map();
     const viewFrom = sourceId => {
@@ -42,6 +44,8 @@ export function checkFields(types, { librariesFrom, structuresFrom, methodsOf, r
                 names: new Set([...structures.values()].flatMap(fieldNames)),
                 methods: new Set([...structures.keys()].flatMap(structure => [...methodsOf(structure).keys()])),
                 hasLibrary: librariesFrom(sourceId).has(LibraryModule.MEMORY),
+                methodsNamed: name => methodsFrom(sourceId, name).flatMap(symbol =>
+                    types.functions.filter(({ identifier }) => types.getSymbol(identifier) === symbol)),
                 hasFunction: name => search.findFunction(name, sourceId),
                 ...search
             });
@@ -63,8 +67,11 @@ export function checkFields(types, { librariesFrom, structuresFrom, methodsOf, r
     }
 
     for (const call of types.calls) {
-        if (namesLibrary(call.identifier, types.getSymbol, M.OFFSET) && !isFieldOfStructure(call.arguments[0], types)) {
-            report(SemanticError.fieldExpected(call.arguments[0] ?? call));
+        const [field] = call.arguments;
+
+        // De un argumento que falta avisa `checkCalls`.
+        if (field !== undefined && namesLibrary(call.identifier, types.getSymbol, M.OFFSET) && !isFieldOfStructure(field, types)) {
+            report(SemanticError.fieldExpected(field));
         }
     }
 }
@@ -124,7 +131,7 @@ function explainAccess({ node, parent }, types, { structures, names, methods, ha
 }
 
 /** Por qué falla siempre la llamada a un método, o null. */
-function explainCall({ node, parent }, types, { names, methods, hasLibrary, hasFunction, findHiddenMethod }) {
+function explainCall({ node, parent }, types, { names, methods, methodsNamed, hasLibrary, hasFunction, findHiddenMethod }) {
     const { object, method, arguments: values } = node;
     const owner = describeExpression(unwrapGroup(object));
 
@@ -150,7 +157,7 @@ function explainCall({ node, parent }, types, { names, methods, hasLibrary, hasF
         return SemanticError.methodOfValue(node, owner, describeKinds(type));
     }
 
-    if (methods.has(method.name)) { return null; }
+    if (methods.has(method.name)) { return explainMethodArguments(node, methodsNamed(method.name)); }
     if (names.has(method.name)) { return SemanticError.fieldIsNotMethod(method, owner); }
 
     const hidden = findHiddenMethod(method.name);
@@ -169,4 +176,4 @@ const isOwner = (node, parent) => (parent?.type === N.FIELD_ACCESS || parent?.ty
 const namesStructure = (node, types) => node.type === N.IDENTIFIER && isStructure(types.getSymbol(node));
 
 const isFieldOfStructure = (node, types) =>
-    node?.type === N.FIELD_ACCESS && node.indexes.length === 0 && namesStructure(node.object, types);
+    node.type === N.FIELD_ACCESS && node.indexes.length === 0 && namesStructure(node.object, types);

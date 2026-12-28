@@ -256,13 +256,7 @@ export class JavaScriptStatementVisitor extends ASTVisitor {
 
         instruction +=
             parameters
-                // Un argumento que falta es NULO, no un valor de JavaScript.
-                .map(parameter =>
-                    `${this.identifierResolver
-                        .resolve(
-                            parameter.identifier
-                        )} = null`
-                )
+                .map(parameter => this.identifierResolver.resolve(parameter.identifier))
                 .join(", ");
 
         instruction += ") {\n";

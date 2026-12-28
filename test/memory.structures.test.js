@@ -110,6 +110,14 @@ test("declarar mal una estructura explica qué falta y dónde", () => {
         ["Nodo\n    clave: *Nodo", "Después de «:» va el tipo del campo, como en «clave: Puntero», pero se encontró «*».", 2, 12],
         ["Nodo\n    Entero32 clave", "El nombre de un campo va antes de su tipo: «clave: Entero32».", 2, 14],
         ["Nodo\n    clave Real64", "Entre el nombre de un campo y su tipo va «:», como en «clave: Real64».", 2, 11],
+        ["Nodo\n    clave = Real64", "Entre el nombre de un campo y su tipo va «:», como en «clave: Real64».", 2, 11],
+        ["Nodo\n    a: Entero8\n    b = Puntero", "Entre el nombre de un campo y su tipo va «:», como en «b: Puntero».", 3, 7],
+        ["Nodo\n    x, z: Entero32", "Cada campo va en su propia línea, con su tipo, como «x: Entero32».", 2, 6],
+        ["estructura Nodo\n    clave: Entero32", "Una estructura se declara sólo con su nombre: «Nodo».", 1, 1],
+        ["escribir x->clave", "El campo de una estructura va después de un punto: «x.clave».", 1, 11],
+        ["x->sig->clave = 5", "El campo de una estructura va después de un punto: «x.sig».", 1, 2],
+        ["escribir (x + 1)->clave", "El campo de una estructura va después de un punto: «x.clave».", 1, 17],
+        ["escribir x - > 5", "Después de «-» se esperaba una expresión, pero se encontró «>».", 1, 14],
         ["Nodo\n    a: Entero32[3]", "Un campo no puede ser un arreglo. Usa un «Puntero» a un bloque, que se reserva aparte.", 2, 16],
         ["Nodo\n    a: Entero32 = 5", "Un campo no lleva un valor inicial: se le asigna después de reservar la estructura.", 2, 17],
         ["Nodo\n    a: Entero8, b: Real32", "Cada campo va en su propia línea, como «clave: Entero32».", 2, 15],
@@ -207,7 +215,7 @@ test("`Desplazamiento` necesita una estructura y uno de sus campos", () => {
     const expected = "«Desplazamiento» necesita una estructura y uno de sus campos, como en «Desplazamiento(Nodo.clave)».";
 
     assert.deepEqual(messages(MEM + NODE + "x = Reservar(Nodo)\nescribir Desplazamiento(x.clave), Desplazamiento(Nodo), Desplazamiento(), Desplazamiento(Nodo.clase), Desplazamiento(Nodo.siguiente[0])"), [
-        [6, 25, expected], [6, 50, expected], [6, 57, expected],
+        [6, 25, expected], [6, 50, expected], [6, 57, "«Desplazamiento(campo)» recibe 1 argumento, y aquí no hay ninguno. Falta «campo»."],
         [6, 95, "La estructura «Nodo» no tiene el campo «clase». ¿Quisiste escribir «clave»?"], [6, 118, expected]
     ]);
 });

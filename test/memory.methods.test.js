@@ -124,7 +124,7 @@ test("un método trabaja con la estructura con la que se le llama, y se elige al
     [["n = Reservar(Punto, 3)", "n[2].x = 1", "n[2].z = 1", "n[2].Mover(1, 1)", "(n + 2).Mostrar()", "q = Reservar(Puntero)", "*q = n + 2", "(*q).Mostrar()", "q[0].Mostrar()",
         "Liberar(q)", "Liberar(n)"], ["punto 2 2", "punto 2 2", "punto 2 2"]],
     // Un argumento que falta es NULO, como en una función.
-    [["p = Reservar(Punto)", "p.x = 1", "p.z = 1", "p.Mover(1)", "p.Mover(1, 1, 5)", "p.Mostrar()", "Liberar(p)"], ["punto 3 2"]]
+    [["p = Reservar(Punto)", "p.x = 1", "p.z = 1", "p.Mover(1, 0)", "p.Mover(1, 1)", "p.Mostrar()", "Liberar(p)"], ["punto 3 2"]]
 ]));
 
 test("con propiedad, llamar a un método no entrega el bloque", () => expectOutput([
@@ -335,6 +335,8 @@ test("una llamada que siempre fallaría se señala en el editor", () => {
     for (const [line, expected] of [
         ["p.Saluda()", "Ninguna estructura tiene el método «Saluda». ¿Quisiste escribir «Saludar»?"],
         ["p.Contar(2)", "Ninguna estructura tiene el método «Contar». Hay una función que se llama así: «Contar(p, 2)»."],
+        ["Saludar(p)", "«Saludar» es un método de «Persona», y se llama con un puntero: «p.Saludar()»."],
+        ["escribir Saludar()", "«Saludar» es un método de «Persona», y se llama con un puntero: «persona.Saludar()»."],
         ["escribir p.edad()", "«edad» es un campo, no un método: se usa sin paréntesis, como «p.edad»."],
         ["f = p.Saludar", "«Saludar» es un método, y sólo se puede llamar: «p.Saludar()». No se guarda ni se pasa a otra función."],
         ["escribir Persona.Saludar(p)", "«Persona» es una estructura, y sus métodos se llaman con un puntero a una, como «persona.Saludar()»."],

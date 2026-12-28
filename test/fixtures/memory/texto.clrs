@@ -1,0 +1,51 @@
+incluir "clrs.lib.std"
+incluir "clrs.lib.mem"
+
+// Cadenas como bloques de caracteres, con las funciones que trabajan con varios elementos.
+DesdeCadena(cadena)
+    n = Longitud(cadena)
+    texto = Reservar(Caracter, n)
+
+    para i = 0 hasta n - 1
+        texto[i] = cadena[i]
+
+    retornar texto
+
+Mostrar(texto, n)
+    cadena = ""
+
+    para i = 0 hasta n - 1
+        cadena = cadena + texto[i]
+
+    escribir cadena
+
+Girar(texto, n)
+    izquierda = texto
+    derecha = texto + n - 1
+
+    mientras izquierda < derecha
+        temporal = *izquierda
+        *izquierda = *derecha
+        *derecha = temporal
+        izquierda = izquierda + 1
+        derecha = derecha - 1
+
+Principal()
+    n = 10
+    saludo = DesdeCadena("Hola, niño")
+    coma = BuscarEnMemoria(saludo, ",", n)
+    escribir "La coma está en", coma - saludo
+
+    copia = Reservar(Caracter, n)
+    CopiarMemoria(copia, saludo, n)
+    escribir "¿Iguales?", CompararMemoria(copia, saludo, n) == 0
+
+    MoverMemoria(copia, copia + 6, 4)
+    RellenarMemoria(copia + 4, ".", 6)
+    Mostrar(copia, n)
+    escribir "¿Iguales?", CompararMemoria(copia, saludo, n) == 0
+
+    Girar(saludo, n)
+    Mostrar(saludo, n)
+    Liberar(saludo)
+    Liberar(copia)

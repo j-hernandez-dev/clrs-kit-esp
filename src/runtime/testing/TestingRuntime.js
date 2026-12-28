@@ -31,7 +31,7 @@ export function createTestingRuntime({
     protect = () => () => {}
 }) {
     const OUTPUT_LIMIT = 1000000;
-    const { kindOf, describeKind, describe, functionName, itemAt, findDifference, explain } = values;
+    const { kindOf, describeKind, describe, functionName, findArgumentProblem, itemAt, findDifference, explain } = values;
     const output = [];
     let prepared = isTestProgram ? { next: 0, lines: [] } : null;
     let written = 0;
@@ -163,6 +163,11 @@ export function createTestingRuntime({
                 `El segundo argumento de ${names.ASSERT_ERROR} es un arreglo con los argumentos de la función, ` +
                 `o [] si no recibe ninguno: ${example}.`);
         }
+
+        const problem = findArgumentProblem(target, parameters.length, "en el arreglo");
+
+        // El error no sería de la función, sino de la prueba.
+        if (problem !== null) { throw misuse(location, problem); }
 
         const restore = protect();
         let result;

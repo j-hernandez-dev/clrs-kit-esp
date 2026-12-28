@@ -41,8 +41,8 @@ export class OwnershipInstrumentation {
         return this.flow?.isTransferred(identifier) === true;
     }
 
-    isReceived(call, index) {
-        return this.flow?.isReceived(call, index) === true;
+    keepsArguments(call) {
+        return this.flow?.keepsArguments(call) === true;
     }
 
     usesOwners(declaration) {

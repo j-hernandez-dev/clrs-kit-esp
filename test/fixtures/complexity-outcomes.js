@@ -292,20 +292,6 @@ USA(n)
         ]
     }),
     outcomeCase({
-        id: "missing-function-argument",
-        name: "argumento requerido ausente",
-        source: `
-RECORRE(n)
-    para i = 0 hasta n - 1
-        escribir i
-USA()
-    RECORRE()`,
-        expectedOutcome: Outcome.UNKNOWN,
-        expectedCodes: [
-            "CLRS_ASYMPTOTIC_CALL_ARGUMENT_MISSING"
-        ]
-    }),
-    outcomeCase({
         id: "harmonic-bound-index",
         name: "sumatoria armónica con índice ligado",
         source: `

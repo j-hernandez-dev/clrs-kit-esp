@@ -24,6 +24,7 @@ export const GUI_ERROR_MESSAGES = freezeGuiContract({
     CLRS_GUI_INVALID_THEME_MODE: "El modo de tema debe ser sistema, claro u oscuro.",
     CLRS_GUI_INVALID_ARGUMENT: "La cantidad o el valor de los argumentos no es válido para esta función GUI.",
     CLRS_GUI_CALLBACK_REQUIRES_SYNC: "El evento requiere un callback con respuesta inmediata y sin operaciones asíncronas.",
+    CLRS_GUI_CALLBACK_PARAMETERS: "La función tiene más parámetros que los valores que da el evento de este componente.",
     CLRS_GUI_FUNCTION_REFERENCE_NOT_ALLOWED: "Las funciones GUI deben invocarse directamente, no utilizarse como valores.",
     CLRS_GUI_RUNTIME_NOT_READY: "El runtime gráfico todavía no está preparado para ejecutar este programa.",
     CLRS_GUI_RUNTIME_UNSUPPORTED: "Esta capacidad gráfica todavía no está implementada en el runtime disponible.",

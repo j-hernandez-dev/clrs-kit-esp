@@ -38,13 +38,16 @@ export function checkPointers(types, { librariesFrom, report }) {
     for (const call of types.calls) {
         const [place] = call.arguments;
 
-        if (namesLibrary(call.identifier, types.getSymbol, M.ADDRESS) && !POSITIONS.includes(place?.type)) {
-            report(SemanticError.placeExpected(place ?? call, place?.type === N.IDENTIFIER ? place.name : null));
+        // De un argumento que falta avisa `checkCalls`.
+        if (place === undefined) { continue; }
+
+        if (namesLibrary(call.identifier, types.getSymbol, M.ADDRESS) && !POSITIONS.includes(place.type)) {
+            report(SemanticError.placeExpected(place, place.type === N.IDENTIFIER ? place.name : null));
         } else if (namesLibrary(call.identifier, types.getSymbol, M.TRANSFER)) {
             const error = explainTransfer(call, types);
 
             if (error !== null) { report(error); }
-        } else if (place !== undefined && !mayBeBlock(place, types)) {
+        } else if (!mayBeBlock(place, types)) {
             const isAny = names => names.some(name => namesLibrary(call.identifier, types.getSymbol, name));
 
             if (isAny(LOANS) || isAny(SHARING)) {
@@ -58,9 +61,9 @@ export function checkPointers(types, { librariesFrom, report }) {
 function explainTransfer(call, types) {
     const [place] = call.arguments;
 
-    if (place?.type !== N.IDENTIFIER && !POSITIONS.includes(place?.type)) {
-        return SemanticError.ownerExpected(place ?? call,
-            place?.type === N.FUNCTION_CALL ? place.identifier.name : place?.type === N.METHOD_CALL ? place.method.name : null);
+    if (place.type !== N.IDENTIFIER && !POSITIONS.includes(place.type)) {
+        return SemanticError.ownerExpected(place,
+            place.type === N.FUNCTION_CALL ? place.identifier.name : place.type === N.METHOD_CALL ? place.method.name : null);
     }
 
     return mayBeBlock(place, types)

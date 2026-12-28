@@ -61,7 +61,7 @@ Once funciones, con un número fijo de argumentos y sin acentos, como las de
 | `AfirmarFalso(condicion)` | La condición es `FALSO`. |
 | `AfirmarAproximado(esperado, obtenido, tolerancia)` | La diferencia entre dos números no supera la tolerancia. |
 | `AfirmarContiene(elemento, coleccion)` | El arreglo tiene el elemento, o la cadena, el texto. |
-| `AfirmarError(funcion, argumentos)` | Al llamar a la función se produce un error. Devuelve su mensaje. |
+| `AfirmarError(funcion, argumentos)` | Al llamar a la función se produce un error. Devuelve su mensaje. Si el arreglo no tiene un argumento por parámetro, el error es de la prueba. |
 | `FallarPrueba(mensaje)` | Falla siempre, con ese mensaje. |
 | `OmitirPrueba(motivo)` | Termina la prueba sin aprobarla ni fallarla. |
 | `PrepararEntrada(lineas)` | Lo que recibirán los siguientes `leer`. |

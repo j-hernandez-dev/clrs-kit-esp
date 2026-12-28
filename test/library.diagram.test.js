@@ -267,7 +267,7 @@ test("el formulario explica cómo usar una función de una biblioteca sin inclui
 
     assert.deepEqual(describe([STANDARD], "Longitud", "A"), { kind: "info", message: "Longitud(estructura) — clrs.lib.std" });
     assert.deepEqual(describe([STANDARD], "Subcadena", "t, 1"), {
-        kind: "warning", message: "«Subcadena» espera 3 argumentos: cadena, inicio, fin. Se escribieron 2."
+        kind: "warning", message: "«Subcadena(cadena, inicio, fin)» recibe 3 argumentos, y aquí hay 2. Falta «fin»."
     });
     assert.deepEqual(describe([], "Longitud", "A"), {
         kind: "warning", message: "«Longitud» es de «clrs.lib.std», que este documento no incluye. Agrégala en el panel Inclusiones."

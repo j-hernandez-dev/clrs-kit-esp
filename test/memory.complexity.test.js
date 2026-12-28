@@ -131,6 +131,40 @@ Presta(v)
     assert.deepEqual(complexityReportBuilder.build(analyze(`${HEADER}F(x, v)\n    x.clave = x.clave + v.cantidad\n    retornar x.clave\n`)).functions[0].signature, "F(x, v)");
 });
 
+test("rellenar un bloque recién reservado no cambia los que ya había", () => {
+    const helpers = `Crear(n)
+    r = Reservar(Vector)
+    r.cantidad = n
+    r.datos = ReservarEnCero(Entero32, n)
+    retornar r
+Quiza(w, k)
+    r = Reservar(Vector)
+    si k > 1
+        r = w
+    r.cantidad = k
+Ambos(w, k)
+    r = Reservar(Vector)
+    r.cantidad = k
+    w.cantidad = k
+`;
+    const count = "para i = 1 hasta v.cantidad\n        escribir i";
+
+    expectConclusions([
+        [`F(v)\n    w = Crear(5)\n    ${count}`, "Θ(v.cantidad)"],
+        [`F(v)\n    w = Reservar(Vector)\n    w.cantidad = 1\n    ${count}`, "Θ(v.cantidad)"],
+        ["F(n)\n    v = Reservar(Vector)\n    w = Reservar(Vector)\n    v.cantidad = n\n    w.cantidad = 1\n    para i = 1 hasta v.cantidad\n        escribir i", "Θ(n)"],
+        // El producto de dos matrices, con otra para el resultado.
+        ["F(a, b)\n    c = Crear(a.cantidad)\n    para i = 1 hasta a.cantidad\n        para j = 1 hasta b.cantidad\n            c.datos[i - 1] = c.datos[i - 1] + j\n    retornar c",
+            "Θ(a.cantidad b.cantidad)"],
+        // También lleva al que ya había, o lo cambia además.
+        [`F(v)\n    Quiza(v, 1)\n    ${count}`, "?"], [`F(v)\n    Ambos(v, 1)\n    ${count}`, "?"],
+        [`F(v, k)\n    w = Reservar(Vector)\n    si k > 1\n        w = v\n    w.cantidad = 1\n    ${count}`, "?"],
+        // Con otro nombre se llega al mismo bloque nuevo.
+        ["F(n)\n    w = Reservar(Vector)\n    v = w\n    v.cantidad = 1\n    w.cantidad = n\n    para i = 1 hasta v.cantidad\n        escribir i", "?"],
+        ["F(v, n)\n    w = Reservar(Vector)\n    v.datos = w\n    v.datos.cantidad = 1\n    w.cantidad = n\n    para i = 1 hasta v.datos.cantidad\n        escribir i", "?"]
+    ], helpers);
+});
+
 test("de lo que se puede cambiar por otro camino no se afirma nada", () => {
     const helpers = `Cambiar(w, k)
     w.cantidad = k
@@ -285,6 +319,14 @@ Gastar(t, m)
             retornar i
     retornar r.cantidad
 `)).functions[0].signature, "F(r, n, x, r[].cantidad)");
+});
+
+test("lo que hay en una rama «sino si» se entiende como lo demás", () => {
+    expectConclusions([
+        ["F(v, w, k)\n    si k == 1\n        escribir 1\n    sino si v.cantidad > 3\n        v.datos[0] = *w\n    sino\n        escribir v.datos[0]", "Θ(1)"],
+        ["Vector.Contar()\n    para i = 1 hasta este.cantidad\n        escribir i\nF(v, k)\n    si k == 1\n        v.Contar()\n    sino si k == 2\n        v.Contar()\n    sino\n        v.Contar()", "Θ(v.cantidad)"],
+        ["F(v, u, n)\n    si n > 5\n        escribir 1\n    sino si n > 3\n        w = v\n        w.cantidad = 1\n    para i = 1 hasta v.cantidad\n        escribir i", "?"]
+    ]);
 });
 
 // Métodos -----------------------------------------------------------------------------------------------------------

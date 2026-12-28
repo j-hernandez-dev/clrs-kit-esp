@@ -1,0 +1,34 @@
+incluir "clrs.lib.mem"
+
+// Cómo se coloca una estructura en la memoria, y cuánto ocupa según el orden de sus campos.
+Desordenado
+    activo: Logico
+    saldo: Real64
+    edad: Natural8
+    tasa: Real32
+
+Ordenado
+    saldo: Real64
+    tasa: Real32
+    edad: Natural8
+    activo: Logico
+
+Principal()
+    escribir "Desordenado:", Tamano(Desordenado), "bytes"
+    escribir Desplazamiento(Desordenado.activo), Desplazamiento(Desordenado.saldo)
+    escribir Desplazamiento(Desordenado.edad), Desplazamiento(Desordenado.tasa)
+    escribir "Ordenado:", Tamano(Ordenado), "bytes"
+    escribir Desplazamiento(Ordenado.saldo), Desplazamiento(Ordenado.tasa)
+    escribir Desplazamiento(Ordenado.edad), Desplazamiento(Ordenado.activo)
+
+    cuentas = ReservarEnCero(Ordenado, 100)
+    cuentas[3].saldo = 12.5
+    cuentas[3].activo = VERDAD
+    escribir cuentas[3].saldo, cuentas[3].activo, cuentas[4].activo
+    escribir "Cien ordenados:", Tamano(cuentas)
+    escribir "Cien desordenados:", Tamano(Desordenado) * 100
+
+    linea = ReservarAlineado(Natural8, 10, 64)
+    escribir "Alineado:", linea, "- un Real64, cada", Alineacion(Real64)
+    Liberar(linea)
+    Liberar(cuentas)

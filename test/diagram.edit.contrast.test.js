@@ -43,7 +43,8 @@ function contrast(source, diagram, options) {
 
 for (const [name, seeds, options] of [
     ["cada edición posible deja exactamente el programa que dice, con sus comentarios", 9, {}],
-    ["también con funciones declaradas dentro de otras", 6, { hasInnerFunctions: true }]
+    ["también con funciones declaradas dentro de otras", 6, { hasInnerFunctions: true }],
+    ["también con estructuras, métodos y punteros", 8, { hasStructures: true }]
 ]) {
     test(name, () => {
         let applied = 0;

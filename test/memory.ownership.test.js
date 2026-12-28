@@ -114,8 +114,7 @@ test("lo que da una llamada y nadie guarda se libera al terminar la instrucción
     [["para i = Crear(1).clave hasta Crear(3).clave paso Crear(1).clave", "    escribir i, MemoriaEnUso()"], ["1 0", "2 0", "3 0"]],
     [["Crear(1).clave = 5", "a = Clonar(Crear(3))", "escribir a.clave, MemoriaEnUso()"], ["3 16"]],
     [["a = NULO o Crear(1)", "b = Crear(2) y Crear(3)", "c = Crear(4) o NULO", "escribir a.clave, b.clave, c.clave, MemoriaEnUso()"], ["1 3 4 48"]],
-    // Un argumento que la función no recibe.
-    [["Guardar(Crear(1), Crear(2))", "escribir MemoriaEnUso()"], ["recibe 1", "0"]]
+    [["Guardar(Crear(1))", "escribir MemoriaEnUso()"], ["recibe 1", "0"]]
 ]));
 
 test("con un error también se libera lo que tenían las variables", async () => {
@@ -246,7 +245,7 @@ test("una variable que transfirió su bloque no se puede usar hasta que recibe o
         ...uses.map(use => [["a = Crear(1)", "b = Transferir(a)", use], moved]),
         // El orden importa también dentro de una instrucción.
         [["a = Crear(1)", "a.siguiente = Transferir(a)"], moved],
-        [["a = Crear(1)", "Guardar(Transferir(a), a.clave)"], moved],
+        [["a = Crear(1)", "Dos(Transferir(a), a.clave)", "Dos(x, n)", "    escribir n"], moved, 2],
         [["a = Crear(1)", "F()", "    retornar Transferir(a)", "b = F()", "escribir a.clave"], moved.replace(/\d+/u, FIRST_LINE + 3)]
     ]);
     await expectOutput([
@@ -444,7 +443,7 @@ test("el editor señala lo que nunca se puede transferir", () => {
     assert.deepEqual(messages("a = Crear(1)", "b = Transferir(a)", "c = Transferir(b.siguiente)", "n = ReservarConPropiedad(Puntero)", "Transferir(n[0])", "Transferir(*n)",
         "z = NULO", "Transferir(z)"), []);
     for (const [text, message] of [
-        ["x = Transferir()", place], ["x = Transferir(5)", place], ["x = Transferir(NULO)", place],
+        ["x = Transferir(5)", place], ["x = Transferir(NULO)", place],
         ["x = Transferir(Crear(1))", "Lo que devuelve «Crear» todavía no tiene dueño: se guarda o se pasa sin «Transferir»."],
         ["n = 5\nx = Transferir(n)", "«n» es un número y no tiene ningún bloque que transferir."],
         ["n = Crear(1)\nx = Transferir(n.clave)", "«n.clave» es un número y no tiene ningún bloque que transferir."]

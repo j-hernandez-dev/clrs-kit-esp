@@ -1,0 +1,32 @@
+incluir "clrs.lib.tst"
+incluir "clrs.lib.mem"
+incluir "./inventario.clrs"
+
+ProbarInventarioVacio()
+    inventario = CrearInventario()
+    AfirmarIgual(0, inventario.cantidad)
+    AfirmarIgual(0, inventario.Valor())
+    AfirmarFalso(inventario.Vender(1, 1))
+
+ProbarVender(caso, unidades, vendido, quedan)
+    inventario = CrearInventario()
+    inventario.Agregar(7, 4, 1.5)
+    inventario.Agregar(8, 1, 3)
+    AfirmarIgual(vendido, inventario.Vender(7, unidades))
+    AfirmarIgual(quedan, inventario.Existencias(7))
+
+CasosVender()
+    retornar [
+        ["algunas", 3, VERDAD, 1],
+        ["todas", 4, VERDAD, 0],
+        ["más de las que hay", 5, FALSO, 4]
+    ]
+
+ProbarNoDejaMemoria()
+    inventario = CrearInventario()
+
+    para codigo = 1 hasta 50
+        inventario.Agregar(codigo, codigo, 1)
+
+    inventario = NULO
+    AfirmarIgual(0, MemoriaEnUso())

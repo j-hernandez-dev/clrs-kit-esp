@@ -201,7 +201,11 @@ de función, `datos[]` declara una dimensión y `matriz[][]` dos dimensiones.
 
 Una declaración es un encabezado `Nombre(parámetros)` seguido de un bloque
 sangrado. No usa las palabras `funcion` o `procedimiento`. Una llamada usa el
-mismo nombre con argumentos, sin `CALL`.
+mismo nombre con argumentos, sin `CALL`: uno por cada parámetro, ni más ni menos.
+No hay parámetros opcionales, valores por omisión ni varias funciones con el mismo
+nombre. En las bibliotecas también van todos, como en `Subcadena(texto, 0, 3)`,
+`Unir(datos, ", ")` o `Aleatorio(1, 6)`; sólo se omite la cantidad de `Reservar` y
+de las que reservan como ella. `Principal` no tiene parámetros.
 
 ```clrs
 incluir "clrs.lib.std"
@@ -251,8 +255,9 @@ Principal()
 ```
 
 - Sólo existen cuatro: `clrs.lib.std` (funciones estándar), `clrs.lib.gui`
-  (interfaz gráfica), `clrs.lib.tst` (pruebas) y `clrs.lib.mem` (memoria). No inventes otras, como `clrs.lib.matematicas` o
-  `clrs.lib.estandar`, ni las escribas con `./` o `.clrs`.
+  (interfaz gráfica), `clrs.lib.tst` (pruebas) y `clrs.lib.mem` (memoria). No
+  inventes otras, como `clrs.lib.matematicas` o `clrs.lib.estandar`, ni las
+  escribas con `./` o `.clrs`.
 - Todas las funciones de biblioteca la necesitan, también `Longitud`. Sin ella,
   la llamada es un error: corrígelo agregando la línea a la cabecera, sin
   cambiar la llamada.
@@ -397,7 +402,8 @@ objetos GTK. Existen exactamente estas 44 factories:
 Funciones generales: `Establecer(componente, propiedad, dato)`,
 `Obtener(componente, propiedad)` y `Conectar(componente, evento, Funcion)`.
 El tercer argumento de `Conectar` es el identificador de una función CLRS, no
-una cadena. El callback recibe primero el id público del componente.
+una cadena. El callback recibe primero el id público del componente; puede
+declarar menos parámetros de los que da el evento, pero no más.
 
 Acciones públicas: `Mostrar`, `Ocultar`, `Enfocar`, `Contener`, `Quitar`,
 `Anexar`, `Preponer`, `Colocar`, `AgregarSeccion`, `Cerrar`, `Maximizar`, `Minimizar`,
@@ -561,14 +567,19 @@ Los tipos son `Entero8`, `Entero16`, `Entero32`, `Natural8`, `Natural16`,
 escriben como argumento de esas funciones o en un campo: no se guardan en
 variables.
 
-- Un bloque se usa como un arreglo: `datos[0] = 5`. No tiene `Longitud`: guarda
-  la cantidad en una variable.
-- `Reservar` no da valor a los elementos: asígnalos antes de leerlos, o usa
-  `ReservarEnCero`.
+- Un bloque se usa como un arreglo: `datos[0] = 5`. No es un arreglo: no tiene
+  `Longitud` ni admite `Ordenar` o `Agregar`. Guarda la cantidad en una variable.
+- `Reservar` recibe una sola cantidad. Una matriz es un bloque de
+  `filas * columnas`, y su elemento, `datos[i * columnas + j]`.
+- `Reservar` no da valor a los elementos ni a los campos: asígnalos todos antes de
+  leerlos, también los punteros con `NULO`, o usa `ReservarEnCero`.
 - Guarda lo que devuelve `Redimensionar`: el puntero anterior deja de servir.
-- Libera cada bloque una sola vez y no lo uses después.
+- Libera cada bloque una sola vez y no lo uses después. Al liberar una lista, lee
+  antes `x.siguiente`.
 - `*p` lee el elemento al que apunta `p`, y `*p = 5` lo cambia. `p + 1` avanza
   un elemento, y `p - q` y `p < q` son sólo para el mismo bloque.
+- Un puntero puede quedar justo después del último elemento, pero no antes del
+  primero. En un intervalo usa `inicio` y `fin`, con `fin` después del último.
 - `Direccion` recibe una posición de un bloque o un campo, nunca una variable.
 - Una estructura es su nombre solo en una línea y, debajo con sangría, sus
   campos `nombre: Tipo`. Va en el nivel principal del archivo, sin palabra
@@ -579,7 +590,10 @@ variables.
 - Un método es una función con el nombre de su estructura delante, como
   `Persona.CumplirAnios()`, en el mismo archivo y en el nivel principal. Se llama
   con un puntero: `p.CumplirAnios()`. Dentro, `este` es ese puntero: no se escribe
-  entre los parámetros ni se le asigna nada.
+  entre los parámetros ni se le asigna nada. Para llamar a otro método de la misma
+  se escribe `este.Otro()`, nunca `Otro()`.
+- No hay constructores: para crear una estructura escribe una función que la
+  reserve, dé valor a todos sus campos y la retorne.
 - No escribas `Persona.CumplirAnios(p)`, ni uses un método sin paréntesis para
   guardarlo o pasarlo a otra función.
 - No existen `&`, `->`, `struct`, `new` ni variables con tipo.
@@ -599,10 +613,14 @@ propiedad o memoria que se libere sola:
 - No lo guardes en un arreglo normal ni en un bloque de `Reservar`, ni uses con él `Direccion`, `p + 1` ni
   `para p = a`: usa índices.
 - No hace falta `Liberar`.
+- Para llamar a un método no se presta ni se transfiere: `a.CumplirAnios()`.
+- Para quitar el nodo que sigue a `x`: `x.siguiente = Transferir(x.siguiente.siguiente)`.
 - Un préstamo termina con su variable. Mientras dura uno de lectura nadie cambia
   el bloque, y mientras dura uno de escritura nadie más lo usa. Si el dueño lo
   necesita antes, usa `FinalizarPrestamo(p)`.
 - Para recorrer una lista sin perderla: `actual = Prestar(actual.siguiente)`.
+- Una función que recibe un préstamo `p` lo pasa a otra tal cual, `G(p)`. De lo que
+  posee presta la parte que hace falta: `Altura(Prestar(p.izquierdo))`.
 - No guardes un préstamo en un campo ni en un arreglo, ni devuelvas uno de una
   variable de la propia función.
 
@@ -637,18 +655,81 @@ Nodo
     clave: Entero32
     siguiente: Puntero
 
-Anteponer(cabeza, clave)
+Anteponer(lista, clave)
     x = Reservar(Nodo)
     x.clave = clave
-    x.siguiente = cabeza
+    x.siguiente = lista
     retornar x
 
-AnteponerConPropiedad(cabeza, clave)
+LiberarLista(lista)
+    mientras lista != NULO
+        siguiente = lista.siguiente
+        Liberar(lista)
+        lista = siguiente
+
+Principal()
+    lista = NULO
+
+    para i = 1 hasta 3
+        lista = Anteponer(lista, i)
+
+    escribir lista.clave, lista.siguiente.clave
+    LiberarLista(lista)
+```
+
+La misma lista con propiedad, en la que cada nodo es dueño del siguiente:
+
+```clrs
+incluir "clrs.lib.mem"
+
+Nodo
+    clave: Entero32
+    siguiente: Puntero
+
+Anteponer(lista, clave)
     x = ReservarConPropiedad(Nodo)
     x.clave = clave
-    x.siguiente = Transferir(cabeza)
+    x.siguiente = Transferir(lista)
     retornar x
+
+Sumar(lista)
+    suma = 0
+
+    mientras lista != NULO
+        suma = suma + lista.clave
+        lista = Prestar(lista.siguiente)
+
+    retornar suma
+
+Duplicar(lista)
+    mientras lista != NULO
+        lista.clave = lista.clave * 2
+        lista = PrestarMutable(lista.siguiente)
+
+Principal()
+    lista = NULO
+
+    para i = 1 hasta 3
+        lista = Anteponer(Transferir(lista), i)
+
+    Duplicar(PrestarMutable(lista))
+    escribir Sumar(Prestar(lista))
 ```
+
+Al corregir un programa con memoria, cambia sólo lo que causa el error:
+
+- «… apunta a un bloque que se liberó…»: lee lo que falte antes de `Liberar`, o
+  libera después del último uso. No quites `Liberar`.
+- «… tiene la propiedad de su bloque…»: elige `Prestar`, `PrestarMutable`,
+  `Transferir` o `Clonar` según lo que haga quien lo recibe.
+- «… está prestado…»: termina antes el préstamo, con `FinalizarPrestamo` o con su
+  ámbito. No cambies la propiedad por memoria manual.
+- «… vale NULO…»: comprueba `x != NULO` antes de usar sus campos.
+- «… no tiene ningún valor todavía…»: da valor a ese campo o elemento al crearlo.
+- «Quedó memoria sin liberar…»: añade `Liberar` donde ya no se use cada bloque que
+  indica. Si es un ciclo de bloques compartidos, uno de los dos sentidos debe ser
+  `ReferenciaDebil`.
+- En una prueba, `AfirmarIgual(0, MemoriaEnUso())` comprueba que no queda nada.
 
 ## Corrección de errores
 

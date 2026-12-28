@@ -1,0 +1,67 @@
+incluir "clrs.lib.std"
+incluir "clrs.lib.mem"
+
+// Un árbol de búsqueda en el que cada nodo es dueño de sus hijos: nadie llama a Liberar.
+Nodo
+    clave: Entero32
+    izquierdo: Puntero
+    derecho: Puntero
+
+CrearNodo(clave)
+    x = ReservarConPropiedad(Nodo)
+    x.clave = clave
+    x.izquierdo = NULO
+    x.derecho = NULO
+    retornar x
+
+InsertarClave(nodo, clave)
+    si clave < nodo.clave
+        si nodo.izquierdo == NULO
+            nodo.izquierdo = CrearNodo(clave)
+        sino
+            InsertarClave(PrestarMutable(nodo.izquierdo), clave)
+    sino si nodo.derecho == NULO
+        nodo.derecho = CrearNodo(clave)
+    sino
+        InsertarClave(PrestarMutable(nodo.derecho), clave)
+
+Altura(nodo)
+    si nodo == NULO
+        retornar 0
+
+    retornar 1 + Maximo(Altura(Prestar(nodo.izquierdo)), Altura(Prestar(nodo.derecho)))
+
+Sumar(nodo)
+    si nodo == NULO
+        retornar 0
+
+    retornar nodo.clave + Sumar(Prestar(nodo.izquierdo)) + Sumar(Prestar(nodo.derecho))
+
+SiguienteMayor(nodo, limite)
+    mejor = NULO
+
+    mientras nodo != NULO
+        si nodo.clave > limite
+            mejor = nodo.clave
+            nodo = Prestar(nodo.izquierdo)
+        sino
+            nodo = Prestar(nodo.derecho)
+
+    retornar mejor
+
+Principal()
+    claves = [50, 30, 70, 20, 40, 60, 80]
+    raiz = CrearNodo(claves[0])
+
+    para i = 1 hasta 6
+        InsertarClave(PrestarMutable(raiz), claves[i])
+
+    escribir "Altura:", Altura(Prestar(raiz))
+    escribir "Suma:", Sumar(Prestar(raiz))
+    escribir "Después de 40:", SiguienteMayor(Prestar(raiz), 40)
+    escribir "Bytes en uso:", MemoriaEnUso()
+
+    // Al quedarse con un hijo se libera el resto.
+    raiz = Transferir(raiz.derecho)
+    escribir "Suma de la parte derecha:", Sumar(Prestar(raiz))
+    escribir "Bytes en uso:", MemoriaEnUso()

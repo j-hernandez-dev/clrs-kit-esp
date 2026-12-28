@@ -179,7 +179,10 @@ El incremento de un `para` suma (`hasta`) o resta (`bajahasta`) su paso (`forSte
 - `A[i]` se emite como `readItem(A, i, "A")` y `M[i][j]` como `readCell(M, [i, j], "M")`; al escribir, `writeItem` y `writeCell`. Una posición sin valor da `null`, que es `NULO`.
 - `a + b` se emite tal cual si `ValueTypes` demuestra que JavaScript da el mismo resultado, y como `add(a, b)` si alguno puede ser un valor que CLRS escribe distinto, como `VERDAD`.
 - `escribir` convierte sus valores con `toText` y entrega una sola cadena a la consola. No usa el formato de Node, que daba otro sentido a `%d` y recortaba los arreglos largos.
-- Un parámetro sin argumento y una función sin `retornar` dan `null`.
+- Una función sin `retornar` da `null`.
+- Una llamada da siempre un argumento por parámetro: [lo comprueba el análisis](frontend.md#argumentos). `f(1)`, si `f` es una variable, se emite como `called(f, 1, "f")(1)`, que compara los argumentos con los parámetros de la función que contiene; una función de biblioteca usada como un valor pasa por `asValue`, que recuerda cuántos admite. `callMethod` hace lo mismo con los métodos.
+
+Un programa que usa `clrs.lib.mem` empieza además con `"use strict"`: [al construir el ejecutable](cli-executable-export.md#cómo-se-comprueba) deja de ser un módulo.
 
 Las funciones de la biblioteca comprueban su primer argumento y explican qué necesitan. El depurador evalúa esas mismas funciones, no una copia: lleva las que no cambian nada (`PURE_STANDARD_FUNCTIONS` y, con memoria, `PURE_MEMORY_FUNCTIONS`).
 

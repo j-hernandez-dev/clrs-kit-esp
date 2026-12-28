@@ -9,8 +9,17 @@ const { positionals: [browser], values } = parseArgs({ allowPositionals: true, o
     only: { type: "string" }, verbose: { type: "boolean" }
 } });
 
-const SOURCE = `Doble(n)
+const SOURCE = `incluir "clrs.lib.mem"
+
+Nodo
+    clave: Entero32
+    siguiente: Puntero
+
+Doble(n)
     retornar n * 2
+
+Nodo.Mostrar()
+    escribir este.clave
 
 Principal()
     total = 0
@@ -24,6 +33,7 @@ Principal()
         total = total - 1
     escribir "Un texto bastante largo que el diagrama reparte en varias líneas para no ensanchar la figura", total
 `;
+const FIRST_LINE = SOURCE.split("\n").indexOf("    total = 0") + 1;
 const SHARDS = 2;
 // Proporción admisible de la imagen que difiere, por el suavizado. Además cada
 // pieza debe ser idéntica.
@@ -133,9 +143,9 @@ async function exercise(panel, shard) {
         for (let i = 0; i < 6; i++) { await driver.wheel(point, -120); }
         await driver.drag([600, 860], [640, 800]);
         await choose("Buscar nodo del diagrama", "total");
-        panel.select({ startLine: 5, startColumn: 5, endLine: 5, endColumn: 5 });
+        panel.select({ startLine: FIRST_LINE, startColumn: 5, endLine: FIRST_LINE, endColumn: 5 });
         const { traceId } = panel.trace.start({ sourcePath: session.filePath, documentVersion: session.version });
-        for (const line of [5, 6]) { panel.trace.accept(traceId, { type: "location", location: { startLine: line, startColumn: 5 } }); }
+        for (const line of [FIRST_LINE, FIRST_LINE + 1]) { panel.trace.accept(traceId, { type: "location", location: { startLine: line, startColumn: 5 } }); }
         await until(async () => (await state("panel.playback()")).active.length > 0, "Sin ejecución.");
         await driver.click(await state(`panel.point("node:function_Principal/body/statement:1")`)).catch(() => {});
         assert.equal(await exported(), clean);

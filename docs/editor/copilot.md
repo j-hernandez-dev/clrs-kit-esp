@@ -49,4 +49,6 @@ actualizarlo o conservarlo. Sólo administra el archivo
 Al cambiar la sintaxis o las APIs públicas de CLRS se actualiza únicamente
 `copilot/clrs.instructions.md`. Las pruebas verifican su alcance, la
 contribución declarativa, los ejemplos analizados por el frontend, la inclusión
-en el paquete y los flujos de instalación de CLI.
+en el paquete y los flujos de instalación de CLI. Los programas de pruebas y de
+memoria además se ejecutan, y los errores de memoria que cita tienen que ser los
+que da el programa.

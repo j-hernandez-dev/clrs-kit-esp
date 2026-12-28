@@ -1,0 +1,54 @@
+incluir "clrs.lib.mem"
+
+// Una cola circular: al llegar al final del bloque, sigue por el principio.
+Cola
+    datos: Puntero
+    capacidad: Natural16
+    primero: Natural16
+    cantidad: Natural16
+
+CrearCola(capacidad)
+    cola = Reservar(Cola)
+    cola.datos = Reservar(Caracter, capacidad)
+    cola.capacidad = capacidad
+    cola.primero = 0
+    cola.cantidad = 0
+    retornar cola
+
+Cola.EstaVacia()
+    retornar este.cantidad == 0
+
+Cola.EstaLlena()
+    retornar este.cantidad == este.capacidad
+
+Cola.Encolar(letra)
+    si este.EstaLlena()
+        retornar FALSO
+
+    ultimo = (este.primero + este.cantidad) % este.capacidad
+    este.datos[ultimo] = letra
+    este.cantidad = este.cantidad + 1
+    retornar VERDAD
+
+Cola.Desencolar()
+    letra = este.datos[este.primero]
+    este.primero = (este.primero + 1) % este.capacidad
+    este.cantidad = este.cantidad - 1
+    retornar letra
+
+Principal()
+    palabra = "árbol"
+    cola = CrearCola(3)
+    salida = ""
+
+    para i = 0 hasta 4
+        si no cola.Encolar(palabra[i])
+            salida = salida + cola.Desencolar()
+            cola.Encolar(palabra[i])
+
+    mientras no cola.EstaVacia()
+        salida = salida + cola.Desencolar()
+
+    escribir salida
+    Liberar(cola.datos)
+    Liberar(cola)

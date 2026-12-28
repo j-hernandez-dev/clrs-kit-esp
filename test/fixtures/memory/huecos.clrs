@@ -1,0 +1,21 @@
+incluir "clrs.lib.mem"
+
+// Qué hace el gestor con lo que se libera: usa el primer hueco donde cabe.
+Principal()
+    a = Reservar(Natural8, 64)
+    b = Reservar(Natural8, 32)
+    c = Reservar(Natural8, 64)
+    escribir a, b, c
+    Liberar(a)
+    Liberar(c)
+    grande = Reservar(Natural8, 80)
+    chico = Reservar(Natural8, 48)
+    escribir "Grande:", grande
+    escribir "Chico:", chico
+    escribir "En uso:", MemoriaEnUso(), "Máximo:", PicoMemoria()
+    Liberar(b)
+    Liberar(chico)
+    unido = Reservar(Natural8, 96)
+    escribir "Dos huecos unidos:", unido
+    Liberar(unido)
+    Liberar(grande)

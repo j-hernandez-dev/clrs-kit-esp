@@ -85,6 +85,27 @@ test("un bloque compartido se libera con su último dueño, y todos ven lo mismo
     [["a = Prestar(NULO)", "escribir Compartir(a), ReferenciaDebil(a), EstaVigente(a)"], ["NULO NULO FALSO"]]
 ]));
 
+test("un dueño que sale de un campo a mitad de una instrucción no termina, y otro que se pierde sí", async () => {
+    const helpers = `Nodo.Recibir(x)
+    este.clave = este.clave + x.clave
+    retornar ContarReferencias(x)
+Vaciar(a)
+    a.siguiente = NULO
+    retornar 5
+`;
+    const start = ["a = Nuevo(1)", "a.siguiente = Nuevo(2)", "b = Compartir(a.siguiente)"];
+    const [received, inside, replaced] = await Promise.all([
+        // Lo que va delante del punto se lee antes que los argumentos.
+        [...start, "escribir a.siguiente.Recibir(Transferir(a.siguiente)), b.clave, a.siguiente == NULO, ContarReferencias(b)"],
+        [...start, "a.siguiente.siguiente = Transferir(a.siguiente)", "escribir b == b.siguiente, a.siguiente == NULO", "b.siguiente = NULO"],
+        [...start, "a.siguiente.clave = Vaciar(PrestarMutable(a))"]
+    ].map(lines => run(`${HEADER}${helpers}${main(...lines)}`)));
+
+    assert.deepEqual([received.output, received.errors], [["2 4 VERDAD 1"], []]);
+    assert.deepEqual([inside.output, inside.errors], [["VERDAD VERDAD"], []]);
+    assert.equal(replaced.errors[1].trim(), "«a.siguiente» dejó de ser dueño de su bloque cuando terminó o recibió otro valor.");
+});
+
 test("clonar hace otro bloque, y de los compartidos que contiene añade un dueño", () => expectOutput([
     [["u = Crear(1)", "u.siguiente = Nuevo(2)", "v = Clonar(u)", "escribir u == v, u.siguiente == v.siguiente, ContarReferencias(u.siguiente)", "u = NULO",
         "escribir v.siguiente.clave, MemoriaEnUso()"], ["FALSO VERDAD 2", "2 32"]],

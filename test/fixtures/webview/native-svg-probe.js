@@ -21,7 +21,8 @@ function checkDrawing(view, scene, layout, figures) {
             const outline = element.firstElementChild.getBBox();
             const text = element.querySelector("text");
             if (Math.abs(outline.width - figure.width) > 0.01 || Math.abs(outline.height - figure.height) > 0.01 ||
-                (text?.textContent ?? "") !== node.label.text) {
+                // Cada campo de una estructura es un renglón aparte.
+                (text?.textContent ?? "") !== node.label.text.replaceAll("\n", "")) {
                 throw new Error("La figura nativa no corresponde a " + node.id);
             }
             if (text) {

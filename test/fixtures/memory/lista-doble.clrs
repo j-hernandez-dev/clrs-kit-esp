@@ -1,0 +1,68 @@
+incluir "clrs.lib.mem"
+
+// Lista doblemente enlazada con centinela, del capítulo 10 del libro.
+Nodo
+    clave: Entero32
+    previo: Puntero
+    siguiente: Puntero
+
+CrearLista()
+    centinela = Reservar(Nodo)
+    centinela.clave = 0
+    centinela.previo = centinela
+    centinela.siguiente = centinela
+    retornar centinela
+
+Insertar(lista, clave)
+    x = Reservar(Nodo)
+    x.clave = clave
+    x.siguiente = lista.siguiente
+    x.previo = lista
+    lista.siguiente.previo = x
+    lista.siguiente = x
+    retornar x
+
+Buscar(lista, clave)
+    x = lista.siguiente
+
+    mientras x != lista y x.clave != clave
+        x = x.siguiente
+
+    si x == lista
+        retornar NULO
+
+    retornar x
+
+Eliminar(x)
+    x.previo.siguiente = x.siguiente
+    x.siguiente.previo = x.previo
+    Liberar(x)
+
+Mostrar(lista)
+    texto = ""
+    x = lista.previo
+
+    mientras x != lista
+        texto = texto + x.clave + " "
+        x = x.previo
+
+    escribir texto
+
+Destruir(lista)
+    mientras lista.siguiente != lista
+        Eliminar(lista.siguiente)
+
+    Liberar(lista)
+
+Principal()
+    lista = CrearLista()
+
+    para i = 1 hasta 5
+        Insertar(lista, i * i)
+
+    Mostrar(lista)
+    Eliminar(Buscar(lista, 9))
+    Eliminar(Buscar(lista, 1))
+    Mostrar(lista)
+    escribir Buscar(lista, 9) == NULO
+    Destruir(lista)

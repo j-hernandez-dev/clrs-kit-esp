@@ -19,9 +19,9 @@ export function checkLibraryTypes(ast, getSymbol, report) {
         if (node.type === N.FUNCTION_CALL && typeArgument(node, getSymbol) === TypeArgument.REQUIRED) {
             const [argument] = node.arguments;
 
-            // De un nombre que no existe ya se avisó.
-            if (!namesType(argument, getSymbol) && !(argument?.type === N.IDENTIFIER && getSymbol(argument) == null)) {
-                report(SemanticError.typeExpected(argument ?? node, node.identifier.name));
+            // De un nombre que no existe ya se avisó, y de un argumento que falta avisa `checkCalls`.
+            if (argument !== undefined && !namesType(argument, getSymbol) && !(argument.type === N.IDENTIFIER && getSymbol(argument) == null)) {
+                report(SemanticError.typeExpected(argument, node.identifier.name));
             }
         } else if (node.type === N.IDENTIFIER && namesType(node, getSymbol) &&
             !isAmbiguousStructure(getSymbol(node)) && !expectsType(node, parent, getSymbol)) {

@@ -26,12 +26,23 @@ export function compile(source, files = {}) {
     return service.createArtifact(ast, MAIN, { semanticModel, sources }).generatedCode;
 }
 
+/** Lo que le ocurre a un programa en el ejecutable: el módulo pasa a ser el cuerpo de una función, que sólo es estricta si ella lo dice. */
+function asExecutable(code) {
+    const body = code.replace(/^import \{ ([^}]+) \} from (['"][^'"]+['"]);?$/gmu, (_, names, module) =>
+        `const { ${names.replaceAll(" as ", ": ")} } = require(${module});`);
+
+    return `import { createRequire } from "node:module";
+const AsyncFunction = Object.getPrototypeOf(async function() {}).constructor;
+await new AsyncFunction("require", ${JSON.stringify(body)})(createRequire(import.meta.url));`;
+}
+
 /** @returns {Promise<{ status: number, output: string[], errors: string[] }>} */
-export function run(source, { files = {}, input = "" } = {}) {
+export function run(source, { files = {}, input = "", isExecutable = false } = {}) {
     const program = path.join(folder, `${programs += 1}.mjs`);
     const lines = text => text.replaceAll("\r\n", "\n").split("\n").filter(line => line.trim() !== "");
+    const code = compile(source, files);
 
-    writeFileSync(program, compile(source, files));
+    writeFileSync(program, isExecutable ? asExecutable(code) : code);
 
     return new Promise(resolve => {
         // Solo corta un proceso colgado: con la suite en paralelo Node tarda en arrancar.

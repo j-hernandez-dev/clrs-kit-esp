@@ -1,0 +1,57 @@
+incluir "clrs.lib.mem"
+
+// Una matriz en un solo bloque: la fila y la columna dan la posición.
+Matriz
+    filas: Entero32
+    columnas: Entero32
+    datos: Puntero
+
+CrearMatriz(filas, columnas)
+    m = Reservar(Matriz)
+    m.filas = filas
+    m.columnas = columnas
+    m.datos = ReservarEnCero(Real64, filas * columnas)
+    retornar m
+
+Matriz.Leer(i, j)
+    retornar este.datos[i * este.columnas + j]
+
+Matriz.Poner(i, j, valor)
+    este.datos[i * este.columnas + j] = valor
+
+Matriz.Destruir()
+    Liberar(este.datos)
+    Liberar(este)
+
+Multiplicar(a, b)
+    c = CrearMatriz(a.filas, b.columnas)
+
+    para i = 0 hasta a.filas - 1
+        para j = 0 hasta b.columnas - 1
+            suma = 0
+
+            para k = 0 hasta a.columnas - 1
+                suma = suma + a.Leer(i, k) * b.Leer(k, j)
+
+            c.Poner(i, j, suma)
+
+    retornar c
+
+Principal()
+    a = CrearMatriz(2, 3)
+    b = CrearMatriz(3, 2)
+
+    para i = 0 hasta 1
+        para j = 0 hasta 2
+            a.Poner(i, j, i + j)
+            b.Poner(j, i, i * j + 0.5)
+
+    c = Multiplicar(a, b)
+
+    para i = 0 hasta c.filas - 1
+        escribir c.Leer(i, 0), c.Leer(i, 1)
+
+    escribir "Bytes de la matriz:", Tamano(c.datos)
+    a.Destruir()
+    b.Destruir()
+    c.Destruir()

@@ -1,0 +1,67 @@
+incluir "clrs.lib.mem"
+
+// Una lista que se libera sola: cada nodo es dueño del siguiente.
+Nodo
+    clave: Entero32
+    siguiente: Puntero
+
+Anteponer(lista, clave)
+    x = ReservarConPropiedad(Nodo)
+    x.clave = clave
+    x.siguiente = Transferir(lista)
+    retornar x
+
+Mostrar(lista)
+    texto = ""
+
+    mientras lista != NULO
+        texto = texto + lista.clave + " "
+        lista = Prestar(lista.siguiente)
+
+    escribir texto
+
+Contiene(lista, clave)
+    mientras lista != NULO
+        si lista.clave == clave
+            retornar VERDAD
+
+        lista = Prestar(lista.siguiente)
+
+    retornar FALSO
+
+Invertir(lista)
+    invertida = NULO
+
+    mientras lista != NULO
+        resto = Transferir(lista.siguiente)
+        lista.siguiente = Transferir(invertida)
+        invertida = Transferir(lista)
+        lista = Transferir(resto)
+
+    retornar invertida
+
+QuitarSiguiente(x)
+    x.siguiente = Transferir(x.siguiente.siguiente)
+
+Principal()
+    lista = NULO
+
+    para i = 1 hasta 5
+        lista = Anteponer(Transferir(lista), i)
+
+    Mostrar(Prestar(lista))
+    lista = Invertir(Transferir(lista))
+    Mostrar(Prestar(lista))
+    QuitarSiguiente(PrestarMutable(lista))
+    Mostrar(Prestar(lista))
+    escribir Contiene(Prestar(lista), 2), Contiene(Prestar(lista), 5)
+
+    // Mientras dura el préstamo, la lista no se puede cambiar.
+    primero = Prestar(lista)
+    escribir "El primero es", primero.clave
+    FinalizarPrestamo(primero)
+    copia = Clonar(lista)
+    lista.clave = 100
+    Mostrar(Prestar(lista))
+    Mostrar(Prestar(copia))
+    escribir "Bytes en uso:", MemoriaEnUso()

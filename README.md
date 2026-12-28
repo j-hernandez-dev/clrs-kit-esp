@@ -132,6 +132,7 @@ Los demás comandos se usan desde la paleta. El inicio guiado también aparece e
 - Reporte de errores de sintaxis, semántica y ejecución.
 - Biblioteca estándar para manejo de operaciones matemáticas, cadenas, arreglos y archivos.
 - Biblioteca de interfaces gráficas con 44 componentes, propiedades, eventos y configuración de tema.
+- [Biblioteca de memoria](#biblioteca-memoria) con bloques, punteros, estructuras con métodos, propiedad y préstamos.
 - Corpus de pruebas de todo el lenguaje.
 ## **Herramientas de edición integradas a VS Code**
 - Configuración del lenguaje con indentación automática y plegado de código.
@@ -659,6 +660,17 @@ Las llamadas también pueden utilizarse directamente dentro de expresiones:
 ```clrs-es
 total = Sumar(10, 20) * 2
 ```
+
+Una llamada da un argumento por cada parámetro de la función, ni más ni menos. Si faltan o sobran, el editor marca un error que dice cuáles, y el programa no se ejecuta:
+
+```text
+Sumar(10)          «Sumar(a, b)» recibe 2 argumentos, y aquí hay 1. Falta «b».
+Sumar(10, 20, 30)  «Sumar(a, b)» recibe 2 argumentos, y aquí hay 3. Sobra el último.
+```
+
+La regla vale también para los métodos y para las funciones de las bibliotecas. Sólo se puede omitir la `cantidad` de `Reservar` y de las que reservan como ella, que entonces es uno. Si la función está guardada en una variable o llega como parámetro, se comprueba al llamarla.
+
+`Principal` se llama sola, sin argumentos, así que no tiene parámetros.
 
 Después de una llamada no debe agregarse un bloque indentado, ya que este podría interpretarse como la definición de una función.
 
@@ -1793,7 +1805,7 @@ Conectar("saludar", "clic", Saludar)
 
 Cuando ocurre el evento `"clic"` sobre el botón `"saludar"`, CLRS ejecuta la función `Saludar`.
 
-La función conectada recibe siempre primero el **identificador del componente** que originó el evento y, según el tipo de evento, puede recibir después información adicional como texto, valores, índices, coordenadas o teclas.
+La función conectada recibe siempre primero el **identificador del componente** que originó el evento y, según el tipo de evento, puede recibir después información adicional como texto, valores, índices, coordenadas o teclas. Puede declarar menos parámetros, si no le interesa todo lo que da el evento, pero no más.
 
 ```clrs-es
 incluir "clrs.lib.gui"
@@ -2129,7 +2141,7 @@ Comprueba que:
 | `AfirmarFalso(condicion)` | La condición es `FALSO`. | - |
 | `AfirmarAproximado(esperado, obtenido, tolerancia)` | La diferencia entre dos números no supera la tolerancia. Es para números con decimales. | - |
 | `AfirmarContiene(elemento, coleccion)` | El arreglo tiene el elemento, o la cadena tiene el texto. | - |
-| `AfirmarError(funcion, argumentos)` | Al llamar a la función se produce un error. La función se escribe sin paréntesis y sus argumentos, en un arreglo: `AfirmarError(Retirar, [100, 500])`. | Mensaje del error |
+| `AfirmarError(funcion, argumentos)` | Al llamar a la función se produce un error. La función se escribe sin paréntesis y sus argumentos, todos, en un arreglo: `AfirmarError(Retirar, [100, 500])`. | Mensaje del error |
 
 ## **Control de la prueba**
 
@@ -2553,6 +2565,17 @@ Dueños del hijo: 1
 * Dos bloques que se poseen entre sí nunca se quedan sin dueños, y no se liberan. El programa lo avisa al terminar. En el ejemplo no ocurre porque el hijo no es dueño de su padre.
 * `Clonar` crea otro bloque con un solo dueño, y añade uno a los compartidos que contiene. `Redimensionar` no los admite.
 
+## **Qué memoria elegir**
+
+| Si… | Usa | Se libera |
+| --- | --- | --------- |
+| Quieres decidir tú cuándo termina, o recorrerlo con punteros. | `Reservar` | Con `Liberar`. |
+| Lo tiene un solo sitio, como cada nodo de una lista o de un árbol. | `ReservarConPropiedad` | Solo, cuando termina su dueño. |
+| Lo necesitan varios sitios, como un nodo al que llegan dos listas. | `ReservarCompartido` | Solo, cuando termina el último. |
+| Basta con señalar uno compartido sin retenerlo, como un hijo a su padre. | `ReferenciaDebil` | No depende de ella. |
+
+Con propiedad no hace falta recordar `Liberar`; a cambio, el programa comprueba quién puede usar cada bloque.
+
 ## **Errores de memoria**
 
 En C, estos errores pueden parecer que funcionan o hacer fallar el programa en otro sitio. Aquí se detienen donde ocurren:
@@ -2673,6 +2696,70 @@ Es lo que ocupa el programa entero, y uno que no hace nada ya necesita 44 MB. Pa
 * **Guarda muchos punteros en un bloque de `Puntero`,** donde cada uno ocupa 8 bytes. En un arreglo normal gasta unos 90.
 
 Cada acceso se comprueba, así que un programa que usa mucho la memoria puede tardar más que con arreglos. Con pocos datos no se nota ninguna de las dos cosas.
+
+## **Ejemplo funcional de código**
+
+Una pila que duplica su capacidad cuando se llena. Reúne una estructura con sus métodos, un bloque que crece y la memoria que se devuelve al terminar.
+
+```clrs-es
+incluir "clrs.lib.mem"
+
+// Una pila que duplica su capacidad cuando se llena.
+Pila
+    datos: Puntero
+    cantidad: Entero32
+    capacidad: Entero32
+
+CrearPila(capacidad)
+    pila = Reservar(Pila)
+    pila.datos = Reservar(Entero32, capacidad)
+    pila.cantidad = 0
+    pila.capacidad = capacidad
+    retornar pila
+
+Pila.EstaVacia()
+    retornar este.cantidad == 0
+
+Pila.Apilar(valor)
+    si este.cantidad == este.capacidad
+        este.capacidad = este.capacidad * 2
+        este.datos = Redimensionar(este.datos, este.capacidad)
+
+    este.datos[este.cantidad] = valor
+    este.cantidad = este.cantidad + 1
+
+Pila.Desapilar()
+    este.cantidad = este.cantidad - 1
+    retornar este.datos[este.cantidad]
+
+Pila.Destruir()
+    Liberar(este.datos)
+    Liberar(este)
+
+Principal()
+    pila = CrearPila(2)
+
+    para i = 1 hasta 5
+        pila.Apilar(i * 10)
+
+    escribir "Capacidad:", pila.capacidad
+
+    mientras no pila.EstaVacia()
+        escribir pila.Desapilar()
+
+    pila.Destruir()
+    escribir "Bytes en uso:", MemoriaEnUso()
+```
+
+```text
+Capacidad: 8
+50
+40
+30
+20
+10
+Bytes en uso: 0
+```
 
 ---
 

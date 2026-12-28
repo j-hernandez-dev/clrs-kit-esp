@@ -88,7 +88,8 @@ class MemoryProgram {
 
         switch (node?.type) {
             case undefined:
-                return node;
+                // Una rama `sino si` no es un nodo, pero contiene dos.
+                return node !== null && typeof node === "object" ? this.#copy(node, owner) : node;
             case N.PROGRAM:
             case N.BLOCK:
                 return withChanges(node, { statements: [...node.statements.flatMap(statement => this.#statement(statement, owner)), ...this.#release(node)] });

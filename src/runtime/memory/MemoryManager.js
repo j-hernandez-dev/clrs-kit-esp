@@ -154,10 +154,16 @@ export function createMemoryManager({
     /** Cómo se reservó su bloque. */
     const wholeOf = ({ origin, detail }) => detail instanceof Field ? detail.whole : origin;
 
-    /** Si un dueño compartido, que se leyó de la memoria, sigue guardado ahí. */
-    const isStored = ({ id, holder, detail: address }) => blocks.isAlive(holder) && address >= blocks.addressOf(holder) &&
-        address < blocks.addressOf(holder) + blocks.sizeOf(holder) &&
-        bytes.linkAt(address) === (id << KIND_BITS | PLAIN) >>> 0;
+    /** Si un dueño compartido, que se leyó de la memoria, sigue guardado ahí o salió con `Transferir`: ver `takeFrom`. */
+    function isStored({ id, serial, holder, detail: address }) {
+        const start = blocks.isAlive(holder) ? blocks.addressOf(holder) : Infinity;
+
+        if (address < start || address >= start + blocks.sizeOf(holder)) { return false; }
+
+        const link = bytes.linkAt(address);
+
+        return link === (id << KIND_BITS | PLAIN) >>> 0 || (link === 0 && bytes.targetAt(address) === id && blocks.isCurrent(id, serial));
+    }
 
     /** Si dejó de ser dueño, aunque su bloque siga. */
     const hasLeft = pointer => pointer.detail instanceof Ending || (typeof pointer.detail === "number" && !isStored(pointer));
@@ -923,7 +929,8 @@ export function createMemoryManager({
         if (pointer === null) { return null; }
         requireOwner(pointer, label);
         requireEnding(pointer.id, null);
-        bytes.storeLink(address, 0, 0);
+        // En `x.a.F(Transferir(x.a))`, `x.a` ya se leyó: con la ficha del bloque se sabe que no terminó, sino que salió.
+        bytes.storeLink(address, pointer.origin.isShared ? pointer.id : 0, 0);
         blocks.unlink(pointer.id);
         pointer.detail = null;
         setHolder(pointer, NOBODY);

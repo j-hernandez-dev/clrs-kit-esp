@@ -2,6 +2,9 @@ import {
     NodeTypes
 } from "../../ast/core/NodeTypes.js";
 import {
+    describeExpression
+} from "../../ast/utils/ExpressionText.js";
+import {
     ASTVisitor
 } from "../../ast/visitors/ASTVisitor.js";
 import {
@@ -426,11 +429,21 @@ export class SemanticBinder extends ASTVisitor {
     }
 
     /** Un nombre que no existe, según lo que se esperaba en su lugar. */
-    explainUndefined({ node, unit, field, isType }) {
+    explainUndefined({ node, unit, field, isType, call, scope }) {
         const structures = [...this.context.structuresFrom(unit)];
+        const method = call === null ? undefined : this.context.methodsFrom(unit, node.name)[0]?.method;
 
         if (node.name === RECEIVER_NAME && this.context.librariesFrom(unit).has(LibraryModule.MEMORY)) {
             return SemanticError.receiverOutsideMethod(node, structures[0]?.[0].name);
+        }
+
+        if (method !== undefined) {
+            // `Ver(x)` ya lleva el puntero; en `Depositar(50)` falta, y dentro de otro método es `este`.
+            const values = call.arguments.map(describeExpression);
+            const object = values.length > method.parameterCount ? values.shift()
+                : this.resolveVisible(scope, RECEIVER_NAME, unit) === null ? null : RECEIVER_NAME;
+
+            return SemanticError.methodCalledAsFunction(node, { structure: method.structure.name, object, values });
         }
 
         return isType
@@ -624,7 +637,7 @@ export class SemanticBinder extends ASTVisitor {
         // De una estructura que está en otro archivo ya se avisó: sus métodos no son estos.
         const symbol = this.context.define(node.identifier.name, SemanticSymbolKind.FUNCTION, name);
 
-        symbol.method ??= { structure: owner, name: name.name };
+        symbol.method ??= { structure: owner, name: name.name, parameterCount: node.parameters.length };
         this.context.bind(node.identifier, symbol);
         this.context.bind(node, symbol);
         this.context.bind(name, symbol);
@@ -838,9 +851,9 @@ export class SemanticBinder extends ASTVisitor {
 
     /**
      * `field`: el campo que se usa de lo que nombra, como en `nodo.clave`.
-     * `isType`: está donde una función pide un tipo.
+     * `isType`: está donde una función pide un tipo. `call`: la llamada, si es el nombre de una función.
      */
-    resolveRead(identifier, { extraNodes = [], isIndexedWrite = false, field = null, isType = false } = {}) {
+    resolveRead(identifier, { extraNodes = [], isIndexedWrite = false, field = null, isType = false, call = null } = {}) {
         this.mark(identifier);
 
         const symbol = this.findVisible(identifier.name);
@@ -857,6 +870,7 @@ export class SemanticBinder extends ASTVisitor {
             isIndexedWrite,
             field,
             isType,
+            call,
             scope: this.context.currentScope,
             chain: this.context.currentScope.chainToBoundary
         });
@@ -1088,7 +1102,7 @@ export class SemanticBinder extends ASTVisitor {
             getStandardLibraryContract(node.identifier.name)?.parameters?.[0]?.type === TypeArgument.REQUIRED;
 
         this.mark(node);
-        this.visit(node.identifier);
+        this.resolveRead(node.identifier, { call: node });
 
         if (isType) {
             this.resolveRead(first, { isType });

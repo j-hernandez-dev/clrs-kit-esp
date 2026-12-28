@@ -1,6 +1,9 @@
 import {
+    acceptsArguments,
     CLRS_STANDARD_LIBRARY_CONTRACT_NAMES,
+    describeCallable,
     ENTRY_FUNCTION_NAME,
+    explainArguments,
     getStandardLibraryHelp,
     libraryModuleOf
 } from "../../../src/api/shared/standard-library.js";
@@ -35,6 +38,7 @@ export function listCallableFunctions({ functions, libraries }) {
             .map(name => Object.freeze({
                 name,
                 parameters: getStandardLibraryHelp(name).parameters,
+                minimum: getStandardLibraryHelp(name).minimum,
                 file: null,
                 library: libraryModuleOf(name)
             }))
@@ -76,20 +80,12 @@ export function describeCall(functions, identifier, argumentsText, isReviewed = 
     const received = countArguments(argumentsText);
     // Dos funciones declaradas dentro de otras pueden llamarse igual.
     const candidates = functions.filter(item => item.name === name);
-    const known = candidates.find(({ parameters }) => parameters.length === received) ?? candidates[0];
+    const known = candidates.find(item => acceptsArguments(item, received)) ?? candidates[0];
 
     if (known != null) {
-        const expected = known.parameters.length;
+        const problem = isReviewed("arguments") ? explainArguments(known, received) : null;
 
-        return expected === received || !isReviewed("arguments")
-            ? hint("info", describeFunction(known))
-            : hint(
-                "warning",
-                (expected === 0
-                    ? `«${name}» no recibe argumentos`
-                    : `«${name}» espera ${expected} ${expected === 1 ? "argumento" : "argumentos"}: ${known.parameters.join(", ")}`) +
-                `. Se ${received === 1 ? "escribió" : "escribieron"} ${received}.`
-            );
+        return problem === null ? hint("info", describeFunction(known)) : hint("warning", problem);
     }
 
     if (name === ENTRY_FUNCTION_NAME || !isReviewed("identifier")) {
@@ -137,8 +133,8 @@ function originRank({ file, library }) {
     return library != null ? 2 : file != null ? 1 : 0;
 }
 
-function describeFunction({ name, parameters, file, library }) {
-    const signature = `${name}(${parameters.join(", ")})`;
+function describeFunction({ file, library, ...callable }) {
+    const signature = describeCallable(callable);
     const origin = library ?? file;
 
     return origin == null ? signature : `${signature} — ${origin}`;

@@ -28,7 +28,7 @@ test("mapea bindings CLRS a identificadores JavaScript higiénicos", () => {
 
     assert.match(
         generated,
-        /function \$clrs\$0\$f\$66756e6374696f6e\(\$clrs\$1\$p\$766172 = null\)/
+        /function \$clrs\$0\$f\$66756e6374696f6e\(\$clrs\$1\$p\$766172\)/
     );
     assert.match(
         generated,

@@ -194,6 +194,46 @@ export function createValueRules() {
         fail(`«${name}» necesita ${listKinds(kinds)}, y recibió ${describeKind(value)}.`);
     }
 
+    /**
+     * Una llamada que no da un argumento por parámetro, como lo dice el editor: ver `CallArguments`. `minimum`: cuántos hacen falta, si los últimos se
+     * pueden omitir. `place`: dónde están los que se dan.
+     */
+    function explainArguments(name, expected, received, { minimum = expected, place = "aquí" } = {}) {
+        return `«${name}» ${expected === 0 ? "no recibe argumentos"
+            : `recibe ${minimum === expected ? "" : `${minimum} o `}${expected} argumento${expected === 1 ? "" : "s"}`}, ` +
+            `y ${place} ${received === 0 ? "no hay ninguno" : `hay ${received}`}.`;
+    }
+
+    /** Las funciones de biblioteca que el programa usa como valores, con cuántos argumentos admite cada una. */
+    const arities = new WeakMap();
+
+    /** El nombre de una función de biblioteca que no se llama: `F(Absoluto)`. */
+    function asValue(target, minimum, maximum) {
+        arities.set(target, { minimum, maximum });
+
+        return target;
+    }
+
+    /** Por qué no se puede llamar a una función con esos argumentos, o null. De una de JavaScript no se sabe. */
+    function findArgumentProblem(target, received, place) {
+        const { minimum, maximum } = arities.get(target) ??
+            (isOwnFunction(target) ? { minimum: target.length, maximum: target.length } : { minimum: 0, maximum: Infinity });
+
+        return received >= minimum && received <= maximum ? null
+            : explainArguments(functionName(target), maximum, received, { minimum, place });
+    }
+
+    /** `f(…)`, si `f` es una variable: qué función tiene sólo se sabe al llamarla. */
+    function called(target, received, label) {
+        if (typeof target !== "function") { fail(`«${label}» no es una función, así que no se puede llamar.`); }
+
+        const problem = findArgumentProblem(target, received);
+
+        if (problem !== null) { fail(`${functionName(target) === label ? "" : `«${label}» contiene «${functionName(target)}». `}${problem}`); }
+
+        return target;
+    }
+
     /** Un arreglo independiente en todos sus niveles; lo que comparte por dentro se sigue compartiendo en la copia. */
     function copy(value) {
         if (!Array.isArray(value)) {
@@ -247,8 +287,8 @@ export function createValueRules() {
     }
 
     return {
-        add, copy, decodeName, describeFileError, describeKind, explainIndex, explainTarget, fail, functionName,
-        isIndex, kindOf, readCell, readItem, rejectArgument, toText, write, writeCell, writeItem
+        add, asValue, called, copy, decodeName, describeFileError, describeKind, explainArguments, explainIndex, explainTarget, fail,
+        findArgumentProblem, functionName, isIndex, kindOf, readCell, readItem, rejectArgument, toText, write, writeCell, writeItem
     };
 }
 

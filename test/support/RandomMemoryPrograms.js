@@ -1,7 +1,8 @@
 import { contrastExtremes, PAIR_INPUTS } from "./ExtremeCases.js";
 import { generateLevelMemoryProgram, generateSizeProgram } from "./RandomBlockPrograms.js";
 import { generateOwnerProgram } from "./RandomOwnerPrograms.js";
-import { generatePointerProgram } from "./RandomPointerPrograms.js";
+import { generateNewBlockProgram, generatePointerProgram } from "./RandomPointerPrograms.js";
+import { createRandom } from "./RandomPrograms.js";
 import { generateMethodProgram, generatePositionProgram } from "./RandomStructurePrograms.js";
 
 /**
@@ -45,6 +46,16 @@ const BLOCK_INPUTS = Object.freeze({
     byValue: { n: withContents(PAIR_INPUTS.byValue.n), m: withContents(PAIR_INPUTS.byValue.m) }
 });
 
+/** Algunos `si` de `F`, y de `R` si hay recursión, pasan a ser la segunda rama de otro: `c` empieza en 0 y casi siempre crece. */
+function withBranches({ source, seed, ...program }) {
+    const random = createRandom(seed);
+    const written = source.replace(/^((?:Vector\.)?[FR]\([^\n]*\n)((?:(?: [^\n]*)?\n)*)/gmu, (_, header, body) =>
+        header + body.replace(/^( +)si ([^\n]+)$/gmu, (line, indent, condition) => random() < 0.65 ? line
+            : `${indent}si c < 0\n${indent}    escribir c\n${indent}sino si ${condition}`));
+
+    return { ...program, seed, source: written };
+}
+
 /**
  * `measures`: qué medida de la entrada es cada campo en las conclusiones. `others`: otros campos de los que puede
  * depender el costo, sin una medida.
@@ -53,6 +64,10 @@ export const MEMORY_FAMILIES = Object.freeze([
     {
         name: "punteros", title: "bloques y campos que se cambian por un camino y se usan por otro", count: 40,
         generate: generatePointerProgram, plan: contentInputs(5), measures: { "v.cantidad": "n", "u.cantidad": "m" }
+    },
+    {
+        name: "nuevos", title: "campos de bloques que se acaban de reservar, y de otros que lo parecen", count: 40,
+        generate: generateNewBlockProgram, plan: contentInputs(5), measures: { "v.cantidad": "n", "u.cantidad": "m" }
     },
     {
         name: "dueños", title: "bloques que se liberan solos, con todo lo que poseen", count: 40,
@@ -76,7 +91,7 @@ export const MEMORY_FAMILIES = Object.freeze([
         name: "niveles", title: "recursiones que avanzan por un bloque o por un vector", count: 30,
         generate: generateLevelMemoryProgram, plan: contentInputs(3), measures: { "v.cantidad": "n" }
     }
-]);
+].map(family => ({ ...family, generate: seed => withBranches(family.generate(seed)) })));
 
 /** Lo que se concluye del costo de `F`, contra lo que ocurre al ejecutarla. */
 export async function contrastMemoryProgram({ plan, measures, others = [] }, { source }) {

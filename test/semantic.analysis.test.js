@@ -98,10 +98,10 @@ test("una función que asigna el nombre de una global no puede leerlo antes de a
     assert.equal(model.getSymbol(write.expressions[0]), localSymbol);
 });
 
-test("las funciones tienen hoisting y conservan la flexibilidad de argumentos de JavaScript", () => {
+test("una función se puede llamar antes de su declaración", () => {
     const ast = parseSource([
         "Principal()",
-        "    resultado = SUMA(1)",
+        "    resultado = SUMA(1, 2)",
         "SUMA(a, b)",
         "    retornar a + b"
     ].join("\n")).ast;

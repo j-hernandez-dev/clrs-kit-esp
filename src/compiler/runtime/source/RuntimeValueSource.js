@@ -8,7 +8,7 @@ import { createValueRules } from "../../../language/ValueRules.js";
  * @param {ReturnType<typeof import("./MemoryFunctionsSource.js").buildMemoryFunctions>|null} [memory]
  */
 export function buildRuntimeValues(programKey, memory = null) {
-    const names = ["add", "isIndex", "readCell", "readItem", "toText", "writeCell", "writeItem",
+    const names = ["add", "asValue", "called", "isIndex", "readCell", "readItem", "toText", "writeCell", "writeItem",
         ...(memory?.isUsed ? ["addressOf", "addressOfField", "advance", "callMethod", "compare", "defineStructure", "discard", "elementAt", "elementBehind",
             "findElement", "globalOwners", "handOver", "isEqual", "openOwners", "outsideArray", "passed", "present", "readElementField", "readField", "readPointer", "subtract", "transfer",
             "transferField", "transferItem", "transferPointer", "unowned", "unshared", "writeElementField", "writeField", "writePointer"] : [])];

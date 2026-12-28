@@ -108,11 +108,9 @@ export class OwnerFlow {
         return this.#owners.has(declaration);
     }
 
-    /** Si un argumento llega a un parámetro. Una función de biblioteca sólo lo usa. */
-    isReceived(call, index) {
-        const functions = this.#calledBy(call);
-
-        return functions === null ? false : functions.length === 0 || functions.some(({ parameters }) => index < parameters.length);
+    /** Si la función se queda con sus argumentos, en sus parámetros. Una de biblioteca sólo los usa. */
+    keepsArguments(call) {
+        return this.#calledBy(call) !== null;
     }
 
     /** Las funciones del programa a las que puede llamar; ver `CallTargets`. Sin dueños no hace falta saberlo. */

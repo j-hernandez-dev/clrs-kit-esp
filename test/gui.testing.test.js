@@ -99,9 +99,9 @@ test("GUI pruebas: cancelar un diálogo de archivo retorna NULO y limpia el runt
 
 test("GUI pruebas: dos respuestas a una misma operación van una detrás de otra, como en el programa", async () => {
     // Las dos pueden abrir un diálogo; en el programa ninguna se interrumpe si no lo abre.
-    const answer = name => `${name}(id, a, b)\n    para i = 1 hasta 2\n        Establecer("e", "texto", "${name}" + i)\n        escribir "${name}", Obtener("e", "texto")\n` +
+    const answer = (name, parameters) => `${name}(${parameters})\n    para i = 1 hasta 2\n        Establecer("e", "texto", "${name}" + i)\n        escribir "${name}", Obtener("e", "texto")\n` +
         "    si a == \"ayuda\"\n        x = AbrirArchivo(\"f\", NULO)\n";
-    const outcome = await setup().run(`${GUI}${answer("AlEscribir")}${answer("AlElegir")}Principal()\n    Etiqueta("e", "")\n    DialogoArchivo("f")\n` +
+    const outcome = await setup().run(`${GUI}${answer("AlEscribir", "id, a")}${answer("AlElegir", "id, a")}Principal()\n    Etiqueta("e", "")\n    DialogoArchivo("f")\n` +
         "    CuadroCombinado(\"c\", [\"Uno\"])\n    Conectar(\"c\", \"cambio\", AlEscribir)\n    Conectar(\"c\", \"seleccion_cambiada\", AlElegir)\n    Establecer(\"c\", \"texto\", \"Uno\")\n",
     outputTest(["AlEscribir AlEscribir1", "AlEscribir AlEscribir2", "AlElegir AlElegir1", "AlElegir AlElegir2"]));
 

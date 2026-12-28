@@ -1,6 +1,6 @@
 # Biblioteca de memoria `clrs.lib.mem`
 
-**Estado:** hechos los [bloques 1 a 13](#12-bloques): los programas ya usan bloques, punteros, estructuras con sus métodos, propiedad, también compartida, y préstamos, y el editor, el depurador, las pruebas, el diagrama y el análisis de complejidad los entienden. Gestionar bien la memoria [se nota en lo que ocupa el programa](#lo-que-ocupa).
+**Estado:** terminada, con sus [14 bloques](#12-bloques). Los programas usan bloques, punteros, estructuras con sus métodos, propiedad, también compartida, y préstamos, y el editor, el depurador, las pruebas, el diagrama y el análisis de complejidad los entienden. Gestionar bien la memoria [se nota en lo que ocupa el programa](#lo-que-ocupa). Hay [17 programas de ejemplo](#programas-de-ejemplo).
 
 Un programa que incluye esta biblioteca reserva, usa y libera memoria como en C, y puede hacerlo también
 con las reglas de propiedad y préstamo de Rust. La meta es que un error de memoria **se entienda**: el
@@ -126,8 +126,13 @@ Si falta algo, el mensaje dice qué puede ser:
 | `Nodo` y debajo `clave` | Falta el tipo del campo, por ejemplo `clave: Entero32`. |
 | `Nodo` y nada debajo | Añade sus campos, o los paréntesis si es una función. |
 | `Entero32 clave` | El nombre va antes de su tipo: `clave: Entero32`. |
+| `clave = Entero32` | Entre el nombre y el tipo va `:`. |
 | `siguiente: Nodo` | Un campo no puede ser otra estructura. Se guarda un puntero a ella: `siguiente: Puntero`. |
+| `estructura Nodo` y debajo sus campos | Una estructura se declara sólo con su nombre: `Nodo`. |
 | `A.longitud` | La longitud se obtiene con una función: `Longitud(A)`. |
+| `x->clave` | El campo va después de un punto: `x.clave`. |
+| `&datos[1]` | La dirección la da `Direccion(datos[1])`. |
+| `Entero32 *p = Reservar(Entero32)` | Una variable se crea sólo con su nombre: `p = …`. |
 
 ### Métodos
 
@@ -184,6 +189,7 @@ de un método, donde no se puede asignar; fuera sigue siendo un nombre cualquier
 | `p.Saludar`, sin paréntesis | Que un método sólo se llama. |
 | `Persona.F(p)` | Que se llama con un puntero, como `persona.F()`. |
 | `p.F()`, si `F` es una función | Que se llama así: `F(p)`. |
+| `F(p)`, si `F` es un método | Que se llama con un puntero: `p.F()`. Dentro de otro método, `este.F()`. |
 | `q = este`, con propiedad | Que sólo dura lo que el método, y qué usar en su lugar. |
 | Liberar el bloque de un método en marcha | En qué línea se llamó a ese método. |
 
@@ -313,6 +319,8 @@ comprueba que no queda nada sin liberar.
 | Un campo que no tiene | «`x` apunta a una estructura `Punto`, que no tiene el campo `clave`. Tiene `x` e `y`.» |
 | Un valor que no cabe | «`Entero32` guarda enteros de -2 147 483 648 a 2 147 483 647, y recibió 3.5. Para quitar los decimales usa `Piso`.» |
 | `Direccion(x)` de una variable | «`x` es una variable y no está en esta memoria. Reserva un bloque para tener su dirección.» |
+| `Reservar(Entero32, 3, 4)` | «Reservar(tipo, cantidad)» recibe 1 o 2 argumentos, y aquí hay 3: [una llamada da los argumentos de la función](../language/frontend.md#argumentos). Una matriz es un bloque de `filas * columnas`. |
+| `Longitud(datos)`, `Ordenar(datos)` | «… recibió un puntero. Un bloque no es un arreglo: se recorre con sus índices, y cuántos elementos tiene se guarda en una variable.» |
 
 En C, casi todos son un comportamiento indefinido: el programa puede parecer que funciona.
 
@@ -561,6 +569,28 @@ El contenido de los bloques viaja aparte de las variables, y cada puntero dice c
 ciclo se despliegan nodo a nodo sin repetirse. [`memory.debug`](../../test/memory.debug.test.js) lo comprueba con el
 depurador que lleva el programa, y compara lo que da cada condición con lo que escribe el programa.
 
+### Programas de ejemplo
+
+Son los que se escribirían con el libro delante, cada uno completo y sin dejar memoria sin liberar. Entre todos usan las 27
+funciones y los 11 tipos:
+
+| Programa | Qué enseña |
+| --- | --- |
+| [`pila`](../../test/fixtures/memory/pila.clrs), [`cola`](../../test/fixtures/memory/cola.clrs) | Un bloque que crece y otro que se usa en círculo, con métodos. `pila` es el ejemplo del README. |
+| [`lista-doble`](../../test/fixtures/memory/lista-doble.clrs), [`arbol`](../../test/fixtures/memory/arbol.clrs) | Nodos enlazados en los dos sentidos: insertar, buscar, eliminar y liberarlo todo. |
+| [`tabla-hash`](../../test/fixtures/memory/tabla-hash.clrs), [`grafo`](../../test/fixtures/memory/grafo.clrs) | Un bloque de punteros y otro de estructuras, con una lista en cada posición. |
+| [`monticulo`](../../test/fixtures/memory/monticulo.clrs), [`rapido`](../../test/fixtures/memory/rapido.clrs) | Ordenar con índices y con punteros. |
+| [`matriz`](../../test/fixtures/memory/matriz.clrs), [`texto`](../../test/fixtures/memory/texto.clrs) | Filas y columnas en un solo bloque, y las funciones que trabajan con varios elementos. |
+| [`conjuntos`](../../test/fixtures/memory/conjuntos.clrs) | Punteros que llevan a elementos del mismo bloque. |
+| [`registros`](../../test/fixtures/memory/registros.clrs), [`huecos`](../../test/fixtures/memory/huecos.clrs) | Dónde queda cada campo, y qué hace el gestor con lo que se libera. |
+| [`lista-propiedad`](../../test/fixtures/memory/lista-propiedad.clrs), [`arbol-propiedad`](../../test/fixtures/memory/arbol-propiedad.clrs) | Lo mismo sin llamar a `Liberar`: transferir, prestar y clonar. |
+| [`carpetas`](../../test/fixtures/memory/carpetas.clrs) | Dueños compartidos, y referencias débiles hacia arriba. |
+| [`inventario`](../../test/fixtures/memory/inventario/) | La estructura en su archivo, un programa que lo incluye y sus pruebas. |
+
+[`memory.acceptance`](../../test/memory.acceptance.test.js) los pasa por todo el kit: el editor no encuentra nada que señalar y
+explica cada nombre, ya tienen el formato, escriben lo que deben, también como ejecutable, el diagrama los reproduce sin
+saltos, el depurador se detiene en cada instrucción y se sabe lo que cuesta cada función que no depende de cuántos nodos hay.
+
 ### Las estructuras en el diagrama
 
 Una estructura es una figura más del diagrama, que se crea, se cambia y se elimina desde él. Asignar con un puntero o a un campo,
@@ -737,6 +767,8 @@ todas las formas, y los ejecuta: deben escribir lo mismo que antes. `CLRS_METHOD
 - **Uno compartido cuenta sus dueños**, y cada uno es un puntero que sabe quién lo guarda. No está dentro de ningún otro
   bloque, y por eso ni los préstamos ni la búsqueda anterior pasan de él. Al terminar un dueño sólo se mira qué quedaría
   sin liberar si algo compartido está prestado. Crear y soltar una lista cuesta lo mismo que con un solo dueño.
+- **Un dueño que está en un campo vale mientras siga ahí.** Si en la misma instrucción sale con `Transferir`, como en
+  `x.a.F(Transferir(x.a))`, el sitio queda en `NULO` y recuerda qué bloque salió: así se sabe que no terminó.
 - **Leer y escribir cuesta lo mismo con propiedad.** Crear y soltar un nodo cuesta más, porque se comprueba quién lo tiene, y
   prestar cada nodo de una lista, también.
 - **Un préstamo es un puntero que recuerda de qué préstamo viene.** Cada bloque cuenta cuántos lo leen y quién lo escribe.
@@ -775,7 +807,9 @@ Una ficha se reutiliza cuando su bloque terminó y ningún puntero guardado llev
 retienen: recuerdan el número de su reserva y notan que ya es de otro bloque.
 
 `x[i].clave` se lee y se escribe sin crear un puntero al elemento, y las funciones reciben el lugar de su llamada como un
-número: `Reservar.call(5, Nodo)`. En lo demás el JavaScript es el mismo, y sin la biblioteca no cambia nada.
+número: `Reservar.call(5, Nodo)`. Por eso el programa
+[empieza en modo estricto](../language/cli-executable-export.md#cómo-se-comprueba). En lo demás el JavaScript es el mismo, y
+sin la biblioteca no cambia nada.
 
 [`compare-memory-use.mjs`](../../scripts/memory/compare-memory-use.mjs) ejecuta seis [programas](../../scripts/memory/programs/)
 escritos de las dos formas y mide lo que ocupa cada proceso. Uno que no hace nada ya necesita 44 MB, los de Node:
@@ -845,7 +879,7 @@ Cada uno termina con el programa funcionando, sus pruebas, el README y el CHANGE
 | 11 | **Diagrama** (hecho) | Dibujar y editar `*p = 5` y `x.clave = 10`. Crear, dibujar y editar estructuras con la figura [«Tipo de dato»](#las-estructuras-en-el-diagrama), y enlazar sus métodos. |
 | 12 | **Complejidad** (hecho) | El costo de las 27 funciones y el de los métodos, contando todos los que se pueden elegir si varios se llaman igual, y ninguna cota falsa por escribir a través de un puntero. Un recorrido de lista sin longitud conocida queda sin determinar, y lo dice. |
 | 13 | **Rendimiento** (hecho) | Que gestionar la memoria [se note](#lo-que-ocupa): un programa que reserva y libera bien ocupa menos memoria real que el mismo programa con arreglos normales. Se optimizaron por dentro el gestor, los punteros, la propiedad y los préstamos, y se comparó con programas normales. Para quien programa no cambia nada: ni los resultados, ni las direcciones, ni los errores. |
-| 14 | **Cierre** | Ejemplos, instrucciones de Copilot, documentación y revisión completa. |
+| 14 | **Cierre** (hecho) | [Programas de ejemplo](#programas-de-ejemplo), instrucciones de Copilot, documentación y revisión completa. Pasar programas enteros por todo el kit enseñó lo que las pruebas de cada parte no veían: el análisis de complejidad no entendía lo que hay en un `sino si`, el ejecutable tardaba siete veces más que el programa, y un diagrama abierto tras detenerse en el depurador sólo tenía una instrucción. |
 
 Los métodos van después de los préstamos y la propiedad compartida, porque `este` depende de ellos, y antes del editor, el
 depurador, el diagrama y la complejidad, que así los tratan una sola vez.

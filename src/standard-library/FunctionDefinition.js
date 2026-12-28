@@ -33,6 +33,8 @@ export function describeForEditor(definitions) {
                 name,
                 signature,
                 parameters: Object.freeze(parameters.map(item => item.name)),
+                // Cuántos argumentos hacen falta, si alguno se puede omitir.
+                ...(parameters.some(item => item.isOptional) ? { minimum: parameters.filter(item => !item.isOptional).length } : {}),
                 parameterDocumentation: Object.freeze(parameters.map(item => item.description)),
                 documentation,
                 returnType,

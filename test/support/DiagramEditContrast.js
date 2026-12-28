@@ -30,8 +30,10 @@ const VALUES = Object.freeze({
     "for-to": { variable: "k", initialValue: "1", finalValue: "nuevo", step: "" },
     "for-downto": { variable: "k", initialValue: "nuevo", finalValue: "1", step: "3" },
     "function-call": { identifier: "Nueva", arguments: "nuevo, 1" },
-    "function-declaration": { identifier: "Nueva", parameters: "p, Q[]" }
+    "function-declaration": { identifier: "Nueva", parameters: "p, Q[]" },
+    "structure-declaration": { identifier: "Nueva", fields: "nuevo: Real64\notro: Puntero" }
 });
+const STRUCTURE = "structure-declaration";
 const BODIES = Object.freeze({ if: "thenBlock", while: "body", "for-to": "body", "for-downto": "body" });
 const ENTRY = "Principal()";
 
@@ -76,9 +78,12 @@ export function listEdits(model) {
         if (identity.entityType === "edge") { listInsertions(entity, add); } else { listChanges(entity, add); }
     }
 
-    const draft = fill(createDiagramDeclarationDraft(), VALUES["function-declaration"], updateDiagramDeclarationDraft);
+    // Sólo donde ya hay alguna: así se sabe que el archivo puede declarar otra.
+    for (const figure of ["function-declaration", ...(edits.some(edit => edit.figure === STRUCTURE) ? [STRUCTURE] : [])]) {
+        const draft = fill(createDiagramDeclarationDraft(figure), VALUES[figure], updateDiagramDeclarationDraft);
 
-    add("crear", { id: "el documento" }, createDiagramDeclarationIntent(draft), draft.values);
+        add("crear", { id: "el documento" }, createDiagramDeclarationIntent(draft), draft.values);
+    }
 
     return edits;
 }
@@ -122,9 +127,11 @@ function listInsertions(edge, add) {
 
 // Lo que debería quedar -----------------------------------------------------------------------
 
-/** El árbol sin ubicaciones: las funciones y, aparte, lo que se ejecuta fuera de ellas. */
+/** El árbol sin ubicaciones: las funciones y, aparte, lo que se ejecuta fuera de ellas y las estructuras, por orden. */
 export function readProgram(source, options) {
-    const { statements, includes } = withoutLocations(parseSource(source, options).ast);
+    const { ast } = parseSource(source, options);
+    const written = [...ast.statements, ...ast.structures ?? []].sort((left, right) => left.location.startLine - right.location.startLine);
+    const { statements, includes } = withoutLocations({ statements: written, includes: ast.includes });
     const functions = statements.filter(isFunction);
     const entry = functions.find(({ identifier }) => identifier.name === "Principal");
 
@@ -201,6 +208,8 @@ function createStatement(figure, values) {
 /** Hace en el árbol lo que la edición debe hacer en el texto. */
 function changeProgram(program, { kind, figure, identity, intent, values }) {
     if (kind === "crear") {
+        if (figure === STRUCTURE) { program.flow.push(createStructure(values)); return; }
+
         const [created] = withoutLocations(parseSource(`${values.identifier}(${values.parameters})\n    retornar 0\n`).ast).statements;
 
         program.functions.push(created);
@@ -227,13 +236,41 @@ function changeProgram(program, { kind, figure, identity, intent, values }) {
         return;
     }
 
+    if (figure === STRUCTURE) { changeStructure(program, statement, values); return; }
+
     const written = createStatement(figure, values);
 
-    // De una estructura sólo cambia el encabezado.
+    // De un `si` o de un ciclo sólo cambia el encabezado.
     if (part > 0) { statement.elseIfBranches[part - 1].condition = written.condition; return; }
+
+    // La llamada a un método puede pasar a ser la de una función, que es otra clase de nodo.
+    if (statement.type !== written.type) { statements[identity.statementIndex] = written; return; }
     for (const [key, value] of Object.entries(written)) {
         if (!["thenBlock", "elseIfBranches", "elseBlock", "body"].includes(key)) { statement[key] = value; }
     }
+}
+
+const createStructure = ({ identifier, fields }) =>
+    withoutLocations(parseSource([identifier, ...fields.split("\n").map(line => `    ${line}`)].join("\n")).ast).structures[0];
+
+const methodsOf = (program, structure) => program.functions.filter(({ method }) => method?.structure.name === structure.identifier.name);
+
+/** Sus métodos llevan delante el nombre nuevo; lo demás que la nombra, como `Reservar(Nodo)`, sigue igual. */
+function changeStructure(program, structure, values) {
+    const methods = methodsOf(program, structure);
+
+    Object.assign(structure, createStructure(values));
+    for (const { identifier, method } of methods) {
+        method.structure.name = values.identifier;
+        identifier.name = `${values.identifier}.${method.name.name}`;
+    }
+}
+
+/** Al eliminarla, sus métodos vuelven a ser funciones: cómo quedan se comprueba en `diagram.structures.test.js`. */
+function findReleaseProblem(before, after, name) {
+    return after.flow.some(({ identifier, type }) => type === "StructureDeclaration" && identifier.name === name) ? "Sigue la estructura"
+        : after.functions.length !== before.functions.length ? "Falta alguna función"
+            : after.functions.some(({ method }) => method?.structure.name === name) ? "Sigue siendo un método" : null;
 }
 
 function changeFunction(program, kind, { scopeId }, values) {
@@ -250,17 +287,19 @@ function changeFunction(program, kind, { scopeId }, values) {
         return;
     }
 
-    const [{ identifier, parameters }] = withoutLocations(parseSource(`${values.identifier}(${values.parameters})\n    escribir 1\n`).ast).statements;
+    const [{ identifier, parameters, method }] = withoutLocations(parseSource(`${values.identifier}(${values.parameters})\n    escribir 1\n`).ast).statements;
 
-    Object.assign(declaration, { identifier, parameters });
+    // Con otro nombre, un método puede dejar de serlo.
+    Object.assign(declaration, { identifier, parameters, method });
 }
 
 /** Para comparar: una función nueva puede ir en cualquier lugar, y el cuerpo inicial de una estructura es libre. */
 function normalize(program, { kind, figure, intent, values }) {
     if (kind === "crear") {
-        const index = program.functions.findLastIndex(({ identifier }) => identifier.name === values.identifier);
+        const list = figure === STRUCTURE ? program.flow : program.functions;
+        const index = list.findLastIndex(({ identifier }) => identifier?.name === values.identifier);
 
-        program.functions.push(...program.functions.splice(index, 1));
+        list.push(...list.splice(index, 1));
     } else if (kind === "insertar" && BODIES[figure]) {
         const { containerId, index } = intent.insertion;
         const inserted = findStatements(program, containerId).statements[index];
@@ -306,6 +345,11 @@ function* attachedComments(lines) {
  */
 export function findEditProblem(source, result, edit, options = {}) {
     const wanted = readProgram(source, options);
+    const structure = edit.figure === STRUCTURE && edit.kind === "eliminar" ? wanted.flow[edit.identity.statementIndex] : null;
+
+    if (structure !== null && methodsOf(wanted, structure).length > 0) {
+        return findReleaseProblem(wanted, readProgram(result, options), structure.identifier.name);
+    }
 
     changeProgram(wanted, edit);
     if (normalize(wanted, edit) !== normalize(readProgram(result, options), edit)) { return "El programa no es el que debía quedar"; }

@@ -66,7 +66,7 @@ const createState = () => ({ globals: {}, frames: [], pending: [], loose: [], en
 
 /** `transfers`: cuántas variables lo han transferido. El puntero de cada una deja de servir. */
 function createBlock(state, kind, key, slots, isShared = false) {
-    const block = { kind, key, slots, isShared, isReleased: false, transfers: 0 };
+    const block = { kind, key, slots, isShared, isReleased: false, transfers: 0, taken: [null, null] };
 
     state.blocks.push(block);
 
@@ -156,9 +156,13 @@ function losesLent(state, change) {
     return usesOf(state).some(({ block }) => before.has(block) && !after.has(block));
 }
 
+/** Un dueño que se leyó de un sitio y salió de él con `Transferir` sirve mientras ahí no se guarde otra cosa. */
+const isTaken = ({ takenFrom }) => takenFrom != null && takenFrom.block.taken[takenFrom.slot] === takenFrom;
+
 /** El bloque al que se llega con un valor, que tiene que existir. */
 function enter(state, value) {
-    if (isShare(value) && !sharesOf(state, value.block).includes(value)) { fail("left"); }
+    if (isShare(value) && !sharesOf(state, value.block).includes(value) &&
+        !(isTaken(value) && findBlocks(state).has(value.block) && findBlocks(state).has(value.takenFrom.block))) { fail("left"); }
     if (!findBlocks(state).has(blockOf(value))) { fail("released"); }
 
     return blockOf(value);
@@ -303,6 +307,10 @@ const transfer = place => ({
             value.transfers += 1;
         } else {
             parent.slots[slot] = null;
+            if (isShare(value)) {
+                value.takenFrom = { block: parent, slot };
+                parent.taken[slot] = value.takenFrom;
+            }
         }
 
         return value;
@@ -502,6 +510,7 @@ const write = (place, value) => ({
         if (ownedByAny(stored).includes(block)) { fail("cycle"); }
         if (isShare(previous)) { previous.isEnded = true; }
         block.slots[last.slot] = state.pending.pop();
+        block.taken[last.slot] = null;
     }
 });
 
@@ -642,13 +651,49 @@ function runBlock(statements, state) {
     return result;
 }
 
-const when = (place, isNull, body) => ({
-    lines: [`si ${textOf(place)} ${isNull ? "==" : "!="} NULO`, ...indent(linesOf(body))],
-    run: state => (read(state, place) === null) === isNull ? runBlock(body, state) : undefined
+/** Si en un sitio hay algo. */
+const isEmpty = (place, expected) => ({
+    text: `${textOf(place)} ${expected ? "==" : "!="} NULO`,
+    run: state => (read(state, place) === null) === expected
 });
 
-const repeat = (name, count, body) => ({
-    lines: [`para ${name} = 1 hasta ${count}`, ...indent(linesOf(body))],
+/** Lo que da una llamada, usado sólo para preguntar por él: termina antes de entrar en la rama. */
+const isLooseEmpty = value => ({
+    text: `${value.text} == NULO`,
+    run(state) {
+        const result = value.run(state);
+
+        finish(state, [result]);
+
+        return result === null;
+    }
+});
+
+/** `si`, `sino si` y `sino`: cada rama, con su condición. Se ejecuta sólo la primera que se cumple. */
+const choose = (branches, otherwise = null) => ({
+    lines: [
+        ...branches.flatMap(({ test, body }, index) => [`${index === 0 ? "si" : "sino si"} ${test.text}`, ...indent(linesOf(body))]),
+        ...(otherwise === null ? [] : ["sino", ...indent(linesOf(otherwise))])
+    ],
+    run(state) {
+        const chosen = branches.find(({ test }) => test.run(state))?.body ?? otherwise;
+
+        return chosen === null ? undefined : runBlock(chosen, state);
+    }
+});
+
+const when = (place, isNull, body) => choose([{ test: isEmpty(place, isNull), body }]);
+
+/** Las cabeceras que dan esas vueltas; la de `mientras` lleva la cuenta en su cuerpo. */
+const HEADERS = [
+    (name, count) => ({ before: [`para ${name} = 1 hasta ${count}`], after: [] }),
+    (name, count) => ({ before: [`para ${name} = ${count} bajahasta 1`], after: [] }),
+    (name, count) => ({ before: [`para ${name} = 1 hasta ${2 * count} paso 2`], after: [] }),
+    (name, count) => ({ before: [`${name} = ${count}`, `mientras ${name} > 0`], after: [`${name} = ${name} - 1`] })
+];
+
+const repeat = ({ before, after }, count, body) => ({
+    lines: [...before, ...indent([...linesOf(body), ...after])],
     run(state) {
         for (let turn = 0; turn < count; turn += 1) {
             const result = runBlock(body, state);
@@ -657,6 +702,14 @@ const repeat = (name, count, body) => ({
         }
 
         return undefined;
+    }
+});
+
+/** Avanza por los nodos: cada uno deja de ser del anterior, o se recorren prestados. Entre los compartidos puede haber ciclos. */
+const advance = (name, counter, step) => ({
+    lines: [`${counter} = 5`, `mientras ${name} != NULO y ${counter} > 0`, ...indent([...step.lines, `${counter} = ${counter} - 1`])],
+    run(state) {
+        for (let turn = 0; turn < 5 && read(state, { name, path: [] }) !== null; turn += 1) { runBlock([step], state); }
     }
 });
 
@@ -848,6 +901,19 @@ class CaseGenerator {
 
     /** En una función no se sabe de qué clase es cada bloque: casi siempre es un nodo. */
     #place(context, minimum = 0) {
+        const { recent = null } = context;
+
+        // El mismo sitio dos veces en una instrucción, o uno por el que se pasa para llegar a él.
+        if (recent !== null && recent.path.length >= minimum && this.#visible(context).includes(recent.name) && this.#chance(0.15)) {
+            return { name: recent.name, path: recent.path.slice(0, minimum + this.#integer(recent.path.length - minimum + 1)) };
+        }
+
+        context.recent = this.#newPlace(context, minimum);
+
+        return context.recent;
+    }
+
+    #newPlace(context, minimum) {
         const steps = minimum + (this.#chance(0.5) ? this.#integer(3) : 0);
         const kinds = context.isMain || this.#chance(0.05) ? STEPS : STEPS.slice(0, 2);
 
@@ -897,12 +963,35 @@ class CaseGenerator {
         if (kind < 0.72 && context.isMain) { return (this.#chance(0.6) ? showOwners : showAlive)(this.#place(context)); }
         if (kind < 0.76) { return useLoose(this.#chance(0.5) ? this.#loose(context) : create("node", 1)); }
         if (kind < 0.8 && context.functions.length > 0) { return callAlone(this.#call(context)); }
-        if (kind < 0.86 && !context.isMain) { return this.#inside(context, depth, body => when(this.#place(context), this.#chance(0.5), body), true); }
+        if (kind < 0.86 && !context.isMain) { return this.#choice(context, depth, true); }
+        if (kind < 0.88) { return this.#advance(context); }
+        if (depth >= MAXIMUM_NESTING) { return show([]); }
+        if (this.#chance(0.6)) { return this.#choice(context, depth); }
 
-        return depth >= MAXIMUM_NESTING ? show([])
-            : this.#chance(0.4)
-                ? this.#inside(context, depth, body => repeat(this.#name(), 1 + this.#integer(3), body))
-                : this.#inside(context, depth, body => when(this.#place(context), this.#chance(0.5), body));
+        const count = 1 + this.#integer(3);
+
+        return repeat(pick(this.random, HEADERS)(this.#name(), count), count, this.#body(context, depth));
+    }
+
+    #choice(context, depth, returns = false) {
+        const others = this.#chance(0.35) ? 1 + this.#integer(2) : 0;
+        const branches = Array.from({ length: 1 + others }, () => ({
+            test: this.#chance(0.12) ? isLooseEmpty(this.#chance(0.5) ? this.#loose(context) : create("node", 1)) : isEmpty(this.#place(context), this.#chance(0.5)),
+            body: this.#body(context, depth, returns)
+        }));
+
+        return choose(branches, this.#chance(0.3) ? this.#body(context, depth, returns) : null);
+    }
+
+    #advance(context) {
+        const names = this.#visible(context).filter(name => name !== this.globalName && name !== "este");
+
+        if (names.length === 0) { return show([]); }
+
+        const name = pick(this.random, names);
+        const next = { name, path: [pick(this.random, STEPS.slice(0, 2))] };
+
+        return advance(name, this.#name(), assign(name, this.#chance(0.6) ? transfer(next) : borrow(next, this.#chance(0.4))));
     }
 
     /** Una llamada: lo demás ya está guardado en algún sitio. */
@@ -946,14 +1035,14 @@ class CaseGenerator {
                 .reduceRight((inner, prefix) => when(prefix, false, [inner]), statement);
     }
 
-    /** `returns`: puede terminar con `retornar`. */
-    #inside(context, depth, build, returns = false) {
+    /** Las instrucciones de un bloque de código. `returns`: puede terminar con `retornar`. */
+    #body(context, depth, returns = false) {
         const inner = { ...context, scopes: [...context.scopes, new Set()] };
         const body = Array.from({ length: 1 + this.#integer(3) }, () => this.#statement(inner, depth + 1));
 
         if (returns && this.#chance(0.4)) { body.push(this.#return(inner)); }
 
-        return build(body);
+        return body;
     }
 }
 

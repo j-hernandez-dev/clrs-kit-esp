@@ -28,6 +28,12 @@
       "name": "arbol-control"
     },
     {
+      "id": "memory",
+      "source": "test/fixtures/memory/pila.clrs",
+      "file": "Pila de Números.clrs",
+      "name": "pila-de-numeros"
+    },
+    {
       "id": "gui-words-as-data",
       "source": "test/fixtures/cli/export-gui-words-as-data.clrs",
       "file": "GUI literal.clrs",

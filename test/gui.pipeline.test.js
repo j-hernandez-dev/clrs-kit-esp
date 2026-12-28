@@ -73,7 +73,7 @@ test("GUI semántica: nombres estándar, aridad y dominios sin cambios al AST", 
     assert.equal(JSON.stringify(ast), before);
     assert.deepEqual(model.gui.usage.functionNames, ["Boton", "EstablecerModoTema"]);
     for (const [source, error] of [
-        ['Boton("b")', "CLRS_GUI_INVALID_ARGUMENT"], ['Boton(1, "b")', "CLRS_GUI_INVALID_ID"],
+        ['Boton("b")', "CLRS_ARGUMENT_COUNT"], ['Boton(1, "b")', "CLRS_GUI_INVALID_ID"],
         ['EstablecerModoTema("dark")', "CLRS_GUI_INVALID_THEME_MODE"],
         ['EstablecerTema(3)', "CLRS_GUI_INVALID_THEME_NAME"],
         ['Caja("c", "horizontal", -1)', "CLRS_GUI_INVALID_ARGUMENT"],
